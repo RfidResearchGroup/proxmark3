@@ -14,13 +14,15 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // Proxmark5 USB host CDC (ACM) driver - see pm5_usb_host_cdc.h.
+// Also sets up the CH341 serial chip of the Nikola T. Lab iCS Decoder.
+// A device driver of the CEP USB host, pm5_cep_usb_host.c.
 //-----------------------------------------------------------------------------
 
 #include "pm5_usb_host_cdc.h"
 
 #include <string.h>
 
-#include "pm5_cep.h"
+#include "pm5_cep_usb_host.h"
 #include "ticks_apis.h"
 
 #include "usb_conf.h"
@@ -30,9 +32,6 @@
 #include "usbh_ctrl.h"
 #include "usbh_int.h"
 
-#include "at32f435_437_crm.h"
-#include "at32f435_437_gpio.h"
-#include "at32f435_437_misc.h"
 #include "at32f435_437_usb.h"
 
 // CDC-ACM class request not exposed by usb_std.h.
@@ -42,6 +41,34 @@
 // 115200 baud, 1 stop bit, no parity, 8 data bits.
 #define CDC_LINE_CODING_115200 115200
 #define CDC_LINE_CODING_BITS 8
+
+// CH341 USB serial chip of the Nikola T. Lab iCS Decoder. It is not a CDC
+// device: requests and values as in the Linux ch341 driver.
+#define CH341_VID 0x1A86
+#define CH341_PID 0x5523
+#define CH341_REQ_READ_VERSION 0x5F
+#define CH341_REQ_WRITE_REG 0x9A
+#define CH341_REQ_SERIAL_INIT 0xA1
+#define CH341_REQ_MODEM_CTRL 0xA4
+// Divisor (0x13) and prescaler (0x12) registers.
+#define CH341_REG_BAUD 0x1312
+// 115200 baud: 48 MHz / 8 / 52.
+#define CH341_BAUD_115200 0xCC03
+// Prescaler bit 7: RX data is not held back until a packet is full.
+#define CH341_BAUD_NO_WAIT 0x0080
+// Line control registers (0x25, 0x18): RX and TX on, 8 data bits, no parity, 1 stop bit.
+#define CH341_REG_LCR 0x2518
+#define CH341_LCR_8N1 0x00C3
+// Modem control lines, active low.
+#define CH341_BIT_DTR (1 << 5)
+#define CH341_BIT_RTS (1 << 6)
+// A read ends with the record or after this long with no data, as the iCopy-X reads it.
+#define CH341_READ_SILENCE_MS 1000
+// Longest read, shorter than the wait of the client.
+#define CH341_RECORD_TIMEOUT_MS 3000
+// Who exchanges that bring the data toggles of the two ends together.
+#define CH341_SYNC_TRIES 3
+#define CH341_SYNC_TIMEOUT_MS 500
 
 // Wall-clock timeout for a blocking bulk transfer. Long enough that a real
 // device answers, short enough not to hang the main loop on a dead link.
@@ -62,6 +89,16 @@ typedef enum {
     CDC_REQ_FAIL
 } cdc_req_state_type;
 
+typedef enum {
+    CH341_STEP_VERSION = 0,
+    CH341_STEP_SERIAL_INIT,
+    CH341_STEP_BAUD,
+    CH341_STEP_LCR,
+    CH341_STEP_MODEM,
+    CH341_STEP_DONE,
+    CH341_STEP_FAIL
+} ch341_step_type;
+
 typedef struct {
     uint8_t ctrl_if;          // communication interface number (SET_LINE_CODING wIndex)
     uint8_t bulk_in;          // bulk IN endpoint address (0x8x)
@@ -70,81 +107,24 @@ typedef struct {
     uint16_t bulk_out_mp;     // bulk OUT max packet size
     linecoding_type line;     // active line coding
     cdc_req_state_type req_state;
+    bool ch341;               // the device is a CH341, not a CDC one
+    bool ch341_pending;       // a CH341 request is on its way
+    uint8_t ch341_version;    // chip version, read from the device
+    bool ch341_rd_sent;       // the Nikola T. Lab decoder got its RD, it takes one per power-up
+    bool ch341_synced;        // its data toggles and ours agree
+    ch341_step_type ch341_step;
 } cdc_ctx_type;
 
-static otg_core_type g_otg;
+static usbh_core_type *g_host;   // the host, from the class init
 static cdc_ctx_type g_cdc;
-static bool g_initialized = false;
 static bool g_connected = false;
 
 static uint8_t g_ch_in;
 static uint8_t g_ch_out;
 static bool g_channels_open = false;
 static uint8_t s_rx_staging[64] __attribute__((aligned(4)));
-static volatile uint32_t s_otgfs1_irq_count = 0;
-
-static usbh_class_handler_type g_cdc_class_handler;
-static usbh_user_handler_type g_usbhost_user_handler;
-
-// ---------------------------------------------------------------------------
-// user callbacks (required by usbh_core_type; most are unused stubs)
-// ---------------------------------------------------------------------------
-
-static usb_sts_type usbhost_user_init(void) {
-    return USB_OK;
-}
-
-static usb_sts_type usbhost_user_reset(void) {
-    return USB_OK;
-}
-
-static usb_sts_type usbhost_user_attached(void) {
-    return USB_OK;
-}
-
-static usb_sts_type usbhost_user_disconnect(void) {
-    g_connected = false;
-    g_channels_open = false;
-    return USB_OK;
-}
-
-static usb_sts_type usbhost_user_speed(uint8_t speed) {
-    (void)speed;
-    return USB_OK;
-}
-
-static usb_sts_type usbhost_user_mfc_string(void *p) {
-    (void)p;
-    return USB_OK;
-}
-
-static usb_sts_type usbhost_user_product_string(void *p) {
-    (void)p;
-    return USB_OK;
-}
-
-static usb_sts_type usbhost_user_serial_string(void *p) {
-    (void)p;
-    return USB_OK;
-}
-
-static usb_sts_type usbhost_user_enum_done(void) {
-    return USB_OK;
-}
-
-static usb_sts_type usbhost_user_application(void) {
-    return USB_OK;
-}
-
-static usb_sts_type usbhost_user_active_vbus(void *uhost, confirm_state state) {
-    (void)uhost;
-    (void)state;
-    return USB_OK;
-}
-
-static usb_sts_type usbhost_user_not_support(void) {
-    return USB_OK;
-}
+// The host stack stores a control IN packet in whole words.
+static uint8_t s_ch341_version[USB_MAX_EP0_SIZE] __attribute__((aligned(4)));
 
 // ---------------------------------------------------------------------------
 // CDC class callbacks
@@ -180,23 +160,109 @@ static void cdc_setup_control_line_state(usbh_core_type *uhost) {
     usbh_ctrl_request(uhost, NULL, 0);
 }
 
+static void ch341_request(usbh_core_type *uhost, uint8_t dir, uint8_t request,
+                          uint16_t value, uint16_t index, uint8_t *data, uint16_t len) {
+    uhost->ctrl.setup.bmRequestType = dir | USB_REQ_TYPE_VENDOR | USB_REQ_RECIPIENT_DEVICE;
+    uhost->ctrl.setup.bRequest = request;
+    uhost->ctrl.setup.wValue = value;
+    uhost->ctrl.setup.wIndex = index;
+    uhost->ctrl.setup.wLength = len;
+
+    // usbh_ctrl_request only queues when req_state == CMD_SEND; reset it first.
+    uhost->req_state = CMD_SEND;
+    usbh_ctrl_request(uhost, data, len);
+}
+
+// Sets the CH341 up as a host does when it opens the port: 115200 8N1, DTR and
+// RTS on. Returns USB_WAIT until the last request is done.
+static usb_sts_type ch341_class_request(usbh_core_type *uhost) {
+    if (g_cdc.ch341_step == CH341_STEP_DONE) {
+        return USB_OK;
+    }
+    if (g_cdc.ch341_step == CH341_STEP_FAIL) {
+        return USB_ERROR;
+    }
+
+    if (g_cdc.ch341_pending == false) {
+        switch (g_cdc.ch341_step) {
+            case CH341_STEP_VERSION:
+                ch341_request(uhost, USB_DIR_D2H, CH341_REQ_READ_VERSION, 0, 0, s_ch341_version, 2);
+                break;
+            case CH341_STEP_SERIAL_INIT:
+                ch341_request(uhost, USB_DIR_H2D, CH341_REQ_SERIAL_INIT, 0, 0, NULL, 0);
+                break;
+            case CH341_STEP_BAUD: {
+                uint16_t baud = CH341_BAUD_115200;
+                // version 0x27 has the bit inverted
+                if (g_cdc.ch341_version > 0x27) {
+                    baud |= CH341_BAUD_NO_WAIT;
+                }
+                ch341_request(uhost, USB_DIR_H2D, CH341_REQ_WRITE_REG, CH341_REG_BAUD, baud, NULL, 0);
+                break;
+            }
+            case CH341_STEP_LCR:
+                ch341_request(uhost, USB_DIR_H2D, CH341_REQ_WRITE_REG, CH341_REG_LCR, CH341_LCR_8N1, NULL, 0);
+                break;
+            case CH341_STEP_MODEM:
+            default:
+                ch341_request(uhost, USB_DIR_H2D, CH341_REQ_MODEM_CTRL,
+                              (uint16_t)~(CH341_BIT_DTR | CH341_BIT_RTS), 0, NULL, 0);
+                break;
+        }
+        g_cdc.ch341_pending = true;
+        return USB_WAIT;
+    }
+
+    usb_sts_type status = usbh_ctrl_transfer_loop(uhost);
+    if (status == USB_WAIT) {
+        return USB_WAIT;
+    }
+    if (status != USB_OK) {
+        g_cdc.ch341_step = CH341_STEP_FAIL;
+        return USB_ERROR;
+    }
+    g_cdc.ch341_pending = false;
+
+    if (g_cdc.ch341_step == CH341_STEP_VERSION) {
+        g_cdc.ch341_version = s_ch341_version[0];
+    }
+    // versions before 0x30 have other line control registers, left at their reset 8N1
+    if (g_cdc.ch341_step == CH341_STEP_BAUD && g_cdc.ch341_version < 0x30) {
+        g_cdc.ch341_step = CH341_STEP_MODEM;
+    } else {
+        g_cdc.ch341_step++;
+    }
+    return (g_cdc.ch341_step == CH341_STEP_DONE) ? USB_OK : USB_WAIT;
+}
+
 static usb_sts_type cdc_class_init(void *phost) {
     usbh_core_type *uhost = (usbh_core_type *)phost;
     usb_cfg_desc_type *cfg = &uhost->dev.cfg_desc;
     uint8_t i, e;
-    bool have_in = false, have_out = false;
+    bool have_in = false, have_out = false, have_cdc = false;
 
+    g_host = uhost;
+    g_connected = false;
+    g_channels_open = false;
     g_cdc.ctrl_if = 0;
     g_cdc.bulk_in = 0;
     g_cdc.bulk_out = 0;
     g_cdc.bulk_in_mp = USB_MAX_EP0_SIZE;
     g_cdc.bulk_out_mp = USB_MAX_EP0_SIZE;
     g_cdc.req_state = CDC_REQ_LINE_CODING;
+    g_cdc.ch341 = (uhost->dev.dev_desc.idVendor == CH341_VID &&
+                   uhost->dev.dev_desc.idProduct == CH341_PID);
+    g_cdc.ch341_pending = false;
+    g_cdc.ch341_version = 0;
+    g_cdc.ch341_rd_sent = false;
+    g_cdc.ch341_synced = false;
+    g_cdc.ch341_step = CH341_STEP_VERSION;
 
     for (i = 0; i < cfg->cfg.bNumInterfaces && i < USBH_MAX_INTERFACE; i++) {
         usb_itf_desc_type *itf = &cfg->interface[i];
         if (itf->interface.bInterfaceClass == USB_CLASS_CODE_CDC) {
             g_cdc.ctrl_if = itf->interface.bInterfaceNumber;
+            have_cdc = true;
         }
         for (e = 0; e < itf->interface.bNumEndpoints && e < USBH_MAX_ENDPOINT; e++) {
             usb_endpoint_desc_type *ep = &itf->endpoint[e];
@@ -227,6 +293,10 @@ static usb_sts_type cdc_class_init(void *phost) {
     if (!have_in || !have_out || g_cdc.bulk_in == 0 || g_cdc.bulk_out == 0) {
         return USB_NOT_SUPPORT;
     }
+    // another driver of the host may want a device that is neither
+    if (!have_cdc && !g_cdc.ch341) {
+        return USB_NOT_SUPPORT;
+    }
     return USB_OK;
 }
 
@@ -235,12 +305,20 @@ static usb_sts_type cdc_class_reset(void *phost) {
     g_connected = false;
     g_channels_open = false;
     g_cdc.req_state = CDC_REQ_LINE_CODING;
+    g_cdc.ch341_pending = false;
+    g_cdc.ch341_rd_sent = false;
+    g_cdc.ch341_synced = false;
+    g_cdc.ch341_step = CH341_STEP_VERSION;
     return USB_OK;
 }
 
 static usb_sts_type cdc_class_request(void *phost) {
     usbh_core_type *uhost = (usbh_core_type *)phost;
     usb_sts_type status;
+
+    if (g_cdc.ch341) {
+        return ch341_class_request(uhost);
+    }
 
     switch (g_cdc.req_state) {
         case CDC_REQ_LINE_CODING:
@@ -298,8 +376,6 @@ static usb_sts_type cdc_class_process(void *phost) {
 // ---------------------------------------------------------------------------
 
 static bool cdc_ensure_channels(usbh_core_type *uhost) {
-    uint16_t ch;
-
     if (!g_connected) {
         return false;
     }
@@ -307,22 +383,13 @@ static bool cdc_ensure_channels(usbh_core_type *uhost) {
         return true;
     }
 
-    ch = usbh_alloc_channel(uhost, g_cdc.bulk_in);
-    if (ch == (uint16_t)USB_FAIL || ch >= (uint16_t)USB_HOST_CHANNEL_NUM) {
+    if (!cep_usb_host_bulk_open(uhost, g_cdc.bulk_in, g_cdc.bulk_in_mp, &g_ch_in)) {
         return false;
     }
-    g_ch_in = (uint8_t)ch;
-    usbh_hc_open(uhost, g_ch_in, g_cdc.bulk_in, uhost->dev.address,
-                 EPT_BULK_TYPE, g_cdc.bulk_in_mp, uhost->dev.speed);
-
-    ch = usbh_alloc_channel(uhost, g_cdc.bulk_out);
-    if (ch == (uint16_t)USB_FAIL || ch >= (uint16_t)USB_HOST_CHANNEL_NUM) {
+    if (!cep_usb_host_bulk_open(uhost, g_cdc.bulk_out, g_cdc.bulk_out_mp, &g_ch_out)) {
         usbh_free_channel(uhost, g_ch_in);
         return false;
     }
-    g_ch_out = (uint8_t)ch;
-    usbh_hc_open(uhost, g_ch_out, g_cdc.bulk_out, uhost->dev.address,
-                 EPT_BULK_TYPE, g_cdc.bulk_out_mp, uhost->dev.speed);
 
     g_channels_open = true;
     return true;
@@ -333,6 +400,10 @@ static bool cdc_ensure_channels(usbh_core_type *uhost) {
 static int cdc_wait_channel(usbh_core_type *uhost, uint8_t ch, uint32_t timeout_ms) {
     uint32_t start = GetTickCount();
     while (GetTickCountDelta(start) < timeout_ms) {
+        cep_usb_host_task();
+        if (!g_connected) {
+            return -1;
+        }
         urb_sts_type st = usbh_get_urb_status(uhost, ch);
         if (st == URB_DONE) {
             return 0;
@@ -352,29 +423,6 @@ static int cdc_bulk_out(usbh_core_type *uhost, const uint8_t *buf, uint16_t len,
     return cdc_wait_channel(uhost, g_ch_out, timeout_ms);
 }
 
-static void cdc_force_channel_halt(otg_core_type *udev, uint8_t ch_num) {
-    otg_hchannel_type *usb_chh = USB_CHL(udev->usb_reg, ch_num);
-
-    nvic_irq_disable(USB_HOST_IRQ);
-
-    // leave HCH_NAK unseen by the ISR, else its CHHLTD branch re-arms the channel
-    udev->host.hch[ch_num].state = HCH_IDLE;
-    uint32_t msk = usb_chh->hcintmsk;
-    usb_chh->hcintmsk = msk & ~(USB_OTG_HC_NAKM_INT | USB_OTG_HC_CHHLTDM_INT);
-
-    usb_hch_halt(udev->usb_reg, ch_num);
-
-    uint32_t timeout = 10000;
-    while ((usb_chh->hcchar & USB_OTG_HCCHAR_CHENA) && --timeout) {
-        __NOP();
-    }
-
-    usb_chh->hcint = 0xFFFFFFFF;
-    usb_chh->hcintmsk = msk;
-
-    nvic_irq_enable(USB_HOST_IRQ, 5, 0);
-}
-
 // Received bytes are tracked by the RX-FIFO ISR in hch[].trans_count, the
 // authoritative count; HCTSIZ's remaining-size field can lag the FIFO drain.
 static int cdc_bulk_in(usbh_core_type *uhost, uint8_t *buf, uint16_t len, uint32_t timeout_ms) {
@@ -385,7 +433,7 @@ static int cdc_bulk_in(usbh_core_type *uhost, uint8_t *buf, uint16_t len, uint32
     }
     usbh_bulk_recv(uhost, g_ch_in, s_rx_staging, len);
     if (cdc_wait_channel(uhost, g_ch_in, timeout_ms) != 0) {
-        cdc_force_channel_halt(&g_otg, g_ch_in);
+        cep_usb_host_bulk_halt(uhost, g_ch_in);
         return -1;
     }
 
@@ -418,89 +466,6 @@ static void cdc_drain_rx(usbh_core_type *uhost) {
 // public API
 // ---------------------------------------------------------------------------
 
-void pm5_usb_host_cdc_init(void) {
-    gpio_init_type gpio_init_struct;
-
-    if (g_initialized) {
-        return;
-    }
-
-    // The 48 MHz USB clock and ACC SOF trim are already set up at boot for the
-    // device port (OTGFS2 owns ACC_SOF_OTG2 for the PC client link). Don't touch
-    // the ACC here: stealing the SOF trim (ACC_SOF_OTG1) breaks OTGFS2
-    // enumeration. OTGFS1 shares the same 48 MHz clock.
-
-    // OTGFS1 (host) peripheral clock + DP/DM pins.
-    crm_periph_clock_enable(USB_HOST_CLOCK, TRUE);
-    crm_periph_clock_enable(USB_HOST_PIN_GPIO_CLOCK, TRUE);
-
-    gpio_default_para_init(&gpio_init_struct);
-    gpio_init_struct.gpio_drive_strength = GPIO_DRIVE_STRENGTH_STRONGER;
-    gpio_init_struct.gpio_out_type = GPIO_OUTPUT_PUSH_PULL;
-    gpio_init_struct.gpio_mode = GPIO_MODE_MUX;
-    gpio_init_struct.gpio_pull = GPIO_PULL_NONE;
-    gpio_init_struct.gpio_pins = USB_HOST_PIN_DP | USB_HOST_PIN_DM;
-    gpio_init(USB_HOST_PIN_GPIO, &gpio_init_struct);
-    gpio_pin_mux_config(USB_HOST_PIN_GPIO, USB_HOST_PIN_DP_SOURCE, USB_HOST_PIN_MUX);
-    gpio_pin_mux_config(USB_HOST_PIN_GPIO, USB_HOST_PIN_DM_SOURCE, USB_HOST_PIN_MUX);
-
-    /* Artery host core is interrupt-driven: only usbh_irq_handler() clears the
-       port/channel/RX-FIFO interrupts and sets conn_sts, port_enable, URB_DONE.
-       The NVIC line must be enabled too, or the FSM never leaves USBH_IDLE. Set
-       g_initialized first - a pending SOF/port interrupt must find the ISR ready
-       to service it, not skip it and storm. Priority 5 (low) so OTGFS1 can't
-       preempt or starve the OTGFS2 client link, which sits at priority 0. */
-    usbh_init(&g_otg, USB_FULL_SPEED_CORE_ID, USB_OTG1_ID, &g_cdc_class_handler, &g_usbhost_user_handler);
-
-    g_connected = false;
-    g_channels_open = false;
-    g_initialized = true;
-
-    NVIC_ClearPendingIRQ(USB_HOST_IRQ);
-    nvic_irq_enable(USB_HOST_IRQ, 5, 0);
-}
-
-void pm5_usb_host_cdc_deinit(void) {
-    if (!g_initialized) {
-        return;
-    }
-    if (g_channels_open) {
-        usbh_ch_disable(&g_otg.host, g_ch_in);
-        usbh_ch_disable(&g_otg.host, g_ch_out);
-        usbh_free_channel(&g_otg.host, g_ch_in);
-        usbh_free_channel(&g_otg.host, g_ch_out);
-        g_channels_open = false;
-    }
-    nvic_irq_disable(USB_HOST_IRQ);
-    NVIC_ClearPendingIRQ(USB_HOST_IRQ);
-    g_otg.host.usb_reg->gintmsk &= ~USB_OTG_SOF_INT;
-    usb_port_power_on(g_otg.host.usb_reg, FALSE);
-    g_connected = false;
-    g_initialized = false;
-    crm_periph_clock_enable(CRM_OTGFS1_PERIPH_CLOCK, FALSE);
-}
-
-void pm5_usb_host_cdc_poll(void) {
-    if (!g_initialized || !cep_is_usb_host_active()) {
-        return;
-    }
-
-    /* Pump Artery's host state machine */
-    usbh_loop_handler(&g_otg.host);
-}
-
-void pm5_icsd_get_debug_state(uint8_t *initialized, uint8_t *connected,
-                              uint8_t *global_state, uint8_t *enum_state, uint8_t *req_state,
-                              uint8_t *conn_sts, uint8_t *port_enable) {
-    if (initialized)  *initialized  = g_initialized ? 1 : 0;
-    if (connected)    *connected    = g_connected ? 1 : 0;
-    if (global_state) *global_state = g_otg.host.global_state;
-    if (enum_state)   *enum_state   = g_otg.host.enum_state;
-    if (req_state)    *req_state    = g_otg.host.req_state;
-    if (conn_sts)     *conn_sts     = (uint8_t)g_otg.host.conn_sts;
-    if (port_enable)  *port_enable  = (uint8_t)g_otg.host.port_enable;
-}
-
 bool pm5_icsd_is_connected(void) {
     return g_connected;
 }
@@ -508,7 +473,7 @@ bool pm5_icsd_is_connected(void) {
 static void cdc_wait_connected(uint32_t timeout_ms) {
     uint32_t start = GetTickCount();
     while (!g_connected) {
-        pm5_usb_host_cdc_poll();
+        cep_usb_host_poll();
         if (GetTickCountDelta(start) >= timeout_ms) {
             break;
         }
@@ -516,12 +481,25 @@ static void cdc_wait_connected(uint32_t timeout_ms) {
     }
 }
 
+// The Nikola T. Lab iCS Decoder keeps its data toggles when it is enumerated
+// again, as after a PM5 restart, and an exchange is lost until the two ends
+// agree. Who is harmless: it goes out until an answer comes.
+static void ch341_sync(void) {
+    if (g_cdc.ch341 == false || g_cdc.ch341_synced) {
+        return;
+    }
+    g_cdc.ch341_synced = true;
+    for (uint8_t i = 0; i < CH341_SYNC_TRIES; i++) {
+        if (pm5_icsd_send_cmd("Who") == 0 &&
+                cdc_bulk_in(g_host, NULL, sizeof(s_rx_staging), CH341_SYNC_TIMEOUT_MS) > 0) {
+            break;
+        }
+    }
+}
+
 int pm5_icsd_send_cmd(const char *cmd) {
     if (cmd == NULL) {
         return -1;
-    }
-    if (!g_initialized) {
-        cep_ensure_usb_host_mode();
     }
     if (!g_connected) {
         cdc_wait_connected(500);
@@ -529,9 +507,10 @@ int pm5_icsd_send_cmd(const char *cmd) {
     if (!g_connected) {
         return -1;
     }
+    ch341_sync();
 
     // Discard stale bulk IN data from a previous, partially-read reply.
-    cdc_drain_rx(&g_otg.host);
+    cdc_drain_rx(g_host);
 
     char tx_buf[64];
     size_t len = strlen(cmd);
@@ -549,7 +528,33 @@ int pm5_icsd_send_cmd(const char *cmd) {
     }
     tx_buf[len] = '\0';
 
-    return (cdc_bulk_out(&g_otg.host, (const uint8_t *)tx_buf, (uint16_t)len, CDC_XFER_TIMEOUT_MS) == 0) ? 0 : -1;
+    return (cdc_bulk_out(g_host, (const uint8_t *)tx_buf, (uint16_t)len, CDC_XFER_TIMEOUT_MS) == 0) ? 0 : -1;
+}
+
+// The Nikola T. Lab iCS Decoder answers Who and nothing else of what the
+// client has. Its RD goes through pm5_icsd_read_card(), once.
+static bool ch341_has_cmd(const char *cmd) {
+    size_t len = strlen(cmd);
+    while (len > 0 && (cmd[len - 1] == '\r' || cmd[len - 1] == '\n')) {
+        len--;
+    }
+    return (len == 3 && memcmp(cmd, "Who", 3) == 0);
+}
+
+int pm5_icsd_send_client_cmd(const char *cmd) {
+    if (cmd == NULL) {
+        return -1;
+    }
+    if (!g_connected) {
+        cdc_wait_connected(500);
+    }
+    if (!g_connected) {
+        return -1;
+    }
+    if (g_cdc.ch341 && ch341_has_cmd(cmd) == false) {
+        return -2;
+    }
+    return pm5_icsd_send_cmd(cmd);
 }
 
 int pm5_icsd_read_response(char *buf, size_t max_len, uint32_t timeout_ms) {
@@ -563,9 +568,6 @@ int pm5_icsd_read_response(char *buf, size_t max_len, uint32_t timeout_ms) {
     if (max_len == 0) {
         return 0;
     }
-    if (!g_initialized) {
-        cep_ensure_usb_host_mode();
-    }
     if (!g_connected) {
         cdc_wait_connected(500);
     }
@@ -578,7 +580,7 @@ int pm5_icsd_read_response(char *buf, size_t max_len, uint32_t timeout_ms) {
         uint16_t chunk = (uint16_t)((room >= (size_t)g_cdc.bulk_in_mp) ? g_cdc.bulk_in_mp : room);
         // First byte: generous timeout; afterwards a short idle gap ends the stream.
         uint32_t wait = got_any ? CDC_IDLE_GAP_MS : timeout_ms;
-        int got = cdc_bulk_in(&g_otg.host, chunk_buf, chunk, wait);
+        int got = cdc_bulk_in(g_host, chunk_buf, chunk, wait);
         size_t n;
 
         // No (more) data: end of stream. Return what we have, if any.
@@ -599,45 +601,94 @@ int pm5_icsd_read_response(char *buf, size_t max_len, uint32_t timeout_ms) {
     return got_any ? (int)total : -1;
 }
 
-// OTGFS1 interrupt. Only usbh_irq_handler() clears port/channel/RX-FIFO
-// interrupts and drives URB_DONE; without this ISR the host core stalls in
-// USBH_IDLE. A pending pre-init interrupt is disabled to avoid re-entry.
-void OTGFS1_IRQHandler(void) {
-    s_otgfs1_irq_count++;
-    if (g_initialized) {
-        usbh_irq_handler(&g_otg);
-    } else {
-        nvic_irq_disable(USB_HOST_IRQ);
+// Offset of the last text in buf, -1 when it is not there. The Nikola T. Lab
+// decoder sends NUL bytes, so this is no string search.
+static int icsd_find_last(const char *buf, size_t len, const char *text, size_t text_len) {
+    int found = -1;
+    for (size_t i = 0; i + text_len <= len; i++) {
+        if (memcmp(buf + i, text, text_len) == 0) {
+            found = (int)i;
+        }
     }
+    return found;
 }
 
-uint32_t pm5_usb_host_cdc_get_irq_count(void) {
-    return s_otgfs1_irq_count;
+// Waits for a record of the Nikola T. Lab iCS Decoder, "$A_CARD_START$" to
+// "$A_CARD_STOP$", and returns its length. What comes before it (the OK of the
+// RD, the tail of a record that was not fetched) is left out. Returns 0 when
+// none came in time, -1 when the decoder went away.
+static int ch341_read_record(char *buf, size_t max_len) {
+    static const char start[] = "$A_CARD_START$";
+    static const char stop[] = "$A_CARD_STOP$";
+    uint8_t chunk[USB_MAX_EP0_SIZE];
+    size_t total = 0;
+    uint32_t t0 = GetTickCount();
+    uint32_t last = t0;
+
+    while (g_connected) {
+        uint32_t silence = GetTickCountDelta(last);
+        if (silence >= CH341_READ_SILENCE_MS || GetTickCountDelta(t0) >= CH341_RECORD_TIMEOUT_MS) {
+            break;
+        }
+        int got = cdc_bulk_in(g_host, chunk, g_cdc.bulk_in_mp, CH341_READ_SILENCE_MS - silence);
+        if (got <= 0) {
+            continue;
+        }
+        last = GetTickCount();
+        // longer than any record: start again
+        if ((size_t)got > max_len - total) {
+            total = 0;
+        }
+        if ((size_t)got > max_len) {
+            continue;
+        }
+        memcpy(buf + total, chunk, (size_t)got);
+        total += (size_t)got;
+
+        int end = icsd_find_last(buf, total, stop, sizeof(stop) - 1);
+        if (end < 0) {
+            continue;
+        }
+        end += (int)(sizeof(stop) - 1);
+        int begin = icsd_find_last(buf, (size_t)end, start, sizeof(start) - 1);
+        if (begin < 0) {
+            // the head of this record was lost
+            memmove(buf, buf + end, total - (size_t)end);
+            total -= (size_t)end;
+            continue;
+        }
+        memmove(buf, buf + begin, (size_t)(end - begin));
+        return end - begin;
+    }
+    return g_connected ? 0 : -1;
 }
 
-// ---------------------------------------------------------------------------
-// handler tables (referenced above; keep at end for readability)
-// ---------------------------------------------------------------------------
+int pm5_icsd_read_card(char *buf, size_t max_len) {
+    if (buf == NULL || max_len == 0) {
+        return 0;
+    }
+    // the Nikola T. Lab decoder takes one RD per power-up, it refuses a second one
+    if (g_connected == false || g_cdc.ch341 == false || g_cdc.ch341_rd_sent == false) {
+        if (pm5_icsd_send_cmd("RD\r\n") < 0) {
+            return -1;
+        }
+    }
+    if (g_cdc.ch341 == false) {
+        int n = pm5_icsd_read_response(buf, max_len, 500);
+        return (n > 0) ? n : 0;
+    }
+    g_cdc.ch341_rd_sent = true;
+    return ch341_read_record(buf, max_len);
+}
 
-static usbh_class_handler_type g_cdc_class_handler = {
+static bool icsd_ready(void) {
+    return g_connected;
+}
+
+const cep_usb_host_driver_t pm5_icsd_driver = {
     .init_handler = cdc_class_init,
-    .reset_handler = cdc_class_reset,
     .request_handler = cdc_class_request,
     .process_handler = cdc_class_process,
-    .pdata = NULL,
-};
-
-static usbh_user_handler_type g_usbhost_user_handler = {
-    .user_init = usbhost_user_init,
-    .user_reset = usbhost_user_reset,
-    .user_attached = usbhost_user_attached,
-    .user_disconnect = usbhost_user_disconnect,
-    .user_speed = usbhost_user_speed,
-    .user_mfc_string = usbhost_user_mfc_string,
-    .user_product_string = usbhost_user_product_string,
-    .user_serial_string = usbhost_user_serial_string,
-    .user_enumeration_done = usbhost_user_enum_done,
-    .user_application = usbhost_user_application,
-    .user_active_vbus = usbhost_user_active_vbus,
-    .user_not_support = usbhost_user_not_support,
+    .reset_handler = cdc_class_reset,
+    .ready = icsd_ready,
 };

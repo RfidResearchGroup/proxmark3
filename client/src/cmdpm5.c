@@ -27,6 +27,7 @@
 #include "ui.h"
 #include "cmdpm5.h"
 #include "pm3_cmd.h"
+#include "util.h"       // kbd_enter_pressed
 
 // How long to wait for the device to answer a single command line.
 #define PM5_ICSD_TIMEOUT_MS 5000
@@ -62,6 +63,10 @@ static int pm5_icsd_send_raw(const char *cmdline) {
         PrintAndLogEx(WARNING, "timeout waiting for the ICSD device (is one attached as USB host?)");
         return PM3_ETIMEOUT;
     }
+    if (resp.status == PM3_ENOTIMPL) {
+        PrintAndLogEx(FAILED, "the Nikola T. Lab iCS Decoder does not have this command, it has `" _YELLOW_("who") "` and `" _YELLOW_("rd") "`");
+        return resp.status;
+    }
     if (resp.status != PM3_SUCCESS) {
         PrintAndLogEx(FAILED, "ICSD device did not respond");
         return resp.status;
@@ -71,7 +76,8 @@ static int pm5_icsd_send_raw(const char *cmdline) {
 }
 
 // Read a card frame via CMD_PM5_ICSD_RD (firmware sends "RD\r\n") and print it.
-static int pm5_icsd_send_rd(void) {
+// In continuous mode an empty read is silent and a missing device is told once.
+static int pm5_icsd_send_rd(bool cm, bool *missing) {
     clearCommandBuffer();
     SendCommandNG(CMD_PM5_ICSD_RD, NULL, 0);
     PacketResponseNG resp;
@@ -80,10 +86,16 @@ static int pm5_icsd_send_rd(void) {
         return PM3_ETIMEOUT;
     }
     if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "ICSD device did not respond");
+        if (*missing == false) {
+            PrintAndLogEx(FAILED, "ICSD device did not respond");
+        }
+        *missing = true;
         return resp.status;
     }
-    pm5_icsd_print(&resp);
+    *missing = false;
+    if (cm == false || resp.length > 0) {
+        pm5_icsd_print(&resp);
+    }
     return PM3_SUCCESS;
 }
 
@@ -127,7 +139,7 @@ static int CmdPm5IcsdStatus(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hw pm5 icsd status",
-                  "Display local USB host CDC telemetry for the ICSD port.",
+                  "Show the state of the CEP USB host and the USB ID of the device on it.",
                   "hw pm5 icsd status");
     void *argtable[] = {
         arg_param_begin,
@@ -170,6 +182,13 @@ static int CmdPm5IcsdStatus(const char *Cmd) {
     PrintAndLogEx(NORMAL, "  conn_sts    : %u", conn_sts);
     PrintAndLogEx(NORMAL, "  port_enable : %u", port_enable);
     PrintAndLogEx(NORMAL, "  irq_count   : %u", (unsigned int)irq_count);
+    if (resp.length >= 15 && connected) {
+        uint16_t vid = (uint16_t)(d[11] | (d[12] << 8));
+        uint16_t pid = (uint16_t)(d[13] | (d[14] << 8));
+        // the Nikola T. Lab decoder is known by its CH341 serial chip, a CDC device has the ID of its board
+        bool nikola = (vid == 0x1A86 && pid == 0x5523);
+        PrintAndLogEx(NORMAL, "  device      : %04x:%04x ( %s )", vid, pid, nikola ? "Nikola T. Lab iCS Decoder" : "CDC-ACM device");
+    }
     return PM3_SUCCESS;
 }
 
@@ -188,15 +207,32 @@ static int CmdPm5IcsdBrute(const char *Cmd) {
 static int CmdPm5IcsdRd(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hw pm5 icsd rd",
-                  "Read a card frame from the ICSD device (sends \"RD\").",
-                  "hw pm5 icsd rd");
+                  "Read a card frame from the ICSD device (sends \"RD\").\n"
+                  "A Nikola T. Lab iCS Decoder is listened to for one second.",
+                  "hw pm5 icsd rd\n"
+                  "hw pm5 icsd rd -@   -> continuous mode, present the cards");
     void *argtable[] = {
         arg_param_begin,
+        arg_lit0("@", NULL, "continuous reader mode"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
+    bool cm = arg_get_lit(ctx, 1);
     CLIParserFree(ctx);
-    return pm5_icsd_send_rd();
+
+    if (cm) {
+        PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
+    }
+    bool missing = false;
+    int res;
+    // no pause between two reads: the Nikola T. Lab decoder drops what it sends while nobody reads
+    do {
+        res = pm5_icsd_send_rd(cm, &missing);
+        if (res == PM3_ETIMEOUT) {
+            break;
+        }
+    } while (cm && (kbd_enter_pressed() == false));
+    return res;
 }
 
 static int CmdPm5IcsdDump(const char *Cmd) {
@@ -263,7 +299,8 @@ static int CmdPm5IcsdTimeout(const char *Cmd) {
 static int CmdPm5IcsdInit(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hw pm5 icsd init",
-                  "Force CEP into USB host CDC mode for an attached ICSD device (command-initiated on SRC attach).",
+                  "Start the USB host of the CEP port again after an error stopped it.\n"
+                  "The host starts by itself when a device is plugged in.",
                   "hw pm5 icsd init");
     void *argtable[] = {
         arg_param_begin,
@@ -305,18 +342,18 @@ static int CmdPm5IcsdRaw(const char *Cmd) {
 }
 
 static command_t IcsdCommandTable[] = {
-    {"help",    CmdHelpPm5Icsd,   AlwaysAvailable, "This help"},
-    {"init",    CmdPm5IcsdInit,   IfPm5,           "Force CEP into USB host CDC mode"},
-    {"who",     CmdPm5IcsdWho,    IfPm5,           "Identify the device (sends \"Who\")"},
-    {"rd",      CmdPm5IcsdRd,     IfPm5,           "Read a card frame (sends \"RD\")"},
-    {"status",  CmdPm5IcsdStatus, IfPm5,           "Query device status (sends \"STATUS\")"},
-    {"dump",    CmdPm5IcsdDump,   IfPm5,           "Dump a slot (sends \"DUMP <slot>\")"},
-    {"clear",   CmdPm5IcsdClear,  IfPm5,           "Clear device state (sends \"CLEAR\")"},
-    {"mode",    CmdPm5IcsdMode,   IfPm5,           "Set mode (sends \"MODE <bridge|sniff>\")"},
-    {"timeout", CmdPm5IcsdTimeout, IfPm5,           "Set device timeout (sends \"TIMEOUT <ms>\")"},
-    {"bits",    CmdPm5IcsdBits,   IfPm5,           "Query bit config (sends \"BITS\")"},
-    {"brute",   CmdPm5IcsdBrute,  IfPm5,           "Start brute force (sends \"BRUTE\")"},
-    {"raw",     CmdPm5IcsdRaw,    IfPm5,           "Send an arbitrary command string"},
+    {"help",    CmdHelpPm5Icsd,    AlwaysAvailable, "This help"},
+    {"init",    CmdPm5IcsdInit,    IfIcsd,          "Start the CEP USB host again after an error"},
+    {"who",     CmdPm5IcsdWho,     IfIcsd,          "Identify the device (sends \"Who\")"},
+    {"rd",      CmdPm5IcsdRd,      IfIcsd,          "Read a card frame (sends \"RD\")"},
+    {"status",  CmdPm5IcsdStatus,  IfIcsd,          "State of the USB host and USB ID of the device"},
+    {"dump",    CmdPm5IcsdDump,    IfIcsd,          "Dump a slot (sends \"DUMP <slot>\")"},
+    {"clear",   CmdPm5IcsdClear,   IfIcsd,          "Clear device state (sends \"CLEAR\")"},
+    {"mode",    CmdPm5IcsdMode,    IfIcsd,          "Set mode (sends \"MODE <bridge|sniff>\")"},
+    {"timeout", CmdPm5IcsdTimeout, IfIcsd,          "Set device timeout (sends \"TIMEOUT <ms>\")"},
+    {"bits",    CmdPm5IcsdBits,    IfIcsd,          "Query bit config (sends \"BITS\")"},
+    {"brute",   CmdPm5IcsdBrute,   IfIcsd,          "Start brute force (sends \"BRUTE\")"},
+    {"raw",     CmdPm5IcsdRaw,     IfIcsd,          "Send an arbitrary command string"},
     {NULL, NULL, NULL, NULL}
 };
 
@@ -333,7 +370,7 @@ static int CmdHelpPm5Icsd(const char *Cmd) {
 
 static command_t Pm5CommandTable[] = {
     {"help", CmdHelpPm5, AlwaysAvailable, "This help"},
-    {"icsd", CmdPm5Icsd, IfPm5,          "{ ICSD (USB host CDC) commands... }"},
+    {"icsd", CmdPm5Icsd, IfIcsd,          "{ ICSD (USB host CDC) commands... }"},
     {NULL, NULL, NULL, NULL}
 };
 

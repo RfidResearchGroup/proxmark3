@@ -3,6 +3,13 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hw pm5 icsd rd -@` - continuous mode, it keeps reading the iCS Decoder until Enter (@matrix)
+- Changed `hw pm5 icsd` - commands the Nikola T. Lab iCS Decoder does not have are not sent to it, `status` shows the USB ID (@matrix)
+- Changed PM5 iCS Decoder - it is a driver of the USB host of the side port, built only with `PLATFORM_EXTRAS=ICSD` (@matrix)
+- Added PM5 USB host on the side port for the devices the PM5 powers, shown in `hw status`, `SKIP_USB_HOST=1` leaves it out (@matrix)
+- Fixed `hw pm5 icsd` - the Nikola T. Lab iCS Decoder (CH341 serial chip) did not answer, `rd` now returns its card records (@matrix)
+- Fixed PM5 Flipper link - after a start with a USB device on the side port, a Flipper plugged in later stayed on `Connecting` (@matrix)
+- Fixed PM5 firmware CMake build - the USB host drivers were left out of the library and the link failed (@matrix)
 - Added `hf 14b sim` APDU forwarding to the client for ISO 14443-4 emulation, S(WTX) while the client works, example `script run hf_14b_simapdu` (@iceman1001)
 - Fixed `hf iclass dump` and `HF_ICECLASS` - on a PM5 READs left too early and were sent twice, they now wait 300 us (@matrix)
 - Fixed PM5 CEP replies starting during an idle poll or timing out before payload transfer (@adrian-stepien)
