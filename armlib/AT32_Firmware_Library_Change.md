@@ -44,3 +44,23 @@ Such as, the UART related libraries may conflict with some function/variable nam
 - delete dir: `startup/gcc/linker`
 - delete dir: `startup/iar`
 - delete dir: `startup/mdk`
+
+## Change of the USB host drivers
+
+The host part of `at32_usb/usb_drivers` (`usbh_*`) is built for a PM5 with the USB host of the CEP port, which is the
+default (`SKIP_USB_HOST=1` leaves it out). The device part is not changed.
+
+- `usbh_core.c`, `usbh_core.h`
+  - for a driver that sets `port_reset_timed`, the port reset runs in steps on the host timer (`port_state`,
+    `port_timer`) instead of `usb_delay_ms()`, and a port reset left asserted by a disconnect is released. That driver
+    has to keep the host timer running before the port is enabled. Without the flag the port reset is the vendor's
+  - the enumeration stops on an EP0 size that is not 8, 16, 32 or 64
+  - the enumeration stops when the configuration descriptor does not parse
+- `usbh_ctrl.c`
+  - `usbh_parse_configure_desc()` checks every length against the buffer and the interface and endpoint counts against
+    the tables, a malformed tail ends the parse
+  - `usbh_parse_string_desc()` ignores a `bLength` below 2
+- `usbh_int.c`
+  - a channel halted by a NAK or by a transfer error is restarted only while a device is connected
+  - a transfer that reached the error limit (`URB_ERROR`) is not restarted
+  - an IN transfer of several packets that a short packet ends toggled twice for that packet, it now toggles once
