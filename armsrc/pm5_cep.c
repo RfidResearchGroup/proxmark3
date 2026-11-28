@@ -26,7 +26,9 @@
 //-----------------------------------------------------------------------------
 
 #include "pm5_cep.h"
-#include "pm5_usb_host_cdc.h"
+#ifdef WITH_USB_HOST
+#include "pm5_cep_usb_host.h"
+#endif
 
 #include "at32f435_437.h"
 #include "at32f435_437_crm.h"
@@ -87,8 +89,6 @@ static bool s_cep_attached = false; // CC controller reports a physical attach
 static uint32_t s_last_spi_activity_tick = 0; // last time a real SPI poll was seen
 static volatile bool s_handshake_pending;
 
-static bool s_usb_host_mode = false;   // OTGFS1 host CDC owns PA9/PA11/PA12
-static bool s_usb_host_forced = false; // user explicitly requested host CDC mode (hw pm5 icsd init)
 static bool s_usart1_active = false; // USART1 half-duplex owns PA9
 static uint8_t s_detach_count = 0;
 
@@ -385,42 +385,6 @@ static bool cep_reply_handshake(void) {
 // Attach polling (non-blocking, rate-limited)
 // ---------------------------------------------------------------------------
 
-// Release USART1, hand PA9/PA11/PA12 to OTGFS1 (GPIO_MUX_10), then bring up
-// the USB host CDC stack. PA11/PA12 are OTGFS1 DM/DP; PA9 is the USART1 line
-// being repurposed.
-void cep_usb_host_enter(void) {
-    usart_enable(USART1, FALSE);
-    usart_interrupt_enable(USART1, USART_RDBF_INT, FALSE);
-    nvic_irq_disable(USART1_IRQn);
-
-    gpio_init_type gpio_init_struct;
-    gpio_default_para_init(&gpio_init_struct);
-    gpio_init_struct.gpio_drive_strength = GPIO_DRIVE_STRENGTH_STRONGER;
-    gpio_init_struct.gpio_mode = GPIO_MODE_MUX;
-    gpio_init_struct.gpio_pull = GPIO_PULL_NONE;
-    gpio_init_struct.gpio_pins = GPIO_PINS_9 | GPIO_PINS_11 | GPIO_PINS_12;
-    gpio_init(GPIOA, &gpio_init_struct);
-    gpio_pin_mux_config(GPIOA, GPIO_PINS_SOURCE9, GPIO_MUX_10);
-    gpio_pin_mux_config(GPIOA, GPIO_PINS_SOURCE11, GPIO_MUX_10);
-    gpio_pin_mux_config(GPIOA, GPIO_PINS_SOURCE12, GPIO_MUX_10);
-
-    pm5_usb_host_cdc_init();
-}
-
-void cep_ensure_usb_host_mode(void) {
-    if (!s_usb_host_mode) {
-        cep_usb_host_enter();
-    }
-    s_usb_host_mode = true;
-    s_usb_host_forced = true;
-    s_usart1_active = false;
-    s_detach_count = 0;
-}
-
-bool cep_is_usb_host_active(void) {
-    return s_usb_host_mode;
-}
-
 // Re-establish USART1 half-duplex on PA9 (2400 8N1). The USART1 peripheral
 // itself keeps its config across a host-mode stint - only the line and the
 // enable bit need restoring.
@@ -477,26 +441,25 @@ void cep_attach_poll(void) {
 
     uint8_t attach = (cc_ctrl_data >> 6) & 0x03;
     s_cep_attached = (attach != CEP_ATTACH_UNATTACHED);
+#ifdef WITH_USB_HOST
+    // a USB device answers on the port: that is not a Flipper
+    s_cep_attached = s_cep_attached && !cep_usb_host_connected();
+#endif
 
     if (attach == CEP_ATTACH_SRC) {
         s_detach_count = 0;
-        // PM5 sources VBUS: ICS/ICSD device - USB host CDC mode
-        if (s_usb_host_mode) {
-            pm5_usb_host_cdc_poll();
-        }
+        // PM5 sources VBUS: a USB device, the CEP USB host (pm5_cep_usb_host.c) has it
         // Clear any stale handshake state when in USB host mode
         s_handshake_pending = false;
         s_cep_active = false;
     } else if (attach == CEP_ATTACH_SNK || attach == CEP_ATTACH_PEER) {
         s_detach_count = 0;
         // Partner sources VBUS: Flipper Zero - USART1 handshake + SPI.
-        if (s_usb_host_mode && !s_usb_host_forced) {
-            pm5_usb_host_cdc_deinit();
-            s_usb_host_mode = false;
-        }
-        if (!s_usart1_active && !s_usb_host_forced) {
+        if (!s_usart1_active) {
             cep_usart1_restore();
             s_usart1_active = true;
+            // the SPI role comes from PA10, read when something else may have been on the port
+            cep_spi_resync();
         }
         // The FAP re-runs its handshake on every app launch, not just on a
         // fresh physical attach - the CC controller's attach bits don't
@@ -526,11 +489,6 @@ void cep_attach_poll(void) {
         // Unattached: release the shared lines and reset state.
         if (s_detach_count < CEP_DETACH_DEBOUNCE_READS) {
             if (++s_detach_count >= CEP_DETACH_DEBOUNCE_READS) {
-                s_usb_host_forced = false;
-                if (s_usb_host_mode) {
-                    pm5_usb_host_cdc_deinit();
-                    s_usb_host_mode = false;
-                }
                 s_handshake_pending = false;
                 if (s_usart1_active) {
                     usart_enable(USART1, FALSE);
