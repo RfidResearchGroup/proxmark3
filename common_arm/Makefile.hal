@@ -29,31 +29,33 @@ define KNOWN_PLATFORM_DEFINITIONS
 
 Known definitions:
 
-+==================================================+
-| PLATFORM        | DESCRIPTION              |
-+==================================================+
-| PM3RDV4 (def)   | Proxmark3 RDV4           |
-+--------------------------------------------------+
-| PM3GENERIC      | Proxmark3 generic target |
-+--------------------------------------------------+
-| PM3ICOPYX       | iCopy-X with XC3S100E    |
-+--------------------------------------------------+
-| PM3ULTIMATE     | Proxmark3 Ultimate with XC2S50 |
-+--------------------------------------------------+
-| PM5             | Proxmark5 ICEMAN Edition       |
-+--------------------------------------------------+
++======================================================+
+| PLATFORM            | DESCRIPTION                    |
++======================================================+
+| PM3RDV4 (def)       | Proxmark3 RDV4                 |
++------------------------------------------------------+
+| PM3GENERIC          | Proxmark3 generic target       |
++------------------------------------------------------+
+| PM3ICOPYX           | iCopy-X with XC3S100E          |
++------------------------------------------------------+
+| PM3ULTIMATE         | Proxmark3 Ultimate with XC2S50 |
++------------------------------------------------------+
+| PM5                 | Proxmark5 ICEMAN Edition       |
++------------------------------------------------------+
 
-+============================================+
-| PLATFORM_EXTRAS | DESCRIPTION              |
-+============================================+
-| BTADDON         | Proxmark3 RDV4 BT add-on |
-+--------------------------------------------+
-| BWM             | PM5 Battery Wireless Mod |
-+--------------------------------------------+
-| NO_LOWBATT_BEEP | PM5 disable low-batt beep|
-+--------------------------------------------+
-|NO_LOWBATT_SHUTDOWN| PM5 no low-batt cutoff |
-+--------------------------------------------+
++======================================================+
+| PLATFORM_EXTRAS     | DESCRIPTION                    |
++======================================================+
+| BTADDON             | Proxmark3 RDV4 BT add-on       |
++------------------------------------------------------+
+| BWM                 | PM5 Battery Wireless Mod       |
++------------------------------------------------------+
+| ICSD                | PM5 iCS Decoder on CEP         |
++------------------------------------------------------+
+| NO_LOWBATT_BEEP     | PM5 disable low-batt beep      |
++------------------------------------------------------+
+| NO_LOWBATT_SHUTDOWN | PM5 no low-batt cutoff         |
++------------------------------------------------------+
 
 endef
 
@@ -85,6 +87,7 @@ PLATFORM_SIZE=256
 to be warned if the image is too big for your device
 and you can specify which parts to skip in order to reduce the size:
 SKIP_CEP=1
+SKIP_USB_HOST=1
 SKIP_LF=1
 SKIP_HITAG=1
 SKIP_EM4x50=1
@@ -247,6 +250,17 @@ ifneq (,$(findstring NO_LOWBATT_BEEP,$(PLATFORM_EXTRAS_TMP)))
     PLATFORM_DEFS := $(filter-out -DWITH_BWM_LOWBATT_BEEP -DWITH_PM5_LOWBATT_SHUTDOWN,$(PLATFORM_DEFS))
     PLATFORM_EXTRAS_TMP := $(strip $(filter-out NO_LOWBATT_BEEP,$(PLATFORM_EXTRAS_TMP)))
 endif
+ifneq (,$(findstring ICSD,$(PLATFORM_EXTRAS_TMP)))
+    ifneq ($(PLATFORM),PM5)
+        $(error PLATFORM_EXTRAS token ICSD is only valid on PLATFORM=PM5)
+    endif
+    # the decoder is a device of the USB host
+    ifeq ($(SKIP_USB_HOST),1)
+        $(error PLATFORM_EXTRAS token ICSD needs the USB host, it cannot be used with SKIP_USB_HOST=1)
+    endif
+    PLATFORM_DEFS += -DWITH_ICSD
+    PLATFORM_EXTRAS_TMP := $(strip $(filter-out ICSD,$(PLATFORM_EXTRAS_TMP)))
+endif
 ifneq (,$(PLATFORM_EXTRAS_TMP))
     $(error Unknown PLATFORM_EXTRAS token(s): $(PLATFORM_EXTRAS_TMP))
 endif
@@ -259,6 +273,16 @@ ifeq ($(SKIP_CEP),1)
 else
     ifeq ($(PLATFORM),PM5)
         PLATFORM_DEFS += -DWITH_CEP
+    endif
+endif
+# USB host on the side port, for the devices the PM5 powers
+ifeq ($(SKIP_USB_HOST),1)
+    ifneq ($(PLATFORM),PM5)
+        $(error SKIP_USB_HOST token is only valid on PLATFORM=PM5)
+    endif
+else
+    ifeq ($(PLATFORM),PM5)
+        PLATFORM_DEFS += -DWITH_USB_HOST
     endif
 endif
 

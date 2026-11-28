@@ -137,6 +137,11 @@ else
     SRC_CEP =
 endif
 
+# USB host on the side port, it does not need the CEP code
+ifneq (,$(findstring WITH_USB_HOST,$(APP_CFLAGS)))
+    SRC_CEP += pm5_cep_usb_host.c
+endif
+
 # BWM charger (AW32001) + fuel gauge (BQ27427), incl. the optional low-batt beep
 ifneq (,$(findstring WITH_BWM_STATUS,$(APP_CFLAGS))$(findstring WITH_BWM_CHARGERKICK,$(APP_CFLAGS)))
     SRC_BWM_CHARGER = bwm_charger.c
@@ -158,8 +163,8 @@ else
     SRC_PM5_POWER =
 endif
 
-# PM5 USB host CDC (OTGFS1) driver
-ifneq (,$(findstring WITH_CEP,$(APP_CFLAGS)))
+# PM5 iCS Decoder, a device driver of the CEP USB host
+ifneq (,$(findstring WITH_ICSD,$(APP_CFLAGS)))
     SRC_PM5_USB_HOST_CDC = pm5_usb_host_cdc.c
 else
     SRC_PM5_USB_HOST_CDC =

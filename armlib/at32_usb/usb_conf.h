@@ -59,7 +59,7 @@ extern "C" {
   */
 /* Enable USB host mode on OTGFS1 (CEP port) exclusively for PM5.
    Device mode stays active on OTGFS2 (client port) by default. */
-#if defined(CHIP_AT32F435_37) || defined(PM5) || defined(PLATFORM_PM5)
+#ifdef WITH_USB_HOST
 #define USE_OTG_HOST_MODE
 #define OTG_HOST_USB_ID 0
 #endif
