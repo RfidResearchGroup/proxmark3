@@ -411,7 +411,7 @@ typedef struct {
     uint64_t t_ns;
     uint64_t dur_ns; // 0 if unknown/instantaneous
     uint64_t seq;    // tie-break for equal t_ns: raw bytes sort before a
-                     // decoded row that starts on the same byte
+    // decoded row that starts on the same byte
     char type[12];
     char mosi[8];
     char miso[8];
