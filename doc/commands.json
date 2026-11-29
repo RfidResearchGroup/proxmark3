@@ -8322,10 +8322,11 @@
             "command": "hf mfdes getkeyversions",
             "description": "Get key versions for card level or application level.",
             "notes": [
-                "--keynum parameter: App level: key number. PICC level: 00..0d - keys count, 21..23 vc keys, default 0x00.",
+                "--keynum parameter: App level: key number. PICC level: 00 - master key, 21..23 vc keys, default 0x00.",
                 "hf mfdes getkeyversions --keynum 00 -> get picc master key version with default key/channel setup",
-                "hf mfdes getkeyversions --aid 123456 --keynum 0d -> get app 123456 all key versions with default key/channel setup",
+                "hf mfdes getkeyversions --aid 123456 --keynum 0d -> get app 123456 key 0d version with default key/channel setup",
                 "hf mfdes getkeyversions --aid 123456 --keynum 0d --no-auth -> get key version without authentication",
+                "hf mfdes getkeyversions --aid 123456 --keynum 00 --keyset 80 --no-auth -> get all app 123456 keyset versions",
                 "hf mfdes getkeyversions --dfname D2760000850100 --keynum 00 -> select DF by name and get key versions"
             ],
             "offline": false,
@@ -8344,8 +8345,8 @@
                 "--aid <hex> Application ID (3 hex bytes, big endian)",
                 "--isoid <hex> Application ISO ID (ISO DF ID) (2 hex bytes, big endian).",
                 "--dfname <hex> Application ISO DF Name (5-16 hex bytes, big endian)",
-                "--keynum <hex> Key number/count (1 hex byte). (def: 0x00)",
-                "--keyset <hex> Keyset number (1 hex byte)",
+                "--keynum <hex> Key number (1 hex byte). (def: 0x00)",
+                "--keyset <hex> Keyset number (1 hex byte), 80 for all keyset versions with --keynum 00",
                 "--no-auth Execute without authentication"
             ],
             "usage": "hf mfdes getkeyversions [-hav] [-n <dec>] [-t <DES|2TDEA|3TDEA|AES>] [-k <hex>] [--kdf <none|AN10922|gallagher>] [-i <hex>] [-m <plain|mac|encrypt>] [-c <native|niso|iso>] [--schann <d40|ev1|ev2|lrp>] [--aid <hex>] [--isoid <hex>] [--dfname <hex>] [--keynum <hex>] [--keyset <hex>] [--no-auth]"
@@ -11428,6 +11429,76 @@
             ],
             "usage": "hw bwm wifipower [-h] [-m <off|none|min|max>]"
         },
+        "hw cep help": {
+            "command": "hw cep help",
+            "description": "help This help ======================================================================================= hw cep logic { CEP bus logic logger: start/stop/status/fetch (PLATFORM_EXTRAS=CEPLOGIC) } --------------------------------------------------------------------------------------- hw cep logic help available offline: yes help This help --------------------------------------------------------------------------------------- hw cep logic start available offline: no Start recording CEP bus traffic (PM5 built with PLATFORM_EXTRAS=CEPLOGIC): every SPI1 MOSI/MISO byte and USART1 handshake byte, each with a capture timestamp. Does not clear a previous capture - use 'hw cep logic clear' first for a fresh one.",
+            "notes": [
+                "hw cep logic start",
+                "hw cep logic start -i -> skip FAP-style idle MOSI polls (0xFF/0x00), so the",
+                "4096-entry ring lasts for real traffic, not filler"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-i, --skipidle don't record 0xFF/0x00 MOSI idle-poll filler"
+            ],
+            "usage": "hw cep logic start [-hi]"
+        },
+        "hw cep logic clear": {
+            "command": "hw cep logic clear",
+            "description": "Stop recording and discard the captured trace (PM5 built with PLATFORM_EXTRAS=CEPLOGIC).",
+            "notes": [
+                "hw cep logic clear"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "hw cep logic clear [-h]"
+        },
+        "hw cep logic fetch": {
+            "command": "hw cep logic fetch",
+            "description": "Pull the recorded CEP bus trace (PM5 built with PLATFORM_EXTRAS=CEPLOGIC). Byte/timestamp resolution - every SPI1 MOSI/MISO byte and USART1 handshake byte PM5 itself moved, with a capture timestamp - not an electrical edge-level capture. Plain run just prints the count; add -a for the decoded data table, -f to save a VCD file for PulseView/GTKWave, and/or -g to load the trace into this client's own graph window (zoom/pan, decoded commands/responses/handshakes as markers).",
+            "notes": [
+                "hw cep logic fetch -> just show how many entries",
+                "hw cep logic fetch -a -> print the decoded data table",
+                "hw cep logic fetch -f trace -> save for PulseView/GTKWave",
+                "hw cep logic fetch -g -> load into the graph window",
+                "hw cep logic fetch -a -f trace -> both"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> save the trace as a VCD file",
+                "-a, --ascii print the decoded data table",
+                "-g, --graph load into the graph window, with decoded markers"
+            ],
+            "usage": "hw cep logic fetch [-hag] [-f <fn>]"
+        },
+        "hw cep logic status": {
+            "command": "hw cep logic status",
+            "description": "Show the CEP bus logger's state (PM5 built with PLATFORM_EXTRAS=CEPLOGIC).",
+            "notes": [
+                "hw cep logic status"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "hw cep logic status [-h]"
+        },
+        "hw cep logic stop": {
+            "command": "hw cep logic stop",
+            "description": "Stop recording CEP bus traffic (PM5 built with PLATFORM_EXTRAS=CEPLOGIC).",
+            "notes": [
+                "hw cep logic stop"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "hw cep logic stop [-h]"
+        },
         "hw connect": {
             "command": "hw connect",
             "description": "Connects to a Proxmark3 device via specified serial port. Baudrate here is only for physical UART or UART-BT, NOT for USB-CDC or blue shark add-on",
@@ -11505,7 +11576,7 @@
         },
         "hw help": {
             "command": "hw help",
-            "description": "help This help ------------- ----------------------- Operation ----------------------- timeout Set the communication timeout on the client side version Show version information about the client and Proxmark3 ------------- ----------------------- Hardware ----------------------- connect Connect to the device via serial port qc_pm5 Perform QC test (hardware or IO) for the PM5 powersave Enable/disable the PM5 power-save idle rtttl Play an RTTTL string or file on the PM5 buzzer --------------------------------------------------------------------------------------- hw detectreader available offline: no Start to detect presences of reader field",
+            "description": "help This help ------------- ----------------------- Operation ----------------------- timeout Set the communication timeout on the client side version Show version information about the client and Proxmark3 ------------- ----------------------- Hardware ----------------------- connect Connect to the device via serial port qc_pm5 Perform QC test (hardware or IO) for the PM5 powersave Enable/disable the PM5 power-save idle rtttl Play an RTTTL string or file on the PM5 buzzer pm5 { PM5 (ICSD USB host CDC) commands... } --------------------------------------------------------------------------------------- hw detectreader available offline: no Start to detect presences of reader field",
             "notes": [
                 "hw detectreader",
                 "hw detectreader -L"
@@ -11557,6 +11628,142 @@
                 "-l, --len <dec> length of payload to send"
             ],
             "usage": "hw ping [-h] [-l <dec>]"
+        },
+        "hw pm5 help": {
+            "command": "hw pm5 help",
+            "description": "help This help icsd { ICSD (USB host CDC) commands... } ======================================================================================= hw pm5 icsd { ICSD (USB host CDC) commands... } --------------------------------------------------------------------------------------- hw pm5 icsd help available offline: yes help This help init Force CEP into USB host CDC mode who Identify the device (sends \"Who\") rd Read a card frame (sends \"RD\") status Query device status (sends \"STATUS\") dump Dump a slot (sends \"DUMP <slot>\") clear Clear device state (sends \"CLEAR\") mode Set mode (sends \"MODE <bridge|sniff>\") timeout Set device timeout (sends \"TIMEOUT <ms>\") bits Query bit config (sends \"BITS\") brute Start brute force (sends \"BRUTE\") raw Send an arbitrary command string --------------------------------------------------------------------------------------- hw pm5 icsd init available offline: yes Force CEP into USB host CDC mode for an attached ICSD device (command-initiated on SRC attach).",
+            "notes": [
+                "hw pm5 icsd init"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "hw pm5 icsd init [-h]"
+        },
+        "hw pm5 icsd bits": {
+            "command": "hw pm5 icsd bits",
+            "description": "Send a command to the attached ICSD device over USB host CDC.",
+            "notes": [
+                "hw pm5 icsd bits"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "hw pm5 icsd bits [-h]"
+        },
+        "hw pm5 icsd brute": {
+            "command": "hw pm5 icsd brute",
+            "description": "Send a command to the attached ICSD device over USB host CDC.",
+            "notes": [
+                "hw pm5 icsd brute"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "hw pm5 icsd brute [-h]"
+        },
+        "hw pm5 icsd clear": {
+            "command": "hw pm5 icsd clear",
+            "description": "Send a command to the attached ICSD device over USB host CDC.",
+            "notes": [
+                "hw pm5 icsd clear"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "hw pm5 icsd clear [-h]"
+        },
+        "hw pm5 icsd dump": {
+            "command": "hw pm5 icsd dump",
+            "description": "Dump a slot from the ICSD device (sends \"DUMP <slot>\").",
+            "notes": [
+                "hw pm5 icsd dump 1"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "<slot> slot number to dump (0-7)"
+            ],
+            "usage": "hw pm5 icsd dump [-h] [<slot>]"
+        },
+        "hw pm5 icsd mode": {
+            "command": "hw pm5 icsd mode",
+            "description": "Set the ICSD device mode (sends \"MODE <bridge|sniff>\").",
+            "notes": [
+                "hw pm5 icsd mode --mode bridge"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-m, --mode <bridge|sniff> operating mode"
+            ],
+            "usage": "hw pm5 icsd mode [-h] -m <bridge|sniff>"
+        },
+        "hw pm5 icsd raw": {
+            "command": "hw pm5 icsd raw",
+            "description": "Send an arbitrary command string to the ICSD device.",
+            "notes": [
+                "hw pm5 icsd raw \"Who\""
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "<cmd> raw command string (e.g. \"Who\")"
+            ],
+            "usage": "hw pm5 icsd raw [-h] <cmd>"
+        },
+        "hw pm5 icsd rd": {
+            "command": "hw pm5 icsd rd",
+            "description": "Read a card frame from the ICSD device (sends \"RD\").",
+            "notes": [
+                "hw pm5 icsd rd"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "hw pm5 icsd rd [-h]"
+        },
+        "hw pm5 icsd status": {
+            "command": "hw pm5 icsd status",
+            "description": "Display local USB host CDC telemetry for the ICSD port.",
+            "notes": [
+                "hw pm5 icsd status"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "hw pm5 icsd status [-h]"
+        },
+        "hw pm5 icsd timeout": {
+            "command": "hw pm5 icsd timeout",
+            "description": "Set the ICSD device response timeout (sends \"TIMEOUT <ms>\").",
+            "notes": [
+                "hw pm5 icsd timeout --ms 500"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-t, --ms <ms> timeout in milliseconds"
+            ],
+            "usage": "hw pm5 icsd timeout [-h] -t <ms>"
+        },
+        "hw pm5 icsd who": {
+            "command": "hw pm5 icsd who",
+            "description": "Send a command to the attached ICSD device over USB host CDC.",
+            "notes": [
+                "hw pm5 icsd who"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "hw pm5 icsd who [-h]"
         },
         "hw powersave": {
             "command": "hw powersave",
@@ -17185,8 +17392,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 953,
+        "commands_extracted": 969,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-11-26T11:37:59+00:00"
+        "extracted_on": "2026-11-29T08:43:07+00:00"
     }
 }

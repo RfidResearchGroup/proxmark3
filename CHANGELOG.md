@@ -10,6 +10,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hw pm5 icsd` - the Nikola T. Lab iCS Decoder (CH341 serial chip) did not answer, `rd` now returns its card records (@matrix)
 - Fixed PM5 Flipper link - after a start with a USB device on the side port, a Flipper plugged in later stayed on `Connecting` (@matrix)
 - Fixed PM5 firmware CMake build - the USB host drivers were left out of the library and the link failed (@matrix)
+- Fixed `hf mf chk` - key chunks exceeded the frame size of AT91 devices, every chunk aborted before sending (@zzqsld)
+- Added `hw cep logic` - PM5 CEP bus byte/timestamp logger, opt-in via `PLATFORM_EXTRAS=CEPLOGIC`, fetch as a VCD file or a decoded data table (@NielDK)
 - Added `hf 14b sim` APDU forwarding to the client for ISO 14443-4 emulation, S(WTX) while the client works, example `script run hf_14b_simapdu` (@iceman1001)
 - Fixed `hf iclass dump` and `HF_ICECLASS` - on a PM5 READs left too early and were sent twice, they now wait 300 us (@matrix)
 - Fixed PM5 CEP replies starting during an idle poll or timing out before payload transfer (@adrian-stepien)

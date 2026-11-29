@@ -5087,7 +5087,13 @@ static int CmdHF14AMfChk(const char *Cmd) {
     }
 
     uint8_t trgKeyType = MF_KEY_A;
-    uint16_t max_keys = keycnt > KEYS_IN_BLOCK ? KEYS_IN_BLOCK : keycnt;
+
+    // keys per CHKKEYS frame, bounded by this device's frame size
+    uint32_t kib = (g_conn.max_cmd_data_size - 5) / MIFARE_KEY_SIZE;
+    if (kib > KEYS_IN_BLOCK) {
+        kib = KEYS_IN_BLOCK;
+    }
+    uint16_t max_keys = keycnt > kib ? kib : keycnt;
 
     PrintAndLogEx(INFO, "Start check for keys...");
     PrintAndLogEx(INFO, "." NOLF);

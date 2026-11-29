@@ -1100,6 +1100,58 @@ Check column "offline" for their availability.
 |`hw bwm ble txpower     `|N       |`Set advertising / connection TX power`
 
 
+### hw pm5
+
+ { PM5 (ICSD USB host CDC) commands... }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`hw pm5 help            `|Y       |`This help`
+
+
+### hw pm5 icsd
+
+ { ICSD (USB host CDC) commands... }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`hw pm5 icsd help       `|Y       |`This help`
+|`hw pm5 icsd init       `|Y       |`Force CEP into USB host CDC mode`
+|`hw pm5 icsd who        `|Y       |`Identify the device (sends "Who")`
+|`hw pm5 icsd rd         `|Y       |`Read a card frame (sends "RD")`
+|`hw pm5 icsd status     `|Y       |`Query device status (sends "STATUS")`
+|`hw pm5 icsd dump       `|Y       |`Dump a slot (sends "DUMP <slot>")`
+|`hw pm5 icsd clear      `|Y       |`Clear device state (sends "CLEAR")`
+|`hw pm5 icsd mode       `|Y       |`Set mode (sends "MODE <bridge|sniff>")`
+|`hw pm5 icsd timeout    `|Y       |`Set device timeout (sends "TIMEOUT <ms>")`
+|`hw pm5 icsd bits       `|Y       |`Query bit config (sends "BITS")`
+|`hw pm5 icsd brute      `|Y       |`Start brute force (sends "BRUTE")`
+|`hw pm5 icsd raw        `|Y       |`Send an arbitrary command string`
+
+
+### hw cep
+
+ { CEP (Type-C Extended Port) commands... }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`hw cep help            `|Y       |`This help`
+
+
+### hw cep logic
+
+ { CEP bus logic logger: start/stop/status/fetch (PLATFORM_EXTRAS=CEPLOGIC) }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`hw cep logic help      `|Y       |`This help`
+|`hw cep logic start     `|N       |`Start recording CEP bus traffic`
+|`hw cep logic stop      `|N       |`Stop recording`
+|`hw cep logic clear     `|N       |`Stop and discard the captured trace`
+|`hw cep logic status    `|N       |`Show recorder state (running/entries/overflow)`
+|`hw cep logic fetch     `|N       |`Pull the trace, as a VCD file and/or a plot`
+
+
 ### lf
 
  { Low frequency commands... }

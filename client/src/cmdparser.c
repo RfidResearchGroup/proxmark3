@@ -154,6 +154,12 @@ bool IfIcsd(void) {
     return g_pm3_capabilities.compiled_with_icsd;
 }
 
+bool IfCep(void) {
+    if (IfPm3Present() == false)
+        return false;
+    return g_pm3_capabilities.compiled_with_cep;
+}
+
 bool IfFpgaFlash(void) {
     if (IfPm3Present() == false)
         return false;
