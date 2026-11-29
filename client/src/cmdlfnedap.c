@@ -323,78 +323,6 @@ static int CmdLFNedapReader(const char *Cmd) {
 }
 
 
-static void NedapGen(uint8_t subType, uint16_t customerCode, uint32_t id, bool isLong, uint8_t *data) { // 8 or 16
-    static const uint8_t translateTable[10] = {8, 2, 1, 12, 4, 5, 10, 13, 0, 9};
-    uint8_t buffer[7], i, tmp, carry = 0, id0, id1, id2, idxC0 = 0, idxC1, idxC2, idxC3, idxC4, idxC5;
-    uint16_t checksum;
-    uint8_t r0 = 0;
-    uint8_t r1 = (uint8_t)((id % 100000) / 10000);
-    uint8_t r2 = (uint8_t)((id % 10000) / 1000);
-    uint8_t r3 = (uint8_t)((id % 1000) / 100);
-    uint8_t r4 = (uint8_t)((id % 100) / 10);
-    uint8_t r5 = (uint8_t)(id % 10);
-    bool six_digits = (subType >= 8) && (subType <= 11);
-
-    // first part
-    idxC1 = (r1 + (customerCode & 7) + 7) % 10;
-    if (six_digits) {
-        r0 = (uint8_t)(id / 100000);
-        idxC0 = (r0 + (customerCode & 7) + 7) % 10;
-        idxC1 = (idxC0 + 1 + r1) % 10;
-    }
-    idxC2 = (idxC1 + 1 + r2) % 10;
-    idxC3 = (idxC2 + 1 + r3) % 10;
-    idxC4 = (idxC3 + 1 + r4) % 10;
-    idxC5 = (idxC4 + 1 + r5) % 10;
-
-    buffer[0] = 0xc0 | (subType & 0x0F);
-    // Six-digit formats use an 8-bit customer code and one extra digit symbol.
-    buffer[1] = six_digits ? (customerCode & 0xF0) | translateTable[idxC0] : (customerCode & 0x0FF0) >> 4;
-    buffer[2] = ((customerCode & 0x000F) << 4) | translateTable[idxC1];
-    buffer[3] = (translateTable[idxC2] << 4) | translateTable[idxC3];
-    buffer[4] = (translateTable[idxC4] << 4) | translateTable[idxC5];
-
-    // checksum
-    init_table(CRC_XMODEM);
-    checksum = crc16_xmodem(buffer, 5);
-
-    buffer[6] = ((checksum & 0x000F) << 4) | (buffer[4] & 0x0F);
-    buffer[5] = (checksum & 0x00F0) | ((buffer[4] & 0xF0) >> 4);
-    buffer[4] = ((checksum & 0x0F00) >> 4) | (buffer[3] & 0x0F);
-    buffer[3] = ((checksum & 0xF000) >> 8) | ((buffer[3] & 0xF0) >> 4);
-
-    // carry calc
-    for (i = 0; i < sizeof(buffer); i++) {
-        tmp = buffer[sizeof(buffer) - 1 - i];
-        data[7 - i] = ((tmp & 0x7F) << 1) | carry;
-        carry = (tmp & 0x80) >> 7;
-    }
-    data[0] = 0xFE | carry;
-    data[7] |= nedap_identity_parity(data);
-
-    // second part
-    if (isLong) {
-        id0 = (r0 << 4) | r1;
-        id1 = (r2 << 4) | r3;
-        id2 = (r4 << 4) | r5;
-        buffer[0] = id2;
-        buffer[1] = id1;
-        buffer[2] = id0;
-        buffer[3] = NEDAP_ID_FIXED_0;
-        buffer[4] = NEDAP_ID_FIXED_1;
-        checksum = crc16_xmodem(buffer, 5);
-
-        data[8] = (id2 >> 1);
-        data[9] = ((id2 & 0x01) << 7) | (id1 >> 2);
-        data[10] = ((id1 & 0x03) << 6) | (id0 >> 3);
-        data[11] = ((id0 & 0x07) << 5) | (NEDAP_ID_FIXED_0 >> 4);
-        data[12] = ((NEDAP_ID_FIXED_0 & 0x0F) << 4) | (NEDAP_ID_FIXED_1 >> 5);
-        data[13] = ((NEDAP_ID_FIXED_1 & 0x1F) << 3) | (checksum >> 15);
-        data[14] = ((checksum >> 7) & 0xfc) | ((checksum >> 8) & 1);
-        data[15] = checksum & 0xff;
-    }
-}
-
 static int CmdLFNedapClone(const char *Cmd) {
     int ret = PM3_ESOFT;
     CLIParserContext *ctx;
@@ -484,7 +412,7 @@ static int CmdLFNedapClone(const char *Cmd) {
         }
 
         // generate nedap bitstream
-        NedapGen(sub_type, customer_code, id, is_long, data);
+        nedap_identity_generate(sub_type, customer_code, id, is_long, data);
 
         for (i = 1; i < max; i++) {
             blocks[i] = bytes_to_num(data + ((i - 1) * 4), 4);
@@ -514,12 +442,11 @@ static int CmdLFNedapClone(const char *Cmd) {
 static int CmdLFNedapSim(const char *Cmd) {
     int ret = PM3_ESOFT;
     CLIParserContext *ctx;
-    uint8_t sub_type = 0, max, i, data[16];
+    uint8_t sub_type = 0, max, data[16];
     uint16_t customer_code = 0;
     uint32_t id = 0;
     uint64_t subtype_arg, customer_arg, id_arg;
     bool is_long = false, six_digits = false;
-    uint8_t bs[16 * 8] = {0};
     size_t bitlen;
     lf_asksim_t *payload;
     PacketResponseNG resp;
@@ -567,11 +494,7 @@ static int CmdLFNedapSim(const char *Cmd) {
 
         // generate nedap bitstream
         max = (is_long) ? 16 : 8;
-        NedapGen(sub_type, customer_code, id, is_long, data);
-
-        for (i = 0; i < max; i++) {
-            num_to_bytebits(data[i], 8, bs + i * 8);
-        }
+        nedap_identity_generate(sub_type, customer_code, id, is_long, data);
 
         PrintAndLogEx(SUCCESS, "Simulating NEDAP - Raw: " _YELLOW_("%s"), sprint_hex_inrow(data, max));
 
@@ -586,7 +509,7 @@ static int CmdLFNedapSim(const char *Cmd) {
             payload->invert = 1;
             payload->separator = 0;
             payload->clock = 64;
-            memcpy(payload->data, bs, bitlen);
+            bytes_to_bytebits(data, max, payload->data);
 
             clearCommandBuffer();
             SendCommandNG(CMD_LF_ASK_SIMULATE, (uint8_t *)payload,  sizeof(lf_asksim_t) + bitlen);
@@ -605,7 +528,6 @@ static int CmdLFNedapSim(const char *Cmd) {
     }
     return ret;
 }
-
 
 static void NedapAuthPrintChallengeBits(const uint8_t chall[8], uint8_t ctrl, bool first) {
     const uint8_t tx_preamble = 0x9a;
