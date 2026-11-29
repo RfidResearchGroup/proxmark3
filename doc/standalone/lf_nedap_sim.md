@@ -17,7 +17,7 @@ Nedap is a less common but still-deployed access control system, particularly in
 
 ## How
 
-1. The firmware encodes a hardcoded Nedap tag structure (subType, customerCode, id)
+1. The device encodes a hardcoded Nedap tag structure (subType, customerCode, id)
 2. It generates the proper bit sequence with CRC calculation
 3. Continuously transmits the encoded tag via LF modulation
 4. Supports 128-bit "long" format when `isLong=1`
@@ -52,13 +52,19 @@ stateDiagram-v2
 To change the simulated tag, edit the hardcoded values in the source:
 
 ```c
-static NedapTag_t tag = {
+const NEDAP_TAG Tag = {
     .subType = 0x5,
     .customerCode = 0x123,
     .id = 42424,
-    .isLong = 1,
+    .bIsLong = 1,
 };
 ```
+
+Subtypes 8 through 11 encode a six-digit ID (`0` to `999999`) and an 8-bit customer code (`0` to `255`). Other subtypes encode a five-digit ID (`0` to `99999`) and a 12-bit customer code (`0` to `4095`).
+
+The standalone defaults above (`subType=5`, `customerCode=0x123`, `id=42424`) generate the fictional identity `FF8A24681A434BD11209008712000000`. Its extension payload is `24 24 04 71 40 00 00`, with the BCD ID pairs in reverse order. The last two payload bytes retain the generator's zero defaults; their meaning is unknown.
+
+The client uses the same encoding. An example is `lf nedap sim --st 1 --cc 101 --id 1337`; add `--long` for the 128-bit format, or use `lf nedap clone --st 1 --cc 101 --id 1337 --long`. These commands generate the public identity; they do not emulate XS authentication.
 
 ## Compilation
 
