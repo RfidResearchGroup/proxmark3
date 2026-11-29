@@ -1591,6 +1591,12 @@ bool SimulateIso14443aInit(uint8_t tagType, uint16_t flags, uint8_t *data,
         }
     }
 
+    // APDU mode: FSCI 8 (256 bytes), FWI 10 (309 ms) for the client's answer. Every ATS above has TA, TB and TC
+    if ((flags & FLAG_SIM_APDU) == FLAG_SIM_APDU) {
+        rATS[1] = (rATS[1] & 0xF0) | 0x08;
+        rATS[3] = 0xA0 | (rATS[3] & 0x0F);
+    }
+
     // copy the ats if supplied.
     // ats is a pointer to 20 byte array
     // rATS is a 40 byte array
@@ -1870,6 +1876,31 @@ static uint8_t iso14a_sim_generic_answer(uint8_t tagType, const uint8_t *apdu, i
     return 2;
 }
 
+// time the client has to answer an APDU, inside the FWT of FWI 10 (309 ms)
+#define ISO14A_SIM_CLIENT_TIMEOUT_MS 250
+
+// the client's answer to a forwarded APDU; any other packet ends the simulation
+static int iso14a_sim_client_answer(PacketCommandNG *rx) {
+    uint32_t t0 = GetTickCount();
+    while (GetTickCountDelta(t0) < ISO14A_SIM_CLIENT_TIMEOUT_MS) {
+        WDT_HIT();
+
+        if (BUTTON_PRESS()) {
+            return PM3_EOPABORTED;
+        }
+
+        if (data_available() == false) {
+            continue;
+        }
+
+        if (receive_ng(rx) != PM3_SUCCESS || rx->cmd != CMD_HF_ISO14443A_SIM_APDU) {
+            return PM3_EOPABORTED;
+        }
+        return PM3_SUCCESS;
+    }
+    return PM3_ETIMEOUT;
+}
+
 //-----------------------------------------------------------------------------
 // Main loop of simulated tag: receive commands from reader, decide what
 // response to send, and send it.
@@ -1911,6 +1942,14 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
     uint8_t receivedCmd[MAX_FRAME_SIZE] = { 0x00 };
     uint8_t receivedCmdPar[MAX_PARITY_SIZE] = { 0x00 };
 
+    // APDUs to the client need RATS, which types 1 and 2 don't answer
+    bool apdu = (flags & FLAG_SIM_APDU) == FLAG_SIM_APDU;
+    if (apdu && (tagType == 1 || tagType == 2)) {
+        if (g_dbglevel >= DBG_ERROR) Dbprintf("14a sim: type %u has no RATS, no APDU forwarding", tagType);
+        reply_ng(CMD_HF_MIFARE_SIMULATE, PM3_EINVARG, NULL, 0);
+        return;
+    }
+
     //-----------------------------------------------------------------------------
     // Note: we call FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF) here although the
     // FPGA isn't needed yet. iso14443a_setup() below does it otherwise, and a
@@ -1933,6 +1972,9 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
     uint16_t dynamic_response_buffer_size = DYNAMIC_RESPONSE_BUFFER_SIZE;
     if (tagType == 10) {
         dynamic_response_buffer_size = ST25TA_EML_NDEF_MAX + 4;
+    } else if (apdu) {
+        // an APDU answer fills a frame of up to FSC 256
+        dynamic_response_buffer_size = MAX_FRAME_SIZE;
     }
 
     // prepare_tag_modulation() memcpy's the encoded answer out of the ToSend
@@ -2029,6 +2071,9 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
     // ISO/IEC 14443-4: block numbering, and whether RATS was answered
     iso14a_sim_dep_t dep = {0};
     bool iso4 = false;
+
+    // the FSD of the reader's RATS
+    uint16_t fsd = 256;
 
     // Just to allow some checks
 //    int happened = 0;
@@ -2388,6 +2433,9 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
                 EmSend4bit(CARD_NACK_NA);
                 p_response = NULL;
             } else {
+                static const uint16_t fsdtbl[] = { 16, 24, 32, 40, 48, 64, 96, 128, 256 };
+                uint8_t fsdi = receivedCmd[1] >> 4;
+                fsd = (fsdi < ARRAYLEN(fsdtbl)) ? fsdtbl[fsdi] : 256;
                 iso14a_sim_dep_init(&dep);
                 iso4 = true;
                 p_response = &responses[RESP_INDEX_ATS];
@@ -2644,6 +2692,48 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
             }
             p_response = NULL;
 
+        } else if (apdu && iso4 && (receivedCmd[0] & 0xE2) == 0x02) {
+            // I-block: the APDU goes to the client, its answer back
+            uint8_t cidlen = (receivedCmd[0] & 0x08) ? 1 : 0;
+            uint8_t hdr = 1 + cidlen + ((receivedCmd[0] & 0x04) ? 1 : 0);
+
+            // no chaining: a chained block gets no answer
+            if ((receivedCmd[0] & 0x10) || len < hdr + 2 || CheckCrc14A(receivedCmd, len) == false) {
+                iso14a_sim_trace_rx(receivedCmd);
+                goto jump;
+            }
+
+            // the PICC's next block number (rule D)
+            iso14a_sim_dep_iblock(&dep, receivedCmd[0]);
+            reply_ng(CMD_HF_ISO14443A_SIM_APDU, PM3_SUCCESS, receivedCmd + hdr, len - hdr - 2);
+
+            PacketCommandNG rx;
+            retval = iso14a_sim_client_answer(&rx);
+            if (retval != PM3_SUCCESS) {
+                if (retval == PM3_ETIMEOUT && g_dbglevel >= DBG_ERROR) DbpString("14a sim: no APDU answer from the client in time");
+                break;
+            }
+
+            // no chaining, the answer has to fit the reader's frame
+            if (1 + cidlen + rx.length + 2 > fsd) {
+                if (g_dbglevel >= DBG_ERROR) Dbprintf("14a sim: APDU answer of %u bytes exceeds FSD %u", rx.length, fsd);
+                retval = PM3_EOVFLOW;
+                break;
+            }
+
+            dynamic_response_info.response[0] = 0x02 | (receivedCmd[0] & 0x09);
+            dynamic_response_info.response[1] = receivedCmd[1];
+            memcpy(dynamic_response_info.response + 1 + cidlen, rx.data.asBytes, rx.length);
+            dynamic_response_info.response_n = 1 + cidlen + rx.length;
+            AddCrc14A(dynamic_response_info.response, dynamic_response_info.response_n);
+            dynamic_response_info.response_n += 2;
+
+            if (prepare_tag_modulation(&dynamic_response_info, dynamic_modulation_buffer_size) == false) {
+                retval = PM3_EOVFLOW;
+                break;
+            }
+            p_response = &dynamic_response_info;
+            dep.last_ok = true;
         } else if (rblock) {
             // the dynamic answer may still hold the last block
             p_response = iso14a_sim_rblock(&dep, receivedCmd, &dynamic_response_info, dynamic_modulation_buffer_size);
