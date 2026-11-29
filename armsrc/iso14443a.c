@@ -1876,29 +1876,104 @@ static uint8_t iso14a_sim_generic_answer(uint8_t tagType, const uint8_t *apdu, i
     return 2;
 }
 
-// time the client has to answer an APDU, inside the FWT of FWI 10 (309 ms)
+// time the client has per FWT of FWI 10 (309 ms), the rest is for an S(WTX)
 #define ISO14A_SIM_CLIENT_TIMEOUT_MS 250
 
-// the client's answer to a forwarded APDU; any other packet ends the simulation
-static int iso14a_sim_client_answer(PacketCommandNG *rx) {
-    uint32_t t0 = GetTickCount();
-    while (GetTickCountDelta(t0) < ISO14A_SIM_CLIENT_TIMEOUT_MS) {
-        WDT_HIT();
+// S(WTX) multiplier: one more FWT a request
+#define ISO14A_SIM_WTXM 1
 
-        if (BUTTON_PRESS()) {
-            return PM3_EOPABORTED;
+// no reader frame this long after an S(WTX): the reader is gone
+#define ISO14A_SIM_WTX_READER_MS 1000
+
+// the client's answer to a forwarded APDU, asking the reader for more time with
+// S(WTX) while it waits. <buf> and <par> receive reader frames. Any other client
+// packet, or a reader frame other than the S(WTX) answer or an R-block, ends the simulation
+static int iso14a_sim_client_answer(PacketCommandNG *rx, uint8_t *buf, uint8_t *par, bool with_cid, uint8_t cid) {
+
+    uint8_t wtx[5] = { (uint8_t)(0xF2 | (with_cid ? 0x08 : 0x00)), cid, 0x00, 0x00, 0x00 };
+    uint8_t n = with_cid ? 2 : 1;
+    wtx[n++] = ISO14A_SIM_WTXM;
+    AddCrc14A(wtx, n);
+    n += 2;
+
+    for (;;) {
+
+        uint32_t t0 = GetTickCount();
+        while (GetTickCountDelta(t0) < ISO14A_SIM_CLIENT_TIMEOUT_MS) {
+            WDT_HIT();
+
+            if (BUTTON_PRESS()) {
+                return PM3_EOPABORTED;
+            }
+
+            if (data_available() == false) {
+                continue;
+            }
+
+            if (receive_ng(rx) != PM3_SUCCESS || rx->cmd != CMD_HF_ISO14443A_SIM_APDU) {
+                return PM3_EOPABORTED;
+            }
+            return PM3_SUCCESS;
         }
 
-        if (data_available() == false) {
-            continue;
-        }
+        // S(WTX), sent again on an R-block, until the reader answers it
+        bool answered = false;
+        bool send = true;
+        uint32_t t_wtx = 0;
+        for (;;) {
 
-        if (receive_ng(rx) != PM3_SUCCESS || rx->cmd != CMD_HF_ISO14443A_SIM_APDU) {
-            return PM3_EOPABORTED;
+            if (send) {
+                EmSendCmd(wtx, n);
+                t_wtx = GetTickCount();
+                send = false;
+            }
+
+            uint32_t waited = GetTickCountDelta(t_wtx);
+            if (waited >= ISO14A_SIM_WTX_READER_MS) {
+                return PM3_EFAILED;
+            }
+
+            uint16_t len = 0;
+            int res = EmGetCmdTimeout(buf, MAX_FRAME_SIZE, &len, par, ISO14A_SIM_WTX_READER_MS - waited);
+
+            // the client's answer, held until the reader answers the S(WTX)
+            if (res == 1 && answered == false && data_available()) {
+                if (receive_ng(rx) != PM3_SUCCESS || rx->cmd != CMD_HF_ISO14443A_SIM_APDU) {
+                    return PM3_EOPABORTED;
+                }
+                answered = true;
+                continue;
+            }
+
+            // no reader frame in time, field lost, button or another packet
+            if (res == 3) {
+                return PM3_EFAILED;
+            }
+
+            if (res != 0) {
+                return PM3_EOPABORTED;
+            }
+
+            if (len < 3 || CheckCrc14A(buf, len) == false) {
+                iso14a_sim_trace_rx(buf);
+                continue;
+            }
+
+            // the S(WTX) answer: one more FWT
+            if ((buf[0] & 0xF7) == 0xF2 && len == n) {
+                if (answered) {
+                    return PM3_SUCCESS;
+                }
+                break;
+            }
+
+            if ((buf[0] & 0xE6) == 0xA2 && len == n - 1) {
+                send = true;
+                continue;
+            }
+            return PM3_EFAILED;
         }
-        return PM3_SUCCESS;
     }
-    return PM3_ETIMEOUT;
 }
 
 //-----------------------------------------------------------------------------
@@ -2694,7 +2769,9 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
 
         } else if (apdu && iso4 && (receivedCmd[0] & 0xE2) == 0x02) {
             // I-block: the APDU goes to the client, its answer back
-            uint8_t cidlen = (receivedCmd[0] & 0x08) ? 1 : 0;
+            bool with_cid = (receivedCmd[0] & 0x08) == 0x08;
+            uint8_t cid = with_cid ? receivedCmd[1] : 0;
+            uint8_t cidlen = with_cid ? 1 : 0;
             uint8_t hdr = 1 + cidlen + ((receivedCmd[0] & 0x04) ? 1 : 0);
 
             // no chaining: a chained block gets no answer
@@ -2707,10 +2784,11 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
             iso14a_sim_dep_iblock(&dep, receivedCmd[0]);
             reply_ng(CMD_HF_ISO14443A_SIM_APDU, PM3_SUCCESS, receivedCmd + hdr, len - hdr - 2);
 
+            // receivedCmd holds reader frames from here
             PacketCommandNG rx;
-            retval = iso14a_sim_client_answer(&rx);
+            retval = iso14a_sim_client_answer(&rx, receivedCmd, receivedCmdPar, with_cid, cid);
             if (retval != PM3_SUCCESS) {
-                if (retval == PM3_ETIMEOUT && g_dbglevel >= DBG_ERROR) DbpString("14a sim: no APDU answer from the client in time");
+                if (retval == PM3_EFAILED && g_dbglevel >= DBG_ERROR) DbpString("14a sim: reader did not answer S(WTX)");
                 break;
             }
 
@@ -2721,8 +2799,8 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
                 break;
             }
 
-            dynamic_response_info.response[0] = 0x02 | (receivedCmd[0] & 0x09);
-            dynamic_response_info.response[1] = receivedCmd[1];
+            dynamic_response_info.response[0] = 0x02 | dep.blocknum | (with_cid ? 0x08 : 0x00);
+            dynamic_response_info.response[1] = cid;
             memcpy(dynamic_response_info.response + 1 + cidlen, rx.data.asBytes, rx.length);
             dynamic_response_info.response_n = 1 + cidlen + rx.length;
             AddCrc14A(dynamic_response_info.response, dynamic_response_info.response_n);
