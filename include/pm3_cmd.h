@@ -334,6 +334,68 @@ typedef struct {
     uint32_t time;
 } PACKED t55xx_test_block_t;
 
+// For CMD_LF_NEDAP_READ. Return validated identity bytes without an ADC transfer.
+typedef struct {
+    uint8_t id[16];
+    uint32_t elapsed_ms;
+    uint32_t id_samples;
+    uint8_t id_len;
+} PACKED lf_nedap_read_response_t;
+
+typedef struct {
+    uint8_t kd[8];
+    uint8_t kchall[8];
+    uint8_t kresp[8];
+    uint8_t chall[8];
+    uint8_t expected_rand_rc[8];
+    uint8_t expected_resp[8];
+} nedap_auth_calculation_t;
+
+// For CMD_LF_NEDAP_AUTH. Identity acquisition followed by continuous-field exchanges.
+#define NEDAP_AUTH_MAX_COUNT 32
+typedef struct {
+    uint8_t key[16];
+    uint8_t input[NEDAP_AUTH_MAX_COUNT][8];
+    uint16_t tx_delay; // Carrier cycles after the decoded bit-64/128 boundary.
+    uint8_t flags;
+    uint8_t ctrl; // Logical control nibble; RF prefix is ctrl << 2.
+    uint8_t count;
+} PACKED lf_nedap_auth_t;
+
+#define NEDAP_AUTH_CARD_KEYS 0x01
+#define NEDAP_AUTH_CHALLENGE 0x02
+#define NEDAP_AUTH_FIRST_ID 0x04
+#define NEDAP_AUTH_KEYLESS 0x08 // Direct challenge, no DES calculation or verification.
+#define NEDAP_AUTH_MAX_CTRL 15
+#define NEDAP_AUTH_DEFAULT_DELAY 3784 // Carrier cycles from the selected ID boundary.
+#define NEDAP_AUTH_MAX_DELAY 32768 // Maximum delay: four complete 128-bit identities.
+#define NEDAP_AUTH_REPEAT_WAIT 388 // Carrier cycles after the preceding response trailer.
+
+#define NEDAP_AUTH_CALCULATED 0x01
+#define NEDAP_AUTH_TRANSMITTED 0x02
+#define NEDAP_AUTH_RECEIVED 0x04
+#define NEDAP_AUTH_VERIFIED 0x08
+
+typedef struct {
+    uint8_t id[16];
+    nedap_auth_calculation_t calculation;
+    uint8_t rand_r[8];
+    uint8_t resp[8];
+    uint32_t elapsed_ms;
+    uint32_t crypto_us;
+    uint32_t id_samples;
+    uint32_t id_end_samples; // Decoder midpoint + half a bit; same origin as tx_samples.
+    uint32_t tx_samples; // DMA counter before SSC TX setup.
+    uint16_t samples;
+    uint16_t frame_start;
+    uint8_t id_len;
+    uint8_t flags;
+    uint8_t ctrl;
+    uint32_t wait_cycles; // Actual wait after the identity or preceding response trailer.
+    uint8_t round; // One-based exchange index, zero if no exchange started.
+    uint8_t count; // Number of result packets, zero if no exchange started.
+} PACKED lf_nedap_auth_response_t;
+
 // For CMD_LF_HID_SIMULATE (FSK)
 typedef struct {
     uint32_t hi2;
@@ -1206,6 +1268,8 @@ typedef struct {
 #define CMD_LF_ASK_SIMULATE 0x021F
 #define CMD_LF_PSK_SIMULATE 0x0220
 #define CMD_LF_NRZ_SIMULATE 0x0232
+#define CMD_LF_NEDAP_AUTH 0x0234
+#define CMD_LF_NEDAP_READ 0x0235
 #define CMD_LF_AWID_WATCH 0x0221
 #define CMD_LF_VIKING_CLONE 0x0222
 #define CMD_LF_T55XX_WAKEUP 0x0224

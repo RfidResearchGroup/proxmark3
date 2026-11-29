@@ -92,6 +92,7 @@ set(SRC_LF
         pcf7931.c
         ../common/lfdemod.c
         lfadc.c
+        nedap.c
 )
 
 set(SRC_HF hfops.c)
