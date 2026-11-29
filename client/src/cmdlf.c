@@ -2195,7 +2195,7 @@ int CmdLFfind(const char *Cmd) {
             goto out;
         }
     }
-    if (demodNedap(true) == PM3_SUCCESS) {
+    if (demodNedap(false) == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("NEDAP ID") " found!");
         if (search_cont) {
             found++;
