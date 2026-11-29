@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-"""Exercise the Nedap encoders, standalone waveform and XS helpers without hardware."""
+"""Exercise the shared Nedap encoder, standalone waveform and XS helpers without hardware."""
 
 import argparse
 import binascii
@@ -110,6 +110,10 @@ static void standalone_waveform_tests(void) {
             NEDAP_TAG tag = {.subType = v->subtype, .customerCode = v->cc, .id = v->badge, .bIsLong = len == 16};
             unsigned samples = len * 8 * 64;
             memset(arm_capture, 0xa5, sizeof(arm_bigbuf));
+            wire_available = samples - 1;
+            assert(NedapPrepareBigBuffer(&tag) == 0);
+            for (unsigned j = 0; j < sizeof(arm_bigbuf); j++) assert(arm_capture[j] == 0xa5);
+            wire_available = samples;
             int size = NedapPrepareBigBuffer(&tag);
             assert(size == (int)samples);
             waveform(expected, v->expected, len, 64, 1, true);
@@ -119,7 +123,7 @@ static void standalone_waveform_tests(void) {
             assert(arm_capture[0] != arm_capture[samples - 1]);
         }
     }
-    puts("Standalone waveform tests: OK");
+    puts("Shared encoder/standalone waveform tests: OK");
 }
 
 static void signal_tests(void) {
@@ -398,11 +402,11 @@ static void auth_startup_tests(void) {
 
 static void auth_relock_tests(void) {
     uint8_t original[16], next[16], broken[16], adc[49152], ring[NEDAP_XS_ID_SAMPLES];
-    NedapGen(5, 0x123, 39527, true, original);
+    nedap_identity_generate(5, 0x123, 39527, true, original);
     memcpy(broken, original, sizeof(broken));
     broken[15] ^= 1;
     for (unsigned changed = 0; changed < 2; changed++) {
-        NedapGen(5, 0x123 + changed, 39527 + changed, true, next);
+        nedap_identity_generate(5, 0x123 + changed, 39527 + changed, true, next);
         for (unsigned polarity = 0; polarity < 2; polarity++) {
             memset(adc, 128, sizeof(adc));
             waveform(adc, broken, 16, 64, 1, polarity);
@@ -1180,7 +1184,7 @@ static void identity_parity_tests(void) {
 
 static void identity_error_tests(void) {
     uint8_t raw[16], damaged[16];
-    NedapGen(5, 0xa0b, 39527, true, raw);
+    nedap_identity_generate(5, 0xa0b, 39527, true, raw);
     assert(nedap_xs_identity_valid(raw, 8) && nedap_xs_identity_valid(raw, 16));
     assert(NedapDecode(raw, 63) == PM3_EINVARG);
     memcpy(damaged, raw, sizeof(raw));
@@ -1215,16 +1219,13 @@ static void identity_error_tests(void) {
 int main(void) {
     for (unsigned i = 0; i < sizeof(vectors) / sizeof(vectors[0]); i++) {
         const struct vector *v = vectors + i;
-        uint8_t a[16], b[16];
+        uint8_t a[16];
         for (unsigned len = 8; len <= 16; len += 8) {
             memset(a, 0xaa, 16);
-            memset(b, 0xaa, 16);
-            StandaloneGen(v->subtype, v->cc, v->badge, len == 16, b);
-            NedapGen(v->subtype, v->cc, v->badge, len == 16, a);
+            nedap_identity_generate(v->subtype, v->cc, v->badge, len == 16, a);
             assert(memcmp(a, v->expected, len) == 0);
-            assert(memcmp(b, v->expected, len) == 0);
             assert(NedapDecode(a, len * 8) == PM3_SUCCESS);
-            for (unsigned j = len; j < sizeof(a); j++) assert(a[j] == 0xaa && b[j] == 0xaa);
+            for (unsigned j = len; j < sizeof(a); j++) assert(a[j] == 0xaa);
         }
     }
     identity_parity_tests();
@@ -1283,6 +1284,7 @@ static void FpgaWriteConfWord(unsigned mode) {
     assert(arm_running && !arm_single);
     arm_field_starts++;
 }
+static unsigned BigBuf_max_traceLen(void) { return wire_available; }
 static uint8_t *BigBuf_get_addr(void) { return arm_capture; }
 static void set_tracelen(unsigned count) { arm_trace_len = count; }
 static void FPGA_SSC_DMA_RX_Disable(void) { arm_running = false; }
@@ -1631,15 +1633,7 @@ def main():
 #include "lfnedap.h"
 #include "crc16.h"
 #include "mbedtls/des.h"
-#define FIXED_71 0x71
-#define FIXED_40 0x40
-#define UNKNOWN_A 0
-#define UNKNOWN_B 0
 '''
-    source += re.search(r'static const uint8_t translateTable\[10\][^;]+;', client)[0] + '\n'
-    source += function(client, 'NedapGen')
-    source += re.search(r'static const uint8_t translateTable\[10\][^;]+;', standalone)[0].replace('translateTable', 'standaloneTranslateTable') + '\n'
-    source += function(standalone, 'NedapGen').replace('NedapGen', 'StandaloneGen').replace('translateTable', 'standaloneTranslateTable')
     util = (ROOT / 'common/commonutil.c').read_text()
     source += function(util, 'reflect8') + function(util, 'reflect16')
     source += function(util, 'bytes_to_num') + function(util, 'num_to_bytes') + function(util, 'xor')
@@ -1666,9 +1660,8 @@ static void test_log(int level, const char *format, ...) { (void)level; (void)fo
     arm = (ROOT / 'armsrc/nedap.c').read_text()
     source += ARM_MOCK
     source += re.search(r'typedef struct _NEDAP_TAG \{.*?\} NEDAP_TAG;', standalone, re.S)[0] + '\n'
-    source += function(standalone, 'bytes_to_bytebits')
-    source += function(standalone, 'biphaseSimBitInverted')
-    source += function(standalone, 'NedapPrepareBigBuffer').replace('NedapGen(', 'StandaloneGen(')
+    source += function((ROOT / 'armsrc/lfops.c').read_text(), 'biphaseSimBit')
+    source += function(standalone, 'NedapPrepareBigBuffer')
     source += re.search(r'typedef struct \{\n    uint8_t \*adc;.*?\} nedap_dma_t;', arm, re.S)[0] + '\n'
     for name in ('nedap_dma_count', 'nedap_prepare_tx', 'nedap_prepare_auth', 'nedap_acquire_identity', 'nedap_capture'):
         source += function(arm, name)

@@ -24,6 +24,9 @@
 #include "parity.h"
 #include "pm3_cmd.h"
 
+#define NEDAP_ID_FIXED_0 0x71
+#define NEDAP_ID_FIXED_1 0x40
+
 // XS RF profile. Durations are carrier cycles unless noted otherwise.
 #define NEDAP_XS_CARRIER_US 8 // 125 kHz; one ADC sample per carrier cycle.
 #define NEDAP_XS_ID_BIT_CYCLES 64 // Biphase inverted, public identity.
@@ -47,6 +50,73 @@ static inline uint8_t nedap_identity_parity(const uint8_t data[8]) {
     }
     ret = evenparity8(ret);
     return ret;
+}
+
+static inline void nedap_identity_generate(uint8_t subType, uint16_t customerCode, uint32_t id, bool isLong, uint8_t *data) { // 8 or 16
+    static const uint8_t translateTable[10] = {8, 2, 1, 12, 4, 5, 10, 13, 0, 9};
+    uint8_t buffer[7], i, tmp, carry = 0, id0, id1, id2, idxC0 = 0, idxC1, idxC2, idxC3, idxC4, idxC5;
+    uint16_t checksum;
+    uint8_t r0 = 0;
+    uint8_t r1 = (uint8_t)((id % 100000) / 10000);
+    uint8_t r2 = (uint8_t)((id % 10000) / 1000);
+    uint8_t r3 = (uint8_t)((id % 1000) / 100);
+    uint8_t r4 = (uint8_t)((id % 100) / 10);
+    uint8_t r5 = (uint8_t)(id % 10);
+    bool six_digits = (subType >= 8) && (subType <= 11);
+
+    // first part
+    idxC1 = (r1 + (customerCode & 7) + 7) % 10;
+    if (six_digits) {
+        r0 = (uint8_t)(id / 100000);
+        idxC0 = (r0 + (customerCode & 7) + 7) % 10;
+        idxC1 = (idxC0 + 1 + r1) % 10;
+    }
+    idxC2 = (idxC1 + 1 + r2) % 10;
+    idxC3 = (idxC2 + 1 + r3) % 10;
+    idxC4 = (idxC3 + 1 + r4) % 10;
+    idxC5 = (idxC4 + 1 + r5) % 10;
+
+    buffer[0] = 0xc0 | (subType & 0x0F);
+    // Six-digit formats use an 8-bit customer code and one extra digit symbol.
+    buffer[1] = six_digits ? (customerCode & 0xF0) | translateTable[idxC0] : (customerCode & 0x0FF0) >> 4;
+    buffer[2] = ((customerCode & 0x000F) << 4) | translateTable[idxC1];
+    buffer[3] = (translateTable[idxC2] << 4) | translateTable[idxC3];
+    buffer[4] = (translateTable[idxC4] << 4) | translateTable[idxC5];
+
+    // checksum
+    init_table(CRC_XMODEM);
+    checksum = crc16_xmodem(buffer, 5);
+
+    buffer[6] = ((checksum & 0x000F) << 4) | (buffer[4] & 0x0F);
+    buffer[5] = (checksum & 0x00F0) | ((buffer[4] & 0xF0) >> 4);
+    buffer[4] = ((checksum & 0x0F00) >> 4) | (buffer[3] & 0x0F);
+    buffer[3] = ((checksum & 0xF000) >> 8) | ((buffer[3] & 0xF0) >> 4);
+
+    // carry calc
+    for (i = 0; i < sizeof(buffer); i++) {
+        tmp = buffer[sizeof(buffer) - 1 - i];
+        data[7 - i] = ((tmp & 0x7F) << 1) | carry;
+        carry = (tmp & 0x80) >> 7;
+    }
+    data[0] = 0xFE | carry;
+    data[7] |= nedap_identity_parity(data);
+
+    // second part
+    if (isLong) {
+        id0 = (r0 << 4) | r1;
+        id1 = (r2 << 4) | r3;
+        id2 = (r4 << 4) | r5;
+
+        data[8] = (id2 >> 1);
+        data[9] = ((id2 & 0x01) << 7) | (id1 >> 2);
+        data[10] = ((id1 & 0x03) << 6) | (id0 >> 3);
+        data[11] = ((id0 & 0x07) << 5) | (NEDAP_ID_FIXED_0 >> 4);
+        data[12] = ((NEDAP_ID_FIXED_0 & 0x0F) << 4) | (NEDAP_ID_FIXED_1 >> 5);
+        data[13] = (NEDAP_ID_FIXED_1 & 0x1F) << 3;
+        data[14] = 0;
+        data[15] = 0;
+        data[15] |= nedap_identity_parity(data + 8);
+    }
 }
 
 static inline bool nedap_xs_identity_valid(const uint8_t *d, unsigned len) {

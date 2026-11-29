@@ -1094,7 +1094,7 @@ static void askSimBit(uint8_t c, int *n, uint8_t clock, uint8_t manchester) {
     *n += clock;
 }
 
-static void biphaseSimBit(uint8_t c, int *n, uint8_t clock, uint8_t *phase) {
+void biphaseSimBit(uint8_t c, int *n, uint8_t clock, uint8_t *phase) {
     uint8_t *dest = BigBuf_get_addr();
     uint8_t halfClk = clock / 2;
     if (c) {
