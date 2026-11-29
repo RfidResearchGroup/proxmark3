@@ -2627,8 +2627,10 @@ static void PacketReceived(PacketCommandNG *packet) {
                 bool ulauth_1a2_mirror;
             } PACKED;
             struct p *payload = (struct p *) packet->data.asBytes;
+            // the ATS length is its TL byte
+            size_t ats_len = MIN(payload->rats[0], sizeof(payload->rats));
             SimulateIso14443aTagEx(payload->tagtype, payload->flags, payload->uid,
-                                   payload->exitAfter, payload->rats, sizeof(payload->rats),
+                                   payload->exitAfter, payload->rats, ats_len,
                                    payload->ulauth_1a1, payload->ulauth_1a1_len,
                                    payload->ulauth_1a2, payload->ulauth_1a2_len,
                                    payload->ulauth_1a2_mirror
