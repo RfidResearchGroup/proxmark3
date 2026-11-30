@@ -289,6 +289,39 @@ out:
     BigBuf_free_keep_EM();
 }
 
+// PicoPass 2KS datasheet 3.1.1 (RA, Crypt), 3.1.3 (Key Access) and Fig. 37: may a READ give this block,
+// auth_key is the key block (3 Kd, 4 Kc) of the last good CHECK, 0 for none
+static bool iclass_sim_read_allowed(const picopass_hdr_t *hdr, uint8_t auth_key, uint8_t block) {
+    uint8_t pagemap = get_pagemap(hdr);
+    if (pagemap == PICOPASS_NON_SECURE_PAGEMODE) {
+        return true;
+    }
+    if (block == 3 || block == 4) {
+        return false;
+    }
+    if (hdr->conf.fuses & FUSE_RA) {
+        return true;
+    }
+    if (pagemap == PICOPASS_SECURE_PAGEMODE_AUTH_DISABLED) {
+        return block < 2;
+    }
+    // personalization mode: the AIA and the application areas after a Kd authentication
+    if (hdr->conf.fuses & FUSE_FPERS) {
+        return block < 5 || auth_key == 3;
+    }
+    if (block < 6) {
+        return true;
+    }
+    if (auth_key == 0) {
+        return false;
+    }
+    // Key Access 0: Kd or Kc, 1: Kd up to the application limit, Kc after it
+    if ((hdr->conf.mem_config & 0x01) == 0) {
+        return true;
+    }
+    return auth_key == ((block <= hdr->conf.app_limit) ? 3 : 4);
+}
+
 /**
  * Simulation assumes a SECURE PAGE simulation with authentication and application areas.
  *
@@ -520,6 +553,8 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
     int len, kc_attempt = 0;
     bool exit_loop = false;
     bool using_kc = false;
+    // key block (3 Kd, 4 Kc) of the last good CHECK, 0 for none
+    uint8_t auth_key = 0;
 
     while (exit_loop == false) {
         WDT_HIT();
@@ -616,6 +651,8 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
             modulated_response = resp_sof;
             modulated_response_size = resp_sof_len;
             chip_state = ACTIVATED;
+            // a new session starts without rights
+            auth_key = 0;
             goto send;
 
         } else if (cmd == ICLASS_CMD_READ_OR_IDENTIFY && len == 1) { // 0x0C
@@ -662,6 +699,10 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
             // the CRC covers the block number: a damaged READ gets no answer
             if (check_crc(CRC_ICLASS, receivedCmd + 1, 3) == false) {
                 goto send;
+            }
+            // a 2K page ignores the 3 MSB of the address (datasheet 4.2.3)
+            if (page_size == 32 * 8) {
+                block &= 0x1F;
             }
             if (simulationMode == ICLASS_SIM_MODE_EXIT_AFTER_MAC) {
                 // provide defaults for blocks 0 ... 5
@@ -710,7 +751,9 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
                     }
                 } // switch
             } else if (simulationMode == ICLASS_SIM_MODE_FULL || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH_KEY) {
-                if (block == 3 || block == 4) { // Kd, Kc, always respond with 0xff bytes
+                const picopass_hdr_t *hdr = (const picopass_hdr_t *)(emulator + (current_page * page_size));
+                // Kd, Kc, always respond with 0xff bytes, as a block not readable now (datasheet 4.2.3)
+                if (block == 3 || block == 4 || iclass_sim_read_allowed(hdr, auth_key, block) == false) {
                     modulated_response = resp_ff;
                     modulated_response_size = resp_ff_len;
                     trace_data = ff_data;
@@ -779,25 +822,31 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
                 }
 
                 // NR, from reader, is in receivedCmd +1
-                opt_doTagMAC_2(*cipher_state, receivedCmd + 1, data_generic_trace, diversified_key);
-
-                /*
+                // both MACs in the time of the tag MAC alone, or the answer comes late
                 uint8_t _mac[4] = {0};
-                opt_doReaderMAC_2(*cipher_state, receivedCmd + 1, _mac,  diversified_key);
+                opt_doBothMAC_2(*cipher_state, receivedCmd + 1, _mac, data_generic_trace, diversified_key);
 
-                if (_mac[0] != receivedCmd[5] || _mac[1] != receivedCmd[6] || _mac[2] != receivedCmd[7] || _mac[3] != receivedCmd[8]) {
-                    Dbprintf("reader auth " _RED_("failed"));
-                    Dbprintf("hf iclass lookup --csn %02x%02x%02x%02x%02x%02x%02x%02x --epurse %02x%02x%02x%02x%02x%02x%02x%02x --macs %02x%02x%02x%02x%02x%02x%02x%02x f iclass_default_keys.dic",
-                             csn_data[0], csn_data[1], csn_data[2], csn_data[3], csn_data[4], csn_data[5], csn_data[6], csn_data[7],
-                             card_challenge_data[0], card_challenge_data[1], card_challenge_data[2], card_challenge_data[3],
-                             card_challenge_data[4], card_challenge_data[5], card_challenge_data[6], card_challenge_data[7],
-                             receivedCmd[1], receivedCmd[2], receivedCmd[3], receivedCmd[4],
-                             receivedCmd[5], receivedCmd[6], receivedCmd[7], receivedCmd[8]
-                            );
-
-                    goto send;
+                // only a good reader MAC is answered (datasheet 7.2); a dump without this key (all FF) is answered as before
+                if (memcmp(diversified_key, ff_data, 8) != 0) {
+                    if (_mac[0] != receivedCmd[5] || _mac[1] != receivedCmd[6] || _mac[2] != receivedCmd[7] || _mac[3] != receivedCmd[8]) {
+                        if (g_dbglevel >= DBG_INFO) {
+                            Dbprintf("reader auth " _RED_("failed"));
+                            Dbprintf("hf iclass lookup --csn %02x%02x%02x%02x%02x%02x%02x%02x --epurse %02x%02x%02x%02x%02x%02x%02x%02x --macs %02x%02x%02x%02x%02x%02x%02x%02x -f iclass_default_keys.dic",
+                                     csn_data[0], csn_data[1], csn_data[2], csn_data[3], csn_data[4], csn_data[5], csn_data[6], csn_data[7],
+                                     card_challenge_data[0], card_challenge_data[1], card_challenge_data[2], card_challenge_data[3],
+                                     card_challenge_data[4], card_challenge_data[5], card_challenge_data[6], card_challenge_data[7],
+                                     receivedCmd[1], receivedCmd[2], receivedCmd[3], receivedCmd[4],
+                                     receivedCmd[5], receivedCmd[6], receivedCmd[7], receivedCmd[8]
+                                    );
+                        }
+                        // a failed Kc CHECK drops the rights, a failed Kd one keeps them (datasheet 4.2.3)
+                        if (using_kc) {
+                            auth_key = 0;
+                        }
+                        goto send;
+                    }
                 }
-                */
+                auth_key = using_kc ? 4 : 3;
 
                 trace_data = data_generic_trace;
                 trace_data_size = 4;
@@ -854,7 +903,17 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
                 goto send;
             }
             //Read block
-            memcpy(data_generic_trace, emulator + (current_page * page_size) + (block * 8), 32);
+            // Kd, Kc and the blocks not readable now are 0xff; a 2K page ignores the 3 MSB and after the
+            // last block of the page READ4 goes on from block 0 (datasheet 4.2.3)
+            const picopass_hdr_t *hdr = (const picopass_hdr_t *)(emulator + (current_page * page_size));
+            for (uint8_t i = 0; i < 4; i++) {
+                uint8_t b = (block + i) % (page_size / 8);
+                if (iclass_sim_read_allowed(hdr, auth_key, b) && b != 3 && b != 4) {
+                    memcpy(data_generic_trace + (i * 8), emulator + (current_page * page_size) + (b * 8), 8);
+                } else {
+                    memset(data_generic_trace + (i * 8), 0xFF, 8);
+                }
+            }
             AddCrc(data_generic_trace, 32);
             trace_data = data_generic_trace;
             trace_data_size = 34;
@@ -945,7 +1004,12 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
                 }
             }
 
-            memcpy(data_generic_trace, receivedCmd + 2, 8);
+            // a key block is not readable: its UPDATE answers FF (datasheet 4.2.3)
+            if (block == 3 || block == 4) {
+                memcpy(data_generic_trace, ff_data, 8);
+            } else {
+                memcpy(data_generic_trace, receivedCmd + 2, 8);
+            }
             AddCrc(data_generic_trace, 8);
             trace_data = data_generic_trace;
             trace_data_size = 10;
@@ -977,6 +1041,8 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
                 }
 
                 current_page = page;
+                // PAGESEL resets the page's cryptographic rights (datasheet 4.2.3)
+                auth_key = 0;
 
                 memcpy(data_generic_trace, emulator + (current_page * page_size) + (8 * 1), 8);
                 memcpy(diversified_kd, emulator + (current_page * page_size) + (8 * 3), 8);
