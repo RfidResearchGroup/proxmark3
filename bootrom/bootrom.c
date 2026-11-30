@@ -20,6 +20,7 @@
 #include "commonutil.h"
 #include "flash_code_apis.h"
 #include "usb_cdc_apis.h"
+#include "usb_read_ng.h"
 #include "gpio_apis.h"
 #include "sys_apis.h"
 #include "ticks_apis.h"
@@ -136,7 +137,8 @@ static void UsbPacketReceived(uint8_t *packet) {
                    DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_INFO |
                    DEVICE_INFO_FLAG_UNDERSTANDS_VERSION |
                    DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM |
-                   DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_TYPE;
+                   DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_TYPE |
+                   DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE;
 #ifdef WITH_BWM_FORWARD
             arg0 |= DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM;
 #endif
@@ -425,7 +427,8 @@ static void flash_mode(void) {
 
         // Check if there is a usb packet available
         if (usb_poll_validate_length()) {
-            if (usb_read(rx, sizeof(rx))) {
+            // read_ng keeps bytes of the next command that share a USB packet with this one
+            if (usb_read_ng(rx, sizeof(rx))) {
 #ifdef WITH_BWM_FORWARD
                 g_pkt_from_bwm = false;
 #endif
@@ -449,10 +452,13 @@ static void flash_mode(void) {
             button_state = BUTTON_PRESS();
         }
 #else
-        SpinDelayUs(10000); // ~10ms, prevent jitter
-        if (button_state != BUTTON_PRESS()) {
-            // in jitter state, ignore
-            continue;
+        // Debounce only a reading that would change the button state, not every pass
+        if (button_state != (g_common_area.flags.button_pressed != 0)) {
+            SpinDelayUs(10000); // ~10ms, prevent jitter
+            if (button_state != BUTTON_PRESS()) {
+                // in jitter state, ignore
+                continue;
+            }
         }
 #endif
         if (g_common_area.flags.button_pressed && button_state == false) {

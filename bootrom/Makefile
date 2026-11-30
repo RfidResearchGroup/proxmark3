@@ -58,7 +58,7 @@ endif
 
 # DO NOT use thumb mode in the phase 1 bootloader since that generates a section with glue code
 ARMSRC =
-THUMBSRC = bootrom.c $(SRC_SYS) $(SRC_TICKS) $(SRC_GPIO) $(SRC_USB_CDC) $(SRC_FLASH_CODE) usb_cdc_desc.c
+THUMBSRC = bootrom.c $(SRC_SYS) $(SRC_TICKS) $(SRC_GPIO) $(SRC_USB_CDC) $(SRC_FLASH_CODE) usb_cdc_desc.c usb_read_ng.c
 ifneq (,$(findstring WITH_BWM_FORWARD,$(PLATFORM_DEFS)))
     THUMBSRC += bwm_boot.c bwm_frame.c
     APP_CFLAGS += -I../armsrc

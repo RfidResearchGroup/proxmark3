@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Reduced flashing time for PM3 RDv4 from ~30s to ~20s, requires bootrom reflash (@antiklesys)
 - Fixed `hf mf chk` - key chunks exceeded the frame size of AT91 devices, every chunk aborted before sending (@zzqsld)
 - Added `hw cep logic` - PM5 CEP bus byte/timestamp logger, opt-in via `PLATFORM_EXTRAS=CEPLOGIC`, fetch as a VCD file or a decoded data table (@NielDK)
 - Added `hf 14b sim` APDU forwarding to the client for ISO 14443-4 emulation, S(WTX) while the client works, example `script run hf_14b_simapdu` (@iceman1001)

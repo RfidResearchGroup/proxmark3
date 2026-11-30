@@ -35,7 +35,8 @@ set(INC_DIRS
 set(THUMBSRC
         ${CMAKE_CURRENT_LIST_DIR}/bootrom.c
         ${VERSION_PM3_C}
-        ../common_arm/usb/usb_cdc_desc.c)
+        ../common_arm/usb/usb_cdc_desc.c
+        ../common_arm/usb/usb_read_ng.c)
 
 if (PM5)
     set(THUMBSRC ${THUMBSRC}

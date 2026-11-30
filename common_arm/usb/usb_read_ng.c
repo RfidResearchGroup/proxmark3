@@ -34,16 +34,20 @@ uint32_t usb_read_ng(uint8_t *data, size_t len) {
     const uint16_t timeout_limit = g_config->timeout; // Timeout value of platform
 
     // First from buffer of this module.
+    // Byte loops, not memcpy: the bootrom links without libc.
     if (len <= g_buf_len) {
-        memcpy(data, g_config->buffer + g_buf_offset, len);
+        for (size_t i = 0; i < len; i++) {
+            data[i] = g_config->buffer[g_buf_offset + i];
+        }
         g_buf_len -= len;
         g_buf_offset = g_buf_len ? g_buf_offset + len : 0;
         return len;
     }
 
     if (g_buf_len > 0) {
-        memcpy(data, g_config->buffer + g_buf_offset, g_buf_len);
-        nbBytesRcv = g_buf_len;
+        for (size_t i = 0; i < g_buf_len; i++) {
+            data[nbBytesRcv++] = g_config->buffer[g_buf_offset + i];
+        }
         len -= g_buf_len;
         g_buf_len = 0;
         g_buf_offset = 0;

@@ -318,8 +318,6 @@ void usb_delay_ms(uint32_t ms) {
 //     delay_us(us);
 // }
 
-#ifndef AS_BOOTROM
-
 static uint8_t usb_read_ng_buffer[64] = {0};
 static uint8_t usb_read_ng_fifo_pos = 0;
 
@@ -369,7 +367,6 @@ static const usb_read_ng_config_t g_usb_read_ng_config = {
     .buffer_size = sizeof(usb_read_ng_buffer),
     .timeout = 0x1FFF
 };
-#endif
 
 /**
  * This function Activates the USB device
@@ -391,9 +388,9 @@ void usb_enable(void) {
     // has no handler for.  The HF reader loops move one SSC word per bit-time
     // through a one word SPI buffer and lose bits whenever it lands mid frame
     usb_global_interrupt_enable(udev->usb_reg, USB_OTG_SOF_INT, FALSE);
+#endif
 
     usb_read_ng_init(&g_usb_read_ng_config);
-#endif
 }
 
 /**
@@ -445,12 +442,10 @@ uint16_t usb_available_length(void) {
  * @return
  */
 bool usb_poll_validate_length(void) {
-#ifndef AS_BOOTROM
     // A previous USB packet may already contain the next command.
     if (usb_read_ng_has_buffered_data()) {
         return true;
     }
-#endif
     if (usb_poll() == false) {
         return false;
     }

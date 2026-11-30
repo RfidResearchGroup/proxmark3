@@ -157,8 +157,6 @@ static AT91S_CDC_LINE_CODING line = { // purely informative, actual values don't
     8                // 8 Data bits
 };
 
-#ifndef AS_BOOTROM
-
 // buffer of read_ng apis.
 static uint8_t usb_read_ng_buffer[64] = {0};
 
@@ -184,7 +182,6 @@ static uint16_t usb_read_ng_data_available(void) {
 static uint8_t usb_read_ng_data_read(void) {
     return pUdp->UDP_FDR[AT91C_EP_OUT];
 }
-#endif
 
 // Implemented for read_ng
 static void usb_read_ng_clear(void) {
@@ -197,7 +194,6 @@ static void usb_read_ng_clear(void) {
     }
 }
 
-#ifndef AS_BOOTROM
 // Instance for 'read_ng' apis
 static const usb_read_ng_config_t g_usb_read_ng_config = {
     .is_link_ready    = usb_read_ng_link_ready,
@@ -209,7 +205,6 @@ static const usb_read_ng_config_t g_usb_read_ng_config = {
     .buffer_size      = sizeof(usb_read_ng_buffer),
     .timeout          = 0x1FFF
 };
-#endif
 
 /*
  *----------------------------------------------------------------------------
@@ -264,10 +259,8 @@ void usb_enable(void) {
     AT91C_BASE_PIOA->PIO_SODR = GPIO_USB_PU;
     AT91C_BASE_PIOA->PIO_OER = GPIO_USB_PU;
 
-#ifndef AS_BOOTROM
     // setup read_ng implement.
     usb_read_ng_init(&g_usb_read_ng_config);
-#endif
 }
 
 static int usb_reconnect = 0;
@@ -374,12 +367,10 @@ FORCE_INLINE uint16_t usb_available_length(void) {
     bug.
 **/
 bool usb_poll_validate_length(void) {
-#ifndef AS_BOOTROM
     // A previous USB packet may already contain the next command.
     if (usb_read_ng_has_buffered_data()) {
         return true;
     }
-#endif
     // Reuse 'usb_poll()' implemented.
     if (usb_poll() == false) {
         return false;
