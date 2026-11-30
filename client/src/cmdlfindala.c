@@ -141,18 +141,6 @@ static void decodeKeyscan40010(const uint8_t *bits) {
     PrintAndLogEx(SUCCESS, "  Keyscan 40010. FC: %u CN: %u", fc, cn);
 }
 
-// sending three times.  Didn't seem to break the previous sim?
-static int sendPing(void) {
-    SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-    SendCommandNG(CMD_PING, NULL, 0);
-    clearCommandBuffer();
-    PacketResponseNG resp;
-    if (WaitForResponseTimeout(CMD_PING, &resp, 1000) == false) {
-        return PM3_ETIMEOUT;
-    }
-    return PM3_SUCCESS;
-}
-
 static int sendTry(uint8_t fc, uint16_t cn, uint32_t delay, indala_fmt_t fmt, bool verbose) {
 
     // convert to fc / cn to binarray
@@ -209,7 +197,7 @@ static int sendTry(uint8_t fc, uint16_t cn, uint32_t delay, indala_fmt_t fmt, bo
     free(payload);
 
     msleep(delay);
-    return sendPing();
+    return lfsim_break_ping();
 }
 
 
@@ -1176,7 +1164,7 @@ static int CmdIndalaBrute(const char *Cmd) {
 
         if (kbd_enter_pressed()) {
             PrintAndLogEx(WARNING, "aborted via keyboard!");
-            return sendPing();
+            return lfsim_break_ping();
         }
 
         // do one up
