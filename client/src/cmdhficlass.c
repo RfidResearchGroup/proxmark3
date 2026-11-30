@@ -792,8 +792,11 @@ static int generate_config_card(const iclass_config_card_item_t *o,  uint8_t *ke
     //Send to device
     PrintAndLogEx(INFO, "Uploading to device... ");
     uint16_t bytes_sent = 0;
-    iclass_upload_emul(data, tot_bytes, 0, &bytes_sent);
+    res = iclass_upload_emul(data, tot_bytes, 0, &bytes_sent);
     free(data);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(SUCCESS, "sent " _YELLOW_("%u") " bytes of data to device emulator memory", bytes_sent);
@@ -1635,7 +1638,10 @@ static int CmdHFiClassTagSim(const char *Cmd) {
     }
 
     uint16_t bytes_sent = 0;
-    iclass_upload_emul(dump, sizeof(dump), 0, &bytes_sent);
+    int res = iclass_upload_emul(dump, sizeof(dump), 0, &bytes_sent);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
     PrintAndLogEx(SUCCESS, "Uploaded " _YELLOW_("%u") " bytes to emulator memory", bytes_sent);
 
     // --- start simulation
@@ -1801,7 +1807,7 @@ static int CmdHFiClassTagSim(const char *Cmd) {
         // Client exited the loop (Enter/Esc) but the ARM is still simulating.
         // Tell it to stop and consume the resulting reply so the ARM is
         // cleanly back in the main loop before we return.
-        int res = StopSimulation(CMD_HF_ICLASS_SIMULATE, &resp);
+        res = StopSimulation(CMD_HF_ICLASS_SIMULATE, &resp);
         if (res != PM3_SUCCESS) {
             return res;
         }
@@ -2188,9 +2194,7 @@ static int CmdHFiClassESetBlk(const char *Cmd) {
     }
 
     uint16_t bytes_sent = 0;
-    iclass_upload_emul(data, sizeof(data), blk * PICOPASS_BLOCK_SIZE, &bytes_sent);
-
-    return PM3_SUCCESS;
+    return iclass_upload_emul(data, sizeof(data), blk * PICOPASS_BLOCK_SIZE, &bytes_sent);
 }
 
 static bool iclass_detect_new_pacs(uint8_t *d) {
@@ -7879,9 +7883,11 @@ static int CmdHFiClassEncode(const char *Cmd) {
     // write
     if (use_emulator_memory) {
         uint16_t byte_sent = 0;
-        iclass_upload_emul(credential, sizeof(credential), 6 * PICOPASS_BLOCK_SIZE, &byte_sent);
-        PrintAndLogEx(SUCCESS, "uploaded " _YELLOW_("%d") " bytes to emulator memory", byte_sent);
-        PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("hf iclass sim -h") "`");
+        isok = iclass_upload_emul(credential, sizeof(credential), 6 * PICOPASS_BLOCK_SIZE, &byte_sent);
+        if (isok == PM3_SUCCESS) {
+            PrintAndLogEx(SUCCESS, "uploaded " _YELLOW_("%d") " bytes to emulator memory", byte_sent);
+            PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("hf iclass sim -h") "`");
+        }
     } else {
         for (uint8_t i = 0; i < 4; i++) {
             isok = iclass_write_block(6 + i, credential + (i * 8), NULL, key, use_credit_key, elite, rawkey, false, false, auth, shallow_mod);
@@ -8154,8 +8160,11 @@ static int CmdHFiClassSAMExtract(const char *Cmd) {
         PrintAndLogEx(INFO, "Loaded %zu bytes from " _YELLOW_("%s"), bytes_read, filename);
 
         uint16_t bytes_sent = 0;
-        iclass_upload_emul(dump, bytes_read, 0, &bytes_sent);
+        res = iclass_upload_emul(dump, bytes_read, 0, &bytes_sent);
         free(dump);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
         PrintAndLogEx(SUCCESS, "Uploaded " _YELLOW_("%u") " bytes to emulator memory", bytes_sent);
     }
 
