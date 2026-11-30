@@ -1157,14 +1157,21 @@ static int CmdHFiClassSim(const char *Cmd) {
             memcpy(spayload->csns, csns, NUM_CSNS * PICOPASS_BLOCK_SIZE);
             SendCommandNG(CMD_HF_ICLASS_SIMULATE, sbuf, sizeof(sbuf));
 
-            while (WaitForResponseTimeout(CMD_HF_ICLASS_SIMULATE, &resp, 2000) == false) {
+            while (WaitForResponseTimeoutNoExtend(CMD_HF_ICLASS_SIMULATE, &resp, 2000) == false) {
+                // the link to the device is gone: no reply will come
+                if (IsCommunicationThreadDead()) {
+                    return PM3_EIO;
+                }
                 tries++;
                 if (kbd_enter_pressed()) {
                     PrintAndLogEx(WARNING, "\naborted via keyboard.");
-                    return PM3_EOPABORTED;
+                    int res = StopSimulation(CMD_HF_ICLASS_SIMULATE, NULL);
+                    return (res == PM3_SUCCESS) ? PM3_EOPABORTED : res;
                 }
                 if (tries > 20) {
+                    // the device is still simulating: stop it, as Enter does
                     PrintAndLogEx(WARNING, "\ntimeout while waiting for reply");
+                    StopSimulation(CMD_HF_ICLASS_SIMULATE, NULL);
                     return PM3_ETIMEOUT;
                 }
             }
@@ -1215,14 +1222,21 @@ static int CmdHFiClassSim(const char *Cmd) {
             memcpy(spayload->csns, csns, NUM_CSNS * PICOPASS_BLOCK_SIZE);
             SendCommandNG(CMD_HF_ICLASS_SIMULATE, sbuf, sizeof(sbuf));
 
-            while (WaitForResponseTimeout(CMD_HF_ICLASS_SIMULATE, &resp, 2000) == false) {
+            while (WaitForResponseTimeoutNoExtend(CMD_HF_ICLASS_SIMULATE, &resp, 2000) == false) {
+                // the link to the device is gone: no reply will come
+                if (IsCommunicationThreadDead()) {
+                    return PM3_EIO;
+                }
                 tries++;
                 if (kbd_enter_pressed()) {
                     PrintAndLogEx(WARNING, "\naborted via keyboard.");
-                    return PM3_EOPABORTED;
+                    int res = StopSimulation(CMD_HF_ICLASS_SIMULATE, NULL);
+                    return (res == PM3_SUCCESS) ? PM3_EOPABORTED : res;
                 }
                 if (tries > 20) {
+                    // the device is still simulating: stop it, as Enter does
                     PrintAndLogEx(WARNING, "\ntimeout while waiting for reply");
+                    StopSimulation(CMD_HF_ICLASS_SIMULATE, NULL);
                     return PM3_ETIMEOUT;
                 }
             }
@@ -1658,7 +1672,7 @@ static int CmdHFiClassTagSim(const char *Cmd) {
 
         while (running) {
             // A non-zero-timeout poll lets us detect when the ARM ends the sim
-            if (WaitForResponseTimeout(CMD_HF_ICLASS_SIMULATE, &resp, 100)) {
+            if (WaitForResponseTimeoutNoExtend(CMD_HF_ICLASS_SIMULATE, &resp, 100)) {
                 arm_ended = true;
                 running = false;
                 break;
@@ -1769,7 +1783,7 @@ static int CmdHFiClassTagSim(const char *Cmd) {
         tagsim_rawmode_enter();
 
         while (running) {
-            if (WaitForResponseTimeout(CMD_HF_ICLASS_SIMULATE, &resp, 100)) {
+            if (WaitForResponseTimeoutNoExtend(CMD_HF_ICLASS_SIMULATE, &resp, 100)) {
                 arm_ended = true;
                 running = false;
                 break;
@@ -1787,8 +1801,10 @@ static int CmdHFiClassTagSim(const char *Cmd) {
         // Client exited the loop (Enter/Esc) but the ARM is still simulating.
         // Tell it to stop and consume the resulting reply so the ARM is
         // cleanly back in the main loop before we return.
-        SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-        WaitForResponseTimeout(CMD_HF_ICLASS_SIMULATE, &resp, 2000);
+        int res = StopSimulation(CMD_HF_ICLASS_SIMULATE, &resp);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
     }
 
     PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf iclass esave -h") "` to save the emulator memory to file");
@@ -7069,14 +7085,21 @@ static int CmdHFiClassLookUp(const char *Cmd) {
         SendCommandNG(CMD_HF_ICLASS_SIMULATE, sbuf, sizeof(sbuf));
 
         uint8_t tries = 0;
-        while (WaitForResponseTimeout(CMD_HF_ICLASS_SIMULATE, &resp, 2000) == false) {
+        while (WaitForResponseTimeoutNoExtend(CMD_HF_ICLASS_SIMULATE, &resp, 2000) == false) {
+            // the link to the device is gone: no reply will come
+            if (IsCommunicationThreadDead()) {
+                return PM3_EIO;
+            }
             tries++;
             if (kbd_enter_pressed()) {
                 PrintAndLogEx(WARNING, "\naborted via keyboard.");
-                return PM3_EOPABORTED;
+                int res = StopSimulation(CMD_HF_ICLASS_SIMULATE, NULL);
+                return (res == PM3_SUCCESS) ? PM3_EOPABORTED : res;
             }
             if (tries > 20) {
+                // the device is still simulating: stop it, as Enter does
                 PrintAndLogEx(WARNING, "\ntimeout while waiting for reader");
+                StopSimulation(CMD_HF_ICLASS_SIMULATE, NULL);
                 return PM3_ETIMEOUT;
             }
         }

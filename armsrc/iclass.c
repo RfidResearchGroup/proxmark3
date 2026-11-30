@@ -166,6 +166,9 @@ void iclass_simulate(uint8_t sim_type, uint8_t num_csns, bool send_reply, bool t
         // Use the CSN from commandline
         memcpy(emulator, datain, 8);
         do_iclass_simulation(ICLASS_SIM_MODE_CSN, NULL);
+        if (send_reply) {
+            reply_iclass_sim(0, NULL, 0);
+        }
 
     } else if (sim_type == ICLASS_SIM_MODE_CSN_DEFAULT) {
         //Default CSN
@@ -173,6 +176,9 @@ void iclass_simulate(uint8_t sim_type, uint8_t num_csns, bool send_reply, bool t
         // Use the CSN from commandline
         memcpy(emulator, csn, 8);
         do_iclass_simulation(ICLASS_SIM_MODE_CSN, NULL);
+        if (send_reply) {
+            reply_iclass_sim(0, NULL, 0);
+        }
 
     } else if (sim_type == ICLASS_SIM_MODE_READER_ATTACK) {
 
@@ -191,7 +197,7 @@ void iclass_simulate(uint8_t sim_type, uint8_t num_csns, bool send_reply, bool t
                 if (dataoutlen)
                     *dataoutlen = i * EPURSE_MAC_SIZE;
 
-                // Button pressed
+                // stopped by the button or the client
                 if (send_reply)
                     reply_iclass_sim(i, mac_responses, i * EPURSE_MAC_SIZE);
                 goto out;
@@ -247,7 +253,7 @@ void iclass_simulate(uint8_t sim_type, uint8_t num_csns, bool send_reply, bool t
                 if (send_reply)
                     reply_iclass_sim(i * 2, mac_responses, i * EPURSE_MAC_SIZE * 2);
 
-                // Button pressed
+                // stopped by the button or the client
                 goto out;
             }
 
@@ -260,7 +266,7 @@ void iclass_simulate(uint8_t sim_type, uint8_t num_csns, bool send_reply, bool t
                 if (send_reply)
                     reply_iclass_sim(i * 2, mac_responses, i * EPURSE_MAC_SIZE * 2);
 
-                // Button pressed
+                // stopped by the button or the client
                 goto out;
             }
         }
@@ -329,18 +335,15 @@ static bool iclass_sim_read_allowed(const picopass_hdr_t *hdr, uint8_t auth_key,
  * @brief Does the actual simulation
  * @param csn - csn to use
  * @param breakAfterMacReceived if true, returns after reader MAC has been received.
+ * @return true when the button, the client or a failed allocation ended the simulation
  */
 int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
 
     // FULL_LIVE = FULL + inline EML_MEMSET handling so the client can push live
-    // emul updates (see hf iclass tagsim). All full sim modes still need USB
-    // polling so commands like hw break or eview can stop the ARM-side loop.
+    // emul updates (see hf iclass tagsim). Every sim mode needs USB polling
+    // so commands like hw break or eview can stop the ARM-side loop.
     const bool handle_live_updates = (simulationMode == ICLASS_SIM_MODE_FULL_LIVE);
-    const bool allow_usb_interrupt =
-        simulationMode == ICLASS_SIM_MODE_FULL ||
-        simulationMode == ICLASS_SIM_MODE_FULL_GLITCH ||
-        simulationMode == ICLASS_SIM_MODE_FULL_GLITCH_KEY ||
-        handle_live_updates;
+    const bool allow_usb_interrupt = true;
     if (simulationMode == ICLASS_SIM_MODE_FULL_LIVE) {
         simulationMode = ICLASS_SIM_MODE_FULL;
     }
@@ -549,6 +552,7 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
     enum { IDLE, ACTIVATED, SELECTED, HALTED } chip_state = IDLE;
 
     bool button_pressed = false;
+    bool stopped_by_host = false;
     uint8_t cmd, options, block;
     int len, kc_attempt = 0;
     bool exit_loop = false;
@@ -570,6 +574,7 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
         len = GetIso15693CommandFromReader(receivedCmd, MAX_FRAME_SIZE, &reader_eof_time, allow_usb_interrupt);
         if (len == -2) {
             if (handle_live_updates == false) {
+                stopped_by_host = true;
                 exit_loop = true;
                 continue;
             }
@@ -590,6 +595,7 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
                 } else {
                     // LIVE mode owns this packet; non-EML traffic (break or stray
                     // commands) is treated as an abort and is not redispatched.
+                    stopped_by_host = true;
                     exit_loop = true;
                     break;
                 }
@@ -1110,7 +1116,7 @@ send:
     }
 
 
-    return button_pressed;
+    return button_pressed || stopped_by_host;
 }
 
 int do_iclass_simulation_nonsec(void) {
