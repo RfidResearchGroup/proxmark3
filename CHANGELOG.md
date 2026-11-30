@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed MCT dump loading - leaked its buffer when a read failed, now shares the EML loader (@antiklesys)
 - Fixed `hf iclass sim` - blocks the reader may not read, and the UPDATE of a key, answer FF, as the PicoPass 2KS datasheet says (@matrix)
 - Fixed `hf iclass sim` - CHECK answers only the right reader MAC, a failed Kc CHECK and PAGESEL drop the rights (@matrix)
 - Fixed `hf iclass sim` - READ and READ4 addresses wrap on a 2K page instead of reading past it (@matrix)
