@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed PM5 `hw bwm upgrade` over WiFi stalling with power save on - no downclock while the BWM link is receiving (@wiillk3)
 - Changed flashing - a flash that fails while writing leaves the device in the bootloader to flash again, instead of resetting into the half-written image (@wiillk3)
 - Fixed bootrom flashing an image shifted after an interrupted flash, which left the device unbootable - a new flash session drops the half-sent unit (@wiillk3)
 - Fixed PM5 flashing over BLE/WiFi failing its CRC verify - the bootrom dropped `CMD_FLASH_CRC` from the BWM link, so the device stayed in the bootloader (@wiillk3)

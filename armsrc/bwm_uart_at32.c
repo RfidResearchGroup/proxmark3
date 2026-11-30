@@ -208,3 +208,17 @@ uint32_t bwm_uart_read(uint8_t *data, size_t len) {
     // the ESP sent the bytes, so it says nothing about the module's awake window.
     return n;
 }
+
+bool bwm_uart_rx_quiet(uint32_t ms) {
+    static uint16_t s_seen_head = 0;
+    static uint32_t s_seen_tick = 0;
+    if (s_inited == false) {
+        return true;
+    }
+    uint16_t head = bwm_uart_rx_head();
+    if (head != s_seen_head) {
+        s_seen_head = head;
+        s_seen_tick = GetTickCount();
+    }
+    return (head == s_rx_tail) && (GetTickCountDelta(s_seen_tick) >= ms);
+}
