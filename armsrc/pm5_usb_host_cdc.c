@@ -531,30 +531,23 @@ int pm5_icsd_send_cmd(const char *cmd) {
     return (cdc_bulk_out(g_host, (const uint8_t *)tx_buf, (uint16_t)len, CDC_XFER_TIMEOUT_MS) == 0) ? 0 : -1;
 }
 
-// The Nikola T. Lab iCS Decoder answers Who and nothing else of what the
-// client has. Its RD goes through pm5_icsd_read_card(), once.
-static bool ch341_has_cmd(const char *cmd) {
+static bool ch341_is_rd(const char *cmd) {
     size_t len = strlen(cmd);
     while (len > 0 && (cmd[len - 1] == '\r' || cmd[len - 1] == '\n')) {
         len--;
     }
-    return (len == 3 && memcmp(cmd, "Who", 3) == 0);
+    return (len == 2 && memcmp(cmd, "RD", 2) == 0);
 }
 
 int pm5_icsd_send_client_cmd(const char *cmd) {
-    if (cmd == NULL) {
+    if (pm5_icsd_send_cmd(cmd) < 0) {
         return -1;
     }
-    if (!g_connected) {
-        cdc_wait_connected(500);
+    // the one RD of the Nikola T. Lab decoder, pm5_icsd_read_card() does not send another
+    if (g_cdc.ch341 && ch341_is_rd(cmd)) {
+        g_cdc.ch341_rd_sent = true;
     }
-    if (!g_connected) {
-        return -1;
-    }
-    if (g_cdc.ch341 && ch341_has_cmd(cmd) == false) {
-        return -2;
-    }
-    return pm5_icsd_send_cmd(cmd);
+    return 0;
 }
 
 int pm5_icsd_read_response(char *buf, size_t max_len, uint32_t timeout_ms) {

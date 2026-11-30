@@ -37,10 +37,9 @@ bool pm5_icsd_is_connected(void);
 // bulk OUT endpoint. Returns 0 on success, negative on error.
 int pm5_icsd_send_cmd(const char *cmd);
 
-// Send a command line that comes from the client. The Nikola T. Lab iCS
-// Decoder (CH341, 1A86:5523) only knows Who and RD, and it takes one RD per
-// power-up: any other line is not sent to it. Returns 0 on success, -1 on
-// error, -2 when the connected device does not have the command.
+// Send a command line that comes from the client, as it is. An RD to the
+// Nikola T. Lab iCS Decoder (CH341, 1A86:5523) is the one it takes per
+// power-up. Returns 0 on success, -1 on error.
 int pm5_icsd_send_client_cmd(const char *cmd);
 
 // Read a response from the bulk IN endpoint into buf. Returns the number of

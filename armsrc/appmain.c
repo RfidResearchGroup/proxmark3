@@ -4931,11 +4931,6 @@ static void PacketReceived(PacketCommandNG *packet) {
             memcpy(payload, packet->data.asBytes, n);
             payload[n] = '\0';
             int res = pm5_icsd_send_client_cmd(payload);
-            if (res == -2) {
-                // the connected device does not have this command
-                reply_ng(CMD_PM5_ICSD_RAW, PM3_ENOTIMPL, NULL, 0);
-                break;
-            }
             if (res < 0) {
                 reply_ng(CMD_PM5_ICSD_RAW, PM3_EIO, NULL, 0);
                 break;
