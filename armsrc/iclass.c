@@ -328,6 +328,40 @@ static bool iclass_sim_read_allowed(const picopass_hdr_t *hdr, uint8_t auth_key,
     return auth_key == ((block <= hdr->conf.app_limit) ? 3 : 4);
 }
 
+// PicoPass 2KS datasheet Fig. 37 and 3.1.3 (Key Access): may an UPDATE write this block,
+// auth_key as above
+static bool iclass_sim_write_allowed(const picopass_hdr_t *hdr, uint8_t auth_key, uint8_t block) {
+    uint8_t pagemap = get_pagemap(hdr);
+    if (pagemap == PICOPASS_NON_SECURE_PAGEMODE) {
+        return true;
+    }
+    if (pagemap == PICOPASS_SECURE_PAGEMODE_AUTH_DISABLED || auth_key == 0 || block == 0) {
+        return false;
+    }
+    // personalization mode: after a Kd authentication
+    if (hdr->conf.fuses & FUSE_FPERS) {
+        return auth_key == 3;
+    }
+    switch (block) {
+        case 1:
+        case 2:
+            return true;
+        // a key changes with itself, if the page allows it
+        case 3:
+        case 4:
+            return pagemap == PICOPASS_SECURE_PAGEMODE_KEYS_MODIFIABLE && auth_key == block;
+        // AIA
+        case 5:
+            return false;
+        default:
+            // Key Access 0: Kc, 1: Kd up to the application limit, Kc after it
+            if ((hdr->conf.mem_config & 0x01) == 0) {
+                return auth_key == 4;
+            }
+            return auth_key == ((block <= hdr->conf.app_limit) ? 3 : 4);
+    }
+}
+
 /**
  * Simulation assumes a SECURE PAGE simulation with authentication and application areas.
  *
@@ -951,8 +985,32 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
             if (block ==  7 && (block_wr_lock & 0x02) == 0) goto send;
             if (block ==  6 && (block_wr_lock & 0x01) == 0) goto send;
 
+            if (simulationMode == ICLASS_SIM_MODE_FULL || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH_KEY) {
+                const picopass_hdr_t *hdr = (const picopass_hdr_t *)(emulator + (current_page * page_size));
+                if (iclass_sim_write_allowed(hdr, auth_key, block) == false) {
+                    goto send;
+                }
+                // a secured page takes an UPDATE signed with the key of the last CHECK (datasheet Fig. 11 note 3);
+                // a dump without this key (all FF) is answered as before
+                if (get_pagemap(hdr) != PICOPASS_NON_SECURE_PAGEMODE) {
+                    uint8_t *key = (auth_key == 4) ? diversified_kc : diversified_kd;
+                    uint8_t mac[4] = {0};
+                    doMAC_N(receivedCmd + 1, 9, key, mac);
+                    if (len != 14 || (memcmp(key, ff_data, 8) != 0 && memcmp(mac, receivedCmd + 10, 4) != 0)) {
+                        // a wrong e-purse signature asks for a new authentication (datasheet 8.3.3)
+                        if (block == 2) {
+                            auth_key = 0;
+                        }
+                        goto send;
+                    }
+                }
+            }
+
             if (block == 2) { // update e-purse
-                memcpy(card_challenge_data, receivedCmd + 2, 8);
+                // the value of the current stage goes to the other one, the current one is erased (datasheet 8.3.1)
+                bool stage1 = (memcmp(card_challenge_data, ff_data, 4) != 0);
+                memset(card_challenge_data, 0xFF, 8);
+                memcpy(card_challenge_data + (stage1 ? 4 : 0), receivedCmd + 2 + (stage1 ? 0 : 4), 4);
                 CodeIso15693AsTag(card_challenge_data, sizeof(card_challenge_data));
                 memcpy(resp_cc, ts->buf, ts->max);
                 resp_cc_len = ts->max;
@@ -1013,6 +1071,8 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
             // a key block is not readable: its UPDATE answers FF (datasheet 4.2.3)
             if (block == 3 || block == 4) {
                 memcpy(data_generic_trace, ff_data, 8);
+            } else if (block == 2) {
+                memcpy(data_generic_trace, card_challenge_data, 8);
             } else {
                 memcpy(data_generic_trace, receivedCmd + 2, 8);
             }

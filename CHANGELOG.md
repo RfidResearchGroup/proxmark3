@@ -6,6 +6,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hf iclass sim` - blocks the reader may not read, and the UPDATE of a key, answer FF, as the PicoPass 2KS datasheet says (@matrix)
 - Fixed `hf iclass sim` - CHECK answers only the right reader MAC, a failed Kc CHECK and PAGESEL drop the rights (@matrix)
 - Fixed `hf iclass sim` - READ and READ4 addresses wrap on a 2K page instead of reading past it (@matrix)
+- Fixed `hf iclass sim` - UPDATE needs the right CHECK and signature, the e-purse changes stage, as the PicoPass 2KS datasheet says (@matrix)
 - Fixed `hf iclass sim` - every mode stops on Enter or on a client command (@matrix)
 - Fixed `hf iclass sim` and `hf 15 sim` - the receiver no longer writes past its buffer and keeps its DMA running (@matrix)
 - Fixed `hf 15 sim` - Enter stops the simulation while the device prints, and an error of the device is reported (@matrix)
