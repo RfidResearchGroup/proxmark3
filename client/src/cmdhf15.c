@@ -2186,10 +2186,11 @@ static int CmdHF15Sim(const char *Cmd) {
     SendCommandNG(CMD_HF_ISO15693_SIMULATE, (uint8_t *)&payload, sizeof(payload));
 
     uint64_t t0 = msclock();
+    bool replied = false;
     for (;;) {
-        if (WaitForResponseTimeout(CMD_HF_ISO15693_SIMULATE, &resp, 100)) {
-            PrintAndLogEx(INFO, "Done!");
-            return PM3_SUCCESS;
+        if (WaitForResponseTimeoutNoExtend(CMD_HF_ISO15693_SIMULATE, &resp, 100)) {
+            replied = true;
+            break;
         }
 
         if (IsCommunicationThreadDead()) {
@@ -2201,12 +2202,16 @@ static int CmdHF15Sim(const char *Cmd) {
         }
     }
 
-    SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-
-    // older firmware only stops on the button while a reader field is on
-    if (WaitForResponseTimeout(CMD_HF_ISO15693_SIMULATE, &resp, 3000) == false) {
-        PrintAndLogEx(WARNING, "pm3 did not stop, press the " _GREEN_("pm3 button"));
-        return PM3_ETIMEOUT;
+    // stopped by <Enter> or by our timeout: the device is still simulating
+    if (replied == false) {
+        int res = StopSimulation(CMD_HF_ISO15693_SIMULATE, NULL);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+    } else if (resp.status != PM3_SUCCESS) {
+        // the device ended the simulation on an error
+        PrintAndLogEx(FAILED, "Simulation failed ( %d )", resp.status);
+        return resp.status;
     }
 
     PrintAndLogEx(INFO, "Done!");

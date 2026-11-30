@@ -2294,7 +2294,7 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
         if (g_dbglevel >= DBG_DEBUG) {
             Dbprintf("Failed to allocate memory");
         }
-        reply_ng(CMD_HF_ISO15693_SIMULATE, PM3_EFAILED, NULL, 0);
+        reply_ng(CMD_HF_ISO15693_SIMULATE, PM3_EMALLOC, NULL, 0);
         return;
     }
 
@@ -2333,7 +2333,7 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
             (tag->pagesCount == 0) ||
             (tag->bytesPerPage == 0)) {
         Dbprintf("Tag size error: pagesCount = %d, bytesPerPage=%d", tag->pagesCount, tag->bytesPerPage);
-        reply_ng(CMD_HF_ISO15693_SIMULATE, PM3_EOPABORTED, NULL, 0);
+        reply_ng(CMD_HF_ISO15693_SIMULATE, PM3_EINVARG, NULL, 0);
         return;
     }
 

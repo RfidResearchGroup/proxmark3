@@ -8,6 +8,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hf iclass sim` - READ and READ4 addresses wrap on a 2K page instead of reading past it (@matrix)
 - Fixed `hf iclass sim` - every mode stops on Enter or on a client command (@matrix)
 - Fixed `hf iclass sim` and `hf 15 sim` - the receiver no longer writes past its buffer and keeps its DMA running (@matrix)
+- Fixed `hf 15 sim` - Enter stops the simulation while the device prints, and an error of the device is reported (@matrix)
 - Fixed `hf mf chk` - key chunks exceeded the frame size of AT91 devices, every chunk aborted before sending (@zzqsld)
 - Added `hw cep logic` - PM5 CEP bus byte/timestamp logger, opt-in via `PLATFORM_EXTRAS=CEPLOGIC`, fetch as a VCD file or a decoded data table (@NielDK)
 - Added `hf 14b sim` APDU forwarding to the client for ISO 14443-4 emulation, S(WTX) while the client works, example `script run hf_14b_simapdu` (@iceman1001)
