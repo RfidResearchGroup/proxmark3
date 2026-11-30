@@ -60,6 +60,11 @@ The app's menus, described in full in the
 - **Hardware**: link, battery, Wi-Fi and BLE status, antenna check, the
   `hw status` report, and BWM power settings.
 
+| | |
+| :-: | :-: |
+| ![Main menu, connected](../../img/pm5/fap-main-menu.png) | ![LF antenna sweep](../../img/pm5/fap-lf-sweep.png) |
+| ![Hardware Status, power](../../img/pm5/fap-hw-status-power.png) | ![BWM power settings](../../img/pm5/fap-bwm-power.png) |
+
 On the PM5 side, any standard command works over CEP as over USB, including
 `hf`/`lf` once the FPGA image is loaded. `CMD_CEP_STATUS` returns a compact
 binary snapshot (CEP link state, BWM battery, firmware version) for the
