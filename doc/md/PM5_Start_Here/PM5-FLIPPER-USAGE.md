@@ -23,6 +23,9 @@ and is compiled in by default when building for PM5.
 
 Build as usual, CEP is available by default. (`SKIP_CEP=1` to remove CEP support)
 
+To confirm it's in, check that the build banner's `Included options:` line
+lists `CEP`.
+
 ---
 
 ## Physical hookup
