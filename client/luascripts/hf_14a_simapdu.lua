@@ -94,7 +94,7 @@ local function main(args)
         if resp then
             local count, cmd, length, magic, status = bin.unpack('SSIc', resp)
             if cmd == cmds.CMD_HF_MIFARE_SIMULATE then
-                print('Simulation ended, status '..status)
+                print(string.format('Simulation ended, status %d', status))
                 break
             end
 
