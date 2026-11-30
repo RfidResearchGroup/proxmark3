@@ -593,6 +593,15 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
     bool using_kc = false;
     // key block (3 Kd, 4 Kc) of the last good CHECK, 0 for none
     uint8_t auth_key = 0;
+    // READCHECK answers since the last CHECK, all part of it (datasheet 7.3); with the e-purse only,
+    // the state computed from it is used
+    uint8_t rc_data[8 * 16];
+    uint8_t rc_count = 0;
+    bool rc_epurse_only = true;
+    bool rc_pending = false;
+    State_t rc_state;
+    uint8_t rc_state_count = 0;
+    bool rc_state_kc = false;
 
     while (exit_loop == false) {
         WDT_HIT();
@@ -693,6 +702,9 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
             chip_state = ACTIVATED;
             // a new session starts without rights
             auth_key = 0;
+            rc_count = 0;
+            rc_state_count = 0;
+            rc_epurse_only = true;
             goto send;
 
         } else if (cmd == ICLASS_CMD_READ_OR_IDENTIFY && len == 1) { // 0x0C
@@ -825,9 +837,9 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
                 goto send;
             }
 
-        } else if (cmd == ICLASS_CMD_READCHECK && block == 0x02 && len == 2) {  // 0x88
-            // Read e-purse KD (88 02)  KC  (18 02)
-            if (chip_state != SELECTED) {
+        } else if (cmd == ICLASS_CMD_READCHECK && len == 2 && (block == 0x02 || simulationMode == ICLASS_SIM_MODE_FULL || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH_KEY)) {  // 0x88
+            // Read e-purse KD (88 02)  KC  (18 02); in a full simulation any block of the page
+            if (chip_state != SELECTED || block >= (page_size / 8)) {
                 goto send;
             }
 
@@ -842,10 +854,30 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
                 using_kc = true;
             }
 
-            modulated_response = resp_cc;
-            modulated_response_size = resp_cc_len;
-            trace_data = card_challenge_data;
-            trace_data_size = sizeof(card_challenge_data);
+            if (block == 0x02) {
+                modulated_response = resp_cc;
+                modulated_response_size = resp_cc_len;
+                trace_data = card_challenge_data;
+                trace_data_size = sizeof(card_challenge_data);
+            } else {
+                const picopass_hdr_t *hdr = (const picopass_hdr_t *)(emulator + (current_page * page_size));
+                if (block == 3 || block == 4 || iclass_sim_read_allowed(hdr, auth_key, block) == false) {
+                    memcpy(data_generic_trace, ff_data, 8);
+                } else {
+                    memcpy(data_generic_trace, emulator + (current_page * page_size) + (8 * block), 8);
+                }
+                CodeIso15693AsTag(data_generic_trace, 8);
+                memcpy(data_response, ts->buf, ts->max);
+                modulated_response = data_response;
+                modulated_response_size = ts->max;
+                trace_data = data_generic_trace;
+                trace_data_size = 8;
+                rc_epurse_only = false;
+            }
+            if (rc_count < 16) {
+                memcpy(rc_data + (rc_count * 8), trace_data, 8);
+            }
+            rc_pending = true;
             goto send;
 
         } else if (cmd == ICLASS_CMD_CHECK && len == 9) { // 0x05
@@ -854,6 +886,10 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
             if (chip_state != SELECTED) {
                 goto send;
             }
+            // the next READCHECK starts a new calculation
+            rc_count = 0;
+            rc_state_count = 0;
+            rc_epurse_only = true;
 
             if (simulationMode == ICLASS_SIM_MODE_FULL || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH_KEY) {
 
@@ -1109,6 +1145,9 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
                 current_page = page;
                 // PAGESEL resets the page's cryptographic rights (datasheet 4.2.3)
                 auth_key = 0;
+                rc_count = 0;
+                rc_state_count = 0;
+                rc_epurse_only = true;
 
                 memcpy(data_generic_trace, emulator + (current_page * page_size) + (8 * 1), 8);
                 memcpy(diversified_kd, emulator + (current_page * page_size) + (8 * 3), 8);
@@ -1152,6 +1191,27 @@ send:
             uint32_t response_time = reader_eof_time + DELAY_ICLASS_VCD_TO_VICC_SIM;
             TransmitTo15693Reader(modulated_response, modulated_response_size, &response_time, 0, false);
             LogTrace_ISO15693(trace_data, trace_data_size, response_time * 32, (response_time * 32) + (modulated_response_size * 32 * 64), NULL, false);
+        }
+
+        // a READCHECK answer goes into the state after it is sent, for the key of that READCHECK;
+        // from the first answer when the key changed or a block other than the e-purse came in
+        if (rc_pending) {
+            rc_pending = false;
+            if (rc_count < 16) {
+                rc_count++;
+            }
+            if (rc_epurse_only == false) {
+                if (rc_state_count == 0 || rc_state_kc != using_kc) {
+                    rc_state = opt_doTagMAC_1(rc_data, diversified_key);
+                    rc_state_count = 1;
+                }
+                while (rc_state_count < rc_count) {
+                    opt_doTagMAC_1_add(&rc_state, rc_data + (rc_state_count * 8), diversified_key);
+                    rc_state_count++;
+                }
+                rc_state_kc = using_kc;
+                cipher_state = &rc_state;
+            }
         }
 
         if (chip_state == HALTED) {

@@ -320,6 +320,16 @@ void opt_doTagMAC_2(State_t _init,  uint8_t *nr, uint8_t mac[4], const uint8_t *
 }
 
 /**
+ * Feeds 8 more bytes into the state of the first part of the tag MAC calculation
+ * @param state - the state opt_doTagMAC_1 returned
+ * @param data - the 8 bytes
+ * @param div_key_p - the key to use
+ */
+void opt_doTagMAC_1_add(State_t *state, const uint8_t *data, const uint8_t *div_key_p) {
+    opt_suc(div_key_p, state, data, 8, false);
+}
+
+/**
  * The second part of the tag MAC calculation, since the CC is already calculated into the state,
  * this function is fed only the NR, and generates both the reader and tag MACs.
  * @param _init - precalculated cipher state
