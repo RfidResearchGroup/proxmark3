@@ -624,12 +624,13 @@ bool hexstr_to_byte_array(const char *hexstr, uint8_t *d, size_t *n) {
             return false;
         }
 
-        int b = (hexchar_to_dec(c1) << 4) | hexchar_to_dec(c2);
-        if (b < 0) {
+        int hi = hexchar_to_dec(c1);
+        int lo = hexchar_to_dec(c2);
+        if (hi < 0 || lo < 0) {
             // Error: invalid hex character
             return false;
         }
-        d[i] = (uint8_t) b;
+        d[i] = (uint8_t)((hi << 4) | lo);
     }
     return true;
 }
