@@ -43,6 +43,7 @@ set(INC_DIRS
         ../common_arm
         ../common_arm/rssi
         ../common_arm/rgb
+        ../common_arm/ant
         ../common_arm/ticks
         ../common_arm/usb
         ../common_arm/flash_data

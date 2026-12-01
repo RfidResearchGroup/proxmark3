@@ -40,6 +40,7 @@
 #include "fpga_apis.h"
 #include "rssi_apis.h"
 #include "rgb_apis.h"
+#include "ant_apis.h"
 #include "gpio_apis.h"    // gpio_vusb_setup / Gpio_VUSB_Read (USB-present detection)
 #include "string.h"
 #include "printf.h"
@@ -1361,7 +1362,7 @@ static bool QCTestPM5(uint8_t *failed_item, uint32_t timeout_ms) {
     StartTicks();
     I2C_init(true);
 
-    uint8_t addr_ant = 0x51; // TODO DXL define move to header?
+    uint8_t addr_ant = PM5_ANT_I2C_ADDR; // TODO DXL define move to header?
     uint8_t addr_rgb = 0x48;
     uint8_t data_u8 = 0;
     bool isok = false;
@@ -1369,7 +1370,7 @@ static bool QCTestPM5(uint8_t *failed_item, uint32_t timeout_ms) {
     bool data_u8_valid = false;
 
     // 读取天线当前MAP配置，如果读取不到，则认为天线的控制芯片可能有问题
-    isok = I2C_BufferRead(&data_u8, 1, 0x02, addr_ant << 1) > 0;
+    isok = I2C_BufferRead(&data_u8, 1, PM5_ANT_REG_MAP, addr_ant << 1) > 0;
     if (!isok) {
         *failed_item = 0;
         result = false;
@@ -1377,8 +1378,8 @@ static bool QCTestPM5(uint8_t *failed_item, uint32_t timeout_ms) {
     }
     data_u8_valid = true;
     // 重新写入天线的MAP配置，去开灯
-    data_u8 |= 0x06; // 0000 0110 // 125 134 250 375 500 HFLED LFLED Q
-    isok = I2C_BufferWrite(&data_u8, 1, 0x02, addr_ant << 1);
+    data_u8 |= (PM5_ANT_MAP_HF_LED | PM5_ANT_MAP_LF_LED); // 0000 0110 // 125 134 250 375 500 HFLED LFLED Q
+    isok = I2C_BufferWrite(&data_u8, 1, PM5_ANT_REG_MAP, addr_ant << 1);
 
     // 开启RGB灯自动闪烁
     uint8_t buf_rgb[3] = {0, 0, 128};
@@ -1493,8 +1494,8 @@ out:
     RgbLedSet(0, 0, 0);
     I2C_WriteByte(0, 0x06, addr_rgb << 1);
     if (data_u8_valid) {
-        data_u8 &= ~0x06;
-        I2C_BufferWrite(&data_u8, 1, 0x02, addr_ant << 1);
+        data_u8 &= ~(PM5_ANT_MAP_HF_LED | PM5_ANT_MAP_LF_LED);
+        I2C_BufferWrite(&data_u8, 1, PM5_ANT_REG_MAP, addr_ant << 1);
     }
     return result;
 }
@@ -4456,8 +4457,8 @@ static void PacketReceived(PacketCommandNG *packet) {
             StartTicks();
             I2C_init(true);
 
-            uint8_t addr = 0x51; // TODO DXL define move to header?
-            uint8_t cmd = payload->reg_type == 0 ? 0x01 : 0x02;
+            uint8_t addr = PM5_ANT_I2C_ADDR; // TODO DXL define move to header?
+            uint8_t cmd = payload->reg_type == 0 ? PM5_ANT_REG_IO : PM5_ANT_REG_MAP;
 
             bool isok = I2C_BufferWrite(&payload->data, 1, cmd, addr << 1);
             reply_ng(CMD_ANT_CONTROL_WRITE, isok ? PM3_SUCCESS : PM3_EFAILED, NULL, 0);
@@ -4472,8 +4473,8 @@ static void PacketReceived(PacketCommandNG *packet) {
             StartTicks();
             I2C_init(true);
 
-            uint8_t addr = 0x51; // TODO DXL define move to header?
-            uint8_t cmd = payload->reg_type == 0 ? 0x01 : 0x02;
+            uint8_t addr = PM5_ANT_I2C_ADDR; // TODO DXL define move to header?
+            uint8_t cmd = payload->reg_type == 0 ? PM5_ANT_REG_IO : PM5_ANT_REG_MAP;
             uint8_t data;
 
             bool isok = I2C_BufferRead(&data, 1, cmd, addr << 1) > 0;
