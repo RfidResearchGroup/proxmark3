@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed flashing - a flash that fails while writing leaves the device in the bootloader to flash again, instead of resetting into the half-written image (@wiillk3)
 - Fixed bootrom flashing an image shifted after an interrupted flash, which left the device unbootable - a new flash session drops the half-sent unit (@wiillk3)
 - Fixed PM5 AT32 USB host drivers - descriptors checked against their length, the IN packet after a short packet is no longer lost, a port reset on the host timer for the drivers that ask for it (@matrix)
 - Changed firmware flashing on SAM7S512 devices - both flash banks are programmed at the same time and the result is CRC checked, ~13s to ~7s on an RDV4; `PM3_FLASH_DUALPLANE=0` turns it off (@antiklesys)
