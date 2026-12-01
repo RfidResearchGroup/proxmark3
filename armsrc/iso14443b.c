@@ -1564,7 +1564,8 @@ static int Get14443bAnswerFromTag(uint8_t *response, uint16_t max_len, uint32_t 
         //                         bytes            SOF      EOF
         uint32_t deduct = (Demod.len * (8 + 2)) + (10 + 2) + 10;
         uint32_t sof_time = *eof_time - HF14_ETU_TO_SSP(deduct);
-        LogTrace(Demod.output, Demod.len, sof_time, *eof_time, NULL, false);
+        // trace in carrier periods, the reader's SSP clock is fc/4
+        LogTrace(Demod.output, Demod.len, sof_time * 4, *eof_time * 4, NULL, false);
     }
 
     if (retlen) {
@@ -1743,7 +1744,8 @@ void CodeAndTransmit14443bAsReader(const uint8_t *cmd, int len, uint32_t *start_
 
     *eof_time = *start_time + HF14_ETU_TO_SSP(ToSendBitCount(ts));
 
-    LogTrace(cmd, len, *start_time, *eof_time, NULL, true);
+    // trace in carrier periods, the reader's SSP clock is fc/4
+    LogTrace(cmd, len, *start_time * 4, *eof_time * 4, NULL, true);
 }
 
 /* Sends an APDU to the tag

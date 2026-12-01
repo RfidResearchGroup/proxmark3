@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Added `hf 14a sim` APDU forwarding to the client for ISO 14443-4 emulation, S(WTX) while the client works, example `script run hf_14a_simapdu` (@iceman1001)
+- Fixed `hf 14b` reader traces - times were a quarter of the carrier periods `hf 14b list` shows (@iceman1001)
 - Fixed `hf 14b sim` - it listened only once the field measured over 4 V, after a short reader session had sent its frames; another pm3 never read it (@iceman1001)
 - Changed Lua `bin.unpack` - integer formats return Lua integers, not floats (@iceman1001)
 - Fixed `hf mf chk` - key chunks exceeded the frame size of AT91 devices, every chunk aborted before sending (@zzqsld)
