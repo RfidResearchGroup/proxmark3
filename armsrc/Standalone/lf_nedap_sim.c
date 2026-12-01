@@ -13,79 +13,36 @@
 //
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
-// This simple mode encode, then emulate a Nedap identificator until button pressed
+// Nedap identity and authentication simulation.
 //-----------------------------------------------------------------------------
 #include "standalone.h" // standalone definitions
 #include "proxmark3_arm.h"
 #include "appmain.h"
-#include "fpga_loader.h"
-#include "lfops.h"
 #include "util.h"
 #include "dbprint.h"
-#include "BigBuf.h"
 #include "lfnedap.h"
+#include "nedap.h"
 
-#define MODULE_LONG_NAME    "LF Nedap simple simulator"
-
-typedef struct _NEDAP_TAG {
-    uint8_t subType;
-    uint16_t customerCode;
-    uint32_t id;
-
-    uint8_t bIsLong;
-} NEDAP_TAG;
-
-static const NEDAP_TAG Tag = {.subType = 0x5, .customerCode = 0x123, .id = 42424, .bIsLong = 1};
-
-static int NedapPrepareBigBuffer(const NEDAP_TAG *pTag);
+#define MODULE_LONG_NAME    "LF Nedap simulator"
 
 void ModInfo(void) {
     DbpString("  " MODULE_LONG_NAME);
 }
 
 void RunMod(void) {
-    int n;
+    lf_nedap_sim_t request = {0};
+    int ret;
 
     StandAloneMode();
-
     Dbprintf("[=] " MODULE_LONG_NAME " -- started");
-    FpgaDownloadAndGo(FPGA_BITSTREAM_LF);
-    BigBuf_free_keep_EM();
-    clear_trace();
-    Dbprintf("[=] NEDAP (%s) - ID: " _GREEN_("%0*u") " subtype: " _GREEN_("%1u") " customer code: " _GREEN_("%u / 0x%03X"), Tag.bIsLong ? "128b" : "64b", ((Tag.subType >= 8) && (Tag.subType <= 11)) ? 6 : 5, Tag.id, Tag.subType, Tag.customerCode, Tag.customerCode);
-
-    n = NedapPrepareBigBuffer(&Tag);
-    if (n > 0) {
-        do {
-            WDT_HIT();
-
-            if (data_available()) {
-                break;
-            }
-
-            SimulateTagLowFrequency(n, 0, true);
-
-        } while (BUTTON_HELD(1000) == BUTTON_NO_CLICK);
-    } else {
-        DbpString("Not enough memory");
+    if (!NedapSimGetConfig(&request)) {
+        request.id_len = sizeof(request.id);
+        nedap_identity_generate(5, 0x123, 42424, true, request.id);
     }
-
+    ret = NedapSimulate(&request, true);
+    if ((ret != PM3_SUCCESS) && (ret != PM3_EOPABORTED)) {
+        Dbprintf("Simulation error (%d)", ret);
+    }
     Dbprintf("[=] " MODULE_LONG_NAME " -- exiting");
-
     LEDsoff();
-}
-
-static int NedapPrepareBigBuffer(const NEDAP_TAG *pTag) {
-    int ret = 0;
-    uint8_t data[16], phase = 0;
-    uint16_t i, size = pTag->bIsLong ? sizeof(data) : (sizeof(data) / 2);
-
-    size <<= 3;
-    if (size * NEDAP_XS_ID_BIT_CYCLES <= BigBuf_max_traceLen()) {
-        nedap_identity_generate(pTag->subType, pTag->customerCode, pTag->id, pTag->bIsLong, data);
-        for (i = 0; i < size; i++) {
-            biphaseSimBit(!((data[i / 8] >> (7 - i % 8)) & 1), &ret, NEDAP_XS_ID_BIT_CYCLES, &phase);
-        }
-    }
-    return ret;
 }

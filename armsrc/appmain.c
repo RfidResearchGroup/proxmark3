@@ -1710,6 +1710,14 @@ static void PacketReceived(PacketCommandNG *packet) {
             NedapAuth((const lf_nedap_auth_t *)packet->data.asBytes);
             break;
         }
+        case CMD_LF_NEDAP_SIM: {
+            int ret = PM3_EINVARG;
+            if (packet->length == sizeof(lf_nedap_sim_t)) {
+                ret = NedapSimulate((const lf_nedap_sim_t *)packet->data.asBytes, true);
+            }
+            reply_ng(CMD_LF_NEDAP_SIM, ret, NULL, 0);
+            break;
+        }
         case CMD_LF_MOD_THEN_ACQ_RAW_ADC: {
             struct p {
                 uint32_t delay;

@@ -31,6 +31,8 @@ void WriteTItag(uint32_t idhi, uint32_t idlo, uint16_t crc, bool ledcontrol);
 void AcquireTiType(bool ledcontrol);
 void AcquireRawBitsTI(void);
 void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycles);
+// Sends one buffered period; timeout_ms must be nonzero.
+int SimulateTagLowFrequencyFrame(int period, bool ledcontrol, uint32_t timeout_ms);
 void SimulateTagLowFrequency(int period, int gap, bool ledcontrol);
 
 bool add_HID_preamble(uint32_t *hi2, uint32_t *hi, uint32_t *lo, uint8_t length);

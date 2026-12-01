@@ -518,9 +518,14 @@ static int CmdLFNedapSim(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf nedap sim",
                   "Enables simulation of NEDAP card with specified card number.\n"
-                  "Simulation runs until the button is pressed or another USB command is issued.",
+                  "Use --km or both --kchall and --kresp to answer authentication challenges.\n"
+                  "Authentication support must be validated with your reader.\n"
+                  "The last simulation identity and keys remain in RAM for standalone use until the device restarts.\n"
+                  "Simulation runs until the button or Enter is pressed, or another USB command is issued.",
                   "lf nedap sim --st 1 --cc 101 --id 1337\n"
-                  "lf nedap sim --st 1 --cc 101 --id 1337 --long"
+                  "lf nedap sim --st 1 --cc 101 --id 1337 --long\n"
+                  "lf nedap sim --st 1 --cc 101 --id 1337 --long --km 0123456789ABCDEF23456789ABCDEF01\n"
+                  "lf nedap sim --st 1 --cc 101 --id 1337 --long --kchall 0123456789ABCDEF --kresp FEDCBA9876543210"
                  );
 
     void *argtable[] = {
@@ -529,6 +534,9 @@ static int CmdLFNedapSim(const char *Cmd) {
         arg_u64_1(NULL, "cc", "<dec>", "customer code (0-255 for subtypes 8-11, otherwise 0-4095)"),
         arg_u64_1(NULL, "id", "<dec>", "ID (0-999999 for subtypes 8-11, otherwise 0-99999)"),
         arg_lit0("l", "long", "optional - long (128), default to short (64)"),
+        arg_str0("k", "key,km", "<hex>", "Km: 8 bytes (Km1=Km2) or 16 bytes (Km1||Km2)"),
+        arg_str0(NULL, "kchall", "<hex>", "8-byte card challenge key; requires --kresp, excludes --km/--key"),
+        arg_str0(NULL, "kresp", "<hex>", "8-byte card response key; requires --kchall"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -538,7 +546,13 @@ static int CmdLFNedapSim(const char *Cmd) {
     uint64_t id_arg = arg_get_u64_def(ctx, 3, 0);
     bool six_digits = (subtype_arg >= 8) && (subtype_arg <= 11);
     bool is_long = arg_get_lit(ctx, 4);
+    bool has_key = false, card_keys = false;
+    lf_nedap_sim_t request = {0};
+    int key_status = NedapParseKeys(arg_get_str(ctx, 5), arg_get_str(ctx, 6), arg_get_str(ctx, 7), request.key, &has_key, &card_keys);
     CLIParserFree(ctx);
+    if (key_status != PM3_SUCCESS) {
+        return key_status;
+    }
 
     if (subtype_arg > 0xF) {
         PrintAndLogEx(FAILED, "out-of-range, valid subtype is between 0-15");
@@ -569,39 +583,51 @@ static int CmdLFNedapSim(const char *Cmd) {
                  );
 
     // generate nedap bitstream
-    uint8_t max = is_long ? 16 : 8;
-    uint8_t data[16];
-    nedap_identity_generate(sub_type, customer_code, id, is_long, data);
-
-    PrintAndLogEx(SUCCESS, "Simulating NEDAP - Raw: " _YELLOW_("%s"), sprint_hex_inrow(data, max));
-
-    // NEDAP,  Biphase = 2, clock 64, inverted,  (DIPhase == inverted BIphase)
-    size_t bitlen = max * 8;
-    lf_asksim_t *payload = calloc(1, sizeof(lf_asksim_t) + bitlen);
-    if (payload == NULL) {
-        PrintAndLogEx(WARNING, "Failed to allocate memory");
-        return PM3_EMALLOC;
+    request.id_len = is_long ? 16 : 8;
+    nedap_identity_generate(sub_type, customer_code, id, is_long, request.id);
+    if (has_key) {
+        request.flags |= NEDAP_SIM_AUTH;
     }
-    payload->encoding = 2;
-    payload->invert = 1;
-    payload->separator = 0;
-    payload->clock = 64;
-    bytes_to_bytebits(data, max, payload->data);
+    if (card_keys) {
+        request.flags |= NEDAP_SIM_CARD_KEYS;
+    }
+
+    PrintAndLogEx(SUCCESS, "Simulating NEDAP - Raw: " _YELLOW_("%s"), sprint_hex_inrow(request.id, request.id_len));
 
     clearCommandBuffer();
-    SendCommandNG(CMD_LF_ASK_SIMULATE, (uint8_t *)payload,  sizeof(lf_asksim_t) + bitlen);
-    free(payload);
+    SendCommandNG(CMD_LF_NEDAP_SIM, (uint8_t *)&request, sizeof(request));
 
+    PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort simulation");
     PacketResponseNG resp;
-    if (!WaitForResponse(CMD_LF_ASK_SIMULATE, &resp)) {
-        PrintAndLogEx(WARNING, "No simulation reply; check the connection");
-        return PM3_ETIMEOUT;
+    bool stopping = false;
+    unsigned stop_waits = 0;
+    for (;;) {
+        if (!stopping && kbd_enter_pressed()) {
+            SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+            stopping = true;
+        }
+        if (WaitForResponseTimeoutW(CMD_LF_NEDAP_SIM, &resp, 500, false)) {
+            break;
+        }
+        if (IsCommunicationThreadDead()) {
+            PrintAndLogEx(WARNING, "Connection lost; cannot confirm that simulation stopped");
+            return PM3_ENOTTY;
+        }
+        if (stopping && (++stop_waits == 4)) {
+            PrintAndLogEx(WARNING, "No final reply after the stop request; the device may still be simulating");
+            return PM3_ETIMEOUT;
+        }
     }
-    int ret = (resp.status == PM3_EOPABORTED) ? PM3_SUCCESS : resp.status;
-    if (ret == PM3_SUCCESS) {
-        PrintAndLogEx(INFO, "Done!");
+    if (resp.status == PM3_ENOTIMPL) {
+        PrintAndLogEx(WARNING, "Nedap simulation is not implemented by this device firmware");
+        return resp.status;
     }
-    return ret;
+    if ((resp.status != PM3_SUCCESS) && (resp.status != PM3_EOPABORTED)) {
+        PrintAndLogEx(WARNING, "Simulation failed (status %d)", resp.status);
+        return resp.status;
+    }
+    PrintAndLogEx(INFO, "Done!");
+    return PM3_SUCCESS;
 }
 
 static void NedapAuthPrintChallengeBits(const uint8_t chall[8], uint8_t ctrl, bool first) {

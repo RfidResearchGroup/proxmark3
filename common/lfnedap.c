@@ -16,6 +16,7 @@
 #include "lfnedap.h"
 #include <string.h>
 #include "commonutil.h"
+#include "pm3_cmd.h"
 #include "crc16.h"
 #include "parity.h"
 
@@ -286,6 +287,183 @@ nedap_xs_response_t NEDAP_RAMFUNC nedap_xs_frame_at(const uint8_t *samples, unsi
         data.start = start;
         data.found = true;
         ret = data;
+    }
+    return ret;
+}
+
+static int nedap_xs_gradient(const uint8_t *capture, unsigned at) {
+    unsigned i;
+    int ret = 0;
+
+    for (i = 0; i < 3; i++) {
+        ret += (int)capture[at + i] - capture[at - 3 + i];
+    }
+    return ret;
+}
+
+static bool nedap_xs_set_known(uint8_t mask[9], uint8_t values[9], unsigned bit, bool value) {
+    uint8_t flag = 1U << (7 - bit % 8);
+    bool ret = ((mask[bit / 8] & flag) == 0) || (((values[bit / 8] & flag) != 0) == value);
+
+    if (ret) {
+        SET_BIT_MSB(mask, bit);
+        if (value) {
+            SET_BIT_MSB(values, bit);
+        } else {
+            CLEAR_BIT_MSB(values, bit);
+        }
+    }
+    return ret;
+}
+
+static int nedap_xs_fronts(const uint8_t *capture, unsigned anchor, uint8_t mask[9], uint8_t values[9]) {
+    unsigned bit, at;
+    int delta;
+    bool valid = true, present = false;
+    int ret = PM3_ENODATA;
+
+    memset(mask, 0, 9);
+    memset(values, 0, 9);
+    if (anchor >= 3) {
+        for (bit = 0; valid && (bit < 8); bit++) {
+            if ((bit == 0) || (bit == 1) || (bit == 6) || (bit == 7)) {
+                at = anchor + bit * NEDAP_XS_DATA_BIT_CYCLES;
+                delta = nedap_xs_gradient(capture, at + 16);
+                valid = (delta > -64);
+                present |= (delta >= 64);
+                if (valid && (bit != 6)) {
+                    delta = nedap_xs_gradient(capture, at);
+                    valid = (delta < 64);
+                    present |= (delta <= -64);
+                }
+            }
+        }
+        if (!valid) {
+            ret = PM3_ESOFT;
+        } else if (present) {
+            for (bit = 0; valid && (bit < 72); bit++) {
+                at = anchor + bit * NEDAP_XS_DATA_BIT_CYCLES + 16;
+                delta = nedap_xs_gradient(capture, at);
+                if ((delta >= 64) || (delta <= -64)) {
+                    valid = nedap_xs_set_known(mask, values, bit, (delta < 0));
+                }
+                at -= 16;
+                delta = nedap_xs_gradient(capture, at);
+                if (valid && ((delta >= 64) || (delta <= -64))) {
+                    valid = nedap_xs_set_known(mask, values, bit, (delta > 0));
+                    if (valid && (bit != 0)) {
+                        valid = nedap_xs_set_known(mask, values, bit - 1, (delta > 0));
+                    }
+                }
+            }
+            ret = valid ? PM3_SUCCESS : PM3_ESOFT;
+        }
+    }
+    return ret;
+}
+
+static unsigned nedap_xs_front_quality(const uint8_t *capture, unsigned anchor, unsigned bit) {
+    int delta = nedap_xs_gradient(capture, anchor + bit * NEDAP_XS_DATA_BIT_CYCLES + 16);
+    unsigned value = (delta < 0) ? -delta : delta;
+    unsigned ret = (value >= 64) ? (value * 8) / 3 : 0;
+
+    return ret;
+}
+
+static bool nedap_xs_decode(const uint8_t *capture, unsigned start, unsigned bit_count, unsigned minimum_contrast, const uint8_t mask[9], const uint8_t values[9], uint8_t rx[9], unsigned *quality) {
+    unsigned bit, half, j, mean[2], contrast;
+    uint8_t flag;
+    bool value, known;
+    bool ret = true;
+
+    memset(rx, 0, 9);
+    *quality = UINT32_MAX;
+    for (bit = 0; ret && (bit < bit_count); bit++) {
+        mean[0] = mean[1] = 0;
+        for (half = 0; half < 2; half++) {
+            for (j = 4; j < 12; j++) {
+                mean[half] += capture[start + bit * NEDAP_XS_DATA_BIT_CYCLES + half * 16 + j];
+            }
+        }
+        contrast = (mean[0] > mean[1]) ? mean[0] - mean[1] : mean[1] - mean[0];
+        value = (mean[0] > mean[1]);
+        flag = 1U << (7 - bit % 8);
+        known = ((mask[bit / 8] & flag) != 0);
+        if (contrast >= minimum_contrast) {
+            if (known && (value != ((values[bit / 8] & flag) != 0))) {
+                ret = false;
+            }
+        } else if (known) {
+            value = ((values[bit / 8] & flag) != 0);
+            contrast = nedap_xs_front_quality(capture, start, bit);
+            ret = (contrast >= 64);
+        } else {
+            ret = false;
+        }
+        if (ret) {
+            rx[bit / 8] = (rx[bit / 8] << 1) | value;
+            if (contrast < *quality) {
+                *quality = contrast;
+            }
+        }
+    }
+    ret = (ret && ((rx[0] & 0xc3) == 0));
+    if (!ret) {
+        *quality = 0;
+    }
+    return ret;
+}
+
+bool nedap_xs_decode_challenge(const uint8_t *capture, unsigned count, unsigned *start, uint8_t rx[9], unsigned *quality) {
+    unsigned first = (*start >= NEDAP_XS_PHASE_BEFORE) ? *start - NEDAP_XS_PHASE_BEFORE : 0;
+    unsigned last = *start + NEDAP_XS_PHASE_AFTER, phase, candidate_quality, best_start = *start, best_other_quality = 0, minimum_contrast;
+    uint8_t candidate[9], mask[9], values[9];
+    bool found = false, ret;
+    int front_status;
+
+    *quality = 0;
+    for (phase = first; (*start <= count) && (count - *start >= NEDAP_XS_DATA_CYCLES + NEDAP_XS_PHASE_AFTER) && (phase <= last); phase++) {
+        front_status = nedap_xs_fronts(capture, phase, mask, values);
+        minimum_contrast = (front_status == PM3_ENODATA) ? 256 : 64;
+        if (((front_status == PM3_SUCCESS) || (front_status == PM3_ENODATA)) && nedap_xs_decode(capture, phase, 72, minimum_contrast, mask, values, candidate, &candidate_quality)) {
+            if (!found) {
+                memcpy(rx, candidate, sizeof(candidate));
+                *quality = candidate_quality;
+                best_start = phase;
+                found = true;
+            } else if (memcmp(rx, candidate, sizeof(candidate)) != 0) {
+                if (candidate_quality > *quality) {
+                    best_other_quality = *quality;
+                    memcpy(rx, candidate, sizeof(candidate));
+                    *quality = candidate_quality;
+                    best_start = phase;
+                } else if (candidate_quality > best_other_quality) {
+                    best_other_quality = candidate_quality;
+                }
+            } else if (candidate_quality > *quality) {
+                *quality = candidate_quality;
+                best_start = phase;
+            }
+        }
+    }
+    ret = (found && ((best_other_quality == 0) || (*quality > best_other_quality + 64)));
+    if (ret) {
+        *start = best_start;
+    } else {
+        memset(rx, 0, 9);
+        *quality = 0;
+    }
+    return ret;
+}
+
+bool nedap_xs_challenge_prefix(const uint8_t *capture, unsigned count, unsigned edge) {
+    unsigned first = (edge >= NEDAP_XS_PHASE_BEFORE) ? edge - NEDAP_XS_PHASE_BEFORE : 0;
+    unsigned last = edge + NEDAP_XS_PHASE_AFTER, phase, quality;
+    uint8_t mask[9] = {0}, rx[9];
+    bool ret = false;
+
+    for (phase = first; (edge <= count) && (count - edge >= 2 * NEDAP_XS_DATA_BIT_CYCLES + NEDAP_XS_PHASE_AFTER) && !ret && (phase <= last); phase++) {
+        ret = nedap_xs_decode(capture, phase, 2, 256, mask, mask, rx, &quality) && (rx[0] == 0);
     }
     return ret;
 }

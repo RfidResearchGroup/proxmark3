@@ -42,6 +42,10 @@
 #define NEDAP_XS_CAPTURE_SAMPLES 8192 // RX limit: 65.536 ms; stop earlier on a complete frame.
 #define NEDAP_XS_ID_SAMPLES 8192 // Power-of-two DMA ring; one 128-bit RF/64 identity.
 
+#define NEDAP_XS_RX_SETTLE 128 // Ignore the outgoing response tail.
+#define NEDAP_XS_PHASE_BEFORE 6
+#define NEDAP_XS_PHASE_AFTER 2
+
 typedef struct {
     uint8_t data[8];
     unsigned start;
@@ -57,6 +61,8 @@ bool nedap_xs_identity_valid(const uint8_t *d, unsigned len);
 
 bool NEDAP_RAMFUNC nedap_xs_marker(unsigned before, unsigned a, unsigned b, unsigned after);
 nedap_xs_response_t NEDAP_RAMFUNC nedap_xs_frame_at(const uint8_t *samples, unsigned count, unsigned start);
+bool nedap_xs_decode_challenge(const uint8_t *capture, unsigned count, unsigned *start, uint8_t rx[9], unsigned *quality);
+bool nedap_xs_challenge_prefix(const uint8_t *capture, unsigned count, unsigned edge);
 
 static inline uint8_t nedap_xs_prefix(uint8_t ctrl) {
     return ctrl << 2;

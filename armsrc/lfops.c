@@ -29,6 +29,7 @@
 #include "fpga_apis.h"
 #include "dbprint.h"
 #include "util.h"
+#include "usb_read_ng.h"
 #include "commonutil.h"
 #include "crc16.h"
 #include "string.h"
@@ -852,13 +853,17 @@ void WriteTItag(uint32_t idhi, uint32_t idlo, uint16_t crc, bool ledcontrol) {
 
 // note:   a call to FpgaDownloadAndGo(FPGA_BITSTREAM_LF) must be done before, but
 //  this may destroy the bigbuf so be sure this is called before calling SimulateTagLowFrequencyEx
-void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycles) {
+static int simulate_tag_low_frequency(int period, int gap, bool ledcontrol, int numcycles, uint32_t timeout_ms) {
+    uint32_t started = timeout_ms ? GetTickCount() : 0;
+    int ret = PM3_EOPABORTED;
     // start us timer
     StartTicks();
 
     //FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_EDGE_DETECT | FPGA_LF_EDGE_DETECT_TOGGLE_MODE );
     FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_EDGE_DETECT);
-    WaitMS(20);
+    if (timeout_ms == 0) {
+        WaitMS(20);
+    }
 
     int i = 0, x = 0;
     uint8_t *buf = BigBuf_get_addr();
@@ -884,7 +889,11 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
                 ++x;
             } else {
                 // exit without turning off field
-                return;
+                if (timeout_ms && (GetTickCount() - started >= timeout_ms)) {
+                    ret = PM3_ETIMEOUT;
+                    goto OUT;
+                }
+                return PM3_SUCCESS;
             }
         }
 
@@ -895,7 +904,11 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
         while (!(Gpio_SSC_CLK_Read())) {
             WDT_HIT();
             if (check == 1000) {
-                if (data_available() || BUTTON_PRESS())
+                if (timeout_ms && (GetTickCount() - started >= timeout_ms)) {
+                    ret = PM3_ETIMEOUT;
+                    goto OUT;
+                }
+                if (((timeout_ms == 0 || usb_read_ng_has_buffered_data() || data_available_fast()) && data_available()) || BUTTON_PRESS())
                     goto OUT;
                 check = 0;
             }
@@ -915,7 +928,11 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
         while (Gpio_SSC_CLK_Read()) {
             WDT_HIT();
             if (check == 2000) {
-                if (BUTTON_PRESS() || data_available())
+                if (timeout_ms && (GetTickCount() - started >= timeout_ms)) {
+                    ret = PM3_ETIMEOUT;
+                    goto OUT;
+                }
+                if (BUTTON_PRESS() || ((timeout_ms == 0 || usb_read_ng_has_buffered_data() || data_available_fast()) && data_available()))
                     goto OUT;
                 check = 0;
             }
@@ -925,16 +942,43 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
         i++;
         if (i == period) {
             i = 0;
+            if (timeout_ms && (GetTickCount() - started >= timeout_ms)) {
+                ret = PM3_ETIMEOUT;
+                goto OUT;
+            }
+            // Also poll when the reader clock never pauses.
+            if (((timeout_ms == 0 || usb_read_ng_has_buffered_data() || data_available_fast()) && data_available()) || BUTTON_PRESS())
+                goto OUT;
             if (gap) {
                 SHORT_COIL();
                 WaitUS(gap);
             }
+        } else if ((i & 63) == 0) {
+            if (timeout_ms && (GetTickCount() - started >= timeout_ms)) {
+                ret = PM3_ETIMEOUT;
+                goto OUT;
+            }
+            // Avoid waiting a whole frame when the field clock becomes irregular.
+            if (BUTTON_PRESS() || ((usb_read_ng_has_buffered_data() || data_available_fast()) && data_available()))
+                goto OUT;
         }
     }
 OUT:
     StopTicks();
     FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
     if (ledcontrol) LED_D_OFF();
+    return ret;
+}
+
+void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycles) {
+    (void)simulate_tag_low_frequency(period, gap, ledcontrol, numcycles, 0);
+}
+
+int SimulateTagLowFrequencyFrame(int period, bool ledcontrol, uint32_t timeout_ms) {
+    if ((period <= 0) || (timeout_ms == 0)) {
+        return PM3_EINVARG;
+    }
+    return simulate_tag_low_frequency(period, 0, ledcontrol, period, timeout_ms);
 }
 
 void SimulateTagLowFrequency(int period, int gap, bool ledcontrol) {
