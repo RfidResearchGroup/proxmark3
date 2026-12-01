@@ -1022,7 +1022,6 @@ void SimulateIso14443bTag(const uint8_t *pupi, uint8_t flags) {
 
     uint16_t len, cmdsReceived = 0;
     int cardSTATE = SIM_POWER_OFF;
-    int vHf = 0; // in mV
 
     const tosend_t *ts = get_tosend();
 
@@ -1079,18 +1078,7 @@ void SimulateIso14443bTag(const uint8_t *pupi, uint8_t flags) {
             break;
         }
 
-        // find reader field while unpowered, the receiver watches it afterwards
-        if (cardSTATE == SIM_POWER_OFF) {
-            vHf = AdcRssiAvgToMilliVolt(ADC_RSSI_CH_HF);
-            if (vHf > MF_MINFIELDV) {
-                cardSTATE = SIM_IDLE;
-                LED_A_ON();
-            } else {
-                continue;
-            }
-        }
-
-        // Get reader command
+        // Get reader command, the receiver watches the field while it listens
         bool field_lost = false;
         if (GetIso14443bCommandFromReader(receivedCmd, &len, &field_lost) == false) {
             if (field_lost) {
@@ -1101,6 +1089,12 @@ void SimulateIso14443bTag(const uint8_t *pupi, uint8_t flags) {
             }
             Dbprintf("aborted, received %d commands", cmdsReceived);
             break;
+        }
+
+        // a reader frame means a field
+        if (cardSTATE == SIM_POWER_OFF) {
+            cardSTATE = SIM_IDLE;
+            LED_A_ON();
         }
 
         uint32_t cmd_end = sim14b_log_reader(receivedCmd, len);
