@@ -2497,7 +2497,8 @@ static void PacketReceived(PacketCommandNG *packet) {
             SimulateIso14443bTag(packet->data.asBytes, flags);
             break;
         }
-        case CMD_HF_ISO14443B_SIM_APDU: {
+        case CMD_HF_ISO14443B_SIM_APDU:
+        case CMD_HF_ISO14443B_SIM_APDU_PART: {
             // late answer after the sim ended
             break;
         }

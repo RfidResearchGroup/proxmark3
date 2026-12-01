@@ -1363,7 +1363,7 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                         reader->posCount = -20;
                     } else if (reader->posCount < 18) { // unexpected falling edge
                         DecodeReaderReset(reader);
-                        if (reader->byteCount >= 0) {
+                        if (reader->byteCount >= 0 && reader->byteCount + 3 <= reader->byteCountMax) {
                             reader->output[reader->byteCount++] = reader->posCount;
                             reader->output[reader->byteCount++] = reader->bitCount;
                             reader->output[reader->byteCount++] = 0x42;
@@ -1376,7 +1376,7 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                         reader->posCount = -12;
                     } else if (reader->posCount < 26) { // unexpected falling edge
                         DecodeReaderReset(reader);
-                        if (reader->byteCount >= 0) {
+                        if (reader->byteCount >= 0 && reader->byteCount + 3 <= reader->byteCountMax) {
                             reader->output[reader->byteCount++] = reader->posCount;
                             reader->output[reader->byteCount++] = reader->bitCount;
                             reader->output[reader->byteCount++] = 0x43;
@@ -1390,11 +1390,12 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                     }
 
                     if (reader->bitCount == 8) {
-                        reader->output[reader->byteCount++] = reader->shiftReg;
-                        if (reader->byteCount > reader->byteCountMax) {
+                        if (reader->byteCount >= reader->byteCountMax) {
                             // buffer overflow, give up
                             LED_B_OFF();
                             DecodeReaderReset(reader);
+                        } else {
+                            reader->output[reader->byteCount++] = reader->shiftReg;
                         }
 
                         reader->bitCount = 0;
@@ -1409,7 +1410,7 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                     }
                 } else if (reader->sum1 > 6) { // too long low bit
                     DecodeReaderReset(reader);
-                    if (reader->byteCount >= 0) {
+                    if (reader->byteCount >= 0 && reader->byteCount + 3 <= reader->byteCountMax) {
                         reader->output[reader->byteCount++] = reader->posCount;
                         reader->output[reader->byteCount++] = reader->bitCount;
                         reader->output[reader->byteCount++] = 0x44;
@@ -1420,7 +1421,7 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                 reader->posCount++;
                 if (reader->posCount > 30) {
                     reader->state = STATE_READER_AWAIT_1ST_FALLING_EDGE_OF_SOF;
-                    if (reader->byteCount >= 0) {
+                    if (reader->byteCount >= 0 && reader->byteCount + 3 <= reader->byteCountMax) {
                         reader->output[reader->byteCount++] = reader->posCount;
                         reader->output[reader->byteCount++] = reader->bitCount;
                         reader->output[reader->byteCount++] = 0x45;
@@ -1429,7 +1430,7 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                 }
                 if (reader->sum1 == 1) {
                     reader->state = STATE_READER_AWAIT_1ST_FALLING_EDGE_OF_SOF;
-                    if (reader->byteCount >= 0) {
+                    if (reader->byteCount >= 0 && reader->byteCount + 3 <= reader->byteCountMax) {
                         reader->output[reader->byteCount++] = reader->posCount;
                         reader->output[reader->byteCount++] = reader->bitCount;
                         reader->output[reader->byteCount++] = 0x46;
@@ -1472,11 +1473,12 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                 }
 
                 if (reader->bitCount == 255) { // we have a full byte
-                    reader->output[reader->byteCount++] = reader->shiftReg;
-                    if (reader->byteCount > reader->byteCountMax) {
+                    if (reader->byteCount >= reader->byteCountMax) {
                         // buffer overflow, give up
                         LED_B_OFF();
                         DecodeReaderReset(reader);
+                    } else {
+                        reader->output[reader->byteCount++] = reader->shiftReg;
                     }
 
                     if (reader->byteCount == reader->jam_search_len) {
@@ -1502,8 +1504,14 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                     LED_D_OFF();
                 } else if (reader->posCount == 8 * 16) {
                     reader->posCount = 0;
-                    reader->output[reader->byteCount++] = 0x00;
-                    reader->state = STATE_READER_RECEIVE_DATA_1_OUT_OF_4;
+                    if (reader->byteCount >= reader->byteCountMax) {
+                        // buffer overflow, give up
+                        LED_B_OFF();
+                        DecodeReaderReset(reader);
+                    } else {
+                        reader->output[reader->byteCount++] = 0x00;
+                        reader->state = STATE_READER_RECEIVE_DATA_1_OUT_OF_4;
+                    }
                 }
             } else {
                 if (reader->posCount == 7 * 256) { // 7 bits jammend
@@ -1511,8 +1519,14 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                     LED_D_OFF();
                 } else if (reader->posCount == 8 * 256) {
                     reader->posCount = 0;
-                    reader->output[reader->byteCount++] = 0x00;
-                    reader->state = STATE_READER_RECEIVE_DATA_1_OUT_OF_256;
+                    if (reader->byteCount >= reader->byteCountMax) {
+                        // buffer overflow, give up
+                        LED_B_OFF();
+                        DecodeReaderReset(reader);
+                    } else {
+                        reader->output[reader->byteCount++] = 0x00;
+                        reader->state = STATE_READER_RECEIVE_DATA_1_OUT_OF_256;
+                    }
                 }
             }
             break;
@@ -1531,6 +1545,7 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
 // and store it in the given buffer, up to the given maximum length. Keeps
 // spinning, waiting for a well-framed command, until either we get one
 // (returns len) or someone presses the pushbutton on the board (returns -1).
+// -2 on host data (allow_usb_interrupt), -4 when the DMA cannot start.
 //
 // Assume that we're called with the SSC (to the FPGA) and ADC path set
 // correctly.
@@ -1573,6 +1588,23 @@ int RAMFUNC GetIso15693CommandFromReader(uint8_t *received, size_t max_len, uint
     // This loop has to consume one DMA byte per 18.9 us (8 samples at 423.75 kHz)
     // or the 512 byte circular buffer overruns
     for (;;) {
+        // both buffers ran out, the stream has a hole: start over. The primary
+        // counter alone reads zero for an instant while the PDC reloads it, and
+        // the reload then clears the next counter (AT91SAM7S 22.3.3): the next
+        // counter is read first, or that instant would look like a hole
+        if (FPGA_SSC_DMA_RX_Secondary_Done() && FPGA_SSC_DMA_RX_Primary_Done()) {
+            FPGA_SSC_DMA_RX_Refresh_Both(dma->buf, DMA_BUFFER_SIZE);
+            upTo = dma->buf;
+            samples = 0;
+            DecodeReaderReset(dr);
+            continue;
+        }
+
+        // re-arm the next buffer or the PDC stops at the end of this one
+        if (FPGA_SSC_DMA_RX_Secondary_Done()) {
+            FPGA_SSC_DMA_RX_Refresh_Secondary(dma->buf, DMA_BUFFER_SIZE);
+        }
+
         volatile uint16_t behindBy = ((uint8_t *)FPGA_SSC_DMA_RX_Current_Address() - upTo) & (DMA_BUFFER_SIZE - 1);
         if (behindBy == 0) {
             continue;
@@ -1587,13 +1619,12 @@ int RAMFUNC GetIso15693CommandFromReader(uint8_t *received, size_t max_len, uint
         if (upTo >= dma->buf + DMA_BUFFER_SIZE) {               // we have read all of the DMA buffer content.
             upTo = dma->buf;                                    // start reading the circular buffer from the beginning
             if (behindBy > (9 * DMA_BUFFER_SIZE / 10)) {
-                Dbprintf("About to blow circular buffer - aborted! behindBy %d", behindBy);
+                // debug only: the caller retries, so this can repeat on every call
+                if (g_dbglevel >= DBG_DEBUG) {
+                    Dbprintf("About to blow circular buffer - aborted! behindBy %d", behindBy);
+                }
                 break;
             }
-        }
-
-        if (FPGA_SSC_DMA_RX_Done()) {       // DMA Counter Register had reached 0, already rotated.
-            FPGA_SSC_DMA_RX_Refresh_Single(dma->buf, DMA_BUFFER_SIZE);
         }
 
         if (b == 0xFF && dr->state <= STATE_READER_AWAIT_1ST_FALLING_EDGE_OF_SOF) {
@@ -2263,7 +2294,7 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
         if (g_dbglevel >= DBG_DEBUG) {
             Dbprintf("Failed to allocate memory");
         }
-        reply_ng(CMD_HF_ISO15693_SIMULATE, PM3_EFAILED, NULL, 0);
+        reply_ng(CMD_HF_ISO15693_SIMULATE, PM3_EMALLOC, NULL, 0);
         return;
     }
 
@@ -2302,7 +2333,7 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
             (tag->pagesCount == 0) ||
             (tag->bytesPerPage == 0)) {
         Dbprintf("Tag size error: pagesCount = %d, bytesPerPage=%d", tag->pagesCount, tag->bytesPerPage);
-        reply_ng(CMD_HF_ISO15693_SIMULATE, PM3_EOPABORTED, NULL, 0);
+        reply_ng(CMD_HF_ISO15693_SIMULATE, PM3_EINVARG, NULL, 0);
         return;
     }
 
