@@ -31,6 +31,7 @@
 #include "cliparser.h"
 #include "crc16.h"
 #include "cmdhf14a.h"
+#include "cmdhfst.h"            // get_st_chip_model
 #include "protocols.h"          // definitions of ISO14B/7816 protocol
 #include "iso7816/apduinfo.h"   // GetAPDUCodeDescription
 #include "nfc/ndef.h"           // NDEFRecordsDecodeAndPrint
@@ -508,28 +509,6 @@ static int print_atqb_resp(uint8_t *data, uint8_t cid) {
     }
     PrintAndLogEx(NORMAL, "");
     return PM3_SUCCESS;
-}
-
-// get SRx chip model (from UID) // from ST Microelectronics
-static const char *get_st_chip_model(uint8_t id) {
-    switch (id) {
-        case 0x0:
-            return "SRIX4K (Special)";
-        case 0x2:
-            return "SR176";
-        case 0x3:
-            return "SRIX4K";
-        case 0x4:
-            return "SRIX512";
-        case 0x6:
-            return "SRI512";
-        case 0x7:
-            return "SRI4K";
-        case 0xC:
-            return "SRT512";
-        default :
-            return "";
-    }
 }
 
 /*

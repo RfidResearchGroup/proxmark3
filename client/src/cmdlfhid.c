@@ -122,17 +122,6 @@ static int lf_hid_resolve_input(const lf_hid_cli_input_t *cli, wiegand_input_t *
     return wiegand_pack_from_formatted(*format_idx, (wiegand_card_t *)&cli->card, true, input);
 }
 
-// sending three times.  Didn't seem to break the previous sim?
-static int sendPing(void) {
-    SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-    SendCommandNG(CMD_PING, NULL, 0);
-    clearCommandBuffer();
-    PacketResponseNG resp;
-    if (WaitForResponseTimeout(CMD_PING, &resp, 1000) == false) {
-        return PM3_ETIMEOUT;
-    }
-    return PM3_SUCCESS;
-}
 static int sendTry(uint8_t format_idx, wiegand_card_t *card, uint32_t delay, bool verbose) {
 
     wiegand_message_t packed;
@@ -171,7 +160,7 @@ static int sendTry(uint8_t format_idx, wiegand_card_t *card, uint32_t delay, boo
             return resp.status;
     */
     msleep(delay);
-    return sendPing();
+    return lfsim_break_ping();
 }
 
 //by marshmellow (based on existing demod + holiman's refactor)
@@ -652,7 +641,7 @@ static int CmdHIDBrute(const char *Cmd) {
 
         if (kbd_enter_pressed()) {
             PrintAndLogEx(WARNING, "aborted via keyboard!");
-            return sendPing();
+            return lfsim_break_ping();
         }
 
         // do one up

@@ -4,6 +4,10 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hf 15 sniff`, `hf 14b sniff` and `hf iclass sniff` on PM5 - account for the inverted HF ADC when decoding reader commands (@adrian-stepien)
+- Fixed `hf iclass chk` - the CHECK waits for the answer to the READCHECK, one CHECK a key instead of two, 30% less time (@matrix)
+- Fixed `hf iclass rdbl` - a failed read is reported without `--verbose` too (@matrix)
+- Fixed `hexstr_to_byte_array()` - detected bad hex chars by left-shifting -1, undefined behaviour (@antiklesys)
+- Fixed MCT dump loading - leaked its buffer when a read failed, now shares the EML loader (@antiklesys)
 - Fixed `hf 14b apdu` - a tag answer with a bad CRC could toggle the reader's block number, the next APDU then went out with the wrong one (@iceman1001)
 - Fixed `hf 14b apdu` - a broken tag frame starting with Fx was taken as S(WTX), its WTXM held the device up to 5 s and the client reported "reply timeout" (@iceman1001)
 - Fixed `hf 14b` reader - long tag frames failed, the subcarrier phase drifts away from the reference in them; the RDV4 receive loop also had no cycles to spare (@iceman1001)

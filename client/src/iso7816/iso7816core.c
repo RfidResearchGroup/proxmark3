@@ -58,6 +58,17 @@ isodep_state_t GetISODEPState(void) {
     return isodep_state;
 }
 
+void Iso7816PrintChannel(Iso7816CommandChannel channel) {
+    switch (channel) {
+        case CC_CONTACTLESS:
+            PrintAndLogEx(INFO, "Selected channel... " _GREEN_("CONTACTLESS (T=CL)"));
+            break;
+        case CC_CONTACT:
+            PrintAndLogEx(INFO, "Selected channel... " _GREEN_("CONTACT"));
+            break;
+    }
+}
+
 int Iso7816Connect(Iso7816CommandChannel channel) {
     if (channel == CC_CONTACT) {
         return PM3_ENOTIMPL;

@@ -3859,6 +3859,10 @@ static int CmdHFiClass_ReadBlock(const char *Cmd) {
 
         res = iclass_read_block(key, blockno, keyType, elite, rawkey, use_replay, verbose, auth, shallow_mod, data, cm);
         if (!cm && res != PM3_SUCCESS) {
+            // the reason is printed with --verbose only
+            if (verbose == false) {
+                PrintAndLogEx(FAILED, "Reading block %d ( %s )", blockno, _RED_("fail"));
+            }
             return res;
         }
 
@@ -6755,7 +6759,7 @@ static void generate_single_key_block_inverted_opt(const uint8_t *startingKey, u
 
     // Start from the second byte, index 1 as we're never gonna touch the first byte
     for (int i = 1; i < PICOPASS_BLOCK_SIZE; i++) {
-        // Clear the last bit of the current byte (AND with 0xFE)
+        // Clear the last three bits of the current byte (AND with 0xF8)
         keyBlock[i] &= 0xF8;
         // Set the last bit to the corresponding value from binary_endings (OR with binary_endings[i])
         keyBlock[i] |= ((binary_mids[i] & 0x03) << 1) | (binary_endings[i] & 0x01);

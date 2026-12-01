@@ -28,7 +28,7 @@
 
 #include "cmdparser.h"      // command_t
 #include "comms.h"
-#include "util.h"           // set_rgb
+#include "util.h"           // set_rgb, tune_rgb_update
 #include "commonutil.h"     // ARRAYLEN
 #include "lfdemod.h"        // device/client demods of LF signals
 #include "ui.h"             // for show graph controls
@@ -110,20 +110,16 @@ int lfsim_wait_check(uint32_t cmd) {
     return PM3_SUCCESS;
 }
 
-// Mirror an antenna tuning level on the PM5 antenna RGB LED. `volt` is scaled
-// relative to the running peak (`v_max`), so the colour tracks the on-screen bar:
-// blue = low, green = mid, red = high.
-static void tune_rgb_update(uint32_t volt, uint32_t v_max) {
-    uint32_t t = (v_max > 0) ? (volt * 510 / v_max) : 0;
-    if (t > 510) {
-        t = 510;
+// sending three times.  Didn't seem to break the previous sim?
+int lfsim_break_ping(void) {
+    SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+    SendCommandNG(CMD_PING, NULL, 0);
+    clearCommandBuffer();
+    PacketResponseNG resp;
+    if (WaitForResponseTimeout(CMD_PING, &resp, 1000) == false) {
+        return PM3_ETIMEOUT;
     }
-    if (t < 255) {          // blue -> green
-        set_rgb(0, (uint8_t)t, (uint8_t)(255 - t));
-    } else {                // green -> red
-        t -= 255;
-        set_rgb((uint8_t)t, (uint8_t)(255 - t), 0);
-    }
+    return PM3_SUCCESS;
 }
 
 static int CmdLFTune(const char *Cmd) {

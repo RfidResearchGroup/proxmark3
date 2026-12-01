@@ -2033,8 +2033,8 @@ void iClass_Authentication_fast(iclass_chk_t *p) {
         check[7] = keys[i].mac[2];
         check[8] = keys[i].mac[3];
 
-        // expect 4bytes, 3 retries times..
-        isOK = iclass_send_cmd_with_retries(check, sizeof(check), resp, sizeof(resp), 4, 2, &start_time, ICLASS_READER_TIMEOUT_OTHERS, &eof_time, shallow_mod);
+        // expect 4bytes, one try: a CHECK needs a READCHECK before it
+        isOK = iclass_send_cmd_with_retries(check, sizeof(check), resp, sizeof(resp), 4, 1, &start_time, ICLASS_READER_TIMEOUT_OTHERS, &eof_time, shallow_mod);
         if (isOK) {
             goto out;
         }
@@ -2042,7 +2042,9 @@ void iClass_Authentication_fast(iclass_chk_t *p) {
         start_time = eof_time + DELAY_ICLASS_VICC_TO_VCD_READER;
         // Auth Sequence MUST begin with reading e-purse. (block2)
         // Card selected, now read e-purse (cc) (block2) (only 8 bytes no CRC)
-        iclass_send_as_reader(readcheck_cc, sizeof(readcheck_cc), &start_time, &eof_time, shallow_mod);
+        iclass_send_cmd_with_retries(readcheck_cc, sizeof(readcheck_cc), resp, sizeof(resp), 8, 2, &start_time, ICLASS_READER_TIMEOUT_OTHERS, &eof_time, shallow_mod);
+        // the tag listens again 300 us after its answer, PicoPass 2KS datasheet 10.1.2
+        start_time = eof_time + DELAY_ICLASS_VICC_TO_VCD_READER;
         LED_B_OFF();
     }
 
