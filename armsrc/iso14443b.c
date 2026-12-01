@@ -1892,6 +1892,16 @@ int iso14443b_apdu(uint8_t const *msg, size_t msg_len, bool send_chaining, void 
             s_iso14b_timeout = save_iso14b_timeout_spp;
         }
 
+        // if we received I-block with chaining we need to send ACK and receive another block of data
+        if (response_byte) {
+            *response_byte = data_bytes[0];
+        }
+
+        // crc check
+        if (len >= 3 && (check_crc(CRC_14443_B, data_bytes, len) == false)) {
+            return PM3_ECRC;
+        }
+
         // if we received an I- or R(ACK)-Block with a block number equal to the
         // current block number, toggle the current block number
 
@@ -1901,16 +1911,6 @@ int iso14443b_apdu(uint8_t const *msg, size_t msg_len, bool send_chaining, void 
 
             s_iso14b_pcb_blocknum ^= 1;
 
-        }
-
-        // if we received I-block with chaining we need to send ACK and receive another block of data
-        if (response_byte) {
-            *response_byte = data_bytes[0];
-        }
-
-        // crc check
-        if (len >= 3 && (check_crc(CRC_14443_B, data_bytes, len) == false)) {
-            return PM3_ECRC;
         }
     }
 
