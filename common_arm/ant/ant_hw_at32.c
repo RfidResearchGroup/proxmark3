@@ -46,7 +46,8 @@ static uint8_t ant_band(uint8_t map) {
     return PM5_ANT_MAP_125K;
 }
 
-// nearest band, below 125 kHz either low tank will do
+// Best band for a carrier, below 125 kHz either low tank will do.
+// Upper cuts are the measured tank crossovers on a PM5 std antenna.
 static uint8_t ant_band_for_divisor(uint8_t divisor, uint8_t cur) {
     uint32_t f = 120000 / (divisor + 1); // carrier in 0.1 kHz
     if (f < 1250) {
@@ -55,13 +56,13 @@ static uint8_t ant_band_for_divisor(uint8_t divisor, uint8_t cur) {
     if (f < 1296) {
         return PM5_ANT_MAP_125K;
     }
-    if (f < 1921) {
+    if (f < 1600) {
         return PM5_ANT_MAP_134K;
     }
-    if (f < 3125) {
+    if (f < 2920) {
         return PM5_ANT_MAP_250K;
     }
-    if (f < 4375) {
+    if (f < 4250) {
         return PM5_ANT_MAP_375K;
     }
     return PM5_ANT_MAP_500K;
