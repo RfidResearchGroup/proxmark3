@@ -1853,8 +1853,9 @@ int iso14443b_apdu(uint8_t const *msg, size_t msg_len, bool send_chaining, void 
     uint8_t *data_bytes = (uint8_t *) rxdata;
 
     if (len) {
-        // S-Block WTX
-        while (len && ((data_bytes[0] & 0xF2) == 0xF2)) {
+        // S-Block WTX, no CID. A broken frame starting with Fx is none, its
+        // WTXM could stretch the wait past the client's timeout
+        while (len == 4 && data_bytes[0] == 0xF2 && check_crc(CRC_14443_B, data_bytes, len)) {
 
             uint32_t save_iso14b_timeout_spp = s_iso14b_timeout;
 
