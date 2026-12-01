@@ -6755,7 +6755,7 @@ static void generate_single_key_block_inverted_opt(const uint8_t *startingKey, u
 
     // Start from the second byte, index 1 as we're never gonna touch the first byte
     for (int i = 1; i < PICOPASS_BLOCK_SIZE; i++) {
-        // Clear the last bit of the current byte (AND with 0xFE)
+        // Clear the last three bits of the current byte (AND with 0xF8)
         keyBlock[i] &= 0xF8;
         // Set the last bit to the corresponding value from binary_endings (OR with binary_endings[i])
         keyBlock[i] |= ((binary_mids[i] & 0x03) << 1) | (binary_endings[i] & 0x01);

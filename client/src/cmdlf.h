@@ -48,5 +48,6 @@ int lf_getconfig(sample_config *config);
 int lf_resetconfig(sample_config *config);
 int lfsim_upload_gb(uint16_t *samples);
 int lfsim_wait_check(uint32_t cmd);
+int lfsim_break_ping(void);
 
 #endif

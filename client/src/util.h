@@ -240,5 +240,6 @@ int str_copy_without_whitespace(const char *src, char *dst, size_t dst_size, siz
  * without an RGB LED. Sends CMD_PM5_RGB_SET and waits briefly for the ack.
  */
 void set_rgb(uint8_t r, uint8_t g, uint8_t b);
+void tune_rgb_update(uint32_t volt, uint32_t v_max);
 
 #endif

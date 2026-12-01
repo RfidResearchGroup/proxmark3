@@ -248,17 +248,6 @@ static void parse_guid(const uint8_t *data, struct guid *guid) {
 static void piv_print_cb(void *data, const struct tlv *tlv, int level, bool is_leaf);
 static bool piv_tag_dump(const struct tlv *tlv, int level);
 
-static void PrintChannel(Iso7816CommandChannel channel) {
-    switch (channel) {
-        case CC_CONTACTLESS:
-            PrintAndLogEx(INFO, "Selected channel... " _GREEN_("CONTACTLESS (T=CL)"));
-            break;
-        case CC_CONTACT:
-            PrintAndLogEx(INFO, "Selected channel... " _GREEN_("CONTACT"));
-            break;
-    }
-}
-
 static int piv_sort_tag(tlv_tag_t tag) {
     return (int)(tag >= 0x100 ? tag : tag << 8);
 }
@@ -798,7 +787,7 @@ static int CmdPIVSelect(const char *Cmd) {
         channel = CC_CONTACT;
     }
 
-    PrintChannel(channel);
+    Iso7816PrintChannel(channel);
 
     uint8_t applet_id[APDU_AID_LEN] = {0};
     int aid_len = 0;
@@ -842,7 +831,7 @@ static int CmdPIVGetData(const char *Cmd) {
     Iso7816CommandChannel channel = CC_CONTACTLESS;
     if (arg_get_lit(ctx, 5))
         channel = CC_CONTACT;
-    PrintChannel(channel);
+    Iso7816PrintChannel(channel);
 
     uint8_t applet_id[APDU_AID_LEN] = {0};
     int aid_len = 0;
@@ -910,7 +899,7 @@ static int CmdPIVAuthenticateSign(const char *Cmd) {
     Iso7816CommandChannel channel = CC_CONTACTLESS;
     if (arg_get_lit(ctx, 5))
         channel = CC_CONTACT;
-    PrintChannel(channel);
+    Iso7816PrintChannel(channel);
 
     uint8_t applet_id[APDU_AID_LEN] = {0};
     int aid_len = 0;
@@ -983,7 +972,7 @@ static int CmdPIVScan(const char *Cmd) {
     Iso7816CommandChannel channel = CC_CONTACTLESS;
     if (arg_get_lit(ctx, 5))
         channel = CC_CONTACT;
-    PrintChannel(channel);
+    Iso7816PrintChannel(channel);
 
     uint8_t applet_id[APDU_AID_LEN] = {0};
     int aid_len = 0;
