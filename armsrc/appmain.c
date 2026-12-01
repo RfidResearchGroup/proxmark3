@@ -406,6 +406,11 @@ static void MeasureAntennaTuning(void) {
     FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_READER | FPGA_LF_ADC_READER_FIELD);
     SpinDelay(50);
 
+#ifdef PM5
+    // start the sweep on the 125k tank
+    FpgaSendCommand(FPGA_CMD_SET_DIVISOR, LF_DIVISOR_125);
+#endif
+
     for (uint8_t i = 255; i >= 19; i--) {
         WDT_HIT();
         FpgaSendCommand(FPGA_CMD_SET_DIVISOR, i);
@@ -428,6 +433,11 @@ static void MeasureAntennaTuning(void) {
             peak = payload.results[i];
         }
     }
+
+#ifdef PM5
+    // leave the 125k tank, not 500k
+    FpgaSendCommand(FPGA_CMD_SET_DIVISOR, LF_DIVISOR_125);
+#endif
 
     LED_A_ON();
     // Let the FPGA drive the high-frequency antenna around 13.56 MHz.
@@ -1380,6 +1390,9 @@ static bool QCTestPM5(uint8_t *failed_item, uint32_t timeout_ms) {
     // 重新写入天线的MAP配置，去开灯
     data_u8 |= (PM5_ANT_MAP_HF_LED | PM5_ANT_MAP_LF_LED); // 0000 0110 // 125 134 250 375 500 HFLED LFLED Q
     isok = I2C_BufferWrite(&data_u8, 1, PM5_ANT_REG_MAP, addr_ant << 1);
+    if (isok) {
+        ant_map_sync(data_u8);
+    }
 
     // 开启RGB灯自动闪烁
     uint8_t buf_rgb[3] = {0, 0, 128};
@@ -1495,7 +1508,9 @@ out:
     I2C_WriteByte(0, 0x06, addr_rgb << 1);
     if (data_u8_valid) {
         data_u8 &= ~(PM5_ANT_MAP_HF_LED | PM5_ANT_MAP_LF_LED);
-        I2C_BufferWrite(&data_u8, 1, PM5_ANT_REG_MAP, addr_ant << 1);
+        if (I2C_BufferWrite(&data_u8, 1, PM5_ANT_REG_MAP, addr_ant << 1)) {
+            ant_map_sync(data_u8);
+        }
     }
     return result;
 }
@@ -4461,6 +4476,13 @@ static void PacketReceived(PacketCommandNG *packet) {
             uint8_t cmd = payload->reg_type == 0 ? PM5_ANT_REG_IO : PM5_ANT_REG_MAP;
 
             bool isok = I2C_BufferWrite(&payload->data, 1, cmd, addr << 1);
+            if (isok) {
+                if (cmd == PM5_ANT_REG_MAP) {
+                    ant_map_sync(payload->data);
+                } else {
+                    ant_io_written();
+                }
+            }
             reply_ng(CMD_ANT_CONTROL_WRITE, isok ? PM3_SUCCESS : PM3_EFAILED, NULL, 0);
             break;
         }
@@ -4478,6 +4500,9 @@ static void PacketReceived(PacketCommandNG *packet) {
             uint8_t data;
 
             bool isok = I2C_BufferRead(&data, 1, cmd, addr << 1) > 0;
+            if (isok && (cmd == PM5_ANT_REG_MAP)) {
+                ant_map_sync(data);
+            }
             reply_ng(CMD_ANT_CONTROL_READ, isok ? PM3_SUCCESS : PM3_EFAILED, &data, sizeof(data));
             break;
         }
@@ -5036,6 +5061,10 @@ void __attribute__((noreturn)) AppMain(void) {
     usb_enable();
 #ifdef WITH_BWM_STATUS
     bwm_detect_and_init();   // probe BWM + apply charge config, off the pre-USB path
+#endif
+
+#ifdef PM5
+    ant_init();              // before any LF divisor can switch the antenna band
 #endif
 
 #ifdef WITH_BWM_FORWARD

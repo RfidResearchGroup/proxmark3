@@ -6,6 +6,7 @@
 #include "dbprint.h"
 #include "pm3_cmd.h"
 #include "fpga_loader.h"
+#include "ant_apis.h"
 
 uint16_t g_ssc_dma_rx_count;
 uint8_t g_ssc_data_byte_width;
@@ -314,6 +315,11 @@ void FpgaSendCommand(uint16_t cmd, uint16_t v) {
 
     // Re-enable SPI_SSC after sending the command
     ssc_enable();
+
+    // TRACE_ENABLE shares this code, v < 19 or HF is never a divisor
+    if ((cmd == FPGA_CMD_SET_DIVISOR) && (FpgaGetCurrent() == FPGA_BITSTREAM_LF)) {
+        ant_lf_divisor(v & 0xFF);
+    }
 }
 
 // Gowin USERCODE of the running image, read while the JTAG link is up

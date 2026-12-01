@@ -40,4 +40,10 @@
 #define PM5_ANT_MAP_LF_LED      0x02
 #define PM5_ANT_MAP_HIGH_Q      0x01    // only effective at 125k / 134k
 
+// Only built on PM5
+void ant_init(void);                    // probe controller and cache REG_MAP, needs ticks
+void ant_lf_divisor(uint8_t divisor);   // switch band to match an LF divisor
+void ant_map_sync(uint8_t map);         // REG_MAP was read or written elsewhere
+void ant_io_written(void);              // REG_IO was written elsewhere
+
 #endif // ANT_APIS_H_
