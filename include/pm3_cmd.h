@@ -334,15 +334,6 @@ typedef struct {
     uint32_t time;
 } PACKED t55xx_test_block_t;
 
-typedef struct {
-    uint8_t kd[8];
-    uint8_t kchall[8];
-    uint8_t kresp[8];
-    uint8_t chall[8];
-    uint8_t expected_rand_rc[8];
-    uint8_t expected_resp[8];
-} nedap_auth_calculation_t;
-
 // For CMD_LF_NEDAP_AUTH. Identity acquisition followed by continuous-field exchanges.
 #define NEDAP_AUTH_MAX_COUNT 32
 typedef struct {
@@ -363,27 +354,18 @@ typedef struct {
 #define NEDAP_AUTH_MAX_DELAY 32768 // Maximum delay: four complete 128-bit identities.
 #define NEDAP_AUTH_REPEAT_WAIT 380 // Carrier cycles after the preceding response trailer.
 
-#define NEDAP_AUTH_CALCULATED 0x01
+#define NEDAP_AUTH_PREPARED 0x01
 #define NEDAP_AUTH_TRANSMITTED 0x02
 #define NEDAP_AUTH_RECEIVED 0x04
-#define NEDAP_AUTH_VERIFIED 0x08
 
 typedef struct {
     uint8_t id[16];
-    nedap_auth_calculation_t calculation;
-    uint8_t rand_r[8];
+    uint8_t chall[8];
     uint8_t resp[8];
-    uint32_t elapsed_ms;
-    uint32_t crypto_us;
-    uint32_t id_samples;
-    uint32_t id_end_samples; // Decoder midpoint + half a bit; same origin as tx_samples.
-    uint32_t tx_samples; // DMA counter before SSC TX setup.
     uint16_t samples;
     uint16_t frame_start;
     uint8_t id_len;
     uint8_t flags;
-    uint8_t ctrl;
-    uint32_t wait_cycles; // Wait before TX setup, from the identity or preceding response trailer.
     uint8_t round; // One-based exchange index, zero if no exchange started.
     uint8_t count; // Number of result packets, zero if no exchange started.
 } PACKED lf_nedap_auth_response_t;
@@ -391,13 +373,12 @@ typedef struct {
 // For CMD_LF_NEDAP_SIM. Identity with optional authentication keys.
 typedef struct {
     uint8_t id[16];
-    uint8_t key[16]; // Km or Kchall || Kresp.
+    uint8_t key[16]; // Kchall || Kresp.
     uint8_t id_len; // 8 or 16 bytes.
     uint8_t flags;
 } PACKED lf_nedap_sim_t;
 
 #define NEDAP_SIM_AUTH 0x01
-#define NEDAP_SIM_CARD_KEYS 0x02
 
 // For CMD_LF_HID_SIMULATE (FSK)
 typedef struct {

@@ -11,6 +11,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `LF_NEDAP_SIM` - reuse the identity encoder and remove the redundant phase pass (@gentilkiwi)
 - Fixed LF simulation - poll USB and button during active or irregular reader clocks (@gentilkiwi)
 - Fixed PM5 SSC RX DMA - clear receive overflow before starting a new transfer (@gentilkiwi)
+- Changed Nedap XS authentication - reduce firmware and USB payload size; response verification and simulation key derivation now run on the client (@gentilkiwi)
 - Fixed `hf 14b apdu` - a tag answer with a bad CRC could toggle the reader's block number, the next APDU then went out with the wrong one (@iceman1001)
 - Fixed `hf 14b apdu` - a broken tag frame starting with Fx was taken as S(WTX), its WTXM held the device up to 5 s and the client reported "reply timeout" (@iceman1001)
 - Fixed `hf 14b` reader - long tag frames failed, the subcarrier phase drifts away from the reference in them; the RDV4 receive loop also had no cycles to spare (@iceman1001)

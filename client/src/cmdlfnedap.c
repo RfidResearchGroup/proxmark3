@@ -474,6 +474,38 @@ static int CmdLFNedapClone(const char *Cmd) {
     return res;
 }
 
+typedef struct {
+    uint8_t kd[8];
+    uint8_t kchall[8];
+    uint8_t kresp[8];
+    uint8_t rand_r[8];
+    uint8_t expected_rand_rc[8];
+    uint8_t expected_resp[8];
+} nedap_auth_calculation_t;
+
+static void NedapDeriveKeys(const uint8_t id[8], const uint8_t key[16], bool card_keys, nedap_auth_calculation_t *calculation) {
+    if (card_keys) {
+        memset(calculation->kd, 0, sizeof(calculation->kd));
+        memcpy(calculation->kchall, key, 8);
+        memcpy(calculation->kresp, key + 8, 8);
+    } else {
+        memcpy(calculation->kd, id, sizeof(calculation->kd));
+        xor(calculation->kd, key, sizeof(calculation->kd));
+        xor(calculation->kd, key + 8, sizeof(calculation->kd));
+        des_encrypt(calculation->kchall, key, calculation->kd);
+        des_encrypt(calculation->kresp, key + 8, calculation->kd);
+    }
+}
+
+static void NedapAuthCalculate(const lf_nedap_auth_t *request, const lf_nedap_auth_response_t *result, nedap_auth_calculation_t *calculation) {
+    NedapDeriveKeys(result->id, request->key, ((request->flags & NEDAP_AUTH_CARD_KEYS) != 0), calculation);
+    des_decrypt(calculation->rand_r, result->chall, calculation->kchall);
+    memcpy(calculation->expected_rand_rc, calculation->rand_r, sizeof(calculation->expected_rand_rc));
+    xor(calculation->expected_rand_rc, result->id, sizeof(calculation->expected_rand_rc));
+    calculation->expected_rand_rc[0] = (calculation->expected_rand_rc[0] & 0x0f) | (request->ctrl << 4);
+    des_encrypt(calculation->expected_resp, calculation->expected_rand_rc, calculation->kresp);
+}
+
 static int NedapParseKeys(struct arg_str *km, struct arg_str *kchall, struct arg_str *kresp, uint8_t key[16], bool *has_key, bool *card_keys) {
     int ret = PM3_EINVARG;
     uint8_t chall_key[8] = {0}, resp_key[8] = {0};
@@ -587,10 +619,13 @@ static int CmdLFNedapSim(const char *Cmd) {
     request.id_len = is_long ? 16 : 8;
     nedap_identity_generate(sub_type, customer_code, id, is_long, request.id);
     if (has_key) {
+        if (!card_keys) {
+            nedap_auth_calculation_t calculation = {0};
+            NedapDeriveKeys(request.id, request.key, false, &calculation);
+            memcpy(request.key, calculation.kchall, 8);
+            memcpy(request.key + 8, calculation.kresp, 8);
+        }
         request.flags |= NEDAP_SIM_AUTH;
-    }
-    if (card_keys) {
-        request.flags |= NEDAP_SIM_CARD_KEYS;
     }
 
     PrintAndLogEx(SUCCESS, "Simulating NEDAP - Raw: " _YELLOW_("%s"), sprint_hex_inrow(request.id, request.id_len));
@@ -650,7 +685,7 @@ static void NedapAuthPrintResponseBits(const uint8_t resp[8]) {
     PrintAndLogEx(INFO, "<<   00000000000000000000000000000000 | 1 | %s | 0000", sprint_bin(resp, 8));
 }
 
-static void NedapAuthPrintIdentity(const lf_nedap_auth_t *request, const lf_nedap_auth_response_t *result, bool verbose, bool verbose2) {
+static void NedapAuthPrintIdentity(const lf_nedap_auth_t *request, const lf_nedap_auth_response_t *result, const nedap_auth_calculation_t *calculation, bool verbose, bool verbose2) {
     bool card_keys = ((request->flags & NEDAP_AUTH_CARD_KEYS) != 0);
     if (verbose2) {
         PrintAndLogEx(INFO, "<< Identity bits (biphase inverted RF/64, %u bits, MSB first):", result->id_len * 8);
@@ -658,7 +693,7 @@ static void NedapAuthPrintIdentity(const lf_nedap_auth_t *request, const lf_neda
     }
     PrintAndLogEx(INFO, "RF identity   : %s", sprint_hex_inrow(result->id, result->id_len));
     (void)NedapDecode(result->id, result->id_len * 8, false);
-    if (verbose && (result->flags & NEDAP_AUTH_CALCULATED)) {
+    if (verbose && (calculation != NULL)) {
         if (!card_keys) {
             PrintAndLogEx(INFO, "Km            : %s", sprint_hex_inrow(request->key, 16));
             PrintAndLogEx(INFO, "Km1           : %s", sprint_hex_inrow(request->key, 8));
@@ -666,10 +701,10 @@ static void NedapAuthPrintIdentity(const lf_nedap_auth_t *request, const lf_neda
         }
         PrintAndLogEx(INFO, "IdCard        : %s", sprint_hex_inrow(result->id, 8));
         if (!card_keys) {
-            PrintAndLogEx(INFO, "Kd            : %s", sprint_hex_inrow(result->calculation.kd, 8));
+            PrintAndLogEx(INFO, "Kd            : %s", sprint_hex_inrow(calculation->kd, 8));
         }
-        PrintAndLogEx(INFO, "Kchall        : %s", sprint_hex_inrow(result->calculation.kchall, 8));
-        PrintAndLogEx(INFO, "Kresp         : %s", sprint_hex_inrow(result->calculation.kresp, 8));
+        PrintAndLogEx(INFO, "Kchall        : %s", sprint_hex_inrow(calculation->kchall, 8));
+        PrintAndLogEx(INFO, "Kresp         : %s", sprint_hex_inrow(calculation->kresp, 8));
     }
     if (verbose || (request->ctrl != 0)) {
         PrintAndLogEx(INFO, "Ctrl          : %u (RF prefix %02X)", request->ctrl, nedap_xs_prefix(request->ctrl));
@@ -679,48 +714,26 @@ static void NedapAuthPrintIdentity(const lf_nedap_auth_t *request, const lf_neda
     }
 }
 
-static void NedapAuthPrintRound(const lf_nedap_auth_t *request, const lf_nedap_auth_response_t *result, int status, bool verbose, bool verbose2) {
+static void NedapAuthPrintRound(const lf_nedap_auth_t *request, const lf_nedap_auth_response_t *result, const nedap_auth_calculation_t *calculation, bool verified, int status, bool verbose, bool verbose2) {
     bool keyless = ((request->flags & NEDAP_AUTH_KEYLESS) != 0);
 
     if ((request->count > 1) && (result->round != 0)) {
         PrintAndLogEx(INFO, "Exchange %u/%u", result->round, request->count);
     }
-    if (result->flags & NEDAP_AUTH_CALCULATED) {
-        PrintAndLogEx(INFO, "RandR         : %s", sprint_hex_inrow(result->rand_r, 8));
+    if (calculation != NULL) {
+        PrintAndLogEx(INFO, "RandR         : %s", sprint_hex_inrow(calculation->rand_r, 8));
     }
-    if ((result->flags & NEDAP_AUTH_CALCULATED) || (result->round != 0)) {
-        PrintAndLogEx(INFO, "Chall         : %s", sprint_hex_inrow(result->calculation.chall, 8));
+    if ((result->flags & NEDAP_AUTH_PREPARED) || (result->round != 0)) {
+        PrintAndLogEx(INFO, "Chall         : %s", sprint_hex_inrow(result->chall, 8));
     }
-    if (result->flags & NEDAP_AUTH_CALCULATED) {
+    if (calculation != NULL) {
         if (verbose) {
-            PrintAndLogEx(INFO, "ExpectedRandRC: %s", sprint_hex_inrow(result->calculation.expected_rand_rc, 8));
+            PrintAndLogEx(INFO, "ExpectedRandRC: %s", sprint_hex_inrow(calculation->expected_rand_rc, 8));
         }
-        PrintAndLogEx(INFO, "ExpectedResp  : %s", sprint_hex_inrow(result->calculation.expected_resp, 8));
-    }
-    if (verbose || (status != PM3_SUCCESS)) {
-        if (result->round <= 1) {
-            PrintAndLogEx(INFO, "ARM: %u ms; DES: %u us; ID: %u samples; ID end: %u; TX start: %u samples; TX completed: %s; captured: %u samples",
-                          result->elapsed_ms, result->crypto_us, result->id_samples, result->id_end_samples,
-                          result->tx_samples, (result->flags & NEDAP_AUTH_TRANSMITTED) ? "yes" : "no", result->samples);
-        } else {
-            PrintAndLogEx(INFO, "ARM: %u ms cumulative; DES: %u us; TX completed: %s; captured: %u samples",
-                          result->elapsed_ms, result->crypto_us,
-                          (result->flags & NEDAP_AUTH_TRANSMITTED) ? "yes" : "no", result->samples);
-        }
-        if (result->flags & NEDAP_AUTH_TRANSMITTED) {
-            if (result->round == 1) {
-                PrintAndLogEx(INFO, "TX timing after bit %u: requested %u cycles; scheduled %u; late %d",
-                              (request->flags & NEDAP_AUTH_FIRST_ID) ? 64 : 128, request->tx_delay,
-                              result->wait_cycles, (int32_t)(result->wait_cycles - request->tx_delay));
-            } else {
-                PrintAndLogEx(INFO, "TX timing after response: requested %u cycles; scheduled %u; late %d",
-                              NEDAP_AUTH_REPEAT_WAIT, result->wait_cycles,
-                              (int32_t)(result->wait_cycles - NEDAP_AUTH_REPEAT_WAIT));
-            }
-        }
+        PrintAndLogEx(INFO, "ExpectedResp  : %s", sprint_hex_inrow(calculation->expected_resp, 8));
     }
     if (verbose2 && (result->flags & NEDAP_AUTH_TRANSMITTED)) {
-        NedapAuthPrintChallengeBits(result->calculation.chall, result->ctrl, (result->round == 1));
+        NedapAuthPrintChallengeBits(result->chall, request->ctrl, (result->round == 1));
     }
     if (result->flags & NEDAP_AUTH_RECEIVED) {
         if (verbose2) {
@@ -733,7 +746,7 @@ static void NedapAuthPrintRound(const lf_nedap_auth_t *request, const lf_nedap_a
         }
         if (keyless) {
             PrintAndLogEx(SUCCESS, "Response received");
-        } else if (result->flags & NEDAP_AUTH_VERIFIED) {
+        } else if (verified) {
             PrintAndLogEx(SUCCESS, "Response verified");
         } else {
             PrintAndLogEx(WARNING, "Response mismatch");
@@ -751,6 +764,7 @@ static int NedapAuthRun(lf_nedap_auth_t *request, bool capture, bool verbose, bo
     int ret = PM3_SUCCESS;
     unsigned count = 1;
     uint16_t samples = 0;
+    bool keyless = ((request->flags & NEDAP_AUTH_KEYLESS) != 0);
 
     clearCommandBuffer();
     SendCommandNG(CMD_LF_NEDAP_AUTH, (uint8_t *)request, sizeof(*request));
@@ -787,15 +801,26 @@ static int NedapAuthRun(lf_nedap_auth_t *request, bool capture, bool verbose, bo
             PrintAndLogEx(WARNING, "Invalid AUTH exchange count: %u", result.count);
             return PM3_ESOFT;
         }
+        nedap_auth_calculation_t calculation = {0};
+        bool calculated = !keyless && (result.id_len != 0) && ((result.flags & NEDAP_AUTH_PREPARED) != 0);
+        bool verified = false;
+        int status = response.status;
+        if (calculated) {
+            NedapAuthCalculate(request, &result, &calculation);
+            verified = ((result.flags & NEDAP_AUTH_RECEIVED) != 0) && (memcmp(result.resp, calculation.expected_resp, sizeof(result.resp)) == 0);
+        }
+        if ((status == PM3_SUCCESS) && !keyless && (result.flags & NEDAP_AUTH_RECEIVED) && !verified) {
+            status = PM3_ESOFT;
+        }
         if (round == 0) {
             count = result.count;
             if (result.id_len != 0) {
-                NedapAuthPrintIdentity(request, &result, verbose, verbose2);
+                NedapAuthPrintIdentity(request, &result, calculated ? &calculation : NULL, verbose, verbose2);
             }
         }
-        NedapAuthPrintRound(request, &result, response.status, verbose, verbose2);
-        if ((ret == PM3_SUCCESS) && (response.status != PM3_SUCCESS)) {
-            ret = response.status;
+        NedapAuthPrintRound(request, &result, calculated ? &calculation : NULL, verified, status, verbose, verbose2);
+        if ((ret == PM3_SUCCESS) && (status != PM3_SUCCESS)) {
+            ret = status;
         }
         samples = result.samples;
     }
@@ -826,7 +851,7 @@ static int CmdLFNedapAuth(const char *Cmd) {
                   "Use --delay to adjust the start of 9A after the selected identity boundary.\n"
                   "The default delay is 3780 carrier cycles for both identity lengths.\n"
                   "Use --ctrl for a logical control nibble (0..15, default 0).\n"
-                  "Use -v for keys/timing, -vv for binary streams, --capture for ADC samples.",
+                  "Use -v for keys and RF framing, -vv for binary streams, --capture for ADC samples.",
                   "lf nedap auth --chall 0123456789ABCDEF --ctrl 0 -vv\n"
                   "lf nedap auth --km 0123456789ABCDEF -vv\n"
                   "lf nedap auth --km 0123456789ABCDEF23456789ABCDEF01 -vv\n"
@@ -844,7 +869,7 @@ static int CmdLFNedapAuth(const char *Cmd) {
         arg_str0(NULL, "rnd", "<hex>", "8-byte RandR; requires a key; otherwise random with a key"),
         arg_str0(NULL, "chall", "<hex>", "8-byte challenge to send directly, with or without keys; excludes --rnd"),
         arg_lit0(NULL, "capture", "download the final response ADC samples into GraphBuffer"),
-        arg_litn("v", "verbose", 0, 2, "-v: keys, intermediate values and timing; -vv: also binary RF streams"),
+        arg_litn("v", "verbose", 0, 2, "-v: keys, intermediate values and RF framing; -vv: also binary RF streams"),
         arg_int0(NULL, "delay", "<cycles>", "TX delay after selected ID, default 3780 (0..32768)"),
         arg_lit0(NULL, "id64", "receive only the first 64 identity bits"),
         arg_int0(NULL, "ctrl", "<0..15>", "logical control nibble, default 0; RF prefix = ctrl << 2"),
