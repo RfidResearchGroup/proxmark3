@@ -149,9 +149,14 @@ static void send_command_old(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_
     This causes hangups at times, when the pm3 unit is unresponsive or disconnected. The main console thread is alive,
     but comm thread just spins here. Not good.../holiman
     **/
-    while (txBuffer_pending) {
+    while (txBuffer_pending && (IsCommunicationThreadDead() == false)) {
         // wait for communication thread to complete sending a previous command
         pthread_cond_wait(&txBufferSig, &txBufferMutex);
+    }
+    // a dead thread never sends it
+    if (txBuffer_pending) {
+        pthread_mutex_unlock(&txBufferMutex);
+        return;
     }
 
     txBuffer.c = c;
@@ -209,9 +214,14 @@ void SendCommandNG(uint16_t cmd, uint8_t *data, size_t len) {
     This causes hangups at times, when the pm3 unit is unresponsive or disconnected. The main console thread is alive,
     but comm thread just spins here. Not good.../holiman
     **/
-    while (txBuffer_pending) {
+    while (txBuffer_pending && (IsCommunicationThreadDead() == false)) {
         // wait for communication thread to complete sending a previous command
         pthread_cond_wait(&txBufferSig, &txBufferMutex);
+    }
+    // a dead thread never sends it
+    if (txBuffer_pending) {
+        pthread_mutex_unlock(&txBufferMutex);
+        return;
     }
 
     txBufferNG.pre.magic = COMMANDNG_PREAMBLE_MAGIC;
@@ -722,6 +732,11 @@ __attribute__((force_align_arg_pointer))
 
         pthread_mutex_unlock(&txBufferMutex);
     }
+
+    // wake senders waiting on a buffer this thread will never send
+    pthread_mutex_lock(&txBufferMutex);
+    pthread_cond_broadcast(&txBufferSig);
+    pthread_mutex_unlock(&txBufferMutex);
 
     // when thread dies, we close the serial port.
     uart_close(sp);
