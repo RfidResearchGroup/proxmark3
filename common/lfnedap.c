@@ -173,6 +173,25 @@ static unsigned NEDAP_RAMFUNC nedap_xs_mean(const uint8_t *p) {
     return ret;
 }
 
+unsigned nedap_xs_response_begin(const uint8_t *samples, unsigned count, unsigned data_start) {
+    unsigned start = data_start, a, b, c;
+    bool more = ((data_start >= 33 * 32) && (data_start <= count));
+
+    if (more) {
+        start -= 33 * 32;
+        while (more && (start >= 32)) {
+            a = nedap_xs_mean(samples + start - 28);
+            b = nedap_xs_mean(samples + start - 12);
+            c = nedap_xs_mean(samples + start + 4);
+            more = ((a + 4 < b) && (c + 4 < b)) || ((b + 4 < a) && (b + 4 < c));
+            if (more) {
+                start -= 32;
+            }
+        }
+    }
+    return start;
+}
+
 static bool NEDAP_RAMFUNC nedap_xs_decode_halves(const uint8_t halves[128], uint8_t data[8]) {
     bool ret = false, previous = false, l1, l2;
     unsigned lo = 255, hi = 0, i, bit, threshold, margin, a, b;
@@ -297,6 +316,24 @@ static int nedap_xs_gradient(const uint8_t *capture, unsigned at) {
 
     for (i = 0; i < 3; i++) {
         ret += (int)capture[at + i] - capture[at - 3 + i];
+    }
+    return ret;
+}
+
+bool nedap_xs_challenge_start(const uint8_t *capture, unsigned count, unsigned start) {
+    static const unsigned bits[] = {0, 1, 6, 7};
+    unsigned i, at, edge;
+    int gradient;
+    bool ret = ((start <= count) && (count - start >= 8 * NEDAP_XS_DATA_BIT_CYCLES));
+
+    // Reserved zero bits have rising Manchester transitions.
+    for (i = 0; ret && (i < 4); i++) {
+        at = start + bits[i] * NEDAP_XS_DATA_BIT_CYCLES + 16;
+        gradient = 0;
+        for (edge = at - 8; edge <= at + 8; edge++) {
+            gradient = MAX(gradient, nedap_xs_gradient(capture, edge));
+        }
+        ret = (gradient >= 64);
     }
     return ret;
 }

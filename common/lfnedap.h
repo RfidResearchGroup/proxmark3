@@ -59,9 +59,11 @@ bool nedap_identity_ext_zeros(const uint8_t data[8]);
 void nedap_identity_generate(uint8_t subType, uint16_t customerCode, uint32_t id, bool isLong, uint8_t *data);
 bool nedap_xs_identity_valid(const uint8_t *d, unsigned len);
 
+unsigned nedap_xs_response_begin(const uint8_t *samples, unsigned count, unsigned data_start);
 bool NEDAP_RAMFUNC nedap_xs_marker(unsigned before, unsigned a, unsigned b, unsigned after);
 nedap_xs_response_t NEDAP_RAMFUNC nedap_xs_frame_at(const uint8_t *samples, unsigned count, unsigned start);
 bool nedap_xs_decode_challenge(const uint8_t *capture, unsigned count, unsigned *start, uint8_t rx[9], unsigned *quality);
+bool nedap_xs_challenge_start(const uint8_t *capture, unsigned count, unsigned start);
 bool nedap_xs_challenge_prefix(const uint8_t *capture, unsigned count, unsigned edge);
 
 static inline uint8_t nedap_xs_prefix(uint8_t ctrl) {

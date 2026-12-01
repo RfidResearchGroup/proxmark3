@@ -94,6 +94,7 @@ void initSampleBufferEx(uint32_t *sample_size, bool use_malloc);
 void logSampleSimple(uint8_t sample);
 void logSample(uint8_t sample, uint8_t decimation, uint8_t bits_per_sample, bool avg);
 uint32_t getSampleCounter(void);
+int getSampleStatus(void);
 
 /**
 * Setup the FPGA to listen for samples. This method downloads the FPGA bitstream

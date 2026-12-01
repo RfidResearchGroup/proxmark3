@@ -1743,7 +1743,7 @@ static void PacketReceived(PacketCommandNG *packet) {
                 ReadLF_realtime(false, false, payload->samples);
             } else {
                 uint32_t bits = SniffLF(payload->verbose, payload->samples, true);
-                reply_ng(CMD_LF_SNIFF_RAW_ADC, PM3_SUCCESS, (uint8_t *)&bits, sizeof(bits));
+                reply_ng(CMD_LF_SNIFF_RAW_ADC, getSampleStatus(), (uint8_t *)&bits, sizeof(bits));
             }
             break;
         }

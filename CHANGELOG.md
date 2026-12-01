@@ -6,6 +6,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `lf nedap` - customer-dependent digit decoding, six-digit identities for subtypes 8-11, and the full CRC in 128-bit identities; shared by clone, sim and `LF_NEDAP_SIM` (@gentilkiwi)
 - Changed `lf nedap reader` - capture 20000 samples and support verbose identity field output (@gentilkiwi)
 - Added `lf nedap auth` - XS reader authentication on PM3 and PM5 with master keys, card keys or direct challenges, including repeated exchanges (@gentilkiwi)
+- Added `lf nedap sniff` - passive identity and XS challenge/response decoding, with `-@` to rearm until Enter or the device button and one final cumulative summary (@gentilkiwi)
 - Added `lf nedap sim` - optional XS authentication with supplied master or card keys, also used by `LF_NEDAP_SIM` (@gentilkiwi)
 - Changed `LF_NEDAP_SIM` - reuse the identity encoder and remove the redundant phase pass (@gentilkiwi)
 - Fixed LF simulation - poll USB and button during active or irregular reader clocks (@gentilkiwi)

@@ -950,6 +950,13 @@ int CmdLFRead(const char *Cmd) {
 }
 
 int lf_sniff(bool realtime, bool verbose, uint64_t samples) {
+    return lf_sniff_ex(realtime, verbose, samples, NULL);
+}
+
+int lf_sniff_ex(bool realtime, bool verbose, uint64_t samples, uint32_t *captured_samples) {
+    if (captured_samples != NULL) {
+        *captured_samples = 0;
+    }
     if (!g_session.pm3_present) return PM3_ENOTTY;
 
     lf_sample_payload_t payload = {0};
@@ -997,6 +1004,9 @@ int lf_sniff(bool realtime, bool verbose, uint64_t samples) {
         }
         if (samples != 0) {
             getSamplesFromBufEx(realtimeBuf, samples, bits_per_sample, verbose);
+            if (captured_samples != NULL) {
+                *captured_samples = g_GraphTraceLen;
+            }
         }
 
         free(realtimeBuf);
@@ -1012,17 +1022,51 @@ int lf_sniff(bool realtime, bool verbose, uint64_t samples) {
     } else {
         SendCommandNG(CMD_LF_SNIFF_RAW_ADC, (uint8_t *)&payload, sizeof(payload));
         PacketResponseNG resp;
-        if (is_trigger_threshold_set) {
-            WaitForResponse(CMD_LF_SNIFF_RAW_ADC, &resp);
-        } else {
-            if (WaitForResponseTimeout(CMD_LF_SNIFF_RAW_ADC, &resp, lf_capture_timeout_ms(&current_config, payload.samples)) == false) {
+        bool stopping = false;
+        uint64_t started = msclock();
+        uint32_t timeout = lf_capture_timeout_ms(&current_config, payload.samples);
+
+        for (;;) {
+            if (!stopping && kbd_enter_pressed()) {
+                SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+                stopping = true;
+                started = msclock();
+            }
+            if (WaitForResponseTimeoutW(CMD_LF_SNIFF_RAW_ADC, &resp, 100, false)) {
+                break;
+            }
+            if (IsCommunicationThreadDead()) {
+                return PM3_ENOTTY;
+            }
+            if ((stopping || !is_trigger_threshold_set) && (msclock() - started > timeout)) {
                 PrintAndLogEx(WARNING, "(lf_sniff) command execution time out");
                 return PM3_ETIMEOUT;
             }
         }
-        // response is number of bits read
-        uint32_t size = (resp.data.asDwords[0] / bits_per_sample);
-        getSamples(size, verbose);
+        if ((resp.status != PM3_SUCCESS) && (resp.status != PM3_EOPABORTED)) {
+            return resp.status;
+        }
+        if (resp.length != sizeof(uint32_t)) {
+            PrintAndLogEx(WARNING, "Unexpected LF sniff reply length");
+            return PM3_ESOFT;
+        }
+        // A stopped capture can be empty; getSamples(0) would download the whole buffer.
+        uint32_t size = resp.data.asDwords[0] / bits_per_sample;
+        if (size != 0) {
+            int result = getSamples(size, verbose);
+            if (result != PM3_SUCCESS) {
+                return result;
+            }
+            if (captured_samples != NULL) {
+                *captured_samples = g_GraphTraceLen;
+            }
+        }
+        if (stopping || (resp.status == PM3_EOPABORTED)) {
+            return PM3_EOPABORTED;
+        }
+        if (size == 0) {
+            return PM3_ENODATA;
+        }
     }
 
     return PM3_SUCCESS;
@@ -1076,7 +1120,7 @@ int CmdLFSniff(const char *Cmd) {
     int ret = PM3_SUCCESS;
     do {
         ret = lf_sniff(realtime, verbose, samples);
-    } while (cm && (kbd_enter_pressed() == false));
+    } while (cm && (ret == PM3_SUCCESS) && (kbd_enter_pressed() == false));
     return ret;
 }
 

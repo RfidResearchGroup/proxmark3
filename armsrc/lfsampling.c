@@ -59,6 +59,7 @@ static BitstreamOut_t data = {0, 0, 0};
 
 // internal struct to keep track of samples gathered
 static sampling_t samples = {0, 0, 0, 0};
+static int sample_status = PM3_SUCCESS;
 
 void printLFConfig(void) {
     uint32_t d = config.divisor;
@@ -181,6 +182,10 @@ void initSampleBufferEx(uint32_t *sample_size, bool use_malloc) {
 
 uint32_t getSampleCounter(void) {
     return samples.total_saved;
+}
+
+int getSampleStatus(void) {
+    return sample_status;
 }
 
 void logSampleSimple(uint8_t sample) {
@@ -313,6 +318,7 @@ void LFSetupFPGAForADC(int divisor, bool reader_field) {
 uint32_t DoAcquisition(uint8_t decimation, uint8_t bits_per_sample, bool avg, int16_t trigger_threshold,
                        bool verbose, uint32_t sample_size, uint32_t cancel_after, int32_t samples_to_skip, bool ledcontrol) {
 
+    sample_status = PM3_SUCCESS;
     initSampleBuffer(&sample_size); // sample size in bytes
     sample_size <<= 3; // sample size in bits
     sample_size /= bits_per_sample; // sample count
@@ -325,12 +331,17 @@ uint32_t DoAcquisition(uint8_t decimation, uint8_t bits_per_sample, bool avg, in
     uint32_t cancel_counter = 0;
     int16_t checked = 0;
 
-    while (BUTTON_PRESS() == false) {
+    for (;;) {
+        if (BUTTON_PRESS()) {
+            sample_status = PM3_EOPABORTED;
+            break;
+        }
 
         // only every 4000th times, in order to save time when collecting samples.
         // interruptible only when logging not yet triggered
         if (trigger_hit == false && (checked >= 4000)) {
             if (data_available()) {
+                sample_status = PM3_EOPABORTED;
                 checked = -1;
                 break;
             } else {

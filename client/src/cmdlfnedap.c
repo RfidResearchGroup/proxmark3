@@ -21,6 +21,7 @@
 #define _GNU_SOURCE
 #include <string.h>
 #include <stdlib.h>
+#include <inttypes.h>
 #include "cmdparser.h"    // command_t
 #include "comms.h"
 #include "crc16.h"
@@ -947,10 +948,405 @@ static int CmdLFNedapAuth(const char *Cmd) {
     return NedapAuthRun(&request, capture, verbose, verbose2);
 }
 
+typedef enum {
+    NEDAP_SNIFF_EXT_INVALID,
+    NEDAP_SNIFF_EXT_IDENTITY,
+    NEDAP_SNIFF_EXT_CRC_ERROR
+} nedap_sniff_extension_t;
+
+typedef struct {
+    size_t start;
+    size_t end;
+    size_t bits;
+    uint8_t data[16];
+    nedap_sniff_extension_t extension;
+} nedap_sniff_identity_t;
+
+typedef struct {
+    nedap_sniff_identity_t identity;
+    uint8_t challenge[9];
+    bool has_challenge;
+    bool pending;
+} nedap_sniff_row_t;
+
+static bool NedapSniffIdentityBlock(const uint8_t *levels, size_t count, size_t at, uint8_t data[8]) {
+    uint8_t halves[129];
+    size_t i, bit_count = sizeof(halves);
+    int offset = 0;
+    bool ret = false;
+
+    if ((at < count) && (count - at > 64 * 64 + 16)) {
+        for (i = 0; i < sizeof(halves); i++) {
+            halves[i] = levels[at + i * 32 + 16];
+        }
+        ret = (BiphaseRawDecode(halves, &bit_count, &offset, 1) == 0) && (offset == 0) && (bit_count == 64) && (bits_to_array(halves, 64, data) == 0);
+    }
+    return ret;
+}
+
+static bool NedapSniffIdentityAt(const uint8_t *levels, size_t count, size_t at, nedap_sniff_identity_t *result) {
+    bool ret = false;
+
+    memset(result, 0, sizeof(*result));
+    if (NedapSniffIdentityBlock(levels, count, at, result->data) && nedap_xs_identity_valid(result->data, 8)) {
+        result->start = at;
+        result->bits = 64;
+        if (NedapSniffIdentityBlock(levels, count, at + 64 * 64, result->data + 8)) {
+            if (nedap_xs_identity_valid(result->data + 8, 8)) {
+                result->extension = NEDAP_SNIFF_EXT_IDENTITY;
+            } else if (nedap_identity_ext_zeros(result->data + 8)) {
+                if (nedap_xs_identity_valid(result->data, 16)) {
+                    result->bits = 128;
+                } else {
+                    result->extension = NEDAP_SNIFF_EXT_CRC_ERROR;
+                }
+            }
+        }
+        result->end = at + result->bits * 64;
+        ret = true;
+    }
+    return ret;
+}
+
+static bool NedapSniffIdentity(const uint8_t *samples, size_t count, size_t from, nedap_sniff_identity_t *result) {
+    signal_t *signal = getSignalProperties(), saved;
+    nedap_sniff_identity_t candidate;
+    uint8_t *levels = NULL;
+    size_t edge, at, i, origin, local_count, begin;
+    int shift, high, low;
+    bool level, match, ret = false;
+
+    if ((from < count) && (count - from > 64 * 64 + 16)) {
+        saved = *signal;
+        origin = (from > 64) ? from - 64 : 0;
+        local_count = count - origin;
+        begin = from - origin;
+        samples += origin;
+        levels = malloc(local_count);
+        if (levels != NULL) {
+            memset(result, 0, sizeof(*result));
+            computeSignalProperties(samples, local_count);
+            getHiLo(&high, &low, 75, 75);
+            level = (samples[0] >= signal->mean);
+            for (i = 0; i < local_count; i++) {
+                if (samples[i] >= high) {
+                    level = true;
+                } else if (samples[i] <= low) {
+                    level = false;
+                }
+                levels[i] = level;
+            }
+            for (edge = (begin > 8) ? begin - 8 : 1; !ret && !signal->isnoise && (edge < local_count) && (local_count - edge > 64 * 64 + 8); edge++) {
+                if (levels[edge] != levels[edge - 1]) {
+                    // Prefer the measured edge; allow small analog phase shifts.
+                    for (shift = 0; (shift <= 16) && (!ret || (result->bits != 128)); shift++) {
+                        if ((shift & 1) && (edge < (size_t)((shift + 1) / 2))) {
+                            continue;
+                        }
+                        at = (shift & 1) ? edge - (shift + 1) / 2 : edge + shift / 2;
+                        match = (at >= begin) && (at < local_count) && (local_count - at > 64 * 64 + 16);
+                        for (i = 0; match && (i < sizeof(preamble)); i++) {
+                            match = ((levels[at + i * 64 + 16] == levels[at + i * 64 + 48]) == preamble[i]);
+                        }
+                        if (match && NedapSniffIdentityAt(levels, local_count, at, &candidate) && (!ret || (candidate.bits > result->bits))) {
+                            *result = candidate;
+                            ret = true;
+                        }
+                    }
+                }
+            }
+            if (ret) {
+                result->start += origin;
+                result->end += origin;
+            }
+        }
+        *signal = saved;
+        free(levels);
+    }
+    return ret;
+}
+
+static bool NedapSniffChallengeAt(const uint8_t *samples, unsigned count, unsigned at, unsigned *start, uint8_t data[9]) {
+    unsigned j, lo = 255, hi = 0, before = 0, after = 0, phase = at, quality;
+    bool ret = false;
+
+    if ((at >= 64) && (at <= count) && (count - at >= NEDAP_XS_DATA_CYCLES + NEDAP_XS_PHASE_AFTER)) {
+        for (j = at - 48; j < at - 8; j++) {
+            lo = MIN(lo, samples[j]);
+            hi = MAX(hi, samples[j]);
+            before += samples[j];
+        }
+        if (hi - lo <= 24) {
+            for (j = at + 2; j < at + 10; j++) {
+                after += samples[j];
+            }
+            if (before > 5 * after + 8 * 40) {
+                ret = nedap_xs_decode_challenge(samples, count, &phase, data, &quality) && nedap_xs_challenge_start(samples, count, phase);
+                if (ret) {
+                    *start = phase;
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+static void NedapSniffEvent(unsigned start, unsigned end, const char *direction, const char *encoding, const char *label, const uint8_t *data, size_t length, bool show_bits) {
+    PrintAndLogEx(INFO, "%7u..%-7u %s %-21s %-8s %s", start, end, direction, encoding, label, sprint_hex_inrow(data, length));
+    if (show_bits) {
+        PrintAndLogEx(INFO, "                  %s %s", direction, sprint_bin(data, length));
+    }
+}
+
+static void NedapSniffPrint(nedap_sniff_row_t *row, const uint8_t *response) {
+    nedap_identity_fields_t fields;
+    char identity[128] = "Raw:?", challenge[48] = "", resp[24] = "";
+
+    if (row->pending || (response != NULL)) {
+        if (row->identity.bits != 0) {
+            if (NedapIdentityFields(row->identity.data, &fields)) {
+                snprintf(identity, sizeof(identity), "Raw:%s (%zub) subtype:%u cc:%u/0x%03X id:%0*u",
+                         sprint_hex_inrow(row->identity.data, row->identity.bits / 8), row->identity.bits,
+                         fields.subtype, fields.customer_code, fields.customer_code,
+                         fields.six_digits ? 6 : 5, fields.card_number);
+            } else {
+                snprintf(identity, sizeof(identity), "Raw:%s (%zub) id:invalid", sprint_hex_inrow(row->identity.data, row->identity.bits / 8), row->identity.bits);
+            }
+        }
+        if (row->has_challenge) {
+            snprintf(challenge, sizeof(challenge), " ctrl:%u chall:%s", row->challenge[0] >> 2, sprint_hex_inrow(row->challenge + 1, 8));
+        }
+        if (response != NULL) {
+            snprintf(resp, sizeof(resp), " resp:%s", sprint_hex_inrow(response, 8));
+        }
+        PrintAndLogEx(INFO, "%s%s%s", identity, challenge, resp);
+        if (row->has_challenge && (response == NULL)) {
+            PrintAndLogEx(WARNING, "No complete response after this challenge");
+        }
+        row->has_challenge = false;
+        row->pending = false;
+    }
+}
+
+static unsigned NedapSniffIdentities(const uint8_t *samples, unsigned count, unsigned from, nedap_sniff_row_t *row, bool verbose) {
+    nedap_sniff_identity_t identity;
+    unsigned ret = 0;
+    bool same_identity;
+
+    while (NedapSniffIdentity(samples, count, from, &identity)) {
+        same_identity = (row->identity.bits != 0) && (memcmp(row->identity.data, identity.data, MIN(row->identity.bits, identity.bits) / 8) == 0);
+        if (!same_identity || row->has_challenge) {
+            NedapSniffPrint(row, NULL);
+        }
+        if (!same_identity || (identity.bits > row->identity.bits)) {
+            row->identity = identity;
+            row->pending = true;
+        }
+        if (verbose) {
+            NedapSniffEvent(identity.start, identity.end, "<<", "Biphase inv RF/64", "Identity", identity.data, identity.bits / 8, true);
+        }
+        if (identity.extension == NEDAP_SNIFF_EXT_CRC_ERROR) {
+            PrintAndLogEx(WARNING, "Extension CRC check failed: %s", sprint_hex_inrow(identity.data + 8, 8));
+        } else if (verbose && (identity.bits == 64) && (identity.extension != NEDAP_SNIFF_EXT_IDENTITY)) {
+            PrintAndLogEx(INFO, "No complete valid extension at sample %zu", identity.end);
+        }
+        from = identity.end;
+        ret++;
+    }
+    return ret;
+}
+
+typedef struct {
+    uint64_t identities;
+    uint64_t commands;
+    uint64_t responses;
+} nedap_sniff_stats_t;
+
+static void NedapSniffSummary(const nedap_sniff_stats_t *stats) {
+    PrintAndLogEx(INFO, "Decoded %" PRIu64 " identity frame(s), %" PRIu64 " challenge(s), %" PRIu64 " response(s)", stats->identities, stats->commands, stats->responses);
+}
+
+static int NedapSniffDecode(bool verbose, nedap_sniff_stats_t *stats) {
+    uint8_t *samples = NULL, challenge[9];
+    unsigned count = g_GraphTraceLen, at, start, cursor = 0, responses = 0, commands = 0, identities = 0, response_begin = 0, i;
+    nedap_xs_response_t response = {0};
+    nedap_sniff_row_t row = {0};
+    bool response_pending = false;
+    int ret = PM3_SUCCESS;
+
+    if (count < NEDAP_XS_DATA_CYCLES) {
+        ret = PM3_ENODATA;
+    } else {
+        samples = malloc(count);
+        if (samples == NULL) {
+            ret = PM3_EMALLOC;
+        }
+    }
+    if (ret == PM3_SUCCESS) {
+        // Restore unsigned samples without modifying GraphBuffer.
+        for (i = 0; i < count; i++) {
+            samples[i] = MAX(-127, MIN(127, g_GraphBuffer[i])) + 127;
+        }
+        if (verbose) {
+            PrintAndLogEx(INFO, "Sample intervals (estimated, 125 kS/s); >> reader, << card");
+        }
+        for (at = 0; at < count; at++) {
+            if (!response_pending) {
+                for (i = at + 33 * 32; (i + 68 * 32 <= count) && !response.found; i++) {
+                    response = nedap_xs_frame_at(samples, count, i);
+                }
+                response_begin = response.found ? nedap_xs_response_begin(samples, count, response.start) : count;
+                response_pending = true;
+            }
+            if (response.found && (at + 8 >= response_begin)) {
+                identities += NedapSniffIdentities(samples, response_begin, cursor, &row, verbose);
+                if (verbose) {
+                    NedapSniffEvent(response_begin, response.start + 68 * 32, "<<", "Biphase inv RF/32", "Resp", response.data, 8, false);
+                    NedapAuthPrintResponseBits(response.data);
+                }
+                NedapSniffPrint(&row, response.data);
+                responses++;
+                cursor = response.start + 68 * 32;
+                at = cursor - 1;
+                memset(&response, 0, sizeof(response));
+                response_pending = false;
+            } else if (NedapSniffChallengeAt(samples, count, at, &start, challenge)) {
+                identities += NedapSniffIdentities(samples, start, cursor, &row, verbose);
+                if (!row.has_challenge && ((identities != 0) || response.found)) {
+                    memcpy(row.challenge, challenge, sizeof(row.challenge));
+                    row.has_challenge = true;
+                    row.pending = true;
+                    if (verbose) {
+                        PrintAndLogEx(INFO, "%7u..%-7u >> Manchester RF/32      Ctrl: %u  Chall: %s", start, start + NEDAP_XS_DATA_CYCLES, challenge[0] >> 2, sprint_hex_inrow(challenge + 1, 8));
+                        PrintAndLogEx(INFO, "                  >> %s", sprint_bin(challenge, sizeof(challenge)));
+                    }
+                    commands++;
+                    cursor = start + NEDAP_XS_DATA_CYCLES;
+                    at = cursor - 1;
+                }
+            }
+        }
+        identities += NedapSniffIdentities(samples, count, cursor, &row, verbose);
+        NedapSniffPrint(&row, NULL);
+        stats->identities += identities;
+        stats->commands += commands;
+        stats->responses += responses;
+        if ((commands == 0) && (identities == 0) && (responses == 0)) {
+            ret = PM3_ENODATA;
+        }
+    }
+    free(samples);
+    return ret;
+}
+
+static int CmdLFNedapSniff(const char *Cmd) {
+    CLIParserContext *ctx;
+    nedap_sniff_stats_t stats = {0};
+    sample_config saved, config;
+    uint32_t captured;
+    int ret, decoded, restore;
+    void *argtable[] = {
+        arg_param_begin,
+        arg_lit0("1", NULL, "decode the current GraphBuffer without capturing"),
+        arg_u64_0("s", "samples", "<dec>", "samples per capture (default: device memory)"),
+        arg_u64_0("t", "trigger", "<0-128>", "capture trigger threshold (default 20)"),
+        arg_lit0("v", "verbose", "show sample positions and decoded bits"),
+        arg_lit0("@", NULL, "continuous device-memory captures; Enter or device button stops"),
+        arg_param_end
+    };
+
+    CLIParserInit(&ctx, "lf nedap sniff",
+                  "Passively capture Nedap identity and XS authentication. No key or 9A detection is required.\n"
+                  "Raw samples remain in the GraphBuffer for data save or data plot.\n"
+                  "Capture starts on amplitude trigger; press Enter or the device button to stop a device-memory capture.\n"
+                  "With -@, decode and rearm after each capture; data between captures is not recorded.\n"
+                  "Continuous mode uses device memory; omit -s or request fewer samples than the device buffer.\n"
+                  "Offline input must be sampled at 125 kS/s without decimation.",
+                  "lf nedap sniff\n"
+                  "lf nedap sniff -@\n"
+                  "lf nedap sniff -1 -v\n"
+                  "lf nedap sniff -s 125000");
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    bool offline = arg_get_lit(ctx, 1);
+    uint64_t samples = arg_get_u64_def(ctx, 2, 0);
+    uint64_t trigger = arg_get_u64_def(ctx, 3, 20);
+    bool verbose = arg_get_lit(ctx, 4);
+    bool continuous = arg_get_lit(ctx, 5);
+    CLIParserFree(ctx);
+
+    if (samples > MAX_GRAPH_TRACE_LEN) {
+        PrintAndLogEx(ERR, "Sample count must be 0..%u", (unsigned)MAX_GRAPH_TRACE_LEN);
+        return PM3_EINVARG;
+    }
+    if (trigger > 128) {
+        PrintAndLogEx(ERR, "Trigger threshold must be 0..128");
+        return PM3_EINVARG;
+    }
+    if (offline && continuous) {
+        PrintAndLogEx(ERR, "-@ cannot be combined with -1");
+        return PM3_EINVARG;
+    }
+    if (offline) {
+        ret = NedapSniffDecode(verbose, &stats);
+        NedapSniffSummary(&stats);
+        return ret;
+    }
+
+    ret = lf_getconfig(&saved);
+    if (ret != PM3_SUCCESS) {
+        return ret;
+    }
+    bool realtime = samples >= g_pm3_capabilities.bigbuf_size;
+    if (continuous && realtime) {
+        PrintAndLogEx(ERR, "-@ requires device-memory capture; omit -s or use fewer than %u samples", g_pm3_capabilities.bigbuf_size);
+        return PM3_EINVARG;
+    }
+    config = saved;
+    config.decimation = 1;
+    config.bits_per_sample = 8;
+    config.averaging = false;
+    config.divisor = LF_DIVISOR_125;
+    config.trigger_threshold = trigger;
+    config.samples_to_skip = 0;
+    config.verbose = false;
+    ret = lf_setconfig(&config);
+    if (ret != PM3_SUCCESS) {
+        return ret;
+    }
+    if (realtime) {
+        PrintAndLogEx(WARNING, "USB streaming may lose samples; use device-memory capture for timing measurements");
+    }
+    if (continuous) {
+        PrintAndLogEx(INFO, "Continuous sniff: Enter or device button to stop; gaps occur between captures");
+    }
+    PrintAndLogEx(INFO, "Waiting for LF activity; start the reader");
+    do {
+        ret = lf_sniff_ex(realtime, false, samples, &captured);
+        if (captured != 0) {
+            decoded = NedapSniffDecode(verbose, &stats);
+            if ((ret == PM3_SUCCESS) && (!continuous || (decoded != PM3_ENODATA))) {
+                ret = decoded;
+            }
+        }
+        if (ret == PM3_EOPABORTED) {
+            ret = PM3_SUCCESS;
+            break;
+        }
+    } while (continuous && (ret == PM3_SUCCESS) && !kbd_enter_pressed());
+    NedapSniffSummary(&stats);
+    saved.verbose = false;
+    restore = lf_setconfig(&saved);
+    if (ret == PM3_SUCCESS) {
+        ret = restore;
+    }
+    return ret;
+}
+
 static const command_t CommandTable[] = {
     {"help",   CmdHelp,          AlwaysAvailable, "This help"},
     {"demod",  CmdLFNedapDemod,  AlwaysAvailable, "demodulate Nedap tag from the GraphBuffer"},
     {"reader", CmdLFNedapReader, IfPm3Lf,         "attempt to read and extract tag data"},
+    {"sniff",  CmdLFNedapSniff,  AlwaysAvailable, "capture Nedap identity and XS authentication"},
     {"auth",   CmdLFNedapAuth,   IfPm3Lf,         "XS reader authentication"},
     {"clone",  CmdLFNedapClone,  IfPm3Lf,         "clone Nedap tag to T55x7, Q5/T5555 or EM4305/4469"},
     {"sim",    CmdLFNedapSim,    IfPm3Lf,         "simulate Nedap tag"},
