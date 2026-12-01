@@ -92,6 +92,20 @@ static void doswap(int swap, void *p, size_t n) {
         break;                                      \
     }
 
+#define UNPACKINTEGER(OP,T)                     \
+    case OP:                                     \
+    {                                            \
+        T a;                                        \
+        int m=sizeof(a);                            \
+        if (i+m>len) { done = 1;    break;}         \
+        memcpy(&a,s+i,m);                           \
+        i+=m;                                       \
+        doswap(swap,&a,m);                          \
+        lua_pushinteger(L,(lua_Integer)a);          \
+        ++n;                                        \
+        break;                                      \
+    }
+
 #define UNPACKSTRING(OP,T)                      \
     case OP:                                     \
     {                                            \
@@ -168,14 +182,14 @@ static int l_unpack(lua_State *L) {       /** unpack(f,s, [init]) */
                 UNPACKNUMBER(OP_NUMBER, lua_Number)
                 UNPACKNUMBER(OP_DOUBLE, double)
                 UNPACKNUMBER(OP_FLOAT, float)
-                UNPACKNUMBER(OP_CHAR, int8_t)
-                UNPACKNUMBER(OP_BYTE, uint8_t)
-                UNPACKNUMBER(OP_SHORT, int16_t)
-                UNPACKNUMBER(OP_USHORT, uint16_t)
-                UNPACKNUMBER(OP_INT, int32_t)
-                UNPACKNUMBER(OP_UINT, uint32_t)
-                UNPACKNUMBER(OP_LONG, int64_t)
-                UNPACKNUMBER(OP_ULONG, uint64_t)
+                UNPACKINTEGER(OP_CHAR, int8_t)
+                UNPACKINTEGER(OP_BYTE, uint8_t)
+                UNPACKINTEGER(OP_SHORT, int16_t)
+                UNPACKINTEGER(OP_USHORT, uint16_t)
+                UNPACKINTEGER(OP_INT, int32_t)
+                UNPACKINTEGER(OP_UINT, uint32_t)
+                UNPACKINTEGER(OP_LONG, int64_t)
+                UNPACKINTEGER(OP_ULONG, uint64_t)
                 case OP_HEX: {
                     luaL_Buffer buf;
                     char hdigit = '0';
@@ -207,7 +221,7 @@ static int l_unpack(lua_State *L) {       /** unpack(f,s, [init]) */
                     break;
             }
     }
-    lua_pushnumber(L, i + 1);
+    lua_pushinteger(L, i + 1);
     lua_replace(L, -n - 2);
     return n + 1;
 }
