@@ -569,6 +569,8 @@ static struct {
     uint16_t len;
     int      sumI;
     int      sumQ;
+    int      firstI;    // first half of the current bit
+    int      firstQ;
     bool     saw_sof;
 } Demod;
 
@@ -1283,6 +1285,15 @@ void SimulateIso14443bTag(const uint8_t *pupi, uint8_t flags) {
 // xxxxxxxxxxxxxxxx111111111111111111111-0........1-0........1-0........1-1-0........1-0........1-000000000000xxxxxxx
 //                 SOF?                  start-stop  ^^^^^^^^byte         ^ occasional stuff bit  EOF
 
+// Once a byte the reference follows the subcarrier phase, which drifts tens of
+// degrees in a long frame. The stop bit is a logic '1', both its samples count:
+// one may straddle the next start bit. Returns false, "no EOF yet"
+static RAMFUNC int Demod14bFollowPhase(int ci, int cq) {
+    Demod.sumI += Demod.firstI + ci - Demod.sumI / 8;
+    Demod.sumQ += Demod.firstQ + cq - Demod.sumQ / 8;
+    return false;
+}
+
 /*
  * Handles reception of a bit from the tag
  *
@@ -1419,6 +1430,8 @@ static RAMFUNC int Handle14443bSamplesFromTag(int ci, int cq) {
 
             if (Demod.posCount == 0) {          // first half of bit
                 Demod.thisBit = v;
+                Demod.firstI = ci;
+                Demod.firstQ = cq;
                 Demod.posCount = 1;
             } else {                            // second half of bit
                 Demod.thisBit += v;
@@ -1444,6 +1457,9 @@ static RAMFUNC int Handle14443bSamplesFromTag(int ci, int cq) {
                         Demod.len++;
                         Demod.bitCount = 0;
                         Demod.state = DEMOD_AWAITING_START_BIT;
+                        Demod.posCount = 0;
+                        // out of line as a tail call, the AT91 has no per-sample cycles to spare
+                        return Demod14bFollowPhase(ci, cq);
                     } else {
                         if (s == 0x000) {
                             if (Demod.len > 0) {
@@ -1582,7 +1598,8 @@ static int Get14443bAnswerFromTag(uint8_t *response, uint16_t max_len, uint32_t 
             break;
         }
 
-        if (((GetCountSspClkDelta(dma_start_time)) > timeout) && Demod.state < DEMOD_PHASE_REF_TRAINING) {
+        // state first: inside a frame the clock read would cost the per-sample budget
+        if (Demod.state < DEMOD_PHASE_REF_TRAINING && GetCountSspClkDelta(dma_start_time) > timeout) {
             ret = PM3_ETIMEOUT;
             break;
         }
@@ -1836,8 +1853,9 @@ int iso14443b_apdu(uint8_t const *msg, size_t msg_len, bool send_chaining, void 
     uint8_t *data_bytes = (uint8_t *) rxdata;
 
     if (len) {
-        // S-Block WTX
-        while (len && ((data_bytes[0] & 0xF2) == 0xF2)) {
+        // S-Block WTX, no CID. A broken frame starting with Fx is none, its
+        // WTXM could stretch the wait past the client's timeout
+        while (len == 4 && data_bytes[0] == 0xF2 && check_crc(CRC_14443_B, data_bytes, len)) {
 
             uint32_t save_iso14b_timeout_spp = s_iso14b_timeout;
 
@@ -1874,6 +1892,16 @@ int iso14443b_apdu(uint8_t const *msg, size_t msg_len, bool send_chaining, void 
             s_iso14b_timeout = save_iso14b_timeout_spp;
         }
 
+        // if we received I-block with chaining we need to send ACK and receive another block of data
+        if (response_byte) {
+            *response_byte = data_bytes[0];
+        }
+
+        // crc check
+        if (len >= 3 && (check_crc(CRC_14443_B, data_bytes, len) == false)) {
+            return PM3_ECRC;
+        }
+
         // if we received an I- or R(ACK)-Block with a block number equal to the
         // current block number, toggle the current block number
 
@@ -1883,16 +1911,6 @@ int iso14443b_apdu(uint8_t const *msg, size_t msg_len, bool send_chaining, void 
 
             s_iso14b_pcb_blocknum ^= 1;
 
-        }
-
-        // if we received I-block with chaining we need to send ACK and receive another block of data
-        if (response_byte) {
-            *response_byte = data_bytes[0];
-        }
-
-        // crc check
-        if (len >= 3 && (check_crc(CRC_14443_B, data_bytes, len) == false)) {
-            return PM3_ECRC;
         }
     }
 
