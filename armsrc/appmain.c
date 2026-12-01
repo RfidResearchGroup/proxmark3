@@ -2473,6 +2473,10 @@ static void PacketReceived(PacketCommandNG *packet) {
             SimulateIso14443bTag(packet->data.asBytes, flags);
             break;
         }
+        case CMD_HF_ISO14443B_SIM_APDU: {
+            // late answer after the sim ended
+            break;
+        }
         case CMD_HF_ISO14443B_COMMAND: {
             iso14b_raw_cmd_t *payload = (iso14b_raw_cmd_t *)packet->data.asBytes;
             SendRawCommand14443B(payload);
@@ -2635,6 +2639,10 @@ static void PacketReceived(PacketCommandNG *packet) {
                                    payload->ulauth_1a2, payload->ulauth_1a2_len,
                                    payload->ulauth_1a2_mirror
                                   );  // ## Simulate iso14443a tag - pass tag type & UID
+            break;
+        }
+        case CMD_HF_ISO14443A_SIM_APDU: {
+            // late answer after the sim ended
             break;
         }
         case CMD_HF_ISO14443A_SIM_AID: {
