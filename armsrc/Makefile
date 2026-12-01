@@ -76,7 +76,7 @@ else
     LD_SCRIPT      = ldscript.osimage.at91
 endif
 
-SRC_LF = lfops.c lfsampling.c pcf7931.c lfdemod.c lfadc.c nedap.c
+SRC_LF = lfops.c lfsampling.c pcf7931.c lfdemod.c lfnedap.c lfadc.c nedap.c
 SRC_HF = hfops.c
 SRC_ISO15693 = iso15693.c iso15693tools.c
 SRC_ISO14443a = iso14443a.c secc.c mifareutil.c mifarecmd.c epa.c mifaresim.c topazsim.c

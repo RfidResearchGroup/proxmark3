@@ -13,9 +13,12 @@
 //
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
+#include <string.h>
 #include "nedap.h"
+#include "commonutil.h"
 #include "lfnedap.h"
 #include "cmd.h"
+#include "dbprint.h"
 #include "BigBuf.h"
 #include "fpga_loader.h"
 #include "fpga_apis.h"
@@ -23,9 +26,264 @@
 #include "lfsampling.h"
 #include "util.h"
 
-#ifndef PM5
 #include "proxmark3_arm.h"
 #include "desfire_crypto.h"
+
+static void nedap_xs_derive_keys(const uint8_t id_card[8], const uint8_t key[16], bool card_keys, nedap_auth_calculation_t *calculation) {
+    if (card_keys) {
+        memset(calculation->kd, 0, sizeof(calculation->kd));
+        memcpy(calculation->kchall, key, 8);
+        memcpy(calculation->kresp, key + 8, 8);
+    } else {
+        memcpy(calculation->kd, id_card, sizeof(calculation->kd));
+        xor(calculation->kd, key, sizeof(calculation->kd));
+        xor(calculation->kd, key + 8, sizeof(calculation->kd));
+        des_encrypt(calculation->kchall, key, calculation->kd);
+        des_encrypt(calculation->kresp, key + 8, calculation->kd);
+    }
+}
+
+static void nedap_xs_calculate(const uint8_t id_card[8], const uint8_t input[8], const uint8_t key[16],
+                               uint8_t flags, uint8_t ctrl, uint8_t rand_r[8],
+                               nedap_auth_calculation_t *calculation) {
+    nedap_xs_derive_keys(id_card, key, ((flags & NEDAP_AUTH_CARD_KEYS) != 0), calculation);
+    if (flags & NEDAP_AUTH_CHALLENGE) {
+        memcpy(calculation->chall, input, 8);
+        des_decrypt(rand_r, input, calculation->kchall);
+    } else {
+        memcpy(rand_r, input, 8);
+        des_encrypt(calculation->chall, rand_r, calculation->kchall);
+    }
+    memcpy(calculation->expected_rand_rc, rand_r, sizeof(calculation->expected_rand_rc));
+    xor(calculation->expected_rand_rc, id_card, sizeof(calculation->expected_rand_rc));
+    calculation->expected_rand_rc[0] = (calculation->expected_rand_rc[0] & 0x0f) | (ctrl << 4);
+    des_encrypt(calculation->expected_resp, calculation->expected_rand_rc, calculation->kresp);
+}
+
+typedef enum {
+    NEDAP_XS_ID_FIRST,
+    NEDAP_XS_ID_SECOND
+} nedap_xs_identity_mode_t;
+
+typedef struct {
+    uint32_t history[64][2];
+    bool levels[32];
+    uint32_t samples;
+    uint32_t first_samples;
+    unsigned phase;
+    unsigned following;
+    bool locked;
+    uint8_t id[16];
+    uint8_t len;
+} nedap_xs_identity_t;
+
+// Validate the first block immediately; optionally acquire the extension.
+static bool nedap_xs_identity_sample(nedap_xs_identity_t *s, bool level, nedap_xs_identity_mode_t mode) {
+    bool ret = false, bit;
+    unsigned phase = s->samples++ & 63;
+    uint32_t *history;
+
+    // The second block keeps the phase of the validated first block.
+    if ((mode != NEDAP_XS_ID_SECOND) || ((phase & 31) == (s->phase & 31))) {
+        bit = (level == s->levels[phase & 31]);
+        s->levels[phase & 31] = level;
+        if ((mode != NEDAP_XS_ID_SECOND) || (phase == s->phase)) {
+            history = s->history[phase];
+            history[0] = (history[0] << 1) | (history[1] >> 31);
+            history[1] = (history[1] << 1) | bit;
+            if (s->samples >= 63 * 64 + 33) {
+                if (!s->locked) {
+                    if ((history[0] >> 21) == 0x7fc) {
+                        num_to_bytes(history[0], 4, s->id);
+                        num_to_bytes(history[1], 4, s->id + 4);
+                        if (nedap_xs_identity_valid(s->id, 8)) {
+                            s->locked = true;
+                            s->phase = phase;
+                            s->following = 0;
+                            s->first_samples = s->samples;
+                            s->len = 8;
+                            ret = (mode == NEDAP_XS_ID_FIRST);
+                        }
+                    }
+                } else if (phase == s->phase) {
+                    ++s->following;
+                    if (s->following == 64) {
+                        num_to_bytes(history[0], 4, s->id + 8);
+                        num_to_bytes(history[1], 4, s->id + 12);
+                        if (nedap_xs_identity_valid(s->id, 16)) {
+                            s->len = 16;
+                            ret = true;
+                        } else {
+                            s->locked = false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+static bool nedap_xs_full_field(const uint8_t x[8], uint8_t ctrl, uint32_t cycle) {
+    bool ret = true, value;
+    unsigned bit;
+    uint8_t byte;
+
+    if (cycle < NEDAP_XS_PREAMBLE_CYCLES) {
+        ret = (0x9a >> (7 - cycle / NEDAP_XS_PREAMBLE_BIT_CYCLES)) & 1;
+    } else if ((cycle >= NEDAP_XS_PREAMBLE_CYCLES + NEDAP_XS_GAP_CYCLES) && (cycle < NEDAP_XS_TX_CYCLES)) {
+        cycle -= NEDAP_XS_PREAMBLE_CYCLES + NEDAP_XS_GAP_CYCLES;
+        bit = cycle / NEDAP_XS_DATA_BIT_CYCLES;
+        byte = (bit < 8) ? nedap_xs_prefix(ctrl) : x[(bit - 8) / 8];
+        value = (byte >> (7 - bit % 8)) & 1;
+        ret = value ^ ((cycle / (NEDAP_XS_DATA_BIT_CYCLES / 2)) & 1);
+    }
+    return ret;
+}
+
+#ifdef PM5
+#define NEDAP_PM5_TIMER_HZ 24000000
+#define NEDAP_PM5_CARRIER_TICKS 192
+#define NEDAP_PM5_GATE_START 136
+#define NEDAP_PM5_GATE_END 184
+#define NEDAP_PM5_PHASE_MARGIN 16
+#define NEDAP_PM5_GATE_LATE_TICKS 4
+#define NEDAP_PM5_POLL_LIMIT 1024
+
+static int nedap_pm5_timing_setup(void) {
+    if ((system_core_clock < NEDAP_PM5_TIMER_HZ) || (system_core_clock % NEDAP_PM5_TIMER_HZ)) {
+        return PM3_EIO;
+    }
+    StartCountSspClk();
+    StartLoEdgeCapture();
+    StopLoEdgeCapture();
+    tmr_base_init(AT32_TMR_INPUT_CAPTURE, UINT16_MAX, system_core_clock / NEDAP_PM5_TIMER_HZ - 1);
+    AT32_TMR_INPUT_CAPTURE->ists = 0;
+    EnableLoEdgeCapture();
+    return PM3_SUCCESS;
+}
+
+static int nedap_pm5_wait_frame(uint32_t *epoch, bool first) {
+    unsigned budget = NEDAP_PM5_POLL_LIMIT;
+    uint16_t before, after, period;
+    uint32_t clock, current, elapsed;
+
+    while (budget--) {
+        if (GetLoEdgeCaptureStatus() == LO_EDGE_FALLING) {
+            before = GetLoEdgeCaptureCount();
+            clock = GetCountSspClk();
+            after = GetLoEdgeCaptureCount();
+            if (after < before) {
+                continue;
+            }
+            // FRAME falls eight 24 MHz ticks after the RF falling edge.
+            if (after >= NEDAP_PM5_GATE_START - NEDAP_PM5_PHASE_MARGIN) {
+                if (first) {
+                    continue;
+                }
+                return PM3_ETIMEOUT;
+            }
+            period = GetLoEdgeCaptureFalling();
+            if ((period < NEDAP_PM5_CARRIER_TICKS - 1) || (period > NEDAP_PM5_CARRIER_TICKS + 1)) {
+                return PM3_EIO;
+            }
+            current = clock - before;
+            elapsed = current - *epoch;
+            if (!first && ((elapsed < NEDAP_PM5_CARRIER_TICKS - NEDAP_PM5_PHASE_MARGIN) ||
+                           (elapsed > NEDAP_PM5_CARRIER_TICKS + NEDAP_PM5_PHASE_MARGIN))) {
+                return PM3_ETIMEOUT;
+            }
+            *epoch = current;
+            return PM3_SUCCESS;
+        }
+        if (GetLoEdgeCaptureCount() > NEDAP_PM5_CARRIER_TICKS + NEDAP_PM5_PHASE_MARGIN) {
+            return PM3_ETIMEOUT;
+        }
+    }
+    return PM3_ETIMEOUT;
+}
+
+static int nedap_pm5_gate(uint32_t epoch, bool modulate) {
+    unsigned budget = NEDAP_PM5_POLL_LIMIT;
+    uint32_t primask;
+    uint16_t phase = 0, previous = 0;
+    int ret = PM3_SUCCESS;
+
+    if (GetCountSspClk() - epoch >= NEDAP_PM5_GATE_START + NEDAP_PM5_PHASE_MARGIN) {
+        return PM3_ETIMEOUT;
+    }
+    // Keep IRQs enabled until just before the two-microsecond gate.
+    do {
+        previous = phase;
+        phase = GetLoEdgeCaptureCount();
+    } while ((phase >= previous) && (phase < NEDAP_PM5_GATE_START - NEDAP_PM5_PHASE_MARGIN) && --budget);
+    if (!budget || (phase < previous) || (phase > NEDAP_PM5_GATE_START)) {
+        return PM3_ETIMEOUT;
+    }
+
+    primask = __get_PRIMASK();
+    __disable_irq();
+    if (GetCountSspClk() - epoch >= NEDAP_PM5_GATE_START + NEDAP_PM5_PHASE_MARGIN) {
+        __set_PRIMASK(primask);
+        return PM3_ETIMEOUT;
+    }
+    budget = NEDAP_PM5_POLL_LIMIT;
+    // Direct counter reads bound the GPIO transition latency in the hot loop.
+    do {
+        previous = phase;
+        phase = (uint16_t)AT32_TMR_INPUT_CAPTURE->cval;
+    } while ((phase >= previous) && (phase < NEDAP_PM5_GATE_START) && --budget);
+    if (!budget || (phase < previous) || (phase > NEDAP_PM5_GATE_START + NEDAP_PM5_GATE_LATE_TICKS)) {
+        ret = PM3_ETIMEOUT;
+    } else {
+        if (modulate) {
+            Gpio_SSC_DOUT_High();
+        }
+        budget = NEDAP_PM5_POLL_LIMIT;
+        do {
+            previous = phase;
+            phase = (uint16_t)AT32_TMR_INPUT_CAPTURE->cval;
+        } while ((phase >= previous) && (phase < NEDAP_PM5_GATE_END) && --budget);
+        Gpio_SSC_DOUT_Low();
+        if (!budget || (phase < previous) || (phase > NEDAP_PM5_GATE_END + NEDAP_PM5_GATE_LATE_TICKS)) {
+            ret = PM3_ETIMEOUT;
+        }
+    }
+    __set_PRIMASK(primask);
+    return ret;
+}
+
+static int nedap_transmit(const uint16_t *pulses, unsigned count) {
+    uint32_t epoch = 0;
+    int ret = PM3_SUCCESS;
+
+    // Discard pending edges from identity reception before selecting the first cycle.
+    (void)GetLoEdgeCaptureStatus();
+    (void)GetLoEdgeCaptureStatus();
+    for (unsigned i = 0; i < count; i++) {
+        if ((i & 31) == 0) {
+            WDT_HIT();
+            if (BUTTON_PRESS() || data_available()) {
+                ret = PM3_EOPABORTED;
+                break;
+            }
+        }
+        ret = nedap_pm5_wait_frame(&epoch, i == 0);
+        if (ret != PM3_SUCCESS) {
+            break;
+        }
+        if ((pulses[i] != 0) || (i + 1 == count)) {
+            ret = nedap_pm5_gate(epoch, pulses[i] != 0);
+            if (ret != PM3_SUCCESS) {
+                break;
+            }
+        }
+    }
+    Gpio_SSC_DOUT_Low();
+    return ret;
+}
+#else
+#define NEDAP_XS_TX_PHASE 45 // SSC start delay in 8 MHz ticks (5.625 us).
 
 static int nedap_transmit(const uint16_t *pulses, unsigned count) {
     int ret = PM3_SUCCESS;
@@ -57,7 +315,28 @@ static int nedap_transmit(const uint16_t *pulses, unsigned count) {
     return ret;
 }
 
-static int nedap_capture(uint8_t *capture, uint16_t *samples, nedap_xs_response_t *frame, uint32_t *rx_started_us) {
+#endif
+
+static int nedap_capture_start(uint8_t *capture, uint32_t *rx_started_us) {
+    int ret = PM3_SUCCESS;
+
+#ifndef PM5
+    AT91C_BASE_PDC_SSC->PDC_PTCR = AT91C_PDC_TXTDIS;
+    gpio_fpga_mod_only_setup();
+    Gpio_SSC_DOUT_Low();
+    FpgaSetupSsc(FPGA_MAJOR_MODE_LF_READER);
+    gpio_fpga_mod_only_setup();
+    Gpio_SSC_DOUT_Low();
+#endif
+    if (FpgaSetupSscRxDmaSingle(capture, NEDAP_XS_CAPTURE_SAMPLES)) {
+        *rx_started_us = GetCountUS();
+    } else {
+        ret = PM3_EIO;
+    }
+    return ret;
+}
+
+static int nedap_capture(uint8_t *capture, uint16_t *samples, nedap_xs_response_t *frame) {
     int ret = PM3_SUCCESS;
     uint32_t started;
     unsigned next = 33 * 32; // Earliest payload: 32 sync zeros + one marker bit, RF/32.
@@ -66,18 +345,7 @@ static int nedap_capture(uint8_t *capture, uint16_t *samples, nedap_xs_response_
     bool averaged = false;
 
     *samples = 0;
-    *frame = (nedap_xs_response_t) {.boundary_errors = 64};
-    AT91C_BASE_PDC_SSC->PDC_PTCR = AT91C_PDC_TXTDIS;
-    gpio_fpga_mod_only_setup();
-    Gpio_SSC_DOUT_Low();
-    FpgaSetupSsc(FPGA_MAJOR_MODE_LF_READER);
-    gpio_fpga_mod_only_setup();
-    Gpio_SSC_DOUT_Low();
-    AT91C_BASE_PDC_SSC->PDC_RNCR = 0;
-    FpgaSetupSscRxDmaSingle(capture, NEDAP_XS_CAPTURE_SAMPLES);
-    if (rx_started_us != NULL) {
-        *rx_started_us = GetCountUS();
-    }
+    *frame = (nedap_xs_response_t) {0};
     started = GetTickCount();
     for (;;) {
         available = NEDAP_XS_CAPTURE_SAMPLES - FPGA_SSC_DMA_RX_Remaining_Count();
@@ -125,10 +393,19 @@ done:
 }
 
 static void nedap_cleanup(void) {
+    FPGA_SSC_DMA_RX_Disable();
+#ifdef PM5
+    StopLoEdgeCapture();
+    tmr_counter_enable(AT32_TMR_COUNT_SSP_CLK, FALSE);
+    AT32_TMR_INPUT_CAPTURE->ists = 0;
+    crm_periph_clock_enable(AT32_CRM_TMR_PERIPH_INPUT_CAPTURE, FALSE);
+    crm_periph_clock_enable(AT32_CRM_TMR_PERIPH_COUNT_SSP_CLK, FALSE);
+#else
     AT91C_BASE_PDC_SSC->PDC_PTCR = AT91C_PDC_TXTDIS | AT91C_PDC_RXTDIS;
     AT91C_BASE_PDC_SSC->PDC_TCR = 0;
     AT91C_BASE_PDC_SSC->PDC_TNCR = 0;
     AT91C_BASE_PDC_SSC->PDC_RNCR = 0;
+#endif
     FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
     FpgaSetupSsc(FPGA_MAJOR_MODE_LF_READER);
     gpio_fpga_mod_only_setup();
@@ -153,9 +430,14 @@ static bool nedap_dma_count(nedap_dma_t *dma) {
     unsigned pos;
     // One ring is 65.536 ms; reject an ambiguous wrap after a long stall.
     bool ret = ((now - dma->updated) < 60);
+#ifdef PM5
+    ret = ret && !(DMA_SSC->sts & DMA1_DTERR1_FLAG);
+#endif
 
     if (ret) {
+#ifndef PM5
         FPGA_SSC_DMA_RX_Refresh_Repeat(dma->adc, NEDAP_XS_ID_SAMPLES);
+#endif
         pos = NEDAP_XS_ID_SAMPLES - FPGA_SSC_DMA_RX_Remaining_Count();
         dma->count += (pos - dma->previous) & (NEDAP_XS_ID_SAMPLES - 1);
         dma->previous = pos;
@@ -164,12 +446,12 @@ static bool nedap_dma_count(nedap_dma_t *dma) {
     return ret;
 }
 
-static void nedap_prepare_tx(const uint8_t chall[8], uint8_t ctrl, uint16_t *pulses, unsigned cycles) {
+static void nedap_prepare_tx(const uint8_t chall[8], uint8_t ctrl, uint16_t *pulses, unsigned start, unsigned cycles) {
     unsigned preamble = NEDAP_XS_PREAMBLE_CYCLES;
     unsigned data_start = preamble + NEDAP_XS_GAP_CYCLES;
     unsigned i, run;
 
-    for (i = 0; i < cycles;) {
+    for (i = start; i < cycles;) {
         if (i < preamble) {
             run = NEDAP_XS_PREAMBLE_BIT_CYCLES;
         } else if (i < data_start) {
@@ -198,12 +480,12 @@ static void nedap_prepare_auth(const lf_nedap_auth_t *request, unsigned round, c
         memcpy(result->calculation.chall, request->input[round], sizeof(result->calculation.chall));
     } else {
         crypto_start = GetCountUS();
-        nedap_xs_calculate(result->id, request->input[round], key, flags, request->ctrl, result->rand_r, &result->calculation, des_encrypt, des_decrypt);
+        nedap_xs_calculate(result->id, request->input[round], key, flags, request->ctrl, result->rand_r, &result->calculation);
         result->crypto_us += GetCountUS() - crypto_start;
         result->flags |= NEDAP_AUTH_CALCULATED;
     }
     result->ctrl = request->ctrl;
-    nedap_prepare_tx(result->calculation.chall, request->ctrl, pulses, cycles);
+    nedap_prepare_tx(result->calculation.chall, request->ctrl, pulses, (round == 0) ? 0 : NEDAP_XS_PREAMBLE_CYCLES + NEDAP_XS_GAP_CYCLES, cycles);
 }
 
 static int nedap_acquire_identity(nedap_dma_t *dma, nedap_xs_identity_t *identity, nedap_xs_identity_mode_t mode) {
@@ -212,7 +494,10 @@ static int nedap_acquire_identity(nedap_dma_t *dma, nedap_xs_identity_t *identit
     const volatile uint8_t *received = dma->adc;
     unsigned timeout = (mode == NEDAP_XS_ID_SECOND) ? 150 : 3000;
     unsigned threshold, hysteresis, i, needed, lo, hi, end, j, v, sample;
-    bool level, fine;
+    unsigned phase_delay = (mode == NEDAP_XS_ID_SECOND) ? NEDAP_XS_ID_BIT_CYCLES / 8 : 0;
+    unsigned alternate_phase = 0, alternate_threshold = 0, alternate_hysteresis = 0, alternate_samples = 0, replay_oldest = 0;
+    uint8_t phase_id[8];
+    bool level, fine, alternate_valid = false, alternate_level = false, alternate_check = false;
 
     if (mode == NEDAP_XS_ID_SECOND) {
         if (!identity->locked || (identity->len != 8) || (identity->following != 0)) {
@@ -224,10 +509,20 @@ static int nedap_acquire_identity(nedap_dma_t *dma, nedap_xs_identity_t *identit
         dma->threshold = 128;
         dma->hysteresis = 0;
         dma->level = false;
+#ifdef PM5
+        if (!FpgaSetupSscRxDmaSingle(dma->adc, NEDAP_XS_ID_SAMPLES)) {
+            ret = PM3_EIO;
+        } else {
+            // AT32's Repeat helper rearms a single transfer; use the native ring.
+            FPGA_SSC_DMA_RX_Disable();
+            DMA_CHANNEL_SSC->ctrl_bit.lm = TRUE;
+            FPGA_SSC_DMA_RX_Refresh_Single(dma->adc, NEDAP_XS_ID_SAMPLES);
+#else
         (void)AT91C_BASE_SSC->SSC_SR;
         if (!FpgaSetupSscRxDmaRepeat(dma->adc, NEDAP_XS_ID_SAMPLES)) {
             ret = PM3_EIO;
         } else {
+#endif
             dma->updated = GetTickCount();
             // Receive from field-on; CRC/parity reject incomplete startup data.
             FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_ADC | FPGA_LF_ADC_READER_FIELD);
@@ -264,6 +559,14 @@ static int nedap_acquire_identity(nedap_dma_t *dma, nedap_xs_identity_t *identit
                     ret = PM3_ETIMEOUT;
                     break;
                 }
+                if (alternate_check) {
+                    // Retain every sample read since the previous replay check.
+                    if (!nedap_dma_count(dma) || (dma->count - replay_oldest >= NEDAP_XS_ID_SAMPLES)) {
+                        ret = PM3_ESOFT;
+                        break;
+                    }
+                    replay_oldest = i - 512;
+                }
                 lo = 255;
                 hi = 0;
                 end = fine ? i : needed;
@@ -288,15 +591,58 @@ static int nedap_acquire_identity(nedap_dma_t *dma, nedap_xs_identity_t *identit
             if (sample + hysteresis < threshold) {
                 level = false;
             }
-            if (nedap_xs_identity_sample(identity, level, mode)) {
+            // Every biphase bit boundary changes level, independent of its value.
+            if (alternate_check && (((identity->samples - identity->phase) & 63) == 32) && (level == identity->levels[identity->phase & 31])) {
+                ret = PM3_ESOFT;
+                break;
+            }
+            if (phase_delay != 0) {
+                // Retain a second phase only when it preserves the validated ID1.
+                (void)nedap_xs_identity_sample(identity, level, NEDAP_XS_ID_FIRST);
+                --phase_delay;
+                num_to_bytes(identity->history[(identity->samples - 1) & 63][0], 4, phase_id);
+                num_to_bytes(identity->history[(identity->samples - 1) & 63][1], 4, phase_id + 4);
+                if (memcmp(phase_id, identity->id, sizeof(phase_id)) == 0) {
+                    alternate_phase = (identity->samples - 1) & 63;
+                    alternate_samples = identity->samples;
+                    alternate_valid = true;
+                    alternate_threshold = threshold;
+                    alternate_hysteresis = hysteresis;
+                    alternate_level = level;
+                }
+            } else if (nedap_xs_identity_sample(identity, level, mode)) {
+                if (alternate_check && (!nedap_dma_count(dma) || (dma->count - replay_oldest >= NEDAP_XS_ID_SAMPLES))) {
+                    ret = PM3_ESOFT;
+                    break;
+                }
                 dma->threshold = threshold;
                 dma->hysteresis = hysteresis;
                 dma->level = level;
                 break;
             }
             if ((mode == NEDAP_XS_ID_SECOND) && !identity->locked) {
-                ret = PM3_ESOFT;
-                break;
+                if (alternate_valid) {
+                    // Keep the extension and the threshold's preceding 512 samples.
+                    replay_oldest = alternate_samples - 512;
+                    if (!nedap_dma_count(dma) || (dma->count - replay_oldest >= NEDAP_XS_ID_SAMPLES)) {
+                        ret = PM3_ESOFT;
+                        break;
+                    }
+                    // Replay the retained extension once; no new identity is received.
+                    identity->samples = alternate_samples;
+                    identity->phase = alternate_phase;
+                    identity->following = 0;
+                    identity->locked = true;
+                    i = identity->samples - 1;
+                    threshold = alternate_threshold;
+                    hysteresis = alternate_hysteresis;
+                    level = alternate_level;
+                    alternate_valid = false;
+                    alternate_check = true;
+                } else {
+                    ret = PM3_ESOFT;
+                    break;
+                }
             }
         }
     }
@@ -317,43 +663,16 @@ static int nedap_setup_identity(nedap_dma_t *dma, nedap_xs_identity_t **identity
     } else {
         gpio_fpga_mod_only_setup();
         Gpio_SSC_DOUT_Low();
+#ifdef PM5
+        ret = nedap_pm5_timing_setup();
+#endif
         LED_A_ON();
     }
     return ret;
 }
 
-#endif
-
-void NedapRead(void) {
-#ifdef PM5
-    reply_ng(CMD_LF_NEDAP_READ, PM3_ENOTIMPL, NULL, 0);
-#else
-    uint32_t started = GetTickCount();
-    lf_nedap_read_response_t result = {0};
-    nedap_dma_t dma = {0};
-    nedap_xs_identity_t *identity = NULL;
-    int ret = nedap_setup_identity(&dma, &identity);
-
-    if (ret == PM3_SUCCESS) {
-        ret = nedap_acquire_identity(&dma, identity, NEDAP_XS_ID_FULL);
-        if (ret == PM3_SUCCESS) {
-            result.id_len = identity->len;
-            memcpy(result.id, identity->id, result.id_len);
-            result.id_samples = identity->samples;
-        }
-    }
-    nedap_cleanup();
-    result.elapsed_ms = GetTickCount() - started;
-    reply_ng(CMD_LF_NEDAP_READ, ret, (uint8_t *)&result, sizeof(result));
-#endif
-}
-
 void NedapAuth(const lf_nedap_auth_t *request) {
-#ifdef PM5
-    (void)request;
-    reply_ng(CMD_LF_NEDAP_AUTH, PM3_ENOTIMPL, NULL, 0);
-#else
-    int ret = PM3_EINVARG;
+    int ret;
     int8_t status[NEDAP_AUTH_MAX_COUNT] = {0};
     bool keyless = ((request->flags & NEDAP_AUTH_KEYLESS) != 0);
     lf_nedap_auth_response_t empty = {.ctrl = request->ctrl};
@@ -367,131 +686,156 @@ void NedapAuth(const lf_nedap_auth_t *request) {
     unsigned round, count = 0, offset;
     uint16_t *pulses, samples = 0;
 
-    if ((request->flags & ~(NEDAP_AUTH_CARD_KEYS | NEDAP_AUTH_CHALLENGE | NEDAP_AUTH_FIRST_ID | NEDAP_AUTH_KEYLESS)) || (keyless && (!(request->flags & NEDAP_AUTH_CHALLENGE) || (request->flags & NEDAP_AUTH_CARD_KEYS))) || (request->tx_delay > NEDAP_AUTH_MAX_DELAY) || (request->ctrl > NEDAP_AUTH_MAX_CTRL) || (request->count == 0) || (request->count > NEDAP_AUTH_MAX_COUNT)) {
-        reply_ng(CMD_LF_NEDAP_AUTH, ret, NULL, 0);
-    } else {
-        started = GetTickCount();
-        ret = nedap_setup_identity(&dma, &identity);
+    if (request->flags & ~(NEDAP_AUTH_CARD_KEYS | NEDAP_AUTH_CHALLENGE | NEDAP_AUTH_FIRST_ID | NEDAP_AUTH_KEYLESS)) {
+        Dbprintf("Unsupported Nedap auth flags");
+        reply_ng(CMD_LF_NEDAP_AUTH, PM3_EINVARG, NULL, 0);
+        return;
+    }
+    if (keyless && (!(request->flags & NEDAP_AUTH_CHALLENGE) || (request->flags & NEDAP_AUTH_CARD_KEYS))) {
+        Dbprintf("Keyless requires challenge and no card-key flag");
+        reply_ng(CMD_LF_NEDAP_AUTH, PM3_EINVARG, NULL, 0);
+        return;
+    }
+    if (request->tx_delay > NEDAP_AUTH_MAX_DELAY) {
+        Dbprintf("Nedap TX delay exceeds %u cycles", (unsigned)NEDAP_AUTH_MAX_DELAY);
+        reply_ng(CMD_LF_NEDAP_AUTH, PM3_EINVARG, NULL, 0);
+        return;
+    }
+    if (request->ctrl > NEDAP_AUTH_MAX_CTRL) {
+        Dbprintf("Nedap control exceeds %u", (unsigned)NEDAP_AUTH_MAX_CTRL);
+        reply_ng(CMD_LF_NEDAP_AUTH, PM3_EINVARG, NULL, 0);
+        return;
+    }
+    if ((request->count == 0) || (request->count > NEDAP_AUTH_MAX_COUNT)) {
+        Dbprintf("Nedap count must be 1..%u", (unsigned)NEDAP_AUTH_MAX_COUNT);
+        reply_ng(CMD_LF_NEDAP_AUTH, PM3_EINVARG, NULL, 0);
+        return;
+    }
+
+    started = GetTickCount();
+    ret = nedap_setup_identity(&dma, &identity);
+    if (ret != PM3_SUCCESS) {
+        goto cleanup;
+    }
+    pulses = (uint16_t *)BigBuf_malloc(cycles * sizeof(*pulses));
+    results = (lf_nedap_auth_response_t *)BigBuf_malloc(request->count * sizeof(*results));
+    if ((pulses == NULL) || (results == NULL)) {
+        ret = PM3_EMALLOC;
+        goto cleanup;
+    }
+    memset(results, 0, request->count * sizeof(*results));
+    result = results;
+    result->ctrl = request->ctrl;
+    StartCountUS();
+    ret = nedap_acquire_identity(&dma, identity, NEDAP_XS_ID_FIRST);
+    if (ret != PM3_SUCCESS) {
+        goto cleanup;
+    }
+    // DMA keeps receiving during CRC/DES work; derive the card keys once.
+    nedap_prepare_auth(request, 0, identity->id, request->key, result, pulses, cycles);
+    memcpy(card_keys, result->calculation.kchall, 8);
+    memcpy(card_keys + 8, result->calculation.kresp, 8);
+    result->id_samples = identity->first_samples;
+    if (!(request->flags & NEDAP_AUTH_FIRST_ID)) {
+        ret = nedap_acquire_identity(&dma, identity, NEDAP_XS_ID_SECOND);
         if (ret != PM3_SUCCESS) {
             goto cleanup;
         }
-        pulses = (uint16_t *)BigBuf_malloc(cycles * sizeof(*pulses));
-        results = (lf_nedap_auth_response_t *)BigBuf_malloc(request->count * sizeof(*results));
-        if ((pulses == NULL) || (results == NULL)) {
-            ret = PM3_EMALLOC;
-            goto cleanup;
-        }
-        memset(results, 0, request->count * sizeof(*results));
-        result = results;
-        result->ctrl = request->ctrl;
-        StartCountUS();
-        ret = nedap_acquire_identity(&dma, identity, NEDAP_XS_ID_FIRST);
-        if (ret != PM3_SUCCESS) {
-            goto cleanup;
-        }
-        // DMA keeps receiving during CRC/DES work; derive the card keys once.
-        nedap_prepare_auth(request, 0, identity->id, request->key, result, pulses, cycles);
-        memcpy(card_keys, result->calculation.kchall, 8);
-        memcpy(card_keys + 8, result->calculation.kresp, 8);
+    }
+    for (round = 0; round < request->count; round++) {
+        samples = 0;
+        result = &results[round];
+        count = round + 1;
+        result->round = count;
+        result->id_len = identity->len;
+        memcpy(result->id, identity->id, result->id_len);
         result->id_samples = identity->first_samples;
-        if (!(request->flags & NEDAP_AUTH_FIRST_ID)) {
-            ret = nedap_acquire_identity(&dma, identity, NEDAP_XS_ID_SECOND);
-            if (ret != PM3_SUCCESS) {
-                goto cleanup;
-            }
-        }
-        for (round = 0; round < request->count; round++) {
-            samples = 0;
-            result = &results[round];
-            count = round + 1;
-            if (round != 0) {
-                nedap_prepare_auth(request, round, identity->id, card_keys, result, pulses, cycles);
-                memcpy(result->calculation.kd, results[0].calculation.kd, sizeof(result->calculation.kd));
-            }
-            result->round = count;
-            result->id_len = identity->len;
-            memcpy(result->id, identity->id, result->id_len);
-            result->id_samples = identity->first_samples;
-            result->id_end_samples = identity->samples + NEDAP_XS_ID_BIT_CYCLES / 2;
-            offset = 0;
-            if (round == 0) {
-                // Finish bit 64 or 128; delay is relative to the selected boundary.
-                target = result->id_end_samples + request->tx_delay;
-                for (;;) {
-                    WDT_HIT();
-                    if (BUTTON_PRESS() || data_available()) {
-                        ret = PM3_EOPABORTED;
-                    } else if (!nedap_dma_count(&dma) || (GetTickCount() - started > 4000)) {
-                        ret = PM3_ETIMEOUT;
-                    }
-                    if ((ret != PM3_SUCCESS) || (dma.count >= target)) {
-                        break;
-                    }
-                }
-                // Sample before SSC setup; later rounds have no identity DMA origin.
-                result->tx_samples = dma.count;
-                result->wait_cycles = (dma.count >= result->id_end_samples) ? dma.count - result->id_end_samples : 0;
-                FPGA_SSC_DMA_RX_Disable();
-            } else {
-                offset = NEDAP_XS_PREAMBLE_CYCLES + NEDAP_XS_GAP_CYCLES;
-                target = previous_end_us + NEDAP_AUTH_REPEAT_WAIT * NEDAP_XS_CARRIER_US;
-                while ((int32_t)(GetCountUS() - target) < 0) {
-                    WDT_HIT();
-                    if (BUTTON_PRESS() || data_available()) {
-                        ret = PM3_EOPABORTED;
-                        break;
-                    }
-                }
-                result->wait_cycles = (GetCountUS() - previous_end_us) / NEDAP_XS_CARRIER_US;
-            }
-            if (ret == PM3_SUCCESS) {
-                ret = nedap_transmit(pulses + offset, cycles - offset);
-            }
-            if (ret == PM3_SUCCESS) {
-                result->flags |= NEDAP_AUTH_TRANSMITTED;
-                ret = nedap_capture(dma.adc, &samples, &frame, &rx_us);
-                result->samples = samples;
-                if (ret == PM3_SUCCESS) {
-                    if (frame.found) {
-                        result->flags |= NEDAP_AUTH_RECEIVED;
-                        result->frame_start = frame.start;
-                        memcpy(result->resp, frame.data, sizeof(result->resp));
-                        if (!keyless && (memcmp(result->resp, result->calculation.expected_resp, sizeof(result->resp)) == 0)) {
-                            result->flags |= NEDAP_AUTH_VERIFIED;
-                        }
-                        // Payload plus four trailer bits; the next round sends Manchester only.
-                        previous_end_us = rx_us + (frame.start + (64 + 4) * NEDAP_XS_DATA_BIT_CYCLES) * NEDAP_XS_CARRIER_US;
-                    } else {
-                        ret = PM3_ESOFT;
-                    }
-                }
-            }
-            result->elapsed_ms = GetTickCount() - started;
-            status[round] = ((ret == PM3_SUCCESS) && !keyless && !(result->flags & NEDAP_AUTH_VERIFIED)) ? PM3_ESOFT : ret;
-            if (ret != PM3_SUCCESS) {
-                break;
-            }
-        }
-cleanup:
-        nedap_cleanup();
-        if (count == 0) {
-            result->elapsed_ms = GetTickCount() - started;
-            reply_ng(CMD_LF_NEDAP_AUTH, ret, (uint8_t *)result, sizeof(*result));
-        } else {
-            // Cleanup frees BigBuf metadata only; replies copy the retained results without allocations.
-            for (round = 0; round < count; round++) {
-                results[round].count = count;
+        result->id_end_samples = identity->first_samples + ((identity->len == 16) ? 64 * NEDAP_XS_ID_BIT_CYCLES : 0) + NEDAP_XS_ID_BIT_CYCLES / 2;
+        offset = 0;
+        if (round == 0) {
+            // Finish bit 64 or 128; delay is relative to the selected boundary.
+            target = result->id_end_samples + request->tx_delay;
+            for (;;) {
                 WDT_HIT();
-                if (reply_ng(CMD_LF_NEDAP_AUTH, status[round], (uint8_t *)&results[round], sizeof(results[round])) != PM3_SUCCESS) {
+                if (BUTTON_PRESS() || data_available()) {
+                    ret = PM3_EOPABORTED;
+                } else if (!nedap_dma_count(&dma) || (GetTickCount() - started > 4000)) {
+                    ret = PM3_ETIMEOUT;
+                }
+                if ((ret != PM3_SUCCESS) || (dma.count >= target)) {
                     break;
                 }
             }
+            // Sample before SSC setup; later rounds have no identity DMA origin.
+            result->tx_samples = dma.count;
+            result->wait_cycles = (dma.count >= result->id_end_samples) ? dma.count - result->id_end_samples : 0;
+            FPGA_SSC_DMA_RX_Disable();
+        } else {
+            offset = NEDAP_XS_PREAMBLE_CYCLES + NEDAP_XS_GAP_CYCLES;
+            target = previous_end_us + NEDAP_AUTH_REPEAT_WAIT * NEDAP_XS_CARRIER_US;
+            while ((int32_t)(GetCountUS() - target) < 0) {
+                WDT_HIT();
+                if (BUTTON_PRESS() || data_available()) {
+                    ret = PM3_EOPABORTED;
+                    break;
+                }
+            }
+            result->wait_cycles = (GetCountUS() - previous_end_us) / NEDAP_XS_CARRIER_US;
         }
-        if (samples != 0) {
-            // The ID ring becomes RX storage; publish its last capture after copying all results.
-            memmove(BigBuf_get_addr(), dma.adc, samples);
-            set_tracelen(samples);
+        if (ret == PM3_SUCCESS) {
+            ret = nedap_transmit(pulses + offset, cycles - offset);
+        }
+        if (ret == PM3_SUCCESS) {
+            result->flags |= NEDAP_AUTH_TRANSMITTED;
+            ret = nedap_capture_start(dma.adc, &rx_us);
+            if (ret == PM3_SUCCESS) {
+                // Prepare the next exchange while DMA receives the current response.
+                if (round + 1 < request->count) {
+                    nedap_prepare_auth(request, round + 1, identity->id, card_keys, &results[round + 1], pulses, cycles);
+                    memcpy(results[round + 1].calculation.kd, results[0].calculation.kd, sizeof(results[round + 1].calculation.kd));
+                }
+                ret = nedap_capture(dma.adc, &samples, &frame);
+            }
+            result->samples = samples;
+            if (ret == PM3_SUCCESS) {
+                if (frame.found) {
+                    result->flags |= NEDAP_AUTH_RECEIVED;
+                    result->frame_start = frame.start;
+                    memcpy(result->resp, frame.data, sizeof(result->resp));
+                    if (!keyless && (memcmp(result->resp, result->calculation.expected_resp, sizeof(result->resp)) == 0)) {
+                        result->flags |= NEDAP_AUTH_VERIFIED;
+                    }
+                    // Payload plus four trailer bits; the next round sends Manchester only.
+                    previous_end_us = rx_us + (frame.start + (64 + 4) * NEDAP_XS_DATA_BIT_CYCLES) * NEDAP_XS_CARRIER_US;
+                } else {
+                    ret = PM3_ESOFT;
+                }
+            }
+        }
+        result->elapsed_ms = GetTickCount() - started;
+        status[round] = ((ret == PM3_SUCCESS) && !keyless && !(result->flags & NEDAP_AUTH_VERIFIED)) ? PM3_ESOFT : ret;
+        if (ret != PM3_SUCCESS) {
+            break;
         }
     }
-#endif
+cleanup:
+    nedap_cleanup();
+    if (count == 0) {
+        result->elapsed_ms = GetTickCount() - started;
+        reply_ng(CMD_LF_NEDAP_AUTH, ret, (uint8_t *)result, sizeof(*result));
+    } else {
+        // Cleanup frees BigBuf metadata only; replies copy the retained results without allocations.
+        for (round = 0; round < count; round++) {
+            results[round].count = count;
+            WDT_HIT();
+            if (reply_ng(CMD_LF_NEDAP_AUTH, status[round], (uint8_t *)&results[round], sizeof(results[round])) != PM3_SUCCESS) {
+                break;
+            }
+        }
+    }
+    if (samples != 0) {
+        // The ID ring becomes RX storage; publish its last capture after copying all results.
+        memmove(BigBuf_get_addr(), dma.adc, samples);
+        set_tracelen(samples);
+    }
 }

@@ -1702,14 +1702,6 @@ static void PacketReceived(PacketCommandNG *packet) {
             }
             break;
         }
-        case CMD_LF_NEDAP_READ: {
-            if (packet->length != 0) {
-                reply_ng(CMD_LF_NEDAP_READ, PM3_EINVARG, NULL, 0);
-                break;
-            }
-            NedapRead();
-            break;
-        }
         case CMD_LF_NEDAP_AUTH: {
             if (packet->length != sizeof(lf_nedap_auth_t)) {
                 reply_ng(CMD_LF_NEDAP_AUTH, PM3_EINVARG, NULL, 0);

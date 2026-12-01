@@ -3,6 +3,10 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf nedap` - customer-dependent digit decoding, six-digit identities for subtypes 8-11, and the full CRC in 128-bit identities; shared by clone, sim and `LF_NEDAP_SIM` (@gentilkiwi)
+- Changed `lf nedap reader` - capture 20000 samples and support verbose identity field output (@gentilkiwi)
+- Added `lf nedap auth` - XS reader authentication on PM3 and PM5 with master keys, card keys or direct challenges, including repeated exchanges (@gentilkiwi)
+- Fixed PM5 SSC RX DMA - clear receive overflow before starting a new transfer (@gentilkiwi)
 - Fixed `hf mf chk` - key chunks exceeded the frame size of AT91 devices, every chunk aborted before sending (@zzqsld)
 - Added `hw cep logic` - PM5 CEP bus byte/timestamp logger, opt-in via `PLATFORM_EXTRAS=CEPLOGIC`, fetch as a VCD file or a decoded data table (@NielDK)
 - Added `hf 14b sim` APDU forwarding to the client for ISO 14443-4 emulation, S(WTX) while the client works, example `script run hf_14b_simapdu` (@iceman1001)

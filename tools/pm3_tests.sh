@@ -698,6 +698,13 @@ while true; do
       if ! CheckExecute "lf T55 nedap test"                 "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_nedap.pm3; lf search -1'" "NEDAP ID found"; then break; fi
       if ! CheckExecute "lf T55 nedap test 2"               "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_nedap.pm3; lf nedap demod'" \
                                                                      "NEDAP \(64b\) - ID: 12345 subtype: 1 customer code: 291 / 0x123 Raw: FF82246508209953"; then break; fi
+      # Synthetic RF/64 biphase waveforms from known 128-bit identities; see traces/README.md.
+      if ! CheckExecute "lf nedap customer offset and CRC"  "$CLIENTBIN -c 'data load -b -f traces/lf_nedap_01630_synthetic.bin; data setdebugmode -1; lf nedap demod' | tr '\n' ' '" \
+                                                                     "NEDAP \(128b\) - ID: 01630 subtype: 5 customer code: 2905 / 0xB59 Raw: FF8B6B20F19B84A3180580071200857C.*Second Card: 01630.*Second checksum \( ok \) 0x437C"; then break; fi
+      if ! CheckExecute "lf nedap six digits and CRC"        "$CLIENTBIN -c 'data load -b -f traces/lf_nedap_215518_synthetic.bin; data setdebugmode -1; lf nedap demod' | tr '\n' ' '" \
+                                                                     "NEDAP \(128b\) - ID: 215518 subtype: 9 customer code: 241 / 0x0F1 Raw: FF93F023A189344B0C15442712001953.*Second Card: 215518.*Second checksum \( ok \) 0x0D53"; then break; fi
+      if ! CheckExecute "lf nedap invalid extension CRC"    "($CLIENTBIN -c 'data load -b -f traces/lf_nedap_01630_bad_crc_synthetic.bin; lf nedap demod' 2>&1; test \$? -ne 0 && echo 'NEDAP CRC rejected') | tr '\n' ' '" \
+                                                                     "Second checksum : fail \(calc 0x437C != 0x437D\).*NEDAP CRC rejected"; then break; fi
       if ! CheckExecute "lf T55 nexwatch test"              "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_nexwatch.pm3; lf search -1'" "NexWatch ID found"; then break; fi
       if ! CheckExecute "lf T55 nexwatch test 2"            "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_nexwatch.pm3; lf nexwatch demod'" \
                                                                      "Raw : 5600000000213C9F8F150C00"; then break; fi

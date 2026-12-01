@@ -91,6 +91,7 @@ set(SRC_LF
         lfsampling.c
         pcf7931.c
         ../common/lfdemod.c
+        ../common/lfnedap.c
         lfadc.c
         nedap.c
 )

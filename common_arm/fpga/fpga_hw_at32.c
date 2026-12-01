@@ -208,7 +208,12 @@ bool FpgaSetupSscRxDmaSingle(void *buf, uint16_t len) {
         ((uint8_t *)buf)[0] = FPGA_SSC_RX_Value(); // Readout and discard old byte. It's important!
     }
 
+    // Clear RX overrun before the new DMA transfer, without an intervening IRQ.
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    spi_i2s_flag_clear(SPI_SSC, SPI_I2S_ROERR_FLAG);
     FPGA_SSC_DMA_RX_Enable(); // Start rx channel
+    __set_PRIMASK(primask);
 
     return true;
 }

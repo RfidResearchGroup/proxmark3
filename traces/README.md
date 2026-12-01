@@ -54,7 +54,16 @@
 |lf_Q5_mod-*                              |Q5 configured to emit `00 01 02 03 04 05 06 07 08 09 0A 0B` under various modulation schemes|
 |lf_ATA5577_*                             |ATA5577 configured to emulate various techs as suggested in the Proxmark3 clone commands|
 |lf_ATA5577.txt                           |Description on how lf_ATA5577_* were generated|
+|lf_nedap_01630_synthetic.bin            |synthetic RF/64 inverted biphase from `FF8B6B20F19B84A3180580071200857C`: subtype 5, CC `0xB59`, ID `01630`, extension CRC `437C`|
+|lf_nedap_215518_synthetic.bin           |synthetic RF/64 inverted biphase from `FF93F023A189344B0C15442712001953`: subtype 9, CC `0x0F1`, ID `215518`, extension CRC `0D53`|
+|lf_nedap_01630_bad_crc_synthetic.bin    |same identity as `lf_nedap_01630_synthetic.bin`, with the last CRC bit flipped (`437C` to `437D`)|
 |lf_NRZ_RF64_fc2-ripple_synthetic.pm3     |synthetic, no tag: random NRZ RF/64 at +-40 with first-order settling, a +-1.5 fc/2 alternation and 0.3 rms noise. must not decode as PSK|
+
+The Nedap synthetic files are binary ADC samples, loaded with `data load -b`.
+Each contains three repetitions of the listed identity at 64 samples per bit,
+with sample values 27 and 227. The level changes at each bit boundary and at
+mid-bit for a zero. The valid identity bytes come from card captures; the
+waveforms are synthesized, not RF recordings.
 
 ## LF sniffed traces
 

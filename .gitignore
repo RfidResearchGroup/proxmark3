@@ -107,6 +107,9 @@ fpga/fpga_pm5.sha512.txt
 # offcial dumps folder
 dumps/*
 traces/*
+!traces/lf_nedap_01630_synthetic.bin
+!traces/lf_nedap_215518_synthetic.bin
+!traces/lf_nedap_01630_bad_crc_synthetic.bin
 
 #client/*
 client/traces/*

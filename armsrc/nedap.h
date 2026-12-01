@@ -16,6 +16,5 @@
 #ifndef NEDAP_H
 #define NEDAP_H
 #include "pm3_cmd.h"
-void NedapRead(void);
 void NedapAuth(const lf_nedap_auth_t *request);
 #endif
