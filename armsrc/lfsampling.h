@@ -28,7 +28,8 @@ typedef struct {
 typedef struct {
     int dec_counter;
     uint32_t sum;
-    uint32_t counter;
+    uint32_t capacity_bits;
+    uint32_t total_seen;
     uint32_t total_saved;
 } sampling_t;
 
