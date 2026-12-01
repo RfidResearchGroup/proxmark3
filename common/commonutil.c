@@ -592,7 +592,7 @@ void reverse_array_copy(const uint8_t *src, int src_len, uint8_t *dest) {
     }
 }
 
-static int hexchar_to_dec(char ch) {
+int hexchar_to_dec(char ch) {
     if (ch >= '0' && ch <= '9') {
         return ch - '0';
     }

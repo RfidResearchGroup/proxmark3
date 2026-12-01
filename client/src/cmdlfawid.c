@@ -36,17 +36,6 @@
 
 static int CmdHelp(const char *Cmd);
 
-static int sendPing(void) {
-    SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-    SendCommandNG(CMD_PING, NULL, 0);
-    clearCommandBuffer();
-    PacketResponseNG resp;
-    if (WaitForResponseTimeout(CMD_PING, &resp, 1000) == false) {
-        return PM3_ETIMEOUT;
-    }
-    return PM3_SUCCESS;
-}
-
 static int sendTry(uint8_t fmtlen, uint32_t fc, uint32_t cn, uint32_t delay, uint8_t *bits, size_t bs_len, bool verbose) {
 
     if (verbose) {
@@ -74,7 +63,7 @@ static int sendTry(uint8_t fmtlen, uint32_t fc, uint32_t cn, uint32_t delay, uin
     free(payload);
 
     msleep(delay);
-    return sendPing();
+    return lfsim_break_ping();
 }
 
 static void verify_values(uint8_t *fmtlen, uint32_t *fc, uint32_t *cn) {
@@ -638,7 +627,7 @@ static int CmdAWIDBrute(const char *Cmd) {
         }
         if (kbd_enter_pressed()) {
             PrintAndLogEx(WARNING, "aborted via keyboard!");
-            return sendPing();
+            return lfsim_break_ping();
         }
 
         // Do one up

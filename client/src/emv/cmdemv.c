@@ -72,17 +72,6 @@ static void ParamLoadDefaults(struct tlvdb *tlvRoot) {
     TLV_ADD(0x9F4E, "proxmark3rdv4\x00");
 }
 
-static void PrintChannel(Iso7816CommandChannel channel) {
-    switch (channel) {
-        case CC_CONTACTLESS:
-            PrintAndLogEx(INFO, "Selected channel... " _GREEN_("CONTACTLESS (T=CL)"));
-            break;
-        case CC_CONTACT:
-            PrintAndLogEx(INFO, "Selected channel... " _GREEN_("CONTACT"));
-            break;
-    }
-}
-
 /*
 static int emv_calc_cvv(const uint8_t *pan, size_t panlen, const uint8_t *expiry, const uint8_t *servicecode, const uint8_t *atc) {
 
@@ -628,7 +617,7 @@ static int CmdEMVSelect(const char *Cmd) {
     Iso7816CommandChannel channel = CC_CONTACTLESS;
     if (arg_get_lit(ctx, 5))
         channel = CC_CONTACT;
-    PrintChannel(channel);
+    Iso7816PrintChannel(channel);
     CLIGetHexWithReturn(ctx, 6, data, &datalen);
     bool use_t0 = arg_get_lit(ctx, 7);
     bool use_t1 = arg_get_lit(ctx, 8);
@@ -788,7 +777,7 @@ static int CmdEMVSearch(const char *Cmd) {
         channel = CC_CONTACT;
     }
 
-    PrintChannel(channel);
+    Iso7816PrintChannel(channel);
     bool use_t0 = arg_get_lit(ctx, 6);
     bool use_t1 = arg_get_lit(ctx, 7);
     CLIParserFree(ctx);
@@ -870,7 +859,7 @@ static int CmdEMVPPSE(const char *Cmd) {
     if (arg_get_lit(ctx, 7)) {
         channel = CC_CONTACT;
     }
-    PrintChannel(channel);
+    Iso7816PrintChannel(channel);
     bool use_t0 = arg_get_lit(ctx, 8);
     bool use_t1 = arg_get_lit(ctx, 9);
     CLIParserFree(ctx);
@@ -936,7 +925,7 @@ static int CmdEMVGPO(const char *Cmd) {
     if (arg_get_lit(ctx, 6)) {
         channel = CC_CONTACT;
     }
-    PrintChannel(channel);
+    Iso7816PrintChannel(channel);
     CLIGetHexWithReturn(ctx, 7, data, &datalen);
     bool use_t0 = arg_get_lit(ctx, 8);
     bool use_t1 = arg_get_lit(ctx, 9);
@@ -1054,7 +1043,7 @@ static int CmdEMVReadRecord(const char *Cmd) {
     if (arg_get_lit(ctx, 4)) {
         channel = CC_CONTACT;
     }
-    PrintChannel(channel);
+    Iso7816PrintChannel(channel);
     CLIGetHexWithReturn(ctx, 5, data, &datalen);
     bool use_t0 = arg_get_lit(ctx, 6);
     bool use_t1 = arg_get_lit(ctx, 7);
@@ -1157,7 +1146,7 @@ static int CmdEMVAC(const char *Cmd) {
         channel = CC_CONTACT;
     }
 
-    PrintChannel(channel);
+    Iso7816PrintChannel(channel);
     CLIGetHexWithReturn(ctx, 9, data, &datalen);
     bool use_t0 = arg_get_lit(ctx, 10);
     bool use_t1 = arg_get_lit(ctx, 11);
@@ -1259,7 +1248,7 @@ static int CmdEMVGenerateChallenge(const char *Cmd) {
     if (arg_get_lit(ctx, 3)) {
         channel = CC_CONTACT;
     }
-    PrintChannel(channel);
+    Iso7816PrintChannel(channel);
     bool use_t0 = arg_get_lit(ctx, 4);
     bool use_t1 = arg_get_lit(ctx, 5);
     CLIParserFree(ctx);
@@ -1329,7 +1318,7 @@ static int CmdEMVInternalAuthenticate(const char *Cmd) {
     if (arg_get_lit(ctx, 6)) {
         channel = CC_CONTACT;
     }
-    PrintChannel(channel);
+    Iso7816PrintChannel(channel);
     CLIGetHexWithReturn(ctx, 7, data, &datalen);
     bool use_t0 = arg_get_lit(ctx, 8);
     bool use_t1 = arg_get_lit(ctx, 9);
@@ -1583,7 +1572,7 @@ static int CmdEMVExec(const char *Cmd) {
         channel = CC_CONTACT;
     }
 
-    PrintChannel(channel);
+    Iso7816PrintChannel(channel);
     uint8_t psenum = (channel == CC_CONTACT) ? 1 : 2;
     bool use_t0 = arg_get_lit(ctx, 12);
     bool use_t1 = arg_get_lit(ctx, 13);
@@ -2239,7 +2228,7 @@ static int CmdEMVScan(const char *Cmd) {
         channel = CC_CONTACT;
     }
 
-    PrintChannel(channel);
+    Iso7816PrintChannel(channel);
 
     uint8_t psenum = (channel == CC_CONTACT) ? 1 : 2;
 
@@ -2661,7 +2650,7 @@ static int CmdEMVRoca(const char *Cmd) {
     if (emv_set_protocol(use_t0, use_t1, channel) != PM3_SUCCESS) {
         return PM3_EINVARG;
     }
-    PrintChannel(channel);
+    Iso7816PrintChannel(channel);
 
     if (IfPm3Smartcard() == false) {
         if (channel == CC_CONTACT) {
