@@ -80,3 +80,24 @@ jobs:
 
     - name: Perform CodeQL Analysis
       uses: github/codeql-action/analyze@v4
+      with:
+        output: sarif-results
+        upload: ${{ matrix.language == 'cpp' && 'failure-only' || 'always' }}
+
+    # DES is mandated by the Nedap XS protocol, outside this project's control.
+    # Replacing it would break compatibility with existing cards and readers.
+    - name: Filter required Nedap XS cryptography
+      if: matrix.language == 'cpp'
+      uses: advanced-security/filter-sarif@2da736ff05ef065cb2894ac6892e47b5eac2c3c0 # v1.1
+      with:
+        patterns: |
+          -armsrc/nedap.c:cpp/weak-cryptographic-algorithm
+          -client/src/cmdlfnedap.c:cpp/weak-cryptographic-algorithm
+        input: sarif-results/cpp.sarif
+        output: sarif-results/cpp.sarif
+
+    - name: Upload C++ analysis
+      if: matrix.language == 'cpp'
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: sarif-results/cpp.sarif
