@@ -4,6 +4,9 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed MCT dump loading - leaked its buffer when a read failed, now shares the EML loader (@antiklesys)
+- Fixed `hf 14b apdu` - a tag answer with a bad CRC could toggle the reader's block number, the next APDU then went out with the wrong one (@iceman1001)
+- Fixed `hf 14b apdu` - a broken tag frame starting with Fx was taken as S(WTX), its WTXM held the device up to 5 s and the client reported "reply timeout" (@iceman1001)
+- Fixed `hf 14b` reader - long tag frames failed, the subcarrier phase drifts away from the reference in them; the RDV4 receive loop also had no cycles to spare (@iceman1001)
 - Fixed `hf iclass sim` - blocks the reader may not read, and the UPDATE of a key, answer FF, as the PicoPass 2KS datasheet says (@matrix)
 - Fixed `hf iclass sim` - CHECK answers only the right reader MAC, a failed Kc CHECK and PAGESEL drop the rights (@matrix)
 - Fixed `hf iclass sim` - READ and READ4 addresses wrap on a 2K page instead of reading past it (@matrix)
