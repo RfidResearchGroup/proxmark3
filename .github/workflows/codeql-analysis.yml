@@ -88,7 +88,7 @@ jobs:
     # Replacing it would break compatibility with existing cards and readers.
     - name: Filter required Nedap XS cryptography
       if: matrix.language == 'cpp'
-      uses: advanced-security/filter-sarif@2da736ff05ef065cb2894ac6892e47b5eac2c3c0 # v1.1
+      uses: advanced-security/filter-sarif@v1.1
       with:
         patterns: |
           -armsrc/nedap.c:cpp/weak-cryptographic-algorithm
