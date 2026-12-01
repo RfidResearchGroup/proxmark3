@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf 14b sim` APDU answer chaining - answers longer than the reader's frame go in chained I-blocks, up to 2048 bytes (@iceman1001)
 - Added `hf 14a sim` APDU forwarding to the client for ISO 14443-4 emulation, S(WTX) while the client works, example `script run hf_14a_simapdu` (@iceman1001)
 - Fixed `hf 14b` reader traces - times were a quarter of the carrier periods `hf 14b list` shows (@iceman1001)
 - Fixed `hf 14b sim` - it listened only once the field measured over 4 V, after a short reader session had sent its frames; another pm3 never read it (@iceman1001)
