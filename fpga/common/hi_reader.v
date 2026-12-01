@@ -54,18 +54,25 @@ reg [11:0] has_been_low_for;
 wire low_signal_mode = (subcarrier_frequency == `FPGA_HF_READER_2SUBCARRIERS_424_484_KHZ)
                     || (minor_mode == `FPGA_HF_READER_MODE_SNIFF_AMPLITUDE);
 
+// The PM5's HF ADC is inverted.
+`ifdef PM5
+wire [7:0] reader_adc = ~adc_d;
+`else
+wire [7:0] reader_adc = adc_d;
+`endif
+
 always @(negedge adc_clk)
 begin
     // TODO DXL - 阈值是绝对值，这是否会在PM5上导致问题？需要考虑判定的adc值是否和场的信号同步，待测
     if (low_signal_mode)
     begin
-        if (& adc_d[7:4]) after_hysteresis <= 1'b1;
-        else if (~(| adc_d[7:6])) after_hysteresis <= 1'b0;
+        if (& reader_adc[7:4]) after_hysteresis <= 1'b1;
+        else if (~(| reader_adc[7:6])) after_hysteresis <= 1'b0;
     end
     else
     begin
-        if (& adc_d[7:0]) after_hysteresis <= 1'b1;
-        else if (~(| adc_d[7:0])) after_hysteresis <= 1'b0;
+        if (& reader_adc[7:0]) after_hysteresis <= 1'b1;
+        else if (~(| reader_adc[7:0])) after_hysteresis <= 1'b0;
     end
 
     if (after_hysteresis)

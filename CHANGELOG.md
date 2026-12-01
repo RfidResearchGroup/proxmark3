@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf 15 sniff`, `hf 14b sniff` and `hf iclass sniff` on PM5 - account for the inverted HF ADC when decoding reader commands (@adrian-stepien)
 - Fixed `hf iclass chk` - the CHECK waits for the answer to the READCHECK, one CHECK a key instead of two, 30% less time (@matrix)
 - Fixed `hf iclass rdbl` - a failed read is reported without `--verbose` too (@matrix)
 - Fixed `hexstr_to_byte_array()` - detected bad hex chars by left-shifting -1, undefined behaviour (@antiklesys)
