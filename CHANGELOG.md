@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf iclass chk` - the CHECK waits for the answer to the READCHECK, one CHECK a key instead of two, 30% less time (@matrix)
+- Fixed `hf iclass rdbl` - a failed read is reported without `--verbose` too (@matrix)
 - Fixed `hexstr_to_byte_array()` - detected bad hex chars by left-shifting -1, undefined behaviour (@antiklesys)
 - Fixed MCT dump loading - leaked its buffer when a read failed, now shares the EML loader (@antiklesys)
 - Fixed `hf 14b apdu` - a tag answer with a bad CRC could toggle the reader's block number, the next APDU then went out with the wrong one (@iceman1001)
