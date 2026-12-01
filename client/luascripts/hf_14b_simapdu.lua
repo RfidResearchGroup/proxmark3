@@ -9,7 +9,8 @@ desc = [[
 Simulates an ISO/IEC 14443-4 type B tag whose APDUs are answered by this script.
 The device forwards each I-block's APDU, the script sends the answer back.
 This example answers SELECT with 9000 and anything else with 6D00, put your own
-logic in `answer()`. No chaining: an answer must fit the reader's frame.
+logic in `answer()`. An answer longer than the reader's frame goes in chained
+blocks, up to 2048 bytes.
 Press <Enter> or the pm3 button to stop.
 ]]
 example = [[
@@ -26,6 +27,9 @@ arguments = [[
 
 -- hf 14b sim flag, see ISO14B_SIM_FLAG_APDU in include/iso14b.h
 local SIM_FLAG_APDU = '01'
+
+-- answer bytes per packet, fits every device
+local PART = 512
 
 local function help()
     print(copyright)
@@ -46,6 +50,15 @@ local function answer(apdu)
         return '9000'
     end
     return '6D00'
+end
+
+-- a long answer goes in parts, CMD_HF_ISO14443B_SIM_APDU carries the last
+local function send_answer(ans)
+    while #ans > PART * 2 do
+        core.SendCommandNG(cmds.CMD_HF_ISO14443B_SIM_APDU_PART, ans:sub(1, PART * 2))
+        ans = ans:sub(PART * 2 + 1)
+    end
+    core.SendCommandNG(cmds.CMD_HF_ISO14443B_SIM_APDU, ans)
 end
 
 local function main(args)
@@ -76,7 +89,7 @@ local function main(args)
         if resp then
             local count, cmd, length, magic, status = bin.unpack('SSIc', resp)
             if cmd == cmds.CMD_HF_ISO14443B_SIMULATE then
-                print('Simulation ended, status '..status)
+                print(string.format('Simulation ended, status %d', status))
                 break
             end
 
@@ -84,7 +97,7 @@ local function main(args)
                 local _, apdu = bin.unpack('H'..length, resp, 13)
                 local ans = answer(apdu:upper())
                 print('>> '..apdu..'   << '..ans)
-                core.SendCommandNG(cmds.CMD_HF_ISO14443B_SIM_APDU, ans)
+                send_answer(ans)
             end
         end
     end

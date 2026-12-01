@@ -1357,6 +1357,7 @@ typedef struct {
 
 #define CMD_HF_ISO14443A_READER 0x0385
 #define CMD_HF_ISO14443A_EMV_SIMULATE 0x0386
+#define CMD_HF_ISO14443A_SIM_APDU 0x038D
 
 #define CMD_HF_LEGIC_SIMULATE 0x0387
 #define CMD_HF_LEGIC_READER 0x0388
@@ -1406,6 +1407,8 @@ typedef struct {
 #define CMD_HF_ISO14443B_SET_CONFIG 0x03D2
 #define CMD_HF_ISO14443B_ST25TB_TEAROFF 0x03D3
 #define CMD_HF_ISO14443B_SIM_APDU 0x03D4
+// hf 14b sim: a leading part of an APDU answer, CMD_HF_ISO14443B_SIM_APDU carries the last
+#define CMD_HF_ISO14443B_SIM_APDU_PART 0x03D5
 
 // For measurements of the antenna tuning
 #define CMD_MEASURE_ANTENNA_TUNING 0x0400
@@ -1622,6 +1625,8 @@ typedef struct {
 // support nested authentication attack
 #define FLAG_NESTED_AUTH_ATTACK 0x0800
 #define FLAG_MF_ALLOW_OOB_AUTH 0x1000
+// hf 14a sim: I-blocks go to the client
+#define FLAG_SIM_APDU 0x2000
 
 #define MODE_SIM_CSN 0
 #define MODE_EXIT_AFTER_MAC 1

@@ -319,6 +319,32 @@ void opt_doTagMAC_2(State_t _init,  uint8_t *nr, uint8_t mac[4], const uint8_t *
     opt_output(div_key_p, &_init, mac);
 }
 
+/**
+ * Feeds 8 more bytes into the state of the first part of the tag MAC calculation
+ * @param state - the state opt_doTagMAC_1 returned
+ * @param data - the 8 bytes
+ * @param div_key_p - the key to use
+ */
+void opt_doTagMAC_1_add(State_t *state, const uint8_t *data, const uint8_t *div_key_p) {
+    opt_suc(div_key_p, state, data, 8, false);
+}
+
+/**
+ * The second part of the tag MAC calculation, since the CC is already calculated into the state,
+ * this function is fed only the NR, and generates both the reader and tag MACs.
+ * @param _init - precalculated cipher state
+ * @param nr - the reader challenge
+ * @param rmac - where to store the reader MAC
+ * @param tmac - where to store the tag MAC
+ * @param div_key_p - the key to use
+ */
+void opt_doBothMAC_2(State_t _init, uint8_t *nr, uint8_t rmac[4], uint8_t tmac[4], const uint8_t *div_key_p) {
+    opt_suc(div_key_p, &_init, nr, 4, false);
+    // the reader MAC output feeds the 32 0-bits of the tag MAC
+    opt_output(div_key_p, &_init, rmac);
+    opt_output(div_key_p, &_init, tmac);
+}
+
 
 void iclass_calc_div_key(uint8_t *csn, uint8_t *key, uint8_t *div_key, bool elite) {
     if (elite) {
