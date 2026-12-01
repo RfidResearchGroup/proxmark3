@@ -619,9 +619,9 @@ static int enter_bootloader(char *serial_port_name, bool wait_appear) {
 }
 
 // Wait for the device to respond with either ACK or NACK.
-static int wait_for_ack(PacketResponseNG *ack) {
+static int wait_for_ack(PacketResponseNG *ack, uint32_t timeout_ms) {
     // Timeout + skip stale replies (a lost byte can yield cmd 0x0000).
-    uint64_t deadline = msclock() + 15000;
+    uint64_t deadline = msclock() + timeout_ms;
     for (;;) {
         uint64_t now = msclock();
         if (now >= deadline) {
@@ -917,7 +917,7 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
             SendCommandBL(CMD_START_FLASH, start_flash_addr, flash_dev->flash_end, flash_dev->dual_plane ? START_FLASH_DUAL_PLANE : 0, NULL, 0);
         }
         PacketResponseNG resp;
-        ret = wait_for_ack(&resp);
+        ret = wait_for_ack(&resp, 15000);
         PrintAndLogEx(DEBUG, "Timing: bootloader queries %u ms", (uint32_t)(msclock() - t_queries));
         flash_dev->start_flash_sent = (ret == PM3_SUCCESS);
         flash_dev->start_addr = start_flash_addr;
@@ -1085,7 +1085,8 @@ static int write_block(uint32_t address, int magic, uint8_t *data, uint32_t leng
                 send_finish_write_pkt(address, magic, sent, block_buf + sent, false);
                 sent += PM3_CMD_DATA_SIZE_OLD;
             }
-            ret = wait_for_ack(&resp);
+            // A pipelined wireless ACK takes ~60 ms; one is lost now and then, so retry the block soon.
+            ret = wait_for_ack(&resp, flash_dev->pipeline ? 2000 : 15000);
             if (ret) {
                 if (ret == PM3_ETIMEOUT) {
                     PrintAndLogEx(WARNING, "No ACK at 0x%08x (packet %u), retrying block",
@@ -1173,7 +1174,7 @@ static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *f
         }
 
         PacketResponseNG resp;
-        ret = wait_for_ack(&resp);
+        ret = wait_for_ack(&resp, 15000);
         if (ret == PM3_ETIMEOUT) {
             // No resend: late ACKs from the window would be counted for the resent packets
             break;
@@ -1321,7 +1322,7 @@ int flash_finish_writes(flash_dev_t *flash_dev) {
     }
     SendCommandBL(CMD_START_FLASH, flash_dev->start_addr, flash_dev->flash_end, flash_dev->start_magic, NULL, 0);
     PacketResponseNG resp;
-    int ret = wait_for_ack(&resp);
+    int ret = wait_for_ack(&resp, 15000);
     if (ret == PM3_ESOFT) {
         report_write_nack(&resp, flash_dev);
     }
