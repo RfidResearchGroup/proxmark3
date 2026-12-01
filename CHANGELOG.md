@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf search`, `lf read`, `lf sniff` and `lf cotag reader` over BLE/WiFi/FPC getting no samples for large captures - real-time sampling needs USB, else one device buffer is read (@wiillk3)
 - Fixed client hanging when the link to the device drops while commands are queued, e.g. a BLE/WiFi drop mid-flash or mid `hw bwm upgrade` (@wiillk3)
 - Changed PM5 flashing over BLE/WiFi - a block is sent before collecting its ACKs, ~3.5x faster over BLE (@wiillk3)
 - Fixed PM5 bootrom writing a flash unit with a hole when a forwarded packet was lost (@wiillk3)
