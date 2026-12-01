@@ -1992,6 +1992,8 @@ static const struct {
 // gives false positives.
 #define LF_SEARCH_PROBE_SAMPLES 10000
 #define LF_SEARCH_KEEP_PCT      75
+// Saturated probes all read full amplitude, the tag's own carrier clips more samples
+#define LF_SEARCH_SAT_AMP       125
 
 typedef struct {
     bool online;
@@ -2036,9 +2038,24 @@ static bool lf_search_capture(lf_sweep_t *sw, size_t idx, uint32_t samples) {
     return (lf_read(false, samples) == PM3_SUCCESS);
 }
 
+// per mille of graph samples at the rails
+static int lf_search_clipped(void) {
+    if (g_GraphTraceLen == 0) {
+        return 0;
+    }
+    size_t n = 0;
+    for (size_t i = 0; i < g_GraphTraceLen; i++) {
+        if (abs(g_GraphBuffer[i]) >= LF_SEARCH_SAT_AMP) {
+            n++;
+        }
+    }
+    return (int)((n * 1000) / g_GraphTraceLen);
+}
+
 // Probe every carrier, keep the loud ones, loudest first (ties: higher carrier)
 static void lf_search_probe(lf_sweep_t *sw) {
     int amp[ARRAYLEN(lf_search_carriers)] = {0};
+    int rank[ARRAYLEN(lf_search_carriers)] = {0};
     int best = 0;
 
     PrintAndLogEx(INFO, "Probing 134 / 250 / 375 / 500 kHz...");
@@ -2052,6 +2069,7 @@ static void lf_search_probe(lf_sweep_t *sw) {
         if (getSignalProperties()->isnoise == false) {
             amp[i] = getSignalProperties()->amplitude;
             best = MAX(best, amp[i]);
+            rank[i] = (amp[i] >= LF_SEARCH_SAT_AMP) ? (LF_SEARCH_SAT_AMP * 1000 + lf_search_clipped()) : (amp[i] * 1000);
         }
     }
 
@@ -2060,7 +2078,7 @@ static void lf_search_probe(lf_sweep_t *sw) {
             continue;
         }
         size_t j = sw->count++;
-        while ((j > 0) && (amp[sw->order[j - 1]] < amp[i])) {
+        while ((j > 0) && (rank[sw->order[j - 1]] < rank[i])) {
             sw->order[j] = sw->order[j - 1];
             j--;
         }
