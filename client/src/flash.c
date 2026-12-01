@@ -1091,6 +1091,11 @@ static int write_block(uint32_t address, int magic, uint8_t *data, uint32_t leng
                 if (ret == PM3_ETIMEOUT) {
                     PrintAndLogEx(WARNING, "No ACK at 0x%08x (packet %u), retrying block",
                                   address, acked / PM3_CMD_DATA_SIZE_OLD);
+                    if (flash_dev->pipeline) {
+                        // a link that loses pipelined packets (older BWM firmware) gets one per ACK
+                        flash_dev->pipeline = false;
+                        PrintAndLogEx(INFO, "Sending one packet per ACK from here on");
+                    }
                     msleep(400);
                     clearCommandBuffer(); // late ACKs of this attempt must not count for the next
                     break;
