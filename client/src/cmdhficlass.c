@@ -3859,6 +3859,10 @@ static int CmdHFiClass_ReadBlock(const char *Cmd) {
 
         res = iclass_read_block(key, blockno, keyType, elite, rawkey, use_replay, verbose, auth, shallow_mod, data, cm);
         if (!cm && res != PM3_SUCCESS) {
+            // the reason is printed with --verbose only
+            if (verbose == false) {
+                PrintAndLogEx(FAILED, "Reading block %d ( %s )", blockno, _RED_("fail"));
+            }
             return res;
         }
 
