@@ -2137,6 +2137,8 @@ int CmdLFfind(const char *Cmd) {
     int found = 0;
     bool is_online = (g_session.pm3_present && (use_gb == false));
     lf_sweep_t sweep = { .online = is_online };
+    bool chip_found = false;
+    bool other_carrier = false;
     if (is_online) {
         int res = lf_read(false, 30000);
         if (res != PM3_SUCCESS) {
@@ -2196,6 +2198,7 @@ int CmdLFfind(const char *Cmd) {
             // identify chipset first, the Motorola and COTAG reads are slow
             bool lf_special_search = check_chiptype(is_online);
             if (lf_special_search) {
+                chip_found = true;
                 found++;
             } else {
                 PrintAndLogEx(DEBUG, "Automatic chip type detection " _RED_("failed"));
@@ -2226,7 +2229,8 @@ int CmdLFfind(const char *Cmd) {
                 PrintAndLogEx(NORMAL, "");
             }
 
-            if ((found == 0) && lf_search_next_carrier(&sweep)) {
+            // a chip match at 125 kHz can be a tag on another carrier
+            if ((found == (chip_found ? 1 : 0)) && lf_search_next_carrier(&sweep)) {
                 goto search_graph;
             }
 
@@ -2504,7 +2508,7 @@ search_graph:
     }
 
     // unknown tag checks run on the configured carrier
-    if (search_unk && sweep.probed && (sweep.divisor == 0) && (found == 0)) {
+    if (search_unk && sweep.probed && (sweep.divisor == 0)) {
         lf_read(false, 30000);
     }
 
@@ -2608,14 +2612,16 @@ search_graph:
     }
 
 out:
-    if (sweep.divisor != 0) {
+    // found on another carrier, a chip check at the configured one means nothing
+    other_carrier = (sweep.divisor != 0);
+    if (other_carrier) {
         PrintAndLogEx(HINT, "Hint: found at %s kHz, use `" _YELLOW_("%s") "` for other commands",
                       lf_search_carriers[sweep.cur].khz, lf_search_carriers[sweep.cur].config);
         lf_search_restore(&sweep);
     }
 
     // identify chipset
-    if (check_chiptype(is_online) == false) {
+    if ((chip_found == false) && (other_carrier == false) && (check_chiptype(is_online) == false)) {
         PrintAndLogEx(DEBUG, "Automatic chip type detection " _RED_("failed"));
     }
     return retval;
