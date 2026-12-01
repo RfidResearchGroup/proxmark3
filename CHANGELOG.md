@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hexstr_to_byte_array()` - detected bad hex chars by left-shifting -1, undefined behaviour (@antiklesys)
 - Fixed `hf iclass sim` - blocks the reader may not read, and the UPDATE of a key, answer FF, as the PicoPass 2KS datasheet says (@matrix)
 - Fixed `hf iclass sim` - CHECK answers only the right reader MAC, a failed Kc CHECK and PAGESEL drop the rights (@matrix)
 - Fixed `hf iclass sim` - READ and READ4 addresses wrap on a 2K page instead of reading past it (@matrix)
