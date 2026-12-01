@@ -12,6 +12,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hf iclass sim` and `hf 15 sim` - the receiver no longer writes past its buffer and keeps its DMA running (@matrix)
 - Fixed `hf 15 sim` - Enter stops the simulation while the device prints, and an error of the device is reported (@matrix)
 - Fixed `hf iclass` - `tagsim`, `esetblk`, `encode --emu`, `configcard` and `sam -f` stop on a failed emulator memory write (@matrix)
+- Added `hf 14b sim` APDU answer chaining - answers longer than the reader's frame go in chained I-blocks, up to 2048 bytes (@iceman1001)
 - Added `hf 14a sim` APDU forwarding to the client for ISO 14443-4 emulation, S(WTX) while the client works, example `script run hf_14a_simapdu` (@iceman1001)
 - Fixed `hf 14b` reader traces - times were a quarter of the carrier periods `hf 14b list` shows (@iceman1001)
 - Fixed `hf 14b sim` - it listened only once the field measured over 4 V, after a short reader session had sent its frames; another pm3 never read it (@iceman1001)

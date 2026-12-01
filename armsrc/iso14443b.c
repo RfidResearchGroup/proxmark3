@@ -873,13 +873,17 @@ static bool sim14b_block_is_ours(const uint8_t *cmd, uint8_t cid) {
 // S(WTX) multiplier: one more FWT a request
 #define SIM14B_WTXM 1
 
-// the client's answer to a forwarded APDU, asking the reader for more time with
-// S(WTX) while it waits. <buf> receives reader frames, <ref> follows their end.
-// Any other client packet, or a reader frame other than the S(WTX) answer or an
-// R-block, ends the simulation
-static int sim14b_client_answer(PacketCommandNG *rx, uint8_t *buf, bool with_cid, uint8_t cid, uint32_t *ref) {
+// largest APDU answer, sent in chained blocks when it exceeds the reader's frame
+#define SIM14B_ANSWER_MAX 2048
+
+// the client's answer to a forwarded APDU, in one or more packets, into <ans>,
+// asking the reader for more time with S(WTX) while it waits. <buf> receives
+// reader frames, <ref> follows their end. Any other client packet, or a reader
+// frame other than the S(WTX) answer or an R-block, ends the simulation
+static int sim14b_client_answer(uint8_t *ans, uint16_t *ans_len, uint8_t *buf, bool with_cid, uint8_t cid, uint32_t *ref) {
 
     const tosend_t *ts = get_tosend();
+    PacketCommandNG rx;
 
     uint8_t wtx[5] = { (uint8_t)(0xF2 | (with_cid ? 0x08 : 0x00)), cid, 0x00, 0x00, 0x00 };
     uint8_t n = with_cid ? 2 : 1;
@@ -901,10 +905,22 @@ static int sim14b_client_answer(PacketCommandNG *rx, uint8_t *buf, bool with_cid
                 continue;
             }
 
-            if (receive_ng(rx) != PM3_SUCCESS || rx->cmd != CMD_HF_ISO14443B_SIM_APDU) {
+            if (receive_ng(&rx) != PM3_SUCCESS
+                    || (rx.cmd != CMD_HF_ISO14443B_SIM_APDU && rx.cmd != CMD_HF_ISO14443B_SIM_APDU_PART)) {
                 return PM3_EOPABORTED;
             }
-            return PM3_SUCCESS;
+
+            if (*ans_len + rx.length > SIM14B_ANSWER_MAX) {
+                return PM3_EOVFLOW;
+            }
+
+            memcpy(ans + *ans_len, rx.data.asBytes, rx.length);
+            *ans_len += rx.length;
+
+            // CMD_HF_ISO14443B_SIM_APDU carries the last part
+            if (rx.cmd == CMD_HF_ISO14443B_SIM_APDU) {
+                return PM3_SUCCESS;
+            }
         }
 
         // S(WTX), sent again on an R-block, until the reader answers it
@@ -952,6 +968,22 @@ static int sim14b_client_answer(PacketCommandNG *rx, uint8_t *buf, bool with_cid
             return PM3_EFAILED;
         }
     }
+}
+
+// the next I-block of an APDU answer into <block>, chained while more of it follows;
+// returns its length with CRC
+static uint16_t sim14b_next_block(uint8_t *block, const uint8_t *ans, uint16_t ans_len, uint16_t *ans_off,
+                                  uint8_t blk, bool with_cid, uint8_t cid, uint16_t fsd) {
+    uint8_t cidlen = with_cid ? 1 : 0;
+    uint16_t n = MIN(ans_len - *ans_off, fsd - 1 - cidlen - 2);
+    bool more = (*ans_off + n) < ans_len;
+    block[0] = 0x02 | blk | (with_cid ? 0x08 : 0x00) | (more ? 0x10 : 0x00);
+    block[1] = cid;
+    memcpy(block + 1 + cidlen, ans + *ans_off, n);
+    *ans_off += n;
+    uint16_t len = 1 + cidlen + n + 2;
+    AddCrc14B(block, len - 2);
+    return len;
 }
 
 //-----------------------------------------------------------------------------
@@ -1030,12 +1062,17 @@ void SimulateIso14443bTag(const uint8_t *pupi, uint8_t flags) {
     // the last block sent, for rule 11
     uint8_t *last = BigBuf_calloc(MAX_FRAME_SIZE);
 
+    // the client's APDU answer, what of it is sent, and the CID flag of its blocks
+    uint8_t *ans = apdu ? BigBuf_calloc(SIM14B_ANSWER_MAX) : NULL;
+    uint16_t ans_len = 0, ans_off = 0;
+    bool ans_cid = false;
+
     // prepare "ATQB" tag answer (encoded):
     CodeIso14443bAsTag(respATQB, sizeof(respATQB));
     uint8_t *encodedATQB = BigBuf_calloc(ts->max);
     uint16_t encodedATQBLen = ts->max;
 
-    if (receivedCmd == NULL || last == NULL || encodedATQB == NULL) {
+    if (receivedCmd == NULL || last == NULL || encodedATQB == NULL || (apdu && ans == NULL)) {
         if (g_dbglevel >= DBG_ERROR) DbpString("14b sim: failed to allocate buffers");
         switch_off();
         reply_ng(CMD_HF_ISO14443B_SIMULATE, PM3_EMALLOC, NULL, 0);
@@ -1151,6 +1188,8 @@ void SimulateIso14443bTag(const uint8_t *pupi, uint8_t flags) {
                 cid = receivedCmd[8] & 0x0F;
                 blk = 1;
                 last_len = 0;
+                ans_len = 0;
+                ans_off = 0;
                 uint8_t resp[3] = { cid, 0x00, 0x00 };
                 AddCrc14B(resp, 1);
                 CodeIso14443bAsTag(resp, sizeof(resp));
@@ -1170,7 +1209,8 @@ void SimulateIso14443bTag(const uint8_t *pupi, uint8_t flags) {
             // ISO/IEC 14443-4 R-block. One with the PICC's block number gets the last
             // block again (rule 11), an R(NAK) with the reader's number an R(ACK), the
             // presence check (rule 12), or, before any block, an R(ACK) all the same
-            // (note to rule 6)
+            // (note to rule 6). An R(ACK) with the reader's number gets the next
+            // block of a chained answer (rule 13)
             bool own = (receivedCmd[0] & 0x01) == blk;
             if (own && last_len) {
                 CodeIso14443bAsTag(last, last_len);
@@ -1182,10 +1222,16 @@ void SimulateIso14443bTag(const uint8_t *pupi, uint8_t flags) {
                 AddCrc14B(last, last_len - 2);
                 CodeIso14443bAsTag(last, last_len);
                 sim14b_send(ts->buf, ts->max, last, last_len, cmd_end);
+            } else if (ans_off < ans_len) {
+                blk ^= 1;
+                last_len = sim14b_next_block(last, ans, ans_len, &ans_off, blk, ans_cid, cid, fsd);
+                CodeIso14443bAsTag(last, last_len);
+                sim14b_send(ts->buf, ts->max, last, last_len, cmd_end);
             }
         } else if (apdu && cardSTATE == SIM_ACTIVE && (receivedCmd[0] & 0xF2) == 0x02
                    && sim14b_block_is_ours(receivedCmd, cid)) {
-            // I-block, no chaining: the APDU goes to the client, its answer back
+            // I-block, no chaining from the reader: the APDU goes to the client, its
+            // answer back, in chained blocks when it exceeds the reader's frame
             bool with_cid = (receivedCmd[0] & 0x08) == 0x08;
             uint8_t cidlen = with_cid ? 1 : 0;
             uint8_t hdr = 1 + cidlen + ((receivedCmd[0] & 0x04) ? 1 : 0);
@@ -1195,25 +1241,17 @@ void SimulateIso14443bTag(const uint8_t *pupi, uint8_t flags) {
                 reply_ng(CMD_HF_ISO14443B_SIM_APDU, PM3_SUCCESS, receivedCmd + hdr, len - hdr - 2);
 
                 // receivedCmd holds reader frames from here
-                PacketCommandNG rx;
-                res = sim14b_client_answer(&rx, receivedCmd, with_cid, cid, &cmd_end);
+                ans_len = 0;
+                ans_off = 0;
+                res = sim14b_client_answer(ans, &ans_len, receivedCmd, with_cid, cid, &cmd_end);
                 if (res != PM3_SUCCESS) {
                     if (res == PM3_EFAILED && g_dbglevel >= DBG_ERROR) DbpString("14b sim: reader did not answer S(WTX)");
+                    if (res == PM3_EOVFLOW && g_dbglevel >= DBG_ERROR) Dbprintf("14b sim: APDU answer exceeds %u bytes", SIM14B_ANSWER_MAX);
                     break;
                 }
 
-                // no chaining, the answer has to fit the reader's frame
-                if (1 + cidlen + rx.length + 2 > fsd) {
-                    if (g_dbglevel >= DBG_ERROR) Dbprintf("14b sim: APDU answer of %u bytes exceeds FSD %u", rx.length, fsd);
-                    res = PM3_EOVFLOW;
-                    break;
-                }
-
-                last[0] = 0x02 | blk | (with_cid ? 0x08 : 0x00);
-                last[1] = cid;
-                memcpy(last + 1 + cidlen, rx.data.asBytes, rx.length);
-                last_len = 1 + cidlen + rx.length + 2;
-                AddCrc14B(last, last_len - 2);
+                ans_cid = with_cid;
+                last_len = sim14b_next_block(last, ans, ans_len, &ans_off, blk, with_cid, cid, fsd);
                 CodeIso14443bAsTag(last, last_len);
                 sim14b_send(ts->buf, ts->max, last, last_len, cmd_end);
             }
