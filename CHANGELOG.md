@@ -3,6 +3,11 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf iclass encode --ics` - an iCS card as the iCopy-X writes it; new `--blk7`, `--blk6`, `--newkey`, `--nki` (@matrix)
+- Added `hf iclass/seos/mf/mfdes sam -v` - also prints `hf iclass encode --ics`, the clone to an iCS card (@matrix)
+- Changed `hf iclass encode` - every block is read back, the command stops at the first failed block and returns its error (@matrix)
+- Fixed `hf iclass encode --bin` - 64 bits, or a char that is not 0 or 1, gave a wrong block 6 or 7; both are refused (@matrix)
+- Fixed `hf iclass encode` - `--bin` given with `-w`, `--fc` or `--cn` silently wrote the `--bin` value; now refused (@matrix)
 - Fixed `hf 14b apdu` - a tag answer with a bad CRC could toggle the reader's block number, the next APDU then went out with the wrong one (@iceman1001)
 - Fixed `hf 14b apdu` - a broken tag frame starting with Fx was taken as S(WTX), its WTXM held the device up to 5 s and the client reported "reply timeout" (@iceman1001)
 - Fixed `hf 14b` reader - long tag frames failed, the subcarrier phase drifts away from the reference in them; the RDV4 receive loop also had no cycles to spare (@iceman1001)

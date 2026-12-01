@@ -802,6 +802,9 @@ while true; do
       if ! CheckExecute "hf iclass lookup test"            "$CLIENTBIN -c 'hf iclass lookup --csn 9655a400f8ff12e0 --epurse f0ffffffffffffff --macs 0000000089cb984b -f $DICPATH/iclass_default_keys.dic'" \
                                                                 "valid key AEA684A6DAB23278"; then break; fi
       if ! CheckExecute "hf iclass loclass test"         "$CLIENTBIN -c 'hf iclass loclass --test'" "Key diversification \( ok \)"; then break; fi
+      if ! CheckExecute "hf iclass encode test"          "$CLIENTBIN -c 'hf iclass encode --bin 10001111100000001010100011 --ki 0 --enc none -v' 2>&1" "Block 7/0x07 -> 00000000063E02A3"; then break; fi
+      if ! CheckExecute "hf iclass encode 64 bits test"  "$CLIENTBIN -c 'hf iclass encode --bin 1111111111111111111111111111111111111111111111111111111111111111 --ki 0 --enc none -v' 2>&1" "must be less than 64 bits"; then break; fi
+      if ! CheckExecute "hf iclass encode ics test"      "$CLIENTBIN -c 'hf iclass encode --blk7 00000000063E02A3 --ics -v' 2>&1" "Block 6/0x06 -> 000000000000E014"; then break; fi
       if ! CheckExecute "emv test"                       "$CLIENTBIN -c 'emv test'" "Tests \( ok"; then break; fi
       if ! CheckExecute "hf cipurse test"                "$CLIENTBIN -c 'hf cipurse test'" "Tests \( ok"; then break; fi
       if ! CheckExecute "hf mfdes test"                  "$CLIENTBIN -c 'hf mfdes test'"   "Tests \( ok"; then break; fi

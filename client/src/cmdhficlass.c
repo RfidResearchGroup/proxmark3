@@ -7618,19 +7618,204 @@ static int CmdHFiClassPermuteKey(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// A block whose answer is lost is tried again: the same read or write changes nothing on the card
+#define ICLASS_ENCODE_TRIES 3
+
+// What --ics sets, as the iCopy-X writes an iCS card: its key, block 6 and the key it leaves
+static const uint8_t iclass_ics_key[PICOPASS_BLOCK_SIZE] = {0x66, 0x66, 0x20, 0x20, 0x66, 0x66, 0x88, 0x88};
+static const uint8_t iclass_ics_blk6[PICOPASS_BLOCK_SIZE] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xE0, 0x14};
+static const uint8_t iclass_ics_newkey[PICOPASS_BLOCK_SIZE] = {0xAF, 0xA7, 0x85, 0xA7, 0xDA, 0xB3, 0x33, 0x78};
+
+// A key of `hf iclass encode` and how to authenticate with it
+typedef struct {
+    uint8_t key[PICOPASS_BLOCK_SIZE];
+    bool use_credit_key;
+    bool elite;
+    bool rawkey;
+    bool shallow_mod;
+} iclass_encode_key_t;
+
+static int iclass_encode_read(iclass_encode_key_t *k, uint8_t blockno, uint8_t *out) {
+    uint8_t keytype = k->use_credit_key ? ICLASS_CREDIT_KEYTYPE : ICLASS_DEBIT_KEYTYPE;
+    int res = PM3_ESOFT;
+    for (uint8_t i = 0; i < ICLASS_ENCODE_TRIES && res != PM3_SUCCESS; i++) {
+        res = iclass_read_block_ex(k->key, blockno, keytype, k->elite, k->rawkey, false, false, true, k->shallow_mod, out, false, false);
+    }
+    return res;
+}
+
+// Writes a block and reads it back
+static int iclass_encode_write(iclass_encode_key_t *k, uint8_t blockno, uint8_t *data) {
+    int res = PM3_ESOFT;
+    for (uint8_t i = 0; i < ICLASS_ENCODE_TRIES && res != PM3_SUCCESS; i++) {
+        res = iclass_write_block(blockno, data, NULL, k->key, k->use_credit_key, k->elite, k->rawkey, false, false, true, k->shallow_mod);
+    }
+    uint8_t back[PICOPASS_BLOCK_SIZE] = {0};
+    if (res == PM3_SUCCESS) {
+        res = iclass_encode_read(k, blockno, back);
+    }
+    if (res == PM3_SUCCESS && memcmp(back, data, sizeof(back)) != 0) {
+        res = PM3_ESOFT;
+    }
+    return res;
+}
+
+// Block 3 takes the XOR that `hf iclass calcnewkey` gives, once: a second write would undo it.
+// The answer to that write may be lost, so the result is the key the card takes afterwards.
+static int iclass_encode_swap_key(iclass_encode_key_t *from, iclass_encode_key_t *to, const uint8_t *from_div, const uint8_t *to_div) {
+    uint8_t data[PICOPASS_BLOCK_SIZE] = {0};
+    for (uint8_t i = 0; i < PICOPASS_BLOCK_SIZE; i++) {
+        data[i] = from_div[i] ^ to_div[i];
+    }
+    iclass_write_block(3, data, NULL, from->key, false, from->elite, from->rawkey, false, false, true, from->shallow_mod);
+    return iclass_encode_read(to, 1, data);
+}
+
+// Brings a card back to its dump: the key it had, then the blocks 6 to 9 that differ.
+static int iclass_encode_restore(uint8_t *dump, iclass_encode_key_t *k, iclass_encode_key_t *newkey, const uint8_t *div, const uint8_t *newdiv) {
+    uint8_t data[PICOPASS_BLOCK_SIZE] = {0};
+    if (iclass_encode_read(newkey, 0, data) == PM3_SUCCESS && memcmp(data, dump, PICOPASS_BLOCK_SIZE) == 0) {
+        if (iclass_encode_swap_key(newkey, k, newdiv, div) != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "Restore of the key ( " _RED_("fail") " )");
+            return PM3_ESOFT;
+        }
+    }
+    if (iclass_encode_read(k, 0, data) != PM3_SUCCESS || memcmp(data, dump, PICOPASS_BLOCK_SIZE) != 0) {
+        PrintAndLogEx(FAILED, "the card of the dump is not on the antenna or does not answer");
+        return PM3_ESOFT;
+    }
+    for (uint8_t i = 6; i < 10; i++) {
+        uint8_t *want = dump + (i * PICOPASS_BLOCK_SIZE);
+        if (iclass_encode_read(k, i, data) == PM3_SUCCESS && memcmp(data, want, PICOPASS_BLOCK_SIZE) == 0) {
+            continue;
+        }
+        if (iclass_encode_write(k, i, want) != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "Restore block %d/0x%02x ( " _RED_("fail") " )", i, i);
+            return PM3_ESOFT;
+        }
+    }
+    PrintAndLogEx(SUCCESS, "Card as in its dump ( " _GREEN_("ok") " )");
+    return PM3_SUCCESS;
+}
+
+// Blocks 6 to 9 to a card, each one read back. With newkey the card then gets it as its debit key:
+// it is saved to a dump file first and is brought back to that dump when a step fails.
+static int iclass_encode_card(uint8_t *credential, iclass_encode_key_t *k, iclass_encode_key_t *newkey) {
+
+    uint8_t dump[256 * PICOPASS_BLOCK_SIZE];
+    uint8_t div[PICOPASS_BLOCK_SIZE] = {0};
+    uint8_t newdiv[PICOPASS_BLOCK_SIZE] = {0};
+
+    if (newkey) {
+        memset(dump, 0xFF, sizeof(dump));
+        picopass_hdr_t *hdr = (picopass_hdr_t *)dump;
+        // up to the end of the application area 1, as `hf iclass dump` does, and never less than the blocks written
+        uint8_t last = 1;
+        for (uint16_t i = 0; i <= last; i++) {
+            // blocks 3 and 4 are the keys, the card does not give them
+            if (i == 3 || i == 4) {
+                continue;
+            }
+            if (iclass_encode_read(k, (uint8_t)i, dump + (i * PICOPASS_BLOCK_SIZE)) != PM3_SUCCESS) {
+                PrintAndLogEx(FAILED, "Read block %d/0x%02x ( " _RED_("fail") " ), nothing written", i, i);
+                return PM3_ESOFT;
+            }
+            if (i != 1) {
+                continue;
+            }
+            // the XOR in block 3 is how a key changes in application mode, when the fuses allow it
+            if ((hdr->conf.fuses & FUSE_FPERS) || get_pagemap(hdr) != PICOPASS_SECURE_PAGEMODE_KEYS_MODIFIABLE) {
+                PrintAndLogEx(FAILED, "a key change takes a card in application mode with modifiable keys, this one has fuses " _YELLOW_("%02X") ", nothing written", hdr->conf.fuses);
+                return PM3_ESOFT;
+            }
+            last = hdr->conf.app_limit;
+            if (last >= hdr->conf.mem_config) {
+                last = card_app2_limit[get_mem_config(hdr)];
+            }
+            if (last < 9) {
+                last = 9;
+            }
+        }
+
+        if (k->rawkey) {
+            memcpy(div, k->key, sizeof(div));
+        } else {
+            HFiClassCalcDivKey(hdr->csn, k->key, div, k->elite);
+        }
+        HFiClassCalcDivKey(hdr->csn, newkey->key, newdiv, false);
+
+        // as in a `hf iclass dump`: the diversified key in block 3, FF in block 4
+        memcpy(hdr->key_d, div, sizeof(div));
+        char filename[FILE_PATH_SIZE] = {0};
+        char *fptr = filename;
+        fptr += snprintf(fptr, sizeof(filename), "hf-iclass-");
+        FillFileNameByUID(fptr, hdr->csn, "-dump", sizeof(hdr->csn));
+        if (pm3_save_dump(filename, dump, (last + 1) * PICOPASS_BLOCK_SIZE, jsfIclass) != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "the dump of the card was not saved, nothing written");
+            return PM3_EFILE;
+        }
+    }
+
+    int res = PM3_SUCCESS;
+    for (uint8_t i = 0; i < 4 && res == PM3_SUCCESS; i++) {
+        res = iclass_encode_write(k, 6 + i, credential + (i * 8));
+        if (res == PM3_SUCCESS) {
+            PrintAndLogEx(SUCCESS, "Write block %d/0x0%x ( " _GREEN_("ok") " )  --> " _YELLOW_("%s"), 6 + i, 6 + i, sprint_hex_inrow(credential + (i * 8), 8));
+        } else {
+            PrintAndLogEx(INFO, "Write block %d/0x0%x ( " _RED_("fail") " )", 6 + i, 6 + i);
+        }
+    }
+
+    if (newkey == NULL) {
+        return res;
+    }
+
+    if (res == PM3_SUCCESS && memcmp(div, newdiv, sizeof(div)) != 0) {
+        res = iclass_encode_swap_key(k, newkey, div, newdiv);
+        if (res == PM3_SUCCESS) {
+            PrintAndLogEx(SUCCESS, "Key change ( " _GREEN_("ok") " )  --> " _YELLOW_("%s"), sprint_hex_inrow(newkey->key, PICOPASS_BLOCK_SIZE));
+        } else {
+            PrintAndLogEx(FAILED, "Key change ( " _RED_("fail") " )");
+        }
+    }
+    for (uint8_t i = 0; i < 4 && res == PM3_SUCCESS; i++) {
+        uint8_t data[PICOPASS_BLOCK_SIZE] = {0};
+        res = iclass_encode_read(newkey, 6 + i, data);
+        if (res == PM3_SUCCESS && memcmp(data, credential + (i * 8), sizeof(data)) != 0) {
+            res = PM3_ESOFT;
+        }
+        if (res != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "Verify block %d/0x0%x with the new key ( " _RED_("fail") " )", 6 + i, 6 + i);
+        }
+    }
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(INFO, "Bringing the card back to its dump...");
+        if (iclass_encode_restore(dump, k, newkey, div, newdiv) != PM3_SUCCESS) {
+            PrintAndLogEx(WARNING, "the card is not back to its dump, the dump file saved above has its content");
+        }
+        return PM3_ESOFT;
+    }
+    PrintAndLogEx(SUCCESS, "Blocks 6 to 9 verified with the new key ( " _GREEN_("ok") " )");
+    return PM3_SUCCESS;
+}
+
 static int CmdHFiClassEncode(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf iclass encode",
                   "Encode binary wiegand to block 7,8,9\n"
-                  "Use either --bin or --wiegand/--fc/--cn\n"
+                  "Use either --bin, --blk7 or --wiegand/--fc/--cn\n"
                   "Authenticate with either --ki (key slot index) or -k/--key (raw 8-byte hex key)\n"
-                  "When using emulator you have to first load a credential into emulator memory",
+                  "When using emulator you have to first load a credential into emulator memory\n"
+                  "With --newkey or --nki the card gets that debit key after the write: it is saved to a dump\n"
+                  "file first and is brought back to it when a step fails",
                   "hf iclass encode --bin 10001111100000001010100011 --ki 0            -> FC 31 CN 337 (H10301)\n"
                   "hf iclass encode -w H10301 --fc 31 --cn 337 --ki 0                  -> FC 31 CN 337 (H10301)\n"
                   "hf iclass encode -w H10301 --fc 31 --cn 337 -k 0102030405060708     -> authenticate with  hex key\n"
                   "hf iclass encode --bin 10001111100000001010100011 --ki 0 --elite    -> FC 31 CN 337 (H10301), writing w elite key\n"
-                  "hf iclass encode -w H10301 --fc 31 --cn 337 --emu                   -> Writes the ecoded data to emulator memory"
+                  "hf iclass encode -w H10301 --fc 31 --cn 337 --emu                   -> Writes the ecoded data to emulator memory\n"
+                  "hf iclass encode --bin 10001111100000001010100011 --ics             -> FC 31 CN 337 (H10301) to an iCS card, as the iCopy-X\n"
+                  "hf iclass encode --blk7 00000000063E02A3 --ics                      -> the same card from its block 7"
                  );
 
     void *argtable[] = {
@@ -7650,6 +7835,11 @@ static int CmdHFiClassEncode(const char *Cmd) {
         arg_lit0(NULL, "shallow", "use shallow (ASK) reader modulation instead of OOK"),
         arg_lit0("v", NULL, "verbose (print encoded blocks)"),
         arg_str0(NULL, "enc", "[none|des|2k3des]", "transport encryption mode"),
+        arg_str0(NULL, "blk7", "<hex>", "block 7 as 8 hex bytes, in place of --bin or --wiegand"),
+        arg_str0(NULL, "blk6", "<hex>", "block 6 as 8 hex bytes, its two transport mode bits come from --enc"),
+        arg_str0(NULL, "newkey", "<hex>", "debit key the card gets after the write, 8 hex bytes"),
+        arg_int0(NULL, "nki", "<dec>", "New key index to select key from memory 'hf iclass managekeys'"),
+        arg_lit0(NULL, "ics", "iCS card, as the iCopy-X writes it: -k 6666202066668888 --enc none --blk6 000000000000E014 --newkey AFA785A7DAB33378, where not given"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -7666,8 +7856,8 @@ static int CmdHFiClassEncode(const char *Cmd) {
     CLIGetHexWithReturn(ctx, 3, raw_key, &raw_key_len);
 
     bool use_emulator_memory = arg_get_lit(ctx, 12);
+    bool ics = arg_get_lit(ctx, 20);
 
-    bool auth = false;
     uint8_t key[8] = {0};
 
     if (key_nr >= 0 && raw_key_len > 0) {
@@ -7684,19 +7874,17 @@ static int CmdHFiClassEncode(const char *Cmd) {
 
     // If we use emulator memory skip key requirement
     if (use_emulator_memory == false) {
-        if (key_nr < 0 && raw_key_len == 0) {
-            PrintAndLogEx(ERR, "Missing required arg for --ki, -k/--key or --emu");
+        if (key_nr < 0 && raw_key_len == 0 && ics == false) {
+            PrintAndLogEx(ERR, "Missing required arg for --ki, -k/--key, --ics or --emu");
             CLIParserFree(ctx);
             return PM3_EINVARG;
         }
 
         if (raw_key_len == 8) {
-            auth = true;
             memcpy(key, raw_key, 8);
             PrintAndLogEx(SUCCESS, "Using raw key " _GREEN_("%s"), sprint_hex(key, 8));
         } else if (key_nr >= 0) {
             if (key_nr < ICLASS_KEYS_MAX) {
-                auth = true;
                 memcpy(key, iClass_Key_Table[key_nr], 8);
                 PrintAndLogEx(SUCCESS, "Using key[%d] " _GREEN_("%s"), key_nr, sprint_hex(iClass_Key_Table[key_nr], 8));
             } else {
@@ -7704,6 +7892,9 @@ static int CmdHFiClassEncode(const char *Cmd) {
                 CLIParserFree(ctx);
                 return PM3_EINVARG;
             }
+        } else {
+            memcpy(key, iclass_ics_key, 8);
+            PrintAndLogEx(SUCCESS, "Using iCS key " _GREEN_("%s"), sprint_hex(key, 8));
         }
     }
 
@@ -7733,16 +7924,87 @@ static int CmdHFiClassEncode(const char *Cmd) {
 
     bool shallow_mod = arg_get_lit(ctx, 13);
     bool verbose = arg_get_lit(ctx, 14);
-    int transport_mode = TRIPLEDES;
+    int transport_mode = ics ? None : TRIPLEDES;
     if (CLIGetOptionList(arg_get_str(ctx, 15), IClassEncodeEncryptionOpts, &transport_mode)) {
         CLIParserFree(ctx);
         return PM3_EINVARG;
     }
 
+    int blk7_len = 0;
+    uint8_t blk7[PICOPASS_BLOCK_SIZE] = {0};
+    CLIGetHexWithReturn(ctx, 16, blk7, &blk7_len);
+
+    int blk6_len = 0;
+    uint8_t blk6[PICOPASS_BLOCK_SIZE] = {0};
+    CLIGetHexWithReturn(ctx, 17, blk6, &blk6_len);
+
+    int new_key_len = 0;
+    uint8_t new_key[PICOPASS_BLOCK_SIZE] = {0};
+    CLIGetHexWithReturn(ctx, 18, new_key, &new_key_len);
+
+    bool have_new_key_nr = (arg_get_int_count(ctx, 19) > 0);
+    int new_key_nr = arg_get_int_def(ctx, 19, -1);
+
     CLIParserFree(ctx);
 
     if ((rawkey + elite) > 1) {
         PrintAndLogEx(ERR, "Can not use a combo of 'elite', 'raw'");
+        return PM3_EINVARG;
+    }
+
+    // --elite and --raw apply to a key given with --ki or -k/--key, not to the one --ics sets
+    if (use_emulator_memory == false && key_nr < 0 && raw_key_len == 0 && (elite || rawkey)) {
+        PrintAndLogEx(ERR, "--elite and --raw go with the key of --ki or -k/--key");
+        return PM3_EINVARG;
+    }
+
+    if (have_new_key_nr && new_key_len > 0) {
+        PrintAndLogEx(ERR, "Use either --nki or --newkey, not both");
+        return PM3_EINVARG;
+    }
+
+    if (new_key_len > 0 && new_key_len != PICOPASS_BLOCK_SIZE) {
+        PrintAndLogEx(ERR, "New key must be 8 bytes (got %d)", new_key_len);
+        return PM3_EINVARG;
+    }
+
+    if (have_new_key_nr && (new_key_nr < 0 || new_key_nr >= ICLASS_KEYS_MAX)) {
+        PrintAndLogEx(ERR, "New key number is invalid");
+        return PM3_EINVARG;
+    }
+
+    bool change_key = (new_key_len > 0 || have_new_key_nr || ics);
+    if (have_new_key_nr) {
+        memcpy(new_key, iClass_Key_Table[new_key_nr], sizeof(new_key));
+    } else if (new_key_len == 0 && ics) {
+        memcpy(new_key, iclass_ics_newkey, sizeof(new_key));
+    }
+
+    // a key of the card changes only after an authentication with that same key (PicoPass 2KS datasheet, Fig. 37)
+    if (change_key && use_credit_key) {
+        PrintAndLogEx(ERR, "--newkey, --nki and --ics change the debit key, they can not go with --credit");
+        return PM3_EINVARG;
+    }
+
+    if (blk6_len > 0 && blk6_len != PICOPASS_BLOCK_SIZE) {
+        PrintAndLogEx(ERR, "Block 6 must be 8 bytes (got %d)", blk6_len);
+        return PM3_EINVARG;
+    }
+
+    if (blk7_len > 0 && blk7_len != PICOPASS_BLOCK_SIZE) {
+        PrintAndLogEx(ERR, "Block 7 must be 8 bytes (got %d)", blk7_len);
+        return PM3_EINVARG;
+    }
+
+    bool use_wiegand = (format_len > 0 || card.FacilityCode != 0 || card.CardNumber != 0);
+    if ((blk7_len > 0) + (bin_len > 0) + use_wiegand > 1) {
+        PrintAndLogEx(ERR, "Use either --blk7, --bin or --wiegand/--fc/--cn");
+        return PM3_EINVARG;
+    }
+
+    // the sentinel bit and at least one bit under it
+    if (blk7_len > 0 && bytes_to_num(blk7, sizeof(blk7)) < 2) {
+        PrintAndLogEx(ERR, "Block 7 has no sentinel bit above the bits of a credential");
         return PM3_EINVARG;
     }
 
@@ -7758,13 +8020,21 @@ static int CmdHFiClassEncode(const char *Cmd) {
         PrintAndLogEx(WARNING, "Transport mode marker is none; --enckey will be ignored.");
     }
 
-    if (bin_len > 64) {
+    // block 7 holds the sentinel bit and 63 more
+    if (bin_len > 63) {
         PrintAndLogEx(ERR, "Binary wiegand string must be less than 64 bits");
         return PM3_EINVARG;
     }
 
-    if (bin_len == 0 && card.FacilityCode == 0 && card.CardNumber == 0) {
-        PrintAndLogEx(ERR, "Must provide either --cn/--fc or --bin");
+    for (int i = 0; i < bin_len; i++) {
+        if (bin[i] != '0' && bin[i] != '1') {
+            PrintAndLogEx(ERR, "Binary wiegand string must hold only 0 and 1 (got '%c')", bin[i]);
+            return PM3_EINVARG;
+        }
+    }
+
+    if (bin_len == 0 && blk7_len == 0 && card.FacilityCode == 0 && card.CardNumber == 0) {
+        PrintAndLogEx(ERR, "Must provide either --cn/--fc, --bin or --blk7");
         return PM3_EINVARG;
     }
 
@@ -7811,17 +8081,18 @@ static int CmdHFiClassEncode(const char *Cmd) {
 
     // convert binary string to hex bytes
     for (int i = 0; i < bin_len; i++) {
-        char c = bin[i];
-        if (c == '1')
-            pushBit(&bout, 1);
-        else if (c == '0')
-            pushBit(&bout, 0);
-        else {
-            PrintAndLogEx(WARNING, "Ignoring '%c'", c);
-        }
+        pushBit(&bout, bin[i] == '1');
     }
 
-    if (bin_len) {
+    if (blk6_len) {
+        memcpy(credential, blk6, sizeof(blk6));
+    } else if (ics) {
+        memcpy(credential, iclass_ics_blk6, sizeof(iclass_ics_blk6));
+    }
+
+    if (blk7_len) {
+        memcpy(credential + 8, blk7, sizeof(blk7));
+    } else if (bin_len) {
         memcpy(credential + 8, data, sizeof(data));
     } else {
         wiegand_message_t packed;
@@ -7882,24 +8153,38 @@ static int CmdHFiClassEncode(const char *Cmd) {
     int isok = PM3_SUCCESS;
     // write
     if (use_emulator_memory) {
+        // the emulated card gets the new key too: block 3, diversified with its CSN
+        uint8_t div[PICOPASS_BLOCK_SIZE] = {0};
+        if (change_key) {
+            uint8_t csn[PICOPASS_BLOCK_SIZE] = {0};
+            if (GetFromDevice(BIG_BUF_EML, csn, sizeof(csn), 0, NULL, 0, NULL, 2500, false) == false) {
+                PrintAndLogEx(WARNING, "Fail, transfer from device time-out");
+                return PM3_ETIMEOUT;
+            }
+            if (memcmp(csn, zeros, sizeof(csn)) == 0 || memcmp(csn, empty, sizeof(csn)) == 0) {
+                PrintAndLogEx(FAILED, "no card in emulator memory, nothing written");
+                return PM3_ESOFT;
+            }
+            HFiClassCalcDivKey(csn, new_key, div, false);
+        }
         uint16_t byte_sent = 0;
         isok = iclass_upload_emul(credential, sizeof(credential), 6 * PICOPASS_BLOCK_SIZE, &byte_sent);
         if (isok == PM3_SUCCESS) {
             PrintAndLogEx(SUCCESS, "uploaded " _YELLOW_("%d") " bytes to emulator memory", byte_sent);
             PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("hf iclass sim -h") "`");
         }
-    } else {
-        for (uint8_t i = 0; i < 4; i++) {
-            isok = iclass_write_block(6 + i, credential + (i * 8), NULL, key, use_credit_key, elite, rawkey, false, false, auth, shallow_mod);
-            switch (isok) {
-                case PM3_SUCCESS:
-                    PrintAndLogEx(SUCCESS, "Write block %d/0x0%x ( " _GREEN_("ok") " )  --> " _YELLOW_("%s"), 6 + i, 6 + i, sprint_hex_inrow(credential + (i * 8), 8));
-                    break;
-                default:
-                    PrintAndLogEx(INFO, "Write block %d/0x0%x ( " _RED_("fail") " )", 6 + i, 6 + i);
-                    break;
+        if (isok == PM3_SUCCESS && change_key) {
+            isok = iclass_upload_emul(div, sizeof(div), 3 * PICOPASS_BLOCK_SIZE, &byte_sent);
+            if (isok == PM3_SUCCESS) {
+                PrintAndLogEx(SUCCESS, "Key of the emulated card  --> " _YELLOW_("%s"), sprint_hex_inrow(new_key, sizeof(new_key)));
             }
         }
+    } else {
+        iclass_encode_key_t k = {.use_credit_key = use_credit_key, .elite = elite, .rawkey = rawkey, .shallow_mod = shallow_mod};
+        memcpy(k.key, key, sizeof(k.key));
+        iclass_encode_key_t newkey = {.shallow_mod = shallow_mod};
+        memcpy(newkey.key, new_key, sizeof(newkey.key));
+        isok = iclass_encode_card(credential, &k, change_key ? &newkey : NULL);
     }
     return isok;
 }

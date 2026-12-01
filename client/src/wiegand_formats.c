@@ -1925,10 +1925,18 @@ int HIDDumpPACSBits(const uint8_t *const data, const uint8_t length, bool verbos
         // iCLASS Legacy SE
         // iCLASS Legacy SR
 
-        // iCLASS Legacy
-        PrintAndLogEx(INFO, "Clone to " _YELLOW_("iCLASS Legacy"));
-        PrintAndLogEx(SUCCESS, "    hf iclass encode --ki 0 --bin %s", binstr);
-        PrintAndLogEx(NORMAL, "");
+        // block 7 holds the sentinel bit and 63 more
+        if (strlen(binstr) < 64) {
+            // iCLASS Legacy
+            PrintAndLogEx(INFO, "Clone to " _YELLOW_("iCLASS Legacy"));
+            PrintAndLogEx(SUCCESS, "    hf iclass encode --ki 0 --bin %s", binstr);
+            PrintAndLogEx(NORMAL, "");
+
+            // iCS card
+            PrintAndLogEx(INFO, "Clone to " _YELLOW_("iCS card") ", as the iCopy-X");
+            PrintAndLogEx(SUCCESS, "    hf iclass encode --ics --bin %s", binstr);
+            PrintAndLogEx(NORMAL, "");
+        }
 
         // HID Prox II
         PrintAndLogEx(INFO, "Downgrade to " _YELLOW_("HID Prox II"));
