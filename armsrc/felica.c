@@ -549,6 +549,17 @@ bool WaitForFelicaReply(uint16_t maxbytes) {
             felica_frame_t *received = NULL;
 
             if (FelicaFrame.state == STATE_FULL) {
+
+                // log every frame, bad CRC and oversized included
+                LogTrace(
+                    FelicaFrame.framebytes,
+                    FelicaFrame.len,
+                    felica_timer_to_carrier_periods(FelicaFrame.startTime, false) - DELAY_AIR2ARM_AS_READER,
+                    felica_timer_to_carrier_periods(FelicaFrame.endTime, false) - DELAY_AIR2ARM_AS_READER,
+                    NULL,
+                    false
+                );
+
                 if (FelicaFrame.crc_ok) {
                     received = &FelicaFrame;
                 } else {
@@ -578,14 +589,6 @@ bool WaitForFelicaReply(uint16_t maxbytes) {
                                               felica_nexttransfertime,
                                               received->endTime - FELICA_212K_CARRIER_TO_TIMER_TICKS(DELAY_AIR2ARM_AS_READER + DELAY_ARM2AIR_AS_READER) + FELICA_FRAME_DELAY_TIME);
 
-                LogTrace(
-                    received->framebytes,
-                    received->len,
-                    felica_timer_to_carrier_periods(received->startTime, false) - DELAY_AIR2ARM_AS_READER,
-                    felica_timer_to_carrier_periods(received->endTime, false) - DELAY_AIR2ARM_AS_READER,
-                    NULL,
-                    false
-                );
                 return true;
 
             } else if (
@@ -893,13 +896,7 @@ void felica_sniff(uint32_t samplesToSkip) {
 
             if (FelicaFrame.state == STATE_FULL) {
 
-                // A frame that failed CRC is demodulator noise, not traffic.
-                // Logging it only pollutes the trace and eats the frame budget.
-                if (FelicaFrame.crc_ok == false) {
-                    FelicaFrameReset(&FelicaFrame);
-                    continue;
-                }
-
+                // bad CRC frames are logged too, the client flags them
                 if ((FelicaFrame.framebytes[3] % 2) == 0) {
                     isReaderFrame = true; // All Reader Frames are even and all Tag frames are odd
                 } else {
@@ -962,6 +959,7 @@ void felica_sim_lite(const uint8_t *uid) {
     AddCrc(&resp_readblk[2], resp_readblk[2]);
 
     clear_trace();
+    set_tracing(true);
     iso18092_setup(FPGA_HF_ISO18092_FLAG_NOMOD);
 
     int retval = PM3_SUCCESS;
@@ -1008,6 +1006,15 @@ void felica_sim_lite(const uint8_t *uid) {
                 Process18092Byte(&FelicaFrame, dist, felica_get_rx_byte_start_time());
 
                 if (FelicaFrame.state == STATE_FULL) {
+
+                    // log every reader frame, bad CRC included
+                    LogTrace(FelicaFrame.framebytes,
+                             FelicaFrame.len,
+                             felica_timer_to_carrier_periods(FelicaFrame.startTime, false) - DELAY_AIR2ARM_AS_READER,
+                             felica_timer_to_carrier_periods(FelicaFrame.endTime, false) - DELAY_AIR2ARM_AS_READER,
+                             NULL,
+                             true
+                            );
 
                     if (FelicaFrame.crc_ok) {
 
@@ -1056,7 +1063,7 @@ void felica_sim_lite(const uint8_t *uid) {
             // trying to answer... here to  start answering immediately.
             // this one is a bit finicky. Seems that being a bit late is better than earlier
             // TransmitFor18092_AsReader(curresp, curlen, frtm+512, 0, 0);
-            TransmitFor18092_AsReader(curresp, curlen, NULL, 0, 0);
+            TransmitFor18092_AsReaderEx(curresp, curlen, NULL, 0, 0, false);
 
             // switch back
             FpgaWriteConfWord(FPGA_MAJOR_MODE_HF_ISO18092 | FPGA_HF_ISO18092_FLAG_NOMOD);
