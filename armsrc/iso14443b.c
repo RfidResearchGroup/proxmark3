@@ -1344,33 +1344,27 @@ static RAMFUNC int Handle14443bSamplesFromTag(int ci, int cq) {
         }
         case DEMOD_PHASE_REF_TRAINING: {
             // While we get a constant signal
-            if (AMPLITUDE(ci, cq) > SUBCARRIER_DETECT_THRESHOLD) {
-                if (((ABS(Demod.sumI) > ABS(Demod.sumQ)) && (((ci > 0) && (Demod.sumI > 0)) || ((ci < 0) && (Demod.sumI < 0)))) ||  // signal closer to horizontal, polarity check based on on I
-                        ((ABS(Demod.sumI) <= ABS(Demod.sumQ)) && (((cq > 0) && (Demod.sumQ > 0)) || ((cq < 0) && (Demod.sumQ < 0))))) { // signal closer to vertical, polarity check based on on Q
+            if ((AMPLITUDE(ci, cq) > SUBCARRIER_DETECT_THRESHOLD) &&
+                    (((ABS(Demod.sumI) > ABS(Demod.sumQ)) && (((ci > 0) && (Demod.sumI > 0)) || ((ci < 0) && (Demod.sumI < 0)))) ||  // signal closer to horizontal, polarity check based on on I
+                     ((ABS(Demod.sumI) <= ABS(Demod.sumQ)) && (((cq > 0) && (Demod.sumQ > 0)) || ((cq < 0) && (Demod.sumQ < 0)))))) { // signal closer to vertical, polarity check based on on Q
 
-                    if (Demod.posCount < 10) {  // refine signal approximation during first 10 samples
-                        Demod.sumI += ci;
-                        Demod.sumQ += cq;
-                    }
-                    Demod.posCount += 1;
-                } else {
-                    // transition
-                    if (Demod.posCount < 10) {
-                        // subcarrier lost
-                        Demod.state = DEMOD_UNSYNCD;
-                        break;
-                    } else {
-                        // at this point it can be start of 14b' data or start of 14b SOF
-                        MAKE_SOFT_DECISION();
-                        Demod.posCount = 1;             // this was the first half
-                        Demod.thisBit = v;
-                        Demod.shiftReg = 0;
-                        Demod.state = DEMOD_RECEIVING_DATA;
-                    }
+                if (Demod.posCount < 10) {  // refine signal approximation during first 10 samples
+                    Demod.sumI += ci;
+                    Demod.sumQ += cq;
                 }
-            } else {
+                Demod.posCount += 1;
+            } else if (Demod.posCount < 10) {
                 // subcarrier lost
                 Demod.state = DEMOD_UNSYNCD;
+            } else {
+                // transition. A sample right on the phase flip has almost no amplitude,
+                // taken as subcarrier lost the SOF would train an inverted reference
+                // at this point it can be start of 14b' data or start of 14b SOF
+                MAKE_SOFT_DECISION();
+                Demod.posCount = 1;             // this was the first half
+                Demod.thisBit = v;
+                Demod.shiftReg = 0;
+                Demod.state = DEMOD_RECEIVING_DATA;
             }
             break;
         }

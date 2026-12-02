@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf 14b` reader - a sample on the SOF phase flip restarted the reference training, the reference came out inverted and the frame was lost (@iceman1001)
 - Fixed `hf iclass encode --bin` - 64 bits, or a char that is not 0 or 1, gave a wrong block 7; both are refused (@matrix)
 - Fixed `hf iclass encode` - `--bin` given with `-w`, `--fc`, `--cn` or `--issue` silently wrote the `--bin` value; now refused (@matrix)
 - Fixed `hf iclass encode` - only block 9's result was returned, a failed block could end with success; now stops at the first failed block (@matrix)
