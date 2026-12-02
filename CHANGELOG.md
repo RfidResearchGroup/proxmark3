@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed AT91 timers - retry unstable RTT reads and microsecond counter reads spanning a rollover (@gentilkiwi)
 - Changed `lf search` - on PM5, when nothing matches at the configured carrier, chip check included, it probes the other LF carriers (125/134/250/375/500 kHz) and decodes the strongest (@klks)
 - Fixed Hitag S chip detection - the UID is confirmed with a SELECT, so a tag streaming its ID (e.g. EM4100 on another carrier) no longer passes for Hitag S (@klks)
 - Changed PM5 antenna band now follows the LF carrier (125/134/250/375/500 kHz) on every LF command (@klks)
