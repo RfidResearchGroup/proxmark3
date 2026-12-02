@@ -58,7 +58,7 @@ static sample_config config = { 1, 8, 1, LF_DIVISOR_125, 0, 0, true} ;
 static BitstreamOut_t data = {0, 0, 0};
 
 // internal struct to keep track of samples gathered
-static sampling_t samples;
+static sampling_t samples = {0, 0, 0, 0, 0};
 
 void printLFConfig(void) {
     uint32_t d = config.divisor;
