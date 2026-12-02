@@ -2517,14 +2517,6 @@ static void PacketReceived(PacketCommandNG *packet) {
             felicasim_standard(packet);
             break;
         }
-        case CMD_HF_FELICALITE_SIMULATE: {
-            struct p {
-                uint8_t uid[8];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
-            felica_sim_lite(payload->uid);
-            break;
-        }
         case CMD_HF_FELICA_SNIFF: {
             struct p {
                 uint32_t samples;
