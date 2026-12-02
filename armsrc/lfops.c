@@ -29,6 +29,7 @@
 #include "fpga_apis.h"
 #include "dbprint.h"
 #include "util.h"
+#include "usb_read_ng.h"
 #include "commonutil.h"
 #include "crc16.h"
 #include "string.h"
@@ -925,10 +926,17 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
         i++;
         if (i == period) {
             i = 0;
+            // Also poll when the reader clock never pauses.
+            if (BUTTON_PRESS() || data_available())
+                goto OUT;
             if (gap) {
                 SHORT_COIL();
                 WaitUS(gap);
             }
+        } else if ((i % 64) == 0) {
+            // Check every 64 waveform samples to avoid polling USB on every cycle.
+            if (BUTTON_PRESS() || ((usb_read_ng_has_buffered_data() || data_available_fast()) && data_available()))
+                goto OUT;
         }
     }
 OUT:
