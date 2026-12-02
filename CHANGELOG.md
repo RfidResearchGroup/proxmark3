@@ -9,7 +9,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed Hitag S chip detection - the UID is confirmed with a SELECT, so a tag streaming its ID (e.g. EM4100 on another carrier) no longer passes for Hitag S (@klks)
 - Changed PM5 antenna band now follows the LF carrier (125/134/250/375/500 kHz) on every LF command (@klks)
 - Fixed PM5 CMake builds with CEP enabled: include the missing USB host sources (@gentilkiwi).
-- Fixed FPGA `hi_flite` - bit sync armed on a mid-bit edge of reader frames, decisions ran half a bit off and reader frames were sniffed with bit errors; PM5 image rebuilt, PM3 images not yet (@iceman1001)
+- Fixed FPGA `hi_flite` - bit sync armed on a mid-bit edge of reader frames, decisions ran half a bit off and reader frames were sniffed with bit errors; PM5, PM3 and iCopy-X images rebuilt (@iceman1001)
 - Changed `hf felica litesim` - runs on the `hf felica sim` engine as an empty NDEF Lite-S; answers polling only for 88B4, 12FC and FFFF and reads return the requested block (@iceman1001)
 - Changed `hf felica sniff`, `hf felica sim`, `hf felica litesim` and FeliCa reader - frames with a bad CRC are logged and flagged in the trace instead of dropped; litesim logs reader frames and its replies as tag frames (@iceman1001)
 - Changed `hf felica sniff` - no frame or trigger limit by default, sniffs until button or <Enter> like the other sniffers; `-t` removed, `-s` stops after N frames (@iceman1001)
