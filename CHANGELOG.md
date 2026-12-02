@@ -4,6 +4,12 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed PM5 antenna band now follows the LF carrier (125/134/250/375/500 kHz) on every LF command (@klks)
+- Fixed PM5 CMake builds with CEP enabled: include the missing USB host sources (@gentilkiwi).
+- Fixed FPGA `hi_flite` - bit sync armed on a mid-bit edge of reader frames, decisions ran half a bit off and reader frames were sniffed with bit errors; PM5 image rebuilt, PM3 images not yet (@iceman1001)
+- Changed `hf felica litesim` - runs on the `hf felica sim` engine as an empty NDEF Lite-S; answers polling only for 88B4, 12FC and FFFF and reads return the requested block (@iceman1001)
+- Changed `hf felica sniff`, `hf felica sim`, `hf felica litesim` and FeliCa reader - frames with a bad CRC are logged and flagged in the trace instead of dropped; litesim logs reader frames and its replies as tag frames (@iceman1001)
+- Changed `hf felica sniff` - no frame or trigger limit by default, sniffs until button or <Enter> like the other sniffers; `-t` removed, `-s` stops after N frames (@iceman1001)
+- Fixed `hf 14b` reader - a sample on the SOF phase flip restarted the reference training, the reference came out inverted and the frame was lost (@iceman1001)
 - Fixed `hf iclass encode --bin` - 64 bits, or a char that is not 0 or 1, gave a wrong block 7; both are refused (@matrix)
 - Fixed `hf iclass encode` - `--bin` given with `-w`, `--fc`, `--cn` or `--issue` silently wrote the `--bin` value; now refused (@matrix)
 - Fixed `hf iclass encode` - only block 9's result was returned, a failed block could end with success; now stops at the first failed block (@matrix)
