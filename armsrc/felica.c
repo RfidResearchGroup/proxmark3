@@ -846,7 +846,7 @@ void felica_sendraw(const PacketCommandNG *c) {
     return;
 }
 
-void felica_sniff(uint32_t samplesToSkip, uint32_t triggersToSkip) {
+void felica_sniff(uint32_t samplesToSkip) {
 
     clear_trace();
     set_tracing(true);
@@ -857,7 +857,6 @@ void felica_sniff(uint32_t samplesToSkip, uint32_t triggersToSkip) {
     int retval = PM3_SUCCESS;
     // 0 == no limit, keep sniffing until the user aborts
     int remFrames = (samplesToSkip) ? (int)samplesToSkip : -1;
-    int trigger_cnt = 0;
     bool isReaderFrame;
 
     uint8_t flip = 0;
@@ -892,10 +891,6 @@ void felica_sniff(uint32_t samplesToSkip, uint32_t triggersToSkip) {
             uint8_t dist = (uint8_t)FPGA_SSC_RX_Value();
             Process18092Byte(&FelicaFrame, dist, felica_get_rx_byte_start_time());
 
-            if ((dist >= 178) && (++trigger_cnt > triggersToSkip)) {
-                Dbprintf("triggers To skip kicked %d", dist);
-                break;
-            }
             if (FelicaFrame.state == STATE_FULL) {
 
                 // A frame that failed CRC is demodulator noise, not traffic.

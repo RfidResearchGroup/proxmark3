@@ -7666,63 +7666,49 @@ static int CmdHFFelicaDumpServiceArea(const char *Cmd) {
 static int CmdHFFelicaSniff(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf felica sniff",
-                  "Collect data from the field and save into command buffer.\n"
-                  "Buffer accessible from `hf felica list`",
+                  "Sniff the communication between reader and tag\n"
+                  "Use `hf felica list` to view collected data.",
                   "hf felica sniff\n"
-                  "hf felica sniff -s 10 -t 19"
+                  "hf felica sniff -s 10"
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0("s", "samples", "<dec>", "samples to skip"),
-        arg_u64_0("t", "trig", "<dec>", "triggers to skip "),
+        arg_u64_0("s", "samples", "<dec>", "stop after this many frames (def 0 = no limit)"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
     struct p {
         uint32_t samples;
-        uint32_t triggers;
     } PACKED payload;
 
-    payload.samples = arg_get_u32_def(ctx, 1, 10);
-    payload.triggers = arg_get_u32_def(ctx, 2, 5000);
+    payload.samples = arg_get_u32_def(ctx, 1, 0);
     CLIParserFree(ctx);
 
-    if (payload.samples > 9999) {
-        payload.samples = 9999;
-        PrintAndLogEx(INFO, "Too large samples to skip value, using max value 9999");
-    }
-
-    if (payload.triggers  > 9999) {
-        payload.triggers  = 9999;
-        PrintAndLogEx(INFO, "Too large trigger to skip value, using max value 9999");
-    }
-
-
-    PrintAndLogEx(INFO, "Sniff Felica,  getting first %" PRIu32 " frames, skipping after %" PRIu32 " triggers", payload.samples,   payload.triggers);
     PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort sniffing");
     clearCommandBuffer();
     SendCommandNG(CMD_HF_FELICA_SNIFF, (uint8_t *)&payload, sizeof(payload));
+
     PacketResponseNG resp;
 
-    for (;;) {
-        if (kbd_enter_pressed()) {
-            SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-            PrintAndLogEx(DEBUG, "\naborted via keyboard!");
-            msleep(300);
-            break;
-        }
+    bool keypress = kbd_enter_pressed();
+    while (keypress == false) {
+        keypress = kbd_enter_pressed();
 
-        if (WaitForResponseTimeout(CMD_HF_FELICA_SNIFF, &resp, 1000)) {
-            if (resp.status == PM3_EOPABORTED) {
-                PrintAndLogEx(DEBUG, "Button pressed, user aborted");
-                break;
-            }
+        if (WaitForResponseTimeout(CMD_HF_FELICA_SNIFF, &resp, 500)) {
+            break;
         }
     }
 
-    PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf felica list") "` to view");
+    if (keypress) {
+        // inform device to break the sniff loop since client has exited
+        SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+        WaitForResponse(CMD_HF_FELICA_SNIFF, &resp);
+    }
+
     PrintAndLogEx(INFO, "Done!");
+    PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf felica list") "` to view captured tracelog");
+    PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("trace save -h") "` to save tracelog for later analysing");
     return PM3_SUCCESS;
 }
 

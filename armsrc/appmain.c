@@ -2528,10 +2528,9 @@ static void PacketReceived(PacketCommandNG *packet) {
         case CMD_HF_FELICA_SNIFF: {
             struct p {
                 uint32_t samples;
-                uint32_t triggers;
             } PACKED;
             struct p *payload = (struct p *) packet->data.asBytes;
-            felica_sniff(payload->samples, payload->triggers);
+            felica_sniff(payload->samples);
             break;
         }
         case CMD_HF_FELICALITE_DUMP: {
