@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf nedap sim` and `LF_NEDAP_SIM` - share identity encoding with customer-dependent digits, six-digit formats and the full extension CRC; send the generated bit length (@gentilkiwi)
 - Fixed `lf nedap` decoding - customer-dependent digit offset, six-digit identities and full CRC validation of 128-bit identities (@gentilkiwi)
 - Fixed LF simulation - check USB and button stops while the reader clock is active (@gentilkiwi)
 - Fixed AT91 SSC DMA - discard the pending next buffer when starting a single receive transfer (@gentilkiwi)

@@ -41,7 +41,7 @@ if ("${APP_CFLAGS}" MATCHES "WITH_STANDALONE_LF_MULTIHID")
 endif ()
 
 if ("${APP_CFLAGS}" MATCHES "WITH_STANDALONE_LF_NEDAP_SIM")
-    set(SRC_STANDALONE "${DIR_STANDALONE}/lf_nedap_sim.c")
+    set(SRC_STANDALONE "${DIR_STANDALONE}/lf_nedap_sim.c" "${DIR_STANDALONE}/../../common/lfnedap.c")
 endif ()
 
 if ("${APP_CFLAGS}" MATCHES "WITH_STANDALONE_LF_NEXID")

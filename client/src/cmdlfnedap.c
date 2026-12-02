@@ -34,6 +34,7 @@
 #include "cliparser.h"
 #include "cmdlfem4x05.h"  // EM defines
 #include "commonutil.h"
+#include "lfnedap.h"
 
 #define FIXED_71    0x71
 #define FIXED_40    0x40
@@ -500,37 +501,42 @@ static int CmdLFNedapSim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "st", "<dec>", "optional - sub type (default 5)"),
-        arg_u64_1(NULL, "cc", "<dec>", "customer code (0-4095)"),
-        arg_u64_1(NULL, "id", "<dec>", "ID (0-99999)"),
+        arg_u64_0(NULL, "st", "<dec>", "optional - sub type (0-15, default 5)"),
+        arg_u64_1(NULL, "cc", "<dec>", "customer code (0-255 for subtypes 8-11, otherwise 0-4095)"),
+        arg_u64_1(NULL, "id", "<dec>", "ID (0-999999 for subtypes 8-11, otherwise 0-99999)"),
         arg_lit0("l", "long", "optional - long (128), default to short (64)"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
 
-    uint8_t sub_type = arg_get_u32_def(ctx, 1, 5);
-    uint16_t customer_code = arg_get_u32_def(ctx, 2, 0);
-    uint32_t id = arg_get_u32_def(ctx, 3, 0);
+    uint64_t subtype_arg = arg_get_u64_def(ctx, 1, 5);
+    uint64_t customer_arg = arg_get_u64_def(ctx, 2, 0);
+    uint64_t id_arg = arg_get_u64_def(ctx, 3, 0);
     bool is_long = arg_get_lit(ctx, 4);
     CLIParserFree(ctx);
 
-    if (sub_type > 0xF) {
+    bool six_digits = (subtype_arg >= 8) && (subtype_arg <= 11);
+    if (subtype_arg > 0xF) {
         PrintAndLogEx(FAILED, "out-of-range, valid subtype is between 0-15");
         return PM3_EINVARG;
     }
 
-    if (customer_code > 0xFFF) {
-        PrintAndLogEx(FAILED, "out-of-range, valid customer code is between 0-4095");
+    if (customer_arg > (six_digits ? 0xFF : 0xFFF)) {
+        PrintAndLogEx(FAILED, "out-of-range, customer code max value is %u for this subtype", six_digits ? 255 : 4095);
         return PM3_EINVARG;
     }
 
-    if (id > 99999) {
-        PrintAndLogEx(FAILED, "out-of-range, id max value is 99999");
+    if (id_arg > (six_digits ? 999999 : 99999)) {
+        PrintAndLogEx(FAILED, "out-of-range, id max value is %u for this subtype", six_digits ? 999999 : 99999);
         return PM3_EINVARG;
     }
 
-    PrintAndLogEx(SUCCESS, "NEDAP (%s) - ID: " _GREEN_("%05u") " subtype: " _GREEN_("%1u") " customer code: " _GREEN_("%u / 0x%03X")
+    uint8_t sub_type = (uint8_t)subtype_arg;
+    uint16_t customer_code = (uint16_t)customer_arg;
+    uint32_t id = (uint32_t)id_arg;
+    PrintAndLogEx(SUCCESS, "NEDAP (%s) - ID: " _GREEN_("%0*u") " subtype: " _GREEN_("%1u") " customer code: " _GREEN_("%u / 0x%03X")
                   , is_long ? "128b" : "64b"
+                  , six_digits ? 6 : 5
                   , id
                   , sub_type
                   , customer_code
@@ -540,17 +546,17 @@ static int CmdLFNedapSim(const char *Cmd) {
     // generate nedap bitstream
     uint8_t max = (is_long) ? 16 : 8;
     uint8_t data[16];
-    NedapGen(sub_type, customer_code, id, is_long, data);
+    if (nedap_generate(sub_type, customer_code, id, is_long, data) == false) {
+        return PM3_EINVARG;
+    }
 
     uint8_t bs[16 * 8] = {0};
-    for (uint8_t i = 0; i < max; i++) {
-        num_to_bytebits(data[i], 8, bs + i * 8);
-    }
+    bytes_to_bytebits(data, max, bs);
 
     PrintAndLogEx(SUCCESS, "Simulating NEDAP - Raw: " _YELLOW_("%s"), sprint_hex_inrow(data, max));
 
     // NEDAP,  Biphase = 2, clock 64, inverted,  (DIPhase == inverted BIphase)
-    lf_asksim_t *payload = calloc(1, sizeof(lf_asksim_t) + g_DemodBufferLen);
+    lf_asksim_t *payload = calloc(1, sizeof(lf_asksim_t) + max * 8);
     if (payload == NULL) {
         PrintAndLogEx(WARNING, "Failed to allocate memory");
         return PM3_EMALLOC;
@@ -559,10 +565,10 @@ static int CmdLFNedapSim(const char *Cmd) {
     payload->invert = 1;
     payload->separator = 0;
     payload->clock = 64;
-    memcpy(payload->data, bs, (max  *  8));
+    memcpy(payload->data, bs, max * 8);
 
     clearCommandBuffer();
-    SendCommandNG(CMD_LF_ASK_SIMULATE, (uint8_t *)payload,  sizeof(lf_asksim_t) + g_DemodBufferLen);
+    SendCommandNG(CMD_LF_ASK_SIMULATE, (uint8_t *)payload, sizeof(lf_asksim_t) + max * 8);
     free(payload);
 
     PacketResponseNG resp;
