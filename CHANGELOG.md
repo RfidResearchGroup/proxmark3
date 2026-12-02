@@ -3,7 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
-- Changed `lf search` - on PM5, when nothing is found it probes 134/250/375/500 kHz and decodes the strongest carrier (@klks)
+- Changed `lf search` - on PM5, when nothing matches at the configured carrier, chip check included, it probes the other LF carriers (125/134/250/375/500 kHz) and decodes the strongest (@klks)
+- Fixed Hitag S chip detection - the UID is confirmed with a SELECT, so a tag streaming its ID (e.g. EM4100 on another carrier) no longer passes for Hitag S (@klks)
 - Changed PM5 antenna band now follows the LF carrier (125/134/250/375/500 kHz) on every LF command (@klks)
 - Fixed `hf iclass encode --bin` - 64 bits, or a char that is not 0 or 1, gave a wrong block 7; both are refused (@matrix)
 - Fixed `hf iclass encode` - `--bin` given with `-w`, `--fc`, `--cn` or `--issue` silently wrote the `--bin` value; now refused (@matrix)
