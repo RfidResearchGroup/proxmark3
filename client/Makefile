@@ -305,14 +305,18 @@ ifneq ($(ZLIBLDLIBS),)
     ZLIB_FOUND = 1
 endif
 
-## Bluez (optional)
+## Native Bluetooth (optional)
 ifneq ($(SKIPBT),1)
-    BTINCLUDES = $(shell $(PKG_CONFIG_ENV) pkg-config --cflags bluez 2>/dev/null)
-    BTLDLIBS = $(shell $(PKG_CONFIG_ENV) pkg-config --libs bluez 2>/dev/null)
-    ifneq ($(BTLDLIBS),)
-        BTLIBLD = $(BTLDLIBS)
-        BTLIBINC = $(BTINCLUDES)
-        BT_FOUND = 1
+    ifdef IS_MACOS
+        COREBLUETOOTH_FOUND = 1
+    else
+        BTINCLUDES = $(shell $(PKG_CONFIG_ENV) pkg-config --cflags bluez 2>/dev/null)
+        BTLDLIBS = $(shell $(PKG_CONFIG_ENV) pkg-config --libs bluez 2>/dev/null)
+        ifneq ($(BTLDLIBS),)
+            BTLIBLD = $(BTLDLIBS)
+            BTLIBINC = $(BTINCLUDES)
+            BT_FOUND = 1
+        endif
     endif
 endif
 LDLIBS += $(BTLIBLD)
@@ -511,6 +515,9 @@ endif
 ifeq ($(BT_FOUND),1)
     PM3CFLAGS += -DHAVE_BLUEZ
 endif
+ifeq ($(COREBLUETOOTH_FOUND),1)
+    PM3CFLAGS += -DHAVE_COREBLUETOOTH
+endif
 
 ifeq ($(PYTHON_FOUND),1)
     PM3CFLAGS += -DHAVE_PYTHON
@@ -572,6 +579,10 @@ ifdef IS_MACOS
     # M* macOS devices return arm
     PM3LDFLAGS += -framework Foundation -framework AppKit
 endif
+ifeq ($(COREBLUETOOTH_FOUND),1)
+    PM3_INFOPLIST = Info.plist
+    PM3LDFLAGS += -framework CoreBluetooth -Wl,-sectcreate,__TEXT,__info_plist,$(PM3_INFOPLIST)
+endif
 
 ###################
 # printing status #
@@ -603,6 +614,8 @@ endif
 
 ifeq ($(SKIPBT),1)
     $(info native BT support: skipped)
+else ifeq ($(COREBLUETOOTH_FOUND),1)
+    $(info native BT support: CoreBluetooth enabled)
 else
     ifeq ($(BT_FOUND),1)
         $(info native BT support: Bluez found, enabled)
@@ -1035,6 +1048,9 @@ endif
 ifdef IS_DARWIN
     OBJCSRCS = util_darwin.m
 endif
+ifeq ($(COREBLUETOOTH_FOUND),1)
+    OBJCSRCS += uart/ble_macos.m
+endif
 
 OBJS = $(SRCS:%.c=$(OBJDIR)/%.o)
 OBJS += $(SWIGSRCS:%.c=$(OBJDIR)/%.o)
@@ -1057,7 +1073,7 @@ all: $(BINS)
 all-static: LDLIBS:=-static $(LDLIBS)
 all-static: $(BINS)
 
-proxmark3: $(OBJS) $(STATICLIBS) lualibs/pm3_cmd.lua lualibs/mfc_default_keys.lua
+proxmark3: $(OBJS) $(STATICLIBS) lualibs/pm3_cmd.lua lualibs/mfc_default_keys.lua $(PM3_INFOPLIST)
 	$(info [=] CXX $@)
 #	$(Q)$(CXX) $(PM3LDFLAGS) $(OBJS) $(STATICLIBS) $(LDLIBS) -o $@
 	$(Q)$(CXX) $(PM3CFLAGS) $(PM3LDFLAGS) $(OBJS) $(STATICLIBS) $(LDLIBS) -o $@
@@ -1269,11 +1285,13 @@ $(OBJDIR)/%.o : %.cpp $(OBJDIR)/%.d
 	$(Q)$(CXX) $(DEPFLAGS) $(PM3CXXFLAGS) $(CXXINCLUDES) -c -o $@ $<
 	$(Q)$(POSTCOMPILE)
 
+$(OBJDIR)/uart/ble_macos.o: PM3OBJCFLAGS = -fobjc-arc
+
 %.o: %.m
 $(OBJDIR)/%.o : %.m $(OBJDIR)/%.d
 	$(info [-] CC $<)
 	$(Q)$(MKDIR) $(dir $@)
-	$(Q)$(CC) $(DEPFLAGS) $(PM3CFLAGS) -c -o $@ $<
+	$(Q)$(CC) $(DEPFLAGS) $(PM3CFLAGS) $(PM3OBJCFLAGS) -c -o $@ $<
 	$(Q)$(POSTCOMPILE)
 
 DEPENDENCY_FILES = $(patsubst %.c, $(OBJDIR)/%.d, $(SRCS)) \
