@@ -8599,46 +8599,19 @@ int CmdHFiClass(const char *Cmd) {
 // DESFIRE|                       |                                   |
 //}
 
-int info_iclass(bool shallow_mod) {
+// prints the Tag Information and Fingerprint sections, returns true for a legacy credential
+bool print_iclass_info(picopass_hdr_t *hdr, uint8_t status) {
 
-    iclass_card_select_t payload = {
-        .flags = (FLAG_ICLASS_READER_INIT | FLAG_ICLASS_READER_CLEARTRACE),
-        .page = 0 // no page selection support for info yet
-    };
-
-    if (shallow_mod) {
-        payload.flags |= FLAG_ICLASS_READER_SHALLOW_MOD;
-    }
-
-    clearCommandBuffer();
-    PacketResponseNG resp;
-    SendCommandNG(CMD_HF_ICLASS_READER, (uint8_t *)&payload, sizeof(iclass_card_select_t));
-
-    if (WaitForResponseTimeout(CMD_HF_ICLASS_READER, &resp, 2000) == false) {
-        DropField();
-        return PM3_ETIMEOUT;
-    }
-    DropField();
-
-    iclass_card_select_resp_t *r = (iclass_card_select_resp_t *)resp.data.asBytes;
-
-    uint8_t *p_response = (uint8_t *)&r->header.hdr;
-    // no tag found or button pressed
-    if (r->status == FLAG_ICLASS_NULL || resp.status == PM3_ERFTRANS) {
-        return PM3_EOPABORTED;
-    }
-
-    picopass_hdr_t *hdr = &r->header.hdr;
-    picopass_ns_hdr_t *ns_hdr = &r->header.ns_hdr;
+    picopass_ns_hdr_t *ns_hdr = (picopass_ns_hdr_t *)hdr;
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Tag Information") " -------------------------------------");
 
-    if ((r->status & FLAG_ICLASS_CSN) == FLAG_ICLASS_CSN) {
+    if ((status & FLAG_ICLASS_CSN) == FLAG_ICLASS_CSN) {
         PrintAndLogEx(SUCCESS, "    CSN: " _GREEN_("%s") " uid", sprint_hex(hdr->csn, sizeof(hdr->csn)));
     }
 
-    if ((r->status & FLAG_ICLASS_CONF) == FLAG_ICLASS_CONF) {
+    if ((status & FLAG_ICLASS_CONF) == FLAG_ICLASS_CONF) {
         PrintAndLogEx(SUCCESS, " Config: %s card configuration", sprint_hex((uint8_t *)&hdr->conf, sizeof(hdr->conf)));
     }
 
@@ -8649,7 +8622,7 @@ int info_iclass(bool shallow_mod) {
         PrintAndLogEx(SUCCESS, "    AIA: %s application issuer area", sprint_hex(ns_hdr->app_issuer_area, sizeof(ns_hdr->app_issuer_area)));
     } else {
 
-        if ((r->status & FLAG_ICLASS_CC) == FLAG_ICLASS_CC) {
+        if ((status & FLAG_ICLASS_CC) == FLAG_ICLASS_CC) {
             PrintAndLogEx(SUCCESS, "E-purse: %s card challenge, CC", sprint_hex(hdr->epurse, sizeof(hdr->epurse)));
         }
 
@@ -8666,12 +8639,12 @@ int info_iclass(bool shallow_mod) {
         }
 
 
-        if ((r->status & FLAG_ICLASS_AIA) == FLAG_ICLASS_AIA) {
+        if ((status & FLAG_ICLASS_AIA) == FLAG_ICLASS_AIA) {
             PrintAndLogEx(SUCCESS, "    AIA: %s application issuer area", sprint_hex(hdr->app_issuer_area, sizeof(hdr->app_issuer_area)));
         }
     }
 
-    if ((r->status & FLAG_ICLASS_CONF) == FLAG_ICLASS_CONF) {
+    if ((status & FLAG_ICLASS_CONF) == FLAG_ICLASS_CONF) {
         print_picopass_info(hdr);
     }
 
@@ -8712,6 +8685,41 @@ int info_iclass(bool shallow_mod) {
     } else {
         PrintAndLogEx(SUCCESS, "    Card chip.... " _YELLOW_("Old silicon (14b support)"));
     }
+    return legacy;
+}
+
+int info_iclass(bool shallow_mod) {
+
+    iclass_card_select_t payload = {
+        .flags = (FLAG_ICLASS_READER_INIT | FLAG_ICLASS_READER_CLEARTRACE),
+        .page = 0 // no page selection support for info yet
+    };
+
+    if (shallow_mod) {
+        payload.flags |= FLAG_ICLASS_READER_SHALLOW_MOD;
+    }
+
+    clearCommandBuffer();
+    PacketResponseNG resp;
+    SendCommandNG(CMD_HF_ICLASS_READER, (uint8_t *)&payload, sizeof(iclass_card_select_t));
+
+    if (WaitForResponseTimeout(CMD_HF_ICLASS_READER, &resp, 2000) == false) {
+        DropField();
+        return PM3_ETIMEOUT;
+    }
+    DropField();
+
+    iclass_card_select_resp_t *r = (iclass_card_select_resp_t *)resp.data.asBytes;
+
+    uint8_t *p_response = (uint8_t *)&r->header.hdr;
+    // no tag found or button pressed
+    if (r->status == FLAG_ICLASS_NULL || resp.status == PM3_ERFTRANS) {
+        return PM3_EOPABORTED;
+    }
+
+    picopass_hdr_t *hdr = &r->header.hdr;
+    bool legacy = print_iclass_info(hdr, r->status);
+
     if (legacy) {
 
         int res = PM3_ESOFT;
