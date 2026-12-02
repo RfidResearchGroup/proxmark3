@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed PM5 CMake builds with CEP enabled: include the missing USB host sources (@gentilkiwi).
 - Fixed FPGA `hi_flite` - bit sync armed on a mid-bit edge of reader frames, decisions ran half a bit off and reader frames were sniffed with bit errors; PM5 image rebuilt, PM3 images not yet (@iceman1001)
 - Changed `hf felica litesim` - runs on the `hf felica sim` engine as an empty NDEF Lite-S; answers polling only for 88B4, 12FC and FFFF and reads return the requested block (@iceman1001)
 - Changed `hf felica sniff`, `hf felica sim`, `hf felica litesim` and FeliCa reader - frames with a bad CRC are logged and flagged in the trace instead of dropped; litesim logs reader frames and its replies as tag frames (@iceman1001)

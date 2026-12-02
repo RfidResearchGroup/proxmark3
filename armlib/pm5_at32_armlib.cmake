@@ -38,7 +38,7 @@ if (PM5 AND NOT TARGET pm5_at32_armlib)
     )
 
     if(NOT SKIP_CEP)
-        list(APPEND PM5_AT32_SOURCES
+        target_sources(pm5_at32_armlib PRIVATE
             ${CMAKE_CURRENT_LIST_DIR}/at32_usb/usb_drivers/src/usbh_core.c
             ${CMAKE_CURRENT_LIST_DIR}/at32_usb/usb_drivers/src/usbh_ctrl.c
             ${CMAKE_CURRENT_LIST_DIR}/at32_usb/usb_drivers/src/usbh_int.c
