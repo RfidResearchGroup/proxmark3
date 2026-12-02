@@ -3565,6 +3565,11 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
         return PM3_EMALLOC;
     }
 
+    if (is_ql88 && sector_cnt > 17) {
+        e_sector[17].Key[MF_KEY_B] = bytes_to_num(g_mifare_ql88_signature_key_b, MIFARE_KEY_SIZE);
+        e_sector[17].foundKey[MF_KEY_B] = 1;
+    }
+
     if (is_ev1 || is_ql88) {
         PrintAndLogEx(INFO, "%s card detected", is_ev1 ? "MIFARE Classic EV1" : "QL88");
 
@@ -4204,6 +4209,9 @@ all_found:
 
     // Show the results to the user
     printKeyTableAes(sector_cnt, e_sector, aes_sectors);
+    if (is_ql88 && sector_cnt > 16 && !e_sector[16].foundKey[MF_KEY_A] && !e_sector[16].foundKey[MF_KEY_B]) {
+        PrintAndLogEx(WARNING, "QL88 sector 16 keys unknown; its contents cannot be determined");
+    }
 
     if (no_save == false) {
 
