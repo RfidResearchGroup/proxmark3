@@ -45,5 +45,6 @@ void ant_init(void);                    // probe controller and cache REG_MAP, n
 void ant_lf_divisor(uint8_t divisor);   // switch band to match an LF divisor
 void ant_map_sync(uint8_t map);         // REG_MAP was read or written elsewhere
 void ant_io_written(void);              // REG_IO was written elsewhere
+void ant_lf_hold(bool hold);            // true: keep the current band whatever the divisor
 
 #endif // ANT_APIS_H_

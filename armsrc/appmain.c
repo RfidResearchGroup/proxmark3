@@ -407,8 +407,9 @@ static void MeasureAntennaTuning(void) {
     SpinDelay(50);
 
 #ifdef PM5
-    // start the sweep on the 125k tank
+    // sweep on the 125k tank only, so the curve, peak and Q describe it
     FpgaSendCommand(FPGA_CMD_SET_DIVISOR, LF_DIVISOR_125);
+    ant_lf_hold(true);
 #endif
 
     for (uint8_t i = 255; i >= 19; i--) {
@@ -435,7 +436,17 @@ static void MeasureAntennaTuning(void) {
     }
 
 #ifdef PM5
-    // leave the 125k tank, not 500k
+    ant_lf_hold(false);
+
+    // spot readings on their own tank
+    FpgaSendCommand(FPGA_CMD_SET_DIVISOR, LF_DIVISOR_134);
+    SpinDelay(20);
+    payload.v_lf134 = AdcRssiAvgToMilliVolt(ADC_RSSI_CH_LF);
+
+    FpgaSendCommand(FPGA_CMD_SET_DIVISOR, sc->divisor);
+    SpinDelay(20);
+    payload.v_lfconf = AdcRssiAvgToMilliVolt(ADC_RSSI_CH_LF);
+
     FpgaSendCommand(FPGA_CMD_SET_DIVISOR, LF_DIVISOR_125);
 #endif
 
@@ -1372,7 +1383,7 @@ static bool QCTestPM5(uint8_t *failed_item, uint32_t timeout_ms) {
     StartTicks();
     I2C_init(true);
 
-    uint8_t addr_ant = PM5_ANT_I2C_ADDR; // TODO DXL define move to header?
+    uint8_t addr_ant = PM5_ANT_I2C_ADDR;
     uint8_t addr_rgb = 0x48;
     uint8_t data_u8 = 0;
     bool isok = false;
@@ -4472,7 +4483,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             StartTicks();
             I2C_init(true);
 
-            uint8_t addr = PM5_ANT_I2C_ADDR; // TODO DXL define move to header?
+            uint8_t addr = PM5_ANT_I2C_ADDR;
             uint8_t cmd = payload->reg_type == 0 ? PM5_ANT_REG_IO : PM5_ANT_REG_MAP;
 
             bool isok = I2C_BufferWrite(&payload->data, 1, cmd, addr << 1);
@@ -4495,7 +4506,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             StartTicks();
             I2C_init(true);
 
-            uint8_t addr = PM5_ANT_I2C_ADDR; // TODO DXL define move to header?
+            uint8_t addr = PM5_ANT_I2C_ADDR;
             uint8_t cmd = payload->reg_type == 0 ? PM5_ANT_REG_IO : PM5_ANT_REG_MAP;
             uint8_t data;
 

@@ -35,6 +35,7 @@ typedef enum {
 static ant_state_t s_state = ANT_UNKNOWN;
 static uint8_t s_map = PM5_ANT_MAP_125K;
 static uint8_t s_fails = 0;
+static bool s_hold = false;
 
 // band the chip applies: 125k bit first, none set means 125k
 static uint8_t ant_band(uint8_t map) {
@@ -86,7 +87,7 @@ void ant_init(void) {
 
 // Called with every LF divisor. Must not read: reads need the ticks timer.
 void ant_lf_divisor(uint8_t divisor) {
-    if ((s_state == ANT_UNKNOWN) || (s_state == ANT_ABSENT) || (divisor < ANT_DIV_MIN)) {
+    if ((s_state == ANT_UNKNOWN) || (s_state == ANT_ABSENT) || s_hold || (divisor < ANT_DIV_MIN)) {
         return;
     }
 
@@ -108,6 +109,10 @@ void ant_map_sync(uint8_t map) {
     s_map = map;
     s_state = ANT_OK;
     s_fails = 0;
+}
+
+void ant_lf_hold(bool hold) {
+    s_hold = hold;
 }
 
 void ant_io_written(void) {
