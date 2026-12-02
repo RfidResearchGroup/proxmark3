@@ -10,6 +10,7 @@
 - [Flash the Fullimage](#Flash-The-Fullimage)
 - [Flash FPGA - No BWM](#Flash-The-FPGA)
 - [Flash the FPGA and the BWM Together](#I-Have-A-BWM-Now-What)
+- [Use with a Flipper Zero](#Use-with-a-Flipper-Zero)
 - [DFU Install](#DFU-Install)
 - [Build Extras](#Build-Extras)
 - [Standalone Modes](#Standalone-Modes)
@@ -115,6 +116,12 @@ script run update_fpga_and_bwm
 * Power off: Press and hold the button.
   * The LEDs will start running.
   * Releasing the button will power off the Proxmark5.
+
+
+## Use with a Flipper Zero
+* The PM5's side USB-C port (CEP) connects to a Flipper Zero running the [Proxmark5 app](https://github.com/RfidResearchGroup/Proxmark5_FlipperZero_FAP).
+* CEP support is built in by default. Flash the FPGA first, as above, for RF functions.
+* See [PM5 <--> Flipper Usage](./PM5-FLIPPER-USAGE.md) for install and status.
 
 
 ## DFU Install
