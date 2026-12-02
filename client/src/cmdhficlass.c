@@ -7762,8 +7762,21 @@ static int CmdHFiClassEncode(const char *Cmd) {
         PrintAndLogEx(WARNING, "Transport mode marker is none; --enckey will be ignored.");
     }
 
-    if (bin_len > 64) {
+    // block 7 holds the sentinel bit and 63 more
+    if (bin_len > 63) {
         PrintAndLogEx(ERR, "Binary wiegand string must be less than 64 bits");
+        return PM3_EINVARG;
+    }
+
+    for (int i = 0; i < bin_len; i++) {
+        if (bin[i] != '0' && bin[i] != '1') {
+            PrintAndLogEx(ERR, "Binary wiegand string must hold only 0 and 1 (got '%c')", bin[i]);
+            return PM3_EINVARG;
+        }
+    }
+
+    if (bin_len > 0 && (format_len > 0 || card.FacilityCode != 0 || card.CardNumber != 0 || card.IssueLevel != 0)) {
+        PrintAndLogEx(ERR, "Use either --bin or --wiegand/--fc/--cn/--issue");
         return PM3_EINVARG;
     }
 
@@ -7815,14 +7828,7 @@ static int CmdHFiClassEncode(const char *Cmd) {
 
     // convert binary string to hex bytes
     for (int i = 0; i < bin_len; i++) {
-        char c = bin[i];
-        if (c == '1')
-            pushBit(&bout, 1);
-        else if (c == '0')
-            pushBit(&bout, 0);
-        else {
-            PrintAndLogEx(WARNING, "Ignoring '%c'", c);
-        }
+        pushBit(&bout, bin[i] == '1');
     }
 
     if (bin_len) {
@@ -7901,7 +7907,7 @@ static int CmdHFiClassEncode(const char *Cmd) {
                     break;
                 default:
                     PrintAndLogEx(INFO, "Write block %d/0x0%x ( " _RED_("fail") " )", 6 + i, 6 + i);
-                    break;
+                    return isok;
             }
         }
     }

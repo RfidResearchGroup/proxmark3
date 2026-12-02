@@ -3,6 +3,9 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf iclass encode --bin` - 64 bits, or a char that is not 0 or 1, gave a wrong block 7; both are refused (@matrix)
+- Fixed `hf iclass encode` - `--bin` given with `-w`, `--fc`, `--cn` or `--issue` silently wrote the `--bin` value; now refused (@matrix)
+- Fixed `hf iclass encode` - only block 9's result was returned, a failed block could end with success; now stops at the first failed block (@matrix)
 - Fixed `hf 15 sniff`, `hf 14b sniff` and `hf iclass sniff` on PM5 - account for the inverted HF ADC when decoding reader commands (@adrian-stepien)
 - Fixed `hf iclass chk` - the CHECK waits for the answer to the READCHECK, one CHECK a key instead of two, 30% less time (@matrix)
 - Fixed `hf iclass rdbl` - a failed read is reported without `--verbose` too (@matrix)
