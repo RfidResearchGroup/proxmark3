@@ -45,6 +45,8 @@ bool GetAPDULogging(void);
 void SetISODEPState(isodep_state_t state);
 isodep_state_t GetISODEPState(void);
 
+void Iso7816PrintChannel(Iso7816CommandChannel channel);
+
 // connect
 int Iso7816Connect(Iso7816CommandChannel channel);
 

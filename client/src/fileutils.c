@@ -2153,7 +2153,8 @@ int loadFile_TXTsafe(const char *preferredName, const char *suffix, void **pdata
     return PM3_SUCCESS;
 }
 
-int loadFileEML_safe(const char *preferredName, void **pdata, size_t *datalen) {
+// Loads a text file of hex lines, skipping lines that start with skip_char.
+static int load_hex_text_safe(const char *preferredName, char skip_char, const char *label, void **pdata, size_t *datalen) {
     char *path;
     int res = searchFile(&path, RESOURCES_SUBDIR, preferredName, "", false);
     if (res != PM3_SUCCESS) {
@@ -2210,7 +2211,7 @@ int loadFileEML_safe(const char *preferredName, void **pdata, size_t *datalen) {
             return PM3_EFILE;
         }
 
-        if (line[0] == '#')
+        if (line[0] == skip_char)
             continue;
 
         str_cleanrn(line, sizeof(line));
@@ -2224,7 +2225,7 @@ int loadFileEML_safe(const char *preferredName, void **pdata, size_t *datalen) {
         }
     }
     fclose(f);
-    PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%zu") " bytes from text file `" _YELLOW_("%s") "`", counter, preferredName);
+    PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%zu") " bytes from %s file `" _YELLOW_("%s") "`", counter, label, preferredName);
 
     // a line that is not hex fails the load, and the caller gets no buffer
     if (retval != PM3_SUCCESS) {
@@ -2247,6 +2248,15 @@ int loadFileEML_safe(const char *preferredName, void **pdata, size_t *datalen) {
         *datalen = counter;
 
     return retval;
+}
+
+int loadFileEML_safe(const char *preferredName, void **pdata, size_t *datalen) {
+    return load_hex_text_safe(preferredName, '#', "text", pdata, datalen);
+}
+
+int loadFileMCT_safe(const char *preferredName, void **pdata, size_t *datalen) {
+    // skip lines like "+Sector:"
+    return load_hex_text_safe(preferredName, '+', "MCT", pdata, datalen);
 }
 
 // Convert a run of "XX XX XX ..." hex text into bytes.
@@ -2637,95 +2647,6 @@ int loadFileNFC_safe(const char *preferredName, void *data, size_t maxdatalen, s
 
     fclose(f);
     PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%zu") " bytes from NFC file `" _YELLOW_("%s") "`", *datalen, preferredName);
-    return retval;
-}
-
-int loadFileMCT_safe(const char *preferredName, void **pdata, size_t *datalen) {
-    char *path;
-    int res = searchFile(&path, RESOURCES_SUBDIR, preferredName, "", false);
-    if (res != PM3_SUCCESS) {
-        return PM3_EFILE;
-    }
-
-    FILE *f = fopen(path, "r");
-    if (!f) {
-        PrintAndLogEx(WARNING, "file not found or locked `" _YELLOW_("%s") "`", path);
-        free(path);
-        return PM3_EFILE;
-    }
-    free(path);
-
-    // get filesize in order to malloc memory
-    fseek(f, 0, SEEK_END);
-    long fsize = ftell(f);
-    fseek(f, 0, SEEK_SET);
-
-    if (fsize <= 0) {
-        PrintAndLogEx(FAILED, "error, when getting filesize");
-        fclose(f);
-        return PM3_EFILE;
-    }
-
-    *pdata = calloc(fsize, sizeof(uint8_t));
-    if (*pdata == NULL) {
-        PrintAndLogEx(WARNING, "Failed to allocate memory");
-        fclose(f);
-        return PM3_EMALLOC;
-    }
-
-    // 128 + 2 newline chars + 1 null terminator
-    char line[131];
-    memset(line, 0, sizeof(line));
-    uint8_t buf[64] = {0x00};
-    size_t counter = 0;
-    int retval = PM3_SUCCESS, hexlen = 0;
-
-    uint8_t *tmp = (uint8_t *)*pdata;
-
-    while (!feof(f)) {
-
-        memset(line, 0, sizeof(line));
-
-        if (fgets(line, sizeof(line), f) == NULL) {
-            if (feof(f))
-                break;
-
-            fclose(f);
-            PrintAndLogEx(FAILED, "file reading error");
-            return PM3_EFILE;
-        }
-
-        // skip lines like "+Sector:"
-        if (line[0] == '+')
-            continue;
-
-        str_cleanrn(line, sizeof(line));
-
-        res = param_gethex_to_eol(line, 0, buf, sizeof(buf), &hexlen);
-        if (res == 0) {
-            memcpy(tmp + counter, buf, hexlen);
-            counter += hexlen;
-        } else {
-            retval = PM3_ESOFT;
-        }
-    }
-    fclose(f);
-    PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%zu") " bytes from MCT file `" _YELLOW_("%s") "`", counter, preferredName);
-
-
-    uint8_t *newdump = realloc(*pdata, counter);
-    if (newdump == NULL) {
-        PrintAndLogEx(WARNING, "Failed to allocate memory");
-        free(*pdata);
-        *pdata = NULL;
-        return PM3_EMALLOC;
-    } else {
-        *pdata = newdump;
-    }
-
-    if (datalen)
-        *datalen = counter;
-
     return retval;
 }
 
