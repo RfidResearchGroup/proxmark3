@@ -1975,11 +1975,163 @@ int CmdLFRelay(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// PM5: carriers `lf search` tries when nothing was found at the configured one
+static const struct {
+    uint8_t divisor;
+    const char *khz;
+    const char *config;
+} lf_search_carriers[] = {
+    { LF_DIVISOR_125,   "125", "lf config --125" },
+    { LF_DIVISOR_134,   "134", "lf config --134" },
+    { LF_FREQ2DIV(250), "250", "lf config -f 250" },
+    { LF_FREQ2DIV(375), "375", "lf config -f 375" },
+    { LF_FREQ2DIV(500), "500", "lf config -f 500" },
+};
+
+// Probe capture length, and the share of the loudest carrier a candidate needs.
+// A tag swings the ADC hardest at its own carrier, decoding the weaker ones
+// gives false positives.
+#define LF_SEARCH_PROBE_SAMPLES 10000
+#define LF_SEARCH_KEEP_PCT      75
+// Saturated probes all read full amplitude, the tag's own carrier clips more samples
+#define LF_SEARCH_SAT_AMP       125
+
+typedef struct {
+    bool online;
+    bool checked;           // gate evaluated
+    bool probed;            // probe captures replaced the graph buffer
+    size_t order[ARRAYLEN(lf_search_carriers)];   // candidates, best first
+    size_t count;
+    size_t next;            // index into order
+    size_t cur;             // carrier of the current capture
+    uint8_t divisor;        // divisor of the current capture, 0 = configured one
+    sample_config orig;
+} lf_sweep_t;
+
+static bool lf_search_ant_present(void) {
+    struct {
+        uint8_t reg_type; // 1 is map reg
+    } PACKED payload = { .reg_type = 1 };
+
+    PacketResponseNG resp;
+    clearCommandBuffer();
+    SendCommandNG(CMD_ANT_CONTROL_READ, (uint8_t *)&payload, sizeof(payload));
+    if (WaitForResponseTimeout(CMD_ANT_CONTROL_READ, &resp, 1000) == false) {
+        return false;
+    }
+    return (resp.status == PM3_SUCCESS);
+}
+
+static void lf_search_restore(lf_sweep_t *sw) {
+    if (sw->divisor != 0) {
+        lf_setconfig(&sw->orig);
+        sw->divisor = 0;
+    }
+}
+
+static bool lf_search_capture(lf_sweep_t *sw, size_t idx, uint32_t samples) {
+    sample_config config = sw->orig;
+    config.divisor = lf_search_carriers[idx].divisor;
+    if (lf_setconfig(&config) != PM3_SUCCESS) {
+        return false;
+    }
+    sw->divisor = config.divisor;
+    return (lf_read(false, samples) == PM3_SUCCESS);
+}
+
+// per mille of graph samples at the rails
+static int lf_search_clipped(void) {
+    if (g_GraphTraceLen == 0) {
+        return 0;
+    }
+    size_t n = 0;
+    for (size_t i = 0; i < g_GraphTraceLen; i++) {
+        if (abs(g_GraphBuffer[i]) >= LF_SEARCH_SAT_AMP) {
+            n++;
+        }
+    }
+    return (int)((n * 1000) / g_GraphTraceLen);
+}
+
+// Probe every carrier, keep the loud ones, loudest first (ties: higher carrier).
+// 125 kHz goes first when it qualifies, the stronger tanks clip more on any tag.
+static void lf_search_probe(lf_sweep_t *sw) {
+    int amp[ARRAYLEN(lf_search_carriers)] = {0};
+    int rank[ARRAYLEN(lf_search_carriers)] = {0};
+    int best = 0;
+
+    char list[32] = {0};
+    for (size_t i = 0; i < ARRAYLEN(lf_search_carriers); i++) {
+        if (lf_search_carriers[i].divisor != sw->orig.divisor) {
+            size_t len = strlen(list);
+            snprintf(list + len, sizeof(list) - len, "%s%s", (len ? " / " : ""), lf_search_carriers[i].khz);
+        }
+    }
+    PrintAndLogEx(INFO, "Probing %s kHz...", list);
+
+    for (size_t i = 0; i < ARRAYLEN(lf_search_carriers); i++) {
+        if (lf_search_carriers[i].divisor == sw->orig.divisor) {
+            continue;
+        }
+
+        if (lf_search_capture(sw, i, LF_SEARCH_PROBE_SAMPLES) == false) {
+            return;
+        }
+
+        if (getSignalProperties()->isnoise == false) {
+            amp[i] = getSignalProperties()->amplitude;
+            best = MAX(best, amp[i]);
+            rank[i] = (amp[i] >= LF_SEARCH_SAT_AMP) ? (LF_SEARCH_SAT_AMP * 1000 + lf_search_clipped()) : (amp[i] * 1000);
+            if (lf_search_carriers[i].divisor == LF_DIVISOR_125) {
+                rank[i] = INT_MAX;
+            }
+            PrintAndLogEx(DEBUG, "probe %s kHz: amplitude %d, rank %d", lf_search_carriers[i].khz, amp[i], rank[i]);
+        }
+    }
+
+    for (size_t i = ARRAYLEN(lf_search_carriers); i-- > 0;) {
+        if ((amp[i] == 0) || ((amp[i] * 100) < (best * LF_SEARCH_KEEP_PCT))) {
+            continue;
+        }
+        size_t j = sw->count++;
+        while ((j > 0) && (rank[sw->order[j - 1]] < rank[i])) {
+            sw->order[j] = sw->order[j - 1];
+            j--;
+        }
+        sw->order[j] = i;
+    }
+}
+
+// Capture at the next candidate carrier. False when done, config restored.
+static bool lf_search_next_carrier(lf_sweep_t *sw) {
+    if (sw->checked == false) {
+        sw->checked = true;
+        if (sw->online && IfPm5StdAnt() && lf_search_ant_present() &&
+                (lf_getconfig(&sw->orig) == PM3_SUCCESS)) {
+            sw->orig.verbose = false;
+            sw->probed = true;
+            lf_search_probe(sw);
+        }
+    }
+
+    if (sw->next < sw->count) {
+        sw->cur = sw->order[sw->next++];
+        PrintAndLogEx(INFO, "Searching at " _YELLOW_("%s") " kHz...", lf_search_carriers[sw->cur].khz);
+        if (lf_search_capture(sw, sw->cur, 30000)) {
+            return true;
+        }
+    }
+
+    lf_search_restore(sw);
+    return false;
+}
+
 int CmdLFfind(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf search",
-                  "Read and search for valid known tag. For offline mode, you can `data load` first then search.",
+                  "Read and search for valid known tag. For offline mode, you can `data load` first then search.\n"
+                  "On PM5, when nothing is found at all, also tries the other carriers (125 / 134 / 250 / 375 / 500 kHz).",
                   "lf search       -> try reading data from tag & search for known tag\n"
                   "lf search -u    -> try reading data from tag & search for known and unknown tag\n"
                   "lf search -1    -> use data from the GraphBuffer & search for known tag\n"
@@ -2000,6 +2152,9 @@ int CmdLFfind(const char *Cmd) {
     CLIParserFree(ctx);
     int found = 0;
     bool is_online = (g_session.pm3_present && (use_gb == false));
+    lf_sweep_t sweep = { .online = is_online };
+    bool chip_checked = false;
+    bool chip_found = false;
     if (is_online) {
         int res = lf_read(false, 30000);
         if (res != PM3_SUCCESS) {
@@ -2058,7 +2213,9 @@ int CmdLFfind(const char *Cmd) {
 
             // identify chipset first, the Motorola and COTAG reads are slow
             bool lf_special_search = check_chiptype(is_online);
+            chip_checked = true;
             if (lf_special_search) {
+                chip_found = true;
                 found++;
             } else {
                 PrintAndLogEx(DEBUG, "Automatic chip type detection " _RED_("failed"));
@@ -2089,6 +2246,11 @@ int CmdLFfind(const char *Cmd) {
                 PrintAndLogEx(NORMAL, "");
             }
 
+            // every check at the configured carrier came up empty
+            if ((found == 0) && (search_cont == false) && lf_search_next_carrier(&sweep)) {
+                goto search_graph;
+            }
+
             if (found == 0) {
                 PrintAndLogEx(HINT, "Hint: try `" _YELLOW_("hf search") "` - since tag might not be LF");
             }
@@ -2100,6 +2262,7 @@ int CmdLFfind(const char *Cmd) {
         }
     }
 
+search_graph:
     // ask / man
     if (demodEM410x(true) == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("EM410x ID") " found!");
@@ -2348,11 +2511,12 @@ int CmdLFfind(const char *Cmd) {
         }
     }
 
-    if (found == 0) {
+    if ((found == 0) && (sweep.divisor == 0)) {
         PrintAndLogEx(FAILED, _RED_("No known 125/134 kHz tags found!"));
     }
 
-    if (search_unk) {
+    // unknown tag checks run on the configured carrier only
+    if (search_unk && (sweep.divisor == 0)) {
 
         // test unknown tag formats (raw mode)
         PrintAndLogEx(INFO, _CYAN_("Checking for unknown tags...") "\n");
@@ -2452,9 +2616,32 @@ int CmdLFfind(const char *Cmd) {
     }
 
 out:
-    // identify chipset
-    if (check_chiptype(is_online) == false) {
-        PrintAndLogEx(DEBUG, "Automatic chip type detection " _RED_("failed"));
+    // a match jumps here without counting it, a miss has set retval
+    if (sweep.divisor != 0) {
+        if (retval == PM3_SUCCESS) {
+            PrintAndLogEx(HINT, "Hint: found at %s kHz, use `" _YELLOW_("%s") "` for other commands",
+                          lf_search_carriers[sweep.cur].khz, lf_search_carriers[sweep.cur].config);
+            lf_search_restore(&sweep);
+            return retval;
+        }
+    } else if (chip_checked == false) {
+        // identify chipset
+        chip_checked = true;
+        chip_found = check_chiptype(is_online);
+        if (chip_found == false) {
+            PrintAndLogEx(DEBUG, "Automatic chip type detection " _RED_("failed"));
+        }
+    }
+
+    // PM5: nothing at the configured carrier, chip check included, try the others
+    if ((retval != PM3_SUCCESS) && (chip_found == false) && lf_search_next_carrier(&sweep)) {
+        retval = PM3_SUCCESS;
+        goto search_graph;
+    }
+
+    if ((retval != PM3_SUCCESS) && (chip_found == false) && sweep.probed) {
+        PrintAndLogEx(FAILED, _RED_("No known LF tags found!"));
+        PrintAndLogEx(HINT, "Hint: try `" _YELLOW_("hf search") "` - since tag might not be LF");
     }
     return retval;
 }

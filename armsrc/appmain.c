@@ -43,6 +43,7 @@
 #include "fpga_apis.h"
 #include "rssi_apis.h"
 #include "rgb_apis.h"
+#include "ant_apis.h"
 #include "gpio_apis.h"    // gpio_vusb_setup / Gpio_VUSB_Read (USB-present detection)
 #include "string.h"
 #include "printf.h"
@@ -408,6 +409,12 @@ static void MeasureAntennaTuning(void) {
     FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_READER | FPGA_LF_ADC_READER_FIELD);
     SpinDelay(50);
 
+#ifdef PM5
+    // sweep on the 125k tank only, so the curve, peak and Q describe it
+    FpgaSendCommand(FPGA_CMD_SET_DIVISOR, LF_DIVISOR_125);
+    ant_lf_hold(true);
+#endif
+
     for (uint8_t i = 255; i >= 19; i--) {
         WDT_HIT();
         FpgaSendCommand(FPGA_CMD_SET_DIVISOR, i);
@@ -430,6 +437,21 @@ static void MeasureAntennaTuning(void) {
             peak = payload.results[i];
         }
     }
+
+#ifdef PM5
+    ant_lf_hold(false);
+
+    // spot readings on their own tank
+    FpgaSendCommand(FPGA_CMD_SET_DIVISOR, LF_DIVISOR_134);
+    SpinDelay(20);
+    payload.v_lf134 = AdcRssiAvgToMilliVolt(ADC_RSSI_CH_LF);
+
+    FpgaSendCommand(FPGA_CMD_SET_DIVISOR, sc->divisor);
+    SpinDelay(20);
+    payload.v_lfconf = AdcRssiAvgToMilliVolt(ADC_RSSI_CH_LF);
+
+    FpgaSendCommand(FPGA_CMD_SET_DIVISOR, LF_DIVISOR_125);
+#endif
 
     LED_A_ON();
     // Let the FPGA drive the high-frequency antenna around 13.56 MHz.
@@ -1385,7 +1407,7 @@ static bool QCTestPM5(uint8_t *failed_item, uint32_t timeout_ms) {
     StartTicks();
     I2C_init(true);
 
-    uint8_t addr_ant = 0x51; // TODO DXL define move to header?
+    uint8_t addr_ant = PM5_ANT_I2C_ADDR;
     uint8_t addr_rgb = 0x48;
     uint8_t data_u8 = 0;
     bool isok = false;
@@ -1393,7 +1415,7 @@ static bool QCTestPM5(uint8_t *failed_item, uint32_t timeout_ms) {
     bool data_u8_valid = false;
 
     // 读取天线当前MAP配置，如果读取不到，则认为天线的控制芯片可能有问题
-    isok = I2C_BufferRead(&data_u8, 1, 0x02, addr_ant << 1) > 0;
+    isok = I2C_BufferRead(&data_u8, 1, PM5_ANT_REG_MAP, addr_ant << 1) > 0;
     if (!isok) {
         *failed_item = 0;
         result = false;
@@ -1401,8 +1423,11 @@ static bool QCTestPM5(uint8_t *failed_item, uint32_t timeout_ms) {
     }
     data_u8_valid = true;
     // 重新写入天线的MAP配置，去开灯
-    data_u8 |= 0x06; // 0000 0110 // 125 134 250 375 500 HFLED LFLED Q
-    isok = I2C_BufferWrite(&data_u8, 1, 0x02, addr_ant << 1);
+    data_u8 |= (PM5_ANT_MAP_HF_LED | PM5_ANT_MAP_LF_LED); // 0000 0110 // 125 134 250 375 500 HFLED LFLED Q
+    isok = I2C_BufferWrite(&data_u8, 1, PM5_ANT_REG_MAP, addr_ant << 1);
+    if (isok) {
+        ant_map_sync(data_u8);
+    }
 
     // 开启RGB灯自动闪烁
     uint8_t buf_rgb[3] = {0, 0, 128};
@@ -1517,8 +1542,10 @@ out:
     RgbLedSet(0, 0, 0);
     I2C_WriteByte(0, 0x06, addr_rgb << 1);
     if (data_u8_valid) {
-        data_u8 &= ~0x06;
-        I2C_BufferWrite(&data_u8, 1, 0x02, addr_ant << 1);
+        data_u8 &= ~(PM5_ANT_MAP_HF_LED | PM5_ANT_MAP_LF_LED);
+        if (I2C_BufferWrite(&data_u8, 1, PM5_ANT_REG_MAP, addr_ant << 1)) {
+            ant_map_sync(data_u8);
+        }
     }
     return result;
 }
@@ -2541,21 +2568,12 @@ static void PacketReceived(PacketCommandNG *packet) {
             felicasim_standard(packet);
             break;
         }
-        case CMD_HF_FELICALITE_SIMULATE: {
-            struct p {
-                uint8_t uid[8];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
-            felica_sim_lite(payload->uid);
-            break;
-        }
         case CMD_HF_FELICA_SNIFF: {
             struct p {
                 uint32_t samples;
-                uint32_t triggers;
             } PACKED;
             struct p *payload = (struct p *) packet->data.asBytes;
-            felica_sniff(payload->samples, payload->triggers);
+            felica_sniff(payload->samples);
             break;
         }
         case CMD_HF_FELICALITE_DUMP: {
@@ -4480,10 +4498,17 @@ static void PacketReceived(PacketCommandNG *packet) {
             StartTicks();
             I2C_init(true);
 
-            uint8_t addr = 0x51; // TODO DXL define move to header?
-            uint8_t cmd = payload->reg_type == 0 ? 0x01 : 0x02;
+            uint8_t addr = PM5_ANT_I2C_ADDR;
+            uint8_t cmd = payload->reg_type == 0 ? PM5_ANT_REG_IO : PM5_ANT_REG_MAP;
 
             bool isok = I2C_BufferWrite(&payload->data, 1, cmd, addr << 1);
+            if (isok) {
+                if (cmd == PM5_ANT_REG_MAP) {
+                    ant_map_sync(payload->data);
+                } else {
+                    ant_io_written();
+                }
+            }
             reply_ng(CMD_ANT_CONTROL_WRITE, isok ? PM3_SUCCESS : PM3_EFAILED, NULL, 0);
             break;
         }
@@ -4496,11 +4521,14 @@ static void PacketReceived(PacketCommandNG *packet) {
             StartTicks();
             I2C_init(true);
 
-            uint8_t addr = 0x51; // TODO DXL define move to header?
-            uint8_t cmd = payload->reg_type == 0 ? 0x01 : 0x02;
+            uint8_t addr = PM5_ANT_I2C_ADDR;
+            uint8_t cmd = payload->reg_type == 0 ? PM5_ANT_REG_IO : PM5_ANT_REG_MAP;
             uint8_t data;
 
             bool isok = I2C_BufferRead(&data, 1, cmd, addr << 1) > 0;
+            if (isok && (cmd == PM5_ANT_REG_MAP)) {
+                ant_map_sync(data);
+            }
             reply_ng(CMD_ANT_CONTROL_READ, isok ? PM3_SUCCESS : PM3_EFAILED, &data, sizeof(data));
             break;
         }
@@ -5067,6 +5095,10 @@ void __attribute__((noreturn)) AppMain(void) {
     usb_enable();
 #ifdef WITH_BWM_STATUS
     bwm_detect_and_init();   // probe BWM + apply charge config, off the pre-USB path
+#endif
+
+#ifdef PM5
+    ant_init();              // before any LF divisor can switch the antenna band
 #endif
 
 #ifdef WITH_BWM_FORWARD

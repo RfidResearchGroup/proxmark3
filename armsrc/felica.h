@@ -86,8 +86,7 @@ void TransmitFor18092_AsReaderEx(const uint8_t *frame, uint16_t len, const uint3
                                  uint8_t power, uint8_t highspeed, bool reader2tag);
 
 void felica_sendraw(const PacketCommandNG *c);
-void felica_sniff(uint32_t samplesToSkip, uint32_t triggersToSkip);
-void felica_sim_lite(const uint8_t *uid);
+void felica_sniff(uint32_t samplesToSkip);
 void felica_dump_lite_s(void);
 
 #endif

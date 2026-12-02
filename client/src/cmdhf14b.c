@@ -38,6 +38,7 @@
 #include "aidsearch.h"
 #include "fileutils.h"          // saveFile
 #include "iclass_cmd.h"         // picopass defines
+#include "cmdhficlass.h"        // print_iclass_info
 #include "cmdhf.h"              // handle HF plot
 #include "atrs.h"               // atqbToEmulatedAtr
 #include "pla.h"                // ECP parsing
@@ -1453,6 +1454,36 @@ static bool HF14B_ST_Info(bool verbose, bool do_aid_search) {
     if (do_aid_search) {
         hf14b_aid_search(verbose);
     }
+    return true;
+}
+
+// dual tech Picopass, same header as hf iclass info
+static bool HF14B_picopass_info(bool verbose) {
+
+    iso14b_raw_cmd_t packet = {
+        .flags = (ISO14B_CONNECT | ISO14B_SELECT_PICOPASS | ISO14B_DISCONNECT),
+        .timeout = 0,
+        .rawlen = 0,
+    };
+
+    clearCommandBuffer();
+    PacketResponseNG resp;
+    SendCommandNG(CMD_HF_ISO14443B_COMMAND, (uint8_t *)&packet, sizeof(iso14b_raw_cmd_t));
+    if (WaitForResponseTimeout(CMD_HF_ISO14443B_COMMAND, &resp, TIMEOUT) == false) {
+        if (verbose) {
+            PrintAndLogEx(WARNING, "timeout while waiting for reply");
+        }
+        return false;
+    }
+
+    if (resp.status != PM3_SUCCESS) {
+        return false;
+    }
+
+    picopass_hdr_t hdr;
+    memcpy(&hdr, resp.data.asBytes, sizeof(picopass_hdr_t));
+    print_iclass_info(&hdr, FLAG_ICLASS_CSN | FLAG_ICLASS_CONF | FLAG_ICLASS_CC | FLAG_ICLASS_AIA);
+    PrintAndLogEx(NORMAL, "");
     return true;
 }
 
@@ -3662,6 +3693,10 @@ int infoHF14B(bool verbose, bool do_aid_search) {
 
     // try ST 14b
     if (HF14B_ST_Info(verbose, do_aid_search))
+        return PM3_SUCCESS;
+
+    // try Picopass 14b
+    if (HF14B_picopass_info(verbose))
         return PM3_SUCCESS;
 
     // try ASK CT 14b
