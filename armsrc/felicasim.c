@@ -885,8 +885,9 @@ static int felica_sim_standard_loop(const felica_sim_model_header_t *hdr, const 
             Process18092Byte(&FelicaFrame, dist, felica_get_rx_byte_start_time());
 
             if (FelicaFrame.state == STATE_FULL) {
+                // log every reader frame, bad CRC included
+                felica_sim_log_request(&FelicaFrame);
                 if (FelicaFrame.crc_ok) {
-                    felica_sim_log_request(&FelicaFrame);
                     const uint16_t resp_len = felica_sim_process_request(hdr, model, &FelicaFrame, &active_system_index, resp);
                     if (resp_len) {
                         TransmitFor18092_AsReaderEx(resp, resp_len, NULL, 0, 0, false);
