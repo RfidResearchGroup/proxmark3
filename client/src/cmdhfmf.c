@@ -3535,8 +3535,9 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
 
     // detect MFC EV1 Signature
     bool is_ev1 = detect_mfc_ev1_signature();
-    if (is_ev1) {
-        // hidden sectors on MFC EV1
+    bool is_ql88 = mf_check_keys(68, MF_KEY_B, false, 1, (uint8_t *)g_mifare_ql88_signature_key_b, &key64) == PM3_SUCCESS;
+    if (is_ev1 || (is_ql88 && sector_cnt == MIFARE_1K_MAXSECTOR)) {
+        // include the signature sectors
         sector_cnt += 2;
 
         // bandaid fix
@@ -3564,15 +3565,16 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
         return PM3_EMALLOC;
     }
 
-    if (is_ev1) {
-        PrintAndLogEx(INFO, "MIFARE Classic EV1 card detected");
+    if (is_ev1 || is_ql88) {
+        PrintAndLogEx(INFO, "%s card detected", is_ev1 ? "MIFARE Classic EV1" : "QL88");
 
         // use found key if not supplied
         if (known_key == false) {
             known_key = true;
             sectorno = 17;
             keytype = MF_KEY_B;
-            memcpy(key, g_mifare_signature_key_b, sizeof(g_mifare_signature_key_b));
+            memcpy(key, is_ev1 ? g_mifare_signature_key_b : g_mifare_ql88_signature_key_b, sizeof(key));
+            loopupblk = mfFirstBlockOfSector(sectorno);
         }
     }
 
