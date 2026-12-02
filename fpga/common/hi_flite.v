@@ -316,6 +316,10 @@ reg [11:0] acc = 12'd0;
 reg [11:0] h1  = 12'd0;
 wire [11:0] h2 = acc + {6'd0, samp};
 wire firsthalfhigh = (h1 > h2);
+// both halves below the envelope centre before lock: armed on a mid-bit edge, half a bit off
+wire [11:0] hmax    = firsthalfhigh ? h1 : h2;
+wire [11:0] midsum  = {1'b0, centre[7:2], 5'd0};
+wire        halfoff = (~did_sync) && (guard == 2'd0) && (hmax < midsum);
 
 // which half was the larger on the previous bit, ie the previous bit value
 // before polarity is known. A change in it is a Manchester bit transition.
@@ -544,7 +548,7 @@ begin
             // A bit value change flips which half is the larger. The preamble
             // is 48 identical bits, so the first flip is the preamble meeting
             // the sync word, whose first bit is a 1. Lock polarity there.
-            if ((~did_sync) && (guard == 2'd0) && (firsthalfhigh != prv_s))
+            if ((~did_sync) && (guard == 2'd0) && (~halfoff) && (firsthalfhigh != prv_s))
             begin
                 did_sync <= 1'b1;
                 zero <= ~firsthalfhigh;
@@ -563,6 +567,14 @@ begin
 
             prv_s <= firsthalfhigh;
             acc <= 0;
+
+            // slip half a bit, the second half is the low first half of the sync's leading 1
+            if (halfoff)
+            begin
+                fccount <= bithalf;
+                acc <= h2;
+                prv_s <= 1'b1;
+            end
         end
         else
             acc <= acc + {6'd0, samp};
