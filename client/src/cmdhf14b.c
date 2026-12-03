@@ -1124,9 +1124,42 @@ static int CmdHF14BSim(const char *Cmd) {
     }
 
     PrintAndLogEx(INFO, "Simulate with PUPI : " _GREEN_("%s"), sprint_hex_inrow(pupi, sizeof(pupi)));
-    PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " to abort simulation");
+    PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort simulation");
     clearCommandBuffer();
     SendCommandNG(CMD_HF_ISO14443B_SIMULATE, pupi, sizeof(pupi));
+
+    // stay until the device ends the simulation, any other command would end it
+    PacketResponseNG resp;
+    bool replied = false;
+    for (;;) {
+        if (WaitForResponseTimeoutNoExtend(CMD_HF_ISO14443B_SIMULATE, &resp, 100)) {
+            replied = true;
+            break;
+        }
+
+        if (IsCommunicationThreadDead()) {
+            return PM3_EIO;
+        }
+
+        if (kbd_enter_pressed()) {
+            break;
+        }
+    }
+
+    if (replied == false) {
+        res = StopSimulation(CMD_HF_ISO14443B_SIMULATE, &resp);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+    }
+
+    if (resp.status != PM3_SUCCESS && resp.status != PM3_EOPABORTED) {
+        PrintAndLogEx(FAILED, "Simulation failed ( %d )", resp.status);
+        return resp.status;
+    }
+
+    PrintAndLogEx(INFO, "Done!");
+    PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 14b list") "` to view captured tracelog");
     return PM3_SUCCESS;
 }
 

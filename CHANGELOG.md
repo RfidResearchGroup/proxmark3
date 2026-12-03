@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf 14b sim` - the client returned at once and its next command or exit stopped the simulation; it now waits for the pm3 button or <Enter> (@iceman1001)
 - Fixed `lf nedap clone` - reuse the corrected identity encoder and write only the blocks needed for 64-bit or 128-bit identities (@gentilkiwi)
 - Fixed `lf nedap sim` and `LF_NEDAP_SIM` - share identity encoding with customer-dependent digits, six-digit formats and the full extension CRC; send the generated bit length (@gentilkiwi)
 - Fixed `lf nedap` decoding - customer-dependent digit offset, six-digit identities and full CRC validation of 128-bit identities (@gentilkiwi)
