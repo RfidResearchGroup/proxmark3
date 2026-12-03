@@ -23,6 +23,7 @@
 #include "string.h"
 #include "proxmark3_arm.h"
 #include "cmd.h"
+#include "usb_read_ng.h"
 #include "appmain.h"
 #include "BigBuf.h"
 #include "fpga_loader.h"
@@ -906,11 +907,16 @@ int RAMFUNC SniffIso14443a(uint8_t param) {
         WDT_HIT();
         LED_A_ON();
 
-        if (checker-- == 0) {
-            if (data_available()) {
-                break;
+        if (checker == 0) {
+            // USB only while neither side is mid-frame
+            if ((Uart.state == STATE_14A_UNSYNCD) && (Demod.state == DEMOD_14A_UNSYNCD)) {
+                if ((usb_read_ng_has_buffered_data() || data_available_fast()) && data_available()) {
+                    break;
+                }
+                checker = 12000;
             }
-            checker = 12000;
+        } else {
+            checker--;
         }
 
         register int readBufDataP = data - dma->buf;
