@@ -85,6 +85,10 @@ endif
 ifneq (,$(findstring WITH_STANDALONE_HF_14BSNIFF,$(APP_CFLAGS)))
     SRC_STANDALONE = hf_14bsniff.c
 endif
+# WITH_STANDALONE_HF_15CLONEUID
+ifneq (,$(findstring WITH_STANDALONE_HF_15CLONEUID,$(APP_CFLAGS)))
+    SRC_STANDALONE = hf_15cloneuid.c
+endif
 # WITH_STANDALONE_HF_15SNIFF
 ifneq (,$(findstring WITH_STANDALONE_HF_15SNIFF,$(APP_CFLAGS)))
     SRC_STANDALONE = hf_15sniff.c

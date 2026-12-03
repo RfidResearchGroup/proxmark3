@@ -53,6 +53,7 @@ As such the information inside may be false or hallucinated.
 |---------|----------|-------------|----------|
 | HF_14ASNIFF | [14A Sniffer](../../doc/standalone/hf_14asniff.md) | ISO14443A passive sniffer to flash | RDV4 (flash) |
 | HF_14BSNIFF | [14B Sniffer](../../doc/standalone/hf_14bsniff.md) | ISO14443B passive sniffer to flash | RDV4 (flash) |
+| HF_15CLONEUID | [15693 UID Cloner](../../doc/standalone/hf_15cloneuid.md) | Clone ISO15693 UID onto a magic tag (v1/v2/v3) | Generic |
 | HF_15SNIFF | [15693 Sniffer](../../doc/standalone/hf_15sniff.md) | ISO15693 sniffer to flash | RDV4 (flash) |
 | HF_15SIM | [15693 Simulator](../../doc/standalone/hf_15sim.md) | ISO15693 dump and simulate | RDV4 (flash) |
 | HF_AVEFUL | [Aveful UL Reader](../../doc/standalone/hf_aveful.md) | MIFARE Ultralight read and emulate | Generic |
