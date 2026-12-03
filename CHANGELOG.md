@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hf mfu wrbl`, `restore`, `ndefwrite`, `ndefformat`, `hf jooki clone` - a failed write was reported as a timeout (@matrix)
+- Fixed `hf mfu eload`, `restore`, `view`, `amiibo` and `hf jooki sim` - a plain MFU dump leaked its buffer (@matrix)
 - Added `hf felica dump --ns` - no save option, skips writing the JSON dump file (@iceman1001)
 - Fixed `hf secc sim` - a 7 or 10 byte UID could not be selected, cascade levels 2 and 3 got no answer (@matrix)
 - Fixed `hf secc sim` - it did not start with a full trace, and on a PM3 right after an LF command the reader got no answer (@matrix)

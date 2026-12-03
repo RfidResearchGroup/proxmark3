@@ -4215,6 +4215,7 @@ static int convert_plain_mfu_dump(uint8_t **dump, size_t *dumplen, bool verbose)
         PrintAndLogEx(SUCCESS, "Plain mfu dump format was converted to " _GREEN_("%d") " blocks", mfu->pages + 1);
     }
 
+    free(*dump);
     *dump = (uint8_t *)mfu;
     *dumplen += MFU_DUMP_PREFIX_LENGTH ;
     return PM3_SUCCESS;
