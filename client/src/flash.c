@@ -814,9 +814,11 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
     // One packet more than a block keeps a sector streaming while the previous one is programmed.
     // Not over wireless links: the BWM path is paced by its own UART.
     // Not when writing the bootloader: it is small, and a failure there is the one that bricks.
+    // AT91 only: not yet run on an AT32 bootrom, whose usb_read() gives up after a short spin.
     flash_dev->pipeline_depth = 1;
 #if !defined ICOPYX
     if (((state & DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE) == DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE) &&
+            (flash_dev->chiptype == MAIN_CHIP_TYPE_AT91) &&
             (bl_targeted == false) &&
             (port_is_wireless(serial_port_name) == false) &&
             ((flash_dev->block_size % PM3_CMD_DATA_SIZE_OLD) == 0)) {
