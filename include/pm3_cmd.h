@@ -334,6 +334,37 @@ typedef struct {
     uint32_t time;
 } PACKED t55xx_test_block_t;
 
+// For CMD_LF_NEDAP_AUTH. Identity acquisition followed by XS authentication.
+typedef struct {
+    uint8_t key[16];
+    uint8_t input[8];
+    uint16_t tx_delay; // Carrier cycles after the decoded bit-64/128 boundary.
+    uint8_t flags;
+    uint8_t ctrl; // Logical control nibble; RF prefix is ctrl << 2.
+} PACKED lf_nedap_auth_t;
+
+#define NEDAP_AUTH_CARD_KEYS 0x01
+#define NEDAP_AUTH_CHALLENGE 0x02
+#define NEDAP_AUTH_FIRST_ID 0x04
+#define NEDAP_AUTH_KEYLESS 0x08 // Direct challenge, no DES calculation or verification.
+#define NEDAP_AUTH_MAX_CTRL 15
+#define NEDAP_AUTH_DEFAULT_DELAY 3780 // Carrier cycles from the selected ID boundary.
+#define NEDAP_AUTH_MAX_DELAY 32768 // Maximum delay: four complete 128-bit identities.
+
+#define NEDAP_AUTH_PREPARED 0x01
+#define NEDAP_AUTH_TRANSMITTED 0x02
+#define NEDAP_AUTH_RECEIVED 0x04
+
+typedef struct {
+    uint8_t id[16];
+    uint8_t chall[8];
+    uint8_t resp[8];
+    uint16_t samples;
+    uint16_t frame_start;
+    uint8_t id_len;
+    uint8_t flags;
+} PACKED lf_nedap_auth_response_t;
+
 // For CMD_LF_HID_SIMULATE (FSK)
 typedef struct {
     uint32_t hi2;
@@ -1206,6 +1237,7 @@ typedef struct {
 #define CMD_LF_ASK_SIMULATE 0x021F
 #define CMD_LF_PSK_SIMULATE 0x0220
 #define CMD_LF_NRZ_SIMULATE 0x0232
+#define CMD_LF_NEDAP_AUTH 0x0234
 #define CMD_LF_AWID_WATCH 0x0221
 #define CMD_LF_VIKING_CLONE 0x0222
 #define CMD_LF_T55XX_WAKEUP 0x0224
