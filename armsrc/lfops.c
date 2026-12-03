@@ -876,6 +876,12 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
 
     gpio_fpga_mod_feedback_setup();
 
+#ifndef PM5
+    // switched right at the field edge, a fc/2 subcarrier is lost near the coil's ~124 kHz resonance,
+    // 1.3 - 2 us later it is full. Above 129 kHz the late switch rings and the PSK demod rejects it
+    const bool late_switch = (sc->divisor == 0) || ((sc->divisor >= LF_FREQ2DIV(129)) && (sc->divisor <= 255));
+#endif
+
     uint16_t check = 0;
 
     for (;;) {
@@ -904,6 +910,14 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
         }
 
         if (ledcontrol) LED_D_OFF();
+
+#ifndef PM5
+        if (late_switch) {
+            // 3 ticks of 0.67 us, 1.3 - 2 us after the edge
+            uint32_t t0 = GetTicks();
+            while ((GetTicks() - t0) < 3) {}
+        }
+#endif
 
         if (buf[i])
             OPEN_COIL();
