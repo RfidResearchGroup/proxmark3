@@ -997,6 +997,7 @@ SRCS += bucketsort.c \
         iso15693tools.c \
         legic_prng.c \
         lfdemod.c \
+        lfnedap.c \
         rtttl.c \
         util_posix.c
 

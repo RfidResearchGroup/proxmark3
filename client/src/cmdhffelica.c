@@ -7266,6 +7266,7 @@ static int CmdHFFelicaDump(const char *Cmd) {
                   "hf felica dump --retry 5\n"
                   "hf felica dump --idm 11100910C11BC407\n"
                   "hf felica dump -f my-felica-dump\n"
+                  "hf felica dump --ns\n"
                   "hf felica dump --selftest");
     void *argtable[] = {
         arg_param_begin,
@@ -7273,6 +7274,7 @@ static int CmdHFFelicaDump(const char *Cmd) {
         arg_u64_0("r", "retry", "<dec>", "number of retries"),
         arg_str0(NULL, "idm", "<hex>", "use custom IDm"),
         arg_str0("f", "file", "<fn>", "Specify a filename for JSON dump file"),
+        arg_lit0(NULL, "ns", "no save to file"),
         arg_lit0(NULL, "no-ic-optimizations", "attempt all commands even if the IC is known not to support them"),
         arg_lit0(NULL, "selftest", "Run the transit parsers self tests and exit"),
         arg_param_end
@@ -7285,8 +7287,9 @@ static int CmdHFFelicaDump(const char *Cmd) {
     char filename[FILE_PATH_SIZE] = {0};
     int fnlen = 0;
     CLIParamStrToBuf(arg_get_str(ctx, 4), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
-    bool no_ic_optimizations = arg_get_lit(ctx, 5);
-    bool selftest = arg_get_lit(ctx, 6);
+    bool nosave = arg_get_lit(ctx, 5);
+    bool no_ic_optimizations = arg_get_lit(ctx, 6);
+    bool selftest = arg_get_lit(ctx, 7);
     CLIParserFree(ctx);
     if (res) {
         return PM3_EINVARG;
@@ -7376,24 +7379,30 @@ static int CmdHFFelicaDump(const char *Cmd) {
         return final_ret;
     }
 
-    if (fnlen == 0) {
-        snprintf(filename, sizeof(filename), "hf-felica-%s-dump", sprint_hex_inrow(idm, sizeof(idm)));
-    }
-
     felica_dump_run_transit_parsers(dump_systems, dump_system_count);
 
-    json_t *root = felica_dump_systems_json(dump_systems, dump_system_count, &dump_metadata);
-    if (root == NULL) {
-        felica_dump_systems_free(dump_systems, dump_system_count);
-        return PM3_EMALLOC;
+    if (nosave) {
+        PrintAndLogEx(INFO, "Called with no save option");
+    } else {
+        if (fnlen == 0) {
+            snprintf(filename, sizeof(filename), "hf-felica-%s-dump", sprint_hex_inrow(idm, sizeof(idm)));
+        }
+
+        json_t *root = felica_dump_systems_json(dump_systems, dump_system_count, &dump_metadata);
+        if (root == NULL) {
+            felica_dump_systems_free(dump_systems, dump_system_count);
+            return PM3_EMALLOC;
+        }
+
+        int save_res = saveFileJSONroot(filename, root, JSON_INDENT(2), true);
+        json_decref(root);
+        if (save_res != PM3_SUCCESS) {
+            felica_dump_systems_free(dump_systems, dump_system_count);
+            return save_res;
+        }
     }
 
-    int save_res = saveFileJSONroot(filename, root, JSON_INDENT(2), true);
-    json_decref(root);
     felica_dump_systems_free(dump_systems, dump_system_count);
-    if (save_res != PM3_SUCCESS) {
-        return save_res;
-    }
 
     const uint64_t dump_duration_ms = msclock() - dump_started_ms;
     PrintAndLogEx(SUCCESS, "Card dump complete in %" PRIu64 ".%03" PRIu64 " seconds. Dumped %u/%u system(s), discovered %" PRIu32 " node(s), visited %" PRIu32 " service(s), dumped %" PRIu32 " public service(s).",

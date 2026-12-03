@@ -120,6 +120,7 @@ bool WaitForResponseTimeoutNoExtend(uint32_t cmd, PacketResponseNG *response, si
 void PrintEmulatorAllocError(int status);
 int WaitForEmulatorWrite(uint32_t cmd);
 int StopSimulation(uint32_t cmd, PacketResponseNG *response);
+int WaitForSimulation(uint32_t cmd, PacketResponseNG *response);
 
 int SetHfFieldTimeout(uint32_t timeout_sec, bool quiet);
 

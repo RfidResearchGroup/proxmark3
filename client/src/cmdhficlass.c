@@ -1294,17 +1294,27 @@ static int CmdHFiClassSim(const char *Cmd) {
         case ICLASS_SIM_MODE_FULL_GLITCH_KEY:
         default: {
             PrintAndLogEx(INFO, "Starting iCLASS simulation");
-            PrintAndLogEx(INFO, "Press " _GREEN_("`pm3 button`") " to abort");
+            PrintAndLogEx(INFO, "Press " _GREEN_("`pm3 button`") " or " _GREEN_("<Enter>") " to abort");
             uint8_t numberOfCSNs = 0;
             clearCommandBuffer();
             uint8_t sbuf[sizeof(iclass_sim_t) + 8] = {0};
             iclass_sim_t *spayload = (iclass_sim_t *)sbuf;
             spayload->sim_type = sim_type;
             spayload->num_csns = numberOfCSNs;
-            spayload->send_reply = 0;
+            spayload->send_reply = 1;
             memcpy(spayload->csns, csn, 8);
             SendCommandNG(CMD_HF_ICLASS_SIMULATE, sbuf, sizeof(sbuf));
 
+            // stay until the device ends the simulation, any other command would end it
+            PacketResponseNG resp;
+            int res = WaitForSimulation(CMD_HF_ICLASS_SIMULATE, &resp);
+            if (res != PM3_SUCCESS) {
+                PrintAndLogEx(FAILED, "Simulation failed ( %d )", res);
+                return res;
+            }
+
+            PrintAndLogEx(INFO, "Done!");
+            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf iclass list") "` to view captured tracelog");
             if (sim_type == ICLASS_SIM_MODE_FULL || sim_type ==  ICLASS_SIM_MODE_FULL_GLITCH || sim_type ==  ICLASS_SIM_MODE_FULL_GLITCH_KEY)
                 PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf iclass esave -h") "` to save the emulator memory to file");
             break;

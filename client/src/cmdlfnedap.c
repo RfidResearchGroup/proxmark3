@@ -34,15 +34,13 @@
 #include "cliparser.h"
 #include "cmdlfem4x05.h"  // EM defines
 #include "commonutil.h"
+#include "lfnedap.h"
 
 #define FIXED_71    0x71
 #define FIXED_40    0x40
-#define UNKNOWN_A   0x00
-#define UNKNOWN_B   0x00
 
 static int CmdHelp(const char *Cmd);
 
-static const uint8_t translateTable[10] = {8, 2, 1, 12, 4, 5, 10, 13, 0, 9};
 static const uint8_t invTranslateTable[16] = {8, 2, 1, 0xff, 4, 5, 0xff, 0xff, 0, 9, 6, 0xff, 3, 7, 0xff, 0xff};
 static const uint8_t preamble[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0}; // zero inside
 
@@ -52,13 +50,13 @@ static uint8_t isEven_64_63(const uint8_t *data) { // 8
     return (bitcount32(tmp[0]) + (bitcount32(tmp[1] & 0xfeffffff))) & 1;
 }
 
-//NEDAP demod - ASK/Biphase (or Diphase),  RF/64 with preamble of 1111111110  (always a 128 bit data stream)
+//NEDAP demod - ASK/Biphase (or Diphase),  RF/64 with preamble of 1111111110  (64 or 128 bits)
 int demodNedap(bool verbose) {
     (void) verbose; // unused so far
     uint8_t data[16], buffer[7], subtype; // 4 bits
     size_t size, offset = 0;
-    uint16_t checksum, customerCode; // 12 bits
-    uint32_t badgeId; // max 99999
+    uint16_t checksum, customerCode; // 12 or 8 bits
+    uint32_t badgeId; // max 999999
 
     if (ASKbiphaseDemod(0, 64, 1, 0, false) != PM3_SUCCESS) {
         if (g_debugMode) PrintAndLogEx(DEBUG, "DEBUG: Error - NEDAP: ASK/Biphase Demod failed");
@@ -99,7 +97,7 @@ int demodNedap(bool verbose) {
 
     // header 1 check
     // (1111111110 0 -- zero inside)
-    if ((data[0] != 0xFF) && ((data[1] & 0xE0) != 0x80)) {
+    if ((data[0] != 0xFF) || ((data[1] & 0xE0) != 0x80)) {
         PrintAndLogEx(ERR, "Bad header");
         ret = PM3_ESOFT;
     }
@@ -127,6 +125,13 @@ int demodNedap(bool verbose) {
         ret = PM3_ESOFT;
     }
 
+    bool six_digits = (subtype >= 8) && (subtype <= 11);
+    uint8_t idxC0 = 0;
+    if (six_digits) {
+        // The extra digit symbol replaces four customer-code bits.
+        idxC0 = invTranslateTable[(customerCode >> 4) & 0x0f];
+        customerCode = ((customerCode >> 4) & 0xf0) | (customerCode & 0x0f);
+    }
     uint8_t idxC1 = invTranslateTable[(data[3] & 0x1e) >> 1];
     uint8_t idxC2 = invTranslateTable[(data[4] & 0x1e) >> 1];
     uint8_t idxC3 = invTranslateTable[(data[5] & 0x1e) >> 1];
@@ -134,27 +139,31 @@ int demodNedap(bool verbose) {
     uint8_t idxC5 = invTranslateTable[(data[7] & 0x1e) >> 1];
 
     // validation
-    if ((idxC1 != 0xFF) && (idxC2 != 0xFF) && (idxC3 != 0xFF) && (idxC4 != 0xFF) && (idxC5 != 0xFF)) {
-        uint8_t r1 = idxC1;
+    if ((idxC0 != 0xFF) && (idxC1 != 0xFF) && (idxC2 != 0xFF) && (idxC3 != 0xFF) && (idxC4 != 0xFF) && (idxC5 != 0xFF)) {
+        uint8_t r0 = six_digits ? (idxC0 + 13 - (customerCode & 7)) % 10 : 0;
+        uint8_t r1 = six_digits ? (idxC1 + 9 - idxC0) % 10 : (idxC1 + 13 - (customerCode & 7)) % 10;
         uint8_t r2 = ((10 + idxC2) - (idxC1 + 1)) % 10;
         uint8_t r3 = ((10 + idxC3) - (idxC2 + 1)) % 10;
         uint8_t r4 = ((10 + idxC4) - (idxC3 + 1)) % 10;
         uint8_t r5 = ((10 + idxC5) - (idxC4 + 1)) % 10;
 
-        badgeId = r1 * 10000 + r2 * 1000 + r3 * 100 + r4 * 10 + r5;
+        badgeId = r0 * 100000 + r1 * 10000 + r2 * 1000 + r3 * 100 + r4 * 10 + r5;
 
-        PrintAndLogEx(SUCCESS, "NEDAP (%s) - ID: " _YELLOW_("%05u") " subtype: " _YELLOW_("%1u")" customer code: " _YELLOW_("%u / 0x%03X") " Raw: " _YELLOW_("%s")
+        PrintAndLogEx(SUCCESS, "NEDAP (%s) - ID: " _YELLOW_("%0*u") " subtype: " _YELLOW_("%1u")" customer code: " _YELLOW_("%u / 0x%03X") " Raw: " _YELLOW_("%s")
                       , (size == 128) ? "128b" : "64b"
+                      , six_digits ? 6 : 5
                       , badgeId
                       , subtype
                       , customerCode
                       , customerCode
                       , sprint_hex_inrow(data, size / 8)
                      );
-        PrintAndLogEx(DEBUG, "Checksum ( %s ) 0x%04X",  _GREEN_("ok"), checksum);
+        if (isValid) {
+            PrintAndLogEx(DEBUG, "Checksum ( %s ) 0x%04X",  _GREEN_("ok"), checksum);
+        }
 
     } else {
-        PrintAndLogEx(ERR, "Invalid idx (1:%02x - 2:%02x - 3:%02x - 4:%02x - 5:%02x)", idxC1, idxC2, idxC3, idxC4, idxC5);
+        PrintAndLogEx(ERR, "Invalid idx (0:%02x - 1:%02x - 2:%02x - 3:%02x - 4:%02x - 5:%02x)", idxC0, idxC1, idxC2, idxC3, idxC4, idxC5);
         ret = PM3_ESOFT;
     }
 
@@ -162,56 +171,63 @@ int demodNedap(bool verbose) {
         // second part
         PrintAndLogEx(DEBUG, "NEDAP Tag, second part found");
 
-        if (isEven_64_63(data + 8) != (data[15] & 0x01)) {
-            PrintAndLogEx(ERR, "Bad parity (%1u)", data[15] & 0x01);
-            return ret;
-        }
-
         // validation
         if ((data[8] & 0x80)
-                && (data[9] & 0x40)
-                && (data[10] & 0x20)
-                && (data[11] & 0x10)
-                && (data[12] & 0x08)
-                && (data[13] & 0x04)
-                && (data[14] & 0x02)) {
+                || (data[9] & 0x40)
+                || (data[10] & 0x20)
+                || (data[11] & 0x10)
+                || (data[12] & 0x08)
+                || (data[13] & 0x06)
+                || (data[14] & 0x02)) {
             PrintAndLogEx(ERR, "Bad zeros");
-            return ret;
+            return PM3_ESOFT;
         }
 
-        //
-        uint8_t r4 = (data[8] >> 3) & 0x0F;
-        uint8_t r5 = ((data[8] << 1) & 0x0F) | (data[9] >> 7);
-        uint8_t r2 = (data[9] >> 2) & 0x0F;
-        uint8_t r3 = ((data[9] << 2) & 0x0F) | (data[10] >> 6);
-        uint8_t r0 = ((data[10] >> 1) & 0x0F);
-        uint8_t r1 = ((data[10] << 3) & 0x0F) | (data[11] >> 5);
+        buffer[0] = (data[8] << 1) | (data[9] >> 7);
+        buffer[1] = (data[9] << 2) | (data[10] >> 6);
+        buffer[2] = (data[10] << 3) | (data[11] >> 5);
+        buffer[3] = (data[11] << 4) | (data[12] >> 4);
+        buffer[4] = (data[12] << 5) | (data[13] >> 3);
+        checksum = crc16_xmodem(buffer, 5);
+        checksum2 = ((data[13] & 1) << 15) | ((data[14] & 0xfc) << 7) | ((data[14] & 1) << 8) | data[15];
+        isValid = (checksum == checksum2);
+        if (isValid == false) {
+            PrintAndLogEx(ERR, "Second checksum : %s (calc 0x%04X != 0x%04X)", _RED_("fail"), checksum, checksum2);
+            ret = PM3_ESOFT;
+        }
 
-        uint8_t fixed0 = ((data[11] << 4) & 0xF0) | (data[12] >> 4);
-        uint8_t fixed1 = ((data[12] << 5) & 0xE0) | (data[13] >> 3);
+        // BCD pairs are transmitted least significant first.
+        uint8_t r4 = buffer[0] >> 4;
+        uint8_t r5 = buffer[0] & 0x0F;
+        uint8_t r2 = buffer[1] >> 4;
+        uint8_t r3 = buffer[1] & 0x0F;
+        uint8_t r0 = buffer[2] >> 4;
+        uint8_t r1 = buffer[2] & 0x0F;
 
-        uint8_t unk1 = ((data[13] << 6) & 0xC0) | (data[14] >> 2);
-        uint8_t unk2 = ((data[14] << 7) & 0xC0) | (data[15] >> 1);
+        uint8_t fixed0 = buffer[3];
+        uint8_t fixed1 = buffer[4];
 
         // validation 2
-        if (!r0 && (r1 < 10) && (r2 < 10) && (r3 < 10) && (r4 < 10) && (r5 < 10)) {
+        if ((six_digits || !r0) && (r0 < 10) && (r1 < 10) && (r2 < 10) && (r3 < 10) && (r4 < 10) && (r5 < 10)) {
 
-            badgeId = r1 * 10000 + r2 * 1000 + r3 * 100 + r4 * 10 + r5;
-            PrintAndLogEx(SUCCESS, "Second Card: " _YELLOW_("%05u"), badgeId);
+            badgeId = r0 * 100000 + r1 * 10000 + r2 * 1000 + r3 * 100 + r4 * 10 + r5;
+            PrintAndLogEx(SUCCESS, "Second Card: " _YELLOW_("%0*u"), six_digits ? 6 : 5, badgeId);
 
             if ((fixed0 == FIXED_71) && (fixed1 == FIXED_40))
                 PrintAndLogEx(DEBUG, "Fixed part {0 = 0x%02x, 1 = 0x%02x}", fixed0, fixed1);
             else
-                PrintAndLogEx(DEBUG, "Bad fixed: {0 = 0x%02x (%0x02x), 1 = 0x%02x (%0x02x)}", fixed0, FIXED_71, fixed1, FIXED_40);
+                PrintAndLogEx(DEBUG, "Bad fixed: {0 = 0x%02x (%02x), 1 = 0x%02x (%02x)}", fixed0, FIXED_71, fixed1, FIXED_40);
 
-            PrintAndLogEx(DEBUG, "Unknown part  {1 = 0x%02x, 2 = 0x%02x}", unk1, unk2);
+            if (isValid) {
+                PrintAndLogEx(DEBUG, "Second checksum ( %s ) 0x%04X", _GREEN_("ok"), checksum);
+            }
         } else {
             PrintAndLogEx(ERR, "Bad digits (0:%1x - 1:%1x - 2:%1x - 3:%1x - 4:%1x - 5:%1x)", r0, r1, r2, r3, r4, r5);
-            return ret;
+            return PM3_ESOFT;
         }
     }
 
-    return PM3_SUCCESS;
+    return ret;
 }
 
 static int CmdLFNedapDemod(const char *Cmd) {
@@ -229,26 +245,17 @@ static int CmdLFNedapDemod(const char *Cmd) {
     CLIParserFree(ctx);
     return demodNedap(true);
 }
-/* Index map                                                      E                                                                              E
- preamble    enc tag type         encrypted uid                   P d    33    d    90    d    04    d    71    d    40    d    45    d    E7    P
- 1111111110 00101101000001011010001100100100001011010100110101100 1 0 00110011 0 10010000 0 00000100 0 01110001 0 01000000 0 01000101 0 11100111 1
-                                                                         uid2       uid1       uid0         I          I          R           R
- 1111111110 00101101000001011010001100100100001011010100110101100 1
+/* Index map (sample 1, MSB first)
+ First block:
+ preamble    Z subtype customer      idx/CRC interleave                      P
+ 1111111110  0 0101    101000001011 010001100100100001011010100110101100 1
 
- 0 00110011
- 0 10010000
- 0 00000100
- 0 01110001
- 0 01000000
- 0 01000101
- 0 11100111
- 1
+ Second block:
+ Z id2      Z id1      Z id0      Z fixed0   Z fixed1   ZZ crc[15..9] Z crc[8..0]
+ 0 00110011 0 10010000 0 00000100 0 01110001 0 01000000 00 1000101   0 111001111
 
-     Tag ID is 049033
-     I = Identical on all tags
-     R = Random ?
-     UID2, UID1, UID0 == card number
-
+     Tag ID is 049033 (BCD id0 || id1 || id2).
+     CRC16-XMODEM over 33 90 04 71 40 = 8BCF; sample 2 = 437C.
 
 configuration
 lf t55xx wr -b 0 -d 00170082
@@ -265,7 +272,7 @@ lf t55xx wr -b 2 -d F19B84A3
 lf t55xx wr -b 3 -d 18058007
 lf t55xx wr -b 4 -d 1200857C
 
-3) uid 39feff
+3) uid 39feff (invalid CRC and digit symbols)
 lf t55xx wr -b 1 -d ffbfa73e
 lf t55xx wr -b 2 -d 4c0003ff
 lf t55xx wr -b 3 -d ffbfa73e
@@ -293,71 +300,15 @@ static int CmdLFNedapReader(const char *Cmd) {
         PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
     }
 
+    int ret;
     do {
-        lf_read(false, 16000);
-        demodNedap(!cm);
+        ret = lf_read(false, 16000);
+        if (ret == PM3_SUCCESS) {
+            ret = demodNedap(!cm);
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
-    return PM3_SUCCESS;
-}
-
-static void NedapGen(uint8_t subType, uint16_t customerCode, uint32_t id, bool isLong, uint8_t *data) { // 8 or 16
-    uint8_t buffer[7];
-
-    uint8_t r1 = (uint8_t)(id / 10000);
-    uint8_t r2 = (uint8_t)((id % 10000) / 1000);
-    uint8_t r3 = (uint8_t)((id % 1000) / 100);
-    uint8_t r4 = (uint8_t)((id % 100) / 10);
-    uint8_t r5 = (uint8_t)(id % 10);
-
-    // first part
-    uint8_t idxC1 = r1;
-    uint8_t idxC2 = (idxC1 + 1 + r2) % 10;
-    uint8_t idxC3 = (idxC2 + 1 + r3) % 10;
-    uint8_t idxC4 = (idxC3 + 1 + r4) % 10;
-    uint8_t idxC5 = (idxC4 + 1 + r5) % 10;
-
-    buffer[0] = 0xc0 | (subType & 0x0F);
-    buffer[1] = (customerCode & 0x0FF0) >> 4;
-    buffer[2] = ((customerCode & 0x000F) << 4) | translateTable[idxC1];
-    buffer[3] = (translateTable[idxC2] << 4) | translateTable[idxC3];
-    buffer[4] = (translateTable[idxC4] << 4) | translateTable[idxC5];
-
-    // checksum
-    init_table(CRC_XMODEM);
-    uint16_t checksum = crc16_xmodem(buffer, 5);
-
-    buffer[6] = ((checksum & 0x000F) << 4) | (buffer[4] & 0x0F);
-    buffer[5] = (checksum & 0x00F0) | ((buffer[4] & 0xF0) >> 4);
-    buffer[4] = ((checksum & 0x0F00) >> 4) | (buffer[3] & 0x0F);
-    buffer[3] = ((checksum & 0xF000) >> 8) | ((buffer[3] & 0xF0) >> 4);
-
-    // carry calc
-    uint8_t carry = 0;
-    for (uint8_t i = 0; i < sizeof(buffer); i++) {
-        uint8_t tmp = buffer[sizeof(buffer) - 1 - i];
-        data[7 - i] = ((tmp & 0x7F) << 1) | carry;
-        carry = (tmp & 0x80) >> 7;
-    }
-    data[0] = 0xFE | carry;
-    data[7] |= isEven_64_63(data);
-
-    // second part
-    if (isLong) {
-        uint8_t id0 = r1;
-        uint8_t id1 = (r2 << 4) | r3;
-        uint8_t id2 = (r4 << 4) | r5;
-
-        data[8] = (id2 >> 1);
-        data[9] = ((id2 & 0x01) << 7) | (id1 >> 2);
-        data[10] = ((id1 & 0x03) << 6) | (id0 >> 3);
-        data[11] = ((id0 & 0x07) << 5) | (FIXED_71 >> 4);
-        data[12] = ((FIXED_71 & 0x0F) << 4) | (FIXED_40 >> 5);
-        data[13] = ((FIXED_40 & 0x1F) << 3) | (UNKNOWN_A >> 6);
-        data[14] = ((UNKNOWN_A & 0x3F) << 2) | (UNKNOWN_B >> 7);
-        data[15] = ((UNKNOWN_B & 0x7F) << 1);
-        data[15] |= isEven_64_63(data + 8);
-    }
+    return cm ? PM3_SUCCESS : ret;
 }
 
 static int CmdLFNedapClone(const char *Cmd) {
@@ -369,9 +320,9 @@ static int CmdLFNedapClone(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "st", "<dec>", "optional - sub type (default 5)"),
-        arg_u64_1(NULL, "cc", "<dec>", "customer code (0-4095)"),
-        arg_u64_1(NULL, "id", "<dec>", "ID (0-99999)"),
+        arg_u64_0(NULL, "st", "<dec>", "optional - sub type (0-15, default 5)"),
+        arg_u64_1(NULL, "cc", "<dec>", "customer code (0-255 for subtypes 8-11, otherwise 0-4095)"),
+        arg_u64_1(NULL, "id", "<dec>", "ID (0-999999 for subtypes 8-11, otherwise 0-99999)"),
         arg_lit0("l", "long", "optional - long (128), default to short (64)"),
         arg_lit0(NULL, "q5", "optional - specify writing to Q5/T5555 tag"),
         arg_lit0(NULL, "em", "optional - specify writing to EM4305/4469 tag"),
@@ -379,36 +330,41 @@ static int CmdLFNedapClone(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
 
-    uint8_t sub_type = arg_get_u32_def(ctx, 1, 5);
-    uint16_t customer_code = arg_get_u32_def(ctx, 2, 0);
-    uint32_t id = arg_get_u32_def(ctx, 3, 0);
+    uint64_t subtype_arg = arg_get_u64_def(ctx, 1, 5);
+    uint64_t customer_arg = arg_get_u64_def(ctx, 2, 0);
+    uint64_t id_arg = arg_get_u64_def(ctx, 3, 0);
     bool is_long = arg_get_lit(ctx, 4);
     bool q5 = arg_get_lit(ctx, 5);
     bool em = arg_get_lit(ctx, 6);
     CLIParserFree(ctx);
 
     // Validations
+    bool six_digits = (subtype_arg >= 8) && (subtype_arg <= 11);
     if (q5 && em) {
         PrintAndLogEx(FAILED, "Can't specify both Q5 and EM4305 at the same time");
         return PM3_EINVARG;
     }
-    if (sub_type > 0xF) {
+    if (subtype_arg > 0xF) {
         PrintAndLogEx(FAILED, "out-of-range, valid subtype is between 0-15");
         return PM3_EINVARG;
     }
 
-    if (customer_code > 0xFFF) {
-        PrintAndLogEx(FAILED, "out-of-range, valid customer code is between 0-4095");
+    if (customer_arg > (six_digits ? 0xFF : 0xFFF)) {
+        PrintAndLogEx(FAILED, "out-of-range, customer code max value is %u for this subtype", six_digits ? 255 : 4095);
         return PM3_EINVARG;
     }
 
-    if (id > 99999) {
-        PrintAndLogEx(FAILED, "out-of-range, id max value is 99999");
+    if (id_arg > (six_digits ? 999999 : 99999)) {
+        PrintAndLogEx(FAILED, "out-of-range, id max value is %u for this subtype", six_digits ? 999999 : 99999);
         return PM3_EINVARG;
     }
 
-    PrintAndLogEx(SUCCESS, "NEDAP (%s) - ID: " _GREEN_("%05u") " subtype: " _GREEN_("%1u") " customer code: " _GREEN_("%u / 0x%03X")
+    uint8_t sub_type = (uint8_t)subtype_arg;
+    uint16_t customer_code = (uint16_t)customer_arg;
+    uint32_t id = (uint32_t)id_arg;
+    PrintAndLogEx(SUCCESS, "NEDAP (%s) - ID: " _GREEN_("%0*u") " subtype: " _GREEN_("%1u") " customer code: " _GREEN_("%u / 0x%03X")
                   , is_long ? "128b" : "64b"
+                  , six_digits ? 6 : 5
                   , id
                   , sub_type
                   , customer_code
@@ -450,7 +406,9 @@ static int CmdLFNedapClone(const char *Cmd) {
 
     // generate nedap bitstream
     uint8_t data[16];
-    NedapGen(sub_type, customer_code, id, is_long, data);
+    if (nedap_generate(sub_type, customer_code, id, is_long, data) == false) {
+        return PM3_EINVARG;
+    }
 
     for (uint8_t i = 1; i < max ; i++) {
         blocks[i] = bytes_to_num(data + ((i - 1) * 4), 4);
@@ -461,9 +419,9 @@ static int CmdLFNedapClone(const char *Cmd) {
 
     int res;
     if (em) {
-        res = em4x05_clone_tag(blocks, ARRAYLEN(blocks), 0, false);
+        res = em4x05_clone_tag(blocks, max, 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, ARRAYLEN(blocks));
+        res = clone_t55xx_tag(blocks, max);
     }
 
     if (res == PM3_SUCCESS) {
@@ -488,37 +446,42 @@ static int CmdLFNedapSim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "st", "<dec>", "optional - sub type (default 5)"),
-        arg_u64_1(NULL, "cc", "<dec>", "customer code (0-4095)"),
-        arg_u64_1(NULL, "id", "<dec>", "ID (0-99999)"),
+        arg_u64_0(NULL, "st", "<dec>", "optional - sub type (0-15, default 5)"),
+        arg_u64_1(NULL, "cc", "<dec>", "customer code (0-255 for subtypes 8-11, otherwise 0-4095)"),
+        arg_u64_1(NULL, "id", "<dec>", "ID (0-999999 for subtypes 8-11, otherwise 0-99999)"),
         arg_lit0("l", "long", "optional - long (128), default to short (64)"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
 
-    uint8_t sub_type = arg_get_u32_def(ctx, 1, 5);
-    uint16_t customer_code = arg_get_u32_def(ctx, 2, 0);
-    uint32_t id = arg_get_u32_def(ctx, 3, 0);
+    uint64_t subtype_arg = arg_get_u64_def(ctx, 1, 5);
+    uint64_t customer_arg = arg_get_u64_def(ctx, 2, 0);
+    uint64_t id_arg = arg_get_u64_def(ctx, 3, 0);
     bool is_long = arg_get_lit(ctx, 4);
     CLIParserFree(ctx);
 
-    if (sub_type > 0xF) {
+    bool six_digits = (subtype_arg >= 8) && (subtype_arg <= 11);
+    if (subtype_arg > 0xF) {
         PrintAndLogEx(FAILED, "out-of-range, valid subtype is between 0-15");
         return PM3_EINVARG;
     }
 
-    if (customer_code > 0xFFF) {
-        PrintAndLogEx(FAILED, "out-of-range, valid customer code is between 0-4095");
+    if (customer_arg > (six_digits ? 0xFF : 0xFFF)) {
+        PrintAndLogEx(FAILED, "out-of-range, customer code max value is %u for this subtype", six_digits ? 255 : 4095);
         return PM3_EINVARG;
     }
 
-    if (id > 99999) {
-        PrintAndLogEx(FAILED, "out-of-range, id max value is 99999");
+    if (id_arg > (six_digits ? 999999 : 99999)) {
+        PrintAndLogEx(FAILED, "out-of-range, id max value is %u for this subtype", six_digits ? 999999 : 99999);
         return PM3_EINVARG;
     }
 
-    PrintAndLogEx(SUCCESS, "NEDAP (%s) - ID: " _GREEN_("%05u") " subtype: " _GREEN_("%1u") " customer code: " _GREEN_("%u / 0x%03X")
+    uint8_t sub_type = (uint8_t)subtype_arg;
+    uint16_t customer_code = (uint16_t)customer_arg;
+    uint32_t id = (uint32_t)id_arg;
+    PrintAndLogEx(SUCCESS, "NEDAP (%s) - ID: " _GREEN_("%0*u") " subtype: " _GREEN_("%1u") " customer code: " _GREEN_("%u / 0x%03X")
                   , is_long ? "128b" : "64b"
+                  , six_digits ? 6 : 5
                   , id
                   , sub_type
                   , customer_code
@@ -528,17 +491,17 @@ static int CmdLFNedapSim(const char *Cmd) {
     // generate nedap bitstream
     uint8_t max = (is_long) ? 16 : 8;
     uint8_t data[16];
-    NedapGen(sub_type, customer_code, id, is_long, data);
+    if (nedap_generate(sub_type, customer_code, id, is_long, data) == false) {
+        return PM3_EINVARG;
+    }
 
     uint8_t bs[16 * 8] = {0};
-    for (uint8_t i = 0; i < max; i++) {
-        num_to_bytebits(data[i], 8, bs + i * 8);
-    }
+    bytes_to_bytebits(data, max, bs);
 
     PrintAndLogEx(SUCCESS, "Simulating NEDAP - Raw: " _YELLOW_("%s"), sprint_hex_inrow(data, max));
 
     // NEDAP,  Biphase = 2, clock 64, inverted,  (DIPhase == inverted BIphase)
-    lf_asksim_t *payload = calloc(1, sizeof(lf_asksim_t) + g_DemodBufferLen);
+    lf_asksim_t *payload = calloc(1, sizeof(lf_asksim_t) + max * 8);
     if (payload == NULL) {
         PrintAndLogEx(WARNING, "Failed to allocate memory");
         return PM3_EMALLOC;
@@ -547,10 +510,10 @@ static int CmdLFNedapSim(const char *Cmd) {
     payload->invert = 1;
     payload->separator = 0;
     payload->clock = 64;
-    memcpy(payload->data, bs, (max  *  8));
+    memcpy(payload->data, bs, max * 8);
 
     clearCommandBuffer();
-    SendCommandNG(CMD_LF_ASK_SIMULATE, (uint8_t *)payload,  sizeof(lf_asksim_t) + g_DemodBufferLen);
+    SendCommandNG(CMD_LF_ASK_SIMULATE, (uint8_t *)payload, sizeof(lf_asksim_t) + max * 8);
     free(payload);
 
     PacketResponseNG resp;

@@ -190,26 +190,15 @@ int CmdHfThinFilmSim(const char *Cmd) {
 
     clearCommandBuffer();
     SendCommandNG(CMD_HF_THINFILM_SIMULATE, (uint8_t *)&data, data_len);
-    PrintAndLogEx(SUCCESS, "press " _GREEN_("pm3 button") " to abort simulation");
+    PrintAndLogEx(SUCCESS, "press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort simulation");
 
-    int ret;
-    while (!(ret = kbd_enter_pressed())) {
-
-        if (WaitForResponseTimeout(CMD_HF_THINFILM_SIMULATE, &resp, 500) == false) {
-            continue;
-        }
-
-        if (resp.status != PM3_SUCCESS) {
-            break;
-        }
+    int res = WaitForSimulation(CMD_HF_THINFILM_SIMULATE, &resp);
+    if (res != PM3_SUCCESS && res != PM3_EOPABORTED) {
+        PrintAndLogEx(FAILED, "Simulation failed ( %d )", res);
+        return res;
     }
 
-    if (ret) {
-        PrintAndLogEx(INFO, "Client side interrupted");
-        PrintAndLogEx(WARNING, "Simulation still running on Proxmark3 till next command or button press");
-    } else {
-        PrintAndLogEx(INFO, "Done!");
-    }
+    PrintAndLogEx(INFO, "Done!");
     return PM3_SUCCESS;
 }
 

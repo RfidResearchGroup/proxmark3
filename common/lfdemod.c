@@ -1188,6 +1188,15 @@ uint16_t countFC(const uint8_t *bits, size_t size, bool fskAdj) {
 
 // detect psk clock by reading each phase shift
 // a phase shift is determined by measuring the sample length of each wave
+// PSK carrier from countFC: fc/2 with phase shifts on most bits counts more 3 sample waves than 2
+uint8_t pskCarrierFromFC(uint16_t fcs) {
+    uint8_t fc = fcs & 0xFF;
+    if (fc == 3 && (fcs >> 8) == 2) {
+        return 2;
+    }
+    return fc;
+}
+
 int DetectPSKClock(uint8_t *dest, size_t size, int clock, size_t *firstPhaseShift, uint8_t *curPhase, uint8_t *fc) {
     uint16_t clk[] = {255, 16, 32, 40, 50, 64, 100, 128, 256, 272, 384}; // 255 is not a valid clock
     uint16_t loopCnt = 4096;  // don't need to loop through entire array...
@@ -1198,7 +1207,7 @@ int DetectPSKClock(uint8_t *dest, size_t size, int clock, size_t *firstPhaseShif
 
     uint16_t fcs = countFC(dest, size, 0);
 
-    *fc = fcs & 0xFF;
+    *fc = pskCarrierFromFC(fcs);
 
     if (g_debugMode == 2) prnt("DEBUG PSK: FC: %d, FC2: %d", *fc, fcs >> 8);
 
