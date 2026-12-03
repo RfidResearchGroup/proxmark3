@@ -1267,6 +1267,28 @@ int StopSimulation(uint32_t cmd, PacketResponseNG *response) {
     return PM3_SUCCESS;
 }
 
+// Stays until the device ends a simulation, <Enter> stops it.
+// Returns the status of the device's end reply
+int WaitForSimulation(uint32_t cmd, PacketResponseNG *response) {
+    for (;;) {
+        if (WaitForResponseTimeoutNoExtend(cmd, response, 100)) {
+            return response->status;
+        }
+
+        if (IsCommunicationThreadDead()) {
+            return PM3_EIO;
+        }
+
+        if (kbd_enter_pressed()) {
+            int res = StopSimulation(cmd, response);
+            if (res != PM3_SUCCESS) {
+                return res;
+            }
+            return response->status;
+        }
+    }
+}
+
 /**
 * Data transfer from Proxmark to client. This method times out after
 * ms_timeout milliseconds.

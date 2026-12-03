@@ -91,22 +91,12 @@ int lfsim_wait_check(uint32_t cmd) {
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort simulation");
 
-    for (;;) {
-        if (kbd_enter_pressed()) {
-            SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-            PrintAndLogEx(DEBUG, "\naborted via keyboard!");
-            break;
-        }
-
-        PacketResponseNG resp;
-        if (WaitForResponseTimeout(cmd, &resp, 1000)) {
-            if (resp.status == PM3_EOPABORTED) {
-                PrintAndLogEx(DEBUG, "Button pressed, user aborted");
-                break;
-            }
-        }
-    }
+    PacketResponseNG resp;
+    int res = WaitForSimulation(cmd, &resp);
     PrintAndLogEx(INFO, "Done!");
+    if (res != PM3_EOPABORTED) {
+        return res;
+    }
     return PM3_SUCCESS;
 }
 

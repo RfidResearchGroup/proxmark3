@@ -1130,32 +1130,10 @@ static int CmdHF14BSim(const char *Cmd) {
 
     // stay until the device ends the simulation, any other command would end it
     PacketResponseNG resp;
-    bool replied = false;
-    for (;;) {
-        if (WaitForResponseTimeoutNoExtend(CMD_HF_ISO14443B_SIMULATE, &resp, 100)) {
-            replied = true;
-            break;
-        }
-
-        if (IsCommunicationThreadDead()) {
-            return PM3_EIO;
-        }
-
-        if (kbd_enter_pressed()) {
-            break;
-        }
-    }
-
-    if (replied == false) {
-        res = StopSimulation(CMD_HF_ISO14443B_SIMULATE, &resp);
-        if (res != PM3_SUCCESS) {
-            return res;
-        }
-    }
-
-    if (resp.status != PM3_SUCCESS && resp.status != PM3_EOPABORTED) {
-        PrintAndLogEx(FAILED, "Simulation failed ( %d )", resp.status);
-        return resp.status;
+    res = WaitForSimulation(CMD_HF_ISO14443B_SIMULATE, &resp);
+    if (res != PM3_SUCCESS && res != PM3_EOPABORTED) {
+        PrintAndLogEx(FAILED, "Simulation failed ( %d )", res);
+        return res;
     }
 
     PrintAndLogEx(INFO, "Done!");
