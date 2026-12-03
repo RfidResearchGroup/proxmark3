@@ -8158,8 +8158,7 @@ int CmdHF14MfuNDEFWrite(const char *Cmd) {
         if (res != PM3_SUCCESS) {
             PrintAndLogEx(NORMAL, "");
 
-            // a protected tag simply stops answering, so the write times out
-            // rather than coming back with an explicit error
+            // a timeout means no answer from the device
             if (res == PM3_ETIMEOUT) {
                 PrintAndLogEx(FAILED, "Write block %u ( " _RED_("timeout") " )", blockno);
             } else {
@@ -8482,8 +8481,7 @@ int CmdHF14MfuNDEFFormat(const char *Cmd) {
         if (res != PM3_SUCCESS) {
             PrintAndLogEx(NORMAL, "");
 
-            // a protected tag simply stops answering, so the write times out
-            // rather than coming back with an explicit error
+            // a timeout means no answer from the device
             if (res == PM3_ETIMEOUT) {
                 PrintAndLogEx(FAILED, "Write block %u ( " _RED_("timeout") " )", blockno);
             } else {
