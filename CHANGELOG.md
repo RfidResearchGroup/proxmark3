@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf 14a sniff` and `hf thinfilm sniff` - the device takes USB only while no frame is being decoded (@iceman1001)
 - Changed `hf topaz sniff` - <Enter> stops it too (@iceman1001)
 - Changed `hf 14b sniff` - <Enter> stops it too; the device takes USB only while no frame is being decoded (@iceman1001)
 - Fixed PSK carrier detection - fc/2 with phase shifts on most bits (e.g. some IDTeck IDs) was taken for fc/3 and `lf idteck demod` failed (@iceman1001)

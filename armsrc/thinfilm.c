@@ -20,6 +20,7 @@
 
 #include "proxmark3_arm.h"
 #include "cmd.h"
+#include "usb_read_ng.h"
 #include "appmain.h"
 #include "BigBuf.h"
 #include "iso14443a.h"
@@ -125,11 +126,16 @@ int SniffThinFilm(void) {
         WDT_HIT();
         LED_A_ON();
 
-        if (checker-- == 0) {
-            if (data_available()) {
-                break;
+        if (checker == 0) {
+            // USB only while no frame is being decoded
+            if (demod->state == DEMOD_14A_UNSYNCD) {
+                if ((usb_read_ng_has_buffered_data() || data_available_fast()) && data_available()) {
+                    break;
+                }
+                checker = 12000;
             }
-            checker = 12000;
+        } else {
+            checker--;
         }
 
         register int readBufDataP = data - dma->buf;
