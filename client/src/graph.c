@@ -304,7 +304,7 @@ int GetPskCarrier(bool verbose) {
     uint16_t fc = countFC(bits, size, false);
     free(bits);
 
-    uint8_t carrier = fc & 0xFF;
+    uint8_t carrier = pskCarrierFromFC(fc);
     if (carrier != 2 && carrier != 4 && carrier != 8) {
         return 0;
     }

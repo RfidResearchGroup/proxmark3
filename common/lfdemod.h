@@ -59,6 +59,7 @@ int bits_to_array(const uint8_t *bits, size_t size, uint8_t *dest);
 uint32_t bytebits_to_byte(uint8_t *src, size_t numbits);
 uint32_t bytebits_to_byteLSBF(uint8_t *src, size_t numbits);
 uint16_t countFC(const uint8_t *bits, size_t size, bool fskAdj);
+uint8_t pskCarrierFromFC(uint16_t fcs);
 int DetectASKClock(uint8_t *dest, size_t size, int *clock, int maxErr);
 bool DetectCleanAskWave(const uint8_t *dest, size_t size, uint8_t high, uint8_t low);
 uint8_t detectFSKClk(const uint8_t *bits, size_t size, uint8_t fcHigh, uint8_t fcLow, int *firstClockEdge);
