@@ -60,6 +60,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `hf 14a sniff` and `hf thinfilm sniff` - the device takes USB only while no frame is being decoded (@iceman1001)
 - Changed `hf topaz sniff` - <Enter> stops it too (@iceman1001)
 - Changed `hf 14b sniff` - <Enter> stops it too; the device takes USB only while no frame is being decoded (@iceman1001)
+- Added native macOS BLE for PM5 with BWM - connect with `-p ble:<name-or-UUID>` (@adrian-stepien)
 - Fixed PSK carrier detection - fc/2 with phase shifts on most bits (e.g. some IDTeck IDs) was taken for fc/3 and `lf idteck demod` failed (@iceman1001)
 - Fixed PM3 LF simulation - PSK fc/2 sims gave no subcarrier when the reader sat near the coil's ~124 kHz resonance; at a configured carrier up to 129 kHz the coil now switches 1.3 - 2 us after the field edge (@iceman1001)
 - Fixed `hf iclass sim`, `hf thinfilm sim`, `lf indala sim`, `lf io sim` and `lf idteck sim` - the client returned, left the device simulating on <Enter> or ignored <Enter>; they now wait for the pm3 button or <Enter> and stop the device (@iceman1001)

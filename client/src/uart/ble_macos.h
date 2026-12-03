@@ -12,6 +12,8 @@
 #ifndef BLE_MACOS_H__
 #define BLE_MACOS_H__
 
+#include <stdbool.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -19,7 +21,7 @@ extern "C" {
 typedef struct ble_macos ble_macos_t;
 
 // Connect by full name or CoreBluetooth UUID. The connection owns the fd.
-ble_macos_t *ble_macos_open(const char *target, int *fd);
+ble_macos_t *ble_macos_open(const char *target, int *fd, bool silent);
 void ble_macos_close(ble_macos_t *conn);
 
 #ifdef __cplusplus

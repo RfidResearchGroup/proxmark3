@@ -513,22 +513,28 @@ static bool configure_socket(int fd) {
            setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &enabled, sizeof(enabled)) == 0;
 }
 
-ble_macos_t *ble_macos_open(const char *target, int *fd) {
+ble_macos_t *ble_macos_open(const char *target, int *fd, bool silent) {
     *fd = -1;
     if (@available(macOS 10.13, *)) {
         @autoreleasepool {
             NSString *name = target ? [NSString stringWithUTF8String:target] : nil;
             if (name.length == 0) {
-                PrintAndLogEx(ERR, "BLE: specify an advertised name or a CoreBluetooth UUID");
+                if (!silent) {
+                    PrintAndLogEx(ERR, "BLE: specify an advertised name or a CoreBluetooth UUID");
+                }
                 return NULL;
             }
             int sockets[2];
             if (socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) != 0) {
-                PrintAndLogEx(ERR, "BLE: could not create socket pair (%s)", strerror(errno));
+                if (!silent) {
+                    PrintAndLogEx(ERR, "BLE: could not create socket pair (%s)", strerror(errno));
+                }
                 return NULL;
             }
             if (sockets[0] >= FD_SETSIZE || !configure_socket(sockets[0]) || !configure_socket(sockets[1])) {
-                PrintAndLogEx(ERR, "BLE: could not configure socket pair");
+                if (!silent) {
+                    PrintAndLogEx(ERR, "BLE: could not configure socket pair");
+                }
                 close(sockets[0]);
                 close(sockets[1]);
                 return NULL;
@@ -538,12 +544,16 @@ ble_macos_t *ble_macos_open(const char *target, int *fd) {
             if (!link) {
                 close(sockets[0]);
                 close(sockets[1]);
-                PrintAndLogEx(ERR, "BLE: could not allocate a connection");
+                if (!silent) {
+                    PrintAndLogEx(ERR, "BLE: could not allocate a connection");
+                }
                 return NULL;
             }
             NSString *error = nil;
             if (![link openWithError:&error]) {
-                PrintAndLogEx(ERR, "BLE: could not open %s (%s)", target, (error ?: @"connection failed").UTF8String);
+                if (!silent) {
+                    PrintAndLogEx(ERR, "BLE: could not open %s (%s)", target, (error ?: @"connection failed").UTF8String);
+                }
                 [link close];
                 return NULL;
             }
@@ -551,7 +561,9 @@ ble_macos_t *ble_macos_open(const char *target, int *fd) {
             return (__bridge_retained void *)link;
         }
     }
-    PrintAndLogEx(ERR, "BLE: native support requires macOS 10.13 or newer");
+    if (!silent) {
+        PrintAndLogEx(ERR, "BLE: native support requires macOS 10.13 or newer");
+    }
     return NULL;
 }
 
