@@ -377,6 +377,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hf mf value` - a TRANSFER refused with NAK is reported as failed, not as success (@matrix)
 - Fixed `hf mf sim -i` - returns at once when the simulation cannot start, as with an invalid block 0 (@matrix)
 - Changed `LF_NEDAP_SIM` - selectable profiles with optional XS authentication, compiled or stored in SPIFFS; added offline `lf nedap create` with binary/C output and profile loading through `sim -f` (@gentilkiwi)
+- Added standalone mode `HF_15CLONEUID` - clone an ISO15693 UID onto a magic tag (v1/v2/v3), PM5 tone prompts (@its-new)
 - Fixed PM5 with `PLATFORM_EXTRAS=SMARTCARD` - hung at boot, the I2C lines were set up low (@matrix)
 - Fixed `lf nedap reader` / `demod` - capture 20000 samples in reader and frame 64/128-bit identities using CRC validation (@gentilkiwi)
 - Added `lf nedap sim` - optional XS authentication with a master key or derived card keys (@gentilkiwi)
