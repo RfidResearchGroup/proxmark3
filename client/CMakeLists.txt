@@ -321,6 +321,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/common/crc32.c
         ${PM3_ROOT}/common/crc64.c
         ${PM3_ROOT}/common/lfdemod.c
+        ${PM3_ROOT}/common/lfnedap.c
         ${PM3_ROOT}/common/legic_prng.c
         ${PM3_ROOT}/common/iso15693tools.c
         ${PM3_ROOT}/common/cardhelper.c
