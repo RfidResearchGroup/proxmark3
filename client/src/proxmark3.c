@@ -39,6 +39,10 @@
 #include "commonutil.h"
 #include "cmdscript.h"
 
+#if defined(HAVE_COREBLUETOOTH) && !defined(LIBPM3)
+#include "uart/ble_macos.h"
+#endif
+
 #ifndef _WIN32
 #include <locale.h>
 #endif
@@ -830,6 +834,9 @@ static void show_help(bool showFullHelp, char *exec_name) {
         PrintAndLogEx(NORMAL, "      -h/--help                           this help");
         PrintAndLogEx(NORMAL, "      -v/--version                        print client version");
         PrintAndLogEx(NORMAL, "      -p/--port                           serial port to connect to");
+#ifdef HAVE_COREBLUETOOTH
+        PrintAndLogEx(NORMAL, "      --list-ble [--authorized-only] [limit]  list detected PM5 BLE ports (1 to 9)");
+#endif
         PrintAndLogEx(NORMAL, "      -w/--wait                           20sec waiting the serial port to appear in the OS\n"
                       "                                          with a tcp: port, listen and wait for an incoming connection instead");
         PrintAndLogEx(NORMAL, "      -f/--flush                          output will be flushed after every print");
@@ -1167,6 +1174,26 @@ void pm3_init(void) {
 
 #ifndef LIBPM3
 int main(int argc, char *argv[]) {
+#ifdef HAVE_COREBLUETOOTH
+    // The wrapper scans before opening a port or loading preferences.
+    if (argc > 1 && strcmp(argv[1], "--list-ble") == 0) {
+        char identifiers[9][BLE_MACOS_UUID_SIZE];
+        size_t limit = ARRAYLEN(identifiers);
+        bool authorized_only = argc > 2 && strcmp(argv[2], "--authorized-only") == 0;
+        int limit_arg = authorized_only ? 3 : 2;
+        if (argc == limit_arg + 1 && argv[limit_arg][0] >= '1' && argv[limit_arg][0] <= '9' && argv[limit_arg][1] == '\0') {
+            limit = argv[limit_arg][0] - '0';
+        } else if (argc != limit_arg) {
+            fprintf(stderr, "Usage: %s --list-ble [--authorized-only] [1-9]\n", argv[0]);
+            return EXIT_FAILURE;
+        }
+        size_t count = ble_macos_discover(identifiers, limit, authorized_only);
+        for (size_t i = 0; i < count; ++i) {
+            printf("ble:%s\n", identifiers[i]);
+        }
+        return EXIT_SUCCESS;
+    }
+#endif
     pm3_init();
     bool waitCOMPort = false;
     bool addScriptExec = false;

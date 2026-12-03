@@ -203,7 +203,13 @@ connected to the PM5 while only the BWM's ESP restarts.
 
 #### macOS
 
-Build the client with Bluetooth support enabled (the default), then connect by name.
+Build the client with Bluetooth support enabled (the default). On macOS 10.15
+or later, `./pm3` checks USB first and scans once for BLE if Bluetooth access
+has already been granted. Run `./pm3 -o --list-ble` to scan explicitly and
+grant access if macOS prompts. `./pm3 --list` lists USB devices, and
+`./pm3 -n <N>` selects one from that list.
+
+To select a PM5 by name, run
 
 ```
 ./pm3 -p ble:Proxmark5

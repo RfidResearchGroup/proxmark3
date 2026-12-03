@@ -467,8 +467,10 @@ if [ "$1" == "--list" ]; then
 fi
 
 # Number of the Proxmark3 we're interested in
+DETECTBLE=true
 N=1
 if [ "$1" == "-n" ]; then
+    DETECTBLE=false
     shift
     if [ "$1" -ge 1 ] && [ "$1" -lt 10 ]; then
         N=$1
@@ -543,6 +545,16 @@ fi
 
 # Wait till we get at least N Proxmark3 devices
 $GETPM3LIST "$N"
+if [ "$HOSTOS" = "DARWIN" ] && [ "$SCRIPT" = "pm3" ] && $DETECTBLE && [ "${#PM3LIST[@]}" -eq 0 ]; then
+    # Scan once. The wait loop below only polls USB on macOS.
+    BLEPORT=$("$CLIENT" --list-ble --authorized-only 1 2>/dev/null)
+    if [[ "$BLEPORT" =~ ^ble:[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]; then
+        $GETPM3LIST "$N"
+        if [ "${#PM3LIST[@]}" -eq 0 ]; then
+            PM3LIST+=("$BLEPORT")
+        fi
+    fi
+fi
 if [ ${#PM3LIST} -lt "$N" ]; then
     echo >&2 "[=] Waiting for Proxmark3 to appear..."
 fi
