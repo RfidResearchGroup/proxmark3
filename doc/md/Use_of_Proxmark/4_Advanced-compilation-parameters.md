@@ -137,6 +137,7 @@ Here are the supported values you can assign to `STANDALONE` in `Makefile.platfo
 | LF_THAREXDE      | LF EM4x50 simulator/read standalone mode - tharexde
 | HF_14ASNIFF      | 14a sniff storing to flashmem - Micolous
 | HF_14BSNIFF      | 14b sniff - jacopo-j
+| HF_15CLONEUID    | 15693 UID clone to magic tag - BoomCoder
 | HF_15SNIFF       | 15693 sniff storing to flashmem - Glaser
 | HF_15SIM         | 15693 simulator - lnv42
 | HF_AVEFUL        | MIFARE Ultralight read/simulation - Ave Ozkal
