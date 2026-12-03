@@ -216,7 +216,10 @@ To select a PM5 by name, run
 ```
 
 Use the configured BLE advertising name if you changed it with `hw bwm name`.
-You can also use the peripheral UUID assigned by CoreBluetooth on this Mac.
+With BWM power saving on, discovery can miss the module after it has been
+idle. If you know its CoreBluetooth UUID on this Mac, connect directly with
+`./pm3 -p ble:<UUID>`. Run `hw bwm ble status` to read the module's BLE MAC
+address.
 If macOS asks for Bluetooth access, allow it for the app running the client.
 
 #### Linux
