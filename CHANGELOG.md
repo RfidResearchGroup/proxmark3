@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf st25ta sim` - a standard reader got `90 00` without data, the IKEA lock's read got the whole loaded message whatever its Le (@matrix)
 - Fixed `hf st25ta ndefread` - the NDEF message was read as 27 bytes whatever its length, and `-f` saved bytes past the answer (@matrix)
 - Fixed `hf st25ta sim` - without arguments it printed the help instead of using the UID loaded by `hf st25ta eload` (@matrix)
 - Added `hf felica dump --ns` - no save option, skips writing the JSON dump file (@iceman1001)
