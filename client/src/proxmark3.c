@@ -990,6 +990,9 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
     int ret = PM3_EUNDEF;
     flash_file_t files[FLASH_MAX_FILES] = {0};
     flash_dev_t flash_dev = {0};
+    // phase timestamps for the -d 1 timing report
+    const uint64_t t_start = msclock();
+    uint64_t t_loaded = 0, t_opened = 0, t_bootloader = 0, t_written = 0;
 
     if (serial_port_name == NULL) {
         PrintAndLogEx(ERR, "You must specify a port.\n");
@@ -1029,6 +1032,7 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
         }
         PrintAndLogEx(NORMAL, "");
     }
+    t_loaded = msclock();
 
     if (OpenProxmark(&g_session.current_device, serial_port_name, true, 60, true, FLASHMODE_SPEED)) {
         PrintAndLogEx(NORMAL, _GREEN_(" found"));
@@ -1038,11 +1042,13 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
         ret = PM3_ETIMEOUT;
         goto finish2;
     }
+    t_opened = msclock();
 
     ret = flash_start_flashing(can_write_bl, serial_port_name, &flash_dev, files, num_files);
     if (ret != PM3_SUCCESS) {
         goto finish;
     }
+    t_bootloader = msclock();
 
     if (num_files == 0) {
         goto finish;
@@ -1065,6 +1071,7 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
         }
         PrintAndLogEx(NORMAL, "");
     }
+    t_written = msclock();
 
 finish:
     if (ret != PM3_SUCCESS) {
@@ -1077,6 +1084,13 @@ finish:
         ret = stop_ret;
     }
     CloseProxmark(g_session.current_device);
+
+    if ((ret == PM3_SUCCESS) && t_written) {
+        PrintAndLogEx(DEBUG, "Timing: load %u ms, open %u ms, enter bootloader %u ms, prepare + write %u ms, reset %u ms, client total %u ms",
+                      (uint32_t)(t_loaded - t_start), (uint32_t)(t_opened - t_loaded),
+                      (uint32_t)(t_bootloader - t_opened), (uint32_t)(t_written - t_bootloader),
+                      (uint32_t)(msclock() - t_written), (uint32_t)(msclock() - t_start));
+    }
 
 finish2:
     for (int i = 0 ; i < num_files; ++i) {

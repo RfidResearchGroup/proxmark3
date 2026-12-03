@@ -545,6 +545,7 @@ static int enter_bootloader(char *serial_port_name, bool wait_appear) {
 
     if ((state & DEVICE_INFO_FLAG_CURRENT_MODE_OS) == DEVICE_INFO_FLAG_CURRENT_MODE_OS) {
         PrintAndLogEx(SUCCESS, _CYAN_("Entering bootloader..."));
+        const uint64_t t_handover = msclock();
 
         if (
             ((state & DEVICE_INFO_FLAG_BOOTROM_PRESENT) == DEVICE_INFO_FLAG_BOOTROM_PRESENT) &&
@@ -563,14 +564,20 @@ static int enter_bootloader(char *serial_port_name, bool wait_appear) {
             msleep(500);
         }
         PrintAndLogEx(SUCCESS, _CYAN_("Trigger restart..."));
+        const uint64_t t_close = msclock();
         CloseProxmark(g_session.current_device);
+        const uint64_t t_closed = msclock();
         // Let time to OS to make the port disappear
         msleep(1000);
+        const uint64_t t_waited = msclock();
 
         if (wait_appear == false) {
             return PM3_SUCCESS;
         } else if (OpenProxmark(&g_session.current_device, serial_port_name, true, 60, true, FLASHMODE_SPEED)) {
             PrintAndLogEx(NORMAL, _GREEN_(" found"));
+            PrintAndLogEx(DEBUG, "Timing: handover %u ms, close %u ms, fixed wait %u ms, reappear %u ms",
+                          (uint32_t)(t_close - t_handover), (uint32_t)(t_closed - t_close),
+                          (uint32_t)(t_waited - t_closed), (uint32_t)(msclock() - t_waited));
             return PM3_SUCCESS;
         } else {
             PrintAndLogEx(ERR, _RED_("Error:") " Proxmark3 not found.");
@@ -735,6 +742,7 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
     if (ret != PM3_SUCCESS) {
         return ret;
     }
+    const uint64_t t_queries = msclock();
 
     uint32_t state = 0;
     ret = get_proxmark_state(&state, serial_port_name, true);
@@ -836,7 +844,9 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
             SendCommandBL(CMD_START_FLASH, start_flash_addr, flash_dev->flash_end, 0, NULL, 0);
         }
         PacketResponseNG resp;
-        return wait_for_ack(&resp);
+        ret = wait_for_ack(&resp);
+        PrintAndLogEx(DEBUG, "Timing: bootloader queries %u ms", (uint32_t)(msclock() - t_queries));
+        return ret;
     } else {
         PrintAndLogEx(ERR, _RED_("====================== OBS ! ========================================"));
         PrintAndLogEx(ERR, _RED_("Note: Your bootloader does not understand the new" _YELLOW_(" START_FLASH") _RED_(" command")));
@@ -1024,7 +1034,8 @@ static int write_block(uint32_t address, int magic, uint8_t *data, uint32_t leng
 
 // Write a whole segment with up to pipeline_depth packets in flight.
 // The bootrom handles packets in order, so each ACK belongs to the oldest unacked packet.
-static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *flash_dev, uint32_t *block, bool animate, uint32_t blocks) {
+// max_gap_ms: longest wait between two ACKs, for the timing report
+static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *flash_dev, uint32_t *block, bool animate, uint32_t blocks, uint32_t *max_gap_ms) {
     const uint32_t pkt_len = PM3_CMD_DATA_SIZE_OLD;
     const uint32_t bs = flash_dev->block_size;
     // Pad to whole blocks with 0xFF, same as write_block
@@ -1044,6 +1055,8 @@ static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *f
     uint32_t sent = 0;
     uint32_t acked = 0;
     int ret = PM3_SUCCESS;
+    uint64_t t_last_ack = msclock();
+    *max_gap_ms = 0;
 
     while (acked < total) {
 
@@ -1063,6 +1076,10 @@ static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *f
             report_write_nack(&resp, flash_dev);
             break;
         }
+
+        uint64_t now = msclock();
+        *max_gap_ms = MAX(*max_gap_ms, (uint32_t)(now - t_last_ack));
+        t_last_ack = now;
 
         acked += pkt_len;
         if ((acked % bs) == 0) {
@@ -1130,8 +1147,10 @@ int flash_write(flash_file_t *ctx, flash_dev_t *flash_dev) {
             hadouken_start(30.0, 0, 1);
         }
 
+        const uint64_t t_seg = msclock();
+        uint32_t max_gap = 0;
         if (flash_dev->pipeline_depth > 1) {
-            if (write_seg_pipelined(seg, ctx->ver_info->magic, flash_dev, &block, animate, blocks) != PM3_SUCCESS) {
+            if (write_seg_pipelined(seg, ctx->ver_info->magic, flash_dev, &block, animate, blocks, &max_gap) != PM3_SUCCESS) {
                 if (animate) {
                     hadouken_stop();
                     restore_progress_signals(old_sigint, old_sigwinch);
@@ -1172,6 +1191,15 @@ int flash_write(flash_file_t *ctx, flash_dev_t *flash_dev) {
         if (animate) {
             hadouken_stop();
             restore_progress_signals(old_sigint, old_sigwinch);
+        }
+        uint32_t seg_ms = (uint32_t)(msclock() - t_seg);
+        uint32_t packets = (blocks * MAX(flash_dev->block_size, PM3_CMD_DATA_SIZE_OLD)) / PM3_CMD_DATA_SIZE_OLD;
+        if (flash_dev->pipeline_depth > 1) {
+            PrintAndLogEx(DEBUG, "Timing: %u packets in %u ms, %.1f ms/packet, depth %u, longest ACK gap %u ms",
+                          packets, seg_ms, (float)seg_ms / packets, flash_dev->pipeline_depth, max_gap);
+        } else {
+            PrintAndLogEx(DEBUG, "Timing: %u packets in %u ms, %.1f ms/packet, one ACK at a time",
+                          packets, seg_ms, (float)seg_ms / packets);
         }
         fflush(stdout);
     }
