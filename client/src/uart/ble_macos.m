@@ -146,14 +146,32 @@ API_AVAILABLE(macos(10.13))
     dispatch_async(_queue, ^{
         [self finish:nil];
     });
-    dispatch_semaphore_wait(_stopped, dispatch_time(DISPATCH_TIME_NOW, BLE_CLOSE_SECONDS * NSEC_PER_SEC));
+    if (dispatch_semaphore_wait(_stopped, dispatch_time(DISPATCH_TIME_NOW, BLE_CLOSE_SECONDS * NSEC_PER_SEC)) != 0) {
+        dispatch_async(_queue, ^{
+            if (self->_central) {
+                [self releaseBluetooth];
+            }
+        });
+    }
     close(_client);
 }
 
 - (void)closePeer {
     close(_peer);
     _peer = -1;
-    dispatch_semaphore_signal(_stopped);
+    if (!_central) {
+        dispatch_semaphore_signal(_stopped);
+    }
+}
+
+- (void)releaseBluetooth {
+    _central.delegate = nil;
+    _characteristic = nil;
+    _peripheral = nil;
+    _central = nil;
+    if (_peer == -1) {
+        dispatch_semaphore_signal(_stopped);
+    }
 }
 
 - (dispatch_source_t)watch:(dispatch_source_type_t)type handler:(dispatch_block_t)handler {
@@ -181,14 +199,13 @@ API_AVAILABLE(macos(10.13))
         [_central stopScan];
     }
     _peripheral.delegate = nil;
-    _central.delegate = nil;
     if (_central.state == CBManagerStatePoweredOn && _peripheral &&
             _peripheral.state != CBPeripheralStateDisconnected) {
+        // Cancellation is asynchronous. Keep the delegate until disconnect completes.
         [_central cancelPeripheralConnection:_peripheral];
+    } else {
+        [self releaseBluetooth];
     }
-    _characteristic = nil;
-    _peripheral = nil;
-    _central = nil;
 
     cancel_socket_source(_reader, _readerPaused);
     cancel_socket_source(_writer, _writerPaused);
@@ -336,10 +353,10 @@ API_AVAILABLE(macos(10.13))
 }
 
 - (void)centralManager:(CBCentralManager *)central didConnectPeripheral:(CBPeripheral *)peripheral {
-    if (_finished || peripheral != _peripheral) {
+    if (peripheral != _peripheral) {
         return;
     }
-    if (_cacheState == BLE_CACHE_CANCELING) {
+    if (_finished || _cacheState == BLE_CACHE_CANCELING) {
         [central cancelPeripheralConnection:peripheral];
         return;
     }
@@ -349,10 +366,12 @@ API_AVAILABLE(macos(10.13))
 }
 
 - (void)connectionEnded:(CBPeripheral *)peripheral error:(NSError *)error {
-    if (_finished || peripheral != _peripheral) {
+    if (peripheral != _peripheral) {
         return;
     }
-    if (_cacheState != BLE_CACHE_IDLE) {
+    if (_finished) {
+        [self releaseBluetooth];
+    } else if (_cacheState != BLE_CACHE_IDLE) {
         _peripheral = nil;
         _cacheState = BLE_CACHE_IDLE;
         [self startScan];
