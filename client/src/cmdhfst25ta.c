@@ -704,7 +704,7 @@ static int CmdHFST25TASim(const char *Cmd) {
         arg_str0("u", "uid", "<hex>", "7 byte UID"),
         arg_param_end
     };
-    CLIExecWithReturn(ctx, Cmd, argtable, false);
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
     CLIGetHexWithReturn(ctx, 1, uid, &uidlen);
     CLIParserFree(ctx);
 
