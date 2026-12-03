@@ -515,16 +515,11 @@ static int CmdHFHIDConfigSim(const char *Cmd) {
     SendCommandNG(CMD_HF_HIDCONFIG_SIM, (uint8_t *)&payload, sizeof(payload));
 
     PacketResponseNG resp = {0};
-    bool keypress = kbd_enter_pressed();
-    while (keypress == false) {
-        keypress = kbd_enter_pressed();
-        // Any response means the device finished (button press or exitAfter reached).
-        if (WaitForResponseTimeout(CMD_HF_HIDCONFIG_SIM, &resp, 1500))
-            break;
-    }
-    if (keypress) {
-        SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-        WaitForResponse(CMD_HF_HIDCONFIG_SIM, &resp);
+    // Any response means the device finished (button press or exitAfter reached).
+    int res = WaitForSimulation(CMD_HF_HIDCONFIG_SIM, &resp);
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "Simulation failed ( %d )", res);
+        return res;
     }
     return PM3_SUCCESS;
 }

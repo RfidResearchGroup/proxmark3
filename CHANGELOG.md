@@ -3,6 +3,9 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf secc sim` - a 7 or 10 byte UID could not be selected, cascade levels 2 and 3 got no answer (@matrix)
+- Fixed `hf secc sim` - it did not start with a full trace, and on a PM3 right after an LF command the reader got no answer (@matrix)
+- Fixed `hf secc sim` - the client did not exit when the USB link dropped, and stopped the device up to 1.5 s after <Enter> (@matrix)
 - Changed `hf 14a sniff` and `hf thinfilm sniff` - the device takes USB only while no frame is being decoded (@iceman1001)
 - Changed `hf topaz sniff` - <Enter> stops it too (@iceman1001)
 - Changed `hf 14b sniff` - <Enter> stops it too; the device takes USB only while no frame is being decoded (@iceman1001)
