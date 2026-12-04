@@ -50,6 +50,9 @@ uint32_t start_addr, end_addr;
 bool bootrom_unlocked;
 // Buffer the firmware block data from USB, and write it to FLASH once when the minimum write unit is reached.
 flash_min_unit_data_t flash_min_unit_data;
+// The last unit of a CMD_FINISH_WRITE is left programming while USB goes on. Its ACK is already
+// sent, so a failure is kept here for the next CMD_FINISH_WRITE or CMD_START_FLASH to report.
+static uint32_t s_write_error;
 
 // Define in link script(ld)
 extern uint32_t _bootrom_start[], _bootrom_end[], _flash_start[], _flash_end[], __bss_start__[], __bss_end__[];
@@ -111,6 +114,14 @@ static void DbpString(char *str) {
     reply_old(CMD_DEBUG_PRINT_STRING, len, 0, 0, (uint8_t *)str, len);
 }
 #endif
+
+// Wait for a unit left programming, before the next write, a flash read or a reset.
+static void flash_wait_idle(void) {
+    uint32_t status = 0;
+    if (FlashCodeWaitIdle(&status) == false) {
+        s_write_error = status;
+    }
+}
 
 #ifndef WITH_BWM_FORWARD
 static void Fatal(void) {
@@ -178,6 +189,7 @@ static void UsbPacketReceived(uint8_t *packet) {
         case CMD_READ_MEM_DOWNLOAD: {
             ack = false;
             LED_B_ON();
+            flash_wait_idle();
 
             size_t offset = (size_t) c->arg[0];
             size_t count = (size_t) c->arg[1];
@@ -238,6 +250,16 @@ static void UsbPacketReceived(uint8_t *packet) {
             // These codes are used to transmit specific error information to the client in cases such as out-of-bounds access;
             // they are unrelated to the FLASH error status.
             // ---
+
+            // Finish the unit the previous packet left programming, and report it if it failed.
+            flash_wait_idle();
+            if (s_write_error) {
+                ack = false;
+                flash_min_unit_data.count = 0;
+                reply_old(CMD_NACK, s_write_error, 0, 0, 0, 0);
+                s_write_error = 0;
+                break;
+            }
 
 #if defined ICOPYX // ICopyX needs special parameters to unlock boot write.
             if (c->arg[1] != 0xff || c->arg[2] != 0x1fd) {
@@ -318,7 +340,13 @@ static void UsbPacketReceived(uint8_t *packet) {
                 uint32_t *flash_min_unit_addr = &flash_min_unit_data.data[idx_unit * flash_ew_unit_u32];
                 // Call the cross-platform flash api to write firmware to flash.
                 uint32_t status = 0x00;
-                bool isok = FlashCodeEWriteMinUnit(flash_address, flash_min_unit_addr, _flash_start, &status);
+                // The last unit is left programming while the ACK goes out and the next packet arrives.
+                bool isok;
+                if (idx_unit == (flash_unit_num_u32 - 1)) {
+                    isok = FlashCodeEWriteMinUnitStart(flash_address, flash_min_unit_addr, _flash_start, &status);
+                } else {
+                    isok = FlashCodeEWriteMinUnit(flash_address, flash_min_unit_addr, _flash_start, &status);
+                }
 #ifdef WITH_BWM_FORWARD
                 bwm_boot_pump();
 #endif
@@ -338,12 +366,22 @@ static void UsbPacketReceived(uint8_t *packet) {
         break;
 
         case CMD_HARDWARE_RESET: {
+            flash_wait_idle(); // a reset mid page would leave it half written
             usb_disable();
             ResetChip();
         }
         break;
 
         case CMD_START_FLASH: {
+            // Sent again after the last write, it reports a failure of the unit left programming.
+            flash_wait_idle();
+            if (s_write_error) {
+                ack = false;
+                reply_old(CMD_NACK, s_write_error, 0, 0, 0, 0);
+                s_write_error = 0;
+                break;
+            }
+
             if (c->arg[2] == START_FLASH_MAGIC)
                 bootrom_unlocked = true;
             else
@@ -410,7 +448,12 @@ static void flash_mode(void) {
     usb_enable();
 
     // wait for reset to be complete?
-    SpinDelayUs(300 * 1000); // Wait for 300ms
+    // Serve USB meanwhile: AT91 enumeration is polled, and a host request left
+    // unanswered here costs seconds of host retries before the port appears.
+    for (int i = 0; i < 300; i++) { // ~300ms
+        usb_poll();
+        SpinDelayUs(1000);
+    }
 
 #ifdef WITH_BWM_FORWARD
     bwm_boot_init();
@@ -465,6 +508,7 @@ static void flash_mode(void) {
         if (!g_common_area.flags.button_pressed && button_state) {
             /* Perform a reset to leave flash mode */
             g_common_area.flags.button_pressed = 1;
+            flash_wait_idle();
             usb_disable();
             LED_B_ON();
             ResetChip();

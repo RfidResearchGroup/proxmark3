@@ -49,6 +49,9 @@ typedef struct {
     uint32_t boot_size; // Boot must be at the top of the flash, so flash_start is boot_start.
     uint32_t boot_end;
     uint32_t pipeline_depth; // CMD_FINISH_WRITE packets kept in flight, 0 or 1 = wait for each ACK
+    bool start_flash_sent;   // CMD_START_FLASH and its arguments, sent again by flash_finish_writes()
+    uint32_t start_addr;
+    uint32_t start_magic;
 } flash_dev_t;
 
 int flash_reboot_bootloader(char *serial_port_name, bool wait_appear);
@@ -56,6 +59,7 @@ int flash_load(flash_file_t *ctx, bool force);
 int flash_prepare(flash_file_t *ctx, int can_write_bl, flash_dev_t *flash_dev);
 int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev_t *flash_dev, flash_file_t *files, uint8_t num_files);
 int flash_write(flash_file_t *ctx, flash_dev_t *flash_dev);
+int flash_finish_writes(flash_dev_t *flash_dev);
 void flash_free(flash_file_t *ctx);
 int flash_stop_flashing(void);
 #endif
