@@ -92,13 +92,3 @@ void push6bits(BitstreamOut_t *stream, uint8_t bits) {
 int bitsLeft(BitstreamIn_t *stream) {
     return stream->numbits - stream->position;
 }
-/**
- * @brief numBits
- * @param stream
- * @return Number of bits stored in stream
- */
-/*
-static int numBits(BitstreamOut_t *stream) {
-    return stream->numbits;
-}
-*/

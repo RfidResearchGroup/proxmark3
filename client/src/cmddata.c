@@ -33,7 +33,7 @@
 #include "comms.h"
 #include "lfdemod.h"             // for demod code
 #include "cmdlf.h"               // for lf_getconfig
-#include "bitstream.h" // for decimating samples in getsamples
+#include "bitstream.h"           // for decimating samples in getsamples
 #include "cmdlfem410x.h"         // askem410xdecode
 #include "fileutils.h"           // searchFile
 #include "cliparser.h"
