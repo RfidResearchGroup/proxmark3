@@ -6737,10 +6737,13 @@ static int CmdHFiClassLegBrute(const char *Cmd) {
     return CmdHFiClassLegBrute_MT(epurse, macs, macs2, startingKey, index, threads, debug);
 }
 
+// 70 ending combinations x 16384 mid values
+#define LEGREC_KEY_SPACE (70 * 16384)
+
 static void generate_single_key_block_inverted_opt(const uint8_t *startingKey, uint32_t index, uint8_t *keyBlock) {
 
-    // 70 ending combinations x 16384 mid values; guard the ending_bits[] read below
-    if (index >= 70 * 16384) {
+    // guard the ending_bits[] read below
+    if (index >= LEGREC_KEY_SPACE) {
         memcpy(keyBlock, startingKey, PICOPASS_BLOCK_SIZE);
         return;
     }
@@ -6869,7 +6872,7 @@ static int CmdHFiClassLegacyRecover(const char *Cmd) {
     int macs_len = 0;
     uint8_t macs[PICOPASS_BLOCK_SIZE] = {0};
     CLIGetHexWithReturn(ctx, 1, macs, &macs_len);
-    uint32_t index = arg_get_int_def(ctx, 2, 0);
+    int index_arg = arg_get_int_def(ctx, 2, 0);
     uint32_t loop = arg_get_int_def(ctx, 3, 100);
     uint8_t no_first_auth[PICOPASS_BLOCK_SIZE] = {0};
     bool debug = arg_get_lit(ctx, 4);
@@ -6890,6 +6893,13 @@ static int CmdHFiClassLegacyRecover(const char *Cmd) {
         CLIParserFree(ctx);
         return PM3_EINVARG;
     }
+
+    if (index_arg < 0 || index_arg >= LEGREC_KEY_SPACE) {
+        PrintAndLogEx(ERR, "Index out of range, valid range is 0 - %d", LEGREC_KEY_SPACE - 1);
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+    uint32_t index = index_arg;
 
     if (no_test) {
         test = false;
