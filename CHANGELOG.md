@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf iclass legrec` - the key-block generator chose the ending bits with `index / 16383` while the mid bits cycled every 16384, skipping 70 keys and reading past the ending table from index 1146810; it now divides by 16384 and rejects an out-of-range index (@antiklesys)
 - Changed firmware flashing over USB to be faster - ~30s to ~22s on an RDV4, ~1s less on PM5, most of the gain needs the new bootrom (@antiklesys)
 - Fixed `hf mfu wrbl`, `restore`, `ndefwrite`, `ndefformat`, `hf jooki clone` - a failed write was reported as a timeout (@matrix)
 - Fixed `hf mfu eload`, `restore`, `view`, `amiibo` and `hf jooki sim` - a plain MFU dump leaked its buffer (@matrix)
