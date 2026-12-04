@@ -26,6 +26,7 @@
 //-----------------------------------------------------------------------------
 
 #include "pm5_cep.h"
+#include "pm5_cep_cc.h"
 #ifdef WITH_USB_HOST
 #include "pm5_cep_usb_host.h"
 #endif
@@ -44,8 +45,6 @@
 #include "pm3_cmd.h"
 #include "pm5_cep_logic.h"
 
-#define CEP_CC_CONTROLLER_ADDR   0x47
-#define CEP_CC_STATUS_REG        0x09
 #define CEP_ATTACH_POLL_MS       50      // CC-controller I2C poll interval
 #define CEP_DETACH_DEBOUNCE_READS  5
 
@@ -372,17 +371,11 @@ static bool cep_reply_handshake(void) {
         int recovery_attempts = 0;
         while (spi_i2s_flag_get(SPI1, SPI_I2S_TDBE_FLAG) == RESET) {
             if (GetTicks() - wait_start >= CEP_SPI_RESPONSE_TIMEOUT_TICKS) {
-                // Bound this: "still attached" isn't "still working" forever,
-                // and I2C_BufferRead() needs the ticks timer running like
-                // every other call site (see cep_attach_poll()'s comment).
+                // Bound this: "still attached" isn't "still working" forever.
                 if (++recovery_attempts > CEP_HANDSHAKE_REPLY_MAX_RETRIES) {
                     return false;
                 }
-                StartTicks();
-                I2C_init(true);
-                uint8_t cc_ctrl_data;
-                bool ret = I2C_BufferRead(&cc_ctrl_data, 1, CEP_CC_STATUS_REG, CEP_CC_CONTROLLER_ADDR << 1) > 0;
-                if (!ret || ((cc_ctrl_data >> 6 & 0x03) == 0)) {
+                if (cep_cc_read() <= 0) {
                     return false;   // disconnected mid-reply, or can't tell - bail either way
                 }
                 wait_start = GetTicks();
@@ -440,19 +433,13 @@ void cep_attach_poll(void) {
     }
     last_tick = GetTickCount();
 
-    // I2C_init() must be preceded by StartTicks(), like everywhere else -
-    // LF/HF code calls StopTicks() when done, and this poll can land after
-    // that (see bwm_lowbatt_poll() for the same pattern).
-    StartTicks();
-    I2C_init(true);
-
-    uint8_t cc_ctrl_data;
-    bool ret = I2C_BufferRead(&cc_ctrl_data, 1, CEP_CC_STATUS_REG, CEP_CC_CONTROLLER_ADDR << 1) > 0;
-    if (!ret) {
+    // one reader of the CC controller for the CEP link and the USB host
+    int cc = cep_cc_poll();
+    if (cc < 0) {
         return;
     }
 
-    uint8_t attach = (cc_ctrl_data >> 6) & 0x03;
+    uint8_t attach = (uint8_t)cc;
     s_cep_attached = (attach != CEP_ATTACH_UNATTACHED);
 #ifdef WITH_USB_HOST
     // a USB device answers on the port: that is not a Flipper
@@ -513,12 +500,6 @@ void cep_attach_poll(void) {
                 cep_lines_float();
             }
         }
-    }
-
-    uint8_t int_state = cc_ctrl_data >> 4 & 0x01;
-    if (int_state) {
-        cc_ctrl_data |= 1 << 4;   // clear the CC controller's interrupt latch
-        I2C_BufferWrite(&cc_ctrl_data, 1, CEP_CC_STATUS_REG, CEP_CC_CONTROLLER_ADDR << 1);
     }
 }
 

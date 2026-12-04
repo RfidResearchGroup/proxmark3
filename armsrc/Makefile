@@ -147,6 +147,11 @@ ifneq (,$(findstring WITH_USB_HOST,$(APP_CFLAGS)))
     SRC_CEP += pm5_cep_usb_host.c
 endif
 
+# CC controller of the side port, read for the CEP link and the USB host
+ifneq (,$(SRC_CEP))
+    SRC_CEP += pm5_cep_cc.c
+endif
+
 # BWM charger (AW32001) + fuel gauge (BQ27427), incl. the optional low-batt beep
 ifneq (,$(findstring WITH_BWM_STATUS,$(APP_CFLAGS))$(findstring WITH_BWM_CHARGERKICK,$(APP_CFLAGS)))
     SRC_BWM_CHARGER = bwm_charger.c

@@ -24,7 +24,7 @@
 #include "usbh_ctrl.h"
 #include "usbh_core.h"
 #include "usb_std.h"
-#include "string.h"
+#include <string.h>
 
 /** @addtogroup AT32F435_437_middlewares_usbh_drivers
   * @{

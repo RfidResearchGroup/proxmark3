@@ -65,6 +65,15 @@ static void pm5_icsd_print(const PacketResponseNG *resp) {
     PrintAndLogEx(SUCCESS, "%s", buf);
 }
 
+// True, with a message, when the firmware was built without ICSD (PM3_ENOTIMPL).
+static bool pm5_icsd_not_built(const PacketResponseNG *resp) {
+    if (resp->status != PM3_ENOTIMPL) {
+        return false;
+    }
+    PrintAndLogEx(FAILED, "firmware not built with " _YELLOW_("PLATFORM_EXTRAS=ICSD") " (see Makefile.platform.sample)");
+    return true;
+}
+
 // Send an arbitrary command line via CMD_PM5_ICSD_RAW and print the reply.
 static int pm5_icsd_send_raw(const char *cmdline) {
     if (cmdline == NULL || strlen(cmdline) > 61) {
@@ -77,6 +86,9 @@ static int pm5_icsd_send_raw(const char *cmdline) {
     if (WaitForResponseTimeout(CMD_PM5_ICSD_RAW, &resp, PM5_ICSD_TIMEOUT_MS) == false) {
         PrintAndLogEx(WARNING, "timeout waiting for the ICSD device (is one attached as USB host?)");
         return PM3_ETIMEOUT;
+    }
+    if (pm5_icsd_not_built(&resp)) {
+        return PM3_ENOTIMPL;
     }
     if (resp.status != PM3_SUCCESS) {
         PrintAndLogEx(FAILED, "ICSD device did not respond");
@@ -281,6 +293,9 @@ static int pm5_icsd_send_rd(bool cm, bool verbose, uint32_t *reads, bool *missin
         PrintAndLogEx(WARNING, "timeout waiting for the ICSD device (is one attached as USB host?)");
         return PM3_ETIMEOUT;
     }
+    if (pm5_icsd_not_built(&resp)) {
+        return PM3_ENOTIMPL;
+    }
     if (resp.status != PM3_SUCCESS) {
         if (*missing == false) {
             PrintAndLogEx(FAILED, "ICSD device did not respond");
@@ -359,6 +374,9 @@ static int CmdPm5IcsdStatus(const char *Cmd) {
         PrintAndLogEx(WARNING, "timeout waiting for ICSD host telemetry (is one attached as USB host?)");
         return PM3_ETIMEOUT;
     }
+    if (pm5_icsd_not_built(&resp)) {
+        return PM3_ENOTIMPL;
+    }
     if (resp.status != PM3_SUCCESS || resp.length < 11) {
         PrintAndLogEx(FAILED, "ICSD host telemetry unavailable");
         return resp.status;
@@ -436,7 +454,7 @@ static int CmdPm5IcsdRd(const char *Cmd) {
     // no pause between two reads: the Nikola T. Lab decoder drops what it sends while nobody reads
     do {
         res = pm5_icsd_send_rd(cm, verbose, &reads, &missing);
-        if (res == PM3_ETIMEOUT) {
+        if (res == PM3_ETIMEOUT || res == PM3_ENOTIMPL) {
             break;
         }
     } while (cm && (kbd_enter_pressed() == false));
@@ -454,6 +472,9 @@ static int pm5_icsd_wait_record(uint8_t *rec, size_t max_len) {
         if (WaitForResponseTimeout(CMD_PM5_ICSD_RD, &resp, PM5_ICSD_TIMEOUT_MS) == false) {
             PrintAndLogEx(WARNING, "timeout waiting for the ICSD device (is one attached as USB host?)");
             return PM3_ETIMEOUT;
+        }
+        if (pm5_icsd_not_built(&resp)) {
+            return PM3_ENOTIMPL;
         }
         if (resp.status != PM3_SUCCESS) {
             if (missing == false) {
@@ -473,14 +494,18 @@ static int pm5_icsd_wait_record(uint8_t *rec, size_t max_len) {
     return 0;
 }
 
-// 1 while the CEP USB host has a device on the port, 0 when it has none, -1 when the PM5 does not answer.
+// 1 while the CEP USB host has a device on the port, 0 when it has none, a PM3 error below 0.
 static int pm5_icsd_port_in_use(void) {
     clearCommandBuffer();
     SendCommandNG(CMD_PM5_ICSD_STATUS, NULL, 0);
     PacketResponseNG resp;
-    if (WaitForResponseTimeout(CMD_PM5_ICSD_STATUS, &resp, PM5_ICSD_TIMEOUT_MS) == false ||
-            resp.status != PM3_SUCCESS || resp.length < 11) {
-        return -1;
+    bool answered = WaitForResponseTimeout(CMD_PM5_ICSD_STATUS, &resp, PM5_ICSD_TIMEOUT_MS);
+    if (answered && pm5_icsd_not_built(&resp)) {
+        return PM3_ENOTIMPL;
+    }
+    if (answered == false || resp.status != PM3_SUCCESS || resp.length < 11) {
+        PrintAndLogEx(WARNING, "timeout waiting for the PM5");
+        return PM3_ETIMEOUT;
     }
     // connected, conn_sts
     return (resp.data.asBytes[1] || resp.data.asBytes[5]) ? 1 : 0;
@@ -563,12 +588,7 @@ static int pm5_icsd_card_restore(uint8_t *dump) {
 static int CmdPm5IcsdClone(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hw pm5 icsd clone",
-                  "Read a card of 26 to 36 bits with the iCS Decoder and write it to an iCS card, as the iCopy-X does.\n"
-                  "The data read, or the bits of --blk7, are confirmed, the decoder is unplugged, then the iCS card\n"
-                  "goes on the PM5 antenna.\n"
-                  "It is saved to a dump file first, then it gets the credential in blocks 6 to 9 and the\n"
-                  "standard iCLASS key in place of its own, and the blocks are read back.\n"
-                  "When a step fails the card is brought back to the dump.",
+                  "Read a card of 26 to 36 bits with the iCS Decoder and write it to an iCS card, as the iCopy-X does.",
                   "hw pm5 icsd clone\n"
                   "hw pm5 icsd clone --blk7 00000000063E02A3   -> no read with the decoder, block 7 as `hw pm5 icsd rd -v` gives it");
     void *argtable[] = {
@@ -658,8 +678,7 @@ static int CmdPm5IcsdClone(const char *Cmd) {
     // the iCopy-X has the decoder unplugged before it writes, with --blk7 too
     int in_use = pm5_icsd_port_in_use();
     if (in_use < 0) {
-        PrintAndLogEx(WARNING, "timeout waiting for the PM5");
-        return PM3_ETIMEOUT;
+        return in_use;
     }
     if (in_use) {
         PrintAndLogEx(INFO, "%sUnplug the iCS Decoder from the PM5, " _GREEN_("<Enter>") " to exit", blk7_len ? "" : "Card read. ");
@@ -669,8 +688,7 @@ static int CmdPm5IcsdClone(const char *Cmd) {
     while (gone < 5) {
         int used = pm5_icsd_port_in_use();
         if (used < 0) {
-            PrintAndLogEx(WARNING, "timeout waiting for the PM5");
-            return PM3_ETIMEOUT;
+            return used;
         }
         if (kbd_enter_pressed()) {
             return PM3_EOPABORTED;
@@ -853,6 +871,9 @@ static int CmdPm5IcsdInit(const char *Cmd) {
         PrintAndLogEx(WARNING, "timeout waiting for ICSD host init");
         return PM3_ETIMEOUT;
     }
+    if (pm5_icsd_not_built(&resp)) {
+        return PM3_ENOTIMPL;
+    }
     if (resp.status != PM3_SUCCESS) {
         PrintAndLogEx(FAILED, "ICSD host init failed");
         return resp.status;
@@ -881,18 +902,18 @@ static int CmdPm5IcsdRaw(const char *Cmd) {
 
 static command_t IcsdCommandTable[] = {
     {"help",    CmdHelpPm5Icsd,    AlwaysAvailable, "This help"},
-    {"init",    CmdPm5IcsdInit,    IfIcsd,          "Start the CEP USB host again after an error"},
-    {"who",     CmdPm5IcsdWho,     IfIcsd,          "Identify the device (sends \"Who\")"},
-    {"rd",      CmdPm5IcsdRd,      IfIcsd,          "Read a card frame (sends \"RD\")"},
-    {"clone",   CmdPm5IcsdClone,   IfIcsd,          "Read a card and write it to an iCS card, as the iCopy-X"},
-    {"status",  CmdPm5IcsdStatus,  IfIcsd,          "State of the USB host and USB ID of the device"},
-    {"dump",    CmdPm5IcsdDump,    IfIcsd,          "Dump a slot (sends \"DUMP <slot>\")"},
-    {"clear",   CmdPm5IcsdClear,   IfIcsd,          "Clear device state (sends \"CLEAR\")"},
-    {"mode",    CmdPm5IcsdMode,    IfIcsd,          "Set mode (sends \"MODE <bridge|sniff>\")"},
-    {"timeout", CmdPm5IcsdTimeout, IfIcsd,          "Set device timeout (sends \"TIMEOUT <ms>\")"},
-    {"bits",    CmdPm5IcsdBits,    IfIcsd,          "Query bit config (sends \"BITS\")"},
-    {"brute",   CmdPm5IcsdBrute,   IfIcsd,          "Start brute force (sends \"BRUTE\")"},
-    {"raw",     CmdPm5IcsdRaw,     IfIcsd,          "Send an arbitrary command string"},
+    {"init",    CmdPm5IcsdInit,    IfPm5,           "Start the CEP USB host again after an error"},
+    {"who",     CmdPm5IcsdWho,     IfPm5,           "Identify the device (sends \"Who\")"},
+    {"rd",      CmdPm5IcsdRd,      IfPm5,           "Read a card frame (sends \"RD\")"},
+    {"clone",   CmdPm5IcsdClone,   IfPm5,           "Read a card and write it to an iCS card, as the iCopy-X"},
+    {"status",  CmdPm5IcsdStatus,  IfPm5,           "State of the USB host and USB ID of the device"},
+    {"dump",    CmdPm5IcsdDump,    IfPm5,           "Dump a slot (sends \"DUMP <slot>\")"},
+    {"clear",   CmdPm5IcsdClear,   IfPm5,           "Clear device state (sends \"CLEAR\")"},
+    {"mode",    CmdPm5IcsdMode,    IfPm5,           "Set mode (sends \"MODE <bridge|sniff>\")"},
+    {"timeout", CmdPm5IcsdTimeout, IfPm5,           "Set device timeout (sends \"TIMEOUT <ms>\")"},
+    {"bits",    CmdPm5IcsdBits,    IfPm5,           "Query bit config (sends \"BITS\")"},
+    {"brute",   CmdPm5IcsdBrute,   IfPm5,           "Start brute force (sends \"BRUTE\")"},
+    {"raw",     CmdPm5IcsdRaw,     IfPm5,           "Send an arbitrary command string"},
     {NULL, NULL, NULL, NULL}
 };
 
@@ -909,7 +930,7 @@ static int CmdHelpPm5Icsd(const char *Cmd) {
 
 static command_t Pm5CommandTable[] = {
     {"help", CmdHelpPm5, AlwaysAvailable, "This help"},
-    {"icsd", CmdPm5Icsd, IfIcsd,          "{ ICSD (USB host CDC) commands... }"},
+    {"icsd", CmdPm5Icsd, IfPm5,           "{ ICSD (USB host CDC) commands... }"},
     {NULL, NULL, NULL, NULL}
 };
 

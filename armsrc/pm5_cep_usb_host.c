@@ -24,19 +24,16 @@
 #include "at32f435_437_gpio.h"
 #include "at32f435_437_misc.h"
 #include "usbh_int.h"
-#include "i2c_apis.h"
+#include "pm5_cep_cc.h"
 #include "ticks_apis.h"
 #include "pm5_power.h"
-#include "string.h"
+#include <string.h>
 
 #define CEP_USB_HOST_START_DELAY_MS 150   // VBUS on the port settles
 #define CEP_USB_HOST_NAME_MAX       32
 
 // TUSB320, the CC controller of the port
-#define CEP_CC_CONTROLLER_ADDR      0x47
-#define CEP_CC_STATUS_REG           0x09
 #define CEP_CC_ATTACHED_SRC         0x01  // attach state: the PM5 powers the port
-#define CEP_CC_INT_LATCH            0x10
 #define CEP_CC_POLL_MS              50
 #define CEP_CC_READ_FAILS_MAX       3     // consecutive failed CC reads that count as a detach
 
@@ -271,12 +268,8 @@ static void cc_poll(void) {
     }
     last_tick = GetTickCount();
 
-    // LF/HF code stops the ticks timer that I2C needs
-    StartTicks();
-    I2C_init(true);
-
-    uint8_t status;
-    if (I2C_BufferRead(&status, 1, CEP_CC_STATUS_REG, CEP_CC_CONTROLLER_ADDR << 1) <= 0) {
+    int attach = cep_cc_poll();
+    if (attach < 0) {
         // one failed read is bus noise, not a detach
         if (read_fails < CEP_CC_READ_FAILS_MAX) {
             read_fails++;
@@ -288,12 +281,7 @@ static void cc_poll(void) {
     }
     read_fails = 0;
 
-    host_source_update(((status >> 6) & 0x03) == CEP_CC_ATTACHED_SRC);
-
-    // writing the latch bit back clears it
-    if (status & CEP_CC_INT_LATCH) {
-        I2C_BufferWrite(&status, 1, CEP_CC_STATUS_REG, CEP_CC_CONTROLLER_ADDR << 1);
-    }
+    host_source_update(attach == CEP_CC_ATTACHED_SRC);
 }
 
 void cep_usb_host_poll(void) {

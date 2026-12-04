@@ -1111,11 +1111,6 @@ static void SendCapabilities(void) {
 #else
     capabilities.compiled_with_cep = false;
 #endif
-#ifdef WITH_ICSD
-    capabilities.compiled_with_icsd = true;
-#else
-    capabilities.compiled_with_icsd = false;
-#endif
 #ifdef WITH_EM4x50
     capabilities.compiled_with_em4x50 = true;
 #else
@@ -5023,6 +5018,14 @@ static void PacketReceived(PacketCommandNG *packet) {
             dbg[13] = (uint8_t)(pid & 0xFF);
             dbg[14] = (uint8_t)(pid >> 8);
             reply_ng(CMD_PM5_ICSD_STATUS, PM3_SUCCESS, dbg, sizeof(dbg));
+            break;
+        }
+#else
+        case CMD_PM5_ICSD_INIT:
+        case CMD_PM5_ICSD_RAW:
+        case CMD_PM5_ICSD_RD:
+        case CMD_PM5_ICSD_STATUS: {
+            reply_ng(packet->cmd, PM3_ENOTIMPL, NULL, 0);
             break;
         }
 #endif // WITH_ICSD
