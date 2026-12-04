@@ -3,6 +3,10 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added PM5 USB host on the side port for the devices the PM5 powers, shown in `hw status`, `SKIP_USB_HOST=1` leaves it out (@matrix)
+- Changed PM5 iCS Decoder - a driver of the USB host of the side port, built only with `PLATFORM_EXTRAS=ICSD`, `hw pm5 icsd status` shows the USB ID, `raw` sends any line to either decoder (@matrix)
+- Fixed `hw pm5 icsd` - the Nikola T. Lab iCS Decoder (CH341 serial chip) did not answer, `rd` now returns its card records and the commands it does not have are not sent to it (@matrix)
+- Fixed PM5 Flipper link - after a start with a USB device on the side port, a Flipper plugged in later stayed on `Connecting` (@matrix)
 - Fixed PM5 AT32 USB host drivers - descriptors checked against their length, the IN packet after a short packet is no longer lost, a port reset on the host timer for the drivers that ask for it (@matrix)
 - Added flash verify after every flash - by a CRC32 from the bootrom, or by reading the flash back with older bootroms (@antiklesys)
 - Changed `hf iclass legrec` - rejects an `--index` + `--loop` past the key space, `--est` stops at the key space and says when no weak key is found (@iceman1001)

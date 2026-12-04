@@ -557,7 +557,7 @@ fi
 section "Device / platform"
 
 PLATFORM_KNOWN="PM3RDV4 PM3GENERIC PM3ICOPYX PM3ULTIMATE PM5"
-EXTRAS_KNOWN="SMARTCARD FLASH BTADDON FPC_USART_DEV BWM NO_LOWBATT_SHUTDOWN NO_LOWBATT_BEEP"
+EXTRAS_KNOWN="SMARTCARD FLASH BTADDON FPC_USART_DEV BWM NO_LOWBATT_SHUTDOWN NO_LOWBATT_BEEP ICSD"
 
 # mk_var FILE NAME - value of an uncommented NAME= assignment, last one wins
 mk_var() {
@@ -591,6 +591,7 @@ EXTRAS_VAL=""
 STANDALONE_VAL=""
 LED_ORDER_VAL=""
 SKIP_CEP_VAL=""
+SKIP_USB_HOST_VAL=""
 
 if [ -f "$PLATFORM_FILE" ]; then
     # a plain PLATFORM= in the file beats the environment, same as make sees it
@@ -599,6 +600,7 @@ if [ -f "$PLATFORM_FILE" ]; then
     STANDALONE_VAL="$(mk_var "$PLATFORM_FILE" STANDALONE)"
     LED_ORDER_VAL="$(mk_var "$PLATFORM_FILE" LED_ORDER)"
     SKIP_CEP_VAL="$(mk_var "$PLATFORM_FILE" SKIP_CEP)"
+    SKIP_USB_HOST_VAL="$(mk_var "$PLATFORM_FILE" SKIP_USB_HOST)"
     PLATFORM_SRC="Makefile.platform"
 fi
 
@@ -635,7 +637,7 @@ if [ -n "$EXTRAS_VAL" ]; then
         fi
 
         case "$tok" in
-            BWM|NO_LOWBATT_SHUTDOWN|NO_LOWBATT_BEEP)
+            BWM|NO_LOWBATT_SHUTDOWN|NO_LOWBATT_BEEP|ICSD)
                 if [ "$PLATFORM_VAL" != "PM5" ]; then
                     res_fail "PLATFORM_EXTRAS=$tok is PM5 only, but PLATFORM=$PLATFORM_VAL"
                     EXTRAS_BAD="yes"
@@ -664,6 +666,14 @@ fi
 
 if [ "$SKIP_CEP_VAL" = "1" ] && [ "$PLATFORM_VAL" != "PM5" ]; then
     res_fail "SKIP_CEP=1 is PM5 only, but PLATFORM=$PLATFORM_VAL"
+fi
+
+if [ "$SKIP_USB_HOST_VAL" = "1" ] && [ "$PLATFORM_VAL" != "PM5" ]; then
+    res_fail "SKIP_USB_HOST=1 is PM5 only, but PLATFORM=$PLATFORM_VAL"
+fi
+
+if [ "$SKIP_USB_HOST_VAL" = "1" ] && in_list "ICSD" "$EXTRAS_VAL"; then
+    res_fail "PLATFORM_EXTRAS=ICSD needs the USB host, but SKIP_USB_HOST=1"
 fi
 
 if [ "$PLATFORM_VAL" = "PM5" ]; then
