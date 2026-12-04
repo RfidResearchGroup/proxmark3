@@ -6765,9 +6765,7 @@ static int CmdHFiClassLegacyRecSim(void) {
     int bits_found = -1;
     uint32_t index = 0;
 
-#define MAX_UPDATES 16777216
-
-    while (bits_found == -1 && index < MAX_UPDATES) {
+    while (bits_found == -1 && index < ICLASS_LEGREC_KEY_SPACE) {
 
         uint8_t genkeyblock[PICOPASS_BLOCK_SIZE] = {0};
 
@@ -6802,6 +6800,10 @@ static int CmdHFiClassLegacyRecSim(void) {
 
         index++;
     } // end while
+
+    if (index >= ICLASS_LEGREC_KEY_SPACE) {
+        PrintAndLogEx(FAILED, "No weak key found in the key space");
+    }
 
     PrintAndLogEx(NORMAL, "");
     return PM3_SUCCESS;
@@ -6882,6 +6884,14 @@ static int CmdHFiClassLegacyRecover(const char *Cmd) {
             loop = 10;
         }
         fast = false;
+    }
+
+    // allnight runs the loop 10 times
+    uint32_t span = loop * (allnight ? 10 : 1);
+    if (index + span > ICLASS_LEGREC_KEY_SPACE) {
+        PrintAndLogEx(ERR, "Index + loops past the key space, max index for %u loops is %u", span, ICLASS_LEGREC_KEY_SPACE - span);
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
     }
 
     uint8_t csn[PICOPASS_BLOCK_SIZE] = {0};
