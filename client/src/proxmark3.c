@@ -1083,7 +1083,7 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
         ret = flash_verify(&files[i], &flash_dev);
         if (ret != PM3_SUCCESS) {
             // No reset: the bootloader keeps running, so the flash can be rerun at once
-            PrintAndLogEx(WARNING, "Staying in the bootloader, rerun the flash");
+            PrintAndLogEx(WARNING, "Staying in the bootloader, rerun the flash%s", flash_dev.dual_plane ? " with PM3_FLASH_DUALPLANE=0" : "");
             keep_bootloader = true;
             goto finish;
         }
