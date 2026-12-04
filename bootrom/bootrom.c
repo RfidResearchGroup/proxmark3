@@ -391,8 +391,11 @@ static void UsbPacketReceived(uint8_t *packet) {
                 // Call the cross-platform flash api to write firmware to flash.
                 uint32_t status = 0x00;
                 // The last unit is left programming while the ACK goes out and the next packet arrives.
+                // Dual plane: every unit is queued, its bank programs it as soon as it is free.
                 bool isok;
-                if (idx_unit == (flash_unit_num_u32 - 1)) {
+                if (s_dual_plane) {
+                    isok = FlashCodeQueueUnit(flash_address, flash_min_unit_addr, _flash_start, &status);
+                } else if (idx_unit == (flash_unit_num_u32 - 1)) {
                     isok = FlashCodeEWriteMinUnitStart(flash_address, flash_min_unit_addr, _flash_start, &status);
                 } else {
                     isok = FlashCodeEWriteMinUnit(flash_address, flash_min_unit_addr, _flash_start, &status);
@@ -516,6 +519,14 @@ static void flash_mode(void) {
 
     for (;;) {
         WDT_HIT();
+
+        // Dual plane: start queued units on banks that became free
+        if (s_dual_plane) {
+            uint32_t status = 0;
+            if (FlashCodeService(&status) == false) {
+                s_write_error = status;
+            }
+        }
 
 #ifdef WITH_BWM_FORWARD
         // Before the USB poll, not only after it: UART4 holds a single byte.

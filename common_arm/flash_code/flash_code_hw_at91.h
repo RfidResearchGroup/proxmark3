@@ -14,6 +14,8 @@
 bool FlashCodeEWriteMinUnitStart(uint32_t flash_address, const uint32_t *data, uint32_t *flash_start, uint32_t *status);
 bool FlashCodeWaitIdle(uint32_t *status);
 void FlashCodeAllowConcurrentBanks(bool allow);
+bool FlashCodeQueueUnit(uint32_t flash_address, const uint32_t *data, uint32_t *flash_start, uint32_t *status);
+bool FlashCodeService(uint32_t *status);
 
 
 STATIC_FORCE_INLINE uint16_t FlashCodeGetEWMinUnit(void) {
