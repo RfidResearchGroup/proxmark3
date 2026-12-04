@@ -750,6 +750,23 @@ static bool files_target_bootloader(flash_file_t *files, uint8_t num_files, uint
     return false;
 }
 
+// True if at least one loaded ELF file writes at or past bank_end,
+// i.e. into the second SAM7S512 bank. A PLATFORM_SIZE=256 image stays in the first one.
+static bool files_reach_second_bank(flash_file_t *files, uint8_t num_files, uint32_t bank_end) {
+    for (uint8_t f = 0; f < num_files; f++) {
+        Elf32_Phdr_t *phdr = files[f].phdrs;
+        for (uint16_t i = 0; i < files[f].num_phdrs; i++, phdr++) {
+            if (le32(phdr->p_type) != PT_LOAD || !le32(phdr->p_filesz)) {
+                continue;
+            }
+            if (le32(phdr->p_paddr) + le32(phdr->p_filesz) > bank_end) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // Sending simple cmd without any parameters or data payload, just for arg0.
 static void send_cmd_for_arg0(const uint64_t cmd, uint32_t *arg0) {
     for (int attempt = 0; attempt < 2; attempt++) {
@@ -874,7 +891,8 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
                             (flash_dev->block_size == PM3_CMD_DATA_SIZE_OLD) &&
                             (flash_dev->pipeline_depth > 1) &&
                             (enable_bl_writes == false) &&
-                            ((flash_dev->flash_end - flash_dev->flash_start) > at91_bank_size);
+                            ((flash_dev->flash_end - flash_dev->flash_start) > at91_bank_size) &&
+                            files_reach_second_bank(files, num_files, FLASH_START_AT91 + at91_bank_size);
     if (flash_dev->dual_plane) {
         PrintAndLogEx(INFO, "Programming both flash banks at the same time (PM3_FLASH_DUALPLANE=0 to turn off)");
     }
