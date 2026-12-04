@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed PM5 AT32 USB host drivers - descriptors checked against their length, the IN packet after a short packet is no longer lost, a port reset on the host timer for the drivers that ask for it (@matrix)
+- Changed firmware flashing on SAM7S512 devices - both flash banks are programmed at the same time and the result is CRC checked, ~13s to ~7s on an RDV4; `PM3_FLASH_DUALPLANE=0` turns it off (@antiklesys)
 - Added flash verify after every flash - by a CRC32 from the bootrom, or by reading the flash back with older bootroms (@antiklesys)
 - Changed `hf iclass legrec` - rejects an `--index` + `--loop` past the key space, `--est` stops at the key space and says when no weak key is found (@iceman1001)
 - Fixed `hf iclass legrec` - the key-block generator chose the ending bits with `index / 16383` while the mid bits cycled every 16384, skipping 70 keys (@antiklesys)

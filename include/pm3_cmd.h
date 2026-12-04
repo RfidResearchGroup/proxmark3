@@ -1755,9 +1755,12 @@ typedef struct {
    Bit 10 skipped, used by #3955 test bootroms. */
 #define DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE (1 << 11)
 
-/* Bootrom answers CMD_FLASH_CRC with the CRC32 of a flash range, to verify a write.
-   Bit 12 skipped, used by dual plane test bootroms. */
+/* Bootrom answers CMD_FLASH_CRC with the CRC32 of a flash range, to verify a write */
 #define DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC (1 << 13)
+
+/* SAM7S512 bootrom can program both flash banks at the same time, asked with START_FLASH_DUAL_PLANE.
+   Early test bootroms set this bit without DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC; the client then doesn't use it. */
+#define DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE (1 << 12)
 
 #define BL_VERSION_MAJOR(version) ((uint32_t)(version) >> 22)
 #define BL_VERSION_MINOR(version) (((uint32_t)(version) >> 12) & 0x3ff)
@@ -1779,5 +1782,7 @@ typedef struct {
    is given as third parameter */
 
 #define START_FLASH_MAGIC 0x54494f44 // 'DOIT'
+// Third parameter instead: no bootrom writes, and both banks may be programmed at the same time
+#define START_FLASH_DUAL_PLANE 0x4c415544 // 'DUAL'
 
 #endif
