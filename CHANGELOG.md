@@ -3,6 +3,13 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mfu wrbl`, `restore`, `ndefwrite`, `ndefformat`, `hf jooki clone` - a failed write was reported as a timeout (@matrix)
+- Fixed `hf mfu eload`, `restore`, `view`, `amiibo` and `hf jooki sim` - a plain MFU dump leaked its buffer (@matrix)
+- Fixed `hf jooki sim` - the first UID byte was read as flags: with 0x20 set the simulation ended at the first I-block (@matrix)
+- Fixed `hf jooki sim` - on a PM3 page 35 was not uploaded, and pages 36-44 kept the previous emulator memory (@matrix)
+- Fixed `hf jooki sim` - without `-b` it replaced the loaded token with an empty one; <Enter> took up to 1.5 s (@matrix)
+- Fixed `hf jooki decode` and `hf jooki sim -b` - an invalid base64 parameter gave a fixed UID instead of an error (@matrix)
+- Fixed `hf jooki clone --b64` - it always failed with `Wrong data length`; given with `-d` it is now refused (@matrix)
 - Fixed `hf st25ta sim` - a standard reader got `90 00` without data, the IKEA lock's read got the whole loaded message whatever its Le (@matrix)
 - Fixed `hf st25ta ndefread` - the NDEF message was read as 27 bytes whatever its length, and `-f` saved bytes past the answer (@matrix)
 - Fixed `hf st25ta sim` - without arguments it printed the help instead of using the UID loaded by `hf st25ta eload` (@matrix)
