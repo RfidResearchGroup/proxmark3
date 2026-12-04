@@ -21,6 +21,9 @@
 #include "BigBuf.h"
 #include "fpga_apis.h"
 #include "ticks_apis.h"
+#include "dbprint.h"
+#include "rssi_apis.h"
+#include "lfops.h"
 #include "lfsampling.h"
 #include "usb_read_ng.h"
 #include "util.h"
@@ -718,4 +721,410 @@ cleanup:
         memmove(BigBuf_get_addr(), dma.adc, samples);
         set_tracelen(samples);
     }
+}
+
+#define NEDAP_SIM_CAPTURE_SAMPLES 8192
+#define NEDAP_SIM_RX_SETTLE 128 // Ignore the outgoing response tail.
+#define NEDAP_SIM_RESPONSE_WAIT 1144 // Carrier cycles after the Manchester frame.
+#define NEDAP_SIM_RESPONSE_ZEROS 40 // Leave 32 sync bits after modulation settles.
+#define NEDAP_SIM_BASELINE_SAMPLES 64
+#define NEDAP_SIM_IDLE_MS 24 // Resume the identity if no next command starts.
+#define NEDAP_SIM_RX_TIMEOUT_MS 100
+#define NEDAP_SIM_MIN_FIELD_MV 500
+#define NEDAP_SIM_EDGE_TRACKER_THRESHOLD 32
+#define NEDAP_SIM_FIELD_THRESHOLD 40
+#define NEDAP_SIM_FIELD_LOST_SAMPLES 512 // Longer than any low part of 9A.
+#define NEDAP_SIM_NO_START UINT32_MAX
+
+static bool nedap_sim_aborted(void) {
+    bool ret = (BUTTON_PRESS() || ((usb_read_ng_has_buffered_data() || data_available_fast()) && data_available()));
+
+    return ret;
+}
+
+static void nedap_sim_adc_mode(void) {
+    FPGA_SSC_DMA_RX_Disable();
+    Gpio_SSC_DOUT_Low();
+    FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_READER);
+    FpgaSendCommand(FPGA_CMD_SET_DIVISOR, LF_DIVISOR_125);
+    FpgaSetupSsc(FPGA_MAJOR_MODE_LF_READER);
+    gpio_fpga_mod_only_setup();
+    Gpio_SSC_DOUT_Low();
+}
+
+static int nedap_sim_wait_field(unsigned *baseline) {
+    int ret = PM3_SUCCESS;
+    unsigned count = 0, total = 0;
+    uint32_t started = 0;
+    bool field_on = false;
+
+    StartTicks();
+    nedap_sim_adc_mode();
+    while (ret == PM3_SUCCESS) {
+        WDT_HIT();
+        if (BUTTON_PRESS() || data_available()) {
+            ret = PM3_EOPABORTED;
+        } else {
+            if (AdcRssiAvgToMilliVolt(ADC_RSSI_CH_LF) < NEDAP_SIM_MIN_FIELD_MV) {
+                field_on = false;
+            } else if (!field_on) {
+                started = GetTickCount();
+                field_on = true;
+            } else if ((GetTickCount() - started) >= 20) {
+                break;
+            }
+            if (FPGA_SSC_RX_Ready()) {
+                (void)FPGA_SSC_RX_Value();
+            }
+        }
+    }
+    if (ret == PM3_SUCCESS) {
+        started = GetTickCount();
+        while ((ret == PM3_SUCCESS) && (count < 256)) {
+            WDT_HIT();
+            if (BUTTON_PRESS() || data_available()) {
+                ret = PM3_EOPABORTED;
+            } else if ((GetTickCount() - started) >= 30) {
+                ret = PM3_ETIMEOUT;
+            } else if (FPGA_SSC_RX_Ready()) {
+                total += FPGA_SSC_RX_Value();
+                count++;
+            }
+        }
+        if (ret == PM3_SUCCESS) {
+            *baseline = total / 256;
+            if (AdcRssiAvgToMilliVolt(ADC_RSSI_CH_LF) < NEDAP_SIM_MIN_FIELD_MV) {
+                ret = PM3_ENODATA;
+            }
+        }
+    }
+    return ret;
+}
+
+static int nedap_sim_wave(const uint8_t *data, unsigned bits, uint8_t clock) {
+    uint8_t phase = 0;
+    unsigned i;
+    int ret = 0;
+
+    for (i = 0; i < bits; i++) {
+        biphaseSimBit(!((data[i / 8] >> (7 - i % 8)) & 1), &ret, clock, &phase);
+    }
+    return ret;
+}
+
+// Monitor the reader while the identity is load-modulated.
+// Valid identities return to their initial biphase level.
+static int nedap_sim_identity(unsigned size) {
+    uint8_t *wave = BigBuf_get_addr(), dout;
+    unsigned i = 0, warmup = 0, checks, open = 0, unexpected = 0;
+    uint32_t last_progress = GetTickCount();
+    int ret = PM3_SUCCESS;
+    bool detected = false, frame;
+
+    FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_EDGE_DETECT);
+    FpgaSendCommand(FPGA_CMD_SET_EDGE_DETECT_THRESHOLD, NEDAP_SIM_EDGE_TRACKER_THRESHOLD);
+    gpio_fpga_mod_feedback_setup();
+    while ((ret == PM3_SUCCESS) && !detected) {
+        checks = 0;
+        while ((ret == PM3_SUCCESS) && !Gpio_SSC_CLK_Read()) {
+            WDT_HIT();
+            if ((++checks % 1024) == 0) {
+                if (nedap_sim_aborted()) {
+                    ret = PM3_EOPABORTED;
+                } else if ((GetTickCount() - last_progress) >= 4) {
+                    ret = PM3_ENODATA;
+                }
+            }
+        }
+        if (ret == PM3_SUCCESS) {
+            dout = wave[i];
+            if (dout) {
+                Gpio_SSC_DOUT_High();
+            } else {
+                Gpio_SSC_DOUT_Low();
+            }
+            open = dout ? 0 : open + 1;
+            frame = Gpio_SSC_FRAME_Read();
+            unexpected = ((warmup >= 512) && (open > 12) && !frame) ? unexpected + 1 : 0;
+            detected = (unexpected == 3);
+            checks = 0;
+            while ((ret == PM3_SUCCESS) && Gpio_SSC_CLK_Read()) {
+                WDT_HIT();
+                if ((++checks % 1024) == 0) {
+                    if (nedap_sim_aborted()) {
+                        ret = PM3_EOPABORTED;
+                    } else if ((GetTickCount() - last_progress) >= 4) {
+                        ret = PM3_ENODATA;
+                    }
+                }
+            }
+            i++;
+            if (warmup < 512) {
+                warmup++;
+            }
+            if (i == size) {
+                i = 0;
+                if (BUTTON_PRESS() || data_available()) {
+                    ret = PM3_EOPABORTED;
+                }
+            }
+            if ((i % 64) == 0) {
+                last_progress = GetTickCount();
+                if (nedap_sim_aborted()) {
+                    ret = PM3_EOPABORTED;
+                }
+            }
+        }
+    }
+    Gpio_SSC_DOUT_Low();
+    return ret;
+}
+
+#define NEDAP_SIM_NRZ_MEAN 64
+#define NEDAP_SIM_NRZ_PAD 4
+#define NEDAP_SIM_NRZ_CONTRAST 32
+#define NEDAP_SIM_NRZ_DATA_LATE_CYCLES 64
+
+typedef struct {
+    int contrast[6];
+    int best_quality;
+    int best_total;
+    unsigned next;
+    unsigned best_first;
+    bool initialized;
+} nedap_sim_nrz_t;
+
+static const unsigned nedap_sim_full_edges[] = {0, 256, 512, 640, 768, 896};
+static const unsigned nedap_sim_tail_edges[] = {0, 256, 384, 512, 640};
+
+// Call once for each newly available sample.
+static bool nedap_sim_nrz(const uint8_t *capture, unsigned available, bool chained, nedap_sim_nrz_t *state, unsigned *first) {
+    const unsigned *edges = chained ? nedap_sim_full_edges : nedap_sim_tail_edges;
+    unsigned limit = chained ? ARRAYLEN(nedap_sim_full_edges) : ARRAYLEN(nedap_sim_tail_edges);
+    unsigned radius = NEDAP_SIM_NRZ_MEAN + NEDAP_SIM_NRZ_PAD;
+    unsigned at, i, j;
+    int direction, quality = 255 * NEDAP_SIM_NRZ_MEAN, total = 0, contrast;
+    bool ret = false;
+
+    if (state->next == 0) {
+        state->next = chained ? NEDAP_SIM_RX_SETTLE : radius;
+    }
+    if ((available <= NEDAP_SIM_CAPTURE_SAMPLES) && (available >= state->next + edges[limit - 1] + radius)) {
+        direction = chained ? -1 : 1;
+        for (i = 0; i < limit; i++) {
+            at = state->next + edges[i];
+            if (!state->initialized) {
+                for (j = 0; j < NEDAP_SIM_NRZ_MEAN; j++) {
+                    state->contrast[i] += (int)capture[at + NEDAP_SIM_NRZ_PAD + j] - capture[at - radius + j];
+                }
+            } else {
+                state->contrast[i] += (int)capture[at + radius - 1] - capture[at + NEDAP_SIM_NRZ_PAD - 1] - capture[at - NEDAP_SIM_NRZ_PAD - 1] + capture[at - radius - 1];
+            }
+            contrast = direction * state->contrast[i];
+            if (contrast < quality) {
+                quality = contrast;
+            }
+            total += contrast;
+            direction = -direction;
+        }
+        state->initialized = true;
+        if (quality >= NEDAP_SIM_NRZ_CONTRAST * NEDAP_SIM_NRZ_MEAN) {
+            if ((quality > state->best_quality) || ((quality == state->best_quality) && (total > state->best_total))) {
+                state->best_quality = quality;
+                state->best_total = total;
+                state->best_first = state->next;
+            }
+        } else if (state->best_quality != 0) {
+            *first = state->best_first;
+            state->best_quality = 0;
+            state->best_total = 0;
+            ret = true;
+        }
+        state->next++;
+    }
+    return ret;
+}
+
+static int nedap_sim_receive(uint8_t *capture, unsigned baseline, bool chained, unsigned *data_start, uint8_t rx[9]) {
+    const unsigned *edges = chained ? nedap_sim_full_edges : nedap_sim_tail_edges;
+    unsigned edge_limit = chained ? ARRAYLEN(nedap_sim_full_edges) : ARRAYLEN(nedap_sim_tail_edges);
+    unsigned available = 0, next = 0, first = 0, gate = 0, low = 0;
+    unsigned value, i, previous_available = 0;
+    nedap_sim_nrz_t nrz = {0};
+    uint32_t started = GetTickCount();
+    bool level = chained, current, decoded = false, begun = false, prefix_checked = false, scan_nrz = true, nrz_found = false;
+    int ret = PM3_SUCCESS;
+
+    *data_start = NEDAP_SIM_NO_START;
+    memset(rx, 0, 9);
+    nedap_sim_adc_mode();
+    if (!nedap_dma_start(capture, NEDAP_SIM_CAPTURE_SAMPLES, false)) {
+        ret = PM3_EIO;
+    }
+    while ((ret == PM3_SUCCESS) && !decoded) {
+        available = NEDAP_SIM_CAPTURE_SAMPLES - FPGA_SSC_DMA_RX_Remaining_Count();
+        if ((available > NEDAP_SIM_CAPTURE_SAMPLES) || (available < previous_available)) {
+            ret = PM3_ESOFT;
+        }
+        previous_available = available;
+        while ((ret == PM3_SUCCESS) && (next < available)) {
+            value = capture[next];
+            low = (value < NEDAP_SIM_FIELD_THRESHOLD) ? low + 1 : 0;
+            if (low >= NEDAP_SIM_FIELD_LOST_SAMPLES) {
+                ret = PM3_ENODATA;
+            }
+            if (chained && !prefix_checked && (*data_start != NEDAP_SIM_NO_START) && (next + 1 >= *data_start + 2 * NEDAP_XS_DATA_BIT_CYCLES + NEDAP_XS_PHASE_AFTER)) {
+                prefix_checked = true;
+                scan_nrz = !nedap_xs_challenge_prefix(capture, next + 1, *data_start);
+            }
+            if (scan_nrz && !nrz_found && nedap_sim_nrz(capture, next + 1, chained, &nrz, &first)) {
+                nrz_found = true;
+                gate = first + edges[edge_limit - 1] + NEDAP_XS_GAP_CYCLES - 24;
+                *data_start = NEDAP_SIM_NO_START;
+                begun = true;
+            }
+            if ((chained && (next == NEDAP_SIM_RX_SETTLE)) || (nrz_found && (next == gate))) {
+                baseline = 0;
+                for (i = next - NEDAP_SIM_BASELINE_SAMPLES; i < next; i++) {
+                    baseline += capture[i];
+                }
+                baseline /= NEDAP_SIM_BASELINE_SAMPLES;
+                level = true;
+            }
+            if ((ret == PM3_SUCCESS) && nrz_found && (*data_start == NEDAP_SIM_NO_START) && (next > first + edges[edge_limit - 1] + NEDAP_XS_GAP_CYCLES + NEDAP_SIM_NRZ_DATA_LATE_CYCLES)) {
+                ret = PM3_ETIMEOUT;
+            }
+            if ((ret == PM3_SUCCESS) && (!chained || (next >= NEDAP_SIM_RX_SETTLE)) && (!nrz_found || (next >= gate))) {
+                current = level;
+                if (value + 32 < baseline) {
+                    current = false;
+                } else if (value > baseline + 32) {
+                    current = true;
+                }
+                if (current != level) {
+                    level = current;
+                    if (!level && (*data_start == NEDAP_SIM_NO_START) && (nrz_found || chained)) {
+                        *data_start = next;
+                        begun = true;
+                    }
+                }
+            }
+            next++;
+        }
+        if ((ret == PM3_SUCCESS) && (*data_start != NEDAP_SIM_NO_START) && (available >= *data_start + NEDAP_XS_DATA_CYCLES + NEDAP_XS_PHASE_AFTER)) {
+            ret = nedap_xs_decode_challenge(capture, available, data_start, rx) ? PM3_SUCCESS : PM3_ESOFT;
+            decoded = true;
+        }
+        if ((ret == PM3_SUCCESS) && !decoded) {
+            if (nedap_sim_aborted()) {
+                ret = PM3_EOPABORTED;
+            } else if ((available == NEDAP_SIM_CAPTURE_SAMPLES) || ((GetTickCount() - started) >= NEDAP_SIM_RX_TIMEOUT_MS) || (chained && !begun && ((GetTickCount() - started) >= NEDAP_SIM_IDLE_MS))) {
+                ret = PM3_ETIMEOUT;
+            }
+        }
+        WDT_HIT();
+    }
+    return ret;
+}
+
+int NedapSimulate(const lf_nedap_sim_t *request, bool ledcontrol) {
+    lf_nedap_sim_t config = {0};
+    uint8_t rand_r[8], response[8], rx[9], frame[14], *capture = NULL;
+    unsigned baseline = 0, data_start = 0, target, exchanges = 0;
+    uint32_t started;
+    int ret = PM3_EINVARG, period;
+    bool field_ready = false, chained = false;
+
+    if ((request == NULL) || (request->flags & ~NEDAP_SIM_CARD_KEYS) || !nedap_xs_identity_valid(request->id, request->id_len)) {
+        goto out;
+    }
+    memcpy(&config, request, sizeof(config));
+    if (!(config.flags & NEDAP_SIM_CARD_KEYS)) {
+        memcpy(rand_r, config.id, sizeof(rand_r));
+        xor(rand_r, request->key, sizeof(rand_r));
+        xor(rand_r, request->key + 8, sizeof(rand_r));
+        des_encrypt(config.key, request->key, rand_r);
+        des_encrypt(config.key + 8, request->key + 8, rand_r);
+    }
+    LFSetupFPGAForADC(LF_DIVISOR_125, false);
+    gpio_fpga_mod_only_setup();
+    Gpio_SSC_DOUT_Low();
+    BigBuf_free_keep_EM();
+    clear_trace();
+    ret = PM3_SUCCESS;
+    capture = BigBuf_malloc(NEDAP_SIM_CAPTURE_SAMPLES);
+    if ((capture == NULL) || (BigBuf_max_traceLen() < NEDAP_XS_ID_SAMPLES)) {
+        ret = PM3_EMALLOC;
+    }
+    while (ret == PM3_SUCCESS) {
+        if (nedap_sim_aborted()) {
+            ret = PM3_EOPABORTED;
+        }
+        if ((ret == PM3_SUCCESS) && !field_ready) {
+            ret = nedap_sim_wait_field(&baseline);
+            field_ready = (ret == PM3_SUCCESS);
+        }
+        if ((ret == PM3_SUCCESS) && !chained) {
+            period = nedap_sim_wave(config.id, config.id_len * 8, NEDAP_XS_ID_BIT_CYCLES);
+            ret = nedap_sim_identity(period);
+        }
+        if (ret == PM3_SUCCESS) {
+            ret = nedap_sim_receive(capture, baseline, chained, &data_start, rx);
+        }
+        if (ret == PM3_SUCCESS) {
+            des_decrypt(rand_r, rx + 1, config.key);
+            xor(rand_r, config.id, sizeof(rand_r));
+            rand_r[0] = (rand_r[0] & 0x0f) | ((rx[0] >> 2) << 4);
+            des_encrypt(response, rand_r, config.key + 8);
+            memset(frame, 0, sizeof(frame));
+            frame[NEDAP_SIM_RESPONSE_ZEROS / 8] = 0x80;
+            concatbits(frame, NEDAP_SIM_RESPONSE_ZEROS + 1, response, 0, 64, false);
+            period = nedap_sim_wave(frame, NEDAP_SIM_RESPONSE_ZEROS + 1 + 64 + 4, NEDAP_XS_DATA_BIT_CYCLES);
+            target = data_start + NEDAP_XS_DATA_CYCLES + NEDAP_SIM_RESPONSE_WAIT;
+            started = GetTickCount();
+            if (target > NEDAP_SIM_CAPTURE_SAMPLES) {
+                ret = PM3_ESOFT;
+            }
+            while ((ret == PM3_SUCCESS) && ((NEDAP_SIM_CAPTURE_SAMPLES - FPGA_SSC_DMA_RX_Remaining_Count()) < target)) {
+                WDT_HIT();
+                if (nedap_sim_aborted()) {
+                    ret = PM3_EOPABORTED;
+                } else if ((GetTickCount() - started) >= 30) {
+                    ret = PM3_ETIMEOUT;
+                }
+            }
+            FPGA_SSC_DMA_RX_Disable();
+            if (ret == PM3_SUCCESS) {
+                ret = SimulateTagLowFrequencyFrame(period, ledcontrol, 40, LF_DIVISOR_125);
+                Gpio_SSC_DOUT_Low();
+                if (ret == PM3_SUCCESS) {
+                    exchanges++;
+                    chained = true;
+                    if (BUTTON_PRESS() || data_available()) {
+                        ret = PM3_EOPABORTED;
+                    }
+                }
+            }
+        }
+        if ((ret == PM3_ETIMEOUT) || (ret == PM3_ESOFT) || (ret == PM3_ENODATA)) {
+            FPGA_SSC_DMA_RX_Disable();
+            field_ready = false;
+            chained = false;
+            ret = PM3_SUCCESS;
+        }
+    }
+    FPGA_SSC_DMA_RX_Disable();
+    Gpio_SSC_DOUT_Low();
+    FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
+    StopTicks();
+    BigBuf_free_keep_EM();
+    if (ledcontrol) {
+        LEDsoff();
+    }
+    Dbprintf("Nedap authentication exchanges: %u", exchanges);
+out:
+    mbedtls_platform_zeroize(config.key, sizeof(config.key));
+    mbedtls_platform_zeroize(rand_r, sizeof(rand_r));
+    mbedtls_platform_zeroize(response, sizeof(response));
+    return ret;
 }
