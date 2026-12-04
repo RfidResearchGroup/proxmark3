@@ -59,7 +59,6 @@ static struct {
     uint8_t pad[64 - (sizeof(PacketCommandOLD) % 64)];
 } PACKED txBuffer;
 static size_t txBufferOLDLen;
-static void send_command_old(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, const void *data, size_t len, bool pad);
 static PacketCommandNGRaw txBufferNG;
 static size_t txBufferNGLen;
 static bool txBuffer_pending = false;
@@ -110,23 +109,6 @@ bool WaitForTxIdle(uint32_t ms_timeout) {
 
         xyield(); // just to avoid CPU busy loop
     }
-}
-
-// Simple alias to track usages linked to the Bootloader, these commands must not be migrated.
-// - commands sent to enter bootloader mode as we might have to talk to old firmwares
-// - commands sent to the bootloader as it only supports OLD frames (which will always be the case for old BL)
-void SendCommandBL(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, void *data, size_t len) {
-    SendCommandOLD(cmd, arg0, arg1, arg2, data, len);
-}
-
-// Same, padded to 576 bytes so that back to back commands never share a USB packet.
-// Only for bootroms with DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE.
-void SendCommandBLPadded(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, void *data, size_t len) {
-    send_command_old(cmd, arg0, arg1, arg2, data, len, true);
-}
-
-void SendCommandOLD(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, const void *data, size_t len) {
-    send_command_old(cmd, arg0, arg1, arg2, data, len, false);
 }
 
 static void send_command_old(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, const void *data, size_t len, bool pad) {
@@ -186,6 +168,23 @@ static void send_command_old(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_
     uart_wakeup();
 
 //__atomic_test_and_set(&txcmd_pending, __ATOMIC_SEQ_CST);
+}
+
+// Simple alias to track usages linked to the Bootloader, these commands must not be migrated.
+// - commands sent to enter bootloader mode as we might have to talk to old firmwares
+// - commands sent to the bootloader as it only supports OLD frames (which will always be the case for old BL)
+void SendCommandBL(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, void *data, size_t len) {
+    SendCommandOLD(cmd, arg0, arg1, arg2, data, len);
+}
+
+// Same, padded to 576 bytes so that back to back commands never share a USB packet.
+// Only for bootroms with DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE.
+void SendCommandBLPadded(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, void *data, size_t len) {
+    send_command_old(cmd, arg0, arg1, arg2, data, len, true);
+}
+
+void SendCommandOLD(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, const void *data, size_t len) {
+    send_command_old(cmd, arg0, arg1, arg2, data, len, false);
 }
 
 void SendCommandNG(uint16_t cmd, uint8_t *data, size_t len) {

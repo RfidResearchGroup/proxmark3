@@ -1751,7 +1751,7 @@ typedef struct {
 #define DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM (1 << 9)
 
 /* Bootrom accepts several CMD_FINISH_WRITE in flight over USB, each padded to whole 64 byte USB packets.
-   Not (1 << 10): unmerged test bootroms set it but buffer the padding as the next command. */
+   Bit 10 skipped, used by #3955 test bootroms. */
 #define DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE (1 << 11)
 
 #define BL_VERSION_MAJOR(version) ((uint32_t)(version) >> 22)

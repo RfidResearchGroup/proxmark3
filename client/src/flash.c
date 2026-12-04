@@ -1059,8 +1059,6 @@ static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *f
         ret = wait_for_ack(&resp);
         if (ret == PM3_ETIMEOUT) {
             // No resend: late ACKs from the window would be counted for the resent packets
-            uint32_t off = acked % bs;
-            PrintAndLogEx(ERR, "No ACK at 0x%08x (packet %u), aborting", seg->start + acked - off, off / pkt_len);
             break;
         }
         if (ret != PM3_SUCCESS) {
