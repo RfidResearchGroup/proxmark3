@@ -4,6 +4,17 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed firmware flashing over USB to be faster on PM3 (AT91) - ~30s to ~22s on an RDV4, most of the gain needs the new bootrom (@antiklesys)
+- Fixed `hf mfu wrbl`, `restore`, `ndefwrite`, `ndefformat`, `hf jooki clone` - a failed write was reported as a timeout (@matrix)
+- Fixed `hf mfu eload`, `restore`, `view`, `amiibo` and `hf jooki sim` - a plain MFU dump leaked its buffer (@matrix)
+- Fixed `hf jooki sim` - the first UID byte was read as flags: with 0x20 set the simulation ended at the first I-block (@matrix)
+- Fixed `hf jooki sim` - on a PM3 page 35 was not uploaded, and pages 36-44 kept the previous emulator memory (@matrix)
+- Fixed `hf jooki sim` - without `-b` it replaced the loaded token with an empty one; <Enter> took up to 1.5 s (@matrix)
+- Fixed `hf jooki decode` and `hf jooki sim -b` - an invalid base64 parameter gave a fixed UID instead of an error (@matrix)
+- Fixed `hf jooki clone --b64` - it always failed with `Wrong data length`; given with `-d` it is now refused (@matrix)
+- Fixed `hf st25ta sim` - a standard reader got `90 00` without data, the IKEA lock's read got the whole loaded message whatever its Le (@matrix)
+- Fixed `hf st25ta ndefread` - the NDEF message was read as 27 bytes whatever its length, and `-f` saved bytes past the answer (@matrix)
+- Fixed `hf st25ta sim` - without arguments it printed the help instead of using the UID loaded by `hf st25ta eload` (@matrix)
+- Added `lf nedap auth` - XS reader authentication with master keys, card keys or direct challenges (@gentilkiwi)
 - Added `hf felica dump --ns` - no save option, skips writing the JSON dump file (@iceman1001)
 - Fixed `hf secc sim` - a 7 or 10 byte UID could not be selected, cascade levels 2 and 3 got no answer (@matrix)
 - Fixed `hf secc sim` - it did not start with a full trace, and on a PM3 right after an LF command the reader got no answer (@matrix)

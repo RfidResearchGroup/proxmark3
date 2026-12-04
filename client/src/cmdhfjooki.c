@@ -167,7 +167,10 @@ static int jooki_encode(uint8_t *iv, uint8_t tid, uint8_t fid, uint8_t *uid, uin
 static int jooki_decode(uint8_t *b64, uint8_t *result) {
     uint8_t ndef[JOOKI_PLAIN_LEN] = {0};
     size_t outputlen = 0;
-    mbedtls_base64_decode(ndef, sizeof(ndef), &outputlen, (const unsigned char *)b64, 16);
+    if (mbedtls_base64_decode(ndef, sizeof(ndef), &outputlen, (const unsigned char *)b64, 16) != 0 || outputlen != sizeof(ndef)) {
+        PrintAndLogEx(ERR, "Base64 url parameter must be 16 base64 characters");
+        return PM3_EINVARG;
+    }
 
     PrintAndLogEx(DEBUG, "(decode_jooki) raw encoded... " _GREEN_("%s"), sprint_hex(ndef, sizeof(ndef)));
 
@@ -463,13 +466,50 @@ static int CmdHF14AJookiDecode(const char *Cmd) {
     if (res == PM3_SUCCESS) {
         jooki_print(b64, result, verbose);
     }
+    return res;
+}
+
+// simulates the NTAG in the emulator memory
+static int jooki_sim_start(void) {
+    struct {
+        uint8_t tagtype;
+        uint16_t flags;
+        uint8_t uid[10];
+        uint8_t exitAfter;
+        uint8_t rats[20];
+        uint8_t ulauth_1a1_len;
+        uint8_t ulauth_1a2_len;
+        uint8_t ulauth_1a1[16];
+        uint8_t ulauth_1a2[16];
+        bool ulauth_1a2_mirror;
+    } PACKED payload;
+
+    memset(&payload, 0x00, sizeof(payload));
+    // NTAG,  7 byte UID in eloaded data.
+    payload.tagtype = 7;
+    FLAG_SET_UID_IN_EMUL(payload.flags);
+
+    clearCommandBuffer();
+    SendCommandNG(CMD_HF_ISO14443A_SIMULATE, (uint8_t *)&payload, sizeof(payload));
+    PacketResponseNG resp;
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(SUCCESS, "Starting simulating");
+    PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort simulation");
+    int res = WaitForSimulation(CMD_HF_MIFARE_SIMULATE, &resp);
+    if (res != PM3_SUCCESS && res != PM3_EOPABORTED) {
+        PrintAndLogEx(FAILED, "Simulation failed ( %d )", res);
+        return res;
+    }
+    PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 14a list") "` to view trace log");
+    PrintAndLogEx(INFO, "Done!");
     return PM3_SUCCESS;
 }
 
 static int CmdHF14AJookiSim(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf jooki sim",
-                  "Simulate a Jooki token.  Either `hf mfu eload` before or use `-d` param",
+                  "Simulate a Jooki token.  Either `hf mfu eload` before or use `-b` param",
                   "hf jooki sim                      --> use token in emulator memory\n"
                   "hf jooki sim -b 7WzlgEzqLgwTnWNy  --> using base64 url parameter"
                  );
@@ -485,6 +525,11 @@ static int CmdHF14AJookiSim(const char *Cmd) {
     int dlen = sizeof(b64) - 1; // CLIGetStrWithReturn does not guarantee string to be null-terminated
     CLIGetStrWithReturn(ctx, 1, b64, &dlen);
     CLIParserFree(ctx);
+
+    // without -b, the token already in the emulator memory
+    if (dlen == 0) {
+        return jooki_sim_start();
+    }
 
     uint8_t result[JOOKI_PLAIN_LEN] = {0};
     int res = jooki_decode(b64, result);
@@ -547,20 +592,24 @@ static int CmdHF14AJookiSim(const char *Cmd) {
     uint8_t blockno = 0;
 
     // 12 is the size of the struct the fct mf_eml_set_mem_xt uses to transfer to device
-    uint16_t max_avail_blocks = ((g_conn.max_cmd_data_size - 12) / blockwidth);
+    uint16_t max_avail_blocks = ((g_conn.max_cmd_data_size - 12) / blockwidth) * blockwidth;
 
     while (datalen) {
-        if (datalen == blockwidth) {
+        if (datalen <= max_avail_blocks) {
             // Disable fast mode on last packet
             g_conn.block_after_ACK = false;
         }
         uint16_t chunk_size = MIN(max_avail_blocks, datalen);
         uint16_t blocks_to_send = chunk_size / blockwidth;
 
-        if (mf_eml_set_mem_xt(data + counter, blockno, blocks_to_send, blockwidth, 0) != PM3_SUCCESS) {
+        // the first chunk zeroes the emulator memory, no tail of a bigger image is left
+        uint8_t flags = (blockno == 0) ? MFEMUL_MEMSET_CLEAR : 0;
+        res = mf_eml_set_mem_xt(data + counter, blockno, blocks_to_send, blockwidth, flags);
+        if (res != PM3_SUCCESS) {
             PrintAndLogEx(FAILED, "Cant set emul block: %3d", blockno);
+            g_conn.block_after_ACK = false;
             free(data);
-            return PM3_ESOFT;
+            return res;
         }
         blockno += blocks_to_send;
         counter += chunk_size;
@@ -570,52 +619,8 @@ static int CmdHF14AJookiSim(const char *Cmd) {
     }
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(SUCCESS, "uploaded " _YELLOW_("%d") " bytes to emulator memory", counter);
-
-    struct {
-        uint8_t tagtype;
-        uint8_t flags;
-        uint8_t uid[10];
-        uint8_t exitAfter;
-        uint8_t rats[20];
-        uint8_t ulauth_1a1_len;
-        uint8_t ulauth_1a2_len;
-        uint8_t ulauth_1a1[16];
-        uint8_t ulauth_1a2[16];
-        bool ulauth_1a2_mirror;
-    } PACKED payload;
-
-    memset(&payload, 0x00, sizeof(payload));
-    // NTAG,  7 byte UID in eloaded data.
-    payload.tagtype = 7;
-    FLAG_SET_UID_IN_EMUL(payload.flags);
-    memcpy(payload.uid, uid, sizeof(uid));
-
-    clearCommandBuffer();
-    SendCommandNG(CMD_HF_ISO14443A_SIMULATE, (uint8_t *)&payload, sizeof(payload));
-    PacketResponseNG resp;
-
-    PrintAndLogEx(NORMAL, "");
-    PrintAndLogEx(SUCCESS, "Starting simulating");
-    PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort simulation");
-    for (;;) {
-        if (kbd_enter_pressed()) {
-            SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-            PrintAndLogEx(DEBUG, "\naborted via keyboard!");
-            break;
-        }
-
-        if (WaitForResponseTimeout(CMD_HF_MIFARE_SIMULATE, &resp, 1500) == false) {
-            continue;
-        }
-
-        if (resp.status != PM3_SUCCESS) {
-            break;
-        }
-    }
     free(data);
-    PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 14a list") "` to view trace log");
-    PrintAndLogEx(INFO, "Done!");
-    return PM3_SUCCESS;
+    return jooki_sim_start();
 }
 
 static int CmdHF14AJookiClone(const char *Cmd) {
@@ -652,6 +657,21 @@ static int CmdHF14AJookiClone(const char *Cmd) {
     if (res) {
         PrintAndLogEx(FAILED, "Error parsing bytes");
         return PM3_EINVARG;
+    }
+
+    if (blen > 0 && dlen > 0) {
+        PrintAndLogEx(ERR, "Use either --b64 or --data");
+        return PM3_EINVARG;
+    }
+
+    // the raw NDEF of a base64 url parameter
+    if (blen > 0) {
+        uint8_t result[JOOKI_PLAIN_LEN] = {0};
+        if (jooki_decode(b64, result) != PM3_SUCCESS) {
+            return PM3_EINVARG;
+        }
+        jooki_create_ndef(b64, data);
+        dlen = sizeof(data);
     }
 
     if (dlen != 52) {
@@ -691,6 +711,9 @@ static int CmdHF14AJookiClone(const char *Cmd) {
             return PM3_ETIMEOUT;
         }
         PrintAndLogEx(SUCCESS, "Write block %d ( %s )", packetw.block_no, resp.status == PM3_SUCCESS ? _GREEN_("ok") : _RED_("fail"));
+        if (resp.status != PM3_SUCCESS) {
+            return resp.status;
+        }
         packetw.block_no++;
         i++;
     }
