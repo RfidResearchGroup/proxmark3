@@ -53,6 +53,10 @@ flash_min_unit_data_t flash_min_unit_data;
 // The last unit of a CMD_FINISH_WRITE is left programming while USB goes on. Its ACK is already
 // sent, so a failure is kept here for the next CMD_FINISH_WRITE or CMD_START_FLASH to report.
 static uint32_t s_write_error;
+// Both banks may be programmed at the same time, asked by CMD_START_FLASH with START_FLASH_DUAL_PLANE.
+static bool s_dual_plane;
+// Our version magic, read from flash once so CMD_FINISH_WRITE doesn't read bank 0 while it programs.
+static uint32_t s_version_magic;
 
 // Define in link script(ld)
 extern uint32_t _bootrom_start[], _bootrom_end[], _flash_start[], _flash_end[], __bss_start__[], __bss_end__[];
@@ -176,6 +180,9 @@ static void UsbPacketReceived(uint8_t *packet) {
                    DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_TYPE |
                    DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE |
                    DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC;
+#ifndef PM5
+            arg0 |= DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE;
+#endif
 #ifdef WITH_BWM_FORWARD
             arg0 |= DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM;
 #endif
@@ -292,7 +299,10 @@ static void UsbPacketReceived(uint8_t *packet) {
             // ---
 
             // Finish the unit the previous packet left programming, and report it if it failed.
-            flash_wait_idle();
+            // In dual plane mode each write waits for its own bank instead.
+            if (s_dual_plane == false) {
+                flash_wait_idle();
+            }
             if (s_write_error) {
                 ack = false;
                 flash_min_unit_data.count = 0;
@@ -311,7 +321,7 @@ static void UsbPacketReceived(uint8_t *packet) {
             }
 #endif
             // If a valid magic is passed in, we need to check if the magic is the same as the current firmware.
-            if (is_valid_magic((int)c->arg[1]) && g_version_information.magic != c->arg[1]) {
+            if (is_valid_magic((int)c->arg[1]) && s_version_magic != c->arg[1]) {
                 ack = false;
                 reply_old(CMD_NACK, 0, PM3_EINVARG, 0, 0, 0);
                 break;
@@ -422,6 +432,9 @@ static void UsbPacketReceived(uint8_t *packet) {
                 break;
             }
 
+            s_dual_plane = (c->arg[2] == START_FLASH_DUAL_PLANE);
+            FlashCodeAllowConcurrentBanks(s_dual_plane);
+
             if (c->arg[2] == START_FLASH_MAGIC)
                 bootrom_unlocked = true;
             else
@@ -472,6 +485,8 @@ static void flash_mode(void) {
     flash_min_unit_data.count = 0;
     uint8_t rx[sizeof(PacketCommandOLD)];
     g_common_area.command = COMMON_AREA_COMMAND_NONE;
+    s_version_magic = g_version_information.magic;
+    s_dual_plane = false;
     if (!g_common_area.flags.button_pressed && BUTTON_PRESS()) {
         g_common_area.flags.button_pressed = 1;
     }

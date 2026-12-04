@@ -863,6 +863,22 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
     flash_dev->can_crc = ((state & DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC) == DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC);
     flash_dev->can_readback = ((state & DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM) == DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM);
 
+    // SAM7S512: program both flash banks at the same time, off with PM3_FLASH_DUALPLANE=0. The datasheet
+    // only promises reading one bank while the other programs, so it needs the bootrom CRC to verify.
+    const uint32_t at91_bank_size = (AT91C_IFLASH_NB_OF_PAGES / 2) * AT91C_IFLASH_PAGE_SIZE;
+    const char *dual_env = getenv("PM3_FLASH_DUALPLANE");
+    flash_dev->dual_plane = ((dual_env == NULL) || (strcmp(dual_env, "0") != 0)) &&
+                            ((state & DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE) == DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE) &&
+                            flash_dev->can_crc &&
+                            (flash_dev->chiptype == MAIN_CHIP_TYPE_AT91) &&
+                            (flash_dev->block_size == PM3_CMD_DATA_SIZE_OLD) &&
+                            (flash_dev->pipeline_depth > 1) &&
+                            (enable_bl_writes == false) &&
+                            ((flash_dev->flash_end - flash_dev->flash_start) > at91_bank_size);
+    if (flash_dev->dual_plane) {
+        PrintAndLogEx(INFO, "Programming both flash banks at the same time (PM3_FLASH_DUALPLANE=0 to turn off)");
+    }
+
     // If you need to flash bootrom, the start addr must be 'flash_start', otherwise, it can be 'boot_end' to skip the bootrom area and save some time.
     uint32_t start_flash_addr = enable_bl_writes ? flash_dev->flash_start : flash_dev->boot_end;
     PrintAndLogEx(INFO, "Permitted flash range: 0x%08x-0x%08x", start_flash_addr, flash_dev->flash_end);
@@ -871,14 +887,14 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
         if (enable_bl_writes) {
             SendCommandBL(CMD_START_FLASH, start_flash_addr, flash_dev->flash_end, START_FLASH_MAGIC, NULL, 0);
         } else {
-            SendCommandBL(CMD_START_FLASH, start_flash_addr, flash_dev->flash_end, 0, NULL, 0);
+            SendCommandBL(CMD_START_FLASH, start_flash_addr, flash_dev->flash_end, flash_dev->dual_plane ? START_FLASH_DUAL_PLANE : 0, NULL, 0);
         }
         PacketResponseNG resp;
         ret = wait_for_ack(&resp);
         PrintAndLogEx(DEBUG, "Timing: bootloader queries %u ms", (uint32_t)(msclock() - t_queries));
         flash_dev->start_flash_sent = (ret == PM3_SUCCESS);
         flash_dev->start_addr = start_flash_addr;
-        flash_dev->start_magic = enable_bl_writes ? START_FLASH_MAGIC : 0;
+        flash_dev->start_magic = enable_bl_writes ? START_FLASH_MAGIC : (flash_dev->dual_plane ? START_FLASH_DUAL_PLANE : 0);
         return ret;
     } else {
         PrintAndLogEx(ERR, _RED_("====================== OBS ! ========================================"));
@@ -1080,23 +1096,53 @@ static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *f
     memset(buf, 0xFF, total);
     memcpy(buf, seg->data, seg->length);
 
+    // Packet offsets in sending order: address order, or alternating banks in dual plane mode,
+    // so each page write overlaps one in the other bank. AT91 packets are whole pages, any order works.
+    const uint32_t n_pkts = total / pkt_len;
+    uint32_t *order = calloc(n_pkts, sizeof(uint32_t));
+    if (order == NULL) {
+        free(buf);
+        return PM3_EMALLOC;
+    }
+    uint32_t k = 0;
+    if (flash_dev->dual_plane) {
+        const uint32_t bank_end = flash_dev->flash_start + (AT91C_IFLASH_NB_OF_PAGES / 2) * AT91C_IFLASH_PAGE_SIZE;
+        const uint32_t split = (bank_end > seg->start) ? MIN(bank_end - seg->start, total) : 0;
+        uint32_t a = 0;
+        uint32_t b = split;
+        while ((a < split) || (b < total)) {
+            if (a < split) {
+                order[k++] = a;
+                a += pkt_len;
+            }
+            if (b < total) {
+                order[k++] = b;
+                b += pkt_len;
+            }
+        }
+    } else {
+        for (uint32_t pos = 0; pos < total; pos += pkt_len) {
+            order[k++] = pos;
+        }
+    }
+
     // Flasher mode stops reading after each ACK until the next send, which would strand the last ACKs
     bool old_block_after_ack = g_conn.block_after_ACK;
     g_conn.block_after_ACK = false;
 
-    const uint32_t window = flash_dev->pipeline_depth * pkt_len;
-    uint32_t sent = 0;
-    uint32_t acked = 0;
+    uint32_t sent = 0;  // packets
+    uint32_t acked = 0; // packets
     int ret = PM3_SUCCESS;
     uint64_t t_last_ack = msclock();
     *max_gap_ms = 0;
 
-    while (acked < total) {
+    while (acked < n_pkts) {
 
-        while ((sent < total) && ((sent - acked) < window)) {
-            uint32_t off = sent % bs;
-            send_finish_write_pkt(seg->start + sent - off, magic, off, buf + sent, true);
-            sent += pkt_len;
+        while ((sent < n_pkts) && ((sent - acked) < flash_dev->pipeline_depth)) {
+            uint32_t pos = order[sent];
+            uint32_t off = pos % bs;
+            send_finish_write_pkt(seg->start + pos - off, magic, off, buf + pos, true);
+            sent++;
         }
 
         PacketResponseNG resp;
@@ -1114,9 +1160,9 @@ static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *f
         *max_gap_ms = MAX(*max_gap_ms, (uint32_t)(now - t_last_ack));
         t_last_ack = now;
 
-        acked += pkt_len;
-        if ((acked % bs) == 0) {
-            *block = acked / bs;
+        acked++;
+        if (((acked * pkt_len) % bs) == 0) {
+            *block = (acked * pkt_len) / bs;
             if (animate) {
                 hadouken_set_progress((int)(*block * 100) / blocks);
             }
@@ -1124,6 +1170,7 @@ static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *f
     }
 
     g_conn.block_after_ACK = old_block_after_ack;
+    free(order);
     free(buf);
     return ret;
 }

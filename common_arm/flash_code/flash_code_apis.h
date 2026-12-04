@@ -31,6 +31,10 @@ bool FlashCodeEWriteMinUnit(uint32_t flash_address, const uint32_t *data, uint32
  *
  * bool FlashCodeWaitIdle(status)
  *   Waits for a unit left programming. False if it failed, with the platform status in status.
+ *
+ * void FlashCodeAllowConcurrentBanks(allow)
+ *   SAM7S512: let a write start in one bank while the other is still programming. Off by default.
+ *   The datasheet only promises reading one bank while the other programs, so the client verifies the write.
  */
 
 /**

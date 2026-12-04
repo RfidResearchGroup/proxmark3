@@ -72,4 +72,8 @@ STATIC_FORCE_INLINE bool FlashCodeWaitIdle(uint32_t *status) {
     return true;
 }
 
+STATIC_FORCE_INLINE void FlashCodeAllowConcurrentBanks(bool allow) {
+    (void)allow;
+}
+
 #endif //FLASH_CODE_HW_AT32_H

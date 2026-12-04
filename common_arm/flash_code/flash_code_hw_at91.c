@@ -3,18 +3,28 @@
 //
 #include "flash_code_apis.h"
 
-// Bank of the last page write started and not yet waited for, NULL if none.
-static AT91PS_EFC s_busy_efc = NULL;
+// Banks with a page write started and not yet waited for, bit 0 EFC0, bit 1 EFC1.
+// Each SAM7S512 bank has its own EFC, so a write only waits for its own bank.
+static uint8_t s_busy_banks = 0;
+// Bank of the last page write started
+static uint8_t s_last_bank = 0;
+// Off: a write waits for both banks, so they are never programmed at the same time.
+static bool s_concurrent_banks = false;
+
+void FlashCodeAllowConcurrentBanks(bool allow) {
+    s_concurrent_banks = allow;
+}
 
 RAMFUNC
-bool FlashCodeWaitIdle(uint32_t *status) {
-    if (s_busy_efc == NULL) {
+static bool wait_bank(uint8_t bank, uint32_t *status) {
+    if ((s_busy_banks & (1 << bank)) == 0) {
         return true;
     }
+    AT91PS_EFC efc_bank = (bank == 0) ? AT91C_BASE_EFC0 : AT91C_BASE_EFC1;
     // Wait until flashing of page finishes
     uint32_t sr;
-    while (!((sr = s_busy_efc->EFC_FSR) & AT91C_MC_FRDY));
-    s_busy_efc = NULL;
+    while (!((sr = efc_bank->EFC_FSR) & AT91C_MC_FRDY));
+    s_busy_banks &= ~(1 << bank);
     if (sr & (AT91C_MC_LOCKE | AT91C_MC_PROGE)) {
         *status = sr;
         return false;
@@ -23,15 +33,19 @@ bool FlashCodeWaitIdle(uint32_t *status) {
 }
 
 RAMFUNC
+bool FlashCodeWaitIdle(uint32_t *status) {
+    bool ok0 = wait_bank(0, status);
+    bool ok1 = wait_bank(1, status);
+    return ok0 && ok1;
+}
+
+RAMFUNC
 bool FlashCodeEWriteMinUnitStart(uint32_t flash_address, const uint32_t *data, uint32_t *flash_start, uint32_t *status) {
     *status = 0x00;
-    // The latch buffer is only free once the previous page is written.
-    if (FlashCodeWaitIdle(status) == false) {
-        return false;
-    }
     // The default is AT91C_BASE_EFC0. If the current write address exceeds AT91C_BASE_EFC0,
     // it will automatically switch to AT91C_BASE_EFC1.
     AT91PS_EFC efc_bank = AT91C_BASE_EFC0;
+    uint8_t bank = 0;
     // If bank1 is currently being writing, we need to calculate the offset to get the starting position of bank1 in flash.
     int offset = 0;
     // Calculate how many pages have been written in total.
@@ -41,9 +55,17 @@ bool FlashCodeEWriteMinUnitStart(uint32_t flash_address, const uint32_t *data, u
         page_n -= AT91C_IFLASH_NB_OF_PAGES / 2;
         // Switch to AT91C_BASE_EFC1
         efc_bank = AT91C_BASE_EFC1;
+        bank = 1;
         // We need to offset the writes or it will not fill the correct bank write buffer.
         // offset = 65535, 65535 * 4(u32) = 262,140, for write bank1 not bank0.
         offset = (AT91C_IFLASH_NB_OF_PAGES / 2) * AT91C_IFLASH_PAGE_SIZE / sizeof(uint32_t);
+    }
+    // This bank's latch buffer is only free once its previous page is written.
+    if (wait_bank(bank, status) == false) {
+        return false;
+    }
+    if ((s_concurrent_banks == false) && (FlashCodeWaitIdle(status) == false)) {
+        return false;
     }
     // The Flash of the SAM7S512/256/128 contains a 256-byte write buffer, accessible through a 32-bit interface.
     // The Flash of the SAM7S64/321/32/161/16 contains a 128-byte write buffer, accessible through a 32-bit interface.
@@ -58,7 +80,8 @@ bool FlashCodeEWriteMinUnitStart(uint32_t flash_address, const uint32_t *data, u
     efc_bank->EFC_FCR = MC_FLASH_COMMAND_KEY |
                         MC_FLASH_COMMAND_PAGEN(page_n) |
                         AT91C_MC_FCMD_START_PROG;
-    s_busy_efc = efc_bank;
+    s_busy_banks |= (1 << bank);
+    s_last_bank = bank;
     return true;
 }
 
@@ -67,5 +90,5 @@ bool FlashCodeEWriteMinUnit(uint32_t flash_address, const uint32_t *data, uint32
     if (FlashCodeEWriteMinUnitStart(flash_address, data, flash_start, status) == false) {
         return false;
     }
-    return FlashCodeWaitIdle(status);
+    return wait_bank(s_last_bank, status);
 }
