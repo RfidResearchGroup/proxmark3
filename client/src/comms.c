@@ -688,7 +688,8 @@ __attribute__((force_align_arg_pointer))
 #ifdef COMMS_DEBUG
                 PrintAndLogEx(NORMAL, "Received ACK, fast TX mode: ignoring other RX till TX");
 #endif
-                while (!txBuffer_pending) {
+                // CloseProxmark() clears run and signals, so a close without a next command ends the wait
+                while ((txBuffer_pending == false) && connection->run) {
                     pthread_cond_wait(&txBufferSig, &txBufferMutex);
                 }
             }
@@ -1027,6 +1028,10 @@ int TestProxmark(pm3_device_t *dev) {
 
 void CloseProxmark(pm3_device_t *dev) {
     dev->g_conn->run = false;
+    // wake the comm thread if it waits for a next command after an ACK (block_after_ACK)
+    pthread_mutex_lock(&txBufferMutex);
+    pthread_cond_signal(&txBufferSig);
+    pthread_mutex_unlock(&txBufferMutex);
 
 #ifdef __BIONIC__
     if (communication_thread != 0) {
