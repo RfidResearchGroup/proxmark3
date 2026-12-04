@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed PM5 AT32 USB host drivers - descriptors checked against their length, the IN packet after a short packet is no longer lost, a port reset on the host timer for the drivers that ask for it (@matrix)
 - Added flash verify after every flash - by a CRC32 from the bootrom, or by reading the flash back with older bootroms (@antiklesys)
 - Changed `hf iclass legrec` - rejects an `--index` + `--loop` past the key space, `--est` stops at the key space and says when no weak key is found (@iceman1001)
 - Fixed `hf iclass legrec` - the key-block generator chose the ending bits with `index / 16383` while the mid bits cycled every 16384, skipping 70 keys (@antiklesys)
