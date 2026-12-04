@@ -343,7 +343,7 @@ $(FPGA_COMPRESSOR):
 	$(error [!] MISSING $@)
 
 ifeq ($(PLATFORM),PM5)
-$(ARMLIB_OBJ):
+$(ARMLIB_OBJ): .FORCE
 	$(info [=] MAKE $(notdir $@))
 	@$(MAKE) --no-print-directory -f ../armlib/Makefile
 endif

@@ -125,7 +125,7 @@ tarbin: $(OBJS)
 	$(Q)$(TAR) $(TARFLAGS) ../proxmark3-$(platform)-bin.tar $(OBJS:%=bootrom/%) $(OBJS:%.s19=bootrom/%.elf)
 
 ifeq ($(PLATFORM),PM5)
-$(ARMLIB_OBJ):
+$(ARMLIB_OBJ): .FORCE
 	$(info [=] MAKE $(notdir $@))
 	@$(MAKE) --no-print-directory -f ../armlib/Makefile
 endif
