@@ -63,13 +63,12 @@ static int terminal_width(void) {
 }
 #endif
 
-// --- wave parameters (unchanged from hadouken_wave.c) -------------------
-#define ORIGIN_X 64.0
-#define ORIGIN_Y 8.0
-#define ASPECT   2.0
-#define K        0.60
-#define OMEGA    5.0
-#define FLOOR    0.45
+#define PALM_X 65
+#define PALM_Y 9
+#define IMPACT_X (FW - 2)
+#define HOLD_PCT 51
+#define RELEASE_PCT 80
+#define IMPACT_PCT 92
 
 // BAR_OVERHEAD = visible fixed chars in the bar line: " Flashing [" (11) + "] 100%" (6)
 #define BAR_OVERHEAD 17
@@ -115,8 +114,8 @@ void hadouken_on_sigwinch(int s) {
  * Compute the inner fill width for the progress bar from the current terminal
  * width, clamped to [BAR_MIN, BAR_MAX].
  */
-static int bar_inner_width(void) {
-    int w = terminal_width() - BAR_OVERHEAD;
+static int bar_inner_width(int width) {
+    int w = width - BAR_OVERHEAD;
     if (w < BAR_MIN) {
         w = BAR_MIN;
     }
@@ -137,41 +136,111 @@ static inline int clamp8(double v) {
     return (int)(v + 0.5);
 }
 
-static void fire_color(int x, int y, const Cell *c, double t, int mode, int *r, int *g, int *b) {
-    double dx = x - ORIGIN_X;
-    double dy = (y - ORIGIN_Y) * ASPECT;
-    double d  = sqrt(dx * dx + dy * dy);
-    double phase_var = mode ? (dx > 0 ? dx : 0.0) : d;
-    double wave  = 0.5 + 0.5 * sin(phase_var * K - OMEGA * t);
-    double atten = 1.0 - d * 0.012;
+static const Cell ice = {0, 1, 112, 219, 255, 0};
+static const Cell white = {0, 1, 235, 252, 255, 0};
 
-    if (atten < 0.35) {
-        atten = 0.35;
+static void stamp(Cell scene[FH][FW], int x, int y, const char *text, Cell ink) {
+    if (y < 0 || y >= FH) {
+        return;
     }
-
-    if (atten > 1.0)  {
-        atten = 1.0;
+    for (; *text && x < FW; text++, x++) {
+        if (x >= 0 && *text != ' ') {
+            ink.ch = *text;
+            scene[y][x] = ink;
+        }
     }
+}
 
-    double inten = (FLOOR + (1.0 - FLOOR) * wave) * atten;
-    double crest = wave * wave;
+static void draw_hold(Cell scene[FH][FW], int pct) {
+    int spread = (pct < HOLD_PCT + 12) ? (HOLD_PCT + 12 - pct) / 3 : 0;
+    stamp(scene, PALM_X - 2, PALM_Y - 2, ".:::.", ice);
+    stamp(scene, PALM_X - 4 - spread, PALM_Y - 1, ".+", ice);
+    stamp(scene, PALM_X + 3 + spread, PALM_Y - 1, "+.", ice);
+    stamp(scene, PALM_X - 5 - spread, PALM_Y, ":(", ice);
+    stamp(scene, PALM_X + 4 + spread, PALM_Y, "):", ice);
+    stamp(scene, PALM_X - 4 - spread, PALM_Y + 1, "'+", ice);
+    stamp(scene, PALM_X + 3 + spread, PALM_Y + 1, "+'", ice);
+    stamp(scene, PALM_X - 2, PALM_Y + 2, "':::'", ice);
+    stamp(scene, PALM_X - 1, PALM_Y - 1, ".+.", white);
+    stamp(scene, PALM_X - 2, PALM_Y, "<#@#>", white);
+    stamp(scene, PALM_X - 1, PALM_Y + 1, "'+'", white);
+}
 
-    *r = clamp8(c->r * inten + 70  * crest);
-    *g = clamp8(c->g * inten + 110 * crest);
-    *b = clamp8(c->b * inten + 50  * crest);
+static void draw_release(Cell scene[FH][FW], int pct, int tip) {
+    int tail = PALM_X;
+    if (pct > RELEASE_PCT + 5) {
+        double progress = (pct - RELEASE_PCT - 5) / 15.0;
+        tail += (int)((IMPACT_X - PALM_X) * progress * progress);
+    }
+    for (int x = tail; x < tip; x++) {
+        stamp(scene, x, PALM_Y, "=", ice);
+        if (x - tail > 2 && tip - x > 2) {
+            stamp(scene, x, PALM_Y - 1, "-", ice);
+            stamp(scene, x, PALM_Y + 1, "-", ice);
+        }
+    }
+    if (pct < IMPACT_PCT) {
+        stamp(scene, tip - 2, PALM_Y - 1, ".>>", white);
+        stamp(scene, tip - 3, PALM_Y, "==#>", white);
+        stamp(scene, tip - 2, PALM_Y + 1, "'>>", white);
+    } else if (pct < 100) {
+        int spread = 1 + (pct - IMPACT_PCT) / 2;
+        stamp(scene, tip - 1, PALM_Y, "-*<", white);
+        for (int dy = 1; dy <= 3; dy++) {
+            stamp(scene, tip - spread * (4 - dy) / 2, PALM_Y - dy - spread, "\\", ice);
+            stamp(scene, tip - spread * (4 - dy) / 2, PALM_Y + dy + spread, "/", ice);
+        }
+    }
+}
+
+static void compose_frame(Cell scene[FH][FW], int pct, int glyph_mode, int mode) {
+    double flight = (pct - RELEASE_PCT) / (double)(IMPACT_PCT - RELEASE_PCT);
+    double travel = pow(fmin(1.0, fmax(0.0, flight)), 1.35);
+    int tip = PALM_X + (int)lround((IMPACT_X - PALM_X) * travel);
+    double front = (pct < HOLD_PCT) ? 32.0 - 30.0 * fmod(3.0 * pct / HOLD_PCT, 1.0) : tip - PALM_X + 4.0;
+    int recoil = (pct > RELEASE_PCT && pct < RELEASE_PCT + 8);
+    const Cell blank = {.ch = ' '};
+    for (int y = 0; y < FH; y++) {
+        for (int x = 0; x < FW; x++) {
+            Cell cell = FRAME[y][x];
+            if (cell.fire && x >= PALM_X) {
+                double dx = x - PALM_X + 4.0;
+                double radius = mode ? dx : hypot(dx, 1.5 * (y - PALM_Y));
+                double delta = (radius - front) / 2.5;
+                double crest = (pct >= HOLD_PCT && pct < RELEASE_PCT) ? 0.0 : exp(-0.5 * delta * delta);
+                double light = .07 + crest * ((pct < HOLD_PCT) ? .7 : .93);
+                cell.r = clamp8((25 + 189 * crest) * light);
+                cell.g = clamp8((145 + 97 * crest) * light);
+                cell.b = clamp8(255 * light);
+                if (glyph_mode && cell.ch != ' ') {
+                    cell.ch = GLYPHS[1 + (int)(6 * light)];
+                }
+            } else if (recoil) {
+                cell = (x + 1 < FW && !FRAME[y][x + 1].fire) ? FRAME[y][x + 1] : blank;
+            }
+            scene[y][x] = cell;
+        }
+    }
+    if (pct < HOLD_PCT) {
+        stamp(scene, PALM_X - 2, PALM_Y, "(+)", ice);
+    } else if (pct < RELEASE_PCT) {
+        draw_hold(scene, pct);
+    } else {
+        draw_release(scene, pct, tip);
+    }
 }
 
 // --- line renderers ------------------------------------------------------
 
-// Render one animation row into dst (same logic as hadouken_wave.c).
-static int render_anim_line(char *dst, int y, double t, int glyph_mode, int mode) {
+// Keep the projectile visible in narrower terminals.
+static int render_anim_line(char *dst, const Cell row[FW], int first_col) {
     int len = 0;
     int last_r = -1, last_g = -1, last_b = -1, last_has = -2;
     int pending_blanks = 0;
 
-    for (int x = 0; x < FW; x++) {
+    for (int x = first_col; x < FW; x++) {
 
-        const Cell *c = &FRAME[y][x];
+        const Cell *c = &row[x];
         int ch = c->ch;
         int has = c->has;
         int r = 0;
@@ -183,26 +252,7 @@ static int render_anim_line(char *dst, int y, double t, int glyph_mode, int mode
             continue;
         }
 
-        if (c->fire) {
-
-            fire_color(x, y, c, t, mode, &r, &g, &b);
-            has = 1;
-
-            if (glyph_mode) {
-
-                double lum = (r + g + b) / 765.0;
-
-                int idx = (int)(lum * 8);
-                if (idx > 7) {
-                    idx = 7;
-                }
-
-                ch = GLYPHS[idx];
-                if (ch == ' ') {
-                    ch = '.';
-                }
-            }
-        } else if (has) {
+        if (has) {
             r = c->r;
             g = c->g;
             b = c->b;
@@ -283,6 +333,7 @@ static void *anim_thread(void *arg) {
     // static keeps these off the thread stack (BSS)
     static char cur [FH][FW * 24 + 16];
     static char prev[FH][FW * 24 + 16];
+    static Cell scene[FH][FW];
     static char out [FH * (FW * 24 + 32) + 512];
 
     // bar buf: BAR_MAX fill chars + ANSI escapes per char + fixed overhead
@@ -290,11 +341,9 @@ static void *anim_thread(void *arg) {
 
     int have_prev = 0;
     double frame_dt = 1.0 / g_fps;
-    double start = now_sec();
 
     while (g_running) {
         double t0 = now_sec();
-        double t = t0 - start;
         int pct = g_progress;   // single-read snapshot
 
         // On terminal resize: flush the diff cache so all rows redraw cleanly
@@ -304,7 +353,10 @@ static void *anim_thread(void *arg) {
         }
 
         // dynamic: re-queried every frame
-        int bw = bar_inner_width();
+        int width = terminal_width();
+        int first_col = (width < FW) ? FW - width : 0;
+        int bw = bar_inner_width(width);
+        compose_frame(scene, pct, g_glyph_mode, g_wave_mode);
 
         int n = 0;
 
@@ -314,7 +366,7 @@ static void *anim_thread(void *arg) {
         // animation rows (with per-line diffing)
         for (int y = 0; y < FH; y++) {
 
-            int len = render_anim_line(cur[y], y, t, g_glyph_mode, g_wave_mode);
+            int len = render_anim_line(cur[y], scene[y], first_col);
 
             if (have_prev && strcmp(cur[y], prev[y]) == 0) {
                 continue;
