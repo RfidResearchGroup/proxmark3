@@ -891,6 +891,7 @@ typedef struct {
 #define CMD_CHIP_INFO 0x0006
 #define CMD_BL_VERSION 0x0007
 #define CMD_CHIP_TYPE 0x0008
+#define CMD_FLASH_CRC 0x0009
 #define CMD_NACK 0x00fe
 #define CMD_ACK 0x00ff
 
@@ -1753,6 +1754,10 @@ typedef struct {
 /* Bootrom accepts several CMD_FINISH_WRITE in flight over USB, each padded to whole 64 byte USB packets.
    Bit 10 skipped, used by #3955 test bootroms. */
 #define DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE (1 << 11)
+
+/* Bootrom answers CMD_FLASH_CRC with the CRC32 of a flash range, to verify a write.
+   Bit 12 skipped, used by dual plane test bootroms. */
+#define DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC (1 << 13)
 
 #define BL_VERSION_MAJOR(version) ((uint32_t)(version) >> 22)
 #define BL_VERSION_MINOR(version) (((uint32_t)(version) >> 12) & 0x3ff)

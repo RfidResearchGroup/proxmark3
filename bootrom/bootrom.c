@@ -123,6 +123,25 @@ static void flash_wait_idle(void) {
     }
 }
 
+// CRC32 as crc32_ex() in common/crc32.c: preset 0xFFFFFFFF, reflected 0xEDB88320, no final xor.
+// Four bits at a time, so the table stays at 64 bytes.
+static uint32_t flash_crc32(const uint8_t *d, uint32_t len) {
+    static const uint32_t t[16] = {
+        0x00000000, 0x1DB71064, 0x3B6E20C8, 0x26D930AC, 0x76DC4190, 0x6B6B51F4, 0x4DB26158, 0x5005713C,
+        0xEDB88320, 0xF00F9344, 0xD6D6A3E8, 0xCB61B38C, 0x9B64C2B0, 0x86D3D2D4, 0xA00AE278, 0xBDBDF21C
+    };
+    uint32_t crc = 0xFFFFFFFF;
+    for (uint32_t i = 0; i < len; i++) {
+        crc ^= d[i];
+        crc = (crc >> 4) ^ t[crc & 0x0F];
+        crc = (crc >> 4) ^ t[crc & 0x0F];
+        if ((i & 0xFFF) == 0) {
+            WDT_HIT();
+        }
+    }
+    return crc;
+}
+
 #ifndef WITH_BWM_FORWARD
 static void Fatal(void) {
     for (;;) {};
@@ -148,7 +167,8 @@ static void UsbPacketReceived(uint8_t *packet) {
                    DEVICE_INFO_FLAG_UNDERSTANDS_VERSION |
                    DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM |
                    DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_TYPE |
-                   DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE;
+                   DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE |
+                   DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC;
 #ifdef WITH_BWM_FORWARD
             arg0 |= DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM;
 #endif
@@ -241,6 +261,19 @@ static void UsbPacketReceived(uint8_t *packet) {
             LED_B_OFF();
             break;
         }
+
+        case CMD_FLASH_CRC: {
+            ack = false;
+            flash_wait_idle();
+            uint32_t addr = (uint32_t)c->arg[0];
+            uint32_t len = (uint32_t)c->arg[1];
+            if ((addr < (uint32_t)_flash_start) || (addr > (uint32_t)_flash_end) || (len > ((uint32_t)_flash_end - addr))) {
+                reply_old(CMD_NACK, 0, PM3_EOUTOFBOUND, 0, 0, 0);
+                break;
+            }
+            reply_old(CMD_FLASH_CRC, flash_crc32((const uint8_t *)addr, len), len, 0, 0, 0);
+        }
+        break;
 
         case CMD_FINISH_WRITE: {
 
