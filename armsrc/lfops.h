@@ -31,7 +31,7 @@ void WriteTItag(uint32_t idhi, uint32_t idlo, uint16_t crc, bool ledcontrol);
 void AcquireTiType(bool ledcontrol);
 void AcquireRawBitsTI(void);
 void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycles);
-// Transmit one period without settling delay; keep the FPGA active on success.
+// Transmit one period without settling delay; keep the FPGA and ticks running on success.
 int SimulateTagLowFrequencyFrame(int period, bool ledcontrol, uint32_t timeout_ms, int divisor);
 void SimulateTagLowFrequency(int period, int gap, bool ledcontrol);
 

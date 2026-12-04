@@ -851,13 +851,18 @@ void WriteTItag(uint32_t idhi, uint32_t idlo, uint16_t crc, bool ledcontrol) {
     StopTicks();
 }
 
+static bool sim_timed_out(uint32_t started, uint32_t timeout_ticks) {
+    return timeout_ticks && (GetTicksDelta(started) >= timeout_ticks);
+}
+
 // note:   a call to FpgaDownloadAndGo(FPGA_BITSTREAM_LF) must be done before, but
 //  this may destroy the bigbuf so be sure this is called before calling SimulateTagLowFrequencyEx
 static int simulate_tag_low_frequency(int period, int gap, bool ledcontrol, int numcycles, uint32_t timeout_ms, int divisor) {
-    uint32_t started = timeout_ms ? GetTickCount() : 0;
     int ret = PM3_EOPABORTED;
     // start us timer
     StartTicks();
+    uint32_t started = GetTicks();
+    uint32_t timeout_ticks = timeout_ms * 1500;
 
     //FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_EDGE_DETECT | FPGA_LF_EDGE_DETECT_TOGGLE_MODE );
     FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_EDGE_DETECT);
@@ -903,7 +908,7 @@ static int simulate_tag_low_frequency(int period, int gap, bool ledcontrol, int 
         while (!(Gpio_SSC_CLK_Read())) {
             WDT_HIT();
             if (check == 1000) {
-                if (timeout_ms && (GetTickCount() - started >= timeout_ms)) {
+                if (sim_timed_out(started, timeout_ticks)) {
                     ret = PM3_ETIMEOUT;
                     goto OUT;
                 }
@@ -935,7 +940,7 @@ static int simulate_tag_low_frequency(int period, int gap, bool ledcontrol, int 
         while (Gpio_SSC_CLK_Read()) {
             WDT_HIT();
             if (check == 2000) {
-                if (timeout_ms && (GetTickCount() - started >= timeout_ms)) {
+                if (sim_timed_out(started, timeout_ticks)) {
                     ret = PM3_ETIMEOUT;
                     goto OUT;
                 }
@@ -949,7 +954,7 @@ static int simulate_tag_low_frequency(int period, int gap, bool ledcontrol, int 
         i++;
         if (i == period) {
             i = 0;
-            if (timeout_ms && (GetTickCount() - started >= timeout_ms)) {
+            if (sim_timed_out(started, timeout_ticks)) {
                 ret = PM3_ETIMEOUT;
                 goto OUT;
             }
@@ -961,7 +966,7 @@ static int simulate_tag_low_frequency(int period, int gap, bool ledcontrol, int 
                 WaitUS(gap);
             }
         } else if ((i % 64) == 0) {
-            if (timeout_ms && (GetTickCount() - started >= timeout_ms)) {
+            if (sim_timed_out(started, timeout_ticks)) {
                 ret = PM3_ETIMEOUT;
                 goto OUT;
             }
@@ -986,7 +991,7 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
 int SimulateTagLowFrequencyFrame(int period, bool ledcontrol, uint32_t timeout_ms, int divisor) {
     int ret = PM3_EINVARG;
 
-    if ((period > 0) && (timeout_ms != 0) && (divisor >= 0) && (divisor <= 255) && (divisor != 1)) {
+    if ((period > 0) && (timeout_ms != 0) && (timeout_ms <= 0x1FFFFF) && (divisor >= 0) && (divisor <= 255) && (divisor != 1)) {
         ret = simulate_tag_low_frequency(period, 0, ledcontrol, period, timeout_ms, divisor);
     }
     return ret;
