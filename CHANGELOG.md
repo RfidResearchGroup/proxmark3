@@ -4,6 +4,9 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Added LF simulation helpers for transmitting one waveform period with an explicit divisor and timeout, and reusing the biphase encoder (@gentilkiwi)
+- Changed the Hadouken animation during firmware flashing - the fighter charges, holds and fires as the device writes each segment (@antiklesys)
+- Changed firmware flashing - the bootrom programs the last page of each packet while USB carries on, and the client waits less around the reboot; ~16s to ~13s on an RDV4 (@antiklesys)
+- Changed bootrom - serves USB while it waits after enabling it, the bootloader port appears in ~0.05s instead of ~5.6s on Windows (@antiklesys)
 - Changed firmware flashing over USB to be faster - ~30s to ~22s on an RDV4, ~1s less on PM5, most of the gain needs the new bootrom (@antiklesys)
 - Fixed `hf mfu wrbl`, `restore`, `ndefwrite`, `ndefformat`, `hf jooki clone` - a failed write was reported as a timeout (@matrix)
 - Fixed `hf mfu eload`, `restore`, `view`, `amiibo` and `hf jooki sim` - a plain MFU dump leaked its buffer (@matrix)
