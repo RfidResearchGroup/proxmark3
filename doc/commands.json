@@ -3092,6 +3092,7 @@
                 "hf felica dump --retry 5",
                 "hf felica dump --idm 11100910C11BC407",
                 "hf felica dump -f my-felica-dump",
+                "hf felica dump --ns",
                 "hf felica dump --selftest"
             ],
             "offline": true,
@@ -3101,10 +3102,11 @@
                 "-r, --retry <dec> number of retries",
                 "--idm <hex> use custom IDm",
                 "-f, --file <fn> Specify a filename for JSON dump file",
+                "--ns no save to file",
                 "--no-ic-optimizations attempt all commands even if the IC is known not to support them",
                 "--selftest Run the transit parsers self tests and exit"
             ],
-            "usage": "hf felica dump [-h] [--no-auth] [-r <dec>] [--idm <hex>] [-f <fn>] [--no-ic-optimizations] [--selftest]"
+            "usage": "hf felica dump [-h] [--no-auth] [-r <dec>] [--idm <hex>] [-f <fn>] [--ns] [--no-ic-optimizations] [--selftest]"
         },
         "hf felica help": {
             "command": "hf felica help",
@@ -3178,14 +3180,14 @@
         },
         "hf felica litesim": {
             "command": "hf felica litesim",
-            "description": "Emulating ISO/18092 FeliCa Lite tag",
+            "description": "Emulate an empty NDEF formatted FeliCa Lite-S card. Runs on the `hf felica sim` engine, answers polling for system code 88B4 and 12FC.",
             "notes": [
                 "hf felica litesim -u 1122334455667788"
             ],
             "offline": false,
             "options": [
                 "-h, --help This help",
-                "-u, --uid <hex> UID/NDEF2 8 hex bytes"
+                "-u, --uid <hex> IDm, 8 hex bytes"
             ],
             "usage": "hf felica litesim [-h] -u <hex>"
         },
@@ -3380,18 +3382,17 @@
         },
         "hf felica sniff": {
             "command": "hf felica sniff",
-            "description": "Collect data from the field and save into command buffer. Buffer accessible from `hf felica list`",
+            "description": "Sniff the communication between reader and tag Use `hf felica list` to view collected data.",
             "notes": [
                 "hf felica sniff",
-                "hf felica sniff -s 10 -t 19"
+                "hf felica sniff -s 10"
             ],
             "offline": false,
             "options": [
                 "-h, --help This help",
-                "-s, --samples <dec> samples to skip",
-                "-t, --trig <dec> triggers to skip"
+                "-s, --samples <dec> stop after this many frames (def 0 = no limit)"
             ],
-            "usage": "hf felica sniff [-h] [-s <dec>] [-t <dec>]"
+            "usage": "hf felica sniff [-h] [-s <dec>]"
         },
         "hf felica wrbl": {
             "command": "hf felica wrbl",
@@ -5318,7 +5319,7 @@
         },
         "hf jooki sim": {
             "command": "hf jooki sim",
-            "description": "Simulate a Jooki token. Either `hf mfu eload` before or use `-d` param",
+            "description": "Simulate a Jooki token. Either `hf mfu eload` before or use `-b` param",
             "notes": [
                 "hf jooki sim -> use token in emulator memory",
                 "hf jooki sim -b 7WzlgEzqLgwTnWNy -> using base64 url parameter"
@@ -14319,6 +14320,33 @@
             ],
             "usage": "lf motorola sim [-h]"
         },
+        "lf nedap auth": {
+            "command": "lf nedap auth",
+            "description": "XS reader authentication on Proxmark3 and Proxmark5. Receives 128 identity bits, or only the first 64 with --id64. With Km or both card keys, verify the response; RandR is random unless --rnd or --chall is supplied. Without keys, --chall is required; receive the response without verification. Use --delay to adjust the start of 9A after the selected identity boundary. The default delay is 3780 carrier cycles for both identity lengths. Use --ctrl for a logical control nibble (0..15, default 0). Use -v for keys and RF framing, -vv for binary streams, --capture for ADC samples.",
+            "notes": [
+                "lf nedap auth --chall 0123456789ABCDEF --ctrl 0 -vv",
+                "lf nedap auth --km 0123456789ABCDEF -vv",
+                "lf nedap auth --km 0123456789ABCDEF23456789ABCDEF01 -vv",
+                "lf nedap auth --kchall 0123456789ABCDEF --kresp FEDCBA9876543210 --rnd 0123456789ABCDEF",
+                "lf nedap auth --key 0123456789ABCDEF23456789ABCDEF01 --chall 0123456789ABCDEF --capture",
+                "lf nedap auth --km 0123456789ABCDEF23456789ABCDEF01 --rnd 0123456789ABCDEF --ctrl 0 -vv"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-k, --key, --km <hex> Km: 8 bytes (Km1=Km2) or 16 bytes (Km1||Km2)",
+                "--kchall <hex> 8-byte card challenge key; requires --kresp, excludes --km/--key",
+                "--kresp <hex> 8-byte card response key; requires --kchall",
+                "--rnd <hex> 8-byte RandR; requires a key; otherwise random with a key",
+                "--chall <hex> 8-byte challenge to send directly, with or without keys; excludes --rnd",
+                "--capture download the response ADC samples into GraphBuffer",
+                "-v, --verbose -v: keys, intermediate values and RF framing; -vv: also binary RF streams",
+                "--delay <cycles> TX delay after selected ID, default 3780 (0..32768)",
+                "--id64 receive only the first 64 identity bits",
+                "--ctrl <0..15> logical control nibble, default 0; RF prefix = ctrl << 2"
+            ],
+            "usage": "lf nedap auth [-hv] [-k <hex>] [--kchall <hex>] [--kresp <hex>] [--rnd <hex>] [--chall <hex>] [--capture] [--delay <cycles>] [--id64] [--ctrl <0..15>]"
+        },
         "lf nedap clone": {
             "command": "lf nedap clone",
             "description": "clone a Nedap tag to a T55x7, Q5/T5555 or EM4305/4469 tag.",
@@ -14328,9 +14356,9 @@
             "offline": false,
             "options": [
                 "-h, --help This help",
-                "--st <dec> optional - sub type (default 5)",
-                "--cc <dec> customer code (0-4095)",
-                "--id <dec> ID (0-99999)",
+                "--st <dec> optional - sub type (0-15, default 5)",
+                "--cc <dec> customer code (0-255 for subtypes 8-11, otherwise 0-4095)",
+                "--id <dec> ID (0-999999 for subtypes 8-11, otherwise 0-99999)",
                 "-l, --long optional - long (128), default to short (64)",
                 "--q5 optional - specify writing to Q5/T5555 tag",
                 "--em optional - specify writing to EM4305/4469 tag"
@@ -14371,9 +14399,9 @@
             "offline": false,
             "options": [
                 "-h, --help This help",
-                "--st <dec> optional - sub type (default 5)",
-                "--cc <dec> customer code (0-4095)",
-                "--id <dec> ID (0-99999)",
+                "--st <dec> optional - sub type (0-15, default 5)",
+                "--cc <dec> customer code (0-255 for subtypes 8-11, otherwise 0-4095)",
+                "--id <dec> ID (0-999999 for subtypes 8-11, otherwise 0-99999)",
                 "-l, --long optional - long (128), default to short (64)"
             ],
             "usage": "lf nedap sim [-hl] [--st <dec>] --cc <dec> --id <dec>"
@@ -14846,7 +14874,7 @@
         },
         "lf search": {
             "command": "lf search",
-            "description": "Read and search for valid known tag. For offline mode, you can `data load` first then search.",
+            "description": "Read and search for valid known tag. For offline mode, you can `data load` first then search. On PM5, when nothing is found at all, also tries the other carriers (125 / 134 / 250 / 375 / 500 kHz).",
             "notes": [
                 "lf search -> try reading data from tag & search for known tag",
                 "lf search -u -> try reading data from tag & search for known and unknown tag",
@@ -17392,8 +17420,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 969,
+        "commands_extracted": 970,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-11-29T08:43:07+00:00"
+        "extracted_on": "2026-12-04T00:35:02+00:00"
     }
 }
