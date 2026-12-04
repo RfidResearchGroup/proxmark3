@@ -1442,7 +1442,9 @@ static int CmdPCSC(const char *Cmd) {
 
             if (bytes_read > 0) {
 
-                if (cmdbuf[1] == 0x01 && cmdbuf[2] == 0x04) { // vpcd GET ATR
+                int frame_len = (cmdbuf[0] << 8) + cmdbuf[1];
+
+                if (frame_len == 1 && cmdbuf[2] == 0x04) { // vpcd GET ATR
                     uint8_t atr[256] = {0};
                     int atrLen = 0;
 
@@ -1477,8 +1479,8 @@ static int CmdPCSC(const char *Cmd) {
                     memcpy(res + 2, atr, atrLen);
                     mbedtls_net_send(&netCtx, res, 2 + atrLen);
 
-                } else if (cmdbuf[1] != 0x01) { // vpcd APDU
-                    int apduLen = (cmdbuf[0] << 8) + cmdbuf[1];
+                } else if (frame_len > 1) { // vpcd APDU
+                    int apduLen = frame_len;
 
                     uint8_t apduRes[APDU_RES_LEN] = {0};
                     int apduResLen = 0;
