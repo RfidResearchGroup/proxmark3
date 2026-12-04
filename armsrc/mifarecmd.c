@@ -791,14 +791,14 @@ static void MifareUWriteBlockEx(mful_writeblock_t *packet, bool reply) {
 
     if (iso14443a_select_card(NULL, NULL, NULL, true, 0, true) == 0) {
         if (g_dbglevel >= DBG_ERROR) Dbprintf("Can't select card");
-        OnErrorNG(CMD_HF_MIFAREU_READBL, PM3_ESOFT);
+        OnErrorNG(CMD_HF_MIFAREU_WRITEBL, PM3_ESOFT);
         return;
     };
 
     // UL-C authentication
     if (useCKey) {
         if (mifare_ultra_3des_auth(packet->key, true, true, NULL, 0, NULL) == 0) {
-            OnErrorNG(CMD_HF_MIFAREU_READBL, PM3_ESOFT);
+            OnErrorNG(CMD_HF_MIFAREU_WRITEBL, PM3_ESOFT);
             return;
         }
     }
@@ -806,7 +806,7 @@ static void MifareUWriteBlockEx(mful_writeblock_t *packet, bool reply) {
     // UL-AES authentication
     if (useAESKey) {
         if (mifare_ultra_aes_auth(0, packet->key, packet->use_schann, true, true, NULL) == 0) {
-            OnErrorNG(CMD_HF_MIFAREU_READBL, PM3_ESOFT);
+            OnErrorNG(CMD_HF_MIFAREU_WRITEBL, PM3_ESOFT);
             return;
         }
     }
@@ -815,20 +815,20 @@ static void MifareUWriteBlockEx(mful_writeblock_t *packet, bool reply) {
     if (usePwd) {
         uint8_t pack[4] = {0, 0, 0, 0};
         if (mifare_ul_ev1_auth(packet->key, pack) == 0) {
-            OnErrorNG(CMD_HF_MIFAREU_READBL, PM3_ESOFT);
+            OnErrorNG(CMD_HF_MIFAREU_WRITEBL, PM3_ESOFT);
             return;
         }
     }
 
     if (mifare_ultra_writeblock(blockNo, blockdata) != PM3_SUCCESS) {
         if (g_dbglevel >= DBG_INFO) Dbprintf("Write block error");
-        OnErrorNG(CMD_HF_MIFAREU_READBL, PM3_ECARDEXCHANGE);
+        OnErrorNG(CMD_HF_MIFAREU_WRITEBL, PM3_ECARDEXCHANGE);
         return;
     };
 
     if (mifare_ultra_halt()) {
         if (g_dbglevel >= DBG_ERROR) Dbprintf("Halt error");
-        OnErrorNG(CMD_HF_MIFAREU_READBL, PM3_ESOFT);
+        OnErrorNG(CMD_HF_MIFAREU_WRITEBL, PM3_ESOFT);
         return;
     };
 

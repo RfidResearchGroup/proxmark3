@@ -1882,6 +1882,114 @@ static uint8_t iso14a_sim_generic_answer(uint8_t tagType, const uint8_t *apdu, i
     return 2;
 }
 
+// ST25TA512B (DS12365 Rev 2, 3.1.2)
+#define ST25TA512B_MLE  0x40
+#define ST25TA512B_FLEN 0x40
+
+typedef struct {
+    bool app;         // NDEF Tag Application selected
+    uint8_t mapping;  // CC mapping version, the reader's (3.1.2 note 1)
+    uint16_t file;    // selected file, 0 for none
+    uint8_t rsp[ST25TA512B_MLE + 2];  // the R-APDU being sent
+    uint8_t rsp_len;
+    uint8_t rsp_pos;  // first byte of rsp not sent yet
+} st25ta_sim_t;
+
+// ReadBinary of <file> (DS12365 Rev 2, 6.7.5): <le> bytes from <offset> and the
+// status word in out, and its length. <ndef> holds NLEN and the message
+static uint8_t st25ta_sim_read(const st25ta_sim_t *st, uint16_t file, const uint8_t *ndef, uint16_t ndef_len, uint16_t offset, uint8_t le, uint8_t *out) {
+    const uint8_t cc[] = {
+        0x00, 0x0F, st->mapping, 0x00, ST25TA512B_MLE, 0x00, 0x36,
+        0x04, 0x06, 0x00, 0x01, 0x00, ST25TA512B_FLEN, 0x00, 0x00
+    };
+    uint16_t flen = (file == 0xE103) ? sizeof(cc) : ST25TA512B_FLEN;
+    uint16_t sw = ISO7816_OK;
+    uint8_t n = 0;
+
+    if (file == 0) {
+        sw = ISO7816_FILE_NOT_FOUND;
+    } else if (offset >= flen) {
+        sw = ISO7816_INCORRECT_P1P2;
+    } else if (le > ST25TA512B_MLE) {
+        // 6A 80, Le above MLe
+        sw = ISO7816_WRONG_DATA;
+    } else {
+        // an NLEN above FLEN - 2 reads as 00 00 (3.1.3). Past the end of the
+        // file 00, the datasheet does not say
+        bool nlen_ok = (ndef_len >= 2) && (((ndef[0] << 8) | ndef[1]) <= ST25TA512B_FLEN - 2);
+        for (uint16_t pos = offset; pos < offset + le; pos++) {
+            uint8_t b = 0;
+            if (file == 0xE103) {
+                b = (pos < sizeof(cc)) ? cc[pos] : 0;
+            } else if (pos < ndef_len && pos < ST25TA512B_FLEN && (pos >= 2 || nlen_ok)) {
+                b = ndef[pos];
+            }
+            out[n++] = b;
+        }
+    }
+
+    out[n++] = sw >> 8;
+    out[n++] = sw & 0xFF;
+    return n;
+}
+
+// The answer of the ST25TA512B to the selects of its NDEF Tag Application, CC
+// file and NDEF file and to ReadBinary (DS12365 Rev 2, 6.7.1 - 6.7.3, 6.7.5), in
+// out, and its length. <ndef> holds NLEN and the message. 0 for any other APDU
+static uint8_t st25ta_sim_answer(st25ta_sim_t *st, const uint8_t *ndef, uint16_t ndef_len, const uint8_t *apdu, int len, uint8_t *out) {
+    if (len < 4 || apdu[0] != 0x00) {
+        return 0;
+    }
+
+    if (apdu[1] == ISO7816_SELECT_FILE && apdu[2] == 0x04) {
+        uint8_t n = iso14a_sim_generic_answer(10, apdu, len, out);
+        if (len >= 12 && out[0] == 0x90) {
+            st->app = true;
+            st->mapping = (apdu[11] == 0x00) ? 0x10 : 0x20;
+            st->file = 0;
+        }
+        return n;
+    }
+
+    uint16_t sw = ISO7816_OK;
+    uint8_t n = 0;
+
+    // P2 0C of version 2.0, 00 of version 1.0
+    if (apdu[1] == ISO7816_SELECT_FILE && apdu[2] == 0x00 && (apdu[3] == 0x0C || apdu[3] == 0x00) && len >= 7 && apdu[4] == 2) {
+        uint16_t fid = (apdu[5] << 8) | apdu[6];
+        if (st->app && (fid == 0xE103 || fid == 0x0001)) {
+            st->file = fid;
+        } else {
+            sw = ISO7816_FILE_NOT_FOUND;
+        }
+    } else if (apdu[1] == ISO7816_READ_BINARY && len == 5) {
+        return st25ta_sim_read(st, st->file, ndef, ndef_len, (apdu[2] << 8) | apdu[3], apdu[4], out);
+    } else {
+        return 0;
+    }
+
+    out[n++] = sw >> 8;
+    out[n++] = sw & 0xFF;
+    return n;
+}
+
+// The next I-block of st->rsp in out, without the CRC, and its length. Chained
+// while more follows, a frame fits the reader's FSD. <cmd> gives the CID
+static uint8_t st25ta_sim_block(st25ta_sim_t *st, const uint8_t *cmd, uint8_t blocknum, uint16_t fsd, uint8_t *out) {
+    uint8_t inf = (cmd[0] & 0x08) ? 2 : 1;
+    uint8_t n = MIN(st->rsp_len - st->rsp_pos, fsd - inf - 2);
+    out[0] = 0x02 | (cmd[0] & 0x08) | blocknum;
+    if (inf == 2) {
+        out[1] = cmd[1];
+    }
+    if (st->rsp_pos + n < st->rsp_len) {
+        out[0] |= 0x10;
+    }
+    memcpy(out + inf, st->rsp + st->rsp_pos, n);
+    st->rsp_pos += n;
+    return inf + n;
+}
+
 // time the client has per FWT of FWI 10 (309 ms), the rest is for an S(WTX)
 #define ISO14A_SIM_CLIENT_TIMEOUT_MS 250
 
@@ -2155,6 +2263,9 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
 
     // the FSD of the reader's RATS
     uint16_t fsd = 256;
+
+    // ST25TA: the selected application and file, the R-APDU being sent
+    st25ta_sim_t st25ta = {0};
 
     // Just to allow some checks
 //    int happened = 0;
@@ -2519,6 +2630,7 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
                 fsd = (fsdi < ARRAYLEN(fsdtbl)) ? fsdtbl[fsdi] : 256;
                 iso14a_sim_dep_init(&dep);
                 iso4 = true;
+                memset(&st25ta, 0, sizeof(st25ta));
                 p_response = &responses[RESP_INDEX_ATS];
             }
 
@@ -2818,6 +2930,14 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
             }
             p_response = &dynamic_response_info;
             dep.last_ok = true;
+        } else if (rblock && tagType == 10 && st25ta.rsp_pos < st25ta.rsp_len && (receivedCmd[0] & 0x11) == (dep.blocknum ^ 1)) {
+            // ST25TA: an R(ACK) with the other block number gets the next block of the chain (DS12365 rule E)
+            dep.blocknum ^= 1;
+            dynamic_response_info.response_n = st25ta_sim_block(&st25ta, receivedCmd, dep.blocknum, fsd, dynamic_response_info.response);
+            AddCrc14A(dynamic_response_info.response, dynamic_response_info.response_n);
+            dynamic_response_info.response_n += 2;
+            dep.last_ok = prepare_tag_modulation(&dynamic_response_info, dynamic_modulation_buffer_size);
+            p_response = dep.last_ok ? &dynamic_response_info : NULL;
         } else if (rblock) {
             // the dynamic answer may still hold the last block
             p_response = iso14a_sim_rblock(&dep, receivedCmd, &dynamic_response_info, dynamic_modulation_buffer_size);
@@ -2832,7 +2952,11 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
 
             // ST25TA512B  IKEA Rothult
             if (tagType == 10)  {
-                // the read bin and the two verify cmd of the lock. Any other block is answered as on the other types
+                // the read bin and the two verify cmd of the lock, then the selects and
+                // ReadBinary of the tag. Any other block is answered as on the other types
+
+                // any block but an R-block ends a chain
+                st25ta.rsp_len = 0;
 
                 static const uint8_t default_st25ta_ndef[] = {
                     0x00, 0x1b, 0xd1, 0x01, 0x17, 0x54, 0x02, 0x7a,
@@ -2848,10 +2972,14 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
                     ndef_len = st25ta_ndef_len;
                 }
 
+                // NLEN and the message, without the 90 00 the data ends with
+                uint16_t ndef_file_len = (ndef_len >= 2) ? ndef_len - 2 : 0;
+
                 if (memcmp("\x02\xa2\xb0\x00\x00\x1d\x51\x69", receivedCmd, 8) == 0) {
-                    dynamic_response_info.response[0] = receivedCmd[0];
-                    memcpy(dynamic_response_info.response + 1, ndef, ndef_len);
-                    dynamic_response_info.response_n = ndef_len + 1;
+                    // ExtendedReadBinary of 29 bytes (6.9.1), from the NDEF file whatever is selected
+                    st25ta.rsp_len = st25ta_sim_read(&st25ta, 0x0001, ndef, ndef_file_len, 0, 0x1D, st25ta.rsp);
+                    st25ta.rsp_pos = 0;
+                    dynamic_response_info.response_n = st25ta_sim_block(&st25ta, receivedCmd, receivedCmd[0] & 0x01, fsd, dynamic_response_info.response);
                 } else if (memcmp("\x02\x00\x20\x00\x01\x00\x6e\xa9", receivedCmd, 8) == 0) {
                     dynamic_response_info.response[0] = receivedCmd[0];
                     dynamic_response_info.response[1] = 0x63;
@@ -2864,11 +2992,20 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
                     dynamic_response_info.response[1] = 0x90;
                     dynamic_response_info.response[2] = 0x00;
                     dynamic_response_info.response_n = 3;
+                } else if ((receivedCmd[0] & 0xF6) == 0x02) {
+                    // an I-block without chaining or NAD
+                    uint8_t inf = (receivedCmd[0] & 0x08) ? 2 : 1;
+                    st25ta.rsp_len = st25ta_sim_answer(&st25ta, ndef, ndef_file_len, receivedCmd + inf, len - 2 - inf, st25ta.rsp);
+                    st25ta.rsp_pos = 0;
+                    if (st25ta.rsp_len > 0) {
+                        // the reader's block number (rule D)
+                        dynamic_response_info.response_n = st25ta_sim_block(&st25ta, receivedCmd, receivedCmd[0] & 0x01, fsd, dynamic_response_info.response);
+                    }
                 }
             }
 
             if (dynamic_response_info.response_n > 0) {
-                // an I-block of the lock: the PICC's next block number (rule D)
+                // an I-block answered above: the PICC's next block number (rule D)
                 iso14a_sim_dep_iblock(&dep, receivedCmd[0]);
             } else {
 

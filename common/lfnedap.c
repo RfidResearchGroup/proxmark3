@@ -14,13 +14,15 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 #include "lfnedap.h"
+#include <string.h>
+#include "commonutil.h"
 #include "crc16.h"
 #include "parity.h"
 
 #define NEDAP_FIXED_0 0x71
 #define NEDAP_FIXED_1 0x40
 
-static uint8_t nedap_parity(const uint8_t data[8]) {
+uint8_t nedap_parity(const uint8_t data[8]) {
     uint8_t ret = data[7] & 0xfe;
     unsigned i;
 
@@ -102,6 +104,194 @@ bool nedap_generate(uint8_t subtype, uint16_t customer_code, uint32_t card_numbe
             data[14] = ((checksum >> 7) & 0xfc) | ((checksum >> 8) & 1);
             data[15] = checksum & 0xff;
         }
+    }
+    return ret;
+}
+
+uint16_t nedap_identity_unpack(const uint8_t data[8], uint8_t payload[5]) {
+    uint8_t hi, lo;
+    uint16_t ret;
+    unsigned i;
+
+    for (i = 0; i < 3; i++) {
+        payload[i] = (data[i] << 7) | (data[i + 1] >> 1);
+    }
+    payload[3] = ((data[4] & 0x1e) << 3) | ((data[5] & 0x1e) >> 1);
+    payload[4] = ((data[6] & 0x1e) << 3) | ((data[7] & 0x1e) >> 1);
+    hi = (data[3] << 7) | ((data[4] & 0xe0) >> 1) | ((data[4] & 1) << 3) | (data[5] >> 5);
+    lo = (data[5] << 7) | ((data[6] & 0xe0) >> 1) | ((data[6] & 1) << 3) | (data[7] >> 5);
+    ret = ((uint16_t)hi << 8) | lo;
+    return ret;
+}
+
+uint16_t nedap_identity_unpack_ext(const uint8_t data[8], uint8_t payload[5]) {
+    uint16_t ret;
+    unsigned i;
+
+    for (i = 0; i < 5; i++) {
+        payload[i] = (data[i] << (i + 1)) | (data[i + 1] >> (7 - i));
+    }
+    ret = ((data[5] & 1) << 15) | ((data[6] & 0xfc) << 7) | ((data[6] & 1) << 8) | data[7];
+    return ret;
+}
+
+bool nedap_identity_ext_zeros(const uint8_t data[8]) {
+    bool ret = (((data[0] & 0x80) | (data[1] & 0x40) | (data[2] & 0x20) | (data[3] & 0x10) | (data[4] & 0x08) | (data[5] & 0x06) | (data[6] & 0x02)) == 0);
+
+    return ret;
+}
+
+bool nedap_xs_identity_valid(const uint8_t *d, unsigned len) {
+    bool ret = ((d != NULL) && ((len == 8) || (len == 16)));
+    uint8_t payload[5];
+    uint16_t checksum;
+
+    if (ret) {
+        ret = ((d[0] == 0xff) && ((d[1] & 0xe0) == 0x80));
+    }
+    if (ret) {
+        ret = (nedap_parity(d) == (d[7] & 1));
+    }
+    if (ret) {
+        checksum = nedap_identity_unpack(d, payload);
+        init_table(CRC_XMODEM);
+        ret = (crc16_xmodem(payload, sizeof(payload)) == checksum);
+    }
+    if (ret && (len == 16)) {
+        ret = nedap_identity_ext_zeros(d + 8);
+        if (ret) {
+            checksum = nedap_identity_unpack_ext(d + 8, payload);
+            ret = (crc16_xmodem(payload, sizeof(payload)) == checksum);
+        }
+    }
+    return ret;
+}
+
+// Eight central samples of a 16-cycle half-bit; avoid its RF transitions.
+static unsigned nedap_xs_mean(const uint8_t *p) {
+    unsigned ret = 0, i;
+
+    for (i = 0; i < 8; i++) {
+        ret += p[i];
+    }
+    ret /= 8;
+    return ret;
+}
+
+static bool nedap_xs_decode_halves(const uint8_t halves[128], uint8_t data[8]) {
+    bool ret = false, previous = false, l1, l2;
+    unsigned lo = 255, hi = 0, i, bit, threshold, margin, a, b;
+
+    for (i = 0; i < 128; i++) {
+        if (halves[i] < lo) {
+            lo = halves[i];
+        }
+        if (halves[i] > hi) {
+            hi = halves[i];
+        }
+    }
+    if (hi - lo >= 8) {
+        threshold = (hi + lo) / 2;
+        // Allow unequal half-bit amplitudes; boundary errors are still rejected.
+        margin = (hi - lo) / 16;
+        memset(data, 0, 8);
+        ret = true;
+        for (bit = 0; ret && (bit < 64); bit++) {
+            a = halves[bit * 2];
+            b = halves[bit * 2 + 1];
+            if (((a + margin >= threshold) && (a <= threshold + margin)) || ((b + margin >= threshold) && (b <= threshold + margin))) {
+                ret = false;
+            } else {
+                l1 = (a > threshold);
+                l2 = (b > threshold);
+                if ((bit != 0) && (l1 == previous)) {
+                    ret = false;
+                }
+                if (ret) {
+                    previous = l2;
+                    data[bit / 8] = (data[bit / 8] << 1) | (l1 == l2);
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+bool nedap_xs_marker(unsigned before, unsigned a, unsigned b, unsigned after) {
+    bool ret;
+    unsigned low = (a < b) ? a : b, high = (a > b) ? a : b;
+
+    // The marker's equal halves must oppose both neighboring half-bits.
+    ret = ((low >= before + 4) && (low >= after + 4)) || ((high + 4 <= before) && (high + 4 <= after));
+    return ret;
+}
+
+nedap_xs_response_t nedap_xs_frame_at(const uint8_t *samples, unsigned count, unsigned start) {
+    nedap_xs_response_t ret = {0}, data = {0};
+    bool valid = ((samples != NULL) && (start >= 33 * 32) && (start <= count) && (count - start >= (64 + 4) * 32));
+    unsigned a, b, before, after, i;
+    uint8_t halves[202], prefix[8], tail[8];
+    const uint8_t *first;
+    uint64_t p = 0, d = 0, t;
+
+    // Central 8 samples of: preceding half-bit, two marker halves, first data half.
+    if (valid) {
+        a = nedap_xs_mean(samples + start - 28);
+        b = nedap_xs_mean(samples + start - 12);
+        before = nedap_xs_mean(samples + start - 44);
+        after = nedap_xs_mean(samples + start + 4);
+        valid = nedap_xs_marker(before, a, b, after);
+    }
+
+    // Response framing: at least 32 zero bits, 1, 64 data bits, 0000.
+    if (valid) {
+        first = samples + start - 33 * 32;
+        for (i = 0; valid && (i < 128); i++) {
+            halves[i] = nedap_xs_mean(first + i * 16 + 4);
+            // A zero prefix requires strictly alternating half-bit levels.
+            if ((i != 0) && (i < 64)) {
+                valid = (halves[i] != halves[i - 1]);
+                if (valid && (i > 1)) {
+                    valid = ((halves[i] > halves[i - 1]) != (halves[i - 1] > halves[i - 2]));
+                }
+            }
+        }
+    }
+    if (valid) {
+        valid = nedap_xs_decode_halves(halves, prefix);
+    }
+    if (valid) {
+        p = bytes_to_num(prefix, 8);
+        valid = ((p >> 31) == 1);
+    }
+
+    // The three windows share half-bits; average each received half only once.
+    if (valid) {
+        for (i = 128; i < 194; i++) {
+            halves[i] = nedap_xs_mean(first + i * 16 + 4);
+        }
+        valid = nedap_xs_decode_halves(halves + 66, data.data);
+    }
+    if (valid) {
+        d = bytes_to_num(data.data, 8);
+        valid = ((p & 0x7fffffffULL) == (d >> 33));
+    }
+
+    // Overlapping decodes must agree, including the final four zero bits.
+    if (valid) {
+        for (i = 194; i < 202; i++) {
+            halves[i] = nedap_xs_mean(first + i * 16 + 4);
+        }
+        valid = nedap_xs_decode_halves(halves + 74, tail);
+    }
+    if (valid) {
+        t = bytes_to_num(tail, 8);
+        valid = (((t & 0xf) == 0) && ((t >> 4) == (d & 0x0fffffffffffffffULL)));
+    }
+    if (valid) {
+        data.start = start;
+        data.found = true;
+        ret = data;
     }
     return ret;
 }

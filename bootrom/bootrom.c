@@ -136,7 +136,8 @@ static void UsbPacketReceived(uint8_t *packet) {
                    DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_INFO |
                    DEVICE_INFO_FLAG_UNDERSTANDS_VERSION |
                    DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM |
-                   DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_TYPE;
+                   DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_TYPE |
+                   DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE;
 #ifdef WITH_BWM_FORWARD
             arg0 |= DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM;
 #endif
@@ -449,10 +450,13 @@ static void flash_mode(void) {
             button_state = BUTTON_PRESS();
         }
 #else
-        SpinDelayUs(10000); // ~10ms, prevent jitter
-        if (button_state != BUTTON_PRESS()) {
-            // in jitter state, ignore
-            continue;
+        // Debounce only a reading that would change the button state, not every pass
+        if (button_state != (g_common_area.flags.button_pressed != 0)) {
+            SpinDelayUs(10000); // ~10ms, prevent jitter
+            if (button_state != BUTTON_PRESS()) {
+                // in jitter state, ignore
+                continue;
+            }
         }
 #endif
         if (g_common_area.flags.button_pressed && button_state == false) {
