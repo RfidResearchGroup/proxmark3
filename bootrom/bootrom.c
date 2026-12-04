@@ -410,7 +410,12 @@ static void flash_mode(void) {
     usb_enable();
 
     // wait for reset to be complete?
-    SpinDelayUs(300 * 1000); // Wait for 300ms
+    // Serve USB meanwhile: AT91 enumeration is polled, and a host request left
+    // unanswered here costs seconds of host retries before the port appears.
+    for (int i = 0; i < 300; i++) { // ~300ms
+        usb_poll();
+        SpinDelayUs(1000);
+    }
 
 #ifdef WITH_BWM_FORWARD
     bwm_boot_init();
