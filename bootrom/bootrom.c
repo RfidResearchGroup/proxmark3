@@ -64,7 +64,8 @@ static uint32_t s_fw_addr;
 #endif
 
 // Send an old frame response packet.
-static int reply_old(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, void *data, size_t len) {
+// 32-bit arguments: no value sent needs more, and 64-bit ones cost every caller extra code.
+static int reply_old(uint32_t cmd, uint32_t arg0, uint32_t arg1, uint32_t arg2, void *data, size_t len) {
     PacketResponseOLD txcmd;
 
     for (size_t i = 0; i < sizeof(PacketResponseOLD); i++)
@@ -73,7 +74,8 @@ static int reply_old(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, 
     // Compose the outgoing command frame
     txcmd.cmd = cmd;
     txcmd.arg[0] = arg0;
-    txcmd.arg[1] = arg1;
+    // NACKs put negative PM3_E* codes here, sent sign extended as before
+    txcmd.arg[1] = (int64_t)(int32_t)arg1;
     txcmd.arg[2] = arg2;
 
     // Add the (optional) content to the frame, with a maximum size of PM3_CMD_DATA_SIZE_OLD
