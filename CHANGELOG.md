@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed the Hadouken animation during firmware flashing - the fighter charges, holds and fires as the device writes each segment (@antiklesys)
 - Changed firmware flashing over USB to be faster - ~30s to ~22s on an RDV4, ~1s less on PM5, most of the gain needs the new bootrom (@antiklesys)
 - Fixed `hf mfu wrbl`, `restore`, `ndefwrite`, `ndefformat`, `hf jooki clone` - a failed write was reported as a timeout (@matrix)
 - Fixed `hf mfu eload`, `restore`, `view`, `amiibo` and `hf jooki sim` - a plain MFU dump leaked its buffer (@matrix)
