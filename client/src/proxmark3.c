@@ -992,7 +992,8 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
     flash_dev_t flash_dev = {0};
     // phase timestamps for the -d 1 timing report
     const uint64_t t_start = msclock();
-    uint64_t t_loaded = 0, t_opened = 0, t_bootloader = 0, t_written = 0;
+    uint64_t t_loaded = 0, t_opened = 0, t_bootloader = 0, t_written = 0, t_verified = 0;
+    bool keep_bootloader = false;
 
     if (serial_port_name == NULL) {
         PrintAndLogEx(ERR, "You must specify a port.\n");
@@ -1077,23 +1078,35 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
     }
     t_written = msclock();
 
+    // Check what was written, by the bootloader's CRC or by reading it back
+    for (int i = 0; i < num_files; i++) {
+        ret = flash_verify(&files[i], &flash_dev);
+        if (ret != PM3_SUCCESS) {
+            // No reset: the bootloader keeps running, so the flash can be rerun at once
+            PrintAndLogEx(WARNING, "Staying in the bootloader, rerun the flash");
+            keep_bootloader = true;
+            goto finish;
+        }
+    }
+    t_verified = msclock();
+
 finish:
     if (ret != PM3_SUCCESS) {
         PrintAndLogEx(WARNING, "The flashing procedure failed, follow the suggested steps!");
     }
 
     // the reset must not hide the error that ended the flashing
-    int stop_ret = flash_stop_flashing();
+    int stop_ret = keep_bootloader ? PM3_SUCCESS : flash_stop_flashing();
     if (ret == PM3_SUCCESS) {
         ret = stop_ret;
     }
     CloseProxmark(g_session.current_device);
 
-    if ((ret == PM3_SUCCESS) && t_written) {
-        PrintAndLogEx(DEBUG, "Timing: load %u ms, open %u ms, enter bootloader %u ms, prepare + write %u ms, reset %u ms, client total %u ms",
+    if ((ret == PM3_SUCCESS) && t_verified) {
+        PrintAndLogEx(DEBUG, "Timing: load %u ms, open %u ms, enter bootloader %u ms, prepare + write %u ms, verify %u ms, reset %u ms, client total %u ms",
                       (uint32_t)(t_loaded - t_start), (uint32_t)(t_opened - t_loaded),
                       (uint32_t)(t_bootloader - t_opened), (uint32_t)(t_written - t_bootloader),
-                      (uint32_t)(msclock() - t_written), (uint32_t)(msclock() - t_start));
+                      (uint32_t)(t_verified - t_written), (uint32_t)(msclock() - t_verified), (uint32_t)(msclock() - t_start));
     }
 
 finish2:

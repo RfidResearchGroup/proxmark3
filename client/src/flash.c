@@ -32,6 +32,7 @@
 #include "commonutil.h"
 #include "fileutils.h"
 #include "frame_progress.h"
+#include "crc32.h"
 
 #include "at91sam7s512.h"
 // #include "at32f435_437_flash.h" TODO DXL makefile include dirs need add 'armlib/at32_sys/drivers/inc'
@@ -859,6 +860,8 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
     }
 #endif
     PrintAndLogEx(DEBUG, "Write pipeline depth %u", flash_dev->pipeline_depth);
+    flash_dev->can_crc = ((state & DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC) == DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC);
+    flash_dev->can_readback = ((state & DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM) == DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM);
 
     // If you need to flash bootrom, the start addr must be 'flash_start', otherwise, it can be 'boot_end' to skip the bootrom area and save some time.
     uint32_t start_flash_addr = enable_bl_writes ? flash_dev->flash_start : flash_dev->boot_end;
@@ -1249,6 +1252,93 @@ int flash_finish_writes(flash_dev_t *flash_dev) {
         report_write_nack(&resp, flash_dev);
     }
     return ret;
+}
+
+// Read a segment back and report the first byte that differs
+static int verify_readback(const flash_seg_t *seg, flash_dev_t *flash_dev) {
+    uint8_t *buf = calloc(seg->length, sizeof(uint8_t));
+    if (buf == NULL) {
+        return PM3_EMALLOC;
+    }
+    if (GetFromDevice(MCU_FLASH, buf, seg->length, seg->start - flash_dev->flash_start, NULL, 0, NULL, 2000, false) == false) {
+        PrintAndLogEx(ERR, "Verify: could not read back 0x%08x..0x%08x", seg->start, seg->start + seg->length - 1);
+        free(buf);
+        return PM3_ESOFT;
+    }
+    const uint8_t *data = seg->data;
+    for (uint32_t j = 0; j < seg->length; j++) {
+        if (buf[j] != data[j]) {
+            PrintAndLogEx(ERR, "Verify " _RED_("failed") " at 0x%08x: read 0x%02x, expected 0x%02x", seg->start + j, buf[j], data[j]);
+            free(buf);
+            return PM3_ESOFT;
+        }
+    }
+    free(buf);
+    return PM3_SUCCESS;
+}
+
+// Ask the bootrom for the CRC32 of a segment, as crc32_ex() computes it
+static int verify_crc(const flash_seg_t *seg, bool *match) {
+    clearCommandBuffer();
+    SendCommandBL(CMD_FLASH_CRC, seg->start, seg->length, 0, NULL, 0);
+    PacketResponseNG resp;
+    uint64_t deadline = msclock() + 5000;
+    for (;;) {
+        uint64_t now = msclock();
+        if ((now >= deadline) || (WaitForResponseTimeout(CMD_UNKNOWN, &resp, deadline - now) == false)) {
+            PrintAndLogEx(ERR, "Verify: no CRC from bootloader (timeout)");
+            return PM3_ETIMEOUT;
+        }
+        if (resp.cmd == CMD_NACK) {
+            PrintAndLogEx(ERR, "Verify: bootloader refused the CRC of 0x%08x..0x%08x", seg->start, seg->start + seg->length - 1);
+            return PM3_ESOFT;
+        }
+        if (resp.cmd == CMD_FLASH_CRC) {
+            break;
+        }
+    }
+    uint8_t c[4];
+    crc32_ex(seg->data, seg->length, c);
+    uint32_t expected = (uint32_t)c[0] | ((uint32_t)c[1] << 8) | ((uint32_t)c[2] << 16) | ((uint32_t)c[3] << 24);
+    *match = ((uint32_t)resp.oldarg[0] == expected) && ((uint32_t)resp.oldarg[1] == seg->length);
+    PrintAndLogEx(DEBUG, "Verify 0x%08x..0x%08x: CRC32 device %08x, file %08x",
+                  seg->start, seg->start + seg->length - 1, (uint32_t)resp.oldarg[0], expected);
+    return PM3_SUCCESS;
+}
+
+// Check the written segments, once the last write has finished. With a bootrom that answers
+// CMD_FLASH_CRC only a CRC comes back, otherwise every byte is read back. A bootrom that can do
+// neither would stop in Fatal() on CMD_READ_MEM_DOWNLOAD, so it is not checked.
+int flash_verify(flash_file_t *ctx, flash_dev_t *flash_dev) {
+    if ((flash_dev->can_crc == false) && (flash_dev->can_readback == false)) {
+        PrintAndLogEx(WARNING, "Not verified: this bootloader can't read its flash back, update it with " _YELLOW_("./pm3-flash-bootrom"));
+        return PM3_SUCCESS;
+    }
+    uint32_t verified = 0;
+    for (int i = 0; i < ctx->num_segs; i++) {
+        const flash_seg_t *seg = &ctx->segments[i];
+        int ret;
+        if (flash_dev->can_crc) {
+            bool match = false;
+            ret = verify_crc(seg, &match);
+            if ((ret == PM3_SUCCESS) && (match == false)) {
+                // read back to say where
+                ret = verify_readback(seg, flash_dev);
+                if (ret == PM3_SUCCESS) {
+                    PrintAndLogEx(ERR, "Verify " _RED_("failed") ": CRC differs for 0x%08x..0x%08x", seg->start, seg->start + seg->length - 1);
+                    ret = PM3_ESOFT;
+                }
+            }
+        } else {
+            ret = verify_readback(seg, flash_dev);
+        }
+        if (ret != PM3_SUCCESS) {
+            return ret;
+        }
+        verified += seg->length;
+    }
+    PrintAndLogEx(SUCCESS, "Verified " _GREEN_("%u") " bytes (%s)", verified, flash_dev->can_crc ? "CRC32" : "read back");
+    return PM3_SUCCESS;
 }
 
 // free a file context

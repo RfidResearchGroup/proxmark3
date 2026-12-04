@@ -64,7 +64,8 @@ static uint32_t s_fw_addr;
 #endif
 
 // Send an old frame response packet.
-static int reply_old(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, void *data, size_t len) {
+// 32-bit arguments: no value sent needs more, and 64-bit ones cost every caller extra code.
+static int reply_old(uint32_t cmd, uint32_t arg0, uint32_t arg1, uint32_t arg2, void *data, size_t len) {
     PacketResponseOLD txcmd;
 
     for (size_t i = 0; i < sizeof(PacketResponseOLD); i++)
@@ -73,7 +74,8 @@ static int reply_old(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, 
     // Compose the outgoing command frame
     txcmd.cmd = cmd;
     txcmd.arg[0] = arg0;
-    txcmd.arg[1] = arg1;
+    // NACKs put negative PM3_E* codes here, sent sign extended as before
+    txcmd.arg[1] = (int64_t)(int32_t)arg1;
     txcmd.arg[2] = arg2;
 
     // Add the (optional) content to the frame, with a maximum size of PM3_CMD_DATA_SIZE_OLD
@@ -123,6 +125,30 @@ static void flash_wait_idle(void) {
     }
 }
 
+// CRC32 as crc32_ex() in common/crc32.c: preset 0xFFFFFFFF, reflected 0xEDB88320, no final xor.
+// The byte table is built in RAM on first use, so it costs no flash.
+static uint32_t s_crc_table[256];
+
+static uint32_t flash_crc32(const uint8_t *d, uint32_t len) {
+    if (s_crc_table[1] == 0) {
+        for (uint32_t i = 0; i < 256; i++) {
+            uint32_t c = i;
+            for (int b = 0; b < 8; b++) {
+                c = (c & 1) ? ((c >> 1) ^ 0xEDB88320) : (c >> 1);
+            }
+            s_crc_table[i] = c;
+        }
+    }
+    uint32_t crc = 0xFFFFFFFF;
+    for (uint32_t i = 0; i < len; i++) {
+        crc = (crc >> 8) ^ s_crc_table[(crc ^ d[i]) & 0xFF];
+        if ((i & 0xFFF) == 0) {
+            WDT_HIT();
+        }
+    }
+    return crc;
+}
+
 #ifndef WITH_BWM_FORWARD
 static void Fatal(void) {
     for (;;) {};
@@ -148,7 +174,8 @@ static void UsbPacketReceived(uint8_t *packet) {
                    DEVICE_INFO_FLAG_UNDERSTANDS_VERSION |
                    DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM |
                    DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_TYPE |
-                   DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE;
+                   DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE |
+                   DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC;
 #ifdef WITH_BWM_FORWARD
             arg0 |= DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM;
 #endif
@@ -241,6 +268,19 @@ static void UsbPacketReceived(uint8_t *packet) {
             LED_B_OFF();
             break;
         }
+
+        case CMD_FLASH_CRC: {
+            ack = false;
+            flash_wait_idle();
+            uint32_t addr = (uint32_t)c->arg[0];
+            uint32_t len = (uint32_t)c->arg[1];
+            if ((addr < (uint32_t)_flash_start) || (addr > (uint32_t)_flash_end) || (len > ((uint32_t)_flash_end - addr))) {
+                reply_old(CMD_NACK, 0, PM3_EOUTOFBOUND, 0, 0, 0);
+                break;
+            }
+            reply_old(CMD_FLASH_CRC, flash_crc32((const uint8_t *)addr, len), len, 0, 0, 0);
+        }
+        break;
 
         case CMD_FINISH_WRITE: {
 
