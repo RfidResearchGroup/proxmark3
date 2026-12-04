@@ -529,6 +529,22 @@ static int get_proxmark_state(uint32_t *state, const char *serial_port_name, boo
     return PM3_SUCCESS;
 }
 
+// True if the bootloader answers on the port just opened
+static bool bootloader_answers(void) {
+    PacketResponseNG resp;
+    clearCommandBuffer();
+    SendCommandBL(CMD_DEVICE_INFO, 0, 0, 0, NULL, 0);
+    if (WaitForResponseTimeout(CMD_UNKNOWN, &resp, 1000) == false) {
+        return false;
+    }
+    // Old bootroms ACK CMD_DEVICE_INFO, the others report their mode
+    if (resp.cmd == CMD_ACK) {
+        return true;
+    }
+    return (resp.cmd == CMD_DEVICE_INFO) &&
+           ((resp.oldarg[0] & DEVICE_INFO_FLAG_CURRENT_MODE_BOOTROM) == DEVICE_INFO_FLAG_CURRENT_MODE_BOOTROM);
+}
+
 // Enter the bootloader to be able to start flashing
 static int enter_bootloader(char *serial_port_name, bool wait_appear) {
 
@@ -568,21 +584,32 @@ static int enter_bootloader(char *serial_port_name, bool wait_appear) {
         CloseProxmark(g_session.current_device);
         const uint64_t t_closed = msclock();
         // Let time to OS to make the port disappear
-        msleep(1000);
+        msleep(300);
         const uint64_t t_waited = msclock();
 
         if (wait_appear == false) {
             return PM3_SUCCESS;
-        } else if (OpenProxmark(&g_session.current_device, serial_port_name, true, 60, true, FLASHMODE_SPEED)) {
-            PrintAndLogEx(NORMAL, _GREEN_(" found"));
-            PrintAndLogEx(DEBUG, "Timing: handover %u ms, close %u ms, fixed wait %u ms, reappear %u ms",
-                          (uint32_t)(t_close - t_handover), (uint32_t)(t_closed - t_close),
-                          (uint32_t)(t_waited - t_closed), (uint32_t)(msclock() - t_waited));
-            return PM3_SUCCESS;
-        } else {
-            PrintAndLogEx(ERR, _RED_("Error:") " Proxmark3 not found.");
-            return PM3_ETIMEOUT;
         }
+
+        // A port opened that soon can still be the old one: reopen until the bootloader answers,
+        // then carry on as before if it never does
+        for (int attempt = 0; ; attempt++) {
+            if (OpenProxmark(&g_session.current_device, serial_port_name, true, 60, true, FLASHMODE_SPEED) == false) {
+                PrintAndLogEx(ERR, _RED_("Error:") " Proxmark3 not found.");
+                return PM3_ETIMEOUT;
+            }
+            PrintAndLogEx(NORMAL, _GREEN_(" found"));
+            if (bootloader_answers() || (attempt == 4)) {
+                break;
+            }
+            PrintAndLogEx(DEBUG, "No answer from the bootloader yet, reopening the port");
+            CloseProxmark(g_session.current_device);
+            msleep(100);
+        }
+        PrintAndLogEx(DEBUG, "Timing: handover %u ms, close %u ms, fixed wait %u ms, reappear %u ms",
+                      (uint32_t)(t_close - t_handover), (uint32_t)(t_closed - t_close),
+                      (uint32_t)(t_waited - t_closed), (uint32_t)(msclock() - t_waited));
+        return PM3_SUCCESS;
     }
 
     PrintAndLogEx(ERR, _RED_("Error:") " Unknown Proxmark3 mode");
