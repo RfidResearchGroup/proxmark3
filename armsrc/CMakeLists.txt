@@ -213,8 +213,18 @@ else ()
     set(SRC_CEP)
 endif ()
 
-# PM5 USB host CDC (OTGFS1) driver
-if (PM5 AND "${APP_CFLAGS}" MATCHES "WITH_CEP")
+# USB host on the side port, it does not need the CEP code
+if ("${APP_CFLAGS}" MATCHES "WITH_USB_HOST")
+    list(APPEND SRC_CEP pm5_cep_usb_host.c)
+endif ()
+
+# CC controller of the side port, read for the CEP link and the USB host
+if (SRC_CEP)
+    list(APPEND SRC_CEP pm5_cep_cc.c)
+endif ()
+
+# PM5 iCS Decoder, a device driver of the CEP USB host
+if (PM5 AND "${APP_CFLAGS}" MATCHES "WITH_ICSD")
     set(SRC_PM5_USB_HOST_CDC pm5_usb_host_cdc.c)
 else ()
     set(SRC_PM5_USB_HOST_CDC)

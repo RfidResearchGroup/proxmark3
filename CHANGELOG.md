@@ -3,6 +3,16 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hw pm5 icsd clone` - writes the card read by the iCS Decoder to an iCS card and verifies it, as the iCopy-X does, after a dump of the iCS card (@matrix)
+- Added `hw pm5 icsd rd -v` - Wiegand formats and clone commands of the card, as `hf seos sam -v` prints them (@matrix)
+- Added `hw pm5 icsd rd -@` - continuous mode, it keeps reading the iCS Decoder until Enter (@matrix)
+- Changed `hw pm5 icsd` - commands the Nikola T. Lab iCS Decoder does not have are not sent to it (@matrix)
+- Changed `hw pm5 icsd raw` - sends any line, to either decoder (@matrix)
+- Changed `hw pm5 icsd status` - shows the USB ID of the device (@matrix)
+- Changed PM5 iCS Decoder - it is a driver of the USB host of the side port, built only with `PLATFORM_EXTRAS=ICSD` (@matrix)
+- Added PM5 USB host on the side port for the devices the PM5 powers, shown in `hw status`, `SKIP_USB_HOST=1` leaves it out (@matrix)
+- Fixed `hw pm5 icsd` - the Nikola T. Lab iCS Decoder (CH341 serial chip) did not answer, `rd` now returns its card records (@matrix)
+- Fixed PM5 Flipper link - after a start with a USB device on the side port, a Flipper plugged in later stayed on `Connecting` (@matrix)
 - Changed `hf iclass legrec` - rejects an `--index` + `--loop` past the key space, `--est` stops at the key space and says when no weak key is found (@iceman1001)
 - Fixed `hf iclass legrec` - the key-block generator chose the ending bits with `index / 16383` while the mid bits cycled every 16384, skipping 70 keys (@antiklesys)
 - Changed the Hadouken animation during firmware flashing - the fighter charges, holds and fires as the device writes each segment (@antiklesys)

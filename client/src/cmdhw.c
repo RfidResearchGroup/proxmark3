@@ -2283,7 +2283,7 @@ static command_t CommandTable[] = {
     {"standalone", CmdStandalone, IfPm3Present, "Start installed standalone mode on device"},
     {"tia", CmdTia, IfPm3Present, "Trigger a Timing Interval Acquisition to re-adjust the RealTimeCounter divider"},
     {"bwm", CmdBwm, IfBwm, "{ BWM (battery/wireless module) commands... }"},
-    {"pm5", CmdPm5, IfPm5, "{ PM5 (ICSD USB host CDC) commands... }"},
+    {"pm5", CmdPm5, IfPm5, "{ PM5 (iCS Decoder on the side port) commands... }"},
     {"cep", CmdCep, IfCep, "{ CEP (Type-C Extended Port) commands... }"},
     {"tune", CmdTune, IfPm3Lf, "Measure tuning of device antenna"},
     {"decay", CmdDecay, IfPm3Present, "Measure HF antenna decay after field-off"},
