@@ -50,6 +50,7 @@ typedef struct {
     uint32_t boot_end;
     uint32_t pipeline_depth; // CMD_FINISH_WRITE packets kept in flight, 0 or 1 = wait for each ACK
     bool can_crc;            // bootrom answers CMD_FLASH_CRC, see flash_verify()
+    bool can_readback;       // bootrom answers CMD_READ_MEM_DOWNLOAD
     bool start_flash_sent;   // CMD_START_FLASH and its arguments, sent again by flash_finish_writes()
     uint32_t start_addr;
     uint32_t start_magic;

@@ -861,6 +861,7 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
 #endif
     PrintAndLogEx(DEBUG, "Write pipeline depth %u", flash_dev->pipeline_depth);
     flash_dev->can_crc = ((state & DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC) == DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC);
+    flash_dev->can_readback = ((state & DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM) == DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM);
 
     // If you need to flash bootrom, the start addr must be 'flash_start', otherwise, it can be 'boot_end' to skip the bootrom area and save some time.
     uint32_t start_flash_addr = enable_bl_writes ? flash_dev->flash_start : flash_dev->boot_end;
@@ -1306,9 +1307,13 @@ static int verify_crc(const flash_seg_t *seg, bool *match) {
 }
 
 // Check the written segments, once the last write has finished. With a bootrom that answers
-// CMD_FLASH_CRC only a CRC comes back, otherwise every byte is read back.
+// CMD_FLASH_CRC only a CRC comes back, otherwise every byte is read back. A bootrom that can do
+// neither would stop in Fatal() on CMD_READ_MEM_DOWNLOAD, so it is not checked.
 int flash_verify(flash_file_t *ctx, flash_dev_t *flash_dev) {
-    const uint64_t t_start = msclock();
+    if ((flash_dev->can_crc == false) && (flash_dev->can_readback == false)) {
+        PrintAndLogEx(WARNING, "Not verified: this bootloader can't read its flash back, update it with " _YELLOW_("./pm3-flash-bootrom"));
+        return PM3_SUCCESS;
+    }
     uint32_t verified = 0;
     for (int i = 0; i < ctx->num_segs; i++) {
         const flash_seg_t *seg = &ctx->segments[i];
@@ -1333,7 +1338,6 @@ int flash_verify(flash_file_t *ctx, flash_dev_t *flash_dev) {
         verified += seg->length;
     }
     PrintAndLogEx(SUCCESS, "Verified " _GREEN_("%u") " bytes (%s)", verified, flash_dev->can_crc ? "CRC32" : "read back");
-    PrintAndLogEx(DEBUG, "Timing: verify %u ms", (uint32_t)(msclock() - t_start));
     return PM3_SUCCESS;
 }
 
