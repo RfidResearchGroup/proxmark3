@@ -553,12 +553,15 @@ static int enter_bootloader(char *serial_port_name, bool wait_appear) {
             // and enter the bootrom on the next boot.
             SendCommandBL(CMD_START_FLASH, 0, 0, 0, NULL, 0);
             PrintAndLogEx(SUCCESS, "(Press and release the button only to " _YELLOW_("abort") ")");
+            // wait for the command to go out instead of a fixed 500ms, small margin before closing
+            WaitForTxIdle(500);
+            msleep(100);
         } else {
             // Old style handover: Ask the user to press the button, then reset the board
             SendCommandBL(CMD_HARDWARE_RESET, 0, 0, 0, NULL, 0);
             PrintAndLogEx(SUCCESS, "Press and hold down button NOW if your bootloader requires it.");
+            msleep(500);
         }
-        msleep(500);
         PrintAndLogEx(SUCCESS, _CYAN_("Trigger restart..."));
         CloseProxmark(g_session.current_device);
         // Let time to OS to make the port disappear
@@ -808,6 +811,22 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
             break;
     }
 
+    // One packet more than a block keeps a sector streaming while the previous one is programmed.
+    // Not over wireless links: the BWM path is paced by its own UART.
+    // Not when writing the bootloader: it is small, and a failure there is the one that bricks.
+    // AT91 only: not yet run on an AT32 bootrom, whose usb_read() gives up after a short spin.
+    flash_dev->pipeline_depth = 1;
+#if !defined ICOPYX
+    if (((state & DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE) == DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE) &&
+            (flash_dev->chiptype == MAIN_CHIP_TYPE_AT91) &&
+            (bl_targeted == false) &&
+            (port_is_wireless(serial_port_name) == false) &&
+            ((flash_dev->block_size % PM3_CMD_DATA_SIZE_OLD) == 0)) {
+        flash_dev->pipeline_depth = (flash_dev->block_size / PM3_CMD_DATA_SIZE_OLD) + 1;
+    }
+#endif
+    PrintAndLogEx(DEBUG, "Write pipeline depth %u", flash_dev->pipeline_depth);
+
     // If you need to flash bootrom, the start addr must be 'flash_start', otherwise, it can be 'boot_end' to skip the bootrom area and save some time.
     uint32_t start_flash_addr = enable_bl_writes ? flash_dev->flash_start : flash_dev->boot_end;
     PrintAndLogEx(INFO, "Permitted flash range: 0x%08x-0x%08x", start_flash_addr, flash_dev->flash_end);
@@ -895,10 +914,11 @@ static void flash_write_err_software(int pm3_err) {
     }
 }
 
-// Send finish write cmd and waiting for response.
+// Send finish write cmd, without waiting for the response.
 // The send_buf length is always 512byte(PM3_CMD_DATA_SIZE_OLD)
 // block_off is the byte offset within the erase/write unit (unused on ICOPYX).
-static int send_finish_write_cmd(uint32_t address, int magic, uint32_t block_off, uint8_t *send_buf, PacketResponseNG *resp) {
+// padded: pipelined writes, see SendCommandBLPadded (never on ICOPYX).
+static void send_finish_write_pkt(uint32_t address, int magic, uint32_t block_off, uint8_t *send_buf, bool padded) {
     // The sending length is always PM3_CMD_DATA_SIZE_OLD, which is 512 bytes, because of the limitation of the old frame.
     const int send_len = PM3_CMD_DATA_SIZE_OLD;
 #if defined ICOPYX
@@ -906,6 +926,7 @@ static int send_finish_write_cmd(uint32_t address, int magic, uint32_t block_off
     // Therefore, when sending magic to the device, we should not choose a value that happens to be the same as icopyx.
     // In fact, neither PM3V nor PM5V will be 0xff or 0x1fd, so this should have strong robustness.
     (void)block_off;
+    (void)padded;
     SendCommandBL(CMD_FINISH_WRITE, address, 0xff, 0x1fd, send_buf, send_len);
 #else
     // If it's an older version of the flasher or a flasher specific to icopyx, then arg1 should be 0x00 or 0xff,
@@ -925,9 +946,35 @@ static int send_finish_write_cmd(uint32_t address, int magic, uint32_t block_off
     // The new client version can always continue to OTA update the device version,
     //  and can also OTA update the latest version of PM5.
     // arg[2] is the byte offset within the unit. Old bootroms ignore it; BWM bootroms place at arg[2]/4.
-    SendCommandBL(CMD_FINISH_WRITE, address, magic, block_off, send_buf, send_len);
+    if (padded) {
+        SendCommandBLPadded(CMD_FINISH_WRITE, address, magic, block_off, send_buf, send_len);
+    } else {
+        SendCommandBL(CMD_FINISH_WRITE, address, magic, block_off, send_buf, send_len);
+    }
 #endif
+}
+
+// Send finish write cmd and waiting for response.
+static int send_finish_write_cmd(uint32_t address, int magic, uint32_t block_off, uint8_t *send_buf, PacketResponseNG *resp) {
+    send_finish_write_pkt(address, magic, block_off, send_buf, false);
     return wait_for_ack(resp);
+}
+
+// Decode the error carried by a NACK to CMD_FINISH_WRITE
+static void report_write_nack(const PacketResponseNG *resp, const flash_dev_t *flash_dev) {
+    // On new version of flasher, the arg1 is error code of PM3_E*, old version is 0x00, so we can always check it.
+    if (resp->oldarg[1]) { // 0x00 == PM3_SUCCESS
+        flash_write_err_software(resp->oldarg[1]);
+    } else {
+        // If not PM3_E*, maybe some errors of flash write occurred. Or is old version boot.
+        if (flash_dev->chiptype == MAIN_CHIP_TYPE_AT91) {
+            flash_write_err_on_at91(resp->oldarg[0]);
+        } else if (flash_dev->chiptype == MAIN_CHIP_TYPE_AT32) {
+            flash_write_err_on_at32(resp->oldarg[0]);
+        } else {
+            PrintAndLogEx(ERR, "Unknown chip type, cannot decode error information");
+        }
+    }
 }
 
 // Write a block of data to flash, padding to the block size if needed. The bootloader will read the entire block,
@@ -963,19 +1010,7 @@ static int write_block(uint32_t address, int magic, uint8_t *data, uint32_t leng
                     msleep(400);
                     break;
                 }
-                // On new version of flasher, the arg1 is error code of PM3_E*, old version is 0x00, so we can always check it.
-                if (resp.oldarg[1]) { // 0x00 == PM3_SUCCESS
-                    flash_write_err_software(resp.oldarg[1]);
-                } else {
-                    // If not PM3_E*, maybe some errors of flash write occurred. Or is old version boot.
-                    if (flash_dev->chiptype == MAIN_CHIP_TYPE_AT91) {
-                        flash_write_err_on_at91(resp.oldarg[0]);
-                    } else if (flash_dev->chiptype == MAIN_CHIP_TYPE_AT32) {
-                        flash_write_err_on_at32(resp.oldarg[0]);
-                    } else {
-                        PrintAndLogEx(ERR, "Unknown chip type, cannot decode error information");
-                    }
-                }
+                report_write_nack(&resp, flash_dev);
                 free(block_buf); // remember to free buffer
                 return ret;
             }
@@ -986,6 +1021,64 @@ static int write_block(uint32_t address, int magic, uint8_t *data, uint32_t leng
         }
     }
     free(block_buf); // remember to free buffer
+    return ret;
+}
+
+// Write a whole segment with up to pipeline_depth packets in flight.
+// The bootrom handles packets in order, so each ACK belongs to the oldest unacked packet.
+static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *flash_dev, uint32_t *block, bool animate, uint32_t blocks) {
+    const uint32_t pkt_len = PM3_CMD_DATA_SIZE_OLD;
+    const uint32_t bs = flash_dev->block_size;
+    // Pad to whole blocks with 0xFF, same as write_block
+    const uint32_t total = ((seg->length + bs - 1) / bs) * bs;
+    uint8_t *buf = calloc(total, sizeof(uint8_t));
+    if (buf == NULL) {
+        return PM3_EMALLOC;
+    }
+    memset(buf, 0xFF, total);
+    memcpy(buf, seg->data, seg->length);
+
+    // Flasher mode stops reading after each ACK until the next send, which would strand the last ACKs
+    bool old_block_after_ack = g_conn.block_after_ACK;
+    g_conn.block_after_ACK = false;
+
+    const uint32_t window = flash_dev->pipeline_depth * pkt_len;
+    uint32_t sent = 0;
+    uint32_t acked = 0;
+    int ret = PM3_SUCCESS;
+
+    while (acked < total) {
+
+        while ((sent < total) && ((sent - acked) < window)) {
+            uint32_t off = sent % bs;
+            send_finish_write_pkt(seg->start + sent - off, magic, off, buf + sent, true);
+            sent += pkt_len;
+        }
+
+        PacketResponseNG resp;
+        ret = wait_for_ack(&resp);
+        if (ret == PM3_ETIMEOUT) {
+            // No resend: late ACKs from the window would be counted for the resent packets
+            uint32_t off = acked % bs;
+            PrintAndLogEx(ERR, "No ACK at 0x%08x (packet %u), aborting", seg->start + acked - off, off / pkt_len);
+            break;
+        }
+        if (ret != PM3_SUCCESS) {
+            report_write_nack(&resp, flash_dev);
+            break;
+        }
+
+        acked += pkt_len;
+        if ((acked % bs) == 0) {
+            *block = acked / bs;
+            if (animate) {
+                hadouken_set_progress((int)(*block * 100) / blocks);
+            }
+        }
+    }
+
+    g_conn.block_after_ACK = old_block_after_ack;
+    free(buf);
     return ret;
 }
 
@@ -1039,6 +1132,18 @@ int flash_write(flash_file_t *ctx, flash_dev_t *flash_dev) {
 #endif
 
             hadouken_start(30.0, 0, 1);
+        }
+
+        if (flash_dev->pipeline_depth > 1) {
+            if (write_seg_pipelined(seg, ctx->ver_info->magic, flash_dev, &block, animate, blocks) != PM3_SUCCESS) {
+                if (animate) {
+                    hadouken_stop();
+                    restore_progress_signals(old_sigint, old_sigwinch);
+                }
+                PrintAndLogEx(ERR, "Error writing block %d of %u", block, blocks);
+                return PM3_EFATAL;
+            }
+            length = 0; // whole segment written, skip the per block loop
         }
 
         while (length) {
