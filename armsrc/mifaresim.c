@@ -504,7 +504,7 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
     uint32_t cuid = 0, selTimer = 0, authTimer = 0;
     uint32_t nr, ar;
     uint8_t blockNo;
-    bool encrypted_data;
+    bool encrypted_data = false;
 
     uint8_t cardWRBL = 0;
     uint8_t cardAUTHSC = 0;
@@ -543,6 +543,9 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
     // Authenticate response - nonce
     uint8_t rAUTH_NT[4] = {0, 0, 0, 1};
     uint8_t rAUTH_NT_keystream[4];
+    // NT modulation, coded at SELECT to answer the first AUTH sooner
+    uint8_t nt_modulation[(9 * sizeof(rAUTH_NT)) + 4];
+    tag_response_info_t nt_response = { .response = rAUTH_NT, .response_n = sizeof(rAUTH_NT), .modulation = nt_modulation };
     uint32_t nonce = 0;
 
     const tUart14a *uart = GetUart14a();
@@ -629,21 +632,21 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
             iso14a_sim_trace_rx(receivedCmd);
             cardSTATE_TO_IDLE();
             halt_probe = true;
+            if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL] 7-bit HALT probe, cardSTATE = MFEMUL_IDLE");
             continue;
         }
 
-            if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL] 7-bit HALT probe, cardSTATE = MFEMUL_IDLE");
         if (halt_probe && receivedCmd_len > 1) {
             halt_probe = false;
-        }
-
-        // WUPA in HALTED state or REQA or WUPA in any other state
             if (cardSTATE == MFEMUL_SELECT && receivedCmd_len == 9 && receivedCmd[1] == 0x70) {
                 iso14a_sim_trace_rx(receivedCmd);
                 cardSTATE_TO_IDLE();
                 if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL_SELECT] SELECT after HALT probe ignored");
                 continue;
             }
+        }
+
+        // WUPA in HALTED state or REQA or WUPA in any other state
         if (receivedCmd_len == 1 && ((receivedCmd[0] == ISO14443A_CMD_REQA && cardSTATE != MFEMUL_HALTED) || receivedCmd[0] == ISO14443A_CMD_WUPA)) {
             selTimer = GetTickCount();
             if (g_dbglevel >= DBG_EXTENDED) {
@@ -745,6 +748,7 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
                         if (g_dbglevel >= DBG_EXTENDED) Dbprintf("SELECT CLx %02x%02x%02x%02x received", receivedCmd[2], receivedCmd[3], receivedCmd[4], receivedCmd[5]);
                         if (cl_finished) {
                             LED_B_ON();
+                            prepare_tag_modulation(&nt_response, sizeof(nt_modulation));
                             cardSTATE = MFEMUL_WORK;
                             if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL_SELECT] cardSTATE = MFEMUL_WORK");
                         }
@@ -839,18 +843,12 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
                         break;
                     }
 
-                    // first authentication
-                    crypto1_deinit(pcs);
-
-                    // Load key into crypto
-                    crypto1_init(pcs, emlGetKey(cardAUTHSC, cardAUTHKEY));
                     running_nested_auth_attack = false;
                     if (!encrypted_data) {
+                        // first authentication: Crypto1 is loaded in MFEMUL_AUTH1, so the sim listens right after NT
                         // Receive Cmd in clear txt
-                        // Update crypto state (UID ^ NONCE)
-                        crypto1_word(pcs, cuid ^ nonce, 0);
                         // rAUTH_NT contains prepared nonce for authenticate
-                        EmSendCmd(rAUTH_NT, sizeof(rAUTH_NT));
+                        EmSendPrecompiledCmd(&nt_response);
                         FpgaDisableTracing();
 
                         if (g_dbglevel >= DBG_EXTENDED) {
@@ -864,6 +862,8 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
                         }
                     } else {
                         // nested authentication
+                        // Load key into crypto
+                        crypto1_init(pcs, emlGetKey(cardAUTHSC, cardAUTHKEY));
                         /*
                         ans = nonce ^ crypto1_word(pcs, cuid ^ nonce, 0);
                         num_to_bytes(ans, 4, rAUTH_AT);
@@ -1240,6 +1240,14 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
 
                 nr = bytes_to_num(receivedCmd, 4);
                 ar = bytes_to_num(&receivedCmd[4], 4);
+
+                // first authentication: the AUTH came in clear, Crypto1 isn't loaded yet
+                if (encrypted_data == false) {
+                    // Load key into crypto
+                    crypto1_init(pcs, emlGetKey(cardAUTHSC, cardAUTHKEY));
+                    // Update crypto state (UID ^ NONCE)
+                    crypto1_word(pcs, cuid ^ nonce, 0);
+                }
 
                 // --- crypto
                 crypto1_word(pcs, nr, 1);

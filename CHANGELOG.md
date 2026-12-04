@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mf sim` - the first AUTH is answered ~150 us after the command instead of ~410 us: the nonce is coded when the tag is selected and Crypto1 is loaded after it is sent; protected readers (e.g. IronLogic CP-Z-2 mod MF-I firmware 7.28) failed the authentication (@mishamyte)
 - Fixed `hf mf sim` - a 7-bit HALT to a selected tag gets no reply and a SELECT without anticollision right after the next REQA is ignored, as on a genuine tag, so protected readers (e.g. IronLogic CP-Z-2 mod MF-I firmware 7.28) no longer reject it as a clone (@mishamyte)
 - Fixed PM5 AT32 USB host drivers - descriptors checked against their length, the IN packet after a short packet is no longer lost, a port reset on the host timer for the drivers that ask for it (@matrix)
 - Changed firmware flashing on SAM7S512 devices - both flash banks are programmed at the same time and the result is CRC checked, ~13s to ~7s on an RDV4; `PM3_FLASH_DUALPLANE=0` turns it off (@antiklesys)
