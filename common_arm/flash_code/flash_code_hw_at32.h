@@ -72,4 +72,17 @@ STATIC_FORCE_INLINE bool FlashCodeWaitIdle(uint32_t *status) {
     return true;
 }
 
+STATIC_FORCE_INLINE void FlashCodeAllowConcurrentBanks(bool allow) {
+    (void)allow;
+}
+
+STATIC_FORCE_INLINE bool FlashCodeQueueUnit(uint32_t flash_address, const uint32_t *data, uint32_t *flash_start, uint32_t *status) {
+    return FlashCodeEWriteMinUnit(flash_address, data, flash_start, status);
+}
+
+STATIC_FORCE_INLINE bool FlashCodeService(uint32_t *status) {
+    (void)status;
+    return true;
+}
+
 #endif //FLASH_CODE_HW_AT32_H
