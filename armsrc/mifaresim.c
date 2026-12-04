@@ -577,6 +577,8 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
     int counter = 0;
     bool finished = false;
     bool running_nested_auth_attack = false;
+    // 7-bit HALT probe seen, until the next full frame
+    bool halt_probe = false;
     bool button_pushed = BUTTON_PRESS();
     while ((button_pushed == false) && (finished == false)) {
 
@@ -604,6 +606,7 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
             }
             LEDsoff();
             cardSTATE = MFEMUL_NOFIELD;
+            halt_probe = false;
 
             if (g_dbglevel >= DBG_EXTENDED) {
                 Dbprintf("cardSTATE = MFEMUL_NOFIELD");
@@ -619,7 +622,28 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
             break;
         }
 
+        // Protected readers send 50(7), 40(7), REQA, an RF pause, then a SELECT without anticollision.
+        // A genuine tag stays silent and the pause, which the decoder drops, makes it miss that SELECT.
+        if (receivedCmd_len == 1 && uart->bitCount == 7 && receivedCmd[0] == ISO14443A_CMD_HALT
+                && cardSTATE != MFEMUL_NOFIELD && cardSTATE != MFEMUL_IDLE && cardSTATE != MFEMUL_HALTED) {
+            iso14a_sim_trace_rx(receivedCmd);
+            cardSTATE_TO_IDLE();
+            halt_probe = true;
+            continue;
+        }
+
+            if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL] 7-bit HALT probe, cardSTATE = MFEMUL_IDLE");
+        if (halt_probe && receivedCmd_len > 1) {
+            halt_probe = false;
+        }
+
         // WUPA in HALTED state or REQA or WUPA in any other state
+            if (cardSTATE == MFEMUL_SELECT && receivedCmd_len == 9 && receivedCmd[1] == 0x70) {
+                iso14a_sim_trace_rx(receivedCmd);
+                cardSTATE_TO_IDLE();
+                if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL_SELECT] SELECT after HALT probe ignored");
+                continue;
+            }
         if (receivedCmd_len == 1 && ((receivedCmd[0] == ISO14443A_CMD_REQA && cardSTATE != MFEMUL_HALTED) || receivedCmd[0] == ISO14443A_CMD_WUPA)) {
             selTimer = GetTickCount();
             if (g_dbglevel >= DBG_EXTENDED) {
