@@ -69,6 +69,7 @@
 #include "epa.h"
 #include "hfsnoop.h"
 #include "lfops.h"
+#include "nedap.h"
 #include "lfsampling.h"
 #include "lfzx.h"
 #include "mifarecmd.h"
@@ -1726,6 +1727,14 @@ static void PacketReceived(PacketCommandNG *packet) {
                 uint32_t bits = SampleLF(payload->verbose, payload->samples, true, payload->cotag);
                 reply_ng(CMD_LF_ACQ_RAW_ADC, PM3_SUCCESS, (uint8_t *)&bits, sizeof(bits));
             }
+            break;
+        }
+        case CMD_LF_NEDAP_AUTH: {
+            if (packet->length != sizeof(lf_nedap_auth_t)) {
+                reply_ng(CMD_LF_NEDAP_AUTH, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            NedapAuth((const lf_nedap_auth_t *)packet->data.asBytes);
             break;
         }
         case CMD_LF_MOD_THEN_ACQ_RAW_ADC: {

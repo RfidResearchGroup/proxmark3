@@ -6,6 +6,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hf st25ta sim` - a standard reader got `90 00` without data, the IKEA lock's read got the whole loaded message whatever its Le (@matrix)
 - Fixed `hf st25ta ndefread` - the NDEF message was read as 27 bytes whatever its length, and `-f` saved bytes past the answer (@matrix)
 - Fixed `hf st25ta sim` - without arguments it printed the help instead of using the UID loaded by `hf st25ta eload` (@matrix)
+- Added `lf nedap auth` - XS reader authentication with master keys, card keys or direct challenges (@gentilkiwi)
 - Added `hf felica dump --ns` - no save option, skips writing the JSON dump file (@iceman1001)
 - Fixed `hf secc sim` - a 7 or 10 byte UID could not be selected, cascade levels 2 and 3 got no answer (@matrix)
 - Fixed `hf secc sim` - it did not start with a full trace, and on a PM3 right after an LF command the reader got no answer (@matrix)
