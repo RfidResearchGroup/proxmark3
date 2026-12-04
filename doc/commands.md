@@ -383,7 +383,7 @@ Check column "offline" for their availability.
 |`hf felica auth2        `|N       |`allow a card to authenticate a Reader/Writer. Complete mutual authentication`
 |`hf felica rqspecver    `|N       |`acquire the version of card OS.`
 |`hf felica resetmode    `|N       |`reset Mode to Mode 0.`
-|`hf felica litesim      `|N       |`Emulating ISO/18092 FeliCa Lite tag`
+|`hf felica litesim      `|N       |`Emulate empty NDEF FeliCa Lite-S tag`
 |`hf felica liteauth     `|N       |`authenticate a card.`
 |`hf felica litedump     `|N       |`Wait for and try dumping FelicaLite`
 
@@ -1518,6 +1518,7 @@ Check column "offline" for their availability.
 |`lf nedap help          `|Y       |`This help`
 |`lf nedap demod         `|Y       |`demodulate Nedap tag from the GraphBuffer`
 |`lf nedap reader        `|N       |`attempt to read and extract tag data`
+|`lf nedap auth          `|N       |`authenticate a Nedap XS tag`
 |`lf nedap clone         `|N       |`clone Nedap tag to T55x7, Q5/T5555 or EM4305/4469`
 |`lf nedap sim           `|N       |`simulate Nedap tag`
 
