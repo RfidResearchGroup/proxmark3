@@ -40,7 +40,6 @@
 #include "wiegand_formatutils.h"
 #include "hidsio.h"
 #include "cmdhw.h"                 // set_fpga_mode
-#include "loclass/cipherutils.h"   // BitstreamOut_t
 #include "proxendian.h"
 #include "preferences.h"
 #include "mifare/gen4.h"

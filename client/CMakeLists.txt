@@ -310,6 +310,7 @@ endif(CMAKE_COMPILER_IS_GNUCXX)
 add_subdirectory(${PM3_ROOT}/client/deps deps)
 
 set (TARGET_SOURCES
+        ${PM3_ROOT}/common/bitstream.c
         ${PM3_ROOT}/common/commonutil.c
         ${PM3_ROOT}/common/rtttl.c
         ${PM3_ROOT}/common/util_posix.c

@@ -18,12 +18,7 @@
 
 #include "common.h"
 #include "pm3_cmd.h"
-
-typedef struct {
-    uint8_t *buffer;
-    uint32_t numbits;
-    uint32_t position;
-} BitstreamOut_t;
+#include "bitstream.h"  // BitstreamOut_t
 
 typedef struct {
     int dec_counter;
