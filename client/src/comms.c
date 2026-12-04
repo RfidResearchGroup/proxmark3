@@ -835,17 +835,26 @@ bool OpenProxmark(pm3_device_t **dev, const char *port, bool wait_for_port, int 
     } else {
         PrintAndLogEx(SUCCESS, "Waiting for Proxmark3 to appear on " _YELLOW_("%s"), port);
         fflush(stdout);
+        // Flasher mode polls serial ports every 100 ms, the countdown still counts 500 ms steps.
+        // Not network ports: each failed connect prints an error.
+        bool net = (strncmp(port, "tcp:", 4) == 0) || (strncmp(port, "udp:", 4) == 0) ||
+                   (strncmp(port, "bt:", 3) == 0) || (strncmp(port, "ble:", 4) == 0);
+        const int polls_per_step = (flash_mode && (net == false)) ? 5 : 1;
         int openCount = 0;
+        int polls = 0;
         PrintAndLogEx(INPLACE, "% 3i", timeout);
         do {
             sp = uart_open(port, speed, false);
             // flasher mode only waits before a retry, not once the port is open
             if ((flash_mode == false) || (sp == INVALID_SERIAL_PORT) || (sp == CLAIMED_SERIAL_PORT)) {
-                msleep(500);
+                msleep(500 / polls_per_step);
             }
-            PrintAndLogEx(INPLACE, "% 3i", timeout - openCount - 1);
+            if ((++polls % polls_per_step) == 0) {
+                PrintAndLogEx(INPLACE, "% 3i", timeout - openCount - 1);
+                openCount++;
+            }
 
-        } while (++openCount < timeout && (sp == INVALID_SERIAL_PORT || sp == CLAIMED_SERIAL_PORT));
+        } while (openCount < timeout && (sp == INVALID_SERIAL_PORT || sp == CLAIMED_SERIAL_PORT));
     }
 
     // check result of uart opening
