@@ -124,17 +124,22 @@ static void flash_wait_idle(void) {
 }
 
 // CRC32 as crc32_ex() in common/crc32.c: preset 0xFFFFFFFF, reflected 0xEDB88320, no final xor.
-// Four bits at a time, so the table stays at 64 bytes.
+// The byte table is built in RAM on first use, so it costs no flash.
+static uint32_t s_crc_table[256];
+
 static uint32_t flash_crc32(const uint8_t *d, uint32_t len) {
-    static const uint32_t t[16] = {
-        0x00000000, 0x1DB71064, 0x3B6E20C8, 0x26D930AC, 0x76DC4190, 0x6B6B51F4, 0x4DB26158, 0x5005713C,
-        0xEDB88320, 0xF00F9344, 0xD6D6A3E8, 0xCB61B38C, 0x9B64C2B0, 0x86D3D2D4, 0xA00AE278, 0xBDBDF21C
-    };
+    if (s_crc_table[1] == 0) {
+        for (uint32_t i = 0; i < 256; i++) {
+            uint32_t c = i;
+            for (int b = 0; b < 8; b++) {
+                c = (c & 1) ? ((c >> 1) ^ 0xEDB88320) : (c >> 1);
+            }
+            s_crc_table[i] = c;
+        }
+    }
     uint32_t crc = 0xFFFFFFFF;
     for (uint32_t i = 0; i < len; i++) {
-        crc ^= d[i];
-        crc = (crc >> 4) ^ t[crc & 0x0F];
-        crc = (crc >> 4) ^ t[crc & 0x0F];
+        crc = (crc >> 8) ^ s_crc_table[(crc ^ d[i]) & 0xFF];
         if ((i & 0xFFF) == 0) {
             WDT_HIT();
         }
