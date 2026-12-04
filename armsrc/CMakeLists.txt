@@ -145,6 +145,7 @@ set(SRC_CRC
 
 set(SRC_ICLASS
         iclass.c
+        ../common/iclass_legrec.c
         optimized_cipherutils.c
         optimized_ikeys.c
         optimized_elite.c

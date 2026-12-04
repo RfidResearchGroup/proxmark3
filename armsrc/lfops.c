@@ -851,35 +851,41 @@ void WriteTItag(uint32_t idhi, uint32_t idlo, uint16_t crc, bool ledcontrol) {
     StopTicks();
 }
 
+static bool sim_timed_out(uint32_t started, uint32_t timeout_ticks) {
+    return timeout_ticks && (GetTicksDelta(started) >= timeout_ticks);
+}
+
 // note:   a call to FpgaDownloadAndGo(FPGA_BITSTREAM_LF) must be done before, but
 //  this may destroy the bigbuf so be sure this is called before calling SimulateTagLowFrequencyEx
-void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycles) {
+static int simulate_tag_low_frequency(int period, int gap, bool ledcontrol, int numcycles, uint32_t timeout_ms, int divisor) {
+    int ret = PM3_EOPABORTED;
     // start us timer
     StartTicks();
+    uint32_t started = GetTicks();
+    uint32_t timeout_ticks = timeout_ms * 1500;
 
     //FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_EDGE_DETECT | FPGA_LF_EDGE_DETECT_TOGGLE_MODE );
     FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_EDGE_DETECT);
-    WaitMS(20);
+    if (timeout_ms == 0) {
+        WaitMS(20);
+    }
 
     int i = 0, x = 0;
     uint8_t *buf = BigBuf_get_addr();
 
-    // set frequency,  get values from 'lf config' command
-    sample_config *sc = getSamplingConfig();
-
-    if ((sc->divisor == 1) || (sc->divisor < 0) || (sc->divisor > 255))
+    if ((divisor == 1) || (divisor < 0) || (divisor > 255))
         FpgaSendCommand(FPGA_CMD_SET_DIVISOR, LF_DIVISOR_134); //~134kHz
-    else if (sc->divisor == 0)
+    else if (divisor == 0)
         FpgaSendCommand(FPGA_CMD_SET_DIVISOR, LF_DIVISOR_125); //125kHz
     else
-        FpgaSendCommand(FPGA_CMD_SET_DIVISOR, sc->divisor);
+        FpgaSendCommand(FPGA_CMD_SET_DIVISOR, divisor);
 
     gpio_fpga_mod_feedback_setup();
 
 #ifndef PM5
     // switched right at the field edge, a fc/2 subcarrier is lost near the coil's ~124 kHz resonance,
     // 1.3 - 2 us later it is full. Above 129 kHz the late switch rings and the PSK demod rejects it
-    const bool late_switch = (sc->divisor == 0) || ((sc->divisor >= LF_FREQ2DIV(129)) && (sc->divisor <= 255));
+    const bool late_switch = (divisor == 0) || ((divisor >= LF_FREQ2DIV(129)) && (divisor <= 255));
 #endif
 
     uint16_t check = 0;
@@ -891,7 +897,7 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
                 ++x;
             } else {
                 // exit without turning off field
-                return;
+                return PM3_SUCCESS;
             }
         }
 
@@ -902,6 +908,10 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
         while (!(Gpio_SSC_CLK_Read())) {
             WDT_HIT();
             if (check == 1000) {
+                if (sim_timed_out(started, timeout_ticks)) {
+                    ret = PM3_ETIMEOUT;
+                    goto OUT;
+                }
                 if (data_available() || BUTTON_PRESS())
                     goto OUT;
                 check = 0;
@@ -930,6 +940,10 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
         while (Gpio_SSC_CLK_Read()) {
             WDT_HIT();
             if (check == 2000) {
+                if (sim_timed_out(started, timeout_ticks)) {
+                    ret = PM3_ETIMEOUT;
+                    goto OUT;
+                }
                 if (BUTTON_PRESS() || data_available())
                     goto OUT;
                 check = 0;
@@ -940,6 +954,10 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
         i++;
         if (i == period) {
             i = 0;
+            if (sim_timed_out(started, timeout_ticks)) {
+                ret = PM3_ETIMEOUT;
+                goto OUT;
+            }
             // Also poll when the reader clock never pauses.
             if (BUTTON_PRESS() || data_available())
                 goto OUT;
@@ -948,6 +966,10 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
                 WaitUS(gap);
             }
         } else if ((i % 64) == 0) {
+            if (sim_timed_out(started, timeout_ticks)) {
+                ret = PM3_ETIMEOUT;
+                goto OUT;
+            }
             // Check every 64 waveform samples to avoid polling USB on every cycle.
             if (BUTTON_PRESS() || ((usb_read_ng_has_buffered_data() || data_available_fast()) && data_available()))
                 goto OUT;
@@ -957,6 +979,22 @@ OUT:
     StopTicks();
     FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
     if (ledcontrol) LED_D_OFF();
+    return ret;
+}
+
+void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycles) {
+    // set frequency,  get values from 'lf config' command
+    sample_config *sc = getSamplingConfig();
+    (void)simulate_tag_low_frequency(period, gap, ledcontrol, numcycles, 0, sc->divisor);
+}
+
+int SimulateTagLowFrequencyFrame(int period, bool ledcontrol, uint32_t timeout_ms, int divisor) {
+    int ret = PM3_EINVARG;
+
+    if ((period > 0) && (timeout_ms != 0) && (timeout_ms <= 0x1FFFFF) && (divisor >= 0) && (divisor <= 255) && (divisor != 1)) {
+        ret = simulate_tag_low_frequency(period, 0, ledcontrol, period, timeout_ms, divisor);
+    }
+    return ret;
 }
 
 void SimulateTagLowFrequency(int period, int gap, bool ledcontrol) {
@@ -1116,7 +1154,7 @@ static void askSimBit(uint8_t c, int *n, uint8_t clock, uint8_t manchester) {
     *n += clock;
 }
 
-static void biphaseSimBit(uint8_t c, int *n, uint8_t clock, uint8_t *phase) {
+void biphaseSimBit(uint8_t c, int *n, uint8_t clock, uint8_t *phase) {
     uint8_t *dest = BigBuf_get_addr();
     uint8_t halfClk = clock / 2;
     if (c) {
