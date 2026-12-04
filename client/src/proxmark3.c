@@ -1070,6 +1070,11 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
         }
         PrintAndLogEx(NORMAL, "");
     }
+
+    ret = flash_finish_writes(&flash_dev);
+    if (ret != PM3_SUCCESS) {
+        goto finish;
+    }
     t_written = msclock();
 
 finish:

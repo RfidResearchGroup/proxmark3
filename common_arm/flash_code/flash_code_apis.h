@@ -21,6 +21,18 @@
  */
 bool FlashCodeEWriteMinUnit(uint32_t flash_address, const uint32_t *data, uint32_t *flash_start, uint32_t *status);
 
+/*
+ * Declared by each platform header below:
+ *
+ * bool FlashCodeEWriteMinUnitStart(flash_address, data, flash_start, status)
+ *   As FlashCodeEWriteMinUnit, but may return while the unit is still being programmed (AT91),
+ *   so the caller can do USB meanwhile. Call FlashCodeWaitIdle() before the next write,
+ *   a flash read or a reset.
+ *
+ * bool FlashCodeWaitIdle(status)
+ *   Waits for a unit left programming. False if it failed, with the platform status in status.
+ */
+
 /**
  * Minimum unit for Flash erase/write.
  * @return Minimum number of bytes per erase/write.

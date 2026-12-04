@@ -3,10 +3,32 @@
 //
 #include "flash_code_apis.h"
 
+// Bank of the last page write started and not yet waited for, NULL if none.
+static AT91PS_EFC s_busy_efc = NULL;
 
 RAMFUNC
-bool FlashCodeEWriteMinUnit(uint32_t flash_address, const uint32_t *data, uint32_t *flash_start, uint32_t *status) {
+bool FlashCodeWaitIdle(uint32_t *status) {
+    if (s_busy_efc == NULL) {
+        return true;
+    }
+    // Wait until flashing of page finishes
+    uint32_t sr;
+    while (!((sr = s_busy_efc->EFC_FSR) & AT91C_MC_FRDY));
+    s_busy_efc = NULL;
+    if (sr & (AT91C_MC_LOCKE | AT91C_MC_PROGE)) {
+        *status = sr;
+        return false;
+    }
+    return true;
+}
+
+RAMFUNC
+bool FlashCodeEWriteMinUnitStart(uint32_t flash_address, const uint32_t *data, uint32_t *flash_start, uint32_t *status) {
     *status = 0x00;
+    // The latch buffer is only free once the previous page is written.
+    if (FlashCodeWaitIdle(status) == false) {
+        return false;
+    }
     // The default is AT91C_BASE_EFC0. If the current write address exceeds AT91C_BASE_EFC0,
     // it will automatically switch to AT91C_BASE_EFC1.
     AT91PS_EFC efc_bank = AT91C_BASE_EFC0;
@@ -36,12 +58,14 @@ bool FlashCodeEWriteMinUnit(uint32_t flash_address, const uint32_t *data, uint32
     efc_bank->EFC_FCR = MC_FLASH_COMMAND_KEY |
                         MC_FLASH_COMMAND_PAGEN(page_n) |
                         AT91C_MC_FCMD_START_PROG;
-    // Wait until flashing of page finishes
-    uint32_t sr;
-    while (!((sr = efc_bank->EFC_FSR) & AT91C_MC_FRDY));
-    if (sr & (AT91C_MC_LOCKE | AT91C_MC_PROGE)) {
-        *status = sr;
+    s_busy_efc = efc_bank;
+    return true;
+}
+
+RAMFUNC
+bool FlashCodeEWriteMinUnit(uint32_t flash_address, const uint32_t *data, uint32_t *flash_start, uint32_t *status) {
+    if (FlashCodeEWriteMinUnitStart(flash_address, data, flash_start, status) == false) {
         return false;
     }
-    return true;
+    return FlashCodeWaitIdle(status);
 }

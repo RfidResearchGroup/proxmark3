@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed firmware flashing - the bootrom programs the last page of each packet while USB carries on, and the client waits less around the reboot; ~16s to ~13s on an RDV4 (@antiklesys)
 - Changed bootrom - serves USB while it waits after enabling it, the bootloader port appears in ~0.05s instead of ~5.6s on Windows (@antiklesys)
 - Changed firmware flashing over USB to be faster - ~30s to ~22s on an RDV4, ~1s less on PM5, most of the gain needs the new bootrom (@antiklesys)
 - Fixed `hf mfu wrbl`, `restore`, `ndefwrite`, `ndefformat`, `hf jooki clone` - a failed write was reported as a timeout (@matrix)

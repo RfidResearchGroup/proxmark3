@@ -873,6 +873,9 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
         PacketResponseNG resp;
         ret = wait_for_ack(&resp);
         PrintAndLogEx(DEBUG, "Timing: bootloader queries %u ms", (uint32_t)(msclock() - t_queries));
+        flash_dev->start_flash_sent = (ret == PM3_SUCCESS);
+        flash_dev->start_addr = start_flash_addr;
+        flash_dev->start_magic = enable_bl_writes ? START_FLASH_MAGIC : 0;
         return ret;
     } else {
         PrintAndLogEx(ERR, _RED_("====================== OBS ! ========================================"));
@@ -1231,6 +1234,21 @@ int flash_write(flash_file_t *ctx, flash_dev_t *flash_dev) {
         fflush(stdout);
     }
     return PM3_SUCCESS;
+}
+
+// After the last write, CMD_START_FLASH again with the same arguments. A bootrom that left the
+// last unit programming waits for it and reports a failure; older ones just ACK it.
+int flash_finish_writes(flash_dev_t *flash_dev) {
+    if (flash_dev->start_flash_sent == false) {
+        return PM3_SUCCESS;
+    }
+    SendCommandBL(CMD_START_FLASH, flash_dev->start_addr, flash_dev->flash_end, flash_dev->start_magic, NULL, 0);
+    PacketResponseNG resp;
+    int ret = wait_for_ack(&resp);
+    if (ret == PM3_ESOFT) {
+        report_write_nack(&resp, flash_dev);
+    }
+    return ret;
 }
 
 // free a file context
