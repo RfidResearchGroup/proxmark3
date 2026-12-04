@@ -31,11 +31,12 @@
 // Flavio D. Garcia, Gerhard de Koning Gans, Roel Verdult and
 // Milosch Meriac in the paper "Dismantling IClass".
 //-----------------------------------------------------------------------------
-#ifndef CIPHERUTILS_H
-#define CIPHERUTILS_H
+
+#ifndef __BITSTREAM_H
+#define __BITSTREAM_H
+
 #include <stdint.h>
 #include <stdbool.h>
-#include <stdlib.h>
 
 typedef struct {
     uint8_t *buffer;
@@ -53,8 +54,6 @@ bool headBit(BitstreamIn_t *stream);
 bool tailBit(BitstreamIn_t *stream);
 void pushBit(BitstreamOut_t *stream, bool bit);
 int bitsLeft(BitstreamIn_t *stream);
-
 void push6bits(BitstreamOut_t *stream, uint8_t bits);
-void x_num_to_bytes(uint64_t n, size_t len, uint8_t *dest);
-uint64_t x_bytes_to_num(uint8_t *src, size_t len);
-#endif // CIPHERUTILS_H
+
+#endif // __BITSTREAM_H

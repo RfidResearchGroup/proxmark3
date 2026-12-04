@@ -448,7 +448,7 @@ void hash0(uint64_t c, uint8_t k[8]) {
     // if all went well
     //Shift z-values down onto the lower segment
 
-    uint64_t zTilde = x_bytes_to_num(outbuffer, sizeof(outbuffer));
+    uint64_t zTilde = bytes_to_num(outbuffer, sizeof(outbuffer));
 
     zTilde >>= 16;
 
@@ -590,9 +590,9 @@ void invert_hash0(uint8_t k[8]) {
         reverse_permute(&p_in, zTil_img[img], 0, &out_1, &out_2, false); // sort the bits
 
         // Shift z-values down onto the lower segment
-        uint64_t zCaret_1 = x_bytes_to_num(outbuffer_1, sizeof(outbuffer_1));
+        uint64_t zCaret_1 = bytes_to_num(outbuffer_1, sizeof(outbuffer_1));
         zCaret_1 >>= 16;
-        uint64_t zCaret_2 = x_bytes_to_num(outbuffer_2, sizeof(outbuffer_2));
+        uint64_t zCaret_2 = bytes_to_num(outbuffer_2, sizeof(outbuffer_2));
         zCaret_2 >>= 40;
         uint64_t zCaret = zCaret_1 | zCaret_2;
         if (g_debugMode > 0) printState("0|0|z^", zCaret);
@@ -607,9 +607,9 @@ void invert_hash0(uint8_t k[8]) {
         reverse_permute(&p_in_f, zCaret, 0, &out_f1, &out_f2, true); // fixes the bits accordingly
 
         // Shift z-values down onto the lower segment
-        uint64_t zCaret_fixed1 = x_bytes_to_num(outbuffer_f1, sizeof(outbuffer_f1));
+        uint64_t zCaret_fixed1 = bytes_to_num(outbuffer_f1, sizeof(outbuffer_f1));
         zCaret_fixed1 >>= 16;
-        uint64_t zCaret_fixed2 = x_bytes_to_num(outbuffer_f2, sizeof(outbuffer_f2));
+        uint64_t zCaret_fixed2 = bytes_to_num(outbuffer_f2, sizeof(outbuffer_f2));
         zCaret_fixed2 >>= 40;
 
         uint64_t zCaret_fixed = zCaret_fixed1 | zCaret_fixed2;
@@ -733,7 +733,7 @@ void invert_hash0(uint8_t k[8]) {
                 }
 
                 uint8_t des_pre_image[8] = {0};
-                x_num_to_bytes(original_z, sizeof(original_z), des_pre_image);
+                num_to_bytes(original_z, sizeof(original_z), des_pre_image);
 
                 if (image_match) {
                     PrintAndLogEx(INFO, "Pre-image......... " _YELLOW_("%s") " ( "_GREEN_("ok") " )", sprint_hex_inrow(des_pre_image, sizeof(des_pre_image)));
@@ -768,7 +768,7 @@ void diversifyKey(uint8_t *csn, uint8_t *key, uint8_t *div_key) {
     mbedtls_des_free(&ctx_enc);
 
     //Calculate HASH0(DES))
-    uint64_t c_csn = x_bytes_to_num(crypted_csn, sizeof(crypted_csn));
+    uint64_t c_csn = bytes_to_num(crypted_csn, sizeof(crypted_csn));
     hash0(c_csn, div_key);
 }
 /*
@@ -801,7 +801,7 @@ static void testPermute(void) {
 
     permute(&p_in, x, 0, 4, &out);
 
-    uint64_t permuted = x_bytes_to_num(outbuffer, 8);
+    uint64_t permuted = bytes_to_num(outbuffer, 8);
     // PrintAndLogEx(NORMAL, "zTilde 0x%"PRIX64, zTilde);
     permuted >>= 16;
 
@@ -857,7 +857,7 @@ static int testDES(uint8_t *key, testcase_t testcase) {
         printarr("    expected", testcase.t_key, 8);
         retval = 1;
     }
-    uint64_t crypted_csn = x_bytes_to_num(des_encrypted_csn, 8);
+    uint64_t crypted_csn = bytes_to_num(des_encrypted_csn, 8);
     hash0(crypted_csn, div_key);
 
     if (memcmp(div_key, testcase.div_key, 8) != 0) {
@@ -994,7 +994,7 @@ static int testCryptedCSN(uint64_t crypted_csn, uint64_t expected) {
     uint8_t result[8] = {0};
     uint64_t crypted_csn_swapped = swapZvalues(crypted_csn);
     hash0(crypted_csn, result);
-    uint64_t resultbyte = x_bytes_to_num(result, 8);
+    uint64_t resultbyte = bytes_to_num(result, 8);
 
     PrintAndLogEx(DEBUG, "");
     PrintAndLogEx(DEBUG, "    {csn}      %"PRIx64, crypted_csn);
@@ -1013,14 +1013,14 @@ static int testDES2(uint8_t *key, uint64_t csn, uint64_t expected) {
     uint8_t input[8] = {0};
 
     PrintAndLogEx(DEBUG, "   csn      %"PRIx64, csn);
-    x_num_to_bytes(csn, 8, input);
+    num_to_bytes(csn, 8, input);
 
     mbedtls_des_context ctx_enc;
     mbedtls_des_setkey_enc(&ctx_enc, key);
     mbedtls_des_crypt_ecb(&ctx_enc, input, result);
     mbedtls_des_free(&ctx_enc);
 
-    uint64_t crypt_csn = x_bytes_to_num(result, 8);
+    uint64_t crypt_csn = bytes_to_num(result, 8);
 
     PrintAndLogEx(DEBUG, "   {csn}    %"PRIx64, crypt_csn);
     PrintAndLogEx(DEBUG, "   expected %"PRIx64 "    (%s)", expected, (expected == crypt_csn) ? _GREEN_("ok") : _RED_("fail"));
