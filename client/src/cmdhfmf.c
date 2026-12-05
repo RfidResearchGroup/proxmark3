@@ -7055,11 +7055,12 @@ static int CmdHF14AMfCSave(const char *Cmd) {
         // fast push mode
         g_conn.block_after_ACK = true;
         for (int i = 0; i < block_cnt; i += 5) {
-            if (i == block_cnt - 1) {
+            int cnt = MIN(5, block_cnt - i);
+            if (i + cnt == block_cnt) {
                 // Disable fast mode on last packet
                 g_conn.block_after_ACK = false;
             }
-            if (mf_elm_set_mem(dump + (i * MFBLOCK_SIZE), i, 5) != PM3_SUCCESS) {
+            if (mf_elm_set_mem(dump + (i * MFBLOCK_SIZE), i, cnt) != PM3_SUCCESS) {
                 PrintAndLogEx(WARNING, "Can't set emul block: " _YELLOW_("%d"), i);
             }
             if (i % 64 == 0) {
