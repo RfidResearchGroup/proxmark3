@@ -983,7 +983,8 @@ SRCS =  mifare/aiddesfire.c \
         wiegand_formatutils.c
 
 # common
-SRCS += bucketsort.c \
+SRCS += bitstream.c \
+        bucketsort.c \
         bruteforce.c \
         cardhelper.c \
         crapto1/crapto1.c \

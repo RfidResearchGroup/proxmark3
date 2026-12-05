@@ -79,6 +79,7 @@ static bool bwm_old_cmd_ok(const uint8_t *p) {
         case CMD_BL_VERSION:
         case CMD_CHIP_TYPE:
         case CMD_READ_MEM_DOWNLOAD:
+        case CMD_FLASH_CRC:
             return true;
         case CMD_FINISH_WRITE:
             return (start_addr != end_addr) &&

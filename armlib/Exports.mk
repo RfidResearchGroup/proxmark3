@@ -39,6 +39,9 @@ ARMLIB_EXPORT_INCLUDES += -isystem ../armlib/at32_i2c
 
 ARMLIB_EXPORT_CFLAGS = $(ARMLIB_EXPORT_DEFS) $(ARMLIB_EXPORT_INCLUDES)
 
+# -MMD leaves -isystem headers out of the .d files
+ARMLIB_EXPORT_HEADERS = $(foreach d,$(filter-out -I. -isystem,$(ARMLIB_EXPORT_INCLUDES)),$(wildcard $(d)/*.h))
+
 ARMLIB_EXPORT_LIBNAME = libarmlib.a
 
 endif

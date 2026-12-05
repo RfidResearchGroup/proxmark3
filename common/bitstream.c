@@ -31,8 +31,7 @@
 // Flavio D. Garcia, Gerhard de Koning Gans, Roel Verdult and
 // Milosch Meriac in the paper "Dismantling IClass".
 //-----------------------------------------------------------------------------
-#include "optimized_cipherutils.h"
-#include <stdint.h>
+#include "bitstream.h"
 
 /**
  *
@@ -93,24 +92,3 @@ void push6bits(BitstreamOut_t *stream, uint8_t bits) {
 int bitsLeft(BitstreamIn_t *stream) {
     return stream->numbits - stream->position;
 }
-/**
- * @brief numBits
- * @param stream
- * @return Number of bits stored in stream
- */
-void x_num_to_bytes(uint64_t n, size_t len, uint8_t *dest) {
-    while (len--) {
-        dest[len] = (uint8_t) n;
-        n >>= 8;
-    }
-}
-
-uint64_t x_bytes_to_num(uint8_t *src, size_t len) {
-    uint64_t num = 0;
-    while (len--) {
-        num = (num << 8) | (*src);
-        src++;
-    }
-    return num;
-}
-

@@ -1067,6 +1067,9 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
     for (int i = 0; i < num_files; i++) {
         ret = flash_write(&files[i], &flash_dev);
         if (ret != PM3_SUCCESS) {
+            // a reset would boot the half-written image; the bootloader takes a new flash
+            PrintAndLogEx(WARNING, "Staying in the bootloader, rerun the flash");
+            keep_bootloader = true;
             goto finish;
         }
         PrintAndLogEx(NORMAL, "");
@@ -1074,6 +1077,8 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
 
     ret = flash_finish_writes(&flash_dev);
     if (ret != PM3_SUCCESS) {
+        PrintAndLogEx(WARNING, "Staying in the bootloader, rerun the flash");
+        keep_bootloader = true;
         goto finish;
     }
     t_written = msclock();

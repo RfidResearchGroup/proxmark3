@@ -59,7 +59,8 @@ From "Dismantling iclass":
 #include <stdbool.h>
 #include <inttypes.h>
 #include "mbedtls/des.h"
-#include "optimized_cipherutils.h"
+#include "bitstream.h"
+#include "commonutil.h"  // bytes_to_num
 
 static uint8_t pi[35] = {
     0x0F, 0x17, 0x1B, 0x1D, 0x1E, 0x27, 0x2B, 0x2D,
@@ -257,7 +258,7 @@ void hash0(uint64_t c, uint8_t k[8]) {
     // if all went well
     //Shift z-values down onto the lower segment
 
-    uint64_t zTilde = x_bytes_to_num(outbuffer, sizeof(outbuffer));
+    uint64_t zTilde = bytes_to_num(outbuffer, sizeof(outbuffer));
 
     zTilde >>= 16;
 
@@ -314,7 +315,7 @@ void diversifyKey(uint8_t *csn, uint8_t *key, uint8_t *div_key) {
     mbedtls_des_crypt_ecb(&ctx_enc, csn, crypted_csn);
 
     //Calculate HASH0(DES))
-    uint64_t c_csn = x_bytes_to_num(crypted_csn, sizeof(crypted_csn));
+    uint64_t c_csn = bytes_to_num(crypted_csn, sizeof(crypted_csn));
 
     hash0(c_csn, div_key);
 }
