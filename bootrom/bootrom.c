@@ -455,6 +455,8 @@ static void UsbPacketReceived(uint8_t *packet) {
                     (cmd_end <= (uint32_t)_flash_end)) {
                 start_addr = cmd_start;
                 end_addr = cmd_end;
+                // New session: drop a unit half-sent by an interrupted flash, or the image lands shifted.
+                flash_min_unit_data.count = 0;
             } else {
                 start_addr = end_addr = 0;
                 flash_min_unit_data.count = 0;
