@@ -1380,6 +1380,124 @@ static int vpcd_recv(mbedtls_net_context *ctx, uint8_t *buf, int len) {
     return got;
 }
 
+// VID / PID the reader enumerates with when none is given
+#define SMART_CCID_VID          0x9AC4
+#define SMART_CCID_PID_BASE     0x4C00
+
+static bool smart_ccid_name_ok(const char *s) {
+    for (; *s; s++) {
+        if ((*s < 0x20) || (*s > 0x7E)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static int CmdSmartCCID(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "smart ccid",
+                  "Re-enumerate the Proxmark3 as a USB CCID smart card reader. The card in the\n"
+                  "SIM slot is the card in slot 0, so PC/SC applications talk to it directly.\n"
+                  "The client loses the device. Press the button to bring it back, then\n"
+                  "`smart list` shows the exchanges.\n"
+                  "\n"
+                  "PC/SC names the reader after the manufacturer and product strings.\n"
+                  "Without --pid one is derived from them, so a renamed reader enumerates\n"
+                  "as a new device instead of showing a name the OS cached.\n"
+                  "\n"
+                  "By default the card is treated as a HID SAM: T=1 profile and a warm-up\n"
+                  "on power on, and Grace commands restored after Windows' usbccid driver\n"
+                  "rewrites them. --generic serves any contact card as it is.",
+                  "smart ccid\n"
+                  "smart ccid -m ACS -p \"ACR39U ICC Reader\"   -> named like an ACR39U\n"
+                  "smart ccid --generic                       -> any contact card\n"
+                  "./pm3 -c \"smart ccid -m ACS -p 'ACR39U ICC Reader'\""
+                 );
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0("m", "manuf", "<str>", "manufacturer string (def: Proxmark3)"),
+        arg_str0("p", "product", "<str>", "product string (def: SAM Reader)"),
+        arg_str0(NULL, "vid", "<hex>", "USB vendor id, 2 bytes (def: 9AC4)"),
+        arg_str0(NULL, "pid", "<hex>", "USB product id, 2 bytes (def: derived from the names)"),
+        arg_lit0(NULL, "generic", "plain contact card, no SAM handling"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    smart_card_ccid_t payload;
+    memset(&payload, 0, sizeof(payload));
+
+    int mlen = 0, plen = 0;
+    int res = CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)payload.manufacturer, sizeof(payload.manufacturer), &mlen);
+    res |= CLIParamStrToBuf(arg_get_str(ctx, 2), (uint8_t *)payload.product, sizeof(payload.product), &plen);
+
+    uint32_t vid = 0, pid = 0;
+    int vres = arg_get_u32_hexstr_def_nlen(ctx, 3, SMART_CCID_VID, &vid, 2, true);
+    int pres = arg_get_u32_hexstr_def_nlen(ctx, 4, 0, &pid, 2, true);
+    bool generic = arg_get_lit(ctx, 5);
+    CLIParserFree(ctx);
+
+    if (res) {
+        return PM3_EINVARG;
+    }
+
+    if ((vres == 0) || (vres == 2) || (pres == 0) || (pres == 2)) {
+        PrintAndLogEx(FAILED, "VID and PID take 2 hex bytes");
+        return PM3_EINVARG;
+    }
+
+    if (mlen == 0) {
+        strcpy(payload.manufacturer, "Proxmark3");
+    }
+    if (plen == 0) {
+        strcpy(payload.product, "SAM Reader");
+    }
+
+    if ((smart_ccid_name_ok(payload.manufacturer) == false) || (smart_ccid_name_ok(payload.product) == false)) {
+        PrintAndLogEx(FAILED, "Names take printable ASCII only");
+        return PM3_EINVARG;
+    }
+
+    if (vid == 0) {
+        PrintAndLogEx(FAILED, "VID can't be 0000");
+        return PM3_EINVARG;
+    }
+
+    if (pres == 3) {
+        uint8_t names[2 * SC_CCID_NAME_MAX];
+        size_t mn = strlen(payload.manufacturer) + 1;   // the NUL separates the two
+        size_t pn = strlen(payload.product);
+        memcpy(names, payload.manufacturer, mn);
+        memcpy(names + mn, payload.product, pn);
+        pid = SMART_CCID_PID_BASE | (crc16_xmodem(names, mn + pn) & 0xFF);
+    }
+
+    payload.vid = (uint16_t)vid;
+    payload.pid = (uint16_t)pid;
+    payload.flags = generic ? 0 : SC_CCID_FLAG_SAM;
+
+    clearCommandBuffer();
+    SendCommandNG(CMD_SMART_CCID, (uint8_t *)&payload, sizeof(payload));
+
+    PacketResponseNG resp;
+    if (WaitForResponseTimeout(CMD_SMART_CCID, &resp, 2000) == false) {
+        PrintAndLogEx(WARNING, "timeout while waiting for reply");
+        return PM3_ETIMEOUT;
+    }
+
+    if (resp.status != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "Device refused to switch ( " _RED_("%d") " )", resp.status);
+        return resp.status;
+    }
+
+    PrintAndLogEx(SUCCESS, "Proxmark3 is now a CCID reader: " _GREEN_("%s %s") " ( %04X:%04X )",
+                  payload.manufacturer, payload.product, payload.vid, payload.pid);
+    PrintAndLogEx(INFO, "Card mode....... %s", generic ? "generic" : "HID SAM");
+    PrintAndLogEx(HINT, "Press the " _YELLOW_("button") " on the device to return it to normal");
+    return PM3_SUCCESS;
+}
+
 static int CmdPCSC(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "smart pcsc",
@@ -1635,6 +1753,7 @@ static command_t CommandTable[] = {
     {"list",       CmdSmartList,          AlwaysAvailable, "List ISO 7816 history"},
     {"----------", CmdHelp,               IfPm3Iso14443a,  "------------------- " _CYAN_("Operations") " -------------------"},
     {"brute",      CmdSmartBruteforceSFI, IfPm3Smartcard,  "Bruteforce SFI"},
+    {"ccid",       CmdSmartCCID,          IfPm3Smartcard,  "Turn pm3 into a USB CCID reader for the SIM slot"},
     {"info",       CmdSmartInfo,          IfPm3Smartcard,  "Tag information"},
     {"pcsc",       CmdPCSC,               AlwaysAvailable, "Turn pm3 into pcsc reader and relay to host OS via vpcd"},
     {"pps",        CmdSmartPPS,           IfPm3Smartcard,  "Run an ISO 7816-3 PPS exchange"},
