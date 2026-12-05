@@ -184,6 +184,13 @@ static uint16_t usb_read_ng_data_available(void) {
 static uint8_t usb_read_ng_data_read(void) {
     return pUdp->UDP_FDR[AT91C_EP_OUT];
 }
+
+// Implemented for read_ng
+static void usb_read_ng_data_read_block(uint8_t *dst, uint16_t len) {
+    while (len--) {
+        *dst++ = pUdp->UDP_FDR[AT91C_EP_OUT];
+    }
+}
 #endif
 
 // Implemented for read_ng
@@ -204,6 +211,7 @@ static const usb_read_ng_config_t g_usb_read_ng_config = {
     .is_data_ready    = usb_read_ng_data_ready,
     .get_byte_count   = usb_read_ng_data_available,
     .read_fifo        = usb_read_ng_data_read,
+    .read_fifo_block  = usb_read_ng_data_read_block,
     .clear_ready      = usb_read_ng_clear,
     .buffer           = usb_read_ng_buffer,
     .buffer_size      = sizeof(usb_read_ng_buffer),
