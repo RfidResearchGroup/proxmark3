@@ -1444,6 +1444,12 @@ static int CmdPCSC(const char *Cmd) {
 
                 int frame_len = (cmdbuf[0] << 8) + cmdbuf[1];
 
+                // short read or frame larger than cmdbuf
+                if (bytes_read < 2 || frame_len > bytes_read - 2) {
+                    PrintAndLogEx(WARNING, "vpcd frame dropped, got %d of %d bytes", bytes_read, frame_len + 2);
+                    continue;
+                }
+
                 if (frame_len == 1 && cmdbuf[2] == 0x04) { // vpcd GET ATR
                     uint8_t atr[256] = {0};
                     int atrLen = 0;
@@ -1480,18 +1486,17 @@ static int CmdPCSC(const char *Cmd) {
                     mbedtls_net_send(&netCtx, res, 2 + atrLen);
 
                 } else if (frame_len > 1) { // vpcd APDU
-                    int apduLen = frame_len;
 
                     uint8_t apduRes[APDU_RES_LEN] = {0};
                     int apduResLen = 0;
 
                     if (verbose) {
-                        PrintAndLogEx(INFO, ">> %s", sprint_hex(cmdbuf + 2, apduLen));
+                        PrintAndLogEx(INFO, ">> %s", sprint_hex(cmdbuf + 2, frame_len));
                     }
 
                     switch (card_type) {
                         case CC_CONTACT: {
-                            if (ExchangeAPDUSC(false, cmdbuf + 2, apduLen, !field_activated, true, apduRes, sizeof(apduRes), &apduResLen) != PM3_SUCCESS) {
+                            if (ExchangeAPDUSC(false, cmdbuf + 2, frame_len, !field_activated, true, apduRes, sizeof(apduRes), &apduResLen) != PM3_SUCCESS) {
                                 have_card = false;
                                 mbedtls_net_close(&netCtx);
                                 continue;
@@ -1501,7 +1506,7 @@ static int CmdPCSC(const char *Cmd) {
                         case CC_CONTACTLESS: {
 
                             if (cl_proto == ISODEP_NFCA) {
-                                if (ExchangeAPDU14a(cmdbuf + 2, apduLen, !field_activated, true, apduRes, sizeof(apduRes), &apduResLen) != PM3_SUCCESS) {
+                                if (ExchangeAPDU14a(cmdbuf + 2, frame_len, !field_activated, true, apduRes, sizeof(apduRes), &apduResLen) != PM3_SUCCESS) {
                                     have_card = false;
                                     mbedtls_net_close(&netCtx);
                                     continue;
@@ -1509,7 +1514,7 @@ static int CmdPCSC(const char *Cmd) {
                             }
                             if (cl_proto == ISODEP_NFCB) {
 
-                                if (exchange_14b_apdu(cmdbuf + 2, apduLen, !field_activated, true, apduRes, sizeof(apduRes), &apduResLen, 0))   {
+                                if (exchange_14b_apdu(cmdbuf + 2, frame_len, !field_activated, true, apduRes, sizeof(apduRes), &apduResLen, 0))   {
                                     have_card = false;
                                     mbedtls_net_close(&netCtx);
                                     continue;
