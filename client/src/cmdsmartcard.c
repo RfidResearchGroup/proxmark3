@@ -1527,6 +1527,20 @@ static int CmdPCSC(const char *Cmd) {
 
                     switch (card_type) {
                         case CC_CONTACT: {
+                            // T=0 carries short APDUs only, 67 00 lets the host fall back to chaining
+                            APDU_t apdu;
+                            if ((GetSmartcardProtocolT1() == false) &&
+                                    ((APDUDecode(cmdbuf + 2, frame_len, &apdu) != 0) || apdu.extended_apdu)) {
+
+                                if (verbose) {
+                                    PrintAndLogEx(INFO, "<< 67 00 ( not a short APDU )");
+                                }
+
+                                uint8_t wrong_len[] = {0x00, 0x02, 0x67, 0x00};
+                                mbedtls_net_send(&netCtx, wrong_len, sizeof(wrong_len));
+                                continue;
+                            }
+
                             if (ExchangeAPDUSC(false, cmdbuf + 2, frame_len, !field_activated, true, apduRes, VPCD_FRAME_SIZE - 2, &apduResLen) != PM3_SUCCESS) {
                                 have_card = false;
                                 mbedtls_net_close(&netCtx);
