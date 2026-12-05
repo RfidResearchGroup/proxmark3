@@ -580,6 +580,20 @@ typedef struct {
 } PACKED smart_card_upgrade_t;
 PM3_STATIC_ASSERT(sizeof(smart_card_upgrade_t) == 4, smart_card_upgrade_t);
 
+// For CMD_SMART_CCID: re-enumerate as a USB CCID reader until the button is
+// pressed. Strings are ASCII, NUL terminated, at most 31 characters.
+#define SC_CCID_NAME_MAX    32
+#define SC_CCID_FLAG_SAM    (1 << 0)    // SAM T=1 profile, warm-up and Grace fixups
+
+typedef struct {
+    uint16_t vid;
+    uint16_t pid;
+    uint8_t flags;
+    char manufacturer[SC_CCID_NAME_MAX];
+    char product[SC_CCID_NAME_MAX];
+} PACKED smart_card_ccid_t;
+PM3_STATIC_ASSERT(sizeof(smart_card_ccid_t) == 69, smart_card_ccid_t);
+
 // For CMD_USART_RX
 typedef struct {
     uint32_t waittime;
@@ -1194,6 +1208,7 @@ typedef struct {
 // module rate is driven by SmartCardPPS() and sc_rate_restore() instead
 #define CMD_SMART_SETCLOCK 0x0145
 #define CMD_SMART_PPS 0x0146
+#define CMD_SMART_CCID 0x0149
 
 // RDV40,  FPC USART
 #define CMD_USART_RX 0x0160

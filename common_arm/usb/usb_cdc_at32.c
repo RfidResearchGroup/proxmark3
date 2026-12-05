@@ -35,6 +35,16 @@ static usbd_desc_t *get_device_descriptor(void) {
         .length = sizeof(devDescriptor),
         .descriptor = (uint8_t *) devDescriptor
     };
+#ifdef USB_CCID_IDENTITY
+    static usbd_desc_t ccid_device_descriptor = {
+        .length = sizeof(devDescriptor),
+        .descriptor = NULL
+    };
+    if (usb_desc_is_ccid()) {
+        ccid_device_descriptor.descriptor = (uint8_t *) usb_desc_ccid_device();
+        return &ccid_device_descriptor;
+    }
+#endif
     return &device_descriptor;
 }
 
@@ -56,6 +66,16 @@ static usbd_desc_t *get_device_configuration(void) {
         .length = sizeof(cfgDescriptor),
         .descriptor = (uint8_t *) cfgDescriptor
     };
+#ifdef USB_CCID_IDENTITY
+    static usbd_desc_t ccid_config_descriptor = {
+        .length = USB_CCID_CFG_DESC_LEN,
+        .descriptor = NULL
+    };
+    if (usb_desc_is_ccid()) {
+        ccid_config_descriptor.descriptor = (uint8_t *) usb_desc_ccid_config();
+        return &ccid_config_descriptor;
+    }
+#endif
     return &config_descriptor;
 }
 
@@ -88,6 +108,13 @@ static usbd_desc_t *get_device_lang_id(void) {
 static usbd_desc_t *get_device_manufacturer_string(void) {
     vp_desc.length = StrManufacturer[0];
     vp_desc.descriptor = (uint8_t *) StrManufacturer;
+#ifdef USB_CCID_IDENTITY
+    if (usb_desc_is_ccid()) {
+        const char *s = usb_desc_ccid_string(USB_MFC_STRING);
+        vp_desc.length = s[0];
+        vp_desc.descriptor = (uint8_t *) s;
+    }
+#endif
     return &vp_desc;
 }
 
@@ -98,6 +125,13 @@ static usbd_desc_t *get_device_manufacturer_string(void) {
 static usbd_desc_t *get_device_product_string(void) {
     vp_desc.length = StrProduct[0];
     vp_desc.descriptor = (uint8_t *) StrProduct;
+#ifdef USB_CCID_IDENTITY
+    if (usb_desc_is_ccid()) {
+        const char *s = usb_desc_ccid_string(USB_PRODUCT_STRING);
+        vp_desc.length = s[0];
+        vp_desc.descriptor = (uint8_t *) s;
+    }
+#endif
     return &vp_desc;
 }
 
@@ -722,6 +756,41 @@ int async_usb_write_stop(void) {
 
     return PM3_SUCCESS;
 }
+
+#ifndef AS_BOOTROM
+void usb_reenumerate(void) {
+    // drop the pull-up while the core still has its clock
+    usbd_disconnect(udev);
+    // long enough for the host to see the device leave
+    SpinDelay(400);
+    usb_disable();
+    usb_enable();
+}
+
+int usb_write_int(const uint8_t *data, size_t len) {
+    // usbd_ept_send() keeps the pointer until the host collects the packet
+    static uint8_t int_buf[USBD_CDC_CMD_MAXPACKET_SIZE];
+
+    if ((len == 0) || (len > sizeof(int_buf))) {
+        return PM3_EINVARG;
+    }
+
+    if (usb_check() == false) {
+        return PM3_EIO;
+    }
+
+    otg_eptin_type *ept_in = USB_INEPT(udev->usb_reg, (USBD_CDC_INT_EPT & 0x7F));
+    if (is_write_completed(ept_in) == false) {
+        return PM3_EIO;
+    }
+
+    for (size_t i = 0; i < len; i++) {
+        int_buf[i] = data[i];
+    }
+    usbd_ept_send(udev, USBD_CDC_INT_EPT, int_buf, len);
+    return PM3_SUCCESS;
+}
+#endif
 
 /**
  * Get endpoint buffer size.

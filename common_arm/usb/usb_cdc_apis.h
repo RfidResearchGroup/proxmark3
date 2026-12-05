@@ -43,4 +43,11 @@ int async_usb_write_stop(void);
 void usb_update_serial(uint64_t newSerialNumber);
 void usb_get_ep_size(uint32_t *epCtl, uint32_t *epIn, uint32_t *epOut);
 
+#ifndef AS_BOOTROM
+// Leave the bus and enumerate again with the descriptors now selected.
+void usb_reenumerate(void);
+// Queue one packet on the interrupt IN endpoint. Does not wait for the host.
+int usb_write_int(const uint8_t *data, size_t len);
+#endif
+
 #endif // USB_CDC_H_
