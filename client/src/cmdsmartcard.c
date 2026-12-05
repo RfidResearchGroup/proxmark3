@@ -1370,6 +1370,9 @@ static int CmdSmartBruteforceSFI(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// 2 byte length + up to 0xFFFF payload
+#define VPCD_FRAME_SIZE (2 + 0xFFFF)
+
 // read exactly len bytes from the vpcd socket
 static int vpcd_recv(mbedtls_net_context *ctx, uint8_t *buf, int len) {
     int got = 0;
@@ -1437,10 +1440,12 @@ static int CmdPCSC(const char *Cmd) {
     PrintAndLogEx(INFO, "Relaying PM3 to host OS pcsc daemon");
     PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
 
-    // 2 byte length + up to 0xFFFF payload
-    uint8_t *cmdbuf = calloc(2 + 0xFFFF, sizeof(uint8_t));
-    if (cmdbuf == NULL) {
+    uint8_t *cmdbuf = calloc(VPCD_FRAME_SIZE, sizeof(uint8_t));
+    uint8_t *resbuf = calloc(VPCD_FRAME_SIZE, sizeof(uint8_t));
+    if (cmdbuf == NULL || resbuf == NULL) {
         PrintAndLogEx(WARNING, "Failed to allocate memory");
+        free(cmdbuf);
+        free(resbuf);
         return PM3_EMALLOC;
     }
 
@@ -1513,7 +1518,7 @@ static int CmdPCSC(const char *Cmd) {
 
                 } else if (frame_len > 1) { // vpcd APDU
 
-                    uint8_t apduRes[APDU_RES_LEN] = {0};
+                    uint8_t *apduRes = resbuf + 2;
                     int apduResLen = 0;
 
                     if (verbose) {
@@ -1522,7 +1527,7 @@ static int CmdPCSC(const char *Cmd) {
 
                     switch (card_type) {
                         case CC_CONTACT: {
-                            if (ExchangeAPDUSC(false, cmdbuf + 2, frame_len, !field_activated, true, apduRes, sizeof(apduRes), &apduResLen) != PM3_SUCCESS) {
+                            if (ExchangeAPDUSC(false, cmdbuf + 2, frame_len, !field_activated, true, apduRes, VPCD_FRAME_SIZE - 2, &apduResLen) != PM3_SUCCESS) {
                                 have_card = false;
                                 mbedtls_net_close(&netCtx);
                                 continue;
@@ -1532,7 +1537,7 @@ static int CmdPCSC(const char *Cmd) {
                         case CC_CONTACTLESS: {
 
                             if (cl_proto == ISODEP_NFCA) {
-                                if (ExchangeAPDU14a(cmdbuf + 2, frame_len, !field_activated, true, apduRes, sizeof(apduRes), &apduResLen) != PM3_SUCCESS) {
+                                if (ExchangeAPDU14a(cmdbuf + 2, frame_len, !field_activated, true, apduRes, VPCD_FRAME_SIZE - 2, &apduResLen) != PM3_SUCCESS) {
                                     have_card = false;
                                     mbedtls_net_close(&netCtx);
                                     continue;
@@ -1540,7 +1545,7 @@ static int CmdPCSC(const char *Cmd) {
                             }
                             if (cl_proto == ISODEP_NFCB) {
 
-                                if (exchange_14b_apdu(cmdbuf + 2, frame_len, !field_activated, true, apduRes, sizeof(apduRes), &apduResLen, 0))   {
+                                if (exchange_14b_apdu(cmdbuf + 2, frame_len, !field_activated, true, apduRes, VPCD_FRAME_SIZE - 2, &apduResLen, 0))   {
                                     have_card = false;
                                     mbedtls_net_close(&netCtx);
                                     continue;
@@ -1563,11 +1568,9 @@ static int CmdPCSC(const char *Cmd) {
                         PrintAndLogEx(INFO, "<< %s", sprint_hex(apduRes, apduResLen));
                     }
 
-                    uint8_t res[APDU_RES_LEN + 2] = {0};
-                    res[0] = (apduResLen >> 8) & 0xFF;
-                    res[1] = apduResLen & 0xFF;
-                    memcpy(res + 2, apduRes, apduResLen);
-                    mbedtls_net_send(&netCtx, res, 2 + apduResLen);
+                    resbuf[0] = (apduResLen >> 8) & 0xFF;
+                    resbuf[1] = apduResLen & 0xFF;
+                    mbedtls_net_send(&netCtx, resbuf, 2 + apduResLen);
                 }
             }
         } else {
@@ -1599,6 +1602,7 @@ static int CmdPCSC(const char *Cmd) {
                     mbedtls_net_free(&netCtx);
                     DropField();
                     free(cmdbuf);
+                    free(resbuf);
                     return PM3_EINVARG;
                 }
             }
@@ -1611,6 +1615,7 @@ static int CmdPCSC(const char *Cmd) {
     mbedtls_net_free(&netCtx);
     DropField();
     free(cmdbuf);
+    free(resbuf);
 
     return PM3_SUCCESS;
 }
