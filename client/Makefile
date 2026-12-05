@@ -1000,6 +1000,7 @@ SRCS += bitstream.c \
         legic_prng.c \
         lfdemod.c \
         lfnedap.c \
+        lfnexwatch.c \
         rtttl.c \
         util_posix.c
 

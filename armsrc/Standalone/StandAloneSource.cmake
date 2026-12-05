@@ -45,7 +45,7 @@ if ("${APP_CFLAGS}" MATCHES "WITH_STANDALONE_LF_NEDAP_SIM")
 endif ()
 
 if ("${APP_CFLAGS}" MATCHES "WITH_STANDALONE_LF_NEXID")
-    set(SRC_STANDALONE "${DIR_STANDALONE}/lf_nexid.c")
+    set(SRC_STANDALONE "${DIR_STANDALONE}/lf_nexid.c" "${DIR_STANDALONE}/../../common/lfnexwatch.c")
 endif ()
 
 if ("${APP_CFLAGS}" MATCHES "WITH_STANDALONE_LF_SAMYRUN")
