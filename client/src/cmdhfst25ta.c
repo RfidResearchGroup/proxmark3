@@ -771,79 +771,26 @@ int CmdHFST25TANdefRead(const char *Cmd) {
         with_pwd = true;
     }
 
-    bool activate_field = true;
-    bool keep_field_on = true;
-    uint8_t response[PM3_CMD_DATA_SIZE];
-    int resplen = 0;
-
     // ---------------  Select NDEF Tag application ----------------
-    uint8_t aSELECT_AID[80];
-    int aSELECT_AID_n = 0;
-    param_gethex_to_eol("00a4040007d276000085010100", 0, aSELECT_AID, sizeof(aSELECT_AID), &aSELECT_AID_n);
-    int res = ExchangeAPDU14a(aSELECT_AID, aSELECT_AID_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
+    bool is_v1 = false;
+    int res = NDEFType4SelectApp(ExchangeAPDU14a, false, &is_v1);
     if (res != PM3_SUCCESS) {
         DropField();
         return res;
     }
-
-    if (resplen < 2) {
-        DropField();
-        return PM3_ESOFT;
-    }
-
-    uint16_t sw = get_sw(response, resplen);
-    if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting NDEF aid failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-        DropField();
-        return PM3_ESOFT;
-    }
-
-    activate_field = false;
-    keep_field_on = true;
 
     // ---------------  CC file reading ----------------
     // MLe, the most a ReadBinary may ask for, is in the CC file
-    uint8_t aSELECT_FILE_CC[30];
-    int aSELECT_FILE_CC_n = 0;
-    param_gethex_to_eol("00a4000c02e103", 0, aSELECT_FILE_CC, sizeof(aSELECT_FILE_CC), &aSELECT_FILE_CC_n);
-    res = ExchangeAPDU14a(aSELECT_FILE_CC, aSELECT_FILE_CC_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
+    uint8_t cc_data[NDEF_TYPE4_CC_LEN];
+    res = NDEFType4ReadCC(ExchangeAPDU14a, is_v1, cc_data);
     if (res != PM3_SUCCESS) {
         DropField();
         return res;
-    }
-
-    sw = get_sw(response, resplen);
-    if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting CC file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-        DropField();
-        return PM3_ESOFT;
-    }
-
-    uint8_t aREAD_CC[30];
-    int aREAD_CC_n = 0;
-    param_gethex_to_eol("00b000000f", 0, aREAD_CC, sizeof(aREAD_CC), &aREAD_CC_n);
-    res = ExchangeAPDU14a(aREAD_CC, aREAD_CC_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
-    if (res != PM3_SUCCESS) {
-        DropField();
-        return res;
-    }
-
-    sw = get_sw(response, resplen);
-    if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "reading CC file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-        DropField();
-        return PM3_ESOFT;
-    }
-
-    if (resplen != 0x0F + 2) {
-        PrintAndLogEx(ERR, "reading CC file failed, expected 15 bytes, got %i bytes.", resplen - 2);
-        DropField();
-        return PM3_ESOFT;
     }
 
     // at most MLe per ReadBinary, and at most 251 so that the answer fits one
     // Proxmark frame (FSD 256: PCB, data, SW1 SW2, CRC) without chaining
-    size_t max_rapdu_size = MIN((size_t)((response[3] << 8) | response[4]), (size_t)251);
+    size_t max_rapdu_size = MIN((size_t)((cc_data[3] << 8) | cc_data[4]), (size_t)251);
     if (max_rapdu_size == 0) {
         PrintAndLogEx(ERR, "CC file gives MLe 0");
         DropField();
@@ -851,39 +798,32 @@ int CmdHFST25TANdefRead(const char *Cmd) {
     }
 
     // ---------------  NDEF file reading ----------------
-    uint8_t aSELECT_FILE_NDEF[30];
-    int aSELECT_FILE_NDEF_n = 0;
-    param_gethex_to_eol("00a4000c020001", 0, aSELECT_FILE_NDEF, sizeof(aSELECT_FILE_NDEF), &aSELECT_FILE_NDEF_n);
-    res = ExchangeAPDU14a(aSELECT_FILE_NDEF, aSELECT_FILE_NDEF_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
+    const uint8_t file_id[2] = {0x00, 0x01};
+    res = NDEFType4SelectFile(ExchangeAPDU14a, is_v1, file_id);
     if (res != PM3_SUCCESS) {
         DropField();
         return res;
     }
 
-    sw = get_sw(response, resplen);
-    if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting NDEF file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-        DropField();
-        return PM3_ESOFT;
-    }
-
     if (with_pwd) {
         // ---------------  VERIFY ----------------
+        uint8_t response[PM3_CMD_DATA_SIZE];
+        int resplen = 0;
         uint8_t aVERIFY[30];
         int aVERIFY_n = 0;
         param_gethex_to_eol("0020000100", 0, aVERIFY, sizeof(aVERIFY), &aVERIFY_n);
-        res = ExchangeAPDU14a(aVERIFY, aVERIFY_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
+        res = ExchangeAPDU14a(aVERIFY, aVERIFY_n, false, true, response, sizeof(response), &resplen);
         if (res != PM3_SUCCESS) {
             DropField();
             return res;
         }
 
-        sw = get_sw(response, resplen);
+        uint16_t sw = get_sw(response, resplen);
         if (sw == 0x6300) {
             // need to provide 16byte password
             param_gethex_to_eol("0020000110", 0, aVERIFY, sizeof(aVERIFY), &aVERIFY_n);
             memcpy(aVERIFY + aVERIFY_n, pwd, pwdlen);
-            res = ExchangeAPDU14a(aVERIFY, aVERIFY_n + pwdlen, activate_field, keep_field_on, response, sizeof(response), &resplen);
+            res = ExchangeAPDU14a(aVERIFY, aVERIFY_n + pwdlen, false, true, response, sizeof(response), &resplen);
             if (res != PM3_SUCCESS) {
                 DropField();
                 return res;
@@ -898,74 +838,18 @@ int CmdHFST25TANdefRead(const char *Cmd) {
         }
     }
 
-    // the NDEF file starts with NLEN, the length of the message after it
-    uint8_t aREAD_NDEF[30];
-    int aREAD_NDEF_n = 0;
-    param_gethex_to_eol("00b0000002", 0, aREAD_NDEF, sizeof(aREAD_NDEF), &aREAD_NDEF_n);
-    res = ExchangeAPDU14a(aREAD_NDEF, aREAD_NDEF_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
+    uint8_t *ndef_file = NULL;
+    uint16_t ndef_size = 0;
+    res = NDEFType4ReadFile(ExchangeAPDU14a, max_rapdu_size, &ndef_file, &ndef_size);
     if (res != PM3_SUCCESS) {
         DropField();
         return res;
     }
 
-    sw = get_sw(response, resplen);
-    if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "reading NDEF file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-        DropField();
-        return PM3_ESOFT;
-    }
-
-    if (resplen != 2 + 2) {
-        PrintAndLogEx(ERR, "reading NDEF file failed, expected 2 bytes, got %i bytes.", resplen - 2);
-        DropField();
-        return PM3_ESOFT;
-    }
-
-    uint16_t ndef_size = (response[0] << 8) | response[1];
     if (ndef_size == 0) {
         DropField();
         PrintAndLogEx(INFO, "No NDEF message");
         return PM3_SUCCESS;
-    }
-
-    uint8_t *ndef_file = calloc(ndef_size, sizeof(uint8_t));
-    if (ndef_file == NULL) {
-        PrintAndLogEx(WARNING, "Failed to allocate memory");
-        DropField();
-        return PM3_EMALLOC;
-    }
-
-    // the message follows NLEN, read in pieces of at most MLe bytes
-    for (size_t i = 0; i < ndef_size;) {
-        size_t segment_size = MIN(max_rapdu_size, ndef_size - i);
-        size_t offset = 2 + i;
-        keep_field_on = (i + segment_size < ndef_size);
-
-        uint8_t aREAD_SEGMENT[] = {0x00, 0xB0, (uint8_t)(offset >> 8), (uint8_t)(offset & 0xFF), (uint8_t)segment_size};
-        res = ExchangeAPDU14a(aREAD_SEGMENT, sizeof(aREAD_SEGMENT), activate_field, keep_field_on, response, sizeof(response), &resplen);
-        if (res != PM3_SUCCESS) {
-            DropField();
-            free(ndef_file);
-            return res;
-        }
-
-        sw = get_sw(response, resplen);
-        if (sw != ISO7816_OK) {
-            PrintAndLogEx(ERR, "reading NDEF file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-            DropField();
-            free(ndef_file);
-            return PM3_ESOFT;
-        }
-
-        if (resplen != segment_size + 2) {
-            PrintAndLogEx(ERR, "reading NDEF file failed, expected %zu bytes, got %i bytes.", segment_size, resplen - 2);
-            DropField();
-            free(ndef_file);
-            return PM3_ESOFT;
-        }
-
-        memcpy(ndef_file + i, response, segment_size);
-        i += segment_size;
     }
 
     NDEFRecordsDecodeAndPrint(ndef_file, ndef_size, verbose);

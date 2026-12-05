@@ -7893,62 +7893,10 @@ int CmdHF14MfuNDEFWrite(const char *Cmd) {
 
     if (has_records) {
 
-        NDEFRecordDesc_t recs[3] = {{0}};
-        size_t count = 0;
-
-        uint8_t p_uri[sizeof(uri) + 1] = {0};
-        size_t p_uri_len = 0;
-        if (urilen) {
-            res = NDEFEncodePayloadURI(uri, p_uri, sizeof(p_uri), &p_uri_len);
-            if (res != PM3_SUCCESS) {
-                PrintAndLogEx(ERR, "Failed to encode URI record");
-                return res;
-            }
-            recs[count].tnf = tnfWellKnownRecord;
-            recs[count].type = (const uint8_t *)NDEF_TYPE_URI;
-            recs[count].typeLen = strlen(NDEF_TYPE_URI);
-            recs[count].payload = p_uri;
-            recs[count].payloadLen = p_uri_len;
-            count++;
-        }
-
-        uint8_t p_text[sizeof(text) + sizeof(lang) + 1] = {0};
-        size_t p_text_len = 0;
-        if (textlen) {
-            res = NDEFEncodePayloadText(text, lang, p_text, sizeof(p_text), &p_text_len);
-            if (res != PM3_SUCCESS) {
-                PrintAndLogEx(ERR, "Failed to encode Text record");
-                return res;
-            }
-            recs[count].tnf = tnfWellKnownRecord;
-            recs[count].type = (const uint8_t *)NDEF_TYPE_TEXT;
-            recs[count].typeLen = strlen(NDEF_TYPE_TEXT);
-            recs[count].payload = p_text;
-            recs[count].payloadLen = p_text_len;
-            count++;
-        }
-
-        uint8_t p_aar[sizeof(aar)] = {0};
-        size_t p_aar_len = 0;
-        if (aarlen) {
-            res = NDEFEncodePayloadAAR(aar, p_aar, sizeof(p_aar), &p_aar_len);
-            if (res != PM3_SUCCESS) {
-                PrintAndLogEx(ERR, "Failed to encode Android Application Record");
-                return res;
-            }
-            recs[count].tnf = tnfExternalRecord;
-            recs[count].type = (const uint8_t *)NDEF_ANDROID_AAR;
-            recs[count].typeLen = strlen(NDEF_ANDROID_AAR);
-            recs[count].payload = p_aar;
-            recs[count].payloadLen = p_aar_len;
-            count++;
-        }
-
         uint8_t msg[MFU_NDEF_MAX_BYTES] = {0};
         size_t msg_len = 0;
-        res = NDEFEncodeMessage(recs, count, msg, sizeof(msg), &msg_len);
+        res = NDEFEncodeMessageFromStrings(uri, text, lang, aar, msg, sizeof(msg), &msg_len, NULL);
         if (res != PM3_SUCCESS) {
-            PrintAndLogEx(ERR, "Failed to encode NDEF message");
             return res;
         }
 
