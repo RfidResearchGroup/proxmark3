@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hf topaz wrbl` - a write to block 15 of a Topaz 512, which holds lock and OTP bits, always failed (@matrix)
+- Changed USB on SAM7S devices - `usb_write()` checks the link every 256 polls instead of on each one, device to host ~315 KB/s to ~800 KB/s on an RDV4 (`hw status`) (@antiklesys)
 - Added PM5 USB host on the side port for the devices the PM5 powers, shown in `hw status`, `SKIP_USB_HOST=1` leaves it out (@matrix)
 - Changed PM5 iCS Decoder - a driver of the USB host of the side port, built only with `PLATFORM_EXTRAS=ICSD`, `hw pm5 icsd status` shows the USB ID, `raw` sends any line to either decoder (@matrix)
 - Fixed `hw pm5 icsd` - the Nikola T. Lab iCS Decoder (CH341 serial chip) did not answer, `rd` now returns its card records and the commands it does not have are not sent to it (@matrix)
