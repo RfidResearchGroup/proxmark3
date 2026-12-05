@@ -4,6 +4,11 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed PM5 `hw bwm upgrade` over WiFi stalling with power save on - no downclock while the BWM link is receiving (@wiillk3)
+- Fixed `hf topaz wrbl` - a write to block 15 of a Topaz 512, which holds lock and OTP bits, always failed (@matrix)
+- Added PM5 USB host on the side port for the devices the PM5 powers, shown in `hw status`, `SKIP_USB_HOST=1` leaves it out (@matrix)
+- Changed PM5 iCS Decoder - a driver of the USB host of the side port, built only with `PLATFORM_EXTRAS=ICSD`, `hw pm5 icsd status` shows the USB ID, `raw` sends any line to either decoder (@matrix)
+- Fixed `hw pm5 icsd` - the Nikola T. Lab iCS Decoder (CH341 serial chip) did not answer, `rd` now returns its card records and the commands it does not have are not sent to it (@matrix)
+- Fixed PM5 Flipper link - after a start with a USB device on the side port, a Flipper plugged in later stayed on `Connecting` (@matrix)
 - Changed flashing - a flash that fails while writing leaves the device in the bootloader to flash again, instead of resetting into the half-written image (@wiillk3)
 - Fixed bootrom flashing an image shifted after an interrupted flash, which left the device unbootable - a new flash session drops the half-sent unit (@wiillk3)
 - Fixed PM5 flashing over BLE/WiFi failing its CRC verify - the bootrom dropped `CMD_FLASH_CRC` from the BWM link, so the device stayed in the bootloader (@wiillk3)
