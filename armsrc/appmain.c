@@ -4959,8 +4959,8 @@ static void PacketReceived(PacketCommandNG *packet) {
 #ifdef WITH_ICSD
         case CMD_PM5_ICSD_INIT: {
             // the host starts by itself, this starts again one that an error stopped
-            cep_usb_host_restart();
-            reply_ng(CMD_PM5_ICSD_INIT, PM3_SUCCESS, NULL, 0);
+            bool plugged = cep_usb_host_restart();
+            reply_ng(CMD_PM5_ICSD_INIT, plugged ? PM3_SUCCESS : PM3_ENODATA, NULL, 0);
             break;
         }
         case CMD_PM5_ICSD_RAW: {

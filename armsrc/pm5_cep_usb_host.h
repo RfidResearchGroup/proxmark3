@@ -33,14 +33,6 @@ typedef struct {
     // the device is gone or the host stopped
     usb_sts_type(*reset_handler)(void *host);
     bool (*ready)(void);
-    // The next four may be NULL.
-    // a transfer runs outside a command, the host keeps the full clock for it
-    bool (*busy)(void);
-    // why it gave the device up, 0 when it did not
-    uint8_t (*error)(void);
-    // the device itself is not one the driver can use
-    bool (*error_is_final)(uint8_t error);
-    const char *(*error_text)(uint8_t error);
 } cep_usb_host_driver_t;
 
 // main loop: reads who powers the port, then runs the host
@@ -51,12 +43,8 @@ void cep_usb_host_task(void);
 bool cep_usb_host_restart(void);
 bool cep_usb_host_ready(void);
 bool cep_usb_host_connected(void);
-// the driver that took the device, NULL when none did
-const cep_usb_host_driver_t *cep_usb_host_driver(void);
 uint16_t cep_usb_host_vid(void);
 uint16_t cep_usb_host_pid(void);
-// bcdDevice of the device
-uint16_t cep_usb_host_release(void);
 // product string of the device, empty when it has none
 const char *cep_usb_host_product(void);
 bool cep_usb_host_failed(void);

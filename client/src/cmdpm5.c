@@ -337,11 +337,15 @@ static int CmdPm5IcsdInit(const char *Cmd) {
     if (pm5_icsd_not_built(&resp)) {
         return PM3_ENOTIMPL;
     }
+    if (resp.status == PM3_ENODATA) {
+        PrintAndLogEx(FAILED, "no device powered on the side port");
+        return resp.status;
+    }
     if (resp.status != PM3_SUCCESS) {
         PrintAndLogEx(FAILED, "ICSD host init failed");
         return resp.status;
     }
-    PrintAndLogEx(SUCCESS, "ICSD USB host mode forced");
+    PrintAndLogEx(SUCCESS, "CEP USB host started again");
     return PM3_SUCCESS;
 }
 

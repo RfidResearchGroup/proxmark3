@@ -33,8 +33,6 @@
 #define CEP_USB_HOST_NAME_MAX       32
 
 // TUSB320, the CC controller of the port
-#define CEP_CC_ATTACHED_SRC         0x01  // attach state: the PM5 powers the port
-#define CEP_CC_POLL_MS              50
 #define CEP_CC_READ_FAILS_MAX       3     // consecutive failed CC reads that count as a detach
 
 static otg_core_type s_otg;
@@ -42,7 +40,6 @@ static usbh_class_handler_type s_class_handler;
 static usbh_user_handler_type s_user_handler;
 static bool s_started;
 static bool s_failed;
-static uint8_t s_fail_error;    // class driver error that stopped the host
 static bool s_fail_unsupported; // the class driver did not take the device
 static bool s_source_attached;
 static uint32_t s_source_since;
@@ -203,13 +200,12 @@ static void host_init(void) {
     nvic_irq_enable(OTGFS1_IRQn, 5, 0);
 }
 
-// enumeration and transfers need the full clock
+// enumeration needs the full clock, transfers run in a command that has it
 static bool host_busy(void) {
     if (!s_started || !s_otg.host.conn_sts) {
         return false;
     }
-    return s_otg.host.global_state != USBH_CLASS ||
-           (s_driver != NULL && s_driver->busy != NULL && s_driver->busy());
+    return s_otg.host.global_state != USBH_CLASS;
 }
 
 static void host_clock_hold(bool hold) {
@@ -281,7 +277,7 @@ static void cc_poll(void) {
     }
     read_fails = 0;
 
-    host_source_update(attach == CEP_CC_ATTACHED_SRC);
+    host_source_update(attach == CEP_ATTACH_SRC);
 }
 
 void cep_usb_host_poll(void) {
@@ -291,9 +287,7 @@ void cep_usb_host_poll(void) {
 
 bool cep_usb_host_restart(void) {
     // a device the class driver turned down stays turned down until it is unplugged
-    if (s_failed && s_fail_unsupported == false &&
-            (s_driver == NULL || s_driver->error_is_final == NULL ||
-             s_driver->error_is_final(s_fail_error) == false)) {
+    if (s_failed && s_fail_unsupported == false) {
         // cep_usb_host_task() starts the host again
         usb_host_disable(s_otg.usb_reg);
         usb_global_reset(s_otg.usb_reg);
@@ -331,7 +325,6 @@ void cep_usb_host_task(void) {
     if (s_otg.host.global_state == USBH_ERROR_STATE ||
             s_otg.host.global_state == USBH_UNSUPPORT) {
         s_failed = true;
-        s_fail_error = (s_driver != NULL && s_driver->error != NULL) ? s_driver->error() : 0;
         s_fail_unsupported = s_otg.host.global_state == USBH_UNSUPPORT;
         host_halt();
     }
@@ -345,20 +338,12 @@ bool cep_usb_host_connected(void) {
     return s_otg.host.conn_sts != 0;
 }
 
-const cep_usb_host_driver_t *cep_usb_host_driver(void) {
-    return s_driver;
-}
-
 uint16_t cep_usb_host_vid(void) {
     return s_otg.host.dev.dev_desc.idVendor;
 }
 
 uint16_t cep_usb_host_pid(void) {
     return s_otg.host.dev.dev_desc.idProduct;
-}
-
-uint16_t cep_usb_host_release(void) {
-    return s_otg.host.dev.dev_desc.bcdDevice;
 }
 
 const char *cep_usb_host_product(void) {
@@ -372,9 +357,6 @@ bool cep_usb_host_failed(void) {
 const char *cep_usb_host_failure(void) {
     if (s_fail_unsupported) {
         return "no driver for this device";
-    }
-    if (s_fail_error != 0 && s_driver != NULL && s_driver->error_text != NULL) {
-        return s_driver->error_text(s_fail_error);
     }
     return "enumeration failed";
 }

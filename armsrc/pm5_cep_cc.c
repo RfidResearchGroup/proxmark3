@@ -23,7 +23,6 @@
 #define CEP_CC_CONTROLLER_ADDR   0x47
 #define CEP_CC_STATUS_REG        0x09
 #define CEP_CC_INT_LATCH         0x10
-#define CEP_CC_POLL_MS           50
 
 static bool cep_cc_status(uint8_t *status) {
     // I2C_init() must be preceded by StartTicks(), like everywhere else -

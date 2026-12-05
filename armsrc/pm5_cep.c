@@ -48,11 +48,6 @@
 #define CEP_ATTACH_POLL_MS       50      // CC-controller I2C poll interval
 #define CEP_DETACH_DEBOUNCE_READS  5
 
-// TUSB320 status register bits 7:6 - attach role as seen by the PM5 port.
-#define CEP_ATTACH_UNATTACHED    0x00
-#define CEP_ATTACH_SRC           0x01    // PM5 sources VBUS -> act as USB host (ICS/ICSD device)
-#define CEP_ATTACH_SNK           0x02    // partner sources VBUS -> Flipper Zero (USART1 handshake)
-#define CEP_ATTACH_PEER          0x03    // PD peer -> Flipper Zero
 #define CEP_HANDSHAKE_STRING     "iamf0rupm5"
 #define CEP_HANDSHAKE_STX        0x02
 #define CEP_SPI_BYTE_TIMEOUT     100000  // spin-wait iterations per byte (matches source)

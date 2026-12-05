@@ -21,6 +21,14 @@
 
 #include "common.h"
 
+#define CEP_CC_POLL_MS           50
+
+// TUSB320 status register bits 7:6 - attach role as seen by the PM5 port.
+#define CEP_ATTACH_UNATTACHED    0x00
+#define CEP_ATTACH_SRC           0x01    // PM5 sources VBUS -> act as USB host (ICS/ICSD device)
+#define CEP_ATTACH_SNK           0x02    // partner sources VBUS -> Flipper Zero (USART1 handshake)
+#define CEP_ATTACH_PEER          0x03    // PD peer -> Flipper Zero
+
 // Both return the attach state, bits 7:6 of the status register, or -1 when the I2C read fails.
 // For the CEP link and the USB host: read at most every 50 ms, the interrupt latch cleared.
 int cep_cc_poll(void);

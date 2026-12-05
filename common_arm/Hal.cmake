@@ -22,13 +22,15 @@ set_property(CACHE PLATFORM PROPERTY STRINGS "PM3RDV4" "PM3GENERIC" "PM3ICOPYX" 
 +--------------------------------------------+
 | BWM             | PM5 Battery Wireless Mod |
 +--------------------------------------------+
+| ICSD            | PM5 iCS Decoder on CEP   |
++--------------------------------------------+
 | NO_LOWBATT_BEEP | PM5 disable low-batt beep|
 +--------------------------------------------+
 |NO_LOWBATT_SHUTDOWN| PM5 no low-batt cutoff |
 +--------------------------------------------+
 ]]
 set(PLATFORM_EXTRAS "" CACHE STRING "Default PLATFORM_EXTRAS is unset")
-set_property(CACHE PLATFORM_EXTRAS PROPERTY STRINGS "BTADDON" "BWM" "NO_LOWBATT_BEEP" "NO_LOWBATT_SHUTDOWN" "")
+set_property(CACHE PLATFORM_EXTRAS PROPERTY STRINGS "BTADDON" "BWM" "ICSD" "NO_LOWBATT_BEEP" "NO_LOWBATT_SHUTDOWN" "")
 
 # Skip fpga bit stream files pack to arm's fw?
 # Some platform is no download in arm side required.
