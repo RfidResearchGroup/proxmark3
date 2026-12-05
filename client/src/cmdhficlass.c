@@ -46,6 +46,7 @@
 #include "cmdsmartcard.h"           // smart select fct
 #include "proxendian.h"
 #include "iclass_cmd.h"
+#include "iclass_legrec.h"          // generate_single_key_block_inverted_opt
 #include "crypto/asn1utils.h"       // ASN1 decoder
 #include "crypto/libpcrypto.h"      // aes_encode, aes_decode (for SAM SC)
 #include "preferences.h"
@@ -6737,46 +6738,6 @@ static int CmdHFiClassLegBrute(const char *Cmd) {
     return CmdHFiClassLegBrute_MT(epurse, macs, macs2, startingKey, index, threads, debug);
 }
 
-static void generate_single_key_block_inverted_opt(const uint8_t *startingKey, uint32_t index, uint8_t *keyBlock) {
-
-    uint8_t bits_index = index / 16383;
-    uint8_t ending_bits[] = { //all possible 70 combinations of 4x0 and 4x1 as key ending bits
-        0x0F, 0x17, 0x1B, 0x1D, 0x1E, 0x27, 0x2B, 0x2D, 0x2E, 0x33,
-        0x35, 0x36, 0x39, 0x3A, 0x3C, 0x47, 0x4B, 0x4D, 0x4E, 0x53,
-        0x55, 0x56, 0x59, 0x5A, 0x5C, 0x63, 0x65, 0x66, 0x69, 0x6A,
-        0x6C, 0x71, 0x72, 0x74, 0x78, 0x87, 0x8B, 0x8D, 0x8E, 0x93,
-        0x95, 0x96, 0x99, 0x9A, 0x9C, 0xA3, 0xA5, 0xA6, 0xA9, 0xAA,
-        0xAC, 0xB1, 0xB2, 0xB4, 0xB8, 0xC3, 0xC5, 0xC6, 0xC9, 0xCA,
-        0xCC, 0xD1, 0xD2, 0xD4, 0xD8, 0xE1, 0xE2, 0xE4, 0xE8, 0xF0
-    };
-
-    uint8_t binary_endings[8]; // Array to store binary values for each ending bit
-    // Extract each bit from the ending_bits[k] and store it in binary_endings
-    uint8_t ending = ending_bits[bits_index];
-    for (int i = 7; i >= 0; i--) {
-        binary_endings[i] = ending & 1;
-        ending >>= 1;
-    }
-
-    uint8_t binary_mids[8];    // Array to store the 2-bit chunks of index
-    // Iterate over the 16-bit integer and store 2 bits at a time in the result array
-    for (int i = 0; i < 8; i++) {
-        // Shift and mask to get 2 bits and store them as an 8-bit value
-        binary_mids[7 - i] = (index >> (i * 2)) & 0x03; // 0x03 is a mask for 2 bits (binary 11)
-    }
-
-    memcpy(keyBlock, startingKey, PICOPASS_BLOCK_SIZE);
-
-    // Start from the second byte, index 1 as we're never gonna touch the first byte
-    for (int i = 1; i < PICOPASS_BLOCK_SIZE; i++) {
-        // Clear the last three bits of the current byte (AND with 0xF8)
-        keyBlock[i] &= 0xF8;
-        // Set the last bit to the corresponding value from binary_endings (OR with binary_endings[i])
-        keyBlock[i] |= ((binary_mids[i] & 0x03) << 1) | (binary_endings[i] & 0x01);
-    }
-
-}
-
 static int CmdHFiClassLegacyRecSim(void) {
 
     PrintAndLogEx(NORMAL, "");
@@ -6804,9 +6765,7 @@ static int CmdHFiClassLegacyRecSim(void) {
     int bits_found = -1;
     uint32_t index = 0;
 
-#define MAX_UPDATES 16777216
-
-    while (bits_found == -1 && index < MAX_UPDATES) {
+    while (bits_found == -1 && index < ICLASS_LEGREC_KEY_SPACE) {
 
         uint8_t genkeyblock[PICOPASS_BLOCK_SIZE] = {0};
 
@@ -6842,6 +6801,10 @@ static int CmdHFiClassLegacyRecSim(void) {
         index++;
     } // end while
 
+    if (index >= ICLASS_LEGREC_KEY_SPACE) {
+        PrintAndLogEx(FAILED, "No weak key found in the key space");
+    }
+
     PrintAndLogEx(NORMAL, "");
     return PM3_SUCCESS;
 
@@ -6876,7 +6839,7 @@ static int CmdHFiClassLegacyRecover(const char *Cmd) {
     int macs_len = 0;
     uint8_t macs[PICOPASS_BLOCK_SIZE] = {0};
     CLIGetHexWithReturn(ctx, 1, macs, &macs_len);
-    uint32_t index = arg_get_int_def(ctx, 2, 0);
+    int index_arg = arg_get_int_def(ctx, 2, 0);
     uint32_t loop = arg_get_int_def(ctx, 3, 100);
     uint8_t no_first_auth[PICOPASS_BLOCK_SIZE] = {0};
     bool debug = arg_get_lit(ctx, 4);
@@ -6898,6 +6861,13 @@ static int CmdHFiClassLegacyRecover(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    if (index_arg < 0 || index_arg >= ICLASS_LEGREC_KEY_SPACE) {
+        PrintAndLogEx(ERR, "Index out of range, valid range is 0 - %d", ICLASS_LEGREC_KEY_SPACE - 1);
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+    uint32_t index = index_arg;
+
     if (no_test) {
         test = false;
     }
@@ -6914,6 +6884,14 @@ static int CmdHFiClassLegacyRecover(const char *Cmd) {
             loop = 10;
         }
         fast = false;
+    }
+
+    // allnight runs the loop 10 times
+    uint32_t span = loop * (allnight ? 10 : 1);
+    if (index + span > ICLASS_LEGREC_KEY_SPACE) {
+        PrintAndLogEx(ERR, "Index + loops past the key space, max index for %u loops is %u", span, ICLASS_LEGREC_KEY_SPACE - span);
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
     }
 
     uint8_t csn[PICOPASS_BLOCK_SIZE] = {0};

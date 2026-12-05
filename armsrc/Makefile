@@ -96,7 +96,7 @@ SRC_ISO14443b = iso14443b.c
 SRC_FELICA = felica.c felicasim.c
 SRC_CRAPTO1 = crypto1.c des.c desfire_crypto.c mifaredesfire.c aes.c platform_util.c
 SRC_CRC = crc.c crc16.c crc32.c
-SRC_ICLASS = iclass.c optimized_cipherutils.c optimized_ikeys.c optimized_elite.c optimized_cipher.c
+SRC_ICLASS = iclass.c iclass_legrec.c bitstream.c optimized_ikeys.c optimized_elite.c optimized_cipher.c
 ifneq (,$(findstring WITH_SMARTCARD,$(APP_CFLAGS)))
     SRC_ICLASS += sam_picopass.c
 endif
@@ -343,7 +343,7 @@ $(FPGA_COMPRESSOR):
 	$(error [!] MISSING $@)
 
 ifeq ($(PLATFORM),PM5)
-$(ARMLIB_OBJ):
+$(ARMLIB_OBJ): .FORCE
 	$(info [=] MAKE $(notdir $@))
 	@$(MAKE) --no-print-directory -f ../armlib/Makefile
 endif

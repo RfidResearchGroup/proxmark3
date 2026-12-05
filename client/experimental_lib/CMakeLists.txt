@@ -237,6 +237,7 @@ endif(CMAKE_COMPILER_IS_GNUCXX)
 add_subdirectory(${PM3_ROOT}/client/deps deps)
 
 set (TARGET_SOURCES
+        ${PM3_ROOT}/common/bitstream.c
         ${PM3_ROOT}/common/commonutil.c
         ${PM3_ROOT}/common/rtttl.c
         ${PM3_ROOT}/common/util_posix.c
@@ -250,6 +251,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/common/lfdemod.c
         ${PM3_ROOT}/common/lfnedap.c
         ${PM3_ROOT}/common/legic_prng.c
+        ${PM3_ROOT}/common/iclass_legrec.c
         ${PM3_ROOT}/common/iso15693tools.c
         ${PM3_ROOT}/common/cardhelper.c
         ${PM3_ROOT}/common/generator.c

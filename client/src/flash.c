@@ -32,6 +32,7 @@
 #include "commonutil.h"
 #include "fileutils.h"
 #include "frame_progress.h"
+#include "crc32.h"
 
 #include "at91sam7s512.h"
 // #include "at32f435_437_flash.h" TODO DXL makefile include dirs need add 'armlib/at32_sys/drivers/inc'
@@ -529,6 +530,22 @@ static int get_proxmark_state(uint32_t *state, const char *serial_port_name, boo
     return PM3_SUCCESS;
 }
 
+// True if the bootloader answers on the port just opened
+static bool bootloader_answers(void) {
+    PacketResponseNG resp;
+    clearCommandBuffer();
+    SendCommandBL(CMD_DEVICE_INFO, 0, 0, 0, NULL, 0);
+    if (WaitForResponseTimeout(CMD_UNKNOWN, &resp, 1000) == false) {
+        return false;
+    }
+    // Old bootroms ACK CMD_DEVICE_INFO, the others report their mode
+    if (resp.cmd == CMD_ACK) {
+        return true;
+    }
+    return (resp.cmd == CMD_DEVICE_INFO) &&
+           ((resp.oldarg[0] & DEVICE_INFO_FLAG_CURRENT_MODE_BOOTROM) == DEVICE_INFO_FLAG_CURRENT_MODE_BOOTROM);
+}
+
 // Enter the bootloader to be able to start flashing
 static int enter_bootloader(char *serial_port_name, bool wait_appear) {
 
@@ -545,6 +562,7 @@ static int enter_bootloader(char *serial_port_name, bool wait_appear) {
 
     if ((state & DEVICE_INFO_FLAG_CURRENT_MODE_OS) == DEVICE_INFO_FLAG_CURRENT_MODE_OS) {
         PrintAndLogEx(SUCCESS, _CYAN_("Entering bootloader..."));
+        const uint64_t t_handover = msclock();
 
         if (
             ((state & DEVICE_INFO_FLAG_BOOTROM_PRESENT) == DEVICE_INFO_FLAG_BOOTROM_PRESENT) &&
@@ -563,19 +581,36 @@ static int enter_bootloader(char *serial_port_name, bool wait_appear) {
             msleep(500);
         }
         PrintAndLogEx(SUCCESS, _CYAN_("Trigger restart..."));
+        const uint64_t t_close = msclock();
         CloseProxmark(g_session.current_device);
+        const uint64_t t_closed = msclock();
         // Let time to OS to make the port disappear
-        msleep(1000);
+        msleep(300);
+        const uint64_t t_waited = msclock();
 
         if (wait_appear == false) {
             return PM3_SUCCESS;
-        } else if (OpenProxmark(&g_session.current_device, serial_port_name, true, 60, true, FLASHMODE_SPEED)) {
-            PrintAndLogEx(NORMAL, _GREEN_(" found"));
-            return PM3_SUCCESS;
-        } else {
-            PrintAndLogEx(ERR, _RED_("Error:") " Proxmark3 not found.");
-            return PM3_ETIMEOUT;
         }
+
+        // A port opened that soon can still be the old one: reopen until the bootloader answers,
+        // then carry on as before if it never does
+        for (int attempt = 0; ; attempt++) {
+            if (OpenProxmark(&g_session.current_device, serial_port_name, true, 60, true, FLASHMODE_SPEED) == false) {
+                PrintAndLogEx(ERR, _RED_("Error:") " Proxmark3 not found.");
+                return PM3_ETIMEOUT;
+            }
+            PrintAndLogEx(NORMAL, _GREEN_(" found"));
+            if (bootloader_answers() || (attempt == 4)) {
+                break;
+            }
+            PrintAndLogEx(DEBUG, "No answer from the bootloader yet, reopening the port");
+            CloseProxmark(g_session.current_device);
+            msleep(100);
+        }
+        PrintAndLogEx(DEBUG, "Timing: handover %u ms, close %u ms, fixed wait %u ms, reappear %u ms",
+                      (uint32_t)(t_close - t_handover), (uint32_t)(t_closed - t_close),
+                      (uint32_t)(t_waited - t_closed), (uint32_t)(msclock() - t_waited));
+        return PM3_SUCCESS;
     }
 
     PrintAndLogEx(ERR, _RED_("Error:") " Unknown Proxmark3 mode");
@@ -715,6 +750,23 @@ static bool files_target_bootloader(flash_file_t *files, uint8_t num_files, uint
     return false;
 }
 
+// True if at least one loaded ELF file writes at or past bank_end,
+// i.e. into the second SAM7S512 bank. A PLATFORM_SIZE=256 image stays in the first one.
+static bool files_reach_second_bank(flash_file_t *files, uint8_t num_files, uint32_t bank_end) {
+    for (uint8_t f = 0; f < num_files; f++) {
+        Elf32_Phdr_t *phdr = files[f].phdrs;
+        for (uint16_t i = 0; i < files[f].num_phdrs; i++, phdr++) {
+            if (le32(phdr->p_type) != PT_LOAD || !le32(phdr->p_filesz)) {
+                continue;
+            }
+            if (le32(phdr->p_paddr) + le32(phdr->p_filesz) > bank_end) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // Sending simple cmd without any parameters or data payload, just for arg0.
 static void send_cmd_for_arg0(const uint64_t cmd, uint32_t *arg0) {
     for (int attempt = 0; attempt < 2; attempt++) {
@@ -735,6 +787,7 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
     if (ret != PM3_SUCCESS) {
         return ret;
     }
+    const uint64_t t_queries = msclock();
 
     uint32_t state = 0;
     ret = get_proxmark_state(&state, serial_port_name, true);
@@ -824,6 +877,25 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
     }
 #endif
     PrintAndLogEx(DEBUG, "Write pipeline depth %u", flash_dev->pipeline_depth);
+    flash_dev->can_crc = ((state & DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC) == DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC);
+    flash_dev->can_readback = ((state & DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM) == DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM);
+
+    // SAM7S512: program both flash banks at the same time, off with PM3_FLASH_DUALPLANE=0. The datasheet
+    // only promises reading one bank while the other programs, so it needs the bootrom CRC to verify.
+    const uint32_t at91_bank_size = (AT91C_IFLASH_NB_OF_PAGES / 2) * AT91C_IFLASH_PAGE_SIZE;
+    const char *dual_env = getenv("PM3_FLASH_DUALPLANE");
+    flash_dev->dual_plane = ((dual_env == NULL) || (strcmp(dual_env, "0") != 0)) &&
+                            ((state & DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE) == DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE) &&
+                            flash_dev->can_crc &&
+                            (flash_dev->chiptype == MAIN_CHIP_TYPE_AT91) &&
+                            (flash_dev->block_size == PM3_CMD_DATA_SIZE_OLD) &&
+                            (flash_dev->pipeline_depth > 1) &&
+                            (enable_bl_writes == false) &&
+                            ((flash_dev->flash_end - flash_dev->flash_start) > at91_bank_size) &&
+                            files_reach_second_bank(files, num_files, FLASH_START_AT91 + at91_bank_size);
+    if (flash_dev->dual_plane) {
+        PrintAndLogEx(INFO, "Programming both flash banks at the same time (PM3_FLASH_DUALPLANE=0 to turn off)");
+    }
 
     // If you need to flash bootrom, the start addr must be 'flash_start', otherwise, it can be 'boot_end' to skip the bootrom area and save some time.
     uint32_t start_flash_addr = enable_bl_writes ? flash_dev->flash_start : flash_dev->boot_end;
@@ -833,10 +905,15 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
         if (enable_bl_writes) {
             SendCommandBL(CMD_START_FLASH, start_flash_addr, flash_dev->flash_end, START_FLASH_MAGIC, NULL, 0);
         } else {
-            SendCommandBL(CMD_START_FLASH, start_flash_addr, flash_dev->flash_end, 0, NULL, 0);
+            SendCommandBL(CMD_START_FLASH, start_flash_addr, flash_dev->flash_end, flash_dev->dual_plane ? START_FLASH_DUAL_PLANE : 0, NULL, 0);
         }
         PacketResponseNG resp;
-        return wait_for_ack(&resp);
+        ret = wait_for_ack(&resp);
+        PrintAndLogEx(DEBUG, "Timing: bootloader queries %u ms", (uint32_t)(msclock() - t_queries));
+        flash_dev->start_flash_sent = (ret == PM3_SUCCESS);
+        flash_dev->start_addr = start_flash_addr;
+        flash_dev->start_magic = enable_bl_writes ? START_FLASH_MAGIC : (flash_dev->dual_plane ? START_FLASH_DUAL_PLANE : 0);
+        return ret;
     } else {
         PrintAndLogEx(ERR, _RED_("====================== OBS ! ========================================"));
         PrintAndLogEx(ERR, _RED_("Note: Your bootloader does not understand the new" _YELLOW_(" START_FLASH") _RED_(" command")));
@@ -1024,7 +1101,8 @@ static int write_block(uint32_t address, int magic, uint8_t *data, uint32_t leng
 
 // Write a whole segment with up to pipeline_depth packets in flight.
 // The bootrom handles packets in order, so each ACK belongs to the oldest unacked packet.
-static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *flash_dev, uint32_t *block, bool animate, uint32_t blocks) {
+// max_gap_ms: longest wait between two ACKs, for the timing report
+static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *flash_dev, uint32_t *block, bool animate, uint32_t blocks, uint32_t *max_gap_ms) {
     const uint32_t pkt_len = PM3_CMD_DATA_SIZE_OLD;
     const uint32_t bs = flash_dev->block_size;
     // Pad to whole blocks with 0xFF, same as write_block
@@ -1036,21 +1114,53 @@ static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *f
     memset(buf, 0xFF, total);
     memcpy(buf, seg->data, seg->length);
 
+    // Packet offsets in sending order: address order, or alternating banks in dual plane mode,
+    // so each page write overlaps one in the other bank. AT91 packets are whole pages, any order works.
+    const uint32_t n_pkts = total / pkt_len;
+    uint32_t *order = calloc(n_pkts, sizeof(uint32_t));
+    if (order == NULL) {
+        free(buf);
+        return PM3_EMALLOC;
+    }
+    uint32_t k = 0;
+    if (flash_dev->dual_plane) {
+        const uint32_t bank_end = flash_dev->flash_start + (AT91C_IFLASH_NB_OF_PAGES / 2) * AT91C_IFLASH_PAGE_SIZE;
+        const uint32_t split = (bank_end > seg->start) ? MIN(bank_end - seg->start, total) : 0;
+        uint32_t a = 0;
+        uint32_t b = split;
+        while ((a < split) || (b < total)) {
+            if (a < split) {
+                order[k++] = a;
+                a += pkt_len;
+            }
+            if (b < total) {
+                order[k++] = b;
+                b += pkt_len;
+            }
+        }
+    } else {
+        for (uint32_t pos = 0; pos < total; pos += pkt_len) {
+            order[k++] = pos;
+        }
+    }
+
     // Flasher mode stops reading after each ACK until the next send, which would strand the last ACKs
     bool old_block_after_ack = g_conn.block_after_ACK;
     g_conn.block_after_ACK = false;
 
-    const uint32_t window = flash_dev->pipeline_depth * pkt_len;
-    uint32_t sent = 0;
-    uint32_t acked = 0;
+    uint32_t sent = 0;  // packets
+    uint32_t acked = 0; // packets
     int ret = PM3_SUCCESS;
+    uint64_t t_last_ack = msclock();
+    *max_gap_ms = 0;
 
-    while (acked < total) {
+    while (acked < n_pkts) {
 
-        while ((sent < total) && ((sent - acked) < window)) {
-            uint32_t off = sent % bs;
-            send_finish_write_pkt(seg->start + sent - off, magic, off, buf + sent, true);
-            sent += pkt_len;
+        while ((sent < n_pkts) && ((sent - acked) < flash_dev->pipeline_depth)) {
+            uint32_t pos = order[sent];
+            uint32_t off = pos % bs;
+            send_finish_write_pkt(seg->start + pos - off, magic, off, buf + pos, true);
+            sent++;
         }
 
         PacketResponseNG resp;
@@ -1064,9 +1174,13 @@ static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *f
             break;
         }
 
-        acked += pkt_len;
-        if ((acked % bs) == 0) {
-            *block = acked / bs;
+        uint64_t now = msclock();
+        *max_gap_ms = MAX(*max_gap_ms, (uint32_t)(now - t_last_ack));
+        t_last_ack = now;
+
+        acked++;
+        if (((acked * pkt_len) % bs) == 0) {
+            *block = (acked * pkt_len) / bs;
             if (animate) {
                 hadouken_set_progress((int)(*block * 100) / blocks);
             }
@@ -1074,6 +1188,7 @@ static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *f
     }
 
     g_conn.block_after_ACK = old_block_after_ack;
+    free(order);
     free(buf);
     return ret;
 }
@@ -1130,8 +1245,10 @@ int flash_write(flash_file_t *ctx, flash_dev_t *flash_dev) {
             hadouken_start(30.0, 0, 1);
         }
 
+        const uint64_t t_seg = msclock();
+        uint32_t max_gap = 0;
         if (flash_dev->pipeline_depth > 1) {
-            if (write_seg_pipelined(seg, ctx->ver_info->magic, flash_dev, &block, animate, blocks) != PM3_SUCCESS) {
+            if (write_seg_pipelined(seg, ctx->ver_info->magic, flash_dev, &block, animate, blocks, &max_gap) != PM3_SUCCESS) {
                 if (animate) {
                     hadouken_stop();
                     restore_progress_signals(old_sigint, old_sigwinch);
@@ -1173,8 +1290,119 @@ int flash_write(flash_file_t *ctx, flash_dev_t *flash_dev) {
             hadouken_stop();
             restore_progress_signals(old_sigint, old_sigwinch);
         }
+        uint32_t seg_ms = (uint32_t)(msclock() - t_seg);
+        uint32_t packets = (blocks * MAX(flash_dev->block_size, PM3_CMD_DATA_SIZE_OLD)) / PM3_CMD_DATA_SIZE_OLD;
+        if (flash_dev->pipeline_depth > 1) {
+            PrintAndLogEx(DEBUG, "Timing: %u packets in %u ms, %.1f ms/packet, depth %u, longest ACK gap %u ms",
+                          packets, seg_ms, (float)seg_ms / packets, flash_dev->pipeline_depth, max_gap);
+        } else {
+            PrintAndLogEx(DEBUG, "Timing: %u packets in %u ms, %.1f ms/packet, one ACK at a time",
+                          packets, seg_ms, (float)seg_ms / packets);
+        }
         fflush(stdout);
     }
+    return PM3_SUCCESS;
+}
+
+// After the last write, CMD_START_FLASH again with the same arguments. A bootrom that left the
+// last unit programming waits for it and reports a failure; older ones just ACK it.
+int flash_finish_writes(flash_dev_t *flash_dev) {
+    if (flash_dev->start_flash_sent == false) {
+        return PM3_SUCCESS;
+    }
+    SendCommandBL(CMD_START_FLASH, flash_dev->start_addr, flash_dev->flash_end, flash_dev->start_magic, NULL, 0);
+    PacketResponseNG resp;
+    int ret = wait_for_ack(&resp);
+    if (ret == PM3_ESOFT) {
+        report_write_nack(&resp, flash_dev);
+    }
+    return ret;
+}
+
+// Read a segment back and report the first byte that differs
+static int verify_readback(const flash_seg_t *seg, flash_dev_t *flash_dev) {
+    uint8_t *buf = calloc(seg->length, sizeof(uint8_t));
+    if (buf == NULL) {
+        return PM3_EMALLOC;
+    }
+    if (GetFromDevice(MCU_FLASH, buf, seg->length, seg->start - flash_dev->flash_start, NULL, 0, NULL, 2000, false) == false) {
+        PrintAndLogEx(ERR, "Verify: could not read back 0x%08x..0x%08x", seg->start, seg->start + seg->length - 1);
+        free(buf);
+        return PM3_ESOFT;
+    }
+    const uint8_t *data = seg->data;
+    for (uint32_t j = 0; j < seg->length; j++) {
+        if (buf[j] != data[j]) {
+            PrintAndLogEx(ERR, "Verify " _RED_("failed") " at 0x%08x: read 0x%02x, expected 0x%02x", seg->start + j, buf[j], data[j]);
+            free(buf);
+            return PM3_ESOFT;
+        }
+    }
+    free(buf);
+    return PM3_SUCCESS;
+}
+
+// Ask the bootrom for the CRC32 of a segment, as crc32_ex() computes it
+static int verify_crc(const flash_seg_t *seg, bool *match) {
+    clearCommandBuffer();
+    SendCommandBL(CMD_FLASH_CRC, seg->start, seg->length, 0, NULL, 0);
+    PacketResponseNG resp;
+    uint64_t deadline = msclock() + 5000;
+    for (;;) {
+        uint64_t now = msclock();
+        if ((now >= deadline) || (WaitForResponseTimeout(CMD_UNKNOWN, &resp, deadline - now) == false)) {
+            PrintAndLogEx(ERR, "Verify: no CRC from bootloader (timeout)");
+            return PM3_ETIMEOUT;
+        }
+        if (resp.cmd == CMD_NACK) {
+            PrintAndLogEx(ERR, "Verify: bootloader refused the CRC of 0x%08x..0x%08x", seg->start, seg->start + seg->length - 1);
+            return PM3_ESOFT;
+        }
+        if (resp.cmd == CMD_FLASH_CRC) {
+            break;
+        }
+    }
+    uint8_t c[4];
+    crc32_ex(seg->data, seg->length, c);
+    uint32_t expected = (uint32_t)c[0] | ((uint32_t)c[1] << 8) | ((uint32_t)c[2] << 16) | ((uint32_t)c[3] << 24);
+    *match = ((uint32_t)resp.oldarg[0] == expected) && ((uint32_t)resp.oldarg[1] == seg->length);
+    PrintAndLogEx(DEBUG, "Verify 0x%08x..0x%08x: CRC32 device %08x, file %08x",
+                  seg->start, seg->start + seg->length - 1, (uint32_t)resp.oldarg[0], expected);
+    return PM3_SUCCESS;
+}
+
+// Check the written segments, once the last write has finished. With a bootrom that answers
+// CMD_FLASH_CRC only a CRC comes back, otherwise every byte is read back. A bootrom that can do
+// neither would stop in Fatal() on CMD_READ_MEM_DOWNLOAD, so it is not checked.
+int flash_verify(flash_file_t *ctx, flash_dev_t *flash_dev) {
+    if ((flash_dev->can_crc == false) && (flash_dev->can_readback == false)) {
+        PrintAndLogEx(WARNING, "Not verified: this bootloader can't read its flash back, update it with " _YELLOW_("./pm3-flash-bootrom"));
+        return PM3_SUCCESS;
+    }
+    uint32_t verified = 0;
+    for (int i = 0; i < ctx->num_segs; i++) {
+        const flash_seg_t *seg = &ctx->segments[i];
+        int ret;
+        if (flash_dev->can_crc) {
+            bool match = false;
+            ret = verify_crc(seg, &match);
+            if ((ret == PM3_SUCCESS) && (match == false)) {
+                // read back to say where
+                ret = verify_readback(seg, flash_dev);
+                if (ret == PM3_SUCCESS) {
+                    PrintAndLogEx(ERR, "Verify " _RED_("failed") ": CRC differs for 0x%08x..0x%08x", seg->start, seg->start + seg->length - 1);
+                    ret = PM3_ESOFT;
+                }
+            }
+        } else {
+            ret = verify_readback(seg, flash_dev);
+        }
+        if (ret != PM3_SUCCESS) {
+            return ret;
+        }
+        verified += seg->length;
+    }
+    PrintAndLogEx(SUCCESS, "Verified " _GREEN_("%u") " bytes (%s)", verified, flash_dev->can_crc ? "CRC32" : "read back");
     return PM3_SUCCESS;
 }
 

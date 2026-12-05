@@ -4,6 +4,18 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Added native macOS BLE for PM5 with BWM - connect with `-p ble:<name-or-UUID>` (@adrian-stepien)
+- Changed flashing - a flash that fails while writing leaves the device in the bootloader to flash again, instead of resetting into the half-written image (@wiillk3)
+- Fixed bootrom flashing an image shifted after an interrupted flash, which left the device unbootable - a new flash session drops the half-sent unit (@wiillk3)
+- Fixed PM5 flashing over BLE/WiFi failing its CRC verify - the bootrom dropped `CMD_FLASH_CRC` from the BWM link, so the device stayed in the bootloader (@wiillk3)
+- Changed firmware flashing - images that fit the first 256KB flash bank (`PLATFORM_SIZE=256`) are written one bank at a time, as before dual plane (@antiklesys)
+- Fixed PM5 AT32 USB host drivers - descriptors checked against their length, the IN packet after a short packet is no longer lost, a port reset on the host timer for the drivers that ask for it (@matrix)
+- Changed firmware flashing on SAM7S512 devices - both flash banks are programmed at the same time and the result is CRC checked, ~13s to ~7s on an RDV4; `PM3_FLASH_DUALPLANE=0` turns it off (@antiklesys)
+- Added flash verify after every flash - by a CRC32 from the bootrom, or by reading the flash back with older bootroms (@antiklesys)
+- Changed `hf iclass legrec` - rejects an `--index` + `--loop` past the key space, `--est` stops at the key space and says when no weak key is found (@iceman1001)
+- Fixed `hf iclass legrec` - the key-block generator chose the ending bits with `index / 16383` while the mid bits cycled every 16384, skipping 70 keys (@antiklesys)
+- Changed the Hadouken animation during firmware flashing - the fighter charges, holds and fires as the device writes each segment (@antiklesys)
+- Changed firmware flashing - the bootrom programs the last page of each packet while USB carries on, and the client waits less around the reboot; ~16s to ~13s on an RDV4 (@antiklesys)
+- Changed bootrom - serves USB while it waits after enabling it, the bootloader port appears in ~0.05s instead of ~5.6s on Windows (@antiklesys)
 - Changed firmware flashing over USB to be faster - ~30s to ~22s on an RDV4, ~1s less on PM5, most of the gain needs the new bootrom (@antiklesys)
 - Fixed `hf mfu wrbl`, `restore`, `ndefwrite`, `ndefformat`, `hf jooki clone` - a failed write was reported as a timeout (@matrix)
 - Fixed `hf mfu eload`, `restore`, `view`, `amiibo` and `hf jooki sim` - a plain MFU dump leaked its buffer (@matrix)
