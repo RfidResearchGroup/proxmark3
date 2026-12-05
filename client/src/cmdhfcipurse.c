@@ -446,6 +446,22 @@ static int SelectCommand(bool selectDefaultFile, bool useAID, uint8_t *aid, size
     return SelectCommandEx(selectDefaultFile, useAID, aid, aidLen, useFID, fileId, false, 0, verbose, buf, bufSize, len, sw);
 }
 
+// Authenticates and sets the channel security levels, drops the field on failure
+static int AuthenticateChannel(uint8_t keyId, uint8_t *key, CipurseChannelSecurityLevel sreq, CipurseChannelSecurityLevel sresp, bool verbose) {
+    bool bres = CIPURSEChannelAuthenticate(keyId, key, verbose);
+    if (bres == false) {
+        // when verbose, CIPURSEChannelAuthenticate() already printed why
+        if (verbose == false)
+            PrintAndLogEx(ERR, "Authentication ( " _RED_("fail") " )");
+        DropField();
+        return PM3_ESOFT;
+    }
+
+    // set channel security levels
+    CIPURSECSetActChannelSecurityLevels(sreq, sresp);
+    return PM3_SUCCESS;
+}
+
 static int CmdHFCipurseSelect(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf cipurse select",
@@ -666,16 +682,10 @@ static int CmdHFCipurseReadFile(const char *Cmd) {
         PrintAndLogEx(INFO, "Select file 0x%x ( %s )", fileId, _GREEN_("ok"));
 
     if (noAuth == false) {
-        bool bres = CIPURSEChannelAuthenticate(keyId, key, verbose);
-        if (bres == false) {
-            if (verbose == false)
-                PrintAndLogEx(ERR, "Authentication ( " _RED_("fail") " )");
-            DropField();
-            return PM3_ESOFT;
+        res = AuthenticateChannel(keyId, key, sreq, sresp, verbose);
+        if (res != PM3_SUCCESS) {
+            return res;
         }
-
-        // set channel security levels
-        CIPURSECSetActChannelSecurityLevels(sreq, sresp);
     }
 
     res = CIPURSEReadBinary(offset, buf, sizeof(buf), &len, &sw);
@@ -795,16 +805,10 @@ static int CmdHFCipurseWriteFile(const char *Cmd) {
         PrintAndLogEx(INFO, "Select file 0x%x ( %s )", fileId, _GREEN_("ok"));
 
     if (noAuth == false) {
-        bool bres = CIPURSEChannelAuthenticate(keyId, key, verbose);
-        if (bres == false) {
-            if (verbose == false)
-                PrintAndLogEx(ERR, "Authentication ( " _RED_("fail") " )");
-            DropField();
-            return PM3_ESOFT;
+        res = AuthenticateChannel(keyId, key, sreq, sresp, verbose);
+        if (res != PM3_SUCCESS) {
+            return res;
         }
-
-        // set channel security levels
-        CIPURSECSetActChannelSecurityLevels(sreq, sresp);
     }
 
     res = CIPURSEUpdateBinary(offset, hdata, hdatalen, buf, sizeof(buf), &len, &sw);
@@ -916,16 +920,10 @@ static int CmdHFCipurseReadFileAttr(const char *Cmd) {
     }
 
     if (noAuth == false) {
-        bool bres = CIPURSEChannelAuthenticate(keyId, key, verbose);
-        if (bres == false) {
-            if (verbose == false)
-                PrintAndLogEx(ERR, "Authentication ( " _RED_("fail") " )");
-            DropField();
-            return PM3_ESOFT;
+        res = AuthenticateChannel(keyId, key, sreq, sresp, verbose);
+        if (res != PM3_SUCCESS) {
+            return res;
         }
-
-        // set channel security levels
-        CIPURSECSetActChannelSecurityLevels(sreq, sresp);
     }
 
     res = CIPURSEReadFileAttributes(buf, sizeof(buf), &len, &sw);
@@ -1053,16 +1051,10 @@ static int CmdHFCipurseWriteFileAttr(const char *Cmd) {
     }
 
     if (noAuth == false) {
-        bool bres = CIPURSEChannelAuthenticate(keyId, key, verbose);
-        if (bres == false) {
-            if (verbose == false)
-                PrintAndLogEx(ERR, "Authentication ( " _RED_("fail") " )");
-            DropField();
-            return PM3_ESOFT;
+        res = AuthenticateChannel(keyId, key, sreq, sresp, verbose);
+        if (res != PM3_SUCCESS) {
+            return res;
         }
-
-        // set channel security levels
-        CIPURSECSetActChannelSecurityLevels(sreq, sresp);
     }
 
     res = CIPURSEUpdateFileAttributes(hdata, hdatalen, buf, sizeof(buf), &len, &sw);
@@ -1149,16 +1141,10 @@ static int CmdHFCipurseFormatAll(const char *Cmd) {
     }
 
     if (!noauth) {
-        bool bres = CIPURSEChannelAuthenticate(keyId, key, verbose);
-        if (bres == false) {
-            if (verbose)
-                PrintAndLogEx(ERR, "Authentication ( " _RED_("fail") " )");
-            DropField();
-            return PM3_ESOFT;
+        res = AuthenticateChannel(keyId, key, sreq, sresp, verbose);
+        if (res != PM3_SUCCESS) {
+            return res;
         }
-
-        // set channel security levels
-        CIPURSECSetActChannelSecurityLevels(sreq, sresp);
     }
 
     res = CIPURSEFormatAll(&sw);
@@ -1272,16 +1258,10 @@ static int CmdHFCipurseCreateDGI(const char *Cmd) {
     }
 
     if (!noauth) {
-        bool bres = CIPURSEChannelAuthenticate(keyId, key, verbose);
-        if (bres == false) {
-            if (verbose)
-                PrintAndLogEx(ERR, "Authentication ( " _RED_("fail") " )");
-            DropField();
-            return PM3_ESOFT;
+        res = AuthenticateChannel(keyId, key, sreq, sresp, verbose);
+        if (res != PM3_SUCCESS) {
+            return res;
         }
-
-        // set channel security levels
-        CIPURSECSetActChannelSecurityLevels(sreq, sresp);
     }
 
     res = CIPURSECreateFile(hdata, hdatalen, buf, sizeof(buf), &len, &sw);
@@ -1399,16 +1379,10 @@ static int CmdHFCipurseDeleteFile(const char *Cmd) {
     }
 
     if (!noauth) {
-        bool bres = CIPURSEChannelAuthenticate(keyId, key, verbose);
-        if (bres == false) {
-            if (verbose)
-                PrintAndLogEx(ERR, "Authentication ( " _RED_("fail") " )");
-            DropField();
-            return PM3_ESOFT;
+        res = AuthenticateChannel(keyId, key, sreq, sresp, verbose);
+        if (res != PM3_SUCCESS) {
+            return res;
         }
-
-        // set channel security levels
-        CIPURSECSetActChannelSecurityLevels(sreq, sresp);
     }
 
     if (useChildFID) {
@@ -1621,16 +1595,10 @@ static int CmdHFCipurseUpdateKey(const char *Cmd) {
     }
 
     if (!noauth) {
-        bool bres = CIPURSEChannelAuthenticate(keyId, key, verbose);
-        if (bres == false) {
-            if (verbose)
-                PrintAndLogEx(ERR, "Authentication ( " _RED_("fail") " )");
-            DropField();
-            return PM3_ESOFT;
+        res = AuthenticateChannel(keyId, key, sreq, sresp, verbose);
+        if (res != PM3_SUCCESS) {
+            return res;
         }
-
-        // set channel security levels
-        CIPURSECSetActChannelSecurityLevels(sreq, sresp);
     }
 
     res = CIPURSEUpdateKey(encKeyId, newKeyId, keydata, sizeof(keydata), buf, sizeof(buf), &len, &sw);
@@ -1769,16 +1737,10 @@ static int CmdHFCipurseUpdateKeyAttr(const char *Cmd) {
     }
 
     if (!noauth) {
-        bool bres = CIPURSEChannelAuthenticate(keyId, key, verbose);
-        if (bres == false) {
-            if (verbose)
-                PrintAndLogEx(ERR, "Authentication ( " _RED_("fail") " )");
-            DropField();
-            return PM3_ESOFT;
+        res = AuthenticateChannel(keyId, key, sreq, sresp, verbose);
+        if (res != PM3_SUCCESS) {
+            return res;
         }
-
-        // set channel security levels
-        CIPURSECSetActChannelSecurityLevels(sreq, sresp);
     }
 
     res = CIPURSEUpdateKeyAttrib(trgKeyId, hdata[0], buf, sizeof(buf), &len, &sw);
