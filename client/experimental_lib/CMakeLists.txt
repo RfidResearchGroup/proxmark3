@@ -534,6 +534,10 @@ if (APPLE)
     endif()
 endif (APPLE)
 
+if(PLATFORM STREQUAL "PM3ICOPYX")
+    add_definitions("-DICOPYX" "-DXC3")
+endif()
+
 if (NOT SKIPBT EQUAL 1)
     if (BLUEZ_FOUND)
         add_definitions("-DHAVE_BLUEZ")
