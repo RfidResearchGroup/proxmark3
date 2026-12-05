@@ -446,6 +446,9 @@ static void UsbPacketReceived(uint8_t *packet) {
             uint32_t cmd_start = c->arg[0]; // code flash start address
             uint32_t cmd_end = c->arg[1];   // code flash end address
 
+            // New session: drop a unit half-sent by an interrupted flash, or the image lands shifted.
+            flash_min_unit_data.count = 0;
+
             /*
              * Only allow command if the bootrom is unlocked, or the parameters are outside of the protected
              * bootrom area. In any case they must be within the flash area.
@@ -455,11 +458,8 @@ static void UsbPacketReceived(uint8_t *packet) {
                     (cmd_end <= (uint32_t)_flash_end)) {
                 start_addr = cmd_start;
                 end_addr = cmd_end;
-                // New session: drop a unit half-sent by an interrupted flash, or the image lands shifted.
-                flash_min_unit_data.count = 0;
             } else {
                 start_addr = end_addr = 0;
-                flash_min_unit_data.count = 0;
                 // In this command, flasher.c does not care what arg0 is;
                 // it considers the process to have failed as long as a NACK response is received.
                 ack = false;

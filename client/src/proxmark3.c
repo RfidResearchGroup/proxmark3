@@ -988,7 +988,6 @@ finish:
 int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[], bool can_write_bl, bool force) {
 
     int ret = PM3_EUNDEF;
-    bool writing = false;
     flash_file_t files[FLASH_MAX_FILES] = {0};
     flash_dev_t flash_dev = {0};
     // phase timestamps for the -d 1 timing report
@@ -1064,11 +1063,13 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
     }
 
     PrintAndLogEx(SUCCESS, _CYAN_("Flashing..."));
-    writing = true;
 
     for (int i = 0; i < num_files; i++) {
         ret = flash_write(&files[i], &flash_dev);
         if (ret != PM3_SUCCESS) {
+            // a reset would boot the half-written image; the bootloader takes a new flash
+            PrintAndLogEx(WARNING, "Staying in the bootloader, rerun the flash");
+            keep_bootloader = true;
             goto finish;
         }
         PrintAndLogEx(NORMAL, "");
@@ -1076,6 +1077,8 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
 
     ret = flash_finish_writes(&flash_dev);
     if (ret != PM3_SUCCESS) {
+        PrintAndLogEx(WARNING, "Staying in the bootloader, rerun the flash");
+        keep_bootloader = true;
         goto finish;
     }
     t_written = msclock();
@@ -1095,12 +1098,6 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
 finish:
     if (ret != PM3_SUCCESS) {
         PrintAndLogEx(WARNING, "The flashing procedure failed, follow the suggested steps!");
-    }
-
-    if ((ret != PM3_SUCCESS) && writing && (keep_bootloader == false)) {
-        // a reset would boot the half-written image; the bootloader takes a new flash
-        PrintAndLogEx(HINT, "Hint: The device stays in the bootloader, flash it again before unplugging it");
-        keep_bootloader = true;
     }
 
     // the reset must not hide the error that ended the flashing
