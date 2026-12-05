@@ -1572,6 +1572,11 @@ static int CmdPCSC(const char *Cmd) {
                     resbuf[1] = apduResLen & 0xFF;
                     mbedtls_net_send(&netCtx, resbuf, 2 + apduResLen);
                 }
+            } else {
+                // 0 = vpcd closed the socket, < 0 = socket error
+                PrintAndLogEx(WARNING, "vpcd connection lost, reconnecting");
+                have_card = false;
+                mbedtls_net_close(&netCtx);
             }
         } else {
 
