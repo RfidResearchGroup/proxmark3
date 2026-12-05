@@ -354,7 +354,6 @@ set(THUMBSRC
         hfsnoop.c
         ../common/generator.c
         cmac_calc.c
-        cmac_3des.c
 )
 
 if (PM5)
