@@ -4406,6 +4406,46 @@ out:
     return autopwn_res;
 }
 
+// Writes the found keys into the sector trailers in emulator memory
+static int mf_keys_to_eml(const sector_t *e_sector, size_t sectors_cnt) {
+    int res = PM3_SUCCESS;
+
+    // fast push mode
+    g_conn.block_after_ACK = true;
+    uint8_t block[MFBLOCK_SIZE] = {0x00};
+    for (size_t i = 0; i < sectors_cnt; ++i) {
+        uint8_t b = mfFirstBlockOfSector(i) + mfNumBlocksPerSector(i) - 1;
+        res = mf_eml_get_mem(block, b, 1);
+        if (res != PM3_SUCCESS) {
+            g_conn.block_after_ACK = false;
+            break;
+        }
+
+        if (e_sector[i].foundKey[0])
+            num_to_bytes(e_sector[i].Key[0], MIFARE_KEY_SIZE, block);
+
+        if (e_sector[i].foundKey[1])
+            num_to_bytes(e_sector[i].Key[1], MIFARE_KEY_SIZE, block + 10);
+
+        if (i == sectors_cnt - 1) {
+            // Disable fast mode on last packet
+            g_conn.block_after_ACK = false;
+        }
+        res = mf_elm_set_mem(block, b, 1);
+        if (res != PM3_SUCCESS) {
+            g_conn.block_after_ACK = false;
+            break;
+        }
+    }
+
+    if (res == PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "Found keys have been transferred to the emulator memory");
+    } else {
+        PrintAndLogEx(FAILED, "Found keys have not been transferred to the emulator memory");
+    }
+    return res;
+}
+
 static int CmdHF14AMfChk_fast(const char *Cmd) {
     CLIParserContext *ctx;
     // the result of an emulator memory transfer the command was asked for
@@ -4633,41 +4673,9 @@ out:
         }
 
         if (transferToEml) {
-            // fast push mode
-            g_conn.block_after_ACK = true;
-            uint8_t block[MFBLOCK_SIZE] = {0x00};
-            for (i = 0; i < sectorsCnt; ++i) {
-                uint8_t b = mfFirstBlockOfSector(i) + mfNumBlocksPerSector(i) - 1;
-                eml_res = mf_eml_get_mem(block, b, 1);
-                if (eml_res != PM3_SUCCESS) {
-                    g_conn.block_after_ACK = false;
-                    break;
-                }
-
-                if (e_sector[i].foundKey[0])
-                    num_to_bytes(e_sector[i].Key[0], MIFARE_KEY_SIZE, block);
-
-                if (e_sector[i].foundKey[1])
-                    num_to_bytes(e_sector[i].Key[1], MIFARE_KEY_SIZE, block + 10);
-
-                if (i == sectorsCnt - 1) {
-                    // Disable fast mode on last packet
-                    g_conn.block_after_ACK = false;
-                }
-                eml_res = mf_elm_set_mem(block, b, 1);
-                if (eml_res != PM3_SUCCESS) {
-                    g_conn.block_after_ACK = false;
-                    break;
-                }
-            }
-            if (eml_res == PM3_SUCCESS) {
-                PrintAndLogEx(SUCCESS, "Found keys have been transferred to the emulator memory");
-
-                if (found_keys == (sectorsCnt << 1)) {
-                    eml_res = FastDumpWithEcFill(sectorsCnt, NULL);
-                }
-            } else {
-                PrintAndLogEx(FAILED, "Found keys have not been transferred to the emulator memory");
+            eml_res = mf_keys_to_eml(e_sector, sectorsCnt);
+            if ((eml_res == PM3_SUCCESS) && (found_keys == (sectorsCnt << 1))) {
+                eml_res = FastDumpWithEcFill(sectorsCnt, NULL);
             }
         }
 
@@ -4895,41 +4903,9 @@ out:
         printKeyTable(sectorsCnt, e_sector);
 
         if (transferToEml) {
-            // fast push mode
-            g_conn.block_after_ACK = true;
-            uint8_t block[MFBLOCK_SIZE] = {0x00};
-            for (i = 0; i < sectorsCnt; ++i) {
-                uint8_t b = mfFirstBlockOfSector(i) + mfNumBlocksPerSector(i) - 1;
-                eml_res = mf_eml_get_mem(block, b, 1);
-                if (eml_res != PM3_SUCCESS) {
-                    g_conn.block_after_ACK = false;
-                    break;
-                }
-
-                if (e_sector[i].foundKey[0])
-                    num_to_bytes(e_sector[i].Key[0], MIFARE_KEY_SIZE, block);
-
-                if (e_sector[i].foundKey[1])
-                    num_to_bytes(e_sector[i].Key[1], MIFARE_KEY_SIZE, block + 10);
-
-                if (i == sectorsCnt - 1) {
-                    // Disable fast mode on last packet
-                    g_conn.block_after_ACK = false;
-                }
-                eml_res = mf_elm_set_mem(block, b, 1);
-                if (eml_res != PM3_SUCCESS) {
-                    g_conn.block_after_ACK = false;
-                    break;
-                }
-            }
-            if (eml_res == PM3_SUCCESS) {
-                PrintAndLogEx(SUCCESS, "Found keys have been transferred to the emulator memory");
-
-                if (found_keys == (sectorsCnt << 1)) {
-                    eml_res = FastDumpWithEcFill(sectorsCnt, NULL);
-                }
-            } else {
-                PrintAndLogEx(FAILED, "Found keys have not been transferred to the emulator memory");
+            eml_res = mf_keys_to_eml(e_sector, sectorsCnt);
+            if ((eml_res == PM3_SUCCESS) && (found_keys == (sectorsCnt << 1))) {
+                eml_res = FastDumpWithEcFill(sectorsCnt, NULL);
             }
         }
 
@@ -5218,37 +5194,7 @@ out:
     if (transferToEml && found_keys == 0) {
         PrintAndLogEx(WARNING, "No keys found");
     } else if (transferToEml) {
-        // fast push mode
-        g_conn.block_after_ACK = true;
-        uint8_t block[MFBLOCK_SIZE] = {0x00};
-
-        for (int i = 0; i < sectors_cnt; ++i) {
-            uint8_t blockno = mfFirstBlockOfSector(i) + mfNumBlocksPerSector(i) - 1;
-            mf_eml_get_mem(block, blockno, 1);
-
-            if (e_sector[i].foundKey[0]) {
-                num_to_bytes(e_sector[i].Key[0], MIFARE_KEY_SIZE, block);
-            }
-
-            if (e_sector[i].foundKey[1]) {
-                num_to_bytes(e_sector[i].Key[1], MIFARE_KEY_SIZE, block + 10);
-            }
-
-            if (i == sectors_cnt - 1) {
-                // Disable fast mode on last packet
-                g_conn.block_after_ACK = false;
-            }
-            eml_res = mf_elm_set_mem(block, blockno, 1);
-            if (eml_res != PM3_SUCCESS) {
-                g_conn.block_after_ACK = false;
-                break;
-            }
-        }
-        if (eml_res == PM3_SUCCESS) {
-            PrintAndLogEx(SUCCESS, "Found keys have been transferred to the emulator memory");
-        } else {
-            PrintAndLogEx(FAILED, "Found keys have not been transferred to the emulator memory");
-        }
+        eml_res = mf_keys_to_eml(e_sector, sectors_cnt);
     }
 
     if (createDumpFile) {
