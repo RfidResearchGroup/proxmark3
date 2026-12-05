@@ -453,6 +453,14 @@ uint32_t usb_read(uint8_t *data, size_t len) {
     return nbBytesRcv;
 }
 
+// usb_write() waits for the host by polling CSR. usb_check() is slow next to
+// that poll, so the firmware calls it every 256 polls, the bootrom on each one.
+#ifdef AS_BOOTROM
+#define USB_WRITE_CHECK_MASK 0x00
+#else
+#define USB_WRITE_CHECK_MASK 0xFF
+#endif
+
 /*
  *----------------------------------------------------------------------------
  * \fn    usb_write
@@ -497,8 +505,9 @@ int usb_write(const uint8_t *data, const size_t len) {
 
         // Wait for previous chunk to be sent
         // (iceman) when is the bankswapping done?
+        uint32_t spins = 0;
         while (!(pUdp->UDP_CSR[AT91C_EP_IN] & AT91C_UDP_TXCOMP)) {
-            if (usb_check() == false) {
+            if (((++spins & USB_WRITE_CHECK_MASK) == 0) && (usb_check() == false)) {
                 return PM3_EIO;
             }
         }
@@ -511,8 +520,9 @@ int usb_write(const uint8_t *data, const size_t len) {
     }
 
     // Wait for the end of transfer
+    uint32_t spins = 0;
     while (!(pUdp->UDP_CSR[AT91C_EP_IN] & AT91C_UDP_TXCOMP)) {
-        if (usb_check() == false) {
+        if (((++spins & USB_WRITE_CHECK_MASK) == 0) && (usb_check() == false)) {
             return PM3_EIO;
         }
     }
