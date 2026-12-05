@@ -206,7 +206,7 @@ static void UsbPacketReceived(uint8_t *packet) {
             arg0 |= DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE;
 #endif
 #ifdef WITH_BWM_FORWARD
-            arg0 |= DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM;
+            arg0 |= DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM | DEVICE_INFO_FLAG_UNDERSTANDS_BWM_PIPELINE;
 #endif
 
             if (g_common_area.flags.osimage_present) {

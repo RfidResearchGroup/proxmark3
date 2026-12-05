@@ -804,14 +804,6 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
         return PM3_EOPABORTED;
     }
 
-    // A BWM bootrom queues what it has not handled yet, so don't pay a wireless round trip per packet.
-    flash_dev->pipeline = port_is_wireless(serial_port_name) &&
-                          ((state & DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM) == DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM);
-    if (flash_dev->pipeline) {
-        // Several ACKs are in flight; the comms thread must keep reading after the first.
-        g_conn.block_after_ACK = false;
-    }
-
     flash_dev->chiptype = MAIN_CHIP_TYPE_NONE;
     if ((state & DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_TYPE) == DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_TYPE) {
         send_cmd_for_arg0(CMD_CHIP_TYPE, &flash_dev->chiptype);
@@ -886,6 +878,17 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
     }
 #endif
     PrintAndLogEx(DEBUG, "Write pipeline depth %u", flash_dev->pipeline_depth);
+
+    // Wireless: a whole block in flight, so no round trip per packet. Only with a bootrom that says it
+    // takes that, and never for the bootloader itself, as on USB.
+    flash_dev->pipeline = port_is_wireless(serial_port_name) &&
+                          ((state & DEVICE_INFO_FLAG_UNDERSTANDS_BWM_PIPELINE) == DEVICE_INFO_FLAG_UNDERSTANDS_BWM_PIPELINE) &&
+                          (bl_targeted == false);
+    if (flash_dev->pipeline) {
+        // Several ACKs are in flight; the comms thread must keep reading after the first.
+        g_conn.block_after_ACK = false;
+    }
+    PrintAndLogEx(DEBUG, "Wireless block pipelining %s", flash_dev->pipeline ? "on" : "off");
     flash_dev->can_crc = ((state & DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC) == DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC);
     flash_dev->can_readback = ((state & DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM) == DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM);
 
