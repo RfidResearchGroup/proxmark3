@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed PM5 14a simulations - answers started 8 carrier periods late for ISO14443-3, needs a rebuilt FPGA image (@matrix)
+- Fixed PM5 14a simulations read by a PM3 RDV2 - the start bit overdrove the reader's ADC, needs a rebuilt FPGA image (@matrix)
 - Fixed PM5 `hw bwm upgrade` over WiFi stalling with power save on - no downclock while the BWM link is receiving (@wiillk3)
 - Fixed `hf topaz wrbl` - a write to block 15 of a Topaz 512, which holds lock and OTP bits, always failed (@matrix)
 - Added PM5 USB host on the side port for the devices the PM5 powers, shown in `hw status`, `SKIP_USB_HOST=1` leaves it out (@matrix)
