@@ -1072,6 +1072,10 @@ static void SendCapabilities(void) {
         }
         SpinDelay(50);
     }
+#ifdef WITH_CCID
+    // a USB reader comes and goes, the commands say when it is not there
+    capabilities.hw_available_smartcard = true;
+#endif
 #else
     capabilities.compiled_with_smartcard = false;
     capabilities.hw_available_smartcard = false;
@@ -3427,15 +3431,25 @@ static void PacketReceived(PacketCommandNG *packet) {
 
         case CMD_HF_SAM_PICOPASS: {
             sam_picopass_get_pacs(packet);
+#ifdef WITH_CCID
+            // the SAM in the USB reader is powered only while a command needs it
+            SmartCard_HwClose();
+#endif
             break;
         }
         case CMD_HF_SAM_SEOS: {
             sam_seos_get_pacs(packet);
+#ifdef WITH_CCID
+            SmartCard_HwClose();
+#endif
             break;
         }
 
         case CMD_HF_SAM_MFC: {
             sam_mfc_get_pacs(packet);
+#ifdef WITH_CCID
+            SmartCard_HwClose();
+#endif
             break;
         }
 

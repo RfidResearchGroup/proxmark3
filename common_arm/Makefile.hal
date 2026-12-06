@@ -50,6 +50,8 @@ Known definitions:
 +------------------------------------------------------+
 | BWM                 | PM5 Battery Wireless Mod       |
 +------------------------------------------------------+
+| CCID                | PM5 CCID reader on CEP         |
++------------------------------------------------------+
 | CEPLOGIC            | PM5 CEP bus logic logger       |
 +------------------------------------------------------+
 | ICSD                | PM5 iCS Decoder on CEP         |
@@ -275,6 +277,21 @@ ifneq (,$(findstring ICSD,$(PLATFORM_EXTRAS_TMP)))
     endif
     PLATFORM_DEFS += -DWITH_ICSD
     PLATFORM_EXTRAS_TMP := $(strip $(filter-out ICSD,$(PLATFORM_EXTRAS_TMP)))
+endif
+ifneq (,$(findstring CCID,$(PLATFORM_EXTRAS_TMP)))
+    ifneq ($(PLATFORM),PM5)
+        $(error PLATFORM_EXTRAS token CCID is only valid on PLATFORM=PM5)
+    endif
+    # the reader is a device of the USB host
+    ifeq ($(SKIP_USB_HOST),1)
+        $(error PLATFORM_EXTRAS token CCID needs the USB host, it cannot be used with SKIP_USB_HOST=1)
+    endif
+    # the reader is the smart card hardware of this build
+    PLATFORM_DEFS += -DWITH_CCID
+    ifeq (,$(findstring WITH_SMARTCARD,$(PLATFORM_DEFS)))
+        PLATFORM_DEFS += -DWITH_SMARTCARD
+    endif
+    PLATFORM_EXTRAS_TMP := $(strip $(filter-out CCID,$(PLATFORM_EXTRAS_TMP)))
 endif
 ifneq (,$(PLATFORM_EXTRAS_TMP))
     $(error Unknown PLATFORM_EXTRAS token(s): $(PLATFORM_EXTRAS_TMP))
