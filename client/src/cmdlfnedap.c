@@ -50,35 +50,43 @@ static const uint8_t preamble[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0}; // zero ins
 int demodNedap(bool verbose) {
     (void) verbose; // unused so far
     uint8_t data[16];
-    size_t size, offset = 0;
+    size_t size = 0, offset = 0, available, start;
+    int ret = PM3_ESOFT;
 
-    if (ASKbiphaseDemod(0, 64, 1, 0, false) != PM3_SUCCESS) {
+    if (ASKbiphaseDemod(0, 64, 1, 0, false) == PM3_SUCCESS) {
+        while ((size == 0) && ((offset + 128) <= g_DemodBufferLen)) {
+            available = g_DemodBufferLen - offset;
+            start = 0;
+            if (preambleSearchEx(g_DemodBuffer + offset, (uint8_t *) preamble, sizeof(preamble), &available, &start, true)) {
+                offset += start;
+                if (((g_DemodBufferLen - offset) >= 128) && (bits_to_array(g_DemodBuffer + offset, 128, data) == PM3_SUCCESS)) {
+                    if (nedap_xs_identity_valid(data, sizeof(data))) {
+                        size = 128;
+                    } else if (nedap_xs_identity_valid(data, 8) && nedap_xs_identity_valid(data + 8, 8)) {
+                        // A repeated short frame distinguishes it from a truncated long frame.
+                        size = 64;
+                    }
+                }
+                if (size == 0) {
+                    offset++;
+                }
+            } else {
+                break;
+            }
+        }
+        if (size != 0) {
+            // set plot
+            setDemodBuff(g_DemodBuffer, size, offset);
+            setClockGrid(g_DemodClock, g_DemodStartIdx + (g_DemodClock * offset));
+            ret = NedapDecode(data, size);
+        } else {
+            PrintAndLogEx(DEBUG, "DEBUG: Error - NEDAP: no complete valid frame");
+        }
+    } else {
         if (g_debugMode) PrintAndLogEx(DEBUG, "DEBUG: Error - NEDAP: ASK/Biphase Demod failed");
-        return PM3_ESOFT;
     }
 
-    size = g_DemodBufferLen;
-    if (!preambleSearch(g_DemodBuffer, (uint8_t *) preamble, sizeof(preamble), &size, &offset)) {
-        PrintAndLogEx(DEBUG, "DEBUG: Error - NEDAP: preamble not found");
-        return PM3_ESOFT;
-    }
-
-    // set plot
-    setDemodBuff(g_DemodBuffer, size, offset);
-    setClockGrid(g_DemodClock, g_DemodStartIdx + (g_DemodClock * offset));
-
-    // sanity checks
-    if ((size != 128) && (size != 64)) {
-        PrintAndLogEx(DEBUG, "DEBUG: Error - NEDAP: Size not correct: %zu", size);
-        return PM3_ESOFT;
-    }
-
-    if (bits_to_array(g_DemodBuffer, size, data) != PM3_SUCCESS) {
-        PrintAndLogEx(DEBUG, "DEBUG: Error - NEDAP: bits_to_array error\n");
-        return PM3_ESOFT;
-    }
-
-    return NedapDecode(data, size);
+    return ret;
 }
 
 static int NedapDecode(const uint8_t *data, size_t size) {
@@ -283,7 +291,7 @@ static int CmdLFNedapReader(const char *Cmd) {
 
     int ret;
     do {
-        ret = lf_read(false, 16000);
+        ret = lf_read(false, 20000);
         if (ret == PM3_SUCCESS) {
             ret = demodNedap(!cm);
         }

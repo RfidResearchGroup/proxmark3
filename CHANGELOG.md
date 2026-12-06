@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf nedap reader` / `demod` - capture 20000 samples in reader and frame 64/128-bit identities using CRC validation (@gentilkiwi)
 - Fixed PM5 `hw bwm upgrade` over WiFi stalling with power save on - no downclock while the BWM link is receiving (@wiillk3)
 - Fixed `hf topaz wrbl` - a write to block 15 of a Topaz 512, which holds lock and OTP bits, always failed (@matrix)
 - Added PM5 USB host on the side port for the devices the PM5 powers, shown in `hw status`, `SKIP_USB_HOST=1` leaves it out (@matrix)
