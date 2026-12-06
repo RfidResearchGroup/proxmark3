@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mf sam` - the WUPA and the SELECT the SAM asks for after a failed authentication were not sent to the card (@matrix)
 - Fixed PM5 with `PLATFORM_EXTRAS=SMARTCARD` - hung at boot, the I2C lines were set up low (@matrix)
 - Fixed PM5 `hw bwm upgrade` over WiFi stalling with power save on - no downclock while the BWM link is receiving (@wiillk3)
 - Fixed `hf topaz wrbl` - a write to block 15 of a Topaz 512, which holds lock and OTP bits, always failed (@matrix)
