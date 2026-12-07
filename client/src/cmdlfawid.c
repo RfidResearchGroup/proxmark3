@@ -35,6 +35,7 @@
 #include "cmdlfem4x05.h"  // EM defines
 
 static int CmdHelp(const char *Cmd);
+static int CmdAWIDReader(const char *Cmd);
 
 static int sendTry(uint8_t fmtlen, uint32_t fc, uint32_t cn, uint32_t delay, uint8_t *bits, size_t bs_len, bool verbose) {
 
@@ -115,13 +116,12 @@ static void verify_values(uint8_t *fmtlen, uint32_t *fc, uint32_t *cn) {
     }
 }
 
-// this read loops on device side.
-// uses the demod in lfops.c
+// same as lf awid reader -@
 static int CmdAWIDWatch(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf awid watch",
                   "Enables AWID compatible reader mode printing details of scanned AWID26 or AWID50 tags.\n"
-                  "Run until the button is pressed or another USB command is issued.",
+                  "Run until <Enter> is pressed, same as `lf awid reader -@`.",
                   "lf awid watch"
                  );
 
@@ -133,10 +133,7 @@ static int CmdAWIDWatch(const char *Cmd) {
     CLIParserFree(ctx);
 
     PrintAndLogEx(SUCCESS, "Watching for AWID cards - place tag on antenna");
-    PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " to stop reading cards");
-    clearCommandBuffer();
-    SendCommandNG(CMD_LF_AWID_WATCH, NULL, 0);
-    return lfsim_wait_check(CMD_LF_AWID_WATCH);
+    return CmdAWIDReader("-@");
 }
 
 //by marshmellow

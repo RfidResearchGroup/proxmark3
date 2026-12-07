@@ -36,14 +36,14 @@
 #include "cmdlfem4x05.h"  // EM defines
 
 static int CmdHelp(const char *Cmd);
+static int CmdIOProxReader(const char *Cmd);
 
-// this read loops on device side.
-// uses the demod in lfops.c
+// same as lf io reader -@
 static int CmdIOProxWatch(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf io watch",
                   "Enables ioProx compatible reader mode printing details.\n"
-                  "By default, values are printed and logged until the button is pressed or another USB command is issued.",
+                  "Values are printed until <Enter> is pressed, same as `lf io reader -@`.",
                   "lf io watch"
                  );
 
@@ -55,10 +55,7 @@ static int CmdIOProxWatch(const char *Cmd) {
     CLIParserFree(ctx);
 
     PrintAndLogEx(SUCCESS, "Watching for IO Prox cards - place tag on antenna");
-    PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " to stop reading cards");
-    clearCommandBuffer();
-    SendCommandNG(CMD_LF_IO_WATCH, NULL, 0);
-    return lfsim_wait_check(CMD_LF_IO_WATCH);
+    return CmdIOProxReader("-@");
 }
 
 static int io_decode_bits(const uint8_t *bits, size_t len) {
@@ -243,6 +240,10 @@ static int CmdIOProxReader(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
     bool cm = arg_get_lit(ctx, 1);
     CLIParserFree(ctx);
+
+    if (cm) {
+        PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
+    }
 
     do {
         lf_read(false, 12000);
