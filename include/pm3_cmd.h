@@ -1692,7 +1692,7 @@ typedef struct {
 #define CMD_DOWNLOADED_BIGBUF 0x0208
 #define CMD_LF_UPLOAD_SIM_SAMPLES 0x0209
 #define CMD_LF_SIMULATE 0x020A
-#define CMD_LF_HID_WATCH 0x020B
+// 0x020B was CMD_LF_HID_WATCH, removed - `lf hid watch` reads on the client
 #define CMD_LF_HID_SIMULATE 0x020C
 #define CMD_LF_SET_DIVISOR 0x020D
 // 0x020E was CMD_LF_SIMULATE_BIDIR, removed - the ARM handler was an empty stub
@@ -1709,8 +1709,8 @@ typedef struct {
 #define CMD_LF_EM4X_WRITEWORD 0x0219
 #define CMD_LF_EM4X_PROTECTWORD 0x021B
 #define CMD_LF_EM4X_BF 0x022A
-#define CMD_LF_IO_WATCH 0x021A
-#define CMD_LF_EM410X_WATCH 0x021C
+// 0x021A was CMD_LF_IO_WATCH, removed - `lf io watch` reads on the client
+// 0x021C was CMD_LF_EM410X_WATCH, removed - `lf em 410x watch` reads on the client
 #define CMD_LF_EM4X50_INFO 0x0240
 #define CMD_LF_EM4X50_WRITE 0x0241
 #define CMD_LF_EM4X50_WRITEPWD 0x0242
@@ -1736,7 +1736,7 @@ typedef struct {
 #define CMD_LF_NRZ_SIMULATE 0x0232
 #define CMD_LF_NEDAP_AUTH 0x0234
 #define CMD_LF_NEDAP_SIMULATE 0x0235
-#define CMD_LF_AWID_WATCH 0x0221
+// 0x0221 was CMD_LF_AWID_WATCH, removed - `lf awid watch` reads on the client
 #define CMD_LF_VIKING_CLONE 0x0222
 #define CMD_LF_T55XX_WAKEUP 0x0224
 #define CMD_LF_COTAG_READ 0x0225

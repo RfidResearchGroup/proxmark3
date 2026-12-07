@@ -52,9 +52,7 @@ void CmdNRZsimTAG(uint8_t invert, uint8_t separator, uint8_t clk, uint16_t size,
                   const uint8_t *bits, bool ledcontrol);
 
 int lf_hid_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol);
-int lf_awid_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol); // Realtime demodulation mode for AWID26
 int lf_em410x_watch(int findone, uint32_t *high, uint64_t *low, bool ledcontrol);
-int lf_io_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol);
 
 void CopyHIDtoT55x7(uint32_t hi2, uint32_t hi, uint32_t lo, uint8_t longFMT, bool q5, bool em, bool ledcontrol); // Clone an HID card to T5557/T5567
 void CopyVikingtoT55xx(const uint8_t *blocks, bool q5, bool em, bool ledcontrol);
