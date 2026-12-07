@@ -5,6 +5,12 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 ## [unreleased][unreleased]
 - Added `hw pm5 icsd rd -v` - Wiegand formats and clone commands of the card, as `hf seos sam -v` prints them (@matrix)
 - Added `hw pm5 icsd rd -@` - continuous mode, it keeps reading the iCS Decoder until Enter (@matrix)
+- Added `lf paxton` - reader, decode, clone and sim for Paxton Net2 / Switch2 on Hitag 2, `lf hitag` and `lf search` use its decoder, `decode -b` decodes reader clock and data frames (@iceman1001)
+- Added `lf paxton view` and Paxton Switch2 pack dumps in `traces/paxton` (@iceman1001)
+- Changed `lf paxton clone --id` - writes pages 4-5 only and keeps the tag's pages 6-7 (@iceman1001)
+- Fixed Paxton lua / python scripts - Net2 detection by the F sentinel with parity, Switch2 shows card number and token, EM4102 only for user tokens (@iceman1001)
+- Fixed PM5 `hw bwm upgrade` over WiFi stalling with power save on - no downclock while the BWM link is receiving (@wiillk3)
+- Fixed `hf topaz wrbl` - a write to block 15 of a Topaz 512, which holds lock and OTP bits, always failed (@matrix)
 - Added PM5 USB host on the side port for the devices the PM5 powers, shown in `hw status`, `SKIP_USB_HOST=1` leaves it out (@matrix)
 - Changed PM5 iCS Decoder - a driver of the USB host of the side port, built only with `PLATFORM_EXTRAS=ICSD`, `hw pm5 icsd status` shows the USB ID, `raw` sends any line to either decoder (@matrix)
 - Fixed `hw pm5 icsd` - the Nikola T. Lab iCS Decoder (CH341 serial chip) did not answer, `rd` now returns its card records and the commands it does not have are not sent to it (@matrix)
