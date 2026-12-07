@@ -596,7 +596,9 @@ while true; do
       if ! CheckExecute "lf paxton net2 99999998"    "$CLIENTBIN -c 'lf paxton decode -d CE739CE4CA3F0006'" "Paxton Net2.... 99999998 \( iso card"; then break; fi
       if ! CheckExecute "lf paxton net2 99999997"    "$CLIENTBIN -c 'lf paxton decode -d CE739CE4C9FF0006'" "Paxton Net2.... 99999997 \( iso card"; then break; fi
       if ! CheckExecute "lf paxton net2 99999996"    "$CLIENTBIN -c 'lf paxton decode -d CE739CE4CDBF0006'" "Paxton Net2.... 99999996 \( iso card"; then break; fi
-      if ! CheckExecute "lf paxton wire keypad"      "$CLIENTBIN -c 'lf paxton decode -b 0000000000110100011100001101010111011111110010000000000'" "Keypad......... 05"; then break; fi
+      if ! CheckExecute "lf paxton view net2"        "$CLIENTBIN -c 'lf paxton view -f traces/lf_ht2_crypto.bin'" "Paxton Net2.... 69278870 \( iso card"; then break; fi
+      if ! CheckExecute "lf paxton view switch2"     "$CLIENTBIN -c 'lf paxton view -f traces/paxton/lf_ht2_paxton_switch2_user_1_102066.bin'" "Switch2 id..... 93700006"; then break; fi
+      if ! CheckExecute "lf paxton wire keypad"     "$CLIENTBIN -c 'lf paxton decode -b 0000000000110100011100001101010111011111110010000000000'" "Keypad......... 05"; then break; fi
       if ! CheckExecute "lf paxton wire net2"        "$CLIENTBIN -c 'lf paxton decode -b 000000000011010011011001101000111000001000010111000000111111100110000000000'" "Paxton Net2.... 69278870"; then break; fi
       if ! CheckExecute "lf paxton wire long range"  "$CLIENTBIN -c 'lf paxton decode -b 000000000011010100000010010101010000100000100111000010010110001111000000001011010111011111110100000000000'" "Paxton Net2.... 14522474"; then break; fi
       if ! CheckExecute "lf paxton wire switch2 user" "$CLIENTBIN -c 'lf paxton decode -b 0000000000110100000100001100000000101000010000110100010101101100101000011010010010011000100100010000000010000110000000010000110000001001011000001000010000100001000010000100001000010000100001000010000111111011100000000000'" "Switch2 id..... 36920028"; then break; fi

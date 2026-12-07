@@ -26,6 +26,7 @@
 #include "ui.h"
 #include "cmdlf.h"
 #include "cmdlfem410x.h"  // CmdLFEM410X
+#include "fileutils.h"    // pm3_load_dump
 #include "commonutil.h"   // num_to_bytes
 #include "cliparser.h"
 #include "pm3_cmd.h"
@@ -608,6 +609,53 @@ static int CmdPaxtonDecode(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+static int CmdPaxtonView(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "lf paxton view",
+                  "Decode the card number from a Paxton Hitag 2 dump file (bin/eml/json)",
+                  "lf paxton view -f lf-hitag-01020304-dump.bin"
+                 );
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str1("f", "file", "<fn>", "Specify a filename for dump file"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+    int fnlen = 0;
+    char filename[FILE_PATH_SIZE] = {0};
+    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
+    CLIParserFree(ctx);
+
+    uint8_t *dump = NULL;
+    size_t bytes_read = 0;
+    int res = pm3_load_dump(filename, (void **)&dump, &bytes_read, HITAG2_MAX_BYTE_SIZE);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if (bytes_read < HITAG2_MAX_BYTE_SIZE) {
+        PrintAndLogEx(ERR, "Error, dump file is too small");
+        free(dump);
+        return PM3_ESOFT;
+    }
+
+    const uint8_t *pages = dump + (4 * HITAG_BLOCK_SIZE);
+    PrintAndLogEx(SUCCESS, "UID............ %s", sprint_hex_inrow(dump, HITAG_UID_SIZE));
+    if (memcmp(dump + HITAG_BLOCK_SIZE, paxton_pwd, sizeof(paxton_pwd))) {
+        PrintAndLogEx(WARNING, "Password....... %s ( not the Paxton password )", sprint_hex_inrow(dump + HITAG_BLOCK_SIZE, HITAG_PASSWORD_SIZE));
+    }
+
+    res = PM3_SUCCESS;
+    if (paxton_print(false, pages, 4 * HITAG_BLOCK_SIZE) == false) {
+        PrintAndLogEx(FAILED, "No Paxton card number found");
+        res = PM3_ESOFT;
+    }
+    PrintAndLogEx(INFO, "Raw............ %s", sprint_hex_inrow(pages, 4 * HITAG_BLOCK_SIZE));
+    free(dump);
+    return res;
+}
+
 static int CmdPaxtonReader(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf paxton reader",
@@ -844,6 +892,7 @@ static command_t CommandTable[] = {
     {"reader",  CmdPaxtonReader, IfPm3Hitag,      "attempt to read and extract tag data"},
     {"clone",   CmdPaxtonClone,  IfPm3Hitag,      "clone Paxton tag to Hitag 2, or EM4102 to T55x7, Q5/T5555 or EM4305/4469"},
     {"sim",     CmdPaxtonSim,    IfPm3Hitag,      "simulate Paxton tag"},
+    {"view",    CmdPaxtonView,   AlwaysAvailable, "view Paxton Hitag 2 dump file"},
     {NULL, NULL, NULL, NULL}
 };
 

@@ -134,6 +134,14 @@ mode, so the files differ mainly in that one byte.
 |lf_ht2_publicB.bin                       |Hitag2 in Public Mode B (config `0x00`), biphase 32 T0, pages 4-7|
 |lf_ht2_publicC.bin                       |Hitag2 in Public Mode C (config `0x04`), biphase 64 T0, pages 4-7|
 
+## Paxton Hitag 2 dumps
+
+Pages 0-7 of genuine Paxton tokens, view with `lf paxton view -f <file>`
+
+|filename|description|
+|--------|-----------|
+|paxton/lf_ht2_paxton_switch2_*           |Switch2 green pack, function, shadow and user tokens, card number in name (00waz/paxton_pack_dump)|
+
 ## MIFARE DESFire card images
 
 Card images for `hf mfdes eload`, used by `hf mfdes sim`. All three are in the
