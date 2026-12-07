@@ -1078,21 +1078,56 @@ static void lf_chk_bitstream(void) {
     }
 }
 
-// Uploads g_GraphBuffer to device, in order to be used for LF SIM.
-// Capped to device memory, *samples gets the uploaded count.
-int lfsim_upload_gb(uint16_t *samples) {
-    PrintAndLogEx(DEBUG, "DEBUG: Uploading %zu bytes", g_GraphTraceLen);
+struct pupload {
+    uint8_t flag;
+    uint16_t offset;
+    uint8_t data[PM3_CMD_DATA_SIZE - 3];
+} PACKED;
 
-    struct pupload {
-        uint8_t flag;
-        uint16_t offset;
-        uint8_t data[PM3_CMD_DATA_SIZE - 3];
-    } PACKED payload_up;
+typedef struct {
+    size_t n;
+    size_t chunk;
+} lfsim_upload_t;
+
+static int lfsim_upload_build(uint32_t i, uint8_t *data, uint16_t *len, void *ctx) {
+    const lfsim_upload_t *up = (const lfsim_upload_t *)ctx;
+    struct pupload *payload_up = (struct pupload *)data;
+
+    size_t offset = (size_t)i * up->chunk;
+    size_t n = MIN((up->n - offset), up->chunk);
 
     // flag =
     //    b0  0
     //        1 clear bigbuff
-    payload_up.flag = 0x1;
+    payload_up->flag = (i == 0) ? 0x1 : 0x0;
+    payload_up->offset = (uint16_t)offset;
+
+    for (size_t j = 0; j < n; j++) {
+        payload_up->data[j] = g_GraphBuffer[offset + j];
+    }
+
+    // header (flag+offset) + actual samples, not the padded struct
+    *len = (uint16_t)(3 + n);
+    return PM3_SUCCESS;
+}
+
+static int lfsim_upload_handle(uint32_t i, const PacketResponseNG *resp, void *ctx) {
+    (void)i;
+    (void)ctx;
+    if (resp->status != PM3_SUCCESS) {
+        PrintAndLogEx(NORMAL, "");
+        PrintAndLogEx(ERR, "LF sample upload failed (status %d)", resp->status);
+        return resp->status;
+    }
+    PrintAndLogEx(NORMAL, "." NOLF);
+    fflush(stdout);
+    return PM3_SUCCESS;
+}
+
+// Uploads g_GraphBuffer to device, in order to be used for LF SIM.
+// Capped to device memory, *samples gets the uploaded count.
+int lfsim_upload_gb(uint16_t *samples) {
+    PrintAndLogEx(DEBUG, "DEBUG: Uploading %zu bytes", g_GraphTraceLen);
 
     // No fast-push here: this upload is NG + synchronous WaitForResponse per chunk,
     // and the block_after_ACK handshake (comms.c) desyncs over the higher-latency
@@ -1112,33 +1147,23 @@ int lfsim_upload_gb(uint16_t *samples) {
         return PM3_EINVARG;
     }
 
-    PacketResponseNG resp;
-
     //can send only 512 bits at a time (1 byte sent per bit...)
+    lfsim_upload_t up = {
+        .n = n,
+        .chunk = g_conn.max_cmd_data_size - 3,
+    };
+    uint32_t chunks = (uint32_t)((n + up.chunk - 1) / up.chunk);
+
     PrintAndLogEx(INFO, "." NOLF);
-    for (size_t i = 0; i < n; i += g_conn.max_cmd_data_size - 3) {
-
-        size_t len = MIN((n - i), (size_t)(g_conn.max_cmd_data_size - 3));
-        clearCommandBuffer();
-        payload_up.offset = i;
-
-        for (size_t j = 0; j < len; j++)
-            payload_up.data[j] = g_GraphBuffer[i + j];
-
-        SendCommandNG(CMD_LF_UPLOAD_SIM_SAMPLES, (uint8_t *)&payload_up, 3 + len);  // header (flag+offset) + actual samples, not the padded struct
-        if (WaitForResponse(CMD_LF_UPLOAD_SIM_SAMPLES, &resp) == false) {
+    // two chunks in flight, the device only copies them into BigBuf
+    int res = SendCommandsNGPipelined(CMD_LF_UPLOAD_SIM_SAMPLES, chunks, PIPELINE_WINDOW, (size_t) - 1, lfsim_upload_build, lfsim_upload_handle, &up);
+    if (res != PM3_SUCCESS) {
+        if (res == PM3_ETIMEOUT) {
             PrintAndLogEx(NORMAL, "");
             PrintAndLogEx(WARNING, "No response while uploading LF samples");
             return PM3_EIO;
         }
-        if (resp.status != PM3_SUCCESS) {
-            PrintAndLogEx(NORMAL, "");
-            PrintAndLogEx(ERR, "LF sample upload failed (status %d)", resp.status);
-            return resp.status;
-        }
-        PrintAndLogEx(NORMAL, "." NOLF);
-        fflush(stdout);
-        payload_up.flag = 0;
+        return res;
     }
     PrintAndLogEx(NORMAL, "");
 
