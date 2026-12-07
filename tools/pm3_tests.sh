@@ -588,6 +588,8 @@ while true; do
       if ! CheckExecute "lf hitag2 test"             "$CLIENTBIN -c 'lf hitag test'" "Tests \( ok"; then break; fi
       if ! CheckExecute "lf hitag ta help"           "$CLIENTBIN -c 'lf hitag ta -h'" "Test recorded authentications"; then break; fi
       if ! CheckExecute "lf paxton net2 decode"      "$CLIENTBIN -c 'lf paxton decode -d 3904211CAC3F0006'" "Paxton Net2.... 74222750 \( iso card"; then break; fi
+      if ! CheckExecute "lf paxton switch2 user"     "$CLIENTBIN -c 'lf paxton decode -d 84030140B5B229D83A2018400C201084'" "Switch2 id..... 93700006"; then break; fi
+      if ! CheckExecute "lf paxton switch2 shadow"   "$CLIENTBIN -c 'lf paxton decode -d 84030140B5B229D83E6018400C202084'" "Paxton Switch2. 00102066 \( shadow, green"; then break; fi
       if ! CheckExecute "lf cotag demod test 1/9"    "$CLIENTBIN -c 'data load -f traces/lf_cotag_220_8331.pm3; lf cotag demod -c 272 -v'" \
                                                                      "data hex:     0    0    0    0    0    0    0    0    0    0    0    0    0    1    0    5    8    2    4    E    0    0    0    0    8    0    2    3    D    F    7    7"; then break; fi
       if ! CheckExecute "lf cotag demod test 2/9"    "$CLIENTBIN -c 'data load -f traces/cotag/lf_cotag_passive_02402447_700000.pm3; lf cotag demod -v'" \

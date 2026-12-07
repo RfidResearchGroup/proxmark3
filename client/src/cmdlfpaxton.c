@@ -41,10 +41,22 @@ typedef enum {
     PAXTON_SWITCH2,
 } paxton_type_t;
 
+typedef struct {
+    paxton_type_t type;
+    uint32_t cn;        // digits 0-7
+    uint32_t em;        // number for the EM4102 downgrade
+    uint8_t kind;       // Switch2 token type, 1 = user, 2 = shadow
+    uint8_t colour;     // Switch2 colour, 1 = green, 2 = yellow, 4 = red
+} paxton_card_t;
+
 static const uint8_t paxton_pwd[HITAG_PASSWORD_SIZE] = {0xBD, 0xF5, 0xE8, 0x46};
 
-// config 06 (password mode) + tag password, as read from a Paxton fob
+// pages 2-3 of Paxton tokens, page 3 = config 06 (password mode) + tag password
+static const uint8_t paxton_page2[HITAG_BLOCK_SIZE] = {0x20, 0xF0, 0x4F, 0x4E};
 static const uint8_t paxton_page3[HITAG_BLOCK_SIZE] = {0x06, 0xF9, 0x07, 0xC2};
+
+// Net2 pages 6-7
+static const uint8_t paxton_net2_p67[2 * HITAG_BLOCK_SIZE] = {0x00, 0x60, 0x0F, 0x8E, 0xC6, 0x00, 0x00, 0x10};
 
 static int CmdHelp(const char *Cmd);
 
@@ -65,7 +77,7 @@ static uint8_t paxton_group(const uint8_t *pages, uint8_t n) {
 // Net2: 8 digits of odd parity + BCD, then F end sentinel
 // [=]  4/0x04 | 39 04 21 1C | 9.!.  | RW  | User
 // [=]  5/0x05 | AC 3F 00 06 | .?..  | RW  | User
-static bool paxton_decode_net2(const uint8_t *pages, uint32_t *id) {
+static bool paxton_decode_net2(const uint8_t *pages, paxton_card_t *card) {
     uint32_t num = 0;
     for (uint8_t i = 0; i < 9; i++) {
         uint8_t g = paxton_group(pages, i);
@@ -86,33 +98,70 @@ static bool paxton_decode_net2(const uint8_t *pages, uint32_t *id) {
         }
         num = (num * 10) + d;
     }
-    *id = num;
+    card->type = PAXTON_NET2;
+    card->cn = num;
+    card->em = num;
     return true;
 }
 
-// Switch2: digits interleaved over pages 4-7, positions from lf_ht2_paxton.lua
-static bool paxton_decode_switch2(const uint8_t *pages, uint32_t *id) {
-    static const uint8_t pos[] = {8, 10, 12, 14, 1, 3, 5, 7};
-    uint32_t num = 0;
-    for (uint8_t i = 0; i < ARRAYLEN(pos); i++) {
-        uint8_t d = paxton_group(pages, pos[i]) & 0xF;
-        if (d > 9) {
+// Switch2: 24 digits, 0-7 card number, 21 type, 22 colour, 23 always 1.
+// A user token's number is digits 8,10,12,14,1,3,5,7 (Paxtogeddon)
+static bool paxton_decode_switch2(const uint8_t *pages, paxton_card_t *card) {
+    uint8_t d[24];
+    for (uint8_t i = 0; i < ARRAYLEN(d); i++) {
+        uint8_t g = paxton_group(pages, i);
+        if (paxton_odd_parity(g) == false) {
             return false;
         }
-        num = (num * 10) + d;
+
+        d[i] = g & 0xF;
+        if (d[i] > 9) {
+            return false;
+        }
     }
-    *id = num;
+
+    if (d[23] != 1) {
+        return false;
+    }
+
+    for (uint8_t p = 0; p < 4; p++) {
+        if (pages[(p * HITAG_BLOCK_SIZE) + 3] & 0x03) {
+            return false;
+        }
+    }
+
+    uint32_t cn = 0;
+    for (uint8_t i = 0; i < 8; i++) {
+        cn = (cn * 10) + d[i];
+    }
+
+    card->type = PAXTON_SWITCH2;
+    card->cn = cn;
+    card->em = cn;
+    card->kind = d[21];
+    card->colour = d[22];
+
+    if (card->kind == 1) {
+        static const uint8_t pos[] = {8, 10, 12, 14, 1, 3, 5, 7};
+        uint32_t num = 0;
+        for (uint8_t i = 0; i < ARRAYLEN(pos); i++) {
+            num = (num * 10) + d[pos[i]];
+        }
+        card->em = num;
+    }
     return true;
 }
 
 // pages = page 4 onwards, len 8 (pages 4-5) or 16 (pages 4-7)
-static paxton_type_t paxton_decode(const uint8_t *pages, size_t len, uint32_t *id) {
-    if (len >= (2 * HITAG_BLOCK_SIZE) && paxton_decode_net2(pages, id)) {
-        return PAXTON_NET2;
+static paxton_type_t paxton_decode(const uint8_t *pages, size_t len, paxton_card_t *card) {
+    memset(card, 0, sizeof(paxton_card_t));
+
+    if (len >= (2 * HITAG_BLOCK_SIZE) && paxton_decode_net2(pages, card)) {
+        return card->type;
     }
 
-    if (len >= (4 * HITAG_BLOCK_SIZE) && paxton_decode_switch2(pages, id)) {
-        return PAXTON_SWITCH2;
+    if (len >= (4 * HITAG_BLOCK_SIZE) && paxton_decode_switch2(pages, card)) {
+        return card->type;
     }
     return PAXTON_NONE;
 }
@@ -159,10 +208,40 @@ static void paxton_ff_str(uint8_t ff, char *s, size_t n) {
     }
 }
 
+static void paxton_kind_str(uint8_t kind, char *s, size_t n) {
+    switch (kind) {
+        case 1:
+            snprintf(s, n, "user");
+            break;
+        case 2:
+            snprintf(s, n, "shadow");
+            break;
+        default:
+            snprintf(s, n, "function %u", kind);
+            break;
+    }
+}
+
+static void paxton_colour_str(uint8_t colour, char *s, size_t n) {
+    switch (colour) {
+        case 1:
+            snprintf(s, n, "green");
+            break;
+        case 2:
+            snprintf(s, n, "yellow");
+            break;
+        case 4:
+            snprintf(s, n, "red");
+            break;
+        default:
+            snprintf(s, n, "colour %u", colour);
+            break;
+    }
+}
+
 static bool paxton_print(bool show_header, const uint8_t *pages, size_t len) {
-    uint32_t id = 0;
-    paxton_type_t type = paxton_decode(pages, len, &id);
-    if (type == PAXTON_NONE) {
+    paxton_card_t card;
+    if (paxton_decode(pages, len, &card) == PAXTON_NONE) {
         return false;
     }
 
@@ -171,14 +250,25 @@ static bool paxton_print(bool show_header, const uint8_t *pages, size_t len) {
         PrintAndLogEx(INFO, "--- " _CYAN_("Paxton") " ------------------------------------");
     }
 
-    if (type == PAXTON_NET2) {
+    if (card.type == PAXTON_NET2) {
         char ff[16] = {0};
         paxton_ff_str(pages[7], ff, sizeof(ff));
-        PrintAndLogEx(SUCCESS, "Paxton Net2.... " _GREEN_("%08" PRIu32) " ( %s )", id, ff);
+        PrintAndLogEx(SUCCESS, "Paxton Net2.... " _GREEN_("%08" PRIu32) " ( %s )", card.cn, ff);
     } else {
-        PrintAndLogEx(SUCCESS, "Paxton Switch2. " _GREEN_("%08" PRIu32), id);
+        char kind[16] = {0};
+        char colour[16] = {0};
+        paxton_kind_str(card.kind, kind, sizeof(kind));
+        paxton_colour_str(card.colour, colour, sizeof(colour));
+        PrintAndLogEx(SUCCESS, "Paxton Switch2. " _GREEN_("%08" PRIu32) " ( %s, %s )", card.cn, kind, colour);
+        if (card.kind == 1) {
+            PrintAndLogEx(SUCCESS, "Switch2 id..... %08" PRIu32, card.em);
+        }
     }
-    PrintAndLogEx(SUCCESS, "EM4102 ID...... %010" PRIX32, id);
+
+    // no downgrade for shadow and function cards
+    if (card.type == PAXTON_NET2 || card.kind == 1) {
+        PrintAndLogEx(SUCCESS, "EM4102 ID...... %010" PRIX32, card.em);
+    }
 
     if (show_header) {
         PrintAndLogEx(INFO, "");
@@ -319,7 +409,8 @@ static int paxton_get_pages(uint64_t id, const uint8_t *raw, int rawlen, bool ca
     }
 
     paxton_net2_encode((uint32_t)id, ff, pages);
-    *plen = 2 * HITAG_BLOCK_SIZE;
+    memcpy(pages + (2 * HITAG_BLOCK_SIZE), paxton_net2_p67, sizeof(paxton_net2_p67));
+    *plen = 4 * HITAG_BLOCK_SIZE;
     return PM3_SUCCESS;
 }
 
@@ -397,12 +488,12 @@ static int CmdPaxtonClone(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf paxton clone",
                   "Clone a Paxton card number to a Hitag 2 tag with the Paxton password.\n"
-                  "A card number writes Net2 pages 4-5, raw data writes pages 4-7.\n"
+                  "Writes pages 4-7, from a Net2 card number or raw data.\n"
                   "With --t55 / --q5 / --em the EM4102 downgrade ID is written instead,\n"
                   "a Paxton reader only accepts it with EM4102 enabled",
                   "lf paxton clone --id 74222750           -> Net2 fob on Hitag 2\n"
                   "lf paxton clone --id 74222750 --card    -> Net2 iso card on Hitag 2\n"
-                  "lf paxton clone -d 3904211CAC3F00060000000000000000  -> raw pages 4-7\n"
+                  "lf paxton clone -d 3904211CAC3F000600600F8EC6000010  -> raw pages 4-7\n"
                   "lf paxton clone --id 74222750 --t55     -> EM4102 on T55x7\n"
                   "lf paxton clone --id 74222750 --q5      -> EM4102 on Q5/T5555\n"
                   "lf paxton clone --id 74222750 --em      -> EM4102 on EM4305/4469"
@@ -458,24 +549,24 @@ static int CmdPaxtonClone(const char *Cmd) {
         return res;
     }
 
-    uint32_t cn = 0;
-    bool decoded = (paxton_decode(pages, plen, &cn) != PAXTON_NONE);
+    paxton_card_t pc;
+    bool decoded = (paxton_decode(pages, plen, &pc) != PAXTON_NONE);
 
     if (t55 || q5 || em) {
-        if (decoded == false) {
-            PrintAndLogEx(ERR, "No Paxton card number in the raw pages");
+        if (decoded == false || (pc.type == PAXTON_SWITCH2 && pc.kind != 1)) {
+            PrintAndLogEx(ERR, "No Net2 or Switch2 user number in the raw pages");
             return PM3_EINVARG;
         }
 
         char cmd[64] = {0};
-        snprintf(cmd, sizeof(cmd), "clone --id %010" PRIX32 "%s", cn, q5 ? " --q5" : (em ? " --em" : ""));
-        PrintAndLogEx(INFO, "Paxton " _YELLOW_("%08" PRIu32) " -> EM4102 ID " _YELLOW_("%010" PRIX32), cn, cn);
+        snprintf(cmd, sizeof(cmd), "clone --id %010" PRIX32 "%s", pc.em, q5 ? " --q5" : (em ? " --em" : ""));
+        PrintAndLogEx(INFO, "Paxton " _YELLOW_("%08" PRIu32) " -> EM4102 ID " _YELLOW_("%010" PRIX32), pc.em, pc.em);
         return CmdLFEM410X(cmd);
     }
 
     uint8_t last = 4 + (plen / HITAG_BLOCK_SIZE) - 1;
     if (decoded) {
-        PrintAndLogEx(INFO, "Paxton card number " _YELLOW_("%08" PRIu32), cn);
+        PrintAndLogEx(INFO, "Paxton card number " _YELLOW_("%08" PRIu32), pc.cn);
     }
     PrintAndLogEx(INFO, "Preparing to clone to " _YELLOW_("Hitag 2") " pages 4-%u " _YELLOW_("%s")
                   , last
@@ -509,7 +600,7 @@ static int CmdPaxtonSim(const char *Cmd) {
                   "Simulation runs until the button is pressed or another USB command is issued.",
                   "lf paxton sim --id 74222750\n"
                   "lf paxton sim --id 74222750 --card --uid 11223344\n"
-                  "lf paxton sim -d 3904211CAC3F00060000000000000000"
+                  "lf paxton sim -d 84030104B072299C3C2168400C213084"
                  );
 
     void *argtable[] = {
@@ -556,7 +647,7 @@ static int CmdPaxtonSim(const char *Cmd) {
         return res;
     }
 
-    // pages 0-7: UID, password, zero, config, card data
+    // pages 0-7: UID, password, page 2, config, card data
     lf_hitag_t *payload = calloc(1, sizeof(lf_hitag_t) + HITAG2_MAX_BYTE_SIZE);
     if (payload == NULL) {
         PrintAndLogEx(WARNING, "Failed to allocate memory");
@@ -566,6 +657,7 @@ static int CmdPaxtonSim(const char *Cmd) {
     payload->len = HITAG2_MAX_BYTE_SIZE;
     memcpy(payload->data, uid, HITAG_UID_SIZE);
     memcpy(payload->data + HITAG_BLOCK_SIZE, paxton_pwd, sizeof(paxton_pwd));
+    memcpy(payload->data + (2 * HITAG_BLOCK_SIZE), paxton_page2, sizeof(paxton_page2));
     memcpy(payload->data + (3 * HITAG_BLOCK_SIZE), paxton_page3, sizeof(paxton_page3));
     memcpy(payload->data + (4 * HITAG_BLOCK_SIZE), pages, plen);
 
