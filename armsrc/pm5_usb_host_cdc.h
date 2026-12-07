@@ -15,44 +15,41 @@
 //-----------------------------------------------------------------------------
 // Proxmark5 USB host CDC (ACM) driver - minimal.
 //
-// Brings up OTGFS1 as USB host, enumerates a CDC-ACM device, applies the ACM
-// line coding, and offers blocking bulk IN/OUT wrappers. Core init/enumeration
-// live in the Artery host stack under armlib/at32_usb.
+// A device driver of the CEP USB host (pm5_cep_usb_host.c): takes a CDC-ACM
+// device, applies the ACM line coding, and offers blocking bulk IN/OUT
+// wrappers. It also takes the Nikola T. Lab iCS Decoder, which has a CH341
+// serial chip in place of a CDC-ACM one.
 //-----------------------------------------------------------------------------
 
 #ifndef PM5_USB_HOST_CDC_H__
 #define PM5_USB_HOST_CDC_H__
 
 #include "common.h"
+#include "pm5_cep_usb_host.h"
 
-// Bring up OTGFS1 as USB host and start the attach/enumerate state machine.
-// Call once, after the system clock and USB 48 MHz source are available.
-void pm5_usb_host_cdc_init(void);
-
-// Tear the host port down (disable IRQ + peripheral clock).
-void pm5_usb_host_cdc_deinit(void);
-
-// Pump the host state machine (attach / enumerate / class requests).
-// Non-blocking; call from the main loop.
-void pm5_usb_host_cdc_poll(void);
+// The driver, for the table of the CEP USB host.
+extern const cep_usb_host_driver_t pm5_icsd_driver;
 
 // True once a CDC device has been enumerated and class-configured.
 bool pm5_icsd_is_connected(void);
-
-// Diagnostic snapshot of the host state machine (any out pointer may be NULL).
-void pm5_icsd_get_debug_state(uint8_t *initialized, uint8_t *connected,
-                              uint8_t *global_state, uint8_t *enum_state, uint8_t *req_state,
-                              uint8_t *conn_sts, uint8_t *port_enable);
-
-// OTGFS1 interrupts serviced since boot.
-uint32_t pm5_usb_host_cdc_get_irq_count(void);
 
 // Send a NUL-terminated command line (e.g. "Who\r\n", "RD\r\n") over the
 // bulk OUT endpoint. Returns 0 on success, negative on error.
 int pm5_icsd_send_cmd(const char *cmd);
 
+// Send a command line that comes from the client, as it is. An RD to the
+// Nikola T. Lab iCS Decoder (CH341, 1A86:5523) is the one it takes per
+// power-up. Returns 0 on success, -1 on error.
+int pm5_icsd_send_client_cmd(const char *cmd);
+
 // Read a response from the bulk IN endpoint into buf. Returns the number of
 // bytes read (>= 0), or a negative value on error / timeout.
 int pm5_icsd_read_response(char *buf, size_t max_len, uint32_t timeout_ms);
+
+// Read a card frame: sends "RD\r\n" and reads the reply into buf. The Nikola
+// T. Lab iCS Decoder gets RD once, then the call waits for a card record.
+// Returns the number of bytes read, 0 when nothing came, a negative value when
+// the command could not be sent.
+int pm5_icsd_read_card(char *buf, size_t max_len);
 
 #endif // PM5_USB_HOST_CDC_H__
