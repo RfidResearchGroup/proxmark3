@@ -72,7 +72,7 @@ int nexwatch_scamble(NexWatchScramble_t action, uint32_t *id, uint32_t *scambled
                 if (hex_2_id[idx] == 255)
                     continue;
 
-                bool bit_state = (*scambled >> hex_2_id[idx]) & 1;
+                uint32_t bit_state = (*scambled >> hex_2_id[idx]) & 1;
                 *id |= (bit_state << (31 - idx));
             }
             break;
@@ -84,7 +84,7 @@ int nexwatch_scamble(NexWatchScramble_t action, uint32_t *id, uint32_t *scambled
                 if (hex_2_id[idx] == 255)
                     continue;
 
-                bool bit_state = (*id >> idx) & 1;
+                uint32_t bit_state = (*id >> idx) & 1;
                 *scambled |= (bit_state << (31 - hex_2_id[idx]));
             }
             break;
