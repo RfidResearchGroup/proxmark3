@@ -411,6 +411,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdlfnoralsy.c
         ${PM3_ROOT}/client/src/cmdlfpac.c
         ${PM3_ROOT}/client/src/cmdlfparadox.c
+        ${PM3_ROOT}/client/src/cmdlfpaxton.c
         ${PM3_ROOT}/client/src/cmdlfpcf7931.c
         ${PM3_ROOT}/client/src/cmdlfpresco.c
         ${PM3_ROOT}/client/src/cmdlfpyramid.c

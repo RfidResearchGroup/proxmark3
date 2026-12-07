@@ -827,6 +827,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdlfnoralsy.c \
         cmdlfpac.c \
         cmdlfparadox.c \
+        cmdlfpaxton.c \
         cmdlfpcf7931.c \
         cmdlfpresco.c \
         cmdlfpyramid.c \
