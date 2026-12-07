@@ -590,6 +590,17 @@ while true; do
       if ! CheckExecute "lf paxton net2 decode"      "$CLIENTBIN -c 'lf paxton decode -d 3904211CAC3F0006'" "Paxton Net2.... 74222750 \( iso card"; then break; fi
       if ! CheckExecute "lf paxton switch2 user"     "$CLIENTBIN -c 'lf paxton decode -d 84030140B5B229D83A2018400C201084'" "Switch2 id..... 93700006"; then break; fi
       if ! CheckExecute "lf paxton switch2 shadow"   "$CLIENTBIN -c 'lf paxton decode -d 84030140B5B229D83E6018400C202084'" "Paxton Switch2. 00102066 \( shadow, green"; then break; fi
+      if ! CheckExecute "lf paxton silent operation" "$CLIENTBIN -c 'lf paxton decode -d 84030810AE441204ADAB084008610084'" "Paxton Switch2. 00100459 \( function 0, green"; then break; fi
+      if ! CheckExecute "lf paxton backlight dimmer" "$CLIENTBIN -c 'lf paxton decode -d 840309C0B06A7A883CF2784009216084'" "Paxton Switch2. 00103061 \( function 6, green"; then break; fi
+      if ! CheckExecute "lf paxton net2 99999999"    "$CLIENTBIN -c 'lf paxton decode -d CE739CE4CE7F0006'" "Paxton Net2.... 99999999 \( iso card"; then break; fi
+      if ! CheckExecute "lf paxton net2 99999998"    "$CLIENTBIN -c 'lf paxton decode -d CE739CE4CA3F0006'" "Paxton Net2.... 99999998 \( iso card"; then break; fi
+      if ! CheckExecute "lf paxton net2 99999997"    "$CLIENTBIN -c 'lf paxton decode -d CE739CE4C9FF0006'" "Paxton Net2.... 99999997 \( iso card"; then break; fi
+      if ! CheckExecute "lf paxton net2 99999996"    "$CLIENTBIN -c 'lf paxton decode -d CE739CE4CDBF0006'" "Paxton Net2.... 99999996 \( iso card"; then break; fi
+      if ! CheckExecute "lf paxton wire keypad"      "$CLIENTBIN -c 'lf paxton decode -b 0000000000110100011100001101010111011111110010000000000'" "Keypad......... 05"; then break; fi
+      if ! CheckExecute "lf paxton wire net2"        "$CLIENTBIN -c 'lf paxton decode -b 000000000011010011011001101000111000001000010111000000111111100110000000000'" "Paxton Net2.... 69278870"; then break; fi
+      if ! CheckExecute "lf paxton wire long range"  "$CLIENTBIN -c 'lf paxton decode -b 000000000011010100000010010101010000100000100111000010010110001111000000001011010111011111110100000000000'" "Paxton Net2.... 14522474"; then break; fi
+      if ! CheckExecute "lf paxton wire switch2 user" "$CLIENTBIN -c 'lf paxton decode -b 0000000000110100000100001100000000101000010000110100010101101100101000011010010010011000100100010000000010000110000000010000110000001001011000001000010000100001000010000100001000010000100001000010000111111011100000000000'" "Switch2 id..... 36920028"; then break; fi
+      if ! CheckExecute "lf paxton wire switch2 shadow" "$CLIENTBIN -c 'lf paxton decode -b 0000000000110100000100001100000000101000010000110100010101101100101000011010010010011100110100010000000010000110000000010000101000001001011000001000010000100001000010000100001000010000100001000010000111111001110000000000'" "Paxton Switch2. 00102268 \( shadow, red"; then break; fi
       if ! CheckExecute "lf cotag demod test 1/9"    "$CLIENTBIN -c 'data load -f traces/lf_cotag_220_8331.pm3; lf cotag demod -c 272 -v'" \
                                                                      "data hex:     0    0    0    0    0    0    0    0    0    0    0    0    0    1    0    5    8    2    4    E    0    0    0    0    8    0    2    3    D    F    7    7"; then break; fi
       if ! CheckExecute "lf cotag demod test 2/9"    "$CLIENTBIN -c 'data load -f traces/cotag/lf_cotag_passive_02402447_700000.pm3; lf cotag demod -v'" \

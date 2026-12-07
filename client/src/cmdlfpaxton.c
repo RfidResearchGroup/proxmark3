@@ -373,6 +373,149 @@ static int paxton_get_pwd(CLIParserContext *ctx, uint8_t n, uint8_t *pwd) {
     return PM3_SUCCESS;
 }
 
+// reader clock and data frame, 10 zero bits lead-in / lead-out, B start, F stop,
+// characters of 4 bits LSB first + odd parity, last one the column parity LRC.
+// returns characters before the LRC, 0 if not a valid frame
+static uint8_t paxton_wire_chars(const uint8_t *bits, int blen, uint8_t *chars, uint8_t maxchars) {
+
+    if (blen < 35 || (blen % 5)) {
+        return 0;
+    }
+
+    int n = (blen - 20) / 5;
+    if (n > maxchars) {
+        return 0;
+    }
+
+    for (int i = 0; i < 10; i++) {
+        if (bits[i] || bits[blen - 1 - i]) {
+            return 0;
+        }
+    }
+
+    uint8_t lrc = 0;
+    for (int i = 0; i < n; i++) {
+        const uint8_t *b = bits + 10 + (i * 5);
+        uint8_t c = b[0] | (b[1] << 1) | (b[2] << 2) | (b[3] << 3);
+        if (paxton_odd_parity(c | (b[4] << 4)) == false) {
+            return 0;
+        }
+
+        if (i < n - 1) {
+            lrc ^= c;
+        } else if (c != lrc) {
+            return 0;
+        }
+        chars[i] = c;
+    }
+
+    if (chars[0] != 0xB || chars[n - 2] != 0xF) {
+        return 0;
+    }
+    return n - 1;
+}
+
+static bool paxton_wire_digits(const uint8_t *chars, uint8_t from, uint8_t cnt, uint32_t *num) {
+    *num = 0;
+    for (uint8_t i = from; i < from + cnt; i++) {
+        if (chars[i] > 9) {
+            return false;
+        }
+        *num = (*num * 10) + chars[i];
+    }
+    return true;
+}
+
+// 55 bit keypad, 75 bit Net2, 100 bit Net2 UID, 105 bit Net2 long range, 220 bit Switch2
+static int paxton_wire_decode(const uint8_t *bits, int blen) {
+    uint8_t chars[44] = {0};
+    uint8_t n = paxton_wire_chars(bits, blen, chars, sizeof(chars));
+    if (n == 0) {
+        PrintAndLogEx(FAILED, "No valid Paxton clock and data frame");
+        return PM3_ESOFT;
+    }
+
+    char frame[sizeof(chars) + 1] = {0};
+    for (uint8_t i = 0; i < n; i++) {
+        frame[i] = "0123456789ABCDEF"[chars[i]];
+    }
+
+    uint32_t cn = 0;
+    switch (blen) {
+        case 55: {
+            // B C <key> E F, key 99 = released
+            uint32_t key = 0;
+            if (chars[1] != 0xC || chars[4] != 0xE || paxton_wire_digits(chars, 2, 2, &key) == false) {
+                break;
+            }
+            PrintAndLogEx(SUCCESS, "Frame.......... %s ( 55 bit, keypad )", frame);
+            if (key == 99) {
+                PrintAndLogEx(SUCCESS, "Keypad......... released");
+            } else {
+                PrintAndLogEx(SUCCESS, "Keypad......... " _GREEN_("%02" PRIu32), key);
+            }
+            return PM3_SUCCESS;
+        }
+        case 75:
+        case 100:
+        case 105: {
+            // B <cn> F, B xx <cn> D xx F, B <cn> D xxxxx F
+            uint8_t from = (blen == 100) ? 3 : 1;
+            if (paxton_wire_digits(chars, from, 8, &cn) == false) {
+                break;
+            }
+
+            if (blen != 75 && chars[from + 8] != 0xD) {
+                break;
+            }
+
+            const char *s = (blen == 75) ? "Net2" : (blen == 100) ? "Net2 UID" : "Net2 long range";
+            PrintAndLogEx(SUCCESS, "Frame.......... %s ( %d bit, %s )", frame, blen, s);
+            PrintAndLogEx(SUCCESS, "Paxton Net2.... " _GREEN_("%08" PRIu32), cn);
+            PrintAndLogEx(SUCCESS, "EM4102 ID...... %010" PRIX32, cn);
+            PrintAndLogEx(HINT, "Hint: try `" _YELLOW_("lf paxton clone --id %08" PRIu32) "`", cn);
+            return PM3_SUCCESS;
+        }
+        case 220: {
+            // B <cn> D <15 digits> D <12 digits> F, pages 4-7 hold cn, the 15 digits and a 1
+            if (chars[9] != 0xD || chars[25] != 0xD) {
+                break;
+            }
+
+            uint8_t d[24];
+            memcpy(d, chars + 1, 8);
+            memcpy(d + 8, chars + 10, 15);
+            d[23] = 1;
+
+            uint8_t pages[4 * HITAG_BLOCK_SIZE] = {0};
+            for (uint8_t p = 0; p < 4; p++) {
+                uint32_t page = 0;
+                for (uint8_t i = 0; i < 6; i++) {
+                    uint8_t g = d[(p * 6) + i];
+                    if (paxton_odd_parity(g) == false) {
+                        g |= 0x10;
+                    }
+                    page = (page << 5) | g;
+                }
+                num_to_bytes(page << 2, HITAG_BLOCK_SIZE, pages + (p * HITAG_BLOCK_SIZE));
+            }
+
+            PrintAndLogEx(SUCCESS, "Frame.......... %s ( 220 bit, Switch2 )", frame);
+            if (paxton_print(false, pages, sizeof(pages)) == false) {
+                break;
+            }
+            PrintAndLogEx(SUCCESS, "Pages 4-7...... %s", sprint_hex_inrow(pages, sizeof(pages)));
+            PrintAndLogEx(HINT, "Hint: try `" _YELLOW_("lf paxton clone -d %s") "`", sprint_hex_inrow(pages, sizeof(pages)));
+            return PM3_SUCCESS;
+        }
+        default:
+            break;
+    }
+
+    PrintAndLogEx(FAILED, "Frame.......... %s ( %d bit, unknown layout )", frame, blen);
+    return PM3_ESOFT;
+}
+
 // card number (--id) or raw pages 4-7 (-d) into pages, plen = bytes used
 static int paxton_get_pages(uint64_t id, const uint8_t *raw, int rawlen, bool card, bool mag, uint8_t *pages, uint8_t *plen) {
 
@@ -417,13 +560,17 @@ static int paxton_get_pages(uint64_t id, const uint8_t *raw, int rawlen, bool ca
 static int CmdPaxtonDecode(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf paxton decode",
-                  "Decode the card number from Paxton Hitag 2 pages 4-5 (Net2) or 4-7 (Net2 / Switch2)",
-                  "lf paxton decode -d 3904211CAC3F0006"
+                  "Decode the card number from Paxton Hitag 2 pages 4-5 (Net2) or 4-7 (Net2 / Switch2),\n"
+                  "or a Paxton reader clock and data frame (55 bit keypad, 75 bit Net2, 100 bit Net2 UID,\n"
+                  "105 bit Net2 long range, 220 bit Switch2)",
+                  "lf paxton decode -d 3904211CAC3F0006\n"
+                  "lf paxton decode -b 000000000011010100110001010011001001001110000000100001011111000010000000000"
                  );
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1("d", "data", "<hex>", "pages 4-5 or 4-7, 8 or 16 hex bytes"),
+        arg_str0("d", "data", "<hex>", "pages 4-5 or 4-7, 8 or 16 hex bytes"),
+        arg_str0("b", "bin", "<bin>", "reader clock and data frame, with lead-in / lead-out"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -431,9 +578,22 @@ static int CmdPaxtonDecode(const char *Cmd) {
     uint8_t pages[4 * HITAG_BLOCK_SIZE] = {0};
     int plen = 0;
     int res = CLIParamHexToBuf(arg_get_str(ctx, 1), pages, sizeof(pages), &plen);
+
+    uint8_t bits[256] = {0};
+    int blen = 0;
+    res |= CLIParamBinToBuf(arg_get_str(ctx, 2), bits, sizeof(bits), &blen);
     CLIParserFree(ctx);
     if (res) {
         return PM3_EINVARG;
+    }
+
+    if ((plen != 0) == (blen != 0)) {
+        PrintAndLogEx(ERR, "Specify either pages or a clock and data frame");
+        return PM3_EINVARG;
+    }
+
+    if (blen) {
+        return paxton_wire_decode(bits, blen);
     }
 
     if (plen != (2 * HITAG_BLOCK_SIZE) && plen != (4 * HITAG_BLOCK_SIZE)) {
