@@ -19,7 +19,7 @@
 |lf_EM4102-thin.pm3                       |Samy's thin credit-card style EM4102 tag (ID: 1a0041375d)|
 |lf_EM4x05.pm3                            |ear tag FDX-B ISO-11784/5 (ID: 6DB0840800F80001 - Application Identifier:  8000, Country Code:  124 (Canada), National ID:  270601654)|
 |lf_EM4x50.pm3                            |credit card style card EM4x50 tag (ID: DE2A3F00)|
-|lf_FDX_Bio-Thermo.pm3                    |FDX Animal tag with Biosensor|
+|lf_FDXB_Bio-Thermo.pm3                   |FDX Animal tag with Biosensor|
 |lf_GALLAGHER.pm3                         |GALLAGHER tag|
 |lf_GProx_36_30_14489.pm3                 |G-Prox-II FC: 30 Card: 3949,  Format 36b  ASK/BIPHASE|
 |lf_HID-proxCardII-05512-11432784-1.pm3   |clamshell-style HID ProxCard II card|
@@ -28,7 +28,7 @@
 |lf_HomeAgain1600.pm3                     |HomeAgain animal (cat) tag - ID 985121004515220|
 |lf_IDTECK_4944544BAC40E069.pm3           |IDTECK raw 4944544BAC40E069 , PSK,  printed  "806 082 43084"|
 |lf_IDTECK_4944544B351FBE4B.pm3           |IDTECK raw 4944544B351FBE4B , PSK,  printed  "708 082 14087"|
-|lf_IDTECK_idk50_PSK.pm3                  |IDTECK (?)|
+|lf_IDTECK_idk50_PSK                      |IDTECK (?)|
 |lf_Indala-00002-12345678-1A.pm3          |Indala credit-card style card|
 |lf_indala_4041x_234_21801.pm3            |Indala 4041X 26-bit|
 |lf_Indala-504278295.pm3                  |PSK 26 bit indala|
@@ -65,8 +65,6 @@
 |lf_sniff_ht2-BC3B8810-frosch-reader.pm3  |Sniffing of Hitag2 being read by a Frosch Hitag reader|
 |lf_sniff_ht2-BC3B8810-rfidler-reader.pm3 |Sniffing of Hitag2 being read by a RFIDler|
 |lf_ht2_pwd_sniff.trace                   |Sniffing of a genuine Hitag2 in password mode being read by a Paxton reader|
-|lf_ht2_crypto_sniff.trace                |Sniffing of a Hitag2 in crypto mode, showing the NrAr exchange|
-|lf_ht2_pwd_sim.trace                     |`lf hitag sim` answering a Paxton reader in password mode, recorded by the simulating Proxmark|
 
 ## HF traces
 
@@ -127,9 +125,7 @@ mode, so the files differ mainly in that one byte.
 
 |filename|description|
 |--------|-----------|
-|lf-hitag-CE129911-dump.bin               |Hitag2 in password mode (config `0x06`), password `BDF5E846`|
 |lf_ht2_crypto.bin                        |Hitag2 in crypto mode (config `0x0E`), key `4F4EBDF5E846`|
-|lf_ht2_crypto_1CAEFD13.bin               |Hitag2 in crypto mode (config `0x0E`)|
 |lf_ht2_publicA.bin                       |Hitag2 in Public Mode A (config `0x02`), Manchester, pages 4-5, carries an EM4102 payload|
 |lf_ht2_publicB.bin                       |Hitag2 in Public Mode B (config `0x00`), biphase 32 T0, pages 4-7|
 |lf_ht2_publicC.bin                       |Hitag2 in Public Mode C (config `0x04`), biphase 64 T0, pages 4-7|

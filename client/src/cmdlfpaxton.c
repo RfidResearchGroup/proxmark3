@@ -696,7 +696,7 @@ static int CmdPaxtonClone(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf paxton clone",
                   "Clone a Paxton card number to a Hitag 2 tag with the Paxton password.\n"
-                  "Writes pages 4-7, from a Net2 card number or raw data.\n"
+                  "--id writes pages 4-5 and keeps the tag's pages 6-7, -d writes pages 4-7.\n"
                   "With --t55 / --q5 / --em the EM4102 downgrade ID is written instead,\n"
                   "a Paxton reader only accepts it with EM4102 enabled",
                   "lf paxton clone --id 74222750           -> Net2 fob on Hitag 2\n"
@@ -772,6 +772,18 @@ static int CmdPaxtonClone(const char *Cmd) {
         return CmdLFEM410X(cmd);
     }
 
+    uint8_t dump[HITAG2_MAX_BYTE_SIZE] = {0};
+    if (paxton_read_ht2(pwd, dump) != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "No Hitag 2 tag found with password " _YELLOW_("%s"), sprint_hex_inrow(pwd, sizeof(pwd)));
+        return PM3_ESOFT;
+    }
+
+    // a card number only needs pages 4-5
+    if (id != UINT64_MAX) {
+        plen = 2 * HITAG_BLOCK_SIZE;
+        PrintAndLogEx(INFO, "Keeping the tag's pages 6-7 " _YELLOW_("%s"), sprint_hex_inrow(dump + (6 * HITAG_BLOCK_SIZE), 2 * HITAG_BLOCK_SIZE));
+    }
+
     uint8_t last = 4 + (plen / HITAG_BLOCK_SIZE) - 1;
     if (decoded) {
         PrintAndLogEx(INFO, "Paxton card number " _YELLOW_("%08" PRIu32), pc.cn);
@@ -789,7 +801,7 @@ static int CmdPaxtonClone(const char *Cmd) {
         }
     }
 
-    uint8_t dump[HITAG2_MAX_BYTE_SIZE] = {0};
+    memset(dump, 0, sizeof(dump));
     if (paxton_read_ht2(pwd, dump) != PM3_SUCCESS ||
             memcmp(dump + (4 * HITAG_BLOCK_SIZE), pages, plen)) {
         PrintAndLogEx(FAILED, "Verify ( " _RED_("fail") " )");
