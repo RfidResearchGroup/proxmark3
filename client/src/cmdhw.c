@@ -906,11 +906,8 @@ static int CmdStandalone(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    struct p {
-        uint8_t arg;
-        uint8_t mlen;
-        uint8_t mode[10];
-    } PACKED packet;
+    // zero initialised: mlen stays 0 when no mode name is given
+    standalone_t packet = {0};
 
     packet.arg = arg_get_u32_def(ctx, 1, 1);
     int mlen = 0;
@@ -920,7 +917,7 @@ static int CmdStandalone(const char *Cmd) {
     }
     CLIParserFree(ctx);
     clearCommandBuffer();
-    SendCommandNG(CMD_STANDALONE, (uint8_t *)&packet, sizeof(struct p));
+    SendCommandNG(CMD_STANDALONE, (uint8_t *)&packet, sizeof(packet));
     return PM3_SUCCESS;
 }
 
@@ -1769,9 +1766,7 @@ static int CmdPM5Ant(const char *Cmd) {
     PacketResponseNG resp;
 
     // Read the current value of the register before writing
-    struct {
-        uint8_t reg_type; // 0 is io reg, 1 is map reg.
-    } PACKED payload_read = {
+    ant_control_read_t payload_read = {
         .reg_type = rw_map ? 1 : 0,
     };
     clearCommandBuffer();
@@ -1788,10 +1783,7 @@ static int CmdPM5Ant(const char *Cmd) {
 
     // Write the new value to the register(If need)
     if (io != (uint64_t) -1) {
-        struct {
-            uint8_t data;
-            uint8_t reg_type; // 0 is io reg, 1 is map reg.
-        } PACKED payload_write = {
+        ant_control_write_t payload_write = {
             .reg_type = rw_map ? 1 : 0,
             .data = io & 0xFF,
         };
@@ -1986,11 +1978,7 @@ static int CmdPM5QCTest(const char *Cmd) {
         PrintAndLogEx(WARNING, _RED_("!!! Only proceed if you know exactly what you are doing !!!"));
         PrintAndLogEx(INFO, "PM5 IO QC test password: 0x%02X%02X%02X%02X", pwd[0], pwd[1], pwd[2], pwd[3]);
 
-        struct {
-            uint32_t pwd;   // QC password, verified by the device
-            uint16_t index; // index of the IO to test
-            uint8_t status; // 0 = low, 1 = high, 2 = float or RESET TO DEFAULT
-        } PACKED payload = {
+        pm5_qc_test_io_t payload = {
             .pwd = BYTES2UINT32_BE(pwd),
             .index = io_index,
             .status = io_status,

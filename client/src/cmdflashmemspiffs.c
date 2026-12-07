@@ -345,10 +345,7 @@ static int CmdFlashMemSpiFFSRemove(const char *Cmd) {
 
     // zero initialised: the device reads the name field as a string, stack
     // leftovers behind the name turn into part of the file name it looks for
-    struct {
-        uint8_t len;
-        uint8_t fn[32];
-    } PACKED payload = {0};
+    spiffs_remove_t payload = {0};
     payload.len = fnlen;
     memcpy(payload.fn, filename, fnlen);
 
@@ -397,12 +394,7 @@ static int CmdFlashMemSpiFFSRename(const char *Cmd) {
     PrintAndLogEx(DEBUG, "Rename from `" _YELLOW_("%s") "` -> `" _YELLOW_("%s") "`", src, dest);
 
     // zero initialised, see CmdFlashMemSpiFFSRemove()
-    struct {
-        uint8_t slen;
-        uint8_t src[32];
-        uint8_t dlen;
-        uint8_t dest[32];
-    } PACKED payload = {0};
+    spiffs_src_dest_t payload = {0};
     payload.slen = slen;
     payload.dlen = dlen;
 
@@ -454,12 +446,7 @@ static int CmdFlashMemSpiFFSCopy(const char *Cmd) {
     CLIParserFree(ctx);
 
     // zero initialised, see CmdFlashMemSpiFFSRemove()
-    struct {
-        uint8_t slen;
-        uint8_t src[32];
-        uint8_t dlen;
-        uint8_t dest[32];
-    } PACKED payload = {0};
+    spiffs_src_dest_t payload = {0};
     payload.slen = slen;
     payload.dlen = dlen;
 
