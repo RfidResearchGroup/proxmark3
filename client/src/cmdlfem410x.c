@@ -440,18 +440,25 @@ static int CmdEM410xReader(const char *Cmd) {
         PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
     }
 
+    int res;
     do {
         uint32_t hi = 0;
         uint64_t lo = 0;
-        lf_read(false, 12288);
-        AskEm410xDemod(clk, invert, max_err, max_len, amplify, &hi, &lo, verbose);
+        res = lf_read(false, 12288);
+        if (res == PM3_EOPABORTED) {
+            return PM3_SUCCESS;
+        }
+        // a failed read leaves the previous samples in the graph buffer
+        if (res == PM3_SUCCESS) {
+            AskEm410xDemod(clk, invert, max_err, max_len, amplify, &hi, &lo, verbose);
+        }
 
         if (break_first && gs_em410xid != 0) {
             break;
         }
     } while (cm && (kbd_enter_pressed() == false));
 
-    return PM3_SUCCESS;
+    return cm ? PM3_SUCCESS : res;
 }
 
 // emulate an EM410X tag

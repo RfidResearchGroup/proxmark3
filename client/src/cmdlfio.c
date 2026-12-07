@@ -245,12 +245,19 @@ static int CmdIOProxReader(const char *Cmd) {
         PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
     }
 
+    int res;
     do {
-        lf_read(false, 12000);
-        demodIOProx(!cm);
+        res = lf_read(false, 12000);
+        if (res == PM3_EOPABORTED) {
+            return PM3_SUCCESS;
+        }
+        // a failed read leaves the previous samples in the graph buffer
+        if (res == PM3_SUCCESS) {
+            demodIOProx(!cm);
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
-    return PM3_SUCCESS;
+    return cm ? PM3_SUCCESS : res;
 }
 
 static int CmdIOProxSim(const char *Cmd) {
