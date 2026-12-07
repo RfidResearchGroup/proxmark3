@@ -5550,6 +5550,11 @@ static int CmdHF14AMfSim(const char *Cmd) {
                     continue;
                 }
 
+                // the simulation did not start
+                if (resp.status == PM3_EINIT) {
+                    return PM3_EINIT;
+                }
+
                 if (resp.status != PM3_SUCCESS) {
                     break;
                 }
