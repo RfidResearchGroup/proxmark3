@@ -65,7 +65,8 @@
 # define prnt(args...) PrintAndLogEx(DEBUG, ## args );
 #else
 # include "dbprint.h"
-uint8_t g_debugMode = 0;
+// nothing on the device sets it: a constant lets the compiler drop the debug prints
+static const uint8_t g_debugMode = 0;
 # define prnt Dbprintf
 #endif
 
