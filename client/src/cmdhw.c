@@ -1115,21 +1115,15 @@ static int CmdTune(const char *Cmd) {
         return PM3_ESOFT;
     }
 
+    if (resp.length != sizeof(antenna_tuning_t)) {
+        PrintAndLogEx(WARNING, "Antenna tuning, wrong reply length %u", resp.length);
+        return PM3_ESOFT;
+    }
+
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "-------- " _CYAN_("LF Antenna") " ----------");
     // in mVolt
-    struct p {
-        uint32_t v_lf134;
-        uint32_t v_lf125;
-        uint32_t v_lfconf;
-        uint32_t v_hf;
-        uint32_t peak_v;
-        uint32_t peak_f;
-        int divisor;
-        uint8_t results[256];
-    } PACKED;
-
-    struct p *package = (struct p *)resp.data.asBytes;
+    const antenna_tuning_t *package = (const antenna_tuning_t *)resp.data.asBytes;
 
     if (package->v_lf125 > NON_VOLTAGE)
         PrintAndLogEx(SUCCESS, "%.2f kHz ........... " _YELLOW_("%5.2f") " V", LF_DIV2FREQ(LF_DIVISOR_125), (package->v_lf125 * ANTENNA_ERROR) / 1000.0);

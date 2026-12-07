@@ -1068,10 +1068,7 @@ static int CmdT55xxWakeUp(const char *Cmd) {
     else if (r3)
         downlink_mode = ref1of4;
 
-    struct p {
-        uint32_t password;
-        uint8_t flags;
-    } PACKED payload;
+    t55xx_wakeup_t payload;
 
     payload.password = password;
     payload.flags = (downlink_mode << 3);
@@ -4248,14 +4245,7 @@ bool AcquireData(uint8_t page, uint8_t block, bool pwdmode, uint32_t password, u
     //  b2 = brute_mem (armside function)
     // arg1: which block to read
     // arg2: password
-    struct p {
-        uint32_t password;
-        uint8_t  blockno;
-        uint8_t  page;
-        bool     pwdmode;
-        uint8_t  downlink_mode;
-    } PACKED;
-    struct p payload;
+    t55xx_readbl_t payload;
     payload.password      = password;
     payload.blockno       = block;
     payload.page          = page & 0x1;

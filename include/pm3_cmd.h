@@ -457,6 +457,97 @@ uint32_t samples :
     bool cotag : 1;
 } PACKED lf_sample_payload_t;
 
+// Reply of CMD_MEASURE_ANTENNA_TUNING, voltages in mV
+typedef struct {
+    uint32_t v_lf134;
+    uint32_t v_lf125;
+    uint32_t v_lfconf;
+    uint32_t v_hf;
+    uint32_t peak_v;
+    uint32_t peak_f;
+    int32_t divisor;
+    uint8_t results[256];
+} PACKED antenna_tuning_t;
+PM3_STATIC_ASSERT(sizeof(antenna_tuning_t) == 284, antenna_tuning_t);
+
+// For CMD_LF_SIMULATE, samples already uploaded with CMD_LF_UPLOAD_SIM_SAMPLES
+typedef struct {
+    uint16_t len;
+    uint16_t gap;
+} PACKED lf_simulate_t;
+PM3_STATIC_ASSERT(sizeof(lf_simulate_t) == 4, lf_simulate_t);
+
+// For CMD_LF_UPLOAD_SIM_SAMPLES, flag b0: clear BigBuf first. Sent as header + used data only
+typedef struct {
+    uint8_t flag;
+    uint16_t offset;
+    uint8_t data[PM3_CMD_DATA_SIZE - 3];
+} PACKED lf_upload_sim_t;
+PM3_STATIC_ASSERT(offsetof(lf_upload_sim_t, data) == 3, lf_upload_sim_t);
+
+// For CMD_LF_TI_WRITE, crc 0: computed on the device
+typedef struct {
+    uint32_t high;
+    uint32_t low;
+    uint16_t crc;
+} PACKED lf_ti_write_t;
+PM3_STATIC_ASSERT(sizeof(lf_ti_write_t) == 10, lf_ti_write_t);
+
+// For CMD_LF_T55XX_READBL
+typedef struct {
+    uint32_t password;
+    uint8_t blockno;
+    uint8_t page;
+    bool pwdmode;
+    uint8_t downlink_mode;
+} PACKED t55xx_readbl_t;
+PM3_STATIC_ASSERT(sizeof(t55xx_readbl_t) == 8, t55xx_readbl_t);
+
+// For CMD_LF_T55XX_WAKEUP
+typedef struct {
+    uint32_t password;
+    uint8_t flags;
+} PACKED t55xx_wakeup_t;
+PM3_STATIC_ASSERT(sizeof(t55xx_wakeup_t) == 5, t55xx_wakeup_t);
+
+// For CMD_LF_EM4X_LOGIN
+typedef struct {
+    uint32_t password;
+} PACKED em4x05_login_t;
+PM3_STATIC_ASSERT(sizeof(em4x05_login_t) == 4, em4x05_login_t);
+
+// For CMD_LF_EM4X_BF
+typedef struct {
+    uint32_t start_pwd;
+    uint32_t n;
+} PACKED em4x05_bf_t;
+PM3_STATIC_ASSERT(sizeof(em4x05_bf_t) == 8, em4x05_bf_t);
+
+// For CMD_LF_EM4X_READWORD
+typedef struct {
+    uint32_t password;
+    uint8_t address;
+    uint8_t usepwd;
+} PACKED em4x05_read_t;
+PM3_STATIC_ASSERT(sizeof(em4x05_read_t) == 6, em4x05_read_t);
+
+// For CMD_LF_EM4X_WRITEWORD
+typedef struct {
+    uint32_t password;
+    uint32_t data;
+    uint8_t address;
+    uint8_t usepwd;
+} PACKED em4x05_write_t;
+PM3_STATIC_ASSERT(sizeof(em4x05_write_t) == 10, em4x05_write_t);
+
+// For CMD_LF_EM4X_PROTECTWORD
+typedef struct {
+    uint32_t password;
+    uint32_t data;
+    uint8_t usepwd;
+} PACKED em4x05_protect_t;
+PM3_STATIC_ASSERT(sizeof(em4x05_protect_t) == 9, em4x05_protect_t);
+
 typedef struct {
     uint8_t blockno;
     uint8_t keytype;
@@ -1703,6 +1794,21 @@ typedef struct {
 #define LF_DIVISOR_134 LF_FREQ2DIV(134.2)
 #define LF_DIV2FREQ(d) (12000.0 / ((d) + 1))
 #define LF_CMDREAD_MAX_EXTRA_SYMBOLS 4
+
+// For CMD_LF_MOD_THEN_ACQ_RAW_ADC. Sent as header + NUL terminated command
+// Bitfields share uint32_t so -mms-bitfields (MinGW default) keeps the same layout
+typedef struct {
+    uint32_t delay;
+    uint16_t period_0;
+    uint16_t period_1;
+    uint8_t symbol_extra[LF_CMDREAD_MAX_EXTRA_SYMBOLS];
+    uint16_t period_extra[LF_CMDREAD_MAX_EXTRA_SYMBOLS];
+    uint32_t samples : 30;
+    uint32_t keep_field_on : 1;
+    uint32_t verbose : 1;
+    uint8_t data[PM3_CMD_DATA_SIZE - 24];
+} PACKED lf_cmdread_t;
+PM3_STATIC_ASSERT(offsetof(lf_cmdread_t, data) == 24, lf_cmdread_t);
 
 // Receiving from USART need more than 30ms as we used on USB
 // else we get errors about partial packet reception

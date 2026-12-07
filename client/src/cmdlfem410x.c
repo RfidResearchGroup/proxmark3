@@ -582,10 +582,7 @@ static int CmdEM410xBrute(const char *Cmd) {
             return res;
         }
 
-        struct p {
-            uint16_t len;
-            uint16_t gap;
-        } PACKED payload;
+        lf_simulate_t payload;
         payload.len = samples;
         payload.gap = 0;
 
