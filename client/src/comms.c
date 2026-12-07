@@ -1267,6 +1267,80 @@ bool WaitForResponseTimeoutNoExtend(uint32_t cmd, PacketResponseNG *response, si
     return false;
 }
 
+// FPC, BWM and IP links keep one command in flight
+static bool pipeline_link_ok(void) {
+    return g_pm3_capabilities.via_usb && (g_pm3_capabilities.via_fpc == false) && (g_conn.send_via_ip == PM3_NONE);
+}
+
+int SendCommandsNGPipelined(uint16_t cmd, uint32_t count, uint32_t window, size_t ms_timeout,
+                            pipeline_build_t build, pipeline_handle_t handle, void *ctx) {
+
+    if ((build == NULL) || (handle == NULL)) {
+        return PM3_EINVARG;
+    }
+
+    if (count == 0) {
+        return PM3_SUCCESS;
+    }
+
+    if (g_session.pm3_present == false) {
+        return PM3_ENOTTY;
+    }
+
+    if ((window == 0) || (pipeline_link_ok() == false)) {
+        window = 1;
+    }
+
+    uint8_t data[PM3_CMD_DATA_SIZE];
+    PacketResponseNG resp;
+    int res = PM3_SUCCESS;
+    uint32_t sent = 0;
+    uint32_t done = 0;
+
+    // the comm thread must keep reading after each reply
+    bool old_block_after_ack = g_conn.block_after_ACK;
+    g_conn.block_after_ACK = false;
+    clearCommandBuffer();
+
+    while (true) {
+
+        while ((res == PM3_SUCCESS) && (sent < count) && ((sent - done) < window)) {
+            uint16_t len = 0;
+            res = build(sent, data, &len, ctx);
+            if (res != PM3_SUCCESS) {
+                break;
+            }
+            if (len > g_conn.max_cmd_data_size) {
+                res = PM3_EINVARG;
+                break;
+            }
+            SendCommandNG(cmd, data, len);
+            sent++;
+        }
+
+        // nothing in flight: all done, or stopped and drained
+        if (done == sent) {
+            break;
+        }
+
+        if (WaitForResponseTimeout(cmd, &resp, ms_timeout) == false) {
+            if (res == PM3_SUCCESS) {
+                res = PM3_ETIMEOUT;
+            }
+            break;
+        }
+
+        // after a stop, the replies still in flight are drained, not handled
+        if (res == PM3_SUCCESS) {
+            res = handle(done, &resp, ctx);
+        }
+        done++;
+    }
+
+    g_conn.block_after_ACK = old_block_after_ack;
+    return res;
+}
+
 // The device allocates the emulator memory on first use, and the trace of an
 // earlier command can leave no room for it
 void PrintEmulatorAllocError(int status) {

@@ -118,6 +118,17 @@ bool WaitForResponseTimeout(uint32_t cmd, PacketResponseNG *response, size_t ms_
 bool WaitForTxIdle(uint32_t ms_timeout);
 bool WaitForResponse(uint32_t cmd, PacketResponseNG *response);
 bool WaitForResponseTimeoutNoExtend(uint32_t cmd, PacketResponseNG *response, size_t ms_timeout);
+
+// two in flight keep USB busy, the device has two receive banks
+#define PIPELINE_WINDOW 2
+// build() fills command i (data holds PM3_CMD_DATA_SIZE), handle() takes reply i,
+// an error from either stops sending. Not for commands that stop on data_available()
+// on the device, a queued command would abort them. Off USB, one at a time
+typedef int (*pipeline_build_t)(uint32_t i, uint8_t *data, uint16_t *len, void *ctx);
+typedef int (*pipeline_handle_t)(uint32_t i, const PacketResponseNG *resp, void *ctx);
+int SendCommandsNGPipelined(uint16_t cmd, uint32_t count, uint32_t window, size_t ms_timeout,
+                            pipeline_build_t build, pipeline_handle_t handle, void *ctx);
+
 void PrintEmulatorAllocError(int status);
 int WaitForEmulatorWrite(uint32_t cmd);
 int StopSimulation(uint32_t cmd, PacketResponseNG *response);
