@@ -11,12 +11,14 @@
 |-----------------------------------------|-----------|
 |lf_AWID-15-259.pm3                       |AWID FSK RF/50 FC: 15 Card: 259 |
 |lf_Casi-12ed825c29.pm3                   |casi rusco 40 bit (EM410x ID: 12ed825c29)|
+|lf_cotag_220_8331.pm3                    |COTAG Card number 2350967, needs `lf cotag demod -c 272`|
 |lf_EM4102-1.pm3                          |credit card style card EM4102 tag (ID: 010872e77c)|
 |lf_EM4102-2.pm3                          |credit card style card EM4102 tag (ID: 010872beec)|
 |lf_EM4102-3.pm3                          |credit card style card EM4102 tag (ID: 010872e14f)|
 |lf_EM4102-clamshell.pm3                  |Samy's clamshell EM4102 tag (ID: 1f00d9b3a5)|
 |lf_EM4102-fob.pm3                        |(ID: 0400193cbe)|
 |lf_EM4102-thin.pm3                       |Samy's thin credit-card style EM4102 tag (ID: 1a0041375d)|
+|lf_EM4305_fdxa_destron.pm3               |EM4305 as FDX-A FECAVA Destron (ID: 0000013531)|
 |lf_EM4x05.pm3                            |ear tag FDX-B ISO-11784/5 (ID: 6DB0840800F80001 - Application Identifier:  8000, Country Code:  124 (Canada), National ID:  270601654)|
 |lf_EM4x50.pm3                            |credit card style card EM4x50 tag (ID: DE2A3F00)|
 |lf_FDXB_Bio-Thermo.pm3                   |FDX Animal tag with Biosensor|
@@ -46,6 +48,7 @@
 |lf_Transit999-best.pm3                   |Transit 999 format (UID 99531670)|
 |lf_VeriChip_1022000000084146.pm3         |VeriChip,  epoxy encased glasschip (ID: 1022-00000000084146) |
 |lf_VISA2000.pm3                          |VISA2000 ASK/MAN RF/64, Card: 480518|
+|lf_hitag_s_page1.pm3                     |Hitag S, `lf t55xx p1detect` must not report a T55xx (#3678)|
 
 ## LF test traces
 
@@ -65,6 +68,18 @@
 |lf_sniff_ht2-BC3B8810-frosch-reader.pm3  |Sniffing of Hitag2 being read by a Frosch Hitag reader|
 |lf_sniff_ht2-BC3B8810-rfidler-reader.pm3 |Sniffing of Hitag2 being read by a RFIDler|
 |lf_ht2_pwd_sniff.trace                   |Sniffing of a genuine Hitag2 in password mode being read by a Paxton reader|
+
+## COTAG traces
+
+|filename|description|
+|--------|-----------|
+|cotag/lf_cotag_active_*_700000.pm3       |Active COTAG tags, card number in name, 700000 samples|
+|cotag/lf_cotag_passive_*_700000.pm3      |Passive COTAG tags, card number in name, 700000 samples|
+|cotag/lf_cotag_passive_bewator_*_700000.pm3|Passive Bewator COTAG tags, card number in name, 700000 samples|
+|cotag/lf_cotag_reader_3361_act_seq.pm3   |COTAG 3361 reader activation sequences, no tag|
+|cotag/lf_cotag_reader_HD500_act_seq.pm3  |COTAG HD500 reader activation sequences, no tag|
+|cotag/lf_cotag_reader_HD500_with_tag.pm3 |COTAG HD500 reader with a tag present, not decoded by `lf cotag demod` yet|
+|cotag/lf_cotag_reader_twn4_act_seq.pm3   |ELATEC TWN4 MultiTech COTAG activation sequence, no tag|
 
 ## HF traces
 
@@ -94,6 +109,7 @@
 |hf_14a_reader_7b_rats.trace              |Execution of `hf 14a reader` against a 7b UID card with RATS|
 |hf_14a_mfu.trace                         |Reading of a password-protected MFU|
 |hf_14a_mfuc.trace                        |Reading of a UL-C with 3DES authentication|
+|hf_14a_mfuc_defaultkey.trace             |Reading of a UL-C with 3DES authentication, default key `BREAKMEIFYOUCAN!`|
 |hf_14a_mfu-sim.trace                     |Trace seen from a Proxmark3 simulating a MFU|
 |hf_14b_reader.trace                      |Execution of `hf 14b reader` against a card|
 |hf_14b_cryptorf_select.trace             |Sniff of libnfc select / anticollision ofa cryptoRF tag|
@@ -109,12 +125,20 @@
 |hf_mf_hid_sio_sim.trace                  |Simulation of a HID SIO MFC 1K card|
 |hf_14a_mful_aes_defaultkey.trace         |Reading of a UL-AES with AES authentication|
 |hf_14a_mful_aes_defaultkey_secure_message.trace|Reading of a UL-AES with AES authentication, GetVersion with secure message|
+|hf_seos_sniff_fc54_cn64001.trace         |Sniff of a reader reading a Seos card, FC 54 CN 64001|
 
 ## LF demodulated traces
 
 |filename|description|
 |--------|-----------|
 |lf_hitag_crypto_dump.trace              |Execution of `lf hitag dump --crypto` against Hitag2 card in crypto mode|
+|lf_HitagS256_dump.trace                 |Execution of `lf hitag reader --01` against a Hitag S256 card, UID `21A5B473`|
+
+## Contact smart card traces
+
+|filename|description|
+|--------|-----------|
+|smart_7816.trace                        |ISO 7816 T=0 SELECT FILE / GET RESPONSE and a T=1 I-block, for `trace list -t 7816`|
 
 
 ## LF emulator dumps
@@ -197,6 +221,38 @@ hf mfdes eload -f traces/mifare/hf-mfdes-ev1-8k-test.json
 hf mfdes sim
 ```
 
+## MIFARE DESFire DFC credentials
+
+DFC v4 text credentials, convert with `tools/dfc_converter.py`, see `doc/mfdes_dump_format.md`
+
+|filename|description|
+|--------|-----------|
+|desfire/H10301-FC69-CN420-factory.dfc    |EV1 4K, HID H10301 FC 69 CN 420 in application `53494F`, D40 authentication|
+|desfire/H10301-FC69-CN420-field.dfc      |Field variant of the same credential, application `D3494F` with ISO DF name and ISO authentication|
+
+## MIFARE Classic and NTAG empty images
+
+Blank images to `eload` and simulate an empty tag
+
+|filename|description|
+|--------|-----------|
+|mifare/s20-empty.json                    |MIFARE Mini, UID `1D357AE9`|
+|mifare/s20-empty-key.bin                 |Key file for the above|
+|mifare/s50-empty.bin                     |MIFARE Classic 1K, UID `01A062BD`, transport keys|
+|mifare/s50-empty-key.bin                 |Key file for the above, all `FFFFFFFFFFFF`|
+|mifare/ntag216-empty.json                |NTAG216, UID `045869D29C3980`, with originality signature|
+
+## iCLASS files
+
+Used by `doc/hid_downgrade.md`
+
+|filename|description|
+|--------|-----------|
+|iclass/hf-iclass-dump.json               |iCLASS legacy credential, HID Corporate 1000 48-bit FC 69 CN 69420, for `hf iclass restore` / `eload`|
+|iclass/iclass-flipper.picopass           |The same credential in Flipper Zero Picopass format|
+|iclass/hf-iclass-se-weird.json           |iCLASS SE whose AIA points the SIO past block 6, for `hf iclass view`|
+|iclass/encoder.cfg                       |HID Omnikey 5427CK Gen2 config for the automatic iCLASS downgrade|
+
 ## ST25TB card images
 
 `14b v2` dump format, 128 EEPROM blocks of four bytes followed by the system
@@ -213,3 +269,17 @@ hf 14b view -f traces/hf-14b-D0021F673CB26556-dump.json
 
 This is the vector behind `hf 14b view --selftest`, which checks the block
 scrambler, the session key and all 48 block checksums against it.
+
+## EMV
+
+Copied in 2016 from Peter Fillmore's EMV fork, not used by the current client
+
+|filename|description|
+|--------|-----------|
+|EMV/testcard.txt                         |ATQA, UID, SAK and RATS of a test card|
+|EMV/mastercardtags.txt                   |Mastercard terminal tags (TVR, CVM results ...)|
+|EMV/visatags.txt                         |Visa terminal tags (amount, country, TTQ ...)|
+|EMV/visaCVN17.txt                        |Visa terminal tags for a CVN17 transaction|
+|EMV/visaDCVV.txt                         |Visa terminal tags for a dCVV transaction|
+|EMV/visaEMV.txt                          |Visa terminal tags for a full EMV transaction|
+|EMV/visaFDDA.txt                         |Visa terminal tags for an fDDA transaction|
