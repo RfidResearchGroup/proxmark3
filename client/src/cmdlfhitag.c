@@ -2858,9 +2858,9 @@ static int CmdLFHitag2Selftest(const char *Cmd) {
     PrintAndLogEx(INFO, "Hitag 2 crypto, init + gen 32 bits, x1000 ( us: %" PRIu64 " )", hitag2_benchtest(1000));
 
     PrintAndLogEx(INFO, "--------------------------------------------------------");
-    PrintAndLogEx(SUCCESS, "Tests ( %s )", (test) ? _GREEN_("ok") : _RED_("fail"));
+    PrintAndLogEx(test ? SUCCESS : FAILED, "Tests ( %s )", test ? _GREEN_("ok") : _RED_("fail"));
     PrintAndLogEx(NORMAL, "");
-    return PM3_SUCCESS;
+    return test ? PM3_SUCCESS : PM3_ESOFT;
 }
 
 int ht2_read_uid(void) {
