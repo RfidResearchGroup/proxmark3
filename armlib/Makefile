@@ -64,7 +64,8 @@ ARMLIBSRC = \
 	../armlib/at32_usb/usbd_class/cdc/cdc_class.c \
 	../armlib/at32_i2c/at32f435_437_i2c_app.c
 
-ifeq ($(SKIP_CEP),)
+# the host drivers, for the USB host of the CEP port
+ifneq (,$(findstring WITH_USB_HOST,$(PLATFORM_DEFS)))
 ARMLIBSRC += \
 	../armlib/at32_usb/usb_drivers/src/usbh_core.c \
 	../armlib/at32_usb/usb_drivers/src/usbh_ctrl.c \
