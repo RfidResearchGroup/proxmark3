@@ -2246,10 +2246,6 @@ static void PacketReceived(PacketCommandNG *packet) {
             zx8211_read((zx8211_data_t *)packet->data.asBytes, true);
             break;
         }
-        case CMD_LF_ZX_WRITE: {
-            zx8211_write((zx8211_data_t *)packet->data.asBytes, true);
-            break;
-        }
 #endif
 
 #ifdef WITH_ISO15693
@@ -2843,14 +2839,6 @@ static void PacketReceived(PacketCommandNG *packet) {
             MifareAcquireStaticEncryptedNonces(payload->flags, payload->key, true, payload->blockno, payload->keytype);
             break;
         }
-        case CMD_HF_MIFARE_ACQ_NONCES: {
-            if (packet->length != sizeof(mf_acquire_nonces_t)) {
-                reply_ng(CMD_HF_MIFARE_ACQ_NONCES, PM3_EINVARG, NULL, 0);
-                break;
-            }
-            MifareAcquireNonces((mf_acquire_nonces_t *)packet->data.asBytes);
-            break;
-        }
         case CMD_HF_MIFARE_NESTED: {
             struct p {
                 uint8_t block;
@@ -3168,16 +3156,6 @@ static void PacketReceived(PacketCommandNG *packet) {
             }
             mfu_otp_tearoff_t *payload = (mfu_otp_tearoff_t *)packet->data.asBytes;
             MifareU_Otp_Tearoff(payload->blockno, payload->tearoff_time, payload->data);
-            break;
-        }
-        case CMD_HF_MFU_COUNTER_TEAROFF: {
-            struct p {
-                uint8_t counter;
-                uint32_t tearoff_time;
-                uint8_t value[4];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
-            MifareU_Counter_Tearoff(payload->counter, payload->tearoff_time, payload->value);
             break;
         }
         case CMD_HF_MIFARE_STATIC_NONCE: {
