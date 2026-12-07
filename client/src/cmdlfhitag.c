@@ -18,6 +18,7 @@
 #include "cmdlfhitag.h"
 #include "cmdlfhitaghts.h"
 #include "cmdlfhitagu.h"
+#include "cmdlfpaxton.h"   // print_paxton_ht2
 #include <ctype.h>
 #include "cmdparser.h"  // command_t
 #include "comms.h"
@@ -36,10 +37,6 @@
 #include "wiegand_formats.h"        // Tecom26
 
 static int CmdHelp(const char *Cmd);
-
-static const uint8_t ht2_default_keys[] = {
-    0xBD, 0xF5, 0xE8, 0x46      // PAXTON
-};
 
 static const char *getHitagTypeStr(uint32_t uid) {
     //uid s/n        ********
@@ -211,74 +208,6 @@ static int CmdLFHitagList(const char *Cmd) {
     free(got);
     return PM3_SUCCES;
     */
-}
-
-static void print_hitag2_paxton(bool show_header, const uint8_t *data) {
-
-    // if the pwd isn't..
-    if (memcmp(data + 4, "\xBD\xF5\xE8\x46", 4)) {
-        return;
-    }
-
-    uint64_t num = 0;
-    uint64_t paxton_id = 0;
-    uint16_t skip = 48;
-    uint64_t mask = 0xF80000000000;
-
-    uint64_t bytes = bytes_to_num(data + 16, 6);
-
-    for (int j = 0; j < 8; j++) {
-
-        num = bytes & mask;
-        skip -= 5;
-        mask >>= 5;
-
-        uint8_t digit = (num >> skip & 0xF);
-        paxton_id = (paxton_id * 10) + digit;
-
-        if (j == 5) {
-            skip -= 2;
-            mask >>= 2;
-        }
-    }
-
-    /*
-    const uint8_t isocard = 0x06;
-    const uint8_t fob = 0x03;
-    const uint8_t iso_magstripe = 0x02;
-    */
-
-// [=]  4/0x04 | 39 04 21 1C | 9.!.  | RW  | User
-// [=]  5/0x05 | AC 3F 00 06 | .?..  | RW  | User
-
-    char formfactor[16] = {0};
-    switch (data[23]) {
-        case 0x06: {
-            strcat(formfactor, "isocard");
-            break;
-        }
-        case 0x03: {
-            strcat(formfactor, "fob");
-            break;
-        }
-        case 0x02: {
-            strcat(formfactor, "iso magstripe");
-            break;
-        }
-        default: {
-            snprintf(formfactor, sizeof(formfactor), "unk: %02x", data[23]);
-            break;
-        }
-    }
-
-    if (show_header) {
-        PrintAndLogEx(INFO, "");
-        PrintAndLogEx(INFO, "--- " _CYAN_("Possible de-scramble patterns") " -------------");
-    }
-    PrintAndLogEx(SUCCESS, "Paxton id... %" PRIu64 " | 0x%" PRIx64 "  ( %s )", paxton_id, paxton_id, formfactor);
-    if (show_header) {
-        PrintAndLogEx(INFO, "");
-    }
 }
 
 // TECOM, pages 4-7.  Byte i is XOR'ed with a per card byte rotated left by i,
@@ -1239,7 +1168,7 @@ static int CmdLFHitagRd(const char *Cmd) {
 
     if (use_ht2) {
         print_hitag2_blocks(data, HITAG2_MAX_BYTE_SIZE);
-        print_hitag2_paxton(true, data);
+        print_paxton_ht2(true, data);
         print_hitag2_tecom(data);
     } else {
         print_hex_break(data, HITAG_MAX_BYTE_SIZE, HITAG_BLOCK_SIZE);
@@ -1944,7 +1873,7 @@ out:
     if (use_ht2) {
         print_hitag2_configuration(uid, data[HITAG_BLOCK_SIZE * 3]);
         print_hitag2_blocks(data, HITAG2_MAX_BYTE_SIZE);
-        print_hitag2_paxton(true, data);
+        print_paxton_ht2(true, data);
         print_hitag2_tecom(data);
     } else {
         PrintAndLogEx(INFO, "No memory printing available");
@@ -2006,7 +1935,7 @@ static int CmdLFHitagView(const char *Cmd) {
         uint8_t config = dump[HITAG2_CONFIG_OFFSET];
         uint32_t uid = bytes_to_num(dump, HITAG_UID_SIZE);
         print_hitag2_configuration(uid, config);
-        print_hitag2_paxton(true, dump);
+        print_paxton_ht2(true, dump);
         print_hitag2_tecom(dump);
     }
     print_hitag2_blocks(dump, HITAG2_MAX_BYTE_SIZE);
@@ -2186,7 +2115,7 @@ static int CmdLFHitagEview(const char *Cmd) {
         uint8_t config = dump[HITAG2_CONFIG_OFFSET];
         uint32_t uid = bytes_to_num(dump, HITAG_UID_SIZE);
         print_hitag2_configuration(uid, config);
-        print_hitag2_paxton(true, dump);
+        print_paxton_ht2(true, dump);
         print_hitag2_tecom(dump);
     }
     print_hitag2_blocks(dump, bytes);
@@ -2946,35 +2875,6 @@ int ht2_read_uid(void) {
 
     PrintAndLogEx(SUCCESS, "UID....... " _GREEN_("%08X"), uid);
     PrintAndLogEx(SUCCESS, "TYPE...... " _GREEN_("%s"), getHitagTypeStr(uid));
-    return PM3_SUCCESS;
-}
-
-int ht2_read_paxton(void) {
-
-// read block 4,5,6,7
-
-    lf_hitag_data_t packet;
-    memset(&packet, 0, sizeof(packet));
-
-    packet.cmd = HT2F_PASSWORD;
-    memcpy(packet.pwd, ht2_default_keys, sizeof(packet.pwd));
-
-    clearCommandBuffer();
-    SendCommandNG(CMD_LF_HITAG_READER, (uint8_t *)&packet, sizeof(packet));
-
-    PacketResponseNG resp;
-    if (WaitForResponseTimeout(CMD_LF_HITAG_READER, &resp, 2000) == false) {
-        SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-        return PM3_ETIMEOUT;
-    }
-
-    if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(DEBUG, "DEBUG: Error - hitag failed");
-        return PM3_ESOFT;
-    }
-
-    uint8_t *data = resp.data.asBytes;
-    print_hitag2_paxton(false, data);
     return PM3_SUCCESS;
 }
 
