@@ -862,7 +862,23 @@ static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool 
         PacketResponseNG resp;
 
         if (is_trigger_threshold_set) {
-            WaitForResponse(CMD_LF_ACQ_RAW_ADC, &resp);
+            // no timeout while waiting for the trigger, but <Enter> stops it
+            uint64_t wait_start = msclock();
+            bool hinted = false;
+            while (WaitForResponseTimeoutW(CMD_LF_ACQ_RAW_ADC, &resp, 100, false) == false) {
+                // after 3 s, like the hint WaitForResponse() used to give here
+                if ((hinted == false) && (msclock() - wait_start > 3000)) {
+                    PrintAndLogEx(INFO, "Waiting for the trigger, press " _GREEN_("<Enter>") " or the " _GREEN_("pm3 button") " to abort");
+                    hinted = true;
+                }
+                if (kbd_enter_pressed()) {
+                    // any USB data ends the device's wait for the trigger, it still replies
+                    SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+                    WaitForResponseTimeoutW(CMD_LF_ACQ_RAW_ADC, &resp, 1000, false);
+                    PrintAndLogEx(INFO, "aborted via keyboard");
+                    return PM3_EOPABORTED;
+                }
+            }
         } else {
 
             if (WaitForResponseTimeout(CMD_LF_ACQ_RAW_ADC, &resp, lf_capture_timeout_ms(&current_config, payload.samples)) == false) {
