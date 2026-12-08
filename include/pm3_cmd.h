@@ -171,6 +171,78 @@ typedef struct {
     int8_t magsafe;                                 // 0:disabled 1:enabled
     iso14a_polling_frame_t polling_loop_annotation; // Polling loop annotation
 } PACKED hf14a_config_t;
+PM3_STATIC_ASSERT(sizeof(hf14a_config_t) == 34, hf14a_config_t);
+
+// For CMD_HF_ISO14443A_SET_THRESHOLDS
+typedef struct {
+    uint8_t threshold;
+    uint8_t threshold_high;
+    uint8_t legic_threshold;
+} PACKED hf14a_thresholds_t;
+PM3_STATIC_ASSERT(sizeof(hf14a_thresholds_t) == 3, hf14a_thresholds_t);
+
+// For CMD_HF_ISO14443A_SIMULATE
+typedef struct {
+    uint8_t tagtype;
+    uint16_t flags;
+    uint8_t uid[10];
+    uint8_t exitAfter;
+    uint8_t rats[20];
+    uint8_t ulauth_1a1_len;
+    uint8_t ulauth_1a2_len;
+    uint8_t ulauth_1a1[16];
+    uint8_t ulauth_1a2[16];
+    bool ulauth_1a2_mirror;
+} PACKED hf14a_sim_t;
+PM3_STATIC_ASSERT(sizeof(hf14a_sim_t) == 69, hf14a_sim_t);
+
+// For CMD_HF_ISO14443A_SIM_AID, the *_len fields count the used bytes of each array
+typedef struct {
+    uint8_t tagtype;
+    uint16_t flags;
+    uint8_t uid[10];
+    uint8_t ats[20];
+    uint8_t aid[30];
+    uint8_t selectaid_response[256];
+    uint8_t getdata_response[100];
+    uint32_t ats_len;
+    uint32_t aid_len;
+    uint32_t selectaid_response_len;
+    uint32_t getdata_response_len;
+} PACKED hf14a_sim_aid_t;
+PM3_STATIC_ASSERT(sizeof(hf14a_sim_aid_t) == 435, hf14a_sim_aid_t);
+
+// For CMD_HF_ISO14443A_EMV_SIMULATE
+typedef struct {
+    uint16_t flags;
+    uint8_t exitAfter;
+    uint8_t uid[7];
+    uint16_t atqa;
+    uint8_t sak;
+} PACKED hf14a_emv_sim_t;
+PM3_STATIC_ASSERT(sizeof(hf14a_emv_sim_t) == 13, hf14a_emv_sim_t);
+
+// For CMD_HF_ISO14443A_ANTIFUZZ, older clients send the flag only
+typedef struct {
+    uint8_t flag;
+    uint8_t mode;
+} PACKED hf14a_antifuzz_t;
+PM3_STATIC_ASSERT(sizeof(hf14a_antifuzz_t) == 2, hf14a_antifuzz_t);
+
+// For CMD_HF_SNIFF
+typedef struct {
+    uint32_t samplesToSkip;
+    uint32_t triggersToSkip;
+    uint8_t skipMode;
+    uint8_t skipRatio;
+} PACKED hf_sniff_t;
+PM3_STATIC_ASSERT(sizeof(hf_sniff_t) == 10, hf_sniff_t);
+
+// Reply of CMD_HF_SNIFF, number of samples taken
+typedef struct {
+    uint32_t len;
+} PACKED hf_sniff_resp_t;
+PM3_STATIC_ASSERT(sizeof(hf_sniff_resp_t) == 4, hf_sniff_resp_t);
 
 // Defines a frame that will be used in ISO14443B polling sequence
 // Polling loop annotations are up to 20 bytes long, 24 bytes should cover future and other cases

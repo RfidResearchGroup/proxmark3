@@ -11,60 +11,7 @@
 #include "pm3_cmd.h"            // CMD_HF_ISO14443A_SIMULATE, CMD_HF_ISO14443A_SNIFF, CMD_BREAK_LOOP, FLAG_SET_UID_IN_DATA
 #include "jansson.h"            // json_object_get, json_is_array, json_string_value, json_decref
 #include "fileutils.h"          // loadFileJSONroot, JsonLoadBufAsHex
-
-// ---------------------------------------------------------------------------
-// Payload structs shared with armsrc/secc.h
-// Must stay in sync with hid_apdu_entry_t / hid_sim_payload_t.
-// ---------------------------------------------------------------------------
-
-// Must stay in sync with armsrc/secc.h. Sized so hid_sim_payload_t fits in
-// PM3_CMD_DATA_SIZE (512); adjust ENTRIES carefully if any field is added.
-#define HID_APDU_MAX_ENTRIES 7
-#define HID_APDU_MAX_CMD     20
-#define HID_APDU_MAX_RESP    32
-#define HID_APDU_MASK_LEN    3    // ceil(HID_APDU_MAX_CMD / 8)
-
-typedef struct {
-    uint8_t apdu[HID_APDU_MAX_CMD];
-    uint8_t apdu_len;
-    uint8_t apdu_mask[HID_APDU_MASK_LEN];
-    uint8_t resp[HID_APDU_MAX_RESP];
-    uint8_t resp_len;
-} PACKED hid_apdu_entry_t;
-
-typedef struct {
-    uint8_t  tagtype;
-    uint16_t flags;
-    uint8_t  uid[10];
-    uint8_t  exitAfter;
-    uint8_t  atqa[2];          // big-endian: [0]=high byte, [1]=low byte
-    uint8_t  sak;
-    uint8_t  scp02_key[16];    // SCP02 master key (from JSON "SCP02Key")
-    uint8_t  kdd[10];          // 10-byte Key Diversification Data (from JSON "KDD"); all-zero = no diversification
-    uint8_t  kvn;              // Key Version Number (from JSON "KVN", default 0x01)
-    uint8_t  ats[20];          // ATS bytes without CRC (from JSON "ATS")
-    uint8_t  ats_len;          // actual number of valid bytes in ats[]
-    uint8_t  default_resp[HID_APDU_MAX_RESP]; // fallback reply for unmatched APDUs (from JSON "DefaultResponse")
-    uint8_t  default_resp_len; // 0 = none configured
-    uint8_t  apdu_count;
-    hid_apdu_entry_t apdu_table[HID_APDU_MAX_ENTRIES];
-} PACKED hid_sim_payload_t;
-
-// Hard guard: SendCommandNG silently drops any payload over PM3_CMD_DATA_SIZE.
-_Static_assert(sizeof(hid_sim_payload_t) <= PM3_CMD_DATA_SIZE,
-               "hid_sim_payload_t exceeds PM3_CMD_DATA_SIZE; shrink HID_APDU_MAX_ENTRIES or HID_APDU_MAX_RESP");
-
-// Must stay in sync with hid_sniff_payload_t in armsrc/secc.h.
-#define HID_JAM_MAX_APDU  32
-#define HID_JAM_MAX_RESP  32
-
-typedef struct {
-    uint8_t param;
-    uint8_t apdu[HID_JAM_MAX_APDU];    // APDU to jam (0-length = default A0 D4 00 00 00)
-    uint8_t apdu_len;
-    uint8_t resp[HID_JAM_MAX_RESP];    // jam response payload (0-length = default 00 00 90 00)
-    uint8_t resp_len;
-} PACKED hid_sniff_payload_t;
+#include "secc_cmd.h"           // hid_sim_payload_t, hid_sniff_payload_t
 
 // ---------------------------------------------------------------------------
 // hf secc cardinfo - BER-TLV / OID helpers (file-scope only)

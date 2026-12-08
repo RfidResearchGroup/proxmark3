@@ -818,11 +818,7 @@ static int CmdSetHFThreshold(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    struct {
-        uint8_t threshold;
-        uint8_t threshold_high;
-        uint8_t legic_threshold;
-    } PACKED params;
+    hf14a_thresholds_t params;
 
     params.threshold = arg_get_int_def(ctx, 1, 7);
     params.threshold_high = arg_get_int_def(ctx, 2, 20);
