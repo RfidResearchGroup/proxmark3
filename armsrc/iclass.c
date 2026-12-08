@@ -1863,6 +1863,8 @@ void ReaderIClass(uint8_t *msg) {
 
 out:
     switch_off();
+    // drop the cached ToSend / DMA buffers, like iClass_Dump
+    BigBuf_free_keep_EM();
 }
 
 // Raw iCLASS reader exchange that leaves the field ON
@@ -2053,6 +2055,8 @@ out:
     // send keyindex.
     reply_ng(CMD_HF_ICLASS_CHKKEYS, (isOK) ? PM3_SUCCESS : PM3_ESOFT, (uint8_t *)&i, sizeof(i));
     switch_off();
+    // drop the cached ToSend / DMA buffers, like iClass_Dump
+    BigBuf_free_keep_EM();
 }
 
 // Tries to read block.
@@ -2131,6 +2135,8 @@ void iClass_ReadBlock(uint8_t *msg) {
 
 out:
     switch_off();
+    // drop the cached ToSend / DMA buffers, like iClass_Dump
+    BigBuf_free_keep_EM();
 }
 
 // Dump command seems to dump a block related portion of card memory.

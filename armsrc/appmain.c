@@ -2087,6 +2087,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_HITAG_ELOAD: {
+            BigBuf_EM_to_top();
             lf_hitag_t *payload = (lf_hitag_t *) packet->data.asBytes;
             uint8_t *mem = BigBuf_get_EM_addr();
             memcpy(mem, payload->data, payload->len);
@@ -2275,6 +2276,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO15693_EML_SETMEM: {
+            BigBuf_EM_to_top();
             //-----------------------------------------------------------------------------
             // The FPGA is not involved in dealing with emulator memory, but loading a
             // bitstream later would wipe it, so the load is brought forward to here.
@@ -2901,6 +2903,7 @@ static void PacketReceived(PacketCommandNG *packet) {
 #endif
 #endif
         case CMD_HF_MIFARE_EML_MEMCLR: {
+            BigBuf_EM_to_top();
 
             //-----------------------------------------------------------------------------
             // Work with emulator memory
@@ -2919,6 +2922,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFARE_EML_MEMSET: {
+            BigBuf_EM_to_top();
             // keep the Emulator Memory, a partial update must not wipe the rest of it
             FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF);
             struct p {
@@ -2993,6 +2997,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFARE_EML_LOAD: {
+            BigBuf_EM_to_top();
             mfc_eload_t *payload = (mfc_eload_t *) packet->data.asBytes;
             MifareECardLoadExt(payload->sectorcnt, payload->keytype, payload->key);
             break;
@@ -3200,6 +3205,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ICLASS_SIMULATE: {
+            BigBuf_EM_to_top();
             /*
                         struct p {
                             uint8_t reader[4];
@@ -3225,6 +3231,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ICLASS_EML_MEMSET: {
+            BigBuf_EM_to_top();
             FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF_15);
             struct p {
                 uint16_t offset;
@@ -3699,6 +3706,7 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
 #endif
         case CMD_DOWNLOAD_EML_BIGBUF: {
+            BigBuf_EM_to_top();
             LED_B_ON();
             uint8_t *mem = BigBuf_get_EM_addr();
             if (packet->length < sizeof(download_req_t)) {
@@ -4025,6 +4033,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_SPIFFS_ELOAD: {
+            BigBuf_EM_to_top();
             LED_B_ON();
 
             uint8_t *em = BigBuf_get_EM_addr();
