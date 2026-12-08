@@ -2764,22 +2764,48 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFAREU_READBL: {
+            if (packet->length != sizeof(mful_readblock_t)) {
+                reply_ng(CMD_HF_MIFAREU_READBL, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareUReadBlock((mful_readblock_t *)packet->data.asBytes);
             break;
         }
         case CMD_HF_MIFAREU3P_AUTH: {
+            // header, then the Ultralight C nonce pairs it announces
+            const mful_3passauth_t *payload = (const mful_3passauth_t *)packet->data.asBytes;
+            if ((packet->length < offsetof(mful_3passauth_t, pairs)) ||
+                    ((payload->keyno == MIFAREULC_KEY_INDEX) && (payload->available_pairs * (8U + 16U) > packet->length - offsetof(mful_3passauth_t, pairs)))) {
+                reply_ng(CMD_HF_MIFAREU3P_AUTH, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareU3PassAuth((mful_3passauth_t *)packet->data.asBytes);
             break;
         }
         case CMD_HF_MIFAREU3P_CHKKEY: {
+            // header, then nkeys keys, quarter keys in a segment check (same rule as MifareU3PassChkKeys)
+            const mful_3passchk_t *payload = (const mful_3passchk_t *)packet->data.asBytes;
+            if ((packet->length < offsetof(mful_3passchk_t, data)) ||
+                    ((uint32_t)payload->nkeys * ((payload->segment != 4) ? (MIFAREU3P_KEY_SIZE >> 2) : MIFAREU3P_KEY_SIZE) > packet->length - offsetof(mful_3passchk_t, data))) {
+                reply_ng(CMD_HF_MIFAREU3P_CHKKEY, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareU3PassChkKeys((mful_3passchk_t *)packet->data.asBytes);
             break;
         }
         case CMD_HF_MIFAREU_READCARD: {
+            if (packet->length != sizeof(mful_readblock_t)) {
+                reply_ng(CMD_HF_MIFAREU_READCARD, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareUReadCard((mful_readblock_t *)packet->data.asBytes);
             break;
         }
         case CMD_HF_MIFAREU_SETKEY: {
+            if (packet->length != sizeof(mful_setkey_t)) {
+                reply_ng(CMD_HF_MIFAREU_SETKEY, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareUSetKey((mful_setkey_t *)packet->data.asBytes);
             break;
         }
@@ -2807,10 +2833,18 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFAREU_WRITEBL: {
+            if (packet->length != sizeof(mful_writeblock_t)) {
+                reply_ng(CMD_HF_MIFAREU_WRITEBL, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareUWriteBlock((mful_writeblock_t *)packet->data.asBytes);
             break;
         }
         case CMD_HF_MIFAREU_WRITEBL_COMPAT: {
+            if (packet->length != sizeof(mful_writeblock_t)) {
+                reply_ng(CMD_HF_MIFAREU_WRITEBL_COMPAT, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareUWriteBlockCompat((mful_writeblock_t *)packet->data.asBytes);
             break;
         }
