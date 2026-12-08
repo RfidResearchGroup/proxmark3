@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `pm3_open` - returns NULL when the port fails instead of exiting the host, `pm3_open(NULL)` starts offline instead of crashing, the Python and Lua `pm3()` constructors raise instead of wrapping a NULL device (@0xMattijs)
 - Added `lf paxton` - reader, decode, clone and sim for Paxton Net2 / Switch2 on Hitag 2, `lf hitag` and `lf search` use its decoder, `decode -b` decodes reader clock and data frames (@iceman1001)
 - Added `lf paxton view` and Paxton Switch2 pack dumps in `traces/paxton` (@iceman1001)
 - Changed `lf paxton clone --id` - writes pages 4-5 only and keeps the tag's pages 6-7 (@iceman1001)
