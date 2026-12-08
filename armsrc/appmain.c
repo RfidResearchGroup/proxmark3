@@ -3131,30 +3131,8 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         //mifare desfire
-        case CMD_HF_DESFIRE_READBL: {
-            break;
-        }
-        case CMD_HF_DESFIRE_WRITEBL: {
-            break;
-        }
-        case CMD_HF_DESFIRE_AUTH1: {
-            MifareDES_Auth1(packet->data.asBytes);
-            break;
-        }
-        case CMD_HF_DESFIRE_AUTH2: {
-            //MifareDES_Auth2(packet->oldarg[0],packet->data.asBytes);
-            break;
-        }
-        case CMD_HF_DESFIRE_READER: {
-            //readermifaredes(packet->oldarg[0], packet->oldarg[1], packet->data.asBytes);
-            break;
-        }
         case CMD_HF_DESFIRE_INFO: {
             MifareDesfireGetInformation();
-            break;
-        }
-        case CMD_HF_DESFIRE_COMMAND: {
-            MifareSendCommand(packet->data.asBytes);
             break;
         }
         case CMD_HF_MIFARE_NACK_DETECT: {

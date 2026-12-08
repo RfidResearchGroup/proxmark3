@@ -1442,13 +1442,13 @@ typedef struct {
 #define CMD_HF_MIFAREU_SETKEY 0x0727
 
 // mifare desfire
-#define CMD_HF_DESFIRE_READBL 0x0728
-#define CMD_HF_DESFIRE_WRITEBL 0x0729
-#define CMD_HF_DESFIRE_AUTH1 0x072a
-#define CMD_HF_DESFIRE_AUTH2 0x072b
-#define CMD_HF_DESFIRE_READER 0x072c
+// 0x0728 was CMD_HF_DESFIRE_READBL, removed - the device side was an empty stub
+// 0x0729 was CMD_HF_DESFIRE_WRITEBL, removed - the device side was an empty stub
+// 0x072a was CMD_HF_DESFIRE_AUTH1, removed - no client sent it since 2020
+// 0x072b was CMD_HF_DESFIRE_AUTH2, removed - the device side was an empty stub
+// 0x072c was CMD_HF_DESFIRE_READER, removed - the device side was an empty stub
 #define CMD_HF_DESFIRE_INFO 0x072d
-#define CMD_HF_DESFIRE_COMMAND 0x072e
+// 0x072e was CMD_HF_DESFIRE_COMMAND, removed - no client sent it since 2020
 #define CMD_HF_DESFIRE_SIMULATE 0x072f
 
 #define CMD_HF_MIFARE_NACK_DETECT 0x0730
