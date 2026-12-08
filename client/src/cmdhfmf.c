@@ -5436,13 +5436,7 @@ static int CmdHF14AMfSim(const char *Cmd) {
                   , flags
                   , flags);
 
-    struct {
-        uint16_t flags;
-        uint8_t exitAfter;
-        uint8_t uid[10];
-        uint16_t atqa;
-        uint8_t sak;
-    } PACKED payload;
+    mf_sim_t payload;
 
     payload.flags = flags;
     payload.exitAfter = exitAfterNReads;
@@ -7228,17 +7222,17 @@ static int CmdHf14AMfSetMod(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    uint8_t data[7] = {0};
-    memcpy(data + 1, key, 6);
+    mf_setmod_t payload = {0};
+    memcpy(payload.key, key, sizeof(payload.key));
 
     if (m1) {
-        data[0] = 1;
+        payload.mod = 1;
     } else {
-        data[0] = 0;
+        payload.mod = 0;
     }
 
     clearCommandBuffer();
-    SendCommandNG(CMD_HF_MIFARE_SETMOD, data, sizeof(data));
+    SendCommandNG(CMD_HF_MIFARE_SETMOD, (uint8_t *)&payload, sizeof(payload));
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_HF_MIFARE_SETMOD, &resp, 1500) == false) {
         PrintAndLogEx(WARNING, "command execution time out");
@@ -8349,11 +8343,7 @@ static int CmdHFMFPersonalize(const char *Cmd) {
 
     CLIParserFree(ctx);
 
-    struct {
-        uint8_t keytype;
-        uint8_t pers_option;
-        uint8_t key[6];
-    } PACKED payload;
+    mf_personalize_uid_t payload;
     payload.keytype = keytype;
     payload.pers_option = pers_option;
     memcpy(payload.key, key, sizeof(payload.key));

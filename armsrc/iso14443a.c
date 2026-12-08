@@ -5554,15 +5554,7 @@ void ReaderMifare(bool first_try, uint8_t block, uint8_t keytype) {
 
     FpgaDisableTracing();
 
-    struct {
-        int32_t isOK;
-        uint8_t cuid[4];
-        uint8_t nt[4];
-        uint8_t par_list[8];
-        uint8_t ks_list[8];
-        uint8_t nr[4];
-        uint8_t ar[4];
-    } PACKED payload;
+    mf_darkside_resp_t payload;
 
     payload.isOK = isOK;
     num_to_bytes(cuid, 4, payload.cuid);
