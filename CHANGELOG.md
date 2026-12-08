@@ -16,6 +16,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed ISO14443-A sim / AID sim / EMV sim / antifuzz / config / thresholds, `hf sniff` and `hf secc` packets - one payload struct shared by client and device (`pm3_cmd.h`, new `secc_cmd.h`), device checks the payload length (@antiklesys)
 - Fixed `hf iclass tagsim` live updates - emulator memory packets drained during the simulation were not length checked, a bad length read past the packet (@antiklesys)
 - Changed iCLASS packets - size asserts on the shared `iclass_cmd.h` structs, sniff / emulator memset / dump reply shared too, device checks the payload length (@antiklesys)
+- Changed ISO15693 packets - raw command, AFI, emulator memory, sim, csetuid, SLIX payload structs shared by client and device in `iso15.h`, device checks the payload length (@antiklesys)
 - Fixed `lf ti write` - the device wrote the USB frame CRC instead of `--crc`, and never computed the TI CRC itself (@antiklesys)
 - Changed LF and `hw tune` packets - one payload struct shared by client and device in `pm3_cmd.h`, size pinned at compile time, device checks the payload length (@antiklesys)
 - Changed firmware - freed flash: lfdemod debug prints, three command handlers no client sends, duplicate parity tables, HiTag2 initialised data (@antiklesys)
