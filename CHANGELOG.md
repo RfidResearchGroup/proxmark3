@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed top-level `make all` / `make clean` - sub-builds run in parallel under `-j`, each sub-build runs once (@antiklesys)
 - Changed Makefiles - `pkg-config`, `uname` and `brew --prefix` results are evaluated once, not once per compiled file (@antiklesys)
 - Added `lf paxton` - reader, decode, clone and sim for Paxton Net2 / Switch2 on Hitag 2, `lf hitag` and `lf search` use its decoder, `decode -b` decodes reader clock and data frames (@iceman1001)
 - Added `lf paxton view` and Paxton Switch2 pack dumps in `traces/paxton` (@iceman1001)
