@@ -4,6 +4,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed ASK clock detection - search after the first full pulse, keep tolerance reads within the capture and preserve offsets above 255 samples (@gentilkiwi)
+- Changed `hf iclass sam --info` - also prints the ATR of the SAM (@matrix)
+- Changed `hf iclass sam --info` - prints the firmware version also when the SAM talks T=1, it was skipped (@matrix)
 - Fixed `hf mf sam` - the WUPA and the SELECT the SAM asks for after a failed authentication were not sent to the card (@matrix)
 - Fixed LF biphase decoding - avoid reading past the input and reporting a false phase error before the final bit (@gentilkiwi)
 - Fixed `lf search`, `lf read`, `lf sniff` and `lf cotag reader` over BLE/WiFi/FPC getting no samples for large captures - real-time sampling needs USB, else one device buffer is read (@wiillk3)
