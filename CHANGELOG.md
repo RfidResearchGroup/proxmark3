@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed top-level `make all` / `make clean` - sub-builds run in parallel under `-j`, each sub-build runs once (@antiklesys)
+- Changed Makefiles - `pkg-config`, `uname` and `brew --prefix` results are evaluated once, not once per compiled file (@antiklesys)
 - Added `lf paxton` - reader, decode, clone and sim for Paxton Net2 / Switch2 on Hitag 2, `lf hitag` and `lf search` use its decoder, `decode -b` decodes reader clock and data frames (@iceman1001)
 - Added `lf paxton view` and Paxton Switch2 pack dumps in `traces/paxton` (@iceman1001)
 - Changed `lf paxton clone --id` - writes pages 4-5 only and keeps the tag's pages 6-7 (@iceman1001)
