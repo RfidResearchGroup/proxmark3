@@ -4,7 +4,7 @@ MYCFLAGS =
 MYDEFS =
 MYSRCS = hardnested_bruteforce.c
 
-cpu_arch = $(shell uname -m)
+cpu_arch := $(shell uname -m)
 
 IS_SIMD_ARCH =
 ifneq ($(findstring 86, $(cpu_arch)), )
