@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed LF biphase decoding - avoid reading past the input and reporting a false phase error before the final bit (@gentilkiwi)
 - Fixed `lf search`, `lf read`, `lf sniff` and `lf cotag reader` over BLE/WiFi/FPC getting no samples for large captures - real-time sampling needs USB, else one device buffer is read (@wiillk3)
 - Fixed client hanging when the link to the device drops while commands are queued, e.g. a BLE/WiFi drop mid-flash or mid `hw bwm upgrade` (@wiillk3)
 - Changed PM5 flashing over BLE/WiFi - with a bootrom that supports it, a block is sent before collecting its ACKs, ~3.5x faster over BLE; never while writing the bootloader (@wiillk3)
