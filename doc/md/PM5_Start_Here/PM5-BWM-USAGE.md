@@ -54,7 +54,7 @@ These run over any active connection — USB, BLE, or WiFi.
 [#]   Charge.............. 83 %  4.07 V  34.7 C  charge done
 [#]   Capacity............ 392 / 473 mAh, health 94 %
 [#] BWM
-[#]   Firmware............ V5 on ESP32-C2, link 1.5 Mbps, BLE off
+[#]   Firmware............ V6 on ESP32-C2, link 1.5 Mbps, BLE off
 [#] Power
 [#]   Power save.......... on, auto-off on USB unplug
 [#]   Flipper............. not attached

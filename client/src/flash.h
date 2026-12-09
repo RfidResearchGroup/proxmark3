@@ -55,6 +55,7 @@ typedef struct {
     bool start_flash_sent;   // CMD_START_FLASH and its arguments, sent again by flash_finish_writes()
     uint32_t start_addr;
     uint32_t start_magic;
+    bool pipeline; // send a whole block before collecting its ACKs
 } flash_dev_t;
 
 int flash_reboot_bootloader(char *serial_port_name, bool wait_appear);

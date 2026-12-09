@@ -72,6 +72,9 @@ struct timeval timeout = {
     .tv_usec = UART_FPC_CLIENT_RX_TIMEOUT_MS * 1000
 };
 
+// select() on write only waits while the OS buffer is full
+#define UART_TX_TIMEOUT_MS 1000
+
 static uint32_t newtimeout_value = 0;
 static bool newtimeout_pending = false;
 static uint8_t rx_empty_counter = 0;
@@ -807,7 +810,9 @@ int uart_send(const serial_port sp, const uint8_t *pbtTx, const uint32_t len) {
         // Reset file descriptor
         FD_ZERO(&rfds);
         FD_SET(spu->fd, &rfds);
-        tv = timeout;
+        // Not the RX timeout (20 ms on USB): a write that times out drops the command
+        tv.tv_sec = UART_TX_TIMEOUT_MS / 1000;
+        tv.tv_usec = (UART_TX_TIMEOUT_MS % 1000) * 1000;
         int res = select(spu->fd + 1, NULL, &rfds, NULL, &tv);
 
         // Write error
