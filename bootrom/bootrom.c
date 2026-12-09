@@ -65,6 +65,7 @@ extern uint32_t _osimage_entry[], _stack_start[], _stack_end[];
 #ifdef WITH_BWM_FORWARD
 static bool g_pkt_from_bwm;
 static uint32_t s_fw_addr;
+static uint32_t s_fw_have;   // packets of the unit at s_fw_addr received, one bit each
 #endif
 
 // Send an old frame response packet.
@@ -92,7 +93,28 @@ static int reply_old(uint32_t cmd, uint32_t arg0, uint32_t arg1, uint32_t arg2, 
 
 #ifdef WITH_BWM_FORWARD
     if (g_pkt_from_bwm) {
-        return bwm_boot_write((uint8_t *)&txcmd, sizeof(PacketResponseOLD));
+        // A padded OLD frame is 544 B of BLE airtime for a few words. The client
+        // parses the MIX form the same way: NG header, the args, only real data.
+        size_t dlen = (data) ? len : 0;
+        // Full data chunks stay OLD: MIX would be longer and overflow the forward frame
+        if ((sizeof(PacketResponseNGPreamble) + sizeof(txcmd.arg) + dlen + sizeof(PacketResponseNGPostamble)) > sizeof(PacketResponseOLD)) {
+            return bwm_boot_write((uint8_t *)&txcmd, sizeof(PacketResponseOLD));
+        }
+        uint8_t mix[sizeof(PacketResponseOLD)];
+        PacketResponseNGPreamble *pre = (PacketResponseNGPreamble *)mix;
+        pre->magic = RESPONSENG_PREAMBLE_MAGIC;
+        pre->length = sizeof(txcmd.arg) + dlen;
+        pre->ng = false;
+        pre->status = PM3_SUCCESS;
+        pre->reason = 0;
+        pre->cmd = cmd;
+        size_t n = sizeof(PacketResponseNGPreamble);
+        for (size_t i = 0; i < sizeof(txcmd.arg) + dlen; i++) {
+            mix[n++] = ((uint8_t *)&txcmd.arg)[i];   // args, then d, are contiguous
+        }
+        mix[n++] = RESPONSENG_POSTAMBLE_MAGIC & 0xFF;
+        mix[n++] = RESPONSENG_POSTAMBLE_MAGIC >> 8;
+        return bwm_boot_write(mix, n);
     }
 #endif
     // Send frame and make sure all bytes are transmitted
@@ -184,7 +206,7 @@ static void UsbPacketReceived(uint8_t *packet) {
             arg0 |= DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE;
 #endif
 #ifdef WITH_BWM_FORWARD
-            arg0 |= DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM;
+            arg0 |= DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM | DEVICE_INFO_FLAG_UNDERSTANDS_BWM_PIPELINE;
 #endif
 
             if (g_common_area.flags.osimage_present) {
@@ -341,22 +363,26 @@ static void UsbPacketReceived(uint8_t *packet) {
                 uint32_t off = (uint32_t)c->arg[2];
                 uint32_t idx = off / sizeof(uint32_t);
                 if ((off % sizeof(c->d)) ||
-                        ((idx + usb_payload_u32_len) > ARRAYLEN(flash_min_unit_data.data))) {
+                        ((idx + usb_payload_u32_len) > flash_ew_unit_u32)) {
                     ack = false;
                     flash_min_unit_data.count = 0;
                     reply_old(CMD_NACK, 0, PM3_EINVARG, 0, 0, 0);
                     break;
                 }
-                if (flash_min_unit_data.count && (s_fw_addr != arg0)) {
-                    flash_min_unit_data.count = 0;
+                if (s_fw_have && (s_fw_addr != arg0)) {
+                    s_fw_have = 0;
                 }
                 s_fw_addr = arg0;
                 for (int i = 0; i < usb_payload_u32_len; i++) {
                     flash_min_unit_data.data[idx + i] = c->d.asDwords[i];
                 }
-                uint32_t end = idx + usb_payload_u32_len;
-                if (end > flash_min_unit_data.count) {
-                    flash_min_unit_data.count = end;
+                s_fw_have |= 1u << (idx / usb_payload_u32_len);
+                // Write the unit only once all its packets are in: a lost one must not leave a hole.
+                const uint32_t all = (1u << (flash_ew_unit_u32 / usb_payload_u32_len)) - 1;
+                flash_min_unit_data.count = 0;
+                if ((s_fw_have & all) == all) {
+                    flash_min_unit_data.count = flash_ew_unit_u32;
+                    s_fw_have = 0;
                 }
             } else
 #endif
@@ -448,6 +474,9 @@ static void UsbPacketReceived(uint8_t *packet) {
 
             // New session: drop a unit half-sent by an interrupted flash, or the image lands shifted.
             flash_min_unit_data.count = 0;
+#ifdef WITH_BWM_FORWARD
+            s_fw_have = 0;
+#endif
 
             /*
              * Only allow command if the bootrom is unlocked, or the parameters are outside of the protected
@@ -531,7 +560,7 @@ static void flash_mode(void) {
         }
 
 #ifdef WITH_BWM_FORWARD
-        // Before the USB poll, not only after it: UART4 holds a single byte.
+        // Before the USB poll, not only after it: keep the UART4 DMA ring drained.
         bwm_boot_pump();
 #endif
 
@@ -554,8 +583,8 @@ static void flash_mode(void) {
 
         bool button_state = BUTTON_PRESS();
 #ifdef WITH_BWM_FORWARD
-        // UART4 holds one byte and has no DMA. A 10 ms sleep on every loop
-        // would shred an inbound DATA_FORWARD, so only debounce on a press.
+        // UART4 RX is a DMA ring, but a 10 ms sleep on every loop
+        // would stall an inbound DATA_FORWARD, so only debounce on a press.
         if (button_state) {
             SpinDelayUs(10000);
             button_state = BUTTON_PRESS();

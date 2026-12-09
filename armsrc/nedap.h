@@ -17,4 +17,5 @@
 #define NEDAP_H
 #include "pm3_cmd.h"
 void NedapAuth(const lf_nedap_auth_t *request);
+int NedapSimulate(const lf_nedap_sim_t *request, bool ledcontrol);
 #endif
