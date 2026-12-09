@@ -1120,6 +1120,7 @@ static int write_block(uint32_t address, int magic, uint8_t *data, uint32_t leng
 // Write a whole segment with up to pipeline_depth packets in flight.
 // The bootrom handles packets in order, so each ACK belongs to the oldest unacked packet.
 // max_gap_ms: longest wait between two ACKs, for the timing report
+// PM3_ETIMEOUT: the bootrom missed a packet, the segment has to be written again
 static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *flash_dev, uint32_t *block, bool animate, uint32_t blocks, uint32_t *max_gap_ms) {
     const uint32_t pkt_len = PM3_CMD_DATA_SIZE_OLD;
     const uint32_t bs = flash_dev->block_size;
@@ -1192,6 +1193,17 @@ static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *f
             break;
         }
 
+        // An ACK carries the block address of its packet. One for a later packet means the
+        // bootrom never saw this one: macOS can split a padded command over a short USB packet,
+        // the bootrom then takes the padding left over for the start of the next command.
+        uint32_t ack_pos = order[acked];
+        if ((uint32_t)resp.oldarg[0] != (seg->start + ack_pos - (ack_pos % bs))) {
+            PrintAndLogEx(DEBUG, "ACK for 0x%08x while waiting for 0x%08x (packet %u of %u)",
+                          (uint32_t)resp.oldarg[0], seg->start + ack_pos - (ack_pos % bs), acked, n_pkts);
+            ret = PM3_ETIMEOUT;
+            break;
+        }
+
         uint64_t now = msclock();
         *max_gap_ms = MAX(*max_gap_ms, (uint32_t)(now - t_last_ack));
         t_last_ack = now;
@@ -1205,10 +1217,30 @@ static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *f
         }
     }
 
+    if (ret == PM3_ETIMEOUT) {
+        // let the ACKs still in flight arrive, or the next command takes one for its own
+        PacketResponseNG late;
+        while (WaitForResponseTimeout(CMD_UNKNOWN, &late, 500)) {}
+    }
+
     g_conn.block_after_ACK = old_block_after_ack;
     free(order);
     free(buf);
     return ret;
+}
+
+// After a pipelined write that lost a packet: a new session makes the bootrom drop the unit
+// it has half filled, then the segment is written again waiting for each ACK.
+static int restart_unpipelined(flash_dev_t *flash_dev) {
+    PrintAndLogEx(WARNING, "The bootloader missed a packet, writing this segment again one packet at a time");
+    flash_dev->pipeline_depth = 1;
+    if (flash_dev->dual_plane) {
+        flash_dev->dual_plane = false;
+        flash_dev->start_magic = 0;
+    }
+    SendCommandBL(CMD_START_FLASH, flash_dev->start_addr, flash_dev->flash_end, flash_dev->start_magic, NULL, 0);
+    PacketResponseNG resp;
+    return wait_for_ack(&resp, 15000);
 }
 
 // Hand the signals back to whoever had them. The client needs SIGINT to be
@@ -1266,7 +1298,14 @@ int flash_write(flash_file_t *ctx, flash_dev_t *flash_dev) {
         const uint64_t t_seg = msclock();
         uint32_t max_gap = 0;
         if (flash_dev->pipeline_depth > 1) {
-            if (write_seg_pipelined(seg, ctx->ver_info->magic, flash_dev, &block, animate, blocks, &max_gap) != PM3_SUCCESS) {
+            int res = write_seg_pipelined(seg, ctx->ver_info->magic, flash_dev, &block, animate, blocks, &max_gap);
+            if (res == PM3_SUCCESS) {
+                length = 0; // whole segment written, skip the per block loop
+            } else if ((res == PM3_ETIMEOUT) && (flash_dev->start_flash_sent)) {
+                res = restart_unpipelined(flash_dev);
+                block = 0;
+            }
+            if (res != PM3_SUCCESS) {
                 if (animate) {
                     hadouken_stop();
                     restore_progress_signals(old_sigint, old_sigwinch);
@@ -1274,7 +1313,6 @@ int flash_write(flash_file_t *ctx, flash_dev_t *flash_dev) {
                 PrintAndLogEx(ERR, "Error writing block %d of %u", block, blocks);
                 return PM3_EFATAL;
             }
-            length = 0; // whole segment written, skip the per block loop
         }
 
         while (length) {
