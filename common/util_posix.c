@@ -145,27 +145,21 @@ uint64_t msclock(void) {
 // a micro seconds timer for performance measurement
 uint64_t usclock(void) {
 #if defined(_WIN32)
-#include <sys/types.h>
-
-    // WORKAROUND FOR MinGW (some versions - use if normal code does not compile)
-    // It has no _ftime_s and needs explicit inclusion of timeb.h
-#include <sys/timeb.h>
-    struct _timeb t;
-    _ftime(&t);
-    return 1000 * (uint64_t)t.time + t.millitm;
-
-// NORMAL CODE (use _ftime_s)
-    //struct _timeb t;
-    //if (_ftime_s(&t)) {
-    //  return 0;
-    //} else {
-    //  return 1000 * t.time + t.millitm;
-    //}
+    // _ftime() only ticks every ~15.6 ms, the performance counter is sub-us
+    static LARGE_INTEGER freq;
+    if (freq.QuadPart == 0) {
+        QueryPerformanceFrequency(&freq);
+    }
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    uint64_t ticks = (uint64_t)now.QuadPart;
+    uint64_t hz = (uint64_t)freq.QuadPart;
+    // split so the multiply can't overflow
+    return ((ticks / hz) * 1000000) + (((ticks % hz) * 1000000) / hz);
 #else
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
-    //return (1000 * (uint64_t)t.tv_sec + t.tv_nsec / 1000);
-    return (1000 * (uint64_t)t.tv_sec + (t.tv_nsec / 1000));
+    return (1000000 * (uint64_t)t.tv_sec + (t.tv_nsec / 1000));
 #endif
 }
 

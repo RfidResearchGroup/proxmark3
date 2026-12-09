@@ -101,6 +101,12 @@ endif
 # Do not move this inclusion before the definition of {THUMB,ASM,ARM}SRC
 include ../common_arm/Makefile.common
 
+# GCC 15+ turns bitwise CRC loops into 512 B lookup tables; the bootrom is short on space
+CROSS_CC_MAJOR := $(shell $(CROSS_CC) -dumpversion 2>/dev/null | sed 's/\..*//')
+ifeq ($(shell expr $(or $(CROSS_CC_MAJOR),0) \>= 15), 1)
+    CROSS_CFLAGS += -fno-optimize-crc
+endif
+
 ifneq (,$(findstring WITH_BWM_FORWARD,$(PLATFORM_DEFS)))
     # sources only: a plain VPATH also finds ../armsrc/obj/libarmlib.a
     vpath %.c ../armsrc
