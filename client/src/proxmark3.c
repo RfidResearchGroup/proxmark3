@@ -1196,6 +1196,7 @@ int main(int argc, char *argv[]) {
 #endif
     pm3_init();
     bool waitCOMPort = false;
+    bool retry_ble_startup = false;
     bool addScriptExec = false;
     bool stayInCommandLoop = false;
     char *script_cmds_file = NULL;
@@ -1350,6 +1351,13 @@ int main(int argc, char *argv[]) {
             i++;
             continue;
         }
+
+#ifdef HAVE_COREBLUETOOTH
+        if (strcmp(argv[i], "--retry-ble-startup") == 0) {
+            retry_ble_startup = true;
+            continue;
+        }
+#endif
 
         // wait for comport
         if (strcmp(argv[i], "-w") == 0 || strcmp(argv[i], "--wait") == 0) {
@@ -1607,21 +1615,32 @@ int main(int argc, char *argv[]) {
         }
     }
 
-    // try to open USB connection to Proxmark
     if (port != NULL) {
         // --wait on a tcp: port means "listen and accept an incoming connection"
         // rather than the usual "retry connecting until the endpoint appears".
         g_conn.listen_for_incoming = waitCOMPort && (strncmp(port, "tcp:", 4) == 0);
-        OpenProxmark(&g_session.current_device, port, waitCOMPort, 20, false, speed);
-    }
-
-    if (g_session.pm3_present && (TestProxmark(g_session.current_device) != PM3_SUCCESS)) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " cannot communicate with the Proxmark3\n");
-        CloseProxmark(g_session.current_device);
-    }
-
-    if ((port != NULL) && (g_session.pm3_present == false)) {
-        exit(EXIT_FAILURE);
+        bool autodetected = retry_ble_startup && strncmp(port, "ble:", 4) == 0;
+        unsigned attempts = autodetected ? 3 : 1;
+        // Autodetect retries the connection and startup ping together.
+        bool wait_for_port = waitCOMPort && !autodetected;
+        for (unsigned i = 0; i < attempts; i++) {
+            OpenProxmark(&g_session.current_device, port, wait_for_port, 20, false, speed);
+            if (g_session.pm3_present) {
+                if (TestProxmark(g_session.current_device) == PM3_SUCCESS) {
+                    break;
+                }
+                PrintAndLogEx(ERR, _RED_("ERROR:") " cannot communicate with the Proxmark3\n");
+                CloseProxmark(g_session.current_device);
+            }
+            // Retry before running any commands, including scripts.
+            if (i + 1 < attempts) {
+                PrintAndLogEx(INFO, "Retrying the detected BLE device");
+                msleep(500);
+            }
+        }
+        if (g_session.pm3_present == false) {
+            exit(EXIT_FAILURE);
+        }
     }
 
     if (g_session.pm3_present == false) {

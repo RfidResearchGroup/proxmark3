@@ -33,6 +33,7 @@
 
 enum {
     BLE_SCAN_SECONDS = 3,
+    BLE_AUTODETECT_SCAN_SECONDS = 12,
     BLE_SCAN_STARTUP_SECONDS = 30,
     BLE_OPEN_SECONDS = 12,
     BLE_CACHED_CONNECT_SECONDS = 3,
@@ -72,7 +73,7 @@ static void cancel_socket_source(dispatch_source_t source, bool paused) {
 
 API_AVAILABLE(macos(10.13))
 @interface PM5BLEDiscovery : NSObject <CBCentralManagerDelegate>
-- (NSArray<NSString *> *)scanWithStartupTimeout:(unsigned)seconds;
+- (NSArray<NSString *> *)scanWithStartupTimeout:(unsigned)seconds stopAtFirst:(BOOL)stopAtFirst;
 @end
 
 @implementation PM5BLEDiscovery {
@@ -80,11 +81,15 @@ API_AVAILABLE(macos(10.13))
     dispatch_queue_t _queue;
     dispatch_semaphore_t _done;
     NSMutableSet<NSString *> *_identifiers;
+    unsigned _scanSeconds;
+    BOOL _stopAtFirst;
     BOOL _scanning;
     BOOL _finished;
 }
 
-- (NSArray<NSString *> *)scanWithStartupTimeout:(unsigned)seconds {
+- (NSArray<NSString *> *)scanWithStartupTimeout:(unsigned)seconds stopAtFirst:(BOOL)stopAtFirst {
+    _stopAtFirst = stopAtFirst;
+    _scanSeconds = stopAtFirst ? BLE_AUTODETECT_SCAN_SECONDS : BLE_SCAN_SECONDS;
     _queue = dispatch_queue_create("org.proxmark3.ble.scan", DISPATCH_QUEUE_SERIAL);
     _done = dispatch_semaphore_create(0);
     _identifiers = [NSMutableSet set];
@@ -103,7 +108,7 @@ API_AVAILABLE(macos(10.13))
             [discovery finish];
         }
     });
-    dispatch_time_t deadline = dispatch_time(startupDeadline, (BLE_SCAN_SECONDS + 1) * NSEC_PER_SEC);
+    dispatch_time_t deadline = dispatch_time(startupDeadline, (_scanSeconds + 1) * NSEC_PER_SEC);
     if (dispatch_semaphore_wait(_done, deadline) != 0) {
         return nil;
     }
@@ -132,7 +137,7 @@ API_AVAILABLE(macos(10.13))
             _scanning = YES;
             [central scanForPeripheralsWithServices:@[[CBUUID UUIDWithString:bwm_service_uuid]] options:nil];
             __weak PM5BLEDiscovery *weakSelf = self;
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, BLE_SCAN_SECONDS * NSEC_PER_SEC), _queue, ^{
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, _scanSeconds * NSEC_PER_SEC), _queue, ^{
                 [weakSelf finish];
             });
         }
@@ -149,6 +154,9 @@ API_AVAILABLE(macos(10.13))
     (void)RSSI;
     if (!_finished && advertisement_is_connectable(advertisementData)) {
         [_identifiers addObject:peripheral.identifier.UUIDString];
+        if (_stopAtFirst) {
+            [self finish];
+        }
     }
 }
 @end
@@ -614,7 +622,8 @@ size_t ble_macos_discover(char (*identifiers)[BLE_MACOS_UUID_SIZE], size_t limit
     if (@available(macOS 10.13, *)) {
         @autoreleasepool {
             unsigned startupTimeout = authorized_only ? BLE_SCAN_SECONDS : BLE_SCAN_STARTUP_SECONDS;
-            NSArray<NSString *> *results = [[PM5BLEDiscovery new] scanWithStartupTimeout:startupTimeout];
+            BOOL stopAtFirst = authorized_only && limit == 1;
+            NSArray<NSString *> *results = [[PM5BLEDiscovery new] scanWithStartupTimeout:startupTimeout stopAtFirst:stopAtFirst];
             size_t count = MIN(results.count, limit);
             for (size_t i = 0; i < count; i++) {
                 strlcpy(identifiers[i], results[i].UTF8String, BLE_MACOS_UUID_SIZE);

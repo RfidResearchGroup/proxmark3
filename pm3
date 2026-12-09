@@ -545,26 +545,44 @@ fi
 
 # Wait till we get at least N Proxmark3 devices
 $GETPM3LIST "$N"
-if [ "$HOSTOS" = "DARWIN" ] && [ "$SCRIPT" = "pm3" ] && $DETECTBLE && [ "${#PM3LIST[@]}" -eq 0 ]; then
-    # Scan once. The wait loop below only polls USB on macOS.
-    BLEPORT=$("$CLIENT" --list-ble --authorized-only 1 2>/dev/null)
-    if [[ "$BLEPORT" =~ ^ble:[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]; then
-        $GETPM3LIST "$N"
-        if [ "${#PM3LIST[@]}" -eq 0 ]; then
-            PM3LIST+=("$BLEPORT")
-        fi
-    fi
-fi
-if [ ${#PM3LIST} -lt "$N" ]; then
+BLE_SCAN_ACTIVE=false
+NEXT_BLE_SCAN=0
+if [ ${#PM3LIST[@]} -lt "$N" ]; then
     echo >&2 "[=] Waiting for Proxmark3 to appear..."
 fi
-while true; do
-    if [ ${#PM3LIST[*]} -ge "$N" ]; then
-        break
+while [ ${#PM3LIST[@]} -lt "$N" ]; do
+    BLEPORT=
+    if [ "$HOSTOS" = "DARWIN" ] && [ "$SCRIPT" = "pm3" ] && $DETECTBLE &&
+       [ "$SECONDS" -ge "$NEXT_BLE_SCAN" ]; then
+        if ! $BLE_SCAN_ACTIVE; then
+            # Always send a line so a completed scan with no result can be retried.
+            exec 3< <(
+                exec </dev/null 2>/dev/null
+                "$CLIENT" --list-ble --authorized-only 1
+                printf '\n'
+            )
+            BLE_SCAN_ACTIVE=true
+        fi
+        if IFS= read -r -t 1 BLEPORT <&3; then
+            exec 3<&-
+            BLE_SCAN_ACTIVE=false
+            NEXT_BLE_SCAN=$((SECONDS + 2))
+        else
+            BLEPORT=
+        fi
+    else
+        sleep .1
     fi
-    sleep .1
     $GETPM3LIST "$N"
+    if [ ${#PM3LIST[@]} -eq 0 ] &&
+       [[ "$BLEPORT" =~ ^ble:[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]; then
+        CMD "$BLEPORT" --retry-ble-startup "$@"
+        exit $?
+    fi
 done
+if $BLE_SCAN_ACTIVE; then
+    exec 3<&-
+fi
 
 if [ ${#PM3LIST} -lt "$N" ]; then
     HELP() {

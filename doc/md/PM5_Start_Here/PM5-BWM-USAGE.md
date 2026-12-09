@@ -204,10 +204,15 @@ connected to the PM5 while only the BWM's ESP restarts.
 #### macOS
 
 Build the client with Bluetooth support enabled (the default). On macOS 10.15
-or later, `./pm3` checks USB first and scans once for BLE if Bluetooth access
-has already been granted. Run `./pm3 -o --list-ble` to scan explicitly and
-grant access if macOS prompts. `./pm3 --list` lists USB devices, and
-`./pm3 -n <N>` selects one from that list.
+or later, `./pm3` checks USB first and also polls for BLE if Bluetooth access
+has already been granted. Automatic BLE scans return as soon as a PM5 is
+found or after 12 seconds, with a two-second pause before another scan.
+If the detected PM5 fails to connect or answer its startup ping, the client
+tries up to three times before running any commands.
+
+Run `./pm3 -o --list-ble` for a three-second BLE scan and to grant access if
+macOS prompts. `./pm3 --list` lists USB devices, and `./pm3 -n <N>` selects
+one from that list.
 
 To select a PM5 by name, run
 
@@ -216,8 +221,9 @@ To select a PM5 by name, run
 ```
 
 Use the configured BLE advertising name if you changed it with `hw bwm name`.
-With BWM power saving on, discovery can miss the module after it has been
-idle. If you know its CoreBluetooth UUID on this Mac, connect directly with
+With BWM power saving on, the module switches to advertising about once a
+second after 30 seconds without a connection. Discovery can take more than
+one scan. If you know its CoreBluetooth UUID on this Mac, connect directly with
 `./pm3 -p ble:<UUID>`. Run `hw bwm ble status` to read the module's BLE MAC
 address.
 If macOS asks for Bluetooth access, allow it for the app running the client.
