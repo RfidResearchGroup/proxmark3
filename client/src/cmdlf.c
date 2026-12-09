@@ -869,6 +869,20 @@ static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool 
     return PM3_SUCCESS;
 }
 
+// Real-time sampling streams over USB only; elsewhere read one device buffer.
+bool lf_use_realtime(bool verbose, uint64_t samples) {
+    if (samples < g_pm3_capabilities.bigbuf_size) {
+        return false;
+    }
+    if (g_conn.send_via_fpc_usart) {
+        if (verbose) {
+            PrintAndLogEx(INFO, "Real-time sampling needs USB, reading one device buffer instead");
+        }
+        return false;
+    }
+    return true;
+}
+
 int lf_read(bool verbose, uint64_t samples) {
     return lf_read_internal(false, verbose, samples, false);
 }
@@ -911,7 +925,7 @@ int CmdLFRead(const char *Cmd) {
 
     // it should be the result of BigBuf_max_traceLen(),
     // but IDK how to get it.
-    bool realtime = samples >= g_pm3_capabilities.bigbuf_size;
+    bool realtime = lf_use_realtime(true, samples);
 
     if (g_session.pm3_present == false)
         return PM3_ENOTTY;
@@ -1052,7 +1066,7 @@ int CmdLFSniff(const char *Cmd) {
 
     // it should be the result of BigBuf_max_traceLen(),
     // but IDK how to get it.
-    bool realtime = samples >= g_pm3_capabilities.bigbuf_size;
+    bool realtime = lf_use_realtime(true, samples);
 
     if (g_session.pm3_present == false)
         return PM3_ENOTTY;

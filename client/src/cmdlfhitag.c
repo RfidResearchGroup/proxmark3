@@ -2849,22 +2849,18 @@ static int CmdLFHitag2Selftest(const char *Cmd) {
     uint64_t test = hitag2_verify_crypto_test();
     PrintAndLogEx(INFO, "Crypto self test ( %s )", test ? _GREEN_("ok") : _RED_("fail"));
 
-    test |= hitag2_verify_crypto_test_round();
-    PrintAndLogEx(INFO, "Crypto self test ROUND ( %s )", test ? _GREEN_("ok") : _RED_("fail"));
+    uint64_t test_round = hitag2_verify_crypto_test_round();
+    PrintAndLogEx(INFO, "Crypto self test ROUND ( %s )", test_round ? _GREEN_("ok") : _RED_("fail"));
+    test &= test_round;
 
-    test |= hitag2_benchtest(1);
-    PrintAndLogEx(INFO, "Hitag 2 crypto, init + gen 32 bits ( us %" PRIu64 " )", test);
-
-    test |= hitag2_benchtest_gen32();
-    PrintAndLogEx(INFO, "Hitag 2 crypto, gen new 32 bits only ( us: %" PRIu64 " )", test);
-
-    test |= hitag2_benchtest(1000);
-    PrintAndLogEx(INFO, "Hitag 2 crypto, init + gen 32 bits, x1000 ( us: %" PRIu64 " )", test);
+    PrintAndLogEx(INFO, "Hitag 2 crypto, init + gen 32 bits ( us %" PRIu64 " )", hitag2_benchtest(1));
+    PrintAndLogEx(INFO, "Hitag 2 crypto, gen new 32 bits only ( us: %" PRIu64 " )", hitag2_benchtest_gen32());
+    PrintAndLogEx(INFO, "Hitag 2 crypto, init + gen 32 bits, x1000 ( us: %" PRIu64 " )", hitag2_benchtest(1000));
 
     PrintAndLogEx(INFO, "--------------------------------------------------------");
-    PrintAndLogEx(SUCCESS, "Tests ( %s )", (test) ? _GREEN_("ok") : _RED_("fail"));
+    PrintAndLogEx(test ? SUCCESS : FAILED, "Tests ( %s )", test ? _GREEN_("ok") : _RED_("fail"));
     PrintAndLogEx(NORMAL, "");
-    return PM3_SUCCESS;
+    return test ? PM3_SUCCESS : PM3_ESOFT;
 }
 
 int ht2_read_uid(void) {
