@@ -43,6 +43,16 @@ def find_until_before_f(hex_values):
         result.append(value)
     return result
 
+def is_net2(block_4, block_5):
+    # 8 digits then F, every 5 bit group odd parity
+    chunks = split_into_5bit_chunks(remove_last_two_bits(hex_to_bin(block_4)))
+    chunks += split_into_5bit_chunks(remove_last_two_bits(hex_to_bin(block_5)))
+    chunks = chunks[:9]
+    if any(chunk.count('1') % 2 == 0 for chunk in chunks):
+        return False
+    digits = [int(chunk[1:], 2) for chunk in chunks]
+    return all(d <= 9 for d in digits[:8]) and digits[8] == 15
+
 def process_block(block):
     binary_str = hex_to_bin(block)
     binary_str = remove_last_two_bits(binary_str)
@@ -84,8 +94,7 @@ def input_block_data(block_number):
 block_4 = input_block_data(4)
 block_5 = input_block_data(5)
 
-# Check if the second nibble of the second byte in block 5 is 'F'
-if block_5[3] != 'F' and block_5[3] != 'f':
+if not is_net2(block_4, block_5):
     print("This is not a Paxton Net2")
     sys.exit()
 

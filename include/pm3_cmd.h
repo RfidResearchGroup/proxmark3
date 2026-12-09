@@ -1762,6 +1762,10 @@ typedef struct {
    Early test bootroms set this bit without DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC; the client then doesn't use it. */
 #define DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE (1 << 12)
 
+/* BWM bootrom takes a whole flash block in flight over BLE/WiFi: DMA receive, a unit is written only once complete.
+   Older BWM bootroms set DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM but not this. */
+#define DEVICE_INFO_FLAG_UNDERSTANDS_BWM_PIPELINE (1 << 14)
+
 #define BL_VERSION_MAJOR(version) ((uint32_t)(version) >> 22)
 #define BL_VERSION_MINOR(version) (((uint32_t)(version) >> 12) & 0x3ff)
 #define BL_VERSION_PATCH(version) ((uint32_t)(version) & 0xfff)
