@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf nedap demod` - accept a valid 64-bit identity when the next preamble establishes its boundary (@adrian-stepien, @gentilkiwi)
 - Fixed PM5 with `PLATFORM_EXTRAS=SMARTCARD` - hung at boot, the I2C lines were set up low (@matrix)
 - Fixed `lf nedap reader` / `demod` - capture 20000 samples in reader and frame 64/128-bit identities using CRC validation (@gentilkiwi)
 - Added `lf nedap sim` - optional XS authentication with a master key or derived card keys (@gentilkiwi)
