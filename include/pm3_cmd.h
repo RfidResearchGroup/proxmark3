@@ -365,6 +365,16 @@ typedef struct {
     uint8_t flags;
 } PACKED lf_nedap_auth_response_t;
 
+// For CMD_LF_NEDAP_SIMULATE. Identity and XS authentication keys.
+typedef struct {
+    uint8_t id[16];
+    uint8_t id_len;
+    uint8_t key[16]; // Km, or Kchall || Kresp with NEDAP_SIM_CARD_KEYS.
+    uint8_t flags;
+} PACKED lf_nedap_sim_t;
+
+#define NEDAP_SIM_CARD_KEYS 0x01
+
 // For CMD_LF_HID_SIMULATE (FSK)
 typedef struct {
     uint32_t hi2;
@@ -1239,6 +1249,7 @@ typedef struct {
 #define CMD_LF_PSK_SIMULATE 0x0220
 #define CMD_LF_NRZ_SIMULATE 0x0232
 #define CMD_LF_NEDAP_AUTH 0x0234
+#define CMD_LF_NEDAP_SIMULATE 0x0235
 #define CMD_LF_AWID_WATCH 0x0221
 #define CMD_LF_VIKING_CLONE 0x0222
 #define CMD_LF_T55XX_WAKEUP 0x0224

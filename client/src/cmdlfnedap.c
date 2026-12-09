@@ -42,6 +42,7 @@
 
 static int CmdHelp(const char *Cmd);
 static int NedapDecode(const uint8_t *data, size_t size);
+static int NedapParseKeys(struct arg_str *km, struct arg_str *kchall, struct arg_str *kresp, uint8_t key[16], bool *has_key, bool *card_keys);
 
 static const uint8_t invTranslateTable[16] = {8, 2, 1, 0xff, 4, 5, 0xff, 0xff, 0, 9, 6, 0xff, 3, 7, 0xff, 0xff};
 static const uint8_t preamble[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0}; // zero inside
@@ -421,8 +422,11 @@ static int CmdLFNedapSim(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf nedap sim",
                   "Enables simulation of NEDAP card with specified card number.\n"
+                  "Use --km or both --kchall and --kresp to answer XS authentication challenges.\n"
                   "Simulation runs until the button is pressed or another USB command is issued.",
-                  "lf nedap sim --st 1 --cc 101 --id 1337"
+                  "lf nedap sim --st 1 --cc 101 --id 1337\n"
+                  "lf nedap sim --st 9 --cc 101 --id 123456 --long --km 0123456789ABCDEF23456789ABCDEF01\n"
+                  "lf nedap sim --st 9 --cc 101 --id 123456 --long --kchall 0123456789ABCDEF --kresp FEDCBA9876543210"
                  );
 
     void *argtable[] = {
@@ -431,6 +435,9 @@ static int CmdLFNedapSim(const char *Cmd) {
         arg_u64_1(NULL, "cc", "<dec>", "customer code (0-255 for subtypes 8-11, otherwise 0-4095)"),
         arg_u64_1(NULL, "id", "<dec>", "ID (0-999999 for subtypes 8-11, otherwise 0-99999)"),
         arg_lit0("l", "long", "optional - long (128), default to short (64)"),
+        arg_str0(NULL, "key,km", "<hex>", "master key (8 or 16 bytes); excludes --kchall/--kresp"),
+        arg_str0(NULL, "kchall", "<hex>", "8-byte card challenge key; requires --kresp, excludes --km/--key"),
+        arg_str0(NULL, "kresp", "<hex>", "8-byte card response key; requires --kchall"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -439,7 +446,14 @@ static int CmdLFNedapSim(const char *Cmd) {
     uint64_t customer_arg = arg_get_u64_def(ctx, 2, 0);
     uint64_t id_arg = arg_get_u64_def(ctx, 3, 0);
     bool is_long = arg_get_lit(ctx, 4);
+    bool has_key = false, card_keys = false;
+    lf_nedap_sim_t request = {0};
+    int key_status = NedapParseKeys(arg_get_str(ctx, 5), arg_get_str(ctx, 6), arg_get_str(ctx, 7), request.key, &has_key, &card_keys);
     CLIParserFree(ctx);
+
+    if (key_status != PM3_SUCCESS) {
+        return key_status;
+    }
 
     bool six_digits = (subtype_arg >= 8) && (subtype_arg <= 11);
     if (subtype_arg > 0xF) {
@@ -471,15 +485,22 @@ static int CmdLFNedapSim(const char *Cmd) {
 
     // generate nedap bitstream
     uint8_t max = (is_long) ? 16 : 8;
-    uint8_t data[16];
-    if (nedap_generate(sub_type, customer_code, id, is_long, data) == false) {
+    if (nedap_generate(sub_type, customer_code, id, is_long, request.id) == false) {
         return PM3_EINVARG;
     }
 
-    uint8_t bs[16 * 8] = {0};
-    bytes_to_bytebits(data, max, bs);
+    PrintAndLogEx(SUCCESS, "Simulating NEDAP - Raw: " _YELLOW_("%s"), sprint_hex_inrow(request.id, max));
 
-    PrintAndLogEx(SUCCESS, "Simulating NEDAP - Raw: " _YELLOW_("%s"), sprint_hex_inrow(data, max));
+    if (has_key) {
+        request.id_len = max;
+        request.flags = card_keys ? NEDAP_SIM_CARD_KEYS : 0;
+        clearCommandBuffer();
+        SendCommandNG(CMD_LF_NEDAP_SIMULATE, (uint8_t *)&request, sizeof(request));
+        return lfsim_wait_check(CMD_LF_NEDAP_SIMULATE);
+    }
+
+    uint8_t bs[16 * 8] = {0};
+    bytes_to_bytebits(request.id, max, bs);
 
     // NEDAP,  Biphase = 2, clock 64, inverted,  (DIPhase == inverted BIphase)
     lf_asksim_t *payload = calloc(1, sizeof(lf_asksim_t) + max * 8);
