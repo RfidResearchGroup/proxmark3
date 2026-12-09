@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf hitag test` - the timings were printed OR-ed with the earlier results, a failing ROUND test still ended as ok, and a failed run returned success (@antiklesys)
+- Fixed `usclock()` - it counted ms in ~15.6 ms steps on Windows and was not microseconds elsewhere, so the Hitag2 crypto self-test timings were wrong (@antiklesys)
 - Changed top-level `make all` / `make clean` - sub-builds run in parallel under `-j`, each sub-build runs once (@antiklesys)
 - Changed Makefiles - `pkg-config`, `uname` and `brew --prefix` results are evaluated once, not once per compiled file (@antiklesys)
 - Added `lf paxton` - reader, decode, clone and sim for Paxton Net2 / Switch2 on Hitag 2, `lf hitag` and `lf search` use its decoder, `decode -b` decodes reader clock and data frames (@iceman1001)
