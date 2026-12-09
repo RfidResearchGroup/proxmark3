@@ -469,7 +469,8 @@ static bool port_is_wireless(const char *name) {
     }
     return (strncmp(name, "tcp:", 4) == 0) ||
            (strncmp(name, "udp:", 4) == 0) ||
-           (strncmp(name, "bt:", 3) == 0);
+           (strncmp(name, "bt:", 3) == 0) ||
+           (strncmp(name, "ble:", 4) == 0);
 }
 
 // Get the state of the proxmark, backwards compatible
@@ -618,9 +619,9 @@ static int enter_bootloader(char *serial_port_name, bool wait_appear) {
 }
 
 // Wait for the device to respond with either ACK or NACK.
-static int wait_for_ack(PacketResponseNG *ack) {
+static int wait_for_ack(PacketResponseNG *ack, uint32_t timeout_ms) {
     // Timeout + skip stale replies (a lost byte can yield cmd 0x0000).
-    uint64_t deadline = msclock() + 15000;
+    uint64_t deadline = msclock() + timeout_ms;
     for (;;) {
         uint64_t now = msclock();
         if (now >= deadline) {
@@ -877,6 +878,17 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
     }
 #endif
     PrintAndLogEx(DEBUG, "Write pipeline depth %u", flash_dev->pipeline_depth);
+
+    // Wireless: a whole block in flight, so no round trip per packet. Only with a bootrom that says it
+    // takes that, and never for the bootloader itself, as on USB.
+    flash_dev->pipeline = port_is_wireless(serial_port_name) &&
+                          ((state & DEVICE_INFO_FLAG_UNDERSTANDS_BWM_PIPELINE) == DEVICE_INFO_FLAG_UNDERSTANDS_BWM_PIPELINE) &&
+                          (bl_targeted == false);
+    if (flash_dev->pipeline) {
+        // Several ACKs are in flight; the comms thread must keep reading after the first.
+        g_conn.block_after_ACK = false;
+    }
+    PrintAndLogEx(DEBUG, "Wireless block pipelining %s", flash_dev->pipeline ? "on" : "off");
     flash_dev->can_crc = ((state & DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC) == DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC);
     flash_dev->can_readback = ((state & DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM) == DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM);
 
@@ -908,7 +920,7 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
             SendCommandBL(CMD_START_FLASH, start_flash_addr, flash_dev->flash_end, flash_dev->dual_plane ? START_FLASH_DUAL_PLANE : 0, NULL, 0);
         }
         PacketResponseNG resp;
-        ret = wait_for_ack(&resp);
+        ret = wait_for_ack(&resp, 15000);
         PrintAndLogEx(DEBUG, "Timing: bootloader queries %u ms", (uint32_t)(msclock() - t_queries));
         flash_dev->start_flash_sent = (ret == PM3_SUCCESS);
         flash_dev->start_addr = start_flash_addr;
@@ -1029,12 +1041,6 @@ static void send_finish_write_pkt(uint32_t address, int magic, uint32_t block_of
 #endif
 }
 
-// Send finish write cmd and waiting for response.
-static int send_finish_write_cmd(uint32_t address, int magic, uint32_t block_off, uint8_t *send_buf, PacketResponseNG *resp) {
-    send_finish_write_pkt(address, magic, block_off, send_buf, false);
-    return wait_for_ack(resp);
-}
-
 // Decode the error carried by a NACK to CMD_FINISH_WRITE
 static void report_write_nack(const PacketResponseNG *resp, const flash_dev_t *flash_dev) {
     // On new version of flasher, the arg1 is error code of PM3_E*, old version is 0x00, so we can always check it.
@@ -1074,24 +1080,36 @@ static int write_block(uint32_t address, int magic, uint8_t *data, uint32_t leng
     int ret = PM3_SUCCESS;
     for (int attempt = 0; attempt < 4; attempt++) {
         uint32_t sent = 0;
+        uint32_t acked = 0;
         ret = PM3_SUCCESS;
-        while (sent < aligned_len) {
+        while (acked < aligned_len) {
             PacketResponseNG resp;
-            ret = send_finish_write_cmd(address, magic, sent, block_buf + sent, &resp);
+            while ((sent < aligned_len) && ((sent == acked) || flash_dev->pipeline)) {
+                send_finish_write_pkt(address, magic, sent, block_buf + sent, false);
+                sent += PM3_CMD_DATA_SIZE_OLD;
+            }
+            // A pipelined wireless ACK takes ~60 ms; one is lost now and then, so retry the block soon.
+            ret = wait_for_ack(&resp, flash_dev->pipeline ? 2000 : 15000);
             if (ret) {
                 if (ret == PM3_ETIMEOUT) {
                     PrintAndLogEx(WARNING, "No ACK at 0x%08x (packet %u), retrying block",
-                                  address, sent / PM3_CMD_DATA_SIZE_OLD);
+                                  address, acked / PM3_CMD_DATA_SIZE_OLD);
+                    if (flash_dev->pipeline) {
+                        // a link that loses pipelined packets (older BWM firmware) gets one per ACK
+                        flash_dev->pipeline = false;
+                        PrintAndLogEx(INFO, "Sending one packet per ACK from here on");
+                    }
                     msleep(400);
+                    clearCommandBuffer(); // late ACKs of this attempt must not count for the next
                     break;
                 }
                 report_write_nack(&resp, flash_dev);
                 free(block_buf); // remember to free buffer
                 return ret;
             }
-            sent += PM3_CMD_DATA_SIZE_OLD;
+            acked += PM3_CMD_DATA_SIZE_OLD;
         }
-        if (ret == PM3_SUCCESS && sent >= aligned_len) {
+        if (ret == PM3_SUCCESS && acked >= aligned_len) {
             break;
         }
     }
@@ -1164,7 +1182,7 @@ static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *f
         }
 
         PacketResponseNG resp;
-        ret = wait_for_ack(&resp);
+        ret = wait_for_ack(&resp, 15000);
         if (ret == PM3_ETIMEOUT) {
             // No resend: late ACKs from the window would be counted for the resent packets
             break;
@@ -1312,7 +1330,7 @@ int flash_finish_writes(flash_dev_t *flash_dev) {
     }
     SendCommandBL(CMD_START_FLASH, flash_dev->start_addr, flash_dev->flash_end, flash_dev->start_magic, NULL, 0);
     PacketResponseNG resp;
-    int ret = wait_for_ack(&resp);
+    int ret = wait_for_ack(&resp, 15000);
     if (ret == PM3_ESOFT) {
         report_write_nack(&resp, flash_dev);
     }
