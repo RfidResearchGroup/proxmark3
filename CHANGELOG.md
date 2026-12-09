@@ -3,6 +3,9 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mf sim` - write and value operations follow the access bits, refusals print only at debug level 4 (@matrix)
+- Fixed `hf mf value` - a TRANSFER refused with NAK is reported as failed, not as success (@matrix)
+- Fixed `hf mf sim -i` - returns at once when the simulation cannot start, as with an invalid block 0 (@matrix)
 - Fixed PM5 with `PLATFORM_EXTRAS=SMARTCARD` - hung at boot, the I2C lines were set up low (@matrix)
 - Fixed `lf nedap reader` / `demod` - capture 20000 samples in reader and frame 64/128-bit identities using CRC validation (@gentilkiwi)
 - Added `lf nedap sim` - optional XS authentication with a master key or derived card keys (@gentilkiwi)
