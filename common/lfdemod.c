@@ -1621,7 +1621,7 @@ int BiphaseRawDecode(uint8_t *bits, size_t *size, int *offset, int invert) {
     // main loop
     for (i = *offset; i < *size - 1; i += 2) {
         //check for phase error
-        if (bits[i + 1] == bits[i + 2]) {
+        if (((i + 2) < *size) && (bits[i + 1] == bits[i + 2])) {
             bits[bitnum++] = 7;
             errCnt++;
         }

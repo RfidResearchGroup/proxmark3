@@ -750,6 +750,12 @@ static int CmdBWMUpgrade(const char *Cmd) {
     // retry (offset-idempotent ESP write) lands.
     for (int attempt = 1; attempt <= max_attempts; attempt++) {
 
+        if (IsCommunicationThreadDead()) {
+            free(fw);
+            PrintAndLogEx(FAILED, "Lost the link to the Proxmark3, BWM firmware update aborted");
+            return PM3_EIO;
+        }
+
         if (attempt > 1) {
             // Abort the in-flight ESP OTA (if any) and give a slow erase a chance
             // to finish before we BEGIN again. Otherwise attempt N's BEGIN races
