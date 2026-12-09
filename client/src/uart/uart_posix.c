@@ -43,6 +43,8 @@
 #include <bluetooth/bluetooth.h>
 #include <bluetooth/rfcomm.h>
 #include "ble_posix.h"
+#elif defined(HAVE_COREBLUETOOTH)
+#include "ble_macos.h"
 #endif
 
 #include "comms.h"
@@ -63,7 +65,7 @@ typedef struct {
     term_info tiOld;  // Terminal info before using the port
     term_info tiNew;  // Terminal info during the transaction
     RingBuffer *udpBuffer;
-    void *ble;        // ble_conn_t* when connected via ble: (HAVE_BLUEZ), else NULL
+    void *ble;        // platform BLE connection for ble: ports
 } serial_port_unix_t_t;
 
 // see pm3_cmd.h
@@ -166,12 +168,10 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
     if (strlen(prefix) > 4) {
         isTCP = (memcmp(prefix, "tcp:", 4) == 0);
         isUDP = (memcmp(prefix, "udp:", 4) == 0);
+        isBLE = (memcmp(prefix, "ble:", 4) == 0);
     }
     if (strlen(prefix) > 3) {
         isBluetooth = (memcmp(prefix, "bt:", 3) == 0);
-    }
-    if (strlen(prefix) > 4) {
-        isBLE = (memcmp(prefix, "ble:", 4) == 0);
     }
     if (strlen(prefix) > 7) {
         isUnixSocket = (memcmp(prefix, "socket:", 7) == 0);
@@ -426,11 +426,9 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
     }
 
     if (isBLE) {
-#ifdef HAVE_BLUEZ
         free(prefix);
-        // we must use max timeout for the BLE link
-        timeout.tv_usec = UART_NET_CLIENT_RX_TIMEOUT_MS * 1000;
 
+#if defined(HAVE_BLUEZ)
         ble_conn_t *bc = calloc(1, sizeof(ble_conn_t));
         if (bc == NULL) {
             free(sp);
@@ -458,13 +456,17 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
         }
         sp->ble = bc;
         sp->fd = bc->fd;      // real fd; receive/send branch on sp->ble
-        g_conn.send_via_ip = PM3_NONE;
-        return sp;
+#elif defined(HAVE_COREBLUETOOTH)
+        sp->ble = ble_macos_open(pcPortName + 4, &sp->fd, slient);
 #else
-        PrintAndLogEx(ERR, "Sorry, this client was built without BLE (bluez) support");
-        free(sp);
-        return INVALID_SERIAL_PORT;
-#endif // HAVE_BLUEZ
+        PrintAndLogEx(ERR, "This client was built without native BLE support");
+#endif
+        if (sp->ble == NULL) {
+            free(sp);
+            return INVALID_SERIAL_PORT;
+        }
+        timeout.tv_usec = UART_NET_CLIENT_RX_TIMEOUT_MS * 1000;
+        return sp;
     }
     // The socket for abstract namespace implement.
     // Is local socket buffer, not a TCP or any net connection!
@@ -604,11 +606,14 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
 
 void uart_close(const serial_port sp) {
     serial_port_unix_t_t *spu = (serial_port_unix_t_t *)sp;
-#ifdef HAVE_BLUEZ
+#if defined(HAVE_BLUEZ) || defined(HAVE_COREBLUETOOTH)
     if (spu->ble) {
-        ble_close((ble_conn_t *)spu->ble);
+#ifdef HAVE_BLUEZ
+        ble_close(spu->ble);
         free(spu->ble);
-        spu->ble = NULL;
+#else
+        ble_macos_close(spu->ble);
+#endif
         free(sp);
         return;
     }
@@ -737,6 +742,11 @@ int uart_receive(const serial_port sp, uint8_t *pbtRx, uint32_t pszMaxRxLen, uin
             // This happens when USB-CDC connection is lost
             return PM3_ENOTTY;
         } else if (byteCount == 0) {
+#ifdef HAVE_COREBLUETOOTH
+            if (spu->ble) {
+                return PM3_ENOTTY;  // CoreBluetooth closed its socket when the link dropped.
+            }
+#endif
             // select() > 0 && byteCount > 0 ===> data available
             // select() > 0 && byteCount always equals to 0 ===> maybe disconnected
             // This happens when TCP connection is lost
@@ -841,12 +851,10 @@ int uart_send(const serial_port sp, const uint8_t *pbtTx, const uint32_t len) {
 
 bool uart_set_speed(serial_port sp, const uint32_t uiPortSpeed) {
     const serial_port_unix_t_t *spu = (serial_port_unix_t_t *)sp;
-#ifdef HAVE_BLUEZ
     if (spu->ble) {
         // no termios baud on a BLE socket; accept silently
         return true;
     }
-#endif
     speed_t stPortSpeed;
     switch (uiPortSpeed) {
         case 0:
@@ -954,13 +962,11 @@ uint32_t uart_get_speed(const serial_port sp) {
     uint32_t uiPortSpeed;
     const serial_port_unix_t_t *spu = (serial_port_unix_t_t *)sp;
 
-#ifdef HAVE_BLUEZ
     if (spu->ble) {
         // BLE has no termios baud; report the BWM link rate so the client's
         // timeout math (12000000 / uart_speed) never divides by zero.
         return 460800;
     }
-#endif
 
     if (tcgetattr(spu->fd, &ti) == -1)
         return 0;
