@@ -925,7 +925,7 @@ int CmdLFRead(const char *Cmd) {
 
     // it should be the result of BigBuf_max_traceLen(),
     // but IDK how to get it.
-    bool realtime = lf_use_realtime(verbose, samples);
+    bool realtime = lf_use_realtime(true, samples);
 
     if (g_session.pm3_present == false)
         return PM3_ENOTTY;
@@ -1066,7 +1066,7 @@ int CmdLFSniff(const char *Cmd) {
 
     // it should be the result of BigBuf_max_traceLen(),
     // but IDK how to get it.
-    bool realtime = lf_use_realtime(verbose, samples);
+    bool realtime = lf_use_realtime(true, samples);
 
     if (g_session.pm3_present == false)
         return PM3_ENOTTY;
