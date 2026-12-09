@@ -70,7 +70,7 @@
 #define BWM_FRAME_RX_MAX  4096            // ESP CMD_PAYLOAD_SIZE: TCP may merge a pipelined block into one frame
 #endif
 #ifndef BWM_FIFO_SZ
-#define BWM_FIFO_SZ       8192            // a pipelined flash block (4 OLD cmds) queues here
+#define BWM_FIFO_SZ       8192            // a pipelined flash unit queues here, 8 OLD cmds for 4 KB
 #endif
 #else
 #ifndef BWM_FRAME_RX_MAX
