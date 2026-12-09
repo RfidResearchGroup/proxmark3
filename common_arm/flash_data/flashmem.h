@@ -62,6 +62,8 @@
 #define BUSY            0x01
 #define WRTEN           0x02
 #define SUS             0x40
+#define SR1_PROTECT     0xFC // SRP0, SEC, TB, BP2-BP0
+#define SR2_CMP         0x40
 
 #define DUMMYBYTE       0xEE
 #define NULLBYTE        0x00
@@ -94,6 +96,9 @@ bool Flash_ReadStat2(uint8_t *status);
 uint32_t Flash_GetSpiBaudrate(void);
 void Flash_SetSpiBaudrate(uint32_t baudrate);
 bool Flash_WriteEnable(void);
+bool Flash_WriteStat(uint8_t sr1, uint8_t sr2);
+bool Flash_IsWriteProtected(void);
+bool Flash_ClearWriteProtect(void);
 bool Flash_WipeMemoryPage(uint8_t page);
 bool Flash_WipeMemory(void);
 bool Flash_Erase4k(uint8_t block, uint8_t sector);

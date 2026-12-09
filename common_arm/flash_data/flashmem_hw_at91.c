@@ -114,6 +114,14 @@ bool Flash_WriteEnable(void) {
     return true;
 }
 
+// write status registers 1 and 2, needs Flash_WriteEnable() first
+bool Flash_WriteStat(uint8_t sr1, uint8_t sr2) {
+    FlashSendByte(WRITESTAT);
+    FlashSendByte(sr1);
+    FlashSendLastByte(sr2);
+    return true;
+}
+
 // length should never be zero
 // Max 256 bytes write
 // out-of-range

@@ -218,6 +218,12 @@ static bool Flash_QE_Enable(void) {
     return !Flash_CheckBusy(BUSY_TIMEOUT); // Waiting for write done.
 }
 
+// write status registers 1 and 2, needs Flash_WriteEnable() first
+bool Flash_WriteStat(uint8_t sr1, uint8_t sr2) {
+    uint8_t status[2] = {sr1, sr2};
+    return Flash_WriteStatReg(WRITESTAT, status, 2);
+}
+
 #endif
 
 // Flash spi & gpio setup

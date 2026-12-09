@@ -175,6 +175,11 @@ void Flashmem_print_status(void) {
              uid[0], uid[1], uid[2], uid[3],
              uid[4], uid[5], uid[6], uid[7]
             );
+
+    if (Flash_IsWriteProtected()) {
+        DbpString("  Write protection........ " _RED_("on") " ( `mem spiffs format` clears it )");
+    }
+
     if (g_dbglevel > DBG_DEBUG) {
         Dbprintf("  Unique ID (le).......... " _YELLOW_("0x%02X%02X%02X%02X%02X%02X%02X%02X"),
                  uid[7], uid[6], uid[5], uid[4],
@@ -182,6 +187,40 @@ void Flashmem_print_status(void) {
                 );
     }
     FlashStop();
+}
+
+// non-volatile block protection makes the chip silently ignore erase and program
+bool Flash_IsWriteProtected(void) {
+    uint8_t sr1 = 0, sr2 = 0;
+    if (Flash_ReadStat1(&sr1) == false || Flash_ReadStat2(&sr2) == false) {
+        return false;
+    }
+    return (sr1 & SR1_PROTECT) || (sr2 & SR2_CMP);
+}
+
+// keeps the rest of status register 2, QE must stay set on QSPI
+bool Flash_ClearWriteProtect(void) {
+    uint8_t sr1 = 0, sr2 = 0;
+    if (Flash_ReadStat1(&sr1) == false || Flash_ReadStat2(&sr2) == false) {
+        return false;
+    }
+
+    if ((sr1 & SR1_PROTECT) == 0 && (sr2 & SR2_CMP) == 0) {
+        return true;
+    }
+
+    if (Flash_CheckBusy(BUSY_TIMEOUT)) {
+        return false;
+    }
+
+    Flash_WriteEnable();
+    Flash_WriteStat(0x00, sr2 & ~SR2_CMP);
+
+    if (Flash_CheckBusy(BUSY_TIMEOUT)) {
+        return false;
+    }
+
+    return Flash_IsWriteProtected() == false;
 }
 
 spi_flash_t *flash_get_info(void) {
