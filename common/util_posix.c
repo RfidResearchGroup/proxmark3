@@ -146,7 +146,7 @@ uint64_t msclock(void) {
 uint64_t usclock(void) {
 #if defined(_WIN32)
     // _ftime() only ticks every ~15.6 ms, the performance counter is sub-us
-    static LARGE_INTEGER freq;
+    static LARGE_INTEGER freq = { .QuadPart = 0 };
     if (freq.QuadPart == 0) {
         QueryPerformanceFrequency(&freq);
     }

@@ -946,6 +946,7 @@ int SetHfFieldTimeout(uint32_t timeout_sec, bool quiet) {
 // check if we can communicate with Pm3
 int TestProxmark(pm3_device_t *dev) {
 
+    bool is_ble_conn = (memcmp(g_conn.serial_port_name, "ble:", 4) == 0);
     g_conn.max_cmd_data_size = CAPABILITIES_LEGACY_CMD_DATA_SIZE;
 
     uint16_t len = 32;
@@ -971,16 +972,24 @@ int TestProxmark(pm3_device_t *dev) {
 
     PacketResponseNG resp;
     if (WaitForResponseTimeoutW(CMD_PING, &resp, timeout, false) == false) {
+        if (is_ble_conn && !IsCommunicationThreadDead()) {
+            PrintAndLogEx(WARNING, "BLE: PM3 did not answer the startup ping");
+        }
         return PM3_ETIMEOUT;
     }
 
-    bool error = memcmp(data, resp.data.asBytes, len) != 0;
-    if (error) {
+    if (memcmp(data, resp.data.asBytes, len) != 0) {
+        if (is_ble_conn) {
+            PrintAndLogEx(WARNING, "BLE: PM3 returned an invalid startup ping reply");
+        }
         return PM3_EIO;
     }
 
     SendCommandNG(CMD_CAPABILITIES, NULL, 0);
     if (WaitForResponseTimeoutW(CMD_CAPABILITIES, &resp, 1000, false) == false) {
+        if (is_ble_conn && !IsCommunicationThreadDead()) {
+            PrintAndLogEx(WARNING, "BLE: PM3 did not answer the capabilities request");
+        }
         return PM3_ETIMEOUT;
     }
 
@@ -1003,10 +1012,11 @@ int TestProxmark(pm3_device_t *dev) {
     bool is_bt_conn = (memcmp(g_conn.serial_port_name, "bt:", 3) == 0);
     bool is_udp_conn = (g_conn.send_via_ip == PM3_UDPv4 || g_conn.send_via_ip == PM3_UDPv6);
 
-    PrintAndLogEx(SUCCESS, "Communicating with PM3 over %s%s%s%s",
+    PrintAndLogEx(SUCCESS, "Communicating with PM3 over %s%s%s%s%s",
                   (g_conn.send_via_fpc_usart) ? _GREEN_("FPC UART") : _GREEN_("USB-CDC"),
                   (is_tcp_conn) ? " over " _GREEN_("TCP") : "",
                   (is_bt_conn) ? " over " _GREEN_("BT") : "",
+                  (is_ble_conn) ? " over " _GREEN_("BLE") : "",
                   (is_udp_conn) ? " over " _GREEN_("UDP") : ""
                  );
     PrintAndLogEx(SUCCESS, "Max frame size: " _GREEN_("%u") " bytes",

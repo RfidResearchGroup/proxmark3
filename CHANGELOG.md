@@ -4,6 +4,9 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `lf nedap demod` - accept a valid 64-bit identity when the next preamble establishes its boundary (@adrian-stepien, @gentilkiwi)
+- Fixed `hf mf sim` - write and value operations follow the access bits, refusals print only at debug level 4 (@matrix)
+- Fixed `hf mf value` - a TRANSFER refused with NAK is reported as failed, not as success (@matrix)
+- Fixed `hf mf sim -i` - returns at once when the simulation cannot start, as with an invalid block 0 (@matrix)
 - Fixed PM5 with `PLATFORM_EXTRAS=SMARTCARD` - hung at boot, the I2C lines were set up low (@matrix)
 - Fixed `lf nedap reader` / `demod` - capture 20000 samples in reader and frame 64/128-bit identities using CRC validation (@gentilkiwi)
 - Added `lf nedap sim` - optional XS authentication with a master key or derived card keys (@gentilkiwi)
@@ -63,6 +66,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `hf 14a sniff` and `hf thinfilm sniff` - the device takes USB only while no frame is being decoded (@iceman1001)
 - Changed `hf topaz sniff` - <Enter> stops it too (@iceman1001)
 - Changed `hf 14b sniff` - <Enter> stops it too; the device takes USB only while no frame is being decoded (@iceman1001)
+- Added native macOS BLE for PM5 with BWM - connect with `-p ble:<name-or-UUID>` (@adrian-stepien)
 - Fixed PSK carrier detection - fc/2 with phase shifts on most bits (e.g. some IDTeck IDs) was taken for fc/3 and `lf idteck demod` failed (@iceman1001)
 - Fixed PM3 LF simulation - PSK fc/2 sims gave no subcarrier when the reader sat near the coil's ~124 kHz resonance; at a configured carrier up to 129 kHz the coil now switches 1.3 - 2 us after the field edge (@iceman1001)
 - Fixed `hf iclass sim`, `hf thinfilm sim`, `lf indala sim`, `lf io sim` and `lf idteck sim` - the client returned, left the device simulating on <Enter> or ignored <Enter>; they now wait for the pm3 button or <Enter> and stop the device (@iceman1001)

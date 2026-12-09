@@ -170,7 +170,7 @@ The BWM advertises as:
 > yours with `btmgmt find`, or use the bridge's name-scan (`-n Proxmark5`), which
 > avoids needing the address at all.
 
-There are three ways to connect: a **native transport** (Linux), a **cross-platform
+There are three ways to connect: a **native transport** (macOS and Linux), a **cross-platform
 Python bridge** (Linux / macOS / Windows / WSL / iOS), and a **bridge app** on Android
 ([2.4](#24-android--termux--ble-bridge-app)).
 
@@ -199,7 +199,21 @@ connected to the PM5 while only the BWM's ESP restarts.
 > advertisement can't change mid-connection; the new name shows up on the next
 > scan after the reboot.
 
-### 2.1 Native BLE transport — Linux only, no bridge
+### 2.1 Native BLE transport
+
+#### macOS
+
+Build the client with Bluetooth support enabled (the default), then connect by name.
+
+```
+./pm3 -p ble:Proxmark5
+```
+
+Use the configured BLE advertising name if you changed it with `hw bwm name`.
+You can also use the peripheral UUID assigned by CoreBluetooth on this Mac.
+If macOS asks for Bluetooth access, allow it for the app running the client.
+
+#### Linux
 
 Uses a raw L2CAP/ATT socket — no `bleak`, no `bluetoothd` daemon dependency.
 Needs the Bluetooth dev headers at build time:
