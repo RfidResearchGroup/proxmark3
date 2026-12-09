@@ -8,6 +8,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Added `lf nedap sim` - optional XS authentication with a master key or derived card keys (@gentilkiwi)
 - Fixed ASK clock detection - search after the first full pulse, keep tolerance reads within the capture and preserve offsets above 255 samples (@gentilkiwi)
 - Fixed LF biphase decoding - avoid reading past the input and reporting a false phase error before the final bit (@gentilkiwi)
+- Changed `hw bwm upgrade` - 2048 byte chunks and no per-chunk delay, ~6x faster over USB; older PM5 firmware still gets 240 byte chunks (@iceman1001)
 - Fixed client on Linux/macOS dropping a command when a serial/USB write waited over 20 ms, which stalled `hw bwm upgrade` (@iceman1001)
 - Fixed `lf search`, `lf read`, `lf sniff` and `lf cotag reader` over BLE/WiFi/FPC getting no samples for large captures - real-time sampling needs USB, else one device buffer is read (@wiillk3)
 - Fixed client hanging when the link to the device drops while commands are queued, e.g. a BLE/WiFi drop mid-flash or mid `hw bwm upgrade` (@wiillk3)

@@ -1191,8 +1191,10 @@ typedef struct {
 #define BWM_OTA_ACTION_ABORT 0x03
 #define BWM_OTA_ACTION_VERSION 0x04
 #define BWM_OTA_ACTION_REBOOT  0x05
-// Max firmware bytes per WRITE action.
-#define BWM_OTA_CHUNK_MAX     240
+// Max firmware bytes per WRITE action. Fits the 2048 B BLE/WiFi frame cap.
+#define BWM_OTA_CHUNK_MAX     2048
+// PM5 firmware before 2048 B chunks; it answers a bigger WRITE with PM3_EOVFLOW
+#define BWM_OTA_CHUNK_MAX_OLD 240
 // CMD_PM5_BWM_WIFI payload: [action:u8][port:u16 LE][ssid\0][pwd\0][hostname\0]
 #define BWM_WIFI_ACTION_START  0x00   // join AP + start TCP server
 #define BWM_WIFI_ACTION_STOP   0x01   // tear down, back to BLE-only
