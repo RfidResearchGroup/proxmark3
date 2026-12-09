@@ -4,6 +4,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed PM5 with `PLATFORM_EXTRAS=SMARTCARD` - hung at boot, the I2C lines were set up low (@matrix)
+- Fixed `lf nedap reader` / `demod` - capture 20000 samples in reader and frame 64/128-bit identities using CRC validation (@gentilkiwi)
+- Added `lf nedap sim` - optional XS authentication with a master key or derived card keys (@gentilkiwi)
 - Fixed ASK clock detection - search after the first full pulse, keep tolerance reads within the capture and preserve offsets above 255 samples (@gentilkiwi)
 - Fixed LF biphase decoding - avoid reading past the input and reporting a false phase error before the final bit (@gentilkiwi)
 - Fixed `lf search`, `lf read`, `lf sniff` and `lf cotag reader` over BLE/WiFi/FPC getting no samples for large captures - real-time sampling needs USB, else one device buffer is read (@wiillk3)
