@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mf csave --emu` - the upload no longer writes past the card size, and fast push mode is turned off at its end (@matrix)
 - Fixed `lf nedap demod` - accept a valid 64-bit identity when the next preamble establishes its boundary (@adrian-stepien, @gentilkiwi)
 - Fixed `hf mf sim` - write and value operations follow the access bits, refusals print only at debug level 4 (@matrix)
 - Fixed `hf mf value` - a TRANSFER refused with NAK is reported as failed, not as success (@matrix)
