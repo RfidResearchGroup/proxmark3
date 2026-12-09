@@ -31,6 +31,9 @@
 #include "pm5_cep.h"
 #include "pm5_cep_logic.h"
 #endif
+#ifdef WITH_USB_HOST
+#include "pm5_cep_usb_host.h"
+#endif
 #include "pm3_cmd.h"
 #include "proxmark3_arm.h"
 #include "dbprint.h"
@@ -98,7 +101,7 @@
 #include "buzzer.h"        // PM5 mainboard buzzer API
 #include "rgb_indicator.h" // PM5 antenna-RGB power/battery indicator (WITH_PM5_PWR_LED)
 #include "pm5_power.h"     // PM5 power-save idle (clock scaling + WFI)
-#if defined(WITH_CEP)
+#ifdef WITH_ICSD
 #include "pm5_usb_host_cdc.h" // PM5 USB host CDC (ICSD) driver
 #endif
 
@@ -875,6 +878,22 @@ static void SendStatus(uint32_t wait) {
         DbpString("  Flipper............. " _GREEN_("attached"));
     } else {
         DbpString("  Flipper............. " _YELLOW_("not attached"));
+    }
+#endif
+#ifdef WITH_USB_HOST
+    // the device on the CEP port that the PM5 powers
+    const char *usb_name = cep_usb_host_product();
+    if (cep_usb_host_ready()) {
+        Dbprintf("  USB device.......... " _GREEN_("%04x:%04x") "%s%s",
+                 cep_usb_host_vid(), cep_usb_host_pid(), usb_name[0] ? " " : "", usb_name);
+    } else if (cep_usb_host_failed()) {
+        Dbprintf("  USB device.......... %04x:%04x%s%s " _RED_("not usable") " ( %s )",
+                 cep_usb_host_vid(), cep_usb_host_pid(), usb_name[0] ? " " : "", usb_name,
+                 cep_usb_host_failure());
+    } else if (cep_usb_host_connected()) {
+        DbpString("  USB device.......... " _YELLOW_("enumerating"));
+    } else {
+        DbpString("  USB device.......... " _YELLOW_("none"));
     }
 #endif
 #ifdef PM5
@@ -4429,6 +4448,8 @@ static void PacketReceived(PacketCommandNG *packet) {
                 g_common_area.command = COMMON_AREA_COMMAND_ENTER_FLASH_MODE;
             }
 #ifdef WITH_BWM_FORWARD
+            // full ESP clock for the flash traffic; the next OS releases it
+            (void)bwm_esp_full_speed_hold(true, 300);
             bwm_fwd_prepare_reset();
 #endif
             usb_disable();
@@ -4937,10 +4958,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             reply_ng(CMD_PM5_POWERSAVE, PM3_SUCCESS, &state, 1);
             break;
         }
-#ifdef WITH_CEP
+#ifdef WITH_ICSD
         case CMD_PM5_ICSD_INIT: {
-            cep_ensure_usb_host_mode();
-            reply_ng(CMD_PM5_ICSD_INIT, PM3_SUCCESS, NULL, 0);
+            // the host starts by itself, this starts again one that an error stopped
+            bool plugged = cep_usb_host_restart();
+            reply_ng(CMD_PM5_ICSD_INIT, plugged ? PM3_SUCCESS : PM3_ENODATA, NULL, 0);
             break;
         }
         case CMD_PM5_ICSD_RAW: {
@@ -4953,7 +4975,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             if (n >= sizeof(payload)) n = sizeof(payload) - 1;
             memcpy(payload, packet->data.asBytes, n);
             payload[n] = '\0';
-            int res = pm5_icsd_send_cmd(payload);
+            int res = pm5_icsd_send_client_cmd(payload);
             if (res < 0) {
                 reply_ng(CMD_PM5_ICSD_RAW, PM3_EIO, NULL, 0);
                 break;
@@ -4970,11 +4992,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             // static, not on the stack (see g_dl_chunkbuf)
             static char rx_buf[512] = {0};
             // The device only answers RD once it has been sent the command.
-            if (pm5_icsd_send_cmd("RD\r\n") < 0) {
+            int n = pm5_icsd_read_card(rx_buf, sizeof(rx_buf));
+            if (n < 0) {
                 reply_ng(CMD_PM5_ICSD_RD, PM3_EIO, NULL, 0);
                 break;
             }
-            int n = pm5_icsd_read_response(rx_buf, sizeof(rx_buf), 500);
             if (n > 0) {
                 reply_ng(CMD_PM5_ICSD_RD, PM3_SUCCESS, (const uint8_t *)rx_buf, (size_t)n);
             } else {
@@ -4983,17 +5005,32 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_PM5_ICSD_STATUS: {
-            uint8_t dbg[11];
-            pm5_icsd_get_debug_state(&dbg[0], &dbg[1], &dbg[2], &dbg[3], &dbg[4], &dbg[5], &dbg[6]);
-            uint32_t irq_count = pm5_usb_host_cdc_get_irq_count();
+            uint8_t dbg[15];
+            cep_usb_host_get_state(&dbg[0], &dbg[2], &dbg[3], &dbg[4], &dbg[5], &dbg[6]);
+            dbg[1] = pm5_icsd_is_connected() ? 1 : 0;
+            uint32_t irq_count = cep_usb_host_irq_count();
             dbg[7] = (uint8_t)(irq_count & 0xFF);
             dbg[8] = (uint8_t)((irq_count >> 8) & 0xFF);
             dbg[9] = (uint8_t)((irq_count >> 16) & 0xFF);
             dbg[10] = (uint8_t)((irq_count >> 24) & 0xFF);
+            uint16_t vid = dbg[1] ? cep_usb_host_vid() : 0;
+            uint16_t pid = dbg[1] ? cep_usb_host_pid() : 0;
+            dbg[11] = (uint8_t)(vid & 0xFF);
+            dbg[12] = (uint8_t)(vid >> 8);
+            dbg[13] = (uint8_t)(pid & 0xFF);
+            dbg[14] = (uint8_t)(pid >> 8);
             reply_ng(CMD_PM5_ICSD_STATUS, PM3_SUCCESS, dbg, sizeof(dbg));
             break;
         }
-#endif // WITH_CEP
+#else
+        case CMD_PM5_ICSD_INIT:
+        case CMD_PM5_ICSD_RAW:
+        case CMD_PM5_ICSD_RD:
+        case CMD_PM5_ICSD_STATUS: {
+            reply_ng(packet->cmd, PM3_ENOTIMPL, NULL, 0);
+            break;
+        }
+#endif // WITH_ICSD
 #endif // PM5
         default: {
             Dbprintf("%s: 0x%04x", "unknown command:", packet->cmd);
@@ -5082,10 +5119,14 @@ void __attribute__((noreturn)) AppMain(void) {
     bwm_uart_init();         // AT32 UART4 <-> BWM app_com link; AFTER usb_enable()
     // Negotiate the link up from the boot baud; harmless no-op if the ESP is
     // older or the target is unreachable (stays at BWM_UART_BAUD).
-    bwm_fwd_negotiate_baud(BWM_UART_BAUD_TARGET);
+    bool bwm_esp_up = bwm_fwd_negotiate_baud(BWM_UART_BAUD_TARGET);
     // The ESP only light-sleeps once it has seen a preamble, and ours went out
     // while it was still booting if both powered up together: send it again.
     bwm_uart_wake_next();
+    // drop the full speed hold CMD_START_FLASH left behind; skipped when no ESP answered
+    if (bwm_esp_up) {
+        (void)bwm_esp_full_speed_hold(false, 300);
+    }
 #endif
 
 #ifdef WITH_BWM_CHARGERKICK
@@ -5114,6 +5155,9 @@ void __attribute__((noreturn)) AppMain(void) {
 #endif
 #ifdef WITH_CEP
         cep_attach_poll();
+#endif
+#ifdef WITH_USB_HOST
+        cep_usb_host_poll();
 #endif
 #ifdef WITH_BWM_FORWARD
         bwm_fwd_tag_poll();
@@ -5238,11 +5282,6 @@ void __attribute__((noreturn)) AppMain(void) {
         }
 
 #ifdef PM5
-        // Pump the USB host CDC (ICSD) state machine. Safe no-op when the host
-        // port isn't up (pm5_usb_host_cdc_poll() returns early if so).
-#ifdef WITH_CEP
-        pm5_usb_host_cdc_poll();
-#endif
         // WFI sleep adds ~40-50ms of latency before the main loop notices a
         // fresh byte on CEP's SPI1 - fine at idle, but it's what made the
         // original attach handshake miss bytes (see cep_attach_poll()'s own

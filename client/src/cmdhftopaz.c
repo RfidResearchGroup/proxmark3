@@ -1346,7 +1346,8 @@ static int CmdHFTopazWrBl(const char *Cmd) {
     PrintAndLogEx(INFO, "Block: %0d (0x%02X) [ %s]", blockno, blockno, sprint_hex(data, dlen));
 
     int res;
-    if (blockno != 13 && blockno != 14) {
+    // no erase for blocks D - F: a Topaz 512 keeps lock and OTP bits in F too
+    if ((blockno < 0x0D) || (blockno > 0x0F)) {
         // send write/erase block
         res = topaz_write_erase8_block(blockno, data);
     } else {

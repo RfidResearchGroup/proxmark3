@@ -65,6 +65,7 @@
 #include "cmdlfnoralsy.h"   // for NORALSY menu
 #include "cmdlfpac.h"       // for pac menu
 #include "cmdlfparadox.h"   // for paradox menu
+#include "cmdlfpaxton.h"    // for paxton menu
 #include "cmdlfpcf7931.h"   // for pcf7931 menu
 #include "cmdlfpresco.h"    // for presco menu
 #include "cmdlfpyramid.h"   // for pyramid menu
@@ -2188,7 +2189,7 @@ int CmdLFfind(const char *Cmd) {
     if (is_online) {
 
         if (IfPm3Hitag()) {
-            if (ht2_read_paxton() == PM3_SUCCESS) {
+            if (readPaxton(false) == PM3_SUCCESS) {
                 PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("Paxton ID") " found!");
                 if (search_cont) {
                     found++;
@@ -2674,6 +2675,7 @@ static command_t CommandTable[] = {
     {"noralsy",     CmdLFNoralsy,       AlwaysAvailable, "{ Noralsy RFIDs...           }"},
     {"pac",         CmdLFPac,           AlwaysAvailable, "{ PAC/Stanley RFIDs...       }"},
     {"paradox",     CmdLFParadox,       AlwaysAvailable, "{ Paradox RFIDs...           }"},
+    {"paxton",      CmdLFPaxton,        AlwaysAvailable, "{ Paxton RFIDs...            }"},
     {"pcf7931",     CmdLFPCF7931,       AlwaysAvailable, "{ PCF7931 CHIPs...           }"},
     {"presco",      CmdLFPresco,        AlwaysAvailable, "{ Presco RFIDs...            }"},
     {"pyramid",     CmdLFPyramid,       AlwaysAvailable, "{ Farpointe/Pyramid RFIDs... }"},
