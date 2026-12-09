@@ -19,6 +19,7 @@
 #include "pm3.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 #include "proxmark3.h"
 #include "cmdmain.h"
@@ -47,6 +48,7 @@ pm3_device_t *pm3_open(const char *port) {
         return g_session.current_device;
     }
 
+    bool new_dev = (g_session.current_device == NULL);
     OpenProxmark(&g_session.current_device, port, false, 20, false, USART_BAUD_RATE);
     if (g_session.pm3_present && (TestProxmark(g_session.current_device) != PM3_SUCCESS)) {
         PrintAndLogEx(ERR, _RED_("ERROR:") " cannot communicate with the Proxmark3\n");
@@ -55,6 +57,12 @@ pm3_device_t *pm3_open(const char *port) {
 
     // A library must not exit() its host: report the failure instead
     if (g_session.pm3_present == false) {
+        // drop what the failed open left behind, so pm3_get_current_dev() can't return it
+        if (new_dev) {
+            free(g_session.current_device);
+            g_session.current_device = NULL;
+        }
+        memset(g_conn.serial_port_name, 0, sizeof(g_conn.serial_port_name));
         return NULL;
     }
     // For now, there is no real device context:
