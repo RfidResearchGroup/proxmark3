@@ -6126,6 +6126,11 @@ static int CmdHFiClassCheckKeys(const char *Cmd) {
     else
         max_chunk_size = keycount;
 
+    // iclass_chk_t holds the key count in a byte
+    if (max_chunk_size > UINT8_MAX) {
+        max_chunk_size = UINT8_MAX;
+    }
+
     // fast push mode
     g_conn.block_after_ACK = true;
 
