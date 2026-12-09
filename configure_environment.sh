@@ -557,7 +557,7 @@ fi
 section "Device / platform"
 
 PLATFORM_KNOWN="PM3RDV4 PM3GENERIC PM3ICOPYX PM3ULTIMATE PM5"
-EXTRAS_KNOWN="SMARTCARD FLASH BTADDON FPC_USART_DEV BWM NO_LOWBATT_SHUTDOWN NO_LOWBATT_BEEP ICSD"
+EXTRAS_KNOWN="SMARTCARD FLASH BTADDON FPC_USART_DEV BWM NO_LOWBATT_SHUTDOWN NO_LOWBATT_BEEP ICSD CCID"
 
 # mk_var FILE NAME - value of an uncommented NAME= assignment, last one wins
 mk_var() {
@@ -637,7 +637,7 @@ if [ -n "$EXTRAS_VAL" ]; then
         fi
 
         case "$tok" in
-            BWM|NO_LOWBATT_SHUTDOWN|NO_LOWBATT_BEEP|ICSD)
+            BWM|NO_LOWBATT_SHUTDOWN|NO_LOWBATT_BEEP|ICSD|CCID)
                 if [ "$PLATFORM_VAL" != "PM5" ]; then
                     res_fail "PLATFORM_EXTRAS=$tok is PM5 only, but PLATFORM=$PLATFORM_VAL"
                     EXTRAS_BAD="yes"
@@ -674,6 +674,10 @@ fi
 
 if [ "$SKIP_USB_HOST_VAL" = "1" ] && in_list "ICSD" "$EXTRAS_VAL"; then
     res_fail "PLATFORM_EXTRAS=ICSD needs the USB host, but SKIP_USB_HOST=1"
+fi
+
+if [ "$SKIP_USB_HOST_VAL" = "1" ] && in_list "CCID" "$EXTRAS_VAL"; then
+    res_fail "PLATFORM_EXTRAS=CCID needs the USB host, but SKIP_USB_HOST=1"
 fi
 
 if [ "$PLATFORM_VAL" = "PM5" ]; then

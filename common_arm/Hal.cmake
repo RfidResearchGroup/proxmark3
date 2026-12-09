@@ -22,6 +22,8 @@ set_property(CACHE PLATFORM PROPERTY STRINGS "PM3RDV4" "PM3GENERIC" "PM3ICOPYX" 
 +--------------------------------------------+
 | BWM             | PM5 Battery Wireless Mod |
 +--------------------------------------------+
+| CCID            | PM5 CCID reader on CEP   |
++--------------------------------------------+
 | ICSD            | PM5 iCS Decoder on CEP   |
 +--------------------------------------------+
 | NO_LOWBATT_BEEP | PM5 disable low-batt beep|
@@ -30,7 +32,7 @@ set_property(CACHE PLATFORM PROPERTY STRINGS "PM3RDV4" "PM3GENERIC" "PM3ICOPYX" 
 +--------------------------------------------+
 ]]
 set(PLATFORM_EXTRAS "" CACHE STRING "Default PLATFORM_EXTRAS is unset")
-set_property(CACHE PLATFORM_EXTRAS PROPERTY STRINGS "BTADDON" "BWM" "ICSD" "NO_LOWBATT_BEEP" "NO_LOWBATT_SHUTDOWN" "")
+set_property(CACHE PLATFORM_EXTRAS PROPERTY STRINGS "BTADDON" "BWM" "CCID" "ICSD" "NO_LOWBATT_BEEP" "NO_LOWBATT_SHUTDOWN" "")
 
 # Skip fpga bit stream files pack to arm's fw?
 # Some platform is no download in arm side required.
@@ -154,6 +156,21 @@ if ("${PLATFORM_EXTRAS_TMP}" MATCHES "ICSD")
     endif ()
     list(APPEND PLATFORM_DEFS -DWITH_ICSD)
     list(REMOVE_ITEM PLATFORM_EXTRAS_TMP "ICSD")
+endif ()
+if ("${PLATFORM_EXTRAS_TMP}" MATCHES "CCID")
+    if (NOT PLATFORM STREQUAL "PM5")
+        message(FATAL_ERROR "PLATFORM_EXTRAS token CCID is only valid on PLATFORM=PM5")
+    endif ()
+    # the reader is a device of the USB host
+    if (SKIP_USB_HOST)
+        message(FATAL_ERROR "PLATFORM_EXTRAS token CCID needs the USB host, it cannot be used with SKIP_USB_HOST=1")
+    endif ()
+    # the reader is the smart card hardware of this build
+    list(APPEND PLATFORM_DEFS -DWITH_CCID)
+    if (NOT "-DWITH_SMARTCARD" IN_LIST PLATFORM_DEFS)
+        list(APPEND PLATFORM_DEFS -DWITH_SMARTCARD)
+    endif ()
+    list(REMOVE_ITEM PLATFORM_EXTRAS_TMP "CCID")
 endif ()
 if (PLATFORM_EXTRAS_TMP)
     message(FATAL_ERROR "Unknown PLATFORM_EXTRAS token(s): ${PLATFORM_EXTRAS_TMP}")
