@@ -485,7 +485,7 @@ char *sprint_bytebits_bin_break(const uint8_t *data, const size_t len, const uin
     char *tmp = buf;
 
     // loop through the out_index to make sure we don't go too far
-    for (int i = 0; i < rowlen; i++) {
+    for (size_t i = 0; (i < rowlen) && ((size_t)(tmp - buf) + 2 < sizeof(buf)); i++) {
 
         char c = data[i];
         // manchester wrong bit marker

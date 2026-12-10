@@ -14,7 +14,7 @@
 //
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
-// Calculate CMAC AES
+// Calculate CMAC AES and 3DES
 //-----------------------------------------------------------------------------
 
 #ifndef __CMAC_CALC_H
@@ -40,7 +40,9 @@ void increase_session_counter(void);
 void set_session_channel(bool use_schann);
 bool get_session_channel(void);
 
+void cmac_subkeys(const uint8_t *L, size_t bs, uint8_t *K1, uint8_t *K2);
 void ulaes_cmac(const uint8_t *key, size_t key_len, const uint8_t *input, size_t ilen, uint8_t output[16]);
+void des3_cmac(const uint8_t *key, size_t key_len, const uint8_t *input, size_t ilen, uint8_t output[8]);
 void ulaes_cmac8(uint8_t *cmac, uint8_t *mac);
 void append_cmac(uint8_t *d, size_t n);
 int verify_cmac(uint8_t *d, size_t n, bool verify_crc);

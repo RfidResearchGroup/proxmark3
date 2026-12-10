@@ -1017,6 +1017,7 @@ SRCS += bitstream.c \
         legic_prng.c \
         lfdemod.c \
         lfnedap.c \
+        printcipher.c \
         rtttl.c \
         util_posix.c
 

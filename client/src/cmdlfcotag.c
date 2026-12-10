@@ -402,7 +402,7 @@ end:
     // One line when there is no card number to show, so a failed demod says
     // how far it got rather than either going silent or dumping every stage.
     if (rv != PM3_SUCCESS && fail != NULL) {
-        PrintAndLogEx(FAILED, "COTAG demod failed - %s  ( %d Manchester bits at rf/%d )"
+        PrintAndLogEx((verbose ? FAILED : DEBUG), "COTAG demod failed - %s  ( %d Manchester bits at rf/%d )"
                       , fail
                       , manchester_count
                       , clock

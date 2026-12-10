@@ -1253,6 +1253,11 @@ int CmdLFfskSim(const char *Cmd) {
 
     uint8_t bs[256] = {0x00};
     int bs_len = hextobinarray((char *)bs, raw);
+    if (raw_len > 0 && bs_len == 0) {
+        PrintAndLogEx(ERR, "Parameter error: Invalid HEX value");
+        return PM3_EINVARG;
+    }
+
     if (bs_len == 0) {
         // Using data from g_DemodBuffer
         // might be able to autodetect FC and clock from Graphbuffer if using g_DemodBuffer
@@ -1375,6 +1380,11 @@ int CmdLFaskSim(const char *Cmd) {
 
     uint8_t bs[256] = {0x00};
     int bs_len = hextobinarray((char *)bs, raw);
+    if (raw_len > 0 && bs_len == 0) {
+        PrintAndLogEx(ERR, "Parameter error: Invalid HEX value");
+        return PM3_EINVARG;
+    }
+
     if (bs_len == 0) {
         // Using data from g_DemodBuffer
         // might be able to autodetect FC and clock from Graphbuffer if using g_DemodBuffer
@@ -1499,6 +1509,10 @@ int CmdLFpskSim(const char *Cmd) {
 
     uint8_t bs[256] = {0x00};
     int bs_len = hextobinarray((char *)bs, raw);
+    if (raw_len > 0 && bs_len == 0) {
+        PrintAndLogEx(ERR, "Parameter error: Invalid HEX value");
+        return PM3_EINVARG;
+    }
 
     if (bs_len == 0) {
         // Using data from g_DemodBuffer
