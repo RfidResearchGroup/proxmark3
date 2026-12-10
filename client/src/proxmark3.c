@@ -1196,7 +1196,6 @@ int main(int argc, char *argv[]) {
 #endif
     pm3_init();
     bool waitCOMPort = false;
-    bool retry_ble_startup = false;
     bool addScriptExec = false;
     bool stayInCommandLoop = false;
     char *script_cmds_file = NULL;
@@ -1351,13 +1350,6 @@ int main(int argc, char *argv[]) {
             i++;
             continue;
         }
-
-#ifdef HAVE_COREBLUETOOTH
-        if (strcmp(argv[i], "--retry-ble-startup") == 0) {
-            retry_ble_startup = true;
-            continue;
-        }
-#endif
 
         // wait for comport
         if (strcmp(argv[i], "-w") == 0 || strcmp(argv[i], "--wait") == 0) {
@@ -1615,18 +1607,21 @@ int main(int argc, char *argv[]) {
         }
     }
 
+    // try to open USB connection to Proxmark
     if (port != NULL) {
         // --wait on a tcp: port means "listen and accept an incoming connection"
         // rather than the usual "retry connecting until the endpoint appears".
         g_conn.listen_for_incoming = waitCOMPort && (strncmp(port, "tcp:", 4) == 0);
-        bool autodetected = retry_ble_startup && strncmp(port, "ble:", 4) == 0;
-        unsigned attempts = autodetected ? 3 : 1;
-        // Autodetect retries the connection and startup ping together.
-        bool wait_for_port = waitCOMPort && !autodetected;
+#ifdef HAVE_COREBLUETOOTH
+        bool retry_ble_startup = strncmp(port, "ble:", 4) == 0;
+#else
+        bool retry_ble_startup = false;
+#endif
+        unsigned attempts = retry_ble_startup ? 3 : 1;
+        // BLE retries the connection and startup ping together.
+        bool wait_for_port = waitCOMPort && !retry_ble_startup;
         for (unsigned i = 0; i < attempts; i++) {
-            g_conn.ble_autodetected = autodetected;
             OpenProxmark(&g_session.current_device, port, wait_for_port, 20, false, speed);
-            g_conn.ble_autodetected = false;
             if (g_session.pm3_present) {
                 if (TestProxmark(g_session.current_device) == PM3_SUCCESS) {
                     break;
@@ -1636,7 +1631,7 @@ int main(int argc, char *argv[]) {
             }
             // Retry before running any commands, including scripts.
             if (i + 1 < attempts) {
-                PrintAndLogEx(INFO, "Retrying the detected BLE device");
+                PrintAndLogEx(INFO, "Retrying the BLE device");
                 msleep(500);
             }
         }

@@ -207,8 +207,8 @@ Build the client with Bluetooth support enabled (the default). On macOS 10.15
 or later, `./pm3` checks USB first and also polls for BLE if Bluetooth access
 has already been granted. Automatic BLE scans return as soon as a PM5 is
 found or after 12 seconds, with a two-second pause before another scan.
-If the detected PM5 fails to connect or answer its startup ping, the client
-tries up to three times before running any commands.
+For automatic and explicit BLE connections, the client tries up to three times
+to connect and get a startup ping reply before running any commands.
 
 Run `./pm3 -o --list-ble` for a three-second BLE scan and to grant access if
 macOS prompts. `./pm3 --list` lists USB devices, and `./pm3 -n <N>` selects

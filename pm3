@@ -555,11 +555,14 @@ while [ ${#PM3LIST[@]} -lt "$N" ]; do
     if [ "$HOSTOS" = "DARWIN" ] && [ "$SCRIPT" = "pm3" ] && $DETECTBLE &&
        [ "$SECONDS" -ge "$NEXT_BLE_SCAN" ]; then
         if ! $BLE_SCAN_ACTIVE; then
-            # Always send a line so a completed scan with no result can be retried.
+            # A successful scan can return an empty result.
             exec 3< <(
                 exec </dev/null 2>/dev/null
-                "$CLIENT" --list-ble --authorized-only 1
-                printf '\n'
+                if BLEPORT=$("$CLIENT" --list-ble --authorized-only 1); then
+                    printf '%s\n' "$BLEPORT"
+                else
+                    printf '%s\n' unavailable
+                fi
             )
             BLE_SCAN_ACTIVE=true
         fi
@@ -567,6 +570,9 @@ while [ ${#PM3LIST[@]} -lt "$N" ]; do
             exec 3<&-
             BLE_SCAN_ACTIVE=false
             NEXT_BLE_SCAN=$((SECONDS + 2))
+            if [ "$BLEPORT" = "unavailable" ]; then
+                DETECTBLE=false
+            fi
         else
             BLEPORT=
         fi
@@ -576,7 +582,7 @@ while [ ${#PM3LIST[@]} -lt "$N" ]; do
     $GETPM3LIST "$N"
     if [ ${#PM3LIST[@]} -eq 0 ] &&
        [[ "$BLEPORT" =~ ^ble:[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]; then
-        CMD "$BLEPORT" --retry-ble-startup "$@"
+        CMD "$BLEPORT" "$@"
         exit $?
     fi
 done

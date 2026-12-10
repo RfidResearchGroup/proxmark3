@@ -36,7 +36,7 @@ enum {
     BLE_AUTODETECT_SCAN_SECONDS = 12,
     BLE_SCAN_STARTUP_SECONDS = 30,
     BLE_OPEN_SECONDS = 12,
-    BLE_CACHED_CONNECT_SECONDS = 3,
+    BLE_CACHED_CONNECT_SECONDS = 8,
     BLE_CLOSE_SECONDS = 1,
     BLE_RX_BUFFER_LIMIT = 256 * 1024,
     BLE_TX_BATCH = 32,
@@ -163,7 +163,7 @@ API_AVAILABLE(macos(10.13))
 
 API_AVAILABLE(macos(10.13))
 @interface PM5BLEConnection : NSObject <CBCentralManagerDelegate, CBPeripheralDelegate>
-- (instancetype)initWithTarget:(NSString *)target client:(int)client peer:(int)peer autodetected:(BOOL)autodetected;
+- (instancetype)initWithTarget:(NSString *)target client:(int)client peer:(int)peer;
 - (BOOL)openWithError:(NSString **)error;
 - (void)close;
 @end
@@ -176,7 +176,6 @@ API_AVAILABLE(macos(10.13))
     NSUUID *_identifier;
     NSString *_openError;
     BOOL _openSucceeded;
-    BOOL _autodetected;
     int _client;
 
     // The delegate queue owns the peer socket and Bluetooth state.
@@ -200,12 +199,11 @@ API_AVAILABLE(macos(10.13))
     NSUInteger _pendingOffset;
 }
 
-- (instancetype)initWithTarget:(NSString *)target client:(int)client peer:(int)peer autodetected:(BOOL)autodetected {
+- (instancetype)initWithTarget:(NSString *)target client:(int)client peer:(int)peer {
     self = [super init];
     if (self) {
         _target = target;
         _identifier = [[NSUUID alloc] initWithUUIDString:target];
-        _autodetected = autodetected;
         _client = client;
         _peer = peer;
         _queue = dispatch_queue_create("org.proxmark3.ble",
@@ -389,10 +387,7 @@ API_AVAILABLE(macos(10.13))
 
     _cacheState = BLE_CACHE_CONNECTING;
     [_central connectPeripheral:_peripheral options:nil];
-    if (_autodetected) {
-        // The scanner just saw it. Slow advertisements can outlast the cache check.
-        return;
-    }
+    // Allow for slow BWM advertising before falling back to a scan.
     __weak PM5BLEConnection *weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, BLE_CACHED_CONNECT_SECONDS * NSEC_PER_SEC), _queue, ^{
         PM5BLEConnection *link = weakSelf;
@@ -640,7 +635,7 @@ size_t ble_macos_discover(char (*identifiers)[BLE_MACOS_UUID_SIZE], size_t limit
     return 0;
 }
 
-ble_macos_t *ble_macos_open(const char *target, int *fd, bool silent, bool autodetected) {
+ble_macos_t *ble_macos_open(const char *target, int *fd, bool silent) {
     *fd = -1;
     if (@available(macOS 10.13, *)) {
         @autoreleasepool {
@@ -669,8 +664,7 @@ ble_macos_t *ble_macos_open(const char *target, int *fd, bool silent, bool autod
 
             PM5BLEConnection *link = [[PM5BLEConnection alloc] initWithTarget:name
                                                                      client:sockets[0]
-                                                                       peer:sockets[1]
-                                                               autodetected:autodetected];
+                                                                       peer:sockets[1]];
             if (!link) {
                 close(sockets[0]);
                 close(sockets[1]);

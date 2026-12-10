@@ -457,7 +457,7 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
         sp->ble = bc;
         sp->fd = bc->fd;      // real fd; receive/send branch on sp->ble
 #elif defined(HAVE_COREBLUETOOTH)
-        sp->ble = ble_macos_open(pcPortName + 4, &sp->fd, slient, g_conn.ble_autodetected);
+        sp->ble = ble_macos_open(pcPortName + 4, &sp->fd, slient);
 #else
         PrintAndLogEx(ERR, "This client was built without native BLE support");
 #endif
