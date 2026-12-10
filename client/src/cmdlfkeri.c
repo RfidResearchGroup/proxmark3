@@ -545,6 +545,10 @@ static int CmdKeriClone(const char *Cmd) {
         res = clone_t55xx_tag(blocks, block_count);
     }
 
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "Cloning ( " _RED_("fail") " )");
+        return res;
+    }
     PrintAndLogEx(SUCCESS, "Done!");
     PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`lf keri reader`") " to verify");
     return res;

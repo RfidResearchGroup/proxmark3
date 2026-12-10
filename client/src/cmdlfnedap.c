@@ -417,7 +417,8 @@ static int CmdLFNedapClone(const char *Cmd) {
         PrintAndLogEx(INFO, "The block 0 was changed (eXtended) which can be hard to detect.");
         PrintAndLogEx(INFO,  "Configure it manually " _YELLOW_("`lf t55xx config --rate 64 --BI -i -o 32`"));
     } else {
-        PrintAndLogEx(NORMAL, "");
+        PrintAndLogEx(FAILED, "Cloning ( " _RED_("fail") " )");
+        return res;
     }
     PrintAndLogEx(SUCCESS, "Done!");
     PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`lf nedap reader`") " to verify");
