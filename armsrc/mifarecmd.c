@@ -742,7 +742,7 @@ void MifareValue(const mf_value_t *payload) {
 
         // send transfer (commit the change)
         len = mifare_sendcmd_short(pcs, 1, MIFARE_CMD_TRANSFER, (transferBlk != 0) ? transferBlk : blockNo, receivedAnswer, sizeof(receivedAnswer), NULL, NULL);
-        if (len != 1 && receivedAnswer[0] != 0x0A) {   //  0x0a - ACK
+        if (len != 1 || receivedAnswer[0] != 0x0A) {   //  0x0a - ACK
             if (g_dbglevel >= DBG_ERROR) Dbprintf("Cmd Error in transfer: %02x", receivedAnswer[0]);
             break;
         }

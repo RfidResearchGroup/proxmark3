@@ -66,7 +66,7 @@ INSTALLTOOLSRELPATH ?= share/proxmark3/tools
 INSTALLDOCSRELPATH ?=  share/doc/proxmark3
 export INSTALLSUDO
 
-platform = $(shell uname)
+platform := $(shell uname)
 DETECTED_OS=$(platform)
 
 ifneq ($(findstring MINGW,$(platform)),)
@@ -115,7 +115,7 @@ ifeq ($(USE_BREW),1)
   ifneq ($(strip $(HOMEBREW_PREFIX)),)
     BREW_PREFIX = $(HOMEBREW_PREFIX)
   else
-    BREW_PREFIX = $(shell brew --prefix 2>/dev/null)
+    BREW_PREFIX := $(shell brew --prefix 2>/dev/null)
     ifeq ($(strip $(BREW_PREFIX)),)
       USE_BREW = 0
     endif
