@@ -139,7 +139,7 @@ typedef struct iclass_premac {
 typedef struct {
     bool use_credit_key;
     bool shallow_mod;
-    uint8_t count;
+    uint16_t count;
     iclass_premac_t items[];
 } PACKED iclass_chk_t;
 

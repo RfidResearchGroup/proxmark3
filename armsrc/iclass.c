@@ -2000,7 +2000,7 @@ void iClass_Authentication_fast(iclass_chk_t *p) {
     Iso15693InitReader();
 
     bool isOK = false;
-    uint8_t i = 0;
+    uint16_t i = 0;
     uint32_t start_time = 0;
     uint32_t eof_time = 0;
 

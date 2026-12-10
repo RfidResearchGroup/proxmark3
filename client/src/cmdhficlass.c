@@ -6136,7 +6136,7 @@ static int CmdHFiClassCheckKeys(const char *Cmd) {
 
     // keep track of position of found key
     uint32_t chunk_offset = 0;
-    uint8_t found_offset = 0;
+    uint16_t found_offset = 0;
     bool found_key = false;
 
     // We have
@@ -6198,7 +6198,7 @@ static int CmdHFiClassCheckKeys(const char *Cmd) {
             PrintAndLogEx(NORMAL, "");
 
         if (resp.status == PM3_SUCCESS) {
-            found_offset = resp.data.asBytes[0];
+            found_offset = MemLeToUint2byte(resp.data.asBytes);
             found_key = true;
             PrintAndLogEx(NORMAL, "");
             PrintAndLogEx(SUCCESS,
