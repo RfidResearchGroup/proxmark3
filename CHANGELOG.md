@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf 14a sim` - an anticollision with part of the UID, which some readers send to 7 byte UID cards, got no answer (@matrix)
 - Fixed `hf 14a ndefread` / `hf 14b ndefread` - 14b `-f` saves the NDEF message, 14a drops the field after the last read, short CC / NLEN answers and MLe below 3 are rejected (@Antiklesys, @iceman1001)
 - Added `hw pm5 icsd rd -v` - Wiegand formats and clone commands of the card, as `hf seos sam -v` prints them (@matrix)
 - Added `hw pm5 icsd rd -@` - continuous mode, it keeps reading the iCS Decoder until Enter (@matrix)
