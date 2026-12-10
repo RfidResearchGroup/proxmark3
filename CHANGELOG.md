@@ -44,6 +44,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `lf nedap reader` / `demod` - capture 20000 samples in reader and frame 64/128-bit identities using CRC validation (@gentilkiwi)
 - Added `lf nedap sim` - optional XS authentication with a master key or derived card keys (@gentilkiwi)
 - Fixed ASK clock detection - search after the first full pulse, keep tolerance reads within the capture and preserve offsets above 255 samples (@gentilkiwi)
+- Changed `hf iclass sam --info` - prints the firmware version also when the SAM talks T=1, it was skipped (@matrix)
+- Fixed `hf mf sam` - the WUPA and the SELECT the SAM asks for after a failed authentication were not sent to the card (@matrix)
 - Fixed LF biphase decoding - avoid reading past the input and reporting a false phase error before the final bit (@gentilkiwi)
 - Changed `hw bwm upgrade` - 2048 byte chunks and no per-chunk delay, ~6x faster over USB; older PM5 firmware still gets 240 byte chunks (@iceman1001)
 - Fixed client on Linux/macOS dropping a command when a serial/USB write waited over 20 ms, which stalled `hw bwm upgrade` (@iceman1001)
