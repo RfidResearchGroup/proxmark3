@@ -1194,18 +1194,7 @@ int CmdHF14ASim(const char *Cmd) {
         FLAG_SET_UID_IN_EMUL(flags);
     }
 
-    struct {
-        uint8_t tagtype;
-        uint16_t flags;
-        uint8_t uid[10];
-        uint8_t exitAfter;
-        uint8_t rats[20];
-        uint8_t ulauth_1a1_len;
-        uint8_t ulauth_1a2_len;
-        uint8_t ulauth_1a1[16];
-        uint8_t ulauth_1a2[16];
-        bool ulauth_1a2_mirror;
-    } PACKED payload;
+    hf14a_sim_t payload;
 
     memset(&payload, 0x00, sizeof(payload));
     payload.tagtype = tagtype;
@@ -2104,10 +2093,7 @@ static int CmdHF14AAntiFuzz(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
 
-    struct {
-        uint8_t flag;
-        uint8_t mode;
-    } PACKED param;
+    hf14a_antifuzz_t param;
     param.flag = 0;
     FLAG_SET_UID_IN_DATA(param.flag, 4);
     if (arg_get_lit(ctx, 2)) {
@@ -4688,19 +4674,7 @@ int CmdHF14AAIDSim(const char *Cmd) {
         FLAG_SET_UID_IN_EMUL(flags);
     }
 
-    struct {
-        uint8_t tagtype;
-        uint16_t flags;
-        uint8_t uid[10];
-        uint8_t ats[20];
-        uint8_t aid[30];
-        uint8_t selectaid_response[256];
-        uint8_t getdata_response[100];
-        uint32_t ats_len;
-        uint32_t aid_len;
-        uint32_t selectaid_response_len;
-        uint32_t getdata_response_len;
-    } PACKED payload;
+    hf14a_sim_aid_t payload;
 
     payload.tagtype = tagtype;
     payload.flags = flags;

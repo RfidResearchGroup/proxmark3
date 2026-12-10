@@ -2605,18 +2605,21 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO14443A_SET_CONFIG: {
+            if (packet->length != sizeof(hf14a_config_t)) {
+                reply_ng(CMD_HF_ISO14443A_SET_CONFIG, PM3_EINVARG, NULL, 0);
+                break;
+            }
             hf14a_config_t c;
             memcpy(&c, packet->data.asBytes, sizeof(hf14a_config_t));
             setHf14aConfig(&c);
             break;
         }
         case CMD_HF_ISO14443A_SET_THRESHOLDS: {
-            struct p {
-                uint8_t threshold;
-                uint8_t threshold_high;
-                uint8_t legic_threshold;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(hf14a_thresholds_t)) {
+                reply_ng(CMD_HF_ISO14443A_SET_THRESHOLDS, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            hf14a_thresholds_t *payload = (hf14a_thresholds_t *) packet->data.asBytes;
             FpgaDownloadAndGo(FPGA_BITSTREAM_HF);
             FpgaSendCommand(FPGA_CMD_SET_EDGE_DETECT_THRESHOLD, (payload->threshold & 0x3f) | ((payload->threshold_high & 0x3f) << 6));
 #ifdef WITH_LEGICRF
@@ -2625,10 +2628,18 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO14443A_SNIFF: {
+            if (packet->length < sizeof(uint8_t)) {
+                reply_ng(CMD_HF_ISO14443A_SNIFF, PM3_EINVARG, NULL, 0);
+                break;
+            }
             reply_ng(CMD_HF_ISO14443A_SNIFF, SniffIso14443a(packet->data.asBytes[0]), NULL, 0);
             break;
         }
         case CMD_HF_HIDCONFIG_SNIFF: {
+            if (packet->length != sizeof(hid_sniff_payload_t)) {
+                reply_ng(CMD_HF_HIDCONFIG_SNIFF, PM3_EINVARG, NULL, 0);
+                break;
+            }
             SniffHIDConfigCard((const hid_sniff_payload_t *)packet->data.asBytes);
             reply_ng(CMD_HF_HIDCONFIG_SNIFF, PM3_SUCCESS, NULL, 0);
             break;
@@ -2639,33 +2650,22 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
 #ifdef WITH_SMARTCARD
         case CMD_HF_ISO14443A_EMV_SIMULATE: {
-            struct p {
-                uint16_t flags;
-                uint8_t exitAfter;
-                uint8_t uid[7];
-                uint16_t atqa;
-                uint8_t sak;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(hf14a_emv_sim_t)) {
+                reply_ng(CMD_HF_ISO14443A_EMV_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            hf14a_emv_sim_t *payload = (hf14a_emv_sim_t *) packet->data.asBytes;
 
             EMVsim(payload->flags, payload->exitAfter, payload->uid, payload->atqa, payload->sak);
             break;
         }
 #endif
         case CMD_HF_ISO14443A_SIMULATE: {
-            struct p {
-                uint8_t tagtype;
-                uint16_t flags;
-                uint8_t uid[10];
-                uint8_t exitAfter;
-                uint8_t rats[20];
-                uint8_t ulauth_1a1_len;
-                uint8_t ulauth_1a2_len;
-                uint8_t ulauth_1a1[16];
-                uint8_t ulauth_1a2[16];
-                bool ulauth_1a2_mirror;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(hf14a_sim_t)) {
+                reply_ng(CMD_HF_ISO14443A_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            hf14a_sim_t *payload = (hf14a_sim_t *) packet->data.asBytes;
             // the ATS length is its TL byte
             size_t ats_len = MIN(payload->rats[0], sizeof(payload->rats));
             SimulateIso14443aTagEx(payload->tagtype, payload->flags, payload->uid,
@@ -2681,20 +2681,16 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO14443A_SIM_AID: {
-            struct p {
-                uint8_t tagtype;
-                uint16_t flags;
-                uint8_t uid[10];
-                uint8_t ats[20];
-                uint8_t aid[30];
-                uint8_t selectaid_response[256];
-                uint8_t getdata_response[100];
-                uint32_t ats_len;
-                uint32_t aid_len;
-                uint32_t selectaid_response_len;
-                uint32_t getdata_response_len;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            hf14a_sim_aid_t *payload = (hf14a_sim_aid_t *) packet->data.asBytes;
+            // each length must fit its array
+            if ((packet->length != sizeof(hf14a_sim_aid_t)) ||
+                    (payload->ats_len > sizeof(payload->ats)) ||
+                    (payload->aid_len > sizeof(payload->aid)) ||
+                    (payload->selectaid_response_len > sizeof(payload->selectaid_response)) ||
+                    (payload->getdata_response_len > sizeof(payload->getdata_response))) {
+                reply_ng(CMD_HF_ISO14443A_SIM_AID, PM3_EINVARG, NULL, 0);
+                break;
+            }
             // ## Simulate iso14443a tag - pass tag type, UID, ATS, AID, responses
             SimulateIso14443aTagAID(payload->tagtype, payload->flags, payload->uid,
                                     payload->ats, payload->ats_len, payload->aid, payload->aid_len,
@@ -2703,6 +2699,10 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_HIDCONFIG_SIM: {
+            if (packet->length != sizeof(hid_sim_payload_t)) {
+                reply_ng(CMD_HF_HIDCONFIG_SIM, PM3_EINVARG, NULL, 0);
+                break;
+            }
             SimulateHIDConfigCard((const hid_sim_payload_t *) packet->data.asBytes);
             break;
         }
@@ -2715,13 +2715,13 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO14443A_ANTIFUZZ: {
-            struct p {
-                uint8_t flag;
-                uint8_t mode;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length < sizeof(uint8_t)) {
+                reply_ng(CMD_HF_ISO14443A_ANTIFUZZ, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            hf14a_antifuzz_t *payload = (hf14a_antifuzz_t *) packet->data.asBytes;
             // older clients only send the flag byte
-            uint8_t mode = (packet->length >= sizeof(struct p)) ? payload->mode : ANTIFUZZ_MODE_CASCADE;
+            uint8_t mode = (packet->length >= sizeof(hf14a_antifuzz_t)) ? payload->mode : ANTIFUZZ_MODE_CASCADE;
             iso14443a_antifuzz(payload->flag, mode);
             break;
         }
@@ -3333,20 +3333,16 @@ static void PacketReceived(PacketCommandNG *packet) {
 
 #ifdef WITH_HFSNIFF
         case CMD_HF_SNIFF: {
-            struct p {
-                uint32_t samplesToSkip;
-                uint32_t triggersToSkip;
-                uint8_t skipMode;
-                uint8_t skipRatio;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(hf_sniff_t)) {
+                reply_ng(CMD_HF_SNIFF, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            hf_sniff_t *payload = (hf_sniff_t *) packet->data.asBytes;
 
             uint32_t len = 0;
             int res = HfSniff(payload->samplesToSkip, payload->triggersToSkip, &len, payload->skipMode, payload->skipRatio);
 
-            struct {
-                uint32_t len;
-            } PACKED retval;
+            hf_sniff_resp_t retval;
             retval.len = len;
             reply_ng(CMD_HF_SNIFF, res, (uint8_t *)&retval, sizeof(retval));
             break;

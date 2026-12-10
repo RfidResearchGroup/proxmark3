@@ -552,12 +552,7 @@ int CmdHFSniff(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    struct {
-        uint32_t samplesToSkip;
-        uint32_t triggersToSkip;
-        uint8_t skipMode;
-        uint8_t skipRatio;
-    } PACKED params;
+    hf_sniff_t params;
 
     params.samplesToSkip = arg_get_u32_def(ctx, 1, 0);
     params.triggersToSkip = arg_get_u32_def(ctx, 2, 0);
