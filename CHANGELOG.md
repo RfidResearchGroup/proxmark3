@@ -3,6 +3,11 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `data print`, `rawdemod`, `manrawdecode`, `biphaserawdecode` - bits cut after about 1400, a buffer overflow above 3350 (@matrix)
+- Fixed `data print -o` - above 255 it was cut to 8 bits, past the DemodBuffer it read, and with `-i` wrote, out of bounds (@matrix)
+- Fixed `data manrawdecode` - EM410x IDs are decoded again (@matrix)
+- Fixed `data rawdemod --ab -o` - all the decoded bits are printed, the offset was applied twice and could read out of bounds (@matrix)
+- Fixed `data rawdemod --ab -o` - an offset with fewer than 50 bits after it is refused, the decoder read past them (@matrix)
 - Fixed `lf simask`, `lf simfsk` and `lf simpsk` - a `--data` that is not hex is reported instead of simulating the DemodBuffer (@matrix)
 - Fixed `lf gproxii sim`, `lf jablotron sim`, `lf keri sim`, `lf nedap sim`, `lf nexwatch sim`, `lf noralsy sim`, `lf pac sim`, `lf paradox sim`, `lf presco sim`, `lf viking sim` and `lf visa2000 sim` - `<Enter>` now stops them (@matrix)
 - Added `hf mfu fmauth` - Fudan FM11NT082C auth is PRINTcipher-48 (factory key all zero), `hf mfu info` checks the default key, `trace list` annotates FM11 commands (@iceman1001)
