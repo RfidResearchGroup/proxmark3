@@ -3,7 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
-- Fixed LF clone commands - a block that did not read back ended in `Done!` and success, now `Cloning ( fail )` and an error (@matrix)
+- Fixed LF clone commands - a block that did not read back was reported as a success, now `Cloning ( fail )` and an error (@matrix)
 - Fixed `lf t55xx detect` - a Q5/T5555 in inverted biphase, or in NRZ with no isolated bit in block 0, is now detected (@matrix)
 - Fixed `data print`, `rawdemod`, `manrawdecode`, `biphaserawdecode` - bits cut after about 1400, a buffer overflow above 3350 (@matrix)
 - Fixed `data print -o` - above 255 it was cut to 8 bits, past the DemodBuffer it read, and with `-i` wrote, out of bounds (@matrix)

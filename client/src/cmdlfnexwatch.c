@@ -475,10 +475,11 @@ static int CmdNexWatchClone(const char *Cmd) {
     } else {
         res = clone_t55xx_tag(blocks, nblocks);
     }
+
     if (res != PM3_SUCCESS) {
         PrintAndLogEx(FAILED, "Cloning ( " _RED_("fail") " )");
-        return res;
     }
+
     PrintAndLogEx(SUCCESS, "Done!");
     PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`lf nexwatch reader`") " to verify");
     return res;

@@ -490,10 +490,11 @@ static int CmdIOProxClone(const char *Cmd) {
     } else {
         res = clone_t55xx_tag(blocks, ARRAYLEN(blocks));
     }
+
     if (res != PM3_SUCCESS) {
         PrintAndLogEx(FAILED, "Cloning ( " _RED_("fail") " )");
-        return res;
     }
+
     PrintAndLogEx(SUCCESS, "Done!");
     PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`lf io reader`") " to verify");
     return res;
