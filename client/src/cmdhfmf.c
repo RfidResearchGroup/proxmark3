@@ -5550,6 +5550,11 @@ static int CmdHF14AMfSim(const char *Cmd) {
                     continue;
                 }
 
+                // the simulation did not start
+                if (resp.status == PM3_EINIT) {
+                    return PM3_EINIT;
+                }
+
                 if (resp.status != PM3_SUCCESS) {
                     break;
                 }
@@ -6042,6 +6047,8 @@ int CmdHF14AMfELoad(const char *Cmd) {
 
     // 12 is the size of the struct the fct mf_eml_set_mem_xt uses to transfer to device
     uint16_t max_avail_blocks = ((g_conn.max_cmd_data_size - 12) / block_width) * block_width;
+    // blockcnt of mf_eml_set_mem_xt is a byte
+    max_avail_blocks = MIN(max_avail_blocks, UINT8_MAX * block_width);
 
     while (bytes_read && cnt < block_cnt) {
         if (bytes_read <= max_avail_blocks) {
@@ -7055,11 +7062,12 @@ static int CmdHF14AMfCSave(const char *Cmd) {
         // fast push mode
         g_conn.block_after_ACK = true;
         for (int i = 0; i < block_cnt; i += 5) {
-            if (i == block_cnt - 1) {
+            int cnt = MIN(5, block_cnt - i);
+            if (i + cnt == block_cnt) {
                 // Disable fast mode on last packet
                 g_conn.block_after_ACK = false;
             }
-            if (mf_elm_set_mem(dump + (i * MFBLOCK_SIZE), i, 5) != PM3_SUCCESS) {
+            if (mf_elm_set_mem(dump + (i * MFBLOCK_SIZE), i, cnt) != PM3_SUCCESS) {
                 PrintAndLogEx(WARNING, "Can't set emul block: " _YELLOW_("%d"), i);
             }
             if (i % 64 == 0) {

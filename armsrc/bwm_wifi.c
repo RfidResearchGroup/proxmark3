@@ -24,7 +24,7 @@ static uint16_t wifi_crc16(const uint8_t *d, size_t n, uint16_t crc) {
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
 #endif
 
-#define BWM_CMD_PAYLOAD_MAX 256
+#define BWM_CMD_PAYLOAD_MAX BWM_OTA_CHUNK_MAX   // frame is built on the stack
 #define BWM_READY_PROBE_MS 50
 // Limit link acquisition even when the command has a long timeout.
 #define BWM_READY_MAX_MS 300
@@ -584,6 +584,12 @@ int bwm_esp_set_power_save(bool on, uint8_t *state) {
     // carries the state the ESP ended up in.
     uint8_t v = on ? 1 : 0;
     return bwm_esp_u8_cmd(BWM_CMD_SET_SYS_POWER_SAVE, &v, 1, state, 3000);
+}
+
+int bwm_esp_full_speed_hold(bool hold, uint32_t timeout_ms) {
+    uint8_t v = hold ? 1 : 0;
+    uint8_t applied = 0;
+    return bwm_esp_u8_cmd(BWM_CMD_SET_SYS_FULL_SPEED_HOLD, &v, 1, &applied, timeout_ms);
 }
 
 int bwm_esp_get_wifi_ps(uint8_t *mode) {

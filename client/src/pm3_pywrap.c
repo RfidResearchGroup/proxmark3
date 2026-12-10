@@ -3110,6 +3110,9 @@ done:
 
 
 
+#define SWIG_exception(code, msg) do { SWIG_Error(code, msg); SWIG_fail;; } while(0)
+
+
 /* -------- TYPES TABLE (BEGIN) -------- */
 
 #define SWIGTYPE_p_char swig_types[0]
@@ -3149,6 +3152,9 @@ static swig_module_info swig_module = {swig_types, 2, 0, 0, 0, 0};
 SWIGINTERN pm3 *new_pm3__SWIG_0(void) {
 //            printf("SWIG pm3 constructor, get current pm3\n");
     pm3_device_t *p = pm3_get_current_dev();
+    if (p == NULL) {
+        return NULL;
+    }
     p->script_embedded = 1;
     return p;
 }
@@ -3258,6 +3264,9 @@ SWIG_AsCharPtrAndSize(PyObject *obj, char **cptr, size_t *psize, int *alloc) {
 SWIGINTERN pm3 *new_pm3__SWIG_1(char *port) {
 //            printf("SWIG pm3 constructor with port, open pm3\n");
     pm3_device_t *p = pm3_open(port);
+    if (p == NULL) {
+        return NULL;
+    }
     p->script_embedded = 0;
     return p;
 }
@@ -3457,7 +3466,12 @@ SWIGINTERN PyObject *_wrap_new_pm3__SWIG_0(PyObject *self, Py_ssize_t nobjs, PyO
 
     (void)self;
     if ((nobjs < 0) || (nobjs > 0)) SWIG_fail;
-    result = (pm3 *)new_pm3__SWIG_0();
+    {
+        result = (pm3 *)new_pm3__SWIG_0();
+        if (result == NULL) {
+            SWIG_exception(SWIG_IOError, "no Proxmark3 device is open");
+        }
+    }
     resultobj = SWIG_NewPointerObj(SWIG_as_voidptr(result), SWIGTYPE_p_pm3, SWIG_POINTER_NEW |  0);
     return resultobj;
 fail:
@@ -3480,7 +3494,12 @@ SWIGINTERN PyObject *_wrap_new_pm3__SWIG_1(PyObject *self, Py_ssize_t nobjs, PyO
         SWIG_exception_fail(SWIG_ArgError(res1), "in method '" "new_pm3" "', argument " "1"" of type '" "char *""'");
     }
     arg1 = (char *)(buf1);
-    result = (pm3 *)new_pm3__SWIG_1(arg1);
+    {
+        result = (pm3 *)new_pm3__SWIG_1(arg1);
+        if (result == NULL) {
+            SWIG_exception(SWIG_IOError, "cannot open the Proxmark3 port");
+        }
+    }
     resultobj = SWIG_NewPointerObj(SWIG_as_voidptr(result), SWIGTYPE_p_pm3, SWIG_POINTER_NEW |  0);
     if (alloc1 == SWIG_NEWOBJ) free((char *)buf1);
     return resultobj;

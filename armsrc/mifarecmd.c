@@ -342,7 +342,7 @@ void MifareU3PassAuth(mful_3passauth_t *packet) {
     int res = PM3_ESOFT;
     const uint8_t nonce_size = packet->keyno == MIFAREULC_KEY_INDEX ? 8 : 16;
     const uint16_t nonce_buf_size = PM3_CMD_DATA_SIZE - sizeof(uint32_t) * 2;
-    const uint8_t max_nonces_per_response = packet->get_nonces ? nonce_buf_size / nonce_size : 0;
+    const uint16_t max_nonces_per_response = packet->get_nonces ? nonce_buf_size / nonce_size : 0;
 
     if (max_nonces_per_response > 0) {
         if (1 + packet->retries > max_nonces_per_response) {
@@ -742,7 +742,7 @@ void MifareValue(const mf_value_t *payload) {
 
         // send transfer (commit the change)
         len = mifare_sendcmd_short(pcs, 1, MIFARE_CMD_TRANSFER, (transferBlk != 0) ? transferBlk : blockNo, receivedAnswer, sizeof(receivedAnswer), NULL, NULL);
-        if (len != 1 && receivedAnswer[0] != 0x0A) {   //  0x0a - ACK
+        if (len != 1 || receivedAnswer[0] != 0x0A) {   //  0x0a - ACK
             if (g_dbglevel >= DBG_ERROR) Dbprintf("Cmd Error in transfer: %02x", receivedAnswer[0]);
             break;
         }

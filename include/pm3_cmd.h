@@ -365,6 +365,16 @@ typedef struct {
     uint8_t flags;
 } PACKED lf_nedap_auth_response_t;
 
+// For CMD_LF_NEDAP_SIMULATE. Identity and XS authentication keys.
+typedef struct {
+    uint8_t id[16];
+    uint8_t id_len;
+    uint8_t key[16]; // Km, or Kchall || Kresp with NEDAP_SIM_CARD_KEYS.
+    uint8_t flags;
+} PACKED lf_nedap_sim_t;
+
+#define NEDAP_SIM_CARD_KEYS 0x01
+
 // For CMD_LF_HID_SIMULATE (FSK)
 typedef struct {
     uint32_t hi2;
@@ -1181,8 +1191,10 @@ typedef struct {
 #define BWM_OTA_ACTION_ABORT 0x03
 #define BWM_OTA_ACTION_VERSION 0x04
 #define BWM_OTA_ACTION_REBOOT  0x05
-// Max firmware bytes per WRITE action.
-#define BWM_OTA_CHUNK_MAX     240
+// Max firmware bytes per WRITE action. Fits the 2048 B BLE/WiFi frame cap.
+#define BWM_OTA_CHUNK_MAX     2048
+// PM5 firmware before 2048 B chunks; it answers a bigger WRITE with PM3_EOVFLOW
+#define BWM_OTA_CHUNK_MAX_OLD 240
 // CMD_PM5_BWM_WIFI payload: [action:u8][port:u16 LE][ssid\0][pwd\0][hostname\0]
 #define BWM_WIFI_ACTION_START  0x00   // join AP + start TCP server
 #define BWM_WIFI_ACTION_STOP   0x01   // tear down, back to BLE-only
@@ -1239,6 +1251,7 @@ typedef struct {
 #define CMD_LF_PSK_SIMULATE 0x0220
 #define CMD_LF_NRZ_SIMULATE 0x0232
 #define CMD_LF_NEDAP_AUTH 0x0234
+#define CMD_LF_NEDAP_SIMULATE 0x0235
 #define CMD_LF_AWID_WATCH 0x0221
 #define CMD_LF_VIKING_CLONE 0x0222
 #define CMD_LF_T55XX_WAKEUP 0x0224
@@ -1761,6 +1774,10 @@ typedef struct {
 /* SAM7S512 bootrom can program both flash banks at the same time, asked with START_FLASH_DUAL_PLANE.
    Early test bootroms set this bit without DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC; the client then doesn't use it. */
 #define DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE (1 << 12)
+
+/* BWM bootrom takes a whole flash block in flight over BLE/WiFi: DMA receive, a unit is written only once complete.
+   Older BWM bootroms set DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM but not this. */
+#define DEVICE_INFO_FLAG_UNDERSTANDS_BWM_PIPELINE (1 << 14)
 
 #define BL_VERSION_MAJOR(version) ((uint32_t)(version) >> 22)
 #define BL_VERSION_MINOR(version) (((uint32_t)(version) >> 12) & 0x3ff)
