@@ -6193,6 +6193,11 @@ static int CmdHFiClassCheckKeys(const char *Cmd) {
                           , sprint_hex(keyBlock + (chunk_offset + found_offset) * 8, 8)
                          );
             break;
+        } else if (resp.status != PM3_ESOFT) {
+            // the device rejected the chunk, its keys were not checked
+            PrintAndLogEx(NORMAL, "");
+            PrintAndLogEx(ERR, "Key check failed on the device ( %d ), aborting", resp.status);
+            break;
         } else {
             PrintAndLogEx(INPLACE, "Chunk [%03d/%d]", chunk_offset, keycount);
             fflush(stdout);

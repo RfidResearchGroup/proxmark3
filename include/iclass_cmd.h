@@ -258,7 +258,7 @@ PM3_STATIC_ASSERT(sizeof(iclass_restore_item_t) == 9, iclass_restore_item_t);
 PM3_STATIC_ASSERT(sizeof(iclass_restore_req_t) == 17, iclass_restore_req_t);
 PM3_STATIC_ASSERT(sizeof(iclass_recover_req_t) == 36, iclass_recover_req_t);
 PM3_STATIC_ASSERT(sizeof(iclass_premac_t) == 4, iclass_premac_t);
-PM3_STATIC_ASSERT(sizeof(iclass_chk_t) == 3, iclass_chk_t);
+PM3_STATIC_ASSERT(sizeof(iclass_chk_t) == 4, iclass_chk_t);
 PM3_STATIC_ASSERT(sizeof(iclass_card_select_t) == 2, iclass_card_select_t);
 PM3_STATIC_ASSERT(sizeof(iclass_card_select_resp_t) == 49, iclass_card_select_resp_t);
 PM3_STATIC_ASSERT(sizeof(iclass_sim_t) == 4, iclass_sim_t);
