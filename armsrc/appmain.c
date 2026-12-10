@@ -2248,14 +2248,20 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_HF_ISO15693_COMMAND: {
             iso15_raw_cmd_t *payload = (iso15_raw_cmd_t *)packet->data.asBytes;
+            // the raw bytes the packet holds
+            if (packet->length < sizeof(iso15_raw_cmd_t) || payload->rawlen > packet->length - sizeof(iso15_raw_cmd_t)) {
+                reply_ng(CMD_HF_ISO15693_COMMAND, PM3_EINVARG, NULL, 0);
+                break;
+            }
             SendRawCommand15693(payload);
             break;
         }
         case CMD_HF_ISO15693_FINDAFI: {
-            struct p {
-                uint32_t flags;
-            } PACKED;
-            struct p *payload = (struct p *)packet->data.asBytes;
+            if (packet->length != sizeof(iso15_findafi_t)) {
+                reply_ng(CMD_HF_ISO15693_FINDAFI, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_findafi_t *payload = (iso15_findafi_t *)packet->data.asBytes;
             BruteforceIso15693Afi(payload->flags);
             break;
         }
@@ -2287,14 +2293,9 @@ static void PacketReceived(PacketCommandNG *packet) {
             // which is the very thing this is here to preserve.
             //-----------------------------------------------------------------------------
             FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF_15);
-            struct p {
-                uint32_t offset;
-                uint16_t count;
-                uint8_t data[];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            iso15_eml_setmem_t *payload = (iso15_eml_setmem_t *) packet->data.asBytes;
             // the data the packet holds
-            if (packet->length < sizeof(struct p) || payload->count > packet->length - sizeof(struct p)) {
+            if (packet->length < sizeof(iso15_eml_setmem_t) || payload->count > packet->length - sizeof(iso15_eml_setmem_t)) {
                 reply_ng(CMD_HF_ISO15693_EML_SETMEM, PM3_EINVARG, NULL, 0);
                 break;
             }
@@ -2306,11 +2307,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             BigBuf_EM_to_top();
             // keep the Emulator Memory, we are about to read it back
             FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF_15);
-            struct p {
-                uint32_t offset;
-                uint16_t length;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_eml_getmem_t)) {
+                reply_ng(CMD_HF_ISO15693_EML_GETMEM, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_eml_getmem_t *payload = (iso15_eml_getmem_t *) packet->data.asBytes;
 
             if (payload->length > PM3_CMD_DATA_SIZE) {
                 reply_ng(CMD_HF_ISO15693_EML_GETMEM, PM3_EMALLOC, NULL, 0);
@@ -2334,35 +2335,38 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO15693_SIMULATE: {
-            struct p {
-                uint8_t uid[8];
-                uint8_t block_size;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_sim_t)) {
+                reply_ng(CMD_HF_ISO15693_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_sim_t *payload = (iso15_sim_t *) packet->data.asBytes;
             SimTagIso15693(payload->uid, payload->block_size);
             break;
         }
         case CMD_HF_ISO15693_CSETUID: {
-            struct p {
-                uint8_t uid[8];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_csetuid_t)) {
+                reply_ng(CMD_HF_ISO15693_CSETUID, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_csetuid_t *payload = (iso15_csetuid_t *) packet->data.asBytes;
             SetTag15693Uid(payload->uid);
             break;
         }
         case CMD_HF_ISO15693_CSETUID_V2: {
-            struct p {
-                uint8_t uid[8];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_csetuid_t)) {
+                reply_ng(CMD_HF_ISO15693_CSETUID_V2, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_csetuid_t *payload = (iso15_csetuid_t *) packet->data.asBytes;
             SetTag15693Uid_v2(payload->uid);
             break;
         }
         case CMD_HF_ISO15693_CSETUID_V3: {
-            struct p {
-                uint8_t uid[8];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_csetuid_t)) {
+                reply_ng(CMD_HF_ISO15693_CSETUID_V3, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_csetuid_t *payload = (iso15_csetuid_t *) packet->data.asBytes;
             SetTag15693Uid_v3(payload->uid);
             break;
         }
@@ -2371,85 +2375,83 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO15693_SLIX_DISABLE_EAS: {
-            struct p {
-                uint8_t pwd[4];
-                bool usepwd;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_eas_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_DISABLE_EAS, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_eas_t *payload = (iso15_slix_eas_t *) packet->data.asBytes;
             DisableEAS_AFISlixIso15693(payload->pwd, payload->usepwd);
             break;
         }
         case CMD_HF_ISO15693_SLIX_ENABLE_EAS: {
-            struct p {
-                uint8_t pwd[4];
-                bool usepwd;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_eas_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_ENABLE_EAS, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_eas_t *payload = (iso15_slix_eas_t *) packet->data.asBytes;
             EnableEAS_AFISlixIso15693(payload->pwd, payload->usepwd);
             break;
         }
         case CMD_HF_ISO15693_SLIX_WRITE_PWD: {
-            struct p {
-                uint8_t old_pwd[4];
-                uint8_t new_pwd[4];
-                uint8_t pwd_id;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_write_pwd_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_WRITE_PWD, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_write_pwd_t *payload = (iso15_slix_write_pwd_t *) packet->data.asBytes;
             WritePasswordSlixIso15693(payload->old_pwd, payload->new_pwd, payload->pwd_id);
             break;
         }
         case CMD_HF_ISO15693_SLIX_PROTECT_PAGE: {
-            struct p {
-                uint8_t read_pwd[4];
-                uint8_t write_pwd[4];
-                uint8_t divide_ptr;
-                uint8_t prot_status;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_protect_page_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_PROTECT_PAGE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_protect_page_t *payload = (iso15_slix_protect_page_t *) packet->data.asBytes;
             ProtectPageSlixIso15693(payload->read_pwd, payload->write_pwd, payload->divide_ptr, payload->prot_status);
             break;
         }
         case CMD_HF_ISO15693_SLIX_DISABLE_PRIVACY: {
-            struct p {
-                uint8_t pwd[4];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_pwd_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_DISABLE_PRIVACY, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_pwd_t *payload = (iso15_slix_pwd_t *) packet->data.asBytes;
             DisablePrivacySlixIso15693(payload->pwd);
             break;
         }
         case CMD_HF_ISO15693_SLIX_ENABLE_PRIVACY: {
-            struct p {
-                uint8_t pwd[4];
-            } PACKED;
-            struct p *payload = (struct p *)packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_pwd_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_ENABLE_PRIVACY, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_pwd_t *payload = (iso15_slix_pwd_t *) packet->data.asBytes;
             EnablePrivacySlixIso15693(payload->pwd);
             break;
         }
         case CMD_HF_ISO15693_SLIX_PASS_PROTECT_AFI: {
-            struct p {
-                uint8_t pwd[4];
-            } PACKED;
-            struct p *payload = (struct p *)packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_pwd_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_PASS_PROTECT_AFI, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_pwd_t *payload = (iso15_slix_pwd_t *) packet->data.asBytes;
             PassProtectAFISlixIso15693(payload->pwd);
             break;
         }
         case CMD_HF_ISO15693_WRITE_AFI: {
-            struct p {
-                uint8_t pwd[4];
-                bool use_pwd;
-                uint8_t uid[8];
-                bool use_uid;
-                uint8_t afi;
-            } PACKED;
-            struct p *payload = (struct p *)packet->data.asBytes;
+            if (packet->length != sizeof(iso15_write_afi_t)) {
+                reply_ng(CMD_HF_ISO15693_WRITE_AFI, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_write_afi_t *payload = (iso15_write_afi_t *) packet->data.asBytes;
             WriteAFIIso15693(payload->pwd, payload->use_pwd, payload->uid, payload->use_uid, payload->afi);
             break;
         }
         case CMD_HF_ISO15693_SLIX_PASS_PROTECT_EAS: {
-            struct p {
-                uint8_t pwd[4];
-            } PACKED;
-            struct p *payload = (struct p *)packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_pwd_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_PASS_PROTECT_EAS, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_pwd_t *payload = (iso15_slix_pwd_t *) packet->data.asBytes;
             PassProtextEASSlixIso15693(payload->pwd);
             break;
         }

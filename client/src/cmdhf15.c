@@ -1823,18 +1823,12 @@ static int hf15EmlClear(void) {
 }
 
 static int hf15EmlSetMem(const uint8_t *data, uint16_t count, size_t offset) {
-    struct p {
-        uint32_t offset;
-        uint16_t count;
-        uint8_t data[];
-    } PACKED;
-
-    if (count > (g_conn.max_cmd_data_size - sizeof(struct p))) {
+    if (count > (g_conn.max_cmd_data_size - sizeof(iso15_eml_setmem_t))) {
         return PM3_ESOFT;
     }
 
-    size_t paylen = sizeof(struct p) + count;
-    struct p *payload = calloc(1, paylen);
+    size_t paylen = sizeof(iso15_eml_setmem_t) + count;
+    iso15_eml_setmem_t *payload = calloc(1, paylen);
     if (payload == NULL) {
         PrintAndLogEx(WARNING, "Failed to allocate memory");
         return PM3_EMALLOC;
@@ -2135,10 +2129,7 @@ static int CmdHF15Sim(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    struct {
-        uint8_t uid[ISO15693_UID_LENGTH];
-        uint8_t block_size;
-    } PACKED payload;
+    iso15_sim_t payload;
     memset(&payload, 0, sizeof(payload));
 
     int uidlen = 0;
@@ -2158,10 +2149,7 @@ static int CmdHF15Sim(const char *Cmd) {
     // get UID from emulator for printing
     if (uidlen == 0) {
 
-        struct {
-            uint32_t offset;
-            uint16_t length;
-        } PACKED payload_mem;
+        iso15_eml_getmem_t payload_mem;
 
         payload_mem.offset = 0;
         payload_mem.length = 8;
@@ -2239,9 +2227,7 @@ static int CmdHF15FindAfi(const char *Cmd) {
 
     PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to exit");
 
-    struct p {
-        uint32_t flags;
-    } PACKED packet;
+    iso15_findafi_t packet;
 
     packet.flags = 0;
     if (fast) {
@@ -2249,7 +2235,7 @@ static int CmdHF15FindAfi(const char *Cmd) {
     }
 
     clearCommandBuffer();
-    SendCommandNG(CMD_HF_ISO15693_FINDAFI, (uint8_t *)&packet, sizeof(struct p));
+    SendCommandNG(CMD_HF_ISO15693_FINDAFI, (uint8_t *)&packet, sizeof(packet));
     PacketResponseNG resp;
 
     uint32_t timeout = 0;
@@ -2301,13 +2287,7 @@ static int CmdHF15WriteAfi(const char *Cmd) {
 
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    struct {
-        uint8_t pwd[4];
-        bool use_pwd;
-        uint8_t uid[ISO15693_UID_LENGTH];
-        bool use_uid;
-        uint8_t afi;
-    } PACKED payload;
+    iso15_write_afi_t payload;
 
     int uidlen = 0;
     CLIGetHexWithReturn(ctx, 1, payload.uid, &uidlen);
@@ -3906,9 +3886,7 @@ static int CmdHF15CSetUID(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
 
-    struct {
-        uint8_t uid[ISO15693_UID_LENGTH];
-    } PACKED payload;
+    iso15_csetuid_t payload;
 
     int uidlen = 0;
     CLIGetHexWithReturn(ctx, 1, payload.uid, &uidlen);
@@ -4086,10 +4064,7 @@ static int CmdHF15SlixEASEnable(const char *Cmd) {
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
-    struct {
-        uint8_t pwd[4];
-        bool usepwd;
-    } PACKED payload;
+    iso15_slix_eas_t payload;
     int pwdlen = 0;
 
     int ret_pwdparse = CLIParamHexToBuf(arg_get_str(ctx, 1), payload.pwd, 4, &pwdlen);
@@ -4156,11 +4131,7 @@ static int CmdHF15SlixEASDisable(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    struct {
-        uint8_t pwd[4];
-        bool usepwd;
-
-    } PACKED payload;
+    iso15_slix_eas_t payload;
     int pwdlen = 0;
 
     int ret_pwdparse = CLIParamHexToBuf(arg_get_str(ctx, 1), payload.pwd, 4, &pwdlen);
@@ -4224,9 +4195,7 @@ static int CmdHF15SlixDisable(const char *Cmd) {
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
-    struct {
-        uint8_t pwd[4];
-    } PACKED payload;
+    iso15_slix_pwd_t payload;
     int pwdlen = 0;
     CLIGetHexWithReturn(ctx, 1, payload.pwd, &pwdlen);
     CLIParserFree(ctx);
@@ -4279,9 +4248,7 @@ static int CmdHF15SlixEnable(const char *Cmd) {
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
-    struct {
-        uint8_t pwd[4];
-    } PACKED payload;
+    iso15_slix_pwd_t payload;
     int pwdlen = 0;
     CLIGetHexWithReturn(ctx, 1, payload.pwd, &pwdlen);
     CLIParserFree(ctx);
@@ -4338,11 +4305,7 @@ static int CmdHF15SlixWritePassword(const char *Cmd) {
 
     CLIExecWithReturn(ctx, Cmd, argtable, false);
 
-    struct {
-        uint8_t old_pwd[4];
-        uint8_t new_pwd[4];
-        uint8_t pwd_id;
-    } PACKED payload;
+    iso15_slix_write_pwd_t payload;
     int pwdlen = 0;
 
     CLIGetHexWithReturn(ctx, 2, payload.old_pwd, &pwdlen);
@@ -4434,12 +4397,7 @@ static int CmdHF15SlixProtectPage(const char *Cmd) {
 
     CLIExecWithReturn(ctx, Cmd, argtable, false);
 
-    struct p {
-        uint8_t read_pwd[4];
-        uint8_t write_pwd[4];
-        uint8_t divide_ptr;
-        uint8_t prot_status;
-    } PACKED payload = {0};
+    iso15_slix_protect_page_t payload = {0};
     int pwdlen = 0;
 
     CLIGetHexWithReturn(ctx, 1, payload.read_pwd, &pwdlen);
@@ -4527,9 +4485,7 @@ static int CmdHF15AFIPassProtect(const char *Cmd) {
 
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    struct {
-        uint8_t pwd[4];
-    } PACKED payload;
+    iso15_slix_pwd_t payload;
     int pwdlen = 0;
 
     CLIGetHexWithReturn(ctx, 1, payload.pwd, &pwdlen);
@@ -4593,9 +4549,7 @@ static int CmdHF15EASPassProtect(const char *Cmd) {
 
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    struct {
-        uint8_t pwd[4];
-    } PACKED payload;
+    iso15_slix_pwd_t payload;
     int pwdlen = 0;
 
     CLIGetHexWithReturn(ctx, 1, payload.pwd, &pwdlen);
