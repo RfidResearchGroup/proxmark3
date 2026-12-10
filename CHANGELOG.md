@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf mfu fmauth` - Fudan FM11NT082C auth is PRINTcipher-48 (factory key all zero), `hf mfu info` reports default/custom key, `trace list` annotates FM11 commands (@iceman1001)
 - Fixed `experimental_lib` Android builds with the embedded deps - libgd gets the toolchain, readline/ncurses get `-fPIC`, AVX flags as in the client, Ninja works (@0xMattijs)
 - Fixed `hf mfu info` - capability container decoded as NFC Forum Type 2, version `10` is 1.0 not 0.1, access from byte 3 (@iceman1001)
 - Added Fudan FM11NT082C support - `hf 14a info` / `hf mfu info` identify it instead of NTAG 213 + magic NTAG21x, config section, dump to block 0xFB, restore limited to user memory (@iceman1001)

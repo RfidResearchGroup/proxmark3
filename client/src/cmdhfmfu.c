@@ -40,6 +40,7 @@
 #include "preferences.h"    // setDeviceDebugLevel
 #include "crc16.h"
 #include "crypto/originality.h"
+#include "printcipher.h"
 #include "util.h"
 #include "parsers/parsetransit.h"   // transit card parsers
 #include <pthread.h>
@@ -873,6 +874,57 @@ static bool ul_fm11nt082c_check(iso14a_card_select_t *card) {
     return false;
 }
 
+// FM11NT082C tag side is F(x) = rev(PRINTcipher48_enc(rev(x))), the reader only needs F^-1
+static void fm11nt082c_inv(const uint8_t *key, const uint8_t *in, uint8_t *out) {
+    uint8_t a[PRINTCIPHER48_BLOCK_SIZE], b[PRINTCIPHER48_BLOCK_SIZE];
+    reverse_array_copy(in, sizeof(a), a);
+    printcipher48_decrypt(key, a, b);
+    reverse_array_copy(b, sizeof(b), out);
+}
+
+// ACT_AUTH, tag proves the key: token = F(RR32 || RT16). Card must be selected
+static int fm11nt082c_act_auth(const uint8_t *key, bool *valid) {
+    uint8_t cmd[5] = {FUDAN_NT082C_ACT_AUTH};
+    for (uint8_t i = 1; i < sizeof(cmd); i++) {
+        cmd[i] = rand() & 0xFF;
+    }
+
+    uint8_t resp[PRINTCIPHER48_BLOCK_SIZE + 2] = {0};
+    if (ul_send_cmd_raw(cmd, sizeof(cmd), resp, sizeof(resp), false) != sizeof(resp)) {
+        return PM3_EWRONGANSWER;
+    }
+
+    uint8_t plain[PRINTCIPHER48_BLOCK_SIZE];
+    fm11nt082c_inv(key, resp, plain);
+    *valid = (memcmp(plain, cmd + 1, 4) == 0);
+    return PM3_SUCCESS;
+}
+
+// REQ_AUTH + AUTH, reader proves the key: token = F^-1(RR16 || RT32), ACK is AA AA. Card must be selected
+static int fm11nt082c_auth(const uint8_t *key, bool *valid) {
+    uint8_t cmd[1 + PRINTCIPHER48_BLOCK_SIZE] = {FUDAN_NT082C_REQ_AUTH};
+    uint8_t rt[4 + 2] = {0};
+    if (ul_send_cmd_raw(cmd, 1, rt, sizeof(rt), false) != sizeof(rt)) {
+        return PM3_EWRONGANSWER;
+    }
+
+    uint8_t plain[PRINTCIPHER48_BLOCK_SIZE];
+    plain[0] = rand() & 0xFF;
+    plain[1] = rand() & 0xFF;
+    memcpy(plain + 2, rt, 4);
+
+    cmd[0] = FUDAN_NT082C_AUTH;
+    fm11nt082c_inv(key, plain, cmd + 1);
+
+    uint8_t resp[2 + 2] = {0};
+    if (ul_send_cmd_raw(cmd, sizeof(cmd), resp, sizeof(resp), false) != sizeof(resp)) {
+        return PM3_EWRONGANSWER;
+    }
+
+    *valid = ((resp[0] == 0xAA) && (resp[1] == 0xAA));
+    return PM3_SUCCESS;
+}
+
 static int ul_print_default(uint8_t *data, uint8_t *real_uid) {
 
     uint8_t uid[7];
@@ -1161,7 +1213,7 @@ int ul_print_type(uint64_t tagtype, uint8_t spaces) {
 }
 
 // card must be selected
-static int fm11nt082c_print_configuration(void) {
+static int fm11nt082c_print_configuration(bool *default_key) {
 
     uint8_t lock_auth0[16] = {0};
     uint8_t cfg[16] = {0};
@@ -1203,6 +1255,11 @@ static int fm11nt082c_print_configuration(void) {
     uint8_t regs[18] = {0};
     if (ul_send_cmd_raw(cmd, sizeof(cmd), regs, sizeof(regs), false) == sizeof(regs)) {
         PrintAndLogEx(INFO, "    Registers: %s", sprint_hex(regs, 16));
+    }
+
+    uint8_t zero_key[PRINTCIPHER48_KEY_SIZE] = {0};
+    if (fm11nt082c_act_auth(zero_key, default_key) == PM3_SUCCESS) {
+        PrintAndLogEx(INFO, "     Auth key: %s", *default_key ? _GREEN_("default") " ( all zero )" : _RED_("custom"));
     }
     return PM3_SUCCESS;
 }
@@ -2802,6 +2859,7 @@ static int CmdHF14AMfUInfo(const char *Cmd) {
 
     uint8_t authlim = 0xff;
     uint8_t data[16] = {0x00};
+    bool fm11_default_key = false;
     iso14a_card_select_t card;
     int status;
     uint8_t *auth_key_ptr = authenticationkey;
@@ -2993,7 +3051,7 @@ static int CmdHF14AMfUInfo(const char *Cmd) {
     }
 
     if (tagtype & MFU_TT_FM11NT082C) {
-        if (fm11nt082c_print_configuration() != PM3_SUCCESS) {
+        if (fm11nt082c_print_configuration(&fm11_default_key) != PM3_SUCCESS) {
             DropField();
             return PM3_ESOFT;
         }
@@ -3219,6 +3277,10 @@ out:
 
     if (tagtype & (MFU_TT_MAGIC_1A | MFU_TT_MAGIC_1B | MFU_TT_MAGIC_2)) {
         PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("script run hf_mfu_setuid -h") "` to set UID");
+    }
+
+    if (fm11_default_key) {
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf mfu fmauth") "` to authenticate with the default key");
     }
 
     PrintAndLogEx(NORMAL, "");
@@ -9490,6 +9552,70 @@ static int CmdHF14AMfUeSetBlk(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+static int CmdHF14AMfUFmAuth(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf mfu fmauth",
+                  "Tests a PRINTcipher-48 key on a Fudan FM11NT082C tag, both directions.\n"
+                  "Tag auth (ACT_AUTH) - tag proves it holds the key\n"
+                  "Reader auth (AUTH)  - reader proves it holds the key\n"
+                  "Key is sk1 (6 bytes) || sk2 (4 bytes), factory key is all zero",
+                  "hf mfu fmauth\n"
+                  "hf mfu fmauth -k 00000000000000000000"
+                 );
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0("k", "key", "<hex>", "Authentication key (10 bytes, def: all zero)"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    int klen = 0;
+    uint8_t key[PRINTCIPHER48_KEY_SIZE] = {0};
+    CLIGetHexWithReturn(ctx, 1, key, &klen);
+    CLIParserFree(ctx);
+
+    if (klen != 0 && klen != PRINTCIPHER48_KEY_SIZE) {
+        PrintAndLogEx(WARNING, "Key must be %d bytes", PRINTCIPHER48_KEY_SIZE);
+        return PM3_EINVARG;
+    }
+
+    if (GetHF14AMfU_Type() != MFU_TT_FM11NT082C) {
+        PrintAndLogEx(WARNING, "No Fudan FM11NT082C tag found");
+        return PM3_ESOFT;
+    }
+
+    PrintAndLogEx(INFO, "Key........... " _YELLOW_("%s"), sprint_hex_inrow(key, sizeof(key)));
+
+    iso14a_card_select_t card;
+    bool tag_ok = false;
+    int res_tag = PM3_ESOFT;
+    if (ul_select(&card)) {
+        res_tag = fm11nt082c_act_auth(key, &tag_ok);
+    }
+    DropField();
+
+    bool reader_ok = false;
+    int res_reader = PM3_ESOFT;
+    if (ul_select(&card)) {
+        res_reader = fm11nt082c_auth(key, &reader_ok);
+    }
+    DropField();
+
+    if (res_tag != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "Tag auth...... " _RED_("no answer"));
+    } else {
+        PrintAndLogEx(SUCCESS, "Tag auth...... %s", tag_ok ? _GREEN_("ok") : _RED_("fail"));
+    }
+
+    if (res_reader != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "Reader auth... " _RED_("no answer"));
+    } else {
+        PrintAndLogEx(SUCCESS, "Reader auth... %s", reader_ok ? _GREEN_("ok") : _RED_("fail"));
+    }
+    return (tag_ok && reader_ok) ? PM3_SUCCESS : PM3_ESOFT;
+}
+
 static command_t CommandTable[] = {
     {"help",     CmdHelp,                   AlwaysAvailable, "This help"},
     {"list",     CmdHF14AMfuList,           AlwaysAvailable, "List MIFARE Ultralight / NTAG history"},
@@ -9504,6 +9630,7 @@ static command_t CommandTable[] = {
     {"desbrute", CmdHF14AMfUCDesBrute,      AlwaysAvailable, "Ultralight-C - 3DES key segment brute force"},
     {"aesauth",  CmdHF14AMfUAESAuth,        IfPm3Iso14443a,  "Ultralight-AES - Authentication"},
     {"aesgetuid",  CmdHF14AMfUAESGetUID,    IfPm3Iso14443a,  "Ultralight-AES - Get UID when RID in use"},
+    {"fmauth",   CmdHF14AMfUFmAuth,         IfPm3Iso14443a,  "FM11NT082C - Authentication"},
     {"setkey",   CmdHF14AMfUSetKey,         IfPm3Iso14443a,  "Ultralight C/AES - Set 3DES/AES keys"},
     {"dump",     CmdHF14AMfUDump,           IfPm3Iso14443a,  "Dump MIFARE Ultralight family tag to binary file"},
     {"incr",     CmdHF14AMfUIncr,           IfPm3Iso14443a,  "Increments Ev1/NTAG counter"},
