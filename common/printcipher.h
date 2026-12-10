@@ -1,6 +1,4 @@
 //-----------------------------------------------------------------------------
-// Copyright (C) Aaron Tulino - December 2025
-// Copyright (C) Christian Herrmman, Iceman - October 2025
 // Copyright (C) Proxmark3 contributors. See AUTHORS.md for details.
 //
 // This program is free software: you can redistribute it and/or modify
@@ -15,15 +13,19 @@
 //
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
-// Calculate CMAC 3DES
+// PRINTcipher-48 (Knudsen, Leander, Poschmann, Robshaw, CHES 2010)
 //-----------------------------------------------------------------------------
 
-#ifndef __CMAC_3DES_H
-#define __CMAC_3DES_H
+#ifndef PRINTCIPHER_H
+#define PRINTCIPHER_H
 
+#include <stdint.h>
 
-#include "common.h"
+#define PRINTCIPHER48_BLOCK_SIZE  6
+#define PRINTCIPHER48_KEY_SIZE    10
 
-void des3_cmac(const uint8_t *key, size_t key_len, const uint8_t *input, size_t ilen, uint8_t output[8]);
+// key = sk1 (6 bytes) || sk2 (4 bytes), all bytes MSB first
+void printcipher48_encrypt(const uint8_t *key, const uint8_t *in, uint8_t *out);
+void printcipher48_decrypt(const uint8_t *key, const uint8_t *in, uint8_t *out);
 
 #endif
