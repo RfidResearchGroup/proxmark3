@@ -4071,6 +4071,13 @@ static void PacketReceived(PacketCommandNG *packet) {
             LED_B_OFF();
             break;
         }
+        case CMD_SPIFFS_FORMAT: {
+            LED_B_ON();
+            int res = rdv40_spiffs_format();
+            reply_ng(CMD_SPIFFS_FORMAT, (res == SPIFFS_OK) ? PM3_SUCCESS : PM3_EFLASH, (uint8_t *)&res, sizeof(res));
+            LED_B_OFF();
+            break;
+        }
         case CMD_SPIFFS_ELOAD: {
             BigBuf_EM_to_top();
             LED_B_ON();

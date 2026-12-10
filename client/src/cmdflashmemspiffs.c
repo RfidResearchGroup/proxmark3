@@ -49,7 +49,7 @@ static const char *spiffs_err_str(int32_t err) {
         case SPIFFS_ERR_NOT_CONFIGURED_RDV:
             return "filesystem not configured";
         case SPIFFS_ERR_NOT_A_FS_RDV:
-            return "not a filesystem, needs `mem spiffs wipe`";
+            return "not a filesystem, needs `mem spiffs format`";
         case SPIFFS_ERR_ERASE_FAIL_RDV:
             return "flash erase failed";
         case SPIFFS_ERR_FILE_EXISTS_RDV:
@@ -563,6 +563,42 @@ static int CmdFlashMemSpiFFSDump(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+static int CmdFlashMemSpiFFSFormat(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "mem spiffs format",
+                  _RED_("* * *  Warning  * * *") " \n"
+                  _CYAN_("This command erases the device SPIFFS file system and recreates it empty.\n"
+                         "Use it when `mem spiffs wipe` and `mem spiffs check` cannot repair it.\n"
+                         "Also clears the flash chip write protection"),
+                  "mem spiffs format");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    CLIParserFree(ctx);
+
+    PrintAndLogEx(INFO, "Formatting SPIFFS file system, this takes a while...");
+    PacketResponseNG resp;
+    clearCommandBuffer();
+    SendCommandNG(CMD_SPIFFS_FORMAT, NULL, 0);
+    if (WaitForResponseTimeout(CMD_SPIFFS_FORMAT, &resp, 300000) == false) {
+        PrintAndLogEx(WARNING, "timeout while waiting for reply");
+        return PM3_ETIMEOUT;
+    }
+
+    if (resp.status != PM3_SUCCESS) {
+        int32_t serr = spiffs_resp_err(&resp);
+        PrintAndLogEx(FAILED, "format failed, %s (spiffs errno %d)", spiffs_err_str(serr), serr);
+        return resp.status;
+    }
+
+    PrintAndLogEx(SUCCESS, "Done!");
+    PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("mem spiffs info") "` to verify");
+    return PM3_SUCCESS;
+}
+
 static int CmdFlashMemSpiFFSWipe(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "mem spiffs wipe",
@@ -684,6 +720,7 @@ static command_t CommandTable[] = {
     {"copy",        CmdFlashMemSpiFFSCopy,    IfPm3Flash, "Copy a file to another (destructively) in SPIFFS file system"},
     {"check",       CmdFlashMemSpiFFSCheck,   IfPm3Flash, "Check/try to defrag faulty/fragmented file system"},
     {"dump",        CmdFlashMemSpiFFSDump,    IfPm3Flash, "Dump a file from SPIFFS file system"},
+    {"format",      CmdFlashMemSpiFFSFormat,  IfPm3Flash, "Erase and recreate SPIFFS file system   * " _RED_("dangerous") " *" },
     {"info",        CmdFlashMemSpiFFSInfo,    IfPm3Flash, "File system information and usage statistics"},
     {"mount",       CmdFlashMemSpiFFSMount,   IfPm3Flash, "Mount the SPIFFS file system if not already mounted"},
     {"remove",      CmdFlashMemSpiFFSRemove,  IfPm3Flash, "Remove a file from SPIFFS file system"},
