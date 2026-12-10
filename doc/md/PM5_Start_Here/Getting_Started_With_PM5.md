@@ -105,7 +105,7 @@ script run update_fpga_and_bwm
 * Run `hw status` and verify that the BWM `Firmware` line matches this:
 ```
 [#] BWM
-[#]   Firmware............ V6 on ESP32-C2, link 1.5 Mbps, BLE off
+[#]   Firmware............ V7 on ESP32-C2, link 1.5 Mbps, BLE off
 ```
   * You have finished flashing the FPGA and BWM.
 
