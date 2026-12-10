@@ -177,7 +177,7 @@ void Flashmem_print_status(void) {
             );
 
     if (Flash_IsWriteProtected()) {
-        DbpString("  Write protection........ " _RED_("on") " ( `mem spiffs format` clears it )");
+        DbpString("  Write protection........ " _RED_("on"));
     }
 
     if (g_dbglevel > DBG_DEBUG) {
@@ -189,10 +189,23 @@ void Flashmem_print_status(void) {
     FlashStop();
 }
 
+// W25Q (memory type 0x40) has SR2, W25X (0x30) has SR1 only
+static bool Flash_HasStat2(void) {
+    return (spi_flash_data.jedec_id >> 8) == 0x40;
+}
+
+static bool Flash_ReadProtectBits(uint8_t *sr1, uint8_t *sr2) {
+    *sr2 = 0;
+    if (Flash_ReadStat1(sr1) == false) {
+        return false;
+    }
+    return Flash_HasStat2() == false || Flash_ReadStat2(sr2);
+}
+
 // non-volatile block protection makes the chip silently ignore erase and program
 bool Flash_IsWriteProtected(void) {
     uint8_t sr1 = 0, sr2 = 0;
-    if (Flash_ReadStat1(&sr1) == false || Flash_ReadStat2(&sr2) == false) {
+    if (Flash_ReadProtectBits(&sr1, &sr2) == false) {
         return false;
     }
     return (sr1 & SR1_PROTECT) || (sr2 & SR2_CMP);
@@ -201,7 +214,7 @@ bool Flash_IsWriteProtected(void) {
 // keeps the rest of status register 2, QE must stay set on QSPI
 bool Flash_ClearWriteProtect(void) {
     uint8_t sr1 = 0, sr2 = 0;
-    if (Flash_ReadStat1(&sr1) == false || Flash_ReadStat2(&sr2) == false) {
+    if (Flash_ReadProtectBits(&sr1, &sr2) == false) {
         return false;
     }
 
@@ -213,8 +226,9 @@ bool Flash_ClearWriteProtect(void) {
         return false;
     }
 
+    uint8_t status[2] = {0x00, sr2 & ~SR2_CMP};
     Flash_WriteEnable();
-    Flash_WriteStat(0x00, sr2 & ~SR2_CMP);
+    Flash_WriteStat(status, Flash_HasStat2() ? 2 : 1);
 
     if (Flash_CheckBusy(BUSY_TIMEOUT)) {
         return false;

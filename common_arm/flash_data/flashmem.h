@@ -96,7 +96,7 @@ bool Flash_ReadStat2(uint8_t *status);
 uint32_t Flash_GetSpiBaudrate(void);
 void Flash_SetSpiBaudrate(uint32_t baudrate);
 bool Flash_WriteEnable(void);
-bool Flash_WriteStat(uint8_t sr1, uint8_t sr2);
+bool Flash_WriteStat(uint8_t *status, uint8_t len);
 bool Flash_IsWriteProtected(void);
 bool Flash_ClearWriteProtect(void);
 bool Flash_WipeMemoryPage(uint8_t page);

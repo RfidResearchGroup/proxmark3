@@ -218,10 +218,9 @@ static bool Flash_QE_Enable(void) {
     return !Flash_CheckBusy(BUSY_TIMEOUT); // Waiting for write done.
 }
 
-// write status registers 1 and 2, needs Flash_WriteEnable() first
-bool Flash_WriteStat(uint8_t sr1, uint8_t sr2) {
-    uint8_t status[2] = {sr1, sr2};
-    return Flash_WriteStatReg(WRITESTAT, status, 2);
+// write status register 1, and 2 if len is 2, needs Flash_WriteEnable() first
+bool Flash_WriteStat(uint8_t *status, uint8_t len) {
+    return Flash_WriteStatReg(WRITESTAT, status, len);
 }
 
 #endif

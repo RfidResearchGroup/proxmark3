@@ -114,11 +114,15 @@ bool Flash_WriteEnable(void) {
     return true;
 }
 
-// write status registers 1 and 2, needs Flash_WriteEnable() first
-bool Flash_WriteStat(uint8_t sr1, uint8_t sr2) {
+// write status register 1, and 2 if len is 2, needs Flash_WriteEnable() first
+bool Flash_WriteStat(uint8_t *status, uint8_t len) {
     FlashSendByte(WRITESTAT);
-    FlashSendByte(sr1);
-    FlashSendLastByte(sr2);
+    if (len == 2) {
+        FlashSendByte(status[0]);
+        FlashSendLastByte(status[1]);
+    } else {
+        FlashSendLastByte(status[0]);
+    }
     return true;
 }
 
