@@ -386,3 +386,13 @@ bool Flash_ReadStat2(uint8_t *status) {
     *status = FlashSendLastByte(0xFF);
     return true;
 }
+
+#ifndef AS_BOOTROM
+// read state register 3
+bool Flash_ReadStat3(uint8_t *status) {
+    if (!status) return false;
+    FlashSendByte(READSTAT3);
+    *status = FlashSendLastByte(0xFF);
+    return true;
+}
+#endif // AS_BOOTROM

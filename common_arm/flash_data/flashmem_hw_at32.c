@@ -165,6 +165,11 @@ bool Flash_ReadStat2(uint8_t *status) {
 
 #ifndef AS_BOOTROM
 
+// Read state register 3
+bool Flash_ReadStat3(uint8_t *status) {
+    return Flash_ReadStatReg(READSTAT3, status);
+}
+
 // Write data and wait finish, no dma.
 static bool write_wait_tx_done(uint8_t *in, uint32_t length) {
     // send data via qspi
