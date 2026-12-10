@@ -467,8 +467,10 @@ if [ "$1" == "--list" ]; then
 fi
 
 # Number of the Proxmark3 we're interested in
+DETECTBLE=true
 N=1
 if [ "$1" == "-n" ]; then
+    DETECTBLE=false
     shift
     if [ "$1" -ge 1 ] && [ "$1" -lt 10 ]; then
         N=$1
@@ -543,16 +545,50 @@ fi
 
 # Wait till we get at least N Proxmark3 devices
 $GETPM3LIST "$N"
-if [ ${#PM3LIST} -lt "$N" ]; then
+BLE_SCAN_ACTIVE=false
+NEXT_BLE_SCAN=0
+if [ ${#PM3LIST[@]} -lt "$N" ]; then
     echo >&2 "[=] Waiting for Proxmark3 to appear..."
 fi
-while true; do
-    if [ ${#PM3LIST[*]} -ge "$N" ]; then
-        break
+while [ ${#PM3LIST[@]} -lt "$N" ]; do
+    BLEPORT=
+    if [ "$HOSTOS" = "DARWIN" ] && [ "$SCRIPT" = "pm3" ] && $DETECTBLE &&
+       [ "$SECONDS" -ge "$NEXT_BLE_SCAN" ]; then
+        if ! $BLE_SCAN_ACTIVE; then
+            # A successful scan can return an empty result.
+            exec 3< <(
+                exec </dev/null 2>/dev/null
+                if BLEPORT=$("$CLIENT" --list-ble --authorized-only 1); then
+                    printf '%s\n' "$BLEPORT"
+                else
+                    printf '%s\n' unavailable
+                fi
+            )
+            BLE_SCAN_ACTIVE=true
+        fi
+        if IFS= read -r -t 1 BLEPORT <&3; then
+            exec 3<&-
+            BLE_SCAN_ACTIVE=false
+            NEXT_BLE_SCAN=$((SECONDS + 2))
+            if [ "$BLEPORT" = "unavailable" ]; then
+                DETECTBLE=false
+            fi
+        else
+            BLEPORT=
+        fi
+    else
+        sleep .1
     fi
-    sleep .1
     $GETPM3LIST "$N"
+    if [ ${#PM3LIST[@]} -eq 0 ] &&
+       [[ "$BLEPORT" =~ ^ble:[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]; then
+        CMD "$BLEPORT" "$@"
+        exit $?
+    fi
 done
+if $BLE_SCAN_ACTIVE; then
+    exec 3<&-
+fi
 
 if [ ${#PM3LIST} -lt "$N" ]; then
     HELP() {
