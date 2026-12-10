@@ -2108,11 +2108,7 @@ int str_copy_without_whitespace(const char *src, char *dst, size_t dst_size, siz
 }
 
 void set_rgb(uint8_t r, uint8_t g, uint8_t b) {
-    struct {
-        uint8_t r;
-        uint8_t g;
-        uint8_t b;
-    } PACKED payload = { r, g, b };
+    pm5_rgb_t payload = { r, g, b };
     clearCommandBuffer();
     SendCommandNG(CMD_PM5_RGB_SET, (uint8_t *)&payload, sizeof(payload));
     PacketResponseNG resp;

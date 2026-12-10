@@ -2646,6 +2646,22 @@ SWIG_Lua_dostring(lua_State *L, const char *str) {
 
 /* ------------------------------ end luarun.swg  ------------------------------ */
 
+/* SWIG Errors applicable to all language modules, values are reserved from -1 to -99 */
+#define  SWIG_UnknownError    	   -1
+#define  SWIG_IOError        	   -2
+#define  SWIG_RuntimeError   	   -3
+#define  SWIG_IndexError     	   -4
+#define  SWIG_TypeError      	   -5
+#define  SWIG_DivisionByZero 	   -6
+#define  SWIG_OverflowError  	   -7
+#define  SWIG_SyntaxError    	   -8
+#define  SWIG_ValueError     	   -9
+#define  SWIG_SystemError    	   -10
+#define  SWIG_AttributeError 	   -11
+#define  SWIG_MemoryError    	   -12
+#define  SWIG_NullReferenceError   -13
+
+
 
 /* -------- TYPES TABLE (BEGIN) -------- */
 
@@ -2667,9 +2683,16 @@ static swig_module_info swig_module = {swig_types, 1, 0, 0, 0, 0};
 #include "pm3.h"
 #include "comms.h"
 
+
+#define SWIG_exception(a,b)\
+{ lua_pushfstring(L,"%s:%s",#a,b);SWIG_fail; }
+
 SWIGINTERN pm3 *new_pm3__SWIG_0(void) {
 //            printf("SWIG pm3 constructor, get current pm3\n");
     pm3_device_t *p = pm3_get_current_dev();
+    if (p == NULL) {
+        return NULL;
+    }
     p->script_embedded = 1;
     return p;
 }
@@ -2684,6 +2707,9 @@ SWIGINTERN int SWIG_lua_isnilstring(lua_State *L, int idx) {
 SWIGINTERN pm3 *new_pm3__SWIG_1(char *port) {
 //            printf("SWIG pm3 constructor with port, open pm3\n");
     pm3_device_t *p = pm3_open(port);
+    if (p == NULL) {
+        return NULL;
+    }
     p->script_embedded = 0;
     return p;
 }
@@ -2702,8 +2728,12 @@ static int _wrap_new_pm3__SWIG_0(lua_State *L) {
     int SWIG_arg = 0;
     pm3 *result = 0 ;
 
-    SWIG_check_num_args("pm3::pm3", 0, 0)
-    result = (pm3 *)new_pm3__SWIG_0();
+    SWIG_check_num_args("pm3::pm3", 0, 0) {
+        result = (pm3 *)new_pm3__SWIG_0();
+        if (result == NULL) {
+            SWIG_exception(SWIG_IOError, "no Proxmark3 device is open");
+        }
+    }
     SWIG_NewPointerObj(L, result, SWIGTYPE_p_pm3, 1);
     SWIG_arg++;
     return SWIG_arg;
@@ -2723,7 +2753,12 @@ static int _wrap_new_pm3__SWIG_1(lua_State *L) {
     SWIG_check_num_args("pm3::pm3", 1, 1)
     if (!SWIG_lua_isnilstring(L, 1)) SWIG_fail_arg("pm3::pm3", 1, "char *");
     arg1 = (char *)lua_tostring(L, 1);
-    result = (pm3 *)new_pm3__SWIG_1(arg1);
+    {
+        result = (pm3 *)new_pm3__SWIG_1(arg1);
+        if (result == NULL) {
+            SWIG_exception(SWIG_IOError, "cannot open the Proxmark3 port");
+        }
+    }
     SWIG_NewPointerObj(L, result, SWIGTYPE_p_pm3, 1);
     SWIG_arg++;
     return SWIG_arg;

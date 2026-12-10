@@ -18,17 +18,38 @@
         $1 = Py_True;
     }
 #endif
+%include "exception.i"
+/* Raise instead of wrapping a NULL device */
+%exception pm3() {
+    $action
+    if (result == NULL) {
+        SWIG_exception(SWIG_IOError, "no Proxmark3 device is open");
+    }
+}
+%exception pm3(char *port) {
+    $action
+    if (result == NULL) {
+        SWIG_exception(SWIG_IOError, "cannot open the Proxmark3 port");
+    }
+}
+
 typedef struct {
     %extend {
         pm3() {
 //            printf("SWIG pm3 constructor, get current pm3\n");
             pm3_device_t * p = pm3_get_current_dev();
+            if (p == NULL) {
+                return NULL;
+            }
             p->script_embedded = 1;
             return p;
         }
         pm3(char *port) {
 //            printf("SWIG pm3 constructor with port, open pm3\n");
             pm3_device_t * p = pm3_open(port);
+            if (p == NULL) {
+                return NULL;
+            }
             p->script_embedded = 0;
             return p;
         }

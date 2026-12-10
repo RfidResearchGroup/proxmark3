@@ -327,14 +327,23 @@ reg [3:0] sub_carrier_cnt;
 // we want to achieve a delay of 1172. The RF part already has delayed the reader signals's rising edge
 // by 9 ticks, the ADC took 3 ticks and there is always a delay of 32 ticks by the mod_sig_buf. Therefore need to
 // count to 1172 - 9 - 3 - 32 = 1128
+// The PM5 answers 8 ticks later than a card with that count
+`ifdef PM5
+`define FDT_COUNT 11'd1120
+`else
 `define FDT_COUNT 11'd1128
+`endif
 
 // The ARM must not send too early, otherwise the mod_sig_buf will overflow, therefore signal that we are ready
 // with fdt_indicator. The mod_sig_buf can buffer 29 excess data bits, i.e. a maximum delay of 29 * 16 = 464 adc_clk ticks.
 // fdt_indicator is assigned to sendbit after at least 1 tick, the transfer to ARM needs minimum 8 ticks. Response from
 // ARM could appear at ssp_dout 8 ticks later.
 // 1128 - 464 - 1 - 8 - 8 = 647
+`ifdef PM5
+`define FDT_INDICATOR_COUNT 11'd639
+`else
 `define FDT_INDICATOR_COUNT 11'd647
+`endif
 // Note: worst case, assignment to sendbit takes 15 ticks more, and transfer to ARM needs 7*16 = 112 ticks more.
 //       When the ARM's response then appears, the fdt_count is already 647 + 15 + 112 = 774, which still allows the ARM a possible
 //       response window of 1128 - 774 = 354 ticks.
@@ -576,7 +585,12 @@ assign ssp_din = bit_to_arm;
 
 // Subcarrier (adc_clk/16, for FPGA_HF_ISO14443A_TAGSIM_MOD only).
 wire sub_carrier;
+`ifdef PM5
+// 2 ticks of 16: with 8 the first burst drives a PM3 reader's ADC to full scale
+assign sub_carrier = (sub_carrier_cnt < 4'd2);
+`else
 assign sub_carrier = ~sub_carrier_cnt[3];
+`endif
 
 // in FPGA_HF_ISO14443A_READER_MOD: drop carrier for mod_sig_coil == 1 (pause);
 // in FPGA_HF_ISO14443A_READER_LISTEN: carrier always on; in other modes: carrier always off

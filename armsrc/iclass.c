@@ -629,13 +629,11 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
             while (data_available()) {
                 if (receive_ng(&rx) != PM3_SUCCESS) break;
                 if (rx.cmd == CMD_HF_ICLASS_EML_MEMSET) {
-                    struct p {
-                        uint16_t offset;
-                        uint16_t plen;
-                        uint8_t  data[];
-                    } PACKED;
-                    struct p *payload = (struct p *) rx.data.asBytes;
-                    emlSet(payload->data, payload->offset, payload->plen);
+                    const iclass_eml_memset_t *payload = (const iclass_eml_memset_t *) rx.data.asBytes;
+                    // only the data the packet holds
+                    if ((rx.length >= sizeof(iclass_eml_memset_t)) && (payload->len <= rx.length - sizeof(iclass_eml_memset_t))) {
+                        emlSet(payload->data, payload->offset, payload->len);
+                    }
                 } else {
                     // LIVE mode owns this packet; non-EML traffic (break or stray
                     // commands) is treated as an abort and is not redispatched.
@@ -1863,6 +1861,8 @@ void ReaderIClass(uint8_t *msg) {
 
 out:
     switch_off();
+    // drop the cached ToSend / DMA buffers, like iClass_Dump
+    BigBuf_free_keep_EM();
 }
 
 // Raw iCLASS reader exchange that leaves the field ON
@@ -2000,7 +2000,7 @@ void iClass_Authentication_fast(iclass_chk_t *p) {
     Iso15693InitReader();
 
     bool isOK = false;
-    uint8_t i = 0;
+    uint16_t i = 0;
     uint32_t start_time = 0;
     uint32_t eof_time = 0;
 
@@ -2053,6 +2053,8 @@ out:
     // send keyindex.
     reply_ng(CMD_HF_ICLASS_CHKKEYS, (isOK) ? PM3_SUCCESS : PM3_ESOFT, (uint8_t *)&i, sizeof(i));
     switch_off();
+    // drop the cached ToSend / DMA buffers, like iClass_Dump
+    BigBuf_free_keep_EM();
 }
 
 // Tries to read block.
@@ -2131,6 +2133,8 @@ void iClass_ReadBlock(uint8_t *msg) {
 
 out:
     switch_off();
+    // drop the cached ToSend / DMA buffers, like iClass_Dump
+    BigBuf_free_keep_EM();
 }
 
 // Dump command seems to dump a block related portion of card memory.
@@ -2220,11 +2224,7 @@ void iClass_Dump(uint8_t *msg) {
     }
 
     if (req->send_reply) {
-        struct p {
-            bool isOK;
-            uint16_t block_cnt;
-            uint32_t bb_offset;
-        } PACKED response;
+        iclass_dump_resp_t response;
 
         response.isOK = dumpsuccess;
         response.block_cnt = i - cmd->start_block;

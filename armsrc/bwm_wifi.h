@@ -92,6 +92,7 @@ int bwm_wifi_forward_status(uint8_t *state, uint32_t *ip_out);
 #define BWM_CMD_GET_SYS_READY_STATUS 1018 // resp: u8 1=ready; bwm_cmd() probes it after idle
 #define BWM_CMD_GET_SYS_CHIP_INFO  1023   // resp: bwm_chip_info_t. Newer ESP fw only
 #define BWM_CMD_GET_SYS_RUNTIME_STATS 1024 // resp: u32 uptime s, u8 reset reason, 4 x u16 uart rx errors, u8 n, n x {u8 len, name, u16 stack free}
+#define BWM_CMD_SET_SYS_FULL_SPEED_HOLD 1025  // req: u8 0=release 1=hold; resp: u8 applied. Not persisted, ESP drops it 300 s after the last hold
 #define BWM_CMD_STOP_BLE_SPP       4022   // no payload: stop BLE during OTA (flash contention)
 #define BWM_CMD_START_BLE_SPP      4021   // no payload: restore BLE after OTA
 #define BWM_CMD_SET_BLE_DEVICE_NAME 4002   // req: name bytes
@@ -101,6 +102,8 @@ int bwm_wifi_forward_status(uint8_t *state, uint32_t *ip_out);
 #define BWM_CMD_SET_SYS_POWER_SAVE 1019   // req: u8 0=off 1=on; resp: u8 applied state
 #define BWM_CMD_GET_SYS_POWER_SAVE 1020   // resp: u8 state
 int bwm_esp_get_power_save(uint8_t *state, uint32_t timeout_ms);
+// Hold the ESP at full clock while the AT32 flashes itself; PM3_EFAILED on older ESP fw.
+int bwm_esp_full_speed_hold(bool hold, uint32_t timeout_ms);
 // Host settings the module stores for us (app_host NVS); the ids are ours.
 #define BWM_CMD_SET_SYS_HOST_VALUE 1021   // req: [id u8][value u32]; resp: u32
 #define BWM_CMD_GET_SYS_HOST_VALUE 1022   // req: [id u8]; resp: [present u8][value u32]

@@ -47,9 +47,9 @@ find_package(PkgConfig)
 # Allow specifying a Python version via cmake option
 set(PYTHON3_PKGCONFIG "python3" CACHE STRING "Python3 package config version suffix")
 
-if (NOT SKIPBT EQUAL 1)
+if (NOT SKIPBT EQUAL 1 AND NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     pkg_search_module(BLUEZ QUIET bluez)
-endif (NOT SKIPBT EQUAL 1)
+endif()
 
 if (NOT SKIPPYTHON EQUAL 1)
     pkg_search_module(PYTHON3 QUIET ${PYTHON3_PKGCONFIG})
@@ -355,6 +355,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdhffmcos.c
         ${PM3_ROOT}/client/src/cmdhffudan.c
         ${PM3_ROOT}/client/src/cmdhfgallagher.c
+        ${PM3_ROOT}/client/src/cmdhfgoodisplay.c
         ${PM3_ROOT}/client/src/cmdhfgp.c
         ${PM3_ROOT}/client/src/cmdhfgst.c
         ${PM3_ROOT}/client/src/cmdhficlass.c
@@ -381,12 +382,14 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdhfthinfilm.c
         ${PM3_ROOT}/client/src/cmdhftopaz.c
         ${PM3_ROOT}/client/src/cmdhfvas.c
+        ${PM3_ROOT}/client/src/cmdhfwaveshare.c
         ${PM3_ROOT}/client/src/cmdhfxerox.c
         ${PM3_ROOT}/client/src/cmdhw.c
         ${PM3_ROOT}/client/src/cmdlf.c
         ${PM3_ROOT}/client/src/cmdlfawid.c
         ${PM3_ROOT}/client/src/cmdlfcotag.c
         ${PM3_ROOT}/client/src/cmdlfdestron.c
+        ${PM3_ROOT}/client/src/cmdlfelectra.c
         ${PM3_ROOT}/client/src/cmdlfem.c
         ${PM3_ROOT}/client/src/cmdlfem410x.c
         ${PM3_ROOT}/client/src/cmdlfem4x05.c
@@ -536,10 +539,19 @@ if (APPLE)
 endif (APPLE)
 
 if (NOT SKIPBT EQUAL 1)
-    if (BLUEZ_FOUND)
+    if (CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+        find_library(COREBLUETOOTH_LIBRARY CoreBluetooth)
+        if (COREBLUETOOTH_LIBRARY)
+            add_definitions("-DHAVE_COREBLUETOOTH")
+            set(BLE_MACOS_SOURCE ${PM3_ROOT}/client/src/uart/ble_macos.m)
+            set_source_files_properties("${BLE_MACOS_SOURCE}" PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+            list(APPEND ADDITIONAL_SRC "${BLE_MACOS_SOURCE}")
+            list(APPEND ADDITIONAL_LNK "${COREBLUETOOTH_LIBRARY}")
+        endif()
+    elseif (BLUEZ_FOUND)
         add_definitions("-DHAVE_BLUEZ")
         set(ADDITIONAL_LNK ${BLUEZ_LIBRARIES} ${ADDITIONAL_LNK})
-    endif (BLUEZ_FOUND)
+    endif()
 endif(NOT SKIPBT EQUAL 1)
 
 if (JANSSON_FOUND)
@@ -591,8 +603,6 @@ if (NOT SKIPGD EQUAL 1 AND GD_FOUND)
     set(ADDITIONAL_LNKDIRS ${GD_LIBRARY_DIRS} ${ADDITIONAL_LNKDIRS})
     set(TARGET_SOURCES
             ${PM3_ROOT}/client/src/imgutils.c
-            ${PM3_ROOT}/client/src/cmdhfgoodisplay.c
-            ${PM3_ROOT}/client/src/cmdhfwaveshare.c
             ${TARGET_SOURCES})
     add_definitions("-DHAVE_GD")
 endif (NOT SKIPGD EQUAL 1 AND GD_FOUND)
@@ -612,13 +622,17 @@ message(STATUS "Version info:      ${version_pm3}")
 
 if (SKIPBT EQUAL 1)
     message(STATUS "native BT support: skipped")
-else (SKIPBT EQUAL 1)
-    if (BLUEZ_FOUND)
-        message(STATUS "native BT support: Bluez found, enabled")
-    else (BLUEZ_FOUND)
-        message(STATUS "native BT support: Bluez not found, disabled")
-    endif (BLUEZ_FOUND)
-endif(SKIPBT EQUAL 1)
+elseif (CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    if (COREBLUETOOTH_LIBRARY)
+        message(STATUS "native BT support: CoreBluetooth enabled")
+    else()
+        message(STATUS "native BT support: CoreBluetooth not found, disabled")
+    endif()
+elseif (BLUEZ_FOUND)
+    message(STATUS "native BT support: Bluez found, enabled")
+else()
+    message(STATUS "native BT support: Bluez not found, disabled")
+endif()
 
 if (BZIP2_FOUND)
     if (EMBED_BZIP2)

@@ -139,7 +139,7 @@ typedef struct iclass_premac {
 typedef struct {
     bool use_credit_key;
     bool shallow_mod;
-    uint8_t count;
+    uint16_t count;
     iclass_premac_t items[];
 } PACKED iclass_chk_t;
 
@@ -226,5 +226,45 @@ typedef struct {
     uint16_t num_mac;
     uint8_t mac[];
 } PACKED iclass_sim_resp_t;
+
+// For CMD_HF_ICLASS_SNIFF, jam_search_len bytes follow
+typedef struct {
+    uint8_t jam_search_len;
+    uint8_t jam_search_string[];
+} PACKED iclass_sniff_t;
+
+// For CMD_HF_ICLASS_EML_MEMSET, len bytes follow
+typedef struct {
+    uint16_t offset;
+    uint16_t len;
+    uint8_t data[];
+} PACKED iclass_eml_memset_t;
+
+// Reply of CMD_HF_ICLASS_DUMP, the blocks stay in BigBuf at bb_offset
+typedef struct {
+    bool isOK;
+    uint16_t block_cnt;
+    uint32_t bb_offset;
+} PACKED iclass_dump_resp_t;
+
+// wire sizes, firmware and client must agree
+PM3_STATIC_ASSERT(sizeof(iclass_auth_req_t) == 16, iclass_auth_req_t);
+PM3_STATIC_ASSERT(sizeof(iclass_readblock_resp_t) == 21, iclass_readblock_resp_t);
+PM3_STATIC_ASSERT(sizeof(iclass_dump_req_t) == 19, iclass_dump_req_t);
+PM3_STATIC_ASSERT(sizeof(iclass_writeblock_req_t) == 28, iclass_writeblock_req_t);
+PM3_STATIC_ASSERT(sizeof(iclass_tearblock_req_t) == 44, iclass_tearblock_req_t);
+PM3_STATIC_ASSERT(sizeof(iclass_credit_epurse_t) == 20, iclass_credit_epurse_t);
+PM3_STATIC_ASSERT(sizeof(iclass_restore_item_t) == 9, iclass_restore_item_t);
+PM3_STATIC_ASSERT(sizeof(iclass_restore_req_t) == 17, iclass_restore_req_t);
+PM3_STATIC_ASSERT(sizeof(iclass_recover_req_t) == 36, iclass_recover_req_t);
+PM3_STATIC_ASSERT(sizeof(iclass_premac_t) == 4, iclass_premac_t);
+PM3_STATIC_ASSERT(sizeof(iclass_chk_t) == 4, iclass_chk_t);
+PM3_STATIC_ASSERT(sizeof(iclass_card_select_t) == 2, iclass_card_select_t);
+PM3_STATIC_ASSERT(sizeof(iclass_card_select_resp_t) == 49, iclass_card_select_resp_t);
+PM3_STATIC_ASSERT(sizeof(iclass_sim_t) == 4, iclass_sim_t);
+PM3_STATIC_ASSERT(sizeof(iclass_sim_resp_t) == 2, iclass_sim_resp_t);
+PM3_STATIC_ASSERT(sizeof(iclass_sniff_t) == 1, iclass_sniff_t);
+PM3_STATIC_ASSERT(sizeof(iclass_eml_memset_t) == 4, iclass_eml_memset_t);
+PM3_STATIC_ASSERT(sizeof(iclass_dump_resp_t) == 7, iclass_dump_resp_t);
 
 #endif // _ICLASS_H_

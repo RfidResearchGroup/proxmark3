@@ -27,6 +27,7 @@
 // The stored value is in HK$0.1 plus an offset that allows a negative balance.
 // The offset went from 350 to 500 on 2017-10-01. A dump carries no scan date,
 // so the current offset is used and the old one shown alongside.
+// The real offset is per card and only in keyed data (reader poll Neg), so both are guesses.
 #define OCTOPUS_OFFSET_1997     350
 #define OCTOPUS_OFFSET_2017     500
 #define SZT_OFFSET              350
@@ -76,17 +77,25 @@ int octopus_parser_parse(const transit_felica_card_t *card) {
 
     char s[32];
     if (hk != NULL) {
+        transit_print_kv("Purse value", "%u  ( 0.1 HKD, before offset )", MemBeToUint4byte(hk));
         transit_money_str(s, sizeof(s), octopus_balance(hk, OCTOPUS_OFFSET_2017), 2, "HKD");
-        transit_print_kv("Balance", _GREEN_("%s"), s);
+        transit_print_kv("Balance", _GREEN_("%s") "  ( offset %d assumed )", s, OCTOPUS_OFFSET_2017);
         transit_money_str(s, sizeof(s), octopus_balance(hk, OCTOPUS_OFFSET_1997), 2, "HKD");
-        transit_print_kv("Pre 2017-10", "%s  ( old negative balance offset )", s);
+        transit_print_kv("Offset 350", "%s  ( pre 2017-10 offset )", s);
         transit_print_kv("Raw", "%s", sprint_hex_inrow(hk, 16));
+
+        // the only other keyless service, read by the reader's poll, meaning unknown
+        const uint8_t *info = octopus_block(card, OCTOPUS_SYSTEM_CODE, OCTOPUS_SERVICE_INFO);
+        if (info != NULL) {
+            transit_print_kv("Service 100B", "%s", sprint_hex_inrow(info, 16));
+        }
     }
     if (sz != NULL) {
         transit_money_str(s, sizeof(s), octopus_balance(sz, SZT_OFFSET), 2, "CNY");
         transit_print_kv("SZT balance", _GREEN_("%s"), s);
         transit_print_kv("SZT raw", "%s", sprint_hex_inrow(sz, 16));
     }
+    PrintAndLogEx(HINT, "Hint: offsets 350/500 are a date heuristic, the card's real negative limit is in keyed data");
     return PM3_SUCCESS;
 }
 

@@ -818,11 +818,7 @@ static int CmdSetHFThreshold(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    struct {
-        uint8_t threshold;
-        uint8_t threshold_high;
-        uint8_t legic_threshold;
-    } PACKED params;
+    hf14a_thresholds_t params;
 
     params.threshold = arg_get_int_def(ctx, 1, 7);
     params.threshold_high = arg_get_int_def(ctx, 2, 20);
@@ -906,11 +902,8 @@ static int CmdStandalone(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    struct p {
-        uint8_t arg;
-        uint8_t mlen;
-        uint8_t mode[10];
-    } PACKED packet;
+    // zero initialised: mlen stays 0 when no mode name is given
+    standalone_t packet = {0};
 
     packet.arg = arg_get_u32_def(ctx, 1, 1);
     int mlen = 0;
@@ -920,7 +913,7 @@ static int CmdStandalone(const char *Cmd) {
     }
     CLIParserFree(ctx);
     clearCommandBuffer();
-    SendCommandNG(CMD_STANDALONE, (uint8_t *)&packet, sizeof(struct p));
+    SendCommandNG(CMD_STANDALONE, (uint8_t *)&packet, sizeof(packet));
     return PM3_SUCCESS;
 }
 
@@ -1115,21 +1108,15 @@ static int CmdTune(const char *Cmd) {
         return PM3_ESOFT;
     }
 
+    if (resp.length != sizeof(antenna_tuning_t)) {
+        PrintAndLogEx(WARNING, "Antenna tuning, wrong reply length %u", resp.length);
+        return PM3_ESOFT;
+    }
+
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "-------- " _CYAN_("LF Antenna") " ----------");
     // in mVolt
-    struct p {
-        uint32_t v_lf134;
-        uint32_t v_lf125;
-        uint32_t v_lfconf;
-        uint32_t v_hf;
-        uint32_t peak_v;
-        uint32_t peak_f;
-        int divisor;
-        uint8_t results[256];
-    } PACKED;
-
-    struct p *package = (struct p *)resp.data.asBytes;
+    const antenna_tuning_t *package = (const antenna_tuning_t *)resp.data.asBytes;
 
     if (package->v_lf125 > NON_VOLTAGE)
         PrintAndLogEx(SUCCESS, "%.2f kHz ........... " _YELLOW_("%5.2f") " V", LF_DIV2FREQ(LF_DIVISOR_125), (package->v_lf125 * ANTENNA_ERROR) / 1000.0);
@@ -1775,9 +1762,7 @@ static int CmdPM5Ant(const char *Cmd) {
     PacketResponseNG resp;
 
     // Read the current value of the register before writing
-    struct {
-        uint8_t reg_type; // 0 is io reg, 1 is map reg.
-    } PACKED payload_read = {
+    ant_control_read_t payload_read = {
         .reg_type = rw_map ? 1 : 0,
     };
     clearCommandBuffer();
@@ -1794,10 +1779,7 @@ static int CmdPM5Ant(const char *Cmd) {
 
     // Write the new value to the register(If need)
     if (io != (uint64_t) -1) {
-        struct {
-            uint8_t data;
-            uint8_t reg_type; // 0 is io reg, 1 is map reg.
-        } PACKED payload_write = {
+        ant_control_write_t payload_write = {
             .reg_type = rw_map ? 1 : 0,
             .data = io & 0xFF,
         };
@@ -1992,11 +1974,7 @@ static int CmdPM5QCTest(const char *Cmd) {
         PrintAndLogEx(WARNING, _RED_("!!! Only proceed if you know exactly what you are doing !!!"));
         PrintAndLogEx(INFO, "PM5 IO QC test password: 0x%02X%02X%02X%02X", pwd[0], pwd[1], pwd[2], pwd[3]);
 
-        struct {
-            uint32_t pwd;   // QC password, verified by the device
-            uint16_t index; // index of the IO to test
-            uint8_t status; // 0 = low, 1 = high, 2 = float or RESET TO DEFAULT
-        } PACKED payload = {
+        pm5_qc_test_io_t payload = {
             .pwd = BYTES2UINT32_BE(pwd),
             .index = io_index,
             .status = io_status,
@@ -2541,6 +2519,8 @@ void pm3_version(bool verbose, bool oneliner) {
 #endif
 #ifdef HAVE_BLUEZ
     PrintAndLogEx(NORMAL, "  Native BT support......... " _GREEN_("present"));
+#elif defined(HAVE_COREBLUETOOTH)
+    PrintAndLogEx(NORMAL, "  Native BT support......... " _GREEN_("present") " (CoreBluetooth BLE)");
 #else
     PrintAndLogEx(NORMAL, "  Native BT support......... " _YELLOW_("absent"));
 #endif

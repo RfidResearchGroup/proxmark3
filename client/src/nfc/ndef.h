@@ -107,5 +107,15 @@ int NDEFEncodePayloadAAR(const char *pkg, uint8_t *buf, size_t bufLen, size_t *o
 int NDEFEncodeRecord(const NDEFRecordDesc_t *rec, bool mb, bool me, uint8_t *buf, size_t bufLen, size_t *outLen);
 int NDEFEncodeMessage(const NDEFRecordDesc_t *recs, size_t count, uint8_t *buf, size_t bufLen, size_t *outLen);
 int NDEFEncodeTLV(const uint8_t *msg, size_t msgLen, uint8_t *buf, size_t bufLen, size_t *outLen);
+int NDEFEncodeMessageFromStrings(const char *uri, const char *text, const char *lang, const char *aar, uint8_t *buf, size_t bufLen, size_t *outLen, size_t *recCount);
+
+// Type 4 tag NDEF reading; exchange is the 14a or 14b APDU exchange of the calling command
+#define NDEF_TYPE4_CC_LEN 15
+typedef int (*ndef_type4_exchange_t)(const uint8_t *apdu, int apdu_len, bool activate_field, bool keep_field_on, uint8_t *resp, int resp_max, int *resp_len);
+
+int NDEFType4SelectApp(ndef_type4_exchange_t exchange, bool try_v1, bool *is_v1);
+int NDEFType4ReadCC(ndef_type4_exchange_t exchange, bool is_v1, uint8_t cc[NDEF_TYPE4_CC_LEN]);
+int NDEFType4SelectFile(ndef_type4_exchange_t exchange, bool is_v1, const uint8_t file_id[2]);
+int NDEFType4ReadFile(ndef_type4_exchange_t exchange, size_t max_chunk, uint8_t **ndef, uint16_t *ndef_len);
 
 #endif // _NDEF_H_

@@ -707,13 +707,7 @@ static int CmdEMVSmartToNFC(const char *Cmd) {
     // todo for PR: check this is relevant for us.
     SetAPDULogging(show_apdu);
 
-    struct {
-        uint16_t flags;
-        uint8_t exitAfter;
-        uint8_t uid[7];
-        uint16_t atqa;
-        uint8_t sak;
-    } PACKED payload;
+    hf14a_emv_sim_t payload;
 
     memcpy(payload.uid, uid, uidlen);
 
