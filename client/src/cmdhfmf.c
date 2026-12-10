@@ -6047,6 +6047,8 @@ int CmdHF14AMfELoad(const char *Cmd) {
 
     // 12 is the size of the struct the fct mf_eml_set_mem_xt uses to transfer to device
     uint16_t max_avail_blocks = ((g_conn.max_cmd_data_size - 12) / block_width) * block_width;
+    // blockcnt of mf_eml_set_mem_xt is a byte
+    max_avail_blocks = MIN(max_avail_blocks, UINT8_MAX * block_width);
 
     while (bytes_read && cnt < block_cnt) {
         if (bytes_read <= max_avail_blocks) {

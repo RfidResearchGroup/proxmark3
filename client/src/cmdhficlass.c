@@ -3611,6 +3611,11 @@ static int CmdHFiClassRestore(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    if (endblock > 255) {
+        PrintAndLogEx(WARNING, "block number must be between 0 and 255. Got " _RED_("%i"), endblock);
+        return PM3_EINVARG;
+    }
+
     uint32_t payload_size = sizeof(iclass_restore_req_t) + (sizeof(iclass_restore_item_t) * (endblock - startblock + 1));
 
     if (payload_size > g_conn.max_cmd_data_size) {
