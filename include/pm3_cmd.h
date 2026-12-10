@@ -1241,6 +1241,35 @@ typedef struct {
     uint8_t key[16];
 } PACKED mful_setkey_t;
 
+// keyno of the Ultralight C 3DES key in CMD_HF_MIFAREU3P_*, lower ones are Ultralight AES
+#define MIFAREULC_KEY_INDEX 3
+
+// Reply of CMD_HF_MIFAREU3P_AUTH, auths nonces follow when they were asked for
+typedef struct {
+    uint32_t auths;
+    uint32_t ticks;
+    uint8_t nonces[PM3_CMD_DATA_SIZE - sizeof(uint32_t) * 2];
+} PACKED mful_3passauth_resp_t;
+
+// Reply of CMD_HF_MIFAREU3P_CHKKEY
+typedef struct {
+    uint32_t auths;
+    uint32_t ticks;
+    uint8_t key[MIFAREU3P_KEY_SIZE];
+} PACKED mful_3passchk_resp_t;
+
+// wire sizes, firmware and client must agree
+PM3_STATIC_ASSERT(sizeof(mfu_otp_tearoff_t) == 4, mfu_otp_tearoff_t);
+PM3_STATIC_ASSERT(sizeof(mful_3passauth_t) == 260, mful_3passauth_t);
+PM3_STATIC_ASSERT(offsetof(mful_3passauth_t, pairs) == 20, mful_3passauth_t_pairs);
+PM3_STATIC_ASSERT(offsetof(mful_3passchk_t, data) == MIFAREU3P_CHKKEY_HEADER, mful_3passchk_t);
+PM3_STATIC_ASSERT(sizeof(mful_readblock_t) == 21, mful_readblock_t);
+PM3_STATIC_ASSERT(sizeof(mful_readblock_resp_t) == 6, mful_readblock_resp_t);
+PM3_STATIC_ASSERT(sizeof(mful_writeblock_t) == 36, mful_writeblock_t);
+PM3_STATIC_ASSERT(sizeof(mful_setkey_t) == 36, mful_setkey_t);
+PM3_STATIC_ASSERT(offsetof(mful_3passauth_resp_t, nonces) == 8, mful_3passauth_resp_t);
+PM3_STATIC_ASSERT(sizeof(mful_3passchk_resp_t) == 24, mful_3passchk_resp_t);
+
 typedef struct {
     uint8_t status;
     uint8_t CSN[8];

@@ -287,9 +287,6 @@ static int MifareUFastRead0(void) {
     return 1;
 }
 
-#define MIFAREU3P_KEY_SIZE 16
-#define MIFAREULC_KEY_INDEX 3
-
 // checks one key.
 // fast select,  tries 5 times to select
 //
@@ -351,11 +348,7 @@ void MifareU3PassAuth(mful_3passauth_t *packet) {
         }
     }
 
-    struct rp {
-        uint32_t auths;
-        uint32_t ticks;
-        uint8_t nonces[PM3_CMD_DATA_SIZE - sizeof(uint32_t) * 2]; // nonce_buf_size
-    } PACKED rpayload;
+    mful_3passauth_resp_t rpayload; // nonces[] is nonce_buf_size
 
     iso14443a_setup(FPGA_HF_ISO14443A_READER_LISTEN);
 
@@ -422,11 +415,7 @@ void MifareU3PassChkKeys(mful_3passchk_t *packet) {
 
     int oldbg = g_dbglevel;
     int res = PM3_ESOFT;
-    struct rp {
-        uint32_t auths;
-        uint32_t ticks;
-        uint8_t key[16];
-    } PACKED rpayload;
+    mful_3passchk_resp_t rpayload;
 
     memset(&rpayload, 0, sizeof(rpayload));
 
