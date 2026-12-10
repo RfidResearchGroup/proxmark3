@@ -334,15 +334,15 @@ static size_t removeEm410xParity(uint8_t *bits, size_t startIdx, size_t fmt, siz
         parityWd = 0;
     }
 
-    if ((blen != 128) && validRowParitySkipColP && validColParity) {
+    if ((fmt != 128) && validRowParitySkipColP && validColParity) {
         *validShort = true;
     }
 
-    if ((blen == 128) && validRowParity) {
+    if ((fmt == 128) && validRowParity) {
         *validLong = true;
     }
 
-    if ((blen == 128) && validRowParitySkipColP && validColParity) {
+    if ((fmt == 128) && validRowParitySkipColP && validColParity) {
         *validShortExtended = true;
     }
 
