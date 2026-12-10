@@ -32,6 +32,13 @@ jobs:
       - name: Update apt repos
         run: |
           sudo sed -i '/azure\.archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt
+          # some 26.04 AWS runners ship an empty ubuntu.sources (actions/runner-images#15501)
+          if [ ! -s /etc/apt/sources.list.d/ubuntu.sources ]; then
+            . /etc/os-release
+            printf 'Types: deb\nURIs: mirror+file:/etc/apt/apt-mirrors.txt\nSuites: %s %s-updates %s-backports %s-security\nComponents: main restricted universe multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
+              $VERSION_CODENAME $VERSION_CODENAME $VERSION_CODENAME $VERSION_CODENAME \
+              | sudo tee /etc/apt/sources.list.d/ubuntu.sources
+          fi
           sudo apt-get update
 
       - name: Install dependencies
@@ -66,6 +73,13 @@ jobs:
       - name: Update apt repos
         run: |
           sudo sed -i '/azure\.archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt
+          # some 26.04 AWS runners ship an empty ubuntu.sources (actions/runner-images#15501)
+          if [ ! -s /etc/apt/sources.list.d/ubuntu.sources ]; then
+            . /etc/os-release
+            printf 'Types: deb\nURIs: mirror+file:/etc/apt/apt-mirrors.txt\nSuites: %s %s-updates %s-backports %s-security\nComponents: main restricted universe multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
+              $VERSION_CODENAME $VERSION_CODENAME $VERSION_CODENAME $VERSION_CODENAME \
+              | sudo tee /etc/apt/sources.list.d/ubuntu.sources
+          fi
           sudo apt-get update
 
       - name: Install dependencies
@@ -101,6 +115,13 @@ jobs:
       - name: Update apt repos
         run: |
           sudo sed -i '/azure\.archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt
+          # some 26.04 AWS runners ship an empty ubuntu.sources (actions/runner-images#15501)
+          if [ ! -s /etc/apt/sources.list.d/ubuntu.sources ]; then
+            . /etc/os-release
+            printf 'Types: deb\nURIs: mirror+file:/etc/apt/apt-mirrors.txt\nSuites: %s %s-updates %s-backports %s-security\nComponents: main restricted universe multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
+              $VERSION_CODENAME $VERSION_CODENAME $VERSION_CODENAME $VERSION_CODENAME \
+              | sudo tee /etc/apt/sources.list.d/ubuntu.sources
+          fi
           sudo apt-get update
 
       - name: Install dependencies
@@ -147,6 +168,13 @@ jobs:
       - name: Update apt repos
         run: |
           sudo sed -i '/azure\.archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt
+          # some 26.04 AWS runners ship an empty ubuntu.sources (actions/runner-images#15501)
+          if [ ! -s /etc/apt/sources.list.d/ubuntu.sources ]; then
+            . /etc/os-release
+            printf 'Types: deb\nURIs: mirror+file:/etc/apt/apt-mirrors.txt\nSuites: %s %s-updates %s-backports %s-security\nComponents: main restricted universe multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
+              $VERSION_CODENAME $VERSION_CODENAME $VERSION_CODENAME $VERSION_CODENAME \
+              | sudo tee /etc/apt/sources.list.d/ubuntu.sources
+          fi
           sudo apt-get update
 
       - name: Install dependencies
