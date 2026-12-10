@@ -66,6 +66,7 @@
 #define MAX_UL_AES          0x37
 #define MAX_ST25TN512       0x3F
 #define MAX_ST25TN01K       0x3F
+#define MAX_FM11NT082C      0xFB
 
 // UL-C key pages
 #define MFU_ULC_KEY0_PAGE   0x2C
@@ -77,6 +78,9 @@
 #define MFU_AES_CFG0_PAGE   0x29
 #define MFU_AES_CFG1_PAGE   0x2A
 #define MFU_AES_KEY0_PAGE   0x30
+
+// FM11NT082C, E2..FB hold dyn lock, AUTH0, config and key
+#define MFU_FM11NT082C_USER_LAST 0xE1
 
 #define MFU_DEFAULT_KEY_DIC "mfulc_default_keys.dic"
 
@@ -141,7 +145,7 @@ static uint64_t UL_TYPES_ARRAY[] = {
     MFU_TT_UL_MAGIC,          MFU_TT_UL_C_MAGIC,
     MFU_TT_UL_AES,
     MFU_TT_ST25TN512,         MFU_TT_ST25TN01K,
-
+    MFU_TT_FM11NT082C,
 };
 
 static uint8_t UL_MEMORY_ARRAY[ARRAYLEN(UL_TYPES_ARRAY)] = {
@@ -165,8 +169,8 @@ static uint8_t UL_MEMORY_ARRAY[ARRAYLEN(UL_TYPES_ARRAY)] = {
     MAX_UL_BLOCKS,      MAX_UL_BLOCKS,      MAX_NTAG_216,
 //  NTAG_210u,          UL_MAGIC,           UL_C_MAGIC
     MAX_NTAG_210,       MAX_UL_BLOCKS,      MAX_ULC_BLOCKS,      MAX_UL_AES,
-//  ST25TN512,          ST25TN01K,
-    MAX_ST25TN512,      MAX_ST25TN01K,
+//  ST25TN512,          ST25TN01K,          FM11NT082C,
+    MAX_ST25TN512,      MAX_ST25TN01K,      MAX_FM11NT082C,
 };
 
 static const ul_family_t ul_family[] = {
@@ -855,6 +859,20 @@ static long long unsigned int ul_fudan_check(void) {
            ? MFU_TT_FUDAN_UL : MFU_TT_UL; //if response == 0x00 then Fudan, else Genuine NXP
 }
 
+// FM11NT082C answers REQ_AUTH with a 4 byte random.
+// Card must be selected, it is selected again if the probe fails
+static bool ul_fm11nt082c_check(iso14a_card_select_t *card) {
+    uint8_t cmd[] = {FUDAN_NT082C_REQ_AUTH};
+    uint8_t resp[6] = {0};
+    if (ul_send_cmd_raw(cmd, sizeof(cmd), resp, sizeof(resp), false) == sizeof(resp)) {
+        return true;
+    }
+
+    DropField();
+    ul_select(card);
+    return false;
+}
+
 static int ul_print_default(uint8_t *data, uint8_t *real_uid) {
 
     uint8_t uid[7];
@@ -1175,6 +1193,8 @@ int ul_print_type(uint64_t tagtype, uint8_t spaces) {
         snprintf(typestr, sizeof(typestr), "%*sTYPE: " _YELLOW_("ST ST25TN512 64bytes"), spaces, "");
     else if (tagtype & MFU_TT_ST25TN01K)
         snprintf(typestr, sizeof(typestr), "%*sTYPE: " _YELLOW_("ST ST25TN01K 160bytes"), spaces, "");
+    else if (tagtype & MFU_TT_FM11NT082C)
+        snprintf(typestr, sizeof(typestr), "%*sTYPE: " _YELLOW_("Fudan FM11NT082C 888bytes"), spaces, "");
     else
         snprintf(typestr, sizeof(typestr), "%*sTYPE: " _YELLOW_("Unknown %06" PRIx64), spaces, "", tagtype);
 
@@ -1201,6 +1221,53 @@ int ul_print_type(uint64_t tagtype, uint8_t spaces) {
     }
 
     PrintAndLogEx(SUCCESS, "%s", typestr);
+    return PM3_SUCCESS;
+}
+
+// card must be selected
+static int fm11nt082c_print_configuration(void) {
+
+    uint8_t lock_auth0[16] = {0};
+    uint8_t cfg[16] = {0};
+    if ((ul_read(0xE0, lock_auth0, sizeof(lock_auth0), false) != sizeof(lock_auth0)) ||
+            (ul_read(0xE4, cfg, sizeof(cfg), false) != sizeof(cfg))) {
+        PrintAndLogEx(ERR, "Error: tag didn't answer to READ config");
+        return PM3_ESOFT;
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, "--- " _CYAN_("Tag Configuration"));
+
+    // block E2 dynamic lock, E3 byte 3 AUTH0
+    PrintAndLogEx(INFO, "     Dyn lock: %s", sprint_hex(lock_auth0 + 8, 3));
+
+    uint8_t auth0 = lock_auth0[15];
+    if ((auth0 == 0) || (auth0 > 0xE1)) {
+        PrintAndLogEx(INFO, "        AUTH0: %02X ( no secure area )", auth0);
+    } else {
+        PrintAndLogEx(INFO, "        AUTH0: %02X ( secure area from block " _YELLOW_("0x%02X") " )", auth0, MAX(auth0, 4));
+    }
+
+    // block E4, USER_CFG0..2 + check byte
+    bool cfg_ok = (cfg[3] == (uint8_t)~(cfg[0] ^ cfg[1] ^ cfg[2]));
+    PrintAndLogEx(INFO, "     USER_CFG: " _YELLOW_("%s") "( %s )", sprint_hex(cfg, 4), cfg_ok ? _GREEN_("ok") : _RED_("fail, chip uses defaults"));
+
+    PrintAndLogEx(INFO, "         Mode: %s", (cfg[0] & 0x01) ? "NC ( channel )" : "NT ( tag )");
+
+    const char *proto[] = {"ISO14443-4", "ISO14443-3", "RFU", "RFU"};
+    PrintAndLogEx(INFO, "     Protocol: %s", proto[(cfg[1] >> 2) & 0x03]);
+
+    const char *vout[] = {"off", "off", "on at power-up", "VOUT_EN_CFG register"};
+    PrintAndLogEx(INFO, "         VOUT: %s", vout[(cfg[0] >> 6) & 0x03]);
+
+    const char *arb[] = {"no priority", "first come first served", "contact first", "contactless first"};
+    PrintAndLogEx(INFO, "  Arbitration: %s", arb[(cfg[2] >> 4) & 0x03]);
+
+    uint8_t cmd[] = {FUDAN_NT082C_READ_REG, 0xE0};
+    uint8_t regs[18] = {0};
+    if (ul_send_cmd_raw(cmd, sizeof(cmd), regs, sizeof(regs), false) == sizeof(regs)) {
+        PrintAndLogEx(INFO, "    Registers: %s", sprint_hex(regs, 16));
+    }
     return PM3_SUCCESS;
 }
 
@@ -2572,6 +2639,11 @@ uint64_t GetHF14AMfU_Type(void) {
                 break; // or SLE 66R01L  // 16 pages of 4 bytes
         }
 
+    } else if ((card.uid[0] == 0x1D) && (card.atqa[0] == 0x44) && ul_fm11nt082c_check(&card)) {
+        // Fudan FM11NT082C, no GET_VERSION
+        tagtype = MFU_TT_FM11NT082C;
+        DropField();
+
     } else {
         // Note that SAK might be 0x44 but also e.g. 0x04 for cards in Random ID mode
         uint8_t version[10] = {0x00};
@@ -2727,6 +2799,11 @@ uint64_t GetHF14AMfU_Type(void) {
             tagtype = ul_fudan_check();
             DropField();
         }
+    }
+
+    // block 0xF0 is real memory on FM11NT082C, the NTAG21x magic test would hit it
+    if (tagtype == MFU_TT_FM11NT082C) {
+        return tagtype;
     }
 
     tagtype |= ul_magic_test();
@@ -2977,6 +3054,13 @@ static int CmdHF14AMfUInfo(const char *Cmd) {
         // check signature
         int index = originality_check_verify_ex(card.uid, 7, signature, sizeof(signature), PK_ST25TN, false, true);
         originality_check_print(signature, sizeof(signature), index);
+    }
+
+    if (tagtype & MFU_TT_FM11NT082C) {
+        if (fm11nt082c_print_configuration() != PM3_SUCCESS) {
+            DropField();
+            return PM3_ESOFT;
+        }
     }
 
     // Read signature
@@ -3942,7 +4026,7 @@ static int CmdHF14AMfUDump(const char *Cmd) {
 
     // not ul_c and not std ul then attempt to collect info like
     //  VERSION, SIGNATURE, COUNTERS, TEARING, PACK,
-    if (!(tagtype & MFU_TT_UL_C || tagtype & MFU_TT_UL || tagtype & MFU_TT_MY_D_MOVE || tagtype & MFU_TT_MY_D_MOVE_LEAN)) {
+    if (!(tagtype & MFU_TT_UL_C || tagtype & MFU_TT_UL || tagtype & MFU_TT_MY_D_MOVE || tagtype & MFU_TT_MY_D_MOVE_LEAN || tagtype & MFU_TT_FM11NT082C)) {
         // attempt to read pack
         bool has_key = (has_auth_key || has_pwd);
         uint8_t get_pack[] = {0, 0};
@@ -4379,6 +4463,7 @@ static int CmdHF14AMfURestore(const char *Cmd) {
     }
 
     bool is_ulaes = ((tagtype & MFU_TT_UL_AES) == MFU_TT_UL_AES);
+    bool is_fm11nt082c = ((tagtype & MFU_TT_FM11NT082C) == MFU_TT_FM11NT082C);
 
     if ((tagtype & MFU_TT_UL_C) == MFU_TT_UL_C) {
         if ((has_key == true) && (ak_len != 16)) {
@@ -4408,6 +4493,12 @@ static int CmdHF14AMfURestore(const char *Cmd) {
             free(dump);
             return PM3_EINVARG;
         }
+    }
+
+    if (is_fm11nt082c && write_extra) {
+        PrintAndLogEx(ERR, "Option -e incompatible with your FM11NT082C card");
+        free(dump);
+        return PM3_EINVARG;
     }
 
     PrintAndLogEx(INFO, "Restoring " _YELLOW_("%s")" to card", filename);
@@ -4521,6 +4612,11 @@ static int CmdHF14AMfURestore(const char *Cmd) {
         if (pages < last_page) {
             last_page = pages;
         }
+    } else if (is_fm11nt082c) {
+        last_page = MFU_FM11NT082C_USER_LAST + 1;
+        if (pages < last_page) {
+            last_page = pages;
+        }
     }
 
     for (uint8_t b = first_page; b < last_page; b++) {
@@ -4554,11 +4650,16 @@ static int CmdHF14AMfURestore(const char *Cmd) {
         // RFU pages (0x2B, 0x2C) and the key lock bits (0x2D) are left alone, they are one way
         uint8_t ulaes_blocks[] = {3, 0, 1, 2, MFU_AES_LOCK_PAGE, MFU_AES_CFG0_PAGE, MFU_AES_CFG1_PAGE};
 
+        // otp, uid, lock. Config pages are left alone, AUTH0 and dyn lock are one way
+        uint8_t fm11nt082c_blocks[] = {3, 0, 1, 2};
         uint8_t *pblocks = blocks;
         uint8_t blockcnt = ARRAYLEN(blocks);
         if (is_ulaes) {
             pblocks = ulaes_blocks;
             blockcnt = ARRAYLEN(ulaes_blocks);
+        } else if (is_fm11nt082c) {
+            pblocks = fm11nt082c_blocks;
+            blockcnt = ARRAYLEN(fm11nt082c_blocks);
         }
 
         for (uint8_t i = 0; i < blockcnt; i++) {
@@ -4578,6 +4679,10 @@ static int CmdHF14AMfURestore(const char *Cmd) {
     if (is_ulaes) {
         PrintAndLogEx(INFO, "Key pages 0x%02X..0x%02X not restored", MFU_AES_KEY0_PAGE, MAX_UL_AES);
         PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf mfu setkey -k <16 hex bytes>") "` to restore the AES keys");
+    }
+
+    if (is_fm11nt082c) {
+        PrintAndLogEx(INFO, "Config pages 0x%02X..0x%02X not restored", MFU_FM11NT082C_USER_LAST + 1, MAX_FM11NT082C);
     }
 
     PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf mfu dump --ns") "` to verify");

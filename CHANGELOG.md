@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added Fudan FM11NT082C support - `hf 14a info` / `hf mfu info` identify it instead of NTAG 213 + magic NTAG21x, config section, dump to block 0xFB, restore limited to user memory (@iceman1001)
 - Changed `hw factorydata` -> `hw pm5 factory`, aligned output and readable timestamp; `mem info` on PM5 points to it instead of failing the flash signature (@iceman1001)
 - Fixed `hf seos sim` - a device without memory for the simulation is reported, the client no longer waits forever (@matrix)
 - Removed DESFire device handlers no client sends - `CMD_HF_DESFIRE_AUTH1` / `COMMAND` (unused since 2020) and the empty `READBL` / `WRITEBL` / `AUTH2` / `READER` stubs (@antiklesys)
