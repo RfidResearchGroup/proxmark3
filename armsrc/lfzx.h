@@ -22,6 +22,5 @@
 #include "zx8211.h"
 
 int zx8211_read(zx8211_data_t *zxd, bool ledcontrol);
-int zx8211_write(zx8211_data_t *zxd, bool ledcontrol);
 
 #endif

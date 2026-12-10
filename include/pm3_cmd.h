@@ -626,8 +626,8 @@ typedef struct {
     uint8_t key[6];
 } PACKED mf_readsector_t;
 
-// Request for the three nonce acquisition commands:
-//   CMD_HF_MIFARE_ACQ_NONCES, ACQ_ENCRYPTED_NONCES, ACQ_STATIC_ENCRYPTED_NONCES
+// Request for the two nonce acquisition commands:
+//   CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES, ACQ_STATIC_ENCRYPTED_NONCES
 // Replaces oldargs that bit-packed block/keytype pairs into 16 bit halves.
 // The static variant reads blockno/keytype as its first block/key type and
 // ignores the trg_ fields.
@@ -1266,7 +1266,7 @@ typedef struct {
 
 // ZX8211
 #define CMD_LF_ZX_READ 0x0270
-#define CMD_LF_ZX_WRITE 0x0271
+// 0x0271 was CMD_LF_ZX_WRITE, removed - the device side was an empty stub
 
 /* CMD_SET_ADC_MUX: ext1 is 0 for lopkd, 1 for loraw, 2 for hipkd, 3 for hiraw */
 
@@ -1423,7 +1423,7 @@ typedef struct {
 #define CMD_HF_MIFARE_READER 0x0611
 #define CMD_HF_MIFARE_NESTED 0x0612
 #define CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES 0x0613
-#define CMD_HF_MIFARE_ACQ_NONCES 0x0614
+// 0x0614 was CMD_HF_MIFARE_ACQ_NONCES, removed - no client sent it
 #define CMD_HF_MIFARE_STATIC_NESTED 0x0615
 #define CMD_HF_MIFARE_STATIC_ENC 0x0616
 #define CMD_HF_MIFARE_ACQ_STATIC_ENCRYPTED_NONCES 0x0617
@@ -1472,7 +1472,7 @@ typedef struct {
 // MFU OTP TearOff
 #define CMD_HF_MFU_OTP_TEAROFF 0x0740
 // MFU_Ev1 Counter TearOff
-#define CMD_HF_MFU_COUNTER_TEAROFF 0x0741
+// 0x0741 was CMD_HF_MFU_COUNTER_TEAROFF, removed - `hf mfu countertear` no longer sends it
 #define CMD_HF_MFU_ULC_CHKKEYS 0x0742
 #define CMD_HF_MFU_ULAES_CHKKEYS 0x0743
 
