@@ -2745,25 +2745,27 @@ static bool annotateFelicaSeac(char *exp, size_t size, const uint8_t *cmd, uint1
         return false;
     }
 
+    // only polling/auth1/auth2 carry the 01 01 prefix, LEN must match their layout
     const char *operation = NULL;
+    uint8_t len = cmd[2];
     switch (cmd[3]) {
         case FELICA_SEAC_POLLING_CMD:
+            if (is_response ? (len != 15) : (len != 5 && len != 6)) {
+                return false;
+            }
             operation = "POLLING";
             break;
         case FELICA_SEAC_AUTHENTICATION1_CMD:
+            if (len != (is_response ? 22 : 21)) {
+                return false;
+            }
             operation = "AUTHENTICATION1";
             break;
         case FELICA_SEAC_AUTHENTICATION2_CMD:
+            if (len != 13) {
+                return false;
+            }
             operation = "AUTHENTICATION2";
-            break;
-        case FELICA_SEAC_WRITE_CMD:
-            operation = "WRITE";
-            break;
-        case FELICA_SEAC_READ_CMD:
-            operation = "READ";
-            break;
-        case FELICA_SEAC_EXTENDED_CMD:
-            operation = "EXTENDED";
             break;
         default:
             return false;
