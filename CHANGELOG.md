@@ -3,8 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
-- Fixed PM5 14a simulations - answers started 8 carrier periods late for ISO14443-3, needs a rebuilt FPGA image (@matrix)
-- Fixed PM5 14a simulations read by a PM3 RDV2 - the start bit overdrove the reader's ADC, needs a rebuilt FPGA image (@matrix)
+- Fixed PM5 14a simulations - answers started 8 carrier periods late for ISO14443-3; PM5 image rebuilt (@matrix)
+- Fixed PM5 14a simulations read by a PM3 RDV2 - the start bit overdrove the reader's ADC; PM5 image rebuilt (@matrix)
 - Fixed `hf 14a sim` - an anticollision with part of the UID, which some readers send to 7 byte UID cards, got no answer (@matrix)
 - Fixed `hf 14a ndefread` / `hf 14b ndefread` - 14b `-f` saves the NDEF message, 14a drops the field after the last read, short CC / NLEN answers and MLe below 3 are rejected (@Antiklesys, @iceman1001)
 - Added `hw pm5 icsd rd -v` - Wiegand formats and clone commands of the card, as `hf seos sam -v` prints them (@matrix)
