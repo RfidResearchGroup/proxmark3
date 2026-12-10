@@ -1691,16 +1691,7 @@ void MifareNested(uint8_t blockNo, uint8_t keyType, uint8_t targetBlockNo, uint8
 
     crypto1_deinit(pcs);
 
-    struct p {
-        int16_t isOK;
-        uint8_t block;
-        uint8_t keytype;
-        uint8_t cuid[4];
-        uint8_t nt_a[4];
-        uint8_t ks_a[4];
-        uint8_t nt_b[4];
-        uint8_t ks_b[4];
-    } PACKED payload;
+    mf_nested_resp_t payload;
     payload.isOK = isOK;
     payload.block = targetBlockNo;
     payload.keytype = targetKeyType;
@@ -1850,15 +1841,7 @@ void MifareStaticNested(uint8_t blockNo, uint8_t keyType, uint8_t targetBlockNo,
 
     crypto1_deinit(pcs);
 
-    struct p {
-        uint8_t block;
-        uint8_t keytype;
-        uint8_t cuid[4];
-        uint8_t nt_a[4];
-        uint8_t ks_a[4];
-        uint8_t nt_b[4];
-        uint8_t ks_b[4];
-    } PACKED payload;
+    mf_static_nested_resp_t payload;
     payload.block = targetBlockNo;
     payload.keytype = targetKeyType;
 
@@ -2493,10 +2476,7 @@ void MifareChkKeys(uint8_t *datain, uint8_t reserved_mem) {
     uint64_t key = 0;
     uint32_t cuid = 0;
     uint8_t cascade_levels = 0;
-    struct {
-        uint8_t key[MF_KEY_LENGTH];
-        bool found;
-    } PACKED keyresult;
+    mf_chkkeys_resp_t keyresult;
     keyresult.found = false;
     memset(keyresult.key, 0x00, sizeof(keyresult.key));
 

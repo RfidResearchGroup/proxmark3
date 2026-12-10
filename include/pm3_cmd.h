@@ -998,6 +998,178 @@ typedef struct {
     uint8_t block[];
 } PACKED mf_gen3blk_t;
 
+// For CMD_HF_MIFARE_READER (darkside)
+typedef struct {
+    uint8_t first_run;
+    uint8_t blockno;
+    uint8_t key_type;
+} PACKED mf_darkside_t;
+
+// Reply of CMD_HF_MIFARE_READER
+typedef struct {
+    int32_t isOK;
+    uint8_t cuid[4];
+    uint8_t nt[4];
+    uint8_t par_list[8];
+    uint8_t ks_list[8];
+    uint8_t nr[4];
+    uint8_t ar[4];
+} PACKED mf_darkside_resp_t;
+
+// For CMD_HF_MIFARE_NESTED
+typedef struct {
+    uint8_t block;
+    uint8_t keytype;
+    uint8_t target_block;
+    uint8_t target_keytype;
+    bool calibrate;
+    uint8_t key[6];
+} PACKED mf_nested_t;
+
+// Reply of CMD_HF_MIFARE_NESTED
+typedef struct {
+    int16_t isOK;
+    uint8_t block;
+    uint8_t keytype;
+    uint8_t cuid[4];
+    uint8_t nt_a[4];
+    uint8_t ks_a[4];
+    uint8_t nt_b[4];
+    uint8_t ks_b[4];
+} PACKED mf_nested_resp_t;
+
+// For CMD_HF_MIFARE_STATIC_NESTED
+typedef struct {
+    uint8_t block;
+    uint8_t keytype;
+    uint8_t target_block;
+    uint8_t target_keytype;
+    uint8_t force_detect_dist;
+    uint8_t key[6];
+} PACKED mf_static_nested_t;
+
+// Reply of CMD_HF_MIFARE_STATIC_NESTED
+typedef struct {
+    uint8_t block;
+    uint8_t keytype;
+    uint8_t cuid[4];
+    uint8_t nt_a[4];
+    uint8_t ks_a[4];
+    uint8_t nt_b[4];
+    uint8_t ks_b[4];
+} PACKED mf_static_nested_resp_t;
+
+// Reply of CMD_HF_MIFARE_CHKKEYS
+typedef struct {
+    uint8_t key[6];
+    bool found;
+} PACKED mf_chkkeys_resp_t;
+
+// For CMD_HF_MIFARE_CHKKEYS_FILE
+typedef struct {
+    uint8_t filename[32];
+} PACKED mf_chkkeys_file_t;
+
+// For CMD_HF_MIFARE_SIMULATE
+typedef struct {
+    uint16_t flags;
+    uint8_t exitAfter;
+    uint8_t uid[10];
+    uint16_t atqa;
+    uint8_t sak;
+} PACKED mf_sim_t;
+
+// For CMD_HF_MIFARE_EML_MEMSET, blockcnt * blockwidth bytes follow
+typedef struct {
+    uint16_t blockno;
+    uint8_t blockcnt;
+    uint8_t blockwidth;
+    uint8_t flags;
+    uint8_t data[];
+} PACKED mf_eml_memset_t;
+
+// For CMD_HF_MIFARE_EML_MEMGET
+typedef struct {
+    uint16_t blockno;
+    uint8_t blockcnt;
+    uint8_t blockwidth;
+} PACKED mf_eml_memget_t;
+
+// For CMD_HF_MIFARE_G4_RDBL
+typedef struct {
+    uint8_t blockno;
+    uint8_t pwd[4];
+    uint8_t workFlags;
+} PACKED mf_g4_rdbl_t;
+
+// For CMD_HF_MIFARE_G4_WRBL
+typedef struct {
+    uint8_t blockno;
+    uint8_t pwd[4];
+    uint8_t data[16]; // data to be written
+    uint8_t workFlags;
+} PACKED mf_g4_wrbl_t;
+
+// For CMD_HF_MIFARE_G4_GDM_WRBL
+typedef struct {
+    uint8_t blockno;
+    uint8_t key[6];
+    uint8_t data[16]; // data to be written
+} PACKED mf_gdm_wrbl_t;
+
+// For CMD_HF_MIFARE_PERSONALIZE_UID
+typedef struct {
+    uint8_t keytype;
+    uint8_t pers_option;
+    uint8_t key[6];
+} PACKED mf_personalize_uid_t;
+
+// For CMD_HF_MIFARE_SETMOD, mod 0: normal, 1: strong load modulation
+typedef struct {
+    uint8_t mod;
+    uint8_t key[6];
+} PACKED mf_setmod_t;
+
+// For CMD_HF_MIFARE_STATIC_ENCRYPTED_NONCE, resets b0: reset, b1: hard reset
+typedef struct {
+    uint8_t block_no;
+    uint8_t key_type;
+    uint8_t key[6];
+    uint8_t block_no_nested;
+    uint8_t key_type_nested;
+    uint8_t key_nested[6];
+    uint8_t nr_nonces;
+    uint8_t resets;
+    uint8_t addread;
+    uint8_t addauth;
+    uint8_t incblk2;
+    uint8_t corruptnrar;
+    uint8_t corruptnrarparity;
+} PACKED mf_static_enc_nonce_t;
+
+// wire sizes, firmware and client must agree
+PM3_STATIC_ASSERT(sizeof(mf_readblock_t) == 8, mf_readblock_t);
+PM3_STATIC_ASSERT(sizeof(mf_readblock_ex_t) == 10, mf_readblock_ex_t);
+PM3_STATIC_ASSERT(sizeof(mf_writeblock_ex_t) == 26, mf_writeblock_ex_t);
+PM3_STATIC_ASSERT(sizeof(mfc_eload_t) == 8, mfc_eload_t);
+PM3_STATIC_ASSERT(sizeof(mf_darkside_t) == 3, mf_darkside_t);
+PM3_STATIC_ASSERT(sizeof(mf_darkside_resp_t) == 36, mf_darkside_resp_t);
+PM3_STATIC_ASSERT(sizeof(mf_nested_t) == 11, mf_nested_t);
+PM3_STATIC_ASSERT(sizeof(mf_nested_resp_t) == 24, mf_nested_resp_t);
+PM3_STATIC_ASSERT(sizeof(mf_static_nested_t) == 11, mf_static_nested_t);
+PM3_STATIC_ASSERT(sizeof(mf_static_nested_resp_t) == 22, mf_static_nested_resp_t);
+PM3_STATIC_ASSERT(sizeof(mf_chkkeys_resp_t) == 7, mf_chkkeys_resp_t);
+PM3_STATIC_ASSERT(sizeof(mf_chkkeys_file_t) == 32, mf_chkkeys_file_t);
+PM3_STATIC_ASSERT(sizeof(mf_sim_t) == 16, mf_sim_t);
+PM3_STATIC_ASSERT(sizeof(mf_eml_memset_t) == 5, mf_eml_memset_t);
+PM3_STATIC_ASSERT(sizeof(mf_eml_memget_t) == 4, mf_eml_memget_t);
+PM3_STATIC_ASSERT(sizeof(mf_g4_rdbl_t) == 6, mf_g4_rdbl_t);
+PM3_STATIC_ASSERT(sizeof(mf_g4_wrbl_t) == 22, mf_g4_wrbl_t);
+PM3_STATIC_ASSERT(sizeof(mf_gdm_wrbl_t) == 23, mf_gdm_wrbl_t);
+PM3_STATIC_ASSERT(sizeof(mf_personalize_uid_t) == 8, mf_personalize_uid_t);
+PM3_STATIC_ASSERT(sizeof(mf_setmod_t) == 7, mf_setmod_t);
+PM3_STATIC_ASSERT(sizeof(mf_static_enc_nonce_t) == 23, mf_static_enc_nonce_t);
+
 typedef struct {
     uint16_t turn_off_field : 1;
     uint16_t try_auth : 1;
