@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed PM5 bundled BWM firmware to V7 - BLE replies no longer dropped when the host subscribes before the connect event, e.g. native macOS BLE (@iceman1001)
 - Fixed PM5 14a simulations - answers started 8 carrier periods late for ISO14443-3; PM5 image rebuilt (@matrix)
 - Fixed PM5 14a simulations read by a PM3 RDV2 - the start bit overdrove the reader's ADC; PM5 image rebuilt (@matrix)
 - Fixed `hf 14a sim` - an anticollision with part of the UID, which some readers send to 7 byte UID cards, got no answer (@matrix)
