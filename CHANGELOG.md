@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf simask`, `lf simfsk` and `lf simpsk` - a `--data` that is not hex is reported instead of simulating the DemodBuffer (@matrix)
 - Fixed `lf gproxii sim`, `lf jablotron sim`, `lf keri sim`, `lf nedap sim`, `lf nexwatch sim`, `lf noralsy sim`, `lf pac sim`, `lf paradox sim`, `lf presco sim`, `lf viking sim` and `lf visa2000 sim` - `<Enter>` now stops them (@matrix)
 - Added `hf mfu fmauth` - Fudan FM11NT082C auth is PRINTcipher-48 (factory key all zero), `hf mfu info` reports default/custom key, `trace list` annotates FM11 commands (@iceman1001)
 - Fixed `experimental_lib` Android builds with the embedded deps - libgd gets the toolchain, readline/ncurses get `-fPIC`, AVX flags as in the client, Ninja works (@0xMattijs)
