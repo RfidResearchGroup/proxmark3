@@ -1213,7 +1213,7 @@ int ul_print_type(uint64_t tagtype, uint8_t spaces) {
 }
 
 // card must be selected
-static int fm11nt082c_print_configuration(bool *default_key) {
+static int fm11nt082c_print_configuration(void) {
 
     uint8_t lock_auth0[16] = {0};
     uint8_t cfg[16] = {0};
@@ -1255,11 +1255,6 @@ static int fm11nt082c_print_configuration(bool *default_key) {
     uint8_t regs[18] = {0};
     if (ul_send_cmd_raw(cmd, sizeof(cmd), regs, sizeof(regs), false) == sizeof(regs)) {
         PrintAndLogEx(INFO, "    Registers: %s", sprint_hex(regs, 16));
-    }
-
-    uint8_t zero_key[PRINTCIPHER48_KEY_SIZE] = {0};
-    if (fm11nt082c_act_auth(zero_key, default_key) == PM3_SUCCESS) {
-        PrintAndLogEx(INFO, "     Auth key: %s", *default_key ? _GREEN_("default") " ( all zero )" : _RED_("custom"));
     }
     return PM3_SUCCESS;
 }
@@ -3051,9 +3046,19 @@ static int CmdHF14AMfUInfo(const char *Cmd) {
     }
 
     if (tagtype & MFU_TT_FM11NT082C) {
-        if (fm11nt082c_print_configuration(&fm11_default_key) != PM3_SUCCESS) {
+        if (fm11nt082c_print_configuration() != PM3_SUCCESS) {
             DropField();
             return PM3_ESOFT;
+        }
+
+        PrintAndLogEx(NORMAL, "");
+        PrintAndLogEx(SUCCESS, "--- " _CYAN_("Known FM11NT082C keys"));
+
+        uint8_t zero_key[PRINTCIPHER48_KEY_SIZE] = {0};
+        if ((fm11nt082c_act_auth(zero_key, &fm11_default_key) == PM3_SUCCESS) && fm11_default_key) {
+            PrintAndLogEx(SUCCESS, "Key... " _GREEN_("%s"), sprint_hex_inrow(zero_key, sizeof(zero_key)));
+        } else {
+            PrintAndLogEx(INFO, "n/a");
         }
     }
 
