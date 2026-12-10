@@ -1102,7 +1102,7 @@ Check column "offline" for their availability.
 
 ### hw pm5
 
- { PM5 (ICSD USB host CDC) commands... }
+ { PM5 (iCS Decoder on the side port) commands... }
 
 |command                  |offline |description
 |-------                  |------- |-----------
@@ -1116,10 +1116,10 @@ Check column "offline" for their availability.
 |command                  |offline |description
 |-------                  |------- |-----------
 |`hw pm5 icsd help       `|Y       |`This help`
-|`hw pm5 icsd init       `|Y       |`Force CEP into USB host CDC mode`
+|`hw pm5 icsd init       `|Y       |`Start the CEP USB host again after an error`
 |`hw pm5 icsd who        `|Y       |`Identify the device (sends "Who")`
 |`hw pm5 icsd rd         `|Y       |`Read a card frame (sends "RD")`
-|`hw pm5 icsd status     `|Y       |`Query device status (sends "STATUS")`
+|`hw pm5 icsd status     `|Y       |`State of the USB host and USB ID of the device`
 |`hw pm5 icsd dump       `|Y       |`Dump a slot (sends "DUMP <slot>")`
 |`hw pm5 icsd clear      `|Y       |`Clear device state (sends "CLEAR")`
 |`hw pm5 icsd mode       `|Y       |`Set mode (sends "MODE <bridge|sniff>")`
@@ -1210,6 +1210,19 @@ Check column "offline" for their availability.
 |`lf destron reader      `|N       |`attempt to read and extract tag data`
 |`lf destron clone       `|N       |`clone Destron tag to T55x7, Q5/T5555 or EM4305/4469`
 |`lf destron sim         `|N       |`simulate Destron tag`
+
+
+### lf electra
+
+ { Electra RFIDs...           }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`lf electra help        `|Y       |`This help`
+|`lf electra demod       `|Y       |`demodulate an Electra tag from the GraphBuffer`
+|`lf electra reader      `|N       |`attempt to read and extract tag data`
+|`lf electra clone       `|N       |`clone Electra tag to T55x7, Q5/T5555 or EM4305/4469`
+|`lf electra sim         `|N       |`simulate Electra tag`
 
 
 ### lf em
@@ -1573,6 +1586,20 @@ Check column "offline" for their availability.
 |`lf paradox reader      `|N       |`attempt to read and extract tag data`
 |`lf paradox clone       `|N       |`clone paradox tag to T55x7, Q5/T5555 or EM4305/4469`
 |`lf paradox sim         `|N       |`simulate paradox tag`
+
+
+### lf paxton
+
+ { Paxton RFIDs...            }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`lf paxton help         `|Y       |`This help`
+|`lf paxton decode       `|Y       |`decode card number from Hitag 2 pages 4-7`
+|`lf paxton reader       `|N       |`attempt to read and extract tag data`
+|`lf paxton clone        `|N       |`clone Paxton tag to Hitag 2, or EM4102 to T55x7, Q5/T5555 or EM4305/4469`
+|`lf paxton sim          `|N       |`simulate Paxton tag`
+|`lf paxton view         `|Y       |`view Paxton Hitag 2 dump file`
 
 
 ### lf pcf7931

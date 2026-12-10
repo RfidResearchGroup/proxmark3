@@ -11374,7 +11374,7 @@
             "options": [
                 "-h, --help This help",
                 "-f, --file <fn> ESP32 firmware image (.bin)",
-                "--delay <ms> per-chunk delay to pace the slow AT32<->ESP UART (default 20)"
+                "--delay <ms> per-chunk delay (default 0)"
             ],
             "usage": "hw bwm upgrade [-h] -f <fn> [--delay <ms>]"
         },
@@ -11577,7 +11577,7 @@
         },
         "hw help": {
             "command": "hw help",
-            "description": "help This help ------------- ----------------------- Operation ----------------------- timeout Set the communication timeout on the client side version Show version information about the client and Proxmark3 ------------- ----------------------- Hardware ----------------------- connect Connect to the device via serial port qc_pm5 Perform QC test (hardware or IO) for the PM5 powersave Enable/disable the PM5 power-save idle rtttl Play an RTTTL string or file on the PM5 buzzer pm5 { PM5 (ICSD USB host CDC) commands... } --------------------------------------------------------------------------------------- hw detectreader available offline: no Start to detect presences of reader field",
+            "description": "help This help ------------- ----------------------- Operation ----------------------- timeout Set the communication timeout on the client side version Show version information about the client and Proxmark3 ------------- ----------------------- Hardware ----------------------- connect Connect to the device via serial port qc_pm5 Perform QC test (hardware or IO) for the PM5 powersave Enable/disable the PM5 power-save idle rtttl Play an RTTTL string or file on the PM5 buzzer pm5 { PM5 (iCS Decoder on the side port) commands... } --------------------------------------------------------------------------------------- hw detectreader available offline: no Start to detect presences of reader field",
             "notes": [
                 "hw detectreader",
                 "hw detectreader -L"
@@ -11632,7 +11632,7 @@
         },
         "hw pm5 help": {
             "command": "hw pm5 help",
-            "description": "help This help icsd { ICSD (USB host CDC) commands... } ======================================================================================= hw pm5 icsd { ICSD (USB host CDC) commands... } --------------------------------------------------------------------------------------- hw pm5 icsd help available offline: yes help This help init Force CEP into USB host CDC mode who Identify the device (sends \"Who\") rd Read a card frame (sends \"RD\") status Query device status (sends \"STATUS\") dump Dump a slot (sends \"DUMP <slot>\") clear Clear device state (sends \"CLEAR\") mode Set mode (sends \"MODE <bridge|sniff>\") timeout Set device timeout (sends \"TIMEOUT <ms>\") bits Query bit config (sends \"BITS\") brute Start brute force (sends \"BRUTE\") raw Send an arbitrary command string --------------------------------------------------------------------------------------- hw pm5 icsd init available offline: yes Force CEP into USB host CDC mode for an attached ICSD device (command-initiated on SRC attach).",
+            "description": "help This help icsd { ICSD (USB host CDC) commands... } ======================================================================================= hw pm5 icsd { ICSD (USB host CDC) commands... } --------------------------------------------------------------------------------------- hw pm5 icsd help available offline: yes help This help init Start the CEP USB host again after an error who Identify the device (sends \"Who\") rd Read a card frame (sends \"RD\") status State of the USB host and USB ID of the device dump Dump a slot (sends \"DUMP <slot>\") clear Clear device state (sends \"CLEAR\") mode Set mode (sends \"MODE <bridge|sniff>\") timeout Set device timeout (sends \"TIMEOUT <ms>\") bits Query bit config (sends \"BITS\") brute Start brute force (sends \"BRUTE\") raw Send an arbitrary command string --------------------------------------------------------------------------------------- hw pm5 icsd init available offline: yes Start the USB host of the CEP port again after an error stopped it. The host starts by itself when a device is plugged in.",
             "notes": [
                 "hw pm5 icsd init"
             ],
@@ -11706,7 +11706,7 @@
         },
         "hw pm5 icsd raw": {
             "command": "hw pm5 icsd raw",
-            "description": "Send an arbitrary command string to the ICSD device.",
+            "description": "Send an arbitrary command string to the ICSD device. An RD to a Nikola T. Lab iCS Decoder is the one it takes per power-up: rd then only listens.",
             "notes": [
                 "hw pm5 icsd raw \"Who\""
             ],
@@ -11719,19 +11719,23 @@
         },
         "hw pm5 icsd rd": {
             "command": "hw pm5 icsd rd",
-            "description": "Read a card frame from the ICSD device (sends \"RD\").",
+            "description": "Read a card frame from the ICSD device (sends \"RD\"). A Nikola T. Lab iCS Decoder gets RD once per connection, then rd listens for one second.",
             "notes": [
-                "hw pm5 icsd rd"
+                "hw pm5 icsd rd",
+                "hw pm5 icsd rd -v -> Wiegand formats and clone commands of the card",
+                "hw pm5 icsd rd -@ -> continuous mode, present the cards"
             ],
             "offline": true,
             "options": [
-                "-h, --help This help"
+                "-h, --help This help",
+                "-@ continuous reader mode",
+                "-v, --verbose Wiegand formats and clone commands of each record"
             ],
-            "usage": "hw pm5 icsd rd [-h]"
+            "usage": "hw pm5 icsd rd [-h@v]"
         },
         "hw pm5 icsd status": {
             "command": "hw pm5 icsd status",
-            "description": "Display local USB host CDC telemetry for the ICSD port.",
+            "description": "Show the state of the CEP USB host and the USB ID of the device on it.",
             "notes": [
                 "hw pm5 icsd status"
             ],
@@ -12218,6 +12222,61 @@
             ],
             "usage": "lf destron sim [-h] -u <hex>"
         },
+        "lf electra clone": {
+            "command": "lf electra clone",
+            "description": "clone an Electra tag to a T55x7, Q5/T5555 or EM4305/4469 tag. Writes the EM ID followed by Electra number 1991, as on original fobs",
+            "notes": [
+                "lf electra clone --id 0F0368568B -> encode for T55x7 tag",
+                "lf electra clone --id 0F0368568B --q5 -> encode for Q5/T5555 tag",
+                "lf electra clone --id 0F0368568B --em -> encode for EM4305/4469"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--id <hex> EM Tag ID number (5 hex bytes)",
+                "--q5 optional - specify writing to Q5/T5555 tag",
+                "--em optional - specify writing to EM4305/4469 tag"
+            ],
+            "usage": "lf electra clone [-h] --id <hex> [--q5] [--em]"
+        },
+        "lf electra help": {
+            "command": "lf electra help",
+            "description": "help This help demod demodulate an Electra tag from the GraphBuffer --------------------------------------------------------------------------------------- lf electra demod available offline: yes Try to find Electra preamble, if found decode / descramble data",
+            "notes": [
+                "lf electra demod"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "lf electra demod [-h]"
+        },
+        "lf electra reader": {
+            "command": "lf electra reader",
+            "description": "read an Electra tag",
+            "notes": [
+                "lf electra reader -@ -> continuous reader mode"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-@ optional - continuous reader mode"
+            ],
+            "usage": "lf electra reader [-h@]"
+        },
+        "lf electra sim": {
+            "command": "lf electra sim",
+            "description": "Enables simulation of Electra card with specified EM ID. Simulation runs until the button is pressed or another USB command is issued.",
+            "notes": [
+                "lf electra sim --id 0F0368568B"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--id <hex> EM Tag ID number (5 hex bytes)"
+            ],
+            "usage": "lf electra sim [-h] --id <hex>"
+        },
         "lf em 410x brute": {
             "command": "lf em 410x brute",
             "description": "bruteforcing by emulating EM 410x tag",
@@ -12255,10 +12314,9 @@
                 "--q5 optional - specify writing to Q5/T5555 tag",
                 "--em optional - specify writing to EM4305/4469 tag",
                 "--hts optional - specify writing to Hitag S/8211/8268/8310 tag",
-                "--htu optional - specify writing to Hitag \u00b5/8265 tag",
-                "--electra optional - add Electra blocks to tag"
+                "--htu optional - specify writing to Hitag \u00b5/8265 tag"
             ],
-            "usage": "lf em 410x clone [-h] [--clk <dec>] --id <hex> [--q5] [--em] [--hts] [--htu] [--electra]"
+            "usage": "lf em 410x clone [-h] [--clk <dec>] --id <hex> [--q5] [--em] [--hts] [--htu]"
         },
         "lf em 410x reader": {
             "command": "lf em 410x reader",
@@ -13138,7 +13196,7 @@
         },
         "lf help": {
             "command": "lf help",
-            "description": "help This help ----------- -------------- Low Frequency -------------- awid { AWID RFIDs... } cotag { COTAG CHIPs... } destron { FDX-A Destron RFIDs... } em { EM CHIPs & RFIDs... } fdxb { FDX-B RFIDs... } gallagher { GALLAGHER RFIDs... } gproxii { Guardall Prox II RFIDs... } hid { HID Prox RFIDs... } hitag { Hitag CHIPs... } ict { ICT RFIDs... } idteck { Idteck RFIDs... } indala { Indala RFIDs... } io { ioProx RFIDs... } jablotron { Jablotron RFIDs... } keri { KERI RFIDs... } motorola { Motorola Flexpass RFIDs... } nedap { Nedap RFIDs... } nexwatch { NexWatch RFIDs... } noralsy { Noralsy RFIDs... } pac { PAC/Stanley RFIDs... } paradox { Paradox RFIDs... } pcf7931 { PCF7931 CHIPs... } presco { Presco RFIDs... } pyramid { Farpointe/Pyramid RFIDs... } securakey { Securakey RFIDs... } ti { TI CHIPs... } t55xx { T55xx CHIPs... } trovan { Trovan animal IDs... } viking { Viking RFIDs... } visa2000 { Visa2000 RFIDs... } watchnet { WatchNET RFIDs... } ----------- --------------------- General --------------------- search Read and Search for valid known tag --------------------------------------------------------------------------------------- lf config available offline: no Get/Set config for LF sampling, bit/sample, decimation, frequency These changes are temporary, will be reset after a power cycle. - use `lf read` performs a read (active field) - use `lf sniff` performs a sniff (no active field)",
+            "description": "help This help ----------- -------------- Low Frequency -------------- awid { AWID RFIDs... } cotag { COTAG CHIPs... } destron { FDX-A Destron RFIDs... } electra { Electra RFIDs... } em { EM CHIPs & RFIDs... } fdxb { FDX-B RFIDs... } gallagher { GALLAGHER RFIDs... } gproxii { Guardall Prox II RFIDs... } hid { HID Prox RFIDs... } hitag { Hitag CHIPs... } ict { ICT RFIDs... } idteck { Idteck RFIDs... } indala { Indala RFIDs... } io { ioProx RFIDs... } jablotron { Jablotron RFIDs... } keri { KERI RFIDs... } motorola { Motorola Flexpass RFIDs... } nedap { Nedap RFIDs... } nexwatch { NexWatch RFIDs... } noralsy { Noralsy RFIDs... } pac { PAC/Stanley RFIDs... } paradox { Paradox RFIDs... } paxton { Paxton RFIDs... } pcf7931 { PCF7931 CHIPs... } presco { Presco RFIDs... } pyramid { Farpointe/Pyramid RFIDs... } securakey { Securakey RFIDs... } ti { TI CHIPs... } t55xx { T55xx CHIPs... } trovan { Trovan animal IDs... } viking { Viking RFIDs... } visa2000 { Visa2000 RFIDs... } watchnet { WatchNET RFIDs... } ----------- --------------------- General --------------------- search Read and Search for valid known tag --------------------------------------------------------------------------------------- lf config available offline: no Get/Set config for LF sampling, bit/sample, decimation, frequency These changes are temporary, will be reset after a power cycle. - use `lf read` performs a read (active field) - use `lf sniff` performs a sniff (no active field)",
             "notes": [
                 "lf config -> shows current config",
                 "lf config -b 8 --125 -> samples at 125 kHz, 8 bps",
@@ -14392,9 +14450,11 @@
         },
         "lf nedap sim": {
             "command": "lf nedap sim",
-            "description": "Enables simulation of NEDAP card with specified card number. Simulation runs until the button is pressed or another USB command is issued.",
+            "description": "Enables simulation of NEDAP card with specified card number. Use --km or both --kchall and --kresp to answer XS authentication challenges. Simulation runs until the button is pressed or another USB command is issued.",
             "notes": [
-                "lf nedap sim --st 1 --cc 101 --id 1337"
+                "lf nedap sim --st 1 --cc 101 --id 1337",
+                "lf nedap sim --st 9 --cc 101 --id 123456 --long --km 0123456789ABCDEF23456789ABCDEF01",
+                "lf nedap sim --st 9 --cc 101 --id 123456 --long --kchall 0123456789ABCDEF --kresp FEDCBA9876543210"
             ],
             "offline": false,
             "options": [
@@ -14402,9 +14462,12 @@
                 "--st <dec> optional - sub type (0-15, default 5)",
                 "--cc <dec> customer code (0-255 for subtypes 8-11, otherwise 0-4095)",
                 "--id <dec> ID (0-999999 for subtypes 8-11, otherwise 0-99999)",
-                "-l, --long optional - long (128), default to short (64)"
+                "-l, --long optional - long (128), default to short (64)",
+                "--key, --km <hex> master key (8 or 16 bytes); excludes --kchall/--kresp",
+                "--kchall <hex> 8-byte card challenge key; requires --kresp, excludes --km/--key",
+                "--kresp <hex> 8-byte card response key; requires --kchall"
             ],
-            "usage": "lf nedap sim [-hl] [--st <dec>] --cc <dec> --id <dec>"
+            "usage": "lf nedap sim [-hl] [--st <dec>] --cc <dec> --id <dec> [--key <hex>] [--kchall <hex>] [--kresp <hex>]"
         },
         "lf nexwatch clone": {
             "command": "lf nexwatch clone",
@@ -14659,6 +14722,93 @@
                 "--cn <dec> card number"
             ],
             "usage": "lf paradox sim [-h] [-r <hex>] [--fc <dec>] [--cn <dec>]"
+        },
+        "lf paxton clone": {
+            "command": "lf paxton clone",
+            "description": "Clone a Paxton card number to a Hitag 2 tag with the Paxton password. --id writes pages 4-5 and keeps the tag's pages 6-7, -d writes pages 4-7. With --t55 / --q5 / --em the EM4102 downgrade ID is written instead, a Paxton reader only accepts it with EM4102 enabled",
+            "notes": [
+                "lf paxton clone --id 74222750 -> Net2 fob on Hitag 2",
+                "lf paxton clone --id 74222750 --card -> Net2 iso card on Hitag 2",
+                "lf paxton clone -d 3904211CAC3F000600600F8EC6000010 -> raw pages 4-7",
+                "lf paxton clone --id 74222750 --t55 -> EM4102 on T55x7",
+                "lf paxton clone --id 74222750 --q5 -> EM4102 on Q5/T5555",
+                "lf paxton clone --id 74222750 --em -> EM4102 on EM4305/4469"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--id <dec> Net2 card number, 8 digits",
+                "-d, --data <hex> raw pages 4-7, 16 hex bytes",
+                "--card form factor iso card (def fob)",
+                "--mag form factor iso magstripe (def fob)",
+                "-k, --pwd <hex> Hitag 2 password, 4 hex bytes (def BDF5E846)",
+                "--t55 optional - write EM4102 downgrade to T55x7 tag",
+                "--q5 optional - write EM4102 downgrade to Q5/T5555 tag",
+                "--em optional - write EM4102 downgrade to EM4305/4469 tag"
+            ],
+            "usage": "lf paxton clone [-h] [--id <dec>] [-d <hex>] [--card] [--mag] [-k <hex>] [--t55] [--q5] [--em]"
+        },
+        "lf paxton help": {
+            "command": "lf paxton help",
+            "description": "help This help decode decode card number from Hitag 2 pages 4-7 view view Paxton Hitag 2 dump file --------------------------------------------------------------------------------------- lf paxton decode available offline: yes Decode the card number from Paxton Hitag 2 pages 4-5 (Net2) or 4-7 (Net2 / Switch2), or a Paxton reader clock and data frame (55 bit keypad, 75 bit Net2, 100 bit Net2 UID, 105 bit Net2 long range, 220 bit Switch2)",
+            "notes": [
+                "lf paxton decode -d 3904211CAC3F0006",
+                "lf paxton decode -b 000000000011010100110001010011001001001110000000100001011111000010000000000"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-d, --data <hex> pages 4-5 or 4-7, 8 or 16 hex bytes",
+                "-b, --bin <bin> reader clock and data frame, with lead-in / lead-out"
+            ],
+            "usage": "lf paxton decode [-h] [-d <hex>] [-b <bin>]"
+        },
+        "lf paxton reader": {
+            "command": "lf paxton reader",
+            "description": "Read a Paxton Hitag 2 tag and decode the card number",
+            "notes": [
+                "lf paxton reader",
+                "lf paxton reader -@ -> continuous reader mode"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-k, --pwd <hex> Hitag 2 password, 4 hex bytes (def BDF5E846)",
+                "-@ optional - continuous reader mode"
+            ],
+            "usage": "lf paxton reader [-h@] [-k <hex>]"
+        },
+        "lf paxton sim": {
+            "command": "lf paxton sim",
+            "description": "Simulate a Paxton Hitag 2 tag. Simulation runs until the button is pressed or another USB command is issued.",
+            "notes": [
+                "lf paxton sim --id 74222750",
+                "lf paxton sim --id 74222750 --card --uid 11223344",
+                "lf paxton sim -d 84030104B072299C3C2168400C213084"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--id <dec> Net2 card number, 8 digits",
+                "-d, --data <hex> raw pages 4-7, 16 hex bytes",
+                "--card form factor iso card (def fob)",
+                "--mag form factor iso magstripe (def fob)",
+                "--uid <hex> UID, 4 hex bytes (def 11223344)"
+            ],
+            "usage": "lf paxton sim [-h] [--id <dec>] [-d <hex>] [--card] [--mag] [--uid <hex>]"
+        },
+        "lf paxton view": {
+            "command": "lf paxton view",
+            "description": "Decode the card number from a Paxton Hitag 2 dump file (bin/eml/json)",
+            "notes": [
+                "lf paxton view -f lf-hitag-01020304-dump.bin"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file"
+            ],
+            "usage": "lf paxton view [-h] -f <fn>"
         },
         "lf pcf7931 config": {
             "command": "lf pcf7931 config",
@@ -17420,8 +17570,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 970,
+        "commands_extracted": 979,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-04T00:35:02+00:00"
+        "extracted_on": "2026-12-10T04:29:01+00:00"
     }
 }
