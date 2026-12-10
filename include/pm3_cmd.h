@@ -1918,7 +1918,6 @@ typedef struct {
 #define LF_CMDREAD_MAX_EXTRA_SYMBOLS 4
 
 // For CMD_LF_MOD_THEN_ACQ_RAW_ADC. Sent as header + NUL terminated command
-// Bitfields share uint32_t so -mms-bitfields (MinGW default) keeps the same layout
 typedef struct {
     uint32_t delay;
     uint16_t period_0;
