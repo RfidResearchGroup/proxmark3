@@ -3215,8 +3215,9 @@ int CmdHF14BNdefRead(const char *Cmd) {
         return res;
     }
 
-    uint16_t max_rapdu_size = (cc_data[3] << 8 | cc_data[4]) - 2;
-    max_rapdu_size = max_rapdu_size < PM3_CMD_DATA_SIZE - 2 ? max_rapdu_size : PM3_CMD_DATA_SIZE - 2;
+    // MLe - 2, 0 if MLe is too small
+    uint16_t mle = (cc_data[3] << 8) | cc_data[4];
+    size_t max_rapdu_size = (mle > 2) ? mle - 2 : 0;
 
     // ---------------  NDEF file reading ----------------
     res = NDEFType4SelectFile(ndef_exchange_14b, is_v1, cc_data + 9);

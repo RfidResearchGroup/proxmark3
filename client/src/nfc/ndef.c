@@ -2020,7 +2020,7 @@ int NDEFType4SelectFile(ndef_type4_exchange_t exchange, bool is_v1, const uint8_
     return ndef_type4_apdu(exchange, sel_ndef, sizeof(sel_ndef), false, true, response, sizeof(response), &resplen, "Selecting NDEF file");
 }
 
-// Reads NLEN, then the message after it in pieces of at most max_chunk bytes; the field is switched off
+// Reads NLEN, then the message after it in pieces of at most max_chunk (and 255) bytes; the field is switched off
 // after the last piece. *ndef is allocated (free it), it is NULL when NLEN is 0.
 int NDEFType4ReadFile(ndef_type4_exchange_t exchange, size_t max_chunk, uint8_t **ndef, uint16_t *ndef_len) {
 
@@ -2028,6 +2028,14 @@ int NDEFType4ReadFile(ndef_type4_exchange_t exchange, size_t max_chunk, uint8_t 
     int resplen = 0;
     *ndef = NULL;
     *ndef_len = 0;
+
+    if (max_chunk == 0) {
+        PrintAndLogEx(ERR, "CC file gives MLe too small");
+        return PM3_ESOFT;
+    }
+
+    // Segment_size is stuffed into a single-byte field below
+    max_chunk = MIN(max_chunk, 0xFF);
 
     // the NDEF file starts with NLEN, the length of the message after it
     const uint8_t read_nlen[] = {0x00, 0xB0, 0x00, 0x00, 0x02};
@@ -2062,13 +2070,6 @@ int NDEFType4ReadFile(ndef_type4_exchange_t exchange, size_t max_chunk, uint8_t 
         size_t segment_size = MIN(max_chunk, ndef_size - i);
         size_t offset = 2 + i;
         bool keep_field_on = (i + segment_size < ndef_size);
-
-        // Segment_size is stuffed into a single-byte field below ... so error out if overflows
-        if (segment_size > 0xFFu) {
-            PrintAndLogEx(ERR, "Segment size too large (0x%zx > 0xFF)", segment_size);
-            free(buf);
-            return PM3_EOVFLOW;
-        }
 
         const uint8_t read_segment[] = {0x00, 0xB0, (uint8_t)(offset >> 8), (uint8_t)(offset & 0xFF), (uint8_t)segment_size};
         res = ndef_type4_apdu(exchange, read_segment, sizeof(read_segment), false, keep_field_on, response, sizeof(response), &resplen, "reading NDEF file");
