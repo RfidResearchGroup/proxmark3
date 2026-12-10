@@ -4089,198 +4089,49 @@ int CmdHF14ANdefRead(const char *Cmd) {
     bool verbose2 = arg_get_lit(ctx, 2) > 1;
     CLIParserFree(ctx);
 
-    bool activate_field = true;
-    bool keep_field_on = true;
-    uint8_t response[PM3_CMD_DATA_SIZE];
-    int resplen = 0;
-    bool backward_compatibility_v1 = false;
-
     // ---------------  Select NDEF Tag application ----------------
-    uint8_t aSELECT_AID[80];
-    int aSELECT_AID_n = 0;
-    param_gethex_to_eol("00a4040007d276000085010100", 0, aSELECT_AID, sizeof(aSELECT_AID), &aSELECT_AID_n);
-    int res = ExchangeAPDU14a(aSELECT_AID, aSELECT_AID_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
+    bool backward_compatibility_v1 = false;
+    int res = NDEFType4SelectApp(ExchangeAPDU14a, true, &backward_compatibility_v1);
     if (res != PM3_SUCCESS) {
         DropField();
         return res;
     }
-
-    if (resplen < 2) {
-        DropField();
-        return PM3_ESOFT;
-    }
-
-    uint16_t sw = get_sw(response, resplen);
-    if (sw != ISO7816_OK) {
-        // Try NDEF Type 4 Tag v1.0
-        param_gethex_to_eol("00a4040007d2760000850100", 0, aSELECT_AID, sizeof(aSELECT_AID), &aSELECT_AID_n);
-        res = ExchangeAPDU14a(aSELECT_AID, aSELECT_AID_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
-        if (res != PM3_SUCCESS) {
-            DropField();
-            return res;
-        }
-        if (resplen < 2) {
-            DropField();
-            return PM3_ESOFT;
-        }
-
-        sw = get_sw(response, resplen);
-        if (sw != ISO7816_OK) {
-            PrintAndLogEx(ERR, "Selecting NDEF aid failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-            DropField();
-            return PM3_ESOFT;
-        }
-        backward_compatibility_v1 = true;
-    }
-
-    activate_field = false;
-    keep_field_on = true;
 
     // ---------------  CC file reading ----------------
-    uint8_t aSELECT_FILE_CC[30];
-    int aSELECT_FILE_CC_n = 0;
-    if (backward_compatibility_v1) {
-        param_gethex_to_eol("00a4000002e103", 0, aSELECT_FILE_CC, sizeof(aSELECT_FILE_CC), &aSELECT_FILE_CC_n);
-    } else {
-        param_gethex_to_eol("00a4000c02e103", 0, aSELECT_FILE_CC, sizeof(aSELECT_FILE_CC), &aSELECT_FILE_CC_n);
-    }
-    res = ExchangeAPDU14a(aSELECT_FILE_CC, aSELECT_FILE_CC_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
+    uint8_t cc_data[NDEF_TYPE4_CC_LEN];
+    res = NDEFType4ReadCC(ExchangeAPDU14a, backward_compatibility_v1, cc_data);
     if (res != PM3_SUCCESS) {
         DropField();
         return res;
     }
-
-    sw = get_sw(response, resplen);
-    if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting CC file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-        DropField();
-        return PM3_ESOFT;
-    }
-
-    uint8_t aREAD_CC[30];
-    int aREAD_CC_n = 0;
-    param_gethex_to_eol("00b000000f", 0, aREAD_CC, sizeof(aREAD_CC), &aREAD_CC_n);
-    res = ExchangeAPDU14a(aREAD_CC, aREAD_CC_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
-    if (res != PM3_SUCCESS) {
-        DropField();
-        return res;
-    }
-    sw = get_sw(response, resplen);
-    if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "reading CC file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-        DropField();
-        return PM3_ESOFT;
-    }
-
-    // Parse CC data
-    uint8_t cc_data[resplen - 2];
-    memcpy(cc_data, response, sizeof(cc_data));
-    uint8_t file_id[2] = {cc_data[9], cc_data[10]};
 
     if (verbose) {
         print_type4_cc_info(cc_data, sizeof(cc_data));
     }
 
-    uint16_t max_rapdu_size = (cc_data[3] << 8 | cc_data[4]) - 2;
-    max_rapdu_size = max_rapdu_size < sizeof(response) - 2 ? max_rapdu_size : sizeof(response) - 2;
+    // MLe - 2, 0 if MLe is too small
+    uint16_t mle = (cc_data[3] << 8) | cc_data[4];
+    size_t max_rapdu_size = (mle > 2) ? mle - 2 : 0;
 
     // ---------------  NDEF file reading ----------------
-    uint8_t aSELECT_FILE_NDEF[30];
-    int aSELECT_FILE_NDEF_n = 0;
-    if (backward_compatibility_v1) {
-        param_gethex_to_eol("00a4000002", 0, aSELECT_FILE_NDEF, sizeof(aSELECT_FILE_NDEF), &aSELECT_FILE_NDEF_n);
-    } else {
-        param_gethex_to_eol("00a4000c02", 0, aSELECT_FILE_NDEF, sizeof(aSELECT_FILE_NDEF), &aSELECT_FILE_NDEF_n);
-    }
-    memcpy(aSELECT_FILE_NDEF + aSELECT_FILE_NDEF_n, file_id, sizeof(file_id));
-    res = ExchangeAPDU14a(aSELECT_FILE_NDEF, aSELECT_FILE_NDEF_n + sizeof(file_id), activate_field, keep_field_on, response, sizeof(response), &resplen);
+    res = NDEFType4SelectFile(ExchangeAPDU14a, backward_compatibility_v1, cc_data + 9);
     if (res != PM3_SUCCESS) {
         DropField();
         return res;
     }
 
-    sw = get_sw(response, resplen);
-    if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting NDEF file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-        DropField();
-        return PM3_ESOFT;
-    }
-
-    // read first 2 bytes to get NDEF length
-    uint8_t aREAD_NDEF[30];
-    int aREAD_NDEF_n = 0;
-    param_gethex_to_eol("00b0000002", 0, aREAD_NDEF, sizeof(aREAD_NDEF), &aREAD_NDEF_n);
-    res = ExchangeAPDU14a(aREAD_NDEF, aREAD_NDEF_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
+    uint8_t *ndef_file = NULL;
+    uint16_t ndef_size = 0;
+    res = NDEFType4ReadFile(ExchangeAPDU14a, max_rapdu_size, &ndef_file, &ndef_size);
     if (res != PM3_SUCCESS) {
         DropField();
         return res;
     }
 
-    sw = get_sw(response, resplen);
-    if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "reading NDEF file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+    if (ndef_size == 0) {
         DropField();
-        return PM3_ESOFT;
-    }
-
-    uint16_t ndef_size = (response[0] << 8) + response[1];
-    uint16_t offset = 2;
-
-    uint8_t *ndef_file = calloc(ndef_size, sizeof(uint8_t));
-    if (ndef_file == NULL) {
-        PrintAndLogEx(WARNING, "Failed to allocate memory");
-        DropField();
-        return PM3_EMALLOC;
-    }
-
-    if (ndef_size + offset > 0xFFFF) {
-        PrintAndLogEx(ERR, "NDEF size abnormally large in CmdHF14ANdef(). Aborting...\n");
-        free(ndef_file);
-        DropField();
-        return PM3_EOVFLOW;
-    }
-
-    for (size_t i = offset; i < ndef_size + offset; i += max_rapdu_size) {
-        size_t segment_size = max_rapdu_size < ndef_size + offset - i ? max_rapdu_size : ndef_size + offset - i;
-
-        keep_field_on = i < ndef_size + offset - max_rapdu_size;
-        aREAD_NDEF_n = 0;
-        param_gethex_to_eol("00b00000", 0, aREAD_NDEF, sizeof(aREAD_NDEF), &aREAD_NDEF_n);
-        aREAD_NDEF[2] = i >> 8;
-        aREAD_NDEF[3] = i & 0xFF;
-
-        // Segment_size is stuffed into a single-byte field below ... so error out if overflows
-        if (segment_size > 0xFFu) {
-            PrintAndLogEx(ERR, "Segment size too large (0x%zx > 0xFF)", segment_size);
-            DropField();
-            free(ndef_file);
-            return PM3_EOVFLOW;
-        }
-        aREAD_NDEF[4] = segment_size;
-
-        res = ExchangeAPDU14a(aREAD_NDEF, aREAD_NDEF_n + 1, activate_field, keep_field_on, response, sizeof(response), &resplen);
-        if (res != PM3_SUCCESS) {
-            DropField();
-            free(ndef_file);
-            return res;
-        }
-
-        sw = get_sw(response, resplen);
-        if (sw != ISO7816_OK) {
-            PrintAndLogEx(ERR, "reading NDEF file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-            DropField();
-            free(ndef_file);
-            return PM3_ESOFT;
-        }
-
-        if (resplen != segment_size + 2) {
-            PrintAndLogEx(ERR, "reading NDEF file failed, expected %zu bytes, got %i bytes.", segment_size, resplen - 2);
-            DropField();
-            free(ndef_file);
-            return PM3_ESOFT;
-        }
-
-        memcpy(ndef_file + (i - offset), response, segment_size);
+        PrintAndLogEx(INFO, "No NDEF message");
+        return PM3_SUCCESS;
     }
 
     if (verbose2) {

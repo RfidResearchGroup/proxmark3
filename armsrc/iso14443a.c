@@ -1767,7 +1767,20 @@ bool SimulateIso14443aInit(uint8_t tagType, uint16_t flags, uint8_t *data,
         { .response = rVERSION,   .response_n = sizeof(rVERSION)  },  // EV1/NTAG GET_VERSION response
         { .response = rSIGN,      .response_n = sizeof(rSIGN)     },  // EV1/NTAG READ_SIG response
         { .response = rPPS,       .response_n = sizeof(rPPS)      },  // PPS response
-        { .response = rPACK,      .response_n = sizeof(rPACK)     }   // PACK response
+        { .response = rPACK,      .response_n = sizeof(rPACK)     },  // PACK response
+        // ANTICOLLISION with 1 to 4 bytes of UID CLn: the rest of it and the BCC
+        { .response = rUIDc1 + 1, .response_n = 4 },
+        { .response = rUIDc1 + 2, .response_n = 3 },
+        { .response = rUIDc1 + 3, .response_n = 2 },
+        { .response = rUIDc1 + 4, .response_n = 1 },
+        { .response = rUIDc2 + 1, .response_n = 4 },
+        { .response = rUIDc2 + 2, .response_n = 3 },
+        { .response = rUIDc2 + 3, .response_n = 2 },
+        { .response = rUIDc2 + 4, .response_n = 1 },
+        { .response = rUIDc3 + 1, .response_n = 4 },
+        { .response = rUIDc3 + 2, .response_n = 3 },
+        { .response = rUIDc3 + 3, .response_n = 2 },
+        { .response = rUIDc3 + 4, .response_n = 1 }
     };
 
     // since rats len is variable now.
@@ -1783,8 +1796,9 @@ bool SimulateIso14443aInit(uint8_t tagType, uint16_t flags, uint8_t *data,
     // CHG:
     // 85 bytes normally (rats = 8 bytes)
     // 77 bytes + ratslen,
+    // plus 12 ANTICOLLISION answers, 30 bytes: 30 * 8 + 30 + 12 + 12 + 12 == 306
 
-#define ALLOCATED_TAG_MODULATION_BUFFER_SIZE (  ((77 + rATS_len) * 8) + 77 + rATS_len + 12 + 12 + 12)
+#define ALLOCATED_TAG_MODULATION_BUFFER_SIZE (  ((77 + rATS_len) * 8) + 77 + rATS_len + 12 + 12 + 12 + 306)
 
     uint8_t *free_buffer = BigBuf_calloc(ALLOCATED_TAG_MODULATION_BUFFER_SIZE);
     if (free_buffer == NULL) {
@@ -1809,6 +1823,22 @@ bool SimulateIso14443aInit(uint8_t tagType, uint16_t flags, uint8_t *data,
 
     *responses = responses_init;
     return true;
+}
+
+// Index of the answer to an ANTICOLLISION with 1 to 4 whole bytes of UID CLn that
+// match: the rest of it and the BCC (ISO/IEC 14443-3 6.5.3.1 step 9). -1 otherwise
+static int iso14a_sim_uid_tail(const tag_response_info_t *responses, const uint8_t *cmd, int len) {
+    if (len < 3 || len > 6 || cmd[1] != (len << 4)) {
+        return -1;
+    }
+    if (cmd[0] != ISO14443A_CMD_ANTICOLL_OR_SELECT && cmd[0] != ISO14443A_CMD_ANTICOLL_OR_SELECT_2 && cmd[0] != ISO14443A_CMD_ANTICOLL_OR_SELECT_3) {
+        return -1;
+    }
+    int level = (cmd[0] - ISO14443A_CMD_ANTICOLL_OR_SELECT) / 2;
+    if (memcmp(cmd + 2, responses[RESP_INDEX_UIDC1 + level].response, len - 2) != 0) {
+        return -1;
+    }
+    return RESP_INDEX_UIDC1_TAIL + (level * 4) + (len - 3);
 }
 
 // ISO/IEC 14443-4 5.3: a PPS request with PPS0 as Figure 11, and PPS1 when PPS0
@@ -2305,6 +2335,8 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
             dep.last_ok = false;
         }
 
+        int uid_tail = iso14a_sim_uid_tail(responses, receivedCmd, len);
+
         // we need to check "ordered" states before, because received data may be same to any command - is wrong!!!
         if (order == ORDER_EV1_COMP_WRITE && len == 18) {
             // MIFARE_ULC_COMP_WRITE part 2
@@ -2410,6 +2442,8 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
             p_response = &responses[RESP_INDEX_SAKC2];
         } else if (receivedCmd[1] == 0x70 && receivedCmd[0] == ISO14443A_CMD_ANTICOLL_OR_SELECT_3 && len == 9) {  // Received a SELECT (cascade 3)
             p_response = &responses[RESP_INDEX_SAKC3];
+        } else if (uid_tail >= 0) {  // Received an ANTICOLLISION with part of the UID
+            p_response = &responses[uid_tail];
         } else if ((receivedCmd[0] & 0xF0) == ISO14443A_CMD_PPS && pps_first && iso14a_sim_pps_valid(receivedCmd, len) && CheckCrc14A(receivedCmd, len)) {
             // answered with the start byte received, which carries the CID
             dynamic_response_info.response[0] = receivedCmd[0];

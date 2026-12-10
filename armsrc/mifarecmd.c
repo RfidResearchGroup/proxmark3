@@ -342,7 +342,7 @@ void MifareU3PassAuth(mful_3passauth_t *packet) {
     int res = PM3_ESOFT;
     const uint8_t nonce_size = packet->keyno == MIFAREULC_KEY_INDEX ? 8 : 16;
     const uint16_t nonce_buf_size = PM3_CMD_DATA_SIZE - sizeof(uint32_t) * 2;
-    const uint8_t max_nonces_per_response = packet->get_nonces ? nonce_buf_size / nonce_size : 0;
+    const uint16_t max_nonces_per_response = packet->get_nonces ? nonce_buf_size / nonce_size : 0;
 
     if (max_nonces_per_response > 0) {
         if (1 + packet->retries > max_nonces_per_response) {
@@ -742,7 +742,7 @@ void MifareValue(const mf_value_t *payload) {
 
         // send transfer (commit the change)
         len = mifare_sendcmd_short(pcs, 1, MIFARE_CMD_TRANSFER, (transferBlk != 0) ? transferBlk : blockNo, receivedAnswer, sizeof(receivedAnswer), NULL, NULL);
-        if (len != 1 && receivedAnswer[0] != 0x0A) {   //  0x0a - ACK
+        if (len != 1 || receivedAnswer[0] != 0x0A) {   //  0x0a - ACK
             if (g_dbglevel >= DBG_ERROR) Dbprintf("Cmd Error in transfer: %02x", receivedAnswer[0]);
             break;
         }
@@ -989,118 +989,6 @@ static int valid_nonce(uint32_t Nt, uint32_t NtEnc, uint32_t Ks1, const uint8_t 
                (oddparity8((Nt >> 16) & 0xFF) == ((parity[1]) ^ oddparity8((NtEnc >> 16) & 0xFF) ^ BIT(Ks1, 8))) && \
                (oddparity8((Nt >> 8) & 0xFF) == ((parity[2]) ^ oddparity8((NtEnc >> 8) & 0xFF) ^ BIT(Ks1, 0)))
            ) ? 1 : 0;
-}
-
-void MifareAcquireNonces(const mf_acquire_nonces_t *payload) {
-    uint32_t flags = payload->flags;
-
-    uint8_t uid[10] = {0x00};
-    uint8_t answer[MAX_MIFARE_FRAME_SIZE] = {0x00};
-    uint8_t par[1] = {0x00};
-
-    // collect straight into the reply buffer, no second copy on the stack
-    uint8_t respbuf[sizeof(mf_nonces_resp_t) + (MFC_MAX_NONCES * 4)] = {0x00};
-    mf_nonces_resp_t *response = (mf_nonces_resp_t *)respbuf;
-    uint8_t *buf = response->nonces;
-
-    uint32_t cuid = 0;
-    int8_t isOK = PM3_SUCCESS;      // reply_ng() takes int8_t, match it
-    uint16_t num_nonces = 0;
-    uint8_t cascade_levels = 0;
-    uint8_t blockNo = payload->blockno;
-    uint8_t keyType = payload->keytype;
-    bool initialize = flags & 0x0001;
-    bool field_off = flags & 0x0004;
-    bool have_uid = false;
-
-    LED_A_ON();
-    LED_C_OFF();
-
-    BigBuf_free_keep_EM();
-    BigBuf_Clear_keep_EM();
-    set_tracing(true);
-
-    if (initialize) {
-        iso14443a_setup(FPGA_HF_ISO14443A_READER_LISTEN);
-    }
-
-    LED_C_ON();
-
-    while (num_nonces < MFC_MAX_NONCES) {
-
-        // Test if the action was cancelled
-        if (BUTTON_PRESS() || data_available()) {
-            isOK = PM3_EOPABORTED;
-            field_off = true;
-            break;
-        }
-
-        WDT_HIT();
-
-        if (!have_uid) { // need a full select cycle to get the uid first
-            iso14a_card_select_t card_info;
-            if (iso14443a_select_card(uid, &card_info, &cuid, true, 0, true) == 0) {
-                if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireNonces: Can't select card (ALL)");
-                continue;
-            }
-            switch (card_info.uidlen) {
-                case 4 :
-                    cascade_levels = 1;
-                    break;
-                case 7 :
-                    cascade_levels = 2;
-                    break;
-                case 10:
-                    cascade_levels = 3;
-                    break;
-                default:
-                    break;
-            }
-            have_uid = true;
-        } else { // no need for anticollision. We can directly select the card
-            if (iso14443a_fast_select_card(uid, cascade_levels) == 0) {
-                if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireNonces: Can't select card (UID)");
-                continue;
-            }
-        }
-
-        // Transmit MIFARE_CLASSIC_AUTH
-        uint8_t dcmd[4] = {0x60 + (keyType & 0x01), blockNo, 0x00, 0x00};
-        AddCrc14A(dcmd, 2);
-        ReaderTransmit(dcmd, sizeof(dcmd), NULL);
-        int len = ReaderReceive(answer, sizeof(answer), par);
-
-        // wait for the card to become ready again
-        CHK_TIMEOUT();
-
-        if (len != 4) {
-            if (g_dbglevel >= DBG_INFO) Dbprintf("AcquireNonces: Auth1 error");
-            continue;
-        }
-
-        // Save the tag nonce (nt)
-        memcpy(buf + num_nonces * 4, answer, 4);
-        num_nonces++;
-    }
-
-    LED_C_OFF();
-    LED_B_ON();
-
-    // one bare 4 byte nonce per entry here, unlike the paired layout used by
-    // MifareAcquireEncryptedNonces. The loop above already caps num_nonces
-    uint16_t noncelen = num_nonces * 4;
-    response->cuid = cuid;
-    response->num_nonces = num_nonces;
-    reply_ng(CMD_HF_MIFARE_ACQ_NONCES, isOK, respbuf, sizeof(mf_nonces_resp_t) + noncelen);
-    LED_B_OFF();
-
-    if (g_dbglevel >= DBG_DEBUG) DbpString("AcquireNonces finished");
-
-    if (field_off) {
-        FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
-        LEDsoff();
-        set_tracing(false);
-    }
 }
 
 //-----------------------------------------------------------------------------
@@ -4433,52 +4321,4 @@ void MifareU_Otp_Tearoff(uint8_t blno, uint32_t tearoff_time, uint8_t *data_test
     ReaderTransmit(cmd, sizeof(cmd), NULL);
     tearoff_hook();
     reply_ng(CMD_HF_MFU_OTP_TEAROFF, PM3_SUCCESS, NULL, 0);
-}
-
-//
-// Tear-off attack against MFU counter
-void MifareU_Counter_Tearoff(uint8_t counter, uint32_t tearoff_time, uint8_t *datain) {
-
-    // Was 43000: past that the PWM tick count wrapped into 16 bits and the
-    // delay silently came up short. SpinDelayUsPrecision() chunks long waits
-    // now, so the ceiling is the host side one (uint16 us) rather than a
-    // property of the timer.
-    if (tearoff_time > 65535) {
-        tearoff_time = 65535;
-    }
-
-    LEDsoff();
-    iso14443a_setup(FPGA_HF_ISO14443A_READER_LISTEN);
-    clear_trace();
-    set_tracing(true);
-
-    // Send MFU counter increase cmd
-    uint8_t cmd[] = {
-        MIFARE_ULEV1_INCR_CNT,
-        counter,
-        datain[0],  // lsb
-        datain[1],
-        datain[2],  // msb
-        datain[3],  // rfu
-        0,
-        0,
-    };
-    AddCrc14A(cmd, sizeof(cmd) - 2);
-
-    // anticollision / select card
-    if (iso14443a_select_card(NULL, NULL, NULL, true, 0, true) == false) {
-        if (g_dbglevel >= DBG_ERROR) Dbprintf("Can't select card");
-        reply_ng(CMD_HF_MFU_COUNTER_TEAROFF, PM3_EFAILED, NULL, 0);
-        switch_off();
-        LEDsoff();
-        return;
-    };
-
-    // send
-    ReaderTransmit(cmd, sizeof(cmd), NULL);
-    LED_D_ON();
-    SpinDelayUsPrecision(tearoff_time);
-    switch_off();
-    LEDsoff();
-    reply_ng(CMD_HF_MFU_COUNTER_TEAROFF, PM3_SUCCESS, NULL, 0);
 }

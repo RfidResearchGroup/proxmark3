@@ -32,6 +32,8 @@
 #include "commonutil.h"         // ARRAYLEN
 #include "pm3_cmd.h"
 #include "proxgui.h"            // Base64 Picture Window
+#include "protocols.h"          // ISO7816_OK
+#include "iso7816/apduinfo.h"   // GetAPDUCodeDescription
 
 #define STRBOOL(p) ((p) ? "1" : "0")
 
@@ -1849,5 +1851,244 @@ int NDEFEncodeTLV(const uint8_t *msg, size_t msgLen, uint8_t *buf, size_t bufLen
     buf[idx++] = 0xFE;
 
     *outLen = idx;
+    return PM3_SUCCESS;
+}
+
+// Encodes a message from an optional URI, Text and Android Application record; an empty string skips that record
+int NDEFEncodeMessageFromStrings(const char *uri, const char *text, const char *lang, const char *aar, uint8_t *buf, size_t bufLen, size_t *outLen, size_t *recCount) {
+
+    NDEFRecordDesc_t recs[3] = {{0}};
+    size_t count = 0;
+    int res = PM3_SUCCESS;
+
+    uint8_t p_uri[strlen(uri) + 1];
+    size_t p_uri_len = 0;
+    if (uri[0]) {
+        res = NDEFEncodePayloadURI(uri, p_uri, sizeof(p_uri), &p_uri_len);
+        if (res != PM3_SUCCESS) {
+            PrintAndLogEx(ERR, "Failed to encode URI record");
+            return res;
+        }
+        recs[count].tnf = tnfWellKnownRecord;
+        recs[count].type = (const uint8_t *)NDEF_TYPE_URI;
+        recs[count].typeLen = strlen(NDEF_TYPE_URI);
+        recs[count].payload = p_uri;
+        recs[count].payloadLen = p_uri_len;
+        count++;
+    }
+
+    // an empty language is encoded as "en"
+    uint8_t p_text[1 + MAX(strlen(lang), 2) + strlen(text)];
+    size_t p_text_len = 0;
+    if (text[0]) {
+        res = NDEFEncodePayloadText(text, lang, p_text, sizeof(p_text), &p_text_len);
+        if (res != PM3_SUCCESS) {
+            PrintAndLogEx(ERR, "Failed to encode Text record");
+            return res;
+        }
+        recs[count].tnf = tnfWellKnownRecord;
+        recs[count].type = (const uint8_t *)NDEF_TYPE_TEXT;
+        recs[count].typeLen = strlen(NDEF_TYPE_TEXT);
+        recs[count].payload = p_text;
+        recs[count].payloadLen = p_text_len;
+        count++;
+    }
+
+    uint8_t p_aar[strlen(aar) + 1];
+    size_t p_aar_len = 0;
+    if (aar[0]) {
+        res = NDEFEncodePayloadAAR(aar, p_aar, sizeof(p_aar), &p_aar_len);
+        if (res != PM3_SUCCESS) {
+            PrintAndLogEx(ERR, "Failed to encode Android Application Record");
+            return res;
+        }
+        recs[count].tnf = tnfExternalRecord;
+        recs[count].type = (const uint8_t *)NDEF_ANDROID_AAR;
+        recs[count].typeLen = strlen(NDEF_ANDROID_AAR);
+        recs[count].payload = p_aar;
+        recs[count].payloadLen = p_aar_len;
+        count++;
+    }
+
+    res = NDEFEncodeMessage(recs, count, buf, bufLen, outLen);
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(ERR, "Failed to encode NDEF message");
+        return res;
+    }
+
+    if (recCount) {
+        *recCount = count;
+    }
+    return PM3_SUCCESS;
+}
+
+// ---------------  Type 4 tag NDEF reading ----------------
+// These leave the field on after an error; the caller drops it.
+
+static int ndef_type4_apdu(ndef_type4_exchange_t exchange, const uint8_t *apdu, int apdu_len, bool activate_field, bool keep_field_on, uint8_t *resp, int resp_max, int *resp_len, const char *what) {
+    int res = exchange(apdu, apdu_len, activate_field, keep_field_on, resp, resp_max, resp_len);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if (*resp_len < 2) {
+        return PM3_ESOFT;
+    }
+
+    uint16_t sw = get_sw(resp, *resp_len);
+    if (sw != ISO7816_OK) {
+        PrintAndLogEx(ERR, "%s failed (%04x - %s).", what, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        return PM3_ESOFT;
+    }
+    return PM3_SUCCESS;
+}
+
+// Selects the NDEF Tag application, activating the field; with try_v1 it falls back to the v1.0 AID
+int NDEFType4SelectApp(ndef_type4_exchange_t exchange, bool try_v1, bool *is_v1) {
+
+    uint8_t response[PM3_CMD_DATA_SIZE];
+    int resplen = 0;
+    *is_v1 = false;
+
+    // Select NDEF application D2760000850101
+    const uint8_t sel_v2[] = {0x00, 0xA4, 0x04, 0x00, 0x07, 0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x01, 0x00};
+    int res = exchange(sel_v2, sizeof(sel_v2), true, true, response, sizeof(response), &resplen);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if (resplen < 2) {
+        return PM3_ESOFT;
+    }
+
+    uint16_t sw = get_sw(response, resplen);
+    if (sw == ISO7816_OK) {
+        return PM3_SUCCESS;
+    }
+
+    if (try_v1 == false) {
+        PrintAndLogEx(ERR, "Selecting NDEF aid failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        return PM3_ESOFT;
+    }
+
+    // Try NDEF Type 4 Tag v1.0
+    const uint8_t sel_v1[] = {0x00, 0xA4, 0x04, 0x00, 0x07, 0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x00};
+    res = ndef_type4_apdu(exchange, sel_v1, sizeof(sel_v1), true, true, response, sizeof(response), &resplen, "Selecting NDEF aid");
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    *is_v1 = true;
+    return PM3_SUCCESS;
+}
+
+// Selects and reads the 15-byte capability container (E103)
+int NDEFType4ReadCC(ndef_type4_exchange_t exchange, bool is_v1, uint8_t cc[NDEF_TYPE4_CC_LEN]) {
+
+    uint8_t response[PM3_CMD_DATA_SIZE];
+    int resplen = 0;
+
+    // v1.0 tags take P2 = 00, v2.0 tags P2 = 0C (no response data)
+    const uint8_t sel_cc[] = {0x00, 0xA4, 0x00, is_v1 ? 0x00 : 0x0C, 0x02, 0xE1, 0x03};
+    int res = ndef_type4_apdu(exchange, sel_cc, sizeof(sel_cc), false, true, response, sizeof(response), &resplen, "Selecting CC file");
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    const uint8_t read_cc[] = {0x00, 0xB0, 0x00, 0x00, NDEF_TYPE4_CC_LEN};
+    res = ndef_type4_apdu(exchange, read_cc, sizeof(read_cc), false, true, response, sizeof(response), &resplen, "reading CC file");
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if (resplen != NDEF_TYPE4_CC_LEN + 2) {
+        PrintAndLogEx(ERR, "reading CC file failed, expected %u bytes, got %i bytes.", NDEF_TYPE4_CC_LEN, resplen - 2);
+        return PM3_ESOFT;
+    }
+
+    memcpy(cc, response, NDEF_TYPE4_CC_LEN);
+    return PM3_SUCCESS;
+}
+
+// Selects the NDEF file, its id usually comes from CC bytes 9-10
+int NDEFType4SelectFile(ndef_type4_exchange_t exchange, bool is_v1, const uint8_t file_id[2]) {
+
+    uint8_t response[PM3_CMD_DATA_SIZE];
+    int resplen = 0;
+
+    const uint8_t sel_ndef[] = {0x00, 0xA4, 0x00, is_v1 ? 0x00 : 0x0C, 0x02, file_id[0], file_id[1]};
+    return ndef_type4_apdu(exchange, sel_ndef, sizeof(sel_ndef), false, true, response, sizeof(response), &resplen, "Selecting NDEF file");
+}
+
+// Reads NLEN, then the message after it in pieces of at most max_chunk (and 255) bytes; the field is switched off
+// after the last piece. *ndef is allocated (free it), it is NULL when NLEN is 0.
+int NDEFType4ReadFile(ndef_type4_exchange_t exchange, size_t max_chunk, uint8_t **ndef, uint16_t *ndef_len) {
+
+    uint8_t response[PM3_CMD_DATA_SIZE];
+    int resplen = 0;
+    *ndef = NULL;
+    *ndef_len = 0;
+
+    if (max_chunk == 0) {
+        PrintAndLogEx(ERR, "CC file gives MLe too small");
+        return PM3_ESOFT;
+    }
+
+    // Segment_size is stuffed into a single-byte field below
+    max_chunk = MIN(max_chunk, 0xFF);
+
+    // the NDEF file starts with NLEN, the length of the message after it
+    const uint8_t read_nlen[] = {0x00, 0xB0, 0x00, 0x00, 0x02};
+    int res = ndef_type4_apdu(exchange, read_nlen, sizeof(read_nlen), false, true, response, sizeof(response), &resplen, "reading NDEF file");
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if (resplen != 2 + 2) {
+        PrintAndLogEx(ERR, "reading NDEF file failed, expected 2 bytes, got %i bytes.", resplen - 2);
+        return PM3_ESOFT;
+    }
+
+    uint16_t ndef_size = (response[0] << 8) | response[1];
+    if (ndef_size == 0) {
+        return PM3_SUCCESS;
+    }
+
+    // the read offset is a 16 bit P1-P2
+    if (ndef_size + 2 > 0xFFFF) {
+        PrintAndLogEx(ERR, "NDEF size abnormally large. Aborting...");
+        return PM3_EOVFLOW;
+    }
+
+    uint8_t *buf = calloc(ndef_size, sizeof(uint8_t));
+    if (buf == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        return PM3_EMALLOC;
+    }
+
+    for (size_t i = 0; i < ndef_size;) {
+        size_t segment_size = MIN(max_chunk, ndef_size - i);
+        size_t offset = 2 + i;
+        bool keep_field_on = (i + segment_size < ndef_size);
+
+        const uint8_t read_segment[] = {0x00, 0xB0, (uint8_t)(offset >> 8), (uint8_t)(offset & 0xFF), (uint8_t)segment_size};
+        res = ndef_type4_apdu(exchange, read_segment, sizeof(read_segment), false, keep_field_on, response, sizeof(response), &resplen, "reading NDEF file");
+        if (res != PM3_SUCCESS) {
+            free(buf);
+            return res;
+        }
+
+        if (resplen != (int)segment_size + 2) {
+            PrintAndLogEx(ERR, "reading NDEF file failed, expected %zu bytes, got %i bytes.", segment_size, resplen - 2);
+            free(buf);
+            return PM3_ESOFT;
+        }
+
+        memcpy(buf + i, response, segment_size);
+        i += segment_size;
+    }
+
+    *ndef = buf;
+    *ndef_len = ndef_size;
     return PM3_SUCCESS;
 }

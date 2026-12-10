@@ -1747,6 +1747,14 @@ static void PacketReceived(PacketCommandNG *packet) {
             NedapAuth((const lf_nedap_auth_t *)packet->data.asBytes);
             break;
         }
+        case CMD_LF_NEDAP_SIMULATE: {
+            int ret = PM3_EINVARG;
+            if (packet->length == sizeof(lf_nedap_sim_t)) {
+                ret = NedapSimulate((const lf_nedap_sim_t *)packet->data.asBytes, true);
+            }
+            reply_ng(CMD_LF_NEDAP_SIMULATE, ret, NULL, 0);
+            break;
+        }
         case CMD_LF_MOD_THEN_ACQ_RAW_ADC: {
             // header + command, command must end in NUL within the packet
             if ((packet->length <= offsetof(lf_cmdread_t, data)) || (packet->data.asBytes[packet->length - 1] != '\0')) {
@@ -2223,10 +2231,6 @@ static void PacketReceived(PacketCommandNG *packet) {
 #ifdef WITH_ZX8211
         case CMD_LF_ZX_READ: {
             zx8211_read((zx8211_data_t *)packet->data.asBytes, true);
-            break;
-        }
-        case CMD_LF_ZX_WRITE: {
-            zx8211_write((zx8211_data_t *)packet->data.asBytes, true);
             break;
         }
 #endif
@@ -2822,14 +2826,6 @@ static void PacketReceived(PacketCommandNG *packet) {
             MifareAcquireStaticEncryptedNonces(payload->flags, payload->key, true, payload->blockno, payload->keytype);
             break;
         }
-        case CMD_HF_MIFARE_ACQ_NONCES: {
-            if (packet->length != sizeof(mf_acquire_nonces_t)) {
-                reply_ng(CMD_HF_MIFARE_ACQ_NONCES, PM3_EINVARG, NULL, 0);
-                break;
-            }
-            MifareAcquireNonces((mf_acquire_nonces_t *)packet->data.asBytes);
-            break;
-        }
         case CMD_HF_MIFARE_NESTED: {
             struct p {
                 uint8_t block;
@@ -3147,16 +3143,6 @@ static void PacketReceived(PacketCommandNG *packet) {
             }
             mfu_otp_tearoff_t *payload = (mfu_otp_tearoff_t *)packet->data.asBytes;
             MifareU_Otp_Tearoff(payload->blockno, payload->tearoff_time, payload->data);
-            break;
-        }
-        case CMD_HF_MFU_COUNTER_TEAROFF: {
-            struct p {
-                uint8_t counter;
-                uint32_t tearoff_time;
-                uint8_t value[4];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
-            MifareU_Counter_Tearoff(payload->counter, payload->tearoff_time, payload->value);
             break;
         }
         case CMD_HF_MIFARE_STATIC_NONCE: {
@@ -4427,6 +4413,8 @@ static void PacketReceived(PacketCommandNG *packet) {
                 g_common_area.command = COMMON_AREA_COMMAND_ENTER_FLASH_MODE;
             }
 #ifdef WITH_BWM_FORWARD
+            // full ESP clock for the flash traffic; the next OS releases it
+            (void)bwm_esp_full_speed_hold(true, 300);
             bwm_fwd_prepare_reset();
 #endif
             usb_disable();
@@ -5096,10 +5084,14 @@ void __attribute__((noreturn)) AppMain(void) {
     bwm_uart_init();         // AT32 UART4 <-> BWM app_com link; AFTER usb_enable()
     // Negotiate the link up from the boot baud; harmless no-op if the ESP is
     // older or the target is unreachable (stays at BWM_UART_BAUD).
-    bwm_fwd_negotiate_baud(BWM_UART_BAUD_TARGET);
+    bool bwm_esp_up = bwm_fwd_negotiate_baud(BWM_UART_BAUD_TARGET);
     // The ESP only light-sleeps once it has seen a preamble, and ours went out
     // while it was still booting if both powered up together: send it again.
     bwm_uart_wake_next();
+    // drop the full speed hold CMD_START_FLASH left behind; skipped when no ESP answered
+    if (bwm_esp_up) {
+        (void)bwm_esp_full_speed_hold(false, 300);
+    }
 #endif
 
 #ifdef WITH_BWM_CHARGERKICK

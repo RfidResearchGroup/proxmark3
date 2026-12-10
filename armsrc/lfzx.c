@@ -181,12 +181,3 @@ int zx8211_read(zx8211_data_t *zxd, bool ledcontrol) {
     reply_ng(CMD_LF_ZX_READ, PM3_SUCCESS, NULL, 0);
     return PM3_SUCCESS;
 }
-
-int zx8211_write(zx8211_data_t *zxd, bool ledcontrol) {
-    zx8211_setup_read();
-
-    if (ledcontrol) LEDsoff();
-    FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
-    //reply_ng(CMD_LF_ZX_WRITE, status, tag.data, sizeof(tag.data));
-    return PM3_SUCCESS;
-}

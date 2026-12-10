@@ -563,8 +563,8 @@ static int bwm_ota_once(const uint8_t *fw, size_t fwlen, uint32_t write_delay_ms
 
     PrintAndLogEx(INFO, "Uploading " _YELLOW_("%zu") " bytes of ESP firmware over the BWM link...", fwlen);
 
-    // WRITE chunks. Bounded by BWM_OTA_CHUNK_MAX (the ESP forwards each WRITE over
-    // its own small app_com UART frame - see bwm_wifi.c), not just the USB frame.
+    // WRITE chunks. Bounded by BWM_OTA_CHUNK_MAX (the PM5 forwards each WRITE in
+    // one app_com UART frame - see bwm_wifi.c), not just the USB frame.
     size_t maxchunk = MIN((size_t)g_conn.max_cmd_data_size - 1, (size_t)BWM_OTA_CHUNK_MAX);
     uint8_t *buf = calloc(1, maxchunk + 1);
     if (buf == NULL) {
@@ -579,6 +579,12 @@ static int bwm_ota_once(const uint8_t *fw, size_t fwlen, uint32_t write_delay_ms
         clearCommandBuffer();
         SendCommandNG(CMD_PM5_BWM_ESP_OTA, buf, (uint16_t)(n + 1));
         bool got = WaitForResponseTimeout(CMD_PM5_BWM_ESP_OTA, &resp, 25000);
+
+        // Older PM5 firmware takes BWM_OTA_CHUNK_MAX_OLD and rejects more before the ESP sees it
+        if (got && (resp.status == PM3_EOVFLOW) && (sent == 0) && (maxchunk > BWM_OTA_CHUNK_MAX_OLD)) {
+            maxchunk = BWM_OTA_CHUNK_MAX_OLD;
+            continue;
+        }
 
         if (!got || resp.status != PM3_SUCCESS) {
             PrintAndLogEx(NORMAL, "");
@@ -602,11 +608,8 @@ static int bwm_ota_once(const uint8_t *fw, size_t fwlen, uint32_t write_delay_ms
                       , (uint32_t)((sent * 100) / fwlen)
                      );
 
-        // Pace the stream. The client->AT32 hop (USB/BLE) is far faster than the
-        // AT32->ESP UART, so back-to-back writes can outrun the UART and drop a
-        // chunk -> esp_ota_end() then sees written < total and aborts. A small
-        // gap gives the UART time to drain. (BLE is naturally paced, which is why
-        // it "worked" and bursty USB did not)
+        // Optional pacing. Not needed by default: the PM5 replies only once the
+        // ESP has acked the chunk, so writes cannot outrun the UART.
         if (write_delay_ms) {
             msleep(write_delay_ms);
         }
@@ -678,7 +681,7 @@ static int CmdBWMUpgrade(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "ESP32 firmware image (.bin)"),
-        arg_int0(NULL, "delay", "<ms>", "per-chunk delay to pace the slow AT32<->ESP UART (default 20)"),
+        arg_int0(NULL, "delay", "<ms>", "per-chunk delay (default 0)"),
         arg_param_end,
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -686,7 +689,7 @@ static int CmdBWMUpgrade(const char *Cmd) {
     int fnlen = 0;
     char fn[FILE_PATH_SIZE] = {0};
     CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)fn, sizeof(fn), &fnlen);
-    uint32_t write_delay_ms = (uint32_t)arg_get_int_def(ctx, 2, 20);
+    uint32_t write_delay_ms = (uint32_t)arg_get_int_def(ctx, 2, 0);
     CLIParserFree(ctx);
 
     if (fnlen == 0) {
@@ -749,6 +752,12 @@ static int CmdBWMUpgrade(const char *Cmd) {
     // more attempts make an all-fail run rare until per-chunk
     // retry (offset-idempotent ESP write) lands.
     for (int attempt = 1; attempt <= max_attempts; attempt++) {
+
+        if (IsCommunicationThreadDead()) {
+            free(fw);
+            PrintAndLogEx(FAILED, "Lost the link to the Proxmark3, BWM firmware update aborted");
+            return PM3_EIO;
+        }
 
         if (attempt > 1) {
             // Abort the in-flight ESP OTA (if any) and give a slow erase a chance

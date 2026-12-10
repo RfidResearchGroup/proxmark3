@@ -365,6 +365,16 @@ typedef struct {
     uint8_t flags;
 } PACKED lf_nedap_auth_response_t;
 
+// For CMD_LF_NEDAP_SIMULATE. Identity and XS authentication keys.
+typedef struct {
+    uint8_t id[16];
+    uint8_t id_len;
+    uint8_t key[16]; // Km, or Kchall || Kresp with NEDAP_SIM_CARD_KEYS.
+    uint8_t flags;
+} PACKED lf_nedap_sim_t;
+
+#define NEDAP_SIM_CARD_KEYS 0x01
+
 // For CMD_LF_HID_SIMULATE (FSK)
 typedef struct {
     uint32_t hi2;
@@ -707,8 +717,8 @@ typedef struct {
     uint8_t key[6];
 } PACKED mf_readsector_t;
 
-// Request for the three nonce acquisition commands:
-//   CMD_HF_MIFARE_ACQ_NONCES, ACQ_ENCRYPTED_NONCES, ACQ_STATIC_ENCRYPTED_NONCES
+// Request for the two nonce acquisition commands:
+//   CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES, ACQ_STATIC_ENCRYPTED_NONCES
 // Replaces oldargs that bit-packed block/keytype pairs into 16 bit halves.
 // The static variant reads blockno/keytype as its first block/key type and
 // ignores the trg_ fields.
@@ -1272,8 +1282,10 @@ typedef struct {
 #define BWM_OTA_ACTION_ABORT 0x03
 #define BWM_OTA_ACTION_VERSION 0x04
 #define BWM_OTA_ACTION_REBOOT  0x05
-// Max firmware bytes per WRITE action.
-#define BWM_OTA_CHUNK_MAX     240
+// Max firmware bytes per WRITE action. Fits the 2048 B BLE/WiFi frame cap.
+#define BWM_OTA_CHUNK_MAX     2048
+// PM5 firmware before 2048 B chunks; it answers a bigger WRITE with PM3_EOVFLOW
+#define BWM_OTA_CHUNK_MAX_OLD 240
 // CMD_PM5_BWM_WIFI payload: [action:u8][port:u16 LE][ssid\0][pwd\0][hostname\0]
 #define BWM_WIFI_ACTION_START  0x00   // join AP + start TCP server
 #define BWM_WIFI_ACTION_STOP   0x01   // tear down, back to BLE-only
@@ -1330,6 +1342,7 @@ typedef struct {
 #define CMD_LF_PSK_SIMULATE 0x0220
 #define CMD_LF_NRZ_SIMULATE 0x0232
 #define CMD_LF_NEDAP_AUTH 0x0234
+#define CMD_LF_NEDAP_SIMULATE 0x0235
 #define CMD_LF_AWID_WATCH 0x0221
 #define CMD_LF_VIKING_CLONE 0x0222
 #define CMD_LF_T55XX_WAKEUP 0x0224
@@ -1344,7 +1357,7 @@ typedef struct {
 
 // ZX8211
 #define CMD_LF_ZX_READ 0x0270
-#define CMD_LF_ZX_WRITE 0x0271
+// 0x0271 was CMD_LF_ZX_WRITE, removed - the device side was an empty stub
 
 /* CMD_SET_ADC_MUX: ext1 is 0 for lopkd, 1 for loraw, 2 for hipkd, 3 for hiraw */
 
@@ -1501,7 +1514,7 @@ typedef struct {
 #define CMD_HF_MIFARE_READER 0x0611
 #define CMD_HF_MIFARE_NESTED 0x0612
 #define CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES 0x0613
-#define CMD_HF_MIFARE_ACQ_NONCES 0x0614
+// 0x0614 was CMD_HF_MIFARE_ACQ_NONCES, removed - no client sent it
 #define CMD_HF_MIFARE_STATIC_NESTED 0x0615
 #define CMD_HF_MIFARE_STATIC_ENC 0x0616
 #define CMD_HF_MIFARE_ACQ_STATIC_ENCRYPTED_NONCES 0x0617
@@ -1550,7 +1563,7 @@ typedef struct {
 // MFU OTP TearOff
 #define CMD_HF_MFU_OTP_TEAROFF 0x0740
 // MFU_Ev1 Counter TearOff
-#define CMD_HF_MFU_COUNTER_TEAROFF 0x0741
+// 0x0741 was CMD_HF_MFU_COUNTER_TEAROFF, removed - `hf mfu countertear` no longer sends it
 #define CMD_HF_MFU_ULC_CHKKEYS 0x0742
 #define CMD_HF_MFU_ULAES_CHKKEYS 0x0743
 
@@ -1867,6 +1880,10 @@ PM3_STATIC_ASSERT(offsetof(lf_cmdread_t, data) == 24, lf_cmdread_t);
 /* SAM7S512 bootrom can program both flash banks at the same time, asked with START_FLASH_DUAL_PLANE.
    Early test bootroms set this bit without DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC; the client then doesn't use it. */
 #define DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE (1 << 12)
+
+/* BWM bootrom takes a whole flash block in flight over BLE/WiFi: DMA receive, a unit is written only once complete.
+   Older BWM bootroms set DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM but not this. */
+#define DEVICE_INFO_FLAG_UNDERSTANDS_BWM_PIPELINE (1 << 14)
 
 #define BL_VERSION_MAJOR(version) ((uint32_t)(version) >> 22)
 #define BL_VERSION_MINOR(version) (((uint32_t)(version) >> 12) & 0x3ff)

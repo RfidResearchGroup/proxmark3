@@ -2535,6 +2535,8 @@ void pm3_version(bool verbose, bool oneliner) {
 #endif
 #ifdef HAVE_BLUEZ
     PrintAndLogEx(NORMAL, "  Native BT support......... " _GREEN_("present"));
+#elif defined(HAVE_COREBLUETOOTH)
+    PrintAndLogEx(NORMAL, "  Native BT support......... " _GREEN_("present") " (CoreBluetooth BLE)");
 #else
     PrintAndLogEx(NORMAL, "  Native BT support......... " _YELLOW_("absent"));
 #endif
