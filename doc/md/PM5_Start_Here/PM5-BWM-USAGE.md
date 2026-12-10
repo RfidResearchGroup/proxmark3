@@ -210,9 +210,9 @@ found or after 12 seconds, with a two-second pause before another scan.
 For automatic and explicit BLE connections, the client tries up to three times
 to connect and get a startup ping reply before running any commands.
 
-Run `./pm3 -o --list-ble` for a three-second BLE scan and to grant access if
-macOS prompts. `./pm3 --list` lists USB devices, and `./pm3 -n <N>` selects
-one from that list.
+`./pm3 --list` lists USB devices first, then PM5 BLE ports from a three-second
+scan if Bluetooth access has been granted. `./pm3 -n <N>` selects one from that
+list. Connect once by name as below to grant Bluetooth access.
 
 To select a PM5 by name, run
 
