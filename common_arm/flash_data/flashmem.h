@@ -62,7 +62,7 @@
 #define BUSY            0x01
 #define WRTEN           0x02
 #define SUS             0x40
-#define SR1_PROTECT     0xFC // SRP0, SEC, TB, BP2-BP0
+#define SR1_BP          0x1C // BP2-BP0
 #define SR2_CMP         0x40
 
 #define DUMMYBYTE       0xEE

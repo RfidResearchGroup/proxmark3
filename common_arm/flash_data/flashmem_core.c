@@ -202,13 +202,22 @@ static bool Flash_ReadProtectBits(uint8_t *sr1, uint8_t *sr2) {
     return Flash_HasStat2() == false || Flash_ReadStat2(sr2);
 }
 
+// unprotected: BP=000 with CMP=0, or BP=111 with CMP=1 (complement of all)
+static bool Flash_ProtectBitsSet(uint8_t sr1, uint8_t sr2) {
+    uint8_t bp = (sr1 & SR1_BP) >> 2;
+    if (sr2 & SR2_CMP) {
+        return bp != 7;
+    }
+    return bp != 0;
+}
+
 // non-volatile block protection makes the chip silently ignore erase and program
 bool Flash_IsWriteProtected(void) {
     uint8_t sr1 = 0, sr2 = 0;
     if (Flash_ReadProtectBits(&sr1, &sr2) == false) {
         return false;
     }
-    return (sr1 & SR1_PROTECT) || (sr2 & SR2_CMP);
+    return Flash_ProtectBitsSet(sr1, sr2);
 }
 
 // keeps the rest of status register 2, QE must stay set on QSPI
@@ -218,7 +227,7 @@ bool Flash_ClearWriteProtect(void) {
         return false;
     }
 
-    if ((sr1 & SR1_PROTECT) == 0 && (sr2 & SR2_CMP) == 0) {
+    if (Flash_ProtectBitsSet(sr1, sr2) == false) {
         return true;
     }
 
