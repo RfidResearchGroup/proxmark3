@@ -6,7 +6,6 @@ local dash = string.rep('--', 32)
 local dir = os.getenv('HOME') .. '/.proxmark3/logs/'
 local logfile = (io.popen('dir /a-d /o-d /tw /b/s "' .. dir .. '" 2>nul:'):read("*a"):match("%C+"))
 local pm3 = require('pm3')
-p = pm3.pm3()
 local command = core.console
 command('clear')
 
@@ -110,6 +109,7 @@ local function main(args)
     for o, a in getopt.getopt(args, 'h') do
         if o == 'h' then return help() end
     end
+    p = pm3.pm3()
     p:console('clear')
     print(dash)
     print('I am initiating the repair process for '..ac.cyan..'T5577'..ac.reset)

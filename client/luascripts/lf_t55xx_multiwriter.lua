@@ -7,7 +7,6 @@ local dir = os.getenv('HOME') .. '/.proxmark3/logs/'
 local logfile = (io.popen('dir /a-d /o-d /tw /b/s "' .. dir .. '" 2>nul:'):read("*a"):match("%C+"))
 local command = core.console
 local pm3 = require('pm3')
-p = pm3.pm3()
 command('clear')
 author = ' jareckib - 12.03.2025'
 version = ' v1.06'
@@ -225,6 +224,7 @@ local function main(args)
             return help()
         end
     end
+    p = pm3.pm3()
     local blocks = {}
     local uid_count = 0
     for i = 1, 3 do
