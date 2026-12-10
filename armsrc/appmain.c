@@ -2613,7 +2613,7 @@ static void PacketReceived(PacketCommandNG *packet) {
                 reply_ng(CMD_HF_ISO14443A_SET_THRESHOLDS, PM3_EINVARG, NULL, 0);
                 break;
             }
-            const hf14a_thresholds_t *payload = (const hf14a_thresholds_t *) packet->data.asBytes;
+            hf14a_thresholds_t *payload = (hf14a_thresholds_t *) packet->data.asBytes;
             FpgaDownloadAndGo(FPGA_BITSTREAM_HF);
             FpgaSendCommand(FPGA_CMD_SET_EDGE_DETECT_THRESHOLD, (payload->threshold & 0x3f) | ((payload->threshold_high & 0x3f) << 6));
 #ifdef WITH_LEGICRF
