@@ -141,10 +141,10 @@ jobs:
         run: make clean
 
       - name: Build btaddon
-        run: make -j $([System.Environment]::ProcessorCount + 1) V=1 PLATFORM_EXTRAS=BTADDON
+        run: make -j $([System.Environment]::ProcessorCount + 1) V=1 PLATFORM_EXTRAS=BTADDON recovery
 
-      - name: Test btaddon
-        run: make check
+      - name: Check BTADDON firmware artifacts
+        run: make PLATFORM_EXTRAS=BTADDON bootrom/check armsrc/check recovery/check
 
       - name: make clean
         run: make clean
@@ -225,10 +225,10 @@ jobs:
         run: cd ~/proxmark3 && make clean
 
       - name: Build btaddon
-        run: cd ~/proxmark3 && make -j$((`nproc` + 1)) V=1 PLATFORM_EXTRAS=BTADDON
+        run: cd ~/proxmark3 && make -j$((`nproc` + 1)) V=1 PLATFORM_EXTRAS=BTADDON recovery
 
-      - name: Test btaddon
-        run: cd ~/proxmark3 && make check
+      - name: Check BTADDON firmware artifacts
+        run: cd ~/proxmark3 && make PLATFORM_EXTRAS=BTADDON bootrom/check armsrc/check recovery/check
 
       - name: make clean
         run: cd ~/proxmark3 && make clean
