@@ -13,6 +13,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed lua scripts `-h` without a device - missing `ansicolors` in `lf_awid_bulkclone` / `lf_ioprox_bulkclone`, `pm3()` opened before option parsing in `lf_t55xx_fix` / `lf_t55xx_multiwriter` / `lf_ht2_paxton`, `-h` added to `hf_14a_raw` and `lf_em4x05_kybercrystals`, which also looped forever on end of input (@iceman1001)
 - Fixed `hw standalone` - without a mode name the client sent an uninitialised mode length, and the device copied that many bytes as the mode name (@antiklesys)
 - Changed smartcard, USART, SPIFFS, standalone, FPGA config and PM5 hw packets - one payload struct shared by client and device in `pm3_cmd.h`, device checks the payload length (@antiklesys)
+- Fixed `hf iclass tagsim` live updates - emulator memory packets drained during the simulation were not length checked, a bad length read past the packet (@antiklesys)
+- Changed iCLASS packets - size asserts on the shared `iclass_cmd.h` structs, sniff / emulator memset / dump reply shared too, device checks the payload length (@antiklesys)
 - Fixed `lf ti write` - the device wrote the USB frame CRC instead of `--crc`, and never computed the TI CRC itself (@antiklesys)
 - Changed LF and `hw tune` packets - one payload struct shared by client and device in `pm3_cmd.h`, size pinned at compile time, device checks the payload length (@antiklesys)
 - Changed firmware - freed flash: lfdemod debug prints, three command handlers no client sends, duplicate parity tables, HiTag2 initialised data (@antiklesys)

@@ -291,12 +291,6 @@ static inline uint32_t leadingzeros(uint64_t a) {
 
 static int iclass_upload_emul(uint8_t *d, uint16_t n, uint16_t offset, uint16_t *bytes_sent) {
 
-    struct p {
-        uint16_t offset;
-        uint16_t len;
-        uint8_t data[];
-    } PACKED;
-
     // fast push mode
     g_conn.block_after_ACK = true;
 
@@ -314,7 +308,7 @@ static int iclass_upload_emul(uint8_t *d, uint16_t n, uint16_t offset, uint16_t 
             g_conn.block_after_ACK = false;
         }
 
-        struct p *payload = calloc(4 + bytes_in_packet, sizeof(uint8_t));
+        iclass_eml_memset_t *payload = calloc(4 + bytes_in_packet, sizeof(uint8_t));
         if (payload == NULL) {
             PrintAndLogEx(WARNING, "Failed to allocate memory");
             g_conn.block_after_ACK = false;
@@ -473,29 +467,23 @@ static void iclass_encrypt_block_data(uint8_t *blk_data, uint8_t *key) {
 
 // Write a single 8-byte block to emulator memory without any console output.
 static void iclass_emul_write_block_silent(uint8_t blk, const uint8_t *data8) {
-    struct {
-        uint16_t offset;
-        uint16_t len;
-        uint8_t  data[PICOPASS_BLOCK_SIZE];
-    } PACKED p;
-    p.offset = blk * PICOPASS_BLOCK_SIZE;
-    p.len    = PICOPASS_BLOCK_SIZE;
-    memcpy(p.data, data8, PICOPASS_BLOCK_SIZE);
-    SendCommandNG(CMD_HF_ICLASS_EML_MEMSET, (uint8_t *)&p, sizeof(p));
+    uint8_t buf[sizeof(iclass_eml_memset_t) + PICOPASS_BLOCK_SIZE];
+    iclass_eml_memset_t *p = (iclass_eml_memset_t *)buf;
+    p->offset = blk * PICOPASS_BLOCK_SIZE;
+    p->len = PICOPASS_BLOCK_SIZE;
+    memcpy(p->data, data8, PICOPASS_BLOCK_SIZE);
+    SendCommandNG(CMD_HF_ICLASS_EML_MEMSET, buf, sizeof(buf));
 }
 
 // Write the reload flag to emulator offset 32*8 = 256 (one byte past tag data).
 // The ARM simulation loop consumes this flag on the next ACTALL command.
 static void iclass_emul_set_reload_flag(void) {
-    struct {
-        uint16_t offset;
-        uint16_t len;
-        uint8_t  data[1];
-    } PACKED p;
-    p.offset  = 32 * PICOPASS_BLOCK_SIZE;
-    p.len     = 1;
-    p.data[0] = 1;
-    SendCommandNG(CMD_HF_ICLASS_EML_MEMSET, (uint8_t *)&p, sizeof(p));
+    uint8_t buf[sizeof(iclass_eml_memset_t) + 1];
+    iclass_eml_memset_t *p = (iclass_eml_memset_t *)buf;
+    p->offset = 32 * PICOPASS_BLOCK_SIZE;
+    p->len = 1;
+    p->data[0] = 1;
+    SendCommandNG(CMD_HF_ICLASS_EML_MEMSET, buf, sizeof(buf));
 }
 
 // Key codes returned by tagsim_poll_key()
@@ -1043,22 +1031,19 @@ static int CmdHFiClassSniff(const char *Cmd) {
         PrintAndLogEx(INFO, "Sniff with jam of iCLASS e-purse updates...");
     }
 
-    struct {
-        uint8_t jam_search_len;
-        uint8_t jam_search_string[2];
-    } PACKED payload;
-
-    memset(&payload, 0, sizeof(payload));
+    // header + room for the 2 byte e-purse update sequence
+    uint8_t payload[sizeof(iclass_sniff_t) + 2] = {0};
+    iclass_sniff_t *sniff = (iclass_sniff_t *)payload;
 
     if (jam_epurse_update) {
         const uint8_t update_epurse_sequence[2] = {0x87, 0x02};
-        payload.jam_search_len = sizeof(update_epurse_sequence);
-        memcpy(payload.jam_search_string, update_epurse_sequence, sizeof(payload.jam_search_string));
+        sniff->jam_search_len = sizeof(update_epurse_sequence);
+        memcpy(sniff->jam_search_string, update_epurse_sequence, sizeof(update_epurse_sequence));
     }
 
     PacketResponseNG resp;
     clearCommandBuffer();
-    SendCommandNG(CMD_HF_ICLASS_SNIFF, (uint8_t *)&payload, sizeof(payload));
+    SendCommandNG(CMD_HF_ICLASS_SNIFF, payload, sizeof(payload));
 
     WaitForResponse(CMD_HF_ICLASS_SNIFF, &resp);
 
@@ -2828,12 +2813,11 @@ static int iclass_dump_non_secure(bool shallow_mod, uint8_t *tag_data, uint16_t 
         return resp.status;
     }
 
-    struct p_resp {
-        bool     isOK;
-        uint16_t block_cnt;
-        uint32_t bb_offset;
-    } PACKED;
-    struct p_resp *packet = (struct p_resp *)resp.data.asBytes;
+    if (resp.length != sizeof(iclass_dump_resp_t)) {
+        PrintAndLogEx(ERR, "wrong dump reply length %u", resp.length);
+        return PM3_ESOFT;
+    }
+    const iclass_dump_resp_t *packet = (const iclass_dump_resp_t *)resp.data.asBytes;
 
     if (packet->isOK == false) {
         PrintAndLogEx(WARNING, "read blocks failed");
@@ -3104,12 +3088,11 @@ static int CmdHFiClassDump(const char *Cmd) {
         return resp.status;
     }
 
-    struct p_resp {
-        bool isOK;
-        uint16_t block_cnt;
-        uint32_t bb_offset;
-    } PACKED;
-    struct p_resp *packet = (struct p_resp *)resp.data.asBytes;
+    if (resp.length != sizeof(iclass_dump_resp_t)) {
+        PrintAndLogEx(ERR, "wrong dump reply length %u", resp.length);
+        return PM3_ESOFT;
+    }
+    const iclass_dump_resp_t *packet = (const iclass_dump_resp_t *)resp.data.asBytes;
 
     if (packet->isOK == false) {
         PrintAndLogEx(WARNING, "read AA1 blocks failed");
@@ -3172,7 +3155,11 @@ static int CmdHFiClassDump(const char *Cmd) {
             goto write_dump;
         }
 
-        packet = (struct p_resp *)resp.data.asBytes;
+        if (resp.length != sizeof(iclass_dump_resp_t)) {
+            PrintAndLogEx(ERR, "wrong dump reply length %u", resp.length);
+            goto write_dump;
+        }
+        packet = (const iclass_dump_resp_t *)resp.data.asBytes;
         if (packet->isOK == false) {
             PrintAndLogEx(WARNING, "failed read block using credit key");
             goto write_dump;
@@ -6205,6 +6192,11 @@ static int CmdHFiClassCheckKeys(const char *Cmd) {
                           "Found valid key " _GREEN_("%s")
                           , sprint_hex(keyBlock + (chunk_offset + found_offset) * 8, 8)
                          );
+            break;
+        } else if (resp.status != PM3_ESOFT) {
+            // the device rejected the chunk, its keys were not checked
+            PrintAndLogEx(NORMAL, "");
+            PrintAndLogEx(ERR, "Key check failed on the device ( %d ), aborting", resp.status);
             break;
         } else {
             PrintAndLogEx(INPLACE, "Chunk [%03d/%d]", chunk_offset, keycount);
