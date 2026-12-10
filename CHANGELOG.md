@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf ti write` - the device wrote the USB frame CRC instead of `--crc`, and never computed the TI CRC itself (@antiklesys)
+- Changed LF and `hw tune` packets - one payload struct shared by client and device in `pm3_cmd.h`, size pinned at compile time, device checks the payload length (@antiklesys)
 - Changed firmware - freed flash: lfdemod debug prints, three command handlers no client sends, duplicate parity tables, HiTag2 initialised data (@antiklesys)
 - Fixed `pm3_open` - returns NULL when the port fails instead of exiting the host, `pm3_open(NULL)` starts offline instead of crashing, the Python and Lua `pm3()` constructors raise instead of wrapping a NULL device (@0xMattijs)
 - Changed PM5 bundled BWM firmware to V7 - BLE replies no longer dropped when the host subscribes before the connect event, e.g. native macOS BLE (@iceman1001)

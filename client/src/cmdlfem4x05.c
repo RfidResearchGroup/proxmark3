@@ -460,9 +460,7 @@ int em4x05_clone_tag(uint32_t *blockdata, uint8_t numblocks, uint32_t pwd, bool 
 
 static int em4x05_login_ext(uint32_t pwd) {
 
-    struct {
-        uint32_t password;
-    } PACKED payload;
+    em4x05_login_t payload;
 
     payload.password = pwd;
 
@@ -483,11 +481,7 @@ static int em4x05_login_ext(uint32_t pwd) {
 
 int em4x05_read_word_ext(uint8_t addr, uint32_t pwd, bool use_pwd, uint32_t *word) {
 
-    struct {
-        uint32_t password;
-        uint8_t address;
-        uint8_t usepwd;
-    } PACKED payload;
+    em4x05_read_t payload;
 
     payload.password = pwd;
     payload.address = addr;
@@ -508,12 +502,7 @@ int em4x05_read_word_ext(uint8_t addr, uint32_t pwd, bool use_pwd, uint32_t *wor
 }
 
 int em4x05_write_word_ext(uint8_t addr, uint32_t pwd, bool use_pwd, uint32_t data) {
-    struct {
-        uint32_t password;
-        uint32_t data;
-        uint8_t address;
-        uint8_t usepwd;
-    } PACKED payload;
+    em4x05_write_t payload;
 
     payload.password = pwd;
     payload.data = data;
@@ -531,11 +520,7 @@ int em4x05_write_word_ext(uint8_t addr, uint32_t pwd, bool use_pwd, uint32_t dat
 }
 
 static int em4x05_protect(uint32_t pwd, bool use_pwd, uint32_t data) {
-    struct {
-        uint32_t password;
-        uint32_t data;
-        uint8_t usepwd;
-    } PACKED payload;
+    em4x05_protect_t payload;
 
     payload.password = pwd;
     payload.data = data;
@@ -1808,10 +1793,7 @@ int CmdEM4x05Brute(const char *Cmd) {
 
     PrintAndLogEx(NORMAL, "");
 
-    struct {
-        uint32_t start_pwd;
-        uint32_t n;
-    } PACKED payload;
+    em4x05_bf_t payload;
 
     payload.start_pwd = start_pwd;
     payload.n = n;
@@ -1829,11 +1811,7 @@ int CmdEM4x05Brute(const char *Cmd) {
 
 static int unlock_write_protect(bool use_pwd, uint32_t pwd, uint32_t data, bool verbose) {
 
-    struct {
-        uint32_t password;
-        uint32_t data;
-        uint8_t usepwd;
-    } PACKED payload;
+    em4x05_protect_t payload;
 
     payload.password = pwd;
     payload.data = data;
