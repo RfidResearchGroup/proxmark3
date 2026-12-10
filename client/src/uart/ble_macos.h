@@ -27,7 +27,7 @@ enum { BLE_MACOS_UUID_SIZE = 37 };
 size_t ble_macos_discover(char (*identifiers)[BLE_MACOS_UUID_SIZE], size_t limit, bool authorized_only);
 
 // Connect by full name or CoreBluetooth UUID. The connection owns the fd.
-ble_macos_t *ble_macos_open(const char *target, int *fd, bool silent);
+ble_macos_t *ble_macos_open(const char *target, int *fd, bool silent, bool autodetected);
 void ble_macos_close(ble_macos_t *conn);
 
 #ifdef __cplusplus

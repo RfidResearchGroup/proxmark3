@@ -1624,7 +1624,9 @@ int main(int argc, char *argv[]) {
         // Autodetect retries the connection and startup ping together.
         bool wait_for_port = waitCOMPort && !autodetected;
         for (unsigned i = 0; i < attempts; i++) {
+            g_conn.ble_autodetected = autodetected;
             OpenProxmark(&g_session.current_device, port, wait_for_port, 20, false, speed);
+            g_conn.ble_autodetected = false;
             if (g_session.pm3_present) {
                 if (TestProxmark(g_session.current_device) == PM3_SUCCESS) {
                     break;

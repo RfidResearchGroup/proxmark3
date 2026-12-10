@@ -76,6 +76,7 @@ typedef struct {
     uint32_t uart_speed;
     uint16_t last_command;
     bool listen_for_incoming;
+    bool ble_autodetected;
     char serial_port_name[FILE_PATH_SIZE];
     uint16_t max_cmd_data_size;
     uint16_t em_size;           // device side CARD_MEMORY_SIZE
