@@ -131,9 +131,6 @@ static void cmac_des3_block(void *ctx, const uint8_t *in, uint8_t *out) {
 // CMAC implementation
 void ulaes_cmac(const uint8_t *key, size_t key_len, const uint8_t *input, size_t ilen, uint8_t output[16]) {
 
-    memset(g_secure_session.cmac_sk1, 0, sizeof(g_secure_session.cmac_sk1));
-    memset(g_secure_session.cmac_sk2, 0, sizeof(g_secure_session.cmac_sk2));
-
     mbedtls_aes_context ctx;
     mbedtls_aes_init(&ctx);
     mbedtls_aes_setkey_enc(&ctx, key, 128);
