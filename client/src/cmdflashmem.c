@@ -797,7 +797,7 @@ static int CmdFlashMemInfo(const char *Cmd) {
     pm3_print_flash_memory_info(&spi, &mem, sha_hash, &type, pm5_unsigned == false);
 
     if (pm5_unsigned) {
-        PrintAndLogEx(INFO, "Signature............... " _YELLOW_("n/a") " ( see `" _YELLOW_("hw pm5 factory") "` )");
+        PrintAndLogEx(INFO, "Signature............... " _YELLOW_("n/a"));
     } else {
         PrintAndLogEx(
             (res == PM3_SUCCESS) ? SUCCESS : FAILED,
@@ -818,11 +818,13 @@ static int CmdFlashMemInfo(const char *Cmd) {
         PrintAndLogEx(FAILED, "No genuine Proxmark3 signature detected :x:");
     }
 
+    if (IfPm5()) {
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hw pm5 factory") "` for the PM5 signature");
+    }
+
     // end here if we not going to create a signature
     if (shall_sign == false) {
-        if (pm5_unsigned == false) {
-            PrintAndLogEx(NORMAL, "");
-        }
+        PrintAndLogEx(NORMAL, "");
         return PM3_SUCCESS;
     }
 
