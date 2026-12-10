@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `make commands` / `make style` - docs no longer depend on the client build: PM5 only commands offline flag, `hf mf hardnested` / `autopwn` SIMD options always listed (unsupported ones rejected at runtime), `hf goodisplay` / `hf waveshare` always built, `load` needs libgd (@iceman1001)
 - Removed `lf em 410x clone --electra` - use `lf electra clone` (@iceman1001)
 - Changed `lf em 410x clone --electra` - blocks 3/4 are the original fob's zero rows `7E1E0000 00000000`, not `7E1EAAAA AAAAAAAA` (@iceman1001)
 - Fixed `lf em 410x demod --bin` - a bit string over 258 chars overflowed a stack buffer (@iceman1001)
@@ -13,6 +14,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hw standalone` - without a mode name the client sent an uninitialised mode length, and the device copied that many bytes as the mode name (@antiklesys)
 - Changed smartcard, USART, SPIFFS, standalone, FPGA config and PM5 hw packets - one payload struct shared by client and device in `pm3_cmd.h`, device checks the payload length (@antiklesys)
 - Changed ISO14443-A sim / AID sim / EMV sim / antifuzz / config / thresholds, `hf sniff` and `hf secc` packets - one payload struct shared by client and device (`pm3_cmd.h`, new `secc_cmd.h`), device checks the payload length (@antiklesys)
+- Fixed `hf iclass tagsim` live updates - emulator memory packets drained during the simulation were not length checked, a bad length read past the packet (@antiklesys)
+- Changed iCLASS packets - size asserts on the shared `iclass_cmd.h` structs, sniff / emulator memset / dump reply shared too, device checks the payload length (@antiklesys)
 - Fixed `lf ti write` - the device wrote the USB frame CRC instead of `--crc`, and never computed the TI CRC itself (@antiklesys)
 - Changed LF and `hw tune` packets - one payload struct shared by client and device in `pm3_cmd.h`, size pinned at compile time, device checks the payload length (@antiklesys)
 - Changed firmware - freed flash: lfdemod debug prints, three command handlers no client sends, duplicate parity tables, HiTag2 initialised data (@antiklesys)
@@ -49,6 +52,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `usclock()` - it counted ms in ~15.6 ms steps on Windows and was not microseconds elsewhere, so the Hitag2 crypto self-test timings were wrong (@antiklesys)
 - Changed top-level `make all` / `make clean` - sub-builds run in parallel under `-j`, each sub-build runs once (@antiklesys)
 - Changed Makefiles - `pkg-config`, `uname` and `brew --prefix` results are evaluated once, not once per compiled file (@antiklesys)
+- Fixed emulator memory placement - buffers left by earlier reader commands could put it low in BigBuf, so a later FPGA load failed with "Not enough memory to decompress FPGA image" (seen with `hf iclass tagsim`); emulator commands now keep it at the top, contents kept (@antiklesys)
+- Fixed `hf iclass info` / `rdbl` / `chk` - release the cached reader buffers when done, like `hf iclass dump` (@antiklesys)
 - Added `lf paxton` - reader, decode, clone and sim for Paxton Net2 / Switch2 on Hitag 2, `lf hitag` and `lf search` use its decoder, `decode -b` decodes reader clock and data frames (@iceman1001)
 - Added `lf paxton view` and Paxton Switch2 pack dumps in `traces/paxton` (@iceman1001)
 - Changed `lf paxton clone --id` - writes pages 4-5 only and keeps the tag's pages 6-7 (@iceman1001)

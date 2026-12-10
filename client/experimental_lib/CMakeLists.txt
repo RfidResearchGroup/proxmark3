@@ -355,6 +355,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdhffmcos.c
         ${PM3_ROOT}/client/src/cmdhffudan.c
         ${PM3_ROOT}/client/src/cmdhfgallagher.c
+        ${PM3_ROOT}/client/src/cmdhfgoodisplay.c
         ${PM3_ROOT}/client/src/cmdhfgp.c
         ${PM3_ROOT}/client/src/cmdhfgst.c
         ${PM3_ROOT}/client/src/cmdhficlass.c
@@ -381,6 +382,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdhfthinfilm.c
         ${PM3_ROOT}/client/src/cmdhftopaz.c
         ${PM3_ROOT}/client/src/cmdhfvas.c
+        ${PM3_ROOT}/client/src/cmdhfwaveshare.c
         ${PM3_ROOT}/client/src/cmdhfxerox.c
         ${PM3_ROOT}/client/src/cmdhw.c
         ${PM3_ROOT}/client/src/cmdlf.c
@@ -601,8 +603,6 @@ if (NOT SKIPGD EQUAL 1 AND GD_FOUND)
     set(ADDITIONAL_LNKDIRS ${GD_LIBRARY_DIRS} ${ADDITIONAL_LNKDIRS})
     set(TARGET_SOURCES
             ${PM3_ROOT}/client/src/imgutils.c
-            ${PM3_ROOT}/client/src/cmdhfgoodisplay.c
-            ${PM3_ROOT}/client/src/cmdhfwaveshare.c
             ${TARGET_SOURCES})
     add_definitions("-DHAVE_GD")
 endif (NOT SKIPGD EQUAL 1 AND GD_FOUND)

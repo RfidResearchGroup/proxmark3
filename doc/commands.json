@@ -5840,9 +5840,10 @@
                 "--is SSE2",
                 "--ia AVX",
                 "--i2 AVX2",
-                "--i5 AVX512"
+                "--i5 AVX512",
+                "--ie NEON"
             ],
-            "usage": "hf mf autopwn [-hablv] [-k <hex>]... [-s <dec>] [-f <fn>] [--suffix <txt>] [--slow] [--mem] [--ns] [--mini] [--1k] [--2k] [--4k] [--in] [--im] [--is] [--ia] [--i2] [--i5]"
+            "usage": "hf mf autopwn [-hablv] [-k <hex>]... [-s <dec>] [-f <fn>] [--suffix <txt>] [--slow] [--mem] [--ns] [--mini] [--1k] [--2k] [--4k] [--in] [--im] [--is] [--ia] [--i2] [--i5] [--ie]"
         },
         "hf mf brute": {
             "command": "hf mf brute",
@@ -6709,9 +6710,10 @@
                 "--is SSE2",
                 "--ia AVX",
                 "--i2 AVX2",
-                "--i5 AVX512"
+                "--i5 AVX512",
+                "--ie NEON"
             ],
-            "usage": "hf mf hardnested [-habrstw] [-k <hex>] [--blk <dec>] [--tblk <dec>] [--ta] [--tb] [--tk <hex>] [-u <hex>] [-f <fn>] [--in] [--im] [--is] [--ia] [--i2] [--i5]"
+            "usage": "hf mf hardnested [-habrstw] [-k <hex>] [--blk <dec>] [--tblk <dec>] [--ta] [--tb] [--tk <hex>] [-u <hex>] [-f <fn>] [--in] [--im] [--is] [--ia] [--i2] [--i5] [--ie]"
         },
         "hf mf help": {
             "command": "hf mf help",
@@ -11565,7 +11567,7 @@
         },
         "hw fpga": {
             "command": "hw fpga",
-            "description": "help This help ------------- ----------------------- Operation ----------------------- pwrpwm Adjust the input voltage of the driver through FPGA. --------------------------------------------------------------------------------------- hw fpgaoff available offline: no Turn of fpga and antenna field",
+            "description": "help This help ------------- ----------------------- Operation ----------------------- --------------------------------------------------------------------------------------- hw fpgaoff available offline: no Turn of fpga and antenna field",
             "notes": [
                 "hw fpgaoff"
             ],
@@ -11577,7 +11579,7 @@
         },
         "hw help": {
             "command": "hw help",
-            "description": "help This help ------------- ----------------------- Operation ----------------------- timeout Set the communication timeout on the client side version Show version information about the client and Proxmark3 ------------- ----------------------- Hardware ----------------------- connect Connect to the device via serial port qc_pm5 Perform QC test (hardware or IO) for the PM5 powersave Enable/disable the PM5 power-save idle rtttl Play an RTTTL string or file on the PM5 buzzer pm5 { PM5 (iCS Decoder on the side port) commands... } --------------------------------------------------------------------------------------- hw detectreader available offline: no Start to detect presences of reader field",
+            "description": "help This help ------------- ----------------------- Operation ----------------------- timeout Set the communication timeout on the client side version Show version information about the client and Proxmark3 ------------- ----------------------- Hardware ----------------------- connect Connect to the device via serial port --------------------------------------------------------------------------------------- hw detectreader available offline: no Start to detect presences of reader field",
             "notes": [
                 "hw detectreader",
                 "hw detectreader -L"
@@ -11632,7 +11634,7 @@
         },
         "hw pm5 help": {
             "command": "hw pm5 help",
-            "description": "help This help icsd { ICSD (USB host CDC) commands... } ======================================================================================= hw pm5 icsd { ICSD (USB host CDC) commands... } --------------------------------------------------------------------------------------- hw pm5 icsd help available offline: yes help This help init Start the CEP USB host again after an error who Identify the device (sends \"Who\") rd Read a card frame (sends \"RD\") status State of the USB host and USB ID of the device dump Dump a slot (sends \"DUMP <slot>\") clear Clear device state (sends \"CLEAR\") mode Set mode (sends \"MODE <bridge|sniff>\") timeout Set device timeout (sends \"TIMEOUT <ms>\") bits Query bit config (sends \"BITS\") brute Start brute force (sends \"BRUTE\") raw Send an arbitrary command string --------------------------------------------------------------------------------------- hw pm5 icsd init available offline: yes Start the USB host of the CEP port again after an error stopped it. The host starts by itself when a device is plugged in.",
+            "description": "help This help ======================================================================================= hw pm5 icsd { ICSD (USB host CDC) commands... } --------------------------------------------------------------------------------------- hw pm5 icsd help available offline: yes help This help --------------------------------------------------------------------------------------- hw pm5 icsd init available offline: no Start the USB host of the CEP port again after an error stopped it. The host starts by itself when a device is plugged in.",
             "notes": [
                 "hw pm5 icsd init"
             ],
@@ -11648,7 +11650,7 @@
             "notes": [
                 "hw pm5 icsd bits"
             ],
-            "offline": true,
+            "offline": false,
             "options": [
                 "-h, --help This help"
             ],
@@ -11660,7 +11662,7 @@
             "notes": [
                 "hw pm5 icsd brute"
             ],
-            "offline": true,
+            "offline": false,
             "options": [
                 "-h, --help This help"
             ],
@@ -11672,7 +11674,7 @@
             "notes": [
                 "hw pm5 icsd clear"
             ],
-            "offline": true,
+            "offline": false,
             "options": [
                 "-h, --help This help"
             ],
@@ -11684,7 +11686,7 @@
             "notes": [
                 "hw pm5 icsd dump 1"
             ],
-            "offline": true,
+            "offline": false,
             "options": [
                 "-h, --help This help",
                 "<slot> slot number to dump (0-7)"
@@ -11697,7 +11699,7 @@
             "notes": [
                 "hw pm5 icsd mode --mode bridge"
             ],
-            "offline": true,
+            "offline": false,
             "options": [
                 "-h, --help This help",
                 "-m, --mode <bridge|sniff> operating mode"
@@ -11710,7 +11712,7 @@
             "notes": [
                 "hw pm5 icsd raw \"Who\""
             ],
-            "offline": true,
+            "offline": false,
             "options": [
                 "-h, --help This help",
                 "<cmd> raw command string (e.g. \"Who\")"
@@ -11725,7 +11727,7 @@
                 "hw pm5 icsd rd -v -> Wiegand formats and clone commands of the card",
                 "hw pm5 icsd rd -@ -> continuous mode, present the cards"
             ],
-            "offline": true,
+            "offline": false,
             "options": [
                 "-h, --help This help",
                 "-@ continuous reader mode",
@@ -11739,7 +11741,7 @@
             "notes": [
                 "hw pm5 icsd status"
             ],
-            "offline": true,
+            "offline": false,
             "options": [
                 "-h, --help This help"
             ],
@@ -11751,7 +11753,7 @@
             "notes": [
                 "hw pm5 icsd timeout --ms 500"
             ],
-            "offline": true,
+            "offline": false,
             "options": [
                 "-h, --help This help",
                 "-t, --ms <ms> timeout in milliseconds"
@@ -11764,7 +11766,7 @@
             "notes": [
                 "hw pm5 icsd who"
             ],
-            "offline": true,
+            "offline": false,
             "options": [
                 "-h, --help This help"
             ],
@@ -11777,7 +11779,7 @@
                 "hw powersave off -> stay at 288 MHz, no idle sleep",
                 "hw powersave on -> re-enable the power-save idle"
             ],
-            "offline": true,
+            "offline": false,
             "options": [
                 "-h, --help This help"
             ],
@@ -11793,7 +11795,7 @@
                 "hw qc_pm5 --iohigh <index> --pwd <hex> -> drive PM5 test IO <index> high",
                 "hw qc_pm5 --ioreset <index> --pwd <hex> -> reset PM5 test IO <index> to default"
             ],
-            "offline": true,
+            "offline": false,
             "options": [
                 "-h, --help This help",
                 "-t, --timeout <s> test sequence timeout in seconds (default 20)",
@@ -11841,7 +11843,7 @@
                 "hw rtttl --data \"Cancan:d=16,o=5,b=200:c6,8g,8g,a,g,f,e,8d,8d,8e,8f,g,g,8c6,8a,g,f,e,8d,8c\"",
                 "hw rtttl --file melody.rtttl"
             ],
-            "offline": true,
+            "offline": false,
             "options": [
                 "-h, --help This help",
                 "-f, --file <path> RTTTL text file",
@@ -17572,6 +17574,6 @@
     "metadata": {
         "commands_extracted": 979,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-10T04:29:01+00:00"
+        "extracted_on": "2026-12-10T07:53:27+00:00"
     }
 }

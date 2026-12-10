@@ -1049,14 +1049,14 @@ Check column "offline" for their availability.
 |`hw fpga                `|N       |`Fpga commands`
 |`hw fpgaoff             `|N       |`Turn off FPGA on device`
 |`hw ant_pm5             `|N       |`Control the antennal of pm5`
-|`hw qc_pm5              `|Y       |`Perform QC test (hardware or IO) for the PM5`
+|`hw qc_pm5              `|N       |`Perform QC test (hardware or IO) for the PM5`
 |`hw factorydata         `|N       |`Get/Set the factory data for Device`
 |`hw lcd                 `|N       |`Send command/data to LCD`
 |`hw lcdreset            `|N       |`Hardware reset LCD`
 |`hw ping                `|N       |`Test if the Proxmark3 is responsive`
-|`hw powersave           `|Y       |`Enable/disable the PM5 power-save idle`
+|`hw powersave           `|N       |`Enable/disable the PM5 power-save idle`
 |`hw readmem             `|N       |`Read from MCU flash`
-|`hw rtttl               `|Y       |`Play an RTTTL string or file on the PM5 buzzer`
+|`hw rtttl               `|N       |`Play an RTTTL string or file on the PM5 buzzer`
 |`hw reset               `|N       |`Reset the device`
 |`hw setlfdivisor        `|N       |`Drive LF antenna at 12MHz / (divisor + 1)`
 |`hw sethfthresh         `|N       |`Set thresholds in HF/14a mode`
@@ -1116,17 +1116,17 @@ Check column "offline" for their availability.
 |command                  |offline |description
 |-------                  |------- |-----------
 |`hw pm5 icsd help       `|Y       |`This help`
-|`hw pm5 icsd init       `|Y       |`Start the CEP USB host again after an error`
-|`hw pm5 icsd who        `|Y       |`Identify the device (sends "Who")`
-|`hw pm5 icsd rd         `|Y       |`Read a card frame (sends "RD")`
-|`hw pm5 icsd status     `|Y       |`State of the USB host and USB ID of the device`
-|`hw pm5 icsd dump       `|Y       |`Dump a slot (sends "DUMP <slot>")`
-|`hw pm5 icsd clear      `|Y       |`Clear device state (sends "CLEAR")`
-|`hw pm5 icsd mode       `|Y       |`Set mode (sends "MODE <bridge|sniff>")`
-|`hw pm5 icsd timeout    `|Y       |`Set device timeout (sends "TIMEOUT <ms>")`
-|`hw pm5 icsd bits       `|Y       |`Query bit config (sends "BITS")`
-|`hw pm5 icsd brute      `|Y       |`Start brute force (sends "BRUTE")`
-|`hw pm5 icsd raw        `|Y       |`Send an arbitrary command string`
+|`hw pm5 icsd init       `|N       |`Start the CEP USB host again after an error`
+|`hw pm5 icsd who        `|N       |`Identify the device (sends "Who")`
+|`hw pm5 icsd rd         `|N       |`Read a card frame (sends "RD")`
+|`hw pm5 icsd status     `|N       |`State of the USB host and USB ID of the device`
+|`hw pm5 icsd dump       `|N       |`Dump a slot (sends "DUMP <slot>")`
+|`hw pm5 icsd clear      `|N       |`Clear device state (sends "CLEAR")`
+|`hw pm5 icsd mode       `|N       |`Set mode (sends "MODE <bridge|sniff>")`
+|`hw pm5 icsd timeout    `|N       |`Set device timeout (sends "TIMEOUT <ms>")`
+|`hw pm5 icsd bits       `|N       |`Query bit config (sends "BITS")`
+|`hw pm5 icsd brute      `|N       |`Start brute force (sends "BRUTE")`
+|`hw pm5 icsd raw        `|N       |`Send an arbitrary command string`
 
 
 ### hw cep

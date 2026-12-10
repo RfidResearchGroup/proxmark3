@@ -2087,6 +2087,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_HITAG_ELOAD: {
+            BigBuf_EM_to_top();
             lf_hitag_t *payload = (lf_hitag_t *) packet->data.asBytes;
             uint8_t *mem = BigBuf_get_EM_addr();
             memcpy(mem, payload->data, payload->len);
@@ -2160,6 +2161,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_EM4X50_ESET: {
+            BigBuf_EM_to_top();
             //-----------------------------------------------------------------------------
             // The FPGA is not involved in dealing with emulator memory, but loading a
             // bitstream later would wipe it, so the load is brought forward to here.
@@ -2262,6 +2264,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO15693_EML_CLEAR: {
+            BigBuf_EM_to_top();
             //-----------------------------------------------------------------------------
             // Note: we call FpgaDownloadAndGo(FPGA_BITSTREAM_HF_15) here although FPGA is not
             // involved in dealing with emulator memory. But if it is called later, it might
@@ -2275,6 +2278,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO15693_EML_SETMEM: {
+            BigBuf_EM_to_top();
             //-----------------------------------------------------------------------------
             // The FPGA is not involved in dealing with emulator memory, but loading a
             // bitstream later would wipe it, so the load is brought forward to here.
@@ -2299,6 +2303,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO15693_EML_GETMEM: {
+            BigBuf_EM_to_top();
             // keep the Emulator Memory, we are about to read it back
             FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF_15);
             struct p {
@@ -2476,6 +2481,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_LEGIC_ESET: {
+            BigBuf_EM_to_top();
             // No FPGA work here on purpose.  An upload arrives as a burst of
             // back-to-back packets, and a bitstream download in the first one takes
             // long enough that the device stops servicing USB and the packets behind
@@ -2901,6 +2907,7 @@ static void PacketReceived(PacketCommandNG *packet) {
 #endif
 #endif
         case CMD_HF_MIFARE_EML_MEMCLR: {
+            BigBuf_EM_to_top();
 
             //-----------------------------------------------------------------------------
             // Work with emulator memory
@@ -2919,6 +2926,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFARE_EML_MEMSET: {
+            BigBuf_EM_to_top();
             // keep the Emulator Memory, a partial update must not wipe the rest of it
             FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF);
             struct p {
@@ -2961,6 +2969,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFARE_EML_MEMGET: {
+            BigBuf_EM_to_top();
 
             // keep the Emulator Memory, we are about to read it back
             FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF);
@@ -2993,6 +3002,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFARE_EML_LOAD: {
+            BigBuf_EM_to_top();
             mfc_eload_t *payload = (mfc_eload_t *) packet->data.asBytes;
             MifareECardLoadExt(payload->sectorcnt, payload->keytype, payload->key);
             break;
@@ -3190,16 +3200,17 @@ static void PacketReceived(PacketCommandNG *packet) {
 #ifdef WITH_ICLASS
         // Makes use of ISO14443a FPGA Firmware
         case CMD_HF_ICLASS_SNIFF: {
-            struct p {
-                uint8_t jam_search_len;
-                uint8_t jam_search_string[];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            iclass_sniff_t *payload = (iclass_sniff_t *) packet->data.asBytes;
+            if ((packet->length < sizeof(iclass_sniff_t)) || (payload->jam_search_len > packet->length - sizeof(iclass_sniff_t))) {
+                reply_ng(CMD_HF_ICLASS_SNIFF, PM3_EINVARG, NULL, 0);
+                break;
+            }
             SniffIClass(payload->jam_search_len, payload->jam_search_string);
             reply_ng(CMD_HF_ICLASS_SNIFF, PM3_SUCCESS, NULL, 0);
             break;
         }
         case CMD_HF_ICLASS_SIMULATE: {
+            BigBuf_EM_to_top();
             /*
                         struct p {
                             uint8_t reader[4];
@@ -3213,10 +3224,19 @@ static void PacketReceived(PacketCommandNG *packet) {
                 break;
             }
             iclass_sim_t *payload = (iclass_sim_t *)packet->data.asBytes;
+            // CSN mode reads one CSN, the reader attack modes num_csns
+            if (packet->length < sizeof(iclass_sim_t) + (MAX(payload->num_csns, 1) * PICOPASS_BLOCK_SIZE)) {
+                reply_ng(CMD_HF_ICLASS_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             iclass_simulate(payload->sim_type, payload->num_csns, payload->send_reply, true, payload->csns, NULL, NULL);
             break;
         }
         case CMD_HF_ICLASS_READER: {
+            if (packet->length != sizeof(iclass_card_select_t)) {
+                reply_ng(CMD_HF_ICLASS_READER, PM3_EINVARG, NULL, 0);
+                break;
+            }
             ReaderIClass(packet->data.asBytes);
             break;
         }
@@ -3225,15 +3245,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ICLASS_EML_MEMSET: {
+            BigBuf_EM_to_top();
             FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF_15);
-            struct p {
-                uint16_t offset;
-                uint16_t len;
-                uint8_t data[];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            iclass_eml_memset_t *payload = (iclass_eml_memset_t *) packet->data.asBytes;
             // the data the packet holds
-            if (packet->length < sizeof(struct p) || payload->len > packet->length - sizeof(struct p)) {
+            if (packet->length < sizeof(iclass_eml_memset_t) || payload->len > packet->length - sizeof(iclass_eml_memset_t)) {
                 reply_ng(CMD_HF_ICLASS_EML_MEMSET, PM3_EINVARG, NULL, 0);
                 break;
             }
@@ -3242,34 +3258,68 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ICLASS_WRITEBL: {
+            if (packet->length != sizeof(iclass_writeblock_req_t)) {
+                reply_ng(CMD_HF_ICLASS_WRITEBL, PM3_EINVARG, NULL, 0);
+                break;
+            }
             iClass_WriteBlock(packet->data.asBytes);
             break;
         }
         case CMD_HF_ICLASS_READBL: {
+            if (packet->length != sizeof(iclass_auth_req_t)) {
+                reply_ng(CMD_HF_ICLASS_READBL, PM3_EINVARG, NULL, 0);
+                break;
+            }
             iClass_ReadBlock(packet->data.asBytes);
             break;
         }
         case CMD_HF_ICLASS_CHKKEYS: {
-            iClass_Authentication_fast((iclass_chk_t *)packet->data.asBytes);
+            iclass_chk_t *payload = (iclass_chk_t *)packet->data.asBytes;
+            if ((packet->length < sizeof(iclass_chk_t)) || (packet->length != sizeof(iclass_chk_t) + (payload->count * sizeof(iclass_premac_t)))) {
+                reply_ng(CMD_HF_ICLASS_CHKKEYS, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iClass_Authentication_fast(payload);
             break;
         }
         case CMD_HF_ICLASS_DUMP: {
+            if (packet->length != sizeof(iclass_dump_req_t)) {
+                reply_ng(CMD_HF_ICLASS_DUMP, PM3_EINVARG, NULL, 0);
+                break;
+            }
             iClass_Dump(packet->data.asBytes);
             break;
         }
         case CMD_HF_ICLASS_RESTORE: {
-            iClass_Restore((iclass_restore_req_t *)packet->data.asBytes);
+            iclass_restore_req_t *payload = (iclass_restore_req_t *)packet->data.asBytes;
+            if ((packet->length < sizeof(iclass_restore_req_t)) || (packet->length != sizeof(iclass_restore_req_t) + (payload->item_cnt * sizeof(iclass_restore_item_t)))) {
+                reply_ng(CMD_HF_ICLASS_RESTORE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iClass_Restore(payload);
             break;
         }
         case CMD_HF_ICLASS_RECOVER: {
+            if (packet->length != sizeof(iclass_recover_req_t)) {
+                reply_ng(CMD_HF_ICLASS_RECOVER, PM3_EINVARG, NULL, 0);
+                break;
+            }
             iClass_Recover((iclass_recover_req_t *)packet->data.asBytes);
             break;
         }
         case CMD_HF_ICLASS_CREDIT_EPURSE: {
+            if (packet->length != sizeof(iclass_credit_epurse_t)) {
+                reply_ng(CMD_HF_ICLASS_CREDIT_EPURSE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             iclass_credit_epurse((iclass_credit_epurse_t *)packet->data.asBytes);
             break;
         }
         case CMD_HF_ICLASS_TEARBL: {
+            if (packet->length != sizeof(iclass_tearblock_req_t)) {
+                reply_ng(CMD_HF_ICLASS_TEARBL, PM3_EINVARG, NULL, 0);
+                break;
+            }
             iClass_TearBlock((iclass_tearblock_req_t *)packet->data.asBytes);
             break;
         }
@@ -3695,6 +3745,7 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
 #endif
         case CMD_DOWNLOAD_EML_BIGBUF: {
+            BigBuf_EM_to_top();
             LED_B_ON();
             uint8_t *mem = BigBuf_get_EM_addr();
             if (packet->length < sizeof(download_req_t)) {
@@ -4021,6 +4072,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_SPIFFS_ELOAD: {
+            BigBuf_EM_to_top();
             LED_B_ON();
 
             uint8_t *em = BigBuf_get_EM_addr();

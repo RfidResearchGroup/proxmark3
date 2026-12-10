@@ -2868,6 +2868,58 @@ jumptoend:
     return eml_res;
 }
 
+// SIMD options are declared on every build, the help text must not depend on the compiler
+static int mf_set_simd(bool in, bool im, bool is, bool ia, bool i2, bool i5, bool ie) {
+#if !defined(COMPILER_HAS_SIMD_X86)
+    if (im || is || ia || i2) {
+        PrintAndLogEx(WARNING, "MMX / SSE2 / AVX / AVX2 not supported by this client build");
+        return PM3_ENOTIMPL;
+    }
+#endif
+
+#if !defined(COMPILER_HAS_SIMD_AVX512)
+    if (i5) {
+        PrintAndLogEx(WARNING, "AVX512 not supported by this client build");
+        return PM3_ENOTIMPL;
+    }
+#endif
+
+#if !defined(COMPILER_HAS_SIMD_NEON)
+    if (ie) {
+        PrintAndLogEx(WARNING, "NEON not supported by this client build");
+        return PM3_ENOTIMPL;
+    }
+#endif
+
+    SetSIMDInstr(SIMD_AUTO);
+
+#if defined(COMPILER_HAS_SIMD_AVX512)
+    if (i5)
+        SetSIMDInstr(SIMD_AVX512);
+#endif
+
+#if defined(COMPILER_HAS_SIMD_X86)
+    if (i2)
+        SetSIMDInstr(SIMD_AVX2);
+    if (ia)
+        SetSIMDInstr(SIMD_AVX);
+    if (is)
+        SetSIMDInstr(SIMD_SSE2);
+    if (im)
+        SetSIMDInstr(SIMD_MMX);
+#endif
+
+#if defined(COMPILER_HAS_SIMD_NEON)
+    if (ie)
+        SetSIMDInstr(SIMD_NEON);
+#endif
+
+    if (in) {
+        SetSIMDInstr(SIMD_NONE);
+    }
+    return PM3_SUCCESS;
+}
+
 static int CmdHF14AMfNestedHard(const char *Cmd) {
 
     CLIParserContext *ctx;
@@ -2909,18 +2961,12 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
         arg_lit0("w",  "wr",             "Acquire nonces and UID, and write them to file `hf-mf-<UID>-nonces.bin`"),
 
         arg_lit0(NULL, "in", "None (use CPU regular instruction set)"),
-#if defined(COMPILER_HAS_SIMD_X86)
         arg_lit0(NULL, "im", "MMX"),
         arg_lit0(NULL, "is", "SSE2"),
         arg_lit0(NULL, "ia", "AVX"),
         arg_lit0(NULL, "i2", "AVX2"),
-#endif
-#if defined(COMPILER_HAS_SIMD_AVX512)
         arg_lit0(NULL, "i5", "AVX512"),
-#endif
-#if defined(COMPILER_HAS_SIMD_NEON)
         arg_lit0(NULL, "ie", "NEON"),
-#endif
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -2969,46 +3015,17 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
     bool nonce_file_write = arg_get_lit(ctx, 14);
 
     bool in = arg_get_lit(ctx, 15);
-#if defined(COMPILER_HAS_SIMD_X86)
     bool im = arg_get_lit(ctx, 16);
     bool is = arg_get_lit(ctx, 17);
     bool ia = arg_get_lit(ctx, 18);
     bool i2 = arg_get_lit(ctx, 19);
-#endif
-#if defined(COMPILER_HAS_SIMD_AVX512)
     bool i5 = arg_get_lit(ctx, 20);
-#endif
-#if defined(COMPILER_HAS_SIMD_NEON)
-    bool ie = arg_get_lit(ctx, 16);
-#endif
+    bool ie = arg_get_lit(ctx, 21);
     CLIParserFree(ctx);
 
     // set SIM instructions
-    SetSIMDInstr(SIMD_AUTO);
-
-#if defined(COMPILER_HAS_SIMD_AVX512)
-    if (i5)
-        SetSIMDInstr(SIMD_AVX512);
-#endif
-
-#if defined(COMPILER_HAS_SIMD_X86)
-    if (i2)
-        SetSIMDInstr(SIMD_AVX2);
-    if (ia)
-        SetSIMDInstr(SIMD_AVX);
-    if (is)
-        SetSIMDInstr(SIMD_SSE2);
-    if (im)
-        SetSIMDInstr(SIMD_MMX);
-#endif
-
-#if defined(COMPILER_HAS_SIMD_NEON)
-    if (ie)
-        SetSIMDInstr(SIMD_NEON);
-#endif
-
-    if (in) {
-        SetSIMDInstr(SIMD_NONE);
+    if (mf_set_simd(in, im, is, ia, i2, i5, ie) != PM3_SUCCESS) {
+        return PM3_ENOTIMPL;
     }
 
     // santiy checks
@@ -3164,18 +3181,12 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
 
         arg_lit0(NULL, "in", "None (use CPU regular instruction set)"),
-#if defined(COMPILER_HAS_SIMD_X86)
         arg_lit0(NULL, "im", "MMX"),
         arg_lit0(NULL, "is", "SSE2"),
         arg_lit0(NULL, "ia", "AVX"),
         arg_lit0(NULL, "i2", "AVX2"),
-#endif
-#if defined(COMPILER_HAS_SIMD_AVX512)
         arg_lit0(NULL, "i5", "AVX512"),
-#endif
-#if defined(COMPILER_HAS_SIMD_NEON)
         arg_lit0(NULL, "ie", "NEON"),
-#endif
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -3254,18 +3265,12 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
     bool m4 = arg_get_lit(ctx, 15);
 
     bool in = arg_get_lit(ctx, 16);
-#if defined(COMPILER_HAS_SIMD_X86)
     bool im = arg_get_lit(ctx, 17);
     bool is = arg_get_lit(ctx, 18);
     bool ia = arg_get_lit(ctx, 19);
     bool i2 = arg_get_lit(ctx, 20);
-#endif
-#if defined(COMPILER_HAS_SIMD_AVX512)
     bool i5 = arg_get_lit(ctx, 21);
-#endif
-#if defined(COMPILER_HAS_SIMD_NEON)
-    bool ie = arg_get_lit(ctx, 17);
-#endif
+    bool ie = arg_get_lit(ctx, 22);
 
     CLIParserFree(ctx);
 
@@ -3300,31 +3305,8 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
 
 
     // set SIM instructions
-    SetSIMDInstr(SIMD_AUTO);
-
-#if defined(COMPILER_HAS_SIMD_AVX512)
-    if (i5)
-        SetSIMDInstr(SIMD_AVX512);
-#endif
-
-#if defined(COMPILER_HAS_SIMD_X86)
-    if (i2)
-        SetSIMDInstr(SIMD_AVX2);
-    if (ia)
-        SetSIMDInstr(SIMD_AVX);
-    if (is)
-        SetSIMDInstr(SIMD_SSE2);
-    if (im)
-        SetSIMDInstr(SIMD_MMX);
-#endif
-
-#if defined(COMPILER_HAS_SIMD_NEON)
-    if (ie)
-        SetSIMDInstr(SIMD_NEON);
-#endif
-
-    if (in) {
-        SetSIMDInstr(SIMD_NONE);
+    if (mf_set_simd(in, im, is, ia, i2, i5, ie) != PM3_SUCCESS) {
+        return PM3_ENOTIMPL;
     }
 
     // Nested and Hardnested parameter
