@@ -2161,6 +2161,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_EM4X50_ESET: {
+            BigBuf_EM_to_top();
             //-----------------------------------------------------------------------------
             // The FPGA is not involved in dealing with emulator memory, but loading a
             // bitstream later would wipe it, so the load is brought forward to here.
@@ -2263,6 +2264,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO15693_EML_CLEAR: {
+            BigBuf_EM_to_top();
             //-----------------------------------------------------------------------------
             // Note: we call FpgaDownloadAndGo(FPGA_BITSTREAM_HF_15) here although FPGA is not
             // involved in dealing with emulator memory. But if it is called later, it might
@@ -2301,6 +2303,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO15693_EML_GETMEM: {
+            BigBuf_EM_to_top();
             // keep the Emulator Memory, we are about to read it back
             FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF_15);
             struct p {
@@ -2478,6 +2481,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_LEGIC_ESET: {
+            BigBuf_EM_to_top();
             // No FPGA work here on purpose.  An upload arrives as a burst of
             // back-to-back packets, and a bitstream download in the first one takes
             // long enough that the device stops servicing USB and the packets behind
@@ -2965,6 +2969,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFARE_EML_MEMGET: {
+            BigBuf_EM_to_top();
 
             // keep the Emulator Memory, we are about to read it back
             FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF);
