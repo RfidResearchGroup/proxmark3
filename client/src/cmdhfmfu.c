@@ -999,65 +999,41 @@ static int ndef_print_CC(uint8_t *data) {
         return PM3_ESOFT;
     }
 
-//NFC Forum Type 1,2,3,4
-//
-// 4 has 1.1 (11)
+// NFC Forum Type 2 CC
+// CC1 b7-4 major, b3-0 minor version
+// CC3 b7-4 read access,  0 always, 8-E proprietary, others RFU
+// CC3 b3-0 write access, 0 always, F never, 8-E proprietary, others RFU
+    uint8_t cc_major = (data[1] & 0xF0) >> 4;
+    uint8_t cc_minor = (data[1] & 0x0F);
+    uint8_t cc_read  = (data[3] & 0xF0) >> 4;
+    uint8_t cc_write = (data[3] & 0x0F);
 
-// b7, b6 major version
-// b5, b4 minor version
-// b3, b2 read
-// 00 always, 01 rfu, 10 proprietary, 11 rfu
-// b1, b0 write
-// 00 always, 01 rfo, 10 proprietary, 11 never
-    uint8_t cc_write = data[1] & 0x03;
-    uint8_t cc_read  = (data[1] & 0x0C) >> 2;
-    uint8_t cc_minor = (data[1] & 0x30) >> 4;
-    uint8_t cc_major = (data[1] & 0xC0) >> 6;
+    const char *rStr;
+    if (cc_read == 0) {
+        rStr = "Read access granted without any security";
+    } else if (cc_read >= 8 && cc_read <= 0xE) {
+        rStr = "Read access proprietary";
+    } else {
+        rStr = "Read access RFU";
+    }
 
     const char *wStr;
-    switch (cc_write) {
-        case 0:
-            wStr = "Write access granted without any security";
-            break;
-        case 1:
-            wStr = "RFU";
-            break;
-        case 2:
-            wStr = "Proprietary";
-            break;
-        case 3:
-            wStr = "No write access";
-            break;
-        default:
-            wStr = "Unknown";
-            break;
+    if (cc_write == 0) {
+        wStr = "Write access granted without any security";
+    } else if (cc_write == 0xF) {
+        wStr = "No write access";
+    } else if (cc_write >= 8) {
+        wStr = "Write access proprietary";
+    } else {
+        wStr = "Write access RFU";
     }
-    const char *rStr;
-    switch (cc_read) {
-        case 0:
-            rStr = "Read access granted without any security";
-            break;
-        case 1:
-        case 3:
-            rStr = "RFU";
-            break;
-        case 2:
-            rStr = "Proprietary";
-            break;
-        default:
-            rStr = "Unknown";
-            break;
-    }
-
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("NDEF Message"));
     PrintAndLogEx(SUCCESS, "Capability Container: " _YELLOW_("%s"), sprint_hex_inrow(data, 4));
     PrintAndLogEx(SUCCESS, "  %02X: NDEF Magic Number", data[0]);
 
-//    PrintAndLogEx(SUCCESS, "  %02X : version %d.%d supported by tag", data[1], (data[1] & 0xF0) >> 4, data[1] & 0x0F);
     PrintAndLogEx(SUCCESS, "  %02X: version %d.%d supported by tag", data[1], cc_major, cc_minor);
-    PrintAndLogEx(SUCCESS, "       : %s / %s", rStr, wStr);
 
     PrintAndLogEx(SUCCESS, "  %02X: Physical Memory Size: %d bytes", data[2], data[2] * 8);
     if (data[2] == 0x06)
@@ -1069,48 +1045,8 @@ static int ndef_print_CC(uint8_t *data) {
     else if (data[2] == 0x6D)
         PrintAndLogEx(SUCCESS, "  %02X: NDEF Memory Size: %d bytes", data[2], 872);
 
-    uint8_t msb3   = (data[3] & 0xE0) >> 5;
-    uint8_t sf     = (data[3] & 0x10) >> 4;
-    uint8_t lb     = (data[3] & 0x08) >> 3;
-    uint8_t mlrule = (data[3] & 0x06) >> 1;
-    uint8_t mbread = (data[3] & 0x01);
-
-    PrintAndLogEx(SUCCESS, "  %02X: Additional feature information", data[3]);
-
-    uint8_t bits[8 + 1] = {0};
-    num_to_bytebits(data[3], 8, bits);
-    const char *bs = sprint_bytebits_bin(bits, 8);
-
-    PrintAndLogEx(SUCCESS, "  %s", bs);
-    if (msb3 == 0) {
-        PrintAndLogEx(SUCCESS, "  %s", sprint_breakdown_bin(C_NONE, bs, 8, 0, 3, "RFU"));
-    } else {
-        PrintAndLogEx(SUCCESS, "  %s", sprint_breakdown_bin(C_RED, bs, 8, 0, 3, "RFU"));
-    }
-
-    if (sf) {
-        PrintAndLogEx(SUCCESS, "  %s", sprint_breakdown_bin(C_NONE, bs, 8, 3, 1, "Support special frame"));
-    } else {
-        PrintAndLogEx(SUCCESS, "  %s", sprint_breakdown_bin(C_NONE, bs, 8, 3, 1, "Don\'t support special frame"));
-    }
-
-    if (lb) {
-        PrintAndLogEx(SUCCESS, "  %s", sprint_breakdown_bin(C_NONE, bs, 8, 4, 1, "Support lock block"));
-    } else {
-        PrintAndLogEx(SUCCESS, "  %s", sprint_breakdown_bin(C_NONE, bs, 8, 4, 1, "Don\'t support lock block"));
-    }
-
-    if (mlrule == 0) {
-        PrintAndLogEx(SUCCESS, "  %s", sprint_breakdown_bin(C_NONE, bs, 8, 5, 2, "RFU"));
-    } else {
-        PrintAndLogEx(SUCCESS, "  %s", sprint_breakdown_bin(C_RED, bs, 8, 5, 2, "RFU"));
-    }
-
-    if (mbread) {
-        PrintAndLogEx(SUCCESS, "  %s", sprint_breakdown_bin(C_NONE, bs, 8, 7, 1, "IC support multiple block reads"));
-    } else {
-        PrintAndLogEx(SUCCESS, "  %s", sprint_breakdown_bin(C_NONE, bs, 8, 7, 1, "IC don\'t support multiple block reads"));
-    }
+    PrintAndLogEx(SUCCESS, "  %02X: %s", data[3], rStr);
+    PrintAndLogEx(SUCCESS, "  %02X: %s", data[3], wStr);
     return PM3_SUCCESS;
 }
 
