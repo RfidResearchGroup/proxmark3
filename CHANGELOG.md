@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Updated `doc/md/PM5_Start_Here/Getting_Started_With_PM5.md` (@innocentbystanderproxmark)
 - Fixed `hf mfu info` - capability container decoded as NFC Forum Type 2, version `10` is 1.0 not 0.1, access from byte 3 (@iceman1001)
 - Added Fudan FM11NT082C support - `hf 14a info` / `hf mfu info` identify it instead of NTAG 213 + magic NTAG21x, config section, dump to block 0xFB, restore limited to user memory (@iceman1001)
 - Changed `hw factorydata` -> `hw pm5 factory`, aligned output and readable timestamp; `mem info` on PM5 points to it instead of failing the flash signature (@iceman1001)
