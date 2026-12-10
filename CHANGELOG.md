@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf cryptorf dump` sending the pointer instead of the read command, and `hf_14b_calypso.lua` / `hf_14b_mobib.lua` never seeing a reply, sending 8 extra bytes per APDU and misparsing the response (@0xMattijs)
 - Fixed `hf seos sim` - a device without memory for the simulation is reported, the client no longer waits forever (@matrix)
 - Removed DESFire device handlers no client sends - `CMD_HF_DESFIRE_AUTH1` / `COMMAND` (unused since 2020) and the empty `READBL` / `WRITEBL` / `AUTH2` / `READER` stubs (@antiklesys)
 - Fixed `make commands` / `make style` - docs no longer depend on the client build: PM5 only commands offline flag (@iceman1001)
