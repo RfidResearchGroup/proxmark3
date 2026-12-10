@@ -782,6 +782,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdhffmcos.c \
         cmdhffudan.c \
         cmdhfgallagher.c \
+        cmdhfgoodisplay.c \
         cmdhfgp.c \
         cmdhfgst.c \
         cmdhfksx6924.c \
@@ -809,6 +810,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdhftopaz.c \
         cmdhftexkom.c \
         cmdhfvas.c \
+        cmdhfwaveshare.c \
         cmdhfxerox.c \
         cmdhw.c \
         cmdfpga.c \
@@ -1020,9 +1022,7 @@ SRCS += bitstream.c \
 
 ifeq ($(GD_FOUND),1)
     # electronic shelf labels
-    SRCS += imgutils.c \
-            cmdhfgoodisplay.c \
-            cmdhfwaveshare.c
+    SRCS += imgutils.c
 endif
 
 # swig

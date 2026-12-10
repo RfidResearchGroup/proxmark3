@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `make commands` / `make style` - docs no longer depend on the client build: PM5 only commands offline flag, `hf mf hardnested` / `autopwn` SIMD options always listed (unsupported ones rejected at runtime), `hf goodisplay` / `hf waveshare` always built, `load` needs libgd (@iceman1001)
 - Removed `lf em 410x clone --electra` - use `lf electra clone` (@iceman1001)
 - Changed `lf em 410x clone --electra` - blocks 3/4 are the original fob's zero rows `7E1E0000 00000000`, not `7E1EAAAA AAAAAAAA` (@iceman1001)
 - Fixed `lf em 410x demod --bin` - a bit string over 258 chars overflowed a stack buffer (@iceman1001)
