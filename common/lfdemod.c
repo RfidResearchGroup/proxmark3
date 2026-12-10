@@ -2341,10 +2341,22 @@ int Em410xDecode(uint8_t *bits, size_t *size, size_t *start_idx, uint32_t *hi, u
 
     size_t sidx = *start_idx + sizeof(preamble);
     // not 128 or 55..
-    // one preamble gives no period: the 64-bit frame
-    size_t fmt = (period == buflen) ? 64 : period;
+    size_t fmt = period;
     if (fix != -1) {
         fmt = 80;
+    }
+
+    // one preamble: length unknown, short frame first
+    bool one_preamble = (fix == -1) && (period == buflen);
+    if (one_preamble) {
+        fmt = 64;
+    }
+
+    // removeEm410xParity() rewrites the bits even when it fails
+    uint8_t rows[110];
+    bool try_long = one_preamble && (sidx + sizeof(rows) <= buflen);
+    if (try_long) {
+        memcpy(rows, bits + sidx, sizeof(rows));
     }
 
 #ifndef ON_DEVICE
@@ -2354,6 +2366,11 @@ int Em410xDecode(uint8_t *bits, size_t *size, size_t *start_idx, uint32_t *hi, u
 
     // HACK
     *size = removeEm410xParity(bits, sidx, fmt, buflen, &validShort, &validShortExtended, &validLong);
+
+    if ((*size == 0) && try_long) {
+        *size = removeEm410xParity(rows, 0, 128, sizeof(rows), &validShort, &validShortExtended, &validLong);
+        memcpy(bits, rows, *size);
+    }
 
     if (validShort) {
         // std em410x format
