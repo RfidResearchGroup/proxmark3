@@ -287,9 +287,6 @@ static int MifareUFastRead0(void) {
     return 1;
 }
 
-#define MIFAREU3P_KEY_SIZE 16
-#define MIFAREULC_KEY_INDEX 3
-
 // checks one key.
 // fast select,  tries 5 times to select
 //
@@ -351,11 +348,7 @@ void MifareU3PassAuth(mful_3passauth_t *packet) {
         }
     }
 
-    struct rp {
-        uint32_t auths;
-        uint32_t ticks;
-        uint8_t nonces[PM3_CMD_DATA_SIZE - sizeof(uint32_t) * 2]; // nonce_buf_size
-    } PACKED rpayload;
+    mful_3passauth_resp_t rpayload; // nonces[] is nonce_buf_size
 
     iso14443a_setup(FPGA_HF_ISO14443A_READER_LISTEN);
 
@@ -422,11 +415,7 @@ void MifareU3PassChkKeys(mful_3passchk_t *packet) {
 
     int oldbg = g_dbglevel;
     int res = PM3_ESOFT;
-    struct rp {
-        uint32_t auths;
-        uint32_t ticks;
-        uint8_t key[16];
-    } PACKED rpayload;
+    mful_3passchk_resp_t rpayload;
 
     memset(&rpayload, 0, sizeof(rpayload));
 
@@ -1691,16 +1680,7 @@ void MifareNested(uint8_t blockNo, uint8_t keyType, uint8_t targetBlockNo, uint8
 
     crypto1_deinit(pcs);
 
-    struct p {
-        int16_t isOK;
-        uint8_t block;
-        uint8_t keytype;
-        uint8_t cuid[4];
-        uint8_t nt_a[4];
-        uint8_t ks_a[4];
-        uint8_t nt_b[4];
-        uint8_t ks_b[4];
-    } PACKED payload;
+    mf_nested_resp_t payload;
     payload.isOK = isOK;
     payload.block = targetBlockNo;
     payload.keytype = targetKeyType;
@@ -1850,15 +1830,7 @@ void MifareStaticNested(uint8_t blockNo, uint8_t keyType, uint8_t targetBlockNo,
 
     crypto1_deinit(pcs);
 
-    struct p {
-        uint8_t block;
-        uint8_t keytype;
-        uint8_t cuid[4];
-        uint8_t nt_a[4];
-        uint8_t ks_a[4];
-        uint8_t nt_b[4];
-        uint8_t ks_b[4];
-    } PACKED payload;
+    mf_static_nested_resp_t payload;
     payload.block = targetBlockNo;
     payload.keytype = targetKeyType;
 
@@ -2493,10 +2465,7 @@ void MifareChkKeys(uint8_t *datain, uint8_t reserved_mem) {
     uint64_t key = 0;
     uint32_t cuid = 0;
     uint8_t cascade_levels = 0;
-    struct {
-        uint8_t key[MF_KEY_LENGTH];
-        bool found;
-    } PACKED keyresult;
+    mf_chkkeys_resp_t keyresult;
     keyresult.found = false;
     memset(keyresult.key, 0x00, sizeof(keyresult.key));
 

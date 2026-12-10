@@ -78,8 +78,6 @@
 #define MFU_AES_CFG1_PAGE   0x2A
 #define MFU_AES_KEY0_PAGE   0x30
 
-#define MIFAREU3P_KEY_SIZE 16
-#define MIFAREULC_KEY_INDEX 3
 #define MFU_DEFAULT_KEY_DIC "mfulc_default_keys.dic"
 
 // The Capability Container sits in block 3, the NDEF data area starts at block 4
@@ -577,12 +575,10 @@ static int ul3pass_authentication(const uint8_t *key, uint8_t keyno, bool switch
     if (WaitForResponseTimeout(CMD_HF_MIFAREU3P_AUTH, &resp, 1500 + (retries * 15)) == false) {
         return PM3_ETIMEOUT;
     }
-    struct rp {
-        uint32_t auths;
-        uint32_t ticks;
-        uint8_t nonces[PM3_CMD_DATA_SIZE - sizeof(uint32_t) * 2];
-    } PACKED;
-    struct rp *rpayload = (struct rp *) resp.data.asBytes;
+    if (resp.length < offsetof(mful_3passauth_resp_t, nonces)) {
+        return (resp.status != PM3_SUCCESS) ? resp.status : PM3_ESOFT;
+    }
+    const mful_3passauth_resp_t *rpayload = (const mful_3passauth_resp_t *) resp.data.asBytes;
 
     if (auths != NULL) {
         *auths += rpayload->auths;
@@ -591,7 +587,9 @@ static int ul3pass_authentication(const uint8_t *key, uint8_t keyno, bool switch
         *ms += rpayload->ticks;
     }
     if (get_nonces && nonces != NULL) {
-        memcpy(nonces, rpayload->nonces, MIN(sizeof(rpayload->nonces), rpayload->auths * (keyno == 3 ? 8 : 16)));
+        // no more than the reply holds
+        size_t nonces_len = MIN(resp.length - offsetof(mful_3passauth_resp_t, nonces), rpayload->auths * (keyno == 3 ? 8 : 16));
+        memcpy(nonces, rpayload->nonces, MIN(sizeof(rpayload->nonces), nonces_len));
     }
     return resp.status;
 }
@@ -4713,11 +4711,6 @@ static int mfu_3pass_check_keys(uint8_t key_index, uint8_t firstChunk, uint8_t l
         .use_fastread0 = use_fastread0,
         .nkeys = nkeys
     };
-    struct rp {
-        uint32_t auths;
-        uint32_t ticks;
-        uint8_t key[16];
-    } PACKED;
     uint8_t keysize = segment != -1 ? MIFAREU3P_KEY_SIZE / 4 : MIFAREU3P_KEY_SIZE;
     memcpy(payload.ref_key, ref_key, MIFAREU3P_KEY_SIZE);
     if (nkeys * keysize > (uint32_t)(g_conn.max_cmd_data_size - MIFAREU3P_CHKKEY_HEADER)) {
@@ -4762,7 +4755,10 @@ static int mfu_3pass_check_keys(uint8_t key_index, uint8_t firstChunk, uint8_t l
         PrintAndLogEx(NORMAL, "");
     }
     // time to convert the returned data.
-    struct rp *rpayload = (struct rp *) resp.data.asBytes;
+    if (resp.length != sizeof(mful_3passchk_resp_t)) {
+        return (resp.status != PM3_SUCCESS) ? resp.status : PM3_ESOFT;
+    }
+    const mful_3passchk_resp_t *rpayload = (const mful_3passchk_resp_t *) resp.data.asBytes;
 
     if (auths != NULL) {
         *auths += rpayload->auths;
