@@ -643,7 +643,6 @@ static int CmdEM410xClone(const char *Cmd) {
         arg_lit0(NULL, "em", "optional - specify writing to EM4305/4469 tag"),
         arg_lit0(NULL, "hts", "optional - specify writing to Hitag S/8211/8268/8310 tag"),
         arg_lit0(NULL, "htu", "optional - specify writing to Hitag µ/8265 tag"),
-        arg_lit0(NULL, "electra", "optional - add Electra blocks to tag"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -657,7 +656,6 @@ static int CmdEM410xClone(const char *Cmd) {
     bool em = arg_get_lit(ctx, 4);
     bool hts = arg_get_lit(ctx, 5);
     bool htu = arg_get_lit(ctx, 6);
-    bool add_electra = arg_get_lit(ctx, 7);
     CLIParserFree(ctx);
 
     if (q5 + em + hts + htu > 1) {
@@ -855,7 +853,6 @@ static int CmdEM410xClone(const char *Cmd) {
         struct {
             bool Q5;
             bool EM;
-            bool add_electra;
             uint8_t clock;
             uint32_t high;
             uint32_t low;
@@ -863,7 +860,6 @@ static int CmdEM410xClone(const char *Cmd) {
 
         payload.Q5 = q5;
         payload.EM = em;
-        payload.add_electra = add_electra;
         payload.clock = clk;
         payload.high = (uint32_t)(id >> 32);
         payload.low = (uint32_t)id;

@@ -172,7 +172,6 @@ static void Wipe(void) {
                              , (uint32_t) 0
                              , (uint32_t) 0
                              , false
-                             , false
                             );
         SpinDelay(60);
         LEDsoff();
@@ -294,7 +293,6 @@ static void Write(void) {
                          , LF_CLOCK
                          , (uint32_t)(low >> 32)
                          , (uint32_t)(low & 0xffffffff)
-                         , false
                          , false
                         );
     SpinDelay(75);
