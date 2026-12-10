@@ -197,5 +197,6 @@ Do not use them unless you fully understand what you're doing.
 - [PM5 Button Controller](./PM5_Controllers/PM5_Button_Controller_RM.md)
 - [PM5 RGB Controller](./PM5_Controllers/PM5_RGB_Controller_RM.md)
 - [PM5 BWM Install](https://github.com/RfidResearchGroup/Proxmark5_BWM_esp32/blob/master/INSTALL.md)
+- [PM5 <--> iCS Decoder Usage](./PM5-ICS-DECODER-USAGE.md)
 - [PM5 <--> Flipper Usage](./PM5-FLIPPER-USAGE.md)
 - [Compile the FPGA Image From Source](./Compiling_the_FGPA.md)
