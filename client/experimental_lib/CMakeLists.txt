@@ -65,9 +65,12 @@ endif()
 
 # If cross-compiled, we need to init source and build.
 if (CMAKE_TOOLCHAIN_FILE)
+    # CFLAGS replaces the deps' own flags, so restore -O2
+    # -fPIC: these static archives end up inside libpm3rrg_rdv4.so
     if (ANDROID)
-        # -fPIC: these static archives end up inside libpm3rrg_rdv4.so
-        set(CFLAGS_EXTERNAL_LIB "CFLAGS=--target=${CMAKE_C_COMPILER_TARGET} -fPIC -w")
+        set(CFLAGS_EXTERNAL_LIB "CFLAGS=--target=${CMAKE_C_COMPILER_TARGET} -O2 -fPIC -w")
+    else (ANDROID)
+        set(CFLAGS_EXTERNAL_LIB "CFLAGS=-O2 -fPIC -w")
     endif (ANDROID)
     set(EMBED_READLINE ON)
     set(EMBED_BZIP2 ON)
