@@ -3168,6 +3168,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
     bool isST = false;
     bool isEMV = false;
     bool isFUDAN = false;
+    bool isFM11NT082C = false;
     bool isISO18092 = false;
     bool isNTAG424 = false;
     bool isSEOS = false;
@@ -3290,6 +3291,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
 
                         uint64_t tagT = GetHF14AMfU_Type();
                         if (tagT != MFU_TT_UL_ERROR) {
+                            isFM11NT082C = (tagT == MFU_TT_FM11NT082C);
                             ul_print_type(tagT, 0);
                             isMifareUltralight = true;
                             printTag("MIFARE Ultralight/C/NTAG Compatible");
@@ -3599,7 +3601,8 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
         isMagic = detect_mf_magic(true, MF_KEY_B, 0xFFFFFFFFFFFF);
     }
 
-    if (isMifareUltralight) {
+    // FM11NT082C block 0xF0 is real memory, would read as NTAG21x magic
+    if (isMifareUltralight && (isFM11NT082C == false)) {
         isMagic = detect_mf_magic(false, MF_KEY_A, 0);
     }
 
