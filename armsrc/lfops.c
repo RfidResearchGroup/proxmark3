@@ -2524,7 +2524,8 @@ int copy_em410x_to_t55xx(uint8_t card, uint8_t clock, uint32_t id_hi, uint32_t i
     clock = (clock == 0) ? 64 : clock;
     Dbprintf("Clock rate: %d", clock);
 
-    uint32_t electra[] = { 0x7E1EAAAA, 0xAAAAAAAA };
+    // Electra number 0x7C7, then zero rows
+    uint32_t electra[] = { 0x7E1E0000, 0x00000000 };
     uint8_t blocks = 2;
     if (add_electra) {
         blocks = 4;

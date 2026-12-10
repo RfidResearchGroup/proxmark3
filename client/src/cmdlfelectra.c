@@ -39,7 +39,7 @@
 #define ELECTRA_FRAME_LEN   128
 // on every original fob seen so far
 #define ELECTRA_NUMBER      0x7C7
-// blocks 3/4 written by `lf em 410x clone --electra`
+// blocks 3/4 written by older `lf em 410x clone --electra` and lf_electra.lua
 #define ELECTRA_CLONE_TAIL  0x7E1EAAAAAAAAAAAAULL
 
 static int CmdHelp(const char *Cmd);
@@ -207,7 +207,7 @@ int demodElectra(bool verbose) {
                  );
 
     if (clone_tail) {
-        PrintAndLogEx(INFO, "Tail " _YELLOW_("7E1EAAAA AAAAAAAA") " from `lf em 410x clone --electra`, an original fob ends in zero rows");
+        PrintAndLogEx(INFO, "Tail " _YELLOW_("7E1EAAAA AAAAAAAA") " from an older clone, an original fob ends in zero rows");
     }
 
     free_buffer_savestate(saveState);
