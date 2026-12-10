@@ -132,14 +132,8 @@ jobs:
         run: brew update
         continue-on-error: true
 
-      - name: Trust brew repo
-        run: brew trust rfidresearchgroup/proxmark3
-
-      - name: Tap RfidResearchGroup/proxmark3
-        run: brew tap RfidResearchGroup/proxmark3
-
       - name: Install dependencies
-        run: brew install readline coreutils qtbase RfidResearchGroup/proxmark3/arm-none-eabi-gcc openssl gd
+        run: brew install readline coreutils qtbase openssl gd
 
       - name: Install Python dependencies
         run: pip install -r tools/requirements.txt
