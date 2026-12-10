@@ -558,6 +558,115 @@ typedef struct {
 } PACKED em4x05_protect_t;
 PM3_STATIC_ASSERT(sizeof(em4x05_protect_t) == 9, em4x05_protect_t);
 
+// For CMD_SMART_SETCLOCK
+typedef struct {
+    uint32_t new_clk;
+} PACKED smart_card_setclock_t;
+PM3_STATIC_ASSERT(sizeof(smart_card_setclock_t) == 4, smart_card_setclock_t);
+
+// For CMD_SMART_UPLOAD, crc is CRC_14443_A over data[0..bytes_in_packet)
+typedef struct {
+    uint32_t idx;
+    uint32_t bytes_in_packet;
+    uint16_t crc;
+    uint8_t data[400];
+} PACKED smart_card_upload_t;
+PM3_STATIC_ASSERT(sizeof(smart_card_upload_t) == 410, smart_card_upload_t);
+
+// For CMD_SMART_UPGRADE, firmware already uploaded with CMD_SMART_UPLOAD
+typedef struct {
+    uint16_t fw_size;
+    uint16_t crc;
+} PACKED smart_card_upgrade_t;
+PM3_STATIC_ASSERT(sizeof(smart_card_upgrade_t) == 4, smart_card_upgrade_t);
+
+// For CMD_USART_RX
+typedef struct {
+    uint32_t waittime;
+} PACKED usart_rx_t;
+PM3_STATIC_ASSERT(sizeof(usart_rx_t) == 4, usart_rx_t);
+
+// For CMD_USART_TXRX. Sent as header + used data only
+typedef struct {
+    uint32_t waittime;
+    uint8_t data[PM3_CMD_DATA_SIZE - 4];
+} PACKED usart_txrx_t;
+PM3_STATIC_ASSERT(offsetof(usart_txrx_t, data) == 4, usart_txrx_t);
+
+// For CMD_USART_CONFIG
+typedef struct {
+    uint32_t baudrate;
+    uint8_t parity;
+} PACKED usart_config_t;
+PM3_STATIC_ASSERT(sizeof(usart_config_t) == 5, usart_config_t);
+
+// For CMD_SPIFFS_REMOVE, fn is not required to be NUL terminated
+typedef struct {
+    uint8_t len;
+    uint8_t fn[32];
+} PACKED spiffs_remove_t;
+PM3_STATIC_ASSERT(sizeof(spiffs_remove_t) == 33, spiffs_remove_t);
+
+// For CMD_SPIFFS_RENAME and CMD_SPIFFS_COPY, names are not required to be NUL terminated
+typedef struct {
+    uint8_t slen;
+    uint8_t src[32];
+    uint8_t dlen;
+    uint8_t dest[32];
+} PACKED spiffs_src_dest_t;
+PM3_STATIC_ASSERT(sizeof(spiffs_src_dest_t) == 66, spiffs_src_dest_t);
+
+// For CMD_STANDALONE, mlen 0: use arg
+typedef struct {
+    uint8_t arg;
+    uint8_t mlen;
+    uint8_t mode[10];
+} PACKED standalone_t;
+PM3_STATIC_ASSERT(sizeof(standalone_t) == 12, standalone_t);
+
+// For CMD_FPGA_BITSTREAM_CONFIG_START
+typedef struct {
+    uint8_t sram_mode;
+    uint32_t file_length;
+} PACKED fpga_config_start_t;
+PM3_STATIC_ASSERT(sizeof(fpga_config_start_t) == 5, fpga_config_start_t);
+
+// For CMD_ANT_CONTROL_READ (PM5)
+typedef struct {
+    uint8_t reg_type; // 0 is io reg, 1 is map reg.
+} PACKED ant_control_read_t;
+PM3_STATIC_ASSERT(sizeof(ant_control_read_t) == 1, ant_control_read_t);
+
+// For CMD_ANT_CONTROL_WRITE (PM5)
+typedef struct {
+    uint8_t data;
+    uint8_t reg_type; // 0 is io reg, 1 is map reg.
+} PACKED ant_control_write_t;
+PM3_STATIC_ASSERT(sizeof(ant_control_write_t) == 2, ant_control_write_t);
+
+// For CMD_PM5_FPGA_SET_PWR_PWM_LOW_COUNT
+typedef struct {
+    uint8_t is_lf;
+    uint16_t count;
+} PACKED pm5_pwr_pwm_t;
+PM3_STATIC_ASSERT(sizeof(pm5_pwr_pwm_t) == 3, pm5_pwr_pwm_t);
+
+// For CMD_PM5_QC_TEST_IO
+typedef struct {
+    uint32_t pwd; // QC password, verified by the device
+    uint16_t index; // index of the IO to test
+    uint8_t status; // 0 = low, 1 = high, 2 = float or RESET TO DEFAULT
+} PACKED pm5_qc_test_io_t;
+PM3_STATIC_ASSERT(sizeof(pm5_qc_test_io_t) == 7, pm5_qc_test_io_t);
+
+// For CMD_PM5_RGB_SET
+typedef struct {
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
+} PACKED pm5_rgb_t;
+PM3_STATIC_ASSERT(sizeof(pm5_rgb_t) == 3, pm5_rgb_t);
+
 typedef struct {
     uint8_t blockno;
     uint8_t keytype;

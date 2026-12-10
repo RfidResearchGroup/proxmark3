@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hw standalone` - without a mode name the client sent an uninitialised mode length, and the device copied that many bytes as the mode name (@antiklesys)
+- Changed smartcard, USART, SPIFFS, standalone, FPGA config and PM5 hw packets - one payload struct shared by client and device in `pm3_cmd.h`, device checks the payload length (@antiklesys)
 - Fixed `lf ti write` - the device wrote the USB frame CRC instead of `--crc`, and never computed the TI CRC itself (@antiklesys)
 - Changed LF and `hw tune` packets - one payload struct shared by client and device in `pm3_cmd.h`, size pinned at compile time, device checks the payload length (@antiklesys)
 - Changed firmware - freed flash: lfdemod debug prints, three command handlers no client sends, duplicate parity tables, HiTag2 initialised data (@antiklesys)

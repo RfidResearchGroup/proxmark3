@@ -1994,9 +1994,8 @@ typedef struct {
 } lf_sweep_t;
 
 static bool lf_search_ant_present(void) {
-    struct {
-        uint8_t reg_type; // 1 is map reg
-    } PACKED payload = { .reg_type = 1 };
+    // reg_type 1 is map reg
+    ant_control_read_t payload = { .reg_type = 1 };
 
     PacketResponseNG resp;
     clearCommandBuffer();
