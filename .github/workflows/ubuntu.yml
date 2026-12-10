@@ -27,11 +27,12 @@ jobs:
         with:
           python-version: '3.12'
 
-      # azure.archive.ubuntu.com can serve at tens of kB/s and apt does not fail
-      # over on slowness (actions/runner-images#14823): use the Ubuntu archive
+      # Use the faster Ubuntu archive even when Azure is the only mirror.
       - name: Update apt repos
         run: |
-          sudo sed -i '/azure\.archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            sudo sed -i 's/azure\.archive\.ubuntu\.com/archive.ubuntu.com/g' /etc/apt/apt-mirrors.txt
+          fi
           # some 26.04 AWS runners ship an empty ubuntu.sources (actions/runner-images#15501)
           if [ ! -s /etc/apt/sources.list.d/ubuntu.sources ]; then
             . /etc/os-release
@@ -68,11 +69,12 @@ jobs:
         with:
           python-version: '3.12'
 
-      # azure.archive.ubuntu.com can serve at tens of kB/s and apt does not fail
-      # over on slowness (actions/runner-images#14823): use the Ubuntu archive
+      # Use the faster Ubuntu archive even when Azure is the only mirror.
       - name: Update apt repos
         run: |
-          sudo sed -i '/azure\.archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            sudo sed -i 's/azure\.archive\.ubuntu\.com/archive.ubuntu.com/g' /etc/apt/apt-mirrors.txt
+          fi
           # some 26.04 AWS runners ship an empty ubuntu.sources (actions/runner-images#15501)
           if [ ! -s /etc/apt/sources.list.d/ubuntu.sources ]; then
             . /etc/os-release
@@ -110,11 +112,12 @@ jobs:
         with:
           python-version: '3.12'
 
-      # azure.archive.ubuntu.com can serve at tens of kB/s and apt does not fail
-      # over on slowness (actions/runner-images#14823): use the Ubuntu archive
+      # Use the faster Ubuntu archive even when Azure is the only mirror.
       - name: Update apt repos
         run: |
-          sudo sed -i '/azure\.archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            sudo sed -i 's/azure\.archive\.ubuntu\.com/archive.ubuntu.com/g' /etc/apt/apt-mirrors.txt
+          fi
           # some 26.04 AWS runners ship an empty ubuntu.sources (actions/runner-images#15501)
           if [ ! -s /etc/apt/sources.list.d/ubuntu.sources ]; then
             . /etc/os-release
@@ -163,11 +166,12 @@ jobs:
         with:
           python-version: '3.12'
 
-      # azure.archive.ubuntu.com can serve at tens of kB/s and apt does not fail
-      # over on slowness (actions/runner-images#14823): use the Ubuntu archive
+      # Use the faster Ubuntu archive even when Azure is the only mirror.
       - name: Update apt repos
         run: |
-          sudo sed -i '/azure\.archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            sudo sed -i 's/azure\.archive\.ubuntu\.com/archive.ubuntu.com/g' /etc/apt/apt-mirrors.txt
+          fi
           # some 26.04 AWS runners ship an empty ubuntu.sources (actions/runner-images#15501)
           if [ ! -s /etc/apt/sources.list.d/ubuntu.sources ]; then
             . /etc/os-release
