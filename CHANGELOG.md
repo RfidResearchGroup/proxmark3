@@ -3,6 +3,12 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf em 410x demod`, `lf search` - frames in fewer than 128 bits are decoded, the rows were read one bit early (@matrix)
+- Fixed `lf em 410x demod --bin` - two frames (128 bits) are decoded, not read as one XL frame (@matrix)
+- Fixed `lf em 410x demod --bin` - a frame that starts with its header is decoded, without a 0 in front (@matrix)
+- Fixed `lf em 410x demod`, `reader` - the DemodBuffer holds the 64-bit frame of a short ID instead of 128 bits (@matrix)
+- Fixed `lf em 410x spoof` - Enter pressed before a tag is read no longer starts simulating ID 0000000000 (@matrix)
+- Fixed `lf em 410x demod`, `lf search` - an all-zero ID is printed, it was found but not shown (@matrix)
 - Fixed `lf simask`, `lf simfsk` and `lf simpsk` - a `--data` that is not hex is reported instead of simulating the DemodBuffer (@matrix)
 - Fixed `lf gproxii sim`, `lf jablotron sim`, `lf keri sim`, `lf nedap sim`, `lf nexwatch sim`, `lf noralsy sim`, `lf pac sim`, `lf paradox sim`, `lf presco sim`, `lf viking sim` and `lf visa2000 sim` - `<Enter>` now stops them (@matrix)
 - Added `hf mfu fmauth` - Fudan FM11NT082C auth is PRINTcipher-48 (factory key all zero), `hf mfu info` checks the default key, `trace list` annotates FM11 commands (@iceman1001)

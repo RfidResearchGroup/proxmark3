@@ -2310,11 +2310,6 @@ int Em410xDecode(uint8_t *bits, size_t *size, size_t *start_idx, uint32_t *hi, u
 
     *start_idx = 0;
 
-    bool adjust = false;
-    if (buflen < 128) {
-        adjust = true;
-    }
-
     // preamble 0111111111
     // include 0 in front to help get start pos
     uint8_t preamble[] = {0, 1, 1, 1, 1, 1, 1, 1, 1, 1};
@@ -2342,11 +2337,9 @@ int Em410xDecode(uint8_t *bits, size_t *size, size_t *start_idx, uint32_t *hi, u
     }
 
     size_t sidx = *start_idx + sizeof(preamble);
-    if (adjust) {
-        sidx--;
-    }
     // not 128 or 55..
-    size_t fmt = period;
+    // one preamble gives no period: the 64-bit frame
+    size_t fmt = (period == buflen) ? 64 : period;
     if (fix != -1) {
         fmt = 80;
     }
