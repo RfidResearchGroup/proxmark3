@@ -3,6 +3,11 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `data print`, `rawdemod`, `manrawdecode`, `biphaserawdecode` - bits cut after about 1400, a buffer overflow above 3350 (@matrix)
+- Fixed `data print -o` - above 255 it was cut to 8 bits, past the DemodBuffer it read, and with `-i` wrote, out of bounds (@matrix)
+- Fixed `data manrawdecode` - EM410x IDs are decoded again (@matrix)
+- Fixed `data rawdemod --ab -o` - all the decoded bits are printed, the offset was applied twice and could read out of bounds (@matrix)
+- Fixed `data rawdemod --ab -o` - an offset with fewer than 50 bits after it is refused, the decoder read past them (@matrix)
 - Fixed `hf seos sim` - a device without memory for the simulation is reported, the client no longer waits forever (@matrix)
 - Removed DESFire device handlers no client sends - `CMD_HF_DESFIRE_AUTH1` / `COMMAND` (unused since 2020) and the empty `READBL` / `WRITEBL` / `AUTH2` / `READER` stubs (@antiklesys)
 - Fixed `make commands` / `make style` - docs no longer depend on the client build: PM5 only commands offline flag (@iceman1001)
