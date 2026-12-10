@@ -1756,6 +1756,14 @@ static void PacketReceived(PacketCommandNG *packet) {
             NedapAuth((const lf_nedap_auth_t *)packet->data.asBytes);
             break;
         }
+        case CMD_LF_NEDAP_SIMULATE: {
+            int ret = PM3_EINVARG;
+            if (packet->length == sizeof(lf_nedap_sim_t)) {
+                ret = NedapSimulate((const lf_nedap_sim_t *)packet->data.asBytes, true);
+            }
+            reply_ng(CMD_LF_NEDAP_SIMULATE, ret, NULL, 0);
+            break;
+        }
         case CMD_LF_MOD_THEN_ACQ_RAW_ADC: {
             struct p {
                 uint32_t delay;
@@ -4448,6 +4456,8 @@ static void PacketReceived(PacketCommandNG *packet) {
                 g_common_area.command = COMMON_AREA_COMMAND_ENTER_FLASH_MODE;
             }
 #ifdef WITH_BWM_FORWARD
+            // full ESP clock for the flash traffic; the next OS releases it
+            (void)bwm_esp_full_speed_hold(true, 300);
             bwm_fwd_prepare_reset();
 #endif
             usb_disable();
@@ -5117,10 +5127,14 @@ void __attribute__((noreturn)) AppMain(void) {
     bwm_uart_init();         // AT32 UART4 <-> BWM app_com link; AFTER usb_enable()
     // Negotiate the link up from the boot baud; harmless no-op if the ESP is
     // older or the target is unreachable (stays at BWM_UART_BAUD).
-    bwm_fwd_negotiate_baud(BWM_UART_BAUD_TARGET);
+    bool bwm_esp_up = bwm_fwd_negotiate_baud(BWM_UART_BAUD_TARGET);
     // The ESP only light-sleeps once it has seen a preamble, and ours went out
     // while it was still booting if both powered up together: send it again.
     bwm_uart_wake_next();
+    // drop the full speed hold CMD_START_FLASH left behind; skipped when no ESP answered
+    if (bwm_esp_up) {
+        (void)bwm_esp_full_speed_hold(false, 300);
+    }
 #endif
 
 #ifdef WITH_BWM_CHARGERKICK

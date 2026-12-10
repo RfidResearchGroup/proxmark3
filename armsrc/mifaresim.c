@@ -561,6 +561,7 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
 
     if (MifareSimInit(flags, uid, atqa, sak, &responses, &cuid, &uid_len, &rats, &rats_len) == false) {
         BigBuf_free_keep_EM();
+        reply_ng(CMD_HF_MIFARE_SIMULATE, PM3_EINIT, NULL, 0);
         return;
     }
 
@@ -939,7 +940,7 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
                         EmSend4bit(mf_crypto1_encrypt4bit(pcs, CARD_NACK_NA));
                         FpgaDisableTracing();
 
-                        if (g_dbglevel >= DBG_ERROR)
+                        if (g_dbglevel >= DBG_EXTENDED)
                             Dbprintf("[MFEMUL_WORK] Reader tried to operate (0x%02x) on block (0x%02x) not authenticated for (0x%02x), nacking", receivedCmd_dec[0], receivedCmd_dec[1], cardAUTHSC);
                         break;
                     }
@@ -952,7 +953,7 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
                             EmSend4bit(mf_crypto1_encrypt4bit(pcs, CARD_NACK_NA));
                             FpgaDisableTracing();
 
-                            if (g_dbglevel >= DBG_ERROR)
+                            if (g_dbglevel >= DBG_EXTENDED)
                                 Dbprintf("[MFEMUL_WORK] Access denied: Reader tried to access memory on authentication with key B while key B is readable in sector (0x%02x)", cardAUTHSC);
                             break;
                         }
@@ -1075,10 +1076,12 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
                 if (receivedCmd_len == 4 && (receivedCmd_dec[0] == MIFARE_CMD_INC || receivedCmd_dec[0] == MIFARE_CMD_DEC || receivedCmd_dec[0] == MIFARE_CMD_RESTORE)) {
                     blockNo = receivedCmd_dec[1];
                     if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL_WORK] RECV 0x%02x inc(0xC1)/dec(0xC0)/restore(0xC2) block %d (%02x)", receivedCmd_dec[0], blockNo, blockNo);
-                    if (emlCheckValBl(blockNo) == false) {
-                        if (g_dbglevel >= DBG_ERROR) Dbprintf("[MFEMUL_WORK] Reader tried to operate on block, but emlCheckValBl failed, nacking");
+                    // a value block, and the access bits for INC, or for DEC and RESTORE (MF1S50 Table 8)
+                    uint8_t action = (receivedCmd_dec[0] == MIFARE_CMD_INC) ? AC_DATA_INC : AC_DATA_DEC_TRANS_REST;
+                    if (emlCheckValBl(blockNo) == false || IsAccessAllowed(blockNo, cardAUTHKEY, action) == false) {
                         EmSend4bit(mf_crypto1_encrypt4bit(pcs, CARD_NACK_NA));
                         FpgaDisableTracing();
+                        if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL_WORK] Reader tried to operate on block %d, no value block or not allowed, nacking", blockNo);
                         break;
                     }
                     EmSend4bit(mf_crypto1_encrypt4bit(pcs, CARD_ACK));
@@ -1111,6 +1114,13 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
                 if (receivedCmd_len == 4 && receivedCmd_dec[0] == MIFARE_CMD_TRANSFER) {
                     blockNo = receivedCmd_dec[1];
                     if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL_WORK] RECV 0x%02x transfer block %d (%02x)", receivedCmd_dec[0], blockNo, blockNo);
+                    // a data block whose access bits allow it (MF1S50 Tables 5 and 8)
+                    if (IsSectorTrailer(blockNo) || IsAccessAllowed(blockNo, cardAUTHKEY, AC_DATA_DEC_TRANS_REST) == false) {
+                        EmSend4bit(mf_crypto1_encrypt4bit(pcs, CARD_NACK_NA));
+                        FpgaDisableTracing();
+                        if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL_WORK] Reader tried to transfer to block %d, not allowed, nacking", blockNo);
+                        break;
+                    }
                     emlSetValBl(cardINTREG, cardINTBLOCK, receivedCmd_dec[1]);
                     EmSend4bit(mf_crypto1_encrypt4bit(pcs, CARD_ACK));
                     FpgaDisableTracing();
@@ -1330,7 +1340,12 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
 
                         } else {
                             if (IsAccessAllowed(cardWRBL, cardAUTHKEY, AC_DATA_WRITE) == false) {
-                                memcpy(receivedCmd_dec, response, 16); // don't change anything
+                                // don't change anything
+                                EmSend4bit(mf_crypto1_encrypt4bit(pcs, CARD_NACK_NA));
+                                FpgaDisableTracing();
+                                cardSTATE = MFEMUL_WORK;
+                                if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL_WRITEBL2] Reader tried to write block %d, not allowed, nacking", cardWRBL);
+                                break;
                             }
                         }
                         emlSetMem_xt(receivedCmd_dec, cardWRBL, 1, 16);

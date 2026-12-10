@@ -18,6 +18,7 @@ typedef bool (*usb_link_ready_cb_t)(void);               // is usb link ready?
 typedef bool (*usb_data_ready_cb_t)(void);               // is data received ready?
 typedef uint16_t (*usb_get_byte_count_cb_t)(void);       // how length of data received?
 typedef uint8_t (*usb_read_fifo_cb_t)(void);             // read byte from fifo
+typedef void (*usb_read_fifo_block_cb_t)(uint8_t *dst, uint16_t len); // read len bytes from fifo
 typedef void (*usb_clear_rx_ready_cb_t)(void);           // clear
 
 // Configs, instance of platform.
@@ -26,6 +27,7 @@ typedef struct {
     usb_data_ready_cb_t      is_data_ready;
     usb_get_byte_count_cb_t  get_byte_count;
     usb_read_fifo_cb_t       read_fifo;
+    usb_read_fifo_block_cb_t read_fifo_block;   // optional, saves a call per byte
     usb_clear_rx_ready_cb_t  clear_ready;
 
     uint8_t *buffer;        // buffer for read ng of platform.

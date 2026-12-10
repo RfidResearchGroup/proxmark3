@@ -141,7 +141,6 @@ uint64_t emlGetKey(int sectorNum, int keyType);
 int emlGetValBl(uint32_t *blReg, uint8_t *blBlock, int blockNum);
 void emlSetValBl(uint32_t blReg, uint8_t blBlock, int blockNum);
 bool emlCheckValBl(int blockNum);
-bool validate_prng_nonce(uint32_t nonce);
 bool validate_parity_nonce(uint32_t ntenc, uint8_t ntparenc, uint32_t nt);
 int nonce_distance(uint32_t from, uint32_t to);
 int nonce16_distance(uint16_t x, uint16_t y);
