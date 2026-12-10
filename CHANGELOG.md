@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `lf electra` - demod, reader, clone and sim of Electra fobs: EM410x ID plus Electra number 1991 on a 128 bit frame; clone writes the original zero rows, not the `7E1EAAAA AAAAAAAA` tail (@iceman1001)
 - Fixed `hf_14a_raw` lua script - `-k` (stay connected) was ignored, the code read an undocumented `-p`; `lf_electra` help prints at once instead of a 30 s countdown (@iceman1001)
 - Fixed lua scripts `-h` without a device - missing `ansicolors` in `lf_awid_bulkclone` / `lf_ioprox_bulkclone`, `pm3()` opened before option parsing in `lf_t55xx_fix` / `lf_t55xx_multiwriter` / `lf_ht2_paxton`, `-h` added to `hf_14a_raw` and `lf_em4x05_kybercrystals`, which also looped forever on end of input (@iceman1001)
 - Fixed `hw standalone` - without a mode name the client sent an uninitialised mode length, and the device copied that many bytes as the mode name (@antiklesys)

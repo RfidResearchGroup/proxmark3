@@ -53,6 +53,7 @@
 #include "cmdlfcotag.h"     // for COTAG menu
 #include "pm3_dsp.h"        // pm3_extract, pm3_is_switched_carrier
 #include "cmdlfdestron.h"   // for FDX-A FECAVA Destron menu
+#include "cmdlfelectra.h"   // for Electra menu
 #include "cmdlffdxb.h"      // for FDX-B menu
 #include "cmdlfgallagher.h" // for GALLAGHER menu
 #include "cmdlfguard.h"     // for gproxii menu
@@ -2248,6 +2249,14 @@ int CmdLFfind(const char *Cmd) {
 
 search_graph:
     // ask / man
+    if (demodElectra(true) == PM3_SUCCESS) { // to do before EM410x
+        PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("Electra ID") " found!");
+        if (search_cont) {
+            found++;
+        } else {
+            goto out;
+        }
+    }
     if (demodEM410x(true) == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("EM410x ID") " found!");
         if (search_cont) {
@@ -2636,6 +2645,7 @@ static command_t CommandTable[] = {
     {"awid",        CmdLFAWID,          AlwaysAvailable, "{ AWID RFIDs...              }"},
     {"cotag",       CmdLFCOTAG,         AlwaysAvailable, "{ COTAG CHIPs...             }"},
     {"destron",     CmdLFDestron,       AlwaysAvailable, "{ FDX-A Destron RFIDs...     }"},
+    {"electra",     CmdLFElectra,       AlwaysAvailable, "{ Electra RFIDs...           }"},
     {"em",          CmdLFEM,            AlwaysAvailable, "{ EM CHIPs & RFIDs...        }"},
     {"fdxb",        CmdLFFdxB,          AlwaysAvailable, "{ FDX-B RFIDs...             }"},
     {"gallagher",   CmdLFGallagher,     AlwaysAvailable, "{ GALLAGHER RFIDs...         }"},
