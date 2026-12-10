@@ -103,12 +103,12 @@ function main(args)
     local no_rats = false
 
     -- Read the parameters
-    for o, a in getopt.getopt(args, 'horcpx:dt3') do
+    for o, a in getopt.getopt(args, 'horckx:dt3') do
         if o == 'h' then return help() end
         if o == 'o' then doconnect = false end
         if o == 'r' then ignore_response = true end
         if o == 'c' then append_crc = true end
-        if o == 'p' then stayconnected = true end
+        if o == 'k' then stayconnected = true end
         if o == 'x' then payload = a end
         if o == 'd' then DEBUG = true end
         if o == 't' then topaz_mode = true end
