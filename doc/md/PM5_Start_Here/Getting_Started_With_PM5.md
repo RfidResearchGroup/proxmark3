@@ -85,6 +85,7 @@ The end goal of this step is to end up with your battery at over 50% as measured
     * Possibly the battery cable in on backwards.  Contact RRG. [Verify That Here.](https://github.com/RfidResearchGroup/Proxmark5_BWM_esp32/blob/master/INSTALL.md)
 * Do ONE of the following:
   * [I don't have a BWM Flash the FPGA](#Flash-the-FPGA)
+  * OR
   * [Flash the FPGA and the BWM Together](#Flash-the-FPGA-and-BWM-Together)
 
 ## Flash the FPGA
@@ -108,12 +109,12 @@ You acknowledge that the BWM firmware in it's current state is "unstable" and th
 ./pm3
 script run first_flash_update_fpga_and_bwm
 ```
-* Run `hw status` and verify that the BWM `Firmware` line has a version `V#` at or above `V7`
+* Run `hw status` and verify that the BWM `Firmware` line starts with a version `V#` at or above `V7`
 ```
 [#] BWM
                            ___
 [#]   Firmware............ |V7| on ESP32-C2, link 1.5 Mbps, BLE off
-                           \`\`\`\`
+                           ````
 ```
   * You have finished flashing the FPGA and BWM.
 
