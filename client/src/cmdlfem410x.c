@@ -384,7 +384,7 @@ static int CmdEM410xDemod(const char *Cmd) {
         // 111111111011110010010100001110010101001101110001100100000010010011111100001111
         size_t demodlen = bin_len;
         size_t start_idx = 0;
-        uint8_t arr[258];
+        uint8_t arr[sizeof(bin)] = {0};
         binstr_2_binarray(arr, (char *)bin, bin_len);
         return ask_em410x_binary_decode(true, &hi, &lo, arr, &demodlen, &start_idx);
     }

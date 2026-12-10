@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf em 410x demod --bin` - a bit string over 258 chars overflowed a stack buffer (@iceman1001)
 - Fixed EM410x demod - 128 bit frames decoded as short IDs again, EM XL IDs and the Electra hint were never shown (@iceman1001)
 - Added `lf electra` - demod, reader, clone and sim of Electra fobs: EM410x ID plus Electra number 1991 on a 128 bit frame; clone writes the original zero rows, not the `7E1EAAAA AAAAAAAA` tail (@iceman1001)
 - Fixed `hf_14a_raw` lua script - `-k` (stay connected) was ignored, the code read an undocumented `-p`; `lf_electra` help prints at once instead of a 30 s countdown (@iceman1001)
