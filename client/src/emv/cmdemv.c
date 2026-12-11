@@ -2528,6 +2528,58 @@ static int CmdEMVList(const char *Cmd) {
     return CmdTraceListAlias(Cmd, "emv", "7816");
 }
 
+static int emv_test_tlv(void) {
+    static const uint8_t fields[] = {0xdf, 0x81, 0x01, 1, 7, 0x50, 1, 'A'};
+    struct tlvdb *db = tlvdb_parse_multi(fields, sizeof(fields));
+    if (!db)
+        return PM3_EWRONGANSWER;
+
+    size_t len = 0;
+    const struct tlv *tag = tlvdb_get_tlv(db);
+    unsigned char *encoded = tlv_encode(tag, &len);
+    bool valid = tag->tag == 0xdf8101 && encoded && len == 5 && !memcmp(encoded, fields, len);
+    free(encoded);
+
+    static const uint8_t replacement[] = {1, 2};
+    tlvdb_change_or_add_node(db, 0xdf8101, sizeof(replacement), replacement);
+    const struct tlv *label = tlvdb_get(db, 0x50, NULL);
+    valid = valid && tag->len == sizeof(replacement) && !memcmp(tag->value, replacement, tag->len) &&
+            label && label->len == 1 && label->value[0] == 'A';
+    tlvdb_free(db);
+
+    static const uint8_t padded[] = {0x70, 7, 0x50, 1, 'A', 0, 0x51, 1, 'B'};
+    db = tlvdb_parse_emv(padded, sizeof(padded));
+    const struct tlv *second = tlvdb_get(db, 0x51, NULL);
+    valid = valid && second && second->len == 1 && second->value[0] == 'B';
+    tlvdb_free(db);
+    db = tlvdb_parse(padded, sizeof(padded));
+    valid = valid && !db;
+    tlvdb_free(db);
+    PrintAndLogEx(valid ? SUCCESS : FAILED, "EMV tag encoding and replacement %s", valid ? "passed" : "failed");
+    return valid ? PM3_SUCCESS : PM3_EWRONGANSWER;
+}
+
+static int emv_test_dol(void) {
+    // A 128-byte field must not consume the next tag as a BER length.
+    static const uint8_t fields[] = {0x9f, 0x4e, 0x80, 0x9f, 0x02, 3, 0x5a, 4};
+    static const uint8_t amount[] = {0, 0, 0, 0, 1, 0};
+    static const uint8_t digits[] = {0x12, 0x3f};
+    static const uint8_t expected[] = {0, 1, 0, 0x12, 0x3f, 0xff, 0xff};
+    const struct tlv dol = {EMV_PDOL, sizeof(fields), fields};
+    struct tlvdb *values = tlvdb_fixed(0x9f02, sizeof(amount), amount);
+    if (!values)
+        return PM3_EMALLOC;
+    tlvdb_change_or_add_node(values, 0x5a, sizeof(digits), digits);
+
+    struct tlv *data = dol_process(&dol, values, 0x83);
+    tlvdb_free(values);
+    bool valid = data && data->len == 128 + sizeof(expected) &&
+                 !memcmp(data->value + 128, expected, sizeof(expected));
+    free(data);
+    PrintAndLogEx(valid ? SUCCESS : FAILED, "EMV DOL lengths and padding %s", valid ? "passed" : "failed");
+    return valid ? PM3_SUCCESS : PM3_EWRONGANSWER;
+}
+
 static int CmdEMVTest(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "emv test",
@@ -2548,6 +2600,12 @@ static int CmdEMVTest(const char *Cmd) {
     bool runSlowTests = arg_get_lit(ctx, 2);
     CLIParserFree(ctx);
 
+    int res = emv_test_tlv();
+    if (res != PM3_SUCCESS)
+        return res;
+    res = emv_test_dol();
+    if (res != PM3_SUCCESS)
+        return res;
     return ExecuteCryptoTests(true, ignoreTimeTest, runSlowTests);
 }
 
@@ -3066,7 +3124,7 @@ static command_t CommandTable[] =  {
     {"-----------", CmdHelp,                        AlwaysAvailable, "----------------------- " _CYAN_("General") " -----------------------"},
     {"help",        CmdHelp,                        AlwaysAvailable, "This help"},
     {"list",        CmdEMVList,                     AlwaysAvailable, "List ISO7816 history"},
-    {"test",        CmdEMVTest,                     AlwaysAvailable, "Perform crypto logic self tests"},
+    {"test",        CmdEMVTest,                     AlwaysAvailable, "Perform EMV self tests"},
     {"-----------", CmdHelp,                        IfPm3Iso14443a,  "---------------------- " _CYAN_("Operations") " ---------------------"},
     {"challenge",   CmdEMVGenerateChallenge,        IfPm3Iso14443,   "Generate challenge"},
     {"exec",        CmdEMVExec,                     IfPm3Iso14443,   "Executes EMV contactless transaction"},
