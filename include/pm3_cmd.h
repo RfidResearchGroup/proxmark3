@@ -244,6 +244,14 @@ typedef struct {
 } PACKED hf_sniff_resp_t;
 PM3_STATIC_ASSERT(sizeof(hf_sniff_resp_t) == 4, hf_sniff_resp_t);
 
+// For CMD_HF_TEXKOM_SIMULATE
+typedef struct {
+    uint8_t data[8];
+    uint8_t modulation;
+    uint32_t timeout;
+} PACKED texkom_sim_t;
+PM3_STATIC_ASSERT(sizeof(texkom_sim_t) == 13, texkom_sim_t);
+
 // Defines a frame that will be used in ISO14443B polling sequence
 // Polling loop annotations are up to 20 bytes long, 24 bytes should cover future and other cases
 typedef struct {
@@ -510,6 +518,7 @@ typedef struct {
     uint16_t len;
     uint8_t data[];
 } PACKED lf_hitag_t;
+PM3_STATIC_ASSERT(offsetof(lf_hitag_t, data) == 3, lf_hitag_t);
 
 #define LF_COTAG_DIVISOR    90
 #define LF_COTAG_TX_DIVISOR 181
@@ -871,6 +880,7 @@ typedef struct {
     uint8_t duty;               // carrier periods loaded per half bit, 0 = firmware default (16)
     uint8_t data[];
 } PACKED hitag_sim_t;
+PM3_STATIC_ASSERT(offsetof(hitag_sim_t, data) == 8, hitag_sim_t);
 
 // CMD_HF_MFU_OTP_TEAROFF payload
 typedef struct {
@@ -1795,6 +1805,9 @@ typedef struct {
 #define CMD_LF_HITAGU_SIMULATE 0x037D
 #define CMD_LF_HITAGU_UID 0x037E
 
+// For Hitag PRO
+#define CMD_LF_HITAGPRO_XCHG 0x037F
+
 #define CMD_LF_HITAG_ELOAD 0x0376
 
 #define CMD_HF_ISO14443A_ANTIFUZZ 0x0380
@@ -1928,13 +1941,13 @@ typedef struct {
 #define CMD_HF_MIFAREU_SETKEY 0x0727
 
 // mifare desfire
-#define CMD_HF_DESFIRE_READBL 0x0728
-#define CMD_HF_DESFIRE_WRITEBL 0x0729
-#define CMD_HF_DESFIRE_AUTH1 0x072a
-#define CMD_HF_DESFIRE_AUTH2 0x072b
-#define CMD_HF_DESFIRE_READER 0x072c
+// 0x0728 was CMD_HF_DESFIRE_READBL, removed - the device side was an empty stub
+// 0x0729 was CMD_HF_DESFIRE_WRITEBL, removed - the device side was an empty stub
+// 0x072a was CMD_HF_DESFIRE_AUTH1, removed - no client sent it since 2020
+// 0x072b was CMD_HF_DESFIRE_AUTH2, removed - the device side was an empty stub
+// 0x072c was CMD_HF_DESFIRE_READER, removed - the device side was an empty stub
 #define CMD_HF_DESFIRE_INFO 0x072d
-#define CMD_HF_DESFIRE_COMMAND 0x072e
+// 0x072e was CMD_HF_DESFIRE_COMMAND, removed - no client sent it since 2020
 #define CMD_HF_DESFIRE_SIMULATE 0x072f
 
 #define CMD_HF_MIFARE_NACK_DETECT 0x0730

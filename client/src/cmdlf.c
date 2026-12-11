@@ -632,6 +632,15 @@ int lf_setconfig(sample_config *config) {
     else
         SendCommandNG(CMD_LF_SAMPLING_PRINT_CONFIG, NULL, 0);
 
+    // the reply comes after the device lines
+    if (config == NULL) {
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_LF_SAMPLING_PRINT_CONFIG, &resp, 2000) == false) {
+            PrintAndLogEx(WARNING, "command execution time out");
+            return PM3_ETIMEOUT;
+        }
+    }
+
     return PM3_SUCCESS;
 }
 
@@ -699,7 +708,7 @@ int CmdLFConfig(const char *Cmd) {
         .divisor = -1,
         .trigger_threshold = -1,
         .samples_to_skip = -1,
-        .verbose = true
+        .verbose = false
     };
 
     if (use_125)
@@ -757,7 +766,13 @@ int CmdLFConfig(const char *Cmd) {
         config.trigger_threshold = 0;
     }
 
-    return lf_setconfig(&config);
+    int res = lf_setconfig(&config);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    // print the new config
+    return lf_setconfig(NULL);
 }
 
 // 2.5 s margin plus the capture time, 0 samples fills the whole BigBuf
@@ -1253,6 +1268,11 @@ int CmdLFfskSim(const char *Cmd) {
 
     uint8_t bs[256] = {0x00};
     int bs_len = hextobinarray((char *)bs, raw);
+    if (raw_len > 0 && bs_len == 0) {
+        PrintAndLogEx(ERR, "Parameter error: Invalid HEX value");
+        return PM3_EINVARG;
+    }
+
     if (bs_len == 0) {
         // Using data from g_DemodBuffer
         // might be able to autodetect FC and clock from Graphbuffer if using g_DemodBuffer
@@ -1375,6 +1395,11 @@ int CmdLFaskSim(const char *Cmd) {
 
     uint8_t bs[256] = {0x00};
     int bs_len = hextobinarray((char *)bs, raw);
+    if (raw_len > 0 && bs_len == 0) {
+        PrintAndLogEx(ERR, "Parameter error: Invalid HEX value");
+        return PM3_EINVARG;
+    }
+
     if (bs_len == 0) {
         // Using data from g_DemodBuffer
         // might be able to autodetect FC and clock from Graphbuffer if using g_DemodBuffer
@@ -1499,6 +1524,10 @@ int CmdLFpskSim(const char *Cmd) {
 
     uint8_t bs[256] = {0x00};
     int bs_len = hextobinarray((char *)bs, raw);
+    if (raw_len > 0 && bs_len == 0) {
+        PrintAndLogEx(ERR, "Parameter error: Invalid HEX value");
+        return PM3_EINVARG;
+    }
 
     if (bs_len == 0) {
         // Using data from g_DemodBuffer

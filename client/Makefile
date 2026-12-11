@@ -831,6 +831,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdlfhitag.c \
         cmdlfhitaghts.c \
         cmdlfhitagu.c \
+        cmdlfhitagpro.c \
         cmdlfict.c \
         cmdlfidteck.c \
         cmdlfindala.c \
@@ -906,6 +907,7 @@ SRCS =  mifare/aiddesfire.c \
         generator.c \
         graph.c \
         hidsio.c \
+        hitagpro_core.c \
         jansson_path.c \
         jsonutils.c \
         iso4217.c \
@@ -1017,6 +1019,7 @@ SRCS += bitstream.c \
         legic_prng.c \
         lfdemod.c \
         lfnedap.c \
+        printcipher.c \
         rtttl.c \
         util_posix.c
 

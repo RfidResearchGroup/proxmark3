@@ -400,6 +400,15 @@ int hf14a_setconfig(hf14a_config_t *config, bool verbose) {
         SendCommandNG(CMD_HF_ISO14443A_PRINT_CONFIG, NULL, 0);
     }
 
+    // the reply comes after the device lines
+    if (config == NULL || verbose) {
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_HF_ISO14443A_PRINT_CONFIG, &resp, 2000) == false) {
+            PrintAndLogEx(WARNING, "command execution time out");
+            return PM3_ETIMEOUT;
+        }
+    }
+
     return PM3_SUCCESS;
 }
 
@@ -445,8 +454,6 @@ static int hf_14a_config_example(void) {
     return PM3_SUCCESS;
 }
 static int CmdHf14AConfig(const char *Cmd) {
-    if (!g_session.pm3_present) return PM3_ENOTTY;
-
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14a config",
                   "Configure 14a settings (use with caution)\n"
@@ -3168,6 +3175,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
     bool isST = false;
     bool isEMV = false;
     bool isFUDAN = false;
+    bool isFM11NT082C = false;
     bool isISO18092 = false;
     bool isNTAG424 = false;
     bool isSEOS = false;
@@ -3290,6 +3298,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
 
                         uint64_t tagT = GetHF14AMfU_Type();
                         if (tagT != MFU_TT_UL_ERROR) {
+                            isFM11NT082C = (tagT == MFU_TT_FM11NT082C);
                             ul_print_type(tagT, 0);
                             isMifareUltralight = true;
                             printTag("MIFARE Ultralight/C/NTAG Compatible");
@@ -3599,7 +3608,8 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
         isMagic = detect_mf_magic(true, MF_KEY_B, 0xFFFFFFFFFFFF);
     }
 
-    if (isMifareUltralight) {
+    // FM11NT082C block 0xF0 is real memory, would read as NTAG21x magic
+    if (isMifareUltralight && (isFM11NT082C == false)) {
         isMagic = detect_mf_magic(false, MF_KEY_A, 0);
     }
 

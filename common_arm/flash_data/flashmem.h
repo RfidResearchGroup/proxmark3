@@ -30,6 +30,7 @@
 
 #define READSTAT1       0x05
 #define READSTAT2       0x35
+#define READSTAT3       0x15
 #define WRITESTAT       0x01
 
 #define WRITEDISABLE    0x04
@@ -62,8 +63,9 @@
 #define BUSY            0x01
 #define WRTEN           0x02
 #define SUS             0x40
-#define SR1_PROTECT     0xFC // SRP0, SEC, TB, BP2-BP0
+#define SR1_BP          0x1C // BP2-BP0
 #define SR2_CMP         0x40
+#define SR3_WPS         0x04
 
 #define DUMMYBYTE       0xEE
 #define NULLBYTE        0x00
@@ -97,6 +99,7 @@ uint32_t Flash_GetSpiBaudrate(void);
 void Flash_SetSpiBaudrate(uint32_t baudrate);
 bool Flash_WriteEnable(void);
 bool Flash_WriteStat(uint8_t *status, uint8_t len);
+bool Flash_ReadStat3(uint8_t *status);
 bool Flash_IsWriteProtected(void);
 bool Flash_ClearWriteProtect(void);
 bool Flash_WipeMemoryPage(uint8_t page);

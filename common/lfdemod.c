@@ -1606,6 +1606,9 @@ int BiphaseRawDecode(uint8_t *bits, size_t *size, int *offset, int invert) {
 
     if (*offset < 0) *offset = 0;
 
+    // the phase check below reads up to bits[offset + 49]
+    if ((size_t)*offset + 50 > *size) return -1;
+
     uint16_t bitnum = 0;
     uint16_t errCnt = 0;
     size_t i = *offset;

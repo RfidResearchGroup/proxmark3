@@ -31,6 +31,7 @@ typedef struct {
     uint8_t addrsize;
     uint16_t cardsize;
 } PACKED legic_card_select_t;
+PM3_STATIC_ASSERT(sizeof(legic_card_select_t) == 12, legic_card_select_t);
 
 typedef struct {
     uint16_t offset;
@@ -38,6 +39,14 @@ typedef struct {
     uint8_t iv;
     uint8_t data[];
 } PACKED legic_packet_t;
+PM3_STATIC_ASSERT(sizeof(legic_packet_t) == 5, legic_packet_t);
+
+// For CMD_HF_LEGIC_SIMULATE
+typedef struct {
+    uint8_t tagtype;
+    bool send_reply;
+} PACKED legic_sim_t;
+PM3_STATIC_ASSERT(sizeof(legic_sim_t) == 2, legic_sim_t);
 
 // iceman: todo :  this should be packed
 
