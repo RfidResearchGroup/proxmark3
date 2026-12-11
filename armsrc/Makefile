@@ -100,7 +100,7 @@ SRC_ICLASS = iclass.c iclass_legrec.c bitstream.c iclass_ikeys.c iclass_elite.c 
 ifneq (,$(findstring WITH_SMARTCARD,$(APP_CFLAGS)))
     SRC_ICLASS += sam_picopass.c
 endif
-SRC_SEOS = seos.c sha1.c sha256.c
+SRC_SEOS = seos.c sha1.c sha1_process.c sha256.c
 SRC_LEGIC = legicrf.c legicrfsim.c legic_prng.c
 SRC_NFCBARCODE = thinfilm.c
 
@@ -228,6 +228,9 @@ LZ4_CFLAGS = -DLZ4_MEMORY_USAGE=8 -DLZ4_HEAPMODE=0
 APP_CFLAGS += $(LZ4_CFLAGS)
 # lz4 includes:
 APP_CFLAGS += -I../common/lz4
+
+# SEOS hashing: a loop for the SHA-1 block (sha1_process.c) and mbedtls's small SHA-256, about 6 KB less flash
+APP_CFLAGS += -DMBEDTLS_SHA1_PROCESS_ALT -DMBEDTLS_SHA256_SMALLER
 
 # stdint.h provided locally until GCC 4.5 becomes C99 compliant,
 APP_CFLAGS += -I.
