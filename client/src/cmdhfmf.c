@@ -6991,7 +6991,9 @@ static int CmdHF14AMfCSave(const char *Cmd) {
             }
 
             // the first packet zeroes the emulator memory, as in hf mf eload
-            if (mf_eml_set_mem_xt(dump + (i * MFBLOCK_SIZE), i, cnt, MFBLOCK_SIZE, (i == 0) ? MFEMUL_MEMSET_CLEAR : 0) != PM3_SUCCESS) {
+            uint8_t memset_flags = (i == 0) ? MFEMUL_MEMSET_CLEAR : 0;
+
+            if (mf_eml_set_mem_xt(dump + (i * MFBLOCK_SIZE), i, cnt, MFBLOCK_SIZE, memset_flags) != PM3_SUCCESS) {
                 PrintAndLogEx(WARNING, "Can't set emul block: " _YELLOW_("%d"), i);
             }
 
