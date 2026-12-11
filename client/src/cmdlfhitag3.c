@@ -41,6 +41,7 @@
 static int CmdHelp(const char *Cmd);
 
 #define HT3_SEGMENTS    8
+#define HT3_GROUPS      15      // 8-word groups per segment, CMD10 selects one
 
 // frame builders (10-bit command encoding shared with HITAG AES)
 #define HT3_BIAS_SELECT_AUTH  0
@@ -301,6 +302,22 @@ static int ht3_do_select(ht3_proto_t *p, uint8_t selector) {
     int res = ht3_xchg(p->live, &f, 16, rx);
     uint8_t discard[8] = {0};
     ht3_generate(p->state, discard, 16);
+    return res;
+}
+
+static int ht3_do_command10(ht3_proto_t *p, uint8_t group) {
+    htpro_frame_t f;
+    uint8_t rx[2];
+    ht3_build_command_frame(&f, group, HT3_BIAS_CMD10);
+    if (p->session) {
+        ht3_session_xor_cmd(p, &f);
+    }
+    int res = ht3_xchg(p->live, &f, 10, rx);
+    if (p->session) {
+        // reply keystream is consumed even on error
+        uint8_t discard[8] = {0};
+        ht3_generate(p->state, discard, 10);
+    }
     return res;
 }
 
@@ -568,15 +585,16 @@ static int CmdLFHitag3Auth(const char *Cmd) {
 static int CmdLFHitag3Rdpg(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag ht3 rdpg",
-                  "Read one 4-byte word from a segment.\n"
-                  "Without a key the read is plain (select + read); with a key it authenticates first.\n"
+                  "Read one 4-byte word: select the segment, then the group, then read the word.\n"
+                  "Without a key the read is plain (select + group + read); with a key it authenticates first.\n"
                   "Key: " HT3_KEY_HELP ".",
                   "lf hitag ht3 rdpg -s 0 -w 0\n"
-                  "lf hitag ht3 rdpg -s 1 -w 3 -k 001122334455667788990011");
+                  "lf hitag ht3 rdpg -s 1 -g 2 -w 3 -k 001122334455667788990011");
     void *argtable[] = {
         arg_param_begin,
         arg_int1("s", "seg", "<0-7>", "segment"),
-        arg_int1("w", "word", "<0-7>", "word in segment"),
+        arg_int0("g", "grp", "<0-14>", "group in segment, default 0"),
+        arg_int1("w", "word", "<0-7>", "word in group"),
         arg_str0("k", "key", "<hex>", HT3_KEY_HELP),
         arg_str0(NULL, "kf", "<fn>", "key file"),
         arg_lit0("v", "verbose", "verbose"),
@@ -584,18 +602,19 @@ static int CmdLFHitag3Rdpg(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
     int seg = arg_get_int_def(ctx, 1, -1);
-    int word = arg_get_int_def(ctx, 2, -1);
+    int grp = arg_get_int_def(ctx, 2, 0);
+    int word = arg_get_int_def(ctx, 3, -1);
     uint8_t key[HT3_KEY_LEN];
     bool have_key = false;
-    int res = ht3_get_key(ctx, 3, 4, key, &have_key);
-    bool verbose = arg_get_lit(ctx, 5);
+    int res = ht3_get_key(ctx, 4, 5, key, &have_key);
+    bool verbose = arg_get_lit(ctx, 6);
     CLIParserFree(ctx);
 
     if (res != PM3_SUCCESS) {
         return res;
     }
-    if (seg < 0 || seg >= HT3_SEGMENTS || word < 0 || word > 7) {
-        PrintAndLogEx(WARNING, "segment 0..7, word 0..7");
+    if (seg < 0 || seg >= HT3_SEGMENTS || grp < 0 || grp >= HT3_GROUPS || word < 0 || word > 7) {
+        PrintAndLogEx(WARNING, "segment 0..7, group 0..14, word 0..7");
         return PM3_EINVARG;
     }
 
@@ -620,6 +639,8 @@ static int CmdLFHitag3Rdpg(const char *Cmd) {
     }
 
     if (res == HTPRO_OK) {
+        // status ignored, as in C2Pwn/hitag3
+        (void)ht3_do_command10(&p, grp);
         res = ht3_do_read(&p, word, d);
         if (res != HTPRO_OK) {
             PrintAndLogEx(FAILED, "READ word %d failed, %s", word, htpro_err_str(res));
@@ -628,8 +649,8 @@ static int CmdLFHitag3Rdpg(const char *Cmd) {
     ht3_end(&l);
 
     if (res == HTPRO_OK) {
-        PrintAndLogEx(SUCCESS, "seg %d word %d: " _GREEN_("%s") " | %s",
-                      seg, word, sprint_hex(d, HTPRO_PAGE_LEN), sprint_ascii(d, HTPRO_PAGE_LEN));
+        PrintAndLogEx(SUCCESS, "seg %d grp %d word %d: " _GREEN_("%s") " | %s",
+                      seg, grp, word, sprint_hex(d, HTPRO_PAGE_LEN), sprint_ascii(d, HTPRO_PAGE_LEN));
     }
     return ht3_res2pm3(res);
 }
@@ -637,14 +658,15 @@ static int CmdLFHitag3Rdpg(const char *Cmd) {
 static int CmdLFHitag3Wrpg(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag ht3 wrpg",
-                  "Write one 4-byte word to a segment.\n"
+                  "Write one 4-byte word: select the segment, then the group, then write the word.\n"
                   "Writing segment 0 (key / config) needs --force.\n"
                   "Key: " HT3_KEY_HELP ".",
-                  "lf hitag ht3 wrpg -s 1 -w 3 -d 11223344 -k 001122334455667788990011");
+                  "lf hitag ht3 wrpg -s 1 -g 2 -w 3 -d 11223344 -k 001122334455667788990011");
     void *argtable[] = {
         arg_param_begin,
         arg_int1("s", "seg", "<0-7>", "segment"),
-        arg_int1("w", "word", "<0-7>", "word in segment"),
+        arg_int0("g", "grp", "<0-14>", "group in segment, default 0"),
+        arg_int1("w", "word", "<0-7>", "word in group"),
         arg_str1("d", "data", "<hex>", "4 bytes"),
         arg_str0("k", "key", "<hex>", HT3_KEY_HELP),
         arg_str0(NULL, "kf", "<fn>", "key file"),
@@ -654,17 +676,18 @@ static int CmdLFHitag3Wrpg(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
     int seg = arg_get_int_def(ctx, 1, -1);
-    int word = arg_get_int_def(ctx, 2, -1);
+    int grp = arg_get_int_def(ctx, 2, 0);
+    int word = arg_get_int_def(ctx, 3, -1);
     uint8_t data[HTPRO_PAGE_LEN] = {0};
     int dlen = 0;
-    int res = CLIParamHexToBuf(arg_get_str(ctx, 3), data, sizeof(data), &dlen);
+    int res = CLIParamHexToBuf(arg_get_str(ctx, 4), data, sizeof(data), &dlen);
     uint8_t key[HT3_KEY_LEN];
     bool have_key = false;
     if (res == 0) {
-        res = ht3_get_key(ctx, 4, 5, key, &have_key);
+        res = ht3_get_key(ctx, 5, 6, key, &have_key);
     }
-    bool force = arg_get_lit(ctx, 6);
-    bool verbose = arg_get_lit(ctx, 7);
+    bool force = arg_get_lit(ctx, 7);
+    bool verbose = arg_get_lit(ctx, 8);
     CLIParserFree(ctx);
 
     if (res != PM3_SUCCESS) {
@@ -674,8 +697,8 @@ static int CmdLFHitag3Wrpg(const char *Cmd) {
         PrintAndLogEx(WARNING, "data must be 4 bytes");
         return PM3_EINVARG;
     }
-    if (seg < 0 || seg >= HT3_SEGMENTS || word < 0 || word > 7) {
-        PrintAndLogEx(WARNING, "segment 0..7, word 0..7");
+    if (seg < 0 || seg >= HT3_SEGMENTS || grp < 0 || grp >= HT3_GROUPS || word < 0 || word > 7) {
+        PrintAndLogEx(WARNING, "segment 0..7, group 0..14, word 0..7");
         return PM3_EINVARG;
     }
 
@@ -707,6 +730,8 @@ static int CmdLFHitag3Wrpg(const char *Cmd) {
     }
 
     if (res == HTPRO_OK) {
+        // status ignored, as in C2Pwn/hitag3
+        (void)ht3_do_command10(&p, grp);
         res = ht3_do_write(&p, word, data);
     }
     ht3_end(&l);
@@ -724,7 +749,8 @@ static int CmdLFHitag3Dump(const char *Cmd) {
     CLIParserInit(&ctx, "lf hitag ht3 dump",
                   "Read all segments and save to file.\n"
                   "Without a key only plain-readable segments are read.\n"
-                  "With a key it authenticates first and reads in session.\n"
+                  "With a key it authenticates before each segment and reads in session.\n"
+                  "File layout: UID (4), then per segment its groups in order, 32 bytes each.\n"
                   "Key: " HT3_KEY_HELP ".",
                   "lf hitag ht3 dump\n"
                   "lf hitag ht3 dump -k 001122334455667788990011 -f mytag");
@@ -733,6 +759,7 @@ static int CmdLFHitag3Dump(const char *Cmd) {
         arg_str0("k", "key", "<hex>", HT3_KEY_HELP),
         arg_str0(NULL, "kf", "<fn>", "key file"),
         arg_str0("f", "file", "<fn>", "save filename"),
+        arg_int0(NULL, "groups", "<1-15>", "groups to read per segment, default 1"),
         arg_lit0("v", "verbose", "verbose"),
         arg_param_end
     };
@@ -743,15 +770,20 @@ static int CmdLFHitag3Dump(const char *Cmd) {
     char fn[FILE_PATH_SIZE] = {0};
     int fnlen = 0;
     CLIParamStrToBuf(arg_get_str(ctx, 3), (uint8_t *)fn, FILE_PATH_SIZE, &fnlen);
-    bool verbose = arg_get_lit(ctx, 4);
+    int groups = arg_get_int_def(ctx, 4, 1);
+    bool verbose = arg_get_lit(ctx, 5);
     CLIParserFree(ctx);
 
     if (res != PM3_SUCCESS) {
         return res;
     }
+    if (groups < 1 || groups > HT3_GROUPS) {
+        PrintAndLogEx(WARNING, "groups 1..15");
+        return PM3_EINVARG;
+    }
 
-    // 8 segments x 8 words x 4 bytes = 256 bytes max
-    uint8_t dump[4 + HT3_SEGMENTS * 8 * HTPRO_PAGE_LEN];
+    // 8 segments x 15 groups x 8 words x 4 bytes max
+    uint8_t dump[4 + HT3_SEGMENTS * HT3_GROUPS * 8 * HTPRO_PAGE_LEN];
     memset(dump, 0, sizeof(dump));
 
     ht3_proto_t p;
@@ -782,23 +814,35 @@ static int CmdLFHitag3Dump(const char *Cmd) {
             break;
         }
 
+        // fresh GET_UID + AUTH per segment, as C2Pwn/hitag3 does
+        if (have_key && s > 0) {
+            if (ht3_live_uid(&p) != HTPRO_OK || ht3_live_auth(&p, key, verbose) != HT3_AUTH_OK) {
+                nfail += 8 * groups;
+                continue;
+            }
+        }
+
         res = ht3_do_select(&p, s);
         if (res != HTPRO_OK) {
             PrintAndLogEx(FAILED, " seg %d SELECT failed, %s", s, htpro_err_str(res));
-            nfail += 8;
+            nfail += 8 * groups;
             continue;
         }
 
-        size_t off = 4 + s * 8 * HTPRO_PAGE_LEN;
-        for (int w = 0; w < 8; w++) {
-            res = ht3_do_read(&p, w, dump + off + w * HTPRO_PAGE_LEN);
-            if (res == HTPRO_OK) {
-                nread++;
-            } else {
-                nfail++;
+        for (int g = 0; g < groups; g++) {
+            // status ignored, as in C2Pwn/hitag3
+            (void)ht3_do_command10(&p, g);
+            size_t off = 4 + (s * groups + g) * 8 * HTPRO_PAGE_LEN;
+            for (int w = 0; w < 8; w++) {
+                res = ht3_do_read(&p, w, dump + off + w * HTPRO_PAGE_LEN);
+                if (res == HTPRO_OK) {
+                    nread++;
+                } else {
+                    nfail++;
+                }
             }
+            PrintAndLogEx(SUCCESS, " seg %d grp %2d | %s", s, g, sprint_hex_inrow(dump + off, 32));
         }
-        PrintAndLogEx(SUCCESS, " seg %d | %s", s, sprint_hex_inrow(dump + off, 32));
     }
     ht3_end(&l);
 
@@ -809,7 +853,7 @@ static int CmdLFHitag3Dump(const char *Cmd) {
         fptr += snprintf(fptr, sizeof(fn), "lf-ht3-");
         FillFileNameByUID(fptr, p.uid, "-dump", HTPRO_UID_LEN);
     }
-    res = pm3_save_dump(fn, dump, sizeof(dump), jsfRaw);
+    res = pm3_save_dump(fn, dump, 4 + HT3_SEGMENTS * groups * 8 * HTPRO_PAGE_LEN, jsfRaw);
     return res;
 }
 
