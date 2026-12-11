@@ -4892,6 +4892,24 @@ static void PacketReceived(PacketCommandNG *packet) {
 #endif
             break;
         }
+        case CMD_PM5_BWM_WS: {
+#ifdef WITH_BWM_FORWARD
+            if (packet->length < 1) {
+                reply_ng(CMD_PM5_BWM_WS, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            bwm_ws_status_t st;
+            int res = bwm_esp_ws(packet->data.asBytes[0], &packet->data.asBytes[1], packet->length - 1, &st);
+            if (res != PM3_SUCCESS) {
+                reply_ng(CMD_PM5_BWM_WS, res, NULL, 0);
+                break;
+            }
+            reply_ng(CMD_PM5_BWM_WS, PM3_SUCCESS, (uint8_t *)&st, sizeof(st));
+#else
+            reply_ng(CMD_PM5_BWM_WS, PM3_ENOTIMPL, NULL, 0);
+#endif
+            break;
+        }
         case CMD_PM5_BWM_BLE: {
 #ifdef WITH_BWM_FORWARD
             // BLE settings on the module: one action, then a full status snapshot back.

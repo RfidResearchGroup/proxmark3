@@ -34,6 +34,8 @@
 #include "fileutils.h"   // loadFile_safe
 #include "util_posix.h"
 #include "util.h"        // g_debugMode
+#include "mbedtls/entropy.h"
+#include "mbedtls/ctr_drbg.h"
 
 static const CLIParserOption bwm_onoff_opts[] = {
     {0, "off"},
@@ -1379,6 +1381,305 @@ static int CmdBwmBle(const char *Cmd) {
     return CmdsParse(BwmBleCommandTable, Cmd);
 }
 
+// ---------------------------------------------------------------------------
+// pm5 bwm ws: the module's WebSocket server (CMD_PM5_BWM_WS)
+// ---------------------------------------------------------------------------
+
+static const char *ws_state_str(uint8_t state) {
+    switch (state) {
+        case 0:
+            return "stopped";
+        case 1:
+            return "listening, no client";
+        case 2:
+            return "client logging in";
+        case 3:
+            return "client logged in";
+        default:
+            return "unknown";
+    }
+}
+
+static void ws_print_status(const bwm_ws_status_t *st) {
+
+    PrintAndLogEx(INFO, "--- " _CYAN_("BWM WebSocket") " ---------------------");
+    bwm_print_wifi_state(st->wifi_state, st->ip, true);
+
+    if (st->state == BWM_WS_STATE_INACTIVE) {
+        PrintAndLogEx(INFO, "WebSocket........... " _YELLOW_("off") " ( TCP server mode, or WiFi off )");
+        PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("pm5 bwm ws on") "` once WiFi is set up with `" _YELLOW_("pm5 bwm wifi on") "`");
+        return;
+    }
+
+    if (st->state == 3) {
+        PrintAndLogEx(INFO, "WebSocket........... " _GREEN_("%s"), ws_state_str(st->state));
+    } else {
+        PrintAndLogEx(INFO, "WebSocket........... %s", ws_state_str(st->state));
+    }
+
+    if (st->ip) {
+        PrintAndLogEx(INFO, "URL................. " _YELLOW_("ws://%u.%u.%u.%u:%u%s"),
+                      st->ip & 0xFF, (st->ip >> 8) & 0xFF, (st->ip >> 16) & 0xFF, (st->ip >> 24) & 0xFF,
+                      st->port, st->path);
+    } else {
+        PrintAndLogEx(INFO, "Port, path.......... %u, %s", st->port, st->path);
+    }
+
+    if (st->login) {
+        PrintAndLogEx(INFO, "Login............... " _GREEN_("required") " ( HMAC-SHA256 )");
+    } else {
+        PrintAndLogEx(INFO, "Login............... " _RED_("off") ", anyone on the network can connect");
+    }
+    PrintAndLogEx(INFO, "Key................. %s", st->key_set ? _GREEN_("set") : _RED_("not set"));
+
+    if (st->login && st->key_set == 0) {
+        PrintAndLogEx(HINT, "Hint: The server stays stopped until a key is set: `" _YELLOW_("pm5 bwm ws key --gen") "`");
+    } else if (st->state == 0 && st->ip == 0) {
+        PrintAndLogEx(HINT, "Hint: The server starts once WiFi has an IP address");
+    }
+}
+
+static int ws_action(uint8_t action, const uint8_t *arg, size_t alen) {
+    uint8_t payload[1 + BWM_WS_KEY_MAX] = { action };
+    if (alen > sizeof(payload) - 1) {
+        return PM3_EINVARG;
+    }
+    if (alen) {
+        memcpy(&payload[1], arg, alen);
+    }
+
+    clearCommandBuffer();
+    SendCommandNG(CMD_PM5_BWM_WS, payload, 1 + alen);
+    PacketResponseNG resp;
+    // A forward type switch re-initialises the module's WiFi side
+    if (WaitForResponseTimeout(CMD_PM5_BWM_WS, &resp, 25000) == false) {
+        PrintAndLogEx(WARNING, "command timeout");
+        return PM3_ETIMEOUT;
+    }
+
+    if (resp.status == PM3_ENOTIMPL) {
+        PrintAndLogEx(WARNING, "firmware built without the BWM link");
+        return resp.status;
+    }
+
+    if (resp.status != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "module refused or did not answer (%s)", (resp.status == PM3_ETIMEOUT) ? "timeout" : "error");
+        return resp.status;
+    }
+
+    if (resp.length < sizeof(bwm_ws_status_t)) {
+        PrintAndLogEx(FAILED, "short reply (%u bytes)", resp.length);
+        return PM3_EFAILED;
+    }
+
+    ws_print_status((const bwm_ws_status_t *)resp.data.asBytes);
+    return PM3_SUCCESS;
+}
+
+static int CmdBwmWsStatus(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 bwm ws status",
+                  "Show the module's WebSocket server: state, URL, login and key.",
+                  "pm5 bwm ws status");
+    void *argtable[] = {
+        arg_param_begin,
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    CLIParserFree(ctx);
+    return ws_action(BWM_WS_ACTION_STATUS, NULL, 0);
+}
+
+static int CmdBwmWsOn(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 bwm ws on",
+                  "Serve the WiFi link as a WebSocket instead of a TCP socket, for browser and\n"
+                  "app clients. Persisted on the module. Set up WiFi first with `pm5 bwm wifi`.\n"
+                  "With login on (the default) the server only starts once a key is set.",
+                  "pm5 bwm ws on");
+    void *argtable[] = {
+        arg_param_begin,
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    CLIParserFree(ctx);
+    return ws_action(BWM_WS_ACTION_ON, NULL, 0);
+}
+
+static int CmdBwmWsOff(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 bwm ws off",
+                  "Back to the TCP server for the WiFi link (`pm3 -p tcp:<ip>:<port>`).",
+                  "pm5 bwm ws off");
+    void *argtable[] = {
+        arg_param_begin,
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    CLIParserFree(ctx);
+    return ws_action(BWM_WS_ACTION_OFF, NULL, 0);
+}
+
+static int CmdBwmWsConfig(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 bwm ws config",
+                  "Set the WebSocket server's port and path. Saved on the module; a running\n"
+                  "server restarts, which drops a connected client.",
+                  "pm5 bwm ws config --port 81\n"
+                  "pm5 bwm ws config --path /pm5");
+    void *argtable[] = {
+        arg_param_begin,
+        arg_int0(NULL, "port", "<dec>", "listen port, 1..32767 (default 81)"),
+        arg_str0(NULL, "path", "<str>", "URI path, starts with / (default /pm5)"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+    int port = arg_get_int_def(ctx, 1, 0);
+    uint8_t path[BWM_WS_PATH_MAX + 1] = {0};
+    int path_len = 0;
+    int res = CLIParamStrToBuf(arg_get_str(ctx, 2), path, BWM_WS_PATH_MAX, &path_len);
+    CLIParserFree(ctx);
+    if (res) {
+        PrintAndLogEx(FAILED, "path is longer than %u characters", BWM_WS_PATH_MAX);
+        return PM3_EINVARG;
+    }
+
+    if (port == 0 && path_len == 0) {
+        PrintAndLogEx(WARNING, "specify " _YELLOW_("--port") " and/or " _YELLOW_("--path"));
+        return PM3_EINVARG;
+    }
+    if (port < 0 || port > 32767) {
+        PrintAndLogEx(FAILED, "port must be 1..32767");
+        return PM3_EINVARG;
+    }
+    if (path_len && path[0] != '/') {
+        PrintAndLogEx(FAILED, "path must start with /");
+        return PM3_EINVARG;
+    }
+
+    res = PM3_SUCCESS;
+    if (port) {
+        uint8_t p[2] = { (uint8_t)(port & 0xFF), (uint8_t)(port >> 8) };
+        res = ws_action(BWM_WS_ACTION_PORT, p, 2);
+    }
+    if (res == PM3_SUCCESS && path_len) {
+        res = ws_action(BWM_WS_ACTION_PATH, path, path_len);
+    }
+    return res;
+}
+
+static int CmdBwmWsLogin(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 bwm ws login",
+                  "Require a client to log in with the key (HMAC-SHA256 challenge) before any\n"
+                  "data moves. On by default. " _RED_("Off lets any web page in a browser on the same\n"
+                  "network use the device.") " Applies to the next client.",
+                  "pm5 bwm ws login --on\n"
+                  "pm5 bwm ws login --off");
+    void *argtable[] = {
+        arg_param_begin,
+        arg_lit0(NULL, "on", "require login"),
+        arg_lit0(NULL, "off", "don't require login"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+    bool on = arg_get_lit(ctx, 1);
+    bool off = arg_get_lit(ctx, 2);
+    CLIParserFree(ctx);
+    if (on == off) {
+        PrintAndLogEx(WARNING, "specify " _YELLOW_("--on") " or " _YELLOW_("--off"));
+        return PM3_EINVARG;
+    }
+    uint8_t v = on ? 1 : 0;
+    int res = ws_action(BWM_WS_ACTION_LOGIN, &v, 1);
+    if (res != PM3_SUCCESS && on) {
+        PrintAndLogEx(HINT, "Hint: Set a key first with `" _YELLOW_("pm5 bwm ws key --gen") "`");
+    }
+    return res;
+}
+
+static int CmdBwmWsKey(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 bwm ws key",
+                  "Set the login key, 16..64 bytes. The module never returns it, so keep a copy:\n"
+                  "clients need it to log in. --gen makes a random 32-byte key and prints it.",
+                  "pm5 bwm ws key --gen\n"
+                  "pm5 bwm ws key -k 00112233445566778899AABBCCDDEEFF");
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0("k", "key", "<hex>", "key, 16..64 bytes"),
+        arg_lit0(NULL, "gen", "generate a random 32-byte key"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+    uint8_t key[BWM_WS_KEY_MAX] = {0};
+    int key_len = 0;
+    int res = CLIParamHexToBuf(arg_get_str(ctx, 1), key, sizeof(key), &key_len);
+    bool gen = arg_get_lit(ctx, 2);
+    CLIParserFree(ctx);
+    if (res) {
+        PrintAndLogEx(FAILED, "key must be hex, at most %u bytes", BWM_WS_KEY_MAX);
+        return PM3_EINVARG;
+    }
+
+    if (gen == (key_len > 0)) {
+        PrintAndLogEx(WARNING, "specify " _YELLOW_("-k") " or " _YELLOW_("--gen"));
+        return PM3_EINVARG;
+    }
+
+    if (gen) {
+        mbedtls_entropy_context entropy;
+        mbedtls_ctr_drbg_context drbg;
+        mbedtls_entropy_init(&entropy);
+        mbedtls_ctr_drbg_init(&drbg);
+        key_len = 32;
+        int r = mbedtls_ctr_drbg_seed(&drbg, mbedtls_entropy_func, &entropy, NULL, 0);
+        if (r == 0) {
+            r = mbedtls_ctr_drbg_random(&drbg, key, key_len);
+        }
+        mbedtls_ctr_drbg_free(&drbg);
+        mbedtls_entropy_free(&entropy);
+        if (r != 0) {
+            PrintAndLogEx(FAILED, "could not generate a key");
+            return PM3_ESOFT;
+        }
+    } else if (key_len < BWM_WS_KEY_MIN) {
+        PrintAndLogEx(FAILED, "key must be %u..%u bytes", BWM_WS_KEY_MIN, BWM_WS_KEY_MAX);
+        return PM3_EINVARG;
+    }
+
+    res = ws_action(BWM_WS_ACTION_KEY, key, key_len);
+    if (res == PM3_SUCCESS && gen) {
+        PrintAndLogEx(SUCCESS, "Key................. " _YELLOW_("%s"), sprint_hex_inrow(key, key_len));
+        PrintAndLogEx(HINT, "Hint: Store it now, the module never returns it");
+    }
+    memset(key, 0, sizeof(key));
+    return res;
+}
+
+static int CmdHelpBwmWs(const char *Cmd);
+static command_t BwmWsCommandTable[] = {
+    {"help",   CmdHelpBwmWs,   AlwaysAvailable, "This help"},
+    {"config", CmdBwmWsConfig, IfBwm, "Set port and path"},
+    {"key",    CmdBwmWsKey,    IfBwm, "Set or generate the login key"},
+    {"login",  CmdBwmWsLogin,  IfBwm, "Require login with the key, or not"},
+    {"off",    CmdBwmWsOff,    IfBwm, "Back to the TCP server"},
+    {"on",     CmdBwmWsOn,     IfBwm, "Serve the WiFi link as a WebSocket (persisted)"},
+    {"status", CmdBwmWsStatus, IfBwm, "Show the WebSocket server: state, URL, login"},
+    {NULL, NULL, NULL, NULL}
+};
+
+static int CmdHelpBwmWs(const char *Cmd) {
+    (void)Cmd;
+    CmdsHelp(BwmWsCommandTable);
+    return PM3_SUCCESS;
+}
+
+static int CmdBwmWs(const char *Cmd) {
+    clearCommandBuffer();
+    return CmdsParse(BwmWsCommandTable, Cmd);
+}
+
 static command_t BwmCommandTable[] = {
     {"help",     CmdHelpBwm,    AlwaysAvailable, "This help"},
     {"autooff",  CmdBwmAutoOff, IfBwm, "Show/set auto power-off (USB unplug, idle on battery)"},
@@ -1390,6 +1691,7 @@ static command_t BwmCommandTable[] = {
     {"upgrade",  CmdBWMUpgrade, IfBwm, "Reflash BWM (ESP32) firmware over the BWM link, no header"},
     {"vchg",     CmdBwmVchg,    IfBwm, "Set charger charge-voltage target (default 4200 mV)"},
     {"wifi",     CmdBwmWifi,    IfBwm, "{ WiFi: on/off, status, modem sleep... }"},
+    {"ws",       CmdBwmWs,      IfBwm, "{ WebSocket server for browser/app clients: on/off, login, key... }"},
     {NULL, NULL, NULL, NULL}
 };
 
