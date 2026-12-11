@@ -1128,6 +1128,16 @@ static int CmdHF14BSim(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    if (n != sizeof(pupi)) {
+        PrintAndLogEx(FAILED, "PUPI must be 4 hex bytes, got %d", n);
+        return PM3_EINVARG;
+    }
+
+    if (memcmp(pupi, "\x00\x00\x00\x00", sizeof(pupi)) == 0) {
+        PrintAndLogEx(FAILED, "PUPI 00000000 not supported, the device would simulate its default 820DE174");
+        return PM3_EINVARG;
+    }
+
     PrintAndLogEx(INFO, "Simulate with PUPI : " _GREEN_("%s"), sprint_hex_inrow(pupi, sizeof(pupi)));
     PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort simulation");
     clearCommandBuffer();
