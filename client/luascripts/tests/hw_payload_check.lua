@@ -103,6 +103,23 @@ local CASES = {
         cmd = cmds.CMD_HF_EPA_REPLAY,
         data = le(6, 1) .. le(0, 2) .. le(4, 2) .. string.rep('AA', 4),
     },
+    {
+        name = 'lf simask, packet shorter than its header',
+        cmd = cmds.CMD_LF_ASK_SIMULATE,
+        -- lf_asksim_t is 4 bytes, the bit count wraps to 65534
+        data = le(1, 1) .. le(0, 1),
+    },
+    {
+        name = 'lf simfsk, fc 0',
+        cmd = cmds.CMD_LF_FSK_SIMULATE,
+        -- lf_fsksim_t: fchigh, fclow, separator, clock, bits
+        data = le(0, 1) .. le(8, 1) .. le(0, 1) .. le(50, 1) .. string.rep('01', 8),
+    },
+    {
+        name = 'lf simfsk, rf/65 shorter than fc/243',
+        cmd = cmds.CMD_LF_FSK_SIMULATE,
+        data = le(27, 1) .. le(243, 1) .. le(0, 1) .. le(65, 1) .. string.rep('000001', 57),
+    },
 }
 
 ---
