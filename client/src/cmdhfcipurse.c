@@ -1796,7 +1796,7 @@ static int CmdHFCipurseDefault(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf cipurse default",
                   "Set default parameters for access to cipurse card",
-                  "hf cipurse default --reset -> reset parameters to default\n"
+                  "hf cipurse default --clear -> reset parameters to default\n"
                   "hf cipurse default -n 1 -k 65656565656565656565656565656565 --fid 2ff7 -> Set key, key id and file id\n"
                   "hf cipurse default --aid 4144204632 -> set default application id\n");
 

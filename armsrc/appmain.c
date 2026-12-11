@@ -63,6 +63,7 @@
 #include "hitag2_crack.h"
 #include "hitagS.h"
 #include "hitagu.h"
+#include "hitagpro.h"
 #include "em4x50.h"
 #include "em4x70.h"
 #include "iclass.h"
@@ -1716,6 +1717,7 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_LF_SAMPLING_PRINT_CONFIG: {
             printLFConfig();
+            reply_ng(CMD_LF_SAMPLING_PRINT_CONFIG, PM3_SUCCESS, NULL, 0);
             break;
         }
         case CMD_LF_SAMPLING_GET_CONFIG: {
@@ -2153,6 +2155,14 @@ static void PacketReceived(PacketCommandNG *packet) {
             htu_read_uid(NULL, true, true);
             break;
         }
+        case CMD_LF_HITAGPRO_XCHG: {
+            if (packet->length < sizeof(lf_htpro_xchg_t)) {
+                reply_ng(CMD_LF_HITAGPRO_XCHG, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            htpro_xchg((const lf_htpro_xchg_t *)packet->data.asBytes, true);
+            break;
+        }
 #endif
 
 #ifdef WITH_EM4x50
@@ -2566,6 +2576,7 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_HF_ISO14443B_PRINT_CONFIG: {
             printHf14bConfig();
+            reply_ng(CMD_HF_ISO14443B_PRINT_CONFIG, PM3_SUCCESS, NULL, 0);
             break;
         }
         case CMD_HF_ISO14443B_GET_CONFIG: {
@@ -2635,6 +2646,7 @@ static void PacketReceived(PacketCommandNG *packet) {
 #ifdef WITH_ISO14443a
         case CMD_HF_ISO14443A_PRINT_CONFIG: {
             printHf14aConfig();
+            reply_ng(CMD_HF_ISO14443A_PRINT_CONFIG, PM3_SUCCESS, NULL, 0);
             break;
         }
         case CMD_HF_ISO14443A_GET_CONFIG: {
