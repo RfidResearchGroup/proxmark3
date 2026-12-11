@@ -793,7 +793,12 @@ static uint32_t lf_capture_timeout_ms(const sample_config *config, uint32_t samp
     }
 
     // ADC runs at 12000 / (divisor + 1) kHz
-    return 2500 + (uint32_t)((adc_samples * (config->divisor + 1)) / 12000);
+    uint32_t ms = 2500 + (uint32_t)((adc_samples * (config->divisor + 1)) / 12000);
+    // a network link, or a local bridge to one, can hold the reply for seconds
+    if (g_conn.send_via_ip != PM3_NONE) {
+        ms += 3000;
+    }
+    return ms;
 }
 
 static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool cotag) {
