@@ -21,6 +21,7 @@
 #endif
 #include "cmdemv.h"
 #include <string.h>
+#include <time.h>
 #include "comms.h"          // DropField
 #include "cmdsmartcard.h"   // smart_select
 #include "cmdtrace.h"
@@ -45,16 +46,41 @@
 static int CmdHelp(const char *Cmd);
 
 #define TLV_ADD(tag, value)( tlvdb_change_or_add_node(tlvRoot, tag, sizeof(value) - 1, (const unsigned char *)value) )
+static void emv_store_date(struct tlvdb *tlv, struct tm date) {
+    // Book 3 v4.4, Annex A: YYMMDD in packed decimal.
+    const int parts[] = {(date.tm_year % 100 + 100) % 100, date.tm_mon + 1, date.tm_mday};
+    uint8_t encoded[ARRAYLEN(parts)];
+    for (size_t i = 0; i < ARRAYLEN(parts); i++)
+        encoded[i] = ((parts[i] / 10) << 4) | (parts[i] % 10);
+    tlvdb_change_or_add_node(tlv, 0x9a, sizeof(encoded), encoded);
+}
+
+static void emv_set_transaction_date(struct tlvdb *tlv) {
+    time_t now = time(NULL);
+    if (now == (time_t) -1)
+        return;
+
+    struct tm date;
+#if defined(_WIN32)
+    if (localtime_s(&date, &now) != 0)
+        return;
+#else
+    if (localtime_r(&now, &date) == NULL)
+        return;
+#endif
+
+    emv_store_date(tlv, date);
+}
+
 static void ParamLoadDefaults(struct tlvdb *tlvRoot) {
     // 9F02:(Amount, authorized (Numeric)) len:6
     TLV_ADD(0x9F02, "\x00\x00\x00\x00\x01\x00");
-    // 9F1A:(Terminal Country Code) len:2
-    TLV_ADD(0x9F1A, "ru");
-    // 5F2A:(Transaction Currency Code) len:2
-    // USD 840, EUR 978, RUR 810, RUB 643, RUR 810(old), UAH 980, AZN 031, n/a 999
-    TLV_ADD(0x5F2A, "\x090\x78");
+    // 9F1A:(Terminal Country Code) len:2, Russia (643)
+    TLV_ADD(0x9F1A, "\x06\x43");
+    // 5F2A:(Transaction Currency Code) len:2, UAH (980)
+    TLV_ADD(0x5F2A, "\x09\x80");
     // 9A:(Transaction Date) len:3
-    TLV_ADD(0x9A,   "\x00\x00\x00");
+    emv_set_transaction_date(tlvRoot);
     // 9C:(Transaction Type) len:1
     //     | 00 => Goods and Service
     //     | 01 => Cash
@@ -2590,6 +2616,31 @@ static int emv_test_log_record(void) {
     return valid ? PM3_SUCCESS : PM3_EWRONGANSWER;
 }
 
+static int emv_test_terminal_defaults(void) {
+    static const uint8_t pdol_data[] = {0x9f, 0x1a, 2, 0x5f, 0x2a, 2, 0x9a, 3};
+    static const uint8_t country_currency[] = {0x06, 0x43, 0x09, 0x80};
+    const struct tlv pdol = {EMV_PDOL, sizeof(pdol_data), pdol_data};
+    struct tlvdb *terminal = tlvdb_fixed(1, 0, NULL);
+    if (!terminal)
+        return PM3_EMALLOC;
+
+    ParamLoadDefaults(terminal);
+    struct tlv *data = dol_process(&pdol, terminal, 0x83);
+    emv_store_date(terminal, (struct tm) {.tm_year = 124, .tm_mon = 1, .tm_mday = 29});
+    const struct tlv *leap = tlvdb_get(terminal, 0x9a, NULL);
+    bool leap_ok = leap && leap->len == 3 && !memcmp(leap->value, (const uint8_t[]) {0x24, 0x02, 0x29}, 3);
+    tlvdb_free(terminal);
+
+    bool valid = false;
+    if (data && data->len == sizeof(country_currency) + 3) {
+        const struct tlv date = {0x9a, 3, data->value + sizeof(country_currency)};
+        valid = leap_ok && !memcmp(data->value, country_currency, sizeof(country_currency)) && EMVDateValid(&date);
+    }
+    free(data);
+    PrintAndLogEx(valid ? SUCCESS : FAILED, "EMV terminal defaults %s", valid ? "passed" : "failed");
+    return valid ? PM3_SUCCESS : PM3_EWRONGANSWER;
+}
+
 static int CmdEMVTest(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "emv test",
@@ -2617,6 +2668,9 @@ static int CmdEMVTest(const char *Cmd) {
     if (res != PM3_SUCCESS)
         return res;
     res = emv_test_log_record();
+    if (res != PM3_SUCCESS)
+        return res;
+    res = emv_test_terminal_defaults();
     if (res != PM3_SUCCESS)
         return res;
     return ExecuteCryptoTests(true, ignoreTimeTest, runSlowTests);

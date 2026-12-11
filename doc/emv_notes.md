@@ -115,6 +115,8 @@ search           Try to select all applets from applets list and print installed
 select           Select applet
 ```
 
+The default terminal country (`9F1A`) is 643 (Russia), the transaction currency (`5F2A`) is 980 (UAH) and the transaction date (`9A`) comes from the host’s local clock.
+
 All main commands are parts of EMV specification. Commands than not described there:
 
 `emv reader -v` checks each transaction log record against the log format (`9F4F`). If a record is too short, the reader reports its number and skips it.
