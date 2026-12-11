@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf t55xx trace` - on PSK1, PSK2 and NRZ it decoded page 1 from the wrong bit and failed with `ACL is not 0xE0` (@matrix)
 - Fixed `hw version` - PM3 Ultimate and iCopy-X always reported an FPGA chip mismatch, client builds with `PLATFORM=PM3ULTIMATE` or `PM3ICOPYX` now check the right part (@iceman1001)
 - Fixed LEGIC read / write - an offset past the end of a smaller card wrapped the length and overran the buffer (@antiklesys)
 - Changed LEGIC and TEXKOM packets - shared sim structs with size asserts, device checks the payload length, client checks the `hf legic info` reply length (@antiklesys)
