@@ -521,18 +521,32 @@ static int CmdLFHitag3Reader(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
-int read_ht3_uid(void) {
-    ht3_proto_t p;
-    ht3_live_t l;
-    ht3_begin(&p, &l, false);
-    int res = ht3_live_uid(&p);
-    ht3_end(&l);
-    if (res != HTPRO_OK) {
-        return PM3_ESOFT;
+// lf search probe, quiet.  No CRC on GET_UID: two power-ups must agree, all 00 / FF is a square wave
+int read_ht3_uid(uint8_t *uid) {
+    uint8_t first[HTPRO_UID_LEN] = {0};
+    for (int n = 0; n < 2; n++) {
+        ht3_proto_t p;
+        ht3_live_t l;
+        ht3_begin(&p, &l, false);
+        int res = HTPRO_ENORESP;
+        for (int i = 0; i < 3 && res != HTPRO_OK; i++) {
+            res = ht3_get_uid(&p, uid);
+        }
+        ht3_end(&l);
+        if (res != HTPRO_OK) {
+            return PM3_ESOFT;
+        }
+
+        if (n == 0) {
+            memcpy(first, uid, HTPRO_UID_LEN);
+        } else if (memcmp(first, uid, HTPRO_UID_LEN) != 0) {
+            return PM3_ESOFT;
+        }
     }
-    PrintAndLogEx(SUCCESS, "UID....... " _GREEN_("%s"), sprint_hex_inrow(p.uid, HTPRO_UID_LEN));
-    PrintAndLogEx(SUCCESS, "TYPE...... " _GREEN_("%s") " (type nibble 0x%02X)", htpro_chip_str(p.uid[3]), p.uid[3] & 0xF0);
-    return PM3_SUCCESS;
+
+    const uint8_t any = uid[0] | uid[1] | uid[2] | uid[3];
+    const uint8_t all = uid[0] & uid[1] & uid[2] & uid[3];
+    return (any == 0x00 || all == 0xFF) ? PM3_ESOFT : PM3_SUCCESS;
 }
 
 static int CmdLFHitag3Auth(const char *Cmd) {
