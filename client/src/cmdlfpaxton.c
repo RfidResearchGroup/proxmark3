@@ -889,6 +889,16 @@ static int CmdPaxtonSim(const char *Cmd) {
     SendCommandNG(CMD_LF_HITAG_ELOAD, (uint8_t *)payload, sizeof(lf_hitag_t) + HITAG2_MAX_BYTE_SIZE);
     free(payload);
 
+    PacketResponseNG resp;
+    if (WaitForResponseTimeout(CMD_LF_HITAG_ELOAD, &resp, 1500) == false) {
+        PrintAndLogEx(WARNING, "timeout while waiting for reply");
+        return PM3_ETIMEOUT;
+    }
+    if (resp.status != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "failed to load emulator memory ( %d )", resp.status);
+        return resp.status;
+    }
+
     // tag content comes from emulator memory, zero = firmware defaults
     hitag_sim_t sim = {0};
     clearCommandBuffer();

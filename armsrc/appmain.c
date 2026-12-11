@@ -1793,21 +1793,37 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_FSK_SIMULATE: {
+            if (packet->length < sizeof(lf_fsksim_t)) {
+                reply_ng(CMD_LF_FSK_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_fsksim_t *payload = (lf_fsksim_t *)packet->data.asBytes;
             CmdFSKsimTAG(payload->fchigh, payload->fclow, payload->separator, payload->clock, packet->length - sizeof(lf_fsksim_t), payload->data, true);
             break;
         }
         case CMD_LF_ASK_SIMULATE: {
+            if (packet->length < sizeof(lf_asksim_t)) {
+                reply_ng(CMD_LF_ASK_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_asksim_t *payload = (lf_asksim_t *)packet->data.asBytes;
             CmdASKsimTAG(payload->encoding, payload->invert, payload->separator, payload->clock, packet->length - sizeof(lf_asksim_t), payload->data, true);
             break;
         }
         case CMD_LF_PSK_SIMULATE: {
+            if (packet->length < sizeof(lf_psksim_t)) {
+                reply_ng(CMD_LF_PSK_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_psksim_t *payload = (lf_psksim_t *)packet->data.asBytes;
             CmdPSKsimTAG(payload->carrier, payload->invert, payload->clock, packet->length - sizeof(lf_psksim_t), payload->data, true);
             break;
         }
         case CMD_LF_NRZ_SIMULATE: {
+            if (packet->length < sizeof(lf_nrzsim_t)) {
+                reply_ng(CMD_LF_NRZ_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_nrzsim_t *payload = (lf_nrzsim_t *)packet->data.asBytes;
             CmdNRZsimTAG(payload->invert, payload->separator, payload->clock, packet->length - sizeof(lf_nrzsim_t), payload->data, true);
             break;
@@ -2115,12 +2131,13 @@ static void PacketReceived(PacketCommandNG *packet) {
         case CMD_LF_HITAG_ELOAD: {
             BigBuf_EM_to_top();
             lf_hitag_t *payload = (lf_hitag_t *) packet->data.asBytes;
-            // no reply, the client does not wait for one
             if (packet->length < sizeof(lf_hitag_t) || payload->len > packet->length - sizeof(lf_hitag_t) || payload->len > CARD_MEMORY_SIZE) {
+                reply_ng(CMD_LF_HITAG_ELOAD, PM3_EINVARG, NULL, 0);
                 break;
             }
             uint8_t *mem = BigBuf_get_EM_addr();
             memcpy(mem, payload->data, payload->len);
+            reply_ng(CMD_LF_HITAG_ELOAD, PM3_SUCCESS, NULL, 0);
             break;
         }
 
@@ -2583,6 +2600,12 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_HF_ISO14443B_COMMAND: {
             iso14b_raw_cmd_t *payload = (iso14b_raw_cmd_t *)packet->data.asBytes;
+            // rawlen plus the appended CRC must fit the receive buffer.
+            // Not checked against length: the calypso / mobib scripts declare 8 bytes more than they send
+            if (packet->length < sizeof(iso14b_raw_cmd_t) || payload->rawlen + 2 > PM3_CMD_DATA_SIZE - sizeof(iso14b_raw_cmd_t)) {
+                reply_ng(CMD_HF_ISO14443B_COMMAND, PM3_EINVARG, NULL, 0);
+                break;
+            }
             SendRawCommand14443B(payload);
             break;
         }
@@ -3249,6 +3272,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_THINFILM_SIMULATE: {
+            // CodeThinfilmAsTag puts 8 tosend bytes per data byte
+            if (packet->length > TOSEND_BUFFER_SIZE / 8) {
+                reply_ng(CMD_HF_THINFILM_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             SimulateThinFilm(packet->data.asBytes, packet->length);
             break;
         }
@@ -4152,7 +4180,9 @@ static void PacketReceived(PacketCommandNG *packet) {
                 break;
             }
 
-            char *fn = (char *)packet->data.asBytes;
+            // the client's name field is not required to be terminated
+            char fn[SPIFFS_OBJ_NAME_LEN] = {0};
+            memcpy(fn, packet->data.asBytes, MIN(packet->length, (uint16_t)(SPIFFS_OBJ_NAME_LEN - 1)));
 
             int changed = rdv40_spiffs_lazy_mount();
             uint32_t size = size_in_spiffs(fn);
@@ -4183,6 +4213,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             LED_B_ON();
 
             flashmem_old_write_t *payload = (flashmem_old_write_t *)packet->data.asBytes;
+            if (packet->length < offsetof(flashmem_old_write_t, data) || payload->len > packet->length - offsetof(flashmem_old_write_t, data)) {
+                reply_ng(CMD_FLASHMEM_WRITE, PM3_EINVARG, NULL, 0);
+                LED_B_OFF();
+                break;
+            }
 
             if (FlashInit() == false) {
                 reply_ng(CMD_FLASHMEM_WRITE, PM3_EIO, NULL, 0);

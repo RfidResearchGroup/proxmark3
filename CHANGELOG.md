@@ -4,12 +4,15 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed `lf read`, `lf sniff` - over a TCP/UDP connection the capture reply gets 3 s more before timing out, for WiFi links (@0xMattijs)
+- Fixed `hf cryptorf dump` sending the pointer instead of the read command, and `hf_14b_calypso.lua` / `hf_14b_mobib.lua` never seeing a reply, sending 8 extra bytes per APDU and misparsing the response (@0xMattijs)
 - Changed PM5 commands moved from `hw` to a new top-level `pm5`: `hw bwm`, `hw cep`, `hw fpga`, `hw pm5 icsd/factory`, `hw powersave`, `hw rtttl`, `hw ant_pm5` -> `pm5 ant`, `hw qc_pm5` -> `pm5 qc`. No aliases (@iceman1001)
 - Changed `pm5 bwm wifi` - now a subtree like `pm5 bwm ble`: `status` (also shows the modem sleep type), `on --ssid`, `off`, `sleep -m none|min|max`; `wifipower` removed (@iceman1001)
 - Changed `pm5 fpga config` renamed to `pm5 fpga upgrade`, same pattern as `smart upgrade`: `-f` required, `-s` loads into SRAM for testing (@iceman1001)
 - Changed `pm5 bwm upgrade` - refuses an image without a matching `<name>.sha512.txt` (@iceman1001)
 - Changed `pm3-flash-fullimage`, `pm3-flash-all` - on a PM5 the FPGA is upgraded after the OS flash when its usercode differs from `fpga_pm5.bin`, `--no-fpga` skips it. `update_fpga*.cmd` scripts removed, `update_bwm.cmd` / `first_flash_update_bwm.cmd` do the BWM (@iceman1001)
 - Changed `pm5 powersave` - takes `--on`/`--off` like `pm5 bwm powersave`, shows the current state without options (@iceman1001)
+- Fixed firmware memory corruption from unchecked payload lengths - `hf 14b raw`, `hf thinfilm sim`, `hf epa replay`, `hf mf eload --spiffs`, `mem load`; `lf hitag eload` / `lf paxton sim` report a rejected load (@0xMattijs)
+- Fixed `lf simask` / `simfsk` / `simpsk` / `simnrz` - a short packet, zero clock or carrier, or a waveform larger than BigBuf is rejected instead of corrupting firmware memory (@0xMattijs)
 - Added `lf hitag ht3` - HITAG3 (ID52) stream cipher: 64-bit LFSR, nonlinear filter, authentication and read/write; derived from C2Pwn/hitag3 (@C2Pwn, @iceman1001)
 - Added `lf hitag aes` - HITAG AES (ID51) protocol core: reversed-byte AES-128, 10-bit command encoding, authentication and read/write; derived from C2Pwn/hitag3 (@C2Pwn, @iceman1001)
 - Fixed `lf em 410x demod`, `lf search` - frames in fewer than 128 bits are decoded, the rows were read one bit early (@matrix)
