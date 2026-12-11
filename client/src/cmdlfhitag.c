@@ -1797,6 +1797,12 @@ static int CmdLFHitag2Dump(const char *Cmd) {
                 continue;
             }
 
+            if (resp.length != sizeof(lf_hitag_crack_response_t)) {
+                PrintAndLogEx(NORMAL, "");
+                PrintAndLogEx(FAILED, "wrong reply length %u", resp.length);
+                return PM3_ESOFT;
+            }
+
             lf_hitag_crack_response_t *payload = (lf_hitag_crack_response_t *)resp.data.asBytes;
 
             if (resp.status == PM3_SUCCESS) {
@@ -2684,7 +2690,7 @@ static int CmdLFHitag2Crack2(const char *Cmd) {
             continue;
         }
 
-        if (resp.status == PM3_SUCCESS) {
+        if (resp.status == PM3_SUCCESS && resp.length == sizeof(lf_hitag_crack_response_t)) {
 
             PrintAndLogEx(SUCCESS, "--------------------- " _CYAN_("Recovered Keystream") " ----------------------");
             lf_hitag_crack_response_t *payload = (lf_hitag_crack_response_t *)resp.data.asBytes;

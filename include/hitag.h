@@ -251,11 +251,14 @@ typedef struct {
     // Hitag µ section
     uint8_t uid[HITAGU_UID_SIZE];
 } PACKED lf_hitag_data_t;
+PM3_STATIC_ASSERT(sizeof(lf_hitag_data_t) == 48, lf_hitag_data_t);
+PM3_STATIC_ASSERT(offsetof(lf_hitag_data_t, key) == 16, lf_hitag_data_t_key);
 
 typedef struct {
     int status;
     uint8_t data[256];
 } PACKED lf_hitag_crack_response_t;
+PM3_STATIC_ASSERT(sizeof(lf_hitag_crack_response_t) == 260, lf_hitag_crack_response_t);
 
 typedef union {
     uint8_t asBytes[HITAGS_PAGE_SIZE];
@@ -267,6 +270,7 @@ typedef struct {
     int8_t  pages_reason[HITAGS_MAX_PAGES];
     uint8_t pages[HITAGS_MAX_PAGES][HITAGS_PAGE_SIZE];
 } PACKED lf_hts_read_response_t;
+PM3_STATIC_ASSERT(sizeof(lf_hts_read_response_t) == 324, lf_hts_read_response_t);
 
 typedef union {
     uint8_t asBytes[HITAGU_BLOCK_SIZE];
@@ -282,5 +286,6 @@ typedef struct {
     int8_t  pages_reason[HITAGU_MAX_PAGE_ADVANCED_PLUS];
     uint8_t pages[HITAGU_MAX_PAGE_ADVANCED_PLUS][HITAGU_BLOCK_SIZE];
 } PACKED lf_htu_read_response_t;
+PM3_STATIC_ASSERT(sizeof(lf_htu_read_response_t) == 286, lf_htu_read_response_t);
 
 #endif

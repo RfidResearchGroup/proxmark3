@@ -510,6 +510,7 @@ typedef struct {
     uint16_t len;
     uint8_t data[];
 } PACKED lf_hitag_t;
+PM3_STATIC_ASSERT(offsetof(lf_hitag_t, data) == 3, lf_hitag_t);
 
 #define LF_COTAG_DIVISOR    90
 #define LF_COTAG_TX_DIVISOR 181
@@ -871,6 +872,7 @@ typedef struct {
     uint8_t duty;               // carrier periods loaded per half bit, 0 = firmware default (16)
     uint8_t data[];
 } PACKED hitag_sim_t;
+PM3_STATIC_ASSERT(offsetof(hitag_sim_t, data) == 8, hitag_sim_t);
 
 // CMD_HF_MFU_OTP_TEAROFF payload
 typedef struct {
