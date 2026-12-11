@@ -183,7 +183,7 @@ static void draw_release(Cell scene[FH][FW], int pct, int tip) {
         stamp(scene, tip - 2, PALM_Y - 1, ".>>", white);
         stamp(scene, tip - 3, PALM_Y, "==#>", white);
         stamp(scene, tip - 2, PALM_Y + 1, "'>>", white);
-    } else if (pct < 100) {
+    } else {
         int spread = 1 + (pct - IMPACT_PCT) / 2;
         stamp(scene, tip - 1, PALM_Y, "-*<", white);
         for (int dy = 1; dy <= 3; dy++) {
@@ -203,7 +203,9 @@ static void compose_frame(Cell scene[FH][FW], int pct, int glyph_mode, int mode)
     for (int y = 0; y < FH; y++) {
         for (int x = 0; x < FW; x++) {
             Cell cell = FRAME[y][x];
-            if (cell.fire && x >= PALM_X) {
+            if (pct == 100 && x >= PALM_X) {
+                cell = blank;
+            } else if (cell.fire && x >= PALM_X) {
                 double dx = x - PALM_X + 4.0;
                 double radius = mode ? dx : hypot(dx, 1.5 * (y - PALM_Y));
                 double delta = (radius - front) / 2.5;
@@ -225,7 +227,7 @@ static void compose_frame(Cell scene[FH][FW], int pct, int glyph_mode, int mode)
         stamp(scene, PALM_X - 2, PALM_Y, "(+)", ice);
     } else if (pct < RELEASE_PCT) {
         draw_hold(scene, pct);
-    } else {
+    } else if (pct < 100) {
         draw_release(scene, pct, tip);
     }
 }
