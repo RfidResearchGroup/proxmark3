@@ -495,65 +495,12 @@ static void print_aliro_select_info(const aliro_select_info_t *info) {
     }
 }
 
-static int aliro_exchange_chained(bool activate_field, bool leave_field_on,
-                                  uint8_t cla, uint8_t ins, uint8_t p1, uint8_t p2,
-                                  const uint8_t *data, size_t data_len,
-                                  uint8_t *result, size_t max_result_len,
-                                  size_t *result_len, uint16_t *sw) {
-    if (result == NULL || result_len == NULL || sw == NULL) {
-        return PM3_EINVARG;
-    }
-    if (data_len > 255) {
-        PrintAndLogEx(ERR, "APDU payload too long: %zu (max 255)", data_len);
-        return PM3_EINVARG;
-    }
-
-    *result_len = 0;
-    *sw = 0;
-
-    uint8_t chunk[APDU_RES_LEN] = {0};
-    size_t chunk_len = 0;
-    sAPDU_t apdu = {cla, ins, p1, p2, (uint8_t)data_len, (uint8_t *)data};
-    int res = Iso7816ExchangeEx(CC_CONTACTLESS, activate_field, leave_field_on,
-                                apdu, true, 0, chunk, sizeof(chunk), &chunk_len, sw);
-    if (res != PM3_SUCCESS) {
-        return res;
-    }
-    if ((chunk_len + *result_len) > max_result_len) {
-        return PM3_EOVFLOW;
-    }
-    memcpy(result + *result_len, chunk, chunk_len);
-    *result_len += chunk_len;
-
-    while (((*sw >> 8) & 0xFF) == 0x61) {
-        uint16_t le = (*sw & 0xFF);
-        if (le == 0) {
-            le = 0x100;
-        }
-
-        chunk_len = 0;
-        sAPDU_t get_response = {cla, ISO7816_GET_RESPONSE, 0x00, 0x00, 0x00, NULL};
-        res = Iso7816ExchangeEx(CC_CONTACTLESS, false, leave_field_on,
-                                get_response, true, le, chunk, sizeof(chunk), &chunk_len, sw);
-        if (res != PM3_SUCCESS) {
-            return res;
-        }
-        if ((chunk_len + *result_len) > max_result_len) {
-            return PM3_EOVFLOW;
-        }
-        memcpy(result + *result_len, chunk, chunk_len);
-        *result_len += chunk_len;
-    }
-
-    return PM3_SUCCESS;
-}
-
 static int aliro_select_with_info(aliro_select_info_t *info, bool keep_field_on) {
     uint8_t response[ALIRO_MAX_BUFFER] = {0};
     size_t response_len = 0;
     uint16_t sw = 0;
 
-    int res = aliro_exchange_chained(true, keep_field_on, 0x00, ISO7816_SELECT_FILE, 0x04, 0x00,
+    int res = Iso7816ExchangeChained(CC_CONTACTLESS, true, keep_field_on, 0x00, ISO7816_SELECT_FILE, 0x04, 0x00,
                                      ALIRO_EXPEDITED_AID, sizeof(ALIRO_EXPEDITED_AID),
                                      response, sizeof(response), &response_len, &sw);
     if (res != PM3_SUCCESS) {
@@ -598,66 +545,6 @@ static bool aliro_choose_protocol_version(const aliro_select_info_t *select_info
     protocol_version[0] = select_info->versions[0];
     protocol_version[1] = select_info->versions[1];
     return true;
-}
-
-static int aliro_load_private_key(const uint8_t private_key_bytes[32], mbedtls_ecp_keypair *keypair, pcrypto_rng_t *rng) {
-    if (private_key_bytes == NULL || keypair == NULL || rng == NULL || rng->seeded == false) {
-        return PM3_EINVARG;
-    }
-
-    mbedtls_ecp_keypair_init(keypair);
-    int ret = mbedtls_ecp_group_load(&keypair->grp, MBEDTLS_ECP_DP_SECP256R1);
-    if (ret != 0) {
-        return PM3_ESOFT;
-    }
-    ret = mbedtls_mpi_read_binary(&keypair->d, private_key_bytes, 32);
-    if (ret != 0) {
-        return PM3_ESOFT;
-    }
-    ret = mbedtls_ecp_check_privkey(&keypair->grp, &keypair->d);
-    if (ret != 0) {
-        return PM3_ESOFT;
-    }
-
-    ret = mbedtls_ecp_mul(&keypair->grp, &keypair->Q, &keypair->d, &keypair->grp.G,
-                          mbedtls_ctr_drbg_random, &rng->ctr_drbg);
-    if (ret != 0) {
-        return PM3_ESOFT;
-    }
-
-    ret = mbedtls_ecp_check_pubkey(&keypair->grp, &keypair->Q);
-    if (ret != 0) {
-        return PM3_ESOFT;
-    }
-
-    return PM3_SUCCESS;
-}
-
-static int aliro_generate_ephemeral_keypair(mbedtls_ecp_keypair *keypair, pcrypto_rng_t *rng) {
-    if (keypair == NULL || rng == NULL || rng->seeded == false) {
-        return PM3_EINVARG;
-    }
-
-    mbedtls_ecp_keypair_init(keypair);
-    int ret = mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, keypair, mbedtls_ctr_drbg_random, &rng->ctr_drbg);
-    if (ret != 0) {
-        return PM3_ESOFT;
-    }
-
-    return PM3_SUCCESS;
-}
-
-static int aliro_export_uncompressed_pubkey(const mbedtls_ecp_keypair *keypair, uint8_t out[65]) {
-    if (keypair == NULL || out == NULL) {
-        return PM3_EINVARG;
-    }
-    size_t written = 0;
-    int ret = mbedtls_ecp_point_write_binary(&keypair->grp, &keypair->Q,
-                                             MBEDTLS_ECP_PF_UNCOMPRESSED, &written, out, 65);
-    if (ret != 0 || written != 65) {
-        return PM3_ESOFT;
-    }
-    return PM3_SUCCESS;
 }
 
 static int aliro_export_pubkey_x(const mbedtls_ecp_keypair *keypair, uint8_t out[32]) {
@@ -851,7 +738,7 @@ static int aliro_create_auth1_signature(const mbedtls_ecp_keypair *reader_privat
     if (mbedtls_mpi_write_binary(&reader_private_key->d, private_key, sizeof(private_key)) != 0) {
         return PM3_ESOFT;
     }
-    if (aliro_export_uncompressed_pubkey(reader_private_key, public_key) != PM3_SUCCESS) {
+    if (pcrypto_p256_export_pubkey(reader_private_key, public_key) != PM3_SUCCESS) {
         return PM3_ESOFT;
     }
 
@@ -1441,13 +1328,13 @@ static int aliro_read_prepare_session(aliro_read_state_t *state,
         return PM3_EINVARG;
     }
 
-    int res = aliro_load_private_key(reader_private_key_raw, reader_private_key, rng);
+    int res = pcrypto_p256_load_private_key(reader_private_key_raw, reader_private_key, rng);
     if (res != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "Invalid reader private key");
         return res;
     }
 
-    res = aliro_generate_ephemeral_keypair(reader_ephemeral_key, rng);
+    res = pcrypto_p256_generate_keypair(reader_ephemeral_key, rng);
     if (res != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "Failed to generate reader ephemeral key");
         return res;
@@ -1475,9 +1362,9 @@ static int aliro_read_prepare_session(aliro_read_state_t *state,
     memcpy(state->reader_identifier, reader_group_identifier, 16);
     memcpy(state->reader_identifier + 16, reader_group_sub_identifier, 16);
 
-    if (aliro_export_uncompressed_pubkey(reader_private_key, state->reader_public_key) != PM3_SUCCESS ||
+    if (pcrypto_p256_export_pubkey(reader_private_key, state->reader_public_key) != PM3_SUCCESS ||
             aliro_export_pubkey_x(reader_private_key, state->reader_public_key_x) != PM3_SUCCESS ||
-            aliro_export_uncompressed_pubkey(reader_ephemeral_key, state->reader_ephemeral_public_key) != PM3_SUCCESS ||
+            pcrypto_p256_export_pubkey(reader_ephemeral_key, state->reader_ephemeral_public_key) != PM3_SUCCESS ||
             aliro_export_pubkey_x(reader_ephemeral_key, state->reader_ephemeral_public_key_x) != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "Failed to export reader public keys");
         return PM3_ESOFT;
@@ -1542,7 +1429,7 @@ aliro_append_tlv(0x4D, state->reader_identifier, 32, auth0_data, sizeof(auth0_da
     uint8_t auth0_response[ALIRO_MAX_BUFFER] = {0};
     size_t auth0_response_len = 0;
     uint16_t auth0_sw = 0;
-    int res = aliro_exchange_chained(false, true, 0x80, 0x80, 0x00, 0x00,
+    int res = Iso7816ExchangeChained(CC_CONTACTLESS, false, true, 0x80, 0x80, 0x00, 0x00,
                                      auth0_data, auth0_data_len,
                                      auth0_response, sizeof(auth0_response),
                                      &auth0_response_len, &auth0_sw);
@@ -1752,7 +1639,7 @@ aliro_append_tlv(0x9E, auth1_signature, 64,
     uint8_t auth1_response_enc[ALIRO_MAX_BUFFER] = {0};
     size_t auth1_response_enc_len = 0;
     uint16_t auth1_sw = 0;
-    res = aliro_exchange_chained(false, true, 0x80, 0x81, 0x00, 0x00,
+    res = Iso7816ExchangeChained(CC_CONTACTLESS, false, true, 0x80, 0x81, 0x00, 0x00,
                                  auth1_data, auth1_data_len,
                                  auth1_response_enc, sizeof(auth1_response_enc),
                                  &auth1_response_enc_len, &auth1_sw);
@@ -2111,7 +1998,7 @@ static int aliro_send_reader_status_exchange(aliro_secure_channel_state_t *chann
     uint8_t exchange_response[ALIRO_MAX_BUFFER] = {0};
     size_t exchange_response_len = 0;
     uint16_t exchange_sw = 0;
-    res = aliro_exchange_chained(false, true, 0x80, ALIRO_EXCHANGE_INS, 0x00, 0x00,
+    res = Iso7816ExchangeChained(CC_CONTACTLESS, false, true, 0x80, ALIRO_EXCHANGE_INS, 0x00, 0x00,
                                  status_ciphertext, status_ciphertext_len,
                                  exchange_response, sizeof(exchange_response),
                                  &exchange_response_len, &exchange_sw);
@@ -3389,7 +3276,7 @@ static int aliro_read_do_step_up(aliro_read_state_t *state,
         uint8_t stepup_select_response[ALIRO_MAX_BUFFER] = {0};
         size_t stepup_select_response_len = 0;
         uint16_t stepup_select_sw = 0;
-        int sel_res = aliro_exchange_chained(false, true,
+        int sel_res = Iso7816ExchangeChained(CC_CONTACTLESS, false, true,
                                              0x00, ISO7816_SELECT_FILE, 0x04, 0x00,
                                              ALIRO_STEP_UP_AID, sizeof(ALIRO_STEP_UP_AID),
                                              stepup_select_response, sizeof(stepup_select_response),
@@ -3447,7 +3334,7 @@ static int aliro_read_do_step_up(aliro_read_state_t *state,
     uint8_t envelope_response[ALIRO_MAX_BUFFER] = {0};
     size_t envelope_response_len = 0;
     uint16_t envelope_sw = 0;
-    res = aliro_exchange_chained(false, true, 0x00, 0xC3, 0x00, 0x00,
+    res = Iso7816ExchangeChained(CC_CONTACTLESS, false, true, 0x00, 0xC3, 0x00, 0x00,
                                  envelope_data, envelope_data_len,
                                  envelope_response, sizeof(envelope_response),
                                  &envelope_response_len, &envelope_sw);

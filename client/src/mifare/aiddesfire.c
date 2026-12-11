@@ -224,45 +224,6 @@ const char *nxp_cluster_to_text(uint8_t cluster) {
 static json_t *df_known_aids = NULL;
 static bool df_known_aids_load_tried = false;
 
-static int open_aiddf_file(json_t **root, bool verbose) {
-
-    char *path;
-    int res = searchFile(&path, RESOURCES_SUBDIR, "aid_desfire", ".json", true);
-    if (res != PM3_SUCCESS) {
-        return PM3_EFILE;
-    }
-
-    int retval = PM3_SUCCESS;
-    json_error_t error;
-
-    *root = NULL;
-    *root = json_load_file(path, 0, &error);
-    if (!*root) {
-        PrintAndLogEx(ERR, "json (%s) error on line %d: %s", path, error.line, error.text);
-        retval = PM3_ESOFT;
-        goto out;
-    }
-
-    if (!json_is_array(*root)) {
-        PrintAndLogEx(ERR, "Invalid json (%s) format. root must be an array.", path);
-        json_decref(*root);
-        *root = NULL;
-        retval = PM3_ESOFT;
-        goto out;
-    }
-
-    if (verbose) {
-        PrintAndLogEx(SUCCESS, "Loaded file `" _YELLOW_("%s") "` " _GREEN_("%zu") " records ( " _GREEN_("ok") " )"
-                      , path
-                      , json_array_size(*root)
-                     );
-    }
-
-out:
-    free(path);
-    return retval;
-}
-
 static int ensure_aiddf_file_loaded(void) {
     if (df_known_aids != NULL) {
         return PM3_SUCCESS;
@@ -273,7 +234,7 @@ static int ensure_aiddf_file_loaded(void) {
     }
 
     df_known_aids_load_tried = true;
-    return open_aiddf_file(&df_known_aids, false);
+    return loadFileJSONrootArray("aid_desfire", (void **)&df_known_aids, false);
 }
 
 static const char *aiddf_json_get_str_ex(json_t *data, const char *name, bool verbose) {
