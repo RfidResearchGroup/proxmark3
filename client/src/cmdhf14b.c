@@ -991,6 +991,15 @@ static int hf14b_setconfig(hf14b_config_t *config, bool verbose) {
         SendCommandNG(CMD_HF_ISO14443B_PRINT_CONFIG, NULL, 0);
     }
 
+    // the reply comes after the device lines
+    if (config == NULL || verbose) {
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_HF_ISO14443B_PRINT_CONFIG, &resp, 2000) == false) {
+            PrintAndLogEx(WARNING, "command execution time out");
+            return PM3_ETIMEOUT;
+        }
+    }
+
     return PM3_SUCCESS;
 }
 
