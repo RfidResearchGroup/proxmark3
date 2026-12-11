@@ -302,6 +302,7 @@ static void pm5_autooff_sprint(char *dst) {
 
 #ifdef WITH_SMARTCARD
 #include "smartcard.h"
+#include "smartcard_ccid.h"
 #ifndef PM5
 #include "smartcard_hw_rdv4.h"
 #endif
@@ -3467,6 +3468,14 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_SMART_RAW: {
             SmartCardRaw((smart_card_raw_t *) packet->data.asBytes);
+            break;
+        }
+        case CMD_SMART_CCID: {
+            if (packet->length != sizeof(smart_card_ccid_t)) {
+                reply_ng(CMD_SMART_CCID, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            SmartCardCCID((const smart_card_ccid_t *) packet->data.asBytes);
             break;
         }
         case CMD_SMART_UPLOAD: {

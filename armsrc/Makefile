@@ -116,7 +116,7 @@ else
 endif
 
 ifneq (,$(findstring WITH_SMARTCARD,$(APP_CFLAGS)))
-    SRC_SMARTCARD = smartcard.c emvsim.c $(SRC_SC_HW) ../common_arm/smartcard/smartcard_rate.c ../common_arm/smartcard/smartcard_atr.c
+    SRC_SMARTCARD = smartcard.c smartcard_ccid.c emvsim.c $(SRC_SC_HW) ../common_arm/smartcard/smartcard_rate.c ../common_arm/smartcard/smartcard_atr.c
 else
     SRC_SMARTCARD =
 endif

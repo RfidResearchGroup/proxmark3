@@ -187,7 +187,7 @@ else ()
 endif ()
 
 if ("${APP_CFLAGS}" MATCHES "WITH_SMARTCARD")
-    set(SRC_SMARTCARD smartcard.c emvsim.c ${SRC_SC_HW} ../common_arm/smartcard/smartcard_rate.c ../common_arm/smartcard/smartcard_atr.c)
+    set(SRC_SMARTCARD smartcard.c smartcard_ccid.c emvsim.c ${SRC_SC_HW} ../common_arm/smartcard/smartcard_rate.c ../common_arm/smartcard/smartcard_atr.c)
 else ()
     set(SRC_SMARTCARD)
 endif ()

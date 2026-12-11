@@ -338,3 +338,122 @@ const char StrMS_OSDescriptor[18] = {
     0x03,       // Type is string
     'M', 0, 'S', 0, 'F', 0, 'T', 0, '1', 0, '0', 0, '0', 0, USB_CDC_DESC_MS_VENDOR_CODE, 0
 };
+
+#ifdef USB_CCID_IDENTITY
+
+#define LE32(x)  LBYTE(x), HBYTE(x), LBYTE((x) >> 16), HBYTE((x) >> 16)
+
+// Clock and rate values match a genuine ACR39U; dwDataRate has to agree with
+// dwDefaultClock at the initial etu (clock / 372).
+static const char s_ccid_cfg[] = {
+    // Configuration
+    9, 0x02, LBYTE(USB_CCID_CFG_DESC_LEN), HBYTE(USB_CCID_CFG_DESC_LEN),
+    1,                                  // one interface
+    1,                                  // bConfigurationValue
+    0,
+    USB_CDC_DESC_CFG_POWER_MODE,
+    0xFA,
+
+    // Interface: smart card device class
+    9, 0x04, 0, 0,
+    3,                                  // endpoints
+    0x0B, 0, 0,
+    0,
+
+    // CCID class descriptor
+    0x36, 0x21,
+    0x10, 0x01,                         // bcdCCID 1.10
+    0,                                  // bMaxSlotIndex
+    0x07,                               // 5V, 3V, 1.8V
+    LE32(0x00000003),                   // T=0 and T=1
+    LE32(0x000012C0),                   // dwDefaultClock 4.8 MHz
+    LE32(0x000012C0),                   // dwMaximumClock
+    0,
+    LE32(0x00003267),                   // dwDataRate 12903 bps
+    LE32(0x000C9A90),                   // dwMaxDataRate 826000 bps
+    0,
+    LE32(0x000000F7),                   // dwMaxIFSD
+    LE32(0),                            // dwSynchProtocols
+    LE32(0),                            // dwMechanical
+    // Short and extended APDU level. At short APDU level Windows' usbccid caps
+    // the answer buffer at 258 bytes and a SAM key scan returns 264.
+    LE32(0x000407BA),
+    LE32(USB_CCID_MSG_MAX),
+    0xFF, 0xFF,                         // bClassGetResponse, bClassEnvelope
+    0, 0,                               // wLcdLayout
+    0,                                  // bPINSupport
+    1,                                  // bMaxCCIDBusySlots
+
+    // Endpoints, the same numbers the CDC identity uses
+    7, 0x05, USB_CDC_DESC_BULK_OUT_EPT, 0x02,
+    LBYTE(USB_CDC_DESC_OUT_PACKET_SIZE), HBYTE(USB_CDC_DESC_OUT_PACKET_SIZE), 0,
+    7, 0x05, USB_CDC_DESC_BULK_IN_EPT, 0x02,
+    LBYTE(USB_CDC_DESC_IN_PACKET_SIZE), HBYTE(USB_CDC_DESC_IN_PACKET_SIZE), 0,
+    7, 0x05, USB_CDC_DESC_INT_EPT, 0x03, 8, 0, 0x10
+};
+
+PM3_STATIC_ASSERT(sizeof(s_ccid_cfg) == USB_CCID_CFG_DESC_LEN, usb_ccid_cfg_len);
+
+static bool s_ccid = false;
+static char s_ccid_dev[18];
+static char s_ccid_manuf[2 + 2 * USB_CCID_STR_MAX];
+static char s_ccid_product[2 + 2 * USB_CCID_STR_MAX];
+
+static void ccid_build_string(char *dst, const char *s) {
+    uint8_t n = 0;
+    while ((n < USB_CCID_STR_MAX) && s[n]) {
+        dst[2 + (2 * n)] = s[n];
+        dst[3 + (2 * n)] = 0;
+        n++;
+    }
+    dst[0] = 2 + (2 * n);
+    dst[1] = 0x03;
+}
+
+void usb_desc_select_ccid(uint16_t vid, uint16_t pid, const char *manuf, const char *product) {
+    for (uint8_t i = 0; i < sizeof(s_ccid_dev); i++) {
+        s_ccid_dev[i] = devDescriptor[i];
+    }
+    s_ccid_dev[4] = 0;                  // class comes from the interface
+    s_ccid_dev[8] = LBYTE(vid);
+    s_ccid_dev[9] = HBYTE(vid);
+    s_ccid_dev[10] = LBYTE(pid);
+    s_ccid_dev[11] = HBYTE(pid);
+
+    ccid_build_string(s_ccid_manuf, manuf);
+    ccid_build_string(s_ccid_product, product);
+    s_ccid = true;
+}
+
+void usb_desc_select_cdc(void) {
+    s_ccid = false;
+}
+
+bool usb_desc_is_ccid(void) {
+    return s_ccid;
+}
+
+const char *usb_desc_ccid_device(void) {
+    return s_ccid_dev;
+}
+
+const char *usb_desc_ccid_config(void) {
+    return s_ccid_cfg;
+}
+
+const char *usb_desc_ccid_string(uint8_t idx) {
+    switch (idx) {
+        case 0:
+            return StrLanguageCodes;
+        case 1:
+            return s_ccid_manuf;
+        case 2:
+            return s_ccid_product;
+        case 3:
+            return StrSerialNumber;
+        default:
+            return NULL;
+    }
+}
+
+#endif

@@ -108,6 +108,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Added `lf paxton view` and Paxton Switch2 pack dumps in `traces/paxton` (@iceman1001)
 - Changed `lf paxton clone --id` - writes pages 4-5 only and keeps the tag's pages 6-7 (@iceman1001)
 - Fixed Paxton lua / python scripts - Net2 detection by the F sentinel with parity, Switch2 shows card number and token, EM4102 only for user tokens (@iceman1001)
+- Added `smart ccid` - the device re-enumerates as a USB CCID reader with a chosen name and serves the SIM slot card (HID SAM by default) to PC/SC applications until the button is pressed (@antiklesys)
 - Fixed PM5 `hw bwm upgrade` over WiFi stalling with power save on - no downclock while the BWM link is receiving (@wiillk3)
 - Fixed `hf topaz wrbl` - a write to block 15 of a Topaz 512, which holds lock and OTP bits, always failed (@matrix)
 - Changed USB on SAM7S devices - `usb_write()` checks the link every 256 polls instead of on each one, device to host ~315 KB/s to ~800 KB/s on an RDV4 (`hw status`) (@antiklesys)
