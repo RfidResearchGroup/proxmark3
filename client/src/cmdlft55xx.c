@@ -63,7 +63,7 @@ static uint8_t t55xx_measure_broadcast_blocks_once(bool usepwd, uint32_t passwor
 static size_t t55xx_psk3_resolve(uint8_t nblk, uint32_t *only);
 static bool t55xx_block0_rotation_ambiguous(void);
 static bool t55xx_resolve_block0_rotation(uint8_t nblk);
-static int t55xx_trace_block1_start(void);
+static int t55xx_trace_block1_start(uint8_t offset);
 
 // Default configuration
 static t55xx_conf_block_t config = {
@@ -3471,7 +3471,7 @@ static int CmdT55xxReadTrace(const char *Cmd) {
     uint8_t si = config.offset + repeat;
 
     // the offset was found in the block 0 capture, page 1 is another one
-    int block1 = (config.Q5) ? -1 : t55xx_trace_block1_start();
+    int block1 = (config.Q5) ? -1 : t55xx_trace_block1_start(si);
     if (block1 >= 0) {
         si = (uint8_t)block1;
     }
@@ -5305,23 +5305,41 @@ static bool t55xx_trace_preamble_match(void) {
     return false;
 }
 
-// bit index of page 1 block 1 in the DemodBuffer, found by its ACL and manufacturer; -1 if not found
-static int t55xx_trace_block1_start(void) {
+// true if page 1 block 1 starts at bit i of the DemodBuffer: ACL 0xE0 and a known manufacturer
+static bool t55xx_trace_block1_at(size_t i) {
 
     // the trace decode indexes the DemodBuffer with a uint8_t
-    for (size_t i = 0; (i + 64 <= g_DemodBufferLen) && (i + 64 <= 0xFF); i++) {
+    if ((i + 64 > g_DemodBufferLen) || (i + 64 > 0xFF)) {
+        return false;
+    }
 
-        if (bytebits_to_byte(g_DemodBuffer + i, 8) != 0xE0) {
-            continue;
+    if (bytebits_to_byte(g_DemodBuffer + i, 8) != 0xE0) {
+        return false;
+    }
+
+    const uint32_t mfc = bytebits_to_byte(g_DemodBuffer + i + 8, 8);
+
+    for (size_t m = 0; m < ARRAYLEN(t55xx_trace_mfc); m++) {
+
+        if (mfc == t55xx_trace_mfc[m]) {
+            return true;
         }
+    }
 
-        const uint32_t mfc = bytebits_to_byte(g_DemodBuffer + i + 8, 8);
+    return false;
+}
 
-        for (size_t m = 0; m < ARRAYLEN(t55xx_trace_mfc); m++) {
+// bit index of page 1 block 1 in the DemodBuffer: offset if block 1 is there, else the first match; -1 if not found
+static int t55xx_trace_block1_start(uint8_t offset) {
 
-            if (mfc == t55xx_trace_mfc[m]) {
-                return (int)i;
-            }
+    if (t55xx_trace_block1_at(offset)) {
+        return offset;
+    }
+
+    for (size_t i = 0; i + 64 <= 0xFF; i++) {
+
+        if (t55xx_trace_block1_at(i)) {
+            return (int)i;
         }
     }
 
