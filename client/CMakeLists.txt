@@ -643,7 +643,7 @@ if (APPLE)
 endif (APPLE)
 
 if(PLATFORM STREQUAL "PM3ICOPYX")
-    add_definitions("-DXC3")
+    add_definitions("-DICOPYX" "-DXC3")
 endif()
 
 if(PLATFORM STREQUAL "PM3ULTIMATE")
