@@ -12,6 +12,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `pm5 bwm upgrade` - refuses an image without a matching `<name>.sha512.txt` (@iceman1001)
 - Changed `pm3-flash-fullimage`, `pm3-flash-all` - on a PM5 the FPGA is upgraded after the OS flash when its usercode differs from `fpga_pm5.bin`, `--no-fpga` skips it. `update_fpga*.cmd` scripts removed, `update_bwm.cmd` / `first_flash_update_bwm.cmd` do the BWM (@iceman1001)
 - Changed `pm5 powersave` - takes `--on`/`--off` like `pm5 bwm powersave`, shows the current state without options (@iceman1001)
+- Added `pm5 bwm ws` - WebSocket server on the BWM for browser and app clients: on/off, port and path, HMAC-SHA256 login and key (@0xMattijs)
 - Fixed firmware memory corruption from unchecked payload lengths - `hf 14b raw`, `hf thinfilm sim`, `hf epa replay`, `hf mf eload --spiffs`, `mem load`; `lf hitag eload` / `lf paxton sim` report a rejected load (@0xMattijs)
 - Fixed `lf simask` / `simfsk` / `simpsk` / `simnrz` - a short packet, zero clock or carrier, or a waveform larger than BigBuf is rejected instead of corrupting firmware memory (@0xMattijs)
 - Added `lf hitag ht3` - HITAG3 (ID52) stream cipher: 64-bit LFSR, nonlinear filter, authentication and read/write; derived from C2Pwn/hitag3 (@C2Pwn, @iceman1001)

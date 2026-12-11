@@ -1567,6 +1567,29 @@ typedef struct {
     uint8_t bonded_count;
     uint8_t bonded[BWM_BLE_BONDED_MAX][7];   // addr[6] + type, first bonded_count valid
 } PACKED bwm_ble_status_t;
+// PM5, BWM WebSocket server (`pm5 bwm ws`). req: [action:u8][args]; resp: bwm_ws_status_t
+// on success.
+#define CMD_PM5_BWM_WS        0x018D
+#define BWM_WS_ACTION_STATUS    0x00
+#define BWM_WS_ACTION_ON        0x01   // select the WebSocket forward type (persisted) and start
+#define BWM_WS_ACTION_OFF       0x02   // back to the TCP server forward type
+#define BWM_WS_ACTION_PORT      0x03   // [port:u16 LE], restarts a running server
+#define BWM_WS_ACTION_PATH      0x04   // [path bytes], restarts a running server
+#define BWM_WS_ACTION_LOGIN     0x05   // [on:u8]
+#define BWM_WS_ACTION_KEY       0x06   // [16..64 key bytes]
+#define BWM_WS_KEY_MIN          16
+#define BWM_WS_KEY_MAX          64
+#define BWM_WS_PATH_MAX         32
+#define BWM_WS_STATE_INACTIVE   0xFF   // state byte: WebSocket forward type not selected
+typedef struct {
+    uint8_t state;         // 0 stopped, 1 listening, 2 client logging in, 3 client logged in
+    uint8_t wifi_state;    // BWM_WIFI_STATE_*
+    uint32_t ip;           // a in the low byte, 0 if none
+    uint16_t port;
+    uint8_t login;
+    uint8_t key_set;
+    char path[BWM_WS_PATH_MAX + 1];
+} PACKED bwm_ws_status_t;
 // Compact battery telemetry shared by `hw status`'s underlying data source and
 // any client (e.g. the Flipper Zero FAP) wanting raw numbers instead of free-text
 // Dbprintf lines. All fields zeroed if bwm_present is false or gauge_ok is false.
@@ -1682,6 +1705,8 @@ typedef struct {
 #define BWM_WIFI_ACTION_START  0x00   // join AP + start TCP server
 #define BWM_WIFI_ACTION_STOP   0x01   // tear down, back to BLE-only
 #define BWM_WIFI_ACTION_STATUS 0x02   // query current connection state + IP
+// START reply: [ip:u32 LE][forward type:u8], older firmware sends the ip only
+#define BWM_WIFI_FORWARD_TYPE_WS 0x05 // forward type: the WebSocket server from `pm5 bwm ws on` was kept
 // For low-frequency tags
 #define CMD_LF_TI_READ 0x0202
 #define CMD_LF_TI_WRITE 0x0203

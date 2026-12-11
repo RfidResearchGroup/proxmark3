@@ -51,8 +51,9 @@ int bwm_cmd(uint16_t cmd, const uint8_t *req, uint16_t req_len,
 // High-level: full STA-join + TCP-server bring-up. On success writes the
 // BWM's IPv4 (host byte order, a in low byte) to *ip_out.
 // PM3_ENODATA: no IP yet but not refused (may still come up), PM3_EFAILED: join refused.
+// *fwd_out: BWM_WIFI_FORWARD_TCP_SERVER, or _WS_SERVER when `pm5 bwm ws on` was kept.
 int bwm_wifi_forward_up(const char *ssid, const char *password,
-                        const char *hostname, uint16_t tcp_port, uint32_t *ip_out);
+                        const char *hostname, uint16_t tcp_port, uint32_t *ip_out, uint8_t *fwd_out);
 
 // Tear down WiFi forward mode (disconnect STA + stop TCP server, back to
 // BLE-only). Persisted on the BWM so it stays off across reboots.
@@ -161,6 +162,22 @@ int bwm_esp_ble_status(bwm_ble_status_t *st);
 // ESP WiFi modem power-save type (0 none, 1 min, 2 max), persisted on the ESP.
 #define BWM_CMD_SET_WIFI_CFG_PS_MODE 2052   // req: u8 mode; resp: u8 applied mode
 #define BWM_CMD_GET_WIFI_CFG_PS_MODE 2053   // resp: u8 mode
+// WebSocket server (app_com_defs.h, WS block @2700). Config commands need the
+// WebSocket forward type to be selected.
+#define BWM_WIFI_FORWARD_WS_SERVER         5
+#define BWM_CMD_GET_WS_SERVER_STATUS       2700   // resp: u8 0 stopped 1 listening 2 logging in 3 logged in
+#define BWM_CMD_START_WS_SERVER            2701
+#define BWM_CMD_STOP_WS_SERVER             2702
+#define BWM_CMD_SET_WS_SERVER_PORT         2703   // req: u16 LE
+#define BWM_CMD_GET_WS_SERVER_PORT         2704   // resp: u16 LE
+#define BWM_CMD_SET_WS_SERVER_PATH         2705   // req: path bytes
+#define BWM_CMD_GET_WS_SERVER_PATH         2706   // resp: path string
+#define BWM_CMD_SET_WS_SERVER_AUTH_ENABLE  2707   // req: u8
+#define BWM_CMD_GET_WS_SERVER_AUTH_ENABLE  2708   // resp: u8
+#define BWM_CMD_SET_WS_SERVER_AUTH_KEY     2709   // req: 16..64 bytes, write-only
+#define BWM_CMD_GET_WS_SERVER_AUTH_KEY_SET 2710   // resp: u8
+// Run one BWM_WS_ACTION_*, then fill *st. PM3_EFAILED if the module refused the action.
+int bwm_esp_ws(uint8_t action, const uint8_t *arg, uint16_t alen, bwm_ws_status_t *st);
 int bwm_esp_get_wifi_ps(uint8_t *mode);
 int bwm_esp_set_wifi_ps(uint8_t mode, uint8_t *applied);
 int bwm_esp_set_power_save(bool on, uint8_t *state);

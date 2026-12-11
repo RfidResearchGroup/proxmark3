@@ -196,10 +196,17 @@ static const char *bwm_wifi_reason_str(uint8_t reason) {
 }
 
 int bwm_wifi_forward_up(const char *ssid, const char *password,
-                        const char *hostname, uint16_t tcp_port, uint32_t *ip_out) {
+                        const char *hostname, uint16_t tcp_port, uint32_t *ip_out, uint8_t *fwd_out) {
     int r;
     uint8_t b;
     const uint32_t TO = 2000;   // per-config-step timeout (ms)
+
+    // Keep the WebSocket server from `pm5 bwm ws on`: its status only answers while
+    // it is the current forward type, and the disable below would lose that
+    uint8_t ws_state = 0;
+    uint16_t wsl = sizeof(ws_state);
+    bool ws = (bwm_cmd(BWM_CMD_GET_WS_SERVER_STATUS, NULL, 0, &ws_state, &wsl, TO) == PM3_SUCCESS) && (wsl == 1);
+    *fwd_out = ws ? BWM_WIFI_FORWARD_WS_SERVER : BWM_WIFI_FORWARD_TCP_SERVER;
 
     // 0) force a clean slate. If the BWM is already in forward mode (persisted
     //    NVS state or a failed boot auto-connect), SET_TO_WIFI_FORWARD_MODE
@@ -209,8 +216,8 @@ int bwm_wifi_forward_up(const char *ssid, const char *password,
     //    disable handler always acks, so ignore its result.
     (void)bwm_cmd(BWM_CMD_SET_TO_WIFI_DISABLE_MODE, NULL, 0, NULL, NULL, TO);
 
-    // 1) forwarding target = TCP server
-    b = BWM_WIFI_FORWARD_TCP_SERVER;
+    // 1) forwarding target = TCP server, or the WebSocket server kept above
+    b = *fwd_out;
     if ((r = step(BWM_CMD_SET_TO_WIFI_FORWARD_MODE, &b, 1, NULL, NULL, TO, "set forward mode")) != PM3_SUCCESS) return r;
 
     // 2) STA credentials
@@ -266,7 +273,12 @@ int bwm_wifi_forward_up(const char *ssid, const char *password,
     }
 
     // 6) start the TCP server (binds the STA interface now that it has an IP)
-    if ((r = step(BWM_CMD_START_TCP_SERVER, NULL, 0, NULL, NULL, TO, "start tcp server")) != PM3_SUCCESS) return r;
+    if (ws) {
+        // Fails while login is on without a key; `pm5 bwm ws status` shows why
+        (void)bwm_cmd(BWM_CMD_START_WS_SERVER, NULL, 0, NULL, NULL, TO);
+    } else if ((r = step(BWM_CMD_START_TCP_SERVER, NULL, 0, NULL, NULL, TO, "start tcp server")) != PM3_SUCCESS) {
+        return r;
+    }
 
     *ip_out = ip;
     return PM3_SUCCESS;
@@ -590,6 +602,88 @@ int bwm_esp_full_speed_hold(bool hold, uint32_t timeout_ms) {
     uint8_t v = hold ? 1 : 0;
     uint8_t applied = 0;
     return bwm_esp_u8_cmd(BWM_CMD_SET_SYS_FULL_SPEED_HOLD, &v, 1, &applied, timeout_ms);
+}
+
+static int bwm_ws_restart_if_running(void) {
+    uint8_t state = 0;
+    if (bwm_esp_u8_cmd(BWM_CMD_GET_WS_SERVER_STATUS, NULL, 0, &state, 2000) != PM3_SUCCESS || state == 0) {
+        return PM3_SUCCESS;
+    }
+    int res = bwm_cmd(BWM_CMD_STOP_WS_SERVER, NULL, 0, NULL, NULL, 5000);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+    return bwm_cmd(BWM_CMD_START_WS_SERVER, NULL, 0, NULL, NULL, 5000);
+}
+
+static void bwm_ws_fill_status(bwm_ws_status_t *st) {
+    memset(st, 0, sizeof(*st));
+    st->state = BWM_WS_STATE_INACTIVE;
+    uint8_t wifi_state = BWM_WIFI_STATE_OFF;
+    uint32_t ip = 0;
+    (void)bwm_wifi_forward_status(&wifi_state, &ip);
+    st->wifi_state = wifi_state;
+    st->ip = ip;
+    if (bwm_esp_u8_cmd(BWM_CMD_GET_WS_SERVER_STATUS, NULL, 0, &st->state, 2000) != PM3_SUCCESS) {
+        st->state = BWM_WS_STATE_INACTIVE;
+        return;
+    }
+    uint8_t p[2] = {0};
+    uint16_t len = sizeof(p);
+    if (bwm_cmd(BWM_CMD_GET_WS_SERVER_PORT, NULL, 0, p, &len, 2000) == PM3_SUCCESS && len >= 2) {
+        st->port = p[0] | (p[1] << 8);
+    }
+    len = BWM_WS_PATH_MAX;
+    (void)bwm_cmd(BWM_CMD_GET_WS_SERVER_PATH, NULL, 0, (uint8_t *)st->path, &len, 2000);
+    (void)bwm_esp_u8_cmd(BWM_CMD_GET_WS_SERVER_AUTH_ENABLE, NULL, 0, &st->login, 2000);
+    (void)bwm_esp_u8_cmd(BWM_CMD_GET_WS_SERVER_AUTH_KEY_SET, NULL, 0, &st->key_set, 2000);
+}
+
+int bwm_esp_ws(uint8_t action, const uint8_t *arg, uint16_t alen, bwm_ws_status_t *st) {
+    int res = PM3_SUCCESS;
+    uint8_t type;
+    switch (action) {
+        case BWM_WS_ACTION_STATUS:
+            break;
+        case BWM_WS_ACTION_ON:
+            type = BWM_WIFI_FORWARD_WS_SERVER;
+            res = bwm_cmd(BWM_CMD_SET_TO_WIFI_FORWARD_MODE, &type, 1, NULL, NULL, 10000);
+            if (res == PM3_SUCCESS) {
+                // Fails while login is on without a key, or before WiFi has an IP; status shows why
+                (void)bwm_cmd(BWM_CMD_START_WS_SERVER, NULL, 0, NULL, NULL, 5000);
+            }
+            break;
+        case BWM_WS_ACTION_OFF:
+            type = BWM_WIFI_FORWARD_TCP_SERVER;
+            res = bwm_cmd(BWM_CMD_SET_TO_WIFI_FORWARD_MODE, &type, 1, NULL, NULL, 10000);
+            break;
+        case BWM_WS_ACTION_PORT:
+            res = (alen == 2) ? bwm_cmd(BWM_CMD_SET_WS_SERVER_PORT, arg, 2, NULL, NULL, 3000) : PM3_EINVARG;
+            if (res == PM3_SUCCESS) {
+                res = bwm_ws_restart_if_running();
+            }
+            break;
+        case BWM_WS_ACTION_PATH:
+            res = (alen >= 1 && alen <= BWM_WS_PATH_MAX) ? bwm_cmd(BWM_CMD_SET_WS_SERVER_PATH, arg, alen, NULL, NULL, 3000) : PM3_EINVARG;
+            if (res == PM3_SUCCESS) {
+                res = bwm_ws_restart_if_running();
+            }
+            break;
+        case BWM_WS_ACTION_LOGIN:
+            res = (alen == 1) ? bwm_cmd(BWM_CMD_SET_WS_SERVER_AUTH_ENABLE, arg, 1, NULL, NULL, 3000) : PM3_EINVARG;
+            break;
+        case BWM_WS_ACTION_KEY:
+            res = (alen >= BWM_WS_KEY_MIN && alen <= BWM_WS_KEY_MAX) ? bwm_cmd(BWM_CMD_SET_WS_SERVER_AUTH_KEY, arg, alen, NULL, NULL, 3000) : PM3_EINVARG;
+            break;
+        default:
+            res = PM3_EINVARG;
+            break;
+    }
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+    bwm_ws_fill_status(st);
+    return PM3_SUCCESS;
 }
 
 int bwm_esp_get_wifi_ps(uint8_t *mode) {

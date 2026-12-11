@@ -4791,8 +4791,12 @@ static void PacketReceived(PacketCommandNG *packet) {
                 char *ssid = (char *)&packet->data.asBytes[3];
                 char *pwd  = ssid + strlen(ssid) + 1;
                 char *host = pwd + strlen(pwd) + 1;
-                res = bwm_wifi_forward_up(ssid, pwd, host, port, &ip);
-                reply_ng(CMD_PM5_BWM_WIFI, res, (uint8_t *)&ip, sizeof(ip));
+                uint8_t fwd = BWM_WIFI_FORWARD_TCP_SERVER;
+                res = bwm_wifi_forward_up(ssid, pwd, host, port, &ip, &fwd);
+                uint8_t out[5] = { (uint8_t)(ip & 0xFF), (uint8_t)((ip >> 8) & 0xFF),
+                                   (uint8_t)((ip >> 16) & 0xFF), (uint8_t)((ip >> 24) & 0xFF), fwd
+                                 };
+                reply_ng(CMD_PM5_BWM_WIFI, res, out, sizeof(out));
             }
 #else
             reply_ng(CMD_PM5_BWM_WIFI, PM3_ENOTIMPL, NULL, 0);
@@ -4925,6 +4929,24 @@ static void PacketReceived(PacketCommandNG *packet) {
             reply_ng(CMD_PM5_BWM_POWERSAVE, res, &state, (res == PM3_SUCCESS) ? 1 : 0);
 #else
             reply_ng(CMD_PM5_BWM_POWERSAVE, PM3_ENOTIMPL, NULL, 0);
+#endif
+            break;
+        }
+        case CMD_PM5_BWM_WS: {
+#ifdef WITH_BWM_FORWARD
+            if (packet->length < 1) {
+                reply_ng(CMD_PM5_BWM_WS, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            bwm_ws_status_t st;
+            int res = bwm_esp_ws(packet->data.asBytes[0], &packet->data.asBytes[1], packet->length - 1, &st);
+            if (res != PM3_SUCCESS) {
+                reply_ng(CMD_PM5_BWM_WS, res, NULL, 0);
+                break;
+            }
+            reply_ng(CMD_PM5_BWM_WS, PM3_SUCCESS, (uint8_t *)&st, sizeof(st));
+#else
+            reply_ng(CMD_PM5_BWM_WS, PM3_ENOTIMPL, NULL, 0);
 #endif
             break;
         }
