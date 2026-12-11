@@ -4,6 +4,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed the help of 21 client commands - usage lines, examples and option descriptions that did not match the command (@matrix)
+- Updated `doc/md/PM5_Start_Here/Getting_Started_With_PM5.md` (@innocentbystanderproxmark)
+- Added `lf hitag pro` - HITAG PRO reader: uid, info, AES key test, page and block read / write, dump; the RF timing is not yet checked against a real tag, `lf hitag pro config` changes it (@iceman1001)
 - Fixed `data print`, `rawdemod`, `manrawdecode`, `biphaserawdecode` - bits cut after about 1400, a buffer overflow above 3350 (@matrix)
 - Fixed `data print -o` - above 255 it was cut to 8 bits, past the DemodBuffer it read, and with `-i` wrote, out of bounds (@matrix)
 - Fixed `data manrawdecode` - EM410x IDs are decoded again (@matrix)

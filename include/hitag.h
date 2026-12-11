@@ -283,4 +283,42 @@ typedef struct {
     uint8_t pages[HITAGU_MAX_PAGE_ADVANCED_PLUS][HITAGU_BLOCK_SIZE];
 } PACKED lf_htu_read_response_t;
 
+// Hitag PRO raw exchange, CMD_LF_HITAGPRO_XCHG.
+// Framing, CRC and AES live in the client; the device only sends bits and samples the answer.
+#define HTPRO_XF_FIELD_ON       0x01    // (re)power the field before the exchange
+#define HTPRO_XF_FIELD_OFF      0x02    // field off after the exchange
+#define HTPRO_XF_LISTEN         0x04    // sample the tag answer
+#define HTPRO_MAX_TX_BYTES      16
+#define HTPRO_MAX_SAMPLES       160     // half-bit samples, same as the vendor's 20 raw bytes
+#define HTPRO_MAX_PERIODS       48
+
+// Timing, in carrier periods (T0 = 8 us) unless noted.  All RF values are assumptions.
+typedef struct {
+    uint8_t  t_low;         // reader field gap
+    uint8_t  t_0;           // BPLM '0' bit length
+    uint8_t  t_1;           // BPLM '1' bit length
+    uint8_t  t_stop;        // field on after EOF gap
+    uint8_t  halfbit;       // tag Manchester half-bit (16 = 4 kbit/s)
+    uint8_t  t_reset_ms;    // field off before power-up, ms
+    uint16_t t_powerup;     // field on to first command
+    uint16_t t_wait_tx;     // quiet before a command
+    uint16_t t_wait_rx;     // end of reader frame to start of sampling
+    uint16_t t_rx_timeout;  // max wait for the first tag edge
+} PACKED lf_htpro_timing_t;
+
+typedef struct {
+    uint8_t flags;
+    uint8_t tx_bits;        // 0 = no command, field control only
+    uint8_t tx[HTPRO_MAX_TX_BYTES];   // air order, MSB first
+    lf_htpro_timing_t t;
+} PACKED lf_htpro_xchg_t;
+
+typedef struct {
+    uint8_t  nsamples;      // sample 0 = first half-bit of tag modulation
+    uint8_t  samples[HTPRO_MAX_SAMPLES / 8];   // MSB first
+    uint16_t resp_delay;    // sampling start to first tag edge
+    uint8_t  nperiods;
+    uint8_t  periods[HTPRO_MAX_PERIODS];       // raw edge intervals, for tuning
+} PACKED lf_htpro_resp_t;
+
 #endif
