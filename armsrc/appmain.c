@@ -63,6 +63,7 @@
 #include "hitag2_crack.h"
 #include "hitagS.h"
 #include "hitagu.h"
+#include "hitagpro.h"
 #include "em4x50.h"
 #include "em4x70.h"
 #include "iclass.h"
@@ -2115,6 +2116,14 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_LF_HITAGU_UID: {
             htu_read_uid(NULL, true, true);
+            break;
+        }
+        case CMD_LF_HITAGPRO_XCHG: {
+            if (packet->length < sizeof(lf_htpro_xchg_t)) {
+                reply_ng(CMD_LF_HITAGPRO_XCHG, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            htpro_xchg((const lf_htpro_xchg_t *)packet->data.asBytes, true);
             break;
         }
 #endif
