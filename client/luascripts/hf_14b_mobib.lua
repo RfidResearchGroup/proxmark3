@@ -30,12 +30,12 @@ Check there for details about data format and how commands are interpreted on th
 device-side.
 ]]
 
--- iceman, todo:  return payload from ISO14b APDU is a struct now. iso14b_raw_apdu_response_t
 local function mobib_parse(result)
-    if result.Length >= 0 then
-        local response_byte = string.sub(result.Data, 0, 1);
-        local datalen = string.sub(result.Data, 2, 5);
-        local d = string.sub(result.Data, 6, datalen * 2);
+    if result.Length >= 3 then
+        -- Data is hex: u8 response_byte, u16 datalen (little endian), data
+        local response_byte = tonumber(result.Data:sub(1, 2), 16)
+        local datalen = tonumber(result.Data:sub(5, 6) .. result.Data:sub(3, 4), 16)
+        local d = result.Data:sub(7, 6 + datalen * 2)
         return {
             response_byte = response_byte,
             datalen = datalen,
@@ -124,12 +124,12 @@ local function mobib_send_cmd_raw(data, ignoreresponse )
     -- n bytes raw
     local flags_str  = ('%04x'):format(utils.SwapEndianness(('%04x'):format(flags), 16))
     local time_str  =  ('%08x'):format(0)
-    local rawlen_str = ('%04x'):format(utils.SwapEndianness(('%04x'):format(( 8 + #data/2)), 16))
+    local rawlen_str = ('%04x'):format(utils.SwapEndianness(('%04x'):format((#data // 2)), 16))
     local senddata = ('%s%s%s%s'):format(flags_str, time_str, rawlen_str,data)
     local c = Command:newNG{cmd = cmds.CMD_HF_ISO14443B_COMMAND, data = senddata}
 
     local result, err = c:sendNG(ignoreresponse, 2000)
-    if result and result.status == PM3_SUCCESS then
+    if result and result.Status == PM3_SUCCESS then
         return mobib_parse(result)
     else
         err = 'No response from card'
@@ -245,11 +245,11 @@ function main(args)
         else
             if obj.data then
                 local status, desc, err = mobib_apdu_status(obj.data)
-                local d = data:sub(3, (obj.datalen - 8))
+                local d = obj.data:sub(1, #obj.data - 8) -- strip SW1 SW2 and CRC
                 if status then
                     print('<< '..d..' ('..ansicolors.green..'ok'..ansicolors.reset..')')
                 else
-                    print('<< '..d..' '..ansicolors.red..err..ansicolors.reset )
+                    print('<< '..d..' '..ansicolors.red..desc..ansicolors.reset )
                 end
             else
                 print('<< no answer')

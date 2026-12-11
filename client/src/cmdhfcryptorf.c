@@ -346,7 +346,7 @@ static int CmdHFCryptoRFDump(const char *Cmd) {
         packet->raw[1] = blocknum & 0xFF;
 
         clearCommandBuffer();
-        SendCommandNG(CMD_HF_ISO14443B_COMMAND, (uint8_t *)&packet, sizeof(iso14b_raw_cmd_t) + 2);
+        SendCommandNG(CMD_HF_ISO14443B_COMMAND, (uint8_t *)packet, sizeof(iso14b_raw_cmd_t) + 2);
         if (WaitForResponseTimeout(CMD_HF_ISO14443B_COMMAND, &resp, 2000)) {
 
             if (resp.status != PM3_SUCCESS) {
