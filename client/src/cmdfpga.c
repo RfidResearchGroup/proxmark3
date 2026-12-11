@@ -33,7 +33,11 @@ static int CmdFpgaUpgrade(const char *Cmd) {
     bool sram_mode = arg_get_lit(ctx, 2);
     CLIParserFree(ctx);
 
-    return pm5_fpga_upgrade(filename, sram_mode);
+    int res = pm5_fpga_upgrade(filename, sram_mode);
+    if ((res == PM3_SUCCESS) && (sram_mode == false)) {
+        PrintAndLogEx(HINT, "Hint: Run `" _YELLOW_("hw version") "` to validate the FPGA usercode");
+    }
+    return res;
 }
 
 int pm5_fpga_upgrade(const char *filename, bool sram_mode) {
@@ -134,8 +138,6 @@ int pm5_fpga_upgrade(const char *filename, bool sram_mode) {
     PrintAndLogEx(SUCCESS, "FPGA firmware upgrade " _GREEN_("successful") " ( " _YELLOW_("%.1f") " s )", (float)elapsed_ms / 1000.0f);
     if (sram_mode) {
         PrintAndLogEx(INFO, "Loaded into SRAM only, a power cycle returns to the image in flash");
-    } else {
-        PrintAndLogEx(HINT, "Hint: Run `" _YELLOW_("hw version") "` to validate the FPGA usercode");
     }
     free(data);
     return PM3_SUCCESS;
