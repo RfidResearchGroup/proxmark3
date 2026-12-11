@@ -3,6 +3,12 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf em 410x demod`, `lf search` - frames in fewer than 128 bits are decoded, the rows were read one bit early (@matrix)
+- Fixed `lf em 410x demod --bin` - two frames (128 bits) are decoded, not read as one XL frame (@matrix)
+- Fixed `lf em 410x demod --bin` - a frame that starts with its header is decoded, without a 0 in front (@matrix)
+- Fixed `lf em 410x demod`, `reader` - the DemodBuffer holds the 64-bit frame of a short ID instead of 128 bits (@matrix)
+- Fixed `lf em 410x spoof` - Enter pressed before a tag is read no longer starts simulating ID 0000000000 (@matrix)
+- Fixed `lf em 410x demod`, `lf search` - an all-zero ID is printed, it was found but not shown (@matrix)
 - Fixed `hf 14b sim` - a PUPI under 4 bytes was padded with stack bytes, `00000000` went out as `820DE174`: both rejected (@matrix)
 - Fixed `lf t55xx trace` - on PSK1, PSK2 and NRZ it decoded page 1 from the wrong bit and failed with `ACL is not 0xE0` (@matrix)
 - Fixed `hw version` - PM3 Ultimate and iCopy-X always reported an FPGA chip mismatch, client builds with `PLATFORM=PM3ULTIMATE` or `PM3ICOPYX` now check the right part (@iceman1001)
