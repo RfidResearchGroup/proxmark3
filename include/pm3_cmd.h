@@ -1537,7 +1537,7 @@ typedef struct {
 #define CMD_PM5_BWM_POWERSAVE 0x0181  // payload: [action:u8][state:u8 if SET]; resp: u8 applied state
 #define BWM_POWERSAVE_ACTION_GET 0x00
 #define BWM_POWERSAVE_ACTION_SET 0x01
-// PM5, BWM WiFi modem power-save type (persisted on the ESP). Used by `pm5 bwm wifipower`.
+// PM5, BWM WiFi modem power-save type (persisted on the ESP). Used by `pm5 bwm wifi sleep`.
 #define CMD_PM5_BWM_WIFI_PS   0x0182  // payload: [action:u8][mode:u8 if SET]; resp: [mode:u8][wifi_state:u8, 0xFF = WiFi off]
 #define BWM_WIFI_PS_ACTION_GET 0x00
 #define BWM_WIFI_PS_ACTION_SET 0x01

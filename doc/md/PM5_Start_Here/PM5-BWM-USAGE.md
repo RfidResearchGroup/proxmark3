@@ -355,15 +355,15 @@ Bluetooth, so one setup covers a Blueshark-equipped Proxmark3 too.
 
 ## 3. WiFi (STA + TCP server)
 
-`pm5 bwm wifi` joins your WiFi network as a **station** and starts a **TCP server** on
-the BWM. You then connect the client over plain TCP. Run `pm5 bwm wifi` over an
-existing link (USB, or an existing BLE connection). Use `pm5 bwm wifi --status` to check an
+`pm5 bwm wifi on` joins your WiFi network as a **station** and starts a **TCP server** on
+the BWM. You then connect the client over plain TCP. Run `pm5 bwm wifi on` over an
+existing link (USB, or an existing BLE connection). Use `pm5 bwm wifi status` to check an
 existing connection without touching the config.
 
 ### 3.1 Bring up WiFi
 
 ```
-pm5 bwm wifi --ssid <ssid> [--pwd <password>] [--port <n>] [--hostname <name>]
+pm5 bwm wifi on --ssid <ssid> [--pwd <password>] [--port <n>] [--hostname <name>]
 ```
 
 | Argument            | Description                              |
@@ -373,13 +373,13 @@ pm5 bwm wifi --ssid <ssid> [--pwd <password>] [--port <n>] [--hostname <name>]
 | `--port <dec>`      | TCP server listen port (default `18888`) |
 | `--hostname <name>` | DHCP hostname (default `Proxmark5`)      |
 
-Two sub-actions take no other arguments:
-`pm5 bwm wifi --status` and `pm5 bwm wifi --stop` (see 3.3 and 3.4).
+`pm5 bwm wifi status`, `pm5 bwm wifi off` and `pm5 bwm wifi sleep` are separate
+subcommands (see 3.3, 3.4 and 3.5).
 
 ```
-pm5 bwm wifi --ssid Home --pwd secret
-pm5 bwm wifi --ssid Home --pwd secret --port 9000 --hostname pm5-lab
-pm5 bwm wifi --ssid OpenGuestWiFi                       # open network
+pm5 bwm wifi on --ssid Home --pwd secret
+pm5 bwm wifi on --ssid Home --pwd secret --port 9000 --hostname pm5-lab
+pm5 bwm wifi on --ssid OpenGuestWiFi                       # open network
 ```
 
 The join can take ~15 s. On success it prints the assigned IP and the connect
@@ -408,15 +408,15 @@ Or, as we're using the default port, just
 > `./pm3 -p tcp:pm5-lab.local:18888`; this needs an mDNS-capable resolver on the host
 > (Avahi/nss-mdns or systemd-resolved on Linux; built in on macOS and Windows 10+).
 
-### 3.3 Check WiFi status — `pm5 bwm wifi --status`
+### 3.3 Check WiFi status — `pm5 bwm wifi status`
 
-Queries the BWM's current connection state and IP **without** reconnecting or
+Queries the BWM's current connection state, IP and modem sleep type **without** reconnecting or
 changing the WiFi config. Handy to confirm a join actually completed — the
 bring-up occasionally reports failure if the DHCP lease lands late, even though
 the STA connected a moment later.
 
 ```
-pm5 bwm wifi --status
+pm5 bwm wifi status
 ```
 
 ```
@@ -429,18 +429,30 @@ pm5 bwm wifi --status
 > not connected right after a bring-up, wait a few seconds and re-check — the
 > lease may still be in flight.
 
-### 3.4 Stop WiFi — `pm5 bwm wifi --stop`
+### 3.4 Stop WiFi — `pm5 bwm wifi off`
 
 Tears down the WiFi station and TCP server and returns the BWM to **BLE-only**.
-Run it over an existing link (USB or BLE); it does not need any other arguments.
+Persisted, and the default state. Run it over an existing link (USB or BLE).
 
 ```
-pm5 bwm wifi --stop
+pm5 bwm wifi off
 ```
 
 > [!NOTE]
-> If you issue `pm5 bwm wifi --stop` over the **WiFi** connection itself, that connection
+> If you issue `pm5 bwm wifi off` over the **WiFi** connection itself, that connection
 > drops as the TCP server goes away — reconnect over USB or BLE afterwards.
+
+### 3.5 Modem sleep — `pm5 bwm wifi sleep`
+
+Shows or sets how deep the WiFi modem sleeps while WiFi is up. Stored on the BWM,
+and independent of `pm5 bwm powersave`.
+
+```
+pm5 bwm wifi sleep           # show the current type
+pm5 bwm wifi sleep -m none   # modem always on while WiFi is up
+pm5 bwm wifi sleep -m min    # ESP-IDF default, sleeps between DTIM beacons
+pm5 bwm wifi sleep -m max    # sleeps for the whole listen interval
+```
 
 ---
 

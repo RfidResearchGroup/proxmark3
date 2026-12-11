@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed PM5 commands moved from `hw` to a new top-level `pm5`: `hw bwm`, `hw cep`, `hw fpga`, `hw pm5 icsd/factory`, `hw powersave`, `hw rtttl`, `hw ant_pm5` -> `pm5 ant`, `hw qc_pm5` -> `pm5 qc`. No aliases (@iceman1001)
+- Changed `pm5 bwm wifi` - now a subtree like `pm5 bwm ble`: `status` (also shows the modem sleep type), `on --ssid`, `off`, `sleep -m none|min|max`; `wifipower` removed (@iceman1001)
 - Added `lf hitag ht3` - HITAG3 (ID52) stream cipher: 64-bit LFSR, nonlinear filter, authentication and read/write; derived from C2Pwn/hitag3 (@C2Pwn, @iceman1001)
 - Added `lf hitag aes` - HITAG AES (ID51) protocol core: reversed-byte AES-128, 10-bit command encoding, authentication and read/write; derived from C2Pwn/hitag3 (@C2Pwn, @iceman1001)
 - Fixed `lf em 410x demod`, `lf search` - frames in fewer than 128 bits are decoded, the rows were read one bit early (@matrix)
