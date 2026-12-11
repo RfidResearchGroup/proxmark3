@@ -13,12 +13,18 @@
 #define BLE_MACOS_H__
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 typedef struct ble_macos ble_macos_t;
+
+enum { BLE_MACOS_UUID_SIZE = 37 };
+
+// Collect advertised BWM UUIDs without connecting.
+size_t ble_macos_discover(char (*identifiers)[BLE_MACOS_UUID_SIZE], size_t limit, bool authorized_only);
 
 // Connect by full name or CoreBluetooth UUID. The connection owns the fd.
 ble_macos_t *ble_macos_open(const char *target, int *fd, bool silent);

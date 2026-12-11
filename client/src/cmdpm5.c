@@ -16,11 +16,14 @@
 // PM5 ICSD commands - talk to an ICS/ICSD device attached to the PM5's
 // OTGFS1 port as a USB host CDC (ACM) device. The firmware side lives in
 // armsrc/pm5_usb_host_cdc.c and is driven by CMD_PM5_ICSD_RAW / _RD.
+// PM5 factory data lives in the 24C02 I2C EEPROM.
 //-----------------------------------------------------------------------------
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <inttypes.h>
+#include <time.h>
 
 #include "cmdparser.h" // command_t
 #include "cliparser.h"
@@ -33,7 +36,7 @@
 #include "commonutil.h" // bytes_to_num
 #include "wiegand_formats.h"
 #include "cmdhficlass.h" // iclass_write_block
-#include "fileutils.h"   // pm3_save_dump
+#include "fileutils.h"   // pm3_save_dump, loadFile_safe
 #include "pm3line.h"     // pm3line_read
 
 // How long to wait for the device to answer a single command line.
@@ -932,9 +935,134 @@ static int CmdHelpPm5Icsd(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+static int CmdPm5Factory(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hw pm5 factory",
+                  "Get/Set the factory data for Device",
+                  "hw pm5 factory --load <file>           -> Write the factory data to device from file\n"
+                  "hw pm5 factory                         -> Read and parse the factory data from device\n"
+                 );
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0(NULL, "load", "<fn>", "Load factory data from file to device"),
+        arg_param_end
+    };
+
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    int fnlen = 0;
+    char filename[FILE_PATH_SIZE] = {0};
+    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
+
+    CLIParserFree(ctx);
+
+    // Read the factory data from device
+    clearCommandBuffer();
+    SendCommandNG(CMD_EEPROM_FACTORY_INFO_READ, NULL, 0);
+    PacketResponseNG resp;
+    if (WaitForResponseTimeout(CMD_EEPROM_FACTORY_INFO_READ, &resp, 1000) == false) {
+        PrintAndLogEx(WARNING, "command execution time out");
+        return PM3_ETIMEOUT;
+    }
+    if (resp.status != PM3_SUCCESS) {
+        PrintAndLogEx(ERR, "failed to read factory data, maybe eeprom unavailable.");
+        return resp.status;
+    }
+    // Parse the factory data
+    if (resp.length) {
+        proxmark5_factory_info_v1_t *factory = (proxmark5_factory_info_v1_t *)resp.data.asBytes;
+        PrintAndLogEx(INFO, "Factory data read from device:");
+        for (uint16_t i = 0; i < resp.length; i += 32) {
+            PrintAndLogEx(INFO, "%s %s",
+                          (i == 0) ? "Raw................" : "                   ",
+                          sprint_hex_inrow(resp.data.asBytes + i, MIN(32, resp.length - i)));
+        }
+        PrintAndLogEx(INFO, "Version............ %d", factory->factory_info_version);
+        PrintAndLogEx(INFO, "Signature.......... %s",
+                      sprint_hex_inrow(factory->ecdsa_secp256k1_signature, sizeof(factory->ecdsa_secp256k1_signature)));
+
+        char ts[20] = "n/a";
+        time_t t = (time_t)factory->info.unix_timestamp;
+        const struct tm *tm = gmtime(&t);
+        if (tm != NULL) {
+            strftime(ts, sizeof(ts), "%Y-%m-%d %H:%M:%S", tm);
+        }
+        PrintAndLogEx(INFO, "Timestamp.......... " _YELLOW_("%s") " ( %" PRIu64 " )", ts, factory->info.unix_timestamp);
+        PrintAndLogEx(INFO, "Chip Unique ID..... %s",
+                      sprint_hex_inrow(factory->info.chip_unique_id, sizeof(factory->info.chip_unique_id)));
+        PrintAndLogEx(INFO, "Production ID...... %" PRIu32, factory->info.production_id);
+        PrintAndLogEx(INFO, "Hardware Version... %" PRIu32, factory->info.hardware_version);
+        PrintAndLogEx(INFO, "AES key............ %s",
+                      sprint_hex_inrow(factory->info.aes_key, sizeof(factory->info.aes_key)));
+    }
+
+    // If data is provided, it needs to be written
+    if (fnlen) {
+        // Load the file content into data buffer
+        uint8_t *data = NULL;
+        size_t datalen = 0;
+        int res = loadFile_safe(filename, ".bin", (void **)&data, &datalen);
+        if (res != PM3_SUCCESS) {
+            free(data);
+            return PM3_EFILE;
+        }
+
+        if (datalen != resp.length) {
+            PrintAndLogEx(WARNING, _RED_("The length of the data to write (%zu) does not match the length "
+                                         "of the factory data read from device (%u)."), datalen, (unsigned int)resp.length);
+            free(data);
+            return PM3_EINVARG;
+        }
+        // Write the data to the device
+        clearCommandBuffer();
+        SendCommandNG(CMD_EEPROM_FACTORY_INFO_WRITE, data, datalen);
+        PacketResponseNG resp_write;
+        if (WaitForResponseTimeout(CMD_EEPROM_FACTORY_INFO_WRITE, &resp_write, 1000) == false) {
+            PrintAndLogEx(WARNING, "command execution time out");
+            free(data);
+            return PM3_ETIMEOUT;
+        }
+        if (resp_write.status != PM3_SUCCESS) {
+            PrintAndLogEx(ERR, "failed to write factory data, maybe eeprom unavailable.");
+            free(data);
+            return resp_write.status;
+        }
+        // Verify the data write
+        clearCommandBuffer();
+        SendCommandNG(CMD_EEPROM_FACTORY_INFO_READ, NULL, 0);
+        if (WaitForResponseTimeout(CMD_EEPROM_FACTORY_INFO_READ, &resp, 1000) == false) {
+            PrintAndLogEx(WARNING, "command execution time out");
+            free(data);
+            return PM3_ETIMEOUT;
+        }
+        if (resp.status != PM3_SUCCESS) {
+            PrintAndLogEx(ERR, "failed to read factory data after write, maybe eeprom unavailable.");
+            free(data);
+            return resp.status;
+        }
+        bool verify_result = false;
+        if (resp.length == datalen) {
+            verify_result = memcmp(resp.data.asBytes, data, datalen) == 0;
+        }
+        if (verify_result) {
+            PrintAndLogEx(SUCCESS, "Factory data written and verified successfully.");
+        } else {
+            PrintAndLogEx(ERR, "Factory data verification failed after write.");
+            free(data);
+            return PM3_EFAILED;
+        }
+        free(data);
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    return PM3_SUCCESS;
+}
+
 static command_t Pm5CommandTable[] = {
     {"help", CmdHelpPm5, AlwaysAvailable, "This help"},
     {"icsd", CmdPm5Icsd, IfPm5,           "{ ICSD (USB host CDC) commands... }"},
+    {"factory", CmdPm5Factory, IfI2cEeprom, "Get/Set the PM5 factory data"},
     {NULL, NULL, NULL, NULL}
 };
 

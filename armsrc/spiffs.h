@@ -82,6 +82,7 @@ uint32_t size_in_spiffs(const char *filename);
 int exists_in_spiffs(const char *filename);
 
 void rdv40_spiffs_safe_wipe(void);
+int rdv40_spiffs_format(void);
 
 #define SPIFFS_OK                       0
 #define SPIFFS_ERR_NOT_MOUNTED          -10000

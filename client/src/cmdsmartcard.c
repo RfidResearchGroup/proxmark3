@@ -679,12 +679,7 @@ static int CmdSmartUpgrade(const char *Cmd) {
 
     while (bytes_remaining > 0) {
 
-        struct {
-            uint32_t idx;
-            uint32_t bytes_in_packet;
-            uint16_t crc;
-            uint8_t data[400];
-        } PACKED upload;
+        smart_card_upload_t upload;
 
         uint32_t bytes_in_packet = MIN(sizeof(upload.data), bytes_remaining);
 
@@ -718,10 +713,7 @@ static int CmdSmartUpgrade(const char *Cmd) {
 
     // trigger the firmware upgrade
     clearCommandBuffer();
-    struct {
-        uint16_t fw_size;
-        uint16_t crc;
-    } PACKED payload;
+    smart_card_upgrade_t payload;
     payload.fw_size = firmware_size;
 
     uint8_t a = 0, b = 0;
@@ -1011,9 +1003,7 @@ static int CmdSmartSetClock(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    struct {
-        uint32_t new_clk;
-    } PACKED payload;
+    smart_card_setclock_t payload;
 
     if (c16)
         payload.new_clk = 0;

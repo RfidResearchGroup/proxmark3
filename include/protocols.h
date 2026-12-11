@@ -241,6 +241,12 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 //NTAG 213TT (tamper) command
 #define NTAGTT_CMD_READ_TT          0xA4
 
+// Fudan FM11NT082C, READ_REG verified as 0x3F (datasheet table says 0x1C)
+#define FUDAN_NT082C_READ_REG       0x3F
+#define FUDAN_NT082C_REQ_AUTH       0xB0
+#define FUDAN_NT082C_AUTH           0xB1
+#define FUDAN_NT082C_ACT_AUTH       0xB2
+
 // mifare 4bit card answers
 #define CARD_ACK      0x0A  // 1010 - ACK
 #define CARD_NACK_IV  0x00  // 0000 - NACK, invalid argument (invalid page address)

@@ -39,6 +39,10 @@
 #include "commonutil.h"
 #include "cmdscript.h"
 
+#if defined(HAVE_COREBLUETOOTH) && !defined(LIBPM3)
+#include "uart/ble_macos.h"
+#endif
+
 #ifndef _WIN32
 #include <locale.h>
 #endif
@@ -1167,6 +1171,26 @@ void pm3_init(void) {
 
 #ifndef LIBPM3
 int main(int argc, char *argv[]) {
+#ifdef HAVE_COREBLUETOOTH
+    // The wrapper scans before opening a port or loading preferences.
+    if (argc > 1 && strcmp(argv[1], "--list-ble") == 0) {
+        char identifiers[9][BLE_MACOS_UUID_SIZE];
+        size_t limit = ARRAYLEN(identifiers);
+        bool authorized_only = argc > 2 && strcmp(argv[2], "--authorized-only") == 0;
+        int limit_arg = authorized_only ? 3 : 2;
+        if (argc == limit_arg + 1 && argv[limit_arg][0] >= '1' && argv[limit_arg][0] <= '9' && argv[limit_arg][1] == '\0') {
+            limit = argv[limit_arg][0] - '0';
+        } else if (argc != limit_arg) {
+            fprintf(stderr, "Usage: %s --list-ble [--authorized-only] [1-9]\n", argv[0]);
+            return EXIT_FAILURE;
+        }
+        size_t count = ble_macos_discover(identifiers, limit, authorized_only);
+        for (size_t i = 0; i < count; ++i) {
+            printf("ble:%s\n", identifiers[i]);
+        }
+        return EXIT_SUCCESS;
+    }
+#endif
     pm3_init();
     bool waitCOMPort = false;
     bool addScriptExec = false;
@@ -1585,16 +1609,32 @@ int main(int argc, char *argv[]) {
         // --wait on a tcp: port means "listen and accept an incoming connection"
         // rather than the usual "retry connecting until the endpoint appears".
         g_conn.listen_for_incoming = waitCOMPort && (strncmp(port, "tcp:", 4) == 0);
-        OpenProxmark(&g_session.current_device, port, waitCOMPort, 20, false, speed);
-    }
-
-    if (g_session.pm3_present && (TestProxmark(g_session.current_device) != PM3_SUCCESS)) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " cannot communicate with the Proxmark3\n");
-        CloseProxmark(g_session.current_device);
-    }
-
-    if ((port != NULL) && (g_session.pm3_present == false)) {
-        exit(EXIT_FAILURE);
+#ifdef HAVE_COREBLUETOOTH
+        bool retry_ble_startup = strncmp(port, "ble:", 4) == 0;
+#else
+        bool retry_ble_startup = false;
+#endif
+        unsigned attempts = retry_ble_startup ? 3 : 1;
+        // BLE retries the connection and startup ping together.
+        bool wait_for_port = waitCOMPort && !retry_ble_startup;
+        for (unsigned i = 0; i < attempts; i++) {
+            OpenProxmark(&g_session.current_device, port, wait_for_port, 20, false, speed);
+            if (g_session.pm3_present) {
+                if (TestProxmark(g_session.current_device) == PM3_SUCCESS) {
+                    break;
+                }
+                PrintAndLogEx(ERR, _RED_("ERROR:") " cannot communicate with the Proxmark3\n");
+                CloseProxmark(g_session.current_device);
+            }
+            // Retry before running any commands, including scripts.
+            if (i + 1 < attempts) {
+                PrintAndLogEx(INFO, "Retrying the BLE device");
+                msleep(500);
+            }
+        }
+        if (g_session.pm3_present == false) {
+            exit(EXIT_FAILURE);
+        }
     }
 
     if (g_session.pm3_present == false) {

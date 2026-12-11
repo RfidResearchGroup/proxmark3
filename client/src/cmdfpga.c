@@ -28,7 +28,7 @@ static bool fpga_sha512_path(const char *filename, char *sha512filename, size_t 
 
 static int CmdConfigFpga(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw fpga config ",
+    CLIParserInit(&ctx, "hw fpga config",
                   "Read the bin file and write it to the fpga [sram|flash]",
                   "hw fpga config -s -f myfile                    -> config fpga sram by bin file\n"
                   "hw fpga config -f myfile                       -> config fpga flash by bin file\n"
@@ -37,7 +37,7 @@ static int CmdConfigFpga(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("s", "sram", "config to sram, or config to flash"),
-        arg_str0("f", "file", "<fn>", "save to file, not suffix include"),
+        arg_str0("f", "file", "<fn>", "bin file to load, suffix optional"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -86,10 +86,7 @@ static int CmdConfigFpga(const char *Cmd) {
         return res;
     }
 
-    struct {
-        uint8_t sram_mode;
-        uint32_t file_length;
-    } PACKED params;
+    fpga_config_start_t params;
     params.sram_mode = sram_mode;
     params.file_length = datalen;
 
@@ -162,7 +159,7 @@ static int CmdConfigFpga(const char *Cmd) {
 
 static int CmdFpgaSetPowerPWM(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw fpga pwrpwm ",
+    CLIParserInit(&ctx, "hw fpga pwrpwm",
                   "Set the proportion of low levels of PWM output from FPGA for controlling driver voltage.",
                   "hw fpga pwrpwm -c 1000                    -> Set pwm low-level count to 1000 for HF driver power.\n"
                   "hw fpga pwrpwm -c 1000 -l                 -> Set pwm low-level count to 1000 for LF driver power.\n");
@@ -191,10 +188,7 @@ static int CmdFpgaSetPowerPWM(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    struct {
-        uint8_t is_lf;
-        uint16_t count;
-    } PACKED params = {
+    pm5_pwr_pwm_t params = {
         .is_lf = is_lf,
         .count = count,
     };

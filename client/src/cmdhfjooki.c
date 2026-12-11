@@ -471,18 +471,7 @@ static int CmdHF14AJookiDecode(const char *Cmd) {
 
 // simulates the NTAG in the emulator memory
 static int jooki_sim_start(void) {
-    struct {
-        uint8_t tagtype;
-        uint16_t flags;
-        uint8_t uid[10];
-        uint8_t exitAfter;
-        uint8_t rats[20];
-        uint8_t ulauth_1a1_len;
-        uint8_t ulauth_1a2_len;
-        uint8_t ulauth_1a1[16];
-        uint8_t ulauth_1a2[16];
-        bool ulauth_1a2_mirror;
-    } PACKED payload;
+    hf14a_sim_t payload;
 
     memset(&payload, 0x00, sizeof(payload));
     // NTAG,  7 byte UID in eloaded data.

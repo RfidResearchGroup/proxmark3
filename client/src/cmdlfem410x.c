@@ -384,7 +384,7 @@ static int CmdEM410xDemod(const char *Cmd) {
         // 111111111011110010010100001110010101001101110001100100000010010011111100001111
         size_t demodlen = bin_len;
         size_t start_idx = 0;
-        uint8_t arr[258];
+        uint8_t arr[sizeof(bin)] = {0};
         binstr_2_binarray(arr, (char *)bin, bin_len);
         return ask_em410x_binary_decode(true, &hi, &lo, arr, &demodlen, &start_idx);
     }
@@ -582,10 +582,7 @@ static int CmdEM410xBrute(const char *Cmd) {
             return res;
         }
 
-        struct p {
-            uint16_t len;
-            uint16_t gap;
-        } PACKED payload;
+        lf_simulate_t payload;
         payload.len = samples;
         payload.gap = 0;
 
@@ -646,7 +643,6 @@ static int CmdEM410xClone(const char *Cmd) {
         arg_lit0(NULL, "em", "optional - specify writing to EM4305/4469 tag"),
         arg_lit0(NULL, "hts", "optional - specify writing to Hitag S/8211/8268/8310 tag"),
         arg_lit0(NULL, "htu", "optional - specify writing to Hitag µ/8265 tag"),
-        arg_lit0(NULL, "electra", "optional - add Electra blocks to tag"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -660,7 +656,6 @@ static int CmdEM410xClone(const char *Cmd) {
     bool em = arg_get_lit(ctx, 4);
     bool hts = arg_get_lit(ctx, 5);
     bool htu = arg_get_lit(ctx, 6);
-    bool add_electra = arg_get_lit(ctx, 7);
     CLIParserFree(ctx);
 
     if (q5 + em + hts + htu > 1) {
@@ -858,7 +853,6 @@ static int CmdEM410xClone(const char *Cmd) {
         struct {
             bool Q5;
             bool EM;
-            bool add_electra;
             uint8_t clock;
             uint32_t high;
             uint32_t low;
@@ -866,7 +860,6 @@ static int CmdEM410xClone(const char *Cmd) {
 
         payload.Q5 = q5;
         payload.EM = em;
-        payload.add_electra = add_electra;
         payload.clock = clk;
         payload.high = (uint32_t)(id >> 32);
         payload.low = (uint32_t)id;

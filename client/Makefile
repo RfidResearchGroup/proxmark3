@@ -782,6 +782,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdhffmcos.c \
         cmdhffudan.c \
         cmdhfgallagher.c \
+        cmdhfgoodisplay.c \
         cmdhfgp.c \
         cmdhfgst.c \
         cmdhfksx6924.c \
@@ -809,6 +810,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdhftopaz.c \
         cmdhftexkom.c \
         cmdhfvas.c \
+        cmdhfwaveshare.c \
         cmdhfxerox.c \
         cmdhw.c \
         cmdfpga.c \
@@ -816,6 +818,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdlfawid.c \
         cmdlfcotag.c \
         cmdlfdestron.c \
+        cmdlfelectra.c \
         cmdlfem.c \
         cmdlfem410x.c \
         cmdlfem4x05.c \
@@ -828,6 +831,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdlfhitag.c \
         cmdlfhitaghts.c \
         cmdlfhitagu.c \
+        cmdlfhitagpro.c \
         cmdlfict.c \
         cmdlfidteck.c \
         cmdlfindala.c \
@@ -903,6 +907,7 @@ SRCS =  mifare/aiddesfire.c \
         generator.c \
         graph.c \
         hidsio.c \
+        hitagpro_core.c \
         jansson_path.c \
         jsonutils.c \
         iso4217.c \
@@ -1014,14 +1019,13 @@ SRCS += bitstream.c \
         legic_prng.c \
         lfdemod.c \
         lfnedap.c \
+        printcipher.c \
         rtttl.c \
         util_posix.c
 
 ifeq ($(GD_FOUND),1)
     # electronic shelf labels
-    SRCS += imgutils.c \
-            cmdhfgoodisplay.c \
-            cmdhfwaveshare.c
+    SRCS += imgutils.c
 endif
 
 # swig

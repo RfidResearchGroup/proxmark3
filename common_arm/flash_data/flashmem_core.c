@@ -175,6 +175,11 @@ void Flashmem_print_status(void) {
              uid[0], uid[1], uid[2], uid[3],
              uid[4], uid[5], uid[6], uid[7]
             );
+
+    if (Flash_IsWriteProtected()) {
+        DbpString("  Write protection........ " _RED_("on"));
+    }
+
     if (g_dbglevel > DBG_DEBUG) {
         Dbprintf("  Unique ID (le).......... " _YELLOW_("0x%02X%02X%02X%02X%02X%02X%02X%02X"),
                  uid[7], uid[6], uid[5], uid[4],
@@ -182,6 +187,82 @@ void Flashmem_print_status(void) {
                 );
     }
     FlashStop();
+}
+
+// W25Q (memory type 0x40) has SR2, W25X (0x30) has SR1 only
+static bool Flash_HasStat2(void) {
+    return (spi_flash_data.jedec_id >> 8) == 0x40;
+}
+
+static bool Flash_ReadProtectBits(uint8_t *sr1, uint8_t *sr2) {
+    *sr2 = 0;
+    if (Flash_ReadStat1(sr1) == false) {
+        return false;
+    }
+    return Flash_HasStat2() == false || Flash_ReadStat2(sr2);
+}
+
+// unprotected: BP=000 with CMP=0, or BP=111 with CMP=1 (complement of all)
+static bool Flash_ProtectBitsSet(uint8_t sr1, uint8_t sr2) {
+    uint8_t bp = (sr1 & SR1_BP) >> 2;
+    if (sr2 & SR2_CMP) {
+        return bp != 7;
+    }
+    return bp != 0;
+}
+
+// Winbond WPS=1 uses the individual block locks instead, all locked at power-up
+// SR3 reads FF on W25Q without SR3 (15h ignored, MISO pulled up)
+static bool Flash_BlockLocksSelected(void) {
+    if (spi_flash_data.manufacturer_id != 0xEF || Flash_HasStat2() == false) {
+        return false;
+    }
+
+    uint8_t sr3 = 0;
+    if (Flash_ReadStat3(&sr3) == false || sr3 == 0xFF) {
+        return false;
+    }
+    return (sr3 & SR3_WPS);
+}
+
+// non-volatile block protection makes the chip silently ignore erase and program
+bool Flash_IsWriteProtected(void) {
+    uint8_t sr1 = 0, sr2 = 0;
+    if (Flash_ReadProtectBits(&sr1, &sr2) == false) {
+        return false;
+    }
+    return Flash_ProtectBitsSet(sr1, sr2) || Flash_BlockLocksSelected();
+}
+
+// keeps the rest of status register 2, QE must stay set on QSPI
+bool Flash_ClearWriteProtect(void) {
+    uint8_t sr1 = 0, sr2 = 0;
+    if (Flash_ReadProtectBits(&sr1, &sr2) == false) {
+        return false;
+    }
+
+    // block locks are not cleared here, BP/CMP are ignored while WPS=1
+    if (Flash_BlockLocksSelected()) {
+        return false;
+    }
+
+    if (Flash_ProtectBitsSet(sr1, sr2) == false) {
+        return true;
+    }
+
+    if (Flash_CheckBusy(BUSY_TIMEOUT)) {
+        return false;
+    }
+
+    uint8_t status[2] = {0x00, sr2 & ~SR2_CMP};
+    Flash_WriteEnable();
+    Flash_WriteStat(status, Flash_HasStat2() ? 2 : 1);
+
+    if (Flash_CheckBusy(BUSY_TIMEOUT)) {
+        return false;
+    }
+
+    return Flash_IsWriteProtected() == false;
 }
 
 spi_flash_t *flash_get_info(void) {

@@ -17,7 +17,6 @@ local logfile = (io.popen(logfilecmd):read("*a"):match("%C+"))
 local log_file_path = dir .. "Paxton_log.txt"
 local nam = ""
 local pm3 = require('pm3')
-p = pm3.pm3()
 local command = core.console
 command('clear')
 
@@ -381,10 +380,11 @@ local function is_valid_hex(input)
 end
 
 local function main(args)
+    for o, a in getopt.getopt(args, 'h') do
+        if o == 'h' then return help() end
+    end
+    p = pm3.pm3()
     while true do
-        for o, a in getopt.getopt(args, 'h') do
-             if o == 'h' then return help() end
-        end
         command('clear')
         print(dash)
         print(ac.green .. '  Select option: ' .. ac.reset)

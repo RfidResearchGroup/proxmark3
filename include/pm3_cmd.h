@@ -171,6 +171,86 @@ typedef struct {
     int8_t magsafe;                                 // 0:disabled 1:enabled
     iso14a_polling_frame_t polling_loop_annotation; // Polling loop annotation
 } PACKED hf14a_config_t;
+PM3_STATIC_ASSERT(sizeof(hf14a_config_t) == 34, hf14a_config_t);
+
+// For CMD_HF_ISO14443A_SET_THRESHOLDS
+typedef struct {
+    uint8_t threshold;
+    uint8_t threshold_high;
+    uint8_t legic_threshold;
+} PACKED hf14a_thresholds_t;
+PM3_STATIC_ASSERT(sizeof(hf14a_thresholds_t) == 3, hf14a_thresholds_t);
+
+// For CMD_HF_ISO14443A_SIMULATE
+typedef struct {
+    uint8_t tagtype;
+    uint16_t flags;
+    uint8_t uid[10];
+    uint8_t exitAfter;
+    uint8_t rats[20];
+    uint8_t ulauth_1a1_len;
+    uint8_t ulauth_1a2_len;
+    uint8_t ulauth_1a1[16];
+    uint8_t ulauth_1a2[16];
+    bool ulauth_1a2_mirror;
+} PACKED hf14a_sim_t;
+PM3_STATIC_ASSERT(sizeof(hf14a_sim_t) == 69, hf14a_sim_t);
+
+// For CMD_HF_ISO14443A_SIM_AID, the *_len fields count the used bytes of each array
+typedef struct {
+    uint8_t tagtype;
+    uint16_t flags;
+    uint8_t uid[10];
+    uint8_t ats[20];
+    uint8_t aid[30];
+    uint8_t selectaid_response[256];
+    uint8_t getdata_response[100];
+    uint32_t ats_len;
+    uint32_t aid_len;
+    uint32_t selectaid_response_len;
+    uint32_t getdata_response_len;
+} PACKED hf14a_sim_aid_t;
+PM3_STATIC_ASSERT(sizeof(hf14a_sim_aid_t) == 435, hf14a_sim_aid_t);
+
+// For CMD_HF_ISO14443A_EMV_SIMULATE
+typedef struct {
+    uint16_t flags;
+    uint8_t exitAfter;
+    uint8_t uid[7];
+    uint16_t atqa;
+    uint8_t sak;
+} PACKED hf14a_emv_sim_t;
+PM3_STATIC_ASSERT(sizeof(hf14a_emv_sim_t) == 13, hf14a_emv_sim_t);
+
+// For CMD_HF_ISO14443A_ANTIFUZZ, older clients send the flag only
+typedef struct {
+    uint8_t flag;
+    uint8_t mode;
+} PACKED hf14a_antifuzz_t;
+PM3_STATIC_ASSERT(sizeof(hf14a_antifuzz_t) == 2, hf14a_antifuzz_t);
+
+// For CMD_HF_SNIFF
+typedef struct {
+    uint32_t samplesToSkip;
+    uint32_t triggersToSkip;
+    uint8_t skipMode;
+    uint8_t skipRatio;
+} PACKED hf_sniff_t;
+PM3_STATIC_ASSERT(sizeof(hf_sniff_t) == 10, hf_sniff_t);
+
+// Reply of CMD_HF_SNIFF, number of samples taken
+typedef struct {
+    uint32_t len;
+} PACKED hf_sniff_resp_t;
+PM3_STATIC_ASSERT(sizeof(hf_sniff_resp_t) == 4, hf_sniff_resp_t);
+
+// For CMD_HF_TEXKOM_SIMULATE
+typedef struct {
+    uint8_t data[8];
+    uint8_t modulation;
+    uint32_t timeout;
+} PACKED texkom_sim_t;
+PM3_STATIC_ASSERT(sizeof(texkom_sim_t) == 13, texkom_sim_t);
 
 // Defines a frame that will be used in ISO14443B polling sequence
 // Polling loop annotations are up to 20 bytes long, 24 bytes should cover future and other cases
@@ -438,6 +518,7 @@ typedef struct {
     uint16_t len;
     uint8_t data[];
 } PACKED lf_hitag_t;
+PM3_STATIC_ASSERT(offsetof(lf_hitag_t, data) == 3, lf_hitag_t);
 
 #define LF_COTAG_DIVISOR    90
 #define LF_COTAG_TX_DIVISOR 181
@@ -466,6 +547,206 @@ uint32_t samples :
     bool verbose : 1;
     bool cotag : 1;
 } PACKED lf_sample_payload_t;
+
+// Reply of CMD_MEASURE_ANTENNA_TUNING, voltages in mV
+typedef struct {
+    uint32_t v_lf134;
+    uint32_t v_lf125;
+    uint32_t v_lfconf;
+    uint32_t v_hf;
+    uint32_t peak_v;
+    uint32_t peak_f;
+    int32_t divisor;
+    uint8_t results[256];
+} PACKED antenna_tuning_t;
+PM3_STATIC_ASSERT(sizeof(antenna_tuning_t) == 284, antenna_tuning_t);
+
+// For CMD_LF_SIMULATE, samples already uploaded with CMD_LF_UPLOAD_SIM_SAMPLES
+typedef struct {
+    uint16_t len;
+    uint16_t gap;
+} PACKED lf_simulate_t;
+PM3_STATIC_ASSERT(sizeof(lf_simulate_t) == 4, lf_simulate_t);
+
+// For CMD_LF_UPLOAD_SIM_SAMPLES, flag b0: clear BigBuf first. Sent as header + used data only
+typedef struct {
+    uint8_t flag;
+    uint16_t offset;
+    uint8_t data[PM3_CMD_DATA_SIZE - 3];
+} PACKED lf_upload_sim_t;
+PM3_STATIC_ASSERT(offsetof(lf_upload_sim_t, data) == 3, lf_upload_sim_t);
+
+// For CMD_LF_TI_WRITE, crc 0: computed on the device
+typedef struct {
+    uint32_t high;
+    uint32_t low;
+    uint16_t crc;
+} PACKED lf_ti_write_t;
+PM3_STATIC_ASSERT(sizeof(lf_ti_write_t) == 10, lf_ti_write_t);
+
+// For CMD_LF_T55XX_READBL
+typedef struct {
+    uint32_t password;
+    uint8_t blockno;
+    uint8_t page;
+    bool pwdmode;
+    uint8_t downlink_mode;
+} PACKED t55xx_readbl_t;
+PM3_STATIC_ASSERT(sizeof(t55xx_readbl_t) == 8, t55xx_readbl_t);
+
+// For CMD_LF_T55XX_WAKEUP
+typedef struct {
+    uint32_t password;
+    uint8_t flags;
+} PACKED t55xx_wakeup_t;
+PM3_STATIC_ASSERT(sizeof(t55xx_wakeup_t) == 5, t55xx_wakeup_t);
+
+// For CMD_LF_EM4X_LOGIN
+typedef struct {
+    uint32_t password;
+} PACKED em4x05_login_t;
+PM3_STATIC_ASSERT(sizeof(em4x05_login_t) == 4, em4x05_login_t);
+
+// For CMD_LF_EM4X_BF
+typedef struct {
+    uint32_t start_pwd;
+    uint32_t n;
+} PACKED em4x05_bf_t;
+PM3_STATIC_ASSERT(sizeof(em4x05_bf_t) == 8, em4x05_bf_t);
+
+// For CMD_LF_EM4X_READWORD
+typedef struct {
+    uint32_t password;
+    uint8_t address;
+    uint8_t usepwd;
+} PACKED em4x05_read_t;
+PM3_STATIC_ASSERT(sizeof(em4x05_read_t) == 6, em4x05_read_t);
+
+// For CMD_LF_EM4X_WRITEWORD
+typedef struct {
+    uint32_t password;
+    uint32_t data;
+    uint8_t address;
+    uint8_t usepwd;
+} PACKED em4x05_write_t;
+PM3_STATIC_ASSERT(sizeof(em4x05_write_t) == 10, em4x05_write_t);
+
+// For CMD_LF_EM4X_PROTECTWORD
+typedef struct {
+    uint32_t password;
+    uint32_t data;
+    uint8_t usepwd;
+} PACKED em4x05_protect_t;
+PM3_STATIC_ASSERT(sizeof(em4x05_protect_t) == 9, em4x05_protect_t);
+
+// For CMD_SMART_SETCLOCK
+typedef struct {
+    uint32_t new_clk;
+} PACKED smart_card_setclock_t;
+PM3_STATIC_ASSERT(sizeof(smart_card_setclock_t) == 4, smart_card_setclock_t);
+
+// For CMD_SMART_UPLOAD, crc is CRC_14443_A over data[0..bytes_in_packet)
+typedef struct {
+    uint32_t idx;
+    uint32_t bytes_in_packet;
+    uint16_t crc;
+    uint8_t data[400];
+} PACKED smart_card_upload_t;
+PM3_STATIC_ASSERT(sizeof(smart_card_upload_t) == 410, smart_card_upload_t);
+
+// For CMD_SMART_UPGRADE, firmware already uploaded with CMD_SMART_UPLOAD
+typedef struct {
+    uint16_t fw_size;
+    uint16_t crc;
+} PACKED smart_card_upgrade_t;
+PM3_STATIC_ASSERT(sizeof(smart_card_upgrade_t) == 4, smart_card_upgrade_t);
+
+// For CMD_USART_RX
+typedef struct {
+    uint32_t waittime;
+} PACKED usart_rx_t;
+PM3_STATIC_ASSERT(sizeof(usart_rx_t) == 4, usart_rx_t);
+
+// For CMD_USART_TXRX. Sent as header + used data only
+typedef struct {
+    uint32_t waittime;
+    uint8_t data[PM3_CMD_DATA_SIZE - 4];
+} PACKED usart_txrx_t;
+PM3_STATIC_ASSERT(offsetof(usart_txrx_t, data) == 4, usart_txrx_t);
+
+// For CMD_USART_CONFIG
+typedef struct {
+    uint32_t baudrate;
+    uint8_t parity;
+} PACKED usart_config_t;
+PM3_STATIC_ASSERT(sizeof(usart_config_t) == 5, usart_config_t);
+
+// For CMD_SPIFFS_REMOVE, fn is not required to be NUL terminated
+typedef struct {
+    uint8_t len;
+    uint8_t fn[32];
+} PACKED spiffs_remove_t;
+PM3_STATIC_ASSERT(sizeof(spiffs_remove_t) == 33, spiffs_remove_t);
+
+// For CMD_SPIFFS_RENAME and CMD_SPIFFS_COPY, names are not required to be NUL terminated
+typedef struct {
+    uint8_t slen;
+    uint8_t src[32];
+    uint8_t dlen;
+    uint8_t dest[32];
+} PACKED spiffs_src_dest_t;
+PM3_STATIC_ASSERT(sizeof(spiffs_src_dest_t) == 66, spiffs_src_dest_t);
+
+// For CMD_STANDALONE, mlen 0: use arg
+typedef struct {
+    uint8_t arg;
+    uint8_t mlen;
+    uint8_t mode[10];
+} PACKED standalone_t;
+PM3_STATIC_ASSERT(sizeof(standalone_t) == 12, standalone_t);
+
+// For CMD_FPGA_BITSTREAM_CONFIG_START
+typedef struct {
+    uint8_t sram_mode;
+    uint32_t file_length;
+} PACKED fpga_config_start_t;
+PM3_STATIC_ASSERT(sizeof(fpga_config_start_t) == 5, fpga_config_start_t);
+
+// For CMD_ANT_CONTROL_READ (PM5)
+typedef struct {
+    uint8_t reg_type; // 0 is io reg, 1 is map reg.
+} PACKED ant_control_read_t;
+PM3_STATIC_ASSERT(sizeof(ant_control_read_t) == 1, ant_control_read_t);
+
+// For CMD_ANT_CONTROL_WRITE (PM5)
+typedef struct {
+    uint8_t data;
+    uint8_t reg_type; // 0 is io reg, 1 is map reg.
+} PACKED ant_control_write_t;
+PM3_STATIC_ASSERT(sizeof(ant_control_write_t) == 2, ant_control_write_t);
+
+// For CMD_PM5_FPGA_SET_PWR_PWM_LOW_COUNT
+typedef struct {
+    uint8_t is_lf;
+    uint16_t count;
+} PACKED pm5_pwr_pwm_t;
+PM3_STATIC_ASSERT(sizeof(pm5_pwr_pwm_t) == 3, pm5_pwr_pwm_t);
+
+// For CMD_PM5_QC_TEST_IO
+typedef struct {
+    uint32_t pwd; // QC password, verified by the device
+    uint16_t index; // index of the IO to test
+    uint8_t status; // 0 = low, 1 = high, 2 = float or RESET TO DEFAULT
+} PACKED pm5_qc_test_io_t;
+PM3_STATIC_ASSERT(sizeof(pm5_qc_test_io_t) == 7, pm5_qc_test_io_t);
+
+// For CMD_PM5_RGB_SET
+typedef struct {
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
+} PACKED pm5_rgb_t;
+PM3_STATIC_ASSERT(sizeof(pm5_rgb_t) == 3, pm5_rgb_t);
 
 typedef struct {
     uint8_t blockno;
@@ -599,6 +880,7 @@ typedef struct {
     uint8_t duty;               // carrier periods loaded per half bit, 0 = firmware default (16)
     uint8_t data[];
 } PACKED hitag_sim_t;
+PM3_STATIC_ASSERT(offsetof(hitag_sim_t, data) == 8, hitag_sim_t);
 
 // CMD_HF_MFU_OTP_TEAROFF payload
 typedef struct {
@@ -626,8 +908,8 @@ typedef struct {
     uint8_t key[6];
 } PACKED mf_readsector_t;
 
-// Request for the three nonce acquisition commands:
-//   CMD_HF_MIFARE_ACQ_NONCES, ACQ_ENCRYPTED_NONCES, ACQ_STATIC_ENCRYPTED_NONCES
+// Request for the two nonce acquisition commands:
+//   CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES, ACQ_STATIC_ENCRYPTED_NONCES
 // Replaces oldargs that bit-packed block/keytype pairs into 16 bit halves.
 // The static variant reads blockno/keytype as its first block/key type and
 // ignores the trg_ fields.
@@ -726,6 +1008,178 @@ typedef struct {
     uint8_t block[];
 } PACKED mf_gen3blk_t;
 
+// For CMD_HF_MIFARE_READER (darkside)
+typedef struct {
+    uint8_t first_run;
+    uint8_t blockno;
+    uint8_t key_type;
+} PACKED mf_darkside_t;
+
+// Reply of CMD_HF_MIFARE_READER
+typedef struct {
+    int32_t isOK;
+    uint8_t cuid[4];
+    uint8_t nt[4];
+    uint8_t par_list[8];
+    uint8_t ks_list[8];
+    uint8_t nr[4];
+    uint8_t ar[4];
+} PACKED mf_darkside_resp_t;
+
+// For CMD_HF_MIFARE_NESTED
+typedef struct {
+    uint8_t block;
+    uint8_t keytype;
+    uint8_t target_block;
+    uint8_t target_keytype;
+    bool calibrate;
+    uint8_t key[6];
+} PACKED mf_nested_t;
+
+// Reply of CMD_HF_MIFARE_NESTED
+typedef struct {
+    int16_t isOK;
+    uint8_t block;
+    uint8_t keytype;
+    uint8_t cuid[4];
+    uint8_t nt_a[4];
+    uint8_t ks_a[4];
+    uint8_t nt_b[4];
+    uint8_t ks_b[4];
+} PACKED mf_nested_resp_t;
+
+// For CMD_HF_MIFARE_STATIC_NESTED
+typedef struct {
+    uint8_t block;
+    uint8_t keytype;
+    uint8_t target_block;
+    uint8_t target_keytype;
+    uint8_t force_detect_dist;
+    uint8_t key[6];
+} PACKED mf_static_nested_t;
+
+// Reply of CMD_HF_MIFARE_STATIC_NESTED
+typedef struct {
+    uint8_t block;
+    uint8_t keytype;
+    uint8_t cuid[4];
+    uint8_t nt_a[4];
+    uint8_t ks_a[4];
+    uint8_t nt_b[4];
+    uint8_t ks_b[4];
+} PACKED mf_static_nested_resp_t;
+
+// Reply of CMD_HF_MIFARE_CHKKEYS
+typedef struct {
+    uint8_t key[6];
+    bool found;
+} PACKED mf_chkkeys_resp_t;
+
+// For CMD_HF_MIFARE_CHKKEYS_FILE
+typedef struct {
+    uint8_t filename[32];
+} PACKED mf_chkkeys_file_t;
+
+// For CMD_HF_MIFARE_SIMULATE
+typedef struct {
+    uint16_t flags;
+    uint8_t exitAfter;
+    uint8_t uid[10];
+    uint16_t atqa;
+    uint8_t sak;
+} PACKED mf_sim_t;
+
+// For CMD_HF_MIFARE_EML_MEMSET, blockcnt * blockwidth bytes follow
+typedef struct {
+    uint16_t blockno;
+    uint8_t blockcnt;
+    uint8_t blockwidth;
+    uint8_t flags;
+    uint8_t data[];
+} PACKED mf_eml_memset_t;
+
+// For CMD_HF_MIFARE_EML_MEMGET
+typedef struct {
+    uint16_t blockno;
+    uint8_t blockcnt;
+    uint8_t blockwidth;
+} PACKED mf_eml_memget_t;
+
+// For CMD_HF_MIFARE_G4_RDBL
+typedef struct {
+    uint8_t blockno;
+    uint8_t pwd[4];
+    uint8_t workFlags;
+} PACKED mf_g4_rdbl_t;
+
+// For CMD_HF_MIFARE_G4_WRBL
+typedef struct {
+    uint8_t blockno;
+    uint8_t pwd[4];
+    uint8_t data[16]; // data to be written
+    uint8_t workFlags;
+} PACKED mf_g4_wrbl_t;
+
+// For CMD_HF_MIFARE_G4_GDM_WRBL
+typedef struct {
+    uint8_t blockno;
+    uint8_t key[6];
+    uint8_t data[16]; // data to be written
+} PACKED mf_gdm_wrbl_t;
+
+// For CMD_HF_MIFARE_PERSONALIZE_UID
+typedef struct {
+    uint8_t keytype;
+    uint8_t pers_option;
+    uint8_t key[6];
+} PACKED mf_personalize_uid_t;
+
+// For CMD_HF_MIFARE_SETMOD, mod 0: normal, 1: strong load modulation
+typedef struct {
+    uint8_t mod;
+    uint8_t key[6];
+} PACKED mf_setmod_t;
+
+// For CMD_HF_MIFARE_STATIC_ENCRYPTED_NONCE, resets b0: reset, b1: hard reset
+typedef struct {
+    uint8_t block_no;
+    uint8_t key_type;
+    uint8_t key[6];
+    uint8_t block_no_nested;
+    uint8_t key_type_nested;
+    uint8_t key_nested[6];
+    uint8_t nr_nonces;
+    uint8_t resets;
+    uint8_t addread;
+    uint8_t addauth;
+    uint8_t incblk2;
+    uint8_t corruptnrar;
+    uint8_t corruptnrarparity;
+} PACKED mf_static_enc_nonce_t;
+
+// wire sizes, firmware and client must agree
+PM3_STATIC_ASSERT(sizeof(mf_readblock_t) == 8, mf_readblock_t);
+PM3_STATIC_ASSERT(sizeof(mf_readblock_ex_t) == 10, mf_readblock_ex_t);
+PM3_STATIC_ASSERT(sizeof(mf_writeblock_ex_t) == 26, mf_writeblock_ex_t);
+PM3_STATIC_ASSERT(sizeof(mfc_eload_t) == 8, mfc_eload_t);
+PM3_STATIC_ASSERT(sizeof(mf_darkside_t) == 3, mf_darkside_t);
+PM3_STATIC_ASSERT(sizeof(mf_darkside_resp_t) == 36, mf_darkside_resp_t);
+PM3_STATIC_ASSERT(sizeof(mf_nested_t) == 11, mf_nested_t);
+PM3_STATIC_ASSERT(sizeof(mf_nested_resp_t) == 24, mf_nested_resp_t);
+PM3_STATIC_ASSERT(sizeof(mf_static_nested_t) == 11, mf_static_nested_t);
+PM3_STATIC_ASSERT(sizeof(mf_static_nested_resp_t) == 22, mf_static_nested_resp_t);
+PM3_STATIC_ASSERT(sizeof(mf_chkkeys_resp_t) == 7, mf_chkkeys_resp_t);
+PM3_STATIC_ASSERT(sizeof(mf_chkkeys_file_t) == 32, mf_chkkeys_file_t);
+PM3_STATIC_ASSERT(sizeof(mf_sim_t) == 16, mf_sim_t);
+PM3_STATIC_ASSERT(sizeof(mf_eml_memset_t) == 5, mf_eml_memset_t);
+PM3_STATIC_ASSERT(sizeof(mf_eml_memget_t) == 4, mf_eml_memget_t);
+PM3_STATIC_ASSERT(sizeof(mf_g4_rdbl_t) == 6, mf_g4_rdbl_t);
+PM3_STATIC_ASSERT(sizeof(mf_g4_wrbl_t) == 22, mf_g4_wrbl_t);
+PM3_STATIC_ASSERT(sizeof(mf_gdm_wrbl_t) == 23, mf_gdm_wrbl_t);
+PM3_STATIC_ASSERT(sizeof(mf_personalize_uid_t) == 8, mf_personalize_uid_t);
+PM3_STATIC_ASSERT(sizeof(mf_setmod_t) == 7, mf_setmod_t);
+PM3_STATIC_ASSERT(sizeof(mf_static_enc_nonce_t) == 23, mf_static_enc_nonce_t);
+
 typedef struct {
     uint16_t turn_off_field : 1;
     uint16_t try_auth : 1;
@@ -796,6 +1250,35 @@ typedef struct {
     uint8_t key_index;
     uint8_t key[16];
 } PACKED mful_setkey_t;
+
+// keyno of the Ultralight C 3DES key in CMD_HF_MIFAREU3P_*, lower ones are Ultralight AES
+#define MIFAREULC_KEY_INDEX 3
+
+// Reply of CMD_HF_MIFAREU3P_AUTH, auths nonces follow when they were asked for
+typedef struct {
+    uint32_t auths;
+    uint32_t ticks;
+    uint8_t nonces[PM3_CMD_DATA_SIZE - sizeof(uint32_t) * 2];
+} PACKED mful_3passauth_resp_t;
+
+// Reply of CMD_HF_MIFAREU3P_CHKKEY
+typedef struct {
+    uint32_t auths;
+    uint32_t ticks;
+    uint8_t key[MIFAREU3P_KEY_SIZE];
+} PACKED mful_3passchk_resp_t;
+
+// wire sizes, firmware and client must agree
+PM3_STATIC_ASSERT(sizeof(mfu_otp_tearoff_t) == 4, mfu_otp_tearoff_t);
+PM3_STATIC_ASSERT(sizeof(mful_3passauth_t) == 260, mful_3passauth_t);
+PM3_STATIC_ASSERT(offsetof(mful_3passauth_t, pairs) == 20, mful_3passauth_t_pairs);
+PM3_STATIC_ASSERT(offsetof(mful_3passchk_t, data) == MIFAREU3P_CHKKEY_HEADER, mful_3passchk_t);
+PM3_STATIC_ASSERT(sizeof(mful_readblock_t) == 21, mful_readblock_t);
+PM3_STATIC_ASSERT(sizeof(mful_readblock_resp_t) == 6, mful_readblock_resp_t);
+PM3_STATIC_ASSERT(sizeof(mful_writeblock_t) == 36, mful_writeblock_t);
+PM3_STATIC_ASSERT(sizeof(mful_setkey_t) == 36, mful_setkey_t);
+PM3_STATIC_ASSERT(offsetof(mful_3passauth_resp_t, nonces) == 8, mful_3passauth_resp_t);
+PM3_STATIC_ASSERT(sizeof(mful_3passchk_resp_t) == 24, mful_3passchk_resp_t);
 
 typedef struct {
     uint8_t status;
@@ -968,9 +1451,9 @@ typedef struct {
 #define CMD_SPIFFS_STAT 0x0137
 #define CMD_SPIFFS_FSTAT 0x0138
 #define CMD_SPIFFS_INFO 0x0139
-#define CMD_SPIFFS_FORMAT CMD_FLASHMEM_WIPE
 
 #define CMD_SPIFFS_WIPE 0x013A
+#define CMD_SPIFFS_FORMAT 0x013B
 
 #define CMD_SET_FPGAMODE 0x013F
 
@@ -1266,7 +1749,7 @@ typedef struct {
 
 // ZX8211
 #define CMD_LF_ZX_READ 0x0270
-#define CMD_LF_ZX_WRITE 0x0271
+// 0x0271 was CMD_LF_ZX_WRITE, removed - the device side was an empty stub
 
 /* CMD_SET_ADC_MUX: ext1 is 0 for lopkd, 1 for loraw, 2 for hipkd, 3 for hiraw */
 
@@ -1321,6 +1804,9 @@ typedef struct {
 #define CMD_LF_HITAGU_WRITE 0x037C
 #define CMD_LF_HITAGU_SIMULATE 0x037D
 #define CMD_LF_HITAGU_UID 0x037E
+
+// For Hitag PRO
+#define CMD_LF_HITAGPRO_XCHG 0x037F
 
 #define CMD_LF_HITAG_ELOAD 0x0376
 
@@ -1423,7 +1909,7 @@ typedef struct {
 #define CMD_HF_MIFARE_READER 0x0611
 #define CMD_HF_MIFARE_NESTED 0x0612
 #define CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES 0x0613
-#define CMD_HF_MIFARE_ACQ_NONCES 0x0614
+// 0x0614 was CMD_HF_MIFARE_ACQ_NONCES, removed - no client sent it
 #define CMD_HF_MIFARE_STATIC_NESTED 0x0615
 #define CMD_HF_MIFARE_STATIC_ENC 0x0616
 #define CMD_HF_MIFARE_ACQ_STATIC_ENCRYPTED_NONCES 0x0617
@@ -1455,13 +1941,13 @@ typedef struct {
 #define CMD_HF_MIFAREU_SETKEY 0x0727
 
 // mifare desfire
-#define CMD_HF_DESFIRE_READBL 0x0728
-#define CMD_HF_DESFIRE_WRITEBL 0x0729
-#define CMD_HF_DESFIRE_AUTH1 0x072a
-#define CMD_HF_DESFIRE_AUTH2 0x072b
-#define CMD_HF_DESFIRE_READER 0x072c
+// 0x0728 was CMD_HF_DESFIRE_READBL, removed - the device side was an empty stub
+// 0x0729 was CMD_HF_DESFIRE_WRITEBL, removed - the device side was an empty stub
+// 0x072a was CMD_HF_DESFIRE_AUTH1, removed - no client sent it since 2020
+// 0x072b was CMD_HF_DESFIRE_AUTH2, removed - the device side was an empty stub
+// 0x072c was CMD_HF_DESFIRE_READER, removed - the device side was an empty stub
 #define CMD_HF_DESFIRE_INFO 0x072d
-#define CMD_HF_DESFIRE_COMMAND 0x072e
+// 0x072e was CMD_HF_DESFIRE_COMMAND, removed - no client sent it since 2020
 #define CMD_HF_DESFIRE_SIMULATE 0x072f
 
 #define CMD_HF_MIFARE_NACK_DETECT 0x0730
@@ -1472,7 +1958,7 @@ typedef struct {
 // MFU OTP TearOff
 #define CMD_HF_MFU_OTP_TEAROFF 0x0740
 // MFU_Ev1 Counter TearOff
-#define CMD_HF_MFU_COUNTER_TEAROFF 0x0741
+// 0x0741 was CMD_HF_MFU_COUNTER_TEAROFF, removed - `hf mfu countertear` no longer sends it
 #define CMD_HF_MFU_ULC_CHKKEYS 0x0742
 #define CMD_HF_MFU_ULAES_CHKKEYS 0x0743
 
@@ -1716,6 +2202,20 @@ typedef struct {
 #define LF_DIVISOR_134 LF_FREQ2DIV(134.2)
 #define LF_DIV2FREQ(d) (12000.0 / ((d) + 1))
 #define LF_CMDREAD_MAX_EXTRA_SYMBOLS 4
+
+// For CMD_LF_MOD_THEN_ACQ_RAW_ADC. Sent as header + NUL terminated command
+typedef struct {
+    uint32_t delay;
+    uint16_t period_0;
+    uint16_t period_1;
+    uint8_t symbol_extra[LF_CMDREAD_MAX_EXTRA_SYMBOLS];
+    uint16_t period_extra[LF_CMDREAD_MAX_EXTRA_SYMBOLS];
+    uint32_t samples : 30;
+    uint32_t keep_field_on : 1;
+    uint32_t verbose : 1;
+    uint8_t data[PM3_CMD_DATA_SIZE - 24];
+} PACKED lf_cmdread_t;
+PM3_STATIC_ASSERT(offsetof(lf_cmdread_t, data) == 24, lf_cmdread_t);
 
 // Receiving from USART need more than 30ms as we used on USB
 // else we get errors about partial packet reception

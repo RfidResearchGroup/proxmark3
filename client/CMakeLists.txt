@@ -139,7 +139,8 @@ endif (NOT SKIPPYTHON EQUAL 1)
 # If cross-compiled, we need to init source and build.
 if (CMAKE_TOOLCHAIN_FILE)
     if (ANDROID)
-        set(CFLAGS_EXTERNAL_LIB "CFLAGS=--target=${CMAKE_C_COMPILER_TARGET} -w")
+        # CFLAGS replaces the deps' own flags, so restore -O2
+        set(CFLAGS_EXTERNAL_LIB "CFLAGS=--target=${CMAKE_C_COMPILER_TARGET} -O2 -w")
     endif (ANDROID)
     set(EMBED_READLINE ON)
     set(EMBED_BZIP2 ON)
@@ -164,6 +165,7 @@ if (NOT SKIPREADLINE EQUAL 1)
             CONFIGURE_COMMAND     ./configure CC=${CMAKE_C_COMPILER} CXX=${CMAKE_CXX_COMPILER} LD=${CMAKE_C_COMPILER} AR=${CMAKE_AR} RANLIB=${CMAKE_RANLIB} ${CFLAGS_EXTERNAL_LIB} --host=arm --disable-database  --with-fallbacks=ansi-generic,ansi-mini,color_xterm,dtterm,dumb,Eterm,Eterm-256color,Eterm-88color,eterm-color,gnome,gnome-256color,guru,hurd,iTerm.app,konsole,konsole-16color,konsole-256color,konsole-base,konsole-linux,konsole-solaris,konsole-vt100,kterm,kterm-color,linux,linux-16color,linux-basic,mac,mlterm,mlterm-256color,mrxvt,mrxvt-256color,mterm,mterm-ansi,mvterm,nsterm,nsterm-16color,nsterm-256color,pty,putty,putty-256color,putty-vt100,rxvt,rxvt-16color,rxvt-256color,rxvt-88color,rxvt-basic,rxvt-color,screen,screen-16color,screen-256color,simpleterm,st-16color,st-256color,st52,st52-color,stv52,tt,tt52,unknown,vt100,vt102,vte,vte-256color,xterm,xterm-16color,xterm-256color,xterm-88color,xterm-basic,xterm-bold,xterm-color,xterm-utf8,xterm-vt220,xterm-vt52,xterm1,xtermc,xtermm   --enable-termcap --without-ada --without-debug --without-dlsym --without-gpm --without-develop --without-tests --without-cxx-binding --with-termlib
             BUILD_IN_SOURCE       ON
             BUILD_COMMAND         make libs
+            BUILD_BYPRODUCTS      ${CMAKE_CURRENT_BINARY_DIR}/deps/ncurses/src/ncurses/lib/libtinfo.a
             INSTALL_COMMAND       ""
             LOG_DOWNLOAD          ON
         )
@@ -176,6 +178,7 @@ if (NOT SKIPREADLINE EQUAL 1)
             CONFIGURE_COMMAND     ./configure CC=${CMAKE_C_COMPILER} CXX=${CMAKE_CXX_COMPILER} LD=${CMAKE_C_COMPILER} AR=${CMAKE_AR} RANLIB=${CMAKE_RANLIB} ${CFLAGS_EXTERNAL_LIB} --host=arm --enable-static
             BUILD_IN_SOURCE       ON
             BUILD_COMMAND         make
+            BUILD_BYPRODUCTS      ${CMAKE_CURRENT_BINARY_DIR}/deps/readline/src/readline/libreadline.a
             INSTALL_COMMAND       ""
             LOG_DOWNLOAD          ON
         )
@@ -222,6 +225,7 @@ if(EMBED_BZIP2)
         CONFIGURE_COMMAND     mkdir -p ${BZIP2_BUILD_DIR} && git archive --format tar HEAD | tar -C ${BZIP2_BUILD_DIR} -x
         BUILD_IN_SOURCE       ON
         BUILD_COMMAND         make -C ${BZIP2_BUILD_DIR} -j4 CC=${CMAKE_C_COMPILER} CXX=${CMAKE_CXX_COMPILER} LD=${CMAKE_C_COMPILER} AR=${CMAKE_AR} RANLIB=${CMAKE_RANLIB} ${CFLAGS_EXTERNAL_LIB} libbz2.a
+        BUILD_BYPRODUCTS      ${BZIP2_BUILD_DIR}/libbz2.a
         INSTALL_COMMAND       ""
         LOG_DOWNLOAD          ON
     )
@@ -245,6 +249,7 @@ if(EMBED_LZ4)
         CONFIGURE_COMMAND     mkdir -p ${LZ4_BUILD_DIR} && git archive --format tar HEAD | tar -C ${LZ4_BUILD_DIR} -x
         BUILD_IN_SOURCE       ON
         BUILD_COMMAND         make -C ${LZ4_BUILD_DIR}/lib -j4 CC=${CMAKE_C_COMPILER} CXX=${CMAKE_CXX_COMPILER} LD=${CMAKE_C_COMPILER} AR=${CMAKE_AR} RANLIB=${CMAKE_RANLIB} ${CFLAGS_EXTERNAL_LIB} liblz4.a
+        BUILD_BYPRODUCTS      ${LZ4_BUILD_DIR}/lib/liblz4.a
         INSTALL_COMMAND       ""
         LOG_DOWNLOAD          ON
     )
@@ -267,13 +272,20 @@ if (NOT SKIPGD EQUAL 1)
     if (EMBED_GD)
         cmake_policy(SET CMP0114 NEW)
         set(GD_BUILD_DIR ${CMAKE_CURRENT_BINARY_DIR}/deps/gd)
+        # Build libgd with our toolchain, or a cross build links a host-arch libgd.a
+        set(GD_CROSS_ARGS -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE})
+        if (ANDROID)
+            list(APPEND GD_CROSS_ARGS -DANDROID_ABI=${ANDROID_ABI} -DANDROID_PLATFORM=${ANDROID_PLATFORM})
+        endif (ANDROID)
         # Specify SOURCE_DIR will cause some errors
         ExternalProject_Add(gd
             URL                   https://github.com/libgd/libgd/releases/download/gd-2.3.3/libgd-2.3.3.tar.gz
             URL_HASH              SHA256=dd3f1f0bb016edcc0b2d082e8229c822ad1d02223511997c80461481759b1ed2
             PREFIX                deps/gd
             CMAKE_ARGS            -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DENABLE_CPP=0 -DCMAKE_INSTALL_PREFIX=.
+                                  ${GD_CROSS_ARGS}
             PATCH_COMMAND         cat ${CMAKE_CURRENT_SOURCE_DIR}/deps/gd-static.patch | patch -p1
+            BUILD_BYPRODUCTS      ${GD_BUILD_DIR}/src/gd-build/lib/libgd.a
         )
         ExternalProject_Add_StepTargets(gd configure build install)
         set(GD_INCLUDE_DIRS ${GD_BUILD_DIR}/src/gd-build/include)
@@ -326,6 +338,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/common/legic_prng.c
         ${PM3_ROOT}/common/iclass_legrec.c
         ${PM3_ROOT}/common/iso15693tools.c
+        ${PM3_ROOT}/common/printcipher.c
         ${PM3_ROOT}/common/cardhelper.c
         ${PM3_ROOT}/common/generator.c
         ${PM3_ROOT}/common/bruteforce.c
@@ -429,6 +442,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdhffmcos.c
         ${PM3_ROOT}/client/src/cmdhffudan.c
         ${PM3_ROOT}/client/src/cmdhfgallagher.c
+        ${PM3_ROOT}/client/src/cmdhfgoodisplay.c
         ${PM3_ROOT}/client/src/cmdhfgp.c
         ${PM3_ROOT}/client/src/cmdhfgst.c
         ${PM3_ROOT}/client/src/cmdhficlass.c
@@ -455,12 +469,14 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdhfthinfilm.c
         ${PM3_ROOT}/client/src/cmdhftopaz.c
         ${PM3_ROOT}/client/src/cmdhfvas.c
+        ${PM3_ROOT}/client/src/cmdhfwaveshare.c
         ${PM3_ROOT}/client/src/cmdhfxerox.c
         ${PM3_ROOT}/client/src/cmdhw.c
         ${PM3_ROOT}/client/src/cmdlf.c
         ${PM3_ROOT}/client/src/cmdlfawid.c
         ${PM3_ROOT}/client/src/cmdlfcotag.c
         ${PM3_ROOT}/client/src/cmdlfdestron.c
+        ${PM3_ROOT}/client/src/cmdlfelectra.c
         ${PM3_ROOT}/client/src/cmdlfem.c
         ${PM3_ROOT}/client/src/cmdlfem410x.c
         ${PM3_ROOT}/client/src/cmdlfem4x05.c
@@ -473,6 +489,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdlfhitag.c
         ${PM3_ROOT}/client/src/cmdlfhitaghts.c
         ${PM3_ROOT}/client/src/cmdlfhitagu.c
+        ${PM3_ROOT}/client/src/cmdlfhitagpro.c
         ${PM3_ROOT}/client/src/cmdlfict.c
         ${PM3_ROOT}/client/src/cmdlfidteck.c
         ${PM3_ROOT}/client/src/cmdlfindala.c
@@ -515,6 +532,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/frame_progress.c
         ${PM3_ROOT}/client/src/graph.c
         ${PM3_ROOT}/client/src/hidsio.c
+        ${PM3_ROOT}/client/src/hitagpro_core.c
         ${PM3_ROOT}/client/src/iso4217.c
         ${PM3_ROOT}/client/src/jansson_path.c
         ${PM3_ROOT}/client/src/jsonutils.c
@@ -723,8 +741,6 @@ if (NOT SKIPGD EQUAL 1 AND GD_FOUND)
     set(ADDITIONAL_LNKDIRS ${GD_LIBRARY_DIRS} ${ADDITIONAL_LNKDIRS})
     set(TARGET_SOURCES
             ${PM3_ROOT}/client/src/imgutils.c
-            ${PM3_ROOT}/client/src/cmdhfgoodisplay.c
-            ${PM3_ROOT}/client/src/cmdhfwaveshare.c
             ${TARGET_SOURCES})
     add_definitions("-DHAVE_GD")
 endif (NOT SKIPGD EQUAL 1 AND GD_FOUND)
@@ -954,6 +970,9 @@ endif (EMBED_BZIP2)
 if (EMBED_LZ4)
     add_dependencies(proxmark3 lz4)
 endif (EMBED_LZ4)
+if (EMBED_GD AND NOT SKIPGD EQUAL 1)
+    add_dependencies(proxmark3 gd)
+endif (EMBED_GD AND NOT SKIPGD EQUAL 1)
 
 if (MINGW)
     # Mingw uses by default Microsoft printf, we want the GNU printf (e.g. for %z)

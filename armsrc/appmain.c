@@ -63,6 +63,7 @@
 #include "hitag2_crack.h"
 #include "hitagS.h"
 #include "hitagu.h"
+#include "hitagpro.h"
 #include "em4x50.h"
 #include "em4x70.h"
 #include "iclass.h"
@@ -377,16 +378,7 @@ static void MeasureAntennaTuning(void) {
     uint32_t peak = 0;
 
     // in mVolt
-    struct p {
-        uint32_t v_lf134;
-        uint32_t v_lf125;
-        uint32_t v_lfconf;
-        uint32_t v_hf;
-        uint32_t peak_v;
-        uint32_t peak_f;
-        int divisor;
-        uint8_t results[256];
-    } PACKED payload;
+    antenna_tuning_t payload;
 
     // Need to clear all values to ensure non-random responses.
     memset(&payload, 0, sizeof(payload));
@@ -1725,6 +1717,7 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_LF_SAMPLING_PRINT_CONFIG: {
             printLFConfig();
+            reply_ng(CMD_LF_SAMPLING_PRINT_CONFIG, PM3_SUCCESS, NULL, 0);
             break;
         }
         case CMD_LF_SAMPLING_GET_CONFIG: {
@@ -1765,22 +1758,17 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_MOD_THEN_ACQ_RAW_ADC: {
-            struct p {
-                uint32_t delay;
-                uint16_t period_0;
-                uint16_t period_1;
-                uint8_t  symbol_extra[LF_CMDREAD_MAX_EXTRA_SYMBOLS];
-                uint16_t period_extra[LF_CMDREAD_MAX_EXTRA_SYMBOLS];
-                uint32_t samples : 30;
-                bool     keep : 1;
-                bool     verbose : 1;
-            } PACKED;
-            struct p *payload = (struct p *)packet->data.asBytes;
+            // header + command, command must end in NUL within the packet
+            if ((packet->length <= offsetof(lf_cmdread_t, data)) || (packet->data.asBytes[packet->length - 1] != '\0')) {
+                reply_ng(CMD_LF_MOD_THEN_ACQ_RAW_ADC, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            lf_cmdread_t *payload = (lf_cmdread_t *)packet->data.asBytes;
             uint8_t  symbol_extra[LF_CMDREAD_MAX_EXTRA_SYMBOLS];
             uint16_t period_extra[LF_CMDREAD_MAX_EXTRA_SYMBOLS];
             memcpy(symbol_extra, payload->symbol_extra, sizeof(symbol_extra));
             memcpy(period_extra, payload->period_extra, sizeof(period_extra));
-            ModThenAcquireRawAdcSamples125k(payload->delay, payload->period_0, payload->period_1, symbol_extra, period_extra, packet->data.asBytes + sizeof(struct p), payload->verbose, payload->keep, payload->samples, true);
+            ModThenAcquireRawAdcSamples125k(payload->delay, payload->period_0, payload->period_1, symbol_extra, period_extra, payload->data, payload->verbose, payload->keep_field_on, payload->samples, true);
             break;
         }
         case CMD_LF_SNIFF_RAW_ADC: {
@@ -1846,14 +1834,13 @@ static void PacketReceived(PacketCommandNG *packet) {
             struct p {
                 bool Q5;
                 bool EM;
-                bool add_electra;
                 uint8_t clock;
                 uint32_t high;
                 uint32_t low;
             } PACKED;
             struct p *payload = (struct p *)packet->data.asBytes;
             uint8_t card = payload->Q5 ? 0 : (payload->EM ? 2 : 1);
-            int res = copy_em410x_to_t55xx(card, payload->clock, payload->high, payload->low, payload->add_electra, true);
+            int res = copy_em410x_to_t55xx(card, payload->clock, payload->high, payload->low, true);
             reply_ng(CMD_LF_EM410X_CLONE, res, NULL, 0);
             break;
         }
@@ -1862,22 +1849,21 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_TI_WRITE: {
-            struct p {
-                uint32_t high;
-                uint32_t low;
-                uint16_t crc;
-            } PACKED;
-            struct p *payload = (struct p *)packet->data.asBytes;
-            WriteTItag(payload->high, payload->low, packet->crc, true);
+            if (packet->length != sizeof(lf_ti_write_t)) {
+                reply_ng(CMD_LF_TI_WRITE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            lf_ti_write_t *payload = (lf_ti_write_t *)packet->data.asBytes;
+            WriteTItag(payload->high, payload->low, payload->crc, true);
             break;
         }
         case CMD_LF_SIMULATE: {
+            if (packet->length != sizeof(lf_simulate_t)) {
+                reply_ng(CMD_LF_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             LED_A_ON();
-            struct p {
-                uint16_t len;
-                uint16_t gap;
-            } PACKED;
-            struct p *payload = (struct p *)packet->data.asBytes;
+            lf_simulate_t *payload = (lf_simulate_t *)packet->data.asBytes;
             // length, start gap, led control
             SimulateTagLowFrequency(payload->len, payload->gap, true);
             reply_ng(CMD_LF_SIMULATE, PM3_EOPABORTED, NULL, 0);
@@ -1885,14 +1871,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_T55XX_READBL: {
-            struct p {
-                uint32_t password;
-                uint8_t  blockno;
-                uint8_t  page;
-                bool     pwdmode;
-                uint8_t  downlink_mode;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(t55xx_readbl_t)) {
+                reply_ng(CMD_LF_T55XX_READBL, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            t55xx_readbl_t *payload = (t55xx_readbl_t *) packet->data.asBytes;
             T55xxReadBlock(payload->page, payload->pwdmode, false, payload->blockno, payload->password, payload->downlink_mode, true);
             break;
         }
@@ -1906,11 +1889,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_T55XX_WAKEUP: {
-            struct p {
-                uint32_t password;
-                uint8_t flags;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(t55xx_wakeup_t)) {
+                reply_ng(CMD_LF_T55XX_WAKEUP, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            t55xx_wakeup_t *payload = (t55xx_wakeup_t *) packet->data.asBytes;
             T55xxWakeUp(payload->password, payload->flags, true);
             break;
         }
@@ -1945,50 +1928,47 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_EM4X_LOGIN: {
-            struct p {
-                uint32_t password;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(em4x05_login_t)) {
+                reply_ng(CMD_LF_EM4X_LOGIN, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            em4x05_login_t *payload = (em4x05_login_t *) packet->data.asBytes;
             EM4xLogin(payload->password, true);
             break;
         }
         case CMD_LF_EM4X_BF: {
-            struct p {
-                uint32_t start_pwd;
-                uint32_t n;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(em4x05_bf_t)) {
+                reply_ng(CMD_LF_EM4X_BF, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            em4x05_bf_t *payload = (em4x05_bf_t *) packet->data.asBytes;
             EM4xBruteforce(payload->start_pwd, payload->n, true);
             break;
         }
         case CMD_LF_EM4X_READWORD: {
-            struct p {
-                uint32_t password;
-                uint8_t address;
-                uint8_t usepwd;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(em4x05_read_t)) {
+                reply_ng(CMD_LF_EM4X_READWORD, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            em4x05_read_t *payload = (em4x05_read_t *) packet->data.asBytes;
             EM4xReadWord(payload->address, payload->password, payload->usepwd, true);
             break;
         }
         case CMD_LF_EM4X_WRITEWORD: {
-            struct p {
-                uint32_t password;
-                uint32_t data;
-                uint8_t address;
-                uint8_t usepwd;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(em4x05_write_t)) {
+                reply_ng(CMD_LF_EM4X_WRITEWORD, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            em4x05_write_t *payload = (em4x05_write_t *) packet->data.asBytes;
             EM4xWriteWord(payload->address, payload->data, payload->password, payload->usepwd, true);
             break;
         }
         case CMD_LF_EM4X_PROTECTWORD: {
-            struct p {
-                uint32_t password;
-                uint32_t data;
-                uint8_t usepwd;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(em4x05_protect_t)) {
+                reply_ng(CMD_LF_EM4X_PROTECTWORD, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            em4x05_protect_t *payload = (em4x05_protect_t *) packet->data.asBytes;
             EM4xProtectWord(payload->data, payload->password, payload->usepwd, true);
             break;
         }
@@ -2052,16 +2032,28 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_HITAG2_CRACK: {
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAG2_CRACK, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *) packet->data.asBytes;
             ht2_crack1(payload->NrAr);
             break;
         }
         case CMD_LF_HITAG2_CRACK_2: {
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAG2_CRACK_2, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *) packet->data.asBytes;
             ht2_crack2(payload->NrAr);
             break;
         }
         case CMD_LF_HITAG_READER: { // Reader for Hitag tags, args = type and function
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAG_READER, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *) packet->data.asBytes;
 
             switch (payload->cmd) {
@@ -2090,11 +2082,19 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_HITAGS_READ: { // Reader for only Hitag S tags, args = key or challenge
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAGS_READ, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *) packet->data.asBytes;
             hts_read(payload, true);
             break;
         }
         case CMD_LF_HITAGS_WRITE: {
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAGS_WRITE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *) packet->data.asBytes;
             hts_write_page(payload, true);
             break;
@@ -2104,23 +2104,40 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_HITAG2_WRITE: {
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAG2_WRITE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *) packet->data.asBytes;
             WriterHitag(payload, true);
             break;
         }
         case CMD_LF_HITAG_ELOAD: {
+            BigBuf_EM_to_top();
             lf_hitag_t *payload = (lf_hitag_t *) packet->data.asBytes;
+            // no reply, the client does not wait for one
+            if (packet->length < sizeof(lf_hitag_t) || payload->len > packet->length - sizeof(lf_hitag_t) || payload->len > CARD_MEMORY_SIZE) {
+                break;
+            }
             uint8_t *mem = BigBuf_get_EM_addr();
             memcpy(mem, payload->data, payload->len);
             break;
         }
 
         case CMD_LF_HITAGU_READ: {
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAGU_READ, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *)packet->data.asBytes;
             htu_read(payload, true);
             break;
         }
         case CMD_LF_HITAGU_WRITE: {
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAGU_WRITE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *)packet->data.asBytes;
             htu_write_page(payload, true);
             break;
@@ -2136,6 +2153,14 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_LF_HITAGU_UID: {
             htu_read_uid(NULL, true, true);
+            break;
+        }
+        case CMD_LF_HITAGPRO_XCHG: {
+            if (packet->length < sizeof(lf_htpro_xchg_t)) {
+                reply_ng(CMD_LF_HITAGPRO_XCHG, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            htpro_xchg((const lf_htpro_xchg_t *)packet->data.asBytes, true);
             break;
         }
 #endif
@@ -2182,6 +2207,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_EM4X50_ESET: {
+            BigBuf_EM_to_top();
             //-----------------------------------------------------------------------------
             // The FPGA is not involved in dealing with emulator memory, but loading a
             // bitstream later would wipe it, so the load is brought forward to here.
@@ -2254,10 +2280,6 @@ static void PacketReceived(PacketCommandNG *packet) {
             zx8211_read((zx8211_data_t *)packet->data.asBytes, true);
             break;
         }
-        case CMD_LF_ZX_WRITE: {
-            zx8211_write((zx8211_data_t *)packet->data.asBytes, true);
-            break;
-        }
 #endif
 
 #ifdef WITH_ISO15693
@@ -2272,14 +2294,20 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_HF_ISO15693_COMMAND: {
             iso15_raw_cmd_t *payload = (iso15_raw_cmd_t *)packet->data.asBytes;
+            // the raw bytes the packet holds
+            if (packet->length < sizeof(iso15_raw_cmd_t) || payload->rawlen > packet->length - sizeof(iso15_raw_cmd_t)) {
+                reply_ng(CMD_HF_ISO15693_COMMAND, PM3_EINVARG, NULL, 0);
+                break;
+            }
             SendRawCommand15693(payload);
             break;
         }
         case CMD_HF_ISO15693_FINDAFI: {
-            struct p {
-                uint32_t flags;
-            } PACKED;
-            struct p *payload = (struct p *)packet->data.asBytes;
+            if (packet->length != sizeof(iso15_findafi_t)) {
+                reply_ng(CMD_HF_ISO15693_FINDAFI, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_findafi_t *payload = (iso15_findafi_t *)packet->data.asBytes;
             BruteforceIso15693Afi(payload->flags);
             break;
         }
@@ -2288,6 +2316,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO15693_EML_CLEAR: {
+            BigBuf_EM_to_top();
             //-----------------------------------------------------------------------------
             // Note: we call FpgaDownloadAndGo(FPGA_BITSTREAM_HF_15) here although FPGA is not
             // involved in dealing with emulator memory. But if it is called later, it might
@@ -2301,6 +2330,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO15693_EML_SETMEM: {
+            BigBuf_EM_to_top();
             //-----------------------------------------------------------------------------
             // The FPGA is not involved in dealing with emulator memory, but loading a
             // bitstream later would wipe it, so the load is brought forward to here.
@@ -2309,14 +2339,9 @@ static void PacketReceived(PacketCommandNG *packet) {
             // which is the very thing this is here to preserve.
             //-----------------------------------------------------------------------------
             FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF_15);
-            struct p {
-                uint32_t offset;
-                uint16_t count;
-                uint8_t data[];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            iso15_eml_setmem_t *payload = (iso15_eml_setmem_t *) packet->data.asBytes;
             // the data the packet holds
-            if (packet->length < sizeof(struct p) || payload->count > packet->length - sizeof(struct p)) {
+            if (packet->length < sizeof(iso15_eml_setmem_t) || payload->count > packet->length - sizeof(iso15_eml_setmem_t)) {
                 reply_ng(CMD_HF_ISO15693_EML_SETMEM, PM3_EINVARG, NULL, 0);
                 break;
             }
@@ -2325,13 +2350,14 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO15693_EML_GETMEM: {
+            BigBuf_EM_to_top();
             // keep the Emulator Memory, we are about to read it back
             FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF_15);
-            struct p {
-                uint32_t offset;
-                uint16_t length;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_eml_getmem_t)) {
+                reply_ng(CMD_HF_ISO15693_EML_GETMEM, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_eml_getmem_t *payload = (iso15_eml_getmem_t *) packet->data.asBytes;
 
             if (payload->length > PM3_CMD_DATA_SIZE) {
                 reply_ng(CMD_HF_ISO15693_EML_GETMEM, PM3_EMALLOC, NULL, 0);
@@ -2355,35 +2381,38 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO15693_SIMULATE: {
-            struct p {
-                uint8_t uid[8];
-                uint8_t block_size;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_sim_t)) {
+                reply_ng(CMD_HF_ISO15693_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_sim_t *payload = (iso15_sim_t *) packet->data.asBytes;
             SimTagIso15693(payload->uid, payload->block_size);
             break;
         }
         case CMD_HF_ISO15693_CSETUID: {
-            struct p {
-                uint8_t uid[8];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_csetuid_t)) {
+                reply_ng(CMD_HF_ISO15693_CSETUID, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_csetuid_t *payload = (iso15_csetuid_t *) packet->data.asBytes;
             SetTag15693Uid(payload->uid);
             break;
         }
         case CMD_HF_ISO15693_CSETUID_V2: {
-            struct p {
-                uint8_t uid[8];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_csetuid_t)) {
+                reply_ng(CMD_HF_ISO15693_CSETUID_V2, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_csetuid_t *payload = (iso15_csetuid_t *) packet->data.asBytes;
             SetTag15693Uid_v2(payload->uid);
             break;
         }
         case CMD_HF_ISO15693_CSETUID_V3: {
-            struct p {
-                uint8_t uid[8];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_csetuid_t)) {
+                reply_ng(CMD_HF_ISO15693_CSETUID_V3, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_csetuid_t *payload = (iso15_csetuid_t *) packet->data.asBytes;
             SetTag15693Uid_v3(payload->uid);
             break;
         }
@@ -2392,85 +2421,83 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO15693_SLIX_DISABLE_EAS: {
-            struct p {
-                uint8_t pwd[4];
-                bool usepwd;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_eas_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_DISABLE_EAS, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_eas_t *payload = (iso15_slix_eas_t *) packet->data.asBytes;
             DisableEAS_AFISlixIso15693(payload->pwd, payload->usepwd);
             break;
         }
         case CMD_HF_ISO15693_SLIX_ENABLE_EAS: {
-            struct p {
-                uint8_t pwd[4];
-                bool usepwd;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_eas_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_ENABLE_EAS, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_eas_t *payload = (iso15_slix_eas_t *) packet->data.asBytes;
             EnableEAS_AFISlixIso15693(payload->pwd, payload->usepwd);
             break;
         }
         case CMD_HF_ISO15693_SLIX_WRITE_PWD: {
-            struct p {
-                uint8_t old_pwd[4];
-                uint8_t new_pwd[4];
-                uint8_t pwd_id;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_write_pwd_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_WRITE_PWD, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_write_pwd_t *payload = (iso15_slix_write_pwd_t *) packet->data.asBytes;
             WritePasswordSlixIso15693(payload->old_pwd, payload->new_pwd, payload->pwd_id);
             break;
         }
         case CMD_HF_ISO15693_SLIX_PROTECT_PAGE: {
-            struct p {
-                uint8_t read_pwd[4];
-                uint8_t write_pwd[4];
-                uint8_t divide_ptr;
-                uint8_t prot_status;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_protect_page_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_PROTECT_PAGE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_protect_page_t *payload = (iso15_slix_protect_page_t *) packet->data.asBytes;
             ProtectPageSlixIso15693(payload->read_pwd, payload->write_pwd, payload->divide_ptr, payload->prot_status);
             break;
         }
         case CMD_HF_ISO15693_SLIX_DISABLE_PRIVACY: {
-            struct p {
-                uint8_t pwd[4];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_pwd_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_DISABLE_PRIVACY, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_pwd_t *payload = (iso15_slix_pwd_t *) packet->data.asBytes;
             DisablePrivacySlixIso15693(payload->pwd);
             break;
         }
         case CMD_HF_ISO15693_SLIX_ENABLE_PRIVACY: {
-            struct p {
-                uint8_t pwd[4];
-            } PACKED;
-            struct p *payload = (struct p *)packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_pwd_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_ENABLE_PRIVACY, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_pwd_t *payload = (iso15_slix_pwd_t *) packet->data.asBytes;
             EnablePrivacySlixIso15693(payload->pwd);
             break;
         }
         case CMD_HF_ISO15693_SLIX_PASS_PROTECT_AFI: {
-            struct p {
-                uint8_t pwd[4];
-            } PACKED;
-            struct p *payload = (struct p *)packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_pwd_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_PASS_PROTECT_AFI, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_pwd_t *payload = (iso15_slix_pwd_t *) packet->data.asBytes;
             PassProtectAFISlixIso15693(payload->pwd);
             break;
         }
         case CMD_HF_ISO15693_WRITE_AFI: {
-            struct p {
-                uint8_t pwd[4];
-                bool use_pwd;
-                uint8_t uid[8];
-                bool use_uid;
-                uint8_t afi;
-            } PACKED;
-            struct p *payload = (struct p *)packet->data.asBytes;
+            if (packet->length != sizeof(iso15_write_afi_t)) {
+                reply_ng(CMD_HF_ISO15693_WRITE_AFI, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_write_afi_t *payload = (iso15_write_afi_t *) packet->data.asBytes;
             WriteAFIIso15693(payload->pwd, payload->use_pwd, payload->uid, payload->use_uid, payload->afi);
             break;
         }
         case CMD_HF_ISO15693_SLIX_PASS_PROTECT_EAS: {
-            struct p {
-                uint8_t pwd[4];
-            } PACKED;
-            struct p *payload = (struct p *)packet->data.asBytes;
+            if (packet->length != sizeof(iso15_slix_pwd_t)) {
+                reply_ng(CMD_HF_ISO15693_SLIX_PASS_PROTECT_EAS, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso15_slix_pwd_t *payload = (iso15_slix_pwd_t *) packet->data.asBytes;
             PassProtextEASSlixIso15693(payload->pwd);
             break;
         }
@@ -2479,20 +2506,28 @@ static void PacketReceived(PacketCommandNG *packet) {
 
 #ifdef WITH_LEGICRF
         case CMD_HF_LEGIC_SIMULATE: {
-            struct p {
-                uint8_t tagtype;
-                bool send_reply;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(legic_sim_t)) {
+                reply_ng(CMD_HF_LEGIC_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            legic_sim_t *payload = (legic_sim_t *) packet->data.asBytes;
             LegicRfSimulate(payload->tagtype, payload->send_reply);
             break;
         }
         case CMD_HF_LEGIC_WRITER: {
             legic_packet_t *payload = (legic_packet_t *) packet->data.asBytes;
+            if (packet->length < sizeof(legic_packet_t) || payload->len > packet->length - sizeof(legic_packet_t)) {
+                reply_ng(CMD_HF_LEGIC_WRITER, PM3_EINVARG, NULL, 0);
+                break;
+            }
             LegicRfWriter(payload->offset, payload->len, payload->iv, payload->data);
             break;
         }
         case CMD_HF_LEGIC_READER: {
+            if (packet->length != sizeof(legic_packet_t)) {
+                reply_ng(CMD_HF_LEGIC_READER, PM3_EINVARG, NULL, 0);
+                break;
+            }
             legic_packet_t *payload = (legic_packet_t *) packet->data.asBytes;
             LegicRfReader(payload->offset, payload->len, payload->iv);
             break;
@@ -2502,6 +2537,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_LEGIC_ESET: {
+            BigBuf_EM_to_top();
             // No FPGA work here on purpose.  An upload arrives as a burst of
             // back-to-back packets, and a bitstream download in the first one takes
             // long enough that the device stops servicing USB and the packets behind
@@ -2511,6 +2547,10 @@ static void PacketReceived(PacketCommandNG *packet) {
             // actually starts, and does it with the _keep_EM variant so the content
             // uploaded here survives.
             legic_packet_t *payload = (legic_packet_t *) packet->data.asBytes;
+            // no reply, the client does not wait for one
+            if (packet->length < sizeof(legic_packet_t) || payload->len > packet->length - sizeof(legic_packet_t)) {
+                break;
+            }
             emlSet(payload->data, payload->offset, payload->len);
             break;
         }
@@ -2548,6 +2588,7 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_HF_ISO14443B_PRINT_CONFIG: {
             printHf14bConfig();
+            reply_ng(CMD_HF_ISO14443B_PRINT_CONFIG, PM3_SUCCESS, NULL, 0);
             break;
         }
         case CMD_HF_ISO14443B_GET_CONFIG: {
@@ -2602,12 +2643,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_TEXKOM_SIMULATE: {
-            struct p {
-                uint8_t data[8];
-                uint8_t modulation;
-                uint32_t timeout;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(texkom_sim_t)) {
+                reply_ng(CMD_HF_TEXKOM_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            texkom_sim_t *payload = (texkom_sim_t *) packet->data.asBytes;
             HfSimulateTkm(payload->data, payload->modulation, payload->timeout);
             break;
         }
@@ -2617,6 +2657,7 @@ static void PacketReceived(PacketCommandNG *packet) {
 #ifdef WITH_ISO14443a
         case CMD_HF_ISO14443A_PRINT_CONFIG: {
             printHf14aConfig();
+            reply_ng(CMD_HF_ISO14443A_PRINT_CONFIG, PM3_SUCCESS, NULL, 0);
             break;
         }
         case CMD_HF_ISO14443A_GET_CONFIG: {
@@ -2625,18 +2666,21 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO14443A_SET_CONFIG: {
+            if (packet->length != sizeof(hf14a_config_t)) {
+                reply_ng(CMD_HF_ISO14443A_SET_CONFIG, PM3_EINVARG, NULL, 0);
+                break;
+            }
             hf14a_config_t c;
             memcpy(&c, packet->data.asBytes, sizeof(hf14a_config_t));
             setHf14aConfig(&c);
             break;
         }
         case CMD_HF_ISO14443A_SET_THRESHOLDS: {
-            struct p {
-                uint8_t threshold;
-                uint8_t threshold_high;
-                uint8_t legic_threshold;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(hf14a_thresholds_t)) {
+                reply_ng(CMD_HF_ISO14443A_SET_THRESHOLDS, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            hf14a_thresholds_t *payload = (hf14a_thresholds_t *) packet->data.asBytes;
             FpgaDownloadAndGo(FPGA_BITSTREAM_HF);
             FpgaSendCommand(FPGA_CMD_SET_EDGE_DETECT_THRESHOLD, (payload->threshold & 0x3f) | ((payload->threshold_high & 0x3f) << 6));
 #ifdef WITH_LEGICRF
@@ -2645,10 +2689,18 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO14443A_SNIFF: {
+            if (packet->length < sizeof(uint8_t)) {
+                reply_ng(CMD_HF_ISO14443A_SNIFF, PM3_EINVARG, NULL, 0);
+                break;
+            }
             reply_ng(CMD_HF_ISO14443A_SNIFF, SniffIso14443a(packet->data.asBytes[0]), NULL, 0);
             break;
         }
         case CMD_HF_HIDCONFIG_SNIFF: {
+            if (packet->length != sizeof(hid_sniff_payload_t)) {
+                reply_ng(CMD_HF_HIDCONFIG_SNIFF, PM3_EINVARG, NULL, 0);
+                break;
+            }
             SniffHIDConfigCard((const hid_sniff_payload_t *)packet->data.asBytes);
             reply_ng(CMD_HF_HIDCONFIG_SNIFF, PM3_SUCCESS, NULL, 0);
             break;
@@ -2659,33 +2711,22 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
 #ifdef WITH_SMARTCARD
         case CMD_HF_ISO14443A_EMV_SIMULATE: {
-            struct p {
-                uint16_t flags;
-                uint8_t exitAfter;
-                uint8_t uid[7];
-                uint16_t atqa;
-                uint8_t sak;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(hf14a_emv_sim_t)) {
+                reply_ng(CMD_HF_ISO14443A_EMV_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            hf14a_emv_sim_t *payload = (hf14a_emv_sim_t *) packet->data.asBytes;
 
             EMVsim(payload->flags, payload->exitAfter, payload->uid, payload->atqa, payload->sak);
             break;
         }
 #endif
         case CMD_HF_ISO14443A_SIMULATE: {
-            struct p {
-                uint8_t tagtype;
-                uint16_t flags;
-                uint8_t uid[10];
-                uint8_t exitAfter;
-                uint8_t rats[20];
-                uint8_t ulauth_1a1_len;
-                uint8_t ulauth_1a2_len;
-                uint8_t ulauth_1a1[16];
-                uint8_t ulauth_1a2[16];
-                bool ulauth_1a2_mirror;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(hf14a_sim_t)) {
+                reply_ng(CMD_HF_ISO14443A_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            hf14a_sim_t *payload = (hf14a_sim_t *) packet->data.asBytes;
             // the ATS length is its TL byte
             size_t ats_len = MIN(payload->rats[0], sizeof(payload->rats));
             SimulateIso14443aTagEx(payload->tagtype, payload->flags, payload->uid,
@@ -2701,20 +2742,16 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO14443A_SIM_AID: {
-            struct p {
-                uint8_t tagtype;
-                uint16_t flags;
-                uint8_t uid[10];
-                uint8_t ats[20];
-                uint8_t aid[30];
-                uint8_t selectaid_response[256];
-                uint8_t getdata_response[100];
-                uint32_t ats_len;
-                uint32_t aid_len;
-                uint32_t selectaid_response_len;
-                uint32_t getdata_response_len;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            hf14a_sim_aid_t *payload = (hf14a_sim_aid_t *) packet->data.asBytes;
+            // each length must fit its array
+            if ((packet->length != sizeof(hf14a_sim_aid_t)) ||
+                    (payload->ats_len > sizeof(payload->ats)) ||
+                    (payload->aid_len > sizeof(payload->aid)) ||
+                    (payload->selectaid_response_len > sizeof(payload->selectaid_response)) ||
+                    (payload->getdata_response_len > sizeof(payload->getdata_response))) {
+                reply_ng(CMD_HF_ISO14443A_SIM_AID, PM3_EINVARG, NULL, 0);
+                break;
+            }
             // ## Simulate iso14443a tag - pass tag type, UID, ATS, AID, responses
             SimulateIso14443aTagAID(payload->tagtype, payload->flags, payload->uid,
                                     payload->ats, payload->ats_len, payload->aid, payload->aid_len,
@@ -2723,6 +2760,10 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_HIDCONFIG_SIM: {
+            if (packet->length != sizeof(hid_sim_payload_t)) {
+                reply_ng(CMD_HF_HIDCONFIG_SIM, PM3_EINVARG, NULL, 0);
+                break;
+            }
             SimulateHIDConfigCard((const hid_sim_payload_t *) packet->data.asBytes);
             break;
         }
@@ -2735,13 +2776,13 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ISO14443A_ANTIFUZZ: {
-            struct p {
-                uint8_t flag;
-                uint8_t mode;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length < sizeof(uint8_t)) {
+                reply_ng(CMD_HF_ISO14443A_ANTIFUZZ, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            hf14a_antifuzz_t *payload = (hf14a_antifuzz_t *) packet->data.asBytes;
             // older clients only send the flag byte
-            uint8_t mode = (packet->length >= sizeof(struct p)) ? payload->mode : ANTIFUZZ_MODE_CASCADE;
+            uint8_t mode = (packet->length >= sizeof(hf14a_antifuzz_t)) ? payload->mode : ANTIFUZZ_MODE_CASCADE;
             iso14443a_antifuzz(payload->flag, mode);
             break;
         }
@@ -2760,16 +2801,19 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
 
         case CMD_HF_MIFARE_READER: {
-            struct p {
-                uint8_t first_run;
-                uint8_t blockno;
-                uint8_t key_type;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(mf_darkside_t)) {
+                reply_ng(CMD_HF_MIFARE_READER, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            mf_darkside_t *payload = (mf_darkside_t *) packet->data.asBytes;
             ReaderMifare(payload->first_run, payload->blockno, payload->key_type);
             break;
         }
         case CMD_HF_MIFARE_READBL: {
+            if (packet->length != sizeof(mf_readblock_t)) {
+                reply_ng(CMD_HF_MIFARE_READBL, PM3_EINVARG, NULL, 0);
+                break;
+            }
             mf_readblock_t *payload = (mf_readblock_t *)packet->data.asBytes;
             uint8_t outbuf[16];
             int16_t retval = mifare_cmd_readblocks(MF_WAKE_WUPA, MIFARE_AUTH_KEYA + payload->keytype, payload->key, ISO14443A_CMD_READBLOCK, payload->blockno, 1, outbuf);
@@ -2777,6 +2821,10 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFARE_READBL_EX: {
+            if (packet->length != sizeof(mf_readblock_ex_t)) {
+                reply_ng(CMD_HF_MIFARE_READBL_EX, PM3_EINVARG, NULL, 0);
+                break;
+            }
             mf_readblock_ex_t *payload = (mf_readblock_ex_t *)packet->data.asBytes;
             uint8_t outbuf[16];
             int16_t retval = mifare_cmd_readblocks(payload->wakeup, payload->auth_cmd, payload->key, payload->read_cmd, payload->block_no, 1, outbuf);
@@ -2784,22 +2832,48 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFAREU_READBL: {
+            if (packet->length != sizeof(mful_readblock_t)) {
+                reply_ng(CMD_HF_MIFAREU_READBL, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareUReadBlock((mful_readblock_t *)packet->data.asBytes);
             break;
         }
         case CMD_HF_MIFAREU3P_AUTH: {
+            // header, then the Ultralight C nonce pairs it announces
+            const mful_3passauth_t *payload = (const mful_3passauth_t *)packet->data.asBytes;
+            if ((packet->length < offsetof(mful_3passauth_t, pairs)) ||
+                    ((payload->keyno == MIFAREULC_KEY_INDEX) && (payload->available_pairs * (8U + 16U) > packet->length - offsetof(mful_3passauth_t, pairs)))) {
+                reply_ng(CMD_HF_MIFAREU3P_AUTH, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareU3PassAuth((mful_3passauth_t *)packet->data.asBytes);
             break;
         }
         case CMD_HF_MIFAREU3P_CHKKEY: {
+            // header, then nkeys keys, quarter keys in a segment check (same rule as MifareU3PassChkKeys)
+            const mful_3passchk_t *payload = (const mful_3passchk_t *)packet->data.asBytes;
+            if ((packet->length < offsetof(mful_3passchk_t, data)) ||
+                    ((uint32_t)payload->nkeys * ((payload->segment != 4) ? (MIFAREU3P_KEY_SIZE >> 2) : MIFAREU3P_KEY_SIZE) > packet->length - offsetof(mful_3passchk_t, data))) {
+                reply_ng(CMD_HF_MIFAREU3P_CHKKEY, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareU3PassChkKeys((mful_3passchk_t *)packet->data.asBytes);
             break;
         }
         case CMD_HF_MIFAREU_READCARD: {
+            if (packet->length != sizeof(mful_readblock_t)) {
+                reply_ng(CMD_HF_MIFAREU_READCARD, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareUReadCard((mful_readblock_t *)packet->data.asBytes);
             break;
         }
         case CMD_HF_MIFAREU_SETKEY: {
+            if (packet->length != sizeof(mful_setkey_t)) {
+                reply_ng(CMD_HF_MIFAREU_SETKEY, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareUSetKey((mful_setkey_t *)packet->data.asBytes);
             break;
         }
@@ -2813,6 +2887,10 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFARE_WRITEBL_EX: {
+            if (packet->length != sizeof(mf_writeblock_ex_t)) {
+                reply_ng(CMD_HF_MIFARE_WRITEBL_EX, PM3_EINVARG, NULL, 0);
+                break;
+            }
             mf_writeblock_ex_t *payload = (mf_writeblock_ex_t *)packet->data.asBytes;
             int16_t retval = mifare_cmd_writeblocks(payload->wakeup, payload->auth_cmd, payload->key, payload->write_cmd, payload->block_no, 1, payload->block_data);
             reply_ng(CMD_HF_MIFARE_WRITEBL_EX, retval, NULL, 0);
@@ -2827,10 +2905,18 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFAREU_WRITEBL: {
+            if (packet->length != sizeof(mful_writeblock_t)) {
+                reply_ng(CMD_HF_MIFAREU_WRITEBL, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareUWriteBlock((mful_writeblock_t *)packet->data.asBytes);
             break;
         }
         case CMD_HF_MIFAREU_WRITEBL_COMPAT: {
+            if (packet->length != sizeof(mful_writeblock_t)) {
+                reply_ng(CMD_HF_MIFAREU_WRITEBL_COMPAT, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareUWriteBlockCompat((mful_writeblock_t *)packet->data.asBytes);
             break;
         }
@@ -2851,41 +2937,30 @@ static void PacketReceived(PacketCommandNG *packet) {
             MifareAcquireStaticEncryptedNonces(payload->flags, payload->key, true, payload->blockno, payload->keytype);
             break;
         }
-        case CMD_HF_MIFARE_ACQ_NONCES: {
-            if (packet->length != sizeof(mf_acquire_nonces_t)) {
-                reply_ng(CMD_HF_MIFARE_ACQ_NONCES, PM3_EINVARG, NULL, 0);
+        case CMD_HF_MIFARE_NESTED: {
+            if (packet->length != sizeof(mf_nested_t)) {
+                reply_ng(CMD_HF_MIFARE_NESTED, PM3_EINVARG, NULL, 0);
                 break;
             }
-            MifareAcquireNonces((mf_acquire_nonces_t *)packet->data.asBytes);
-            break;
-        }
-        case CMD_HF_MIFARE_NESTED: {
-            struct p {
-                uint8_t block;
-                uint8_t keytype;
-                uint8_t target_block;
-                uint8_t target_keytype;
-                bool calibrate;
-                uint8_t key[6];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            mf_nested_t *payload = (mf_nested_t *) packet->data.asBytes;
             MifareNested(payload->block, payload->keytype, payload->target_block, payload->target_keytype, payload->calibrate, payload->key);
             break;
         }
         case CMD_HF_MIFARE_STATIC_NESTED: {
-            struct p {
-                uint8_t block;
-                uint8_t keytype;
-                uint8_t target_block;
-                uint8_t target_keytype;
-                uint8_t force_detect_dist;
-                uint8_t key[6];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(mf_static_nested_t)) {
+                reply_ng(CMD_HF_MIFARE_STATIC_NESTED, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            mf_static_nested_t *payload = (mf_static_nested_t *) packet->data.asBytes;
             MifareStaticNested(payload->block, payload->keytype, payload->target_block, payload->target_keytype, payload->key, payload->force_detect_dist);
             break;
         }
         case CMD_HF_MIFARE_CHKKEYS: {
+            // keytype, blockno, cleartrace, key count (big endian), keys
+            if ((packet->length < 5) || ((uint32_t)((packet->data.asBytes[3] << 8) | packet->data.asBytes[4]) * MF_KEY_LENGTH > packet->length - 5U)) {
+                reply_ng(CMD_HF_MIFARE_CHKKEYS, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareChkKeys(packet->data.asBytes, false);
             break;
         }
@@ -2903,22 +2978,20 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFARE_CHKKEYS_FILE: {
-            struct p {
-                uint8_t filename[32];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(mf_chkkeys_file_t)) {
+                reply_ng(CMD_HF_MIFARE_CHKKEYS_FILE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            mf_chkkeys_file_t *payload = (mf_chkkeys_file_t *) packet->data.asBytes;
             MifareChkKeys_file(payload->filename);
             break;
         }
         case CMD_HF_MIFARE_SIMULATE: {
-            struct p {
-                uint16_t flags;
-                uint8_t exitAfter;
-                uint8_t uid[10];
-                uint16_t atqa;
-                uint8_t sak;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(mf_sim_t)) {
+                reply_ng(CMD_HF_MIFARE_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            mf_sim_t *payload = (mf_sim_t *) packet->data.asBytes;
             Mifare1ksim(payload->flags, payload->exitAfter, payload->uid, payload->atqa, payload->sak);
             break;
         }
@@ -2935,6 +3008,7 @@ static void PacketReceived(PacketCommandNG *packet) {
 #endif
 #endif
         case CMD_HF_MIFARE_EML_MEMCLR: {
+            BigBuf_EM_to_top();
 
             //-----------------------------------------------------------------------------
             // Work with emulator memory
@@ -2953,22 +3027,15 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFARE_EML_MEMSET: {
+            BigBuf_EM_to_top();
             // keep the Emulator Memory, a partial update must not wipe the rest of it
             FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF);
-            struct p {
-                uint16_t blockno;
-                uint8_t blockcnt;
-                uint8_t blockwidth;
-                uint8_t flags;
-                uint8_t data[];
-            } PACKED;
-
-            if (packet->length < sizeof(struct p)) {
+            if (packet->length < sizeof(mf_eml_memset_t)) {
                 reply_ng(CMD_HF_MIFARE_EML_MEMSET, PM3_EINVARG, NULL, 0);
                 break;
             }
 
-            struct p *payload = (struct p *) packet->data.asBytes;
+            mf_eml_memset_t *payload = (mf_eml_memset_t *) packet->data.asBytes;
 
             // backwards compat... default bytewidth
             if (payload->blockwidth == 0) {
@@ -2976,7 +3043,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             }
 
             // the data the packet holds
-            if ((uint32_t)payload->blockcnt * payload->blockwidth > packet->length - sizeof(struct p)) {
+            if ((uint32_t)payload->blockcnt * payload->blockwidth > packet->length - sizeof(mf_eml_memset_t)) {
                 reply_ng(CMD_HF_MIFARE_EML_MEMSET, PM3_EINVARG, NULL, 0);
                 break;
             }
@@ -2995,15 +3062,15 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFARE_EML_MEMGET: {
+            BigBuf_EM_to_top();
 
             // keep the Emulator Memory, we are about to read it back
             FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF);
-            struct p {
-                uint16_t blockno;
-                uint8_t blockcnt;
-                uint8_t blockwidth;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(mf_eml_memget_t)) {
+                reply_ng(CMD_HF_MIFARE_EML_MEMGET, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            mf_eml_memget_t *payload = (mf_eml_memget_t *) packet->data.asBytes;
 
             //
             size_t size = payload->blockcnt * payload->blockwidth;
@@ -3027,7 +3094,12 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_MIFARE_EML_LOAD: {
+            BigBuf_EM_to_top();
             mfc_eload_t *payload = (mfc_eload_t *) packet->data.asBytes;
+            if (packet->length != sizeof(mfc_eload_t)) {
+                reply_ng(CMD_HF_MIFARE_EML_LOAD, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareECardLoadExt(payload->sectorcnt, payload->keytype, payload->key);
             break;
         }
@@ -3092,77 +3164,54 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         // Gen 4 GTU magic cards
         case CMD_HF_MIFARE_G4_RDBL: {
-            struct p {
-                uint8_t blockno;
-                uint8_t pwd[4];
-                uint8_t workFlags;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(mf_g4_rdbl_t)) {
+                reply_ng(CMD_HF_MIFARE_G4_RDBL, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            mf_g4_rdbl_t *payload = (mf_g4_rdbl_t *) packet->data.asBytes;
             MifareG4ReadBlk(payload->blockno, payload->pwd, payload->workFlags);
             break;
         }
         case CMD_HF_MIFARE_G4_WRBL: {
-            struct p {
-                uint8_t blockno;
-                uint8_t pwd[4];
-                uint8_t data[16]; // data to be written
-                uint8_t workFlags;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(mf_g4_wrbl_t)) {
+                reply_ng(CMD_HF_MIFARE_G4_WRBL, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            mf_g4_wrbl_t *payload = (mf_g4_wrbl_t *) packet->data.asBytes;
             MifareG4WriteBlk(payload->blockno, payload->pwd, payload->data, payload->workFlags);
             break;
         }
         case CMD_HF_MIFARE_G4_GDM_WRBL: {
-            struct p {
-                uint8_t blockno;
-                uint8_t key[6];
-                uint8_t data[16]; // data to be written
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(mf_gdm_wrbl_t)) {
+                reply_ng(CMD_HF_MIFARE_G4_GDM_WRBL, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            mf_gdm_wrbl_t *payload = (mf_gdm_wrbl_t *) packet->data.asBytes;
             int16_t retval = mifare_cmd_writeblocks(MF_WAKE_WUPA, MIFARE_MAGIC_GDM_AUTH_KEY, payload->key, MIFARE_MAGIC_GDM_WRITEBLOCK, payload->blockno, 1, payload->data);
             reply_ng(CMD_HF_MIFARE_G4_GDM_WRBL, retval, NULL, 0);
             break;
         }
         case CMD_HF_MIFARE_PERSONALIZE_UID: {
-            struct p {
-                uint8_t keytype;
-                uint8_t pers_option;
-                uint8_t key[6];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(mf_personalize_uid_t)) {
+                reply_ng(CMD_HF_MIFARE_PERSONALIZE_UID, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            mf_personalize_uid_t *payload = (mf_personalize_uid_t *) packet->data.asBytes;
             uint64_t authkey = bytes_to_num(payload->key, 6);
             MifarePersonalizeUID(payload->keytype, payload->pers_option, authkey);
             break;
         }
         case CMD_HF_MIFARE_SETMOD: {
+            if (packet->length != sizeof(mf_setmod_t)) {
+                reply_ng(CMD_HF_MIFARE_SETMOD, PM3_EINVARG, NULL, 0);
+                break;
+            }
             MifareSetMod(packet->data.asBytes);
             break;
         }
         //mifare desfire
-        case CMD_HF_DESFIRE_READBL: {
-            break;
-        }
-        case CMD_HF_DESFIRE_WRITEBL: {
-            break;
-        }
-        case CMD_HF_DESFIRE_AUTH1: {
-            MifareDES_Auth1(packet->data.asBytes);
-            break;
-        }
-        case CMD_HF_DESFIRE_AUTH2: {
-            //MifareDES_Auth2(packet->oldarg[0],packet->data.asBytes);
-            break;
-        }
-        case CMD_HF_DESFIRE_READER: {
-            //readermifaredes(packet->oldarg[0], packet->oldarg[1], packet->data.asBytes);
-            break;
-        }
         case CMD_HF_DESFIRE_INFO: {
             MifareDesfireGetInformation();
-            break;
-        }
-        case CMD_HF_DESFIRE_COMMAND: {
-            MifareSendCommand(packet->data.asBytes);
             break;
         }
         case CMD_HF_MIFARE_NACK_DETECT: {
@@ -3178,37 +3227,16 @@ static void PacketReceived(PacketCommandNG *packet) {
             MifareU_Otp_Tearoff(payload->blockno, payload->tearoff_time, payload->data);
             break;
         }
-        case CMD_HF_MFU_COUNTER_TEAROFF: {
-            struct p {
-                uint8_t counter;
-                uint32_t tearoff_time;
-                uint8_t value[4];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
-            MifareU_Counter_Tearoff(payload->counter, payload->tearoff_time, payload->value);
-            break;
-        }
         case CMD_HF_MIFARE_STATIC_NONCE: {
             MifareHasStaticNonce();
             break;
         }
         case CMD_HF_MIFARE_STATIC_ENCRYPTED_NONCE: {
-            struct p {
-                uint8_t block_no;
-                uint8_t key_type;
-                uint8_t key[6];
-                uint8_t block_no_nested;
-                uint8_t key_type_nested;
-                uint8_t key_nested[6];
-                uint8_t nr_nonces;
-                uint8_t resets;
-                uint8_t addread;
-                uint8_t addauth;
-                uint8_t incblk2;
-                uint8_t corruptnrar;
-                uint8_t corruptnrarparity;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(mf_static_enc_nonce_t)) {
+                reply_ng(CMD_HF_MIFARE_STATIC_ENCRYPTED_NONCE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            mf_static_enc_nonce_t *payload = (mf_static_enc_nonce_t *) packet->data.asBytes;
 
             MifareHasStaticEncryptedNonce(payload->block_no, payload->key_type, payload->key, payload->block_no_nested, payload->key_type_nested, payload->key_nested, payload->nr_nonces, payload->resets & 1, (payload->resets >> 1) & 1, payload->addread, payload->addauth, payload->incblk2, payload->corruptnrar, payload->corruptnrarparity);
             break;
@@ -3234,16 +3262,17 @@ static void PacketReceived(PacketCommandNG *packet) {
 #ifdef WITH_ICLASS
         // Makes use of ISO14443a FPGA Firmware
         case CMD_HF_ICLASS_SNIFF: {
-            struct p {
-                uint8_t jam_search_len;
-                uint8_t jam_search_string[];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            iclass_sniff_t *payload = (iclass_sniff_t *) packet->data.asBytes;
+            if ((packet->length < sizeof(iclass_sniff_t)) || (payload->jam_search_len > packet->length - sizeof(iclass_sniff_t))) {
+                reply_ng(CMD_HF_ICLASS_SNIFF, PM3_EINVARG, NULL, 0);
+                break;
+            }
             SniffIClass(payload->jam_search_len, payload->jam_search_string);
             reply_ng(CMD_HF_ICLASS_SNIFF, PM3_SUCCESS, NULL, 0);
             break;
         }
         case CMD_HF_ICLASS_SIMULATE: {
+            BigBuf_EM_to_top();
             /*
                         struct p {
                             uint8_t reader[4];
@@ -3257,10 +3286,19 @@ static void PacketReceived(PacketCommandNG *packet) {
                 break;
             }
             iclass_sim_t *payload = (iclass_sim_t *)packet->data.asBytes;
+            // CSN mode reads one CSN, the reader attack modes num_csns
+            if (packet->length < sizeof(iclass_sim_t) + (MAX(payload->num_csns, 1) * PICOPASS_BLOCK_SIZE)) {
+                reply_ng(CMD_HF_ICLASS_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             iclass_simulate(payload->sim_type, payload->num_csns, payload->send_reply, true, payload->csns, NULL, NULL);
             break;
         }
         case CMD_HF_ICLASS_READER: {
+            if (packet->length != sizeof(iclass_card_select_t)) {
+                reply_ng(CMD_HF_ICLASS_READER, PM3_EINVARG, NULL, 0);
+                break;
+            }
             ReaderIClass(packet->data.asBytes);
             break;
         }
@@ -3269,15 +3307,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ICLASS_EML_MEMSET: {
+            BigBuf_EM_to_top();
             FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF_15);
-            struct p {
-                uint16_t offset;
-                uint16_t len;
-                uint8_t data[];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            iclass_eml_memset_t *payload = (iclass_eml_memset_t *) packet->data.asBytes;
             // the data the packet holds
-            if (packet->length < sizeof(struct p) || payload->len > packet->length - sizeof(struct p)) {
+            if (packet->length < sizeof(iclass_eml_memset_t) || payload->len > packet->length - sizeof(iclass_eml_memset_t)) {
                 reply_ng(CMD_HF_ICLASS_EML_MEMSET, PM3_EINVARG, NULL, 0);
                 break;
             }
@@ -3286,34 +3320,68 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_ICLASS_WRITEBL: {
+            if (packet->length != sizeof(iclass_writeblock_req_t)) {
+                reply_ng(CMD_HF_ICLASS_WRITEBL, PM3_EINVARG, NULL, 0);
+                break;
+            }
             iClass_WriteBlock(packet->data.asBytes);
             break;
         }
         case CMD_HF_ICLASS_READBL: {
+            if (packet->length != sizeof(iclass_auth_req_t)) {
+                reply_ng(CMD_HF_ICLASS_READBL, PM3_EINVARG, NULL, 0);
+                break;
+            }
             iClass_ReadBlock(packet->data.asBytes);
             break;
         }
         case CMD_HF_ICLASS_CHKKEYS: {
-            iClass_Authentication_fast((iclass_chk_t *)packet->data.asBytes);
+            iclass_chk_t *payload = (iclass_chk_t *)packet->data.asBytes;
+            if ((packet->length < sizeof(iclass_chk_t)) || (packet->length != sizeof(iclass_chk_t) + (payload->count * sizeof(iclass_premac_t)))) {
+                reply_ng(CMD_HF_ICLASS_CHKKEYS, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iClass_Authentication_fast(payload);
             break;
         }
         case CMD_HF_ICLASS_DUMP: {
+            if (packet->length != sizeof(iclass_dump_req_t)) {
+                reply_ng(CMD_HF_ICLASS_DUMP, PM3_EINVARG, NULL, 0);
+                break;
+            }
             iClass_Dump(packet->data.asBytes);
             break;
         }
         case CMD_HF_ICLASS_RESTORE: {
-            iClass_Restore((iclass_restore_req_t *)packet->data.asBytes);
+            iclass_restore_req_t *payload = (iclass_restore_req_t *)packet->data.asBytes;
+            if ((packet->length < sizeof(iclass_restore_req_t)) || (packet->length != sizeof(iclass_restore_req_t) + (payload->item_cnt * sizeof(iclass_restore_item_t)))) {
+                reply_ng(CMD_HF_ICLASS_RESTORE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iClass_Restore(payload);
             break;
         }
         case CMD_HF_ICLASS_RECOVER: {
+            if (packet->length != sizeof(iclass_recover_req_t)) {
+                reply_ng(CMD_HF_ICLASS_RECOVER, PM3_EINVARG, NULL, 0);
+                break;
+            }
             iClass_Recover((iclass_recover_req_t *)packet->data.asBytes);
             break;
         }
         case CMD_HF_ICLASS_CREDIT_EPURSE: {
+            if (packet->length != sizeof(iclass_credit_epurse_t)) {
+                reply_ng(CMD_HF_ICLASS_CREDIT_EPURSE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             iclass_credit_epurse((iclass_credit_epurse_t *)packet->data.asBytes);
             break;
         }
         case CMD_HF_ICLASS_TEARBL: {
+            if (packet->length != sizeof(iclass_tearblock_req_t)) {
+                reply_ng(CMD_HF_ICLASS_TEARBL, PM3_EINVARG, NULL, 0);
+                break;
+            }
             iClass_TearBlock((iclass_tearblock_req_t *)packet->data.asBytes);
             break;
         }
@@ -3327,20 +3395,16 @@ static void PacketReceived(PacketCommandNG *packet) {
 
 #ifdef WITH_HFSNIFF
         case CMD_HF_SNIFF: {
-            struct p {
-                uint32_t samplesToSkip;
-                uint32_t triggersToSkip;
-                uint8_t skipMode;
-                uint8_t skipRatio;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(hf_sniff_t)) {
+                reply_ng(CMD_HF_SNIFF, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            hf_sniff_t *payload = (hf_sniff_t *) packet->data.asBytes;
 
             uint32_t len = 0;
             int res = HfSniff(payload->samplesToSkip, payload->triggersToSkip, &len, payload->skipMode, payload->skipRatio);
 
-            struct {
-                uint32_t len;
-            } PACKED retval;
+            hf_sniff_resp_t retval;
             retval.len = len;
             reply_ng(CMD_HF_SNIFF, res, (uint8_t *)&retval, sizeof(retval));
             break;
@@ -3364,10 +3428,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_SMART_SETCLOCK: {
-            struct p {
-                uint32_t new_clk;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(smart_card_setclock_t)) {
+                reply_ng(CMD_SMART_SETCLOCK, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            smart_card_setclock_t *payload = (smart_card_setclock_t *) packet->data.asBytes;
             SmartCardSetClock(payload->new_clk);
             break;
         }
@@ -3377,13 +3442,11 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_SMART_UPLOAD: {
             // upload file from client
-            struct p {
-                uint32_t idx;
-                uint32_t bytes_in_packet;
-                uint16_t crc;
-                uint8_t data[400];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length < offsetof(smart_card_upload_t, data)) {
+                reply_ng(CMD_SMART_UPLOAD, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            smart_card_upload_t *payload = (smart_card_upload_t *) packet->data.asBytes;
             uint8_t *mem = BigBuf_get_addr();
 
             // sanity checks
@@ -3391,6 +3454,11 @@ static void PacketReceived(PacketCommandNG *packet) {
                     payload->idx > BigBuf_get_size() ||
                     payload->idx + payload->bytes_in_packet > BigBuf_get_size()) {
                 reply_ng(CMD_SMART_UPLOAD, PM3_EOVFLOW, NULL, 0);
+                break;
+            }
+            // the data must have been received
+            if (packet->length < offsetof(smart_card_upload_t, data) + payload->bytes_in_packet) {
+                reply_ng(CMD_SMART_UPLOAD, PM3_EINVARG, NULL, 0);
                 break;
             }
 
@@ -3408,11 +3476,15 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_SMART_UPGRADE: {
 #ifndef PM5
-            struct p {
-                uint16_t fw_size;
-                uint16_t crc;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(smart_card_upgrade_t)) {
+                reply_ng(CMD_SMART_UPGRADE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            smart_card_upgrade_t *payload = (smart_card_upgrade_t *) packet->data.asBytes;
+            if (payload->fw_size > BigBuf_get_size()) {
+                reply_ng(CMD_SMART_UPGRADE, PM3_EOVFLOW, NULL, 0);
+                break;
+            }
 
             uint8_t *fwdata = BigBuf_get_addr();
             uint8_t a = 0, b = 0;
@@ -3467,11 +3539,12 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_USART_RX: {
+            if (packet->length != sizeof(usart_rx_t)) {
+                reply_ng(CMD_USART_RX, PM3_EINVARG, NULL, 0);
+                break;
+            }
             LED_B_ON();
-            struct p {
-                uint32_t waittime;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            usart_rx_t *payload = (usart_rx_t *) packet->data.asBytes;
 
             uint16_t available;
             uint16_t pre_available = 0;
@@ -3515,13 +3588,13 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_USART_TXRX: {
+            if (packet->length < offsetof(usart_txrx_t, data)) {
+                reply_ng(CMD_USART_TXRX, PM3_EINVARG, NULL, 0);
+                break;
+            }
             LED_B_ON();
-            struct p {
-                uint32_t waittime;
-                uint8_t data[];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
-            usart_writebuffer_sync(payload->data, packet->length - sizeof(payload));
+            usart_txrx_t *payload = (usart_txrx_t *) packet->data.asBytes;
+            usart_writebuffer_sync(payload->data, packet->length - offsetof(usart_txrx_t, data));
 
             uint16_t available;
             uint16_t pre_available = 0;
@@ -3566,11 +3639,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_USART_CONFIG: {
-            struct p {
-                uint32_t baudrate;
-                uint8_t parity;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(usart_config_t)) {
+                reply_ng(CMD_USART_CONFIG, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            usart_config_t *payload = (usart_config_t *) packet->data.asBytes;
             usart_init(payload->baudrate, payload->parity);
             reply_ng(CMD_USART_CONFIG, PM3_SUCCESS, NULL, 0);
             break;
@@ -3588,8 +3661,10 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
 #endif
         case CMD_MEASURE_ANTENNA_TUNING_HF: {
-            if (packet->length != 1)
+            if (packet->length != 1) {
                 reply_ng(CMD_MEASURE_ANTENNA_TUNING_HF, PM3_EINVARG, NULL, 0);
+                break;
+            }
 
             switch (packet->data.asBytes[0]) {
                 case 1: // MEASURE_ANTENNA_TUNING_HF_START
@@ -3702,12 +3777,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             // flag =
             //    b0  0 skip
             //        1 clear bigbuff
-            struct p {
-                uint8_t flag;
-                uint16_t offset;
-                uint8_t data[PM3_CMD_DATA_SIZE - sizeof(uint8_t) - sizeof(uint16_t)];
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length < offsetof(lf_upload_sim_t, data)) {
+                reply_ng(CMD_LF_UPLOAD_SIM_SAMPLES, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            lf_upload_sim_t *payload = (lf_upload_sim_t *) packet->data.asBytes;
 
             FpgaDownloadAndGo(FPGA_BITSTREAM_LF);
 
@@ -3722,16 +3796,18 @@ static void PacketReceived(PacketCommandNG *packet) {
                 break;
             }
             // ensure len bytes copied won't go past end of bigbuf
-            uint16_t len = MIN(BigBuf_get_size() - payload->offset, sizeof(payload->data));
+            // and only the received samples are copied
+            uint16_t len = MIN(BigBuf_get_size() - payload->offset, packet->length - offsetof(lf_upload_sim_t, data));
 
             uint8_t *mem = BigBuf_get_addr();
 
-            memcpy(mem + payload->offset, &payload->data, len);
+            memcpy(mem + payload->offset, payload->data, len);
             reply_ng(CMD_LF_UPLOAD_SIM_SAMPLES, PM3_SUCCESS, NULL, 0);
             break;
         }
 #endif
         case CMD_DOWNLOAD_EML_BIGBUF: {
+            BigBuf_EM_to_top();
             LED_B_ON();
             uint8_t *mem = BigBuf_get_EM_addr();
             if (packet->length < sizeof(download_req_t)) {
@@ -3929,18 +4005,13 @@ static void PacketReceived(PacketCommandNG *packet) {
         case CMD_SPIFFS_REMOVE: {
             LED_B_ON();
 
-            struct p {
-                uint8_t len;
-                uint8_t fn[32];
-            } PACKED;
-
-            if (packet->length < sizeof(struct p)) {
+            if (packet->length < sizeof(spiffs_remove_t)) {
                 reply_ng(CMD_SPIFFS_REMOVE, PM3_EINVARG, NULL, 0);
                 LED_B_OFF();
                 break;
             }
 
-            const struct p *payload = (const struct p *) packet->data.asBytes;
+            const spiffs_remove_t *payload = (const spiffs_remove_t *) packet->data.asBytes;
 
             // the name field is not required to be terminated, bound it by the
             // length the client sent
@@ -3962,20 +4033,13 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_SPIFFS_RENAME: {
             LED_B_ON();
-            struct p {
-                uint8_t slen;
-                uint8_t src[32];
-                uint8_t dlen;
-                uint8_t dest[32];
-            } PACKED;
-
-            if (packet->length < sizeof(struct p)) {
+            if (packet->length < sizeof(spiffs_src_dest_t)) {
                 reply_ng(CMD_SPIFFS_RENAME, PM3_EINVARG, NULL, 0);
                 LED_B_OFF();
                 break;
             }
 
-            const struct p *payload = (const struct p *) packet->data.asBytes;
+            const spiffs_src_dest_t *payload = (const spiffs_src_dest_t *) packet->data.asBytes;
 
             // neither name field is required to be terminated
             char src[SPIFFS_OBJ_NAME_LEN] = {0};
@@ -3998,20 +4062,13 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_SPIFFS_COPY: {
             LED_B_ON();
-            struct p {
-                uint8_t slen;
-                uint8_t src[32];
-                uint8_t dlen;
-                uint8_t dest[32];
-            } PACKED;
-
-            if (packet->length < sizeof(struct p)) {
+            if (packet->length < sizeof(spiffs_src_dest_t)) {
                 reply_ng(CMD_SPIFFS_COPY, PM3_EINVARG, NULL, 0);
                 LED_B_OFF();
                 break;
             }
 
-            const struct p *payload = (const struct p *) packet->data.asBytes;
+            const spiffs_src_dest_t *payload = (const spiffs_src_dest_t *) packet->data.asBytes;
 
             // neither name field is required to be terminated
             char src[SPIFFS_OBJ_NAME_LEN] = {0};
@@ -4076,7 +4133,15 @@ static void PacketReceived(PacketCommandNG *packet) {
             LED_B_OFF();
             break;
         }
+        case CMD_SPIFFS_FORMAT: {
+            LED_B_ON();
+            int res = rdv40_spiffs_format();
+            reply_ng(CMD_SPIFFS_FORMAT, (res == SPIFFS_OK) ? PM3_SUCCESS : PM3_EFLASH, (uint8_t *)&res, sizeof(res));
+            LED_B_OFF();
+            break;
+        }
         case CMD_SPIFFS_ELOAD: {
+            BigBuf_EM_to_top();
             LED_B_ON();
 
             uint8_t *em = BigBuf_get_EM_addr();
@@ -4330,13 +4395,11 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_STANDALONE: {
 
-            struct p {
-                uint8_t arg;
-                uint8_t mlen;
-                uint8_t mode[10];
-            } PACKED;
-
-            struct p *payload = (struct p *) packet->data.asBytes;
+            const standalone_t *payload = (const standalone_t *) packet->data.asBytes;
+            if ((packet->length != sizeof(standalone_t)) || (payload->mlen > sizeof(payload->mode))) {
+                reply_ng(CMD_STANDALONE, PM3_EINVARG, NULL, 0);
+                break;
+            }
 
             uint8_t *bb = BigBuf_get_EM_addr();
             if (payload->mlen == 0) {
@@ -4481,12 +4544,12 @@ static void PacketReceived(PacketCommandNG *packet) {
             int res;
             // Process
             if (packet->cmd == CMD_FPGA_BITSTREAM_CONFIG_START) {
-                struct p {
-                    uint8_t sram_mode;
-                    uint32_t file_length;
-                } PACKED;
-                struct p *payload = (struct p *) packet->data.asBytes;
-                res = FpgaStartConfig(payload->sram_mode, payload->file_length);
+                if (packet->length != sizeof(fpga_config_start_t)) {
+                    res = PM3_EINVARG;
+                } else {
+                    const fpga_config_start_t *payload = (const fpga_config_start_t *) packet->data.asBytes;
+                    res = FpgaStartConfig(payload->sram_mode, payload->file_length);
+                }
             } else if (packet->cmd == CMD_FPGA_BITSTREAM_CONFIG_WRITE) {
                 res = FpgaConfigWrite(packet->data.asBytes, packet->length);
             } else {
@@ -4503,11 +4566,11 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
 #ifdef PM5
         case CMD_ANT_CONTROL_WRITE: {
-            struct p {
-                uint8_t data;
-                uint8_t reg_type; // 0 is io reg, 1 is map reg.
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(ant_control_write_t)) {
+                reply_ng(CMD_ANT_CONTROL_WRITE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            ant_control_write_t *payload = (ant_control_write_t *) packet->data.asBytes;
 
             StartTicks();
             I2C_init(true);
@@ -4527,10 +4590,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_ANT_CONTROL_READ: {
-            struct p {
-                uint8_t reg_type; // 0 is io reg, 1 is map reg.
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(ant_control_read_t)) {
+                reply_ng(CMD_ANT_CONTROL_READ, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            const ant_control_read_t *payload = (const ant_control_read_t *) packet->data.asBytes;
 
             StartTicks();
             I2C_init(true);
@@ -4580,11 +4644,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_PM5_FPGA_SET_PWR_PWM_LOW_COUNT: {
-            struct p {
-                uint8_t is_lf;
-                uint16_t count;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(pm5_pwr_pwm_t)) {
+                reply_ng(CMD_PM5_FPGA_SET_PWR_PWM_LOW_COUNT, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            const pm5_pwr_pwm_t *payload = (const pm5_pwr_pwm_t *) packet->data.asBytes;
             FpgaDownloadAndGo(payload->is_lf ? FPGA_BITSTREAM_LF : FPGA_BITSTREAM_HF);
             FpgaSendCommand(FPGA_CMD_SET_PWR_PWM_LOW_COUNT, payload->count & 0xFFF);
             reply_ng(CMD_PM5_FPGA_SET_PWR_PWM_LOW_COUNT, PM3_SUCCESS, NULL, 0);
@@ -4608,12 +4672,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_PM5_QC_TEST_IO: {
-            struct p {
-                uint32_t pwd;   // 0xDEADBEEF
-                uint16_t index; // index of the IO to test
-                uint8_t status; // 0 = low, 1 = high, 2 = float or RESET TO DEFAULT
-            } PACKED;
-            struct p *payload = (struct p *)packet->data.asBytes;
+            if (packet->length != sizeof(pm5_qc_test_io_t)) {
+                reply_ng(CMD_PM5_QC_TEST_IO, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            const pm5_qc_test_io_t *payload = (const pm5_qc_test_io_t *)packet->data.asBytes;
             // !!! IMPORTANT !!!
             // This password must not be written in the client software.
             // Users should never use this command without knowing its purpose, otherwise it may damage the device.
@@ -4626,12 +4689,11 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_PM5_RGB_SET: {
             // Set the antenna RGB LED colour (used by `hf/lf tune --rgb`).
-            struct p {
-                uint8_t r;
-                uint8_t g;
-                uint8_t b;
-            } PACKED;
-            struct p *payload = (struct p *)packet->data.asBytes;
+            if (packet->length != sizeof(pm5_rgb_t)) {
+                reply_ng(CMD_PM5_RGB_SET, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            const pm5_rgb_t *payload = (const pm5_rgb_t *)packet->data.asBytes;
             RgbLedSet(payload->r, payload->g, payload->b);
 #ifdef WITH_PM5_PWR_LED
             // tune (or any external RGB user) now owns the LED; back the power

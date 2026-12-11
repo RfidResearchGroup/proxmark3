@@ -54,7 +54,7 @@ These run over any active connection — USB, BLE, or WiFi.
 [#]   Charge.............. 83 %  4.07 V  34.7 C  charge done
 [#]   Capacity............ 392 / 473 mAh, health 94 %
 [#] BWM
-[#]   Firmware............ V6 on ESP32-C2, link 1.5 Mbps, BLE off
+[#]   Firmware............ V7 on ESP32-C2, link 1.5 Mbps, BLE off
 [#] Power
 [#]   Power save.......... on, auto-off on USB unplug
 [#]   Flipper............. not attached
@@ -203,14 +203,29 @@ connected to the PM5 while only the BWM's ESP restarts.
 
 #### macOS
 
-Build the client with Bluetooth support enabled (the default), then connect by name.
+Build the client with Bluetooth support enabled (the default). On macOS 10.15
+or later, `./pm3` checks USB first and also polls for BLE if Bluetooth access
+has already been granted. Automatic BLE scans return as soon as a PM5 is
+found or after 12 seconds, with a two-second pause before another scan.
+For automatic and explicit BLE connections, the client tries up to three times
+to connect and get a startup ping reply before running any commands.
+
+`./pm3 --list` lists USB devices first, then PM5 BLE ports from a three-second
+scan if Bluetooth access has been granted. `./pm3 -n <N>` selects one from that
+list. Connect once by name as below to grant Bluetooth access.
+
+To select a PM5 by name, run
 
 ```
 ./pm3 -p ble:Proxmark5
 ```
 
 Use the configured BLE advertising name if you changed it with `hw bwm name`.
-You can also use the peripheral UUID assigned by CoreBluetooth on this Mac.
+With BWM power saving on, the module switches to advertising about once a
+second after 30 seconds without a connection. Discovery can take more than
+one scan. If you know its CoreBluetooth UUID on this Mac, connect directly with
+`./pm3 -p ble:<UUID>`. Run `hw bwm ble status` to read the module's BLE MAC
+address.
 If macOS asks for Bluetooth access, allow it for the app running the client.
 
 #### Linux
