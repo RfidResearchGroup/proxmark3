@@ -286,8 +286,8 @@ int pm5_fpga_upgrade_if_outdated(void) {
 static command_t CommandTable[] = {
     {"help",          CmdHelp,               AlwaysAvailable,  "This help"},
     {"-------------", CmdHelp,               AlwaysAvailable,  "----------------------- " _CYAN_("Operation") " -----------------------"},
-    {"upgrade",       CmdFpgaUpgrade,        IfPm5,            "Upgrade PM5 FPGA firmware"},
     {"pwrpwm",        CmdFpgaSetPowerPWM,    IfPm5,            "Adjust the input voltage of the driver through FPGA."},
+    {"upgrade",       CmdFpgaUpgrade,        IfPm5,            "Upgrade PM5 FPGA firmware"},
     {NULL, NULL, NULL, NULL}
 };
 

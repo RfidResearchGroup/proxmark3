@@ -553,17 +553,17 @@ static int CmdPm5IcsdRaw(const char *Cmd) {
 
 static command_t IcsdCommandTable[] = {
     {"help",    CmdHelpPm5Icsd,    AlwaysAvailable, "This help"},
-    {"init",    CmdPm5IcsdInit,    IfPm5,           "Start the CEP USB host again after an error"},
-    {"who",     CmdPm5IcsdWho,     IfPm5,           "Identify the device (sends \"Who\")"},
-    {"rd",      CmdPm5IcsdRd,      IfPm5,           "Read a card frame (sends \"RD\")"},
-    {"status",  CmdPm5IcsdStatus,  IfPm5,           "State of the USB host and USB ID of the device"},
-    {"dump",    CmdPm5IcsdDump,    IfPm5,           "Dump a slot (sends \"DUMP <slot>\")"},
-    {"clear",   CmdPm5IcsdClear,   IfPm5,           "Clear device state (sends \"CLEAR\")"},
-    {"mode",    CmdPm5IcsdMode,    IfPm5,           "Set mode (sends \"MODE <bridge|sniff>\")"},
-    {"timeout", CmdPm5IcsdTimeout, IfPm5,           "Set device timeout (sends \"TIMEOUT <ms>\")"},
     {"bits",    CmdPm5IcsdBits,    IfPm5,           "Query bit config (sends \"BITS\")"},
     {"brute",   CmdPm5IcsdBrute,   IfPm5,           "Start brute force (sends \"BRUTE\")"},
+    {"clear",   CmdPm5IcsdClear,   IfPm5,           "Clear device state (sends \"CLEAR\")"},
+    {"dump",    CmdPm5IcsdDump,    IfPm5,           "Dump a slot (sends \"DUMP <slot>\")"},
+    {"init",    CmdPm5IcsdInit,    IfPm5,           "Start the CEP USB host again after an error"},
+    {"mode",    CmdPm5IcsdMode,    IfPm5,           "Set mode (sends \"MODE <bridge|sniff>\")"},
     {"raw",     CmdPm5IcsdRaw,     IfPm5,           "Send an arbitrary command string"},
+    {"rd",      CmdPm5IcsdRd,      IfPm5,           "Read a card frame (sends \"RD\")"},
+    {"status",  CmdPm5IcsdStatus,  IfPm5,           "State of the USB host and USB ID of the device"},
+    {"timeout", CmdPm5IcsdTimeout, IfPm5,           "Set device timeout (sends \"TIMEOUT <ms>\")"},
+    {"who",     CmdPm5IcsdWho,     IfPm5,           "Identify the device (sends \"Who\")"},
     {NULL, NULL, NULL, NULL}
 };
 
@@ -1091,10 +1091,10 @@ static command_t Pm5CommandTable[] = {
     {"powersave",     CmdPowerSave,  IfPm5,           "Show/set the PM5 power-save idle (runtime only)"},
     {"qc",            CmdPM5QCTest,  IfPm5,           "Perform QC test (hardware or IO) for the PM5"},
     {"rtttl",         CmdRtttl,      IfPm5,           "Play an RTTTL string or file on the PM5 buzzer"},
-    {"-------------", CmdHelpPm5,    AlwaysAvailable, "----------------------- " _CYAN_("Addon") " -----------------------"},
+    {"-------------", CmdHelpPm5,    AlwaysAvailable, "------------------------ " _CYAN_("Addon") " ------------------------"},
     {"cep",           CmdCep,        IfCep,           "{ CEP (Type-C Extended Port) commands... }"},
     {"icsd",          CmdPm5Icsd,    IfPm5,           "{ ICSD (USB host CDC) commands... }"},
-    {"-------------", CmdHelpPm5,    AlwaysAvailable, "----------------------- " _CYAN_("Battery module") " -----------------------"},
+    {"-------------", CmdHelpPm5,    AlwaysAvailable, "------------------- " _CYAN_("Battery module") " --------------------"},
     {"bwm",           CmdBwm,        IfBwm,           "{ BWM (battery/wireless module) commands... }"},
     {NULL, NULL, NULL, NULL}
 };

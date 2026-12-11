@@ -1022,10 +1022,10 @@ static int CmdBwmWifiSleep(const char *Cmd) {
 static int CmdHelpBwmWifi(const char *Cmd);
 static command_t BwmWifiCommandTable[] = {
     {"help",   CmdHelpBwmWifi,   AlwaysAvailable, "This help"},
-    {"status", CmdBwmWifiStatus, IfBwm, "Show WiFi state, IP and modem sleep type"},
-    {"on",     CmdBwmWifiOn,     IfBwm, "Join a network and start the TCP server for a tcp: connection"},
     {"off",    CmdBwmWifiOff,    IfBwm, "Turn WiFi fully off, back to BLE only (persisted)"},
+    {"on",     CmdBwmWifiOn,     IfBwm, "Join a network and start the TCP server for a tcp: connection"},
     {"sleep",  CmdBwmWifiSleep,  IfBwm, "Show/set the modem sleep type (none/min/max)"},
+    {"status", CmdBwmWifiStatus, IfBwm, "Show WiFi state, IP and modem sleep type"},
     {NULL, NULL, NULL, NULL}
 };
 
@@ -1359,11 +1359,11 @@ static int CmdBwmBleTxPower(const char *Cmd) {
 static int CmdHelpBwmBle(const char *Cmd);
 static command_t BwmBleCommandTable[] = {
     {"help",    CmdHelpBwmBle,     AlwaysAvailable, "This help"},
-    {"status",  CmdBwmBleStatus,   IfBwm, "Show BLE settings: on/off, pairing, bonded devices, TX power"},
-    {"on",      CmdBwmBleOn,       IfBwm, "Switch BLE on (persisted)"},
-    {"off",     CmdBwmBleOff,      IfBwm, "Switch BLE off (persisted) - nothing can connect"},
-    {"pairing", CmdBwmBlePairing,  IfBwm, "Require pairing with a passkey, set the passkey"},
     {"forget",  CmdBwmBleForget,   IfBwm, "Remove bonded devices"},
+    {"off",     CmdBwmBleOff,      IfBwm, "Switch BLE off (persisted) - nothing can connect"},
+    {"on",      CmdBwmBleOn,       IfBwm, "Switch BLE on (persisted)"},
+    {"pairing", CmdBwmBlePairing,  IfBwm, "Require pairing with a passkey, set the passkey"},
+    {"status",  CmdBwmBleStatus,   IfBwm, "Show BLE settings: on/off, pairing, bonded devices, TX power"},
     {"txpower", CmdBwmBleTxPower,  IfBwm, "Set advertising / connection TX power"},
     {NULL, NULL, NULL, NULL}
 };

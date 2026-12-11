@@ -165,11 +165,11 @@ static int CmdHelpCepLogic(const char *Cmd);
 // PLATFORM_EXTRAS=CEPLOGIC replies PM3_ENOTIMPL instead; see cep_logic_ctrl().
 static command_t CepLogicCommandTable[] = {
     {"help",   CmdHelpCepLogic,  AlwaysAvailable, "This help"},
-    {"start",  CmdCepLogicStart, IfCep, "Start recording CEP bus traffic"},
-    {"stop",   CmdCepLogicStop,  IfCep, "Stop recording"},
     {"clear",  CmdCepLogicClear, IfCep, "Stop and discard the captured trace"},
-    {"status", CmdCepLogicStatus, IfCep, "Show recorder state (running/entries/overflow)"},
     {"fetch",  CmdCepLogicFetch, IfCep, "Pull the trace, as a VCD file and/or a plot"},
+    {"start",  CmdCepLogicStart, IfCep, "Start recording CEP bus traffic"},
+    {"status", CmdCepLogicStatus, IfCep, "Show recorder state (running/entries/overflow)"},
+    {"stop",   CmdCepLogicStop,  IfCep, "Stop recording"},
     {NULL, NULL, NULL, NULL}
 };
 
