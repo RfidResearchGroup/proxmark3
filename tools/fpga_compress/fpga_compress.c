@@ -37,157 +37,62 @@ static void usage(void) {
     fprintf(stdout, "       fpga_compress -v <infile1> <infile2> ... <infile_n> <outfile>\n");
     fprintf(stdout, "          Extract Version Information from FPGA bitstream files and write it to <outfile>\n\n");
     fprintf(stdout, "       fpga_compress -d <infile> <outfile(s)>\n");
-    fprintf(stdout, "          Decompress <infile>. Write result to <outfile(s)>\n\n");
+    fprintf(stdout, "          Decompress <infile>. Write one output file per bitstream it holds\n\n");
 }
 
-// feof() only reports true once a read has already run off the end, so a file
-// whose length is an exact multiple of FPGA_INTERLEAVE_SIZE still looks unfinished
-// after its last whole chunk.  That earned one more interleave round of pure
-// padding, which pushed total_size past the buffer and got the whole set rejected
-// as "too big" -- PM3ULTIMATE's bitstreams are exactly 243 * 288 bytes.
-// Peek one byte instead, so a file that has been read to its last byte counts as
-// finished right away.
-static bool all_feof(FILE *infile[], uint8_t num_infiles) {
-    for (uint16_t i = 0; i < num_infiles; i++) {
-
-        if (feof(infile[i])) {
-            continue;
-        }
-
-        int c = fgetc(infile[i]);
-        if (c == EOF) {
-            continue;
-        }
-
-        ungetc(c, infile[i]);
-        return false;
+// Read a whole file, at most max_size bytes. Returns a malloc'ed buffer or NULL
+static uint8_t *read_whole_file(FILE *infile, uint32_t max_size, uint32_t *size) {
+    if (fseek(infile, 0L, SEEK_END) != 0) {
+        return NULL;
     }
-    return true;
+    long len = ftell(infile);
+    fseek(infile, 0L, SEEK_SET);
+    if (len <= 0 || (unsigned long)len > max_size) {
+        return NULL;
+    }
+
+    uint8_t *buf = calloc(len, sizeof(uint8_t));
+    if (buf == NULL) {
+        return NULL;
+    }
+
+    if (fread(buf, sizeof(uint8_t), len, infile) != (size_t)len) {
+        free(buf);
+        return NULL;
+    }
+    *size = (uint32_t)len;
+    return buf;
 }
 
-static int zlib_compress(FILE *infile[], uint8_t num_infiles, FILE *outfile, bool single_block) {
+// Compress data as one LZ4 stream of [int length][block] records, each block at most
+// block_size bytes before compression. Returns the bytes written, or -1
+static long lz4_compress_stream(const uint8_t *data, uint32_t size, uint32_t block_size, FILE *outfile) {
 
-    uint8_t *fpga_config = calloc(num_infiles * FPGA_CONFIG_SIZE, sizeof(uint8_t));
-    if (fpga_config == NULL) {
-        fprintf(stderr, "Failed to allocate memory\n");
-        return (EXIT_FAILURE);
-    }
-
-    // read the input files. Interleave them into fpga_config[]
-    uint32_t total_size = 0;
-    do {
-
-        // Each round writes num_infiles * FPGA_INTERLEAVE_SIZE bytes, so ask whether
-        // that round fits rather than whether we have already filled the buffer.
-        // `>` alone let a round start with the buffer full and overrun it; `>=`
-        // rejected a set that exactly filled it, which is what the bitstreams of a
-        // platform sized to FPGA_CONFIG_SIZE do.
-        if (total_size + (num_infiles * FPGA_INTERLEAVE_SIZE) > num_infiles * FPGA_CONFIG_SIZE) {
-            fprintf(stderr,
-                    "Input files too big (total > %li bytes). These are probably not PM3 FPGA config files.\n"
-                    , num_infiles * FPGA_CONFIG_SIZE
-                   );
-
-            free(fpga_config);
-            return (EXIT_FAILURE);
-        }
-
-        // Pad a bitstream that ran out mid chunk with zeroes, so total_size stays a
-        // whole number of FPGA_INTERLEAVE_SIZE chunks.  zlib_decompress() walks the
-        // output in whole chunks and drops a trailing partial one, so an unpadded
-        // stream comes back short - 42172 bytes of fpga_pm3_hf.bit returned as 39788.
-        //
-        // Not for "-s".  That is the .data section, and start.c sizes the
-        // decompression with __data_end__ - __data_start__.  Rounding .data up to a
-        // chunk boundary makes LZ4_decompress_safe() overrun that and return an
-        // error, which drops the firmware into the LED panic loop in
-        // uncompress_data_section().
-        for (uint16_t j = 0; j < num_infiles; j++) {
-            for (uint16_t k = 0; k < FPGA_INTERLEAVE_SIZE; k++) {
-                uint8_t c = (uint8_t)fgetc(infile[j]);
-
-                if (!feof(infile[j])) {
-                    fpga_config[total_size++] = c;
-                } else if (single_block == false) {
-                    fpga_config[total_size++] = '\0';
-                }
-            }
-        }
-
-    } while (all_feof(infile, num_infiles) == false);
-
-    // Block size for the LZ4 stream.  Two very different consumers, told apart by the
-    // caller with "-s",  never by counting input files:
-    //
-    //  - default: the interleaved FPGA bitstreams.  armsrc decompresses them one
-    //    block at a time into a FPGA_RING_BUFFER_BYTES buffer taken from BigBuf
-    //    (see get_from_fpga_combined_stream()), so the block size must match.
-    //    This holds for a single bitstream too.  A HF-only build ( SKIP_LF,
-    //    SKIP_FELICA, SKIP_ISO15693 ) hands us just fpga_pm3_hf.bit and it still
-    //    has to come out in ring buffer sized blocks.
-    //
-    //  - "-s": the firmware's .data section.  start.c's uncompress_data_section()
-    //    reads ONE 4-byte length and does ONE LZ4_decompress_safe(), so this must
-    //    come out as a SINGLE block - it has no loop over blocks, and a short
-    //    result is not treated as an error, so a second block would silently leave
-    //    the tail of .data uninitialized.  That is why it gets its own, much
-    //    larger, block size and must not be tied to FPGA_RING_BUFFER_BYTES.
-    uint32_t buffer_size = FPGA_RING_BUFFER_BYTES;
-
-    if (single_block) {
-        // 1M bytes for now
-        buffer_size = 1024 * 1024;
-    }
-
-    uint32_t outsize_max = LZ4_compressBound(buffer_size);
-
+    uint32_t outsize_max = LZ4_compressBound(block_size);
     char *outbuf = calloc(outsize_max, sizeof(char));
-    if (outbuf == NULL) {
-        fprintf(stderr, "Failed to allocate memory\n");
-        free(fpga_config);
-        return (EXIT_FAILURE);
-    }
-
-    char *ring_buffer = calloc(buffer_size, sizeof(char));
-    if (ring_buffer == NULL) {
-        fprintf(stderr, "Failed to allocate memory\n");
-        free(outbuf);
-        free(fpga_config);
-        return (EXIT_FAILURE);
-    }
-
+    char *ring_buffer = calloc(block_size, sizeof(char));
     LZ4_streamHC_t *lz4_streamhc = LZ4_createStreamHC();
-    LZ4_resetStreamHC_fast(lz4_streamhc, LZ4HC_CLEVEL_MAX);
-
-    if (single_block && total_size > buffer_size) {
-        fprintf(stderr, "error: %u bytes does not fit in a single %u byte block, and start.c only decompresses one\n"
-                , total_size
-                , buffer_size
-               );
+    if (outbuf == NULL || ring_buffer == NULL || lz4_streamhc == NULL) {
+        fprintf(stderr, "Failed to allocate memory\n");
         free(ring_buffer);
         free(outbuf);
-        free(fpga_config);
         LZ4_freeStreamHC(lz4_streamhc);
-        return (EXIT_FAILURE);
+        return -1;
     }
+    LZ4_resetStreamHC_fast(lz4_streamhc, LZ4HC_CLEVEL_MAX);
 
-    int current_in = 0;
-    int current_out = 0;
+    long written = 0;
+    uint32_t current_in = 0;
+    while (current_in < size) {
 
-    while (current_in < total_size) {
-
-        int bytes_to_copy = MIN(buffer_size, (total_size - current_in));
-
-        memcpy(ring_buffer, fpga_config + current_in, bytes_to_copy);
+        int bytes_to_copy = MIN(block_size, (size - current_in));
+        memcpy(ring_buffer, data + current_in, bytes_to_copy);
 
         int cmp_bytes = LZ4_compress_HC_continue(lz4_streamhc, ring_buffer, outbuf, bytes_to_copy, outsize_max);
-        if (cmp_bytes < 0) {
+        if (cmp_bytes <= 0) {
             fprintf(stderr, "(lz4 - zlib_compress) error,  got negative number of bytes from LZ4_compress_HC_continue call. got %d", cmp_bytes);
-            free(ring_buffer);
-            free(outbuf);
-            free(fpga_config);
-            LZ4_freeStreamHC(lz4_streamhc);
-            return (EXIT_FAILURE);
+            written = -1;
+            break;
         }
 
         // write size
@@ -197,151 +102,162 @@ static int zlib_compress(FILE *infile[], uint8_t num_infiles, FILE *outfile, boo
         fwrite(outbuf, sizeof(char), cmp_bytes, outfile);
 
         current_in += bytes_to_copy;
-        current_out += cmp_bytes;
+        written += sizeof(int) + cmp_bytes;
     }
 
-    // free allocated buffers
     free(ring_buffer);
     free(outbuf);
-    free(fpga_config);
     LZ4_freeStreamHC(lz4_streamhc);
+    return written;
+}
 
-    if (current_out == 0) {
+// "-s": the firmware's .data section. start.c's uncompress_data_section() reads ONE
+// 4-byte length and does ONE LZ4_decompress_safe(), so this must come out as a
+// SINGLE block - it has no loop over blocks, and a short result is not treated as an
+// error, so a second block would silently leave the tail of .data uninitialized.
+// That is why it gets its own, much larger, block size, never FPGA_RING_BUFFER_BYTES.
+static int compress_single_block(FILE *infile, FILE *outfile) {
+    const uint32_t block_size = 1024 * 1024;
+
+    uint32_t size = 0;
+    uint8_t *data = read_whole_file(infile, FPGA_CONFIG_SIZE, &size);
+    if (data == NULL) {
+        fprintf(stderr, "Input file empty, unreadable or too big (> %li bytes)\n", FPGA_CONFIG_SIZE);
+        return (EXIT_FAILURE);
+    }
+
+    long written = lz4_compress_stream(data, size, block_size, outfile);
+    free(data);
+    if (written <= 0) {
         fprintf(stderr, "error in lz4");
         return (EXIT_FAILURE);
-    } else {
-        fprintf(stdout, "compressed %u input bytes to %d output bytes\n", total_size, current_out);
     }
+    fprintf(stdout, "compressed %u input bytes to %ld output bytes\n", size, written - (long)sizeof(int));
     return (EXIT_SUCCESS);
 }
 
-typedef struct lz4_stream_s {
-    LZ4_streamDecode_t *lz4StreamDecode;
-    char *next_in;
-    int avail_in;
-} lz4_stream;
+// fpga_all.bit.z: uint32 count, uint32 offset[count] from the start of the file, then one
+// independent LZ4 stream per bitstream, in input order (the order of the -v table).
+// The ARM decompresses only the stream it loads, one FPGA_RING_BUFFER_BYTES block at a
+// time (see get_from_fpga_stream()), so the block size must match.
+static int compress_fpga_bitstreams(FILE *infile[], uint8_t num_infiles, FILE *outfile) {
 
-
-// Call it either with opened infile + outsize=0
-// or with opened infile, opened outfiles, num_outfiles and valid outsize
-static int zlib_decompress(FILE *infile, FILE *outfiles[], uint8_t num_outfiles, long *outsize) {
-
-    if (num_outfiles > 10) {
+    uint32_t *index = calloc(1 + num_infiles, sizeof(uint32_t));
+    if (index == NULL) {
+        fprintf(stderr, "Failed to allocate memory\n");
         return (EXIT_FAILURE);
     }
+    index[0] = num_infiles;
 
-    LZ4_streamDecode_t lz4StreamDecode_body = {{ 0 }};
-    char outbuf[FPGA_RING_BUFFER_BYTES] = {0};
+    // placeholder, rewritten once the offsets are known
+    fwrite(index, sizeof(uint32_t), 1 + num_infiles, outfile);
+    long pos = (1 + num_infiles) * sizeof(uint32_t);
 
-    // file size
-    fseek(infile, 0L, SEEK_END);
-    long infile_size = ftell(infile);
-    fseek(infile, 0L, SEEK_SET);
-
-    if (infile_size <= 0) {
-        printf("error, when getting filesize");
-        return (EXIT_FAILURE);
-    }
-
-    char *outbufall = NULL;
-    if (*outsize >  0) {
-        outbufall = calloc(*outsize, sizeof(char));
-        if (outbufall == NULL) {
+    uint32_t total_in = 0;
+    for (uint16_t i = 0; i < num_infiles; i++) {
+        uint32_t size = 0;
+        uint8_t *data = read_whole_file(infile[i], FPGA_CONFIG_SIZE, &size);
+        if (data == NULL) {
+            fprintf(stderr,
+                    "Input file %u empty, unreadable or too big (> %li bytes). Probably not a PM3 FPGA config file.\n"
+                    , i + 1
+                    , FPGA_CONFIG_SIZE
+                   );
+            free(index);
             return (EXIT_FAILURE);
         }
+
+        index[1 + i] = (uint32_t)pos;
+        long written = lz4_compress_stream(data, size, FPGA_RING_BUFFER_BYTES, outfile);
+        free(data);
+        if (written <= 0) {
+            free(index);
+            return (EXIT_FAILURE);
+        }
+        pos += written;
+        total_in += size;
     }
 
-    char *inbuf = calloc(infile_size, sizeof(char));
+    fseek(outfile, 0L, SEEK_SET);
+    fwrite(index, sizeof(uint32_t), 1 + num_infiles, outfile);
+    free(index);
+
+    fprintf(stdout, "compressed %u input bytes to %ld output bytes\n", total_in, pos);
+    return (EXIT_SUCCESS);
+}
+
+// Unpack fpga_all.bit.z, one output file per bitstream
+static int decompress_fpga_bitstreams(FILE *infile, FILE *outfiles[], uint8_t num_outfiles) {
+
+    uint32_t size = 0;
+    uint8_t *inbuf = read_whole_file(infile, 16 * 1024 * 1024, &size);
     if (inbuf == NULL) {
-        if (outbufall) {
-            free(outbufall);
-        }
+        fprintf(stderr, "error, cannot read the input file\n");
         return (EXIT_FAILURE);
     }
 
-    size_t num_read = fread(inbuf, sizeof(char), infile_size, infile);
-
-    if (num_read != infile_size) {
-        if (outbufall) {
-            free(outbufall);
-        }
+    uint32_t count = 0;
+    if (size >= sizeof(uint32_t)) {
+        memcpy(&count, inbuf, sizeof(uint32_t));
+    }
+    if (count == 0 || (uint64_t)(1 + count) * sizeof(uint32_t) > size) {
+        fprintf(stderr, "error, not a compressed FPGA bitstream file\n");
+        free(inbuf);
+        return (EXIT_FAILURE);
+    }
+    if (count != num_outfiles) {
+        fprintf(stderr, "error, the file holds %u bitstreams, %u output files given\n", count, num_outfiles);
         free(inbuf);
         return (EXIT_FAILURE);
     }
 
-    lz4_stream compressed_fpga_stream;
-    // initialize lz4 structures
-    compressed_fpga_stream.lz4StreamDecode = &lz4StreamDecode_body;
-    compressed_fpga_stream.next_in = inbuf;
-    compressed_fpga_stream.avail_in = infile_size;
-
     long total_size = 0;
-    while (compressed_fpga_stream.avail_in > 0) {
-        int cmp_bytes;
-        memcpy(&cmp_bytes, compressed_fpga_stream.next_in, sizeof(int));
-        compressed_fpga_stream.next_in += 4;
-        compressed_fpga_stream.avail_in -= cmp_bytes + 4;
-
-        const int decBytes = LZ4_decompress_safe_continue(compressed_fpga_stream.lz4StreamDecode, compressed_fpga_stream.next_in, outbuf, cmp_bytes, FPGA_RING_BUFFER_BYTES);
-        if (decBytes <= 0) {
-            break;
+    for (uint32_t i = 0; i < count; i++) {
+        uint32_t start, end = size;
+        memcpy(&start, inbuf + (1 + i) * sizeof(uint32_t), sizeof(uint32_t));
+        if (i + 1 < count) {
+            memcpy(&end, inbuf + (2 + i) * sizeof(uint32_t), sizeof(uint32_t));
+        }
+        if (start < (1 + count) * sizeof(uint32_t) || start > end || end > size) {
+            fprintf(stderr, "error, bad offset for bitstream %u\n", i + 1);
+            free(inbuf);
+            return (EXIT_FAILURE);
         }
 
-        if (outbufall != NULL) {
-            memcpy(outbufall + total_size, outbuf, decBytes);
+        LZ4_streamDecode_t lz4StreamDecode_body = {{ 0 }};
+        char outbuf[FPGA_RING_BUFFER_BYTES] = {0};
+        uint32_t p = start;
+        while (p < end) {
+            int cmp_bytes = 0;
+            if (end - p < sizeof(int)) {
+                break;
+            }
+            memcpy(&cmp_bytes, inbuf + p, sizeof(int));
+            p += sizeof(int);
+            if (cmp_bytes <= 0 || (uint32_t)cmp_bytes > end - p) {
+                break;
+            }
+
+            int dec_bytes = LZ4_decompress_safe_continue(&lz4StreamDecode_body, (char *)inbuf + p, outbuf, cmp_bytes, FPGA_RING_BUFFER_BYTES);
+            if (dec_bytes <= 0) {
+                break;
+            }
+            fwrite(outbuf, sizeof(char), dec_bytes, outfiles[i]);
+            total_size += dec_bytes;
+            p += cmp_bytes;
         }
 
-        total_size += decBytes;
-        compressed_fpga_stream.next_in += cmp_bytes;
+        if (p != end) {
+            fprintf(stderr, "error, bitstream %u is damaged\n", i + 1);
+            free(inbuf);
+            return (EXIT_FAILURE);
+        }
     }
 
-    if (outbufall == NULL) {
-        *outsize = total_size;
-        fseek(infile, 0L, SEEK_SET);
-        return EXIT_SUCCESS;
-    } else {
-
-        // seeking for trailing zeroes
-        long offset = 0;
-        long outfilesizes[10] = {0};
-        for (long k = 0; k < *outsize / (FPGA_INTERLEAVE_SIZE * num_outfiles); k++) {
-            for (uint16_t j = 0; j < num_outfiles; j++) {
-                for (long i = 0; i < FPGA_INTERLEAVE_SIZE; i++) {
-                    if (outbufall[offset + i]) {
-                        outfilesizes[j] = (k * FPGA_INTERLEAVE_SIZE) + i + 1;
-                    }
-                }
-                offset += FPGA_INTERLEAVE_SIZE;
-            }
-        }
-
-        total_size = 0;
-        // FPGA bit file ends with 16 zeroes
-        for (uint16_t j = 0; j < num_outfiles; j++) {
-            outfilesizes[j] += 16;
-            total_size += outfilesizes[j];
-        }
-
-        offset = 0;
-        for (long k = 0; k < *outsize / (FPGA_INTERLEAVE_SIZE * num_outfiles); k++) {
-            for (uint16_t j = 0; j < num_outfiles; j++) {
-                if (k * FPGA_INTERLEAVE_SIZE < outfilesizes[j]) {
-                    uint16_t chunk = (outfilesizes[j] - (k * FPGA_INTERLEAVE_SIZE) < FPGA_INTERLEAVE_SIZE) ?
-                                     outfilesizes[j] - (k * FPGA_INTERLEAVE_SIZE) : FPGA_INTERLEAVE_SIZE;
-
-                    fwrite(outbufall + offset, chunk, sizeof(char), outfiles[j]);
-                }
-                offset += FPGA_INTERLEAVE_SIZE;
-            }
-        }
-        printf("uncompressed %li input bytes to %li output bytes\n", infile_size, total_size);
-    }
-
-    free(outbufall);
+    printf("uncompressed %u input bytes to %li output bytes\n", size, total_size);
     free(inbuf);
     return (EXIT_SUCCESS);
 }
-
 
 /* Simple Xilinx .bit parser. The file starts with the fixed opaque byte sequence
  * 00 09 0f f0 0f f0 0f f0 0f f0 00 00 01
@@ -566,14 +482,7 @@ int main(int argc, char **argv) {
             return (EXIT_FAILURE);
         }
 
-        long outsize = 0;
-        int ret = 0;
-        // First call to estimate output size
-        ret = zlib_decompress(infile, outfiles, num_output_files, &outsize);
-        if (ret == EXIT_SUCCESS) {
-            // Second call to create files
-            ret = zlib_decompress(infile, outfiles, num_output_files, &outsize);
-        }
+        int ret = decompress_fpga_bitstreams(infile, outfiles, num_output_files);
 
         // close file handlers
         fclose(infile);
@@ -650,8 +559,10 @@ int main(int argc, char **argv) {
         int ret = 0;
         if (generate_version_file) {
             ret = generate_fpga_version_info(infiles, infile_names, num_input_files, outfile);
+        } else if (single_block) {
+            ret = compress_single_block(infiles[0], outfile);
         } else {
-            ret = zlib_compress(infiles, num_input_files, outfile, single_block);
+            ret = compress_fpga_bitstreams(infiles, num_input_files, outfile);
         }
 
         // close file handlers
