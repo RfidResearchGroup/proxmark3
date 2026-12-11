@@ -400,6 +400,15 @@ int hf14a_setconfig(hf14a_config_t *config, bool verbose) {
         SendCommandNG(CMD_HF_ISO14443A_PRINT_CONFIG, NULL, 0);
     }
 
+    // the reply comes after the device lines
+    if (config == NULL || verbose) {
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_HF_ISO14443A_PRINT_CONFIG, &resp, 2000) == false) {
+            PrintAndLogEx(WARNING, "command execution time out");
+            return PM3_ETIMEOUT;
+        }
+    }
+
     return PM3_SUCCESS;
 }
 
@@ -445,8 +454,6 @@ static int hf_14a_config_example(void) {
     return PM3_SUCCESS;
 }
 static int CmdHf14AConfig(const char *Cmd) {
-    if (!g_session.pm3_present) return PM3_ENOTTY;
-
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14a config",
                   "Configure 14a settings (use with caution)\n"
