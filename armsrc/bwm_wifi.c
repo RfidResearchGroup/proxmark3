@@ -196,10 +196,17 @@ static const char *bwm_wifi_reason_str(uint8_t reason) {
 }
 
 int bwm_wifi_forward_up(const char *ssid, const char *password,
-                        const char *hostname, uint16_t tcp_port, uint32_t *ip_out) {
+                        const char *hostname, uint16_t tcp_port, uint32_t *ip_out, uint8_t *fwd_out) {
     int r;
     uint8_t b;
     const uint32_t TO = 2000;   // per-config-step timeout (ms)
+
+    // Keep the WebSocket server from `pm5 bwm ws on`: its status only answers while
+    // it is the current forward type, and the disable below would lose that
+    uint8_t ws_state = 0;
+    uint16_t wsl = sizeof(ws_state);
+    bool ws = (bwm_cmd(BWM_CMD_GET_WS_SERVER_STATUS, NULL, 0, &ws_state, &wsl, TO) == PM3_SUCCESS) && (wsl == 1);
+    *fwd_out = ws ? BWM_WIFI_FORWARD_WS_SERVER : BWM_WIFI_FORWARD_TCP_SERVER;
 
     // 0) force a clean slate. If the BWM is already in forward mode (persisted
     //    NVS state or a failed boot auto-connect), SET_TO_WIFI_FORWARD_MODE
@@ -209,8 +216,8 @@ int bwm_wifi_forward_up(const char *ssid, const char *password,
     //    disable handler always acks, so ignore its result.
     (void)bwm_cmd(BWM_CMD_SET_TO_WIFI_DISABLE_MODE, NULL, 0, NULL, NULL, TO);
 
-    // 1) forwarding target = TCP server
-    b = BWM_WIFI_FORWARD_TCP_SERVER;
+    // 1) forwarding target = TCP server, or the WebSocket server kept above
+    b = *fwd_out;
     if ((r = step(BWM_CMD_SET_TO_WIFI_FORWARD_MODE, &b, 1, NULL, NULL, TO, "set forward mode")) != PM3_SUCCESS) return r;
 
     // 2) STA credentials
@@ -266,7 +273,12 @@ int bwm_wifi_forward_up(const char *ssid, const char *password,
     }
 
     // 6) start the TCP server (binds the STA interface now that it has an IP)
-    if ((r = step(BWM_CMD_START_TCP_SERVER, NULL, 0, NULL, NULL, TO, "start tcp server")) != PM3_SUCCESS) return r;
+    if (ws) {
+        // Fails while login is on without a key; `pm5 bwm ws status` shows why
+        (void)bwm_cmd(BWM_CMD_START_WS_SERVER, NULL, 0, NULL, NULL, TO);
+    } else if ((r = step(BWM_CMD_START_TCP_SERVER, NULL, 0, NULL, NULL, TO, "start tcp server")) != PM3_SUCCESS) {
+        return r;
+    }
 
     *ip_out = ip;
     return PM3_SUCCESS;

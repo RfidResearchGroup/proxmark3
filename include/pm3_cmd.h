@@ -1705,6 +1705,8 @@ typedef struct {
 #define BWM_WIFI_ACTION_START  0x00   // join AP + start TCP server
 #define BWM_WIFI_ACTION_STOP   0x01   // tear down, back to BLE-only
 #define BWM_WIFI_ACTION_STATUS 0x02   // query current connection state + IP
+// START reply: [ip:u32 LE][forward type:u8], older firmware sends the ip only
+#define BWM_WIFI_FORWARD_TYPE_WS 0x05 // forward type: the WebSocket server from `pm5 bwm ws on` was kept
 // For low-frequency tags
 #define CMD_LF_TI_READ 0x0202
 #define CMD_LF_TI_WRITE 0x0203

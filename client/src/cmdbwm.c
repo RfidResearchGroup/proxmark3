@@ -959,6 +959,12 @@ static int CmdBwmWifiOn(const char *Cmd) {
     uint32_t ip = resp.data.asDwords[0];
     bwm_print_wifi_state(2, ip, true);
 
+    if (resp.length > sizeof(uint32_t) && resp.data.asBytes[4] == BWM_WIFI_FORWARD_TYPE_WS) {
+        PrintAndLogEx(INFO, "Link................ WebSocket server, kept from `" _YELLOW_("pm5 bwm ws on") "`");
+        PrintAndLogEx(HINT, "Hint: `" _YELLOW_("pm5 bwm ws status") "` shows the URL, `" _YELLOW_("pm5 bwm ws off") "` switches to the TCP server");
+        return PM3_SUCCESS;
+    }
+
     PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("pm3 -p tcp:%u.%u.%u.%u:%d") "`",
                   ip & 0xFF,
                   (ip >> 8) & 0xFF,
@@ -1496,7 +1502,8 @@ static int CmdBwmWsOn(const char *Cmd) {
     CLIParserInit(&ctx, "pm5 bwm ws on",
                   "Serve the WiFi link as a WebSocket instead of a TCP socket, for browser and\n"
                   "app clients. Persisted on the module. Set up WiFi first with `pm5 bwm wifi`.\n"
-                  "With login on (the default) the server only starts once a key is set.",
+                  "With login on (the default) the server only starts once a key is set.\n"
+                  "`pm5 bwm wifi on` keeps it; after `pm5 bwm wifi off`, run `pm5 bwm ws on` again.",
                   "pm5 bwm ws on");
     void *argtable[] = {
         arg_param_begin,

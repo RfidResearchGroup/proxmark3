@@ -4755,8 +4755,12 @@ static void PacketReceived(PacketCommandNG *packet) {
                 char *ssid = (char *)&packet->data.asBytes[3];
                 char *pwd  = ssid + strlen(ssid) + 1;
                 char *host = pwd + strlen(pwd) + 1;
-                res = bwm_wifi_forward_up(ssid, pwd, host, port, &ip);
-                reply_ng(CMD_PM5_BWM_WIFI, res, (uint8_t *)&ip, sizeof(ip));
+                uint8_t fwd = BWM_WIFI_FORWARD_TCP_SERVER;
+                res = bwm_wifi_forward_up(ssid, pwd, host, port, &ip, &fwd);
+                uint8_t out[5] = { (uint8_t)(ip & 0xFF), (uint8_t)((ip >> 8) & 0xFF),
+                                   (uint8_t)((ip >> 16) & 0xFF), (uint8_t)((ip >> 24) & 0xFF), fwd
+                                 };
+                reply_ng(CMD_PM5_BWM_WIFI, res, out, sizeof(out));
             }
 #else
             reply_ng(CMD_PM5_BWM_WIFI, PM3_ENOTIMPL, NULL, 0);

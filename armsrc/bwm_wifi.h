@@ -51,8 +51,9 @@ int bwm_cmd(uint16_t cmd, const uint8_t *req, uint16_t req_len,
 // High-level: full STA-join + TCP-server bring-up. On success writes the
 // BWM's IPv4 (host byte order, a in low byte) to *ip_out.
 // PM3_ENODATA: no IP yet but not refused (may still come up), PM3_EFAILED: join refused.
+// *fwd_out: BWM_WIFI_FORWARD_TCP_SERVER, or _WS_SERVER when `pm5 bwm ws on` was kept.
 int bwm_wifi_forward_up(const char *ssid, const char *password,
-                        const char *hostname, uint16_t tcp_port, uint32_t *ip_out);
+                        const char *hostname, uint16_t tcp_port, uint32_t *ip_out, uint8_t *fwd_out);
 
 // Tear down WiFi forward mode (disconnect STA + stop TCP server, back to
 // BLE-only). Persisted on the BWM so it stays off across reboots.
