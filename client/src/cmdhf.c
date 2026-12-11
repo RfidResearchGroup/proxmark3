@@ -206,7 +206,7 @@ int CmdHFSearch(const char *Cmd) {
         }
     }
 
-    // OBS!  This triggers a swap to FPGA_BITSTREAM_HF_15 == 1.5sec delay
+    // OBS!  This triggers a swap to FPGA_BITSTREAM_HF_15, about 130 ms on a RDV4
 
     // ISO15693 keeps its field on for the iCLASS probe, saves a 250 ms tag power up
     bool hf15_field = false;
@@ -234,7 +234,7 @@ int CmdHFSearch(const char *Cmd) {
         DropField();
     }
 
-    // OBS!  This triggers a swap to FPGA_BITSTREAM_HF_FELICA == 1.5sec delay
+    // OBS!  This triggers a swap to FPGA_BITSTREAM_HF_FELICA, about 130 ms on a RDV4
 
     PROMPT_CLEARLINE;
     PrintAndLogEx(INPLACE, "Searching for FeliCa tag...");

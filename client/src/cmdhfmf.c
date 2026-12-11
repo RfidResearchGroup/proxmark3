@@ -5892,7 +5892,7 @@ int CmdHF14AMfELoad(const char *Cmd) {
     }
 
     // ICEMAN:  bug.  if device has been using ICLASS commands,
-    // the device needs to load the HF fpga image. It takes 1.5 second.
+    // the device needs to load the HF fpga image. It takes about 130 ms on a RDV4.
     set_fpga_mode(FPGA_BITSTREAM_HF);
 
     // use RDV4 spiffs
@@ -10013,7 +10013,7 @@ static int CmdHF14AGen4Save(const char *Cmd) {
     CLIParserFree(ctx);
 
     // ICEMAN:  bug.  if device has been using ICLASS commands,
-    // the device needs to load the HF fpga image. It takes 1.5 second.
+    // the device needs to load the HF fpga image. It takes about 130 ms on a RDV4.
     set_fpga_mode(FPGA_BITSTREAM_HF);
 
     // validations
