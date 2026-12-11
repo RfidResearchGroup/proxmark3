@@ -587,6 +587,7 @@ while true; do
       echo -e "\n${C_BLUE}Testing LF:${C_NC}"
       if ! CheckExecute "lf hitag2 test"             "$CLIENTBIN -c 'lf hitag test'" "Tests \( ok"; then break; fi
       if ! CheckExecute "lf hitag ta help"           "$CLIENTBIN -c 'lf hitag ta -h'" "Test recorded authentications"; then break; fi
+      if ! CheckExecute "lf hitag pro selftest"      "$CLIENTBIN -c 'lf hitag pro selftest'" "Tests \( ok"; then break; fi
       if ! CheckExecute "lf paxton net2 decode"      "$CLIENTBIN -c 'lf paxton decode -d 3904211CAC3F0006'" "Paxton Net2.... 74222750 \( iso card"; then break; fi
       if ! CheckExecute "lf paxton switch2 user"     "$CLIENTBIN -c 'lf paxton decode -d 84030140B5B229D83A2018400C201084'" "Switch2 id..... 93700006"; then break; fi
       if ! CheckExecute "lf paxton switch2 shadow"   "$CLIENTBIN -c 'lf paxton decode -d 84030140B5B229D83E6018400C202084'" "Paxton Switch2. 00102066 \( shadow, green"; then break; fi

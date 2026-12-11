@@ -1084,7 +1084,7 @@ static int CmdEMVAC(const char *Cmd) {
                   "Needs a EMV applet to be selected and GPO to be executed.",
                   "emv genac -k 0102         -> generate AC with 2-byte CDOLdata and keep field ON after command\n"
                   "emv genac -t 01020304     -> generate AC with 4-byte CDOL data, show result in TLV\n"
-                  "emv genac -Daac 01020304  -> generate AC with 4-byte CDOL data and terminal decision 'declined'\n"
+                  "emv genac -d aac 01020304 -> generate AC with 4-byte CDOL data and terminal decision 'declined'\n"
                   "emv genac -pmt 9F 37 04   -> load params from file, make CDOL data from CDOL, generate AC with CDOL, show result in TLV");
 
     void *argtable[] = {
