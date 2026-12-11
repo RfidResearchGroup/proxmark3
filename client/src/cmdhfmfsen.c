@@ -396,13 +396,7 @@ static int fm11_collect_reader_material(const iso14a_card_select_t *card,
     FLAG_SET_UID_IN_DATA(flags, card->uidlen);
     flags |= FLAG_ATQA_IN_DATA | FLAG_SAK_IN_DATA;
 
-    struct {
-        uint16_t flags;
-        uint8_t exitAfter;
-        uint8_t uid[10];
-        uint16_t atqa;
-        uint8_t sak;
-    } PACKED payload = {0};
+    mf_sim_t payload = {0};
 
     payload.flags = flags;
     payload.exitAfter = 0;

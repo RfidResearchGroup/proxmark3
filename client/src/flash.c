@@ -619,8 +619,8 @@ static int enter_bootloader(char *serial_port_name, bool wait_appear) {
 }
 
 // Wait for the device to respond with either ACK or NACK.
-static int wait_for_ack(PacketResponseNG *ack, uint32_t timeout_ms) {
-    // Timeout + skip stale replies (a lost byte can yield cmd 0x0000).
+// skip_stale: ignore other replies (a lost byte or retried wireless block can leave them behind).
+static int wait_for_ack(PacketResponseNG *ack, uint32_t timeout_ms, bool skip_stale) {
     uint64_t deadline = msclock() + timeout_ms;
     for (;;) {
         uint64_t now = msclock();
@@ -635,7 +635,7 @@ static int wait_for_ack(PacketResponseNG *ack, uint32_t timeout_ms) {
         if (ack->cmd == CMD_ACK) {
             return PM3_SUCCESS;
         }
-        if (ack->cmd != CMD_NACK) {
+        if (skip_stale && (ack->cmd != CMD_NACK)) {
             PrintAndLogEx(DEBUG, "Discarding stale reply 0x%04x while waiting for ACK", ack->cmd);
             continue;
         }
@@ -868,8 +868,10 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
     // One packet more than a block keeps a sector streaming while the previous one is programmed.
     // Not over wireless links: the BWM path is paced by its own UART.
     // Not when writing the bootloader: it is small, and a failure there is the one that bricks.
+    // Not on macOS: the USB-CDC TTY stack splits queued writes at non-64-byte boundaries,
+    // stranding zero padding at the start of the next command.
     flash_dev->pipeline_depth = 1;
-#if !defined ICOPYX
+#if !defined(ICOPYX) && !defined(__APPLE__)
     if (((state & DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE) == DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE) &&
             (bl_targeted == false) &&
             (port_is_wireless(serial_port_name) == false) &&
@@ -920,7 +922,7 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
             SendCommandBL(CMD_START_FLASH, start_flash_addr, flash_dev->flash_end, flash_dev->dual_plane ? START_FLASH_DUAL_PLANE : 0, NULL, 0);
         }
         PacketResponseNG resp;
-        ret = wait_for_ack(&resp, 15000);
+        ret = wait_for_ack(&resp, 15000, true);
         PrintAndLogEx(DEBUG, "Timing: bootloader queries %u ms", (uint32_t)(msclock() - t_queries));
         flash_dev->start_flash_sent = (ret == PM3_SUCCESS);
         flash_dev->start_addr = start_flash_addr;
@@ -1089,7 +1091,7 @@ static int write_block(uint32_t address, int magic, uint8_t *data, uint32_t leng
                 sent += PM3_CMD_DATA_SIZE_OLD;
             }
             // A pipelined wireless ACK takes ~60 ms; one is lost now and then, so retry the block soon.
-            ret = wait_for_ack(&resp, flash_dev->pipeline ? 2000 : 15000);
+            ret = wait_for_ack(&resp, flash_dev->pipeline ? 2000 : 15000, true);
             if (ret) {
                 if (ret == PM3_ETIMEOUT) {
                     PrintAndLogEx(WARNING, "No ACK at 0x%08x (packet %u), retrying block",
@@ -1182,13 +1184,23 @@ static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *f
         }
 
         PacketResponseNG resp;
-        ret = wait_for_ack(&resp, 15000);
+        ret = wait_for_ack(&resp, 15000, false);
         if (ret == PM3_ETIMEOUT) {
             // No resend: late ACKs from the window would be counted for the resent packets
             break;
         }
         if (ret != PM3_SUCCESS) {
-            report_write_nack(&resp, flash_dev);
+            if (resp.cmd == CMD_NACK) {
+                report_write_nack(&resp, flash_dev);
+            }
+            break;
+        }
+
+        uint32_t exp_addr = seg->start + order[acked] - (order[acked] % bs);
+        if ((uint32_t)resp.oldarg[0] != exp_addr) {
+            PrintAndLogEx(ERR, "\nError: ACK for 0x%08x, expected 0x%08x (pipeline out of sync)",
+                          (uint32_t)resp.oldarg[0], exp_addr);
+            ret = PM3_ESOFT;
             break;
         }
 
@@ -1330,7 +1342,7 @@ int flash_finish_writes(flash_dev_t *flash_dev) {
     }
     SendCommandBL(CMD_START_FLASH, flash_dev->start_addr, flash_dev->flash_end, flash_dev->start_magic, NULL, 0);
     PacketResponseNG resp;
-    int ret = wait_for_ack(&resp, 15000);
+    int ret = wait_for_ack(&resp, 15000, true);
     if (ret == PM3_ESOFT) {
         report_write_nack(&resp, flash_dev);
     }

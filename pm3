@@ -15,14 +15,17 @@ EVALENV=""
 FULLIMAGE="fullimage.elf"
 BOOTIMAGE="bootrom.elf"
 
-#Skip check if --list is used
-if [ ! "$1" == "--list" ]; then
+#Skip check if --list is used, except on macOS where --list scans BLE with the client
+if [ ! "$1" == "--list" ] || [ "$(uname)" = "Darwin" ]; then
     # try pm3 dirs in current repo workdir
     if [ -d "$PM3PATH/client/" ]; then
         if [ -x "$PM3PATH/client/proxmark3" ]; then
             CLIENT="$PM3PATH/client/proxmark3"
         elif [ -x "$PM3PATH/client/build/proxmark3" ]; then
             CLIENT="$PM3PATH/client/build/proxmark3"
+        elif [ "$1" == "--list" ]; then
+            # USB ports only
+            CLIENT=""
         else
             echo >&2 "[!!] In devel workdir but no executable found, did you compile it?"
             exit 1
@@ -127,6 +130,26 @@ function get_pm3_list_macOS {
         PM3LIST+=("$DEV")
         if [ ${#PM3LIST[*]} -ge "$N" ]; then
             return
+        fi
+    done
+}
+
+# Append PM5 BLE ports up to $1 entries, macOS only. Scans only if Bluetooth access is granted.
+function add_pm3_list_ble {
+    local limit=$1
+    local out
+    if [ "$HOSTOS" != "DARWIN" ] || [ "$SCRIPT" != "pm3" ] || [ -z "$CLIENT" ] ||
+       [ ${#PM3LIST[@]} -ge "$limit" ]; then
+        return
+    fi
+    # Always ask for 9 so --list and -n number the ports the same
+    out=$("$CLIENT" --list-ble --authorized-only 9 </dev/null 2>/dev/null) || return
+    for DEV in $out; do
+        if [[ "$DEV" =~ ^ble:[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]; then
+            PM3LIST+=("$DEV")
+            if [ ${#PM3LIST[@]} -ge "$limit" ]; then
+                return
+            fi
         fi
     done
 }
@@ -272,7 +295,7 @@ Usage:
 Arguments:
     -h/--help        this help
     -hh/--helpclient proxmark3 client help (the script will forward these options)
-    --list           list all detected com ports
+    --list           list all detected com ports, and PM5 BLE ports on macOS
     -n <N>           connect device referred to the N:th number on the --list output
     -o/--offline     shortcut to use directly the proxmark3 client without guessing ports
 
@@ -467,8 +490,12 @@ if [ "$1" == "--list" ]; then
 fi
 
 # Number of the Proxmark3 we're interested in
+DETECTBLE=true
+SELECTN=false
 N=1
 if [ "$1" == "-n" ]; then
+    DETECTBLE=false
+    SELECTN=true
     shift
     if [ "$1" -ge 1 ] && [ "$1" -lt 10 ]; then
         N=$1
@@ -528,6 +555,7 @@ fi
 if $SHOWLIST; then
     # Probe for up to 9 devs
     $GETPM3LIST 9
+    add_pm3_list_ble 9
     if [ ${#PM3LIST} -lt 1 ]; then
         echo >&2 "[!!] No port found"
         exit 1
@@ -543,16 +571,54 @@ fi
 
 # Wait till we get at least N Proxmark3 devices
 $GETPM3LIST "$N"
-if [ ${#PM3LIST} -lt "$N" ]; then
+# -n counts the BLE ports of --list too
+if $SELECTN; then
+    add_pm3_list_ble "$N"
+fi
+BLE_SCAN_ACTIVE=false
+NEXT_BLE_SCAN=0
+if [ ${#PM3LIST[@]} -lt "$N" ]; then
     echo >&2 "[=] Waiting for Proxmark3 to appear..."
 fi
-while true; do
-    if [ ${#PM3LIST[*]} -ge "$N" ]; then
-        break
+while [ ${#PM3LIST[@]} -lt "$N" ]; do
+    BLEPORT=
+    if [ "$HOSTOS" = "DARWIN" ] && [ "$SCRIPT" = "pm3" ] && $DETECTBLE &&
+       [ "$SECONDS" -ge "$NEXT_BLE_SCAN" ]; then
+        if ! $BLE_SCAN_ACTIVE; then
+            # A successful scan can return an empty result.
+            exec 3< <(
+                exec </dev/null 2>/dev/null
+                if BLEPORT=$("$CLIENT" --list-ble --authorized-only 1); then
+                    printf '%s\n' "$BLEPORT"
+                else
+                    printf '%s\n' unavailable
+                fi
+            )
+            BLE_SCAN_ACTIVE=true
+        fi
+        if IFS= read -r -t 1 BLEPORT <&3; then
+            exec 3<&-
+            BLE_SCAN_ACTIVE=false
+            NEXT_BLE_SCAN=$((SECONDS + 2))
+            if [ "$BLEPORT" = "unavailable" ]; then
+                DETECTBLE=false
+            fi
+        else
+            BLEPORT=
+        fi
+    else
+        sleep .1
     fi
-    sleep .1
     $GETPM3LIST "$N"
+    if [ ${#PM3LIST[@]} -eq 0 ] &&
+       [[ "$BLEPORT" =~ ^ble:[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]; then
+        CMD "$BLEPORT" "$@"
+        exit $?
+    fi
 done
+if $BLE_SCAN_ACTIVE; then
+    exec 3<&-
+fi
 
 if [ ${#PM3LIST} -lt "$N" ]; then
     HELP() {

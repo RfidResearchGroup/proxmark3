@@ -872,11 +872,7 @@ static int CmdHFTexkomSim(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
     // <texkom data 8bytes><modulation type 1b><timeout ms 4b>
-    struct p {
-        uint8_t data[8];
-        uint8_t modulation;
-        uint32_t timeout;
-    } PACKED payload = {0};
+    texkom_sim_t payload = {0};
 
     bool verbose = arg_get_lit(ctx, 1);
     payload.modulation = 0; // tk-13

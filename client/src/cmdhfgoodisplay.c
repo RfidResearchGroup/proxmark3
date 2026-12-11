@@ -32,7 +32,9 @@
 #include "util_posix.h"     // msleep
 #include "commonutil.h"     // ARRAYLEN, Uint2byteToMemBe
 #include "cliparser.h"
+#ifdef HAVE_GD
 #include "imgutils.h"
+#endif
 
 #define GD_BLOCK_SIZE       250 // image bytes per F0 D2 APDU
 #define GD_CHAIN_SIZE       248 // image bytes in the first frame of a chain
@@ -55,6 +57,9 @@ static const gd_model_t gd_models[] = {
     {"GDEY037T03  3.7  inch", 0x51, 240, 416},
 };
 
+static int CmdHelp(const char *Cmd);
+
+#ifdef HAVE_GD
 // F0 DB 00 00 config, SSD16xx init sequence captured from the NFC-D1 app
 static const uint8_t gd_config[] = {
     0xf0, 0xdb, 0x00, 0x00, 0x67, 0xa0, 0x06, 0x00, 0x20, 0x00, 0x80, 0x01, 0x28, 0xa4, 0x01, 0x0c,
@@ -74,8 +79,6 @@ static const uint8_t gd_config[] = {
 
 // next ISO14443-4 block number, mirrors the firmware's
 static uint8_t gd_blocknum = 0;
-
-static int CmdHelp(const char *Cmd);
 
 static int gd_select(void) {
     iso14a_card_select_t card;
@@ -344,6 +347,7 @@ out:
     free(data);
     return res;
 }
+#endif // HAVE_GD
 
 static int CmdHFGoodisplayLoad(const char *Cmd) {
 
@@ -401,6 +405,10 @@ static int CmdHFGoodisplayLoad(const char *Cmd) {
         return PM3_ENOTTY;
     }
 
+#ifndef HAVE_GD
+    PrintAndLogEx(WARNING, "Client not compiled to support images ( libgd )");
+    return PM3_ENOTIMPL;
+#else
     const gd_model_t *model = &gd_models[model_nr];
 
     int pal[2];
@@ -429,6 +437,7 @@ static int CmdHFGoodisplayLoad(const char *Cmd) {
     res = gd_write_image(model, plane);
     free(plane);
     return res;
+#endif
 }
 
 static command_t CommandTable[] = {

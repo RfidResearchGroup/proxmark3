@@ -39,7 +39,6 @@ void MifareStaticNested(uint8_t blockNo, uint8_t keyType, uint8_t targetBlockNo,
 
 void MifareAcquireEncryptedNonces(const mf_acquire_nonces_t *payload);
 int MifareAcquireStaticEncryptedNonces(uint32_t flags, const uint8_t *key, bool reply, uint8_t first_block_no, uint8_t first_key_type);
-void MifareAcquireNonces(const mf_acquire_nonces_t *payload);
 void MifareChkKeys(uint8_t *datain, uint8_t reserved_mem);
 void MifareChkKeys_fast(const mf_chkkeys_fast_t *payload);
 void MifareChkKeys_file(uint8_t *fn);
@@ -77,5 +76,4 @@ int32_t dist_nt(uint32_t nt1, uint32_t nt2);
 
 // Tear-off test for MFU
 void MifareU_Otp_Tearoff(uint8_t blno, uint32_t tearoff_time, uint8_t *data_testwrite);
-void MifareU_Counter_Tearoff(uint8_t counter, uint32_t tearoff_time, uint8_t *datain);
 #endif

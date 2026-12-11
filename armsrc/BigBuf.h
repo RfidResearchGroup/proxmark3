@@ -60,6 +60,7 @@
 uint8_t *BigBuf_get_addr(void);
 uint32_t BigBuf_get_size(void);
 uint8_t *BigBuf_get_EM_addr(void);
+void BigBuf_EM_to_top(void);
 uint32_t BigBuf_get_EM_size(void);
 bool BigBuf_is_EM_allocated(void);
 uint32_t BigBuf_max_traceLen(void);

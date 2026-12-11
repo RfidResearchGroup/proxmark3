@@ -2446,7 +2446,7 @@ void CopyVikingtoT55xx(const uint8_t *blocks, bool q5, bool em, bool ledcontrol)
     reply_ng(CMD_LF_VIKING_CLONE, PM3_SUCCESS, NULL, 0);
 }
 
-int copy_em410x_to_t55xx(uint8_t card, uint8_t clock, uint32_t id_hi, uint32_t id_lo, bool add_electra, bool ledcontrol) {
+int copy_em410x_to_t55xx(uint8_t card, uint8_t clock, uint32_t id_hi, uint32_t id_lo, bool ledcontrol) {
 
 // Define 9bit header for EM410x tags
 #define EM410X_HEADER    0x1FF
@@ -2524,11 +2524,7 @@ int copy_em410x_to_t55xx(uint8_t card, uint8_t clock, uint32_t id_hi, uint32_t i
     clock = (clock == 0) ? 64 : clock;
     Dbprintf("Clock rate: %d", clock);
 
-    uint32_t electra[] = { 0x7E1EAAAA, 0xAAAAAAAA };
     uint8_t blocks = 2;
-    if (add_electra) {
-        blocks = 4;
-    }
 
     if (card == 1) { // T55x7
         data[0] = clockbits | T55x7_MODULATION_MANCHESTER | (blocks << T55x7_MAXBLOCK_SHIFT);
@@ -2540,14 +2536,8 @@ int copy_em410x_to_t55xx(uint8_t card, uint8_t clock, uint32_t id_hi, uint32_t i
 
     if (card == 2) {
         WriteEM4x05(data, 4, 3, ledcontrol);
-        if (add_electra) {
-            WriteEM4x05(electra, 7, 2, ledcontrol);
-        }
     } else {
         WriteT55xx(data, 0, 3, ledcontrol);
-        if (add_electra) {
-            WriteT55xx(electra, 3, 2, ledcontrol);
-        }
     }
 
     if (ledcontrol) LEDsoff();
@@ -2557,10 +2547,6 @@ int copy_em410x_to_t55xx(uint8_t card, uint8_t clock, uint32_t id_hi, uint32_t i
              (uint32_t)(id >> 32),
              (uint32_t)id
             );
-
-    if (add_electra) {
-        Dbprintf("Electra 0x%08x%08x\n", electra[0], electra[1]);
-    }
 
     return PM3_SUCCESS;
 }

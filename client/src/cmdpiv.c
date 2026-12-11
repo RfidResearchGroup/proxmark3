@@ -873,9 +873,9 @@ static int CmdPIVGetData(const char *Cmd) {
 
 static int CmdPIVAuthenticateSign(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "piv sign",
+    CLIParserInit(&ctx, "piv authsign",
                   "Send a nonce and ask the PIV card to sign it",
-                  "piv sign -sk   -> select card, select applet, sign a NULL nonce\n");
+                  "piv authsign -sk --nonce 01020304   -> select card, select applet, sign the nonce 01020304\n");
 
     void *argtable[] = {
         arg_param_begin,

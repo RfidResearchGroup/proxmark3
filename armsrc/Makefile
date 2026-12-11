@@ -197,7 +197,7 @@ else
 endif
 
 ifneq (,$(findstring WITH_HITAG,$(APP_CFLAGS)))
-    SRC_HITAG = hitag2_crypto.c hitag_common.c hitag2.c hitagS.c hitagu.c hitag2_crack.c
+    SRC_HITAG = hitag2_crypto.c hitag_common.c hitag2.c hitagS.c hitagu.c hitagpro.c hitag2_crack.c
     APP_CFLAGS += -I../common/hitag2
 else
     SRC_HITAG =
@@ -293,8 +293,7 @@ THUMBSRC = start.c \
 	rssi_core.c \
     hfsnoop.c \
     generator.c \
-    cmac_calc.c \
-    cmac_3des.c
+    cmac_calc.c
 
 
 # These are to be compiled in ARM mode

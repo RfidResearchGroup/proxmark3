@@ -110,6 +110,23 @@ uint8_t *BigBuf_get_EM_addr(void) {
     return s_emulator_memory;
 }
 
+// For command handlers, between commands only. Drops the buffers earlier commands
+// left cached and keeps the emulator memory at the top of BigBuf, contents kept,
+// so the free space below it stays in one piece. Allocates it if not yet done.
+void BigBuf_EM_to_top(void) {
+    BigBuf_free_keep_EM();
+    if (s_emulator_memory == NULL) {
+        BigBuf_get_EM_addr();
+        return;
+    }
+    uint32_t top = s_bigbuf_size - CARD_MEMORY_SIZE;
+    if (s_emulator_memory != BigBuf + top) {
+        memmove(BigBuf + top, s_emulator_memory, CARD_MEMORY_SIZE);
+        s_emulator_memory = BigBuf + top;
+    }
+    s_bigbuf_hi = top;
+}
+
 uint32_t BigBuf_get_hi(void) {
     return s_bigbuf_hi;
 }

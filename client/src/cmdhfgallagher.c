@@ -1726,10 +1726,10 @@ static int CmdGallagherDelete(const char *cmd) {
 
 static int CmdGallagherDiversify(const char *cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hf gallagher diversify",
+    CLIParserInit(&ctx, "hf gallagher diversifykey",
                   "Diversify Gallagher key\n"
                   "Specify site key is required if using non-default key",
-                  "hf gallagher diversify --uid 11223344556677 --aid 2081f4"
+                  "hf gallagher diversifykey --uid 11223344556677 --aid 2081f4"
                  );
 
     void *argtable[] = {

@@ -24,7 +24,7 @@ static uint16_t wifi_crc16(const uint8_t *d, size_t n, uint16_t crc) {
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
 #endif
 
-#define BWM_CMD_PAYLOAD_MAX 256
+#define BWM_CMD_PAYLOAD_MAX BWM_OTA_CHUNK_MAX   // frame is built on the stack
 #define BWM_READY_PROBE_MS 50
 // Limit link acquisition even when the command has a long timeout.
 #define BWM_READY_MAX_MS 300

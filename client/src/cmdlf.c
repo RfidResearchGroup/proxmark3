@@ -53,6 +53,7 @@
 #include "cmdlfcotag.h"     // for COTAG menu
 #include "pm3_dsp.h"        // pm3_extract, pm3_is_switched_carrier
 #include "cmdlfdestron.h"   // for FDX-A FECAVA Destron menu
+#include "cmdlfelectra.h"   // for Electra menu
 #include "cmdlffdxb.h"      // for FDX-B menu
 #include "cmdlfgallagher.h" // for GALLAGHER menu
 #include "cmdlfguard.h"     // for gproxii menu
@@ -270,7 +271,7 @@ static int CmdLFTune(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
-#define PAYLOAD_HEADER_SIZE (12 + (3 * LF_CMDREAD_MAX_EXTRA_SYMBOLS))
+#define PAYLOAD_HEADER_SIZE offsetof(lf_cmdread_t, data)
 
 /* send a LF command before reading */
 int CmdLFCommandRead(const char *Cmd) {
@@ -328,17 +329,7 @@ int CmdLFCommandRead(const char *Cmd) {
         return PM3_ENOTTY;
     }
 
-    struct p {
-        uint32_t delay;
-        uint16_t period_0;
-        uint16_t period_1;
-        uint8_t  symbol_extra[LF_CMDREAD_MAX_EXTRA_SYMBOLS];
-        uint16_t period_extra[LF_CMDREAD_MAX_EXTRA_SYMBOLS];
-        uint32_t samples : 30;
-        bool     keep_field_on : 1;
-        bool     verbose : 1;
-        uint8_t data[PM3_CMD_DATA_SIZE - PAYLOAD_HEADER_SIZE];
-    } PACKED payload;
+    lf_cmdread_t payload;
     payload.delay = delay;
     payload.period_1 = period_1;
     payload.period_0 = period_0;
@@ -641,6 +632,15 @@ int lf_setconfig(sample_config *config) {
     else
         SendCommandNG(CMD_LF_SAMPLING_PRINT_CONFIG, NULL, 0);
 
+    // the reply comes after the device lines
+    if (config == NULL) {
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_LF_SAMPLING_PRINT_CONFIG, &resp, 2000) == false) {
+            PrintAndLogEx(WARNING, "command execution time out");
+            return PM3_ETIMEOUT;
+        }
+    }
+
     return PM3_SUCCESS;
 }
 
@@ -708,7 +708,7 @@ int CmdLFConfig(const char *Cmd) {
         .divisor = -1,
         .trigger_threshold = -1,
         .samples_to_skip = -1,
-        .verbose = true
+        .verbose = false
     };
 
     if (use_125)
@@ -766,7 +766,13 @@ int CmdLFConfig(const char *Cmd) {
         config.trigger_threshold = 0;
     }
 
-    return lf_setconfig(&config);
+    int res = lf_setconfig(&config);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    // print the new config
+    return lf_setconfig(NULL);
 }
 
 // 2.5 s margin plus the capture time, 0 samples fills the whole BigBuf
@@ -1097,11 +1103,7 @@ static void lf_chk_bitstream(void) {
 int lfsim_upload_gb(uint16_t *samples) {
     PrintAndLogEx(DEBUG, "DEBUG: Uploading %zu bytes", g_GraphTraceLen);
 
-    struct pupload {
-        uint8_t flag;
-        uint16_t offset;
-        uint8_t data[PM3_CMD_DATA_SIZE - 3];
-    } PACKED payload_up;
+    lf_upload_sim_t payload_up;
 
     // flag =
     //    b0  0
@@ -1202,10 +1204,7 @@ int CmdLFSim(const char *Cmd) {
         return res;
     }
 
-    struct p {
-        uint16_t len;
-        uint16_t gap;
-    } PACKED payload;
+    lf_simulate_t payload;
     payload.len = samples;
     payload.gap = gap;
 
@@ -1269,6 +1268,11 @@ int CmdLFfskSim(const char *Cmd) {
 
     uint8_t bs[256] = {0x00};
     int bs_len = hextobinarray((char *)bs, raw);
+    if (raw_len > 0 && bs_len == 0) {
+        PrintAndLogEx(ERR, "Parameter error: Invalid HEX value");
+        return PM3_EINVARG;
+    }
+
     if (bs_len == 0) {
         // Using data from g_DemodBuffer
         // might be able to autodetect FC and clock from Graphbuffer if using g_DemodBuffer
@@ -1391,6 +1395,11 @@ int CmdLFaskSim(const char *Cmd) {
 
     uint8_t bs[256] = {0x00};
     int bs_len = hextobinarray((char *)bs, raw);
+    if (raw_len > 0 && bs_len == 0) {
+        PrintAndLogEx(ERR, "Parameter error: Invalid HEX value");
+        return PM3_EINVARG;
+    }
+
     if (bs_len == 0) {
         // Using data from g_DemodBuffer
         // might be able to autodetect FC and clock from Graphbuffer if using g_DemodBuffer
@@ -1515,6 +1524,10 @@ int CmdLFpskSim(const char *Cmd) {
 
     uint8_t bs[256] = {0x00};
     int bs_len = hextobinarray((char *)bs, raw);
+    if (raw_len > 0 && bs_len == 0) {
+        PrintAndLogEx(ERR, "Parameter error: Invalid HEX value");
+        return PM3_EINVARG;
+    }
 
     if (bs_len == 0) {
         // Using data from g_DemodBuffer
@@ -1900,10 +1913,7 @@ static int lf_relay_rdr(const char *ip, uint16_t port) {
             return res;
         }
 
-        struct {
-            uint16_t len;
-            uint16_t gap;
-        } PACKED payload;
+        lf_simulate_t payload;
         payload.len = samples;
         payload.gap = 0;
 
@@ -2014,9 +2024,8 @@ typedef struct {
 } lf_sweep_t;
 
 static bool lf_search_ant_present(void) {
-    struct {
-        uint8_t reg_type; // 1 is map reg
-    } PACKED payload = { .reg_type = 1 };
+    // reg_type 1 is map reg
+    ant_control_read_t payload = { .reg_type = 1 };
 
     PacketResponseNG resp;
     clearCommandBuffer();
@@ -2269,6 +2278,14 @@ int CmdLFfind(const char *Cmd) {
 
 search_graph:
     // ask / man
+    if (demodElectra(true) == PM3_SUCCESS) { // to do before EM410x
+        PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("Electra ID") " found!");
+        if (search_cont) {
+            found++;
+        } else {
+            goto out;
+        }
+    }
     if (demodEM410x(true) == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("EM410x ID") " found!");
         if (search_cont) {
@@ -2657,6 +2674,7 @@ static command_t CommandTable[] = {
     {"awid",        CmdLFAWID,          AlwaysAvailable, "{ AWID RFIDs...              }"},
     {"cotag",       CmdLFCOTAG,         AlwaysAvailable, "{ COTAG CHIPs...             }"},
     {"destron",     CmdLFDestron,       AlwaysAvailable, "{ FDX-A Destron RFIDs...     }"},
+    {"electra",     CmdLFElectra,       AlwaysAvailable, "{ Electra RFIDs...           }"},
     {"em",          CmdLFEM,            AlwaysAvailable, "{ EM CHIPs & RFIDs...        }"},
     {"fdxb",        CmdLFFdxB,          AlwaysAvailable, "{ FDX-B RFIDs...             }"},
     {"gallagher",   CmdLFGallagher,     AlwaysAvailable, "{ GALLAGHER RFIDs...         }"},
