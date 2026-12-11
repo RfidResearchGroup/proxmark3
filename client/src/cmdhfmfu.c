@@ -7677,7 +7677,7 @@ int CmdHF14MfuNDEFRead(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key", "Replace default key for NDEF", NULL),
+        arg_str0("k", "key", "<hex>", "Replace default key for NDEF"),
         arg_lit0("l", NULL, "Swap entered key's endianness"),
         arg_str0("f", "file", "<fn>", "Save raw NDEF to file"),
         arg_lit0("v",  "verbose", "Verbose output"),
@@ -8904,7 +8904,7 @@ static int CmdHF14AMfuView(const char *Cmd) {
 }
 
 static int CmdHF14AMfuList(const char *Cmd) {
-    return CmdTraceListAlias(Cmd, "hf 14a", "14a -c");
+    return CmdTraceListAlias(Cmd, "hf mfu", "14a -c");
 }
 
 static int CmdHF14AAmiibo(const char *Cmd) {
@@ -8912,8 +8912,8 @@ static int CmdHF14AAmiibo(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfu amiibo",
                   "Tries to read all memory from amiibo tag and decrypt it",
-                  "hf mfu amiiboo --dec -f hf-mfu-04579DB27C4880-dump.bin  --> decrypt file\n"
-                  "hf mfu amiiboo -v --dec                                 --> decrypt tag"
+                  "hf mfu amiibo --dec -i hf-mfu-04579DB27C4880-dump.bin   --> decrypt file\n"
+                  "hf mfu amiibo -v --dec                                  --> decrypt tag"
                  );
 
     void *argtable[] = {

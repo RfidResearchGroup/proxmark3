@@ -1084,8 +1084,8 @@ static int CmdAnalyseUnits(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "analyse units",
                   "experiments of unit conversions found in HF. ETU (1/13.56mhz), US or SSP_CLK (1/3.39MHz)",
-                  "analyse uints --etu 10\n"
-                  "analyse uints --us 100\n"
+                  "analyse units --etu 10\n"
+                  "analyse units --us 100\n"
                  );
 
     void *argtable[] = {

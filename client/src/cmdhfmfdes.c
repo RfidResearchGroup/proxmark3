@@ -5268,9 +5268,9 @@ static int CmdHF14ADesFormatPICC(const char *Cmd) {
 
 static int CmdHF14ADesGetFreeMem(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hf mfdes getfreemem",
+    CLIParserInit(&ctx, "hf mfdes freemem",
                   "Get card's free memory. Can be done with or without authentication. Master key may be provided.",
-                  "hf mfdes getfreemem    -> execute with default factory setup");
+                  "hf mfdes freemem    -> execute with default factory setup");
 
     void *argtable[] = {
         arg_param_begin,
@@ -7427,9 +7427,8 @@ static int CmdHF14ADesCreateMFCMapping(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfdes createmfcmapping",
                   "Create a Mifare Classic mapping on a DESFire EV3C. The MFC License MAC key (AES only) must have been set previously as PICC key number 50.",
-                  "hf mfdes createmfcmapping --aid 123456 --fid 01 --mfc-keys FFFFFFFFFFFF111111111111222222222222 --mfc-blocks 4,5,6,8\n"
-                  "                    -> Map blocks 4, 5, 6, 8 where sector 1 key A is FFFFFFFFFFFF with key B readable,\n"
-                  "                    -> sector 2 keys are 111111111111 and 222222222222 with key B used for authentication\n");
+                  "hf mfdes createmfcmapping --aid 123456 --fid 01 -b 4,5,6,8\n"
+                  "                    -> Map blocks 4, 5, 6, 8 to file 01 of application 123456\n");
 
     void *argtable[] = {
         arg_param_begin,
@@ -7556,7 +7555,7 @@ static int CmdHF14ADesCreateMFCMapping(const char *Cmd) {
         PrintAndLogEx(ERR, "--restore-transfer not allowed on trailer blocks");
         goto createmfcmapping_parsing_error;
     } else if (!trailer && (key_a || key_b || ac)) {
-        PrintAndLogEx(ERR, "--key-a, --key-b, --access-conditions not allowed on data/value blocks");
+        PrintAndLogEx(ERR, "--ka, --kb, --access-conditions not allowed on data/value blocks");
         goto createmfcmapping_parsing_error;
     }
 
