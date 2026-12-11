@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed Hitag packets - size asserts on the shared structs, device checks the payload length and bounds `lf hitag eload`, client checks the crack / read reply length (@antiklesys)
 - Fixed `hf 14a config`, `hf 14b config`, `lf config` - with `-c` some of the lines printed by the device were lost (@matrix)
 - Fixed `-h` of `hf 14a config`, `hf 14b config` and the `hw fpga` commands - no help without a connected device (@matrix)
 - Fixed the help of 21 client commands - usage lines, examples and option descriptions that did not match the command (@matrix)
