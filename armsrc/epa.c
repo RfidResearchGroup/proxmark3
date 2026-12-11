@@ -540,7 +540,9 @@ void EPA_PACE_Replay(const PacketCommandNG *c) {
     if (payload->apdu_num != 0) {
 
         // make sure it's not too big
-        if ((payload->len > apdus_replay[payload->apdu_num - 1].len) ||
+        if ((payload->apdu_num > ARRAYLEN(apdus_replay)) ||
+                (payload->offset > apdus_replay[payload->apdu_num - 1].len) ||
+                (payload->len > apdus_replay[payload->apdu_num - 1].len - payload->offset) ||
                 (payload->len > (c->length - sizeof(epa_replay_t)))) {
             reply_ng(CMD_HF_EPA_REPLAY, PM3_EINVARG, NULL, 0);
             return;
@@ -550,12 +552,8 @@ void EPA_PACE_Replay(const PacketCommandNG *c) {
                payload->data,
                payload->len);
 
-        // save/update APDU length
-        if (payload->offset == 0) {
-            apdu_lengths_replay[payload->apdu_num - 1] = payload->len;
-        } else {
-            apdu_lengths_replay[payload->apdu_num - 1] += payload->len;
-        }
+        // save/update APDU length, chunks arrive in order
+        apdu_lengths_replay[payload->apdu_num - 1] = payload->offset + payload->len;
         reply_ng(CMD_HF_EPA_REPLAY, PM3_SUCCESS, NULL, 0);
         return;
     }

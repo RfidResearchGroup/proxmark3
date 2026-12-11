@@ -47,43 +47,6 @@ static const char *aid_admin[] = {
     "not applicable"
 };
 
-static int open_mad_file(json_t **root, bool verbose) {
-    char *path;
-    int res = searchFile(&path, RESOURCES_SUBDIR, "mad", ".json", true);
-    if (res != PM3_SUCCESS) {
-        return PM3_EFILE;
-    }
-
-    int retval = PM3_SUCCESS;
-    json_error_t error;
-
-    *root = json_load_file(path, 0, &error);
-    if (!*root) {
-        PrintAndLogEx(ERR, "json (%s) error on line %d: %s", path, error.line, error.text);
-        retval = PM3_ESOFT;
-        goto out;
-    }
-
-    if (!json_is_array(*root)) {
-        PrintAndLogEx(ERR, "Invalid json (%s) format. root must be an array.", path);
-        json_decref(*root);
-        *root = NULL;
-        retval = PM3_ESOFT;
-        goto out;
-    }
-
-    if (verbose) {
-        PrintAndLogEx(SUCCESS, "Loaded file `" _YELLOW_("%s") "` " _GREEN_("%zu") " records ( " _GREEN_("ok") " )"
-                      , path
-                      , json_array_size(*root)
-                     );
-    }
-
-out:
-    free(path);
-    return retval;
-}
-
 static int close_mad_file(json_t *root) {
     json_decref(root);
     return PM3_SUCCESS;
@@ -344,7 +307,7 @@ void MADPrintHeader(void) {
 
 int MAD1DecodeAndPrint(const mad1_sector_t *sector, bool swapmad, bool verbose, bool *haveMAD2) {
 
-    if (open_mad_file(&mad_known_aids, verbose) != PM3_SUCCESS) {
+    if (loadFileJSONrootArray("mad", (void **)&mad_known_aids, verbose) != PM3_SUCCESS) {
         PrintAndLogEx(WARNING, "Could not load MAD JSON, AID names will not be resolved");
     }
 
@@ -408,7 +371,7 @@ int MAD1DecodeAndPrint(const mad1_sector_t *sector, bool swapmad, bool verbose, 
 
 int MAD2DecodeAndPrint(const mad2_sector_t *sector, bool swapmad, bool verbose) {
 
-    if (open_mad_file(&mad_known_aids, false) != PM3_SUCCESS) {
+    if (loadFileJSONrootArray("mad", (void **)&mad_known_aids, false) != PM3_SUCCESS) {
         PrintAndLogEx(WARNING, "Could not load MAD JSON, AID names will not be resolved");
     }
 
@@ -476,7 +439,7 @@ int MAD2DecodeAndPrint(const mad2_sector_t *sector, bool swapmad, bool verbose) 
 }
 
 int MADDFDecodeAndPrint(uint32_t short_aid, bool verbose) {
-    if (open_mad_file(&mad_known_aids, false) != PM3_SUCCESS) {
+    if (loadFileJSONrootArray("mad", (void **)&mad_known_aids, false) != PM3_SUCCESS) {
         PrintAndLogEx(WARNING, "Could not load MAD JSON, AID names will not be resolved");
     }
 

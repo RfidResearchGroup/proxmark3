@@ -76,7 +76,7 @@ int PSKDemod(int clk, int invert, int maxErr, bool verbose);                    
 int NRZrawDemod(int clk, int invert, int maxErr, bool verbose);                                 // used by cmd lf pac, lf t55xx
 
 
-int printDemodBuff(uint8_t offset, bool strip_leading, bool invert, bool print_hex);
+int printDemodBuff(size_t offset, bool strip_leading, bool invert, bool print_hex);
 
 void setDemodBuff(const uint8_t *buff, size_t size, size_t start_idx);
 bool getDemodBuff(uint8_t *buff, size_t *size);

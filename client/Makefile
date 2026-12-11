@@ -27,7 +27,11 @@ endif
 include ../Makefile.defs
 
 ifeq ($(PLATFORM),PM3ICOPYX)
-  INCLUDES += -DICOPYX
+  INCLUDES += -DICOPYX -DXC3
+endif
+
+ifeq ($(PLATFORM),PM3ULTIMATE)
+  INCLUDES += -DXC2S50
 endif
 
 ifeq ($(PLATFORM),PM5)
@@ -831,6 +835,9 @@ SRCS =  mifare/aiddesfire.c \
         cmdlfhitag.c \
         cmdlfhitaghts.c \
         cmdlfhitagu.c \
+        cmdlfhitag3.c \
+        cmdlfhitagaes.c \
+        cmdlfhitagpro.c \
         cmdlfict.c \
         cmdlfidteck.c \
         cmdlfindala.c \
@@ -906,6 +913,8 @@ SRCS =  mifare/aiddesfire.c \
         generator.c \
         graph.c \
         hidsio.c \
+        hitagaes_core.c \
+        hitagpro_core.c \
         jansson_path.c \
         jsonutils.c \
         iso4217.c \
@@ -1012,11 +1021,15 @@ SRCS += bitstream.c \
         crc64.c \
         commonutil.c \
         hitag2/hitag2_crypto.c \
+        hitag3/hitag3_crypto.c \
+        iclass_elite.c \
+        iclass_ikeys.c \
         iclass_legrec.c \
         iso15693tools.c \
         legic_prng.c \
         lfdemod.c \
         lfnedap.c \
+        printcipher.c \
         rtttl.c \
         util_posix.c
 

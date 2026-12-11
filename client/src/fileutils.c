@@ -2053,6 +2053,22 @@ int loadFile_safeEx(const char *preferredName, const char *suffix, void **pdata,
     return PM3_SUCCESS;
 }
 
+bool getFileSHA512Path(const char *filename, char *sha512filename, size_t len) {
+
+    char *path = NULL;
+    if (searchFile(&path, RESOURCES_SUBDIR, filename, ".bin", true) != PM3_SUCCESS) {
+        return false;
+    }
+
+    size_t baselen = strlen(path);
+    if (str_endswith(path, ".bin") || str_endswith(path, ".BIN")) {
+        baselen -= strlen(".bin");
+    }
+    snprintf(sha512filename, len, "%.*s.sha512.txt", (int)baselen, path);
+    free(path);
+    return true;
+}
+
 int checkFileSHA512(const char *sha512filename, uint8_t *data, size_t datalen) {
 
     const char *err = NULL;
@@ -3713,6 +3729,44 @@ int loadFileJSONroot(const char *preferredName, void **proot, bool verbose) {
     else
         *proot = root;
 
+    return retval;
+}
+
+int loadFileJSONrootArray(const char *preferredName, void **proot, bool verbose) {
+    json_t **root = (json_t **)proot;
+    char *path;
+    int res = searchFile(&path, RESOURCES_SUBDIR, preferredName, ".json", true);
+    if (res != PM3_SUCCESS) {
+        return PM3_EFILE;
+    }
+
+    int retval = PM3_SUCCESS;
+    json_error_t error;
+
+    *root = json_load_file(path, 0, &error);
+    if (!*root) {
+        PrintAndLogEx(ERR, "json (%s) error on line %d: %s", path, error.line, error.text);
+        retval = PM3_ESOFT;
+        goto out;
+    }
+
+    if (!json_is_array(*root)) {
+        PrintAndLogEx(ERR, "Invalid json (%s) format. root must be an array.", path);
+        json_decref(*root);
+        *root = NULL;
+        retval = PM3_ESOFT;
+        goto out;
+    }
+
+    if (verbose) {
+        PrintAndLogEx(SUCCESS, "Loaded file `" _YELLOW_("%s") "` " _GREEN_("%zu") " records ( " _GREEN_("ok") " )"
+                      , path
+                      , json_array_size(*root)
+                     );
+    }
+
+out:
+    free(path);
     return retval;
 }
 

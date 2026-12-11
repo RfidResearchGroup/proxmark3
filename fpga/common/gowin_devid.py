@@ -7,8 +7,8 @@
 # GW1N-4B/4D silicon on a PM5 reports 0x1100381B. The device compares that
 # field with its own IDCODE and refuses an image that disagrees: the FPGA stays
 # unconfigured (Gowin status register done_final = 0), so nothing drives the
-# antenna and `hw tune` reads a couple of volts instead of tens. `hw fpga
-# config` prints the value to use here as "gowin_jtag OK: idcode = ...".
+# antenna and `hw tune` reads a couple of volts instead of tens. `pm5 fpga
+# upgrade` prints the value to use here as "gowin_jtag OK: idcode = ...".
 #
 # Only the IDCODE changes. The running CRC that apycula's write_bitstream()
 # carries into the first row covers the header entries, so that one CRC is

@@ -16,6 +16,10 @@ on:
       - '.vscode/**'
       - '**.md'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   macos-make:
     runs-on: macos-latest
@@ -44,8 +48,7 @@ jobs:
         run: brew tap RfidResearchGroup/proxmark3
 
       - name: Install dependencies
-        run: brew install readline coreutils qt RfidResearchGroup/proxmark3/arm-none-eabi-gcc openssl gd
-        continue-on-error: true
+        run: brew install readline coreutils qtbase RfidResearchGroup/proxmark3/arm-none-eabi-gcc openssl gd
 
       - name: Install Python dependencies
         run: pip install -r tools/requirements.txt
@@ -57,6 +60,10 @@ jobs:
         env:
           V: 1
         run: make -j$((`sysctl -n hw.ncpu` + 1))
+
+      - name: Verify Qt GUI support
+        shell: bash
+        run: ./client/proxmark3 -c 'hw version' | grep -E 'QT GUI support.*present'
 
       - name: Test
         run: make check
@@ -88,8 +95,7 @@ jobs:
         run: brew tap RfidResearchGroup/proxmark3
 
       - name: Install dependencies
-        run: brew install readline coreutils qt RfidResearchGroup/proxmark3/arm-none-eabi-gcc openssl gd
-        continue-on-error: true
+        run: brew install readline coreutils qtbase RfidResearchGroup/proxmark3/arm-none-eabi-gcc openssl gd
 
       - name: Install Python dependencies
         run: pip install -r tools/requirements.txt
@@ -102,6 +108,10 @@ jobs:
           V: 1
           PLATFORM_EXTRAS: BTADDON
         run: make -j$((`sysctl -n hw.ncpu` + 1))
+
+      - name: Verify Qt GUI support
+        shell: bash
+        run: ./client/proxmark3 -c 'hw version' | grep -E 'QT GUI support.*present'
 
       - name: Test
         run: make check
@@ -126,15 +136,8 @@ jobs:
         run: brew update
         continue-on-error: true
 
-      - name: Trust brew repo
-        run: brew trust rfidresearchgroup/proxmark3
-
-      - name: Tap RfidResearchGroup/proxmark3
-        run: brew tap RfidResearchGroup/proxmark3
-
       - name: Install dependencies
-        run: brew install readline coreutils qt RfidResearchGroup/proxmark3/arm-none-eabi-gcc openssl gd
-        continue-on-error: true
+        run: brew install readline coreutils qtbase openssl gd
 
       - name: Install Python dependencies
         run: pip install -r tools/requirements.txt
@@ -156,6 +159,10 @@ jobs:
           VERBOSE: 1
         run: make -j$((`sysctl -n hw.ncpu` + 1))
         working-directory: client/build/
+
+      - name: Verify Qt GUI support
+        shell: bash
+        run: ./client/build/proxmark3 -c 'hw version' | grep -E 'QT GUI support.*present'
 
       - name: Test
         env:

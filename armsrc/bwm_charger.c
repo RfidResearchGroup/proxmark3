@@ -269,7 +269,7 @@ void bwm_print_battery_status(void) {
         // Capacity. FCC is the gauge's learned present full capacity; health = FCC/design.
         // NOTE: only meaningful once the gauge has run an Impedance Track learning cycle
         // (a full charge/discharge). Before that it is an unconverged estimate. If Design
-        // Capacity was never provisioned (hw bwm setcap), the ratio is against the gauge
+        // Capacity was never provisioned (pm5 bwm setcap), the ratio is against the gauge
         // default, not the fitted cell - so it can read wildly wrong.
         if (info.full_charge_mah > 0) {
             char health[30] = {0};
@@ -368,7 +368,7 @@ bool bwm_read_battery_info(bwm_battery_info_t *out) {
 // --- BQ27427 provisioning: set Design Capacity for the fitted cell -------------
 // One-time. The gauge ships with a ~1000+ mAh default profile, so RemainingCapacity
 // reads wrong for the fitted pack until Design Capacity is programmed. Invoked by the
-// `hw bwm setcap` client command (CMD_PM5_BWM_SET_CAP) - deliberately NOT run at boot,
+// `pm5 bwm setcap` client command (CMD_PM5_BWM_SET_CAP) - deliberately NOT run at boot,
 // because a config-update cycle disrupts the Impedance Track learning cycle.
 // Per BQ27427 TRM (SLUUCD5): State subclass 82 (0x52), Design Capacity at offset 6
 // -> block addr 0x46 (MSB)/0x47 (LSB), big-endian. Assumes gauge UNSEALED (factory default).
@@ -542,7 +542,7 @@ bool bwm_gauge_provision_capacity(uint16_t cap_mah) {
 
 // The gauge keeps its setup in RAM: after a gauge reset (Flags ITPOR) it is back
 // on ROM defaults. Re-apply it then, or when the profile or terminate voltage is off.
-// A capacity set with `hw bwm setcap` is kept unless the reset wiped it.
+// A capacity set with `pm5 bwm setcap` is kept unless the reset wiped it.
 static void bwm_gauge_boot_check(void) {
     uint16_t flags = 0, chem = 0, cap = 0, term = 0;
     if ((bq_flags(&flags) == false) || (bq_read_control(BQ_CTRL_CHEM_ID, &chem) == false) ||

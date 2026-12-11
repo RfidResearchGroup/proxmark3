@@ -244,6 +244,14 @@ typedef struct {
 } PACKED hf_sniff_resp_t;
 PM3_STATIC_ASSERT(sizeof(hf_sniff_resp_t) == 4, hf_sniff_resp_t);
 
+// For CMD_HF_TEXKOM_SIMULATE
+typedef struct {
+    uint8_t data[8];
+    uint8_t modulation;
+    uint32_t timeout;
+} PACKED texkom_sim_t;
+PM3_STATIC_ASSERT(sizeof(texkom_sim_t) == 13, texkom_sim_t);
+
 // Defines a frame that will be used in ISO14443B polling sequence
 // Polling loop annotations are up to 20 bytes long, 24 bytes should cover future and other cases
 typedef struct {
@@ -510,6 +518,7 @@ typedef struct {
     uint16_t len;
     uint8_t data[];
 } PACKED lf_hitag_t;
+PM3_STATIC_ASSERT(offsetof(lf_hitag_t, data) == 3, lf_hitag_t);
 
 #define LF_COTAG_DIVISOR    90
 #define LF_COTAG_TX_DIVISOR 181
@@ -871,6 +880,7 @@ typedef struct {
     uint8_t duty;               // carrier periods loaded per half bit, 0 = firmware default (16)
     uint8_t data[];
 } PACKED hitag_sim_t;
+PM3_STATIC_ASSERT(offsetof(hitag_sim_t, data) == 8, hitag_sim_t);
 
 // CMD_HF_MFU_OTP_TEAROFF payload
 typedef struct {
@@ -1485,11 +1495,11 @@ typedef struct {
 #define CMD_PM5_QC_TEST_HW 0x0177
 // PM5, set the antenna RGB LED colour (payload: r,g,b). Used by `hf/lf tune --rgb`.
 #define CMD_PM5_RGB_SET 0x0178
-// PM5, provision BWM fuel-gauge (BQ27427) Design Capacity. Used by `hw bwm setcap`.
+// PM5, provision BWM fuel-gauge (BQ27427) Design Capacity. Used by `pm5 bwm setcap`.
 #define CMD_PM5_BWM_SET_CAP 0x0179
-// PM5, enable/disable BWM battery charging (AW32001E CEB). Used by `hw bwm charge`.
+// PM5, enable/disable BWM battery charging (AW32001E CEB). Used by `pm5 bwm charge`.
 #define CMD_PM5_BWM_CHARGE_EN 0x017A
-// PM5, automatic power-off: USB unplug, and idle on battery. Used by `hw bwm autooff`.
+// PM5, automatic power-off: USB unplug, and idle on battery. Used by `pm5 bwm autooff`.
 // req: [action:u8][enabled:u8][idle_s:u32 LE][unplug:u8, optional] (0xFF /
 // 0xFFFFFFFF = keep); a 1-byte req is the old enable flag. resp:
 // bwm_autooff_status_t. Persisted on the BWM.
@@ -1520,14 +1530,14 @@ typedef struct {
 #define BWM_BLE_NAME_ACTION_GET 0x00  // resp: current BLE device name string
 #define BWM_BLE_NAME_ACTION_SET 0x01  // req: name bytes follow the action byte; BWM reboots to apply
 #define BWM_BLE_NAME_MAX_LEN    15    // usable chars; BLE advert fits at most 17
-// PM5, toggle the power-save idle (48 MHz + WFI when idle). Used by `hw powersave`.
-#define CMD_PM5_POWERSAVE    0x0180
+// PM5, toggle the power-save idle (48 MHz + WFI when idle). Used by `pm5 powersave`.
+#define CMD_PM5_POWERSAVE    0x0180  // payload: [state:u8] to set, empty to get; resp: u8 state
 // PM5, BWM power-save switch on the ESP (DFS, light sleep, low-duty advertising;
-// persisted on the BWM). Used by `hw bwm powersave`.
+// persisted on the BWM). Used by `pm5 bwm powersave`.
 #define CMD_PM5_BWM_POWERSAVE 0x0181  // payload: [action:u8][state:u8 if SET]; resp: u8 applied state
 #define BWM_POWERSAVE_ACTION_GET 0x00
 #define BWM_POWERSAVE_ACTION_SET 0x01
-// PM5, BWM WiFi modem power-save type (persisted on the ESP). Used by `hw bwm wifipower`.
+// PM5, BWM WiFi modem power-save type (persisted on the ESP). Used by `pm5 bwm wifi sleep`.
 #define CMD_PM5_BWM_WIFI_PS   0x0182  // payload: [action:u8][mode:u8 if SET]; resp: [mode:u8][wifi_state:u8, 0xFF = WiFi off]
 #define BWM_WIFI_PS_ACTION_GET 0x00
 #define BWM_WIFI_PS_ACTION_SET 0x01
@@ -1535,7 +1545,7 @@ typedef struct {
 #define BWM_WIFI_PS_MIN        1      // sleeps between DTIM beacons (ESP-IDF default)
 #define BWM_WIFI_PS_MAX        2      // sleeps for the listen interval
 #define BWM_WIFI_STATE_OFF     0xFF   // wifi_state byte: WiFi stack down (BLE-only)
-// PM5, BWM BLE settings (`hw bwm ble`). req: [action:u8][args]; resp: bwm_ble_status_t
+// PM5, BWM BLE settings (`pm5 bwm ble`). req: [action:u8][args]; resp: bwm_ble_status_t
 // on success. Unknown fields (module firmware without the command) read 0xFF.
 #define CMD_PM5_BWM_BLE       0x0183
 #define BWM_BLE_ACTION_STATUS   0x00
@@ -1794,6 +1804,9 @@ typedef struct {
 #define CMD_LF_HITAGU_WRITE 0x037C
 #define CMD_LF_HITAGU_SIMULATE 0x037D
 #define CMD_LF_HITAGU_UID 0x037E
+
+// For Hitag PRO
+#define CMD_LF_HITAGPRO_XCHG 0x037F
 
 #define CMD_LF_HITAG_ELOAD 0x0376
 

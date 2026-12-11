@@ -16,6 +16,10 @@ on:
       - '.vscode/**'
       - '**.md'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   proxspace:
     runs-on: windows-latest
@@ -141,10 +145,10 @@ jobs:
         run: make clean
 
       - name: Build btaddon
-        run: make -j $([System.Environment]::ProcessorCount + 1) V=1 PLATFORM_EXTRAS=BTADDON
+        run: make -j $([System.Environment]::ProcessorCount + 1) V=1 PLATFORM_EXTRAS=BTADDON recovery
 
-      - name: Test btaddon
-        run: make check
+      - name: Check BTADDON firmware artifacts
+        run: make PLATFORM_EXTRAS=BTADDON bootrom/check armsrc/check recovery/check
 
       - name: make clean
         run: make clean
@@ -180,7 +184,12 @@ jobs:
         with:
           distribution: Ubuntu-24.04
           update: "true"
-          additional-packages: git
+
+      - name: Install WSL build dependencies
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          packages=(
+            git
             ca-certificates
             build-essential
             pkg-config
@@ -194,6 +203,12 @@ jobs:
             libpython3-dev
             libssl-dev
             libgd-dev
+          )
+          apt-get update
+          if ! apt-get install --yes --no-install-recommends "${packages[@]}"; then
+            apt-get update
+            apt-get install --yes --no-install-recommends "${packages[@]}"
+          fi
 
       - name: Install uv
         run: |
@@ -225,10 +240,10 @@ jobs:
         run: cd ~/proxmark3 && make clean
 
       - name: Build btaddon
-        run: cd ~/proxmark3 && make -j$((`nproc` + 1)) V=1 PLATFORM_EXTRAS=BTADDON
+        run: cd ~/proxmark3 && make -j$((`nproc` + 1)) V=1 PLATFORM_EXTRAS=BTADDON recovery
 
-      - name: Test btaddon
-        run: cd ~/proxmark3 && make check
+      - name: Check BTADDON firmware artifacts
+        run: cd ~/proxmark3 && make PLATFORM_EXTRAS=BTADDON bootrom/check armsrc/check recovery/check
 
       - name: make clean
         run: cd ~/proxmark3 && make clean

@@ -986,7 +986,7 @@ static int CmdHFXeroxView(const char *Cmd) {
 }
 
 static int CmdHFXeroxList(const char *Cmd) {
-    return CmdTraceListAlias(Cmd, "hf 14b", "14b -c");
+    return CmdTraceListAlias(Cmd, "hf xerox", "14b -c");
 }
 
 static int CmdHFXeroxRdBl(const char *Cmd) {

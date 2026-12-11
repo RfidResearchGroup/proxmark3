@@ -134,7 +134,7 @@ int bwm_esp_set_forward_tagged(bool on, uint8_t *applied);
 // JEDEC manufacturer byte -> flash maker name, "?" if unknown
 const char *bwm_flash_vendor(uint8_t mfr);
 
-// BLE settings behind `hw bwm ble` (app_com_defs.h, BLE block @4000).
+// BLE settings behind `pm5 bwm ble` (app_com_defs.h, BLE block @4000).
 #define BWM_CMD_GET_BLE_DEVICE_ADDR    4007   // resp: 6 bytes
 #define BWM_CMD_SET_BLE_BONDING_ENABLE 4008   // req: u8; takes effect at the next stack start
 #define BWM_CMD_GET_BLE_BONDING_ENABLE 4009   // resp: u8
@@ -155,7 +155,7 @@ int bwm_esp_ble_forget(uint8_t idx);        // 0xFF = all
 int bwm_esp_set_ble_txpower(uint8_t type, uint8_t level);
 // Stop + start the stack so a bonding change applies; no-op while it is stopped.
 int bwm_esp_ble_restart(void);
-// Best-effort snapshot for `hw bwm ble`; fields the module cannot answer read 0xFF.
+// Best-effort snapshot for `pm5 bwm ble`; fields the module cannot answer read 0xFF.
 // PM3_ETIMEOUT (nothing filled in) when the module does not answer the first query.
 int bwm_esp_ble_status(bwm_ble_status_t *st);
 // ESP WiFi modem power-save type (0 none, 1 min, 2 max), persisted on the ESP.

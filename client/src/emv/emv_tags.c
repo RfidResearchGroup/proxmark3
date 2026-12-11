@@ -507,47 +507,17 @@ static void emv_tag_dump_string(const struct tlv *tlv, const struct emv_tag *tag
     PrintAndLogEx(NORMAL, "    String value '" _YELLOW_("%s")"'", sprint_hex_inrow(tlv->value, tlv->len));
 }
 
-static unsigned long emv_value_numeric(const struct tlv *tlv, unsigned start, unsigned end) {
-    unsigned long ret = 0;
-    int i;
-
-    if (end > tlv->len * 2)
-        return ret;
-    if (start >= end)
-        return ret;
-
-    if (start & 1) {
-        ret += tlv->value[start / 2] & 0xf;
-        i = start + 1;
-    } else
-        i = start;
-
-    for (; i < end - 1; i += 2) {
-        ret *= 10;
-        ret += tlv->value[i / 2] >> 4;
-        ret *= 10;
-        ret += tlv->value[i / 2] & 0xf;
-    }
-
-    if (end & 1) {
-        ret *= 10;
-        ret += tlv->value[end / 2] >> 4;
-    }
-
-    return ret;
-}
-
 static void emv_tag_dump_numeric(const struct tlv *tlv, const struct emv_tag *tag, int level) {
     PrintAndLogEx(INFO, "%*s" NOLF, (level * 4), " ");
-    PrintAndLogEx(NORMAL, "    Numeric value " _YELLOW_("%lu"), emv_value_numeric(tlv, 0, tlv->len * 2));
+    PrintAndLogEx(NORMAL, "    Numeric value " _YELLOW_("%lu"), tlv_value_numeric(tlv, 0, tlv->len * 2));
 }
 
 static void emv_tag_dump_yymmdd(const struct tlv *tlv, const struct emv_tag *tag, int level) {
     PrintAndLogEx(INFO, "%*s" NOLF, (level * 4), " ");
     PrintAndLogEx(NORMAL, "    Date: " _YELLOW_("20%02lu.%lu.%lu"),
-                  emv_value_numeric(tlv, 0, 2),
-                  emv_value_numeric(tlv, 2, 4),
-                  emv_value_numeric(tlv, 4, 6)
+                  tlv_value_numeric(tlv, 0, 2),
+                  tlv_value_numeric(tlv, 2, 4),
+                  tlv_value_numeric(tlv, 4, 6)
                  );
 }
 

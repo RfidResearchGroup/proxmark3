@@ -17,6 +17,9 @@
 //-----------------------------------------------------------------------------
 #include "cmdlfhitag.h"
 #include "cmdlfhitaghts.h"
+#include "cmdlfhitag3.h"
+#include "cmdlfhitagaes.h"
+#include "cmdlfhitagpro.h"
 #include "cmdlfhitagu.h"
 #include "cmdlfpaxton.h"   // print_paxton_ht2
 #include <ctype.h>
@@ -1797,6 +1800,12 @@ static int CmdLFHitag2Dump(const char *Cmd) {
                 continue;
             }
 
+            if (resp.length != sizeof(lf_hitag_crack_response_t)) {
+                PrintAndLogEx(NORMAL, "");
+                PrintAndLogEx(FAILED, "wrong reply length %u", resp.length);
+                return PM3_ESOFT;
+            }
+
             lf_hitag_crack_response_t *payload = (lf_hitag_crack_response_t *)resp.data.asBytes;
 
             if (resp.status == PM3_SUCCESS) {
@@ -2049,6 +2058,18 @@ static int CmdLFHitagEload(const char *Cmd) {
         clearCommandBuffer();
         SendCommandNG(CMD_LF_HITAG_ELOAD, (uint8_t *)payload, 3 + bytes_read);
         free(payload);
+
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_LF_HITAG_ELOAD, &resp, 1500) == false) {
+            PrintAndLogEx(WARNING, "timeout while waiting for reply");
+            free(dump);
+            return PM3_ETIMEOUT;
+        }
+        if (resp.status != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "failed to load dump into emulator memory ( %d )", resp.status);
+            free(dump);
+            return resp.status;
+        }
     }
 
     free(dump);
@@ -2684,7 +2705,7 @@ static int CmdLFHitag2Crack2(const char *Cmd) {
             continue;
         }
 
-        if (resp.status == PM3_SUCCESS) {
+        if (resp.status == PM3_SUCCESS && resp.length == sizeof(lf_hitag_crack_response_t)) {
 
             PrintAndLogEx(SUCCESS, "--------------------- " _CYAN_("Recovered Keystream") " ----------------------");
             lf_hitag_crack_response_t *payload = (lf_hitag_crack_response_t *)resp.data.asBytes;
@@ -2879,6 +2900,9 @@ static command_t CommandTable[] = {
     {"list",        CmdLFHitagList,             AlwaysAvailable, "List Hitag trace history"},
     {"hts",         CmdLFHitagS,                AlwaysAvailable, "{ Hitag S/8211 operations }"},
     {"htu",         CmdLFHitagU,                AlwaysAvailable, "{ Hitag µ/8265 operations }"},
+    {"aes",         CmdLFHitagAes,              AlwaysAvailable, "{ HITAG AES (ID51) operations }"},
+    {"ht3",         CmdLFHitag3,                AlwaysAvailable, "{ HITAG3 (ID52) operations }"},
+    {"pro",         CmdLFHitagPro,              AlwaysAvailable, "{ Hitag PRO operations }"},
     {"-----------", CmdHelp,                    IfPm3Hitag,      "------------------------ " _CYAN_("General") " ------------------------"},
     {"info",        CmdLFHitagInfo,             IfPm3Hitag,      "Tag information"},
     {"reader",      CmdLFHitagReader,           IfPm3Hitag,      "Act like a Hitag 2 reader"},

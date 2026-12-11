@@ -3,15 +3,15 @@
 ## Contents
 
 - [Assumptions](#Assumptions)
+- [Prepare The Environment](#Prepare-The-Environment)
 - [Makefile Changes](#Makefile-Changes)
 - [Build](#Build)
 - [Flashing](#Flashing)
 - [Flash the Bootrom](#Flash-The-Bootrom)
 - [Flash the Fullimage](#Flash-The-Fullimage)
-- [Flash FPGA - No BWM](#Flash-The-FPGA)
-- [Flash the FPGA and the BWM Together](#I-Have-A-BWM-Now-What)
-- [Use with a Flipper Zero](#Use-with-a-Flipper-Zero)
+- [Flash the BWM](#Flash-the-BWM)
 - [DFU Install](#DFU-Install)
+- [Use with a Flipper Zero](#Use-with-a-Flipper-Zero)
 - [Build Extras](#Build-Extras)
 - [Standalone Modes](#Standalone-Modes)
 - [The Danger Zone](#Specific-commands)
@@ -21,36 +21,32 @@
 
 ## Assumptions
 * If the BWM is connected, disconnect it for the first full flashing. (Bootrom and Fullimage)
-* You have compiled the source before and your PM3 is or was working on the target machine previously.  (If not, start [here](https://github.com/RfidResearchGroup/proxmark3/tree/master#proxmark3-installation-and-overview) for your OS of choice.)
+  * [Physically uninstall the BWM and Battery](https://github.com/RfidResearchGroup/Proxmark5_BWM_esp32/blob/master/INSTALL.md)
 
+## Prepare The Environment
 
-
-## Makefile Changes
-
-Your `Makefile.platform` needs to specify `PM5` as your `PLATFORM` along with any `PLATFORM_EXTRAS` that are appropriate for your configuration.
-
-Example:
-```
-PLATFORM=PM5
-PLATFORM_EXTRAS=BWM
-```
+- Clone this repo to your local (The author uses Ubuntu, things may be slightly different for you.)
+- `git clone https://github.com/RfidResearchGroup/proxmark3.git`
+- `cd proxmark3`
+- Run the Configuration Script.  This script will ask you about your target device and other various environment questions.
+- `./configure-environment.sh`
 
 ## Build
 
-Clone/pull the latest master from this repo then
 
 ```
 make clean
 make -j
 ```
 
+If your `make -j` fails, try `make -j$(nproc)` because some environments (of note, some versions of Proxspace) don't like `-j` without a number.
+
 For more options, look [here](#Build-Extras)
 
 ## Flashing
 
 ### Flashing Considerations
-* The same client can handle both Proxmark3 and Proxmark5, there is no need to compile separate clients if you own both pieces of hardware.
-* Don't forget to [disable ModemManager](../Installation_Instructions/ModemManager-Must-Be-Discarded.md)
+* [disable ModemManager](../Installation_Instructions/ModemManager-Must-Be-Discarded.md) This has bitten a bunch of people lately, many of whom know better, so it's best to always check this before continuing.
 * There can be only one proxmark plugged into your PC.  Do not plug in both a pm3 and pm5 during flashing.
 
 
@@ -63,7 +59,7 @@ For more options, look [here](#Build-Extras)
 * Run `./pm3-flash-bootrom`
   * If you see "🚨 The elf file is not applicable to the currently connected device.", you probably forgot to add `PLATFORM=PM5` in your `Makefile.platform`
   * `./pm3-flash-bootrom` uses the repo version.
-  * `pm3-flash-bootrom` uses the system installed version.
+  * `pm3-flash-bootrom` uses the system installed version.  This is almost always a mistake, don't do this.
   * Using the wrong version can throw unexpected errors for the Proxmark5 like these:
   * `[=] Permitted flash range: 0x08000000-0x08100000`
   * `[!!]  The elf file is not applicable to the currently connected device.`
@@ -73,41 +69,42 @@ For more options, look [here](#Build-Extras)
 ## Flash the FullImage
 * Put your Proxmark5 into Boot Mode. (See above)
 * Run `./pm3-flash-fullimage`
+  * Once the firmware is flashed, it reconnects and upgrades the FPGA when its usercode differs from `client/resources/fpga_pm5.bin`.
+  * `./pm3-flash-fullimage --no-fpga` skips the FPGA step.
 
 
 ### Did you Proxmark5 come with a battery pre-installed?  Do this next:
+
+The end goal of this step is to end up with your battery at over 50% as measured by `hw status`.  The BWM firmware is MORE stable than it was when it was initally released.  It's still considered "unstable" and a work in progress, '"bleeding edge baby!" -Iceman' so things can break or become problematic without advanced notice.  If you require stability, use the Proxmark3 for engagements/etc.
+
 * **IF AND ONLY IF** your Proxmark5 came with a battery pre-installed. 
 * [Reinstall the BWM now](https://github.com/RfidResearchGroup/Proxmark5_BWM_esp32/blob/master/INSTALL.md)
-* Let it charge for a while (about an hour should do)
-* [Shut the Proxmark5 off](#Operation) and remove the BWM.
+* Plug a USB cable into the USB-C to the top USB port on your Proxmark5 (NOT the CEP/side port.)  Let it charge for a while (about an hour should do.)
+  * What if both B and D are quickly flashing:
+    * Possibly a bad cable, try the cable that came with your Proxmark5
+    * Possibly a bad/not usable USB port, try a Laptop USB port, NOT a Wall charger USB port.
+    * Possibly the battery cable in on backwards.  Contact RRG. [Verify That Here.](https://github.com/RfidResearchGroup/Proxmark5_BWM_esp32/blob/master/INSTALL.md)
+* Then [Flash the BWM](#Flash-the-BWM)
 
-## Flash the FPGA
+Without a BWM, you've completed your first full flashing!  Now go do amazing things!
 
-This writes `client/resources/fpga_pm5.bin` to the FPGA flash.
-```
-./pm3
-script run update_fpga
-```
+## Flash the BWM
 
+You acknowledge that the BWM firmware in it's current state is "unstable" and things break/stop working without advanced warning or notice.  Things may break and you accept that.  If you need stability, it's currently recommended that you use your Proxmark3.
 
-## I Have A BWM Now What
-
-### Install the BWM
-* You acknowledge that the BWM is not yet fully supported.  It won't brick your Proxmark5, but bugs may still exist, and things may break.  If you need stability, it's currently recommended that you use your Proxmark3.  (If you insist... continue.)
-* [Physically install the BWM and (if applicable) Battery](https://github.com/RfidResearchGroup/Proxmark5_BWM_esp32/blob/master/INSTALL.md)
-
-## Flash the BWM and the FPGA Together
 * Make sure your BWM has enough charge in the battery `hw status` 50%+ should work.
 ```
 ./pm3
-script run update_fpga_and_bwm
+script run first_flash_update_bwm
 ```
-* Run `hw status` and verify that the BWM `Firmware` line matches this:
+* Run `hw status` and verify that the BWM `Firmware` line starts with a version `V#` at or above `V7`
 ```
 [#] BWM
-[#]   Firmware............ V7 on ESP32-C2, link 1.5 Mbps, BLE off
+                           ___
+[#]   Firmware............ |V7| on ESP32-C2, link 1.5 Mbps, BLE off
+                           ````
 ```
-  * You have finished flashing the FPGA and BWM.
+  * You have finished flashing the BWM.
 
 
 ### Operation
@@ -118,10 +115,7 @@ script run update_fpga_and_bwm
   * Releasing the button will power off the Proxmark5.
 
 
-## Use with a Flipper Zero
-* The PM5's side USB-C port (CEP) connects to a Flipper Zero running the [Proxmark5 app](https://github.com/RfidResearchGroup/Proxmark5_FlipperZero_FAP).
-* CEP support is built in by default. Flash the FPGA first, as above, for RF functions.
-* See [PM5 <--> Flipper Usage](./PM5-FLIPPER-USAGE.md) for install and status.
+You've completed your first full flashing!  Now go do amazing things!
 
 
 ## DFU Install
@@ -153,6 +147,12 @@ sudo dfu-util -d 2e3c:df11 -a 0 -s 0x08000000:leave -D recovery/recovery.bin
 * If this is your first time through this document [Go back where you were in the process and continue from there.](#Flash-the-Bootrom)
 
 
+## Use with a Flipper Zero
+* The PM5's side USB-C port (CEP) connects to a Flipper Zero running the [Proxmark5 app](https://github.com/RfidResearchGroup/Proxmark5_FlipperZero_FAP).
+* CEP support is built in by default. Flash the FPGA first, as above, for RF functions.
+* See [PM5 <--> Flipper Usage](./PM5-FLIPPER-USAGE.md) for install and status.
+
+
 ### Windows Options
 
 On Windows, you can try the following:
@@ -172,7 +172,7 @@ You have several options:
 * Update your `Makefile.platform` with `PLATFORM=PM5` then `make -j`
 * Specify it on-the-fly with `make -j PLATFORM=PM5`
 * If you have both Proxmark3 and Proxmark5, you can maintain a separate file like `Makefile.pm5.platform` and specify it when compiling, with `make -j PLATFORM_FILE=Makefile.pm5.platform`.
-* ⚠️ Make sure to not have any conflicting `PLATFORM_EXTRAS` such as `BTADDON` or `FPC_USART_DEV` which are specific to the RDV4.
+* Order matters in your `Makefile.platform`  If you have `PLATFORM_EXTRAS` before `PLATFORM` you're in for a bad/confusing time.
 
 
 ## Standalone Modes
@@ -183,19 +183,20 @@ Standalone modes are disabled for now, to ease debugging.
 
 Do not use them unless you fully understand what you're doing.
 
-* `hw fpga config`: to upload the FPGA firmware
-* `hw fpga pwrpwm`: to adjust the antenna's drive voltage TODO: acceptable ranges?
-* `hw ant_pm5 -m --set <8bit data>` command can be used to modify the frequency and Q value. Note: High Q is only allowed at 125kHz/134kHz to prevent excessive resonant voltage from damaging the device.
+* `pm5 fpga upgrade`: to upload the FPGA firmware by hand, `./pm3-flash-fullimage` already does it. `-s` loads it into SRAM only, for testing
+* `pm5 fpga pwrpwm`: to adjust the antenna's drive voltage TODO: acceptable ranges?
+* `pm5 ant -m --set <8bit data>` command can be used to modify the frequency and Q value. Note: High Q is only allowed at 125kHz/134kHz to prevent excessive resonant voltage from damaging the device.
   > 8bit map: 125 134 250 375 500 HFLED LFLED Q (lsb)
-* `hw qc_pm5`: factory quality check command, will activate the RBG, the buzzer and the antenna LEDs. Press the button to report success. Use `-t/--timeout <s>` to change how long the test sequence runs before it fails (default 20 seconds).
-* `hw factorydata`: read/write the factory data (originality signature etc)
+* `pm5 qc`: factory quality check command, will activate the RBG, the buzzer and the antenna LEDs. Press the button to report success. Use `-t/--timeout <s>` to change how long the test sequence runs before it fails (default 20 seconds).
+* `pm5 factory`: read/write the factory data (originality signature etc)
 
 
 ## Links to Further Reading
+- [PM5 <--> Flipper Usage](./PM5-FLIPPER-USAGE.md)
 - [BWM Usage Document](./PM5-BWM-USAGE.md)
 - [PM5 ANT Controller](./PM5_Controllers/PM5_ANT_Controller_RM.md)
 - [PM5 Button Controller](./PM5_Controllers/PM5_Button_Controller_RM.md)
 - [PM5 RGB Controller](./PM5_Controllers/PM5_RGB_Controller_RM.md)
 - [PM5 BWM Install](https://github.com/RfidResearchGroup/Proxmark5_BWM_esp32/blob/master/INSTALL.md)
-- [PM5 <--> Flipper Usage](./PM5-FLIPPER-USAGE.md)
 - [Compile the FPGA Image From Source](./Compiling_the_FGPA.md)
+

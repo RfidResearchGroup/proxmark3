@@ -131,62 +131,6 @@ static int emv_calc_cvv(const uint8_t *pan, size_t panlen, const uint8_t *expiry
 */
 
 
-static size_t logtemplate_calculate_len(const struct tlv *tlv, size_t data_len) {
-    if (!tlv)
-        return 0;
-
-    const unsigned char *buf = tlv->value;
-    size_t left = tlv->len;
-    size_t count = 0;
-
-    while (left) {
-        struct tlv cur_tlv;
-        if (!tlv_parse_tl(&buf, &left, &cur_tlv))
-            return 0;
-
-        count += cur_tlv.len;
-
-        /* Last tag can be of variable length */
-        if (cur_tlv.len == 0 && left == 0)
-            count = data_len;
-    }
-
-    return count;
-}
-
-static struct tlvdb *emv_logtemplate_parse(const struct tlv *tlv, const unsigned char *data, size_t data_len) {
-    if (!tlv)
-        return NULL;
-
-    const unsigned char *buf = tlv->value;
-    size_t left = tlv->len;
-    size_t res_len = logtemplate_calculate_len(tlv, data_len);
-    size_t pos = 0;
-    struct tlvdb *db = NULL;
-
-    while (left) {
-        struct tlv cur_tlv;
-        if (!tlv_parse_tl(&buf, &left, &cur_tlv) || pos + cur_tlv.len > res_len) {
-            tlvdb_free(db);
-            return NULL;
-        }
-
-        /* Last tag can be of variable length */
-        if (cur_tlv.len == 0 && left == 0)
-            cur_tlv.len = res_len - pos;
-
-        struct tlvdb *tag_db = tlvdb_fixed(cur_tlv.tag, cur_tlv.len, data + pos);
-        if (!db)
-            db = tag_db;
-        else
-            tlvdb_add(db, tag_db);
-
-        pos += cur_tlv.len;
-    }
-
-    return db;
-}
-
 static int emv_parse_log(struct tlvdb *ttdb, const uint8_t *d, size_t n) {
     /*
         The Log Format (9F4F) is a list in tag and length format (i.e., "TL" instead of TLV) See description in Table 33 on page 141.
@@ -1084,7 +1028,7 @@ static int CmdEMVAC(const char *Cmd) {
                   "Needs a EMV applet to be selected and GPO to be executed.",
                   "emv genac -k 0102         -> generate AC with 2-byte CDOLdata and keep field ON after command\n"
                   "emv genac -t 01020304     -> generate AC with 4-byte CDOL data, show result in TLV\n"
-                  "emv genac -Daac 01020304  -> generate AC with 4-byte CDOL data and terminal decision 'declined'\n"
+                  "emv genac -d aac 01020304 -> generate AC with 4-byte CDOL data and terminal decision 'declined'\n"
                   "emv genac -pmt 9F 37 04   -> load params from file, make CDOL data from CDOL, generate AC with CDOL, show result in TLV");
 
     void *argtable[] = {
@@ -3019,7 +2963,7 @@ static int CmdEMVReader(const char *Cmd) {
             if (extra_data[i] == 0x9F4F)  {
                 struct tlvdb *ttdb = tlvdb_find_full(tlvRoot, extra_data[i]);
                 const struct tlv *ttag = tlvdb_get_tlv(ttdb);
-                tlogDB = emv_logtemplate_parse(ttag, buf, len);
+                tlogDB = dol_parse_ex(ttag, buf, len, false);
                 log_template_found = true;
             }
         }

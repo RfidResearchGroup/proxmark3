@@ -63,6 +63,7 @@
 #include "hitag2_crack.h"
 #include "hitagS.h"
 #include "hitagu.h"
+#include "hitagpro.h"
 #include "em4x50.h"
 #include "em4x70.h"
 #include "iclass.h"
@@ -599,7 +600,7 @@ static void __attribute__((noinline)) SendVersion(void) {
 #endif
 
 #ifndef PM5
-    // PM5's FPGA (Gowin) bitstream is loaded at runtime via `hw fpga config` and is
+    // PM5's FPGA (Gowin) bitstream is loaded at runtime via `pm5 fpga upgrade` and is
     // not compiled into the firmware, so there is no meaningful built-in FPGA
     // version to report here. g_fpga_version_information[] describes the Xilinx
     // bitstream that PM5 does not run, so PM5 reports the usercode of its image instead.
@@ -1716,6 +1717,7 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_LF_SAMPLING_PRINT_CONFIG: {
             printLFConfig();
+            reply_ng(CMD_LF_SAMPLING_PRINT_CONFIG, PM3_SUCCESS, NULL, 0);
             break;
         }
         case CMD_LF_SAMPLING_GET_CONFIG: {
@@ -2030,16 +2032,28 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_HITAG2_CRACK: {
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAG2_CRACK, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *) packet->data.asBytes;
             ht2_crack1(payload->NrAr);
             break;
         }
         case CMD_LF_HITAG2_CRACK_2: {
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAG2_CRACK_2, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *) packet->data.asBytes;
             ht2_crack2(payload->NrAr);
             break;
         }
         case CMD_LF_HITAG_READER: { // Reader for Hitag tags, args = type and function
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAG_READER, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *) packet->data.asBytes;
 
             switch (payload->cmd) {
@@ -2068,11 +2082,19 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_HITAGS_READ: { // Reader for only Hitag S tags, args = key or challenge
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAGS_READ, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *) packet->data.asBytes;
             hts_read(payload, true);
             break;
         }
         case CMD_LF_HITAGS_WRITE: {
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAGS_WRITE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *) packet->data.asBytes;
             hts_write_page(payload, true);
             break;
@@ -2082,6 +2104,10 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_HITAG2_WRITE: {
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAG2_WRITE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *) packet->data.asBytes;
             WriterHitag(payload, true);
             break;
@@ -2089,17 +2115,30 @@ static void PacketReceived(PacketCommandNG *packet) {
         case CMD_LF_HITAG_ELOAD: {
             BigBuf_EM_to_top();
             lf_hitag_t *payload = (lf_hitag_t *) packet->data.asBytes;
+            if (packet->length < sizeof(lf_hitag_t) || payload->len > packet->length - sizeof(lf_hitag_t) || payload->len > CARD_MEMORY_SIZE) {
+                reply_ng(CMD_LF_HITAG_ELOAD, PM3_EINVARG, NULL, 0);
+                break;
+            }
             uint8_t *mem = BigBuf_get_EM_addr();
             memcpy(mem, payload->data, payload->len);
+            reply_ng(CMD_LF_HITAG_ELOAD, PM3_SUCCESS, NULL, 0);
             break;
         }
 
         case CMD_LF_HITAGU_READ: {
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAGU_READ, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *)packet->data.asBytes;
             htu_read(payload, true);
             break;
         }
         case CMD_LF_HITAGU_WRITE: {
+            if (packet->length != sizeof(lf_hitag_data_t)) {
+                reply_ng(CMD_LF_HITAGU_WRITE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_hitag_data_t *payload = (lf_hitag_data_t *)packet->data.asBytes;
             htu_write_page(payload, true);
             break;
@@ -2115,6 +2154,14 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_LF_HITAGU_UID: {
             htu_read_uid(NULL, true, true);
+            break;
+        }
+        case CMD_LF_HITAGPRO_XCHG: {
+            if (packet->length < sizeof(lf_htpro_xchg_t)) {
+                reply_ng(CMD_LF_HITAGPRO_XCHG, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            htpro_xchg((const lf_htpro_xchg_t *)packet->data.asBytes, true);
             break;
         }
 #endif
@@ -2460,20 +2507,28 @@ static void PacketReceived(PacketCommandNG *packet) {
 
 #ifdef WITH_LEGICRF
         case CMD_HF_LEGIC_SIMULATE: {
-            struct p {
-                uint8_t tagtype;
-                bool send_reply;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(legic_sim_t)) {
+                reply_ng(CMD_HF_LEGIC_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            legic_sim_t *payload = (legic_sim_t *) packet->data.asBytes;
             LegicRfSimulate(payload->tagtype, payload->send_reply);
             break;
         }
         case CMD_HF_LEGIC_WRITER: {
             legic_packet_t *payload = (legic_packet_t *) packet->data.asBytes;
+            if (packet->length < sizeof(legic_packet_t) || payload->len > packet->length - sizeof(legic_packet_t)) {
+                reply_ng(CMD_HF_LEGIC_WRITER, PM3_EINVARG, NULL, 0);
+                break;
+            }
             LegicRfWriter(payload->offset, payload->len, payload->iv, payload->data);
             break;
         }
         case CMD_HF_LEGIC_READER: {
+            if (packet->length != sizeof(legic_packet_t)) {
+                reply_ng(CMD_HF_LEGIC_READER, PM3_EINVARG, NULL, 0);
+                break;
+            }
             legic_packet_t *payload = (legic_packet_t *) packet->data.asBytes;
             LegicRfReader(payload->offset, payload->len, payload->iv);
             break;
@@ -2493,6 +2548,10 @@ static void PacketReceived(PacketCommandNG *packet) {
             // actually starts, and does it with the _keep_EM variant so the content
             // uploaded here survives.
             legic_packet_t *payload = (legic_packet_t *) packet->data.asBytes;
+            // no reply, the client does not wait for one
+            if (packet->length < sizeof(legic_packet_t) || payload->len > packet->length - sizeof(legic_packet_t)) {
+                break;
+            }
             emlSet(payload->data, payload->offset, payload->len);
             break;
         }
@@ -2525,11 +2584,18 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_HF_ISO14443B_COMMAND: {
             iso14b_raw_cmd_t *payload = (iso14b_raw_cmd_t *)packet->data.asBytes;
+            // rawlen plus the appended CRC must fit the receive buffer.
+            // Not checked against length: the calypso / mobib scripts declare 8 bytes more than they send
+            if (packet->length < sizeof(iso14b_raw_cmd_t) || payload->rawlen + 2 > PM3_CMD_DATA_SIZE - sizeof(iso14b_raw_cmd_t)) {
+                reply_ng(CMD_HF_ISO14443B_COMMAND, PM3_EINVARG, NULL, 0);
+                break;
+            }
             SendRawCommand14443B(payload);
             break;
         }
         case CMD_HF_ISO14443B_PRINT_CONFIG: {
             printHf14bConfig();
+            reply_ng(CMD_HF_ISO14443B_PRINT_CONFIG, PM3_SUCCESS, NULL, 0);
             break;
         }
         case CMD_HF_ISO14443B_GET_CONFIG: {
@@ -2584,12 +2650,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_TEXKOM_SIMULATE: {
-            struct p {
-                uint8_t data[8];
-                uint8_t modulation;
-                uint32_t timeout;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(texkom_sim_t)) {
+                reply_ng(CMD_HF_TEXKOM_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            texkom_sim_t *payload = (texkom_sim_t *) packet->data.asBytes;
             HfSimulateTkm(payload->data, payload->modulation, payload->timeout);
             break;
         }
@@ -2599,6 +2664,7 @@ static void PacketReceived(PacketCommandNG *packet) {
 #ifdef WITH_ISO14443a
         case CMD_HF_ISO14443A_PRINT_CONFIG: {
             printHf14aConfig();
+            reply_ng(CMD_HF_ISO14443A_PRINT_CONFIG, PM3_SUCCESS, NULL, 0);
             break;
         }
         case CMD_HF_ISO14443A_GET_CONFIG: {
@@ -3190,6 +3256,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_THINFILM_SIMULATE: {
+            // CodeThinfilmAsTag puts 8 tosend bytes per data byte
+            if (packet->length > TOSEND_BUFFER_SIZE / 8) {
+                reply_ng(CMD_HF_THINFILM_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             SimulateThinFilm(packet->data.asBytes, packet->length);
             break;
         }
@@ -4093,7 +4164,9 @@ static void PacketReceived(PacketCommandNG *packet) {
                 break;
             }
 
-            char *fn = (char *)packet->data.asBytes;
+            // the client's name field is not required to be terminated
+            char fn[SPIFFS_OBJ_NAME_LEN] = {0};
+            memcpy(fn, packet->data.asBytes, MIN(packet->length, (uint16_t)(SPIFFS_OBJ_NAME_LEN - 1)));
 
             int changed = rdv40_spiffs_lazy_mount();
             uint32_t size = size_in_spiffs(fn);
@@ -4124,6 +4197,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             LED_B_ON();
 
             flashmem_old_write_t *payload = (flashmem_old_write_t *)packet->data.asBytes;
+            if (packet->length < offsetof(flashmem_old_write_t, data) || payload->len > packet->length - offsetof(flashmem_old_write_t, data)) {
+                reply_ng(CMD_FLASHMEM_WRITE, PM3_EINVARG, NULL, 0);
+                LED_B_OFF();
+                break;
+            }
 
             if (FlashInit() == false) {
                 reply_ng(CMD_FLASHMEM_WRITE, PM3_EIO, NULL, 0);
@@ -4963,8 +5041,10 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
 #endif // WITH_BWM_STATUS
         case CMD_PM5_POWERSAVE: {
-            // Payload: 1 byte, non-zero = enable (the default), zero = disable.
-            pm5_power_set_enabled((packet->length >= 1) ? (packet->data.asBytes[0] != 0) : true);
+            // Payload: 1 byte, non-zero = enable (the default), zero = disable. Empty = get.
+            if (packet->length >= 1) {
+                pm5_power_set_enabled(packet->data.asBytes[0] != 0);
+            }
             uint8_t state = pm5_power_get_enabled() ? 1 : 0;
             reply_ng(CMD_PM5_POWERSAVE, PM3_SUCCESS, &state, 1);
             break;

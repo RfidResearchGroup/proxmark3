@@ -1606,6 +1606,9 @@ int BiphaseRawDecode(uint8_t *bits, size_t *size, int *offset, int invert) {
 
     if (*offset < 0) *offset = 0;
 
+    // the phase check below reads up to bits[offset + 49]
+    if ((size_t)*offset + 50 > *size) return -1;
+
     uint16_t bitnum = 0;
     uint16_t errCnt = 0;
     size_t i = *offset;
@@ -2310,11 +2313,6 @@ int Em410xDecode(uint8_t *bits, size_t *size, size_t *start_idx, uint32_t *hi, u
 
     *start_idx = 0;
 
-    bool adjust = false;
-    if (buflen < 128) {
-        adjust = true;
-    }
-
     // preamble 0111111111
     // include 0 in front to help get start pos
     uint8_t preamble[] = {0, 1, 1, 1, 1, 1, 1, 1, 1, 1};
@@ -2342,13 +2340,23 @@ int Em410xDecode(uint8_t *bits, size_t *size, size_t *start_idx, uint32_t *hi, u
     }
 
     size_t sidx = *start_idx + sizeof(preamble);
-    if (adjust) {
-        sidx--;
-    }
     // not 128 or 55..
     size_t fmt = period;
     if (fix != -1) {
         fmt = 80;
+    }
+
+    // one preamble: length unknown, short frame first
+    bool one_preamble = (fix == -1) && (period == buflen);
+    if (one_preamble) {
+        fmt = 64;
+    }
+
+    // removeEm410xParity() rewrites the bits even when it fails
+    uint8_t rows[110];
+    bool try_long = one_preamble && (sidx + sizeof(rows) <= buflen);
+    if (try_long) {
+        memcpy(rows, bits + sidx, sizeof(rows));
     }
 
 #ifndef ON_DEVICE
@@ -2358,6 +2366,11 @@ int Em410xDecode(uint8_t *bits, size_t *size, size_t *start_idx, uint32_t *hi, u
 
     // HACK
     *size = removeEm410xParity(bits, sidx, fmt, buflen, &validShort, &validShortExtended, &validLong);
+
+    if ((*size == 0) && try_long) {
+        *size = removeEm410xParity(rows, 0, 128, sizeof(rows), &validShort, &validShortExtended, &validLong);
+        memcpy(bits, rows, *size);
+    }
 
     if (validShort) {
         // std em410x format

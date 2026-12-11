@@ -136,5 +136,5 @@ int pm3_flash(const char *port, const char *const *images, int nimages,
     if (g_session.pm3_present) {
         CloseProxmark(g_session.current_device);
     }
-    return flash_pm3((char *)port, (uint8_t)nimages, files, unlock_bootloader, force);
+    return flash_pm3((char *)port, (uint8_t)nimages, files, unlock_bootloader, force, true);
 }
