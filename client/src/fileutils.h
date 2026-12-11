@@ -480,6 +480,8 @@ int loadFileNFC_safe(const char *preferredName, void *data, size_t maxdatalen, s
 int loadFileJSON(const char *preferredName, void *data, size_t maxdatalen, size_t *datalen, void (*callback)(json_t *));
 int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, size_t *datalen, bool verbose, void (*callback)(json_t *));
 int loadFileJSONroot(const char *preferredName, void **proot, bool verbose);
+// as loadFileJSONroot, from the resources dir, root must be an array
+int loadFileJSONrootArray(const char *preferredName, void **proot, bool verbose);
 
 /**
  * @brief  Utility function to load data from a DICTIONARY textfile. This method takes a preferred name.
