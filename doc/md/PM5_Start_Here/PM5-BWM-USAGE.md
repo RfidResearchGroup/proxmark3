@@ -470,7 +470,7 @@ pm5 bwm upgrade -f <bwm_esp32.bin> [--delay <ms>]
 | Argument       | Description                                                   |
 | -------------- | ------------------------------------------------------------- |
 | `-f`, `--file` | ESP32-C2 firmware image `.bin` **(required)**                 |
-| `--delay <ms>` | Per-chunk delay pacing the slow AT32-ESP UART (default `20`) |
+| `--delay <ms>` | Per-chunk delay pacing the slow AT32-ESP UART (default `0`)  |
 
 The image needs its `<name>.sha512.txt` (`sha512sum` format) next to it, as
 `client/resources/proxmark5_ble_wifi_module.sha512.txt` ships with the bundled image.
