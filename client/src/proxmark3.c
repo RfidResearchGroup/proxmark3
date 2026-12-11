@@ -1037,12 +1037,14 @@ static int flash_pm5_fpga(const char *serial_port_name) {
 
     if (ok == false) {
         PrintAndLogEx(WARNING, "No answer from the new firmware, FPGA not checked");
+        PrintAndLogEx(WARNING, "Main firmware verified, but the FPGA check or update failed");
         PrintAndLogEx(HINT, "%s", hint);
         return PM3_ETIMEOUT;
     }
 
     int ret = IfPm5() ? pm5_fpga_upgrade_if_outdated() : PM3_SUCCESS;
     if (ret != PM3_SUCCESS) {
+        PrintAndLogEx(WARNING, "Main firmware verified, but the FPGA check or update failed");
         PrintAndLogEx(HINT, "%s", hint);
     }
     CloseProxmark(g_session.current_device);
@@ -1182,9 +1184,6 @@ finish:
     if ((ret == PM3_SUCCESS) && fpga && (keep_bootloader == false) &&
             (flash_dev.chiptype == MAIN_CHIP_TYPE_AT32) && flash_has_os(files, num_files, &flash_dev)) {
         ret = flash_pm5_fpga(serial_port_name);
-        if (ret != PM3_SUCCESS) {
-            PrintAndLogEx(WARNING, "Main firmware verified, but the FPGA check or update failed");
-        }
     }
 
 finish2:

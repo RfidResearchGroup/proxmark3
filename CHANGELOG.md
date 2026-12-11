@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed PM5 flashing - a failed FPGA check/upgrade after a successful OS flash now exits with an error (@bwoodruff)
 - Fixed `CMD_SET_FPGAMODE` - a successful FPGA bitstream switch also sent a PM3_EINVARG reply (@antiklesys)
 - Fixed `hf cryptorf dump` sending the pointer instead of the read command, and `hf_14b_calypso.lua` / `hf_14b_mobib.lua` never seeing a reply, sending 8 extra bytes per APDU and misparsing the response (@0xMattijs)
 - Changed PM5 commands moved from `hw` to a new top-level `pm5`: `hw bwm`, `hw cep`, `hw fpga`, `hw pm5 icsd/factory`, `hw powersave`, `hw rtttl`, `hw ant_pm5` -> `pm5 ant`, `hw qc_pm5` -> `pm5 qc`. No aliases (@iceman1001)
