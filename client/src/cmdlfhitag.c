@@ -17,6 +17,7 @@
 //-----------------------------------------------------------------------------
 #include "cmdlfhitag.h"
 #include "cmdlfhitaghts.h"
+#include "cmdlfhitag3.h"
 #include "cmdlfhitagaes.h"
 #include "cmdlfhitagpro.h"
 #include "cmdlfhitagu.h"
@@ -2888,6 +2889,7 @@ static command_t CommandTable[] = {
     {"hts",         CmdLFHitagS,                AlwaysAvailable, "{ Hitag S/8211 operations }"},
     {"htu",         CmdLFHitagU,                AlwaysAvailable, "{ Hitag µ/8265 operations }"},
     {"aes",         CmdLFHitagAes,              AlwaysAvailable, "{ HITAG AES (ID51) operations }"},
+    {"ht3",         CmdLFHitag3,                AlwaysAvailable, "{ HITAG3 (ID52) operations }"},
     {"pro",         CmdLFHitagPro,              AlwaysAvailable, "{ Hitag PRO operations }"},
     {"-----------", CmdHelp,                    IfPm3Hitag,      "------------------------ " _CYAN_("General") " ------------------------"},
     {"info",        CmdLFHitagInfo,             IfPm3Hitag,      "Tag information"},

@@ -275,6 +275,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/common/generator.c
         ${PM3_ROOT}/common/bruteforce.c
         ${PM3_ROOT}/common/hitag2/hitag2_crypto.c
+        ${PM3_ROOT}/common/hitag3/hitag3_crypto.c
         ${PM3_ROOT}/client/src/crypto/asn1dump.c
         ${PM3_ROOT}/client/src/crypto/asn1utils.c
         ${PM3_ROOT}/client/src/crypto/duoxcrypto.c
@@ -420,6 +421,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdlfhitag.c
         ${PM3_ROOT}/client/src/cmdlfhitaghts.c
         ${PM3_ROOT}/client/src/cmdlfhitagu.c
+        ${PM3_ROOT}/client/src/cmdlfhitag3.c
         ${PM3_ROOT}/client/src/cmdlfhitagaes.c
         ${PM3_ROOT}/client/src/cmdlfhitagpro.c
         ${PM3_ROOT}/client/src/cmdlfict.c

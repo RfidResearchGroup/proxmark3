@@ -835,6 +835,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdlfhitag.c \
         cmdlfhitaghts.c \
         cmdlfhitagu.c \
+        cmdlfhitag3.c \
         cmdlfhitagaes.c \
         cmdlfhitagpro.c \
         cmdlfict.c \
@@ -1020,6 +1021,7 @@ SRCS += bitstream.c \
         crc64.c \
         commonutil.c \
         hitag2/hitag2_crypto.c \
+        hitag3/hitag3_crypto.c \
         iclass_elite.c \
         iclass_ikeys.c \
         iclass_legrec.c \
