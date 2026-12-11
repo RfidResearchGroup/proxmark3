@@ -639,7 +639,7 @@ static int64_t fpga_bench_switch(uint8_t mode) {
     uint64_t t0 = msclock();
     SendCommandNG(CMD_SET_FPGAMODE, &mode, sizeof(mode));
 
-    // the device also sends a PM3_EINVARG after PM3_SUCCESS, skip any such stray reply
+    // older firmware sends a stray PM3_EINVARG after PM3_SUCCESS, skip it
     PacketResponseNG resp;
     do {
         if (WaitForResponseTimeout(CMD_SET_FPGAMODE, &resp, 5000) == false) {

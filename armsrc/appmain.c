@@ -1648,8 +1648,9 @@ static void PacketReceived(PacketCommandNG *packet) {
             if (mode >= FPGA_BITSTREAM_MIN && mode <= FPGA_BITSTREAM_MAX) {
                 FpgaDownloadAndGo(mode);
                 reply_ng(CMD_SET_FPGAMODE, PM3_SUCCESS, NULL, 0);
+            } else {
+                reply_ng(CMD_SET_FPGAMODE, PM3_EINVARG, NULL, 0);
             }
-            reply_ng(CMD_SET_FPGAMODE, PM3_EINVARG, NULL, 0);
             break;
         }
         // emulator
