@@ -2506,20 +2506,28 @@ static void PacketReceived(PacketCommandNG *packet) {
 
 #ifdef WITH_LEGICRF
         case CMD_HF_LEGIC_SIMULATE: {
-            struct p {
-                uint8_t tagtype;
-                bool send_reply;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(legic_sim_t)) {
+                reply_ng(CMD_HF_LEGIC_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            legic_sim_t *payload = (legic_sim_t *) packet->data.asBytes;
             LegicRfSimulate(payload->tagtype, payload->send_reply);
             break;
         }
         case CMD_HF_LEGIC_WRITER: {
             legic_packet_t *payload = (legic_packet_t *) packet->data.asBytes;
+            if (packet->length < sizeof(legic_packet_t) || payload->len > packet->length - sizeof(legic_packet_t)) {
+                reply_ng(CMD_HF_LEGIC_WRITER, PM3_EINVARG, NULL, 0);
+                break;
+            }
             LegicRfWriter(payload->offset, payload->len, payload->iv, payload->data);
             break;
         }
         case CMD_HF_LEGIC_READER: {
+            if (packet->length != sizeof(legic_packet_t)) {
+                reply_ng(CMD_HF_LEGIC_READER, PM3_EINVARG, NULL, 0);
+                break;
+            }
             legic_packet_t *payload = (legic_packet_t *) packet->data.asBytes;
             LegicRfReader(payload->offset, payload->len, payload->iv);
             break;
@@ -2539,6 +2547,10 @@ static void PacketReceived(PacketCommandNG *packet) {
             // actually starts, and does it with the _keep_EM variant so the content
             // uploaded here survives.
             legic_packet_t *payload = (legic_packet_t *) packet->data.asBytes;
+            // no reply, the client does not wait for one
+            if (packet->length < sizeof(legic_packet_t) || payload->len > packet->length - sizeof(legic_packet_t)) {
+                break;
+            }
             emlSet(payload->data, payload->offset, payload->len);
             break;
         }
@@ -2631,12 +2643,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_HF_TEXKOM_SIMULATE: {
-            struct p {
-                uint8_t data[8];
-                uint8_t modulation;
-                uint32_t timeout;
-            } PACKED;
-            struct p *payload = (struct p *) packet->data.asBytes;
+            if (packet->length != sizeof(texkom_sim_t)) {
+                reply_ng(CMD_HF_TEXKOM_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            texkom_sim_t *payload = (texkom_sim_t *) packet->data.asBytes;
             HfSimulateTkm(payload->data, payload->modulation, payload->timeout);
             break;
         }
