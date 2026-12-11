@@ -67,7 +67,7 @@ the draw and estimated runtime. An **AW32001** charger fault is shown only when 
 (input limit, charge current/voltage), the BWM chip and memory details, and the
 power-save counters.
 
-### `hw bwm setcap` — set fuel-gauge design capacity
+### `pm5 bwm setcap` — set fuel-gauge design capacity
 
 Program the BQ27427 **Design Capacity** for the fitted cell, select its 4.2 V
 chemistry profile (chem ID 1202, the gauge ships on the 4.35 V one) and set the
@@ -79,15 +79,15 @@ The firmware re-applies these at boot after a gauge reset, keeping a capacity se
 | `--cap <mAh>` | Design capacity in mAh (default `500`) |
 
 ```
-hw bwm setcap             # set design capacity to the default 500 mAh
-hw bwm setcap --cap 500   # set design capacity to 500 mAh
+pm5 bwm setcap             # set design capacity to the default 500 mAh
+pm5 bwm setcap --cap 500   # set design capacity to 500 mAh
 ```
 
 > [!WARNING]
 > Run this **once** after fitting or replacing the battery. Running it repeatedly
 > triggers a gauge config-update and disrupts the Impedance Track learning cycle.
 
-### `hw bwm charge` — enable/disable charging (one-shot)
+### `pm5 bwm charge` — enable/disable charging (one-shot)
 
 Clears/sets the AW32001E charge-enable bit (`CEB`, `REG01[3]`).
 
@@ -97,15 +97,15 @@ Clears/sets the AW32001E charge-enable bit (`CEB`, `REG01[3]`).
 | `off`      | Disable charging  |
 
 ```
-hw bwm charge --on     # enable charging
-hw bwm charge --off    # disable charging
+pm5 bwm charge --on     # enable charging
+pm5 bwm charge --off    # disable charging
 ```
 
 > [!NOTE]
 > **One-shot:** the charger watchdog reverts this after ~160 s unless serviced, so
 > charging may stop on its own. Use it to nudge a top-up.
 
-### `hw bwm vchg` — set charge-voltage limit
+### `pm5 bwm vchg` — set charge-voltage limit
 
 Sets the AW32001E charge-voltage regulation target (`VBAT_REG`, `REG04[7:2]`).
 Lowering it below 4.2 V reduces top-of-charge stress and extends cell life.
@@ -115,8 +115,8 @@ Lowering it below 4.2 V reduces top-of-charge stress and extends cell life.
 | `--mv <mV>` | Charge voltage in mV (default `4200`, clamped `3600`..`4200`) |
 
 ```
-hw bwm vchg            # set the default 4200 mV target
-hw bwm vchg --mv 4100  # set 4100 mV (-> 4.095 V)
+pm5 bwm vchg            # set the default 4200 mV target
+pm5 bwm vchg --mv 4100  # set 4100 mV (-> 4.095 V)
 ```
 
 The value snaps to the nearest 15 mV hardware step, and the command reports the
@@ -129,7 +129,7 @@ voltage actually applied (e.g. `4100` → `4.095 V`; `4110` would be the next st
 > the next power cycle (which re-applies it), so you don't need to re-run it per
 > charge.
 
-### `hw bwm autooff` — auto power-off on USB unplug
+### `pm5 bwm autooff` — auto power-off on USB unplug
 
 Toggles automatic power-off when the PM5 is unplugged from USB. **Default is `on`:**
 the board powers down after USB is removed so a BWM-equipped PM5 doesn't silently
@@ -141,8 +141,8 @@ drain the battery. Button power-on is unaffected.
 | `off`      | Disable auto power-off  |
 
 ```
-hw bwm autooff --off   # disable auto power-off
-hw bwm autooff --on    # re-enable auto power-off
+pm5 bwm autooff --off   # disable auto power-off
+pm5 bwm autooff --on    # re-enable auto power-off
 ```
 
 > [!NOTE]
@@ -174,7 +174,7 @@ There are three ways to connect: a **native transport** (macOS and Linux), a **c
 Python bridge** (Linux / macOS / Windows / WSL / iOS), and a **bridge app** on Android
 ([2.4](#24-android--termux--ble-bridge-app)).
 
-### `hw bwm name` — get/set the BLE advertising name
+### `pm5 bwm name` — get/set the BLE advertising name
 
 Reads or changes the name the BWM advertises over BLE. With no argument it prints
 the current name; `--set` changes it (1–31 characters).
@@ -184,8 +184,8 @@ the current name; `--set` changes it (1–31 characters).
 | `--set <name>`  | New BLE name, 1–31 chars; omit to read current name  |
 
 ```
-hw bwm name                # show the current BLE name
-hw bwm name --set MyPM5    # set the BLE name to 'MyPM5'
+pm5 bwm name                # show the current BLE name
+pm5 bwm name --set MyPM5    # set the BLE name to 'MyPM5'
 ```
 
 The name is stored on the BWM in NVS, so it persists across power cycles. The BWM
@@ -220,11 +220,11 @@ To select a PM5 by name, run
 ./pm3 -p ble:Proxmark5
 ```
 
-Use the configured BLE advertising name if you changed it with `hw bwm name`.
+Use the configured BLE advertising name if you changed it with `pm5 bwm name`.
 With BWM power saving on, the module switches to advertising about once a
 second after 30 seconds without a connection. Discovery can take more than
 one scan. If you know its CoreBluetooth UUID on this Mac, connect directly with
-`./pm3 -p ble:<UUID>`. Run `hw bwm ble status` to read the module's BLE MAC
+`./pm3 -p ble:<UUID>`. Run `pm5 bwm ble status` to read the module's BLE MAC
 address.
 If macOS asks for Bluetooth access, allow it for the app running the client.
 
@@ -355,15 +355,15 @@ Bluetooth, so one setup covers a Blueshark-equipped Proxmark3 too.
 
 ## 3. WiFi (STA + TCP server)
 
-`hw bwm wifi` joins your WiFi network as a **station** and starts a **TCP server** on
-the BWM. You then connect the client over plain TCP. Run `hw bwm wifi` over an
-existing link (USB, or an existing BLE connection). Use `hw bwm wifi --status` to check an
+`pm5 bwm wifi` joins your WiFi network as a **station** and starts a **TCP server** on
+the BWM. You then connect the client over plain TCP. Run `pm5 bwm wifi` over an
+existing link (USB, or an existing BLE connection). Use `pm5 bwm wifi --status` to check an
 existing connection without touching the config.
 
 ### 3.1 Bring up WiFi
 
 ```
-hw bwm wifi --ssid <ssid> [--pwd <password>] [--port <n>] [--hostname <name>]
+pm5 bwm wifi --ssid <ssid> [--pwd <password>] [--port <n>] [--hostname <name>]
 ```
 
 | Argument            | Description                              |
@@ -374,12 +374,12 @@ hw bwm wifi --ssid <ssid> [--pwd <password>] [--port <n>] [--hostname <name>]
 | `--hostname <name>` | DHCP hostname (default `Proxmark5`)      |
 
 Two sub-actions take no other arguments:
-`hw bwm wifi --status` and `hw bwm wifi --stop` (see 3.3 and 3.4).
+`pm5 bwm wifi --status` and `pm5 bwm wifi --stop` (see 3.3 and 3.4).
 
 ```
-hw bwm wifi --ssid Home --pwd secret
-hw bwm wifi --ssid Home --pwd secret --port 9000 --hostname pm5-lab
-hw bwm wifi --ssid OpenGuestWiFi                       # open network
+pm5 bwm wifi --ssid Home --pwd secret
+pm5 bwm wifi --ssid Home --pwd secret --port 9000 --hostname pm5-lab
+pm5 bwm wifi --ssid OpenGuestWiFi                       # open network
 ```
 
 The join can take ~15 s. On success it prints the assigned IP and the connect
@@ -408,7 +408,7 @@ Or, as we're using the default port, just
 > `./pm3 -p tcp:pm5-lab.local:18888`; this needs an mDNS-capable resolver on the host
 > (Avahi/nss-mdns or systemd-resolved on Linux; built in on macOS and Windows 10+).
 
-### 3.3 Check WiFi status — `hw bwm wifi --status`
+### 3.3 Check WiFi status — `pm5 bwm wifi --status`
 
 Queries the BWM's current connection state and IP **without** reconnecting or
 changing the WiFi config. Handy to confirm a join actually completed — the
@@ -416,7 +416,7 @@ bring-up occasionally reports failure if the DHCP lease lands late, even though
 the STA connected a moment later.
 
 ```
-hw bwm wifi --status
+pm5 bwm wifi --status
 ```
 
 ```
@@ -429,22 +429,22 @@ hw bwm wifi --status
 > not connected right after a bring-up, wait a few seconds and re-check — the
 > lease may still be in flight.
 
-### 3.4 Stop WiFi — `hw bwm wifi --stop`
+### 3.4 Stop WiFi — `pm5 bwm wifi --stop`
 
 Tears down the WiFi station and TCP server and returns the BWM to **BLE-only**.
 Run it over an existing link (USB or BLE); it does not need any other arguments.
 
 ```
-hw bwm wifi --stop
+pm5 bwm wifi --stop
 ```
 
 > [!NOTE]
-> If you issue `hw bwm wifi --stop` over the **WiFi** connection itself, that connection
+> If you issue `pm5 bwm wifi --stop` over the **WiFi** connection itself, that connection
 > drops as the TCP server goes away — reconnect over USB or BLE afterwards.
 
 ---
 
-## 4. Update BWM firmware — `hw bwm upgrade`
+## 4. Update BWM firmware — `pm5 bwm upgrade`
 
 Reflashes the BWM (ESP32-C2) firmware **over the existing BWM link** — no 5-pin
 header, no soldering, no `esptool`. Run it over whatever link you already have
@@ -452,7 +452,7 @@ header, no soldering, no `esptool`. Run it over whatever link you already have
 bricked one — that still needs the production 5-pin header + `esptool`.
 
 ```
-hw bwm upgrade -f <bwm_esp32.bin> [--delay <ms>]
+pm5 bwm upgrade -f <bwm_esp32.bin> [--delay <ms>]
 ```
 
 | Argument       | Description                                                   |

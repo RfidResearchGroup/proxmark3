@@ -28,10 +28,10 @@ static bool fpga_sha512_path(const char *filename, char *sha512filename, size_t 
 
 static int CmdConfigFpga(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw fpga config",
+    CLIParserInit(&ctx, "pm5 fpga config",
                   "Read the bin file and write it to the fpga [sram|flash]",
-                  "hw fpga config -s -f myfile                    -> config fpga sram by bin file\n"
-                  "hw fpga config -f myfile                       -> config fpga flash by bin file\n"
+                  "pm5 fpga config -s -f myfile                    -> config fpga sram by bin file\n"
+                  "pm5 fpga config -f myfile                       -> config fpga flash by bin file\n"
                  );
 
     void *argtable[] = {
@@ -159,10 +159,10 @@ static int CmdConfigFpga(const char *Cmd) {
 
 static int CmdFpgaSetPowerPWM(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw fpga pwrpwm",
+    CLIParserInit(&ctx, "pm5 fpga pwrpwm",
                   "Set the proportion of low levels of PWM output from FPGA for controlling driver voltage.",
-                  "hw fpga pwrpwm -c 1000                    -> Set pwm low-level count to 1000 for HF driver power.\n"
-                  "hw fpga pwrpwm -c 1000 -l                 -> Set pwm low-level count to 1000 for LF driver power.\n");
+                  "pm5 fpga pwrpwm -c 1000                    -> Set pwm low-level count to 1000 for HF driver power.\n"
+                  "pm5 fpga pwrpwm -c 1000 -l                 -> Set pwm low-level count to 1000 for LF driver power.\n");
 
     void *argtable[] = {
         arg_param_begin,
