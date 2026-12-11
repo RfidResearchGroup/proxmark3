@@ -315,12 +315,12 @@ static void htpro_print_page(int page, const uint8_t *d) {
 }
 
 // ---------------------------------------------------------------- commands
-static int CmdLFHitagProUid(const char *Cmd) {
+static int CmdLFHitagProReader(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "lf hitag pro uid",
-                  "Read the UID of a Hitag PRO transponder (GET_UID).",
-                  "lf hitag pro uid\n"
-                  "lf hitag pro uid -v");
+    CLIParserInit(&ctx, "lf hitag pro reader",
+                  "Act like a Hitag PRO reader (GET_UID).",
+                  "lf hitag pro reader\n"
+                  "lf hitag pro reader -v");
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("v", "verbose", "verbose, show raw samples"),
@@ -344,6 +344,20 @@ static int CmdLFHitagProUid(const char *Cmd) {
     if (verbose) {
         PrintAndLogEx(INFO, "SOF.... %u bits", l.sof);
     }
+    return PM3_SUCCESS;
+}
+
+int read_htpro_uid(void) {
+    htpro_ctx_t hp;
+    htpro_live_t l;
+    htpro_begin(&hp, &l, false);
+    int res = htpro_live_uid(&hp, &l);
+    htpro_end(&l);
+    if (res != HTPRO_OK) {
+        return PM3_ESOFT;
+    }
+    PrintAndLogEx(SUCCESS, "UID....... " _GREEN_("%s"), sprint_hex_inrow(hp.uid, HTPRO_UID_LEN));
+    PrintAndLogEx(SUCCESS, "TYPE...... " _GREEN_("%s") " (type nibble 0x%02X)", htpro_chip_str(hp.uid[3]), hp.uid[3] & 0xF0);
     return PM3_SUCCESS;
 }
 
@@ -1131,7 +1145,7 @@ static command_t CommandTable[] = {
     {"selftest",    CmdLFHitagProSelftest,  AlwaysAvailable, "Offline protocol self test"},
     {"config",      CmdLFHitagProConfig,    AlwaysAvailable, "Show / set RF timing"},
     {"-----------", CmdHelp,                IfPm3Hitag,      "----------- " _CYAN_("General") " -----------"},
-    {"uid",         CmdLFHitagProUid,       IfPm3Hitag,      "Read UID"},
+    {"reader",      CmdLFHitagProReader,    IfPm3Hitag,      "Act like a Hitag PRO reader"},
     {"info",        CmdLFHitagProInfo,      IfPm3Hitag,      "Read and decode configuration"},
     {"auth",        CmdLFHitagProAuth,      IfPm3Hitag,      "Test an AES key"},
     {"-----------", CmdHelp,                IfPm3Hitag,      "----------- " _CYAN_("Operations") " -----------"},

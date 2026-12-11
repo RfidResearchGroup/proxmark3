@@ -22,5 +22,6 @@
 #include "common.h"
 
 int CmdLFHitagPro(const char *Cmd);
+int read_htpro_uid(void);
 
 #endif //CMDLFHITAGPRO_H__

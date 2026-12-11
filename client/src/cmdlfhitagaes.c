@@ -244,12 +244,12 @@ static int htaes_get_key(CLIParserContext *ctx, int kidx, int fidx, uint8_t key[
 
 // ---------------------------------------------------------------- commands
 
-static int CmdLFHitagAesUid(const char *Cmd) {
+static int CmdLFHitagAesReader(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "lf hitag aes uid",
-                  "Read the UID of a HITAG AES transponder (GET_UID, 0xF0 5 bits).",
-                  "lf hitag aes uid\n"
-                  "lf hitag aes uid -v");
+    CLIParserInit(&ctx, "lf hitag aes reader",
+                  "Act like a HITAG AES reader (GET_UID, 0xF0 5 bits).",
+                  "lf hitag aes reader\n"
+                  "lf hitag aes reader -v");
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("v", "verbose", "verbose, show raw samples"),
@@ -270,6 +270,20 @@ static int CmdLFHitagAesUid(const char *Cmd) {
 
     PrintAndLogEx(SUCCESS, "UID.... " _GREEN_("%s"), sprint_hex_inrow(ha.uid, HTPRO_UID_LEN));
     PrintAndLogEx(SUCCESS, "Chip... %s (type nibble 0x%02X)", htpro_chip_str(ha.uid[3]), ha.uid[3] & 0xF0);
+    return PM3_SUCCESS;
+}
+
+int read_htaes_uid(void) {
+    htaes_ctx_t ha;
+    htaes_live_t l;
+    htaes_begin(&ha, &l, false);
+    int res = htaes_live_uid(&ha, &l);
+    htaes_end(&l);
+    if (res != HTPRO_OK) {
+        return PM3_ESOFT;
+    }
+    PrintAndLogEx(SUCCESS, "UID....... " _GREEN_("%s"), sprint_hex_inrow(ha.uid, HTPRO_UID_LEN));
+    PrintAndLogEx(SUCCESS, "TYPE...... " _GREEN_("%s") " (type nibble 0x%02X)", htpro_chip_str(ha.uid[3]), ha.uid[3] & 0xF0);
     return PM3_SUCCESS;
 }
 
@@ -609,7 +623,7 @@ static command_t CommandTable[] = {
     {"help",        CmdHelp,                    AlwaysAvailable, "This help"},
     {"selftest",    CmdLFHitagAesSelftest,      AlwaysAvailable, "Offline protocol self test"},
     {"-----------", CmdHelp,                    IfPm3Hitag,      "----------- " _CYAN_("General") " -----------"},
-    {"uid",         CmdLFHitagAesUid,           IfPm3Hitag,      "Read UID"},
+    {"reader",      CmdLFHitagAesReader,        IfPm3Hitag,      "Act like a HITAG AES reader"},
     {"auth",        CmdLFHitagAesAuth,          IfPm3Hitag,      "Test an AES key"},
     {"-----------", CmdHelp,                    IfPm3Hitag,      "---------- " _CYAN_("Operations") " ----------"},
     {"rdpg",        CmdLFHitagAesRdpg,          IfPm3Hitag,      "Read a word"},

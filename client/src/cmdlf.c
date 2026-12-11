@@ -45,7 +45,9 @@
 #include "cmdlfem4x70.h"    // for em4x70
 #include "cmdlfhid.h"       // for hid menu
 #include "cmdlfhitag.h"     // for hitag menu
+#include "cmdlfhitagaes.h"  // for HITAG AES sub commands
 #include "cmdlfhitaghts.h"  // for hitag S sub commands
+#include "cmdlfhitagpro.h"  // for Hitag PRO sub commands
 #include "cmdlfhitagu.h"    // for hitag µ sub commands
 #include "cmdlfict.h"       // for ICT menu
 #include "cmdlfidteck.h"    // for idteck menu
@@ -1737,6 +1739,22 @@ static bool check_chiptype(bool getDeviceData) {
         if (read_htu_uid() == PM3_SUCCESS) {
             PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("Hitag µ / 8265"));
             PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag htu") "` commands");
+            retval = true;
+            goto out;
+        }
+
+        // Hitag PRO
+        if (read_htpro_uid() == PM3_SUCCESS) {
+            PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("Hitag PRO"));
+            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag pro") "` commands");
+            retval = true;
+            goto out;
+        }
+
+        // HITAG AES
+        if (read_htaes_uid() == PM3_SUCCESS) {
+            PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("HITAG AES (ID51)"));
+            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag aes") "` commands");
             retval = true;
             goto out;
         }

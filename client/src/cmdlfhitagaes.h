@@ -22,5 +22,6 @@
 #include "common.h"
 
 int CmdLFHitagAes(const char *Cmd);
+int read_htaes_uid(void);
 
 #endif //CMDLFHITAGAES_H__
