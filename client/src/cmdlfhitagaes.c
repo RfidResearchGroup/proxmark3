@@ -635,7 +635,7 @@ static int CmdLFHitagAesSelftest(const char *Cmd) {
 
     int n = htaes_selftest();
     fails += (n != 0);
-    PrintAndLogEx(INFO, "%-58s ( %s )", "AES transform (reversed-byte ECB, positive + negative)",
+    PrintAndLogEx(INFO, "%-58s ( %s )", "AES transform, command encoding, protocol vs C2Pwn",
                   (n == 0) ? _GREEN_("ok") : _RED_("fail"));
 
     PrintAndLogEx(INFO, "---------------------------------------------------------------------");
