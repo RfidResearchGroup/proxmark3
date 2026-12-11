@@ -4,6 +4,9 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed SEOS simulation hashing - a looped SHA-1 block and mbedtls's small SHA-256 in the firmware, 6 KB less flash (@antiklesys)
+- Changed FPGA bitstream loading - each bitstream is its own LZ4 stream and a switch decodes only that one, RDV4 255 -> 131 ms per switch (@antiklesys)
+- Added `hw fpgabench` - times FPGA bitstream switches (@antiklesys)
+- Fixed `CMD_SET_FPGAMODE` - a successful switch also sent a PM3_EINVARG reply (@antiklesys)
 - Fixed `hf cryptorf dump` sending the pointer instead of the read command, and `hf_14b_calypso.lua` / `hf_14b_mobib.lua` never seeing a reply, sending 8 extra bytes per APDU and misparsing the response (@0xMattijs)
 - Changed PM5 commands moved from `hw` to a new top-level `pm5`: `hw bwm`, `hw cep`, `hw fpga`, `hw pm5 icsd/factory`, `hw powersave`, `hw rtttl`, `hw ant_pm5` -> `pm5 ant`, `hw qc_pm5` -> `pm5 qc`. No aliases (@iceman1001)
 - Changed `pm5 bwm wifi` - now a subtree like `pm5 bwm ble`: `status` (also shows the modem sleep type), `on --ssid`, `off`, `sleep -m none|min|max`; `wifipower` removed (@iceman1001)
