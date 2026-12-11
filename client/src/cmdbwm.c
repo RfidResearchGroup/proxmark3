@@ -35,72 +35,18 @@
 #include "util_posix.h"
 #include "util.h"        // g_debugMode
 
-static const CLIParserOption bwm_onoff_opts[] = {
-    {0, "off"},
-    {1, "on"},
-    {0, NULL},
-};
-
-static int CmdBwmAutoOff(const char *Cmd) {
-    CLIParserContext *ctx;
-    CLIParserInit(&ctx, "pm5 bwm autooff",
-                  "Show or set automatic power-off (PM5 only). Two triggers:\n"
-                  " - USB was present and the cable is pulled: off at once, so a BWM-equipped\n"
-                  "   PM5 doesn't silently drain the battery; --unplug off only restarts the\n"
-                  "   idle clock instead;\n"
-                  " - on battery with no command, button press or BLE/WiFi client for --idle\n"
-                  "   seconds: off (0 = never, the default).\n"
-                  "Button power-on is unaffected. Stored on the BWM; without a module, defaults.",
-                  "pm5 bwm autooff                         --> show the current state\n"
-                  "pm5 bwm autooff --off                   --> disable both triggers\n"
-                  "pm5 bwm autooff --on                    --> re-enable\n"
-                  "pm5 bwm autooff --idle 300              --> also off after 5 min idle on battery\n"
-                  "pm5 bwm autooff --idle 0                --> USB-unplug trigger only (default)\n"
-                  "pm5 bwm autooff --unplug off --idle 300 --> survive the unplug, off 5 min idle later");
-
-    void *argtable[] = {
-        arg_param_begin,
-        arg_lit0(NULL, "on", "enable auto power-off"),
-        arg_lit0(NULL, "off", "disable auto power-off"),
-        arg_int0("i", "idle", "<sec>", "idle timeout on battery in seconds, 0 = never"),
-        arg_str0("u", "unplug", "<on|off>", "power off when USB is pulled (default on)"),
-        arg_param_end
-    };
-    CLIExecWithReturn(ctx, Cmd, argtable, true);
-
-    bool on = arg_get_lit(ctx, 1);
-    bool off = arg_get_lit(ctx, 2);
-    int idle = arg_get_int_def(ctx, 3, -1);
-    int u = -1;
-    if (CLIGetOptionList(arg_get_str(ctx, 4), bwm_onoff_opts, &u)) {
-        CLIParserFree(ctx);
-        return PM3_EINVARG;
-    }
-
-    CLIParserFree(ctx);
-
-    if (on && off) {
-        PrintAndLogEx(WARNING, "specify " _YELLOW_("--on") " or " _YELLOW_("--off") ", not both");
-        return PM3_EINVARG;
-    }
-
-    uint8_t unplug = (u < 0) ? BWM_AUTOOFF_KEEP_U8 : (uint8_t)u;
-
-    if ((idle < -1) || (idle > (int)BWM_AUTOOFF_IDLE_MAX_S)) {
-        PrintAndLogEx(WARNING, "idle must be 0 to %lu seconds", (unsigned long)BWM_AUTOOFF_IDLE_MAX_S);
-        return PM3_EINVARG;
-    }
-
+// Sends CMD_PM5_BWM_AUTOOFF, KEEP fields leave a setting as is; prints the reply.
+static int bwm_autooff_exchange(bool set, uint8_t set_enabled, uint32_t set_idle_s, uint8_t set_unplug) {
     struct {
         uint8_t action;
         uint8_t enabled;
         uint32_t idle_s;
         uint8_t unplug;
     } PACKED payload = {
-        .action = (on || off || (idle >= 0) || (u >= 0)) ? BWM_AUTOOFF_ACTION_SET : BWM_AUTOOFF_ACTION_GET,
-        .enabled = on ? 1 : (off ? 0 : BWM_AUTOOFF_KEEP_U8),
-        .idle_s = (idle >= 0) ? (uint32_t)idle : BWM_AUTOOFF_KEEP_U32,
-        .unplug = unplug,
+        .action = set ? BWM_AUTOOFF_ACTION_SET : BWM_AUTOOFF_ACTION_GET,
+        .enabled = set_enabled,
+        .idle_s = set_idle_s,
+        .unplug = set_unplug,
     };
 
     clearCommandBuffer();
@@ -175,6 +121,86 @@ static int CmdBwmAutoOff(const char *Cmd) {
         PrintAndLogEx(HINT, "Hint: Not persisted, default values at the next boot");
     }
     return PM3_SUCCESS;
+}
+
+static int CmdBwmAutoOff(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 bwm autooff",
+                  "Show or set automatic power-off (PM5 only). Two triggers:\n"
+                  " - USB was present and the cable is pulled: off at once, so a BWM-equipped\n"
+                  "   PM5 doesn't silently drain the battery; see `pm5 bwm unplug`;\n"
+                  " - on battery with no command, button press or BLE/WiFi client for --idle\n"
+                  "   seconds: off (0 = never, the default).\n"
+                  "--on/--off switch both triggers. Button power-on is unaffected.\n"
+                  "Stored on the BWM; without a module, defaults.",
+                  "pm5 bwm autooff               --> show the current state\n"
+                  "pm5 bwm autooff --off         --> disable both triggers\n"
+                  "pm5 bwm autooff --on          --> re-enable\n"
+                  "pm5 bwm autooff --idle 300    --> also off after 5 min idle on battery\n"
+                  "pm5 bwm autooff --idle 0      --> USB-unplug trigger only (default)");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_lit0(NULL, "on", "enable auto power-off"),
+        arg_lit0(NULL, "off", "disable auto power-off"),
+        arg_int0("i", "idle", "<sec>", "idle timeout on battery in seconds, 0 = never"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    bool on = arg_get_lit(ctx, 1);
+    bool off = arg_get_lit(ctx, 2);
+    int idle = arg_get_int_def(ctx, 3, -1);
+    CLIParserFree(ctx);
+
+    if (on && off) {
+        PrintAndLogEx(WARNING, "specify " _YELLOW_("--on") " or " _YELLOW_("--off") ", not both");
+        return PM3_EINVARG;
+    }
+
+    if ((idle < -1) || (idle > (int)BWM_AUTOOFF_IDLE_MAX_S)) {
+        PrintAndLogEx(WARNING, "idle must be 0 to %lu seconds", (unsigned long)BWM_AUTOOFF_IDLE_MAX_S);
+        return PM3_EINVARG;
+    }
+
+    return bwm_autooff_exchange(on || off || (idle >= 0),
+                                on ? 1 : (off ? 0 : BWM_AUTOOFF_KEEP_U8),
+                                (idle >= 0) ? (uint32_t)idle : BWM_AUTOOFF_KEEP_U32,
+                                BWM_AUTOOFF_KEEP_U8);
+}
+
+static int CmdBwmUnplug(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 bwm unplug",
+                  "Show or set power-off when the USB cable is pulled (PM5 only).\n"
+                  "Default on. With --off, pulling USB only restarts the idle clock of\n"
+                  "`pm5 bwm autooff --idle`. Needs auto power-off on.\n"
+                  "Stored on the BWM; without a module, defaults.",
+                  "pm5 bwm unplug                 --> show the current state\n"
+                  "pm5 bwm unplug --off           --> keep running, `pm5 bwm autooff --idle` still applies\n"
+                  "pm5 bwm unplug --on            --> power off when USB is pulled (default)");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_lit0(NULL, "on", "power off when USB is pulled"),
+        arg_lit0(NULL, "off", "keep running when USB is pulled"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    bool on = arg_get_lit(ctx, 1);
+    bool off = arg_get_lit(ctx, 2);
+    CLIParserFree(ctx);
+
+    if (on && off) {
+        PrintAndLogEx(WARNING, "specify " _YELLOW_("--on") " or " _YELLOW_("--off") ", not both");
+        return PM3_EINVARG;
+    }
+
+    return bwm_autooff_exchange(on || off,
+                                BWM_AUTOOFF_KEEP_U8,
+                                BWM_AUTOOFF_KEEP_U32,
+                                on ? 1 : (off ? 0 : BWM_AUTOOFF_KEEP_U8));
 }
 
 // One "WiFi" line, shared by `wifi status`, `wifi sleep` and `wifi on`
@@ -1381,12 +1407,13 @@ static int CmdBwmBle(const char *Cmd) {
 
 static command_t BwmCommandTable[] = {
     {"help",     CmdHelpBwm,    AlwaysAvailable, "This help"},
-    {"autooff",  CmdBwmAutoOff, IfBwm, "Show/set auto power-off (USB unplug, idle on battery)"},
+    {"autooff",  CmdBwmAutoOff, IfBwm, "Show/set auto power-off (master switch, idle on battery)"},
     {"ble",      CmdBwmBle,     IfBwm, "{ BLE: on/off, pairing, bonded devices, TX power... }"},
     {"charge",   CmdBwmCharge,  IfBwm, "Enable/disable battery charging (one-shot)"},
     {"name",     CmdBwmName,    IfBwm, "Get/set the BWM BLE advertising name"},
     {"powersave", CmdBwmPowerSave, IfBwm, "Show/set the BWM power-save switch (DFS, light sleep, slow adv)"},
     {"setcap",   CmdBwmSetCap,  IfBwm, "Set fuel-gauge design capacity (run once after battery change)"},
+    {"unplug",   CmdBwmUnplug,  IfBwm, "Show/set power-off when the USB cable is pulled"},
     {"upgrade",  CmdBWMUpgrade, IfBwm, "Reflash BWM (ESP32) firmware over the BWM link, no header"},
     {"vchg",     CmdBwmVchg,    IfBwm, "Set charger charge-voltage target (default 4200 mV)"},
     {"wifi",     CmdBwmWifi,    IfBwm, "{ WiFi: on/off, status, modem sleep... }"},

@@ -136,6 +136,6 @@ Record every working parameter set, and the tag type, so the defaults can be fix
 These are unknown from the reference tool and need a real tag:
 - The RF layer: all of the table above.
 - Whether a wrong key gives rc 2 or rc 3.
-- Whether the tag advances its keystream after an encrypted WRITE. The reference reader does not advance it. Its own flows re-authenticate before every write, and so does this client: `wrpg -k` authenticates fresh each time.
+- Whether the tag advances its keystream after an encrypted WRITE. The reference reader does not advance it. C2Pwn/hitag3 does: its bulk write sends eight WRITEs in one session. This client follows C2Pwn, and `wrpg -k` still authenticates fresh for each write.
 - The meaning of the SELECT and CMD17 reply bytes, of configuration page 4, and of the bit-7 flags (PWS / PWM).
 - Whether READ mode "Ciphered" requires a session or only allows one.
