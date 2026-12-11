@@ -512,12 +512,20 @@ static void UsbPacketReceived(uint8_t *packet) {
     }
 }
 
+// Empty usb_read() calls, ~10 ms each, before a partial USB command is dropped
+#define USB_PARTIAL_IDLE_READS 20
+
 static void flash_mode(void) {
     start_addr = 0;
     end_addr = 0;
     bootrom_unlocked = false;
     flash_min_unit_data.count = 0;
     uint8_t rx[sizeof(PacketCommandOLD)];
+    uint16_t rx_len = 0; // USB command bytes received so far
+    uint8_t rx_idle = 0;
+#ifdef WITH_BWM_FORWARD
+    uint8_t bwm_rx[sizeof(PacketCommandOLD)]; // rx may hold a partial USB command
+#endif
     g_common_area.command = COMMON_AREA_COMMAND_NONE;
     s_version_magic = g_version_information.magic;
     s_dual_plane = false;
@@ -565,8 +573,19 @@ static void flash_mode(void) {
 #endif
 
         // Check if there is a usb packet available
-        if (usb_poll_validate_length()) {
-            if (usb_read(rx, sizeof(rx))) {
+        // A command can arrive in pieces, keep it across passes until complete
+        if (rx_len || usb_poll_validate_length()) {
+            uint32_t n = usb_read(rx + rx_len, sizeof(rx) - rx_len);
+            if (n) {
+                rx_len += n;
+                rx_idle = 0;
+            } else if (++rx_idle >= USB_PARTIAL_IDLE_READS) {
+                rx_len = 0;
+                rx_idle = 0;
+            }
+
+            if (rx_len == sizeof(rx)) {
+                rx_len = 0;
 #ifdef WITH_BWM_FORWARD
                 g_pkt_from_bwm = false;
 #endif
@@ -575,9 +594,9 @@ static void flash_mode(void) {
         }
 
 #ifdef WITH_BWM_FORWARD
-        while (bwm_boot_poll(rx, sizeof(rx))) {
+        while (bwm_boot_poll(bwm_rx, sizeof(bwm_rx))) {
             g_pkt_from_bwm = true;
-            UsbPacketReceived(rx);
+            UsbPacketReceived(bwm_rx);
         }
 #endif
 
