@@ -9634,7 +9634,7 @@ static int CmdHFFelicaDumpLite(const char *Cmd) {
 static int CmdHFFelicaCmdRaw(const char *Cmd) {
 
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hf felica raw ",
+    CLIParserInit(&ctx, "hf felica raw",
                   "Send raw hex data to tag",
                   "hf felica raw -cs 20\n"
                   "hf felica raw -cs 2008\n"

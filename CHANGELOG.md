@@ -3,7 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
-- Fixed the help of 15 client commands - usage lines and examples did not match the command name or its options (@matrix)
+- Fixed the help of 21 client commands - usage lines, examples and option descriptions that did not match the command (@matrix)
 - Fixed `data print`, `rawdemod`, `manrawdecode`, `biphaserawdecode` - bits cut after about 1400, a buffer overflow above 3350 (@matrix)
 - Fixed `data print -o` - above 255 it was cut to 8 bits, past the DemodBuffer it read, and with `-i` wrote, out of bounds (@matrix)
 - Fixed `data manrawdecode` - EM410x IDs are decoded again (@matrix)
