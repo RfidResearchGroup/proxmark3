@@ -1451,8 +1451,9 @@ static int ws_action(uint8_t action, const uint8_t *arg, size_t alen) {
     clearCommandBuffer();
     SendCommandNG(CMD_PM5_BWM_WS, payload, 1 + alen);
     PacketResponseNG resp;
-    // A forward type switch re-initialises the module's WiFi side
-    if (WaitForResponseTimeout(CMD_PM5_BWM_WS, &resp, 25000) == false) {
+    // A forward type switch re-initialises the module's WiFi side.
+    // Device worst case is ~29 s: 15 s for the action, 14 s for the status reads
+    if (WaitForResponseTimeout(CMD_PM5_BWM_WS, &resp, 35000) == false) {
         PrintAndLogEx(WARNING, "command timeout");
         return PM3_ETIMEOUT;
     }
@@ -1534,21 +1535,22 @@ static int CmdBwmWsConfig(const char *Cmd) {
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
+    bool has_port = (arg_get_int_count(ctx, 1) > 0);
     int port = arg_get_int_def(ctx, 1, 0);
     uint8_t path[BWM_WS_PATH_MAX + 1] = {0};
     int path_len = 0;
-    int res = CLIParamStrToBuf(arg_get_str(ctx, 2), path, BWM_WS_PATH_MAX, &path_len);
+    int res = CLIParamStrToBuf(arg_get_str(ctx, 2), path, sizeof(path), &path_len);
     CLIParserFree(ctx);
     if (res) {
         PrintAndLogEx(FAILED, "path is longer than %u characters", BWM_WS_PATH_MAX);
         return PM3_EINVARG;
     }
 
-    if (port == 0 && path_len == 0) {
+    if (has_port == false && path_len == 0) {
         PrintAndLogEx(WARNING, "specify " _YELLOW_("--port") " and/or " _YELLOW_("--path"));
         return PM3_EINVARG;
     }
-    if (port < 0 || port > 32767) {
+    if (has_port && (port < 1 || port > 32767)) {
         PrintAndLogEx(FAILED, "port must be 1..32767");
         return PM3_EINVARG;
     }
@@ -1558,7 +1560,7 @@ static int CmdBwmWsConfig(const char *Cmd) {
     }
 
     res = PM3_SUCCESS;
-    if (port) {
+    if (has_port) {
         uint8_t p[2] = { (uint8_t)(port & 0xFF), (uint8_t)(port >> 8) };
         res = ws_action(BWM_WS_ACTION_PORT, p, 2);
     }
@@ -1650,7 +1652,11 @@ static int CmdBwmWsKey(const char *Cmd) {
 
     res = ws_action(BWM_WS_ACTION_KEY, key, key_len);
     if (res == PM3_SUCCESS && gen) {
+        // screen only, keep the key out of the session log
+        uint8_t old_printAndLog = g_printAndLog;
+        g_printAndLog &= PRINTANDLOG_PRINT;
         PrintAndLogEx(SUCCESS, "Key................. " _YELLOW_("%s"), sprint_hex_inrow(key, key_len));
+        g_printAndLog = old_printAndLog;
         PrintAndLogEx(HINT, "Hint: Store it now, the module never returns it");
     }
     memset(key, 0, sizeof(key));
