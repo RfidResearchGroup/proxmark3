@@ -878,10 +878,7 @@ static int CmdLegicSim(const char *Cmd) {
         free(dump);
     }
 
-    struct {
-        uint8_t tagtype;
-        bool send_reply;
-    } PACKED payload;
+    legic_sim_t payload;
 
     payload.send_reply = true;
     if (m1)
@@ -1148,7 +1145,7 @@ int legic_get_type(legic_card_select_t *card) {
         return PM3_ETIMEOUT;
     }
 
-    if (resp.status != PM3_SUCCESS) {
+    if (resp.status != PM3_SUCCESS || resp.length != sizeof(legic_card_select_t)) {
         return PM3_ESOFT;
     }
 

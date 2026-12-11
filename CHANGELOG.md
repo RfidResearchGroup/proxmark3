@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed LEGIC read / write - an offset past the end of a smaller card wrapped the length and overran the buffer (@antiklesys)
+- Changed LEGIC and TEXKOM packets - shared sim structs with size asserts, device checks the payload length, client checks the `hf legic info` reply length (@antiklesys)
 - Fixed `data print`, `rawdemod`, `manrawdecode`, `biphaserawdecode` - bits cut after about 1400, a buffer overflow above 3350 (@matrix)
 - Fixed `data print -o` - above 255 it was cut to 8 bits, past the DemodBuffer it read, and with `-i` wrote, out of bounds (@matrix)
 - Fixed `data manrawdecode` - EM410x IDs are decoded again (@matrix)

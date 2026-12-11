@@ -468,7 +468,9 @@ int LegicRfReaderEx(uint16_t offset, uint16_t len, uint8_t iv) {
     }
 
     // do not read beyond card memory
-    if (len + offset > card.cardsize) {
+    if (offset >= card.cardsize) {
+        len = 0;
+    } else if (len > card.cardsize - offset) {
         len = card.cardsize - offset;
     }
 
@@ -503,7 +505,9 @@ void LegicRfReader(uint16_t offset, uint16_t len, uint8_t iv) {
     }
 
     // do not read beyond card memory
-    if (len + offset > card.cardsize) {
+    if (offset >= card.cardsize) {
+        len = 0;
+    } else if (len > card.cardsize - offset) {
         len = card.cardsize - offset;
     }
 
@@ -546,7 +550,9 @@ void LegicRfWriter(uint16_t offset, uint16_t len, uint8_t iv, const uint8_t *dat
     }
 
     // do not write beyond card memory
-    if (len + offset > card.cardsize) {
+    if (offset >= card.cardsize) {
+        len = 0;
+    } else if (len > card.cardsize - offset) {
         len = card.cardsize - offset;
     }
 

@@ -244,6 +244,14 @@ typedef struct {
 } PACKED hf_sniff_resp_t;
 PM3_STATIC_ASSERT(sizeof(hf_sniff_resp_t) == 4, hf_sniff_resp_t);
 
+// For CMD_HF_TEXKOM_SIMULATE
+typedef struct {
+    uint8_t data[8];
+    uint8_t modulation;
+    uint32_t timeout;
+} PACKED texkom_sim_t;
+PM3_STATIC_ASSERT(sizeof(texkom_sim_t) == 13, texkom_sim_t);
+
 // Defines a frame that will be used in ISO14443B polling sequence
 // Polling loop annotations are up to 20 bytes long, 24 bytes should cover future and other cases
 typedef struct {
