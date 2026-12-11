@@ -2876,8 +2876,8 @@ int MifareECardLoad(uint8_t sectorcnt, uint8_t keytype, uint8_t *key, uint8_t *l
             .first_kt = keytype,
         };
 
-        // MIFARE Classic 1K Ev1  ,  MIFARE Classic MINI Ev1
-        if (sectorcnt == 18) {
+        // Do not apply EV1's sector 16/17 handling to QL88.
+        if (sectorcnt == 18 && emlGetKey(17, MF_KEY_B) != 0x707B11FC1481) {
             // MFC 1K EV1, skip sector 16 since its lockdown
             if (s == 16) {
                 // unknown sector trailer, keep the keys, set only the AC
