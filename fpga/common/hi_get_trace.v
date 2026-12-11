@@ -33,14 +33,8 @@ begin
 end
 
 // sample at 13,56MHz / 8. The highest signal frequency (subcarrier) is 848,5kHz, i.e. in this case we oversample by a factor of 2
-reg [2:0] sample_clock;
-always @(negedge ck_1356megb)
-begin
-    if (sample_clock == 3'd7)
-        sample_clock <= 3'd0;
-    else
-        sample_clock <= sample_clock + 1'b1;
-end
+// a free running /8 is the low bits of clock_cnt
+wire [2:0] sample_clock = clock_cnt[2:0];
 
 
 reg [11:0] addr;
