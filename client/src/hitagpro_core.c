@@ -407,8 +407,12 @@ int htpro_write(htpro_ctx_t *ctx, uint8_t page, const uint8_t data[HTPRO_PAGE_LE
     if (res != HTPRO_OK) {
         return res;
     }
-    // ACK: no CRC, not encrypted; keystream is NOT advanced after WRITE
+    // ACK: no CRC, not encrypted
     ctx->ack = rx[0];
+    // the vendor reader does not advance here, C2Pwn/hitag3 does
+    if (ctx->session) {
+        ks_next(ctx);
+    }
     return (rx[0] == 0x00) ? HTPRO_OK : HTPRO_ENAK;
 }
 

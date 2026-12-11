@@ -341,15 +341,16 @@ static int CmdLFHitagAesAuth(const char *Cmd) {
 static int CmdLFHitagAesRdpg(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag aes rdpg",
-                  "Read one 4-byte word from a segment.\n"
-                  "Without a key the read is plain (select + read); with a key it authenticates first.\n"
+                  "Read one 4-byte word: select the segment, then the group, then read the word.\n"
+                  "Without a key the read is plain (select + group + read); with a key it authenticates first.\n"
                   "Key: " HTAES_KEY_HELP ".",
                   "lf hitag aes rdpg -s 0 -w 0\n"
-                  "lf hitag aes rdpg -s 1 -w 3 -k 00112233445566778899AABBCCDDEEFF");
+                  "lf hitag aes rdpg -s 1 -g 2 -w 3 -k 00112233445566778899AABBCCDDEEFF");
     void *argtable[] = {
         arg_param_begin,
         arg_int1("s", "seg", "<0-7>", "segment"),
-        arg_int1("w", "word", "<0-7>", "word in segment"),
+        arg_int0("g", "grp", "<0-14>", "group in segment, default 0"),
+        arg_int1("w", "word", "<0-7>", "word in group"),
         arg_str0("k", "key", "<hex>", HTAES_KEY_HELP),
         arg_str0(NULL, "kf", "<fn>", "key file"),
         arg_lit0("v", "verbose", "verbose"),
@@ -357,18 +358,19 @@ static int CmdLFHitagAesRdpg(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
     int seg = arg_get_int_def(ctx, 1, -1);
-    int word = arg_get_int_def(ctx, 2, -1);
+    int grp = arg_get_int_def(ctx, 2, 0);
+    int word = arg_get_int_def(ctx, 3, -1);
     uint8_t key[HTAES_KEY_LEN];
     bool have_key = false;
-    int res = htaes_get_key(ctx, 3, 4, key, &have_key);
-    bool verbose = arg_get_lit(ctx, 5);
+    int res = htaes_get_key(ctx, 4, 5, key, &have_key);
+    bool verbose = arg_get_lit(ctx, 6);
     CLIParserFree(ctx);
 
     if (res != PM3_SUCCESS) {
         return res;
     }
-    if (seg < 0 || seg >= HTAES_SEGMENTS || word < 0 || word > 7) {
-        PrintAndLogEx(WARNING, "segment 0..7, word 0..7");
+    if (seg < 0 || seg >= HTAES_SEGMENTS || grp < 0 || grp >= HTAES_GROUPS || word < 0 || word > 7) {
+        PrintAndLogEx(WARNING, "segment 0..7, group 0..14, word 0..7");
         return PM3_EINVARG;
     }
 
@@ -393,6 +395,8 @@ static int CmdLFHitagAesRdpg(const char *Cmd) {
     }
 
     if (res == HTPRO_OK) {
+        // status ignored, as in C2Pwn/hitag3
+        (void)htaes_command10(&ha, grp);
         res = htaes_read(&ha, word, d);
         if (res != HTPRO_OK) {
             PrintAndLogEx(FAILED, "READ word %d failed, %s", word, htpro_err_str(res));
@@ -401,8 +405,8 @@ static int CmdLFHitagAesRdpg(const char *Cmd) {
     htaes_end(&l);
 
     if (res == HTPRO_OK) {
-        PrintAndLogEx(SUCCESS, "seg %d word %d: " _GREEN_("%s") " | %s",
-                      seg, word, sprint_hex(d, HTPRO_PAGE_LEN), sprint_ascii(d, HTPRO_PAGE_LEN));
+        PrintAndLogEx(SUCCESS, "seg %d grp %d word %d: " _GREEN_("%s") " | %s",
+                      seg, grp, word, sprint_hex(d, HTPRO_PAGE_LEN), sprint_ascii(d, HTPRO_PAGE_LEN));
     }
     return htaes_res2pm3(res);
 }
@@ -410,14 +414,15 @@ static int CmdLFHitagAesRdpg(const char *Cmd) {
 static int CmdLFHitagAesWrpg(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag aes wrpg",
-                  "Write one 4-byte word to a segment.\n"
+                  "Write one 4-byte word: select the segment, then the group, then write the word.\n"
                   "Writing segment 0 (key / config) needs --force.\n"
                   "Key: " HTAES_KEY_HELP ".",
-                  "lf hitag aes wrpg -s 1 -w 3 -d 11223344 -k 00112233445566778899AABBCCDDEEFF");
+                  "lf hitag aes wrpg -s 1 -g 2 -w 3 -d 11223344 -k 00112233445566778899AABBCCDDEEFF");
     void *argtable[] = {
         arg_param_begin,
         arg_int1("s", "seg", "<0-7>", "segment"),
-        arg_int1("w", "word", "<0-7>", "word in segment"),
+        arg_int0("g", "grp", "<0-14>", "group in segment, default 0"),
+        arg_int1("w", "word", "<0-7>", "word in group"),
         arg_str1("d", "data", "<hex>", "4 bytes"),
         arg_str0("k", "key", "<hex>", HTAES_KEY_HELP),
         arg_str0(NULL, "kf", "<fn>", "key file"),
@@ -427,17 +432,18 @@ static int CmdLFHitagAesWrpg(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
     int seg = arg_get_int_def(ctx, 1, -1);
-    int word = arg_get_int_def(ctx, 2, -1);
+    int grp = arg_get_int_def(ctx, 2, 0);
+    int word = arg_get_int_def(ctx, 3, -1);
     uint8_t data[HTPRO_PAGE_LEN] = {0};
     int dlen = 0;
-    int res = CLIParamHexToBuf(arg_get_str(ctx, 3), data, sizeof(data), &dlen);
+    int res = CLIParamHexToBuf(arg_get_str(ctx, 4), data, sizeof(data), &dlen);
     uint8_t key[HTAES_KEY_LEN];
     bool have_key = false;
     if (res == 0) {
-        res = htaes_get_key(ctx, 4, 5, key, &have_key);
+        res = htaes_get_key(ctx, 5, 6, key, &have_key);
     }
-    bool force = arg_get_lit(ctx, 6);
-    bool verbose = arg_get_lit(ctx, 7);
+    bool force = arg_get_lit(ctx, 7);
+    bool verbose = arg_get_lit(ctx, 8);
     CLIParserFree(ctx);
 
     if (res != PM3_SUCCESS) {
@@ -447,8 +453,8 @@ static int CmdLFHitagAesWrpg(const char *Cmd) {
         PrintAndLogEx(WARNING, "data must be 4 bytes");
         return PM3_EINVARG;
     }
-    if (seg < 0 || seg >= HTAES_SEGMENTS || word < 0 || word > 7) {
-        PrintAndLogEx(WARNING, "segment 0..7, word 0..7");
+    if (seg < 0 || seg >= HTAES_SEGMENTS || grp < 0 || grp >= HTAES_GROUPS || word < 0 || word > 7) {
+        PrintAndLogEx(WARNING, "segment 0..7, group 0..14, word 0..7");
         return PM3_EINVARG;
     }
 
@@ -480,6 +486,8 @@ static int CmdLFHitagAesWrpg(const char *Cmd) {
     }
 
     if (res == HTPRO_OK) {
+        // status ignored, as in C2Pwn/hitag3
+        (void)htaes_command10(&ha, grp);
         res = htaes_write(&ha, word, data);
     }
     htaes_end(&l);
@@ -497,7 +505,8 @@ static int CmdLFHitagAesDump(const char *Cmd) {
     CLIParserInit(&ctx, "lf hitag aes dump",
                   "Read all segments and save to file.\n"
                   "Without a key only plain-readable segments are read.\n"
-                  "With a key it authenticates first and reads in session.\n"
+                  "With a key it authenticates before each segment and reads in session.\n"
+                  "File layout: UID (4), then per segment its groups in order, 32 bytes each.\n"
                   "Key: " HTAES_KEY_HELP ".",
                   "lf hitag aes dump\n"
                   "lf hitag aes dump -k 00112233445566778899AABBCCDDEEFF -f mytag");
@@ -506,6 +515,7 @@ static int CmdLFHitagAesDump(const char *Cmd) {
         arg_str0("k", "key", "<hex>", HTAES_KEY_HELP),
         arg_str0(NULL, "kf", "<fn>", "key file"),
         arg_str0("f", "file", "<fn>", "save filename"),
+        arg_int0(NULL, "groups", "<1-15>", "groups to read per segment, default 1"),
         arg_lit0("v", "verbose", "verbose"),
         arg_param_end
     };
@@ -516,15 +526,20 @@ static int CmdLFHitagAesDump(const char *Cmd) {
     char fn[FILE_PATH_SIZE] = {0};
     int fnlen = 0;
     CLIParamStrToBuf(arg_get_str(ctx, 3), (uint8_t *)fn, FILE_PATH_SIZE, &fnlen);
-    bool verbose = arg_get_lit(ctx, 4);
+    int groups = arg_get_int_def(ctx, 4, 1);
+    bool verbose = arg_get_lit(ctx, 5);
     CLIParserFree(ctx);
 
     if (res != PM3_SUCCESS) {
         return res;
     }
+    if (groups < 1 || groups > HTAES_GROUPS) {
+        PrintAndLogEx(WARNING, "groups 1..15");
+        return PM3_EINVARG;
+    }
 
-    // 8 segments x 8 words x 4 bytes = 256 bytes max
-    uint8_t dump[4 + HTAES_SEGMENTS * 8 * HTPRO_PAGE_LEN];
+    // 8 segments x 15 groups x 8 words x 4 bytes max
+    uint8_t dump[4 + HTAES_SEGMENTS * HTAES_GROUPS * 8 * HTPRO_PAGE_LEN];
     memset(dump, 0, sizeof(dump));
 
     htaes_ctx_t ha;
@@ -555,23 +570,35 @@ static int CmdLFHitagAesDump(const char *Cmd) {
             break;
         }
 
+        // fresh GET_UID + AUTH per segment, as C2Pwn/hitag3 does
+        if (have_key && s > 0) {
+            if (htaes_live_uid(&ha, &l) != HTPRO_OK || htaes_live_auth(&ha, key, verbose) != HTAES_AUTH_OK) {
+                nfail += 8 * groups;
+                continue;
+            }
+        }
+
         res = htaes_select(&ha, s);
         if (res != HTPRO_OK) {
             PrintAndLogEx(FAILED, " seg %d SELECT failed, %s", s, htpro_err_str(res));
-            nfail += 8;
+            nfail += 8 * groups;
             continue;
         }
 
-        size_t off = 4 + s * 8 * HTPRO_PAGE_LEN;
-        for (int w = 0; w < 8; w++) {
-            res = htaes_read(&ha, w, dump + off + w * HTPRO_PAGE_LEN);
-            if (res == HTPRO_OK) {
-                nread++;
-            } else {
-                nfail++;
+        for (int g = 0; g < groups; g++) {
+            // status ignored, as in C2Pwn/hitag3
+            (void)htaes_command10(&ha, g);
+            size_t off = 4 + (s * groups + g) * 8 * HTPRO_PAGE_LEN;
+            for (int w = 0; w < 8; w++) {
+                res = htaes_read(&ha, w, dump + off + w * HTPRO_PAGE_LEN);
+                if (res == HTPRO_OK) {
+                    nread++;
+                } else {
+                    nfail++;
+                }
             }
+            PrintAndLogEx(SUCCESS, " seg %d grp %2d | %s", s, g, sprint_hex_inrow(dump + off, 32));
         }
-        PrintAndLogEx(SUCCESS, " seg %d | %s", s, sprint_hex_inrow(dump + off, 32));
     }
     htaes_end(&l);
 
@@ -582,7 +609,7 @@ static int CmdLFHitagAesDump(const char *Cmd) {
         fptr += snprintf(fptr, sizeof(fn), "lf-htaes-");
         FillFileNameByUID(fptr, ha.uid, "-dump", HTPRO_UID_LEN);
     }
-    res = pm3_save_dump(fn, dump, sizeof(dump), jsfRaw);
+    res = pm3_save_dump(fn, dump, 4 + HTAES_SEGMENTS * groups * 8 * HTPRO_PAGE_LEN, jsfRaw);
     return res;
 }
 
@@ -608,7 +635,7 @@ static int CmdLFHitagAesSelftest(const char *Cmd) {
 
     int n = htaes_selftest();
     fails += (n != 0);
-    PrintAndLogEx(INFO, "%-58s ( %s )", "AES transform (reversed-byte ECB, positive + negative)",
+    PrintAndLogEx(INFO, "%-58s ( %s )", "AES transform, command encoding, protocol vs C2Pwn",
                   (n == 0) ? _GREEN_("ok") : _RED_("fail"));
 
     PrintAndLogEx(INFO, "---------------------------------------------------------------------");

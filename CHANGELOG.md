@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf search`, `lf t55xx p1detect` - some EM410x tags, e.g. every ID starting 06A or 06B, were reported as a T55xx (@matrix)
 - Fixed `CMD_SET_FPGAMODE` - a successful FPGA bitstream switch also sent a PM3_EINVARG reply (@antiklesys)
 - Fixed `hf mf csave/gsave --emu` - the tail of an earlier, bigger dump stayed in the emulator memory (@matrix)
 - Fixed `hf cryptorf dump` sending the pointer instead of the read command, and `hf_14b_calypso.lua` / `hf_14b_mobib.lua` never seeing a reply, sending 8 extra bytes per APDU and misparsing the response (@0xMattijs)

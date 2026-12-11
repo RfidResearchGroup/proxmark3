@@ -31,6 +31,7 @@
 #define HTAES_KEY_LEN       16
 #define HTAES_STATE_LEN     16
 #define HTAES_SEGMENTS      8
+#define HTAES_GROUPS        15      // 8-word groups per segment, CMD10 selects one
 
 // command biases for htaes_build_command
 #define HTAES_BIAS_SELECT_AUTH  0

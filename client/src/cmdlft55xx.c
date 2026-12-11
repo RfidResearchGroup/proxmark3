@@ -5346,6 +5346,32 @@ static int t55xx_trace_block1_start(uint8_t offset) {
     return -1;
 }
 
+// true if the samples hold an EM410x frame, in either polarity
+static bool t55xx_em410x_stream(void) {
+    for (int invert = 0; invert < 2; invert++) {
+        bool st = true;
+
+        if (ASKDemod_ext(0, invert, 1, 0, false, false, false, 1, &st) != PM3_SUCCESS) {
+            continue;
+        }
+
+        // Em410xDecode() takes the parities out in place
+        uint8_t bits[512] = {0};
+        size_t size = sizeof(bits);
+        getDemodBuff(bits, &size);
+
+        uint32_t hi = 0;
+        uint64_t lo = 0;
+        size_t idx = 0;
+
+        if (Em410xDecode(bits, &size, &idx, &hi, &lo) > 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 bool tryDetectP1(bool getData) {
     uint8_t fc1 = 0, fc2 = 0, ans = 0;
     int clk = 0, firstClockEdge = 0;
@@ -5377,6 +5403,12 @@ bool tryDetectP1(bool getData) {
     // try ask clock detect.  it could be another type even if successful.
     clk = GetAskClock("", false);
     if (clk > 0) {
+        // a tag still sending EM410x frames ignored the page 1 read: no T55xx.
+        // Those frames can hold ACL E0 + a known MFC, e.g. IDs starting 06A or 06B
+        if (t55xx_em410x_stream()) {
+            return false;
+        }
+
         if (ASKDemod_ext(0, 0, 1, 0, false, false, false, 1, &st) == PM3_SUCCESS) {
 
             if (t55xx_trace_preamble_match()) {
