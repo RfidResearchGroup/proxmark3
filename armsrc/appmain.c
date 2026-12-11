@@ -1793,21 +1793,37 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_FSK_SIMULATE: {
+            if (packet->length < sizeof(lf_fsksim_t)) {
+                reply_ng(CMD_LF_FSK_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_fsksim_t *payload = (lf_fsksim_t *)packet->data.asBytes;
             CmdFSKsimTAG(payload->fchigh, payload->fclow, payload->separator, payload->clock, packet->length - sizeof(lf_fsksim_t), payload->data, true);
             break;
         }
         case CMD_LF_ASK_SIMULATE: {
+            if (packet->length < sizeof(lf_asksim_t)) {
+                reply_ng(CMD_LF_ASK_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_asksim_t *payload = (lf_asksim_t *)packet->data.asBytes;
             CmdASKsimTAG(payload->encoding, payload->invert, payload->separator, payload->clock, packet->length - sizeof(lf_asksim_t), payload->data, true);
             break;
         }
         case CMD_LF_PSK_SIMULATE: {
+            if (packet->length < sizeof(lf_psksim_t)) {
+                reply_ng(CMD_LF_PSK_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_psksim_t *payload = (lf_psksim_t *)packet->data.asBytes;
             CmdPSKsimTAG(payload->carrier, payload->invert, payload->clock, packet->length - sizeof(lf_psksim_t), payload->data, true);
             break;
         }
         case CMD_LF_NRZ_SIMULATE: {
+            if (packet->length < sizeof(lf_nrzsim_t)) {
+                reply_ng(CMD_LF_NRZ_SIMULATE, PM3_EINVARG, NULL, 0);
+                break;
+            }
             lf_nrzsim_t *payload = (lf_nrzsim_t *)packet->data.asBytes;
             CmdNRZsimTAG(payload->invert, payload->separator, payload->clock, packet->length - sizeof(lf_nrzsim_t), payload->data, true);
             break;
