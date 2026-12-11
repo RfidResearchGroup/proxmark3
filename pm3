@@ -320,6 +320,8 @@ elif [ "$SCRIPT" = "pm3-flash" ]; then
               ARGS+=("--unlock-bootloader")
           elif [ "$1" == "--force" ]; then
               ARGS+=("--force")
+          elif [ "$1" == "--no-fpga" ]; then
+              ARGS+=("--no-fpga")
           else
               ARGS+=("--image" "$1")
           fi
@@ -338,11 +340,12 @@ Description:
     To see a list of available ports, use --list.
 
 Usage:
-    $SCRIPT [-n <N>] [-b] image.elf [image.elf...]
+    $SCRIPT [-n <N>] [-b] [--no-fpga] image.elf [image.elf...]
     $SCRIPT --list
 
 Options:
     -b         Enable flashing of bootloader area (DANGEROUS)
+    --no-fpga  PM5: don't upgrade the FPGA after the OS flash
 
 Example:
      $SCRIPT -b bootrom.elf fullimage.elf
@@ -360,6 +363,8 @@ elif [ "$SCRIPT" = "pm3-flash-all" ]; then
       while [ "$1" != "" ]; do
           if [ "$1" == "--force" ]; then
               ARGS+=("--force")
+          elif [ "$1" == "--no-fpga" ]; then
+              ARGS+=("--no-fpga")
           fi
           shift;
       done
@@ -371,12 +376,13 @@ Quick helper script for flashing a Proxmark3 device via USB
 
 Description:
     The correct port name will be automatically guessed and the stock bootloader and firmware image will be flashed.
+    On a PM5 the FPGA is upgraded afterwards when it differs from fpga_pm5.bin, unless --no-fpga.
     You can also specify a first option -n N to access the Nth Proxmark3 connected on USB.
     If this doesn't work, you'll have to use manually the proxmark3 client, see "$CLIENT -h".
     To see a list of available ports, use --list.
 
 Usage:
-    $SCRIPT [-n <N>]
+    $SCRIPT [-n <N>] [--no-fpga]
     $SCRIPT --list
 EOF
   }
@@ -390,6 +396,8 @@ elif [ "$SCRIPT" = "pm3-flash-fullimage" ]; then
       while [ "$1" != "" ]; do
           if [ "$1" == "--force" ]; then
               ARGS+=("--force")
+          elif [ "$1" == "--no-fpga" ]; then
+              ARGS+=("--no-fpga")
           fi
           shift;
       done
@@ -401,12 +409,13 @@ Quick helper script for flashing a Proxmark3 device via USB
 
 Description:
     The correct port name will be automatically guessed and the stock firmware image will be flashed.
+    On a PM5 the FPGA is upgraded afterwards when it differs from fpga_pm5.bin, unless --no-fpga.
     You can also specify a first option -n N to access the Nth Proxmark3 connected on USB.
     If this doesn't work, you'll have to use manually the proxmark3 client, see "$CLIENT -h".
     To see a list of available ports, use --list.
 
 Usage:
-    $SCRIPT [-n <N>]
+    $SCRIPT [-n <N>] [--no-fpga]
     $SCRIPT --list
 EOF
   }
@@ -420,6 +429,8 @@ elif [ "$SCRIPT" = "pm3-flash-bootrom" ]; then
       while [ "$1" != "" ]; do
           if [ "$1" == "--force" ]; then
               ARGS+=("--force")
+          elif [ "$1" == "--no-fpga" ]; then
+              ARGS+=("--no-fpga")
           fi
           shift;
       done

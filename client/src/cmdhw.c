@@ -35,6 +35,7 @@
 #include "usart_defs.h"
 #include "ui.h"
 #include "fpga.h"
+#include "cmdfpga.h"   // pm5_fpga_image_usercode
 #include "cmdhw.h"
 #include "cmddata.h"
 #include "commonutil.h"
@@ -1940,39 +1941,10 @@ void pm3_version_short(void) {
     PrintAndLogEx(NORMAL, "");
 }
 
-// Usercode of the PM5 FPGA image in client/resources, from its last usercode (0x0A) command
-static bool fpga_pm5_image_usercode(uint32_t *usercode) {
-
-    char *path = NULL;
-    if (searchFile(&path, RESOURCES_SUBDIR, "fpga_pm5", ".bin", true) != PM3_SUCCESS) {
-        return false;
-    }
-
-    uint8_t *data = NULL;
-    size_t datalen = 0;
-    int res = loadFile_safeEx(path, "", (void **)&data, &datalen, false);
-    free(path);
-    if (res != PM3_SUCCESS) {
-        return false;
-    }
-
-    // it sits in the short trailer of the bitstream
-    bool found = false;
-    size_t start = (datalen > 64) ? datalen - 64 : 0;
-    for (size_t i = start; i + 8 <= datalen; i++) {
-        if (data[i] == 0x0A && data[i + 1] == 0x00 && data[i + 2] == 0x00 && data[i + 3] == 0x00) {
-            *usercode = (uint32_t)bytes_to_num(data + i + 4, 4);
-            found = true;
-        }
-    }
-    free(data);
-    return found;
-}
-
 static const char *fpga_pm5_usercode_tag(const char *running) {
     uint32_t image = 0;
     unsigned int uc = 0;
-    if ((fpga_pm5_image_usercode(&image) == false) || (sscanf(running, "0x%08X", &uc) != 1)) {
+    if ((pm5_fpga_image_usercode(&image) == false) || (sscanf(running, "0x%08X", &uc) != 1)) {
         return " ( " _CYAN_("n/a") " )";
     }
     return (uc == image) ? " ( " _GREEN_("ok") " )" : " ( " _RED_("outdated") " )";

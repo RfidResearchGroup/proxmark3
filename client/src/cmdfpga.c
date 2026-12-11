@@ -5,6 +5,8 @@
 #include "cmdfpga.h"
 #include "ui.h"
 #include "util_posix.h" // msclock
+#include "commonutil.h" // bytes_to_num
+#include "pm3_cmd.h"
 
 static int CmdHelp(const char *Cmd);
 
@@ -30,6 +32,11 @@ static int CmdFpgaUpgrade(const char *Cmd) {
 
     bool sram_mode = arg_get_lit(ctx, 2);
     CLIParserFree(ctx);
+
+    return pm5_fpga_upgrade(filename, sram_mode);
+}
+
+int pm5_fpga_upgrade(const char *filename, bool sram_mode) {
 
     if ((! sram_mode) && (! IfFpgaFlash())) {
         PrintAndLogEx(WARNING, "This device does not support FPGA flash upgrade");
@@ -182,6 +189,97 @@ static int CmdFpgaSetPowerPWM(const char *Cmd) {
     }
 
     PrintAndLogEx(SUCCESS, "Set PWM to FPGA for driver power control complete!");
+    return PM3_SUCCESS;
+}
+
+// Usercode of the PM5 FPGA image in client/resources, from its last usercode (0x0A) command
+bool pm5_fpga_image_usercode(uint32_t *usercode) {
+
+    char *path = NULL;
+    if (searchFile(&path, RESOURCES_SUBDIR, "fpga_pm5", ".bin", true) != PM3_SUCCESS) {
+        return false;
+    }
+
+    uint8_t *data = NULL;
+    size_t datalen = 0;
+    int res = loadFile_safeEx(path, "", (void **)&data, &datalen, false);
+    free(path);
+    if (res != PM3_SUCCESS) {
+        return false;
+    }
+
+    // it sits in the short trailer of the bitstream
+    bool found = false;
+    size_t start = (datalen > 64) ? datalen - 64 : 0;
+    for (size_t i = start; i + 8 <= datalen; i++) {
+        if (data[i] == 0x0A && data[i + 1] == 0x00 && data[i + 2] == 0x00 && data[i + 3] == 0x00) {
+            *usercode = (uint32_t)bytes_to_num(data + i + 4, 4);
+            found = true;
+        }
+    }
+    free(data);
+    return found;
+}
+
+// Usercode of the running FPGA image, from the "Usercode..." line of the version string
+static bool pm5_fpga_running_usercode(uint32_t *usercode) {
+    PacketResponseNG resp;
+    clearCommandBuffer();
+    SendCommandNG(CMD_VERSION, NULL, 0);
+    if (WaitForResponseTimeout(CMD_VERSION, &resp, 1000) == false) {
+        return false;
+    }
+
+    struct p {
+        uint32_t id;
+        uint32_t section_size;
+        uint32_t versionstr_len;
+        char versionstr[PM3_CMD_DATA_SIZE - 12];
+    } PACKED;
+    struct p *payload = (struct p *)&resp.data.asBytes;
+    payload->versionstr[sizeof(payload->versionstr) - 1] = '\0';
+
+    const char *uc = strstr(payload->versionstr, "Usercode... ");
+    unsigned int value = 0;
+    if ((uc == NULL) || (sscanf(uc + 12, "0x%08X", &value) != 1)) {
+        return false;
+    }
+    *usercode = value;
+    return true;
+}
+
+// Upgrade the FPGA flash when the running usercode differs from fpga_pm5.bin in client/resources
+int pm5_fpga_upgrade_if_outdated(void) {
+
+    uint32_t image = 0;
+    if (pm5_fpga_image_usercode(&image) == false) {
+        PrintAndLogEx(WARNING, "No " _YELLOW_("fpga_pm5.bin") " in client/resources, FPGA not checked");
+        return PM3_EFILE;
+    }
+
+    uint32_t running = 0;
+    bool known = pm5_fpga_running_usercode(&running);
+    if (known && (running == image)) {
+        PrintAndLogEx(SUCCESS, "FPGA usercode 0x%08X ( " _GREEN_("ok") " )", running);
+        return PM3_SUCCESS;
+    }
+
+    if (known) {
+        PrintAndLogEx(INFO, "FPGA usercode 0x%08X ( " _RED_("outdated") " ), image 0x%08X", running, image);
+    } else {
+        PrintAndLogEx(INFO, "FPGA usercode unknown, image 0x%08X", image);
+    }
+
+    int res = pm5_fpga_upgrade("fpga_pm5", false);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if ((pm5_fpga_running_usercode(&running) == false) || (running != image)) {
+        PrintAndLogEx(WARNING, "FPGA usercode does not match the image after the upgrade");
+        return PM3_EFAILED;
+    }
+    PrintAndLogEx(SUCCESS, "FPGA usercode 0x%08X ( " _GREEN_("ok") " )", running);
     return PM3_SUCCESS;
 }
 

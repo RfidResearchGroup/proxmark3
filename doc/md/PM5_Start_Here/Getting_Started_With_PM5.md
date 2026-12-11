@@ -9,8 +9,7 @@
 - [Flashing](#Flashing)
 - [Flash the Bootrom](#Flash-The-Bootrom)
 - [Flash the Fullimage](#Flash-The-Fullimage)
-- [Flash FPGA](#Flash-The-FPGA)
-- [Flash the FPGA and the BWM Together](#Flash-the-FPGA-and-BWM-Together)
+- [Flash the BWM](#Flash-the-BWM)
 - [DFU Install](#DFU-Install)
 - [Use with a Flipper Zero](#Use-with-a-Flipper-Zero)
 - [Build Extras](#Build-Extras)
@@ -70,6 +69,8 @@ For more options, look [here](#Build-Extras)
 ## Flash the FullImage
 * Put your Proxmark5 into Boot Mode. (See above)
 * Run `./pm3-flash-fullimage`
+  * Once the firmware is flashed, it reconnects and upgrades the FPGA when its usercode differs from `client/resources/fpga_pm5.bin`.
+  * `./pm3-flash-fullimage --no-fpga` skips the FPGA step.
 
 
 ### Did you Proxmark5 come with a battery pre-installed?  Do this next:
@@ -83,31 +84,18 @@ The end goal of this step is to end up with your battery at over 50% as measured
     * Possibly a bad cable, try the cable that came with your Proxmark5
     * Possibly a bad/not usable USB port, try a Laptop USB port, NOT a Wall charger USB port.
     * Possibly the battery cable in on backwards.  Contact RRG. [Verify That Here.](https://github.com/RfidResearchGroup/Proxmark5_BWM_esp32/blob/master/INSTALL.md)
-* Do ONE of the following:
-  * [I don't have a BWM Flash the FPGA](#Flash-the-FPGA)
-  * OR
-  * [Flash the FPGA and the BWM Together](#Flash-the-FPGA-and-BWM-Together)
+* Then [Flash the BWM](#Flash-the-BWM)
 
-## Flash the FPGA
+Without a BWM, you've completed your first full flashing!  Now go do amazing things!
 
-This writes `client/resources/fpga_pm5.bin` to the FPGA flash.
-```
-./pm3
-script run first_flash_update_fpga
-```
-
-You've completed your first full flashing!  Now go do amazing things!
-
-## Flash the FPGA and BWM Together
+## Flash the BWM
 
 You acknowledge that the BWM firmware in it's current state is "unstable" and things break/stop working without advanced warning or notice.  Things may break and you accept that.  If you need stability, it's currently recommended that you use your Proxmark3.
-
-## Flash the BWM and the FPGA Together
 
 * Make sure your BWM has enough charge in the battery `hw status` 50%+ should work.
 ```
 ./pm3
-script run first_flash_update_fpga_and_bwm
+script run first_flash_update_bwm
 ```
 * Run `hw status` and verify that the BWM `Firmware` line starts with a version `V#` at or above `V7`
 ```
@@ -116,7 +104,7 @@ script run first_flash_update_fpga_and_bwm
 [#]   Firmware............ |V7| on ESP32-C2, link 1.5 Mbps, BLE off
                            ````
 ```
-  * You have finished flashing the FPGA and BWM.
+  * You have finished flashing the BWM.
 
 
 ### Operation
@@ -195,7 +183,7 @@ Standalone modes are disabled for now, to ease debugging.
 
 Do not use them unless you fully understand what you're doing.
 
-* `pm5 fpga upgrade`: to upload the FPGA firmware
+* `pm5 fpga upgrade`: to upload the FPGA firmware by hand, `./pm3-flash-fullimage` already does it. `-s` loads it into SRAM only, for testing
 * `pm5 fpga pwrpwm`: to adjust the antenna's drive voltage TODO: acceptable ranges?
 * `pm5 ant -m --set <8bit data>` command can be used to modify the frequency and Q value. Note: High Q is only allowed at 125kHz/134kHz to prevent excessive resonant voltage from damaging the device.
   > 8bit map: 125 134 250 375 500 HFLED LFLED Q (lsb)
