@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed LF clone commands - a block that did not read back was reported as a success, now `Cloning ( fail )` and an error (@matrix)
+- Fixed `lf t55xx detect` - a Q5/T5555 in inverted biphase, or in NRZ with no isolated bit in block 0, is now detected (@matrix)
 - Fixed LEGIC read / write - an offset past the end of a smaller card wrapped the length and overran the buffer (@antiklesys)
 - Changed LEGIC and TEXKOM packets - shared sim structs with size asserts, device checks the payload length, client checks the `hf legic info` reply length (@antiklesys)
 - Changed Hitag packets - size asserts on the shared structs, device checks the payload length and bounds `lf hitag eload`, client checks the crack / read reply length (@antiklesys)

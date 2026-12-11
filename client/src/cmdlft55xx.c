@@ -354,7 +354,7 @@ int clone_t55xx_tag(uint32_t *blockdata, uint8_t numblocks) {
     if (res == 0)
         PrintAndLogEx(SUCCESS, "Data written and verified");
 
-    return PM3_SUCCESS;
+    return (res == 0) ? PM3_SUCCESS : PM3_ESOFT;
 }
 
 static bool t55xxProtect(bool lock, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t new_password) {
@@ -2020,6 +2020,22 @@ static void t55xx_ask_sweep(t55xx_conf_block_t *tests, uint8_t *hits, uint8_t do
     }
 }
 
+// the nrz clock is taken from the shortest run, so a block 0 with no isolated bit, e.g. Q5 6000F078, reads at a multiple of its rate
+static void t55xx_nrz_sweep(t55xx_conf_block_t *tests, uint8_t *hits, uint8_t downlink_mode) {
+
+    if (s_block_read_capture == false) {
+        return;
+    }
+
+    static const uint8_t rates[] = { 16, 32, 40, 50, 64, 100, 128 };
+
+    for (size_t r = 0; r < ARRAYLEN(rates); r++) {
+        if (t55xx_fallback_try(PM3_MOD_NRZ, PM3_ENC_RAW, 0, 0, rates[r], tests, hits, downlink_mode, false)) {
+            return;
+        }
+    }
+}
+
 bool t55xxTryDetectModulationEx(uint8_t downlink_mode, bool print_config, uint32_t wanted_conf, uint64_t pwd) {
 
     // A hit replaces config.pwd, so the safety check skip could apply to a password lf t55xx detect never confirmed.
@@ -2197,6 +2213,10 @@ bool t55xxTryDetectModulationEx(uint8_t downlink_mode, bool print_config, uint32
 
     if (hits == 0) {
         t55xx_detect_fallback(tests, &hits, downlink_mode);
+    }
+
+    if (hits == 0) {
+        t55xx_nrz_sweep(tests, &hits, downlink_mode);
     }
 
     if (hits == 1) {
@@ -2617,6 +2637,7 @@ static bool testQ5Modulation(uint8_t mode, uint8_t modread) {
             if (modread == 7) return true;
             break;
         case DEMOD_BI:
+        case DEMOD_BIa:
             if (modread == 6) return true;
             break;
         default:
