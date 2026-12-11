@@ -698,7 +698,7 @@ if [ ! -f "$PLATFORM_FILE" ]; then
         printf '           2) Proxmark3 RDV4 with the Blue Shark BT add-on\n'
         printf '           3) Proxmark3 RDV1 / RDV2 / Easy / generic clone\n'
         printf '           4) Proxmark5 Iceman Edition\n'
-        printf '           5) Proxmark5 with the Battery Wireless Mod\n'
+        printf '           5) Proxmark5 with the BWM (Battery Wireless Mod)\n'
         printf '           6) iCopy-X or Proxmark3 Max\n'
         printf '           7) Proxmark3 Ultimate\n'
         printf '           0) skip, I will write Makefile.platform myself\n'

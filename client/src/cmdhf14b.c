@@ -1004,10 +1004,6 @@ static int hf14b_setconfig(hf14b_config_t *config, bool verbose) {
 }
 
 static int CmdHf14BConfig(const char *Cmd) {
-    if (g_session.pm3_present == false) {
-        return PM3_ENOTTY;
-    }
-
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14b config",
                   "Configure 14b settings (use with caution)\n",
