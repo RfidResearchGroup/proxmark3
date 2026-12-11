@@ -38,6 +38,20 @@
 # define EMVCID_ADVICE       0x08
 # define EMVCID_REASON_MASK  0x07
 
+typedef enum {
+    EMV_DATA_OTHER,
+    EMV_DATA_NUMERIC,
+    EMV_DATA_COMPRESSED_NUMERIC,
+} emv_data_format_t;
+
+emv_data_format_t emv_get_data_format(const struct tlv *tlv);
+
+enum {
+    EMV_PDOL = 0x9f38,
+    EMV_CDOL1 = 0x8c,
+    EMV_CDOL2 = 0x8d,
+};
+
 bool emv_tag_dump(const struct tlv *tlv, int level);
 const char *emv_get_tag_name(const struct tlv *tlv);
 
