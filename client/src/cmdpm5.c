@@ -1038,46 +1038,47 @@ static int CmdRtttl(const char *Cmd) {
 }
 
 static int CmdPowerSave(const char *Cmd) {
-    // Positional sub-action (no dashes): pm5 powersave on | off
-    char verb[16] = {0};
-    sscanf(Cmd, "%15s", verb);
-    bool on  = (strcmp(verb, "on")  == 0);
-    bool off = (strcmp(verb, "off") == 0);
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 powersave",
+                  "Show or set the PM5 power-save idle. Default is " _GREEN_("on") ": between commands the\n"
+                  "core drops from 288 to 48 MHz with the PLL off, the FPGA clock stopped and the\n"
+                  "CPU halted (WFI) until the next interrupt or the 1 ms wake tick. Commands run\n"
+                  "at full speed; turn it off to keep the core at 288 MHz and spinning.\n"
+                  _YELLOW_("Runtime only:") " resets to on at each boot. See `hw status` for the idle stats.",
+                  "pm5 powersave          --> show the current state\n"
+                  "pm5 powersave --off    --> stay at 288 MHz, no idle sleep\n"
+                  "pm5 powersave --on     --> re-enable the power-save idle");
+    void *argtable[] = {
+        arg_param_begin,
+        arg_lit0(NULL, "on", "enable the power-save idle"),
+        arg_lit0(NULL, "off", "disable the power-save idle"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    bool on = arg_get_lit(ctx, 1);
+    bool off = arg_get_lit(ctx, 2);
+    CLIParserFree(ctx);
 
-    if (!on && !off) {
-        CLIParserContext *ctx;
-        CLIParserInit(&ctx, "pm5 powersave",
-                      "Toggle the PM5 power-save idle. Default is " _GREEN_("on") ": between commands the\n"
-                      "core drops from 288 to 48 MHz with the PLL off, the FPGA clock stopped and the\n"
-                      "CPU halted (WFI) until the next interrupt or the 1 ms wake tick. Commands run\n"
-                      "at full speed; turn it off to keep the core at 288 MHz and spinning.\n"
-                      _YELLOW_("Runtime only:") " resets to on at each boot. See `hw status` for the idle stats.",
-                      "pm5 powersave off   --> stay at 288 MHz, no idle sleep\n"
-                      "pm5 powersave on    --> re-enable the power-save idle");
-        void *argtable[] = {
-            arg_param_begin,
-            arg_param_end
-        };
-        CLIExecWithReturn(ctx, Cmd, argtable, true);
-        CLIParserFree(ctx);
-        PrintAndLogEx(WARNING, "specify " _YELLOW_("on") " or " _YELLOW_("off"));
+    if (on && off) {
+        PrintAndLogEx(WARNING, "specify " _YELLOW_("--on") " or " _YELLOW_("--off") ", not both");
         return PM3_EINVARG;
     }
 
-    uint8_t payload = off ? 0 : 1;
+    // no payload = get
+    uint8_t payload = on ? 1 : 0;
 
     clearCommandBuffer();
-    SendCommandNG(CMD_PM5_POWERSAVE, &payload, sizeof(payload));
+    SendCommandNG(CMD_PM5_POWERSAVE, &payload, (on || off) ? sizeof(payload) : 0);
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_PM5_POWERSAVE, &resp, 2500) == false) {
         PrintAndLogEx(WARNING, "command timeout (is this a PM5?)");
         return PM3_ETIMEOUT;
     }
-    if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "failed to set power-save idle");
-        return resp.status;
+    if ((resp.status != PM3_SUCCESS) || (resp.length < 1)) {
+        PrintAndLogEx(FAILED, "failed to %s power-save idle", (on || off) ? "set" : "get");
+        return (resp.status != PM3_SUCCESS) ? resp.status : PM3_EFAILED;
     }
-    PrintAndLogEx(SUCCESS, "Power-save idle %s.", payload ? _GREEN_("enabled") : _YELLOW_("disabled"));
+    PrintAndLogEx(SUCCESS, "Power save.......... %s", resp.data.asBytes[0] ? _GREEN_("on") : _YELLOW_("off"));
     return PM3_SUCCESS;
 }
 
@@ -1087,7 +1088,7 @@ static command_t Pm5CommandTable[] = {
     {"ant",           CmdPM5Ant,     IfPm5StdAnt,     "Control the antennal of pm5"},
     {"factory",       CmdPm5Factory, IfI2cEeprom,     "Get/Set the PM5 factory data"},
     {"fpga",          CmdFPGA,       IfPm5,           "{ FPGA commands... }"},
-    {"powersave",     CmdPowerSave,  IfPm5,           "Enable/disable the PM5 power-save idle"},
+    {"powersave",     CmdPowerSave,  IfPm5,           "Show/set the PM5 power-save idle (runtime only)"},
     {"qc",            CmdPM5QCTest,  IfPm5,           "Perform QC test (hardware or IO) for the PM5"},
     {"rtttl",         CmdRtttl,      IfPm5,           "Play an RTTTL string or file on the PM5 buzzer"},
     {"-------------", CmdHelpPm5,    AlwaysAvailable, "----------------------- " _CYAN_("Addon") " -----------------------"},

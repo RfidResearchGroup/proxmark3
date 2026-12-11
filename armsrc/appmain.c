@@ -5022,8 +5022,10 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
 #endif // WITH_BWM_STATUS
         case CMD_PM5_POWERSAVE: {
-            // Payload: 1 byte, non-zero = enable (the default), zero = disable.
-            pm5_power_set_enabled((packet->length >= 1) ? (packet->data.asBytes[0] != 0) : true);
+            // Payload: 1 byte, non-zero = enable (the default), zero = disable. Empty = get.
+            if (packet->length >= 1) {
+                pm5_power_set_enabled(packet->data.asBytes[0] != 0);
+            }
             uint8_t state = pm5_power_get_enabled() ? 1 : 0;
             reply_ng(CMD_PM5_POWERSAVE, PM3_SUCCESS, &state, 1);
             break;

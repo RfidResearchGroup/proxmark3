@@ -1531,7 +1531,7 @@ typedef struct {
 #define BWM_BLE_NAME_ACTION_SET 0x01  // req: name bytes follow the action byte; BWM reboots to apply
 #define BWM_BLE_NAME_MAX_LEN    15    // usable chars; BLE advert fits at most 17
 // PM5, toggle the power-save idle (48 MHz + WFI when idle). Used by `pm5 powersave`.
-#define CMD_PM5_POWERSAVE    0x0180
+#define CMD_PM5_POWERSAVE    0x0180  // payload: [state:u8] to set, empty to get; resp: u8 state
 // PM5, BWM power-save switch on the ESP (DFS, light sleep, low-duty advertising;
 // persisted on the BWM). Used by `pm5 bwm powersave`.
 #define CMD_PM5_BWM_POWERSAVE 0x0181  // payload: [action:u8][state:u8 if SET]; resp: u8 applied state
