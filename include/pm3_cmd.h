@@ -244,6 +244,14 @@ typedef struct {
 } PACKED hf_sniff_resp_t;
 PM3_STATIC_ASSERT(sizeof(hf_sniff_resp_t) == 4, hf_sniff_resp_t);
 
+// For CMD_HF_TEXKOM_SIMULATE
+typedef struct {
+    uint8_t data[8];
+    uint8_t modulation;
+    uint32_t timeout;
+} PACKED texkom_sim_t;
+PM3_STATIC_ASSERT(sizeof(texkom_sim_t) == 13, texkom_sim_t);
+
 // Defines a frame that will be used in ISO14443B polling sequence
 // Polling loop annotations are up to 20 bytes long, 24 bytes should cover future and other cases
 typedef struct {
@@ -510,6 +518,7 @@ typedef struct {
     uint16_t len;
     uint8_t data[];
 } PACKED lf_hitag_t;
+PM3_STATIC_ASSERT(offsetof(lf_hitag_t, data) == 3, lf_hitag_t);
 
 #define LF_COTAG_DIVISOR    90
 #define LF_COTAG_TX_DIVISOR 181
@@ -871,6 +880,7 @@ typedef struct {
     uint8_t duty;               // carrier periods loaded per half bit, 0 = firmware default (16)
     uint8_t data[];
 } PACKED hitag_sim_t;
+PM3_STATIC_ASSERT(offsetof(hitag_sim_t, data) == 8, hitag_sim_t);
 
 // CMD_HF_MFU_OTP_TEAROFF payload
 typedef struct {
@@ -1794,6 +1804,9 @@ typedef struct {
 #define CMD_LF_HITAGU_WRITE 0x037C
 #define CMD_LF_HITAGU_SIMULATE 0x037D
 #define CMD_LF_HITAGU_UID 0x037E
+
+// For Hitag PRO
+#define CMD_LF_HITAGPRO_XCHG 0x037F
 
 #define CMD_LF_HITAG_ELOAD 0x0376
 

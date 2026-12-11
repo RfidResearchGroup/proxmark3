@@ -376,7 +376,7 @@ static int CmdIndalaDemod(const char *Cmd) {
                   "lf indala demod --raw a0000000f4cbdd01 -> decode raw 64-bit or 224-bit Indala hex\n"
                   "lf indala demod --clock 32      -> demod a Indala tag from the GraphBuffer using a clock of RF/32\n"
                   "lf indala demod --clock 32 -i    -> demod a Indala tag from the GraphBuffer using a clock of RF/32 and inverting data\n"
-                  "lf indala demod --clock 64 -i --maxerror 0  -> demod a Indala tag from the GraphBuffer using a clock of RF/64, inverting data and allowing 0 demod errors"
+                  "lf indala demod --clock 64 -i --maxerr 0  -> demod a Indala tag from the GraphBuffer using a clock of RF/64, inverting data and allowing 0 demod errors"
                  );
 
     void *argtable[] = {

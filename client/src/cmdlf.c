@@ -632,6 +632,15 @@ int lf_setconfig(sample_config *config) {
     else
         SendCommandNG(CMD_LF_SAMPLING_PRINT_CONFIG, NULL, 0);
 
+    // the reply comes after the device lines
+    if (config == NULL) {
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_LF_SAMPLING_PRINT_CONFIG, &resp, 2000) == false) {
+            PrintAndLogEx(WARNING, "command execution time out");
+            return PM3_ETIMEOUT;
+        }
+    }
+
     return PM3_SUCCESS;
 }
 
@@ -699,7 +708,7 @@ int CmdLFConfig(const char *Cmd) {
         .divisor = -1,
         .trigger_threshold = -1,
         .samples_to_skip = -1,
-        .verbose = true
+        .verbose = false
     };
 
     if (use_125)
@@ -757,7 +766,13 @@ int CmdLFConfig(const char *Cmd) {
         config.trigger_threshold = 0;
     }
 
-    return lf_setconfig(&config);
+    int res = lf_setconfig(&config);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    // print the new config
+    return lf_setconfig(NULL);
 }
 
 // 2.5 s margin plus the capture time, 0 samples fills the whole BigBuf

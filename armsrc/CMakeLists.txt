@@ -251,6 +251,7 @@ if ("${APP_CFLAGS}" MATCHES "WITH_HITAG")
             hitag2.c
             hitagS.c
             hitagu.c
+            hitagpro.c
             hitag2_crack.c
     )
     list(APPEND INC_DIRS ../common/hitag2)

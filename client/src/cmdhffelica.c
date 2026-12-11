@@ -7429,8 +7429,8 @@ static int CmdHFFelicaRequestService(const char *Cmd) {
                   "of acquisition of Key Version shall be enumerated in Little Endian format.\n"
                   "If Key Version of System is the target of acquisition, FFFFh shall be specified\n"
                   "in the command packet.",
-                  "hf felcia rqservice --node 01 --code FFFF\n"
-                  "hf felcia rqservice -a --code FFFF\n"
+                  "hf felica rqservice --node 01 --code FFFF\n"
+                  "hf felica rqservice -a --code FFFF\n"
                   "hf felica rqservice --idm 011204126417E405 --node 01 --code FFFF"
                  );
 
@@ -9634,7 +9634,7 @@ static int CmdHFFelicaDumpLite(const char *Cmd) {
 static int CmdHFFelicaCmdRaw(const char *Cmd) {
 
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hf felica raw ",
+    CLIParserInit(&ctx, "hf felica raw",
                   "Send raw hex data to tag",
                   "hf felica raw -cs 20\n"
                   "hf felica raw -cs 2008\n"
