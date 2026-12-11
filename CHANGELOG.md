@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `lf read`, `lf sniff` - over a TCP/UDP connection the capture reply gets 3 s more before timing out, for WiFi links (@0xMattijs)
 - Changed PM5 commands moved from `hw` to a new top-level `pm5`: `hw bwm`, `hw cep`, `hw fpga`, `hw pm5 icsd/factory`, `hw powersave`, `hw rtttl`, `hw ant_pm5` -> `pm5 ant`, `hw qc_pm5` -> `pm5 qc`. No aliases (@iceman1001)
 - Changed `pm5 bwm wifi` - now a subtree like `pm5 bwm ble`: `status` (also shows the modem sleep type), `on --ssid`, `off`, `sleep -m none|min|max`; `wifipower` removed (@iceman1001)
 - Changed `pm5 fpga config` renamed to `pm5 fpga upgrade`, same pattern as `smart upgrade`: `-f` required, `-s` loads into SRAM for testing (@iceman1001)
