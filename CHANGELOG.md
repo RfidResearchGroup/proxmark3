@@ -76,6 +76,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hf 14a ndefread` / `hf 14b ndefread` - 14b `-f` saves the NDEF message, 14a drops the field after the last read, short CC / NLEN answers and MLe below 3 are rejected (@Antiklesys, @iceman1001)
 - Added `hw pm5 icsd rd -v` - Wiegand formats and clone commands of the card, as `hf seos sam -v` prints them (@matrix)
 - Added `hw pm5 icsd rd -@` - continuous mode, it keeps reading the iCS Decoder until Enter (@matrix)
+- Added `pm5 icsd clone` - writes the card read by the iCS Decoder to an iCS card and verifies it, as the iCopy-X does, after a dump of the iCS card (@matrix)
 - Fixed `hf mf csave --emu` - the upload no longer writes past the card size, and fast push mode is turned off at its end (@matrix)
 - Fixed `lf nedap demod` - accept a valid 64-bit identity when the next preamble establishes its boundary (@adrian-stepien, @gentilkiwi)
 - Fixed `hf mfu eload` - on PM5 a dump of more than 241 pages was loaded only in part (@matrix)

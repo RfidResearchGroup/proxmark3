@@ -193,6 +193,7 @@ Do not use them unless you fully understand what you're doing.
 
 ## Links to Further Reading
 - [PM5 <--> Flipper Usage](./PM5-FLIPPER-USAGE.md)
+- [PM5 <--> iCS Decoder Usage](./PM5-ICS-DECODER-USAGE.md)
 - [BWM Usage Document](./PM5-BWM-USAGE.md)
 - [PM5 ANT Controller](./PM5_Controllers/PM5_ANT_Controller_RM.md)
 - [PM5 Button Controller](./PM5_Controllers/PM5_Button_Controller_RM.md)
