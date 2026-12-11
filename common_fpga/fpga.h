@@ -33,7 +33,7 @@
 #define FPGA_CONFIG_SIZE                    42336L  // FPGA .bit file rounded up to next multiple of FPGA_INTERLEAVE_SIZE
 #endif
 // LZ4 sliding-window / staging size for ONE compressed block, not the image:
-// fpga_compress chops the interleaved bitstreams into blocks of at most this
+// fpga_compress chops each bitstream into blocks of at most this
 // size, and the ARM decompresses them one at a time while DownloadFPGA() shifts
 // the bytes out to the FPGA.  It is allocated out of BigBuf, which on AT91 is
 // only ~31-33 kB, so 30 kB left nothing for the caller.
