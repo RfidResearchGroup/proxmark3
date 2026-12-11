@@ -129,27 +129,48 @@ voltage actually applied (e.g. `4100` → `4.095 V`; `4110` would be the next st
 > the next power cycle (which re-applies it), so you don't need to re-run it per
 > charge.
 
-### `pm5 bwm autooff` — auto power-off on USB unplug
+### `pm5 bwm autooff` — auto power-off
 
-Toggles automatic power-off when the PM5 is unplugged from USB. **Default is `on`:**
-the board powers down after USB is removed so a BWM-equipped PM5 doesn't silently
-drain the battery. Button power-on is unaffected.
+Powers the PM5 off on its own, so a BWM-equipped PM5 doesn't silently drain the
+battery. Two triggers:
 
-| Sub-action | Description             |
-| ---------- | ----------------------- |
-| `on`       | Enable auto power-off   |
-| `off`      | Disable auto power-off  |
+- **USB unplug** — USB was present and the cable is pulled: off at once.
+  Default `on`, see `pm5 bwm unplug`.
+- **Idle on battery** — no command, button press or BLE/WiFi client for `--idle`
+  seconds. Default `0` (never).
+
+`--on` / `--off` is the master switch for both triggers. Button power-on is unaffected.
+
+| Option         | Description                                       |
+| -------------- | ------------------------------------------------- |
+| (none)         | Show the current state                            |
+| `--on`         | Enable auto power-off                             |
+| `--off`        | Disable auto power-off                            |
+| `--idle <sec>` | Idle timeout on battery in seconds, `0` = never   |
 
 ```
-pm5 bwm autooff --off   # disable auto power-off
-pm5 bwm autooff --on    # re-enable auto power-off
+pm5 bwm autooff               # show the current state
+pm5 bwm autooff --off         # disable both triggers
+pm5 bwm autooff --on          # re-enable
+pm5 bwm autooff --idle 300    # also off after 5 min idle on battery
+```
+
+### `pm5 bwm unplug` — power-off when USB is pulled
+
+| Option  | Description                                            |
+| ------- | ------------------------------------------------------ |
+| (none)  | Show the current state                                 |
+| `--on`  | Power off when the USB cable is pulled (default)       |
+| `--off` | Keep running; pulling USB only restarts the idle clock |
+
+```
+pm5 bwm unplug --off          # move from USB to battery without powering off
+pm5 bwm autooff --idle 300    # ... and still go off after 5 min idle
 ```
 
 > [!NOTE]
-> **Runtime only** — resets to `on` at each boot. Disable it for an uninterrupted
-> move from USB to standalone / BLE / WiFi use on battery. For regular standalone /
-> BLE / WiFi use on battery, one can just turn it on when needed, no need to touch
-> that setting.
+> Both settings are stored on the BWM and reloaded at boot. Without a module the
+> defaults hold: auto power-off on, unplug on, idle off.
 
 ---
 
