@@ -30,7 +30,6 @@ Check there for details about data format and how commands are interpreted on th
 device-side.
 ]]
 
--- iceman, todo:  return payload from ISO14b APDU is a struct now. iso14b_raw_apdu_response_t
 local function mobib_parse(result)
     if result.Length >= 3 then
         -- Data is hex: u8 response_byte, u16 datalen (little endian), data
@@ -250,7 +249,7 @@ function main(args)
                 if status then
                     print('<< '..d..' ('..ansicolors.green..'ok'..ansicolors.reset..')')
                 else
-                    print('<< '..d..' '..ansicolors.red..err..ansicolors.reset )
+                    print('<< '..d..' '..ansicolors.red..desc..ansicolors.reset )
                 end
             else
                 print('<< no answer')

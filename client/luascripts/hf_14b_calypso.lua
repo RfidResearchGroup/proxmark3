@@ -31,7 +31,7 @@ device-side.
 
 local PM3_SUCCESS = 0
 
---[[-- iceman, todo:  return payload from ISO14b APDU is a struct now. iso14b_raw_apdu_response_t
+--[[ iso14b_raw_apdu_response_t
 typedef struct {
     uint8_t response_byte;
     uint16_t datalen;
@@ -268,7 +268,7 @@ function main(args)
                     if status then
                         print('<< '..d..' ('..ansicolors.green..'ok'..ansicolors.reset..')')
                     else
-                        print('<< '..d..' '..ansicolors.red..err..ansicolors.reset )
+                        print('<< '..d..' '..ansicolors.red..desc..ansicolors.reset )
                     end
                 else
                     print('<< no answer')
