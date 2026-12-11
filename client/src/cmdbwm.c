@@ -521,7 +521,7 @@ static int CmdBWMUpgrade(const char *Cmd) {
                   "Reflash the BWM (ESP32) firmware over the BWM link - no header, no soldering.\n"
                   "Requires a BWM that still responds; this updates a wrong-version ESP, it cannot\n"
                   "recover a fully bricked one (that still needs the 5-pin header + esptool).",
-                  "pm5 bwm upgrade -f bwm_esp32.bin");
+                  "pm5 bwm upgrade -f proxmark5_ble_wifi_module.bin   -> needs proxmark5_ble_wifi_module.sha512.txt next to it");
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "ESP32 firmware image (.bin)"),
@@ -546,6 +546,18 @@ static int CmdBWMUpgrade(const char *Cmd) {
     if ((loadFile_safe(fn, "", (void **)&fw, &fwlen) != PM3_SUCCESS) || (fwlen == 0)) {
         PrintAndLogEx(FAILED, "could not read " _YELLOW_("%s"), fn);
         return PM3_EFILE;
+    }
+
+    char sha512filename[FILE_PATH_SIZE] = {'\0'};
+    if (getFileSHA512Path(fn, sha512filename, sizeof(sha512filename)) == false) {
+        free(fw);
+        return PM3_EFILE;
+    }
+
+    int sha_res = checkFileSHA512(sha512filename, fw, fwlen);
+    if (sha_res != PM3_SUCCESS) {
+        free(fw);
+        return sha_res;
     }
 
     // Safeguard: refuse to flash anything that is not an ESP32-C2 app image. The

@@ -5,62 +5,35 @@
 #include "cmdfpga.h"
 #include "ui.h"
 #include "util_posix.h" // msclock
-#include "util.h"       // str_endswith
 
 static int CmdHelp(const char *Cmd);
 
-// <name>.sha512.txt next to the image
-static bool fpga_sha512_path(const char *filename, char *sha512filename, size_t len) {
-
-    char *path = NULL;
-    if (searchFile(&path, RESOURCES_SUBDIR, filename, ".bin", true) != PM3_SUCCESS) {
-        return false;
-    }
-
-    size_t baselen = strlen(path);
-    if (str_endswith(path, ".bin") || str_endswith(path, ".BIN")) {
-        baselen -= strlen(".bin");
-    }
-    snprintf(sha512filename, len, "%.*s.sha512.txt", (int)baselen, path);
-    free(path);
-    return true;
-}
-
-static int CmdConfigFpga(const char *Cmd) {
+static int CmdFpgaUpgrade(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "pm5 fpga config",
-                  "Read the bin file and write it to the fpga [sram|flash]",
-                  "pm5 fpga config -s -f myfile                    -> config fpga sram by bin file\n"
-                  "pm5 fpga config -f myfile                       -> config fpga flash by bin file\n"
+    CLIParserInit(&ctx, "pm5 fpga upgrade",
+                  "Upgrade PM5 FPGA firmware",
+                  "pm5 fpga upgrade -f fpga_pm5.bin\n"
+                  "pm5 fpga upgrade -f fpga_pm5.bin -s   -> load into SRAM only, for testing. A power cycle reverts"
                  );
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("s", "sram", "config to sram, or config to flash"),
-        arg_str0("f", "file", "<fn>", "bin file to load, suffix optional"),
+        arg_str1("f", "file", "<fn>", "Specify firmware file name, suffix optional"),
+        arg_lit0("s", "sram", "load into SRAM instead of flash (developers)"),
         arg_param_end
     };
-    CLIExecWithReturn(ctx, Cmd, argtable, false);
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    // config to sram or flash by -s option
-    bool sram_mode = arg_get_lit(ctx, 1);
-
-    // check for -file option first to determine the output mode
     int fnlen = 0;
     char filename[FILE_PATH_SIZE] = {0};
-    CLIParamStrToBuf(arg_get_str(ctx, 2), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
+    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
 
+    bool sram_mode = arg_get_lit(ctx, 2);
     CLIParserFree(ctx);
 
     if ((! sram_mode) && (! IfFpgaFlash())) {
-        PrintAndLogEx(WARNING, "This device does not support FPGA flash configuration");
+        PrintAndLogEx(WARNING, "This device does not support FPGA flash upgrade");
         return PM3_ENOTIMPL;
-    }
-
-    // Check if file name is provided
-    if (fnlen == 0) {
-        PrintAndLogEx(WARNING, "No file specified");
-        return PM3_EINVARG;
     }
 
     PrintAndLogEx(INFO, "firmware file       " _YELLOW_("%s"), filename);
@@ -75,7 +48,7 @@ static int CmdConfigFpga(const char *Cmd) {
     }
 
     char sha512filename[FILE_PATH_SIZE] = {'\0'};
-    if (fpga_sha512_path(filename, sha512filename, sizeof(sha512filename)) == false) {
+    if (getFileSHA512Path(filename, sha512filename, sizeof(sha512filename)) == false) {
         free(data);
         return PM3_EFILE;
     }
@@ -91,7 +64,8 @@ static int CmdConfigFpga(const char *Cmd) {
     params.file_length = datalen;
 
     PacketResponseNG resp;
-    PrintAndLogEx(INFO, "Starting FPGA configuration in " _YELLOW_("%s"), sram_mode ? "SRAM" : "Flash");
+    PrintAndLogEx(INFO, _GREEN_("Don't turn off your PM5!"));
+    PrintAndLogEx(SUCCESS, "FPGA firmware uploading to PM5 " _YELLOW_("%s") "...", sram_mode ? "SRAM" : "flash");
 
     // Start fpga config by mode
     uint64_t t_start = msclock();
@@ -108,7 +82,7 @@ static int CmdConfigFpga(const char *Cmd) {
         return resp.status;
     }
     if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "Failed to start FPGA configuration: %d", resp.status);
+        PrintAndLogEx(ERR, "Failed to start FPGA upgrade: %d", resp.status);
         free(data);
         return resp.status;
     }
@@ -125,17 +99,16 @@ static int CmdConfigFpga(const char *Cmd) {
             return PM3_ETIMEOUT;
         }
         if (resp.status != PM3_SUCCESS) {
-            PrintAndLogEx(ERR, "Failed to transfer FPGA configuration data: %d", resp.status);
+            PrintAndLogEx(ERR, "Failed to transfer FPGA firmware: %d", resp.status);
             free(data);
             return resp.status;
         }
         offset += chunk_size;
         // Print progress
-        PrintAndLogEx(INPLACE, "Sent "_YELLOW_("%zu")" bytes, progress: "_YELLOW_("%.2f%%"), chunk_size, (offset / (float)datalen) * 100);
+        PrintAndLogEx(INPLACE, "%zu bytes sent ( " _YELLOW_("%.0f%%") " )", offset, (offset / (float)datalen) * 100);
     }
     PrintAndLogEx(NORMAL, "");
-
-    PrintAndLogEx(SUCCESS, "FPGA configuration transfer complete!");
+    PrintAndLogEx(SUCCESS, "FPGA firmware updating...");
 
     // Stop fpga config
     SendCommandNG(CMD_FPGA_BITSTREAM_CONFIG_FINISH, NULL, 0);
@@ -145,14 +118,18 @@ static int CmdConfigFpga(const char *Cmd) {
         return PM3_ETIMEOUT;
     }
     if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "Failed to finish FPGA configuration: %d", resp.status);
+        PrintAndLogEx(FAILED, "FPGA firmware upgrade " _RED_("failed") " ( %d )", resp.status);
         free(data);
         return resp.status;
     }
 
     uint64_t elapsed_ms = msclock() - t_start;
-    PrintAndLogEx(SUCCESS, "FPGA configuration successfully! Total time: " _YELLOW_("%.2f") " s (" _YELLOW_("%.0f") " ms)",
-                  (float)elapsed_ms / 1000.0f, (float)elapsed_ms);
+    PrintAndLogEx(SUCCESS, "FPGA firmware upgrade " _GREEN_("successful") " ( " _YELLOW_("%.1f") " s )", (float)elapsed_ms / 1000.0f);
+    if (sram_mode) {
+        PrintAndLogEx(INFO, "Loaded into SRAM only, a power cycle returns to the image in flash");
+    } else {
+        PrintAndLogEx(HINT, "Hint: Run `" _YELLOW_("hw version") "` to validate the FPGA usercode");
+    }
     free(data);
     return PM3_SUCCESS;
 }
@@ -211,7 +188,7 @@ static int CmdFpgaSetPowerPWM(const char *Cmd) {
 static command_t CommandTable[] = {
     {"help",          CmdHelp,               AlwaysAvailable,  "This help"},
     {"-------------", CmdHelp,               AlwaysAvailable,  "----------------------- " _CYAN_("Operation") " -----------------------"},
-    {"config",        CmdConfigFpga,         IfPm3Present,     "Configure FPGA for sram or flash"},
+    {"upgrade",       CmdFpgaUpgrade,        IfPm5,            "Upgrade PM5 FPGA firmware"},
     {"pwrpwm",        CmdFpgaSetPowerPWM,    IfPm5,            "Adjust the input voltage of the driver through FPGA."},
     {NULL, NULL, NULL, NULL}
 };

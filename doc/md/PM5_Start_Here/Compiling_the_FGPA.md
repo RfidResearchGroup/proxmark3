@@ -19,5 +19,5 @@ Build the fpga/fpga_pm5.bin binary and copy it to client/resources This is where
 make -C fpga fpga_pm5_release
 ```
 
-The build is reproducible: the same sources and toolchain give the same bytes as the CI artifact. To try an image without touching the FPGA flash, load it into SRAM with `pm5 fpga config -s -f fpga/fpga_pm5.bin`. A power cycle returns to the image in flash.
+The build is reproducible: the same sources and toolchain give the same bytes as the CI artifact. To try an image without touching the FPGA flash, load it into SRAM with `pm5 fpga upgrade -s -f fpga/fpga_pm5.bin`. A power cycle returns to the image in flash.
 

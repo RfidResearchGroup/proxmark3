@@ -2053,6 +2053,22 @@ int loadFile_safeEx(const char *preferredName, const char *suffix, void **pdata,
     return PM3_SUCCESS;
 }
 
+bool getFileSHA512Path(const char *filename, char *sha512filename, size_t len) {
+
+    char *path = NULL;
+    if (searchFile(&path, RESOURCES_SUBDIR, filename, ".bin", true) != PM3_SUCCESS) {
+        return false;
+    }
+
+    size_t baselen = strlen(path);
+    if (str_endswith(path, ".bin") || str_endswith(path, ".BIN")) {
+        baselen -= strlen(".bin");
+    }
+    snprintf(sha512filename, len, "%.*s.sha512.txt", (int)baselen, path);
+    free(path);
+    return true;
+}
+
 int checkFileSHA512(const char *sha512filename, uint8_t *data, size_t datalen) {
 
     const char *err = NULL;

@@ -600,7 +600,7 @@ static void __attribute__((noinline)) SendVersion(void) {
 #endif
 
 #ifndef PM5
-    // PM5's FPGA (Gowin) bitstream is loaded at runtime via `pm5 fpga config` and is
+    // PM5's FPGA (Gowin) bitstream is loaded at runtime via `pm5 fpga upgrade` and is
     // not compiled into the firmware, so there is no meaningful built-in FPGA
     // version to report here. g_fpga_version_information[] describes the Xilinx
     // bitstream that PM5 does not run, so PM5 reports the usercode of its image instead.

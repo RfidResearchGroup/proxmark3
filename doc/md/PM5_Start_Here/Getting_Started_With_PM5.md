@@ -195,7 +195,7 @@ Standalone modes are disabled for now, to ease debugging.
 
 Do not use them unless you fully understand what you're doing.
 
-* `pm5 fpga config`: to upload the FPGA firmware
+* `pm5 fpga upgrade`: to upload the FPGA firmware
 * `pm5 fpga pwrpwm`: to adjust the antenna's drive voltage TODO: acceptable ranges?
 * `pm5 ant -m --set <8bit data>` command can be used to modify the frequency and Q value. Note: High Q is only allowed at 125kHz/134kHz to prevent excessive resonant voltage from damaging the device.
   > 8bit map: 125 134 250 375 500 HFLED LFLED Q (lsb)

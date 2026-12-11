@@ -472,6 +472,11 @@ pm5 bwm upgrade -f <bwm_esp32.bin> [--delay <ms>]
 | `-f`, `--file` | ESP32-C2 firmware image `.bin` **(required)**                 |
 | `--delay <ms>` | Per-chunk delay pacing the slow AT32-ESP UART (default `20`) |
 
+The image needs its `<name>.sha512.txt` (`sha512sum` format) next to it, as
+`client/resources/proxmark5_ble_wifi_module.sha512.txt` ships with the bundled image.
+A missing or mismatching hash refuses the upgrade. For your own build, create it with
+`sha512sum proxmark5_ble_wifi_module.bin > proxmark5_ble_wifi_module.sha512.txt`.
+
 The client refuses to flash anything that is not an ESP32-C2 app image (it checks
 the ESP image magic `0xE9` and `chip_id 0x000C`), so a wrong-chip image can't
 brick the module.
