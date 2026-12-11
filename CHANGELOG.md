@@ -103,7 +103,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Added flash verify after every flash - by a CRC32 from the bootrom, or by reading the flash back with older bootroms (@antiklesys)
 - Changed `hf iclass legrec` - rejects an `--index` + `--loop` past the key space, `--est` stops at the key space and says when no weak key is found (@iceman1001)
 - Fixed `hf iclass legrec` - the key-block generator chose the ending bits with `index / 16383` while the mid bits cycled every 16384, skipping 70 keys (@antiklesys)
-- Changed the Hadouken animation during firmware flashing - the fighter charges, holds and fires as the device writes each segment (@antiklesys)
+- Changed the Hadouken animation during firmware flashing - the energy ball grows as it charges, shakes in the fighter's hands and fires as the device writes each segment. The waves disappear at 100% (@antiklesys)
 - Changed firmware flashing - the bootrom programs the last page of each packet while USB carries on, and the client waits less around the reboot; ~16s to ~13s on an RDV4 (@antiklesys)
 - Changed bootrom - serves USB while it waits after enabling it, the bootloader port appears in ~0.05s instead of ~5.6s on Windows (@antiklesys)
 - Changed firmware flashing over USB to be faster - ~30s to ~22s on an RDV4, ~1s less on PM5, most of the gain needs the new bootrom (@antiklesys)
