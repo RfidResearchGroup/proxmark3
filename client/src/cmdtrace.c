@@ -1610,6 +1610,129 @@ static int CmdTraceLoad(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+#define PCAPNG_LINKTYPE_ISO14443  264   // DLT_ISO_14443, https://www.kaiser.cx/pcap-iso14443.html
+#define PCAPNG_TSRESOL_NS         9     // if_tsresol, 10^-9 s
+
+typedef struct {
+    uint8_t *buf;
+    size_t len;
+    size_t cap;
+} pcapng_buf_t;
+
+static bool pcapng_put(pcapng_buf_t *b, const void *data, size_t n) {
+    if (b->len + n > b->cap) {
+        size_t cap = (b->cap) ? b->cap : 4096;
+        while (cap < b->len + n) {
+            cap *= 2;
+        }
+        uint8_t *p = realloc(b->buf, cap);
+        if (p == NULL) {
+            return false;
+        }
+        b->buf = p;
+        b->cap = cap;
+    }
+    memcpy(b->buf + b->len, data, n);
+    b->len += n;
+    return true;
+}
+
+// pcapng is written little endian, the byte order magic tells readers so
+static bool pcapng_u16(pcapng_buf_t *b, uint16_t v) {
+    uint8_t le[2] = {v & 0xFF, (v >> 8) & 0xFF};
+    return pcapng_put(b, le, sizeof(le));
+}
+
+static bool pcapng_u32(pcapng_buf_t *b, uint32_t v) {
+    uint8_t le[4] = {v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF};
+    return pcapng_put(b, le, sizeof(le));
+}
+
+// Section Header Block + Interface Description Block
+static bool pcapng_write_header(pcapng_buf_t *b) {
+    bool ok = true;
+    ok &= pcapng_u32(b, 0x0A0D0D0A);
+    ok &= pcapng_u32(b, 28);
+    ok &= pcapng_u32(b, 0x1A2B3C4D);
+    ok &= pcapng_u16(b, 1);
+    ok &= pcapng_u16(b, 0);
+    ok &= pcapng_u32(b, 0xFFFFFFFF);    // section length unknown
+    ok &= pcapng_u32(b, 0xFFFFFFFF);
+    ok &= pcapng_u32(b, 28);
+
+    ok &= pcapng_u32(b, 0x00000001);
+    ok &= pcapng_u32(b, 32);
+    ok &= pcapng_u16(b, PCAPNG_LINKTYPE_ISO14443);
+    ok &= pcapng_u16(b, 0);
+    ok &= pcapng_u32(b, 0);             // no snaplen
+    ok &= pcapng_u16(b, 9);             // if_tsresol
+    ok &= pcapng_u16(b, 1);
+    ok &= pcapng_u32(b, PCAPNG_TSRESOL_NS);  // value + 3 pad bytes
+    ok &= pcapng_u32(b, 0);             // opt_endofopt
+    ok &= pcapng_u32(b, 32);
+    return ok;
+}
+
+// Enhanced Packet Block, ts in ns
+static bool pcapng_write_frame(pcapng_buf_t *b, uint64_t ts, bool is_response, const uint8_t *data, uint16_t len) {
+    static const uint8_t zero[3] = {0};
+    uint32_t caplen = 4 + len;
+    uint32_t padlen = (4 - (caplen & 3)) & 3;
+    uint32_t blklen = 32 + caplen + padlen;
+    // pseudo header: version, event (Rdr 0xfe, Tag 0xff), length
+    uint8_t pseudo[4] = {0x00, (is_response) ? 0xFF : 0xFE, (len >> 8) & 0xFF, len & 0xFF};
+
+    bool ok = true;
+    ok &= pcapng_u32(b, 0x00000006);
+    ok &= pcapng_u32(b, blklen);
+    ok &= pcapng_u32(b, 0);             // interface id
+    ok &= pcapng_u32(b, (uint32_t)(ts >> 32));
+    ok &= pcapng_u32(b, (uint32_t)(ts & 0xFFFFFFFF));
+    ok &= pcapng_u32(b, caplen);
+    ok &= pcapng_u32(b, caplen);
+    ok &= pcapng_put(b, pseudo, sizeof(pseudo));
+    ok &= pcapng_put(b, data, len);
+    ok &= pcapng_put(b, zero, padlen);
+    ok &= pcapng_u32(b, blklen);
+    return ok;
+}
+
+// ISO14443-A trace to pcapng, caller frees b->buf
+static int trace_to_pcapng(const uint8_t *trace, uint32_t trace_len, pcapng_buf_t *b) {
+    if (pcapng_write_header(b) == false) {
+        return PM3_EMALLOC;
+    }
+
+    uint64_t wrap = 0;
+    uint32_t prev = 0;
+    uint32_t tracepos = 0;
+    while (is_last_record(tracepos, trace_len) == false) {
+        const tracelog_hdr_t *hdr = (const tracelog_hdr_t *)(trace + tracepos);
+        if (hdr->data_len == 0) {
+            break;
+        }
+
+        uint32_t rec_len = TRACELOG_HDR_LEN + hdr->data_len + TRACELOG_PARITY_LEN(hdr);
+        if (tracepos + rec_len > trace_len) {
+            break;
+        }
+
+        // 32 bit carrier tick counter wraps after ~316 s
+        if (hdr->timestamp < prev) {
+            wrap += (1ULL << 32);
+        }
+        prev = hdr->timestamp;
+
+        // 1/13.56 MHz ticks to ns
+        uint64_t ns = ((wrap + hdr->timestamp) * 100000) / 1356;
+        if (pcapng_write_frame(b, ns, hdr->isResponse, hdr->frame, hdr->data_len) == false) {
+            return PM3_EMALLOC;
+        }
+        tracepos += rec_len;
+    }
+    return PM3_SUCCESS;
+}
+
 static int CmdTraceSave(const char *Cmd) {
 
     CLIParserContext *ctx;
@@ -1618,15 +1741,19 @@ static int CmdTraceSave(const char *Cmd) {
                   "By default the trace is downloaded from device.\n"
                   "Use `-1` to save the client side trace buffer instead, ie a trace\n"
                   "loaded with `trace load` or downloaded by an earlier `trace list`\n"
-                  "File extension is <.trace>",
+                  "File extension is <.trace>, or <.pcapng> with `--pcapng`\n"
+                  "pcapng needs the trace protocol, only `-t 14a` is supported",
                   "trace save -f mytracefile       -> download from device, w/o file extension\n"
-                  "trace save -1 -f mytracefile    -> use trace buffer"
+                  "trace save -1 -f mytracefile    -> use trace buffer\n"
+                  "trace save -f mytracefile --pcapng -t 14a  -> save 14a trace for Wireshark"
                  );
 
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("1", "buffer", "use data from trace buffer"),
         arg_str1("f", "file", "<fn>", "Specify trace file to save"),
+        arg_lit0(NULL, "pcapng", "save as pcapng for Wireshark"),
+        arg_str0("t", "type", "<str>", "trace protocol, required with --pcapng (14a)"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -1636,7 +1763,18 @@ static int CmdTraceSave(const char *Cmd) {
     int fnlen = 0;
     char filename[FILE_PATH_SIZE] = {0};
     CLIParamStrToBuf(arg_get_str(ctx, 2), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
+    bool use_pcapng = arg_get_lit(ctx, 3);
+    int tlen = 0;
+    char type[10] = {0};
+    CLIParamStrToBuf(arg_get_str(ctx, 4), (uint8_t *)type, sizeof(type), &tlen);
+    str_lower(type);
     CLIParserFree(ctx);
+
+    // the trace does not record its protocol
+    if (use_pcapng && strcmp(type, "14a") != 0) {
+        PrintAndLogEx(FAILED, "pcapng export needs `" _YELLOW_("-t 14a") "`, other protocols are not supported");
+        return PM3_EINVARG;
+    }
 
     // default to a fresh download,  so a stale client side trace buffer never
     // gets saved as if it was the trace you just captured.
@@ -1664,6 +1802,15 @@ static int CmdTraceSave(const char *Cmd) {
         } else if (IfPm3Present() == false) {
             PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("trace load") "` to load a trace from file");
         }
+    } else if (use_pcapng) {
+        pcapng_buf_t pcap = {0};
+        res = trace_to_pcapng(trace, trace_len, &pcap);
+        if (res == PM3_SUCCESS) {
+            res = saveFile(filename, ".pcapng", pcap.buf, pcap.len);
+        } else {
+            PrintAndLogEx(WARNING, "Fail, cannot allocate memory");
+        }
+        free(pcap.buf);
     } else {
         res = saveFile(filename, ".trace", trace, trace_len);
     }
