@@ -625,6 +625,10 @@ if (NOT SKIPGD EQUAL 1 AND GD_FOUND)
     add_definitions("-DHAVE_GD")
 endif (NOT SKIPGD EQUAL 1 AND GD_FOUND)
 
+if(PLATFORM STREQUAL "PM3ICOPYX")
+    add_definitions("-DXC3")
+endif()
+
 if(PLATFORM STREQUAL "PM3ULTIMATE")
     add_definitions("-DXC2S50")
 endif()
