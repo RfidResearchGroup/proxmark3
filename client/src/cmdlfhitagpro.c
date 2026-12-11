@@ -47,9 +47,9 @@ static int CmdHelp(const char *Cmd);
 }
 
 static const lf_htpro_timing_t htpro_timing_default = HTPRO_TIMING_DEFAULT;
-static lf_htpro_timing_t s_timing = HTPRO_TIMING_DEFAULT;
-static uint8_t s_sof_cfg = 0;       // 0 = auto
-static uint8_t s_sof_found = 0;     // learnt from the last GET_UID CRC
+lf_htpro_timing_t s_timing = HTPRO_TIMING_DEFAULT;
+uint8_t s_sof_cfg = 0;              // 0 = auto
+uint8_t s_sof_found = 0;            // learnt from the last GET_UID CRC
 
 typedef struct {
     bool field_on;
