@@ -491,6 +491,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdlfhitag.c
         ${PM3_ROOT}/client/src/cmdlfhitaghts.c
         ${PM3_ROOT}/client/src/cmdlfhitagu.c
+        ${PM3_ROOT}/client/src/cmdlfhitagaes.c
         ${PM3_ROOT}/client/src/cmdlfhitagpro.c
         ${PM3_ROOT}/client/src/cmdlfict.c
         ${PM3_ROOT}/client/src/cmdlfidteck.c
@@ -534,6 +535,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/frame_progress.c
         ${PM3_ROOT}/client/src/graph.c
         ${PM3_ROOT}/client/src/hidsio.c
+        ${PM3_ROOT}/client/src/hitagaes_core.c
         ${PM3_ROOT}/client/src/hitagpro_core.c
         ${PM3_ROOT}/client/src/iso4217.c
         ${PM3_ROOT}/client/src/jansson_path.c

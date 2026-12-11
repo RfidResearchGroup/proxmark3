@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `lf hitag aes` - HITAG AES (ID51) protocol core: reversed-byte AES-128, 10-bit command encoding, authentication and read/write; derived from C2Pwn/hitag3 (@C2Pwn, @iceman1001)
 - Fixed `lf em 410x demod`, `lf search` - frames in fewer than 128 bits are decoded, the rows were read one bit early (@matrix)
 - Fixed `lf em 410x demod --bin` - two frames (128 bits) are decoded, not read as one XL frame (@matrix)
 - Fixed `lf em 410x demod --bin` - a frame that starts with its header is decoded, without a 0 in front (@matrix)
