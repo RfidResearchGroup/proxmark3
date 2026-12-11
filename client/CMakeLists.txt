@@ -642,6 +642,10 @@ if (APPLE)
     endif()
 endif (APPLE)
 
+if(PLATFORM STREQUAL "PM3ULTIMATE")
+    add_definitions("-DXC2S50")
+endif()
+
 if(PLATFORM STREQUAL "PM5")
     add_definitions("-DDEFAULT_PM5")
 endif()

@@ -30,6 +30,10 @@ ifeq ($(PLATFORM),PM3ICOPYX)
   INCLUDES += -DICOPYX
 endif
 
+ifeq ($(PLATFORM),PM3ULTIMATE)
+  INCLUDES += -DXC2S50
+endif
+
 ifeq ($(PLATFORM),PM5)
   INCLUDES += -DDEFAULT_PM5
 endif
