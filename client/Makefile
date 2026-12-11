@@ -27,7 +27,11 @@ endif
 include ../Makefile.defs
 
 ifeq ($(PLATFORM),PM3ICOPYX)
-  INCLUDES += -DICOPYX
+  INCLUDES += -DICOPYX -DXC3
+endif
+
+ifeq ($(PLATFORM),PM3ULTIMATE)
+  INCLUDES += -DXC2S50
 endif
 
 ifeq ($(PLATFORM),PM5)
@@ -1014,6 +1018,8 @@ SRCS += bitstream.c \
         crc64.c \
         commonutil.c \
         hitag2/hitag2_crypto.c \
+        iclass_elite.c \
+        iclass_ikeys.c \
         iclass_legrec.c \
         iso15693tools.c \
         legic_prng.c \

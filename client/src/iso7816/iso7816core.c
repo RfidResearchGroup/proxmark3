@@ -235,6 +235,59 @@ int Iso7816ExchangeEx(Iso7816CommandChannel channel, bool activate_field, bool l
                                  result, max_result_len, result_len, sw, true);
 }
 
+int Iso7816ExchangeChained(Iso7816CommandChannel channel, bool activate_field, bool leave_field_on,
+                           uint8_t cla, uint8_t ins, uint8_t p1, uint8_t p2,
+                           const uint8_t *data, size_t data_len,
+                           uint8_t *result, size_t max_result_len,
+                           size_t *result_len, uint16_t *sw) {
+    if (result == NULL || result_len == NULL || sw == NULL) {
+        return PM3_EINVARG;
+    }
+    if (data_len > 255) {
+        PrintAndLogEx(ERR, "APDU payload too long: %zu (max 255)", data_len);
+        return PM3_EINVARG;
+    }
+
+    *result_len = 0;
+    *sw = 0;
+
+    uint8_t chunk[APDU_RES_LEN] = {0};
+    size_t chunk_len = 0;
+    sAPDU_t apdu = {cla, ins, p1, p2, (uint8_t)data_len, (uint8_t *)data};
+    int res = Iso7816ExchangeEx(channel, activate_field, leave_field_on,
+                                apdu, true, 0, chunk, sizeof(chunk), &chunk_len, sw);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+    if ((chunk_len + *result_len) > max_result_len) {
+        return PM3_EOVFLOW;
+    }
+    memcpy(result + *result_len, chunk, chunk_len);
+    *result_len += chunk_len;
+
+    while (((*sw >> 8) & 0xFF) == 0x61) {
+        uint16_t le = (*sw & 0xFF);
+        if (le == 0) {
+            le = 0x100;
+        }
+
+        chunk_len = 0;
+        sAPDU_t get_response = {cla, ISO7816_GET_RESPONSE, 0x00, 0x00, 0x00, NULL};
+        res = Iso7816ExchangeEx(channel, false, leave_field_on,
+                                get_response, true, le, chunk, sizeof(chunk), &chunk_len, sw);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+        if ((chunk_len + *result_len) > max_result_len) {
+            return PM3_EOVFLOW;
+        }
+        memcpy(result + *result_len, chunk, chunk_len);
+        *result_len += chunk_len;
+    }
+
+    return PM3_SUCCESS;
+}
+
 int Iso7816Exchange(Iso7816CommandChannel channel, bool leave_field_on, sAPDU_t apdu, uint8_t *result, size_t max_result_len, size_t *result_len, uint16_t *sw) {
     return Iso7816ExchangeEx(channel
                              , false
