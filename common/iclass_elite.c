@@ -31,13 +31,17 @@
 // Flavio D. Garcia, Gerhard de Koning Gans, Roel Verdult and
 // Milosch Meriac in the paper "Dismantling IClass".
 //-----------------------------------------------------------------------------
-#include "optimized_elite.h"
+#include "iclass_elite.h"
 
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
 #include "mbedtls/des.h"
-#include "optimized_ikeys.h"
+
+#ifndef ON_DEVICE
+#include "ui.h"
+#include "util.h"   // g_debugMode, sprint_hex
+#endif
 
 /**
  * @brief Permutes a key from standard NIST format to Iclass specific format
@@ -213,6 +217,13 @@ void hash2(uint8_t *key64, uint8_t *outp_keytable) {
     // Once again, key is on iclass-format
     desencrypt_iclass(key64, key64_negated, z[0]);
 
+#ifndef ON_DEVICE
+    if (g_debugMode > 0) {
+        PrintAndLogEx(DEBUG, "High security custom key (Kcus):");
+        PrintAndLogEx(DEBUG, "z0  %s", sprint_hex(z[0], 8));
+    }
+#endif
+
     uint8_t y[8][8] = {{0}, {0}};
 
     // y[0]=DES_dec(z[0],~key)
@@ -220,7 +231,10 @@ void hash2(uint8_t *key64, uint8_t *outp_keytable) {
     desdecrypt_iclass(z[0], key64_negated, y[0]);
 
     for (i = 1; i < 8; i++) {
+        // z [i] = DES dec (rk(K cus , i), z [i−1] )
         rk(key64, i, temp_output);
+        //y [i] = DES enc (rk(K cus , i), y [i−1] )
+
         desdecrypt_iclass(temp_output, z[i - 1], z[i]);
         desencrypt_iclass(temp_output, y[i - 1], y[i]);
     }

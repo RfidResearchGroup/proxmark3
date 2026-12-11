@@ -4,6 +4,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hf 14b sim` - a PUPI under 4 bytes was padded with stack bytes, `00000000` went out as `820DE174`: both rejected (@matrix)
+- Fixed `lf t55xx trace` - on PSK1, PSK2 and NRZ it decoded page 1 from the wrong bit and failed with `ACL is not 0xE0` (@matrix)
+- Fixed `hw version` - PM3 Ultimate and iCopy-X always reported an FPGA chip mismatch, client builds with `PLATFORM=PM3ULTIMATE` or `PM3ICOPYX` now check the right part (@iceman1001)
 - Fixed LEGIC read / write - an offset past the end of a smaller card wrapped the length and overran the buffer (@antiklesys)
 - Changed LEGIC and TEXKOM packets - shared sim structs with size asserts, device checks the payload length, client checks the `hf legic info` reply length (@antiklesys)
 - Changed Hitag packets - size asserts on the shared structs, device checks the payload length and bounds `lf hitag eload`, client checks the crack / read reply length (@antiklesys)

@@ -36,29 +36,10 @@
 #define IKEYS_H
 
 #include <inttypes.h>
+#include "iclass_ikeys.h"  // hash0, diversifyKey
 
-/**
- * @brief
- *Definition 11. Let the function hash0 : F 82 × F 82 × (F 62 ) 8 → (F 82 ) 8 be defined as
- *  hash0(x, y, z [0] . . . z [7] ) = k [0] . . . k [7] where
- * z'[i] = (z[i] mod (63-i)) + i        i =  0...3
- * z'[i+4] = (z[i+4] mod (64-i)) + i    i =  0...3
- * ẑ = check(z');
- * @param c
- * @param k this is where the diversified key is put (should be 8 bytes)
- * @return
- */
-void hash0(uint64_t c, uint8_t k[8]);
 void invert_hash0(uint8_t k[8]);
 int doKeyTests(void);
-/**
- * @brief Performs Elite-class key diversification
- * @param csn
- * @param key
- * @param div_key
- */
-
-void diversifyKey(uint8_t *csn, uint8_t *key, uint8_t *div_key);
 /**
  * @brief Permutes a key from standard NIST format to Iclass specific format
  * @param key
