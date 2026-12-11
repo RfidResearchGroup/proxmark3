@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed bootrom - a command whose USB packets arrived more than ~10 ms apart, e.g. behind WSL2/usbipd, was acted on half-received; it is now collected until complete (@iceman1001)
 - Changed `pm5 bwm autooff` - the USB-unplug trigger moved from `-u <on|off>` to its own `pm5 bwm unplug --on/--off` (@iceman1001)
 - Fixed `lf search`, `lf t55xx p1detect` - some EM410x tags, e.g. every ID starting 06A or 06B, were reported as a T55xx (@matrix)
 - Fixed `CMD_SET_FPGAMODE` - a successful FPGA bitstream switch also sent a PM3_EINVARG reply (@antiklesys)
