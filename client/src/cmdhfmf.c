@@ -6989,9 +6989,12 @@ static int CmdHF14AMfCSave(const char *Cmd) {
                 // Disable fast mode on last packet
                 g_conn.block_after_ACK = false;
             }
-            if (mf_elm_set_mem(dump + (i * MFBLOCK_SIZE), i, cnt) != PM3_SUCCESS) {
+
+            // the first packet zeroes the emulator memory, as in hf mf eload
+            if (mf_eml_set_mem_xt(dump + (i * MFBLOCK_SIZE), i, cnt, MFBLOCK_SIZE, (i == 0) ? MFEMUL_MEMSET_CLEAR : 0) != PM3_SUCCESS) {
                 PrintAndLogEx(WARNING, "Can't set emul block: " _YELLOW_("%d"), i);
             }
+
             if (i % 64 == 0) {
                 PrintAndLogEx(NORMAL, "");
                 PrintAndLogEx(INFO, "" NOLF) ;
@@ -10133,7 +10136,10 @@ static int CmdHF14AGen4Save(const char *Cmd) {
             uint16_t chunk_size = MIN(max_avail_blocks, bytes_left);
             uint16_t blocks_to_send = chunk_size / MFBLOCK_SIZE;
 
-            if (mf_eml_set_mem_xt(dump + offset, cnt, blocks_to_send, MFBLOCK_SIZE, 0) != PM3_SUCCESS) {
+            // the first packet zeroes the emulator memory, as in hf mf eload
+            uint8_t flags = (cnt == 0) ? MFEMUL_MEMSET_CLEAR : 0;
+
+            if (mf_eml_set_mem_xt(dump + offset, cnt, blocks_to_send, MFBLOCK_SIZE, flags) != PM3_SUCCESS) {
                 PrintAndLogEx(FAILED, "Can't set emulator mem at block: %3d", cnt);
                 free(dump);
                 return PM3_ESOFT;
