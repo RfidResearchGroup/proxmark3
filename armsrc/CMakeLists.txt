@@ -147,8 +147,8 @@ set(SRC_ICLASS
         iclass.c
         ../common/iclass_legrec.c
         ../common/bitstream.c
-        optimized_ikeys.c
-        optimized_elite.c
+        ../common/iclass_ikeys.c
+        ../common/iclass_elite.c
         optimized_cipher.c
         sam_picopass.c
 )

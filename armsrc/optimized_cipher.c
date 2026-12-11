@@ -77,8 +77,8 @@
 **/
 
 #include "optimized_cipher.h"
-#include "optimized_elite.h"
-#include "optimized_ikeys.h"
+#include "iclass_elite.h"
+#include "iclass_ikeys.h"
 
 static const uint8_t opt_select_LUT[256] = {
     00, 03, 02, 01, 02, 03, 00, 01, 04, 07, 07, 04, 06, 07, 05, 04,

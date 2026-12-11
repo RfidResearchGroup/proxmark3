@@ -1018,6 +1018,8 @@ SRCS += bitstream.c \
         crc64.c \
         commonutil.c \
         hitag2/hitag2_crypto.c \
+        iclass_elite.c \
+        iclass_ikeys.c \
         iclass_legrec.c \
         iso15693tools.c \
         legic_prng.c \
