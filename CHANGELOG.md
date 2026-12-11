@@ -6,7 +6,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed bootrom - a command whose USB packets arrived more than ~10 ms apart, e.g. behind WSL2/usbipd, was acted on half-received; it is now collected until complete (@iceman1001)
 - Fixed PM5 flashing failing with "No ACK from bootloader" on some Linux hosts - the bootrom gave up on a command split across USB frames after <1 ms and acted on half of it (@Foxushka)
 - Fixed `configure_environment.sh` reporting readline as missing when it is installed (@Foxushka)
-- Changed `pm5 bwm autooff` - the USB-unplug trigger moved from `-u <on|off>` to its own `pm5 bwm unplug --on/--off` (@iceman1001)
+- Changed `pm5 bwm autooff` - split into `pm5 bwm unplug --on/--off` and `pm5 bwm idle -t <sec>/--off`, one command per power-off trigger; the redundant master switch is gone from the client (@iceman1001)
 - Fixed `lf search`, `lf t55xx p1detect` - some EM410x tags, e.g. every ID starting 06A or 06B, were reported as a T55xx (@matrix)
 - Fixed `CMD_SET_FPGAMODE` - a successful FPGA bitstream switch also sent a PM3_EINVARG reply (@antiklesys)
 - Fixed `hf cryptorf dump` sending the pointer instead of the read command, and `hf_14b_calypso.lua` / `hf_14b_mobib.lua` never seeing a reply, sending 8 extra bytes per APDU and misparsing the response (@0xMattijs)
