@@ -5,62 +5,42 @@
 #include "cmdfpga.h"
 #include "ui.h"
 #include "util_posix.h" // msclock
-#include "util.h"       // str_endswith
+#include "commonutil.h" // bytes_to_num
+#include "pm3_cmd.h"
 
 static int CmdHelp(const char *Cmd);
 
-// <name>.sha512.txt next to the image
-static bool fpga_sha512_path(const char *filename, char *sha512filename, size_t len) {
-
-    char *path = NULL;
-    if (searchFile(&path, RESOURCES_SUBDIR, filename, ".bin", true) != PM3_SUCCESS) {
-        return false;
-    }
-
-    size_t baselen = strlen(path);
-    if (str_endswith(path, ".bin") || str_endswith(path, ".BIN")) {
-        baselen -= strlen(".bin");
-    }
-    snprintf(sha512filename, len, "%.*s.sha512.txt", (int)baselen, path);
-    free(path);
-    return true;
-}
-
-static int CmdConfigFpga(const char *Cmd) {
+static int CmdFpgaUpgrade(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw fpga config",
-                  "Read the bin file and write it to the fpga [sram|flash]",
-                  "hw fpga config -s -f myfile                    -> config fpga sram by bin file\n"
-                  "hw fpga config -f myfile                       -> config fpga flash by bin file\n"
+    CLIParserInit(&ctx, "pm5 fpga upgrade",
+                  "Upgrade PM5 FPGA firmware",
+                  "pm5 fpga upgrade -f fpga_pm5.bin\n"
+                  "pm5 fpga upgrade -f fpga_pm5.bin -s   -> load into SRAM only, for testing. A power cycle reverts"
                  );
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("s", "sram", "config to sram, or config to flash"),
-        arg_str0("f", "file", "<fn>", "bin file to load, suffix optional"),
+        arg_str1("f", "file", "<fn>", "Specify firmware file name, suffix optional"),
+        arg_lit0("s", "sram", "load into SRAM instead of flash (developers)"),
         arg_param_end
     };
-    CLIExecWithReturn(ctx, Cmd, argtable, false);
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    // config to sram or flash by -s option
-    bool sram_mode = arg_get_lit(ctx, 1);
-
-    // check for -file option first to determine the output mode
     int fnlen = 0;
     char filename[FILE_PATH_SIZE] = {0};
-    CLIParamStrToBuf(arg_get_str(ctx, 2), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
+    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
 
+    bool sram_mode = arg_get_lit(ctx, 2);
     CLIParserFree(ctx);
 
-    if ((! sram_mode) && (! IfFpgaFlash())) {
-        PrintAndLogEx(WARNING, "This device does not support FPGA flash configuration");
-        return PM3_ENOTIMPL;
-    }
+    return pm5_fpga_upgrade(filename, sram_mode);
+}
 
-    // Check if file name is provided
-    if (fnlen == 0) {
-        PrintAndLogEx(WARNING, "No file specified");
-        return PM3_EINVARG;
+int pm5_fpga_upgrade(const char *filename, bool sram_mode) {
+
+    if ((! sram_mode) && (! IfFpgaFlash())) {
+        PrintAndLogEx(WARNING, "This device does not support FPGA flash upgrade");
+        return PM3_ENOTIMPL;
     }
 
     PrintAndLogEx(INFO, "firmware file       " _YELLOW_("%s"), filename);
@@ -75,7 +55,7 @@ static int CmdConfigFpga(const char *Cmd) {
     }
 
     char sha512filename[FILE_PATH_SIZE] = {'\0'};
-    if (fpga_sha512_path(filename, sha512filename, sizeof(sha512filename)) == false) {
+    if (getFileSHA512Path(filename, sha512filename, sizeof(sha512filename)) == false) {
         free(data);
         return PM3_EFILE;
     }
@@ -91,7 +71,8 @@ static int CmdConfigFpga(const char *Cmd) {
     params.file_length = datalen;
 
     PacketResponseNG resp;
-    PrintAndLogEx(INFO, "Starting FPGA configuration in " _YELLOW_("%s"), sram_mode ? "SRAM" : "Flash");
+    PrintAndLogEx(INFO, _GREEN_("Don't turn off your PM5!"));
+    PrintAndLogEx(SUCCESS, "FPGA firmware uploading to PM5 " _YELLOW_("%s") "...", sram_mode ? "SRAM" : "flash");
 
     // Start fpga config by mode
     uint64_t t_start = msclock();
@@ -108,7 +89,7 @@ static int CmdConfigFpga(const char *Cmd) {
         return resp.status;
     }
     if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "Failed to start FPGA configuration: %d", resp.status);
+        PrintAndLogEx(ERR, "Failed to start FPGA upgrade: %d", resp.status);
         free(data);
         return resp.status;
     }
@@ -125,17 +106,16 @@ static int CmdConfigFpga(const char *Cmd) {
             return PM3_ETIMEOUT;
         }
         if (resp.status != PM3_SUCCESS) {
-            PrintAndLogEx(ERR, "Failed to transfer FPGA configuration data: %d", resp.status);
+            PrintAndLogEx(ERR, "Failed to transfer FPGA firmware: %d", resp.status);
             free(data);
             return resp.status;
         }
         offset += chunk_size;
         // Print progress
-        PrintAndLogEx(INPLACE, "Sent "_YELLOW_("%zu")" bytes, progress: "_YELLOW_("%.2f%%"), chunk_size, (offset / (float)datalen) * 100);
+        PrintAndLogEx(INPLACE, "%zu bytes sent ( " _YELLOW_("%.0f%%") " )", offset, (offset / (float)datalen) * 100);
     }
     PrintAndLogEx(NORMAL, "");
-
-    PrintAndLogEx(SUCCESS, "FPGA configuration transfer complete!");
+    PrintAndLogEx(SUCCESS, "FPGA firmware updating...");
 
     // Stop fpga config
     SendCommandNG(CMD_FPGA_BITSTREAM_CONFIG_FINISH, NULL, 0);
@@ -145,24 +125,28 @@ static int CmdConfigFpga(const char *Cmd) {
         return PM3_ETIMEOUT;
     }
     if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "Failed to finish FPGA configuration: %d", resp.status);
+        PrintAndLogEx(FAILED, "FPGA firmware upgrade " _RED_("failed") " ( %d )", resp.status);
         free(data);
         return resp.status;
     }
 
     uint64_t elapsed_ms = msclock() - t_start;
-    PrintAndLogEx(SUCCESS, "FPGA configuration successfully! Total time: " _YELLOW_("%.2f") " s (" _YELLOW_("%.0f") " ms)",
-                  (float)elapsed_ms / 1000.0f, (float)elapsed_ms);
+    PrintAndLogEx(SUCCESS, "FPGA firmware upgrade " _GREEN_("successful") " ( " _YELLOW_("%.1f") " s )", (float)elapsed_ms / 1000.0f);
+    if (sram_mode) {
+        PrintAndLogEx(INFO, "Loaded into SRAM only, a power cycle returns to the image in flash");
+    } else {
+        PrintAndLogEx(HINT, "Hint: Run `" _YELLOW_("hw version") "` to validate the FPGA usercode");
+    }
     free(data);
     return PM3_SUCCESS;
 }
 
 static int CmdFpgaSetPowerPWM(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw fpga pwrpwm",
+    CLIParserInit(&ctx, "pm5 fpga pwrpwm",
                   "Set the proportion of low levels of PWM output from FPGA for controlling driver voltage.",
-                  "hw fpga pwrpwm -c 1000                    -> Set pwm low-level count to 1000 for HF driver power.\n"
-                  "hw fpga pwrpwm -c 1000 -l                 -> Set pwm low-level count to 1000 for LF driver power.\n");
+                  "pm5 fpga pwrpwm -c 1000                    -> Set pwm low-level count to 1000 for HF driver power.\n"
+                  "pm5 fpga pwrpwm -c 1000 -l                 -> Set pwm low-level count to 1000 for LF driver power.\n");
 
     void *argtable[] = {
         arg_param_begin,
@@ -208,11 +192,102 @@ static int CmdFpgaSetPowerPWM(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// Usercode of the PM5 FPGA image in client/resources, from its last usercode (0x0A) command
+bool pm5_fpga_image_usercode(uint32_t *usercode) {
+
+    char *path = NULL;
+    if (searchFile(&path, RESOURCES_SUBDIR, "fpga_pm5", ".bin", true) != PM3_SUCCESS) {
+        return false;
+    }
+
+    uint8_t *data = NULL;
+    size_t datalen = 0;
+    int res = loadFile_safeEx(path, "", (void **)&data, &datalen, false);
+    free(path);
+    if (res != PM3_SUCCESS) {
+        return false;
+    }
+
+    // it sits in the short trailer of the bitstream
+    bool found = false;
+    size_t start = (datalen > 64) ? datalen - 64 : 0;
+    for (size_t i = start; i + 8 <= datalen; i++) {
+        if (data[i] == 0x0A && data[i + 1] == 0x00 && data[i + 2] == 0x00 && data[i + 3] == 0x00) {
+            *usercode = (uint32_t)bytes_to_num(data + i + 4, 4);
+            found = true;
+        }
+    }
+    free(data);
+    return found;
+}
+
+// Usercode of the running FPGA image, from the "Usercode..." line of the version string
+static bool pm5_fpga_running_usercode(uint32_t *usercode) {
+    PacketResponseNG resp;
+    clearCommandBuffer();
+    SendCommandNG(CMD_VERSION, NULL, 0);
+    if (WaitForResponseTimeout(CMD_VERSION, &resp, 1000) == false) {
+        return false;
+    }
+
+    struct p {
+        uint32_t id;
+        uint32_t section_size;
+        uint32_t versionstr_len;
+        char versionstr[PM3_CMD_DATA_SIZE - 12];
+    } PACKED;
+    struct p *payload = (struct p *)&resp.data.asBytes;
+    payload->versionstr[sizeof(payload->versionstr) - 1] = '\0';
+
+    const char *uc = strstr(payload->versionstr, "Usercode... ");
+    unsigned int value = 0;
+    if ((uc == NULL) || (sscanf(uc + 12, "0x%08X", &value) != 1)) {
+        return false;
+    }
+    *usercode = value;
+    return true;
+}
+
+// Upgrade the FPGA flash when the running usercode differs from fpga_pm5.bin in client/resources
+int pm5_fpga_upgrade_if_outdated(void) {
+
+    uint32_t image = 0;
+    if (pm5_fpga_image_usercode(&image) == false) {
+        PrintAndLogEx(WARNING, "No " _YELLOW_("fpga_pm5.bin") " in client/resources, FPGA not checked");
+        return PM3_EFILE;
+    }
+
+    uint32_t running = 0;
+    bool known = pm5_fpga_running_usercode(&running);
+    if (known && (running == image)) {
+        PrintAndLogEx(SUCCESS, "FPGA usercode 0x%08X ( " _GREEN_("ok") " )", running);
+        return PM3_SUCCESS;
+    }
+
+    if (known) {
+        PrintAndLogEx(INFO, "FPGA usercode 0x%08X ( " _RED_("outdated") " ), image 0x%08X", running, image);
+    } else {
+        PrintAndLogEx(INFO, "FPGA usercode unknown, image 0x%08X", image);
+    }
+
+    int res = pm5_fpga_upgrade("fpga_pm5", false);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if ((pm5_fpga_running_usercode(&running) == false) || (running != image)) {
+        PrintAndLogEx(WARNING, "FPGA usercode does not match the image after the upgrade");
+        return PM3_EFAILED;
+    }
+    PrintAndLogEx(SUCCESS, "FPGA usercode 0x%08X ( " _GREEN_("ok") " )", running);
+    return PM3_SUCCESS;
+}
+
 static command_t CommandTable[] = {
     {"help",          CmdHelp,               AlwaysAvailable,  "This help"},
     {"-------------", CmdHelp,               AlwaysAvailable,  "----------------------- " _CYAN_("Operation") " -----------------------"},
-    {"config",        CmdConfigFpga,         IfPm3Present,     "Configure FPGA for sram or flash"},
     {"pwrpwm",        CmdFpgaSetPowerPWM,    IfPm5,            "Adjust the input voltage of the driver through FPGA."},
+    {"upgrade",       CmdFpgaUpgrade,        IfPm5,            "Upgrade PM5 FPGA firmware"},
     {NULL, NULL, NULL, NULL}
 };
 

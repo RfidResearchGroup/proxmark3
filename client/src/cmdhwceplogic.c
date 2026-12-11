@@ -14,7 +14,7 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // CEP bus logic logger: fetch, decode and terminal-table helpers used by
-// cmdhwcep.c's `hw cep logic` command table. Byte/timestamp resolution (see
+// cmdhwcep.c's `pm5 cep logic` command table. Byte/timestamp resolution (see
 // pm5_cep_logic.c), not electrical edge capture.
 //-----------------------------------------------------------------------------
 

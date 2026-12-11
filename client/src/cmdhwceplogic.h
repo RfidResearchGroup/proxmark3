@@ -14,7 +14,7 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // CEP bus logic logger: fetch/decode/render helpers used by cmdhwcep.c's
-// `hw cep logic` command table. See cmdhwceplogic.c.
+// `pm5 cep logic` command table. See cmdhwceplogic.c.
 //-----------------------------------------------------------------------------
 
 #ifndef CMDHWCEPLOGIC_H__

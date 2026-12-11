@@ -35,6 +35,7 @@
 #include "comms.h"
 #include "fileutils.h"
 #include "flash.h"
+#include "cmdfpga.h"       // pm5_fpga_upgrade_if_outdated
 #include "preferences.h"
 #include "commonutil.h"
 #include "cmdscript.h"
@@ -826,7 +827,7 @@ static void show_help(bool showFullHelp, char *exec_name) {
 #else // HAVE_PYTHON
     PrintAndLogEx(NORMAL, "        %s [[-p] <port>] [-b] [-w] [-f] [-d <0|1|2>] [--incognito] [--ncpu <num_cores>] [-c \"<command>\"]|[-l <lua_script_file>]|[-s <cmd_script_file>] [-i] [-- <arg0> <arg1>...]", exec_name);
 #endif // HAVE_PYTHON
-    PrintAndLogEx(NORMAL, "        %s [-p] <port> --flash [--unlock-bootloader] [--image <imagefile>]+ [-w] [-f] [-d <0|1|2>]", exec_name);
+    PrintAndLogEx(NORMAL, "        %s [-p] <port> --flash [--unlock-bootloader] [--no-fpga] [--image <imagefile>]+ [-w] [-f] [-d <0|1|2>]", exec_name);
 
     if (showFullHelp) {
 
@@ -860,6 +861,7 @@ static void show_help(bool showFullHelp, char *exec_name) {
         PrintAndLogEx(NORMAL, "      --unlock-bootloader                 Enable flashing of bootloader area *DANGEROUS* (need --flash)");
         PrintAndLogEx(NORMAL, "      --force                             Enable flashing even if firmware seems to not match client version");
         PrintAndLogEx(NORMAL, "      --image <imagefile>                 image to flash. Can be specified several times.");
+        PrintAndLogEx(NORMAL, "      --no-fpga                           PM5: don't upgrade the FPGA after an OS flash when it differs from fpga_pm5.bin");
         PrintAndLogEx(NORMAL, "\nOptions in memory dump mode:");
         PrintAndLogEx(NORMAL, "      --dumpmem <dumpfile>                dumps Proxmark3 flash memory to file");
         PrintAndLogEx(NORMAL, "      --dumpaddr <address>                starting address for dump, default 0");
@@ -989,7 +991,63 @@ finish:
 
 #endif //LIBPM3
 
-int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[], bool can_write_bl, bool force) {
+// True if one of the images writes above the bootloader, ie an OS image
+static bool flash_has_os(const flash_file_t *files, uint8_t num_files, const flash_dev_t *flash_dev) {
+    for (int i = 0; i < num_files; i++) {
+        for (int j = 0; j < files[i].num_segs; j++) {
+            if (files[i].segments[j].start >= flash_dev->boot_end) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// PM5: after an OS flash, bring the FPGA flash up to fpga_pm5.bin in client/resources
+static void flash_pm5_fpga(const char *serial_port_name) {
+
+    const char *hint = "Hint: Check `" _YELLOW_("hw version") "`, run `" _YELLOW_("pm5 fpga upgrade -f fpga_pm5.bin") "` if the FPGA is outdated";
+
+    // the reset drops a BLE / WiFi link to the BWM
+    if ((strncmp(serial_port_name, "tcp:", 4) == 0) || (strncmp(serial_port_name, "udp:", 4) == 0) ||
+            (strncmp(serial_port_name, "bt:", 3) == 0) || (strncmp(serial_port_name, "ble:", 4) == 0)) {
+        PrintAndLogEx(INFO, "FPGA not checked over a wireless link");
+        PrintAndLogEx(HINT, "%s", hint);
+        return;
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(SUCCESS, _CYAN_("Checking FPGA..."));
+
+    // let the bootloader's port go away, then reopen until the new OS answers
+    msleep(300);
+    bool ok = false;
+    for (int attempt = 0; attempt < 5; attempt++) {
+        if (OpenProxmark(&g_session.current_device, serial_port_name, true, 20, false, USART_BAUD_RATE) == false) {
+            break;
+        }
+        PrintAndLogEx(NORMAL, _GREEN_(" found"));
+        if (TestProxmark(g_session.current_device) == PM3_SUCCESS) {
+            ok = true;
+            break;
+        }
+        CloseProxmark(g_session.current_device);
+        msleep(300);
+    }
+
+    if (ok == false) {
+        PrintAndLogEx(WARNING, "No answer from the new firmware, FPGA not checked");
+        PrintAndLogEx(HINT, "%s", hint);
+        return;
+    }
+
+    if (IfPm5() && (pm5_fpga_upgrade_if_outdated() != PM3_SUCCESS)) {
+        PrintAndLogEx(HINT, "%s", hint);
+    }
+    CloseProxmark(g_session.current_device);
+}
+
+int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[], bool can_write_bl, bool force, bool fpga) {
 
     int ret = PM3_EUNDEF;
     flash_file_t files[FLASH_MAX_FILES] = {0};
@@ -1118,6 +1176,12 @@ finish:
                       (uint32_t)(t_verified - t_written), (uint32_t)(msclock() - t_verified), (uint32_t)(msclock() - t_start));
     }
 
+    // the OS is flashed either way, the FPGA step only reports
+    if ((ret == PM3_SUCCESS) && fpga && (keep_bootloader == false) &&
+            (flash_dev.chiptype == MAIN_CHIP_TYPE_AT32) && flash_has_os(files, num_files, &flash_dev)) {
+        flash_pm5_fpga(serial_port_name);
+    }
+
 finish2:
     for (int i = 0 ; i < num_files; ++i) {
         flash_free(&files[i]);
@@ -1208,6 +1272,7 @@ int main(int argc, char *argv[]) {
     bool reboot_bootloader_mode = false;
     bool flash_can_write_bl = false;
     bool flash_force = false;
+    bool flash_fpga = true;
     bool debug_mode_forced = false;
     int flash_num_files = 0;
     const char *flash_filenames[FLASH_MAX_FILES];
@@ -1504,6 +1569,12 @@ int main(int argc, char *argv[]) {
             continue;
         }
 
+        // PM5, skip the FPGA upgrade after the OS flash
+        if (strcmp(argv[i], "--no-fpga") == 0) {
+            flash_fpga = false;
+            continue;
+        }
+
         // flash file
         if (strcmp(argv[i], "--image") == 0) {
             if (flash_num_files == FLASH_MAX_FILES) {
@@ -1569,7 +1640,7 @@ int main(int argc, char *argv[]) {
     }
 
     if (flash_mode) {
-        int ret = flash_pm3(port, flash_num_files, flash_filenames, flash_can_write_bl, flash_force);
+        int ret = flash_pm3(port, flash_num_files, flash_filenames, flash_can_write_bl, flash_force, flash_fpga);
         exit((ret == PM3_SUCCESS) ? EXIT_SUCCESS : EXIT_FAILURE);
     }
 

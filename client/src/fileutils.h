@@ -421,6 +421,15 @@ int loadFile_safeEx(const char *preferredName, const char *suffix, void **pdata,
 int checkFileSHA512(const char *sha512filename, uint8_t *data, size_t datalen);
 
 /**
+ * @brief Path of the <name>.sha512.txt next to a .bin image, searched like loadFile_safe(filename, ".bin")
+ * @param filename the image, suffix optional
+ * @param sha512filename buffer for the path
+ * @param len size of the buffer
+ * @return true if the image was found
+ */
+bool getFileSHA512Path(const char *filename, char *sha512filename, size_t len);
+
+/**
  * @brief Utility function to load a text file. This method takes a preferred name.
  * E.g. dumpdata-15.json,  tries to search for it,  and allocated memory.
  *
@@ -480,6 +489,8 @@ int loadFileNFC_safe(const char *preferredName, void *data, size_t maxdatalen, s
 int loadFileJSON(const char *preferredName, void *data, size_t maxdatalen, size_t *datalen, void (*callback)(json_t *));
 int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, size_t *datalen, bool verbose, void (*callback)(json_t *));
 int loadFileJSONroot(const char *preferredName, void **proot, bool verbose);
+// as loadFileJSONroot, from the resources dir, root must be an array
+int loadFileJSONrootArray(const char *preferredName, void **proot, bool verbose);
 
 /**
  * @brief  Utility function to load data from a DICTIONARY textfile. This method takes a preferred name.
