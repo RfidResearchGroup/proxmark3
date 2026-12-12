@@ -1206,15 +1206,30 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
 
     PrintAndLogEx(SUCCESS, _CYAN_("Flashing..."));
 
-    for (int i = 0; i < num_files; i++) {
-        ret = flash_write(&files[i], &flash_dev);
-        if (ret != PM3_SUCCESS) {
-            // a reset would boot the half-written image; the bootloader takes a new flash
-            PrintAndLogEx(WARNING, "Staying in the bootloader, rerun the flash");
-            keep_bootloader = true;
-            goto finish;
+    // the bootloader first; once it is locked again the rest is written at full speed
+    for (int pass = 0; pass < 2; pass++) {
+        bool want_bl = (pass == 0);
+        for (int i = 0; i < num_files; i++) {
+            if (flash_file_targets_bootloader(&files[i], &flash_dev) != want_bl) {
+                continue;
+            }
+            ret = flash_write(&files[i], &flash_dev);
+            if (ret != PM3_SUCCESS) {
+                // a reset would boot the half-written image; the bootloader takes a new flash
+                PrintAndLogEx(WARNING, "Staying in the bootloader, rerun the flash");
+                keep_bootloader = true;
+                goto finish;
+            }
+            PrintAndLogEx(NORMAL, "");
         }
-        PrintAndLogEx(NORMAL, "");
+        if (want_bl) {
+            ret = flash_lock_bootloader(&flash_dev);
+            if (ret != PM3_SUCCESS) {
+                PrintAndLogEx(WARNING, "Staying in the bootloader, rerun the flash");
+                keep_bootloader = true;
+                goto finish;
+            }
+        }
     }
 
     ret = flash_finish_writes(&flash_dev);

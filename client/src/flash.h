@@ -57,6 +57,8 @@ typedef struct {
     uint32_t start_magic;
     bool pipeline; // send a whole block before collecting its ACKs
     bool wireless; // BWM link, the bootrom places each packet by its offset
+    uint32_t os_pipeline_depth; // pipeline_depth once the bootloader is written
+    bool os_dual_plane; // dual_plane once the bootloader is written
 } flash_dev_t;
 
 int flash_reboot_bootloader(char *serial_port_name, bool wait_appear);
@@ -64,6 +66,8 @@ int flash_load(flash_file_t *ctx, bool force);
 int flash_prepare(flash_file_t *ctx, int can_write_bl, flash_dev_t *flash_dev);
 int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev_t *flash_dev, flash_file_t *files, uint8_t num_files);
 int flash_write(flash_file_t *ctx, flash_dev_t *flash_dev);
+bool flash_file_targets_bootloader(flash_file_t *ctx, const flash_dev_t *flash_dev);
+int flash_lock_bootloader(flash_dev_t *flash_dev);
 int flash_finish_writes(flash_dev_t *flash_dev);
 int flash_verify(flash_file_t *ctx, flash_dev_t *flash_dev);
 void flash_free(flash_file_t *ctx);

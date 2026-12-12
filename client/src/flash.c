@@ -788,21 +788,28 @@ static void flash_dev_at91_init(uint32_t chipinfo, flash_dev_t *flash_dev, int v
     }
 }
 
-// True if at least one loaded ELF file has a PHDR matching the bootrom start address,
+// True if at least one loaded ELF file has a PHDR starting in the bootrom area,
 // i.e. this operation actually writes bootloader code (as opposed to merely being allowed to via --unlock-bootloader).
-static bool files_target_bootloader(flash_file_t *files, uint8_t num_files, uint32_t boot_start) {
+static bool files_target_bootloader(flash_file_t *files, uint8_t num_files, uint32_t boot_start, uint32_t boot_end) {
     for (uint8_t f = 0; f < num_files; f++) {
         Elf32_Phdr_t *phdr = files[f].phdrs;
         for (uint16_t i = 0; i < files[f].num_phdrs; i++, phdr++) {
             if (le32(phdr->p_type) != PT_LOAD || !le32(phdr->p_filesz)) {
                 continue;
             }
-            if (le32(phdr->p_paddr) == boot_start) {
+            uint32_t paddr = le32(phdr->p_paddr);
+            if ((paddr >= boot_start) && (paddr < boot_end)) {
                 return true;
             }
         }
     }
     return false;
+}
+
+static void print_dual_plane(const flash_dev_t *flash_dev) {
+    if (flash_dev->dual_plane) {
+        PrintAndLogEx(INFO, "Programming both flash banks at the same time (PM3_FLASH_DUALPLANE=0 to turn off)");
+    }
 }
 
 // True if at least one loaded ELF file writes at or past bank_end,
@@ -887,7 +894,8 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
     // --unlock-bootloader only permits bootloader writes, it doesn't mean the loaded files actually contain one,
     // so derive the real intent from the PHDR address ranges of the files being flashed.
     uint32_t boot_start_guess = (flash_dev->chiptype == MAIN_CHIP_TYPE_AT32) ? FLASH_START_AT32 : FLASH_START_AT91;
-    bool bl_targeted = files_target_bootloader(files, num_files, boot_start_guess);
+    uint32_t boot_end_guess = (flash_dev->chiptype == MAIN_CHIP_TYPE_AT32) ? BOOTLOADER_END_AT32 : BOOTLOADER_END_AT91;
+    bool bl_targeted = files_target_bootloader(files, num_files, boot_start_guess, boot_end_guess);
 
     int version = BL_VERSION_INVALID;
     if ((state & DEVICE_INFO_FLAG_UNDERSTANDS_VERSION) == DEVICE_INFO_FLAG_UNDERSTANDS_VERSION) {
@@ -943,15 +951,16 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
     // Not when writing the bootloader: it is small, and a failure there is the one that bricks.
     // Not on macOS: the USB-CDC TTY stack splits queued writes at non-64-byte boundaries,
     // stranding zero padding at the start of the next command.
-    flash_dev->pipeline_depth = 1;
+    flash_dev->os_pipeline_depth = 1;
 #if !defined(ICOPYX) && !defined(__APPLE__)
     if (((state & DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE) == DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE) &&
-            (bl_targeted == false) &&
             (port_is_wireless(serial_port_name) == false) &&
             ((flash_dev->block_size % PM3_CMD_DATA_SIZE_OLD) == 0)) {
-        flash_dev->pipeline_depth = (flash_dev->block_size / PM3_CMD_DATA_SIZE_OLD) + 1;
+        flash_dev->os_pipeline_depth = (flash_dev->block_size / PM3_CMD_DATA_SIZE_OLD) + 1;
     }
 #endif
+    // the rest of the image gets os_pipeline_depth once the bootloader is written
+    flash_dev->pipeline_depth = bl_targeted ? 1 : flash_dev->os_pipeline_depth;
     PrintAndLogEx(DEBUG, "Write pipeline depth %u", flash_dev->pipeline_depth);
 
     // Wireless: a whole block in flight, so no round trip per packet. Only with a bootrom that says it
@@ -972,18 +981,19 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
     // only promises reading one bank while the other programs, so it needs the bootrom CRC to verify.
     const uint32_t at91_bank_size = (AT91C_IFLASH_NB_OF_PAGES / 2) * AT91C_IFLASH_PAGE_SIZE;
     const char *dual_env = getenv("PM3_FLASH_DUALPLANE");
-    flash_dev->dual_plane = ((dual_env == NULL) || (strcmp(dual_env, "0") != 0)) &&
-                            ((state & DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE) == DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE) &&
-                            flash_dev->can_crc &&
-                            (flash_dev->chiptype == MAIN_CHIP_TYPE_AT91) &&
-                            (flash_dev->block_size == PM3_CMD_DATA_SIZE_OLD) &&
+    flash_dev->os_dual_plane = ((dual_env == NULL) || (strcmp(dual_env, "0") != 0)) &&
+                               ((state & DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE) == DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE) &&
+                               flash_dev->can_crc &&
+                               (flash_dev->chiptype == MAIN_CHIP_TYPE_AT91) &&
+                               (flash_dev->block_size == PM3_CMD_DATA_SIZE_OLD) &&
+                               (flash_dev->os_pipeline_depth > 1) &&
+                               ((flash_dev->flash_end - flash_dev->flash_start) > at91_bank_size) &&
+                               files_reach_second_bank(files, num_files, FLASH_START_AT91 + at91_bank_size);
+    // CMD_START_FLASH carries either the unlock magic or the dual plane flag
+    flash_dev->dual_plane = flash_dev->os_dual_plane &&
                             (flash_dev->pipeline_depth > 1) &&
-                            (enable_bl_writes == false) &&
-                            ((flash_dev->flash_end - flash_dev->flash_start) > at91_bank_size) &&
-                            files_reach_second_bank(files, num_files, FLASH_START_AT91 + at91_bank_size);
-    if (flash_dev->dual_plane) {
-        PrintAndLogEx(INFO, "Programming both flash banks at the same time (PM3_FLASH_DUALPLANE=0 to turn off)");
-    }
+                            (enable_bl_writes == false);
+    print_dual_plane(flash_dev);
 
     // If you need to flash bootrom, the start addr must be 'flash_start', otherwise, it can be 'boot_end' to skip the bootrom area and save some time.
     uint32_t start_flash_addr = enable_bl_writes ? flash_dev->flash_start : flash_dev->boot_end;
@@ -1416,19 +1426,49 @@ int flash_write(flash_file_t *ctx, flash_dev_t *flash_dev) {
     return PM3_SUCCESS;
 }
 
-// After the last write, CMD_START_FLASH again with the same arguments. A bootrom that left the
-// last unit programming waits for it and reports a failure; older ones just ACK it.
-int flash_finish_writes(flash_dev_t *flash_dev) {
-    if (flash_dev->start_flash_sent == false) {
-        return PM3_SUCCESS;
-    }
-    SendCommandBL(CMD_START_FLASH, flash_dev->start_addr, flash_dev->flash_end, flash_dev->start_magic, NULL, 0);
+// CMD_START_FLASH and its ACK, a NACK reports an earlier write failure
+static int start_flash_wait(const flash_dev_t *flash_dev, uint32_t addr, uint32_t magic) {
+    SendCommandBL(CMD_START_FLASH, addr, flash_dev->flash_end, magic, NULL, 0);
     PacketResponseNG resp;
     int ret = wait_for_ack(&resp, 15000, true);
     if (ret == PM3_ESOFT) {
         report_write_nack(&resp, flash_dev);
     }
     return ret;
+}
+
+// After the last write, CMD_START_FLASH again with the same arguments. A bootrom that left the
+// last unit programming waits for it and reports a failure; older ones just ACK it.
+int flash_finish_writes(flash_dev_t *flash_dev) {
+    if (flash_dev->start_flash_sent == false) {
+        return PM3_SUCCESS;
+    }
+    return start_flash_wait(flash_dev, flash_dev->start_addr, flash_dev->start_magic);
+}
+
+bool flash_file_targets_bootloader(flash_file_t *ctx, const flash_dev_t *flash_dev) {
+    return files_target_bootloader(ctx, 1, flash_dev->flash_start, flash_dev->boot_end);
+}
+
+// Once the bootloader is written, CMD_START_FLASH for the OS area only. Like flash_finish_writes()
+// it waits for the last unit and reports a failure; it also locks the bootloader again, so the
+// rest of the image can use the pipeline and dual plane that bootloader writes leave off.
+int flash_lock_bootloader(flash_dev_t *flash_dev) {
+    if ((flash_dev->start_flash_sent == false) || (flash_dev->start_magic != START_FLASH_MAGIC)) {
+        return PM3_SUCCESS;
+    }
+    uint32_t magic = flash_dev->os_dual_plane ? START_FLASH_DUAL_PLANE : 0;
+    int ret = start_flash_wait(flash_dev, flash_dev->boot_end, magic);
+    if (ret != PM3_SUCCESS) {
+        return ret;
+    }
+    flash_dev->start_addr = flash_dev->boot_end;
+    flash_dev->start_magic = magic;
+    flash_dev->pipeline_depth = flash_dev->os_pipeline_depth;
+    flash_dev->dual_plane = flash_dev->os_dual_plane;
+    PrintAndLogEx(DEBUG, "Bootloader locked, write pipeline depth %u", flash_dev->pipeline_depth);
+    print_dual_plane(flash_dev);
+    return PM3_SUCCESS;
 }
 
 // Read a segment back and report the first byte that differs
