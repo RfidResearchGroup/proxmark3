@@ -172,6 +172,7 @@ typedef enum {
     jsfHitagU,
     jsfHitag3,
     jsfHitagAes,
+    jsfHitagPro,
     jsfIclass,
     jsf14b,
     jsf14b_v2,
@@ -641,6 +642,9 @@ int pm3_save_dump(const char *fn, uint8_t *d, size_t n, JSONFileType jsft);
 void hitag3_json_extra(json_t *root, const uint8_t *key, size_t keylen, const uint8_t *unread, int groups);
 // reverse of hitag3_json_extra: FileType, Card.Key (keylen 0 if null), words not stored set in unread
 void hitag3_json_meta(json_t *root, char *ftype, size_t ftypelen, uint8_t *key, size_t keymax, size_t *keylen, uint8_t *unread);
+// HITAG PRO, same pair.  unread is [HITAGPRO_SEGMENTS][HITAGPRO_BLOCKS], non-zero = block not read
+void hitagpro_json_extra(json_t *root, const uint8_t *key, size_t keylen, const uint8_t *unread);
+void hitagpro_json_meta(json_t *root, char *ftype, size_t ftypelen, uint8_t *key, size_t keymax, size_t *keylen, uint8_t *unread);
 int pm3_save_dump_cb(const char *fn, uint8_t *d, size_t n, JSONFileType jsft, void (*callback)(json_t *));
 int pm3_save_dump_json(const char *fn, uint8_t *d, size_t n, JSONFileType jsft);
 

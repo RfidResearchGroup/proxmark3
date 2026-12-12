@@ -1256,6 +1256,72 @@ void hitag3_json_meta(json_t *root, char *ftype, size_t ftypelen, uint8_t *key, 
     }
 }
 
+#define JSON_HITAGPRO_PAGE_PATH "$.segments.%d.blocks.%d.pages.%d"
+
+// data bytes after the config, from the size bytes in config pages 0..1
+static size_t hitagpro_data_len(const uint8_t *cfg) {
+    size_t n = 0;
+    for (int s = 0; s < HITAGPRO_SEGMENTS; s++) {
+        n += (cfg[s] & 0x1F) * HITAGPRO_BLOCK_PAGES * HITAGPRO_PAGE_SIZE;
+    }
+    return n;
+}
+
+void hitagpro_json_extra(json_t *root, const uint8_t *key, size_t keylen, const uint8_t *unread) {
+    if (key && keylen) {
+        JsonSaveBufAsHexCompact(root, "$.Card.Key", (uint8_t *)key, keylen);
+    } else {
+        JsonSaveJsonObject(root, "$.Card.Key", json_null());
+    }
+
+    char path[PATH_MAX_LENGTH] = {0};
+    for (int s = 0; s < HITAGPRO_SEGMENTS; s++) {
+        for (int b = 0; b < HITAGPRO_BLOCKS; b++) {
+            if (unread[s * HITAGPRO_BLOCKS + b] == 0) {
+                continue;
+            }
+
+            for (int p = 0; p < HITAGPRO_BLOCK_PAGES; p++) {
+                snprintf(path, sizeof(path), JSON_HITAGPRO_PAGE_PATH, s, b, p);
+                JsonSaveJsonObject(root, path, json_null());
+            }
+        }
+    }
+}
+
+void hitagpro_json_meta(json_t *root, char *ftype, size_t ftypelen, uint8_t *key, size_t keymax, size_t *keylen, uint8_t *unread) {
+    *keylen = 0;
+    if (ftypelen) {
+        ftype[0] = '\0';
+    }
+
+    memset(unread, 0, HITAGPRO_SEGMENTS * HITAGPRO_BLOCKS);
+    if (root == NULL) {
+        return;
+    }
+
+    const char *s = json_load_str(root, "$.FileType");
+    if (s && ftypelen) {
+        snprintf(ftype, ftypelen, "%s", s);
+    }
+
+    JsonLoadBufAsHex(root, "$.Card.Key", key, keymax, keylen);
+
+    // a block with any page missing or null counts as not read
+    char path[PATH_MAX_LENGTH] = {0};
+    for (int sg = 0; sg < HITAGPRO_SEGMENTS; sg++) {
+        for (int b = 0; b < HITAGPRO_BLOCKS; b++) {
+            for (int p = 0; p < HITAGPRO_BLOCK_PAGES; p++) {
+                snprintf(path, sizeof(path), JSON_HITAGPRO_PAGE_PATH, sg, b, p);
+                if (json_is_string(json_path_get((const json_t *)root, path)) == false) {
+                    unread[sg * HITAGPRO_BLOCKS + b] = 1;
+                    break;
+                }
+            }
+        }
+    }
+}
+
 int prepareJSON(json_t *root, JSONFileType ftype, uint8_t *data, size_t datalen, bool verbose, void (*callback)(json_t *)) {
     if (ftype != jsfCustom) {
         if (data == NULL || datalen == 0) {
@@ -1477,6 +1543,34 @@ int prepareJSON(json_t *root, JSONFileType ftype, uint8_t *data, size_t datalen,
                     for (int w = 0; w < HITAG3_GROUP_WORDS; w++, word += HITAG3_WORD_SIZE) {
                         snprintf(path, sizeof(path), JSON_HITAG3_WORD_PATH, s, g, w);
                         JsonSaveBufAsHexCompact(root, path, word, HITAG3_WORD_SIZE);
+                    }
+                }
+            }
+            break;
+        }
+        // HITAG PRO: UID, config pages 0..4, then each segment's blocks as its size byte says.
+        // The caller adds the key and nulls unread blocks, see hitagpro_json_extra()
+        case jsfHitagPro: {
+            const size_t hdr = HITAGPRO_UID_SIZE + HITAGPRO_CFG_PAGES * HITAGPRO_PAGE_SIZE;
+            if ((datalen < hdr) || (datalen != hdr + hitagpro_data_len(data + HITAGPRO_UID_SIZE))) {
+                return PM3_EINVARG;
+            }
+
+            JsonSaveStr(root, "FileType", "hitagpro");
+            JsonSaveBufAsHexCompact(root, "$.Card.UID", data, HITAGPRO_UID_SIZE);
+
+            const uint8_t *cfg = data + HITAGPRO_UID_SIZE;
+            for (int p = 0; p < HITAGPRO_CFG_PAGES; p++) {
+                snprintf(path, sizeof(path), "$.config.pages.%d", p);
+                JsonSaveBufAsHexCompact(root, path, (uint8_t *)cfg + p * HITAGPRO_PAGE_SIZE, HITAGPRO_PAGE_SIZE);
+            }
+
+            uint8_t *page = data + hdr;
+            for (int s = 0; s < HITAGPRO_SEGMENTS; s++) {
+                for (int b = 0; b < (cfg[s] & 0x1F); b++) {
+                    for (int p = 0; p < HITAGPRO_BLOCK_PAGES; p++, page += HITAGPRO_PAGE_SIZE) {
+                        snprintf(path, sizeof(path), JSON_HITAGPRO_PAGE_PATH, s, b, p);
+                        JsonSaveBufAsHexCompact(root, path, page, HITAGPRO_PAGE_SIZE);
                     }
                 }
             }
@@ -3034,6 +3128,61 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
                     // 1 = missing or null, a word not read
                     if (JsonLoadBufAsHex(root, blocks, &udata.bytes[sptr], HITAG3_WORD_SIZE, &len) != 1 && len != HITAG3_WORD_SIZE) {
                         PrintAndLogEx(ERR, "loadFileJSONex: invalid word, segment %d group %d word %d", s, g, w);
+                        retval = PM3_ESOFT;
+                        goto out;
+                    }
+                }
+            }
+        }
+
+        *datalen = sptr;
+        goto out;
+    }
+
+    // same layout as the .bin: UID, config, then the blocks the config's size bytes give.  Null pages load as 00
+    if (!strcmp(ctype, "hitagpro")) {
+        const size_t hdr = HITAGPRO_UID_SIZE + HITAGPRO_CFG_PAGES * HITAGPRO_PAGE_SIZE;
+        if (hdr > maxdatalen) {
+            PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu, file needs %zu", maxdatalen, hdr);
+            retval = PM3_EMALLOC;
+            goto out;
+        }
+
+        memset(udata.bytes, 0, hdr);
+        JsonLoadBufAsHex(root, "$.Card.UID", udata.bytes, HITAGPRO_UID_SIZE, &len);
+        if (len != HITAGPRO_UID_SIZE) {
+            PrintAndLogEx(ERR, "loadFileJSONex: invalid Card.UID");
+            retval = PM3_ESOFT;
+            goto out;
+        }
+
+        uint8_t *cfg = udata.bytes + HITAGPRO_UID_SIZE;
+        for (int p = 0; p < HITAGPRO_CFG_PAGES; p++) {
+            snprintf(blocks, sizeof(blocks), "$.config.pages.%d", p);
+            JsonLoadBufAsHex(root, blocks, cfg + p * HITAGPRO_PAGE_SIZE, HITAGPRO_PAGE_SIZE, &len);
+            if (len != HITAGPRO_PAGE_SIZE) {
+                PrintAndLogEx(ERR, "loadFileJSONex: invalid config page %d", p);
+                retval = PM3_ESOFT;
+                goto out;
+            }
+        }
+
+        const size_t total = hdr + hitagpro_data_len(cfg);
+        if (total > maxdatalen) {
+            PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu, file needs %zu", maxdatalen, total);
+            retval = PM3_EMALLOC;
+            goto out;
+        }
+
+        memset(udata.bytes + hdr, 0, total - hdr);
+        size_t sptr = hdr;
+        for (int s = 0; s < HITAGPRO_SEGMENTS; s++) {
+            for (int b = 0; b < (cfg[s] & 0x1F); b++) {
+                for (int p = 0; p < HITAGPRO_BLOCK_PAGES; p++, sptr += HITAGPRO_PAGE_SIZE) {
+                    snprintf(blocks, sizeof(blocks), JSON_HITAGPRO_PAGE_PATH, s, b, p);
+                    // 1 = missing or null, a page not read
+                    if (JsonLoadBufAsHex(root, blocks, &udata.bytes[sptr], HITAGPRO_PAGE_SIZE, &len) != 1 && len != HITAGPRO_PAGE_SIZE) {
+                        PrintAndLogEx(ERR, "loadFileJSONex: invalid page, segment %d block %d page %d", s, b, p);
                         retval = PM3_ESOFT;
                         goto out;
                     }

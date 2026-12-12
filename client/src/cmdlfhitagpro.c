@@ -734,13 +734,23 @@ static int CmdLFHitagProAuth(const char *Cmd) {
     return (rc == HTPRO_AUTH_OK) ? PM3_SUCCESS : PM3_ESOFT;
 }
 
+static uint8_t s_htpro_unread[HITAGPRO_SEGMENTS][HITAGPRO_BLOCKS];
+static uint8_t s_htpro_key[HTPRO_KEY_LEN];      // as typed
+static bool s_htpro_have_key = false;
+
+static void htpro_json_callback(json_t *root) {
+    hitagpro_json_extra(root, s_htpro_have_key ? s_htpro_key : NULL, sizeof(s_htpro_key), &s_htpro_unread[0][0]);
+}
+
 static int CmdLFHitagProDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag pro dump",
                   "Read configuration and every readable block, save to file.\n"
                   "Segments with READ = Plain or Plain+Ciph are read plain; Ciphered ones need a key.\n"
-                  "File layout: UID (4), config pages 0..4 (20), then each segment's blocks in order,\n"
+                  "Saves .bin: UID (4), config pages 0..4 (20), then each segment's blocks in order,\n"
                   "32 bytes each, as many as its size byte says.  Unread blocks are zero.\n"
+                  "Saves .json: Card.UID, Card.Key (as -k, null without a key), config pages,\n"
+                  "then segments / blocks / pages; pages of blocks not read are null.\n"
                   "Key: " HTPRO_KEY_HELP ".",
                   "lf hitag pro dump\n"
                   "lf hitag pro dump -k 00112233445566778899AABBCCDDEEFF -f mytag");
@@ -793,6 +803,17 @@ static int CmdLFHitagProDump(const char *Cmd) {
     memcpy(dump, hp.uid, HTPRO_UID_LEN);
     memcpy(dump + 4, cfg, sizeof(cfg));
 
+    memset(s_htpro_unread, 0, sizeof(s_htpro_unread));
+    for (int s = 0; s < HTPRO_SEGMENTS; s++) {
+        memset(s_htpro_unread[s], 1, cfg[s / 4][s % 4] & 0x1F);
+    }
+
+    s_htpro_have_key = have_key;
+    if (have_key) {
+        // key is byte-reversed from what was typed, reversing again gives it back
+        htpro_key_from_typed(key, s_htpro_key);
+    }
+
     PrintAndLogEx(NORMAL, "");
     size_t off = 4 + sizeof(cfg);
     int nread = 0, nskip = 0, nfail = 0;
@@ -816,6 +837,7 @@ static int CmdLFHitagProDump(const char *Cmd) {
                 r = htpro_read(&hp, p, dump + off + p * 4);
             }
             if (r == HTPRO_OK) {
+                s_htpro_unread[s][b] = 0;
                 nread++;
                 PrintAndLogEx(SUCCESS, " %d:%2d | %s", s, b, sprint_hex_inrow(dump + off, 32));
             } else {
@@ -834,7 +856,7 @@ static int CmdLFHitagProDump(const char *Cmd) {
         fptr += snprintf(fptr, sizeof(fn), "lf-htpro-");
         FillFileNameByUID(fptr, hp.uid, "-dump", HTPRO_UID_LEN);
     }
-    res = pm3_save_dump(fn, dump, 4 + sizeof(cfg) + total, jsfRaw);
+    res = pm3_save_dump_cb(fn, dump, 4 + sizeof(cfg) + total, jsfHitagPro, htpro_json_callback);
     free(dump);
     return res;
 }
@@ -843,9 +865,9 @@ static int CmdLFHitagProView(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag pro view",
                   "Print a Hitag PRO dump file (.bin or .json), as saved by `lf hitag pro dump`.\n"
-                  "Segments with READ = Denied are shown as --------.\n"
-                  "Ciphered segments are zero if the dump was taken without a key.",
-                  "lf hitag pro view -f lf-htpro-01020304-dump.bin");
+                  "Blocks not read are shown as --------.  A .bin does not record them, there only\n"
+                  "READ = Denied segments are known, and ciphered ones read without a key are zero.",
+                  "lf hitag pro view -f lf-htpro-01020304-dump.json");
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "Specify a filename for dump file"),
@@ -887,9 +909,53 @@ static int CmdLFHitagProView(const char *Cmd) {
         return PM3_EFILE;
     }
 
+    // only a hitagpro json carries the key and which blocks were read; older json is FileType raw
+    char jtype[20] = {0};
+    uint8_t key[HTPRO_KEY_LEN] = {0};
+    size_t keylen = 0;
+    uint8_t unread[HITAGPRO_SEGMENTS][HITAGPRO_BLOCKS] = {{0}};
+    bool meta = false;
+    if (get_filetype(fn) == JSON) {
+        json_t *root = NULL;
+        if (loadFileJSONroot(fn, (void **)&root, false) == PM3_SUCCESS) {
+            hitagpro_json_meta(root, jtype, sizeof(jtype), key, sizeof(key), &keylen, &unread[0][0]);
+            json_decref(root);
+        }
+
+        meta = (strcmp(jtype, "hitagpro") == 0);
+        if (meta == false) {
+            memset(unread, 0, sizeof(unread));
+        }
+    }
+
+    int nblocks = 0, nread = 0;
+    for (int s = 0; s < HTPRO_SEGMENTS; s++) {
+        const bool denied = (((cfg[2 + s / 4][s % 4] >> 2) & 3) == 0);
+        for (int b = 0; b < (cfg[s / 4][s % 4] & 0x1F); b++) {
+            if (denied) {
+                unread[s][b] = 1;
+            }
+
+            nblocks++;
+            nread += (unread[s][b] == 0);
+        }
+    }
+
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(SUCCESS, "UID.... " _GREEN_("%s"), sprint_hex_inrow(dump, HTPRO_UID_LEN));
     PrintAndLogEx(SUCCESS, "Chip... %s (type nibble 0x%02X)", htpro_chip_str(dump[3]), dump[3] & 0xF0);
+    if (meta == false) {
+        PrintAndLogEx(SUCCESS, "Key.... not in file");
+    } else if (keylen) {
+        PrintAndLogEx(SUCCESS, "Key.... " _YELLOW_("%s"), sprint_hex_inrow(key, keylen));
+    } else {
+        PrintAndLogEx(SUCCESS, "Key.... none, plain read");
+    }
+
+    if (meta) {
+        PrintAndLogEx(SUCCESS, "Read... %d of %d blocks", nread, nblocks);
+    }
+
     htpro_print_config((const uint8_t (*)[HTPRO_PAGE_LEN])cfg);
 
     PrintAndLogEx(NORMAL, "");
@@ -898,12 +964,11 @@ static int CmdLFHitagProView(const char *Cmd) {
     const uint8_t *p = dump + hdr;
     for (int s = 0; s < HTPRO_SEGMENTS; s++) {
         const int nblk = cfg[s / 4][s % 4] & 0x1F;
-        const bool denied = (((cfg[2 + s / 4][s % 4] >> 2) & 3) == 0);
         for (int b = 0; b < nblk; b++) {
             char line[HTPRO_BLOCK_PAGES * 9 + 1] = {0};
             char *lp = line;
             for (int pg = 0; pg < HTPRO_BLOCK_PAGES; pg++, p += HTPRO_PAGE_LEN) {
-                lp += snprintf(lp, sizeof(line) - (lp - line), " %s", denied ? "--------" : sprint_hex_inrow(p, HTPRO_PAGE_LEN));
+                lp += snprintf(lp, sizeof(line) - (lp - line), " %s", unread[s][b] ? "--------" : sprint_hex_inrow(p, HTPRO_PAGE_LEN));
             }
             PrintAndLogEx(INFO, " %2d |  %2d |%s", s, b, line);
         }

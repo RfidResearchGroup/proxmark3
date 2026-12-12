@@ -29,10 +29,13 @@ The protocol above the RF layer was recovered from a commercial reader applicati
 | `lf hitag pro rdpg -s -b -p [-k]` / `--cfg -p` | Read one page, or one configuration page |
 | `lf hitag pro wrpg -s -b -p -d <8 hex> [-k]` / `--cfg` | Write one page. Configuration pages and segment 0 block 0 need `--force` |
 | `lf hitag pro dump [-k] [-f]` | Read the configuration and every readable block, then save `.bin` and `.json` |
+| `lf hitag pro view -f <file>` | Offline, no device: print a dump file, `.bin` or `.json` |
 
 Every live command takes `-v`. It prints each TX frame, the raw half-bit samples, the first-edge delay and the edge periods. Keys come from `-k` or from `--kf <file>`, which holds 16 bytes or 32 hex digits. No key is built into the client; the self test uses a test key only.
 
 The dump file layout is: UID (4 bytes), configuration pages 0..4 (20 bytes), then each segment's blocks in order, 32 bytes per block, as many blocks as the segment's size byte says. Blocks that were not read are zero.
+
+The `.json` holds the same data, laid out like the tag memory: `Card.UID`, `Card.Key` (the key as given with `-k`, `null` for a plain dump), `config.pages.0..4`, then `segments.S.blocks.B.pages.P`. Pages of blocks that were not read are `null`. `lf hitag pro view` prints either file.
 
 There is deliberately no command that sets access bytes or lock bits (CMD22). The core supports CMD22.
 

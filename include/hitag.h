@@ -54,6 +54,14 @@
 #define HITAG3_GROUP_WORDS      8
 #define HITAG3_WORD_SIZE        4
 
+// HITAG PRO (ID47): config pages 0..4, then 8 segments of up to 31 blocks of 8 pages
+#define HITAGPRO_UID_SIZE       4
+#define HITAGPRO_CFG_PAGES      5
+#define HITAGPRO_SEGMENTS       8
+#define HITAGPRO_BLOCKS         32
+#define HITAGPRO_BLOCK_PAGES    8
+#define HITAGPRO_PAGE_SIZE      4
+
 // Hitag µ IC Revision (ICR) values
 #define HITAGU_ICR_STANDARD      0x10  // Standard Hitag µ
 #define HITAGU_ICR_ADVANCED      0x20  // Hitag µ advanced
