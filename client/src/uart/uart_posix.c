@@ -837,8 +837,12 @@ int uart_send(const serial_port sp, const uint8_t *pbtTx, const uint32_t len) {
             return PM3_ETIMEOUT;
         }
 
-        // Send away the bytes
-        res = write(spu->fd, pbtTx + pos, len - pos);
+        // Send away the bytes, UDP in datagrams that need no IP fragmentation
+        uint32_t chunk = len - pos;
+        if ((spu->udpBuffer != NULL) && (chunk > UART_UDP_MAX_DATAGRAM)) {
+            chunk = UART_UDP_MAX_DATAGRAM;
+        }
+        res = write(spu->fd, pbtTx + pos, chunk);
 
         // Stop if the OS has some troubles sending the data
         if (res <= 0)
