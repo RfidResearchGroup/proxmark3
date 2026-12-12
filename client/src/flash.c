@@ -542,7 +542,8 @@ static int get_proxmark_state(uint32_t *state, const char *serial_port_name, boo
         } else {
             PrintAndLogEx(ERR, "No reply from bootloader.");
         }
-        PrintAndLogEx(INFO, "Nothing was written. Short-press the button to leave flash mode.");
+        // the reset that follows likely won't get through either
+        PrintAndLogEx(INFO, "Nothing was written. Short-press the button if it stays in flash mode.");
         return PM3_ETIMEOUT;
     }
 
@@ -862,7 +863,7 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
             ((state & DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM) != DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM)) {
         PrintAndLogEx(ERR, "This bootloader cannot flash over a wireless link (flags 0x%08x)", state);
         PrintAndLogEx(INFO, "Flash the bootrom over USB once, then retry.");
-        PrintAndLogEx(INFO, "Nothing was written. Short-press the button to leave flash mode.");
+        PrintAndLogEx(INFO, "Nothing was written.");
         return PM3_EOPABORTED;
     }
 
@@ -1548,8 +1549,13 @@ void flash_free(flash_file_t *ctx) {
 }
 
 // just reset the unit
+// No reply to a reset, so only a reset that never left the host is caught
 int flash_stop_flashing(void) {
     SendCommandBL(CMD_HARDWARE_RESET, 0, 0, 0, NULL, 0);
+    if ((g_session.pm3_present == false) || (WaitForTxIdle(500) == false)) {
+        PrintAndLogEx(WARNING, "Reset not sent, short-press the button to leave flash mode");
+        return PM3_ETIMEOUT;
+    }
     msleep(100);
     return PM3_SUCCESS;
 }

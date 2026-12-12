@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed SEOS simulation hashing - a looped SHA-1 block and mbedtls's small SHA-256 in the firmware, 6 KB less flash (@antiklesys)
+- Changed flashing - no "short-press the button" advice after a reset that gets through, and a reset that never leaves the client is reported (@iceman1001)
 - Fixed `lf search` printing "GET_UID failed" from the Hitag PRO probe, and `lf hitag aes/ht3 reader` naming Hitag PRO chips for HITAG AES / HITAG3 tags (@iceman1001)
 - Changed PM5 bundled BWM firmware to V8 - fast BLE advertising while on USB power, 417.5 ms slow advertising interval (@iceman1001)
 - Added `lf hitag ht3/aes/pro view`, and the dump .json now follows the tag memory: segments / groups / words (HITAG3, HITAG AES) or config / segments / blocks / pages (HITAG PRO), with the key used; words not read are null (@iceman1001)
