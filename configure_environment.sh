@@ -1035,6 +1035,10 @@ for path in sys.argv[1:]:
                 print("SKIP", name)
                 continue
 
+            if not op or want is None:
+                print("OK", name, got)
+                continue
+
             have, need = aligned(as_tuple(got), as_tuple(want))
             if op == "==" and have != need:
                 print("OTHER", name, got, op + want)

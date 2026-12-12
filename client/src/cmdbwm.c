@@ -541,16 +541,6 @@ static bool bwm_ver_match(const char *running, const char *img) {
     return match;
 }
 
-// Does the running BWM fw match the image? ESP reports only the git hash,
-// the image app descriptor holds the full describe string (e.g. V1-12-g<hash>).
-static const char *bwm_ver_tag(const char *running, const uint8_t *fw, size_t fwlen) {
-    char img[33];
-    if (running == NULL || running[0] == 0 || bwm_image_version(fw, fwlen, img, sizeof(img)) == false) {
-        return " ( " _CYAN_("n/a") " )";
-    }
-    return bwm_ver_match(running, img) ? " ( " _GREEN_("ok") " )" : " ( " _RED_("outdated") " )";
-}
-
 // N of a release "VN" or of a build on top of one "VN-<n>-g<hash>", 0 for anything else
 static int bwm_release_number(const char *ver) {
     if ((ver[0] != 'V') || (isdigit((unsigned char)ver[1]) == 0)) {
@@ -562,6 +552,31 @@ static int bwm_release_number(const char *ver) {
         return 0;
     }
     return (int)n;
+}
+
+// Does the running BWM fw match the image? ESP reports only the git hash,
+// the image app descriptor holds the full describe string (e.g. V1-12-g<hash>).
+// Older / newer by release number, as pm5_bwm_upgrade_if_outdated() decides.
+static const char *bwm_ver_tag(const char *running, const uint8_t *fw, size_t fwlen) {
+    char img[33];
+    if (running == NULL || running[0] == 0 || bwm_image_version(fw, fwlen, img, sizeof(img)) == false) {
+        return " ( " _CYAN_("n/a") " )";
+    }
+
+    if (bwm_ver_match(running, img)) {
+        return " ( " _GREEN_("ok") " )";
+    }
+
+    int n_image = bwm_release_number(img);
+    int n_running = bwm_release_number(running);
+    if ((n_image > 0) && (n_running < n_image)) {
+        return " ( " _RED_("outdated") " )";
+    }
+
+    if ((n_image > 0) && (n_running > n_image)) {
+        return " ( " _YELLOW_("newer") " )";
+    }
+    return " ( " _YELLOW_("differs") " )";
 }
 
 static int CmdBWMUpgrade(const char *Cmd) {
