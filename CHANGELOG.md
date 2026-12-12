@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `lf nedap sniff` - continuous USB capture with client-side decoding of identities, control, challenges and responses (@gentilkiwi)
 - Fixed `hf search` - short AID search reselects the card and continues after a failed exchange instead of stopping (@iceman1001)
 - Changed `hf 14a info` / `hf mf info` - HID SEOS also detected by its ATS, not only by ATQA (@iceman1001)
 - Changed FPGA bitstream loading - each bitstream is its own LZ4 stream and a switch decodes only that one, RDV4 255 -> 131 ms per switch (@antiklesys)
