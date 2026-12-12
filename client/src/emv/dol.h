@@ -27,6 +27,7 @@ bool dol_read_entry(const unsigned char **buf, size_t *len, struct tlv *entry);
 bool dol_get_length(const struct tlv *dol, size_t *length);
 struct tlv *dol_process(const struct tlv *tlv, const struct tlvdb *tlvdb, tlv_tag_t tag);
 struct tlvdb *dol_parse(const struct tlv *tlv, const unsigned char *data, size_t data_len);
+// A final zero-length field takes the remaining bytes when decoding.
 // exact_len=false permits trailing data beyond the DOL fields.
 struct tlvdb *dol_parse_ex(const struct tlv *tlv, const unsigned char *data, size_t data_len, bool exact_len);
 
