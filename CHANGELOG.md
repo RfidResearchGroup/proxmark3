@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf search` - short AID search also probes eMRTD, NDEF Type 4, Calypso, KS X 6924, Tesla and GlobalPlatform ISD (@iceman1001)
 - Changed `hf mf info` - stops early on HID SEOS cards and hints at `hf seos info` (@iceman1001)
 - Fixed in-place progress lines still printing on the terminal while output is silenced, e.g. `ws` without `--echo` or Python scripts in quiet mode (@iceman1001)
 - Fixed `hf 15 view/eview -z` - the last block of a repeated run at the end of memory is shown again, and the run check no longer reads past the last block (@iceman1001)
