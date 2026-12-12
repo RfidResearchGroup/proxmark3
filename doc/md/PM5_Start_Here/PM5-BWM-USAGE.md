@@ -479,7 +479,8 @@ pm5 bwm wifi sleep -m max    # sleeps for the whole listen interval
 Reflashes the BWM (ESP32-C2) firmware **over the existing BWM link** — no 5-pin
 header, no soldering, no `esptool`. Run it over whatever link you already have
 (USB or BLE). It updates a BWM that still responds; it **cannot** recover a fully
-bricked one — that still needs the production 5-pin header + `esptool`.
+bricked one — that still needs the production 5-pin header + `esptool`, see
+[4.1](#41-recover-a-bricked-bwm--5-pin-header--esptool).
 
 ```
 pm5 bwm upgrade -f <bwm_esp32.bin> [--delay <ms>]
@@ -513,6 +514,29 @@ the running BWM version.
 > If the final reply is missing or times out, the command reports that the
 > result is unknown. The BWM may already have finalized the upload. Check the
 > running version after reconnecting before trying the upgrade again.
+
+### 4.1 Recover a bricked BWM — 5-pin header + `esptool`
+
+When the BWM no longer boots or answers, `pm5 bwm upgrade` can't reach it. Write the
+full flash image instead, with a 3.3 V USB-UART adapter on the BWM's 5-pin header
+(BOOT/RXD/TXD/3V3/GND) and the module held in download mode, see
+[BWM-ESP-BUILDING.md](https://github.com/RfidResearchGroup/Proxmark5_BWM_esp32/blob/master/BWM-ESP-BUILDING.md).
+
+1. Download `proxmark5_bwm_allinone.bin` from the
+   [BWM releases](https://github.com/RfidResearchGroup/Proxmark5_BWM_esp32/releases),
+   the same version as the bundled `proxmark5_ble_wifi_module.bin`.
+2. Write it at offset 0:
+   ```
+   esptool.py --chip esp32c2 -p <port> write_flash 0x0 proxmark5_bwm_allinone.bin
+   ```
+
+It holds the ESP bootloader, the partition table and the app, so it rebuilds the
+module from scratch. It also erases the BWM settings (WiFi, BLE name, pairing and
+bonded devices); set them up again afterwards.
+
+> [!NOTE]
+> `proxmark5_ble_wifi_module.bin` is the app alone, for `pm5 bwm upgrade` (it refuses
+> the all-in-one image). `proxmark5_bwm_allinone.bin` is only for the header.
 
 ---
 
