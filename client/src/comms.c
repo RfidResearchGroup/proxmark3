@@ -22,8 +22,12 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <limits.h>
+#include <errno.h>
+#include <sys/time.h>
 
 #include "uart/uart.h"
+#include "uart/ringbuffer.h"
 #include "ui.h"
 #include "crc16.h"
 #include "util.h" // g_pendingPrompt
@@ -51,6 +55,12 @@ static bool comm_raw_mode = false;
 static uint8_t *comm_raw_data = NULL;
 static size_t comm_raw_len = 0;
 static size_t comm_raw_pos = 0;
+static RingBuffer *comm_raw_stream = NULL;
+static bool comm_raw_stream_mode = false;
+static bool comm_raw_stream_stopping = false;
+static int comm_raw_stream_status = PM3_SUCCESS;
+static pthread_mutex_t comm_raw_stream_mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t comm_raw_stream_sig = PTHREAD_COND_INITIALIZER;
 
 // Transmit buffer.
 // OLD frame, followed by zeros that pad it to whole 64 byte USB packets when asked
@@ -486,8 +496,48 @@ __attribute__((force_align_arg_pointer))
         }
 
         bool is_receiving_raw = __atomic_load_n(&comm_raw_mode, __ATOMIC_SEQ_CST);
+        bool is_receiving_stream = __atomic_load_n(&comm_raw_stream_mode, __ATOMIC_SEQ_CST);
 
-        if (is_receiving_raw) {
+        if (is_receiving_stream) {
+            pthread_mutex_lock(&comm_raw_stream_mutex);
+            if (comm_raw_stream_stopping) {
+                is_receiving_raw = false;
+                is_receiving_stream = false;
+                // Finish raw cleanup before another receive buffer can be installed.
+                is_receiving_raw_last = false;
+                __atomic_store_n(&comm_raw_data, NULL, __ATOMIC_SEQ_CST);
+                __atomic_store_n(&comm_raw_mode, false, __ATOMIC_SEQ_CST);
+                __atomic_store_n(&comm_raw_stream_mode, false, __ATOMIC_SEQ_CST);
+                pthread_cond_broadcast(&comm_raw_stream_sig);
+            }
+            pthread_mutex_unlock(&comm_raw_stream_mutex);
+        }
+
+        if (is_receiving_raw && is_receiving_stream) {
+            uint8_t data[COMM_RAW_RECEIVE_LEN];
+
+            res = uart_receive(sp, data, sizeof(data), &rxlen);
+            __atomic_add_fetch(&comm_raw_pos, rxlen, __ATOMIC_SEQ_CST);
+            pthread_mutex_lock(&comm_raw_stream_mutex);
+            if ((comm_raw_stream != NULL) && (comm_raw_stream_status == PM3_SUCCESS)) {
+                if (res == PM3_SUCCESS) {
+                    if (rxlen > (uint32_t)RingBuf_getAvailableSize(comm_raw_stream)) {
+                        comm_raw_stream_status = PM3_EOVFLOW;
+                    } else {
+                        RingBuf_enqueueBatch(comm_raw_stream, data, rxlen);
+                    }
+                } else if (res != PM3_ENODATA) {
+                    comm_raw_stream_status = res;
+                }
+                if ((rxlen != 0) || (comm_raw_stream_status != PM3_SUCCESS)) {
+                    pthread_cond_broadcast(&comm_raw_stream_sig);
+                }
+            }
+            pthread_mutex_unlock(&comm_raw_stream_mutex);
+            if (res == PM3_ENOTTY) {
+                commfailed = true;
+            }
+        } else if (is_receiving_raw) {
             uint8_t *bufferData = __atomic_load_n(&comm_raw_data, __ATOMIC_SEQ_CST); // read only
             size_t bufferLen = __atomic_load_n(&comm_raw_len, __ATOMIC_SEQ_CST); // read only
             size_t bufferPos = __atomic_load_n(&comm_raw_pos, __ATOMIC_SEQ_CST); // read and write
@@ -738,6 +788,17 @@ __attribute__((force_align_arg_pointer))
     pthread_cond_broadcast(&txBufferSig);
     pthread_mutex_unlock(&txBufferMutex);
 
+    pthread_mutex_lock(&comm_raw_stream_mutex);
+    if (__atomic_load_n(&comm_raw_stream_mode, __ATOMIC_SEQ_CST)) {
+        if (comm_raw_stream_status == PM3_SUCCESS) {
+            comm_raw_stream_status = PM3_ENOTTY;
+        }
+        __atomic_store_n(&comm_raw_mode, false, __ATOMIC_SEQ_CST);
+        __atomic_store_n(&comm_raw_stream_mode, false, __ATOMIC_SEQ_CST);
+        pthread_cond_broadcast(&comm_raw_stream_sig);
+    }
+    pthread_mutex_unlock(&comm_raw_stream_mutex);
+
     // when thread dies, we close the serial port.
     uart_close(sp);
     sp = NULL;
@@ -794,6 +855,110 @@ void SetCommunicationRawReceiveBuffer(uint8_t *buffer, size_t len) {
 
 size_t GetCommunicationRawReceiveNum(void) {
     return __atomic_load_n(&comm_raw_pos, __ATOMIC_SEQ_CST);
+}
+
+int StartRawDataStream(size_t capacity) {
+    if ((capacity == 0) || (capacity > INT_MAX)) {
+        return PM3_EINVARG;
+    }
+    if (!g_session.pm3_present || !g_conn.run || IsCommunicationThreadDead()) {
+        return PM3_ENOTTY;
+    }
+
+    pthread_mutex_lock(&comm_raw_stream_mutex);
+    if ((comm_raw_stream != NULL) || __atomic_load_n(&comm_raw_mode, __ATOMIC_SEQ_CST)) {
+        pthread_mutex_unlock(&comm_raw_stream_mutex);
+        return PM3_EINIT;
+    }
+    comm_raw_stream = RingBuf_create(capacity);
+    if (comm_raw_stream == NULL) {
+        pthread_mutex_unlock(&comm_raw_stream_mutex);
+        return PM3_EMALLOC;
+    }
+    comm_raw_stream_status = PM3_SUCCESS;
+    comm_raw_stream_stopping = false;
+    __atomic_store_n(&comm_raw_pos, 0, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&comm_raw_stream_mode, true, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&comm_raw_mode, true, __ATOMIC_SEQ_CST);
+    pthread_mutex_unlock(&comm_raw_stream_mutex);
+    uart_wakeup();
+    return PM3_SUCCESS;
+}
+
+int ReadRawDataStream(uint8_t *buffer, size_t len, uint32_t ms_timeout) {
+    struct timeval now;
+    struct timespec deadline = {0};
+    int ret = PM3_SUCCESS, waited = 0;
+
+    if (((buffer == NULL) && (len != 0)) || (len > INT_MAX)) {
+        return PM3_EINVARG;
+    }
+    if (len == 0) {
+        return 0;
+    }
+    if (ms_timeout != 0) {
+        if (gettimeofday(&now, NULL) != 0) {
+            return PM3_EIO;
+        }
+        deadline.tv_sec = now.tv_sec + ms_timeout / 1000;
+        deadline.tv_nsec = now.tv_usec * 1000 + (ms_timeout % 1000) * 1000000;
+        if (deadline.tv_nsec >= 1000000000) {
+            deadline.tv_sec++;
+            deadline.tv_nsec -= 1000000000;
+        }
+    }
+
+    pthread_mutex_lock(&comm_raw_stream_mutex);
+    while (true) {
+        if (comm_raw_stream == NULL) {
+            ret = PM3_EINIT;
+            break;
+        }
+        if (!RingBuf_isEmpty(comm_raw_stream)) {
+            ret = RingBuf_dequeueBatch(comm_raw_stream, buffer, len);
+            break;
+        }
+        if (comm_raw_stream_status != PM3_SUCCESS) {
+            ret = comm_raw_stream_status;
+            break;
+        }
+        if (!g_conn.run || IsCommunicationThreadDead()) {
+            ret = PM3_ENOTTY;
+            break;
+        }
+        if (comm_raw_stream_stopping) {
+            ret = PM3_EOPABORTED;
+            break;
+        }
+        if ((ms_timeout == 0) || (waited == ETIMEDOUT)) {
+            break;
+        }
+        if (waited != 0) {
+            ret = PM3_EIO;
+            break;
+        }
+        waited = pthread_cond_timedwait(&comm_raw_stream_sig, &comm_raw_stream_mutex, &deadline);
+    }
+    pthread_mutex_unlock(&comm_raw_stream_mutex);
+    return ret;
+}
+
+void StopRawDataStream(void) {
+    pthread_mutex_lock(&comm_raw_stream_mutex);
+    if (comm_raw_stream != NULL) {
+        comm_raw_stream_stopping = true;
+        uart_wakeup();
+        // The RX thread acknowledges between reads, before entering framed mode.
+        while (__atomic_load_n(&comm_raw_stream_mode, __ATOMIC_SEQ_CST) && !IsCommunicationThreadDead() && g_conn.run) {
+            pthread_cond_wait(&comm_raw_stream_sig, &comm_raw_stream_mutex);
+        }
+        RingBuf_destroy(comm_raw_stream);
+        comm_raw_stream = NULL;
+        __atomic_store_n(&comm_raw_mode, false, __ATOMIC_SEQ_CST);
+        __atomic_store_n(&comm_raw_stream_mode, false, __ATOMIC_SEQ_CST);
+        pthread_cond_broadcast(&comm_raw_stream_sig);
+    }
+    pthread_mutex_unlock(&comm_raw_stream_mutex);
 }
 
 bool OpenProxmarkSilent(pm3_device_t **dev, const char *port, uint32_t speed) {
