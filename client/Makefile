@@ -1000,6 +1000,7 @@ SRCS =  mifare/aiddesfire.c \
         uart/uart_posix.c \
         uart/ble_posix.c \
         uart/uart_win32.c \
+        uart/uart_ws.c \
         scripting.c \
         ui.c \
         util.c \

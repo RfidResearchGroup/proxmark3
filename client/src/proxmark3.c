@@ -1008,14 +1008,15 @@ static bool flash_has_os(const flash_file_t *files, uint8_t num_files, const fla
 
 static bool flash_port_wireless(const char *serial_port_name) {
     return (strncmp(serial_port_name, "tcp:", 4) == 0) || (strncmp(serial_port_name, "udp:", 4) == 0) ||
-           (strncmp(serial_port_name, "bt:", 3) == 0) || (strncmp(serial_port_name, "ble:", 4) == 0);
+           (strncmp(serial_port_name, "bt:", 3) == 0) || (strncmp(serial_port_name, "ble:", 4) == 0) ||
+           (strncmp(serial_port_name, "ws://", 5) == 0);
 }
 
 // Reopen the port until the new firmware answers. A reset BWM takes a few
 // seconds to rejoin WiFi or advertise again.
 static bool flash_reconnect(const char *serial_port_name, uint32_t settle_ms) {
     bool wireless = flash_port_wireless(serial_port_name);
-    bool tcp = (strncmp(serial_port_name, "tcp:", 4) == 0);
+    bool tcp = (strncmp(serial_port_name, "tcp:", 4) == 0) || (strncmp(serial_port_name, "ws://", 5) == 0);
     int attempts = wireless ? 30 : 5;
 
     msleep(settle_ms);

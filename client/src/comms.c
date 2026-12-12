@@ -854,7 +854,8 @@ bool OpenProxmark(pm3_device_t **dev, const char *port, bool wait_for_port, int 
         // Flasher mode polls serial ports every 100 ms, the countdown still counts 500 ms steps.
         // Not network ports: each failed connect prints an error.
         bool net = (strncmp(port, "tcp:", 4) == 0) || (strncmp(port, "udp:", 4) == 0) ||
-                   (strncmp(port, "bt:", 3) == 0) || (strncmp(port, "ble:", 4) == 0);
+                   (strncmp(port, "bt:", 3) == 0) || (strncmp(port, "ble:", 4) == 0) ||
+                   (strncmp(port, "ws://", 5) == 0);
         const int polls_per_step = (flash_mode && (net == false)) ? 5 : 1;
         int openCount = 0;
         int polls = 0;
@@ -1009,12 +1010,14 @@ int TestProxmark(pm3_device_t *dev) {
     g_conn.em_size = g_pm3_capabilities.em_size;
 
     bool is_tcp_conn = (g_conn.send_via_ip == PM3_TCPv4 || g_conn.send_via_ip == PM3_TCPv6);
+    bool is_ws_conn = (strncmp(g_conn.serial_port_name, "ws://", 5) == 0);
     bool is_bt_conn = (memcmp(g_conn.serial_port_name, "bt:", 3) == 0);
     bool is_udp_conn = (g_conn.send_via_ip == PM3_UDPv4 || g_conn.send_via_ip == PM3_UDPv6);
 
-    PrintAndLogEx(SUCCESS, "Communicating with PM3 over %s%s%s%s%s",
+    PrintAndLogEx(SUCCESS, "Communicating with PM3 over %s%s%s%s%s%s",
                   (g_conn.send_via_fpc_usart) ? _GREEN_("FPC UART") : _GREEN_("USB-CDC"),
-                  (is_tcp_conn) ? " over " _GREEN_("TCP") : "",
+                  (is_tcp_conn && (is_ws_conn == false)) ? " over " _GREEN_("TCP") : "",
+                  (is_ws_conn) ? " over " _GREEN_("WebSocket") : "",
                   (is_bt_conn) ? " over " _GREEN_("BT") : "",
                   (is_ble_conn) ? " over " _GREEN_("BLE") : "",
                   (is_udp_conn) ? " over " _GREEN_("UDP") : ""

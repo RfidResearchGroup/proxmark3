@@ -18,6 +18,7 @@
 
 #include "uart.h"
 #include "ringbuffer.h"
+#include "uart_ws.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -44,6 +45,7 @@ typedef struct {
     HANDLE hIoEvent;       // Event for the single in-flight overlapped read/write
     SOCKET hSocket;        // Socket handle
     RingBuffer *udpBuffer; // Buffer for UDP
+    ws_link_t *ws;         // WebSocket link for ws:// ports
 } serial_port_windows_t;
 
 // this is for TCP connection
@@ -131,8 +133,13 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
 
     bool isTCP = false;
     bool isUDP = false;
+    bool isWS = false;
+    if (strlen(prefix) > 5) {
+        isWS = (memcmp(prefix, "ws://", 5) == 0);
+    }
     if (strlen(prefix) > 4) {
-        isTCP = (memcmp(prefix, "tcp:", 4) == 0);
+        // ws:// runs over a TCP socket
+        isTCP = (memcmp(prefix, "tcp:", 4) == 0) || isWS;
         isUDP = (memcmp(prefix, "udp:", 4) == 0);
     }
 
@@ -142,7 +149,7 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
 
         struct addrinfo *addr = NULL, *rp;
 
-        char *addrPortStr = str_dup(pcPortName + 4);
+        char *addrPortStr = str_dup(pcPortName + (isWS ? 5 : 4));
         if (addrPortStr == NULL) {
             PrintAndLogEx(ERR, "error: string duplication");
             free(sp);
@@ -182,6 +189,12 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
             }
         }
 
+        // ws://host[:port][/path], the path goes to ws_link_open()
+        char *pathStr = isWS ? strchr(addrPortStr, '/') : NULL;
+        if (pathStr != NULL) {
+            *pathStr = '\0';
+        }
+
         const char *addrStr = NULL;
         const char *portStr = NULL;
         bool isIPv6 = false;
@@ -199,7 +212,9 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
         }
 
         g_conn.send_via_ip = isIPv6 ? (isTCP ? PM3_TCPv6 : PM3_UDPv6) : (isTCP ? PM3_TCPv4 : PM3_UDPv4);
-        portStr = (portStr == NULL) ? "18888" : portStr;
+        if (portStr == NULL) {
+            portStr = isWS ? UART_WS_DEFAULT_PORT : "18888";
+        }
 
         WSADATA wsaData;
         struct addrinfo info;
@@ -345,6 +360,16 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
             sp->udpBuffer = RingBuf_create(MAX(sizeof(PacketResponseNGRaw), sizeof(PacketResponseOLD)) * 30);
         }
 
+        if (isWS) {
+            sp->ws = ws_link_open(&sp->hSocket, pcPortName, slient);
+            if (sp->ws == NULL) {
+                closesocket(hSocket);
+                WSACleanup();
+                free(sp);
+                return INVALID_SERIAL_PORT;
+            }
+        }
+
         return sp;
     }
 
@@ -406,6 +431,7 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
 void uart_close(const serial_port sp) {
     serial_port_windows_t *spw = (serial_port_windows_t *)sp;
     if (spw->hSocket != INVALID_SOCKET) {
+        ws_link_close(spw->ws);
         shutdown(spw->hSocket, SD_BOTH);
         closesocket(spw->hSocket);
         WSACleanup();
@@ -593,6 +619,18 @@ int uart_receive(const serial_port sp, uint8_t *pbtRx, uint32_t pszMaxRxLen, uin
                 }
             }
 
+            if (spw->ws != NULL) {
+                uint32_t got = 0;
+                if (ws_link_read(spw->ws, pbtRx + (*pszRxLen), pszMaxRxLen - (*pszRxLen), &got) != PM3_SUCCESS) {
+                    return (*pszRxLen > 0) ? PM3_SUCCESS : PM3_ENOTTY;
+                }
+                *pszRxLen += got;
+
+                if (*pszRxLen == pszMaxRxLen) {
+                    return PM3_SUCCESS;
+                }
+            }
+
             // Reset file descriptor
             FD_ZERO(&rfds);
             FD_SET(spw->hSocket, &rfds);
@@ -633,6 +671,14 @@ int uart_receive(const serial_port sp, uint8_t *pbtRx, uint32_t pszMaxRxLen, uin
                 }
             } else {
                 rx_empty_counter = 0;
+            }
+
+            // For WebSocket, unwrap the frames in the next round
+            if (spw->ws != NULL) {
+                if (ws_link_fill(spw->ws) < 0) {
+                    return PM3_ENOTTY;
+                }
+                continue;
             }
 
             // For UDP connection, put the incoming data into the buffer and handle them in the next round
@@ -705,6 +751,8 @@ int uart_send(const serial_port sp, const uint8_t *p_tx, const uint32_t len) {
             return PM3_EIO;
         }
         return PM3_ENOTTY;
+    } else if (spw->ws != NULL) {
+        return ws_link_send(spw->ws, p_tx, len);
     } else { // TCP
         uint32_t pos = 0;
         fd_set wfds;
