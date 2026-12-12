@@ -16,6 +16,7 @@ Check column "offline" for their availability.
 |`hints                  `|Y       |`Turn hints on / off`
 |`msleep                 `|Y       |`Add a pause in milliseconds`
 |`rem                    `|Y       |`Add a text line in log file`
+|`ws                     `|Y       |`Serve this client to a web browser over a WebSocket`
 |`quit                   `|Y       |``
 |`exit                   `|Y       |`Exit program`
 
@@ -1385,6 +1386,7 @@ Check column "offline" for their availability.
 |`lf hitag pro help      `|Y       |`This help`
 |`lf hitag pro selftest  `|Y       |`Offline protocol self test`
 |`lf hitag pro config    `|Y       |`Show / set RF timing`
+|`lf hitag pro view      `|Y       |`Display content from tag dump file`
 |`lf hitag pro reader    `|N       |`Act like a Hitag PRO reader`
 |`lf hitag pro info      `|N       |`Read and decode configuration`
 |`lf hitag pro auth      `|N       |`Test an AES key`
@@ -1499,7 +1501,8 @@ Check column "offline" for their availability.
 |`lf nedap reader        `|N       |`attempt to read and extract tag data`
 |`lf nedap auth          `|N       |`authenticate a Nedap XS tag`
 |`lf nedap clone         `|N       |`clone Nedap tag to T55x7, Q5/T5555 or EM4305/4469`
-|`lf nedap sim           `|N       |`simulate Nedap tag`
+|`lf nedap create        `|Y       |`create a Nedap profile for simulation or standalone`
+|`lf nedap sim           `|N       |`simulate Nedap tag from parameters or a profile file`
 
 
 ### lf nexwatch
@@ -1978,7 +1981,7 @@ Check column "offline" for their availability.
 |-------                  |------- |-----------
 |`pm5 bwm wifi help      `|Y       |`This help`
 |`pm5 bwm wifi off       `|N       |`Turn WiFi fully off, back to BLE only (persisted)`
-|`pm5 bwm wifi on        `|N       |`Join a network and start the TCP server for a tcp: connection`
+|`pm5 bwm wifi on        `|N       |`Join a network and start the TCP (or UDP) server for a tcp: / udp: connection`
 |`pm5 bwm wifi sleep     `|N       |`Show/set the modem sleep type (none/min/max)`
 |`pm5 bwm wifi status    `|N       |`Show WiFi state, IP and modem sleep type`
 

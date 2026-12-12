@@ -1313,7 +1313,7 @@
         },
         "help": {
             "command": "help",
-            "description": "help Use `<command> help` for details of a command prefs { Edit client/device preferences... } -------- ----------------------- Technology ----------------------- analyse { Analyse utils... } data { Plot window / data buffer manipulation... } emv { EMV ISO-14443 / ISO-7816... } hf { High frequency commands... } hw { Hardware commands... } lf { Low frequency commands... } mad { MAD commands... } mqtt { MQTT commmands... } nfc { NFC commands... } piv { PIV commands... } pm5 { Proxmark5 hardware commands... } reveng { CRC calculations from RevEng software... } smart { Smart card ISO-7816 commands... } script { Scripting commands... } trace { Trace manipulation... } wiegand { Wiegand format manipulation... } -------- ----------------------- General ----------------------- clear Clear screen hints Turn hints on / off msleep Add a pause in milliseconds rem Add a text line in log file quit exit Exit program --------------------------------------------------------------------------------------- auto available offline: no Run LF SEARCH / HF SEARCH / DATA PLOT / DATA SAVE",
+            "description": "help Use `<command> help` for details of a command prefs { Edit client/device preferences... } -------- ----------------------- Technology ----------------------- analyse { Analyse utils... } data { Plot window / data buffer manipulation... } emv { EMV ISO-14443 / ISO-7816... } hf { High frequency commands... } hw { Hardware commands... } lf { Low frequency commands... } mad { MAD commands... } mqtt { MQTT commmands... } nfc { NFC commands... } piv { PIV commands... } pm5 { Proxmark5 hardware commands... } reveng { CRC calculations from RevEng software... } smart { Smart card ISO-7816 commands... } script { Scripting commands... } trace { Trace manipulation... } wiegand { Wiegand format manipulation... } -------- ----------------------- General ----------------------- clear Clear screen hints Turn hints on / off msleep Add a pause in milliseconds rem Add a text line in log file ws Serve this client to a web browser over a WebSocket quit exit Exit program --------------------------------------------------------------------------------------- auto available offline: no Run LF SEARCH / HF SEARCH / DATA PLOT / DATA SAVE",
             "notes": [
                 "auto"
             ],
@@ -13670,7 +13670,7 @@
         },
         "lf hitag pro dump": {
             "command": "lf hitag pro dump",
-            "description": "Read configuration and every readable block, save to file. Segments with READ = Plain or Plain+Ciph are read plain; Ciphered ones need a key. File layout: UID (4), config pages 0..4 (20), then each segment's blocks in order, 32 bytes each, as many as its size byte says. Unread blocks are zero. Key: AES key, 32 hex digits as typed in the reference tool (Edit0..Edit3); used byte-reversed.",
+            "description": "Read configuration and every readable block, save to file. Segments with READ = Plain or Plain+Ciph are read plain; Ciphered ones need a key. Saves .bin: UID (4), config pages 0..4 (20), then each segment's blocks in order, 32 bytes each, as many as its size byte says. Unread blocks are zero. Saves .json: Card.UID, Card.Key (as -k, null without a key), config pages, then segments / blocks / pages; pages of blocks not read are null. Key: AES key, 32 hex digits as typed in the reference tool (Edit0..Edit3); used byte-reversed.",
             "notes": [
                 "lf hitag pro dump",
                 "lf hitag pro dump -k 00112233445566778899AABBCCDDEEFF -f mytag"
@@ -13687,7 +13687,7 @@
         },
         "lf hitag pro help": {
             "command": "lf hitag pro help",
-            "description": "help This help selftest Offline protocol self test config Show / set RF timing --------------------------------------------------------------------------------------- lf hitag pro selftest available offline: yes Offline self test of the Hitag PRO protocol core, no device needed: AES-128 (FIPS-197 C.1), CRC-8, and the reference frames bit-exact, including the full AES authentication and session. Each group has a perturbed negative case that must fail.",
+            "description": "help This help selftest Offline protocol self test config Show / set RF timing view Display content from tag dump file --------------------------------------------------------------------------------------- lf hitag pro selftest available offline: yes Offline self test of the Hitag PRO protocol core, no device needed: AES-128 (FIPS-197 C.1), CRC-8, and the reference frames bit-exact, including the full AES authentication and session. Each group has a perturbed negative case that must fail.",
             "notes": [
                 "lf hitag pro selftest"
             ],
@@ -13762,6 +13762,19 @@
                 "-v, --verbose verbose, show raw samples"
             ],
             "usage": "lf hitag pro reader [-hv]"
+        },
+        "lf hitag pro view": {
+            "command": "lf hitag pro view",
+            "description": "Print a Hitag PRO dump file (.bin or .json), as saved by `lf hitag pro dump`. Blocks not read are shown as --------. A .bin does not record them, there only READ = Denied segments are known, and ciphered ones read without a key are zero.",
+            "notes": [
+                "lf hitag pro view -f lf-htpro-01020304-dump.json"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file"
+            ],
+            "usage": "lf hitag pro view [-h] -f <fn>"
         },
         "lf hitag pro wrpg": {
             "command": "lf hitag pro wrpg",
@@ -14468,9 +14481,32 @@
             ],
             "usage": "lf nedap clone [-hl] [--st <dec>] --cc <dec> --id <dec> [--q5] [--em]"
         },
+        "lf nedap create": {
+            "command": "lf nedap create",
+            "description": "Create a Nedap profile for simulation or standalone use (offline). Choose --file for a binary profile or --no-flash for a C initializer. Use --km to derive card keys, or provide both --kchall and --kresp. Only card keys are stored in the profile.",
+            "notes": [
+                "lf nedap create --st 5 --cc 101 --id 1337 --long -f card_a.bin",
+                "lf nedap create --st 9 --cc 101 --id 123456 --long --km 0123456789ABCDEF23456789ABCDEF01 -f card_b.bin",
+                "lf nedap create --st 5 --cc 0x123 --id 42425 --long --km 0123456789ABCDEF23456789ABCDEF01 --no-flash"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "--st <dec> optional - sub type (0-15, default 5)",
+                "--cc <dec> customer code (0-255 for subtypes 8-11, otherwise 0-4095)",
+                "--id <dec> ID (0-999999 for subtypes 8-11, otherwise 0-99999)",
+                "-l, --long optional - long (128), default to short (64)",
+                "--key, --km <hex> master key (8 or 16 bytes); excludes --kchall/--kresp",
+                "--kchall <hex> 8-byte card challenge key; requires --kresp, excludes --km/--key",
+                "--kresp <hex> 8-byte card response key; requires --kchall",
+                "-f, --file <file> output profile file; excludes --no-flash",
+                "--no-flash print a C profile for the standalone source; excludes --file"
+            ],
+            "usage": "lf nedap create [-hl] [--st <dec>] [--cc <dec>] [--id <dec>] [--key <hex>] [--kchall <hex>] [--kresp <hex>] [-f <file>] [--no-flash]"
+        },
         "lf nedap help": {
             "command": "lf nedap help",
-            "description": "help This help demod demodulate Nedap tag from the GraphBuffer --------------------------------------------------------------------------------------- lf nedap demod available offline: yes Try to find Nedap preamble, if found decode / descramble data",
+            "description": "help This help demod demodulate Nedap tag from the GraphBuffer create create a Nedap profile for simulation or standalone --------------------------------------------------------------------------------------- lf nedap demod available offline: yes Try to find Nedap preamble, if found decode / descramble data",
             "notes": [
                 "lf nedap demod"
             ],
@@ -14495,11 +14531,12 @@
         },
         "lf nedap sim": {
             "command": "lf nedap sim",
-            "description": "Enables simulation of NEDAP card with specified card number. Use --km or both --kchall and --kresp to answer XS authentication challenges. Simulation runs until the button is pressed or another USB command is issued.",
+            "description": "Simulate a Nedap card from identity parameters or a profile file. Use --km to derive card keys, or provide both --kchall and --kresp. A profile file excludes identity and key arguments. Simulation runs until the button is pressed or another USB command is issued.",
             "notes": [
                 "lf nedap sim --st 1 --cc 101 --id 1337",
                 "lf nedap sim --st 9 --cc 101 --id 123456 --long --km 0123456789ABCDEF23456789ABCDEF01",
-                "lf nedap sim --st 9 --cc 101 --id 123456 --long --kchall 0123456789ABCDEF --kresp FEDCBA9876543210"
+                "lf nedap sim --st 9 --cc 101 --id 123456 --long --kchall 0123456789ABCDEF --kresp FEDCBA9876543210",
+                "lf nedap sim -f card_a.bin"
             ],
             "offline": false,
             "options": [
@@ -14510,9 +14547,10 @@
                 "-l, --long optional - long (128), default to short (64)",
                 "--key, --km <hex> master key (8 or 16 bytes); excludes --kchall/--kresp",
                 "--kchall <hex> 8-byte card challenge key; requires --kresp, excludes --km/--key",
-                "--kresp <hex> 8-byte card response key; requires --kchall"
+                "--kresp <hex> 8-byte card response key; requires --kchall",
+                "-f, --file <file> input profile file; excludes identity and key arguments"
             ],
-            "usage": "lf nedap sim [-hl] [--st <dec>] --cc <dec> --id <dec> [--key <hex>] [--kchall <hex>] [--kresp <hex>]"
+            "usage": "lf nedap sim [-hl] [--st <dec>] [--cc <dec>] [--id <dec>] [--key <hex>] [--kchall <hex>] [--kresp <hex>] [-f <file>]"
         },
         "lf nexwatch clone": {
             "command": "lf nexwatch clone",
@@ -17025,20 +17063,22 @@
         },
         "pm5 bwm wifi on": {
             "command": "pm5 bwm wifi on",
-            "description": "Bring up the BWM in STA + TCP-server mode: join a WiFi network and start a TCP server so the client can connect over WiFi.",
+            "description": "Bring up the BWM in STA + TCP-server mode: join a WiFi network and start a TCP server so the client can connect over WiFi. With --udp it starts a UDP server instead, for a udp: connection.",
             "notes": [
                 "pm5 bwm wifi on --ssid Home --pwd secret -> bring up, port 18888",
-                "pm5 bwm wifi on --ssid \"My Home\" --pwd secret --port 9000 -> quote an SSID with spaces, port 9000"
+                "pm5 bwm wifi on --ssid \"My Home\" --pwd secret --port 9000 -> quote an SSID with spaces, port 9000",
+                "pm5 bwm wifi on --ssid Home --pwd secret --udp -> UDP server, port 18888"
             ],
             "offline": false,
             "options": [
                 "-h, --help This help",
                 "--ssid <ssid> WiFi SSID to join",
                 "--pwd <pwd> WiFi password (omit for open network)",
-                "--port <dec> TCP server listen port (default 18888)",
-                "--hostname <name> DHCP hostname (default Proxmark5)"
+                "--port <dec> TCP / UDP server listen port (default 18888)",
+                "--hostname <name> DHCP hostname (default Proxmark5)",
+                "--udp UDP server instead of TCP"
             ],
-            "usage": "pm5 bwm wifi on [-h] --ssid <ssid> [--pwd <pwd>] [--port <dec>] [--hostname <name>]"
+            "usage": "pm5 bwm wifi on [-h] --ssid <ssid> [--pwd <pwd>] [--port <dec>] [--hostname <name>] [--udp]"
         },
         "pm5 bwm wifi sleep": {
             "command": "pm5 bwm wifi sleep",
@@ -18206,11 +18246,27 @@
                 "-h, --help This help"
             ],
             "usage": "wiegand list [-h]"
+        },
+        "ws": {
+            "command": "ws",
+            "description": "Serve this client to a web browser over a WebSocket. Open the printed URL: the page runs commands here and streams their output. The WebSocket needs the URL's token and the page's own origin.",
+            "notes": [
+                "ws -> http://127.0.0.1:8080/",
+                "ws --port 9000 --echo -> other port, output also printed here"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "--host <ip> address to listen on (def 127.0.0.1)",
+                "--port <dec> port to listen on (def 8080)",
+                "--echo also print command output in this console"
+            ],
+            "usage": "ws [-h] [--host <ip>] [--port <dec>] [--echo]"
         }
     },
     "metadata": {
-        "commands_extracted": 1017,
+        "commands_extracted": 1020,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-12T00:12:04+00:00"
+        "extracted_on": "2026-12-12T07:34:58+00:00"
     }
 }
