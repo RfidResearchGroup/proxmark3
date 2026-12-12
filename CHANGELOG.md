@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed firmware build - link-time optimisation for armsrc, about 13.6 KB less flash on RDV4 and 11.4 KB on PM5 (@antiklesys)
 - Fixed PM5 losing USB commands that the host sends with a short pause in them (`pm5 bwm upgrade` stalled from a Mac) - the firmware now waits for up to 30 ms of silence instead of under 1 ms, RDV4 the same (@iceman1001)
 - Changed PM5 flashing over `tcp:` / `udp:` - the host name is looked up once, the reconnects use its address, faster with an mDNS name such as `proxmark5.local` (@iceman1001)
 - Changed `pm5 bwm upgrade` - the running BWM firmware is shown as outdated only when it is an older release than the image, as newer or differs otherwise (@iceman1001)

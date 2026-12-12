@@ -307,6 +307,13 @@ VERSIONSRC = version_pm3.c \
 # Do not move this inclusion before the definition of {THUMB,ASM,ARM}SRC
 include ../common_arm/Makefile.common
 
+# Link-time optimisation. Code is generated at link time, hence the codegen flags there.
+# Kept out: ARM mode objects, the version object, and string.c (memcpy/memset may be called by LTO codegen)
+# Chosen per object through $@: a target-specific variable would reach every object via version_pm3.c
+NOLTOOBJ = $(ARMOBJ) $(VERSIONOBJ) $(OBJDIR)/string.o
+CROSS_CFLAGS += $(if $(filter $@,$(NOLTOOBJ)),-fno-lto,-flto=auto)
+CROSS_LDFLAGS += -flto=auto -Os -mthumb -mthumb-interwork -fno-builtin -fno-common -ffunction-sections -fdata-sections
+
 INSTALLFW = $(OBJDIR)/fullimage.elf
 ifneq (,$(FWTAG))
     INSTALLFWTAG = $(notdir $(INSTALLFW:%.elf=%-$(FWTAG).elf))

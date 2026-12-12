@@ -547,6 +547,10 @@ target_link_options(fullimage.stage1.elf PRIVATE -Wl,-Map=${PROJECT_BINARY_DIR}/
 target_link_options(fullimage.stage1.elf PRIVATE -L ${CMAKE_CURRENT_LIST_DIR} -T ${LDSCRIPT} ${CROSS_LDFLAGS})
 target_compile_options(fullimage.stage1.elf PRIVATE ${CROSS_CFLAGS}) # !!!! WARN !!!! No -mthumb on here
 set_source_files_properties(${THUMBSRC} PROPERTIES COMPILE_OPTIONS "-mthumb") # THUMBSRC is '-mthumb' flag required.
+# Link-time optimisation, as in armsrc/Makefile: ARM mode, version and string.c objects kept out
+target_compile_options(fullimage.stage1.elf PRIVATE -flto=auto)
+set_property(SOURCE ${ARMSRC} ${VERSIONSRC} string.c APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
+target_link_options(fullimage.stage1.elf PRIVATE -flto=auto -Os -mthumb -mthumb-interwork -fno-builtin -fno-common -ffunction-sections -fdata-sections)
 target_include_directories(fullimage.stage1.elf PRIVATE ${INC_DIRS})
 target_link_libraries(fullimage.stage1.elf ${LIBS})
 if (NOT SKIP_FPGA_EMBED) # Link fpga data(not compressed)
