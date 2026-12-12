@@ -22,6 +22,7 @@
 #include "time.h"
 #include "fpga.h"
 #include "lz4hc.h"
+#include "logtext_compress.h"
 
 int fileno(FILE *);
 
@@ -38,6 +39,47 @@ static void usage(void) {
     fprintf(stdout, "          Extract Version Information from FPGA bitstream files and write it to <outfile>\n\n");
     fprintf(stdout, "       fpga_compress -d <infile> <outfile(s)>\n");
     fprintf(stdout, "          Decompress <infile>. Write result to <outfile(s)>\n\n");
+    fprintf(stdout, "       fpga_compress -l <infile> <outfile>\n");
+    fprintf(stdout, "          Compress the ARM .logtext section (firmware log strings) for the .logblob section\n\n");
+}
+
+static int logtext_file(const char *infile_name, const char *outfile_name) {
+    FILE *infile = fopen(infile_name, "rb");
+    if (infile == NULL) {
+        fprintf(stderr, "Error. Cannot open input file %s\n\n", infile_name);
+        return (EXIT_FAILURE);
+    }
+    fseek(infile, 0, SEEK_END);
+    long insize = ftell(infile);
+    fseek(infile, 0, SEEK_SET);
+    uint8_t *text = (insize > 0) ? malloc(insize) : NULL;
+    if (text == NULL || fread(text, 1, insize, infile) != (size_t)insize) {
+        fprintf(stderr, "Error. Cannot read input file %s\n\n", infile_name);
+        free(text);
+        fclose(infile);
+        return (EXIT_FAILURE);
+    }
+    fclose(infile);
+
+    uint8_t *blob = NULL;
+    size_t blobsize = logtext_compress(text, insize, &blob);
+    free(text);
+    if (blobsize == 0) {
+        return (EXIT_FAILURE);
+    }
+
+    FILE *outfile = fopen(outfile_name, "wb");
+    if (outfile == NULL || fwrite(blob, 1, blobsize, outfile) != blobsize) {
+        fprintf(stderr, "Error. Cannot write output file %s\n\n", outfile_name);
+        free(blob);
+        if (outfile) {
+            fclose(outfile);
+        }
+        return (EXIT_FAILURE);
+    }
+    free(blob);
+    fclose(outfile);
+    return (EXIT_SUCCESS);
 }
 
 // feof() only reports true once a read has already run off the end, so a file
@@ -523,6 +565,14 @@ int main(int argc, char **argv) {
     if (argc == 1 || argc == 2) {
         usage();
         return (EXIT_FAILURE);
+    }
+
+    if (!strcmp(argv[1], "-l")) { // compress firmware log text
+        if (argc != 4) {
+            usage();
+            return (EXIT_FAILURE);
+        }
+        return logtext_file(argv[2], argv[3]);
     }
 
     if (!strcmp(argv[1], "-d")) { // Decompress

@@ -2663,8 +2663,8 @@ static void iclass_cmp_print(uint8_t *b1, uint8_t *b2, const char *header1, cons
             sprintf(line2 + l2, "%1X", low2);
         }
     }
-    DbpString(line1);
-    DbpString(line2);
+    DbpStringEx(FLAG_LOG, line1, strlen(line1));
+    DbpStringEx(FLAG_LOG, line2, strlen(line2));
 }
 
 void iClass_TearBlock(iclass_tearblock_req_t *msg) {

@@ -62,7 +62,7 @@ static void hid_calculate_checksum_and_set(uint32_t *high, uint32_t *low, uint32
 static void append(uint8_t *entry, size_t entry_len) {
     LED_B_ON();
     DbpString("Writing... ");
-    DbpString((char *)entry);
+    DbpStringEx(FLAG_LOG, (char *)entry, strlen((char *)entry));
     rdv40_spiffs_append(LF_HIDCOLLECT_LOGFILE, entry, entry_len, RDV40_SPIFFS_SAFETY_SAFE);
     LED_B_OFF();
 }
