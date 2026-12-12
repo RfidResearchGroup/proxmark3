@@ -210,6 +210,7 @@ Do not use them unless you fully understand what you're doing.
 
 ## Links to Further Reading
 - [PM5 <--> Flipper Usage](./PM5-FLIPPER-USAGE.md)
+- [PM5 HID SAM in a USB Reader](./PM5-CCID-SAM-USAGE.md)
 - [BWM Usage Document](./PM5-BWM-USAGE.md)
 - [PM5 ANT Controller](./PM5_Controllers/PM5_ANT_Controller_RM.md)
 - [PM5 Button Controller](./PM5_Controllers/PM5_Button_Controller_RM.md)

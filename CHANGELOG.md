@@ -141,6 +141,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `hw bwm upgrade` - 2048 byte chunks and no per-chunk delay, ~6x faster over USB; older PM5 firmware still gets 240 byte chunks (@iceman1001)
 - Fixed client on Linux/macOS dropping a command when a serial/USB write waited over 20 ms, which stalled `hw bwm upgrade` (@iceman1001)
 - Fixed `lf search`, `lf read`, `lf sniff` and `lf cotag reader` over BLE/WiFi/FPC getting no samples for large captures - real-time sampling needs USB, else one device buffer is read (@wiillk3)
+- Added PM5 `PLATFORM_EXTRAS=CCID` - the `sam` commands use a HID SAM in a USB CCID reader on the side port (@matrix)
+- Changed `hw status` - a PM5 built with `CCID` shows the reader on its side port under the smart card module (@matrix)
 - Fixed client hanging when the link to the device drops while commands are queued, e.g. a BLE/WiFi drop mid-flash or mid `hw bwm upgrade` (@wiillk3)
 - Changed PM5 flashing over BLE/WiFi - with a bootrom that supports it, a block is sent before collecting its ACKs, ~3.5x faster over BLE; never while writing the bootloader (@wiillk3)
 - Fixed PM5 bootrom writing a flash unit with a hole when a forwarded packet was lost (@wiillk3)
