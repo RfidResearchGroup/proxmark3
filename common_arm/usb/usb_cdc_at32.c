@@ -367,7 +367,7 @@ static const usb_read_ng_config_t g_usb_read_ng_config = {
     .clear_ready = usb_read_ng_clear,
     .buffer = usb_read_ng_buffer,
     .buffer_size = sizeof(usb_read_ng_buffer),
-    .timeout = 0x1FFF
+    .idle_timeout_ms = 30
 };
 #endif
 
