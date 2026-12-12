@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed PM5 bundled BWM firmware to V8 - fast BLE advertising while on USB power, 417.5 ms slow advertising interval (@iceman1001)
 - Added `lf hitag ht3/aes/pro view`, and the dump .json now follows the tag memory: segments / groups / words (HITAG3, HITAG AES) or config / segments / blocks / pages (HITAG PRO), with the key used; words not read are null (@iceman1001)
 - Changed PM5 - on USB power the BWM advertises BLE at the fast interval, so a short `--list` scan finds it; needs BWM firmware with command 4025 (@iceman1001)
 - Fixed PM5 flashing over USB - a block retried after a lost packet landed shifted and failed verify; the flasher now has the bootloader drop the half-received unit first (@iceman1001)
