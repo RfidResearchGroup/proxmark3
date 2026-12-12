@@ -399,8 +399,8 @@ void PrintAndLogEx(logLevel_t level, const char *fmt, ...) {
                 s_print_hook(buffer2, false, true);
                 pthread_mutex_unlock(&g_print_lock);
             }
-            // ignore INPLACE if rest of output is grabbed
-            if (!(g_printAndLog & PRINTANDLOG_GRAB)) {
+            // ignore INPLACE if rest of output is grabbed or not printed
+            if (!(g_printAndLog & PRINTANDLOG_GRAB) && (g_printAndLog & PRINTANDLOG_PRINT)) {
                 char buffer3[sizeof(buffer2)] = {0};
                 char buffer4[sizeof(buffer2)] = {0};
                 memcpy_filter_ansi(buffer3, buffer2, strlen(buffer2) + 1, !g_session.supports_colors);

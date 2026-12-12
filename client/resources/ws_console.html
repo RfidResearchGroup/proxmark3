@@ -39,7 +39,7 @@ const token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
 const decoder = new TextDecoder("utf-8");
 const LF = 1, INPLACE = 2;
 const history = [];
-let hpos = 0, busy = false, inplace = null;
+let hpos = 0, busy = false, inplace = null, opened = false;
 let sgr = { fg: null, rgb: null, bold: false, dim: false };
 
 function applySgr(codes) {
@@ -113,10 +113,13 @@ function setBusy(b) {
 
 const ws = new WebSocket(`ws://${location.host}/ws?t=${encodeURIComponent(token)}`);
 ws.binaryType = "arraybuffer";
-ws.onopen = () => { state.textContent = "connected"; setBusy(false); };
+ws.onopen = () => { opened = true; state.textContent = "connected"; setBusy(false); };
 ws.onclose = (e) => {
+  // a refused upgrade (403, 409) reaches the page only as 1006, before onopen
   const why = { 1000: "server stopped", 1001: "stopped from the client console" }[e.code] ||
-              (token ? `closed (${e.code})` : "open the URL with #t=<token> printed by the client");
+              (!token ? "open the URL with #t=<token> printed by the client" :
+               !opened ? "refused: wrong token, another browser is connected, or ws is not running" :
+               `connection lost (${e.code})`);
   state.textContent = "disconnected: " + why;
   cmd.disabled = true; send.disabled = true; brk.disabled = true;
 };
