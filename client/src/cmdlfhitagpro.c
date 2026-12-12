@@ -47,17 +47,9 @@ static int CmdHelp(const char *Cmd);
 }
 
 static const lf_htpro_timing_t htpro_timing_default = HTPRO_TIMING_DEFAULT;
-lf_htpro_timing_t s_timing = HTPRO_TIMING_DEFAULT;
-uint8_t s_sof_cfg = 0;              // 0 = auto
-uint8_t s_sof_found = 0;            // learnt from the last GET_UID CRC
-
-typedef struct {
-    bool field_on;
-    bool verbose;
-    uint8_t sof;
-    bool have_samples;
-    lf_htpro_resp_t last;
-} htpro_live_t;
+static lf_htpro_timing_t s_timing = HTPRO_TIMING_DEFAULT;
+static uint8_t s_sof_cfg = 0;       // 0 = auto
+static uint8_t s_sof_found = 0;     // learnt from the last GET_UID CRC
 
 // ---------------------------------------------------------------- live transport
 static void htpro_print_samples(const lf_htpro_resp_t *r) {
@@ -91,7 +83,7 @@ static int htpro_send(htpro_live_t *l, uint8_t flags, const htpro_frame_t *tx, P
     return PM3_SUCCESS;
 }
 
-static int htpro_live_xfer(void *c, const htpro_frame_t *tx, uint8_t rx_bits, uint8_t raw[HTPRO_RAW_LEN]) {
+int htpro_live_xfer(void *c, const htpro_frame_t *tx, uint8_t rx_bits, uint8_t raw[HTPRO_RAW_LEN]) {
     htpro_live_t *l = (htpro_live_t *)c;
     PacketResponseNG resp;
 
@@ -124,13 +116,13 @@ static int htpro_live_xfer(void *c, const htpro_frame_t *tx, uint8_t rx_bits, ui
     return 0;
 }
 
-static void htpro_rand(void *ctx, uint8_t *out, size_t n) {
+void htpro_live_rand(void *ctx, uint8_t *out, size_t n) {
     (void)ctx;
     mbedtls_entropy_context entropy;
     mbedtls_ctr_drbg_context drbg;
     mbedtls_entropy_init(&entropy);
     mbedtls_ctr_drbg_init(&drbg);
-    const char *pers = "lf hitag pro";
+    const char *pers = "lf hitag";
     if (mbedtls_ctr_drbg_seed(&drbg, mbedtls_entropy_func, &entropy, (const uint8_t *)pers, strlen(pers)) != 0 ||
             mbedtls_ctr_drbg_random(&drbg, out, n) != 0) {
         for (size_t i = 0; i < n; i++) {
@@ -141,18 +133,22 @@ static void htpro_rand(void *ctx, uint8_t *out, size_t n) {
     mbedtls_entropy_free(&entropy);
 }
 
-static void htpro_begin(htpro_ctx_t *ctx, htpro_live_t *l, bool verbose) {
+void htpro_live_begin(htpro_live_t *l, bool verbose) {
     memset(l, 0, sizeof(*l));
     l->verbose = verbose;
     l->sof = s_sof_cfg ? s_sof_cfg : (s_sof_found ? s_sof_found : HTPRO_SOF_BITS);
-    htpro_init(ctx, htpro_live_xfer, l, htpro_rand, NULL);
 }
 
-static void htpro_end(htpro_live_t *l) {
+void htpro_live_end(htpro_live_t *l) {
     if (l->field_on) {
         PacketResponseNG resp;
         htpro_send(l, HTPRO_XF_FIELD_OFF, NULL, &resp);
     }
+}
+
+static void htpro_begin(htpro_ctx_t *ctx, htpro_live_t *l, bool verbose) {
+    htpro_live_begin(l, verbose);
+    htpro_init(ctx, htpro_live_xfer, l, htpro_live_rand, NULL);
 }
 
 // SOF auto: on a failed GET_UID, re-frame the same samples with other SOF lengths
@@ -342,7 +338,7 @@ static int CmdLFHitagProReader(const char *Cmd) {
     htpro_live_t l;
     htpro_begin(&hp, &l, verbose);
     int res = htpro_live_uid(&hp, &l);
-    htpro_end(&l);
+    htpro_live_end(&l);
     if (res != HTPRO_OK) {
         return htpro_res2pm3(res);
     }
@@ -360,7 +356,7 @@ int read_htpro_uid(void) {
     htpro_live_t l;
     htpro_begin(&hp, &l, false);
     int res = htpro_live_uid_quiet(&hp, &l);
-    htpro_end(&l);
+    htpro_live_end(&l);
     if (res != HTPRO_OK) {
         return PM3_ESOFT;
     }
@@ -425,7 +421,7 @@ static int CmdLFHitagProInfo(const char *Cmd) {
     if (res == HTPRO_OK) {
         res = htpro_read_config(&hp, cfg);
     }
-    htpro_end(&l);
+    htpro_live_end(&l);
 
     if (hp.have_uid) {
         PrintAndLogEx(NORMAL, "");
@@ -510,7 +506,7 @@ static int CmdLFHitagProRdbl(const char *Cmd) {
             break;
         }
     }
-    htpro_end(&l);
+    htpro_live_end(&l);
 
     if (n) {
         PrintAndLogEx(NORMAL, "");
@@ -585,7 +581,7 @@ static int CmdLFHitagProRdpg(const char *Cmd) {
             PrintAndLogEx(FAILED, "READ page %d failed, %s", page, htpro_err_str(res));
         }
     }
-    htpro_end(&l);
+    htpro_live_end(&l);
 
     if (res == HTPRO_OK) {
         if (use_cfg) {
@@ -678,7 +674,7 @@ static int CmdLFHitagProWrpg(const char *Cmd) {
     if (res == HTPRO_OK) {
         res = htpro_write(&hp, page, data);
     }
-    htpro_end(&l);
+    htpro_live_end(&l);
 
     if (res == HTPRO_OK) {
         PrintAndLogEx(SUCCESS, "write ( " _GREEN_("ok") " )");
@@ -732,7 +728,7 @@ static int CmdLFHitagProAuth(const char *Cmd) {
     if (res == HTPRO_OK) {
         rc = htpro_live_auth(&hp, key, verbose);
     }
-    htpro_end(&l);
+    htpro_live_end(&l);
 
     if (res != HTPRO_OK) {
         return htpro_res2pm3(res);
@@ -793,7 +789,7 @@ static int CmdLFHitagProDump(const char *Cmd) {
         res = htpro_read_config(&hp, cfg);
     }
     if (res != HTPRO_OK) {
-        htpro_end(&l);
+        htpro_live_end(&l);
         return htpro_res2pm3(res);
     }
     htpro_print_config((const uint8_t (*)[HTPRO_PAGE_LEN])cfg);
@@ -804,7 +800,7 @@ static int CmdLFHitagProDump(const char *Cmd) {
     }
     uint8_t *dump = calloc(4 + sizeof(cfg) + total, sizeof(uint8_t));
     if (dump == NULL) {
-        htpro_end(&l);
+        htpro_live_end(&l);
         PrintAndLogEx(WARNING, "Failed to allocate memory");
         return PM3_EMALLOC;
     }
@@ -855,7 +851,7 @@ static int CmdLFHitagProDump(const char *Cmd) {
             }
         }
     }
-    htpro_end(&l);
+    htpro_live_end(&l);
 
     PrintAndLogEx(INFO, "blocks read %d, skipped %d (denied or no key), failed %d", nread, nskip, nfail);
 

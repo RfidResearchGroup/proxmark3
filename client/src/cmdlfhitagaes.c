@@ -23,129 +23,31 @@
 #include <ctype.h>
 #include <string.h>
 
-#include <mbedtls/ctr_drbg.h>
-#include <mbedtls/entropy.h>
-
 #include "cliparser.h"
 #include "cmdlfhitag3.h"    // hitag3_view_file, same layout
+#include "cmdlfhitagpro.h"  // htpro_live transport
 #include "cmdparser.h"      // command_t
 #include "commonutil.h"
 #include "comms.h"
 #include "fileutils.h"
 #include "hitag.h"
 #include "hitagaes_core.h"
-#include "hitagpro_core.h"  // htpro_live transport, chip_str, samples_to_raw
+#include "hitagpro_core.h"  // htpro frame, error strings
 #include "pm3_cmd.h"
 #include "ui.h"
 #include "util.h"
 
 static int CmdHelp(const char *Cmd);
 
-// reuse the Hitag PRO RF timing; HITAG AES uses the same LF modulation
-extern lf_htpro_timing_t s_timing;
-extern uint8_t s_sof_cfg;
-extern uint8_t s_sof_found;
-
 // ---------------------------------------------------------------- live transport
 
-typedef struct {
-    bool field_on;
-    bool verbose;
-    uint8_t sof;
-    bool have_samples;
-    lf_htpro_resp_t last;
-} htaes_live_t;
-
-static int htaes_send(htaes_live_t *l, uint8_t flags, const htpro_frame_t *tx, PacketResponseNG *resp) {
-    lf_htpro_xchg_t p;
-    memset(&p, 0, sizeof(p));
-    p.flags = flags | (l->field_on ? 0 : HTPRO_XF_FIELD_ON);
-    if (tx) {
-        p.tx_bits = tx->nbits;
-        memcpy(p.tx, tx->data, sizeof(p.tx));
-    }
-    p.t = s_timing;
-
-    clearCommandBuffer();
-    SendCommandNG(CMD_LF_HITAGPRO_XCHG, (uint8_t *)&p, sizeof(p));
-    if (WaitForResponseTimeout(CMD_LF_HITAGPRO_XCHG, resp, 2500) == false) {
-        PrintAndLogEx(WARNING, "timeout while waiting for reply");
-        l->field_on = false;
-        return PM3_ETIMEOUT;
-    }
-    l->field_on = ((p.flags & HTPRO_XF_FIELD_OFF) == 0);
-    return PM3_SUCCESS;
+// RF transport and timing are lf hitag pro's
+static void htaes_begin(htaes_ctx_t *ctx, htpro_live_t *l, bool verbose) {
+    htpro_live_begin(l, verbose);
+    htaes_init(ctx, htpro_live_xfer, l, htpro_live_rand, NULL);
 }
 
-static int htaes_live_xfer(void *c, const htpro_frame_t *tx, uint8_t rx_bits, uint8_t raw[HTPRO_RAW_LEN]) {
-    htaes_live_t *l = (htaes_live_t *)c;
-    PacketResponseNG resp;
-
-    if (l->verbose) {
-        PrintAndLogEx(INFO, "   TX %2u bits: %s", tx->nbits, sprint_hex_inrow(tx->data, (tx->nbits + 7) / 8));
-    }
-
-    l->have_samples = false;
-    if (htaes_send(l, rx_bits ? HTPRO_XF_LISTEN : 0, tx, &resp) != PM3_SUCCESS) {
-        return -1;
-    }
-    if (rx_bits == 0) {
-        return 0;
-    }
-    if (resp.status != PM3_SUCCESS || resp.length < sizeof(lf_htpro_resp_t)) {
-        if (l->verbose) {
-            PrintAndLogEx(INFO, "   RX none");
-        }
-        return -1;
-    }
-
-    memcpy(&l->last, resp.data.asBytes, sizeof(l->last));
-    l->have_samples = true;
-    if (l->verbose) {
-        char s[HTPRO_MAX_SAMPLES + 1] = {0};
-        for (int i = 0; i < l->last.nsamples && i < HTPRO_MAX_SAMPLES; i++) {
-            s[i] = ((l->last.samples[i / 8] >> (7 - (i % 8))) & 1) ? '1' : '0';
-        }
-        PrintAndLogEx(INFO, "   RX " _YELLOW_("%u") " half-bits", l->last.nsamples);
-        PrintAndLogEx(INFO, "      %s", s);
-    }
-
-    htpro_samples_to_raw(l->last.samples, l->last.nsamples, l->sof, raw);
-    return 0;
-}
-
-static void htaes_rand(void *ctx, uint8_t *out, size_t n) {
-    (void)ctx;
-    mbedtls_entropy_context entropy;
-    mbedtls_ctr_drbg_context drbg;
-    mbedtls_entropy_init(&entropy);
-    mbedtls_ctr_drbg_init(&drbg);
-    const char *pers = "lf hitag aes";
-    if (mbedtls_ctr_drbg_seed(&drbg, mbedtls_entropy_func, &entropy, (const uint8_t *)pers, strlen(pers)) != 0 ||
-            mbedtls_ctr_drbg_random(&drbg, out, n) != 0) {
-        for (size_t i = 0; i < n; i++) {
-            out[i] = rand() & 0xFF;
-        }
-    }
-    mbedtls_ctr_drbg_free(&drbg);
-    mbedtls_entropy_free(&entropy);
-}
-
-static void htaes_begin(htaes_ctx_t *ctx, htaes_live_t *l, bool verbose) {
-    memset(l, 0, sizeof(*l));
-    l->verbose = verbose;
-    l->sof = s_sof_cfg ? s_sof_cfg : (s_sof_found ? s_sof_found : HTPRO_SOF_BITS);
-    htaes_init(ctx, htaes_live_xfer, l, htaes_rand, NULL);
-}
-
-static void htaes_end(htaes_live_t *l) {
-    if (l->field_on) {
-        PacketResponseNG resp;
-        htaes_send(l, HTPRO_XF_FIELD_OFF, NULL, &resp);
-    }
-}
-
-static int htaes_live_uid(htaes_ctx_t *ctx, htaes_live_t *l) {
+static int htaes_live_uid(htaes_ctx_t *ctx, htpro_live_t *l) {
     int res = HTPRO_ENORESP;
     for (int i = 0; i < 3; i++) {
         res = htaes_get_uid(ctx, NULL);
@@ -261,10 +163,10 @@ static int CmdLFHitagAesReader(const char *Cmd) {
     CLIParserFree(ctx);
 
     htaes_ctx_t ha;
-    htaes_live_t l;
+    htpro_live_t l;
     htaes_begin(&ha, &l, verbose);
     int res = htaes_live_uid(&ha, &l);
-    htaes_end(&l);
+    htpro_live_end(&l);
     if (res != HTPRO_OK) {
         return htaes_res2pm3(res);
     }
@@ -278,13 +180,13 @@ int read_htaes_uid(uint8_t *uid) {
     uint8_t first[HTPRO_UID_LEN] = {0};
     for (int n = 0; n < 2; n++) {
         htaes_ctx_t ha;
-        htaes_live_t l;
+        htpro_live_t l;
         htaes_begin(&ha, &l, false);
         int res = HTPRO_ENORESP;
         for (int i = 0; i < 3 && res != HTPRO_OK; i++) {
             res = htaes_get_uid(&ha, uid);
         }
-        htaes_end(&l);
+        htpro_live_end(&l);
         if (res != HTPRO_OK) {
             return PM3_ESOFT;
         }
@@ -335,14 +237,14 @@ static int CmdLFHitagAesAuth(const char *Cmd) {
     }
 
     htaes_ctx_t ha;
-    htaes_live_t l;
+    htpro_live_t l;
     htaes_begin(&ha, &l, verbose);
     res = htaes_live_uid(&ha, &l);
     int rc = -1;
     if (res == HTPRO_OK) {
         rc = htaes_live_auth(&ha, key, verbose);
     }
-    htaes_end(&l);
+    htpro_live_end(&l);
 
     if (res != HTPRO_OK) {
         return htaes_res2pm3(res);
@@ -389,14 +291,14 @@ static int CmdLFHitagAesRdpg(const char *Cmd) {
     }
 
     htaes_ctx_t ha;
-    htaes_live_t l;
+    htpro_live_t l;
     uint8_t d[HTPRO_PAGE_LEN] = {0};
     htaes_begin(&ha, &l, verbose);
     res = htaes_live_uid(&ha, &l);
     if (res == HTPRO_OK && have_key) {
         int rc = htaes_live_auth(&ha, key, verbose);
         if (rc != HTAES_AUTH_OK) {
-            htaes_end(&l);
+            htpro_live_end(&l);
             return PM3_ESOFT;
         }
     }
@@ -416,7 +318,7 @@ static int CmdLFHitagAesRdpg(const char *Cmd) {
             PrintAndLogEx(FAILED, "READ word %d failed, %s", word, htpro_err_str(res));
         }
     }
-    htaes_end(&l);
+    htpro_live_end(&l);
 
     if (res == HTPRO_OK) {
         PrintAndLogEx(SUCCESS, "seg %d grp %d word %d: " _GREEN_("%s") " | %s",
@@ -481,13 +383,13 @@ static int CmdLFHitagAesWrpg(const char *Cmd) {
     }
 
     htaes_ctx_t ha;
-    htaes_live_t l;
+    htpro_live_t l;
     htaes_begin(&ha, &l, verbose);
     res = htaes_live_uid(&ha, &l);
     if (res == HTPRO_OK && have_key) {
         int rc = htaes_live_auth(&ha, key, verbose);
         if (rc != HTAES_AUTH_OK) {
-            htaes_end(&l);
+            htpro_live_end(&l);
             return PM3_ESOFT;
         }
     }
@@ -504,7 +406,7 @@ static int CmdLFHitagAesWrpg(const char *Cmd) {
         (void)htaes_command10(&ha, grp);
         res = htaes_write(&ha, word, data);
     }
-    htaes_end(&l);
+    htpro_live_end(&l);
 
     if (res == HTPRO_OK) {
         PrintAndLogEx(SUCCESS, "write ( " _GREEN_("ok") " )");
@@ -575,11 +477,11 @@ static int CmdLFHitagAesDump(const char *Cmd) {
     }
 
     htaes_ctx_t ha;
-    htaes_live_t l;
+    htpro_live_t l;
     htaes_begin(&ha, &l, verbose);
     res = htaes_live_uid(&ha, &l);
     if (res != HTPRO_OK) {
-        htaes_end(&l);
+        htpro_live_end(&l);
         return htaes_res2pm3(res);
     }
     memcpy(dump, ha.uid, HTPRO_UID_LEN);
@@ -589,7 +491,7 @@ static int CmdLFHitagAesDump(const char *Cmd) {
     if (have_key) {
         int rc = htaes_live_auth(&ha, key, verbose);
         if (rc != HTAES_AUTH_OK) {
-            htaes_end(&l);
+            htpro_live_end(&l);
             return PM3_ESOFT;
         }
     }
@@ -633,7 +535,7 @@ static int CmdLFHitagAesDump(const char *Cmd) {
             PrintAndLogEx(SUCCESS, " seg %d grp %2d | %s", s, g, sprint_hex_inrow(dump + off, 32));
         }
     }
-    htaes_end(&l);
+    htpro_live_end(&l);
 
     PrintAndLogEx(INFO, "words read %d, failed %d", nread, nfail);
 
