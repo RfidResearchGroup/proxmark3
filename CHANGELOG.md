@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hf search` - short AID search reselects the card and continues after a failed exchange instead of stopping (@iceman1001)
+- Changed `pm3-flash-all` - fullimage written pipelined / dual plane after the bootrom (@antiklesys)
 - Changed `hf 14a info` / `hf mf info` - HID SEOS also detected by its ATS, not only by ATQA (@iceman1001)
 - Changed FPGA bitstream loading - each bitstream is its own LZ4 stream and a switch decodes only that one, RDV4 255 -> 131 ms per switch (@antiklesys)
 - Changed `hf search` - short AID search also probes eMRTD, NDEF Type 4, Calypso, KS X 6924, Tesla and GlobalPlatform ISD (@iceman1001)
