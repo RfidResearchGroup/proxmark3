@@ -42,8 +42,6 @@ typedef lz4_stream_t *lz4_streamp_t;
 extern uint32_t _binary_obj_fpga_all_bit_z_start[], _binary_obj_fpga_all_bit_z_end[];
 
 static uint8_t *fpga_image_ptr = NULL;
-static uint32_t fpga_chunk_left;   // bytes left in the current chunk of the wanted bitstream
-static uint32_t fpga_skip_bytes;   // bytes of other bitstreams before its next chunk
 
 // remember which version of the bitstream we have already downloaded to the FPGA
 // For high-capacity FPGA chips, the FPGA firmware may have been merged,
@@ -53,11 +51,18 @@ static int downloaded_bitstream = FPGA_BITSTREAM_UNKNOWN;
 //----------------------------------------------------------------------------
 // Uncompress (inflate) the FPGA data. Returns one decompressed byte with each call.
 //----------------------------------------------------------------------------
-static int get_from_fpga_combined_stream(lz4_streamp_t compressed_fpga_stream, uint8_t *output_buffer) {
+static int get_from_fpga_stream(lz4_streamp_t compressed_fpga_stream, uint8_t *output_buffer) {
     if (fpga_image_ptr == output_buffer + FPGA_RING_BUFFER_BYTES) { // need more data
         fpga_image_ptr = output_buffer;
-        int cmp_bytes;
-        memcpy(&cmp_bytes, compressed_fpga_stream->next_in, sizeof(int));
+        int cmp_bytes = 0;
+        if (compressed_fpga_stream->avail_in >= 4) {
+            memcpy(&cmp_bytes, compressed_fpga_stream->next_in, sizeof(int));
+        }
+        // the block must fit in what is left of this bitstream's stream
+        if (cmp_bytes <= 0 || cmp_bytes > compressed_fpga_stream->avail_in - 4) {
+            Dbprintf("FPGA stream ended early");
+            return -1;
+        }
         compressed_fpga_stream->next_in += 4;
         compressed_fpga_stream->avail_in -= cmp_bytes + 4;
         int res = LZ4_decompress_safe_continue(compressed_fpga_stream->lz4StreamDecode,
@@ -72,26 +77,6 @@ static int get_from_fpga_combined_stream(lz4_streamp_t compressed_fpga_stream, u
         compressed_fpga_stream->next_in += cmp_bytes;
     }
     return *fpga_image_ptr++;
-}
-
-// Skip n bytes of the combined stream, a whole decompressed block at a time
-static int skip_fpga_combined_stream(uint32_t n, lz4_streamp_t compressed_fpga_stream, uint8_t *output_buffer) {
-    while (n) {
-        uint32_t avail = output_buffer + FPGA_RING_BUFFER_BYTES - fpga_image_ptr;
-        if (avail == 0) {
-            // refills the ring buffer and takes its first byte
-            int res = get_from_fpga_combined_stream(compressed_fpga_stream, output_buffer);
-            if (res < 0) {
-                return res;
-            }
-            n--;
-            continue;
-        }
-        uint32_t step = MIN(n, avail);
-        fpga_image_ptr += step;
-        n -= step;
-    }
-    return 0;
 }
 
 static int bitstream_target_to_index(FPGA_config bitstream_target) {
@@ -110,36 +95,15 @@ static int bitstream_target_to_index(FPGA_config bitstream_target) {
     return bitstream_index_map[bitstream_target];
 }
 
-//----------------------------------------------------------------------------
-// Undo the interleaving of several FPGA config files. FPGA config files
-// are combined into one big file:
-// 288 bytes from FPGA file 1, followed by 288 bytes from FGPA file 2, etc.
-//----------------------------------------------------------------------------
-static int get_from_fpga_stream(lz4_streamp_t compressed_fpga_stream, uint8_t *output_buffer) {
-    if (fpga_chunk_left == 0) {
-        // skip undesired data belonging to other bitstream_targets
-        int res = skip_fpga_combined_stream(fpga_skip_bytes, compressed_fpga_stream, output_buffer);
-        if (res < 0) {
-            return res;
-        }
-        fpga_skip_bytes = (g_fpga_bitstream_num - 1) * FPGA_INTERLEAVE_SIZE;
-        fpga_chunk_left = FPGA_INTERLEAVE_SIZE;
-    }
-    fpga_chunk_left--;
-    return get_from_fpga_combined_stream(compressed_fpga_stream, output_buffer);
-}
-
 // Next run of contiguous bytes of the wanted bitstream, at most max. Returns NULL on error
 static uint8_t *get_fpga_stream_run(uint32_t max, uint32_t *len, lz4_streamp_t compressed_fpga_stream, uint8_t *output_buffer) {
-    // refills / skips as needed and takes the first byte
+    // refills as needed and takes the first byte
     if (get_from_fpga_stream(compressed_fpga_stream, output_buffer) < 0) {
         return NULL;
     }
 
     uint8_t *run = fpga_image_ptr - 1;
-    uint32_t n = MIN(max, fpga_chunk_left + 1);
-    n = MIN(n, (uint32_t)(output_buffer + FPGA_RING_BUFFER_BYTES - run));
-    fpga_chunk_left -= n - 1;
+    uint32_t n = MIN(max, (uint32_t)(output_buffer + FPGA_RING_BUFFER_BYTES - run));
     fpga_image_ptr = run + n;
     *len = n;
     return run;
@@ -151,12 +115,32 @@ static uint8_t *get_fpga_stream_run(uint32_t max, uint32_t *len, lz4_streamp_t c
 static bool reset_fpga_stream(int bitstream_target, lz4_streamp_t compressed_fpga_stream, uint8_t *output_buffer) {
     uint8_t header[FPGA_BITSTREAM_FIXED_HEADER_SIZE];
 
-    fpga_chunk_left = 0;
-    fpga_skip_bytes = bitstream_target_to_index(bitstream_target) * FPGA_INTERLEAVE_SIZE;
+    // fpga_all.bit.z: uint32 count, uint32 offset[count], then one LZ4 stream per bitstream
+    const uint8_t *all = (const uint8_t *)_binary_obj_fpga_all_bit_z_start;
+    uint32_t all_len = (uint32_t)_binary_obj_fpga_all_bit_z_end - (uint32_t)_binary_obj_fpga_all_bit_z_start;
+    uint32_t count, start, end = all_len;
+    memcpy(&count, all, sizeof(uint32_t));
+    if (count != (uint32_t)g_fpga_bitstream_num) {
+        Dbprintf("FPGA image holds %u bitstreams, version table %d", (unsigned int)count, g_fpga_bitstream_num);
+        return false;
+    }
+
+    int idx = bitstream_target_to_index(bitstream_target);
+    if (idx < 0 || (uint32_t)idx >= count) {
+        return false;
+    }
+    uint32_t slot = (uint32_t)idx;
+    memcpy(&start, all + (1 + slot) * sizeof(uint32_t), sizeof(uint32_t));
+    if (slot + 1 < count) {
+        memcpy(&end, all + (2 + slot) * sizeof(uint32_t), sizeof(uint32_t));
+    }
+    if (start > end || end > all_len) {
+        return false;
+    }
 
     // initialize z_stream structure for inflate:
-    compressed_fpga_stream->next_in = (char *)_binary_obj_fpga_all_bit_z_start;
-    compressed_fpga_stream->avail_in = (uint32_t)_binary_obj_fpga_all_bit_z_end - (uint32_t)_binary_obj_fpga_all_bit_z_start;
+    compressed_fpga_stream->next_in = (char *)all + start;
+    compressed_fpga_stream->avail_in = (int)(end - start);
 
     int res = LZ4_setStreamDecode(compressed_fpga_stream->lz4StreamDecode, NULL, 0);
     if (res == 0)
