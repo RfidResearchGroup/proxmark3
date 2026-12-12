@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `pm5 bwm upgrade` - the running BWM firmware is shown as outdated only when it is an older release than the image, as newer or differs otherwise (@iceman1001)
 - Added `ws_console.py` Python script (prototype) - drive the client from a web browser over a WebSocket, localhost only, token and origin checked, stop with <Enter> or the page (@iceman1001)
 - Changed PM5 bundled BWM firmware to V9 - the WiFi UDP server sends in datagrams of at most 1400 bytes, so replies over 1472 bytes reach hosts behind a NAT such as WSL2 (@iceman1001)
 - Added `pm5 bwm wifi on --udp` - a UDP server on the PM5 BWM for a `udp:` connection, `pm5 bwm wifi status` hints `udp:` or `tcp:` to match (@iceman1001)
