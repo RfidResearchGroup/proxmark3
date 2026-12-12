@@ -3807,13 +3807,24 @@ int infoHF14A4Applications(bool verbose) {
 
     bool cardFound[ARRAYLEN(hintAIDList)] = {0};
     int found = 0;
+    bool reselect = false;
     for (int i = 0; i < ARRAYLEN(hintAIDList); i++) {
         sw = 0;
         memset(result, 0, sizeof(result));
         resultlen = 0;
-        res = Iso7816Select(CC_CONTACTLESS, false, true, (uint8_t *)hintAIDList[i].aid, hintAIDList[i].aid_length, result, sizeof(result), &resultlen, &sw);
-        if (res)
-            break;
+        res = Iso7816Select(CC_CONTACTLESS, reselect, true, (uint8_t *)hintAIDList[i].aid, hintAIDList[i].aid_length, result, sizeof(result), &resultlen, &sw);
+        if (res) {
+            // still mute after a reselect, card is gone
+            if (reselect) {
+                break;
+            }
+
+            // card went mute on this AID, reselect for the next one
+            DropField();
+            reselect = true;
+            continue;
+        }
+        reselect = false;
 
         if (sw == ISO7816_OK || sw == ISO7816_INVALID_DF || sw == ISO7816_FILE_TERMINATED) {
             if (!hint_aid_match_select_response(&hintAIDList[i], result, resultlen)) {
