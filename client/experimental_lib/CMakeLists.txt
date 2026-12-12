@@ -265,6 +265,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/common/crc64.c
         ${PM3_ROOT}/common/lfdemod.c
         ${PM3_ROOT}/common/lfnedap.c
+        ${PM3_ROOT}/common/lfnexwatch.c
         ${PM3_ROOT}/common/legic_prng.c
         ${PM3_ROOT}/common/iclass_elite.c
         ${PM3_ROOT}/common/iclass_ikeys.c

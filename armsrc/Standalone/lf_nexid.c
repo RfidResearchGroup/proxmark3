@@ -32,6 +32,7 @@
 #include "spiffs.h"
 #include "ticks_apis.h"
 #include "lfdemod.h"
+#include "lfnexwatch.h"
 #include "commonutil.h"
 
 /*
@@ -65,10 +66,6 @@
  */
 
 #define LF_NEXCOLLECT_LOGFILE "lf_nexcollect.log"
-typedef enum {
-    SCRAMBLE,
-    DESCRAMBLE
-} NexWatchScramble_t;
 
 
 static void DownloadLogInstructions(void) {
@@ -80,83 +77,6 @@ static void DownloadLogInstructions(void) {
 }
 
 bool log_exists;
-
-// scramble parity (1234) -> (4231)
-static uint8_t nexwatch_parity_swap(uint8_t parity) {
-    uint8_t a = (((parity >> 3) & 1));
-    a |= (((parity >> 1) & 1) << 1);
-    a |= (((parity >> 2) & 1) << 2);
-    a |= ((parity & 1) << 3);
-    return a;
-}
-// parity check
-// from 32b hex id, 4b mode,
-static uint8_t nexwatch_parity(const uint8_t hexid[5]) {
-    uint8_t p = 0;
-    for (uint8_t i = 0; i < 5; i++) {
-        p ^= NIBBLE_HIGH(hexid[i]);
-        p ^= NIBBLE_LOW(hexid[i]);
-    }
-    return nexwatch_parity_swap(p);
-}
-
-/// NETWATCH checksum
-/// @param magic =  0xBE  Quadrakey,  0x88 Nexkey
-/// @param id = descrambled id (printed card number)
-/// @param parity =  the parity based upon the scrambled raw id.
-static uint8_t nexwatch_checksum(uint8_t magic, uint32_t id, uint8_t parity) {
-    uint8_t a = ((id >> 24) & 0xFF);
-    a -= ((id >> 16) & 0xFF);
-    a -= ((id >> 8) & 0xFF);
-    a -= (id & 0xFF);
-    a -= magic;
-    a -= (reflect8(parity) >> 4);
-    return reflect8(a);
-}
-
-// Scrambled id ( 88 bit cardnumber format)
-// ref::  http://www.proxmark.org/forum/viewtopic.php?pid=14662#p14662
-static int nexwatch_scamble(NexWatchScramble_t action, uint32_t *id, uint32_t *scambled) {
-
-    // 255 = Not used/Unknown other values are the bit offset in the ID/FC values
-    const uint8_t hex_2_id [] = {
-        31, 27, 23, 19, 15, 11, 7, 3,
-        30, 26, 22, 18, 14, 10, 6, 2,
-        29, 25, 21, 17, 13, 9, 5, 1,
-        28, 24, 20, 16, 12, 8, 4, 0
-    };
-
-    switch (action) {
-        case DESCRAMBLE: {
-            *id = 0;
-            for (uint8_t idx = 0; idx < 32; idx++) {
-
-                if (hex_2_id[idx] == 255)
-                    continue;
-
-                bool bit_state = (*scambled >> hex_2_id[idx]) & 1;
-                *id |= (bit_state << (31 - idx));
-            }
-            break;
-        }
-        case SCRAMBLE: {
-            *scambled = 0;
-            for (uint8_t idx = 0; idx < 32; idx++) {
-
-                if (hex_2_id[idx] == 255)
-                    continue;
-
-                bool bit_state = (*id >> idx) & 1;
-                *scambled |= (bit_state << (31 - hex_2_id[idx]));
-            }
-            break;
-        }
-        default:
-            break;
-    }
-    return PM3_SUCCESS;
-}
-
 
 static void append(uint8_t *entry, size_t entry_len) {
 
