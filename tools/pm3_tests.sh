@@ -30,6 +30,7 @@ TESTMFULCDESBRUTE=false
 TESTHITAG2CRACK=false
 TESTCRYPTORF=false
 TESTFPGACOMPRESS=false
+TESTFWTEST=false
 TESTBOOTROM=false
 TESTARMSRC=false
 TESTCLIENT=false
@@ -42,7 +43,7 @@ while (( "$#" )); do
   case "$1" in
     -h|--help)
       echo """
-Usage: $0 [--long] [--opencl] [--clientbin /path/to/proxmark3] [mfkey|nonce2key|mf_nonce_brute|staticnested|mfd_aes_brute|mfulc_des_brute|cryptorf|fpga_compress|bootrom|armsrc|client|recovery|common]
+Usage: $0 [--long] [--opencl] [--clientbin /path/to/proxmark3] [mfkey|nonce2key|mf_nonce_brute|staticnested|mfd_aes_brute|mfulc_des_brute|cryptorf|fpga_compress|fwtest|bootrom|armsrc|client|recovery|common]
     --long:          Enable slow tests
     --opencl:        Enable tests requiring OpenCL (preferably a Nvidia GPU)
     --clientbin ...: Specify path to proxmark3 binary to test
@@ -105,6 +106,11 @@ Usage: $0 [--long] [--opencl] [--clientbin /path/to/proxmark3] [mfkey|nonce2key|
     fpga_compress)
       TESTALL=false
       TESTFPGACOMPRESS=true
+      shift
+      ;;
+    fwtest)
+      TESTALL=false
+      TESTFWTEST=true
       shift
       ;;
     hitag2crack)
@@ -319,6 +325,11 @@ while true; do
     if $TESTALL || $TESTFPGACOMPRESS; then
       echo -e "\n${C_BLUE}Testing fpgacompress:${C_NC} ${FPGACPMPRESSBIN:=./tools/fpga_compress/fpga_compress}"
       if ! CheckFileExist "fpgacompress exists"            "$FPGACPMPRESSBIN"; then break; fi
+    fi
+    if $TESTALL || $TESTFWTEST; then
+      echo -e "\n${C_BLUE}Testing fwtest:${C_NC} ${FWTESTBIN:=./tools/fwtest/fwtest}"
+      if ! CheckFileExist "fwtest exists"                  "$FWTESTBIN"; then break; fi
+      if ! CheckExecute "firmware code host tests"         "$FWTESTBIN" "All [0-9]+ tests passed"; then break; fi
     fi
     if $TESTALL || $TESTMFKEY; then
       echo -e "\n${C_BLUE}Testing mfkey:${C_NC} ${MFKEY32V2BIN:=./tools/mfc/card_reader/mfkey32v2} ${MFKEY32NESTEDBIN:=./tools/mfc/card_reader/mfkey32nested} ${MFKEY64BIN:=./tools/mfc/card_reader/mfkey64}"

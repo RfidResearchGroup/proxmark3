@@ -35,7 +35,7 @@ define submake
 endef
 
 # hitag2crack toolsuite is not yet integrated in "all", it must be called explicitly: "make hitag2crack"
-HOST_TARGETS := client mfc_card_only mfc_card_reader mfd_aes_brute mfulc_des_brute fpga_compress cryptorf
+HOST_TARGETS := client mfc_card_only mfc_card_reader mfd_aes_brute mfulc_des_brute fpga_compress cryptorf fwtest
 TARGETS := bootrom armsrc recovery $(HOST_TARGETS)
 # sub-builds run in parallel under -j, ordering comes from their own prerequisites
 all clean: %: $(addsuffix /%,$(TARGETS))
@@ -146,6 +146,9 @@ mfulc_des_brute/check: FORCE
 fpga_compress/check: FORCE
 	$(info [*] CHECK $(patsubst %/check,%,$@))
 	$(Q)$(BASH) tools/pm3_tests.sh $(CHECKARGS) $(patsubst %/check,%,$@)
+fwtest/check: FORCE
+	$(info [*] CHECK $(patsubst %/check,%,$@))
+	$(Q)$(BASH) tools/pm3_tests.sh $(CHECKARGS) $(patsubst %/check,%,$@)
 bootrom/check: FORCE
 	$(info [*] CHECK $(patsubst %/check,%,$@))
 	$(Q)$(BASH) tools/pm3_tests.sh $(CHECKARGS) $(patsubst %/check,%,$@)
@@ -183,6 +186,9 @@ mfd_aes_brute/%: FORCE
 fpga_compress/%: FORCE cleanifplatformchanged
 	$(info [*] MAKE $@)
 	$(Q)$(MAKE) --no-print-directory -C tools/fpga_compress $(patsubst fpga_compress/%,%,$@) DESTDIR=$(MYDESTDIR)
+fwtest/%: FORCE
+	$(info [*] MAKE $@)
+	$(Q)$(MAKE) --no-print-directory -C tools/fwtest $(patsubst fwtest/%,%,$@) DESTDIR=$(MYDESTDIR)
 bootrom/%: FORCE cleanifplatformchanged
 	$(info [*] MAKE $@)
 	$(Q)$(MAKE) --no-print-directory -C bootrom $(patsubst bootrom/%,%,$@) DESTDIR=$(MYDESTDIR)
@@ -209,7 +215,7 @@ ePassport/%: FORCE
 
 FORCE: # Dummy target to force remake in the subdirectories, even if files exist (this Makefile doesn't know about the prerequisites)
 
-.PHONY: all host clean install uninstall help _test bootrom fullimage recovery client mfc_card_only mfc_card_reader mfulc_des_brute mfd_aes_brute hitag2crack ePassport style miscchecks release FORCE udev accessrights cleanifplatformchanged clean-runtime configure
+.PHONY: all host clean install uninstall help _test bootrom fullimage recovery client mfc_card_only mfc_card_reader mfulc_des_brute mfd_aes_brute fwtest hitag2crack ePassport style miscchecks release FORCE udev accessrights cleanifplatformchanged clean-runtime configure
 
 help:
 	@echo "Multi-OS Makefile"
@@ -234,6 +240,7 @@ help:
 	@echo "+ mfd_aes_brute   - Make tools/mfd_aes_brute"
 	@echo "+ hitag2crack     - Make tools/hitag2crack"
 	@echo "+ fpga_compress   - Make tools/fpga_compress"
+	@echo "+ fwtest          - Make tools/fwtest, host tests of firmware code"
 	@echo
 	@echo "+ style           - Apply some automated source code formatting rules"
 	@echo "+ commands        - Regenerate commands documentation files (doc/commands.md, doc/commands.json)"
@@ -282,6 +289,8 @@ mfulc_des_brute: mfulc_des_brute/all
 mfd_aes_brute: mfd_aes_brute/all
 
 fpga_compress: fpga_compress/all
+
+fwtest: fwtest/all
 
 hitag2crack: hitag2crack/all
 
