@@ -1352,6 +1352,7 @@ Check column "offline" for their availability.
 |-------                  |------- |-----------
 |`lf hitag aes help      `|Y       |`This help`
 |`lf hitag aes selftest  `|Y       |`Offline protocol self test`
+|`lf hitag aes view      `|Y       |`Display content from tag dump file`
 |`lf hitag aes reader    `|N       |`Act like a HITAG AES reader`
 |`lf hitag aes auth      `|N       |`Test an AES key`
 |`lf hitag aes rdpg      `|N       |`Read a word`
@@ -1367,6 +1368,7 @@ Check column "offline" for their availability.
 |-------                  |------- |-----------
 |`lf hitag ht3 help      `|Y       |`This help`
 |`lf hitag ht3 selftest  `|Y       |`Offline stream cipher self test`
+|`lf hitag ht3 view      `|Y       |`Display content from tag dump file`
 |`lf hitag ht3 reader    `|N       |`Act like a HITAG3 reader`
 |`lf hitag ht3 auth      `|N       |`Test a key`
 |`lf hitag ht3 rdpg      `|N       |`Read a word`
@@ -1943,11 +1945,12 @@ Check column "offline" for their availability.
 |command                  |offline |description
 |-------                  |------- |-----------
 |`pm5 bwm help           `|Y       |`This help`
-|`pm5 bwm autooff        `|N       |`Show/set auto power-off (USB unplug, idle on battery)`
 |`pm5 bwm charge         `|N       |`Enable/disable battery charging (one-shot)`
+|`pm5 bwm idle           `|N       |`Show/set power-off after idle on battery`
 |`pm5 bwm name           `|N       |`Get/set the BWM BLE advertising name`
 |`pm5 bwm powersave      `|N       |`Show/set the BWM power-save switch (DFS, light sleep, slow adv)`
 |`pm5 bwm setcap         `|N       |`Set fuel-gauge design capacity (run once after battery change)`
+|`pm5 bwm unplug         `|N       |`Show/set power-off when the USB cable is pulled`
 |`pm5 bwm upgrade        `|N       |`Reflash BWM (ESP32) firmware over the BWM link, no header`
 |`pm5 bwm vchg           `|N       |`Set charger charge-voltage target (default 4200 mV)`
 

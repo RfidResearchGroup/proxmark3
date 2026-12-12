@@ -13015,7 +13015,7 @@
         },
         "lf hitag aes dump": {
             "command": "lf hitag aes dump",
-            "description": "Read all segments and save to file. Without a key only plain-readable segments are read. With a key it authenticates first and reads in session. Key: AES key, 32 hex digits.",
+            "description": "Read all segments and save to file. Without a key only plain-readable segments are read. With a key it authenticates before each segment and reads in session. Saves .bin: UID (4), then per segment its groups in order, 32 bytes each. Saves .json: Card.UID, Card.Key (as -k, null without a key), then segments / groups / words; words not read are null. Key: AES key, 32 hex digits.",
             "notes": [
                 "lf hitag aes dump",
                 "lf hitag aes dump -k 00112233445566778899AABBCCDDEEFF -f mytag"
@@ -13026,13 +13026,14 @@
                 "-k, --key <hex> AES key, 32 hex digits",
                 "--kf <fn> key file",
                 "-f, --file <fn> save filename",
+                "--groups <1-15> groups to read per segment, default 1",
                 "-v, --verbose verbose"
             ],
-            "usage": "lf hitag aes dump [-hv] [-k <hex>] [--kf <fn>] [-f <fn>]"
+            "usage": "lf hitag aes dump [-hv] [-k <hex>] [--kf <fn>] [-f <fn>] [--groups <1-15>]"
         },
         "lf hitag aes help": {
             "command": "lf hitag aes help",
-            "description": "help This help selftest Offline protocol self test --------------------------------------------------------------------------------------- lf hitag aes selftest available offline: yes Offline self test of the HITAG AES (ID51) protocol core: reversed-byte AES-128, 10-bit command encoding, authentication state machine and session XOR. No device needed.",
+            "description": "help This help selftest Offline protocol self test view Display content from tag dump file --------------------------------------------------------------------------------------- lf hitag aes selftest available offline: yes Offline self test of the HITAG AES (ID51) protocol core: reversed-byte AES-128, 10-bit command encoding, authentication state machine and session XOR. No device needed.",
             "notes": [
                 "lf hitag aes selftest"
             ],
@@ -13044,21 +13045,22 @@
         },
         "lf hitag aes rdpg": {
             "command": "lf hitag aes rdpg",
-            "description": "Read one 4-byte word from a segment. Without a key the read is plain (select + read); with a key it authenticates first. Key: AES key, 32 hex digits.",
+            "description": "Read one 4-byte word: select the segment, then the group, then read the word. Without a key the read is plain (select + group + read); with a key it authenticates first. Key: AES key, 32 hex digits.",
             "notes": [
                 "lf hitag aes rdpg -s 0 -w 0",
-                "lf hitag aes rdpg -s 1 -w 3 -k 00112233445566778899AABBCCDDEEFF"
+                "lf hitag aes rdpg -s 1 -g 2 -w 3 -k 00112233445566778899AABBCCDDEEFF"
             ],
             "offline": false,
             "options": [
                 "-h, --help This help",
                 "-s, --seg <0-7> segment",
-                "-w, --word <0-7> word in segment",
+                "-g, --grp <0-14> group in segment, default 0",
+                "-w, --word <0-7> word in group",
                 "-k, --key <hex> AES key, 32 hex digits",
                 "--kf <fn> key file",
                 "-v, --verbose verbose"
             ],
-            "usage": "lf hitag aes rdpg [-hv] -s <0-7> -w <0-7> [-k <hex>] [--kf <fn>]"
+            "usage": "lf hitag aes rdpg [-hv] -s <0-7> [-g <0-14>] -w <0-7> [-k <hex>] [--kf <fn>]"
         },
         "lf hitag aes reader": {
             "command": "lf hitag aes reader",
@@ -13074,24 +13076,38 @@
             ],
             "usage": "lf hitag aes reader [-hv]"
         },
+        "lf hitag aes view": {
+            "command": "lf hitag aes view",
+            "description": "Print a HITAG AES dump file (.bin or .json), as saved by `lf hitag aes dump`. Words the dump could not read are shown as --------, json only.",
+            "notes": [
+                "lf hitag aes view -f lf-htaes-01020304-dump.json"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file"
+            ],
+            "usage": "lf hitag aes view [-h] -f <fn>"
+        },
         "lf hitag aes wrpg": {
             "command": "lf hitag aes wrpg",
-            "description": "Write one 4-byte word to a segment. Writing segment 0 (key / config) needs --force. Key: AES key, 32 hex digits.",
+            "description": "Write one 4-byte word: select the segment, then the group, then write the word. Writing segment 0 (key / config) needs --force. Key: AES key, 32 hex digits.",
             "notes": [
-                "lf hitag aes wrpg -s 1 -w 3 -d 11223344 -k 00112233445566778899AABBCCDDEEFF"
+                "lf hitag aes wrpg -s 1 -g 2 -w 3 -d 11223344 -k 00112233445566778899AABBCCDDEEFF"
             ],
             "offline": false,
             "options": [
                 "-h, --help This help",
                 "-s, --seg <0-7> segment",
-                "-w, --word <0-7> word in segment",
+                "-g, --grp <0-14> group in segment, default 0",
+                "-w, --word <0-7> word in group",
                 "-d, --data <hex> 4 bytes",
                 "-k, --key <hex> AES key, 32 hex digits",
                 "--kf <fn> key file",
                 "--force confirm a write to segment 0 (key / config area)",
                 "-v, --verbose verbose"
             ],
-            "usage": "lf hitag aes wrpg [-hv] -s <0-7> -w <0-7> -d <hex> [-k <hex>] [--kf <fn>] [--force]"
+            "usage": "lf hitag aes wrpg [-hv] -s <0-7> [-g <0-14>] -w <0-7> -d <hex> [-k <hex>] [--kf <fn>] [--force]"
         },
         "lf hitag cc": {
             "command": "lf hitag cc",
@@ -13232,7 +13248,7 @@
         },
         "lf hitag ht3 dump": {
             "command": "lf hitag ht3 dump",
-            "description": "Read all segments and save to file. Without a key only plain-readable segments are read. With a key it authenticates first and reads in session. Key: HITAG3 key, 24 hex digits (12 bytes).",
+            "description": "Read all segments and save to file. Without a key only plain-readable segments are read. With a key it authenticates before each segment and reads in session. Saves .bin: UID (4), then per segment its groups in order, 32 bytes each. Saves .json: Card.UID, Card.Key (as -k, null without a key), then segments / groups / words; words not read are null. Key: HITAG3 key, 24 hex digits (12 bytes).",
             "notes": [
                 "lf hitag ht3 dump",
                 "lf hitag ht3 dump -k 001122334455667788990011 -f mytag"
@@ -13243,13 +13259,14 @@
                 "-k, --key <hex> HITAG3 key, 24 hex digits (12 bytes)",
                 "--kf <fn> key file",
                 "-f, --file <fn> save filename",
+                "--groups <1-15> groups to read per segment, default 1",
                 "-v, --verbose verbose"
             ],
-            "usage": "lf hitag ht3 dump [-hv] [-k <hex>] [--kf <fn>] [-f <fn>]"
+            "usage": "lf hitag ht3 dump [-hv] [-k <hex>] [--kf <fn>] [-f <fn>] [--groups <1-15>]"
         },
         "lf hitag ht3 help": {
             "command": "lf hitag ht3 help",
-            "description": "help This help selftest Offline stream cipher self test --------------------------------------------------------------------------------------- lf hitag ht3 selftest available offline: yes Offline self test of the HITAG3 (ID52) stream cipher: 64-bit LFSR, nonlinear filter, absorb/generate, full authentication calculation. No device needed.",
+            "description": "help This help selftest Offline stream cipher self test view Display content from tag dump file --------------------------------------------------------------------------------------- lf hitag ht3 selftest available offline: yes Offline self test of the HITAG3 (ID52) stream cipher: 64-bit LFSR, nonlinear filter, absorb/generate, full authentication calculation, protocol frames. No device needed.",
             "notes": [
                 "lf hitag ht3 selftest"
             ],
@@ -13261,21 +13278,22 @@
         },
         "lf hitag ht3 rdpg": {
             "command": "lf hitag ht3 rdpg",
-            "description": "Read one 4-byte word from a segment. Without a key the read is plain (select + read); with a key it authenticates first. Key: HITAG3 key, 24 hex digits (12 bytes).",
+            "description": "Read one 4-byte word: select the segment, then the group, then read the word. Without a key the read is plain (select + group + read); with a key it authenticates first. Key: HITAG3 key, 24 hex digits (12 bytes).",
             "notes": [
                 "lf hitag ht3 rdpg -s 0 -w 0",
-                "lf hitag ht3 rdpg -s 1 -w 3 -k 001122334455667788990011"
+                "lf hitag ht3 rdpg -s 1 -g 2 -w 3 -k 001122334455667788990011"
             ],
             "offline": false,
             "options": [
                 "-h, --help This help",
                 "-s, --seg <0-7> segment",
-                "-w, --word <0-7> word in segment",
+                "-g, --grp <0-14> group in segment, default 0",
+                "-w, --word <0-7> word in group",
                 "-k, --key <hex> HITAG3 key, 24 hex digits (12 bytes)",
                 "--kf <fn> key file",
                 "-v, --verbose verbose"
             ],
-            "usage": "lf hitag ht3 rdpg [-hv] -s <0-7> -w <0-7> [-k <hex>] [--kf <fn>]"
+            "usage": "lf hitag ht3 rdpg [-hv] -s <0-7> [-g <0-14>] -w <0-7> [-k <hex>] [--kf <fn>]"
         },
         "lf hitag ht3 reader": {
             "command": "lf hitag ht3 reader",
@@ -13291,24 +13309,38 @@
             ],
             "usage": "lf hitag ht3 reader [-hv]"
         },
+        "lf hitag ht3 view": {
+            "command": "lf hitag ht3 view",
+            "description": "Print a HITAG3 dump file (.bin or .json), as saved by `lf hitag ht3 dump`. Words the dump could not read are shown as --------, json only.",
+            "notes": [
+                "lf hitag ht3 view -f lf-ht3-01020304-dump.json"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file"
+            ],
+            "usage": "lf hitag ht3 view [-h] -f <fn>"
+        },
         "lf hitag ht3 wrpg": {
             "command": "lf hitag ht3 wrpg",
-            "description": "Write one 4-byte word to a segment. Writing segment 0 (key / config) needs --force. Key: HITAG3 key, 24 hex digits (12 bytes).",
+            "description": "Write one 4-byte word: select the segment, then the group, then write the word. Writing segment 0 (key / config) needs --force. Key: HITAG3 key, 24 hex digits (12 bytes).",
             "notes": [
-                "lf hitag ht3 wrpg -s 1 -w 3 -d 11223344 -k 001122334455667788990011"
+                "lf hitag ht3 wrpg -s 1 -g 2 -w 3 -d 11223344 -k 001122334455667788990011"
             ],
             "offline": false,
             "options": [
                 "-h, --help This help",
                 "-s, --seg <0-7> segment",
-                "-w, --word <0-7> word in segment",
+                "-g, --grp <0-14> group in segment, default 0",
+                "-w, --word <0-7> word in group",
                 "-d, --data <hex> 4 bytes",
                 "-k, --key <hex> HITAG3 key, 24 hex digits (12 bytes)",
                 "--kf <fn> key file",
                 "--force confirm a write to segment 0 (key / config area)",
                 "-v, --verbose verbose"
             ],
-            "usage": "lf hitag ht3 wrpg [-hv] -s <0-7> -w <0-7> -d <hex> [-k <hex>] [--kf <fn>] [--force]"
+            "usage": "lf hitag ht3 wrpg [-hv] -s <0-7> [-g <0-14>] -w <0-7> -d <hex> [-k <hex>] [--kf <fn>] [--force]"
         },
         "lf hitag hts dump": {
             "command": "lf hitag hts dump",
@@ -16860,14 +16892,14 @@
             ],
             "usage": "pm5 bwm ble txpower [-h] [-a <dBm>] [-c <dBm>]"
         },
-        "pm5 bwm charge": {
-            "command": "pm5 bwm charge",
-            "description": "Enable or disable BWM battery charging by clearing/setting the AW32001E charge-enable bit (CEB, REG01[3]). One-shot: The charger watchdog reverts this after ~160 s unless serviced. Charging may stop on its own. Use to nudge a top-up.",
+        "pm5 bwm help": {
+            "command": "pm5 bwm help",
+            "description": "help This help --------------------------------------------------------------------------------------- pm5 bwm charge available offline: no Enable or disable BWM battery charging by clearing/setting the AW32001E charge-enable bit (CEB, REG01[3]). One-shot: The charger watchdog reverts this after ~160 s unless serviced. Charging may stop on its own. Use to nudge a top-up.",
             "notes": [
                 "pm5 bwm charge --off -> disable charging",
                 "pm5 bwm charge --on -> enable charging"
             ],
-            "offline": false,
+            "offline": true,
             "options": [
                 "-h, --help This help",
                 "--on enable charging",
@@ -16875,26 +16907,21 @@
             ],
             "usage": "pm5 bwm charge [-h] [--on] [--off]"
         },
-        "pm5 bwm help": {
-            "command": "pm5 bwm help",
-            "description": "help This help --------------------------------------------------------------------------------------- pm5 bwm autooff available offline: no Show or set automatic power-off (PM5 only). Two triggers: - USB was present and the cable is pulled: off at once, so a BWM-equipped PM5 doesn't silently drain the battery; --unplug off only restarts the idle clock instead; - on battery with no command, button press or BLE/WiFi client for --idle seconds: off (0 = never, the default). Button power-on is unaffected. Stored on the BWM; without a module, defaults.",
+        "pm5 bwm idle": {
+            "command": "pm5 bwm idle",
+            "description": "Show or set power-off after idle on battery (PM5 only). Idle means no command, button press or BLE/WiFi client. Default off. Button power-on is unaffected. Stored on the BWM; without a module, defaults.",
             "notes": [
-                "pm5 bwm autooff -> show the current state",
-                "pm5 bwm autooff --off -> disable both triggers",
-                "pm5 bwm autooff --on -> re-enable",
-                "pm5 bwm autooff --idle 300 -> also off after 5 min idle on battery",
-                "pm5 bwm autooff --idle 0 -> USB-unplug trigger only (default)",
-                "pm5 bwm autooff --unplug off --idle 300 -> survive the unplug, off 5 min idle later"
+                "pm5 bwm idle -> show the current state",
+                "pm5 bwm idle -t 300 -> power off after 5 min idle on battery",
+                "pm5 bwm idle --off -> never (default)"
             ],
-            "offline": true,
+            "offline": false,
             "options": [
                 "-h, --help This help",
-                "--on enable auto power-off",
-                "--off disable auto power-off",
-                "-i, --idle <sec> idle timeout on battery in seconds, 0 = never",
-                "-u, --unplug <on|off> power off when USB is pulled (default on)"
+                "-t, --timeout <sec> idle timeout on battery in seconds",
+                "--off no idle power-off"
             ],
-            "usage": "pm5 bwm autooff [-h] [--on] [--off] [-i <sec>] [-u <on|off>]"
+            "usage": "pm5 bwm idle [-h] [-t <sec>] [--off]"
         },
         "pm5 bwm name": {
             "command": "pm5 bwm name",
@@ -16939,6 +16966,22 @@
                 "--cap <mAh> design capacity in mAh (default 500)"
             ],
             "usage": "pm5 bwm setcap [-h] [--cap <mAh>]"
+        },
+        "pm5 bwm unplug": {
+            "command": "pm5 bwm unplug",
+            "description": "Show or set power-off when the USB cable is pulled (PM5 only). Default on, so a BWM-equipped PM5 doesn't silently drain the battery. With --off, pulling USB only restarts the `pm5 bwm idle` clock. Button power-on is unaffected. Stored on the BWM; without a module, defaults.",
+            "notes": [
+                "pm5 bwm unplug -> show the current state",
+                "pm5 bwm unplug --off -> keep running, `pm5 bwm idle` still applies",
+                "pm5 bwm unplug --on -> power off when USB is pulled (default)"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--on power off when USB is pulled",
+                "--off keep running when USB is pulled"
+            ],
+            "usage": "pm5 bwm unplug [-h] [--on] [--off]"
         },
         "pm5 bwm upgrade": {
             "command": "pm5 bwm upgrade",
@@ -18166,8 +18209,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 1014,
+        "commands_extracted": 1017,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-11T11:09:34+00:00"
+        "extracted_on": "2026-12-12T00:12:04+00:00"
     }
 }
