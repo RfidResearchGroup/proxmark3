@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed client stack overflow when printing text full of emoji aliases in emoji mode, e.g. a crafted NDEF payload - output is now cut to the buffer. Also no longer drops text after a `:` followed by 255+ letters (@iceman1001)
 - Changed client printing - `PrintAndLogEx` filters only the printed text instead of the whole 2 KB buffer and finds emojis by binary search, about 3x faster per line and 20x on lines with `:xx:` pairs. Fixed an out-of-bounds spinner read after leaving emoji mode (@iceman1001)
 - Fixed PM5 BWM still running the old firmware after `pm5 bwm upgrade` - the reset now retries the ESP reboot when it could not be sent (@iceman1001)
 - Changed firmware build - link-time optimisation for armsrc, about 13.6 KB less flash on RDV4 and 11.4 KB on PM5 (@antiklesys)

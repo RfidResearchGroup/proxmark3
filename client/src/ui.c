@@ -398,7 +398,7 @@ void PrintAndLogEx(logLevel_t level, const char *fmt, ...) {
                 char buffer3[sizeof(buffer2)] = {0};
                 char buffer4[sizeof(buffer2)] = {0};
                 memcpy_filter_ansi(buffer3, buffer2, strlen(buffer2) + 1, !g_session.supports_colors);
-                memcpy_filter_emoji(buffer4, buffer3, strlen(buffer3) + 1, g_session.emoji_mode);
+                memcpy_filter_emoji(buffer4, sizeof(buffer4), buffer3, strlen(buffer3) + 1, g_session.emoji_mode);
                 fprintf(stream, "\r%s", buffer4);
                 fflush(stream);
             }
@@ -483,7 +483,7 @@ static void fPrintAndLog(FILE *stream, const char *fmt, ...) {
     memcpy_filter_ansi(buffer2, buffer, strlen(buffer) + 1, filter_ansi);
 
     if ((g_printAndLog & PRINTANDLOG_PRINT) == PRINTANDLOG_PRINT) {
-        memcpy_filter_emoji(buffer3, buffer2, strlen(buffer2) + 1, g_session.emoji_mode);
+        memcpy_filter_emoji(buffer3, sizeof(buffer3), buffer2, strlen(buffer2) + 1, g_session.emoji_mode);
         fprintf(stream, "%s", buffer3);
         if (linefeed) {
             fprintf(stream, "\n");
@@ -503,7 +503,7 @@ static void fPrintAndLog(FILE *stream, const char *fmt, ...) {
     if (((g_printAndLog & PRINTANDLOG_LOG) && logging && logfile) ||
             (g_printAndLog & PRINTANDLOG_GRAB)) {
 
-        memcpy_filter_emoji(buffer3, buffer2, strlen(buffer2) + 1, EMO_ALTTEXT);
+        memcpy_filter_emoji(buffer3, sizeof(buffer3), buffer2, strlen(buffer2) + 1, EMO_ALTTEXT);
 
         if (filter_ansi == false) {
             memcpy_filter_ansi(buffer, buffer3, strlen(buffer3) + 1, true);
@@ -668,19 +668,40 @@ static bool token_charset(uint8_t c) {
     return false;
 }
 
-void memcpy_filter_emoji(void *dest, const void *src, size_t n, emojiMode_t mode) {
+// copies only whole chunks, keeps room for the NUL
+static bool emoji_put(char *dest, size_t dest_size, size_t *si, const char *src, size_t len) {
+    if (*si + len >= dest_size) {
+        return false;
+    }
+    // EMO_NONE gives a NULL src with len 0
+    if (len > 0) {
+        memcpy(dest + *si, src, len);
+        *si += len;
+    }
+    return true;
+}
+
+// dest is always NUL terminated, output is cut when an emoji does not fit
+void memcpy_filter_emoji(void *dest, size_t dest_size, const void *src, size_t n, emojiMode_t mode) {
+    if (dest_size == 0) {
+        return;
+    }
+
+    char *rdest = (char *)dest;
+    const char *rsrc = (const char *)src;
+    size_t si = 0;
+
     if (mode == EMO_ALIAS) {
-        memcpy(dest, src, n);
+        si = MIN(n, dest_size - 1);
+        memcpy(rdest, rsrc, si);
     } else {
         // tokenize emoji
         const char *emojified_token = NULL;
         uint8_t emojified_token_length = 0;
-        char *current_token = NULL;
-        uint8_t current_token_length = 0;
-        char *rdest = (char *)dest;
-        char *rsrc = (char *)src;
-        uint16_t si = 0;
-        for (size_t i = 0; i < n; i++) {
+        const char *current_token = NULL;
+        size_t current_token_length = 0;
+        bool full = false;
+        for (size_t i = 0; (i < n) && (full == false); i++) {
             char current_char = rsrc[i];
 
             if (current_token_length == 0) {
@@ -689,39 +710,35 @@ void memcpy_filter_emoji(void *dest, const void *src, size_t n, emojiMode_t mode
                     current_token = rsrc + i;
                     current_token_length = 1;
                 } else { // not starting a new token.
-                    rdest[si++] = current_char;
+                    full = !emoji_put(rdest, dest_size, &si, &current_char, 1);
                 }
             } else {
                 // finishing the current token.
                 if (current_char == ':') {
                     // nothing changed? we still need the ending ':' as it might serve for an upcoming emoji
-                    if (! emojify_token(current_token, current_token_length + 1, &emojified_token, &emojified_token_length, mode)) {
-                        memcpy(rdest + si, current_token, current_token_length);
-                        si += current_token_length;
+                    // longer than any alias, or than emojify_token can take
+                    if ((current_token_length >= UINT8_MAX) || (! emojify_token(current_token, current_token_length + 1, &emojified_token, &emojified_token_length, mode))) {
+                        full = !emoji_put(rdest, dest_size, &si, current_token, current_token_length);
                         current_token = rsrc + i;
                         current_token_length = 1;
                     } else {
-                        // EMO_NONE leaves emojified_token NULL
-                        if (emojified_token_length > 0) {
-                            memcpy(rdest + si, emojified_token, emojified_token_length);
-                            si += emojified_token_length;
-                        }
+                        full = !emoji_put(rdest, dest_size, &si, emojified_token, emojified_token_length);
                         current_token_length = 0;
                     }
                 } else if (token_charset(current_char)) { // continuing the current token.
                     current_token_length++;
                 } else { // dropping the current token.
                     current_token_length++;
-                    memcpy(rdest + si, current_token, current_token_length);
-                    si += current_token_length;
+                    full = !emoji_put(rdest, dest_size, &si, current_token, current_token_length);
                     current_token_length = 0;
                 }
             }
         }
-        if (current_token_length > 0) {
-            memcpy(rdest + si, current_token, current_token_length);
+        if ((full == false) && (current_token_length > 0)) {
+            emoji_put(rdest, dest_size, &si, current_token, current_token_length);
         }
     }
+    rdest[si] = '\0';
 }
 
 void print_progress(uint64_t count, uint64_t max, barMode_t style) {
