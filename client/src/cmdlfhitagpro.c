@@ -839,6 +839,81 @@ static int CmdLFHitagProDump(const char *Cmd) {
     return res;
 }
 
+static int CmdLFHitagProView(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "lf hitag pro view",
+                  "Print a Hitag PRO dump file (.bin or .json), as saved by `lf hitag pro dump`.\n"
+                  "Segments with READ = Denied are shown as --------.\n"
+                  "Ciphered segments are zero if the dump was taken without a key.",
+                  "lf hitag pro view -f lf-htpro-01020304-dump.bin");
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str1("f", "file", "<fn>", "Specify a filename for dump file"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+    char fn[FILE_PATH_SIZE] = {0};
+    int fnlen = 0;
+    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)fn, FILE_PATH_SIZE, &fnlen);
+    CLIParserFree(ctx);
+
+    const size_t hdr = HTPRO_UID_LEN + HTPRO_CFG_PAGES * HTPRO_PAGE_LEN;
+    // size byte holds up to 31 blocks per segment
+    const size_t maxlen = hdr + HTPRO_SEGMENTS * 0x1F * HTPRO_BLOCK_PAGES * HTPRO_PAGE_LEN;
+    uint8_t *dump = NULL;
+    size_t len = 0;
+    int res = pm3_load_dump(fn, (void **)&dump, &len, maxlen);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if (len < hdr) {
+        PrintAndLogEx(FAILED, "File size %zu, too short for UID and config", len);
+        free(dump);
+        return PM3_EFILE;
+    }
+
+    uint8_t cfg[HTPRO_CFG_PAGES][HTPRO_PAGE_LEN];
+    memcpy(cfg, dump + HTPRO_UID_LEN, sizeof(cfg));
+
+    size_t total = 0;
+    for (int s = 0; s < HTPRO_SEGMENTS; s++) {
+        total += (cfg[s / 4][s % 4] & 0x1F) * HTPRO_BLOCK_PAGES * HTPRO_PAGE_LEN;
+    }
+
+    if (len != hdr + total) {
+        PrintAndLogEx(FAILED, "File size %zu, config says %zu", len, hdr + total);
+        free(dump);
+        return PM3_EFILE;
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(SUCCESS, "UID.... " _GREEN_("%s"), sprint_hex_inrow(dump, HTPRO_UID_LEN));
+    PrintAndLogEx(SUCCESS, "Chip... %s (type nibble 0x%02X)", htpro_chip_str(dump[3]), dump[3] & 0xF0);
+    htpro_print_config((const uint8_t (*)[HTPRO_PAGE_LEN])cfg);
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, "seg | blk | pages");
+    PrintAndLogEx(INFO, "----+-----+------------------------------------------------------------------------");
+    const uint8_t *p = dump + hdr;
+    for (int s = 0; s < HTPRO_SEGMENTS; s++) {
+        const int nblk = cfg[s / 4][s % 4] & 0x1F;
+        const bool denied = (((cfg[2 + s / 4][s % 4] >> 2) & 3) == 0);
+        for (int b = 0; b < nblk; b++) {
+            char line[HTPRO_BLOCK_PAGES * 9 + 1] = {0};
+            char *lp = line;
+            for (int pg = 0; pg < HTPRO_BLOCK_PAGES; pg++, p += HTPRO_PAGE_LEN) {
+                lp += snprintf(lp, sizeof(line) - (lp - line), " %s", denied ? "--------" : sprint_hex_inrow(p, HTPRO_PAGE_LEN));
+            }
+            PrintAndLogEx(INFO, " %2d |  %2d |%s", s, b, line);
+        }
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    free(dump);
+    return PM3_SUCCESS;
+}
+
 static int CmdLFHitagProConfig(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag pro config",
@@ -1144,6 +1219,7 @@ static command_t CommandTable[] = {
     {"help",        CmdHelp,                AlwaysAvailable, "This help"},
     {"selftest",    CmdLFHitagProSelftest,  AlwaysAvailable, "Offline protocol self test"},
     {"config",      CmdLFHitagProConfig,    AlwaysAvailable, "Show / set RF timing"},
+    {"view",        CmdLFHitagProView,      AlwaysAvailable, "Display content from tag dump file"},
     {"-----------", CmdHelp,                IfPm3Hitag,      "----------- " _CYAN_("General") " -----------"},
     {"reader",      CmdLFHitagProReader,    IfPm3Hitag,      "Act like a Hitag PRO reader"},
     {"info",        CmdLFHitagProInfo,      IfPm3Hitag,      "Read and decode configuration"},
