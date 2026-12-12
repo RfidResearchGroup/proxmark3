@@ -48,6 +48,7 @@ if [ "$EVALENV" != "" ]; then
 fi
 PM3LIST=()
 SHOWLIST=false
+WINPRODUCTS=""
 
 function get_pm3_list_Linux {
     N=$1
@@ -154,9 +155,22 @@ function add_pm3_list_ble {
     done
 }
 
-# USB product strings of the Proxmark COM ports, one "COMn product" per line
-function get_pm3_products_Windows {
-    $PSHEXE -NoProfile -command "Get-CimInstance -ClassName Win32_serialport | Where-Object {\$_.PNPDeviceID -like '*VID_9AC4&PID_4B8F*' -or \$_.PNPDeviceID -like '*VID_2D2D&PID_504D*'} | ForEach-Object { \$_.DeviceID + ' ' + (Get-PnpDeviceProperty -InstanceId \$_.PNPDeviceID -KeyName DEVPKEY_Device_BusReportedDeviceDesc).Data }" 2>/dev/null | tr -d '\r'
+# Win32_serialport output: COMn, or COMn=product for --list
+function get_pm3_ps_select {
+    if $SHOWLIST; then
+        echo "ForEach-Object { \$_.DeviceID + '=' + (Get-PnpDeviceProperty -InstanceId \$_.PNPDeviceID -KeyName DEVPKEY_Device_BusReportedDeviceDesc).Data }"
+    else
+        echo "Select -expandproperty DeviceID"
+    fi
+}
+
+# Split a COMn=product entry into DEV and WINPRODUCTS
+function split_pm3_ps_entry {
+    local entry=${1%$'\r'}
+    DEV=${entry%%=*}
+    if [ "$entry" != "$DEV" ]; then
+        WINPRODUCTS+="$DEV ${entry#*=}"$'\n'
+    fi
 }
 
 # Echo Proxmark3 or Proxmark5 for a --list entry, nothing if unknown. Never opens the port.
@@ -205,7 +219,8 @@ function get_pm3_list_Windows {
     PM3LIST=()
 
     # Normal SERIAL PORTS (COM)
-    for DEV in $($PSHEXE -NoProfile -command "Get-CimInstance -ClassName Win32_serialport | Where-Object {\$_.PNPDeviceID -like '*VID_9AC4&PID_4B8F*' -or \$_.PNPDeviceID -like '*VID_2D2D&PID_504D*'} | Select -expandproperty DeviceID" 2>/dev/null); do
+    for ENTRY in $($PSHEXE -NoProfile -command "Get-CimInstance -ClassName Win32_serialport | Where-Object {\$_.PNPDeviceID -like '*VID_9AC4&PID_4B8F*' -or \$_.PNPDeviceID -like '*VID_2D2D&PID_504D*'} | $(get_pm3_ps_select)" 2>/dev/null); do
+        split_pm3_ps_entry "$ENTRY"
 
         _comport=$DEV
 
@@ -253,8 +268,8 @@ function get_pm3_list_WSL {
     PM3LIST=()
 
     # Normal SERIAL PORTS (COM)
-    for DEV in $($PSHEXE -NoProfile -command "Get-CimInstance -ClassName Win32_serialport | Where-Object {\$_.PNPDeviceID -like '*VID_9AC4&PID_4B8F*' -or \$_.PNPDeviceID -like '*VID_2D2D&PID_504D*'} | Select -expandproperty DeviceID" 2>/dev/null); do
-        DEV=$(echo $DEV | tr -dc '[:print:]')
+    for ENTRY in $($PSHEXE -NoProfile -command "Get-CimInstance -ClassName Win32_serialport | Where-Object {\$_.PNPDeviceID -like '*VID_9AC4&PID_4B8F*' -or \$_.PNPDeviceID -like '*VID_2D2D&PID_504D*'} | $(get_pm3_ps_select)" 2>/dev/null); do
+        split_pm3_ps_entry "$(echo $ENTRY | tr -dc '[:print:]')"
         _comport=$DEV
         DEV=$(echo $DEV | sed -nr 's#^COM([0-9]+)\b#/dev/ttyS\1#p')
         # ttyS counterpart takes some more time to appear
@@ -627,9 +642,6 @@ if $SHOWLIST; then
     if [ ${#PM3LIST} -lt 1 ]; then
         echo >&2 "[!!] No port found"
         exit 1
-    fi
-    if [ "$GETPM3LIST" = "get_pm3_list_Windows" ] || [ "$GETPM3LIST" = "get_pm3_list_WSL" ]; then
-        WINPRODUCTS=$(get_pm3_products_Windows)
     fi
     n=1
     for DEV in "${PM3LIST[@]}"
