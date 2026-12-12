@@ -512,7 +512,8 @@ main_loop(const char *script_cmds_file, char *script_cmd, bool stayInCommandLoop
     if (g_session.incognito) {
         PrintAndLogEx(INFO, "No history will be recorded");
     } else {
-        if (searchHomeFilePath(&g_session.history_path, NULL, PROXHISTORY, true) != PM3_SUCCESS) {
+        migrateHomeFile(PM3_DIR_STATE, PROXHISTORY);
+        if (searchHomeFilePath(&g_session.history_path, PM3_DIR_STATE, NULL, PROXHISTORY, true) != PM3_SUCCESS) {
             g_session.history_path = NULL;
             PrintAndLogEx(ERR, "No history will be recorded");
         } else {
@@ -820,6 +821,65 @@ static void set_my_user_directory(void) {
     }
 }
 
+// XDG Base Directory layout: the client keeps its preferences under
+// $XDG_CONFIG_HOME/proxmark3/, history and logs under $XDG_STATE_HOME/proxmark3/
+// and user scripts, dictionaries and resources under $XDG_DATA_HOME/proxmark3/.
+// Unset, empty and relative variables are ignored. The old ~/.proxmark3/ stays
+// a read-only fallback for user scripts, dictionaries and resources.
+static char *my_config_directory = NULL;
+static char *my_state_directory = NULL;
+static char *my_data_directory = NULL;
+static char *my_legacy_directory = NULL;
+static const char *my_data_directories[3] = {NULL, NULL, NULL};
+const char *get_my_config_directory(void) {
+    return my_config_directory;
+}
+const char *get_my_state_directory(void) {
+    return my_state_directory;
+}
+const char *get_my_legacy_directory(void) {
+    return my_legacy_directory;
+}
+const char *const *get_my_data_directories(void) {
+    return my_data_directories;
+}
+static char *xdg_directory(const char *variable, const char *fallback) {
+    const char *root = getenv(variable);
+    const char *middle = "";
+    if ((root == NULL) || (root[0] != '/')) {
+        root = my_user_directory;
+        middle = fallback;
+    }
+    if (root == NULL) {
+        return NULL;
+    }
+    size_t n = strlen(root) + strlen(middle) + strlen(PATHSEP) + strlen("proxmark3") + strlen(PATHSEP) + 1;
+    char *dir = calloc(n, sizeof(char));
+    if (dir == NULL) {
+        return NULL;
+    }
+    snprintf(dir, n, "%s%s%sproxmark3%s", root, middle, PATHSEP, PATHSEP);
+    return dir;
+}
+static void set_my_xdg_directories(void) {
+    my_config_directory = xdg_directory("XDG_CONFIG_HOME", PATHSEP ".config");
+    my_state_directory = xdg_directory("XDG_STATE_HOME", PATHSEP ".local" PATHSEP "state");
+    my_data_directory = xdg_directory("XDG_DATA_HOME", PATHSEP ".local" PATHSEP "share");
+    if (my_user_directory != NULL) {
+        size_t n = strlen(my_user_directory) + strlen(PM3_USER_DIRECTORY) + 1;
+        my_legacy_directory = calloc(n, sizeof(char));
+        if (my_legacy_directory != NULL) {
+            snprintf(my_legacy_directory, n, "%s%s", my_user_directory, PM3_USER_DIRECTORY);
+        }
+    }
+    int i = 0;
+    if (my_data_directory != NULL) {
+        my_data_directories[i++] = my_data_directory;
+    }
+    if (my_legacy_directory != NULL) {
+        my_data_directories[i++] = my_legacy_directory;
+    }
+}
 #ifndef LIBPM3
 static void show_help(bool showFullHelp, char *exec_name) {
 
@@ -1326,6 +1386,7 @@ void pm3_init(void) {
     // set global variables soon enough to get the log path
     set_my_executable_path();
     set_my_user_directory();
+    set_my_xdg_directories();
 }
 
 #ifndef LIBPM3

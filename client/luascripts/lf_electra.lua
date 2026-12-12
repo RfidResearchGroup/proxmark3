@@ -49,8 +49,8 @@ arguments = [[
     ]]
 --------------------------------------Path to logs files
 local DEBUG = false
-local dir = os.getenv('HOME')..'/.proxmark3/logs/'
-local LAST_ID = os.getenv('HOME')..'/.proxmark3/logs/last_id.txt'
+local dir = core.sd()..'logs/'
+local LAST_ID = dir..'last_id.txt'
 local ID_STATUS = (io.popen('dir /a-d /o-d /tw /b/s "'..dir..'" 2>nul:'):read("*a"):match"%C+")
 if not ID_STATUS then
    error"No files in this directory"

@@ -39,10 +39,10 @@
 static int CmdHelp(const char *Cmd);
 static int setCmdHelp(const char *Cmd);
 
-static char *prefGetFilename(void) {
+static char *prefGetFilename(bool create_dir) {
     char *path;
 
-    if (searchHomeFilePath(&path, NULL, preferencesFilename, false) == PM3_SUCCESS)
+    if (searchHomeFilePath(&path, PM3_DIR_CONFIG, NULL, preferencesFilename, create_dir) == PM3_SUCCESS)
         return path;
     else
         return str_dup(preferencesFilename);
@@ -178,8 +178,11 @@ int preferences_load(void) {
     uint8_t dummyData = 0x00;
     size_t dummyDL = 0x00;
 
+    // first start with the XDG paths: take over the preferences of the old ~/.proxmark3/
+    migrateHomeFile(PM3_DIR_CONFIG, preferencesFilename);
+
     // to better control json cant find file error msg.
-    char *fn = prefGetFilename();
+    char *fn = prefGetFilename(false);
     if (fileExists(fn)) {
         if (loadFileJSON(fn, &dummyData, sizeof(dummyData), &dummyDL, &preferences_load_callback) == PM3_SUCCESS) {
             g_session.preferences_loaded = true;
@@ -201,7 +204,7 @@ int preferences_save(void) {
     }
     PrintAndLogEx(DEBUG, "Saving preferences...");
 
-    char *fn = prefGetFilename();
+    char *fn = prefGetFilename(true);
     int fn_len = strlen(fn) + 5; // .bak\0
 
     char *backupFilename = (char *)calloc(fn_len, sizeof(uint8_t));
@@ -1703,7 +1706,7 @@ static int CmdPrefShow(const char *Cmd) {
         return PM3_SUCCESS;
     }
     if (g_session.preferences_loaded) {
-        char *fn = prefGetFilename();
+        char *fn = prefGetFilename(false);
         PrintAndLogEx(NORMAL, "");
         PrintAndLogEx(INFO, "Using "_YELLOW_("%s"), fn);
         free(fn);

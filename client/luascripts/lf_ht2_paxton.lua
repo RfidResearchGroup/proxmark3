@@ -3,7 +3,7 @@ local utils = require('utils')
 local ac = require('ansicolors')
 local os = require('os')
 local dash = string.rep('--', 32)
-local dir = os.getenv('HOME') .. '/.proxmark3/logs/'
+local dir = core.sd() .. 'logs/'
 local logfilecmd
 
 --Determine platform for logfile handling (Windows vs Unix/Linux)
@@ -284,7 +284,7 @@ local function log_result(blocks, em410_id, name)
         log_file:write(string.format('EM4102 ID: %s\n', em410_id or "nil"))
         log_file:write('--------------------------\n')
         log_file:close()
-        print('  Log saved as: pm3/.proxmark3/logs/' ..ac.yellow..' Paxton_log.txt'..ac.reset)
+        print('  Log saved as: '..ac.yellow..log_file_path..ac.reset)
     else
         print("  Failed to open log file for writing.")
     end

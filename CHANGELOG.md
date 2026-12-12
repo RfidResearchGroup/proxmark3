@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed client user files - `preferences.json` in `$XDG_CONFIG_HOME/proxmark3`, `history.txt` and `logs` in `$XDG_STATE_HOME/proxmark3`, user scripts, dictionaries and resources also searched in `$XDG_DATA_HOME/proxmark3`; `~/.proxmark3` stays a fallback and its preferences and history are copied once. Added `core.sd()` for Lua scripts (@tioan)
 - Changed `hf ictel info` - shows the maker name (Denso, Hitachi, Tokin) from block 4 (@iceman1001)
 - Fixed `hf ictel dump` - reads on after an unanswered block instead of reconnecting (@iceman1001)
 - Changed `hf ictel info` - shows the maker mark and the issue and expiry month (@iceman1001)
