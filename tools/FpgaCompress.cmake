@@ -20,8 +20,11 @@ endif ()
 
 set(_fc_MYINCLUDES ${_fc_MYINCLUDES} -I${CMAKE_CURRENT_LIST_DIR}/../common/lz4)
 set(_fc_MYCFLAGS ${_fc_MYCFLAGS} -DLZ4_MEMORY_USAGE=20 -Wno-redundant-decls -Wno-old-style-definition -Wno-missing-prototypes -Wno-missing-declarations)
+set(_fc_MYINCLUDES ${_fc_MYINCLUDES} -I${CMAKE_CURRENT_LIST_DIR}/../common)
 set(_fc_MYSRCS ${_fc_MYSRCS}
     ${CMAKE_CURRENT_LIST_DIR}/fpga_compress/fpga_compress.c
+    ${CMAKE_CURRENT_LIST_DIR}/fpga_compress/logtext_compress.c
+    ${CMAKE_CURRENT_LIST_DIR}/../common/logtext.c
     ${CMAKE_CURRENT_LIST_DIR}/../common/lz4/lz4hc.c
     ${CMAKE_CURRENT_LIST_DIR}/../common/lz4/lz4.c)
 

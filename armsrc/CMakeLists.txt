@@ -342,6 +342,7 @@ set(THUMBSRC
         appmain.c
         printf.c
         dbprint.c
+        ../common/logtext.c
         ../common/commonutil.c
         util.c
         string.c
@@ -461,6 +462,10 @@ get_filename_component(FPGA_BIT_Z_NAME ${FPGA_BIT_Z} NAME)
 get_filename_component(FPGA_ALL_O ${OBJDIR}/fpga_all.o ABSOLUTE)
 get_filename_component(VERSION_PM3_C ${CMAKE_CURRENT_LIST_DIR}/version_pm3.c ABSOLUTE)
 get_filename_component(STAGE1_ELF ${OBJDIR}/fullimage.stage1.elf ABSOLUTE)
+get_filename_component(LOGTEXT_BIN ${OBJDIR}/fullimage.logtext.bin ABSOLUTE)
+get_filename_component(LOGTEXT_CHECK_BIN ${OBJDIR}/fullimage.logtext.check.bin ABSOLUTE)
+get_filename_component(LOGBLOB_BIN ${OBJDIR}/fullimage.logblob.bin ABSOLUTE)
+get_filename_component(LOGBLOB_O ${OBJDIR}/fullimage.logblob.o ABSOLUTE)
 get_filename_component(DATA_BIN ${OBJDIR}/fullimage.data.bin ABSOLUTE)
 get_filename_component(DATA_BIN_Z ${OBJDIR}/fullimage.data.bin.z ABSOLUTE)
 get_filename_component(FINAL_ELF ${OBJDIR}/fullimage.elf ABSOLUTE)
@@ -537,25 +542,71 @@ add_custom_command(
 # ---------------- 5. Build fulliamge elf but stage1, not '.data' section compressed ----------------
 set(ALL_SRCS ${THUMBSRC} ${ARMSRC} ${ASMSRC} ${VERSIONSRC})
 
-add_executable(fullimage.stage1.elf ${ALL_SRCS})
+# Log strings are linked twice: stage0 lays out .logtext, which numbers them,
+# stage1 adds .logblob, the same strings compressed (common/logtext.h)
+add_library(fullimage_objs OBJECT ${ALL_SRCS})
+target_compile_options(fullimage_objs PRIVATE ${CROSS_CFLAGS}) # !!!! WARN !!!! No -mthumb on here
+set_source_files_properties(${THUMBSRC} PROPERTIES COMPILE_OPTIONS "-mthumb") # THUMBSRC is '-mthumb' flag required.
+target_include_directories(fullimage_objs PRIVATE ${INC_DIRS})
+target_link_libraries(fullimage_objs PRIVATE ${LIBS}) # include paths of pm5_at32_armlib
+# Link-time optimisation, as in armsrc/Makefile: ARM mode, version and string.c objects kept out
+target_compile_options(fullimage_objs PRIVATE -flto=auto)
+set_property(SOURCE ${ARMSRC} ${VERSIONSRC} string.c APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
+
+add_executable(fullimage.stage0.elf $<TARGET_OBJECTS:fullimage_objs>)
+set_target_properties(fullimage.stage0.elf PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${OBJDIR}"
+        OUTPUT_NAME "fullimage.stage0"
+        SUFFIX ".elf"
+)
+
+add_custom_command(
+        OUTPUT ${LOGTEXT_BIN}
+        COMMAND ${CMAKE_OBJCOPY} -O binary --only-section .logtext --set-section-flags .logtext=alloc,load,contents $<TARGET_FILE:fullimage.stage0.elf> ${LOGTEXT_BIN}
+        DEPENDS fullimage.stage0.elf
+        COMMENT "Pull the log strings from 'fullimage.stage0.elf'"
+        VERBATIM
+)
+add_custom_command(
+        OUTPUT ${LOGBLOB_BIN}
+        COMMAND ${FPGA_COMPRESS_EXE} -l ${LOGTEXT_BIN} ${LOGBLOB_BIN}
+        DEPENDS ${LOGTEXT_BIN} ${FPGA_COMPRESS_EXE}
+        COMMENT "Call the 'fpga_compress' to compress the log strings"
+        VERBATIM
+)
+add_custom_command(
+        OUTPUT ${LOGBLOB_O}
+        COMMAND ${CMAKE_OBJCOPY} -O elf32-littlearm -I binary -B arm --rename-section .data=.logblob ${LOGBLOB_BIN} ${LOGBLOB_O}
+        DEPENDS ${LOGBLOB_BIN}
+        COMMENT "Call the objcopy to convert the compressed log strings to an elf file"
+        VERBATIM
+)
+set_source_files_properties(${LOGBLOB_O} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+
+add_executable(fullimage.stage1.elf $<TARGET_OBJECTS:fullimage_objs> ${LOGBLOB_O})
 set_target_properties(fullimage.stage1.elf PROPERTIES # The 'fullimage.stage1.elf' output to ${OBJDIR}
         RUNTIME_OUTPUT_DIRECTORY "${OBJDIR}"
         OUTPUT_NAME "fullimage.stage1"
         SUFFIX ".elf" # OK, OBJDIR + OUTPUT_NAME + SUFFIX = /xxx/obj/fullimage.stage1.elf
 )
 target_link_options(fullimage.stage1.elf PRIVATE -Wl,-Map=${PROJECT_BINARY_DIR}/${PROJECT_NAME}.map) # output map file
-target_link_options(fullimage.stage1.elf PRIVATE -L ${CMAKE_CURRENT_LIST_DIR} -T ${LDSCRIPT} ${CROSS_LDFLAGS})
-target_compile_options(fullimage.stage1.elf PRIVATE ${CROSS_CFLAGS}) # !!!! WARN !!!! No -mthumb on here
-set_source_files_properties(${THUMBSRC} PROPERTIES COMPILE_OPTIONS "-mthumb") # THUMBSRC is '-mthumb' flag required.
-# Link-time optimisation, as in armsrc/Makefile: ARM mode, version and string.c objects kept out
-target_compile_options(fullimage.stage1.elf PRIVATE -flto=auto)
-set_property(SOURCE ${ARMSRC} ${VERSIONSRC} string.c APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
-target_link_options(fullimage.stage1.elf PRIVATE -flto=auto -Os -mthumb -mthumb-interwork -fno-builtin -fno-common -ffunction-sections -fdata-sections)
-target_include_directories(fullimage.stage1.elf PRIVATE ${INC_DIRS})
-target_link_libraries(fullimage.stage1.elf ${LIBS})
-if (NOT SKIP_FPGA_EMBED) # Link fpga data(not compressed)
-    set_property(TARGET fullimage.stage1.elf APPEND PROPERTY LINK_LIBRARIES ${FPGA_ALL_O})
-endif ()
+
+foreach (stage fullimage.stage0.elf fullimage.stage1.elf)
+    target_link_options(${stage} PRIVATE -L ${CMAKE_CURRENT_LIST_DIR} -T ${LDSCRIPT} ${CROSS_LDFLAGS})
+    target_link_options(${stage} PRIVATE -flto=auto -Os -mthumb -mthumb-interwork -fno-builtin -fno-common -ffunction-sections -fdata-sections)
+    target_link_libraries(${stage} ${LIBS})
+    if (NOT SKIP_FPGA_EMBED) # Link fpga data(not compressed)
+        set_property(TARGET ${stage} APPEND PROPERTY LINK_LIBRARIES ${FPGA_ALL_O})
+    endif ()
+endforeach ()
+
+# the blob only holds for the .logtext layout it was made from
+add_custom_command(TARGET fullimage.stage1.elf POST_BUILD
+        COMMAND ${CMAKE_OBJCOPY} -O binary --only-section .logtext --set-section-flags .logtext=alloc,load,contents $<TARGET_FILE:fullimage.stage1.elf> ${LOGTEXT_CHECK_BIN}
+        COMMAND ${CMAKE_COMMAND} -E compare_files ${LOGTEXT_BIN} ${LOGTEXT_CHECK_BIN}
+        COMMENT "Check .logtext did not move between the two links"
+        VERBATIM
+)
 
 # Generate HEX and BIN files for stage 1 for easy downloading to device and debugging device.
 add_custom_command(TARGET ${PROJECT_NAME}.stage1.elf POST_BUILD
@@ -594,7 +645,7 @@ if ("${APP_CFLAGS}" MATCHES "WITH_COMPRESSION|WITH_COMPRESSION=1")
     add_custom_command(
             OUTPUT ${FINAL_ELF}
             # COMMAND ${CMAKE_COMMAND} -E echo "[=] LD(8) fullimage.elf (with compression)"
-            COMMAND ${CMAKE_OBJCOPY} -O elf32-littlearm --strip-all --update-section .data=${DATA_BIN_Z} ${STAGE1_ELF} ${FINAL_ELF}
+            COMMAND ${CMAKE_OBJCOPY} -O elf32-littlearm --strip-all --remove-section .logtext --update-section .data=${DATA_BIN_Z} ${STAGE1_ELF} ${FINAL_ELF}
             DEPENDS ${STAGE1_ELF} ${DATA_BIN_Z}
             COMMENT "Put the compressed '.data' section to 'fullimage.stage1.elf' for build 'fullimage.elf'"
             VERBATIM
@@ -603,7 +654,7 @@ else ()
     add_custom_command(
             OUTPUT ${FINAL_ELF}
             # COMMAND ${CMAKE_COMMAND} -E echo "[=] MIN(8) fullimage.elf (without compression) "
-            COMMAND ${CMAKE_OBJCOPY} -O elf32-littlearm --strip-all ${STAGE1_ELF} ${FINAL_ELF}
+            COMMAND ${CMAKE_OBJCOPY} -O elf32-littlearm --strip-all --remove-section .logtext ${STAGE1_ELF} ${FINAL_ELF}
             DEPENDS ${STAGE1_ELF}
             COMMENT "Copy 'fullimage.stage1.elf' to 'fullimage.elf' if no compress required"
             VERBATIM
