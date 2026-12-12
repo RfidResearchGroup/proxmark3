@@ -698,9 +698,6 @@ static int DesfirePCRun(DesfireContext_t *dctx, const uint8_t proximity_key[MFDE
         if (prepare_extension_present) {
             PrintAndLogEx(INFO, "Prepare extension      : %02X", prepare_extension);
         }
-    }
-
-    if (verbose) {
         PrintAndLogEx(INFO, "Random challenge       : %s", sprint_hex(random_challenge, sizeof(random_challenge)));
     }
 
