@@ -90,6 +90,10 @@ void PrintAndLogInfoHeaderWithWidth(const char *title, size_t width);
 void PrintAndLogInfoHeader(const char *title);
 void SetFlushAfterWrite(bool value);
 bool GetFlushAfterWrite(void);
+// Also hand every printed line to hook (NULL: none). Called under the print lock,
+// text with ANSI codes and emoji aliases; the hook must not print.
+typedef void (*print_hook_t)(const char *text, bool linefeed, bool inplace);
+void SetPrintHook(print_hook_t hook);
 void memcpy_filter_ansi(void *dest, const void *src, size_t n, bool filter);
 void memcpy_filter_rlmarkers(void *dest, const void *src, size_t n);
 void memcpy_filter_emoji(void *dest, size_t dest_size, const void *src, size_t n, emojiMode_t mode);

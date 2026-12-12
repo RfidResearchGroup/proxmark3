@@ -531,6 +531,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdtrace.c
         ${PM3_ROOT}/client/src/cmdusart.c
         ${PM3_ROOT}/client/src/cmdwiegand.c
+        ${PM3_ROOT}/client/src/cmdws.c
         ${PM3_ROOT}/client/src/comms.c
         ${PM3_ROOT}/client/src/fileutils.c
         ${PM3_ROOT}/client/src/flash.c

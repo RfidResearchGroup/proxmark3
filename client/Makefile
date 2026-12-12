@@ -873,6 +873,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdtrace.c \
         cmdusart.c \
         cmdwiegand.c \
+        cmdws.c \
         comms.c \
         crypto/asn1dump.c \
         crypto/asn1utils.c\

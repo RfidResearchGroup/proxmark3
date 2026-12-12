@@ -54,11 +54,21 @@ int g_numCPUs = 0;
 
 #define MAX_BIN_BREAK_LENGTH   (3072 + 384 + 1)
 
+static bool (*s_kbd_hook)(void) = NULL;
+
+void kbd_set_hook(bool (*hook)(void)) {
+    s_kbd_hook = hook;
+}
+
 #ifndef _WIN32
 #include <unistd.h>
 #include <fcntl.h>
 
 int kbd_enter_pressed(void) {
+    if ((s_kbd_hook != NULL) && s_kbd_hook()) {
+        return 1;
+    }
+
     int flags;
     if ((flags = fcntl(STDIN_FILENO, F_GETFL, 0)) < 0) {
         PrintAndLogEx(ERR, "fcntl failed in kbd_enter_pressed");
@@ -90,6 +100,10 @@ int kbd_enter_pressed(void) {
 
 #include <conio.h>
 int kbd_enter_pressed(void) {
+    if ((s_kbd_hook != NULL) && s_kbd_hook()) {
+        return 1;
+    }
+
     int ret = 0;
     while (kbhit()) {
         ret |= getch() == '\r';

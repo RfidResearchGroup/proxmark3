@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pm3 ws</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 14px ui-monospace, Menlo, Consolas, monospace; background: #111; color: #ddd;
+         display: flex; flex-direction: column; height: 100vh; }
+  header { display: flex; gap: .6em; align-items: center; padding: .4em .8em; background: #1c1c1c; }
+  #state { flex: 1; }
+  #out { flex: 1; overflow-y: auto; margin: 0; padding: .6em .8em; white-space: pre-wrap; word-break: break-all; }
+  form { display: flex; gap: .5em; padding: .5em .8em; background: #1c1c1c; }
+  #cmd { flex: 1; font: inherit; background: #000; color: #eee; border: 1px solid #444; padding: .4em; }
+  button { font: inherit; }
+  .cmd { color: #8cf; } .meta { color: #777; } .bold { font-weight: bold; } .dim { opacity: .6; }
+  .c30 { color: #888; } .c31 { color: #f55; } .c32 { color: #5d5; } .c33 { color: #ec4; }
+  .c34 { color: #68f; } .c35 { color: #d6d; } .c36 { color: #4cd; } .c37 { color: #eee; }
+</style>
+</head>
+<body>
+<header>
+  <span id="state">connecting...</span>
+  <button id="brk" disabled title="Like pressing Enter in the client">Break</button>
+  <button id="stop">Stop server</button>
+</header>
+<pre id="out"></pre>
+<form id="f">
+  <input id="cmd" autocomplete="off" autofocus placeholder="pm3 command, e.g. hw version" disabled>
+  <button id="send" disabled>Run</button>
+</form>
+<script>
+"use strict";
+const out = document.getElementById("out"), cmd = document.getElementById("cmd");
+const send = document.getElementById("send"), brk = document.getElementById("brk");
+const state = document.getElementById("state");
+const token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
+const decoder = new TextDecoder("utf-8");
+const LF = 1, INPLACE = 2;
+const history = [];
+let hpos = 0, busy = false, inplace = null;
+let sgr = { fg: null, rgb: null, bold: false, dim: false };
+
+function applySgr(codes) {
+  const c = codes === "" ? [0] : codes.split(";").map(Number);
+  for (let i = 0; i < c.length; i++) {
+    const n = c[i];
+    if (n === 0) sgr = { fg: null, rgb: null, bold: false, dim: false };
+    else if (n === 1) sgr.bold = true;
+    else if (n === 2) sgr.dim = true;
+    else if (n === 22) { sgr.bold = false; sgr.dim = false; }
+    else if (n >= 30 && n <= 37) { sgr.fg = n; sgr.rgb = null; }
+    else if (n === 39) { sgr.fg = null; sgr.rgb = null; }
+    else if (n === 38 && c[i + 1] === 2) { sgr.rgb = `rgb(${c[i + 2]},${c[i + 3]},${c[i + 4]})`; i += 4; }
+  }
+}
+
+// ANSI text -> spans; other escape sequences (cursor, clear) are dropped
+function render(text, into) {
+  const re = /\x1b\[([0-9;?]*)([A-Za-z])/g;
+  let last = 0, m;
+  const piece = (s) => {
+    if (!s) return;
+    const span = document.createElement("span");
+    const cls = [];
+    if (sgr.fg) cls.push("c" + sgr.fg);
+    if (sgr.bold) cls.push("bold");
+    if (sgr.dim) cls.push("dim");
+    span.className = cls.join(" ");
+    if (sgr.rgb) span.style.color = sgr.rgb;
+    span.textContent = s;
+    into.appendChild(span);
+  };
+  while ((m = re.exec(text)) !== null) {
+    piece(text.slice(last, m.index));
+    if (m[2] === "m") applySgr(m[1]);
+    last = re.lastIndex;
+  }
+  piece(text.slice(last));
+}
+
+function atBottom() { return out.scrollHeight - out.scrollTop - out.clientHeight < 40; }
+
+function output(flags, text) {
+  const stick = atBottom();
+  text = text.replace(/\r/g, "");
+  if (flags & INPLACE) {
+    if (!inplace) { inplace = document.createElement("span"); out.appendChild(inplace); }
+    inplace.textContent = "";
+    render(text, inplace);
+  } else {
+    if (inplace) { inplace.appendChild(document.createTextNode("\n")); inplace = null; }
+    render(text + ((flags & LF) ? "\n" : ""), out);
+  }
+  if (stick) out.scrollTop = out.scrollHeight;
+}
+
+function note(text, cls) {
+  if (inplace) { inplace.appendChild(document.createTextNode("\n")); inplace = null; }
+  const span = document.createElement("span");
+  span.className = cls;
+  span.textContent = text;
+  out.appendChild(span);
+  out.scrollTop = out.scrollHeight;
+}
+
+function setBusy(b) {
+  busy = b;
+  cmd.disabled = b; send.disabled = b; brk.disabled = !b;
+  if (!b) cmd.focus();
+}
+
+const ws = new WebSocket(`ws://${location.host}/ws?t=${encodeURIComponent(token)}`);
+ws.binaryType = "arraybuffer";
+ws.onopen = () => { state.textContent = "connected"; setBusy(false); };
+ws.onclose = (e) => {
+  const why = { 1000: "server stopped", 1001: "stopped from the client console" }[e.code] ||
+              (token ? `closed (${e.code})` : "open the URL with #t=<token> printed by the client");
+  state.textContent = "disconnected: " + why;
+  cmd.disabled = true; send.disabled = true; brk.disabled = true;
+};
+ws.onmessage = (e) => {
+  if (e.data instanceof ArrayBuffer) {
+    const b = new Uint8Array(e.data);
+    output(b[0], decoder.decode(b.subarray(1)));
+    return;
+  }
+  const m = JSON.parse(e.data);
+  if (m.type === "done") {
+    note(m.blocked ? "  not available over ws\n" : `  ret ${m.ret}, ${m.ms} ms\n`, "meta");
+    setBusy(false);
+  } else if (m.type === "busy") {
+    note("  busy, command not run\n", "meta");
+  }
+};
+
+document.getElementById("f").onsubmit = (e) => {
+  e.preventDefault();
+  const c = cmd.value.trim();
+  if (!c || busy) return;
+  history.push(c); hpos = history.length;
+  note(`pm3 --> ${c}\n`, "cmd");
+  cmd.value = "";
+  setBusy(true);
+  ws.send(JSON.stringify({ cmd: c }));
+};
+cmd.onkeydown = (e) => {
+  if (e.key === "ArrowUp" && hpos > 0) { cmd.value = history[--hpos]; e.preventDefault(); }
+  if (e.key === "ArrowDown") { hpos = Math.min(hpos + 1, history.length); cmd.value = history[hpos] || ""; e.preventDefault(); }
+};
+brk.onclick = () => ws.send(JSON.stringify({ type: "break" }));
+document.getElementById("stop").onclick = () => ws.send(JSON.stringify({ type: "stop" }));
+</script>
+</body>
+</html>

@@ -70,6 +70,8 @@ typedef enum {
 } color_t;
 
 int kbd_enter_pressed(void);
+// Extra break source for kbd_enter_pressed(), e.g. a remote console (NULL: none)
+void kbd_set_hook(bool (*hook)(void));
 void FillFileNameByUID(char *filenamePrefix, const uint8_t *uid, const char *ext, const int uidlen);
 // fill buffer from structure [{uint8_t data, size_t length},...]
 int FillBuffer(uint8_t *data, size_t maxDataLength, size_t *dataLength, ...);

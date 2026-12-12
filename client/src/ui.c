@@ -56,6 +56,7 @@ uint32_t g_GraphStop = 0;
 uint32_t g_GraphStart_old = 0;
 double g_GraphPixelsPerPoint = 1.f; // How many visual pixels are between each sample point (x axis)
 static bool flushAfterWrite = false;
+static print_hook_t s_print_hook = NULL;
 double g_GridOffset = 0;
 bool g_GridLocked = false;
 
@@ -393,6 +394,11 @@ void PrintAndLogEx(logLevel_t level, const char *fmt, ...) {
         snprintf(buffer2, sizeof(buffer2), "%s%s", prefix, buffer);
 
         if (level == INPLACE) {
+            if (s_print_hook != NULL) {
+                pthread_mutex_lock(&g_print_lock);
+                s_print_hook(buffer2, false, true);
+                pthread_mutex_unlock(&g_print_lock);
+            }
             // ignore INPLACE if rest of output is grabbed
             if (!(g_printAndLog & PRINTANDLOG_GRAB)) {
                 char buffer3[sizeof(buffer2)] = {0};
@@ -479,6 +485,10 @@ static void fPrintAndLog(FILE *stream, const char *fmt, ...) {
         buffer[strlen(buffer) - 1] = 0;
     }
 
+    if (s_print_hook != NULL) {
+        s_print_hook(buffer, linefeed, false);
+    }
+
     bool filter_ansi = !g_session.supports_colors;
     memcpy_filter_ansi(buffer2, buffer, strlen(buffer) + 1, filter_ansi);
 
@@ -542,6 +552,12 @@ static void fPrintAndLog(FILE *stream, const char *fmt, ...) {
     }
 
     //release lock
+    pthread_mutex_unlock(&g_print_lock);
+}
+
+void SetPrintHook(print_hook_t hook) {
+    pthread_mutex_lock(&g_print_lock);
+    s_print_hook = hook;
     pthread_mutex_unlock(&g_print_lock);
 }
 
