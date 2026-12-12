@@ -5152,7 +5152,8 @@ static void PacketReceived(PacketCommandNG *packet) {
             // static, not on the stack (see g_dl_chunkbuf)
             static char rx_buf[512] = {0};
             // The device only answers RD once it has been sent the command.
-            int n = pm5_icsd_read_card(rx_buf, sizeof(rx_buf));
+            bool buffered = (packet->length >= 1 && packet->data.asBytes[0] != 0);
+            int n = pm5_icsd_read_card(rx_buf, sizeof(rx_buf), buffered);
             if (n < 0) {
                 reply_ng(CMD_PM5_ICSD_RD, PM3_EIO, NULL, 0);
                 break;

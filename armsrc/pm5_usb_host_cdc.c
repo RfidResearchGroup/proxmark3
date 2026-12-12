@@ -126,6 +126,14 @@ static uint8_t s_rx_staging[64] __attribute__((aligned(4)));
 // The host stack stores a control IN packet in whole words.
 static uint8_t s_ch341_version[USB_MAX_EP0_SIZE] __attribute__((aligned(4)));
 
+typedef enum { ICSD_MODE_UNSET = 0, ICSD_MODE_BLOCKING, ICSD_MODE_BUFFER } icsd_mode_t;
+static icsd_mode_t s_mode = ICSD_MODE_UNSET;
+static uint8_t s_raw_buf[1024];
+static size_t s_raw_len = 0;
+static uint8_t s_poll_staging[64] __attribute__((aligned(4)));
+static uint8_t s_cmd_depth = 0;
+static bool s_poll_armed = false;
+
 // ---------------------------------------------------------------------------
 // CDC class callbacks
 // ---------------------------------------------------------------------------
@@ -309,6 +317,10 @@ static usb_sts_type cdc_class_reset(void *phost) {
     g_cdc.ch341_rd_sent = false;
     g_cdc.ch341_synced = false;
     g_cdc.ch341_step = CH341_STEP_VERSION;
+    s_mode = ICSD_MODE_UNSET;
+    s_raw_len = 0;
+    s_poll_armed = false;
+    s_cmd_depth = 0;
     return USB_OK;
 }
 
@@ -365,9 +377,39 @@ static usb_sts_type cdc_class_request(void *phost) {
     }
 }
 
+static bool cdc_ensure_channels(usbh_core_type *uhost);
+
 static usb_sts_type cdc_class_process(void *phost) {
-    (void)phost;
+    usbh_core_type *uhost = (usbh_core_type *)phost;
     g_connected = true;
+    if (g_connected && g_cdc.ch341 && s_mode == ICSD_MODE_BUFFER && g_cdc.ch341_rd_sent && s_cmd_depth == 0) {
+        if (!cdc_ensure_channels(uhost)) {
+            return USB_OK;
+        }
+        if (!s_poll_armed) {
+            usbh_bulk_recv(uhost, g_ch_in, s_poll_staging, sizeof(s_poll_staging));
+            s_poll_armed = true;
+            return USB_OK;
+        }
+        urb_sts_type st = usbh_get_urb_status(uhost, g_ch_in);
+        if (st == URB_DONE) {
+            uint32_t got = uhost->hch[g_ch_in].trans_count;
+            if (got > sizeof(s_poll_staging)) {
+                got = sizeof(s_poll_staging);
+            }
+            size_t n = (size_t)got;
+            if (n > sizeof(s_raw_buf) - s_raw_len) {
+                n = sizeof(s_raw_buf) - s_raw_len;
+            }
+            memcpy(s_raw_buf + s_raw_len, s_poll_staging, n);
+            s_raw_len += n;
+            usbh_bulk_recv(uhost, g_ch_in, s_poll_staging, sizeof(s_poll_staging));
+            s_poll_armed = true;
+        } else if (st == URB_STALL || st == URB_ERROR) {
+            cep_usb_host_bulk_halt(uhost, g_ch_in);
+            s_poll_armed = false;
+        }
+    }
     return USB_OK;
 }
 
@@ -507,15 +549,19 @@ int pm5_icsd_send_cmd(const char *cmd) {
     if (!g_connected) {
         return -1;
     }
+    s_cmd_depth++;
+    int ret = -1;
     ch341_sync();
 
     // Discard stale bulk IN data from a previous, partially-read reply.
-    cdc_drain_rx(g_host);
+    if (!(g_cdc.ch341 && s_mode == ICSD_MODE_BUFFER)) {
+        cdc_drain_rx(g_host);
+    }
 
     char tx_buf[64];
     size_t len = strlen(cmd);
     if (len == 0 || len > sizeof(tx_buf) - 3) {
-        return -1;
+        goto done;
     }
     memcpy(tx_buf, cmd, len);
     if (tx_buf[len - 1] != '\n') {
@@ -528,7 +574,10 @@ int pm5_icsd_send_cmd(const char *cmd) {
     }
     tx_buf[len] = '\0';
 
-    return (cdc_bulk_out(g_host, (const uint8_t *)tx_buf, (uint16_t)len, CDC_XFER_TIMEOUT_MS) == 0) ? 0 : -1;
+    ret = (cdc_bulk_out(g_host, (const uint8_t *)tx_buf, (uint16_t)len, CDC_XFER_TIMEOUT_MS) == 0) ? 0 : -1;
+done:
+    s_cmd_depth--;
+    return ret;
 }
 
 static bool ch341_is_rd(const char *cmd) {
@@ -558,13 +607,20 @@ int pm5_icsd_read_response(char *buf, size_t max_len, uint32_t timeout_ms) {
     if (buf == NULL) {
         return -1;
     }
+    if (g_cdc.ch341 && s_mode == ICSD_MODE_BUFFER && s_poll_armed) {
+        cep_usb_host_bulk_halt(g_host, g_ch_in);
+        s_poll_armed = false;
+    }
+    s_cmd_depth++;
     if (max_len == 0) {
+        s_cmd_depth--;
         return 0;
     }
     if (!g_connected) {
         cdc_wait_connected(500);
     }
     if (!g_connected) {
+        s_cmd_depth--;
         return -1;
     }
     // Keep one byte for the NUL terminator.
@@ -591,6 +647,7 @@ int pm5_icsd_read_response(char *buf, size_t max_len, uint32_t timeout_ms) {
         // the idle gap expires.
     }
     buf[total] = '\0';
+    s_cmd_depth--;
     return got_any ? (int)total : -1;
 }
 
@@ -656,22 +713,44 @@ static int ch341_read_record(char *buf, size_t max_len) {
     return g_connected ? 0 : -1;
 }
 
-int pm5_icsd_read_card(char *buf, size_t max_len) {
+int pm5_icsd_read_card(char *buf, size_t max_len, bool buffered) {
     if (buf == NULL || max_len == 0) {
         return 0;
     }
-    // the Nikola T. Lab decoder takes one RD per power-up, it refuses a second one
-    if (g_connected == false || g_cdc.ch341 == false || g_cdc.ch341_rd_sent == false) {
-        if (pm5_icsd_send_cmd("RD\r\n") < 0) {
+    if (!g_connected) {
+        cdc_wait_connected(500);
+        if (!g_connected) {
             return -1;
         }
     }
-    if (g_cdc.ch341 == false) {
+    if (!g_cdc.ch341) {
+        if (pm5_icsd_send_cmd("RD\r\n") < 0) {
+            return -1;
+        }
         int n = pm5_icsd_read_response(buf, max_len, 500);
         return (n > 0) ? n : 0;
     }
-    g_cdc.ch341_rd_sent = true;
-    return ch341_read_record(buf, max_len);
+    if (s_mode == ICSD_MODE_UNSET) {
+        s_mode = buffered ? ICSD_MODE_BUFFER : ICSD_MODE_BLOCKING;
+    }
+    if (s_mode == ICSD_MODE_BLOCKING) {
+        if (!g_cdc.ch341_rd_sent) {
+            if (pm5_icsd_send_cmd("RD\r\n") < 0) {
+                return -1;
+            }
+            g_cdc.ch341_rd_sent = true;
+        }
+        return ch341_read_record(buf, max_len);
+    }
+    if (!g_cdc.ch341_rd_sent) {
+        if (pm5_icsd_send_cmd("RD\r\n") < 0) {
+            return -1;
+        }
+        g_cdc.ch341_rd_sent = true;
+    }
+    size_t n = (s_raw_len < max_len) ? s_raw_len : max_len;
+    memcpy(buf, s_raw_buf, n);
+    return (int)n;
 }
 
 static bool icsd_ready(void) {

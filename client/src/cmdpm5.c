@@ -67,8 +67,13 @@ static void pm5_icsd_print(const PacketResponseNG *resp) {
         n = PM3_CMD_DATA_SIZE;
     }
     char buf[PM3_CMD_DATA_SIZE + 1] = {0};
-    memcpy(buf, resp->data.asBytes, n);
-    buf[n] = '\0';
+    size_t out = 0;
+    for (uint16_t i = 0; i < n; i++) {
+        if (resp->data.asBytes[i] != '\0') {
+            buf[out++] = resp->data.asBytes[i];
+        }
+    }
+    buf[out] = '\0';
     PrintAndLogEx(SUCCESS, "%s", buf);
 }
 
@@ -261,9 +266,14 @@ static bool pm5_icsd_has_record(const uint8_t *buf, size_t len) {
 
 // Read a card frame via CMD_PM5_ICSD_RD (firmware sends "RD\r\n") and print it.
 // In continuous mode an empty read is silent, a record gets its number and a missing device is told once.
-static int pm5_icsd_send_rd(bool cm, bool verbose, uint32_t *reads, bool *missing) {
+static int pm5_icsd_send_rd(bool cm, bool verbose, bool buffered, uint32_t *reads, bool *missing, uint8_t *last_buf, size_t *last_len) {
     clearCommandBuffer();
-    SendCommandNG(CMD_PM5_ICSD_RD, NULL, 0);
+    if (buffered) {
+        uint8_t mode = 1;
+        SendCommandNG(CMD_PM5_ICSD_RD, &mode, sizeof(mode));
+    } else {
+        SendCommandNG(CMD_PM5_ICSD_RD, NULL, 0);
+    }
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_PM5_ICSD_RD, &resp, PM5_ICSD_TIMEOUT_MS) == false) {
         PrintAndLogEx(WARNING, "timeout waiting for the ICSD device (is one attached as USB host?)");
@@ -281,6 +291,16 @@ static int pm5_icsd_send_rd(bool cm, bool verbose, uint32_t *reads, bool *missin
     }
     *missing = false;
     size_t len = MIN(resp.length, PM3_CMD_DATA_SIZE);
+    if (cm && buffered) {
+        if (len == 0) {
+            return PM3_SUCCESS;
+        }
+        if (len == *last_len && memcmp(resp.data.asBytes, last_buf, len) == 0) {
+            return PM3_SUCCESS;
+        }
+        memcpy(last_buf, resp.data.asBytes, len);
+        *last_len = len;
+    }
     if (cm && pm5_icsd_has_record(resp.data.asBytes, len)) {
         (*reads)++;
         PrintAndLogEx(INFO, "======== " _CYAN_("READ #%u") " ========", *reads);
@@ -406,19 +426,24 @@ static int CmdPm5IcsdRd(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "pm5 icsd rd",
                   "Read a card frame from the ICSD device (sends \"RD\").\n"
-                  "A Nikola T. Lab iCS Decoder gets RD once per connection, then rd listens for one second.",
+                  "A Nikola T. Lab iCS Decoder gets RD once per connection, then rd listens for one second.\n"
+                  "With -b, everything the decoder sends after RD is captured in a buffer and returned on each rd -b; if plain rd misses a card presented outside its listen window, try rd -b.\n"
+                  "The first rd of a plug-in locks the mode; replug to switch modes.",
                   "pm5 icsd rd\n"
+                  "pm5 icsd rd -b   -> buffer capture, present the card any time after the first rd -b\n"
                   "pm5 icsd rd -v   -> Wiegand formats and clone commands of the card\n"
                   "pm5 icsd rd -@   -> continuous mode, present the cards");
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("@", NULL, "continuous reader mode"),
         arg_lit0("v", "verbose", "Wiegand formats and clone commands of each record"),
+        arg_lit0("b", "buffer", "background buffer capture mode (Nikola T. Lab)"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
     bool cm = arg_get_lit(ctx, 1);
     bool verbose = arg_get_lit(ctx, 2);
+    bool buffered = arg_get_lit(ctx, 3);
     CLIParserFree(ctx);
 
     if (cm) {
@@ -426,10 +451,12 @@ static int CmdPm5IcsdRd(const char *Cmd) {
     }
     bool missing = false;
     uint32_t reads = 0;
+    uint8_t last_buf[PM3_CMD_DATA_SIZE] = {0};
+    size_t last_len = 0;
     int res;
     // no pause between two reads: the Nikola T. Lab decoder drops what it sends while nobody reads
     do {
-        res = pm5_icsd_send_rd(cm, verbose, &reads, &missing);
+        res = pm5_icsd_send_rd(cm, verbose, buffered, &reads, &missing, last_buf, &last_len);
         if (res == PM3_ETIMEOUT || res == PM3_ENOTIMPL) {
             break;
         }

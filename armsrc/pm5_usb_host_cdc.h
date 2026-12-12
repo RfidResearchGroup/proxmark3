@@ -50,6 +50,6 @@ int pm5_icsd_read_response(char *buf, size_t max_len, uint32_t timeout_ms);
 // T. Lab iCS Decoder gets RD once, then the call waits for a card record.
 // Returns the number of bytes read, 0 when nothing came, a negative value when
 // the command could not be sent.
-int pm5_icsd_read_card(char *buf, size_t max_len);
+int pm5_icsd_read_card(char *buf, size_t max_len, bool buffered);
 
 #endif // PM5_USB_HOST_CDC_H__
