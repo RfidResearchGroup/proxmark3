@@ -438,8 +438,46 @@ while true; do
     if $TESTALL || $TESTCLIENT; then
       echo -e "\n${C_BLUE}Testing client:${C_NC} ${CLIENTBIN:=./client/proxmark3}"
       if ! CheckFileExist "proxmark3 exists"               "$CLIENTBIN"; then break; fi
+      # absolute path, the user directory tests run from a temporary directory
+      XDGBIN="$(cd "$(dirname "$CLIENTBIN")" && pwd)/$(basename "$CLIENTBIN")"
       # Avoid mangling history and logs
       CLIENTBIN="$CLIENTBIN --incognito"
+      echo -e "\n${C_BLUE}Testing user directories:${C_NC}"
+      XDGTMP=$(mktemp -d)
+      XDGENV="env -u XDG_CONFIG_HOME -u XDG_STATE_HOME -u XDG_DATA_HOME"
+      mkdir -p "$XDGTMP/h1" "$XDGTMP/cwd"
+      if ! CheckExecute "user dir fresh home runs"         "$XDGENV HOME=$XDGTMP/h1 $XDGBIN -c 'rem foo' 2>&1 </dev/null" "remark: foo"; then break; fi
+      if ! CheckExecute "user dir preferences in config"   "ls $XDGTMP/h1/.config/proxmark3 2>&1" "preferences.json"; then break; fi
+      if ! CheckExecute "user dir history in state"        "ls $XDGTMP/h1/.local/state/proxmark3 2>&1" "history.txt"; then break; fi
+      if ! CheckExecute "user dir logs in state"           "ls $XDGTMP/h1/.local/state/proxmark3/logs 2>&1" "log_.*txt"; then break; fi
+      if ! CheckExecute "user dir no .proxmark3 created"   "[ -e $XDGTMP/h1/.proxmark3 ] && echo present || echo absent" "absent"; then break; fi
+      # absolute XDG variables are used, a relative one is ignored
+      mkdir -p "$XDGTMP/h2"
+      if ! CheckExecute "user dir XDG variables run"       "cd $XDGTMP/cwd && $XDGENV HOME=$XDGTMP/h2 XDG_CONFIG_HOME=$XDGTMP/xc XDG_STATE_HOME=relative/state $XDGBIN -c 'rem foo' 2>&1 </dev/null" "remark: foo"; then break; fi
+      if ! CheckExecute "user dir XDG_CONFIG_HOME used"    "ls $XDGTMP/xc/proxmark3 2>&1" "preferences.json"; then break; fi
+      if ! CheckExecute "user dir relative XDG ignored 1/2" "ls $XDGTMP/h2/.local/state/proxmark3 2>&1" "history.txt"; then break; fi
+      if ! CheckExecute "user dir relative XDG ignored 2/2" "[ -e $XDGTMP/cwd/relative ] && echo present || echo absent" "absent"; then break; fi
+      # an existing ~/.proxmark3: copied once, the old files stay, scripts found in both places
+      mkdir -p "$XDGTMP/h3/.proxmark3/luascripts" "$XDGTMP/h3/.local/share/proxmark3/luascripts"
+      cp "$XDGTMP/h1/.config/proxmark3/preferences.json" "$XDGTMP/h3/.proxmark3/preferences.json"
+      echo "legacy-history-line" > "$XDGTMP/h3/.proxmark3/history.txt"
+      touch "$XDGTMP/h3/.proxmark3/luascripts/legacy_script.lua" "$XDGTMP/h3/.local/share/proxmark3/luascripts/xdg_script.lua"
+      if ! CheckExecute "user dir old files are copied"    "$XDGENV HOME=$XDGTMP/h3 $XDGBIN -c 'script list' 2>&1 </dev/null" "Copied.*preferences.json"; then break; fi
+      if ! CheckExecute "user dir old history copied"      "cat $XDGTMP/h3/.local/state/proxmark3/history.txt 2>&1" "legacy-history-line"; then break; fi
+      if ! CheckExecute "user dir old history stays"       "cat $XDGTMP/h3/.proxmark3/history.txt 2>&1" "legacy-history-line"; then break; fi
+      if ! CheckExecute "user dir old preferences stay"    "cmp $XDGTMP/h1/.config/proxmark3/preferences.json $XDGTMP/h3/.proxmark3/preferences.json && echo same" "same"; then break; fi
+      if ! CheckExecute "user dir old script is found"     "$XDGENV HOME=$XDGTMP/h3 $XDGBIN -c 'script list' 2>&1 </dev/null" "legacy_script.lua"; then break; fi
+      if ! CheckExecute "user dir data script is found"    "$XDGENV HOME=$XDGTMP/h3 $XDGBIN -c 'script list' 2>&1 </dev/null" "xdg_script.lua"; then break; fi
+      # --incognito neither copies nor writes
+      mkdir -p "$XDGTMP/h4/.proxmark3"
+      echo "secret-history-line" > "$XDGTMP/h4/.proxmark3/history.txt"
+      if ! CheckExecute "user dir incognito runs"          "$XDGENV HOME=$XDGTMP/h4 $XDGBIN --incognito -c 'rem foo' 2>&1 </dev/null" "remark: foo"; then break; fi
+      if ! CheckExecute "user dir incognito writes nothing" "[ -e $XDGTMP/h4/.config ] || [ -e $XDGTMP/h4/.local ] && echo written || echo untouched" "untouched"; then break; fi
+      # Lua scripts find the state directory
+      mkdir -p "$XDGTMP/h5/.local/share/proxmark3/luascripts"
+      echo 'print("STATE=" .. core.sd())' > "$XDGTMP/h5/.local/share/proxmark3/luascripts/state_dir.lua"
+      if ! CheckExecute "user dir core.sd"                 "$XDGENV HOME=$XDGTMP/h5 $XDGBIN -c 'script run state_dir' 2>&1 </dev/null" "STATE=$XDGTMP/h5/.local/state/proxmark3/"; then break; fi
+      rm -rf "$XDGTMP"
       echo -e "\n${C_BLUE}Testing basic help:${C_NC}"
       if ! CheckExecute "proxmark help"                    "$CLIENTBIN -h" "wait"; then break; fi
       if ! CheckExecute "proxmark help text ISO7816"       "$CLIENTBIN -t 2>&1" "ISO7816"; then break; fi

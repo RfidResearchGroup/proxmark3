@@ -43,6 +43,8 @@
 #endif
 
 #include <time.h>
+#include <errno.h>
+#include <sys/stat.h>
 #include "emojis.h"
 #include "emojis_alt.h"
 session_arg_t g_session;
@@ -71,19 +73,46 @@ static void fPrintAndLog(FILE *stream, const char *fmt, ...);
 #endif
 
 
+// mkdir -p, directories created with mode 0700
+static int mkdir_p(const char *dir) {
+    char *tmp = str_dup(dir);
+    if (tmp == NULL) {
+        return -1;
+    }
+    for (char *p = tmp + 1; *p != '\0'; p++) {
+        if ((*p == '/') || (*p == '\\')) {
+            char c = *p;
+            *p = '\0';
+#ifdef _WIN32
+            _mkdir(tmp);
+#else
+            mkdir(tmp, 0700);
+#endif
+            *p = c;
+        }
+    }
+#ifdef _WIN32
+    int res = _mkdir(tmp);
+#else
+    int res = mkdir(tmp, 0700);
+#endif
+    free(tmp);
+    return ((res == 0) || (errno == EEXIST)) ? 0 : -1;
+}
+
 // needed by flasher, so let's put it here instead of fileutils.c
-int searchHomeFilePath(char **foundpath, const char *subdir, const char *filename, bool create_home) {
+int searchHomeFilePath(char **foundpath, user_dir_kind_t kind, const char *subdir, const char *filename, bool create_home) {
     if (foundpath == NULL) {
         return PM3_EINVARG;
     }
 
-    const char *user_path = get_my_user_directory();
+    const char *user_path = (kind == PM3_DIR_CONFIG) ? get_my_config_directory() : get_my_state_directory();
     if (user_path == NULL) {
         fprintf(stderr, "Could not retrieve $HOME from the environment\n");
         return PM3_EFILE;
     }
 
-    size_t pathlen = strlen(user_path) + strlen(PM3_USER_DIRECTORY) + 1;
+    size_t pathlen = strlen(user_path) + 1;
     char *path = calloc(pathlen, sizeof(char));
     if (path == NULL) {
         PrintAndLogEx(WARNING, "Failed to allocate memory");
@@ -91,7 +120,6 @@ int searchHomeFilePath(char **foundpath, const char *subdir, const char *filenam
     }
 
     strcpy(path, user_path);
-    strcat(path, PM3_USER_DIRECTORY);
     int result;
 
 #ifdef _WIN32
@@ -111,7 +139,7 @@ int searchHomeFilePath(char **foundpath, const char *subdir, const char *filenam
 
     if ((result != 0) && create_home) {
 
-        if (MKDIR_CHK) {
+        if (mkdir_p(path) != 0) {
             fprintf(stderr, "Could not create user directory %s\n", path);
             free(path);
             return PM3_EFILE;
@@ -170,6 +198,72 @@ int searchHomeFilePath(char **foundpath, const char *subdir, const char *filenam
     *foundpath = path;
 
     return PM3_SUCCESS;
+}
+
+void migrateHomeFile(user_dir_kind_t kind, const char *filename) {
+    const char *legacy_dir = get_my_legacy_directory();
+    if ((legacy_dir == NULL) || (filename == NULL)) {
+        return;
+    }
+
+    char *dst = NULL;
+    if (searchHomeFilePath(&dst, kind, NULL, filename, false) != PM3_SUCCESS) {
+        return;
+    }
+
+    size_t n = strlen(legacy_dir) + strlen(filename) + 1;
+    char *src = calloc(n, sizeof(char));
+    if (src == NULL) {
+        free(dst);
+        return;
+    }
+    snprintf(src, n, "%s%s", legacy_dir, filename);
+
+    FILE *in = NULL;
+    FILE *out = NULL;
+    char *dst_dir = NULL;
+    char buf[4096];
+    size_t r;
+    bool ok = true;
+    if (fileExists(dst) || (fileExists(src) == false)) {
+        goto out;
+    }
+
+    // create the directory, then copy
+    if ((searchHomeFilePath(&dst_dir, kind, NULL, NULL, true) != PM3_SUCCESS) ||
+            ((in = fopen(src, "rb")) == NULL) ||
+            ((out = fopen(dst, "wb")) == NULL)) {
+        goto out;
+    }
+
+#ifndef _WIN32
+    // history and preferences can hold secrets
+    chmod(dst, 0600);
+#endif
+
+    while ((r = fread(buf, 1, sizeof(buf), in)) > 0) {
+        if (fwrite(buf, 1, r, out) != r) {
+            ok = false;
+            break;
+        }
+    }
+
+    if (ok && (ferror(in) == 0)) {
+        PrintAndLogEx(INFO, "Copied " _YELLOW_("%s") " to " _YELLOW_("%s") ", the old file stays", src, dst);
+    } else {
+        PrintAndLogEx(WARNING, "Could not copy " _YELLOW_("%s") " to " _YELLOW_("%s"), src, dst);
+    }
+
+out:
+    if (in != NULL) {
+        fclose(in);
+    }
+    if (out != NULL) {
+        fclose(out);
+    }
+    free(dst_dir);
+    free(src);
+    free(dst);
 }
 
 void free_grabber(void) {
@@ -436,7 +530,7 @@ static void fPrintAndLog(FILE *stream, const char *fmt, ...) {
         timenow = gmtime(&now);
         strftime(filename, sizeof(filename), PROXLOG, timenow);
 
-        if (searchHomeFilePath(&my_logfile_path, LOGS_SUBDIR, filename, true) != PM3_SUCCESS) {
+        if (searchHomeFilePath(&my_logfile_path, PM3_DIR_STATE, LOGS_SUBDIR, filename, true) != PM3_SUCCESS) {
 
             printf(_YELLOW_("[-]") " Logging disabled!\n");
             my_logfile_path = NULL;

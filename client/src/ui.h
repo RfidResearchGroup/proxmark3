@@ -99,7 +99,14 @@ void memcpy_filter_rlmarkers(void *dest, const void *src, size_t n);
 void memcpy_filter_emoji(void *dest, size_t dest_size, const void *src, size_t n, emojiMode_t mode);
 void free_grabber(void);
 
-int searchHomeFilePath(char **foundpath, const char *subdir, const char *filename, bool create_home);
+// XDG place of a user file: config ($XDG_CONFIG_HOME/proxmark3/) or state ($XDG_STATE_HOME/proxmark3/)
+typedef enum {
+    PM3_DIR_CONFIG,
+    PM3_DIR_STATE,
+} user_dir_kind_t;
+int searchHomeFilePath(char **foundpath, user_dir_kind_t kind, const char *subdir, const char *filename, bool create_home);
+// Copy filename from the old ~/.proxmark3/ to its XDG place unless it is there already; the old file stays.
+void migrateHomeFile(user_dir_kind_t kind, const char *filename);
 
 extern pthread_mutex_t g_print_lock;
 

@@ -1311,6 +1311,11 @@ static int l_ud(lua_State *L) {
     lua_pushstring(L, ud);
     return 1;
 }
+static int l_sd(lua_State *L) {
+    const char *sd = get_my_state_directory();
+    lua_pushstring(L, sd);
+    return 1;
+}
 static int l_ewd(lua_State *L) {
     const char *ewd = get_my_executable_directory();
     lua_pushstring(L, ewd);
@@ -1423,6 +1428,7 @@ int set_pm3_libraries(lua_State *L) {
         {"cwd",                         l_cwd},
         {"ewd",                         l_ewd},
         {"ud",                          l_ud},
+        {"sd",                          l_sd},
         {"rem",                         l_remark},
         {"em4x05_read",                 l_em4x05_read},
         {"em4x50_read",                 l_em4x50_read},
@@ -1463,20 +1469,17 @@ int set_pm3_libraries(lua_State *L) {
         strcat(libraries_path, LUA_LIBRARIES_WILDCARD);
         setLuaPath(L, libraries_path);
     }
-    const char *user_path = get_my_user_directory();
-    if (user_path != NULL) {
-        // from the $HOME/.proxmark3/luascripts/ directory
-        char scripts_path[strlen(user_path) + strlen(PM3_USER_DIRECTORY) + strlen(LUA_SCRIPTS_SUBDIR) + strlen(LUA_LIBRARIES_WILDCARD) + 1];
-        strcpy(scripts_path, user_path);
-        strcat(scripts_path, PM3_USER_DIRECTORY);
+    for (const char *const *user_dir = get_my_data_directories(); *user_dir != NULL; user_dir++) {
+        // from the $XDG_DATA_HOME/proxmark3/luascripts/ directory, then the old $HOME/.proxmark3/
+        char scripts_path[strlen(*user_dir) + strlen(LUA_SCRIPTS_SUBDIR) + strlen(LUA_LIBRARIES_WILDCARD) + 1];
+        strcpy(scripts_path, *user_dir);
         strcat(scripts_path, LUA_SCRIPTS_SUBDIR);
         strcat(scripts_path, LUA_LIBRARIES_WILDCARD);
         setLuaPath(L, scripts_path);
 
-        // from the $HOME/.proxmark3/lualib/ directory
-        char libraries_path[strlen(user_path) + strlen(PM3_USER_DIRECTORY) + strlen(LUA_LIBRARIES_SUBDIR) + strlen(LUA_LIBRARIES_WILDCARD) + 1];
-        strcpy(libraries_path, user_path);
-        strcat(libraries_path, PM3_USER_DIRECTORY);
+        // from the lualibs/ directory next to it
+        char libraries_path[strlen(*user_dir) + strlen(LUA_LIBRARIES_SUBDIR) + strlen(LUA_LIBRARIES_WILDCARD) + 1];
+        strcpy(libraries_path, *user_dir);
         strcat(libraries_path, LUA_LIBRARIES_SUBDIR);
         strcat(libraries_path, LUA_LIBRARIES_WILDCARD);
         setLuaPath(L, libraries_path);

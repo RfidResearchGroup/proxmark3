@@ -156,7 +156,6 @@ static void vocab_add_scripts_dir(const char *dir, const char *rel, const char *
 static void vocab_add_scripts(const char *pm3dir, const char *ext, const vocabulary_t *script_run) {
 
     const char *exec_path = get_my_executable_directory();
-    const char *user_path = get_my_user_directory();
 
     if (exec_path != NULL) {
         char path[VOCAB_MAX_PATH] = {0};
@@ -166,9 +165,9 @@ static void vocab_add_scripts(const char *pm3dir, const char *ext, const vocabul
         }
     }
 
-    if (user_path != NULL) {
+    for (const char *const *user_dir = get_my_data_directories(); *user_dir != NULL; user_dir++) {
         char path[VOCAB_MAX_PATH] = {0};
-        int n = snprintf(path, sizeof(path), "%s%s%s", user_path, PM3_USER_DIRECTORY, pm3dir);
+        int n = snprintf(path, sizeof(path), "%s%s", *user_dir, pm3dir);
         if (n > 0 && (size_t)n < sizeof(path)) {
             vocab_add_scripts_dir(path, "", ext, script_run);
         }

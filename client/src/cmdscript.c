@@ -246,12 +246,10 @@ static void set_python_paths(void) {
         set_python_path(scripts_path);
     }
 
-    const char *user_path = get_my_user_directory();
-    if (user_path != NULL) {
-        // from the $HOME/.proxmark3/pyscripts/ directory
-        char scripts_path[strlen(user_path) + strlen(PM3_USER_DIRECTORY) + strlen(PYTHON_SCRIPTS_SUBDIR) + strlen(PYTHON_LIBRARIES_WILDCARD) + 1];
-        strcpy(scripts_path, user_path);
-        strcat(scripts_path, PM3_USER_DIRECTORY);
+    for (const char *const *user_dir = get_my_data_directories(); *user_dir != NULL; user_dir++) {
+        // from the $XDG_DATA_HOME/proxmark3/pyscripts/ directory, then the old $HOME/.proxmark3/
+        char scripts_path[strlen(*user_dir) + strlen(PYTHON_SCRIPTS_SUBDIR) + strlen(PYTHON_LIBRARIES_WILDCARD) + 1];
+        strcpy(scripts_path, *user_dir);
         strcat(scripts_path, PYTHON_SCRIPTS_SUBDIR);
         // strcat(scripts_path, PYTHON_LIBRARIES_WILDCARD);
         set_python_path(scripts_path);

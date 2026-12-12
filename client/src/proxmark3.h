@@ -64,6 +64,11 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
 const char *get_my_executable_path(void);
 const char *get_my_executable_directory(void);
 const char *get_my_user_directory(void);
+const char *get_my_config_directory(void);
+const char *get_my_state_directory(void);
+const char *get_my_legacy_directory(void);
+// NULL-terminated: the XDG data directory, then the old ~/.proxmark3/ as fallback
+const char *const *get_my_data_directories(void);
 void pm3_init(void);
 void main_loop(const char *script_cmds_file, char *script_cmd, bool stayInCommandLoop);
 

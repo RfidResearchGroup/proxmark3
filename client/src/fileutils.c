@@ -4894,12 +4894,10 @@ int searchAndList(const char *pm3dir, const char *ext) {
         strcat(script_directory_path, pm3dir);
         filelist(script_directory_path, ext, false, true, 0, 0);
     }
-    // try pm3 dirs in user .proxmark3 (user mode)
-    const char *user_path = get_my_user_directory();
-    if (user_path != NULL) {
-        char script_directory_path[strlen(user_path) + strlen(PM3_USER_DIRECTORY) + strlen(pm3dir) + 1];
-        strcpy(script_directory_path, user_path);
-        strcat(script_directory_path, PM3_USER_DIRECTORY);
+    // try pm3 dirs in the user data dir, then in the old .proxmark3 (user mode)
+    for (const char *const *user_dir = get_my_data_directories(); *user_dir != NULL; user_dir++) {
+        char script_directory_path[strlen(*user_dir) + strlen(pm3dir) + 1];
+        strcpy(script_directory_path, *user_dir);
         strcat(script_directory_path, pm3dir);
         filelist(script_directory_path, ext, false, false, 0, 0);
     }
@@ -4981,17 +4979,15 @@ static int searchFinalFile(char **foundpath, const char *pm3dir, const char *sea
         }
     }
 
-    // try pm3 dirs in user .proxmark3 (user mode)
-    PrintAndLogEx(DEBUG, "Searching user .proxmark3 paths");
-    const char *user_path = get_my_user_directory();
-    if (user_path != NULL) {
-        char *path = calloc(strlen(user_path) + strlen(PM3_USER_DIRECTORY) + strlen(pm3dir) + strlen(filename) + 1, sizeof(char));
+    // try pm3 dirs in the user data dir, then in the old .proxmark3 (user mode)
+    PrintAndLogEx(DEBUG, "Searching user data paths");
+    for (const char *const *user_dir = get_my_data_directories(); *user_dir != NULL; user_dir++) {
+        char *path = calloc(strlen(*user_dir) + strlen(pm3dir) + strlen(filename) + 1, sizeof(char));
         if (path == NULL) {
             goto out;
         }
 
-        strcpy(path, user_path);
-        strcat(path, PM3_USER_DIRECTORY);
+        strcpy(path, *user_dir);
         strcat(path, pm3dir);
         strcat(path, filename);
 
