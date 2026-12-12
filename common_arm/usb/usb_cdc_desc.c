@@ -268,10 +268,15 @@ const char StrManufacturer[26] = {
     'p', 0, 'r', 0, 'o', 0, 'x', 0, 'm', 0, 'a', 0, 'r', 0, 'k', 0, '.', 0, 'o', 0, 'r', 0, 'g', 0,
 };
 
+// pm3 --list reads this string to tell a PM3 from a PM5
 const char StrProduct[20] = {
     20,         // Length
     0x03,       // Type is string
+#ifdef PM5
+    'p', 0, 'r', 0, 'o', 0, 'x', 0, 'm', 0, 'a', 0, 'r', 0, 'k', 0, '5', 0
+#else
     'p', 0, 'r', 0, 'o', 0, 'x', 0, 'm', 0, 'a', 0, 'r', 0, 'k', 0, '3', 0
+#endif
 };
 
 #ifndef WITH_FLASH  // If there is no flash, then use a fixed(const) serial number.

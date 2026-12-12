@@ -154,6 +154,52 @@ function add_pm3_list_ble {
     done
 }
 
+# USB product strings of the Proxmark COM ports, one "COMn product" per line
+function get_pm3_products_Windows {
+    $PSHEXE -NoProfile -command "Get-CimInstance -ClassName Win32_serialport | Where-Object {\$_.PNPDeviceID -like '*VID_9AC4&PID_4B8F*' -or \$_.PNPDeviceID -like '*VID_2D2D&PID_504D*'} | ForEach-Object { \$_.DeviceID + ' ' + (Get-PnpDeviceProperty -InstanceId \$_.PNPDeviceID -KeyName DEVPKEY_Device_BusReportedDeviceDesc).Data }" 2>/dev/null | tr -d '\r'
+}
+
+# Echo Proxmark3 or Proxmark5 for a --list entry, nothing if unknown. Never opens the port.
+function get_pm3_model {
+    local dev=$1
+    local product=""
+    case "$dev" in
+        ble:*)
+            echo "Proxmark5"
+            return
+            ;;
+        bt:*|/dev/rfcomm*|/dev/ttyUSB*)
+            # RDV4 Bluetooth add-on
+            echo "Proxmark3"
+            return
+            ;;
+    esac
+    case "$GETPM3LIST" in
+        get_pm3_list_Linux)
+            product=$(cat "/sys/class/tty/${dev#/dev/}/../../../product" 2>/dev/null)
+            if [ -z "$product" ] && command -v udevadm >/dev/null; then
+                product=$(udevadm info -q property -n "$dev" 2>/dev/null | sed -n 's/^ID_MODEL=//p')
+            fi
+            ;;
+        get_pm3_list_macOS)
+            product=$(ioreg -r -c "IOUSBHostDevice" -l | awk -F '"' -v dev="$dev" '
+                $2=="USB Product Name"{p=$4}
+                $2=="IODialinDevice" && $4==dev{print p; exit}')
+            ;;
+        get_pm3_list_Windows)
+            product=$(echo "$WINPRODUCTS" | awk -v com="$dev" '$1==com{print $2}')
+            ;;
+        get_pm3_list_WSL)
+            product=$(echo "$WINPRODUCTS" | awk -v com="COM${dev#/dev/ttyS}" '$1==com{print $2}')
+            ;;
+    esac
+    # firmware older than the PM5 product string reports proxmark3 on both
+    case "$product" in
+        proxmark3) echo "Proxmark3" ;;
+        proxmark5) echo "Proxmark5" ;;
+    esac
+}
+
 function get_pm3_list_Windows {
     N=$1
     PM3LIST=()
@@ -295,7 +341,7 @@ Usage:
 Arguments:
     -h/--help        this help
     -hh/--helpclient proxmark3 client help (the script will forward these options)
-    --list           list all detected com ports, and PM5 BLE ports on macOS
+    --list           list all detected com ports with their model, and PM5 BLE ports on macOS
     -n <N>           connect device referred to the N:th number on the --list output
     -o/--offline     shortcut to use directly the proxmark3 client without guessing ports
 
@@ -582,10 +628,18 @@ if $SHOWLIST; then
         echo >&2 "[!!] No port found"
         exit 1
     fi
+    if [ "$GETPM3LIST" = "get_pm3_list_Windows" ] || [ "$GETPM3LIST" = "get_pm3_list_WSL" ]; then
+        WINPRODUCTS=$(get_pm3_products_Windows)
+    fi
     n=1
     for DEV in "${PM3LIST[@]}"
         do
-            echo "$n: $DEV"
+            MODEL=$(get_pm3_model "$DEV")
+            if [ -n "$MODEL" ]; then
+                echo "$n: $DEV ($MODEL)"
+            else
+                echo "$n: $DEV"
+            fi
             n=$((n+1))
         done
     exit 0
