@@ -40,8 +40,8 @@
 
 static int CmdHelp(const char *Cmd);
 
-#define HT3_SEGMENTS    8
-#define HT3_GROUPS      15      // 8-word groups per segment, CMD10 selects one
+#define HT3_SEGMENTS    HITAG3_SEGMENTS
+#define HT3_GROUPS      HITAG3_GROUPS   // 8-word groups per segment, CMD10 selects one
 
 // frame builders (10-bit command encoding shared with HITAG AES)
 #define HT3_BIAS_SELECT_AUTH  0
@@ -762,13 +762,25 @@ static int CmdLFHitag3Wrpg(const char *Cmd) {
     return ht3_res2pm3(res);
 }
 
+// key and unread words of the dump, parked here for the json callback
+static uint8_t s_ht3_unread[HITAG3_SEGMENTS][HITAG3_GROUPS][HITAG3_GROUP_WORDS];
+static int s_ht3_groups = 0;
+static uint8_t s_ht3_key[HT3_KEY_LEN];
+static bool s_ht3_have_key = false;
+
+static void ht3_json_callback(json_t *root) {
+    hitag3_json_extra(root, s_ht3_have_key ? s_ht3_key : NULL, sizeof(s_ht3_key), &s_ht3_unread[0][0][0], s_ht3_groups);
+}
+
 static int CmdLFHitag3Dump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag ht3 dump",
                   "Read all segments and save to file.\n"
                   "Without a key only plain-readable segments are read.\n"
                   "With a key it authenticates before each segment and reads in session.\n"
-                  "File layout: UID (4), then per segment its groups in order, 32 bytes each.\n"
+                  "Saves .bin: UID (4), then per segment its groups in order, 32 bytes each.\n"
+                  "Saves .json: Card.UID, Card.Key (as -k, null without a key), then segments / groups / words;\n"
+                  "words not read are null.\n"
                   "Key: " HT3_KEY_HELP ".",
                   "lf hitag ht3 dump\n"
                   "lf hitag ht3 dump -k 001122334455667788990011 -f mytag");
@@ -803,6 +815,12 @@ static int CmdLFHitag3Dump(const char *Cmd) {
     // 8 segments x 15 groups x 8 words x 4 bytes max
     uint8_t dump[4 + HT3_SEGMENTS * HT3_GROUPS * 8 * HTPRO_PAGE_LEN];
     memset(dump, 0, sizeof(dump));
+    memset(s_ht3_unread, 1, sizeof(s_ht3_unread));
+    s_ht3_groups = groups;
+    s_ht3_have_key = have_key;
+    if (have_key) {
+        memcpy(s_ht3_key, key, sizeof(s_ht3_key));
+    }
 
     ht3_proto_t p;
     ht3_live_t l;
@@ -854,6 +872,7 @@ static int CmdLFHitag3Dump(const char *Cmd) {
             for (int w = 0; w < 8; w++) {
                 res = ht3_do_read(&p, w, dump + off + w * HTPRO_PAGE_LEN);
                 if (res == HTPRO_OK) {
+                    s_ht3_unread[s][g][w] = 0;
                     nread++;
                 } else {
                     nfail++;
@@ -871,7 +890,7 @@ static int CmdLFHitag3Dump(const char *Cmd) {
         fptr += snprintf(fptr, sizeof(fn), "lf-ht3-");
         FillFileNameByUID(fptr, p.uid, "-dump", HTPRO_UID_LEN);
     }
-    res = pm3_save_dump(fn, dump, 4 + HT3_SEGMENTS * groups * 8 * HTPRO_PAGE_LEN, jsfRaw);
+    res = pm3_save_dump_cb(fn, dump, 4 + HT3_SEGMENTS * groups * 8 * HTPRO_PAGE_LEN, jsfHitag3, ht3_json_callback);
     return res;
 }
 

@@ -514,13 +514,25 @@ static int CmdLFHitagAesWrpg(const char *Cmd) {
     return htaes_res2pm3(res);
 }
 
+// key and unread words of the dump, parked here for the json callback
+static uint8_t s_htaes_unread[HITAG3_SEGMENTS][HITAG3_GROUPS][HITAG3_GROUP_WORDS];
+static int s_htaes_groups = 0;
+static uint8_t s_htaes_key[HTAES_KEY_LEN];
+static bool s_htaes_have_key = false;
+
+static void htaes_json_callback(json_t *root) {
+    hitag3_json_extra(root, s_htaes_have_key ? s_htaes_key : NULL, sizeof(s_htaes_key), &s_htaes_unread[0][0][0], s_htaes_groups);
+}
+
 static int CmdLFHitagAesDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag aes dump",
                   "Read all segments and save to file.\n"
                   "Without a key only plain-readable segments are read.\n"
                   "With a key it authenticates before each segment and reads in session.\n"
-                  "File layout: UID (4), then per segment its groups in order, 32 bytes each.\n"
+                  "Saves .bin: UID (4), then per segment its groups in order, 32 bytes each.\n"
+                  "Saves .json: Card.UID, Card.Key (as -k, null without a key), then segments / groups / words;\n"
+                  "words not read are null.\n"
                   "Key: " HTAES_KEY_HELP ".",
                   "lf hitag aes dump\n"
                   "lf hitag aes dump -k 00112233445566778899AABBCCDDEEFF -f mytag");
@@ -555,6 +567,12 @@ static int CmdLFHitagAesDump(const char *Cmd) {
     // 8 segments x 15 groups x 8 words x 4 bytes max
     uint8_t dump[4 + HTAES_SEGMENTS * HTAES_GROUPS * 8 * HTPRO_PAGE_LEN];
     memset(dump, 0, sizeof(dump));
+    memset(s_htaes_unread, 1, sizeof(s_htaes_unread));
+    s_htaes_groups = groups;
+    s_htaes_have_key = have_key;
+    if (have_key) {
+        memcpy(s_htaes_key, key, sizeof(s_htaes_key));
+    }
 
     htaes_ctx_t ha;
     htaes_live_t l;
@@ -606,6 +624,7 @@ static int CmdLFHitagAesDump(const char *Cmd) {
             for (int w = 0; w < 8; w++) {
                 res = htaes_read(&ha, w, dump + off + w * HTPRO_PAGE_LEN);
                 if (res == HTPRO_OK) {
+                    s_htaes_unread[s][g][w] = 0;
                     nread++;
                 } else {
                     nfail++;
@@ -623,7 +642,7 @@ static int CmdLFHitagAesDump(const char *Cmd) {
         fptr += snprintf(fptr, sizeof(fn), "lf-htaes-");
         FillFileNameByUID(fptr, ha.uid, "-dump", HTPRO_UID_LEN);
     }
-    res = pm3_save_dump(fn, dump, 4 + HTAES_SEGMENTS * groups * 8 * HTPRO_PAGE_LEN, jsfRaw);
+    res = pm3_save_dump_cb(fn, dump, 4 + HTAES_SEGMENTS * groups * 8 * HTPRO_PAGE_LEN, jsfHitagAes, htaes_json_callback);
     return res;
 }
 
