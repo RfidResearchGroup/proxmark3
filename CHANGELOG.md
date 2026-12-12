@@ -5,7 +5,6 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 ## [unreleased][unreleased]
 - Changed `hf 14a info` / `hf mf info` - HID SEOS also detected by its ATS, not only by ATQA (@iceman1001)
 - Changed FPGA bitstream loading - each bitstream is its own LZ4 stream and a switch decodes only that one, RDV4 255 -> 131 ms per switch (@antiklesys)
-- Added `hw fpgabench` - times FPGA bitstream switches (@antiklesys)
 - Changed `hf search` - short AID search also probes eMRTD, NDEF Type 4, Calypso, KS X 6924, Tesla and GlobalPlatform ISD (@iceman1001)
 - Changed `hf mf info` - stops early on HID SEOS cards and hints at `hf seos info` (@iceman1001)
 - Fixed in-place progress lines still printing on the terminal while output is silenced, e.g. `ws` without `--echo` or Python scripts in quiet mode (@iceman1001)

@@ -21,7 +21,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
-#include <inttypes.h>
 
 #ifdef HAVE_PYTHON
 #ifdef _POSIX_C_SOURCE
@@ -630,104 +629,6 @@ static int CmdFPGAOff(const char *Cmd) {
 
     clearCommandBuffer();
     SendCommandNG(CMD_FPGA_MAJOR_MODE_OFF, NULL, 0);
-    return PM3_SUCCESS;
-}
-
-// Load one bitstream, return the host side round trip in ms or -1
-static int64_t fpga_bench_switch(uint8_t mode) {
-    clearCommandBuffer();
-    uint64_t t0 = msclock();
-    SendCommandNG(CMD_SET_FPGAMODE, &mode, sizeof(mode));
-
-    PacketResponseNG resp;
-    if (WaitForResponseTimeout(CMD_SET_FPGAMODE, &resp, 5000) == false) {
-        return -1;
-    }
-    if (resp.status != PM3_SUCCESS) {
-        return -1;
-    }
-    return (int64_t)(msclock() - t0);
-}
-
-static int CmdFPGABench(const char *Cmd) {
-    CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw fpgabench",
-                  "Time FPGA bitstream switches. Cycles LF, HF, HF 15 and FeliCa so that every\n"
-                  "switch loads a different bitstream, and reports the host side round trip per target.\n"
-                  "A target the firmware was built without loads its first bitstream instead.\n"
-                  "PM5 does not download a bitstream, there this only times the mode switch.",
-                  "hw fpgabench\n"
-                  "hw fpgabench -n 100"
-                 );
-
-    void *argtable[] = {
-        arg_param_begin,
-        arg_u64_0("n", "count", "<dec>", "number of timed switches (def 40)"),
-        arg_param_end
-    };
-    CLIExecWithReturn(ctx, Cmd, argtable, true);
-    uint32_t count = arg_get_u32_def(ctx, 1, 40);
-    CLIParserFree(ctx);
-
-    if (count == 0) {
-        PrintAndLogEx(ERR, "count must be at least 1");
-        return PM3_EINVARG;
-    }
-
-    const struct {
-        uint8_t mode;
-        const char *name;
-    } targets[] = {
-        { FPGA_BITSTREAM_LF, "LF" },
-        { FPGA_BITSTREAM_HF, "HF" },
-        { FPGA_BITSTREAM_HF_15, "HF 15" },
-        { FPGA_BITSTREAM_HF_FELICA, "FeliCa" },
-    };
-    const size_t ntargets = ARRAYLEN(targets);
-
-    uint64_t sum[ARRAYLEN(targets)] = {0};
-    uint32_t n[ARRAYLEN(targets)] = {0};
-    int64_t lo[ARRAYLEN(targets)];
-    int64_t hi[ARRAYLEN(targets)];
-    for (size_t i = 0; i < ntargets; i++) {
-        lo[i] = INT64_MAX;
-        hi[i] = 0;
-    }
-
-    // untimed, so the first timed switch is a real load
-    if (fpga_bench_switch(targets[0].mode) < 0) {
-        PrintAndLogEx(WARNING, "no reply from the device");
-        return PM3_ETIMEOUT;
-    }
-
-    PrintAndLogEx(INFO, "timing " _YELLOW_("%u") " bitstream switches...", count);
-    uint64_t total = 0;
-    for (uint32_t i = 0; i < count; i++) {
-        size_t t = (i + 1) % ntargets;
-        int64_t ms = fpga_bench_switch(targets[t].mode);
-        if (ms < 0) {
-            PrintAndLogEx(WARNING, "no reply from the device, switch %u to %s", i + 1, targets[t].name);
-            return PM3_ETIMEOUT;
-        }
-        sum[t] += ms;
-        n[t]++;
-        lo[t] = MIN(lo[t], ms);
-        hi[t] = MAX(hi[t], ms);
-        total += ms;
-    }
-
-    PrintAndLogEx(NORMAL, "");
-    PrintAndLogEx(INFO, " target  | switches |  min ms |  avg ms |  max ms");
-    PrintAndLogEx(INFO, "---------+----------+---------+---------+--------");
-    for (size_t t = 0; t < ntargets; t++) {
-        if (n[t] == 0) {
-            continue;
-        }
-        PrintAndLogEx(INFO, " %-7s |   %6u | %7" PRId64 " | %7" PRIu64 " | %6" PRId64,
-                      targets[t].name, n[t], lo[t], sum[t] / n[t], hi[t]);
-    }
-    PrintAndLogEx(INFO, "---------+----------+---------+---------+--------");
-    PrintAndLogEx(SUCCESS, "all switches: " _YELLOW_("%" PRIu64) " ms average", total / count);
     return PM3_SUCCESS;
 }
 
@@ -1846,7 +1747,6 @@ static command_t CommandTable[] = {
     {"bootloader", CmdBootloader, IfPm3Present, "Reboot into bootloader mode"},
     {"connect", CmdConnect, AlwaysAvailable, "Connect to the device via serial port"},
     {"dbg", CmdDbg, IfPm3Present, "Set device side debug level"},
-    {"fpgabench", CmdFPGABench, IfPm3Present, "Time FPGA bitstream switches"},
     {"fpgaoff", CmdFPGAOff, IfPm3Present, "Turn off FPGA on device"},
     {"lcd", CmdLCD, IfPm3Lcd, "Send command/data to LCD"},
     {"lcdreset", CmdLCDReset, IfPm3Lcd, "Hardware reset LCD"},
