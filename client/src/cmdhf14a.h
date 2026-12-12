@@ -82,6 +82,7 @@ int CmdHF14ANdefWrite(const char *Cmd);     // used by cmdnfc.c
 
 int detect_nxp_card(uint8_t sak, uint16_t atqa, uint64_t select_status,
                     uint8_t ats_hist_len, uint8_t *ats_hist,
+                    uint8_t ats_len, const uint8_t *ats,
                     bool version_hw_available, version_hw_t *version_hw);
 
 int hf14a_getconfig(hf14a_config_t *config);

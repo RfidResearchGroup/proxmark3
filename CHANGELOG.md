@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf 14a info` / `hf mf info` - HID SEOS also detected by its ATS, not only by ATQA (@iceman1001)
 - Changed FPGA bitstream loading - each bitstream is its own LZ4 stream and a switch decodes only that one, RDV4 255 -> 131 ms per switch (@antiklesys)
 - Added `hw fpgabench` - times FPGA bitstream switches (@antiklesys)
 - Changed `hf search` - short AID search also probes eMRTD, NDEF Type 4, Calypso, KS X 6924, Tesla and GlobalPlatform ISD (@iceman1001)

@@ -451,6 +451,8 @@ int mf_read_uid(uint8_t *uid, int *uidlen, int *nxptype) {
                                    , select_status
                                    , card.ats_len - ats_hist_pos
                                    , card.ats + ats_hist_pos
+                                   , card.ats_len
+                                   , card.ats
                                    , version_hw_available
                                    , &version_hw
                                   );
@@ -3406,6 +3408,8 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
                                   , select_status
                                   , card.ats_len - ats_hist_pos
                                   , card.ats + ats_hist_pos
+                                  , card.ats_len
+                                  , card.ats
                                   , version_hw_available
                                   , &version_hw
                                  );
@@ -12502,6 +12506,8 @@ static int CmdHF14AMfInfo(const char *Cmd) {
                                     , select_status
                                     , card.ats_len - ats_hist_pos
                                     , card.ats + ats_hist_pos
+                                    , card.ats_len
+                                    , card.ats
                                     , version_hw_available
                                     , &version_hw
                                    );

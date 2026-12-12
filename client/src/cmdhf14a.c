@@ -2185,9 +2185,17 @@ static void printTag(const char *tag) {
     PrintAndLogEx(SUCCESS, "   " _YELLOW_("%s"), tag);
 }
 
+// known HID SEOS ATS, CRC included
+static bool is_seos_ats(const uint8_t *ats, uint8_t ats_len) {
+    return (ats != NULL) && (ats_len == 7) &&
+           ((memcmp(ats, "\x05\x78\x77\x80\x02\x9C\x3A", 7) == 0) ||
+            (memcmp(ats, "\x05\x78\x77\x94\x02\x6D\xC8", 7) == 0));
+}
+
 // Based on NXP AN10833 Rev 3.8 and NXP AN10834 Rev 4.2
 int detect_nxp_card(uint8_t sak, uint16_t atqa, uint64_t select_status,
                     uint8_t ats_hist_len, uint8_t *ats_hist,
+                    uint8_t ats_len, const uint8_t *ats,
                     bool version_hw_available, version_hw_t *version_hw) {
     int type = MTNONE;
 
@@ -2364,7 +2372,7 @@ int detect_nxp_card(uint8_t sak, uint16_t atqa, uint64_t select_status,
 
                                     } else {
 
-                                        if ((atqa == 0x0001) || (atqa == 0x0004)) {
+                                        if ((atqa == 0x0001) || (atqa == 0x0004) || is_seos_ats(ats, ats_len)) {
                                             type |= HID_SEOS;
                                         }
 
@@ -2413,6 +2421,7 @@ int detect_nxp_card(uint8_t sak, uint16_t atqa, uint64_t select_status,
 // Based on NXP AN10833 Rev 3.8 and NXP AN10834 Rev 4.2
 static int detect_nxp_card_print(uint8_t sak, uint16_t atqa, uint64_t select_status,
                                  uint8_t ats_hist_len, uint8_t *ats_hist,
+                                 uint8_t ats_len, const uint8_t *ats,
                                  bool version_hw_available, version_hw_t *version_hw) {
     int type = MTNONE;
     const char *product_type_str = "";
@@ -2798,7 +2807,7 @@ static int detect_nxp_card_print(uint8_t sak, uint16_t atqa, uint64_t select_sta
 
                                     } else {
 
-                                        if ((atqa == 0x0001) || (atqa == 0x0004)) {
+                                        if ((atqa == 0x0001) || (atqa == 0x0004) || is_seos_ats(ats, ats_len)) {
                                             printTag("HID SEOS (smartmx / javacard)");
                                             type |= HID_SEOS;
                                         }
@@ -3195,6 +3204,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
         PrintAndLogEx(SUCCESS, "Possible types:");
         nxptype = detect_nxp_card_print(card.sak, ((card.atqa[1] << 8) + card.atqa[0]),
                                         select_status, card.ats_len - ats_hist_pos, card.ats + ats_hist_pos,
+                                        card.ats_len, card.ats,
                                         version_hw_available, &version_hw
                                        );
 
@@ -3233,6 +3243,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
             case 0x04: { // NXP
                 nxptype = detect_nxp_card_print(card.sak, ((card.atqa[1] << 8) + card.atqa[0]),
                                                 select_status, card.ats_len - ats_hist_pos, card.ats + ats_hist_pos,
+                                                card.ats_len, card.ats,
                                                 version_hw_available, &version_hw
                                                );
 
@@ -3391,10 +3402,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
             bad_ats = true;
         }
 
-        if (
-            (card.ats_len == 7 && memcmp(card.ats, "\x05\x78\x77\x80\x02\x9C\x3A", 7) == 0) ||
-            (card.ats_len == 7 && memcmp(card.ats, "\x05\x78\x77\x94\x02\x6D\xC8", 7) == 0)
-        ) {
+        if (is_seos_ats(card.ats, card.ats_len)) {
             isSEOS = true;
             isNTAG424 = false;
             isMifareDESFire = false;

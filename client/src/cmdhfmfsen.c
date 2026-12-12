@@ -2889,6 +2889,8 @@ static int fm11_select_mifare_classic(iso14a_card_select_t *card_out) {
                                   select_status,
                                   card.ats_len - ats_hist_pos,
                                   card.ats + ats_hist_pos,
+                                  card.ats_len,
+                                  card.ats,
                                   version_hw_available,
                                   &version_hw);
 

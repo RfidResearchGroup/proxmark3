@@ -168,6 +168,8 @@ static int mfp_read_card_id(iso14a_card_select_t *card, int *nxptype) {
                                    , select_status
                                    , card->ats_len - ats_hist_pos
                                    , card->ats + ats_hist_pos
+                                   , card->ats_len
+                                   , card->ats
                                    , version_hw_available
                                    , &version_hw
                                   );
