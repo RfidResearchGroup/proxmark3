@@ -102,7 +102,7 @@ script run first_flash_update_bwm
 ```
 [#] BWM
                            ___
-[#]   Firmware............ |V8| on ESP32-C2, link 1.5 Mbps, BLE off
+[#]   Firmware............ |V9| on ESP32-C2, link 1.5 Mbps, BLE off
                            ````
 ```
   * You have finished flashing the BWM.
