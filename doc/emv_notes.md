@@ -117,6 +117,8 @@ select           Select applet
 
 All main commands are parts of EMV specification. Commands than not described there:
 
+`emv reader -v` checks each transaction log record against the log format (`9F4F`). If a record is too short, the reader reports its number and skips it.
+
 `emv scan` - scans card and saves all records to json file. Can be executed with or without tags disassembly. 
 
 `emv roca` - extract public keys from cards (part of `emv scan`)

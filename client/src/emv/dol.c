@@ -108,65 +108,40 @@ struct tlv *dol_process(const struct tlv *dol, const struct tlvdb *tlvdb, tlv_ta
     return result;
 }
 
-static size_t dol_calculate_len(const struct tlv *tlv, size_t data_len) {
-    if (!tlv)
-        return 0;
-
-    const unsigned char *buf = tlv->value;
-    size_t left = tlv->len;
-    size_t count = 0;
-
-    while (left) {
-        struct tlv cur_tlv;
-        if (!tlv_parse_tl(&buf, &left, &cur_tlv))
-            return 0;
-
-        count += cur_tlv.len;
-
-        /* Last tag can be of variable length */
-        if (cur_tlv.len == 0 && left == 0)
-            count = data_len;
-    }
-
-    return count;
-}
-
-struct tlvdb *dol_parse_ex(const struct tlv *tlv, const unsigned char *data, size_t data_len, bool exact_len) {
-    if (!tlv)
+struct tlvdb *dol_parse_ex(const struct tlv *dol, const unsigned char *data, size_t data_len, bool exact_len) {
+    size_t expected;
+    if (!dol || (data_len && !data) || !dol_get_length(dol, &expected) || expected > data_len)
         return NULL;
 
-    const unsigned char *buf = tlv->value;
-    size_t left = tlv->len;
-    size_t res_len = dol_calculate_len(tlv, data_len);
+    /* Last tag can be of variable length */
+    bool variable_tail = dol->len && dol->value[dol->len - 1] == 0;
+    if (exact_len && !variable_tail && expected != data_len)
+        return NULL;
+
+    const unsigned char *buf = dol->value;
+    size_t left = dol->len;
     size_t pos = 0;
     struct tlvdb *db = NULL;
-
-    if (exact_len && res_len != data_len)
-        return NULL;
-
+    struct tlvdb **next = &db;
     while (left) {
-        struct tlv cur_tlv;
-        if (!tlv_parse_tl(&buf, &left, &cur_tlv) || pos + cur_tlv.len > res_len) {
+        struct tlv entry;
+        if (!dol_read_entry(&buf, &left, &entry)) {
             tlvdb_free(db);
             return NULL;
         }
-
-        /* Last tag can be of variable length */
-        if (cur_tlv.len == 0 && left == 0)
-            cur_tlv.len = res_len - pos;
-
-        struct tlvdb *tag_db = tlvdb_fixed(cur_tlv.tag, cur_tlv.len, data + pos);
-        if (!db)
-            db = tag_db;
-        else
-            tlvdb_add(db, tag_db);
-
-        pos += cur_tlv.len;
+        if (variable_tail && !left)
+            entry.len = data_len - pos;
+        *next = tlvdb_fixed(entry.tag, entry.len, entry.len ? data + pos : NULL);
+        if (!*next) {
+            tlvdb_free(db);
+            return NULL;
+        }
+        next = &(*next)->next;
+        pos += entry.len;
     }
-
     return db;
 }
 
-struct tlvdb *dol_parse(const struct tlv *tlv, const unsigned char *data, size_t data_len) {
-    return dol_parse_ex(tlv, data, data_len, true);
+struct tlvdb *dol_parse(const struct tlv *dol, const unsigned char *data, size_t data_len) {
+    return dol_parse_ex(dol, data, data_len, true);
 }
