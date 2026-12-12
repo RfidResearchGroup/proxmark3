@@ -3863,8 +3863,6 @@ static int calypso_dump_process_context(const calypso_select_result_t *selected,
         calypso_apdu_response_set(&raw_node.get_data_fcp, fcp, have_fcp ? fcp_len : 0, fcp_sw);
         if (is_df) {
             calypso_apdu_response_set(&raw_node.select_current_fcp, current_df_fcp, have_current_df_fcp ? current_df_fcp_len : 0, current_df_fcp_sw);
-        }
-        if (is_df) {
             calypso_dump_apply_fci_identity(&raw_node);
             calypso_dump_apply_profile_node(&raw_node, dump != NULL ? dump->profile : NULL);
             calypso_dump_apply_fci_identity(&raw_node);
