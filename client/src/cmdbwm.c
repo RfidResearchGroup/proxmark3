@@ -35,72 +35,19 @@
 #include "util_posix.h"
 #include "util.h"        // g_debugMode
 
-static const CLIParserOption bwm_onoff_opts[] = {
-    {0, "off"},
-    {1, "on"},
-    {0, NULL},
-};
-
-static int CmdBwmAutoOff(const char *Cmd) {
-    CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw bwm autooff",
-                  "Show or set automatic power-off (PM5 only). Two triggers:\n"
-                  " - USB was present and the cable is pulled: off at once, so a BWM-equipped\n"
-                  "   PM5 doesn't silently drain the battery; --unplug off only restarts the\n"
-                  "   idle clock instead;\n"
-                  " - on battery with no command, button press or BLE/WiFi client for --idle\n"
-                  "   seconds: off (0 = never, the default).\n"
-                  "Button power-on is unaffected. Stored on the BWM; without a module, defaults.",
-                  "hw bwm autooff                         --> show the current state\n"
-                  "hw bwm autooff --off                   --> disable both triggers\n"
-                  "hw bwm autooff --on                    --> re-enable\n"
-                  "hw bwm autooff --idle 300              --> also off after 5 min idle on battery\n"
-                  "hw bwm autooff --idle 0                --> USB-unplug trigger only (default)\n"
-                  "hw bwm autooff --unplug off --idle 300 --> survive the unplug, off 5 min idle later");
-
-    void *argtable[] = {
-        arg_param_begin,
-        arg_lit0(NULL, "on", "enable auto power-off"),
-        arg_lit0(NULL, "off", "disable auto power-off"),
-        arg_int0("i", "idle", "<sec>", "idle timeout on battery in seconds, 0 = never"),
-        arg_str0("u", "unplug", "<on|off>", "power off when USB is pulled (default on)"),
-        arg_param_end
-    };
-    CLIExecWithReturn(ctx, Cmd, argtable, true);
-
-    bool on = arg_get_lit(ctx, 1);
-    bool off = arg_get_lit(ctx, 2);
-    int idle = arg_get_int_def(ctx, 3, -1);
-    int u = -1;
-    if (CLIGetOptionList(arg_get_str(ctx, 4), bwm_onoff_opts, &u)) {
-        CLIParserFree(ctx);
-        return PM3_EINVARG;
-    }
-
-    CLIParserFree(ctx);
-
-    if (on && off) {
-        PrintAndLogEx(WARNING, "specify " _YELLOW_("--on") " or " _YELLOW_("--off") ", not both");
-        return PM3_EINVARG;
-    }
-
-    uint8_t unplug = (u < 0) ? BWM_AUTOOFF_KEEP_U8 : (uint8_t)u;
-
-    if ((idle < -1) || (idle > (int)BWM_AUTOOFF_IDLE_MAX_S)) {
-        PrintAndLogEx(WARNING, "idle must be 0 to %lu seconds", (unsigned long)BWM_AUTOOFF_IDLE_MAX_S);
-        return PM3_EINVARG;
-    }
-
+// Sends CMD_PM5_BWM_AUTOOFF, KEEP fields leave a setting as is; prints the reply.
+// A set also turns the firmware's master switch on, the client has no other use for it.
+static int bwm_autooff_exchange(bool set, uint32_t set_idle_s, uint8_t set_unplug) {
     struct {
         uint8_t action;
         uint8_t enabled;
         uint32_t idle_s;
         uint8_t unplug;
     } PACKED payload = {
-        .action = (on || off || (idle >= 0) || (u >= 0)) ? BWM_AUTOOFF_ACTION_SET : BWM_AUTOOFF_ACTION_GET,
-        .enabled = on ? 1 : (off ? 0 : BWM_AUTOOFF_KEEP_U8),
-        .idle_s = (idle >= 0) ? (uint32_t)idle : BWM_AUTOOFF_KEEP_U32,
-        .unplug = unplug,
+        .action = set ? BWM_AUTOOFF_ACTION_SET : BWM_AUTOOFF_ACTION_GET,
+        .enabled = set ? 1 : BWM_AUTOOFF_KEEP_U8,
+        .idle_s = set_idle_s,
+        .unplug = set_unplug,
     };
 
     clearCommandBuffer();
@@ -123,10 +70,15 @@ static int CmdBwmAutoOff(const char *Cmd) {
 
     bool enabled = (resp.length >= 1) && (resp.data.asBytes[0] != 0);
     PrintAndLogEx(INFO, "--- " _CYAN_("BWM auto power-off") " ----------------");
-    PrintAndLogEx(SUCCESS, "Auto power-off...... %s", enabled ? _GREEN_("on") : _YELLOW_("off"));
     if (resp.length < 5) {
         // firmware before the idle timeout: it only reports the switch
+        PrintAndLogEx(SUCCESS, "Auto power-off...... %s", enabled ? _GREEN_("on") : _YELLOW_("off"));
         return PM3_SUCCESS;
+    }
+
+    // master switch off, e.g. from an older client: both triggers are held off
+    if (enabled == false) {
+        PrintAndLogEx(WARNING, "Auto power-off...... " _YELLOW_("off") ", any `pm5 bwm idle` / `unplug` set turns it on");
     }
 
     uint32_t idle_s;
@@ -177,7 +129,81 @@ static int CmdBwmAutoOff(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
-// One "WiFi" line, shared by `wifi --status`, `wifipower` and the bring-up
+static int CmdBwmIdle(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 bwm idle",
+                  "Show or set power-off after idle on battery (PM5 only).\n"
+                  "Idle means no command, button press or BLE/WiFi client. Default off.\n"
+                  "Button power-on is unaffected. Stored on the BWM; without a module, defaults.",
+                  "pm5 bwm idle                   --> show the current state\n"
+                  "pm5 bwm idle -t 300            --> power off after 5 min idle on battery\n"
+                  "pm5 bwm idle --off             --> never (default)");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_int0("t", "timeout", "<sec>", "idle timeout on battery in seconds"),
+        arg_lit0(NULL, "off", "no idle power-off"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    int timeout = arg_get_int_def(ctx, 1, -1);
+    bool off = arg_get_lit(ctx, 2);
+    CLIParserFree(ctx);
+
+    if ((timeout >= 0) && off) {
+        PrintAndLogEx(WARNING, "specify " _YELLOW_("-t") " or " _YELLOW_("--off") ", not both");
+        return PM3_EINVARG;
+    }
+
+    if ((timeout == 0) || (timeout < -1) || (timeout > (int)BWM_AUTOOFF_IDLE_MAX_S)) {
+        PrintAndLogEx(WARNING, "timeout must be 1 to %lu seconds", (unsigned long)BWM_AUTOOFF_IDLE_MAX_S);
+        return PM3_EINVARG;
+    }
+
+    if (off) {
+        timeout = 0;
+    }
+
+    return bwm_autooff_exchange(timeout >= 0,
+                                (timeout >= 0) ? (uint32_t)timeout : BWM_AUTOOFF_KEEP_U32,
+                                BWM_AUTOOFF_KEEP_U8);
+}
+
+static int CmdBwmUnplug(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 bwm unplug",
+                  "Show or set power-off when the USB cable is pulled (PM5 only).\n"
+                  "Default on, so a BWM-equipped PM5 doesn't silently drain the battery.\n"
+                  "With --off, pulling USB only restarts the `pm5 bwm idle` clock.\n"
+                  "Button power-on is unaffected. Stored on the BWM; without a module, defaults.",
+                  "pm5 bwm unplug                 --> show the current state\n"
+                  "pm5 bwm unplug --off           --> keep running, `pm5 bwm idle` still applies\n"
+                  "pm5 bwm unplug --on            --> power off when USB is pulled (default)");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_lit0(NULL, "on", "power off when USB is pulled"),
+        arg_lit0(NULL, "off", "keep running when USB is pulled"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    bool on = arg_get_lit(ctx, 1);
+    bool off = arg_get_lit(ctx, 2);
+    CLIParserFree(ctx);
+
+    if (on && off) {
+        PrintAndLogEx(WARNING, "specify " _YELLOW_("--on") " or " _YELLOW_("--off") ", not both");
+        return PM3_EINVARG;
+    }
+
+    return bwm_autooff_exchange(on || off,
+                                BWM_AUTOOFF_KEEP_U32,
+                                on ? 1 : (off ? 0 : BWM_AUTOOFF_KEEP_U8));
+}
+
+// One "WiFi" line, shared by `wifi status`, `wifi sleep` and `wifi on`
 static void bwm_print_wifi_state(uint8_t state, uint32_t ip, bool have_ip) {
     switch (state) {
         case BWM_WIFI_STATE_OFF:
@@ -213,45 +239,6 @@ static void bwm_print_wifi_state(uint8_t state, uint32_t ip, bool have_ip) {
     }
 }
 
-static int bwm_wifi_status(void) {
-
-    uint8_t q[1] = { BWM_WIFI_ACTION_STATUS };
-
-    clearCommandBuffer();
-    SendCommandNG(CMD_PM5_BWM_WIFI, q, sizeof(q));
-    PacketResponseNG r;
-    if (WaitForResponseTimeout(CMD_PM5_BWM_WIFI, &r, 5000) == false) {
-        PrintAndLogEx(WARNING, "command timeout");
-        return PM3_ETIMEOUT;
-    }
-
-    if (r.status != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "could not query BWM WiFi status");
-        return r.status;
-    }
-
-    uint8_t state = (r.length >= 1) ? r.data.asBytes[0] : 0xFF;
-    uint32_t ip = 0;
-    if (r.length >= 5) {
-        ip = r.data.asBytes[1] | (r.data.asBytes[2] << 8) | (r.data.asBytes[3] << 16) | ((uint32_t)r.data.asBytes[4] << 24);
-    }
-
-    bwm_print_wifi_state(state, ip, true);
-    if (state == BWM_WIFI_STATE_OFF) {
-        PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("hw bwm wifi --ssid <ssid> --pwd <pwd>") "`");
-    } else if ((state == 2) && ip) {
-        PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("pm3 -p tcp:%u.%u.%u.%u:<port>") "`",
-                      ip & 0xFF,
-                      (ip >> 8) & 0xFF,
-                      (ip >> 16) & 0xFF,
-                      (ip >> 24) & 0xFF
-                     );
-    }
-
-    PrintAndLogEx(NORMAL, "");
-    return PM3_SUCCESS;
-}
-
 static int bwm_wifi_stop(void) {
     uint8_t off[1] = { BWM_WIFI_ACTION_STOP };
     clearCommandBuffer();
@@ -271,131 +258,14 @@ static int bwm_wifi_stop(void) {
     return PM3_SUCCESS;
 }
 
-static int CmdBWMWifi(const char *Cmd) {
-    CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw bwm wifi",
-                  "Bring up the BWM in STA + TCP-server mode: join a WiFi network and\n"
-                  "start a TCP server so the client can connect over WiFi. PM5 only.",
-                  "hw bwm wifi --status                                  --> show connection state + IP\n"
-                  "hw bwm wifi --stop                                    --> tear down WiFi, back to BLE-only\n"
-                  "hw bwm wifi --ssid Home --pwd secret                  --> bring up, port 18888\n"
-                  "hw bwm wifi --ssid \"My Home\" --pwd secret --port 9000 --> quote an SSID with spaces, port 9000");
-
-    void *argtable[] = {
-        arg_param_begin,
-        arg_str0(NULL, "ssid", "<ssid>", "WiFi SSID to join"),
-        arg_str0(NULL, "pwd",  "<pwd>",  "WiFi password (omit for open network)"),
-        arg_int0(NULL, "port", "<dec>",  "TCP server listen port (default 18888)"),
-        arg_str0(NULL, "hostname", "<name>", "DHCP hostname (default Proxmark5)"),
-        arg_lit0(NULL, "status", "show connection state and IP"),
-        arg_lit0(NULL, "stop", "tear down WiFi, back to BLE-only"),
-        arg_param_end
-    };
-    CLIExecWithReturn(ctx, Cmd, argtable, false);
-
-    uint8_t ssid[64] = {0};
-    int ssid_len = 0;
-    CLIParamStrToBuf(arg_get_str(ctx, 1), ssid, sizeof(ssid), &ssid_len);
-
-    uint8_t pwd[64] = {0};
-    int pwd_len = 0;
-    CLIParamStrToBuf(arg_get_str(ctx, 2), pwd, sizeof(pwd), &pwd_len);
-
-    int port = arg_get_int_def(ctx, 3, 18888);
-
-    uint8_t host[33] = {0};
-    int host_len = 0;
-    CLIParamStrToBuf(arg_get_str(ctx, 4), host, sizeof(host), &host_len);
-    if (host_len == 0) {
-        strcpy((char *)host, "Proxmark5");
-        host_len = 9;
-    }
-    bool status = arg_get_lit(ctx, 5);
-    bool stop = arg_get_lit(ctx, 6);
-    CLIParserFree(ctx);
-
-    if ((status + stop + (ssid_len > 0)) > 1) {
-        PrintAndLogEx(WARNING, "specify one of " _YELLOW_("--ssid") ", " _YELLOW_("--status") " or " _YELLOW_("--stop"));
-        return PM3_EINVARG;
-    }
-
-    if (status) {
-        return bwm_wifi_status();
-    }
-
-    if (stop) {
-        return bwm_wifi_stop();
-    }
-
-    if (ssid_len == 0) {
-        PrintAndLogEx(FAILED, "an SSID is required (or " _YELLOW_("hw bwm wifi --stop") " to tear down)");
-        return PM3_EINVARG;
-    }
-
-    if (port < 1 || port > 65535) {
-        PrintAndLogEx(FAILED, "port must be 1..65535");
-        return PM3_EINVARG;
-    }
-
-    // payload: [action:u8][port:u16 LE][ssid\0][pwd\0][hostname\0]
-    uint8_t data[200] = {0};
-    int n = 0;
-    data[n++] = BWM_WIFI_ACTION_START;
-    data[n++] = (uint8_t)(port & 0xFF);
-    data[n++] = (uint8_t)((port >> 8) & 0xFF);
-    memcpy(&data[n], ssid, ssid_len);
-    n += ssid_len;
-    data[n++] = 0;
-    memcpy(&data[n], pwd,  pwd_len);
-    n += pwd_len;
-    data[n++] = 0;
-    memcpy(&data[n], host, host_len);
-    n += host_len;
-    data[n++] = 0;
-
-    PrintAndLogEx(INFO, "Bringing up BWM WiFi (SSID \"%s\", port %d)... this can take ~15s", ssid, port);
-
-    clearCommandBuffer();
-    SendCommandNG(CMD_PM5_BWM_WIFI, data, n);
-    PacketResponseNG resp;
-    // ARM blocks during join + DHCP wait, so allow a long client timeout
-    if (WaitForResponseTimeout(CMD_PM5_BWM_WIFI, &resp, 60000) == false) {
-        PrintAndLogEx(WARNING, "command timeout");
-        return PM3_ETIMEOUT;
-    }
-
-    if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "BWM WiFi bring-up failed (check SSID/password and signal)");
-        // PM3_ENODATA: no IP yet, but not refused either
-        if (resp.status == PM3_ENODATA) {
-            PrintAndLogEx(HINT, "Hint: Check `" _YELLOW_("hw bwm wifi --status") "`");
-        }
-        return resp.status;
-    }
-
-    uint32_t ip = resp.data.asDwords[0];
-    bwm_print_wifi_state(2, ip, true);
-
-    PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("pm3 -p tcp:%u.%u.%u.%u:%d") "`",
-                  ip & 0xFF,
-                  (ip >> 8) & 0xFF,
-                  (ip >> 16) & 0xFF,
-                  (ip >> 24) & 0xFF,
-                  port
-                 );
-    PrintAndLogEx(HINT, "      by name: `" _YELLOW_("pm3 -p tcp:%s:%d") "`", host, port);
-    PrintAndLogEx(HINT, "      by mDNS: `" _YELLOW_("pm3 -p tcp:%s.local:%d") "`", host, port);
-    return PM3_SUCCESS;
-}
-
 static int CmdBwmCharge(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw bwm charge",
+    CLIParserInit(&ctx, "pm5 bwm charge",
                   "Enable or disable BWM battery charging by clearing/setting the AW32001E charge-enable bit (CEB, REG01[3]).\n"
                   _RED_("One-shot:") _WHITE_(" The charger watchdog reverts this after ~160 s unless serviced.\n")
                   "Charging may stop on its own. Use to nudge a top-up.",
-                  "hw bwm charge --off    --> disable charging\n"
-                  "hw bwm charge --on     --> enable charging");
+                  "pm5 bwm charge --off    --> disable charging\n"
+                  "pm5 bwm charge --on     --> enable charging");
     void *argtable[] = {
         arg_param_begin,
         arg_lit0(NULL, "on", "enable charging"),
@@ -438,14 +308,14 @@ static int CmdBwmCharge(const char *Cmd) {
 
 static int CmdBwmVchg(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw bwm vchg",
+    CLIParserInit(&ctx, "pm5 bwm vchg",
                   "Set the BWM charger (AW32001E) charge-voltage regulation target.\n"
                   "Lowering it below 4.2 V reduces top-of-charge stress and extends cell life.\n"
                   "Snaps to the nearest 15 mV step; clamped to 3600..4200 mV. \n"
                   "This is a runtime register write (reverts on the charger watchdog / POR);\n"
                   "the firmware re-applies the " _YELLOW_("4200 mV") " default at every boot.",
-                  "hw bwm vchg              --> set charge voltage to default 4200 mV\n"
-                  "hw bwm vchg --mv 4100    --> set charge voltage to 4100 mV (->4.095 V)");
+                  "pm5 bwm vchg              --> set charge voltage to default 4200 mV\n"
+                  "pm5 bwm vchg --mv 4100    --> set charge voltage to 4100 mV (->4.095 V)");
 
     void *argtable[] = {
         arg_param_begin,
@@ -483,15 +353,15 @@ static int CmdBwmVchg(const char *Cmd) {
 
 static int CmdBwmSetCap(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw bwm setcap",
+    CLIParserInit(&ctx, "pm5 bwm setcap",
                   "Program the BWM fuel gauge (BQ27427) Design Capacity for the fitted cell,\n"
                   "select its 4.2 V chemistry profile and set 0 % to the 3300 mV shutdown floor\n"
                   "(the firmware also does this at boot after a gauge reset).\n"
                   "Run ONCE after fitting or replacing the battery. This triggers a gauge\n"
                   "config-update; do not run it repeatedly, as that disrupts the Impedance\n"
                   "Track learning cycle. PM5 only.",
-                  "hw bwm setcap             --> set design capacity to default 500 mAh\n"
-                  "hw bwm setcap --cap 500   --> set design capacity to 500 mAh");
+                  "pm5 bwm setcap             --> set design capacity to default 500 mAh\n"
+                  "pm5 bwm setcap --cap 500   --> set design capacity to 500 mAh");
 
     void *argtable[] = {
         arg_param_begin,
@@ -563,8 +433,8 @@ static int bwm_ota_once(const uint8_t *fw, size_t fwlen, uint32_t write_delay_ms
 
     PrintAndLogEx(INFO, "Uploading " _YELLOW_("%zu") " bytes of ESP firmware over the BWM link...", fwlen);
 
-    // WRITE chunks. Bounded by BWM_OTA_CHUNK_MAX (the ESP forwards each WRITE over
-    // its own small app_com UART frame - see bwm_wifi.c), not just the USB frame.
+    // WRITE chunks. Bounded by BWM_OTA_CHUNK_MAX (the PM5 forwards each WRITE in
+    // one app_com UART frame - see bwm_wifi.c), not just the USB frame.
     size_t maxchunk = MIN((size_t)g_conn.max_cmd_data_size - 1, (size_t)BWM_OTA_CHUNK_MAX);
     uint8_t *buf = calloc(1, maxchunk + 1);
     if (buf == NULL) {
@@ -579,6 +449,12 @@ static int bwm_ota_once(const uint8_t *fw, size_t fwlen, uint32_t write_delay_ms
         clearCommandBuffer();
         SendCommandNG(CMD_PM5_BWM_ESP_OTA, buf, (uint16_t)(n + 1));
         bool got = WaitForResponseTimeout(CMD_PM5_BWM_ESP_OTA, &resp, 25000);
+
+        // Older PM5 firmware takes BWM_OTA_CHUNK_MAX_OLD and rejects more before the ESP sees it
+        if (got && (resp.status == PM3_EOVFLOW) && (sent == 0) && (maxchunk > BWM_OTA_CHUNK_MAX_OLD)) {
+            maxchunk = BWM_OTA_CHUNK_MAX_OLD;
+            continue;
+        }
 
         if (!got || resp.status != PM3_SUCCESS) {
             PrintAndLogEx(NORMAL, "");
@@ -602,11 +478,8 @@ static int bwm_ota_once(const uint8_t *fw, size_t fwlen, uint32_t write_delay_ms
                       , (uint32_t)((sent * 100) / fwlen)
                      );
 
-        // Pace the stream. The client->AT32 hop (USB/BLE) is far faster than the
-        // AT32->ESP UART, so back-to-back writes can outrun the UART and drop a
-        // chunk -> esp_ota_end() then sees written < total and aborts. A small
-        // gap gives the UART time to drain. (BLE is naturally paced, which is why
-        // it "worked" and bursty USB did not)
+        // Optional pacing. Not needed by default: the PM5 replies only once the
+        // ESP has acked the chunk, so writes cannot outrun the UART.
         if (write_delay_ms) {
             msleep(write_delay_ms);
         }
@@ -625,7 +498,7 @@ static int bwm_ota_once(const uint8_t *fw, size_t fwlen, uint32_t write_delay_ms
     }
     if (resp.status != PM3_SUCCESS) {
         PrintAndLogEx(WARNING, "OTA finalize rejected (status %d)", resp.status);
-        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hw bwm upgrade --delay 20 -f <fw>") "`");
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("pm5 bwm upgrade --delay 20 -f <fw>") "`");
         return PM3_EFAILED;
     }
     return PM3_SUCCESS;
@@ -647,38 +520,76 @@ static int bwm_get_version(char *out, size_t outlen) {
     return PM3_SUCCESS;
 }
 
-// Does the running BWM fw match the image? ESP reports only the git hash,
-// the image app descriptor holds the full describe string (e.g. V1-12-g<hash>).
-static const char *bwm_ver_tag(const char *running, const uint8_t *fw, size_t fwlen) {
+// Version string from the image's app descriptor, false if it has none
+static bool bwm_image_version(const uint8_t *fw, size_t fwlen, char *out, size_t outlen) {
     // esp_app_desc_t.version[32] at 0x30
-    if (running == NULL || running[0] == 0 || fwlen < 0x50 || fw[0x30] == 0) {
-        return " ( " _CYAN_("n/a") " )";
+    if ((fwlen < 0x50) || (fw[0x30] == 0) || (outlen < 33)) {
+        return false;
     }
+    memset(out, 0, outlen);
+    memcpy(out, fw + 0x30, 32);
+    return true;
+}
 
-    char img[33] = {0};
-    memcpy(img, fw + 0x30, 32);
-
+static bool bwm_ver_match(const char *running, const char *img) {
     size_t rl = strlen(running);
     size_t il = strlen(img);
     bool match = (strcmp(img, running) == 0);
     if (match == false && il > rl + 2) {
         match = (strncmp(img + il - rl - 2, "-g", 2) == 0) && (strcmp(img + il - rl, running) == 0);
     }
+    return match;
+}
 
-    return match ? " ( " _GREEN_("ok") " )" : " ( " _RED_("outdated") " )";
+// N of a release "VN" or of a build on top of one "VN-<n>-g<hash>", 0 for anything else
+static int bwm_release_number(const char *ver) {
+    if ((ver[0] != 'V') || (isdigit((unsigned char)ver[1]) == 0)) {
+        return 0;
+    }
+    char *end = NULL;
+    long n = strtol(ver + 1, &end, 10);
+    if ((n <= 0) || (n > 9999) || ((*end != '\0') && (*end != '-'))) {
+        return 0;
+    }
+    return (int)n;
+}
+
+// Does the running BWM fw match the image? ESP reports only the git hash,
+// the image app descriptor holds the full describe string (e.g. V1-12-g<hash>).
+// Older / newer by release number, as pm5_bwm_upgrade_if_outdated() decides.
+static const char *bwm_ver_tag(const char *running, const uint8_t *fw, size_t fwlen) {
+    char img[33];
+    if (running == NULL || running[0] == 0 || bwm_image_version(fw, fwlen, img, sizeof(img)) == false) {
+        return " ( " _CYAN_("n/a") " )";
+    }
+
+    if (bwm_ver_match(running, img)) {
+        return " ( " _GREEN_("ok") " )";
+    }
+
+    int n_image = bwm_release_number(img);
+    int n_running = bwm_release_number(running);
+    if ((n_image > 0) && (n_running < n_image)) {
+        return " ( " _RED_("outdated") " )";
+    }
+
+    if ((n_image > 0) && (n_running > n_image)) {
+        return " ( " _YELLOW_("newer") " )";
+    }
+    return " ( " _YELLOW_("differs") " )";
 }
 
 static int CmdBWMUpgrade(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw bwm upgrade",
+    CLIParserInit(&ctx, "pm5 bwm upgrade",
                   "Reflash the BWM (ESP32) firmware over the BWM link - no header, no soldering.\n"
                   "Requires a BWM that still responds; this updates a wrong-version ESP, it cannot\n"
                   "recover a fully bricked one (that still needs the 5-pin header + esptool).",
-                  "hw bwm upgrade -f bwm_esp32.bin");
+                  "pm5 bwm upgrade -f proxmark5_ble_wifi_module.bin   -> needs proxmark5_ble_wifi_module.sha512.txt next to it");
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "ESP32 firmware image (.bin)"),
-        arg_int0(NULL, "delay", "<ms>", "per-chunk delay to pace the slow AT32<->ESP UART (default 20)"),
+        arg_int0(NULL, "delay", "<ms>", "per-chunk delay (default 0)"),
         arg_param_end,
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -686,12 +597,20 @@ static int CmdBWMUpgrade(const char *Cmd) {
     int fnlen = 0;
     char fn[FILE_PATH_SIZE] = {0};
     CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)fn, sizeof(fn), &fnlen);
-    uint32_t write_delay_ms = (uint32_t)arg_get_int_def(ctx, 2, 20);
+    uint32_t write_delay_ms = (uint32_t)arg_get_int_def(ctx, 2, 0);
     CLIParserFree(ctx);
 
     if (fnlen == 0) {
         PrintAndLogEx(FAILED, "no filename given");
         return PM3_EINVARG;
+    }
+    return pm5_bwm_upgrade(fn, write_delay_ms, NULL);
+}
+
+int pm5_bwm_upgrade(const char *fn, uint32_t write_delay_ms, bool *reset) {
+
+    if (reset) {
+        *reset = false;
     }
 
     uint8_t *fw = NULL;
@@ -699,6 +618,18 @@ static int CmdBWMUpgrade(const char *Cmd) {
     if ((loadFile_safe(fn, "", (void **)&fw, &fwlen) != PM3_SUCCESS) || (fwlen == 0)) {
         PrintAndLogEx(FAILED, "could not read " _YELLOW_("%s"), fn);
         return PM3_EFILE;
+    }
+
+    char sha512filename[FILE_PATH_SIZE] = {'\0'};
+    if (getFileSHA512Path(fn, sha512filename, sizeof(sha512filename)) == false) {
+        free(fw);
+        return PM3_EFILE;
+    }
+
+    int sha_res = checkFileSHA512(sha512filename, fw, fwlen);
+    if (sha_res != PM3_SUCCESS) {
+        free(fw);
+        return sha_res;
     }
 
     // Safeguard: refuse to flash anything that is not an ESP32-C2 app image. The
@@ -734,12 +665,14 @@ static int CmdBWMUpgrade(const char *Cmd) {
         return PM3_EFILE;
     }
 
-    // Show the running version before the upload.
-    char ver_before[64] = {0};
-    if (bwm_get_version(ver_before, sizeof(ver_before)) == PM3_SUCCESS) {
-        PrintAndLogEx(INFO, "Current BWM firmware..... " _YELLOW_("%s") "%s", ver_before, bwm_ver_tag(ver_before, fw, fwlen));
-    } else {
-        PrintAndLogEx(INFO, "Current BWM firmware..... unknown%s", bwm_ver_tag(NULL, fw, fwlen));
+    // Show the running version before the upload. The flasher (reset) has shown it already.
+    if (reset == NULL) {
+        char ver_before[64] = {0};
+        if (bwm_get_version(ver_before, sizeof(ver_before)) == PM3_SUCCESS) {
+            PrintAndLogEx(INFO, "Current BWM firmware..... " _YELLOW_("%s") "%s", ver_before, bwm_ver_tag(ver_before, fw, fwlen));
+        } else {
+            PrintAndLogEx(INFO, "Current BWM firmware..... unknown%s", bwm_ver_tag(NULL, fw, fwlen));
+        }
     }
 
     // No resume (DEV.md 8.4): a chunk lost mid-transfer restarts the whole upload.
@@ -749,6 +682,12 @@ static int CmdBWMUpgrade(const char *Cmd) {
     // more attempts make an all-fail run rare until per-chunk
     // retry (offset-idempotent ESP write) lands.
     for (int attempt = 1; attempt <= max_attempts; attempt++) {
+
+        if (IsCommunicationThreadDead()) {
+            free(fw);
+            PrintAndLogEx(FAILED, "Lost the link to the Proxmark3, BWM firmware update aborted");
+            return PM3_EIO;
+        }
 
         if (attempt > 1) {
             // Abort the in-flight ESP OTA (if any) and give a slow erase a chance
@@ -780,7 +719,12 @@ static int CmdBWMUpgrade(const char *Cmd) {
         free(fw);
         clearCommandBuffer();
         SendCommandNG(CMD_HARDWARE_RESET, NULL, 0);
-        PrintAndLogEx(INFO, "PM5 reset requested. Reconnect, then run " _YELLOW_("hw status") " to check the running BWM version.");
+        if (reset) {
+            *reset = true;
+            PrintAndLogEx(INFO, "PM5 reset requested");
+        } else {
+            PrintAndLogEx(INFO, "PM5 reset requested. Reconnect, then run " _YELLOW_("hw status") " to check the running BWM version.");
+        }
         return res;
     }
     free(fw);
@@ -795,17 +739,114 @@ static int CmdBWMUpgrade(const char *Cmd) {
     return PM3_EFAILED;
 }
 
+// Path (caller frees) and version of proxmark5_ble_wifi_module.bin in client/resources
+static int bwm_bundled_image(char **path, char *ver, size_t verlen) {
+    *path = NULL;
+    if (searchFile(path, RESOURCES_SUBDIR, "proxmark5_ble_wifi_module", ".bin", true) != PM3_SUCCESS) {
+        PrintAndLogEx(WARNING, "No " _YELLOW_("proxmark5_ble_wifi_module.bin") " in client/resources, BWM not checked");
+        return PM3_EFILE;
+    }
+
+    uint8_t *fw = NULL;
+    size_t fwlen = 0;
+    bool ok = (loadFile_safeEx(*path, "", (void **)&fw, &fwlen, false) == PM3_SUCCESS) &&
+              bwm_image_version(fw, fwlen, ver, verlen);
+    free(fw);
+    if (ok == false) {
+        PrintAndLogEx(WARNING, "No version in " _YELLOW_("%s") ", BWM not checked", *path);
+        free(*path);
+        *path = NULL;
+        return PM3_EFILE;
+    }
+    return PM3_SUCCESS;
+}
+
+int pm5_bwm_upgrade_if_outdated(bool *reset) {
+
+    *reset = false;
+    if (IfBwm() == false) {
+        PrintAndLogEx(INFO, "Firmware without BWM support, BWM not checked");
+        return PM3_SUCCESS;
+    }
+
+    char *path = NULL;
+    char image[33] = {0};
+    int res = bwm_bundled_image(&path, image, sizeof(image));
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    char running[64] = {0};
+    if (bwm_get_version(running, sizeof(running)) != PM3_SUCCESS) {
+        PrintAndLogEx(INFO, "No BWM answered, BWM not checked");
+        free(path);
+        return PM3_SUCCESS;
+    }
+
+    if (bwm_ver_match(running, image)) {
+        PrintAndLogEx(SUCCESS, "BWM firmware " _YELLOW_("%s") " ( " _GREEN_("ok") " )", running);
+        free(path);
+        return PM3_SUCCESS;
+    }
+
+    // only an older module is upgraded, a newer or dev build is left alone
+    int n_image = bwm_release_number(image);
+    if ((n_image == 0) || (bwm_release_number(running) >= n_image)) {
+        PrintAndLogEx(INFO, "BWM firmware " _YELLOW_("%s") " ( not older ), image %s, left as is", running, image);
+        free(path);
+        return PM3_SUCCESS;
+    }
+
+    PrintAndLogEx(INFO, "BWM firmware " _YELLOW_("%s") " ( " _RED_("outdated") " ), image %s", running, image);
+    res = pm5_bwm_upgrade(path, 0, reset);
+    free(path);
+    // after a reset the caller reconnects and verifies
+    return *reset ? PM3_SUCCESS : res;
+}
+
+int pm5_bwm_verify_bundled(void) {
+
+    char *path = NULL;
+    char image[33] = {0};
+    int res = bwm_bundled_image(&path, image, sizeof(image));
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+    free(path);
+
+    // the module may still be booting
+    char running[64] = {0};
+    for (int attempt = 0; attempt < 3; attempt++) {
+        if (bwm_get_version(running, sizeof(running)) == PM3_SUCCESS) {
+            break;
+        }
+        running[0] = 0;
+        msleep(1000);
+    }
+
+    if (running[0] == 0) {
+        PrintAndLogEx(WARNING, "No answer from the BWM after the upgrade");
+        return PM3_ETIMEOUT;
+    }
+    if (bwm_ver_match(running, image) == false) {
+        PrintAndLogEx(WARNING, "BWM firmware " _YELLOW_("%s") " does not match the image %s after the upgrade", running, image);
+        return PM3_EFAILED;
+    }
+    PrintAndLogEx(SUCCESS, "BWM firmware " _YELLOW_("%s") " ( " _GREEN_("ok") " )", running);
+    return PM3_SUCCESS;
+}
+
 static int CmdHelpBwm(const char *Cmd);
 
 static int CmdBwmName(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw bwm name",
+    CLIParserInit(&ctx, "pm5 bwm name",
                   "Get or set the BWM BLE advertising name (stored on the BWM, in NVS).\n"
                   "With no --set, prints the current name. Setting a name stores it and reboots\n"
                   "the BWM to apply it - this briefly drops a BLE/WiFi connection; reconnect after\n"
                   "a few seconds. Over USB the reboot is not noticeable.",
-                  "hw bwm name                 --> show current BLE name\n"
-                  "hw bwm name --set MyPM5     --> set BLE name to 'MyPM5'");
+                  "pm5 bwm name                 --> show current BLE name\n"
+                  "pm5 bwm name --set MyPM5     --> set BLE name to 'MyPM5'");
     void *argtable[] = {
         arg_param_begin,
         arg_str0(NULL, "set", "<name>", "new BLE name (1-15 chars); omit to read current name"),
@@ -863,7 +904,7 @@ static int CmdBwmName(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
-// Round trip for the BWM u8 settings (`hw bwm powersave`, `hw bwm wifipower`):
+// Round trip for the BWM u8 settings (`pm5 bwm powersave`, `pm5 bwm wifi sleep`):
 // send [action][value] (value only when has_value) and wait for the ESP's answer.
 // Prints the generic failure messages; on PM3_SUCCESS resp holds >= 1 byte.
 static int bwm_setting_txn(uint16_t cmd, uint8_t action, uint8_t value, bool has_value,
@@ -890,15 +931,15 @@ static int bwm_setting_txn(uint16_t cmd, uint8_t action, uint8_t value, bool has
 
 static int CmdBwmPowerSave(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw bwm powersave",
+    CLIParserInit(&ctx, "pm5 bwm powersave",
                   "Show or set the BWM (ESP32) power-save switch, stored on the BWM in NVS.\n"
                   "Default is " _GREEN_("on") ": the ESP scales its clock down, light-sleeps between\n"
                   "link traffic, and after 30 s of fast advertising (boot, disconnect) advertises\n"
                   "once a second. " _YELLOW_("off") " pins it at full clock, no sleep, fast advertising\n"
                   "throughout. Applies at once and survives reboots. PM5 only.",
-                  "hw bwm powersave          --> show the current state\n"
-                  "hw bwm powersave --off    --> stock always-on behaviour\n"
-                  "hw bwm powersave --on     --> re-enable power saving");
+                  "pm5 bwm powersave          --> show the current state\n"
+                  "pm5 bwm powersave --off    --> stock always-on behaviour\n"
+                  "pm5 bwm powersave --on     --> re-enable power saving");
     void *argtable[] = {
         arg_param_begin,
         arg_lit0(NULL, "on", "enable power saving"),
@@ -940,32 +981,207 @@ static const char *bwm_wifi_ps_name(uint8_t mode) {
     }
 }
 
-// -2 = WiFi fully off
 static const CLIParserOption bwm_wifi_ps_opts[] = {
-    {-2, "off"},
     {BWM_WIFI_PS_NONE, "none"},
     {BWM_WIFI_PS_MIN, "min"},
     {BWM_WIFI_PS_MAX, "max"},
     {0, NULL},
 };
 
-static int CmdBwmWifiPower(const char *Cmd) {
+// ---------------------------------------------------------------------------
+// pm5 bwm wifi: STA + TCP / UDP server (CMD_PM5_BWM_WIFI), modem sleep (CMD_PM5_BWM_WIFI_PS)
+// ---------------------------------------------------------------------------
+
+static int CmdBwmWifiStatus(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw bwm wifipower",
-                  "Show or set how much power the BWM (ESP32) spends on WiFi.\n"
-                  _YELLOW_("off") " turns WiFi fully off (BLE-only, persisted; the default state, same as\n"
-                  "`hw bwm wifi --stop`). Bring it back with " _YELLOW_("hw bwm wifi --ssid <ssid> --pwd <pwd>") ".\n"
-                  "The other three set the modem power-save type while WiFi is up, stored on the\n"
-                  "BWM: " _GREEN_("min") " (default) sleeps between DTIM beacons, " _YELLOW_("max") " for the whole\n"
-                  "listen interval, " _YELLOW_("none") " never. Independent of " _YELLOW_("hw bwm powersave") ". PM5 only.",
-                  "hw bwm wifipower               --> show whether WiFi is up and the power-save type\n"
-                  "hw bwm wifipower -m off        --> WiFi fully off, BLE-only\n"
-                  "hw bwm wifipower -m none       --> modem always on while WiFi is up\n"
-                  "hw bwm wifipower -m min        --> ESP-IDF default (DTIM sleep)\n"
-                  "hw bwm wifipower -m max        --> deepest modem sleep");
+    CLIParserInit(&ctx, "pm5 bwm wifi status",
+                  "Show the BWM WiFi state, its IP address and the modem sleep type.",
+                  "pm5 bwm wifi status");
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("m", "mode", "<off|none|min|max>", "WiFi off, or the modem power-save type"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    CLIParserFree(ctx);
+
+    uint8_t q[1] = { BWM_WIFI_ACTION_STATUS };
+
+    clearCommandBuffer();
+    SendCommandNG(CMD_PM5_BWM_WIFI, q, sizeof(q));
+    PacketResponseNG r;
+    if (WaitForResponseTimeout(CMD_PM5_BWM_WIFI, &r, 5000) == false) {
+        PrintAndLogEx(WARNING, "command timeout");
+        return PM3_ETIMEOUT;
+    }
+
+    if (r.status != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "could not query BWM WiFi status");
+        return r.status;
+    }
+
+    uint8_t state = (r.length >= 1) ? r.data.asBytes[0] : 0xFF;
+    uint32_t ip = 0;
+    if (r.length >= 5) {
+        ip = r.data.asBytes[1] | (r.data.asBytes[2] << 8) | (r.data.asBytes[3] << 16) | ((uint32_t)r.data.asBytes[4] << 24);
+    }
+    // older firmware sends no protocol byte: TCP
+    bool udp = (r.length >= 6) && (r.data.asBytes[5] != 0);
+
+    bwm_print_wifi_state(state, ip, true);
+
+    PacketResponseNG ps;
+    if (bwm_setting_txn(CMD_PM5_BWM_WIFI_PS, BWM_WIFI_PS_ACTION_GET, 0, false, &ps, "WiFi sleep") == PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "WiFi sleep.......... " _YELLOW_("%s"), bwm_wifi_ps_name(ps.data.asBytes[0]));
+    }
+
+    if (state == BWM_WIFI_STATE_OFF) {
+        PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("pm5 bwm wifi on --ssid <ssid> --pwd <pwd>") "`");
+    } else if ((state == 2) && ip) {
+        PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("pm3 -p %s:%u.%u.%u.%u:<port>") "`",
+                      udp ? "udp" : "tcp",
+                      ip & 0xFF,
+                      (ip >> 8) & 0xFF,
+                      (ip >> 16) & 0xFF,
+                      (ip >> 24) & 0xFF
+                     );
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    return PM3_SUCCESS;
+}
+
+static int CmdBwmWifiOn(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 bwm wifi on",
+                  "Bring up the BWM in STA + TCP-server mode: join a WiFi network and\n"
+                  "start a TCP server so the client can connect over WiFi.\n"
+                  "With --udp it starts a UDP server instead, for a udp: connection.",
+                  "pm5 bwm wifi on --ssid Home --pwd secret                  --> bring up, port 18888\n"
+                  "pm5 bwm wifi on --ssid \"My Home\" --pwd secret --port 9000 --> quote an SSID with spaces, port 9000\n"
+                  "pm5 bwm wifi on --ssid Home --pwd secret --udp            --> UDP server, port 18888");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str1(NULL, "ssid", "<ssid>", "WiFi SSID to join"),
+        arg_str0(NULL, "pwd",  "<pwd>",  "WiFi password (omit for open network)"),
+        arg_int0(NULL, "port", "<dec>",  "TCP / UDP server listen port (default 18888)"),
+        arg_str0(NULL, "hostname", "<name>", "DHCP hostname (default Proxmark5)"),
+        arg_lit0(NULL, "udp", "UDP server instead of TCP"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+
+    uint8_t ssid[64] = {0};
+    int ssid_len = 0;
+    CLIParamStrToBuf(arg_get_str(ctx, 1), ssid, sizeof(ssid), &ssid_len);
+
+    uint8_t pwd[64] = {0};
+    int pwd_len = 0;
+    CLIParamStrToBuf(arg_get_str(ctx, 2), pwd, sizeof(pwd), &pwd_len);
+
+    int port = arg_get_int_def(ctx, 3, 18888);
+
+    uint8_t host[33] = {0};
+    int host_len = 0;
+    CLIParamStrToBuf(arg_get_str(ctx, 4), host, sizeof(host), &host_len);
+    if (host_len == 0) {
+        strcpy((char *)host, "Proxmark5");
+        host_len = 9;
+    }
+    bool udp = arg_get_lit(ctx, 5);
+    CLIParserFree(ctx);
+
+    if (ssid_len == 0) {
+        PrintAndLogEx(FAILED, "an SSID is required");
+        return PM3_EINVARG;
+    }
+
+    if (port < 1 || port > 65535) {
+        PrintAndLogEx(FAILED, "port must be 1..65535");
+        return PM3_EINVARG;
+    }
+
+    // payload: [action:u8][port:u16 LE][ssid\0][pwd\0][hostname\0]
+    uint8_t data[200] = {0};
+    int n = 0;
+    data[n++] = udp ? BWM_WIFI_ACTION_START_UDP : BWM_WIFI_ACTION_START;
+    data[n++] = (uint8_t)(port & 0xFF);
+    data[n++] = (uint8_t)((port >> 8) & 0xFF);
+    memcpy(&data[n], ssid, ssid_len);
+    n += ssid_len;
+    data[n++] = 0;
+    memcpy(&data[n], pwd,  pwd_len);
+    n += pwd_len;
+    data[n++] = 0;
+    memcpy(&data[n], host, host_len);
+    n += host_len;
+    data[n++] = 0;
+
+    PrintAndLogEx(INFO, "Bringing up BWM WiFi (SSID \"%s\", %s port %d)... this can take ~15s", ssid, udp ? "UDP" : "TCP", port);
+
+    clearCommandBuffer();
+    SendCommandNG(CMD_PM5_BWM_WIFI, data, n);
+    PacketResponseNG resp;
+    // ARM blocks during join + DHCP wait, so allow a long client timeout
+    if (WaitForResponseTimeout(CMD_PM5_BWM_WIFI, &resp, 60000) == false) {
+        PrintAndLogEx(WARNING, "command timeout");
+        return PM3_ETIMEOUT;
+    }
+
+    if (resp.status != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "BWM WiFi bring-up failed (check SSID/password and signal)");
+        // PM3_ENODATA: no IP yet, but not refused either
+        if (resp.status == PM3_ENODATA) {
+            PrintAndLogEx(HINT, "Hint: Check `" _YELLOW_("pm5 bwm wifi status") "`");
+        }
+        return resp.status;
+    }
+
+    uint32_t ip = resp.data.asDwords[0];
+    bwm_print_wifi_state(2, ip, true);
+
+    const char *proto = udp ? "udp" : "tcp";
+    PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("pm3 -p %s:%u.%u.%u.%u:%d") "`",
+                  proto,
+                  ip & 0xFF,
+                  (ip >> 8) & 0xFF,
+                  (ip >> 16) & 0xFF,
+                  (ip >> 24) & 0xFF,
+                  port
+                 );
+    PrintAndLogEx(HINT, "      by name: `" _YELLOW_("pm3 -p %s:%s:%d") "`", proto, host, port);
+    PrintAndLogEx(HINT, "      by mDNS: `" _YELLOW_("pm3 -p %s:%s.local:%d") "`", proto, host, port);
+    return PM3_SUCCESS;
+}
+
+static int CmdBwmWifiOff(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 bwm wifi off",
+                  "Turn BWM WiFi fully off, back to BLE only. Persisted; the default state.\n"
+                  _YELLOW_("Over WiFi, `off` cuts your own connection."),
+                  "pm5 bwm wifi off");
+    void *argtable[] = {
+        arg_param_begin,
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    CLIParserFree(ctx);
+    return bwm_wifi_stop();
+}
+
+static int CmdBwmWifiSleep(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 bwm wifi sleep",
+                  "Show or set the WiFi modem sleep type, used while WiFi is up and stored on the\n"
+                  "BWM: " _GREEN_("min") " (default) sleeps between DTIM beacons, " _YELLOW_("max") " for the whole\n"
+                  "listen interval, " _YELLOW_("none") " never. Independent of " _YELLOW_("pm5 bwm powersave") ".",
+                  "pm5 bwm wifi sleep            --> show whether WiFi is up and the sleep type\n"
+                  "pm5 bwm wifi sleep -m none    --> modem always on while WiFi is up\n"
+                  "pm5 bwm wifi sleep -m min     --> ESP-IDF default (DTIM sleep)\n"
+                  "pm5 bwm wifi sleep -m max     --> deepest modem sleep");
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0("m", "mode", "<none|min|max>", "modem sleep type"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -976,25 +1192,41 @@ static int CmdBwmWifiPower(const char *Cmd) {
     }
     CLIParserFree(ctx);
 
-    if (mode == -2) {
-        return bwm_wifi_stop();
-    }
-
     PacketResponseNG resp;
     int res = bwm_setting_txn(CMD_PM5_BWM_WIFI_PS, (mode < 0) ? BWM_WIFI_PS_ACTION_GET : BWM_WIFI_PS_ACTION_SET,
-                              (mode < 0) ? 0 : (uint8_t)mode, mode >= 0, &resp, "WiFi power");
+                              (mode < 0) ? 0 : (uint8_t)mode, mode >= 0, &resp, "WiFi sleep");
     if (res != PM3_SUCCESS) {
         return res;
     }
     uint8_t wifi_state = (resp.length >= 2) ? resp.data.asBytes[1] : BWM_WIFI_STATE_OFF;
     bwm_print_wifi_state(wifi_state, 0, false);
-    PrintAndLogEx(SUCCESS, "WiFi power save..... " _YELLOW_("%s"), bwm_wifi_ps_name(resp.data.asBytes[0]));
+    PrintAndLogEx(SUCCESS, "WiFi sleep.......... " _YELLOW_("%s"), bwm_wifi_ps_name(resp.data.asBytes[0]));
     return PM3_SUCCESS;
 }
 
+static int CmdHelpBwmWifi(const char *Cmd);
+static command_t BwmWifiCommandTable[] = {
+    {"help",   CmdHelpBwmWifi,   AlwaysAvailable, "This help"},
+    {"off",    CmdBwmWifiOff,    IfBwm, "Turn WiFi fully off, back to BLE only (persisted)"},
+    {"on",     CmdBwmWifiOn,     IfBwm, "Join a network and start the TCP (or UDP) server for a tcp: / udp: connection"},
+    {"sleep",  CmdBwmWifiSleep,  IfBwm, "Show/set the modem sleep type (none/min/max)"},
+    {"status", CmdBwmWifiStatus, IfBwm, "Show WiFi state, IP and modem sleep type"},
+    {NULL, NULL, NULL, NULL}
+};
+
+static int CmdHelpBwmWifi(const char *Cmd) {
+    (void)Cmd;
+    CmdsHelp(BwmWifiCommandTable);
+    return PM3_SUCCESS;
+}
+
+static int CmdBwmWifi(const char *Cmd) {
+    clearCommandBuffer();
+    return CmdsParse(BwmWifiCommandTable, Cmd);
+}
 
 // ---------------------------------------------------------------------------
-// hw bwm ble: the module's BLE settings (CMD_PM5_BWM_BLE)
+// pm5 bwm ble: the module's BLE settings (CMD_PM5_BWM_BLE)
 // ---------------------------------------------------------------------------
 
 static const char *ble_state_str(uint8_t state) {
@@ -1077,9 +1309,9 @@ static void ble_print_status(const bwm_ble_status_t *st) {
     }
 
     if ((st->enabled != 0) && (st->bonding == 0)) {
-        PrintAndLogEx(HINT, "Hint: To require pairing, use `" _YELLOW_("hw bwm ble pairing --on") "`");
+        PrintAndLogEx(HINT, "Hint: To require pairing, use `" _YELLOW_("pm5 bwm ble pairing --on") "`");
     } else if ((st->bonding == 1) && default_key) {
-        PrintAndLogEx(HINT, "Hint: To change the passkey, use `" _YELLOW_("hw bwm ble pairing -k <6 digits>") "`");
+        PrintAndLogEx(HINT, "Hint: To change the passkey, use `" _YELLOW_("pm5 bwm ble pairing -k <6 digits>") "`");
     }
 }
 
@@ -1126,10 +1358,10 @@ static int ble_action(uint8_t action, const uint8_t *arg, size_t alen, bool quie
 
 static int CmdBwmBleStatus(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw bwm ble status",
+    CLIParserInit(&ctx, "pm5 bwm ble status",
                   "Show the module's BLE settings: on/off, name, address, pairing and passkey,\n"
                   "bonded devices, TX power.",
-                  "hw bwm ble status");
+                  "pm5 bwm ble status");
     void *argtable[] = {
         arg_param_begin,
         arg_param_end
@@ -1141,12 +1373,12 @@ static int CmdBwmBleStatus(const char *Cmd) {
 
 static int ble_set_enable(const char *Cmd, bool on) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, on ? "hw bwm ble on" : "hw bwm ble off",
+    CLIParserInit(&ctx, on ? "pm5 bwm ble on" : "pm5 bwm ble off",
                   "Switch the module's BLE radio on or off. Persisted on the module, applied at\n"
                   "once. Off means nothing can connect over BLE at all; the PM5 stays reachable\n"
                   "over USB (and WiFi if configured). Needs a BWM firmware with the BLE switch.\n"
                   _YELLOW_("Over BLE, `off` cuts your own connection."),
-                  on ? "hw bwm ble on" : "hw bwm ble off");
+                  on ? "pm5 bwm ble on" : "pm5 bwm ble off");
     void *argtable[] = {
         arg_param_begin,
         arg_param_end
@@ -1167,7 +1399,7 @@ static int CmdBwmBleOff(const char *Cmd) {
 
 static int CmdBwmBlePairing(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw bwm ble pairing",
+    CLIParserInit(&ctx, "pm5 bwm ble pairing",
                   "Require pairing before a BLE client can use the device. The module ships with\n"
                   "pairing " _RED_("off") ": anyone in range can connect and run commands. With it on, a\n"
                   "client must pair once with the 6-digit passkey (LE Secure Connections, MITM)\n"
@@ -1176,10 +1408,10 @@ static int CmdBwmBlePairing(const char *Cmd) {
                   "Both settings persist on the module. A change of on/off restarts the BLE\n"
                   "stack, which " _YELLOW_("drops a connected client - reconnect (and pair) afterwards.") "\n"
                   "The factory passkey is 123456; set your own.",
-                  "hw bwm ble pairing --on                --> require pairing\n"
-                  "hw bwm ble pairing --on -k 482913      --> require pairing with this passkey\n"
-                  "hw bwm ble pairing -k 482913           --> change the passkey only\n"
-                  "hw bwm ble pairing --off               --> open access again");
+                  "pm5 bwm ble pairing --on                --> require pairing\n"
+                  "pm5 bwm ble pairing --on -k 482913      --> require pairing with this passkey\n"
+                  "pm5 bwm ble pairing -k 482913           --> change the passkey only\n"
+                  "pm5 bwm ble pairing --off               --> open access again");
     void *argtable[] = {
         arg_param_begin,
         arg_lit0(NULL, "on", "require pairing"),
@@ -1238,11 +1470,11 @@ static int CmdBwmBlePairing(const char *Cmd) {
 
 static int CmdBwmBleForget(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw bwm ble forget",
+    CLIParserInit(&ctx, "pm5 bwm ble forget",
                   "Remove bonded (paired) devices from the module, so they must pair again with\n"
-                  "the passkey. Indexes are the ones `hw bwm ble status` lists.",
-                  "hw bwm ble forget --all\n"
-                  "hw bwm ble forget -i 0");
+                  "the passkey. Indexes are the ones `pm5 bwm ble status` lists.",
+                  "pm5 bwm ble forget --all\n"
+                  "pm5 bwm ble forget -i 0");
     void *argtable[] = {
         arg_param_begin,
         arg_int0("i", "idx", "<dec>", "index of the bonded device to remove"),
@@ -1268,12 +1500,12 @@ static int CmdBwmBleForget(const char *Cmd) {
 
 static int CmdBwmBleTxPower(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw bwm ble txpower",
+    CLIParserInit(&ctx, "pm5 bwm ble txpower",
                   "Set the module's BLE transmit power for advertising and/or connections.\n"
                   "Steps of 3 dB from -24 to 18 dBm, plus 20. Lower saves a little battery and\n"
                   "shrinks the range at which the device can be found. Persisted on the module.",
-                  "hw bwm ble txpower -a 0 -c 0        --> 0 dBm for both\n"
-                  "hw bwm ble txpower -a -6            --> quieter advertising only");
+                  "pm5 bwm ble txpower -a 0 -c 0        --> 0 dBm for both\n"
+                  "pm5 bwm ble txpower -a -6            --> quieter advertising only");
     void *argtable[] = {
         arg_param_begin,
         arg_int0("a", "adv", "<dBm>", "advertising power"),
@@ -1312,11 +1544,11 @@ static int CmdBwmBleTxPower(const char *Cmd) {
 static int CmdHelpBwmBle(const char *Cmd);
 static command_t BwmBleCommandTable[] = {
     {"help",    CmdHelpBwmBle,     AlwaysAvailable, "This help"},
-    {"status",  CmdBwmBleStatus,   IfBwm, "Show BLE settings: on/off, pairing, bonded devices, TX power"},
-    {"on",      CmdBwmBleOn,       IfBwm, "Switch BLE on (persisted)"},
-    {"off",     CmdBwmBleOff,      IfBwm, "Switch BLE off (persisted) - nothing can connect"},
-    {"pairing", CmdBwmBlePairing,  IfBwm, "Require pairing with a passkey, set the passkey"},
     {"forget",  CmdBwmBleForget,   IfBwm, "Remove bonded devices"},
+    {"off",     CmdBwmBleOff,      IfBwm, "Switch BLE off (persisted) - nothing can connect"},
+    {"on",      CmdBwmBleOn,       IfBwm, "Switch BLE on (persisted)"},
+    {"pairing", CmdBwmBlePairing,  IfBwm, "Require pairing with a passkey, set the passkey"},
+    {"status",  CmdBwmBleStatus,   IfBwm, "Show BLE settings: on/off, pairing, bonded devices, TX power"},
     {"txpower", CmdBwmBleTxPower,  IfBwm, "Set advertising / connection TX power"},
     {NULL, NULL, NULL, NULL}
 };
@@ -1334,16 +1566,16 @@ static int CmdBwmBle(const char *Cmd) {
 
 static command_t BwmCommandTable[] = {
     {"help",     CmdHelpBwm,    AlwaysAvailable, "This help"},
-    {"autooff",  CmdBwmAutoOff, IfBwm, "Show/set auto power-off (USB unplug, idle on battery)"},
     {"ble",      CmdBwmBle,     IfBwm, "{ BLE: on/off, pairing, bonded devices, TX power... }"},
     {"charge",   CmdBwmCharge,  IfBwm, "Enable/disable battery charging (one-shot)"},
+    {"idle",     CmdBwmIdle,    IfBwm, "Show/set power-off after idle on battery"},
     {"name",     CmdBwmName,    IfBwm, "Get/set the BWM BLE advertising name"},
     {"powersave", CmdBwmPowerSave, IfBwm, "Show/set the BWM power-save switch (DFS, light sleep, slow adv)"},
     {"setcap",   CmdBwmSetCap,  IfBwm, "Set fuel-gauge design capacity (run once after battery change)"},
+    {"unplug",   CmdBwmUnplug,  IfBwm, "Show/set power-off when the USB cable is pulled"},
     {"upgrade",  CmdBWMUpgrade, IfBwm, "Reflash BWM (ESP32) firmware over the BWM link, no header"},
     {"vchg",     CmdBwmVchg,    IfBwm, "Set charger charge-voltage target (default 4200 mV)"},
-    {"wifi",     CmdBWMWifi,    IfBwm, "Bring up WiFi (STA + TCP server) for a tcp: connection"},
-    {"wifipower", CmdBwmWifiPower, IfBwm, "WiFi fully off, or the modem power-save type (none/min/max)"},
+    {"wifi",     CmdBwmWifi,    IfBwm, "{ WiFi: on/off, status, modem sleep... }"},
     {NULL, NULL, NULL, NULL}
 };
 

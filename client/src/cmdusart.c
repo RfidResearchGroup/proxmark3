@@ -43,9 +43,7 @@ static int usart_tx(uint8_t *data, size_t len) {
 
 static int usart_rx(uint8_t *data, size_t *len, uint32_t waittime) {
     clearCommandBuffer();
-    struct {
-        uint32_t waittime;
-    } PACKED payload;
+    usart_rx_t payload;
     payload.waittime = waittime;
     SendCommandNG(CMD_USART_RX, (uint8_t *)&payload, sizeof(payload));
     PacketResponseNG resp;
@@ -61,22 +59,16 @@ static int usart_rx(uint8_t *data, size_t *len, uint32_t waittime) {
 
 static int usart_txrx(uint8_t *srcdata, size_t srclen, uint8_t *dstdata, size_t *dstlen, uint32_t waittime) {
     clearCommandBuffer();
-    struct payload_header {
-        uint32_t waittime;
-    } PACKED;
-    struct {
-        struct payload_header header;
-        uint8_t data[PM3_CMD_DATA_SIZE - sizeof(uint32_t)];
-    } PACKED payload;
+    usart_txrx_t payload;
 
-    payload.header.waittime = waittime;
+    payload.waittime = waittime;
 
     if (srclen >= (size_t)(g_conn.max_cmd_data_size - sizeof(uint32_t))) {
         return PM3_EOVFLOW;
     }
 
     memcpy(payload.data, srcdata, srclen);
-    SendCommandNG(CMD_USART_TXRX, (uint8_t *)&payload, srclen + sizeof(payload.header));
+    SendCommandNG(CMD_USART_TXRX, (uint8_t *)&payload, srclen + offsetof(usart_txrx_t, data));
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_USART_TXRX, &resp, waittime + 500) == false) {
         return PM3_ETIMEOUT;
@@ -91,10 +83,7 @@ static int usart_txrx(uint8_t *srcdata, size_t srclen, uint8_t *dstdata, size_t 
 
 static int set_usart_config(uint32_t baudrate, uint8_t parity) {
     clearCommandBuffer();
-    struct {
-        uint32_t baudrate;
-        uint8_t parity;
-    } PACKED payload;
+    usart_config_t payload;
     payload.baudrate = baudrate;
     payload.parity = parity;
     SendCommandNG(CMD_USART_CONFIG, (uint8_t *)&payload, sizeof(payload));

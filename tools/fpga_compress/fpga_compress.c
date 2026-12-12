@@ -494,13 +494,18 @@ static int generate_fpga_version_info(FILE *infile[], char *infile_names[], int 
         FpgaGatherVersion(infile[i], infile_names[i], version_string, sizeof(version_string));
         fprintf(outfile, "    { \"%s\"", version_string);
 
-        if (!memcmp("fpga_pm3_lf.ncd", version_string, sizeof("fpga_pm3_lf.ncd") - 1))
+        // PM3-ULT images carry the same roles under their own design names
+        if (!memcmp("fpga_pm3_lf.ncd", version_string, sizeof("fpga_pm3_lf.ncd") - 1) ||
+                !memcmp("fpga_pm3_ult_lf.ncd", version_string, sizeof("fpga_pm3_ult_lf.ncd") - 1))
             fprintf(outfile, ", FPGA_BITSTREAM_LF }");
-        else if (!memcmp("fpga_pm3_hf_15.ncd", version_string, sizeof("fpga_pm3_hf_15.ncd") - 1))
+        else if (!memcmp("fpga_pm3_hf_15.ncd", version_string, sizeof("fpga_pm3_hf_15.ncd") - 1) ||
+                 !memcmp("fpga_pm3_ult_hf_15.ncd", version_string, sizeof("fpga_pm3_ult_hf_15.ncd") - 1))
             fprintf(outfile, ", FPGA_BITSTREAM_HF_15 }");
-        else if (!memcmp("fpga_pm3_hf.ncd", version_string, sizeof("fpga_pm3_hf.ncd") - 1))
+        else if (!memcmp("fpga_pm3_hf.ncd", version_string, sizeof("fpga_pm3_hf.ncd") - 1) ||
+                 !memcmp("fpga_pm3_ult_hf.ncd", version_string, sizeof("fpga_pm3_ult_hf.ncd") - 1))
             fprintf(outfile, ", FPGA_BITSTREAM_HF }");
-        else if (!memcmp("fpga_pm3_felica.ncd", version_string, sizeof("fpga_pm3_felica.ncd") - 1))
+        else if (!memcmp("fpga_pm3_felica.ncd", version_string, sizeof("fpga_pm3_felica.ncd") - 1) ||
+                 !memcmp("fpga_pm3_ult_felica.ncd", version_string, sizeof("fpga_pm3_ult_felica.ncd") - 1))
             fprintf(outfile, ", FPGA_BITSTREAM_HF_FELICA }");
         else
             fprintf(outfile, ", FPGA_BITSTREAM_UNKNOWN }");

@@ -32,7 +32,7 @@
 #include "ctype.h"      // tolower
 #include "cliparser.h"
 #include "commonutil.h" // reflect32, ARRAYLEN
-#include "cmdlf.h"      // lf_getconfig, lf_setconfig, lf_read_cotag
+#include "cmdlf.h"      // lf_getconfig, lf_setconfig, lf_read_cotag, lf_use_realtime
 #include "graph.h"      // g_GraphTraceLen
 
 #define XSTR(x) #x
@@ -402,7 +402,7 @@ end:
     // One line when there is no card number to show, so a failed demod says
     // how far it got rather than either going silent or dumping every stage.
     if (rv != PM3_SUCCESS && fail != NULL) {
-        PrintAndLogEx(FAILED, "COTAG demod failed - %s  ( %d Manchester bits at rf/%d )"
+        PrintAndLogEx((verbose ? FAILED : DEBUG), "COTAG demod failed - %s  ( %d Manchester bits at rf/%d )"
                       , fail
                       , manchester_count
                       , clock
@@ -480,7 +480,7 @@ static int CmdCOTAGReader(const char *Cmd) {
     int16_t divisor = arg_get_int_def(ctx, 4, -1);
     CLIParserFree(ctx);
 
-    bool realtime = (samples >= g_pm3_capabilities.bigbuf_size);
+    bool realtime = lf_use_realtime(verbose, samples);
 
     if (divisor > -1 && (divisor < 19 || divisor > 255)) {
         PrintAndLogEx(ERR, "divisor must be between 19 and 255");

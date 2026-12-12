@@ -114,6 +114,18 @@ bool Flash_WriteEnable(void) {
     return true;
 }
 
+// write status register 1, and 2 if len is 2, needs Flash_WriteEnable() first
+bool Flash_WriteStat(uint8_t *status, uint8_t len) {
+    FlashSendByte(WRITESTAT);
+    if (len == 2) {
+        FlashSendByte(status[0]);
+        FlashSendLastByte(status[1]);
+    } else {
+        FlashSendLastByte(status[0]);
+    }
+    return true;
+}
+
 // length should never be zero
 // Max 256 bytes write
 // out-of-range
@@ -374,3 +386,13 @@ bool Flash_ReadStat2(uint8_t *status) {
     *status = FlashSendLastByte(0xFF);
     return true;
 }
+
+#ifndef AS_BOOTROM
+// read state register 3
+bool Flash_ReadStat3(uint8_t *status) {
+    if (!status) return false;
+    FlashSendByte(READSTAT3);
+    *status = FlashSendLastByte(0xFF);
+    return true;
+}
+#endif // AS_BOOTROM

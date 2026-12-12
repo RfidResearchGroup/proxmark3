@@ -730,8 +730,12 @@ int uart_send(const serial_port sp, const uint8_t *p_tx, const uint32_t len) {
                 return PM3_ETIMEOUT;
             }
 
-            // Send away the bytes
-            res = send(spw->hSocket, (const char *)p_tx + pos, len - pos, 0);
+            // Send away the bytes, UDP in datagrams that need no IP fragmentation
+            uint32_t chunk = len - pos;
+            if ((spw->udpBuffer != NULL) && (chunk > UART_UDP_MAX_DATAGRAM)) {
+                chunk = UART_UDP_MAX_DATAGRAM;
+            }
+            res = send(spw->hSocket, (const char *)p_tx + pos, chunk, 0);
 
             // Stop if the OS has some troubles sending the data
             if (res <= 0)

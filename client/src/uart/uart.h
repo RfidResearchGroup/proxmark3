@@ -36,6 +36,11 @@ typedef void *serial_port;
  */
 #define CLAIMED_SERIAL_PORT (void*)(~2)
 
+/* Largest UDP datagram uart_send writes: one Ethernet frame, as the PM5 BWM
+ * does not reassemble IP fragments.
+ */
+#define UART_UDP_MAX_DATAGRAM 1400
+
 /* Given a user-specified port name, connect to the port and return a structure
  * used for future references to that port.
  *
@@ -99,5 +104,10 @@ bool uart_bind(void *socket, const char *bindAddrStr, const char *bindPortStr, b
    This could change the addrPortStr
  */
 int uart_parse_address_port(char *addrPortStr, const char **addrStr, const char **portStr, bool *isIPv6);
+
+/* tcp:/udp: port name with the host looked up once, as an IPv4 address.
+   False for other ports, IPv6 and names that do not resolve.
+ */
+bool uart_resolve_net_port(const char *pcPortName, char *out, size_t outlen);
 
 #endif // _UART_H_

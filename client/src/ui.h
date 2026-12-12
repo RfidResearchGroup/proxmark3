@@ -92,7 +92,7 @@ void SetFlushAfterWrite(bool value);
 bool GetFlushAfterWrite(void);
 void memcpy_filter_ansi(void *dest, const void *src, size_t n, bool filter);
 void memcpy_filter_rlmarkers(void *dest, const void *src, size_t n);
-void memcpy_filter_emoji(void *dest, const void *src, size_t n, emojiMode_t mode);
+void memcpy_filter_emoji(void *dest, size_t dest_size, const void *src, size_t n, emojiMode_t mode);
 void free_grabber(void);
 
 int searchHomeFilePath(char **foundpath, const char *subdir, const char *filename, bool create_home);

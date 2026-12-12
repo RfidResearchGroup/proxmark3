@@ -1,5 +1,6 @@
 //-----------------------------------------------------------------------------
 // Copyright (C) Christian Herrmman, Iceman - October 2025
+// Copyright (C) Aaron Tulino - December 2025
 // Copyright (C) Proxmark3 contributors. See AUTHORS.md for details.
 //
 // This program is free software: you can redistribute it and/or modify
@@ -14,7 +15,7 @@
 //
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
-// Calculate CMAC AES
+// Calculate CMAC AES and 3DES
 //-----------------------------------------------------------------------------
 #include "cmac_calc.h"
 
@@ -23,6 +24,7 @@
 #include "BigBuf.h"
 #include "dbprint.h"
 #include "mbedtls/aes.h"
+#include "mbedtls/des.h"
 #include "pm3_cmd.h"
 #include "iso14443a.h"
 
@@ -56,100 +58,102 @@ ulaes_key_t *get_secure_session_obj(void) {
     return &g_secure_session;
 }
 
-// XOR two 128-bit blocks
-static void xor_128(const uint8_t *a, const uint8_t *b, uint8_t *out) {
-    for (int i = 0; i < 16; i++) {
-        out[i] = a[i] ^ b[i];
-    }
-}
+// Generate Subkeys K1 and K2 from L = ENC(0^bs), bs is 8 or 16
+void cmac_subkeys(const uint8_t *L, size_t bs, uint8_t *K1, uint8_t *K2) {
+    const uint8_t rb = (bs == 8) ? 0x1B : 0x87;
 
-// Left shift one bit in a 128-bit block
-static void left_shift_128(const uint8_t *input, uint8_t *output) {
-    uint8_t overflow = 0;
-    for (int i = 15; i >= 0; i--) {
-        output[i] = (input[i] << 1) | overflow;
-        overflow = (input[i] & 0x80) ? 1 : 0;
-    }
-}
-
-// Generate Subkeys K1 and K2
-static void generate_subkeys(mbedtls_aes_context *ctx, uint8_t *K1, uint8_t *K2) {
-    uint8_t L[16] = {0};
-
-    // Step 1: L = AES-ENC(0^128)
-    mbedtls_aes_crypt_ecb(ctx, MBEDTLS_AES_ENCRYPT, L, L);
-
-    // Step 2: K1 = L << 1 (with conditional XOR with 0x87)
-    left_shift_128(L, K1);
+    // K1 = L << 1 (with conditional XOR with Rb)
+    memcpy(K1, L, bs);
+    lsl(K1, bs);
     if (L[0] & 0x80) {
         // If MSB is 1
-        K1[15] ^= 0x87;
+        K1[bs - 1] ^= rb;
     }
 
-    // Step 3: K2 = K1 << 1 (with conditional XOR with 0x87)
-    left_shift_128(K1, K2);
+    // K2 = K1 << 1 (with conditional XOR with Rb)
+    memcpy(K2, K1, bs);
+    lsl(K2, bs);
     if (K1[0] & 0x80) {
-        K2[15] ^= 0x87;
+        K2[bs - 1] ^= rb;
     }
 }
 
-// Pad the last block (adds 0x80 followed by zeros)
-static void padding(const uint8_t *lastb, uint8_t *pad, size_t len) {
-    memset(pad, 0x00, len);
-    memcpy(pad, lastb, len);
-    pad[len] = 0x80;
+typedef void (*cmac_cipher_fn)(void *ctx, const uint8_t *in, uint8_t *out);
+
+// CMAC over one block cipher; the subkeys are left in K1 and K2
+static void cmac_calc(cmac_cipher_fn enc, void *ctx, size_t bs, const uint8_t *input, size_t ilen, uint8_t *output, uint8_t *K1, uint8_t *K2) {
+
+    uint8_t L[16] = {0};
+    uint8_t last[16] = {0};
+    uint8_t X[16] = {0};
+
+    // L = ENC(0^bs)
+    enc(ctx, L, L);
+    cmac_subkeys(L, bs, K1, K2);
+
+    size_t n_blocks = (ilen + bs - 1) / bs;
+
+    // prepare last block
+    if (n_blocks == 0) {
+        // if message is empty, CMAC is just MAC of padded block XOR K2
+        n_blocks = 1;
+        last[0] = 0x80;
+        xor(last, K2, bs);
+    } else if (ilen % bs == 0) {
+        memcpy(last, input + bs * (n_blocks - 1), bs);
+        xor(last, K1, bs);
+    } else {
+        // Pad the last block (adds 0x80 followed by zeros)
+        memcpy(last, input + bs * (n_blocks - 1), ilen % bs);
+        last[ilen % bs] = 0x80;
+        xor(last, K2, bs);
+    }
+
+    // main loop
+    for (size_t i = 0; i < n_blocks - 1; i++) {
+        xor(X, input + bs * i, bs);
+        enc(ctx, X, X);
+    }
+
+    // last block
+    xor(X, last, bs);
+    enc(ctx, X, output);
+}
+
+static void cmac_aes_block(void *ctx, const uint8_t *in, uint8_t *out) {
+    mbedtls_aes_crypt_ecb((mbedtls_aes_context *)ctx, MBEDTLS_AES_ENCRYPT, in, out);
+}
+
+static void cmac_des3_block(void *ctx, const uint8_t *in, uint8_t *out) {
+    mbedtls_des3_crypt_ecb((mbedtls_des3_context *)ctx, in, out);
 }
 
 // CMAC implementation
 void ulaes_cmac(const uint8_t *key, size_t key_len, const uint8_t *input, size_t ilen, uint8_t output[16]) {
 
-    uint8_t last[16] = {0};
-    uint8_t X[16] = {0};
-    uint8_t Y[16] = {0};
-    uint8_t buffer[16] = {0};
-
-    int last_block_complete = (ilen % 16 == 0 && ilen != 0);
-
-    memset(g_secure_session.cmac_sk1, 0, sizeof(g_secure_session.cmac_sk1));
-    memset(g_secure_session.cmac_sk2, 0, sizeof(g_secure_session.cmac_sk2));
-
     mbedtls_aes_context ctx;
     mbedtls_aes_init(&ctx);
     mbedtls_aes_setkey_enc(&ctx, key, 128);
 
-    generate_subkeys(&ctx, g_secure_session.cmac_sk1, g_secure_session.cmac_sk2);
-
-    size_t n_blocks = (ilen + 15) / 16;
-
-    // prepare last block
-    if (n_blocks == 0) {
-        // if message is empty, CMAC is just MAC of padded block XOR K2
-        // since buffer is all zeros here.
-        n_blocks = 1;
-        buffer[0] = 0x80;
-        xor_128(buffer, g_secure_session.cmac_sk2, last);
-    } else {
-
-        const uint8_t *last_block = input + 16 * (n_blocks - 1);
-
-        if (last_block_complete) {
-            xor_128(last_block, g_secure_session.cmac_sk1, last);
-        } else {
-            padding(last_block, buffer, ilen % 16);
-            xor_128(buffer, g_secure_session.cmac_sk2, last);
-        }
-    }
-
-    // main loop
-    for (size_t i = 0; i < n_blocks - 1; i++) {
-        xor_128(X, input + 16 * i, Y);
-        mbedtls_aes_crypt_ecb(&ctx, MBEDTLS_AES_ENCRYPT, Y, X);
-    }
-
-    // last block
-    xor_128(X, last, Y);
-    mbedtls_aes_crypt_ecb(&ctx, MBEDTLS_AES_ENCRYPT, Y, output);
+    cmac_calc(cmac_aes_block, &ctx, 16, input, ilen, output, g_secure_session.cmac_sk1, g_secure_session.cmac_sk2);
     mbedtls_aes_free(&ctx);
+}
+
+void des3_cmac(const uint8_t *key, size_t key_len, const uint8_t *input, size_t ilen, uint8_t output[8]) {
+
+    uint8_t K1[8] = {0};
+    uint8_t K2[8] = {0};
+
+    mbedtls_des3_context ctx;
+    mbedtls_des3_init(&ctx);
+    if (key_len == 16) {
+        mbedtls_des3_set2key_enc(&ctx, key);
+    } else if (key_len == 24) {
+        mbedtls_des3_set3key_enc(&ctx, key);
+    }
+
+    cmac_calc(cmac_des3_block, &ctx, 8, input, ilen, output, K1, K2);
+    mbedtls_des3_free(&ctx);
 }
 
 // convert from 16 bytes to 8 bytes

@@ -35,6 +35,10 @@
 #ifdef WITH_SMARTCARD
 #include "smartcard.h"      // sc_log_trace_reset
 #endif
+#include "parity.h"
+
+// the firmware's only copy, parity.h declares it extern on the device
+const uint8_t g_odd_byte_parity[256] = ODD_BYTE_PARITY_TABLE;
 
 size_t nbytes(size_t nbits) {
     return (nbits >> 3) + ((nbits % 8) > 0);

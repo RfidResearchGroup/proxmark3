@@ -17,7 +17,6 @@ local logfile = (io.popen(logfilecmd):read("*a"):match("%C+"))
 local log_file_path = dir .. "Paxton_log.txt"
 local nam = ""
 local pm3 = require('pm3')
-p = pm3.pm3()
 local command = core.console
 command('clear')
 
@@ -167,6 +166,46 @@ local function process_block(block)
     return no_parity_chunks
 end
 
+-- 8 digits then F, every 5 bit group odd parity
+local function is_net2(block_4, block_5)
+    local chunks = split_into_5bit_chunks(remove_last_two_bits(hex_to_bin(block_4)))
+    for _, chunk in ipairs(split_into_5bit_chunks(remove_last_two_bits(hex_to_bin(block_5)))) do
+        table.insert(chunks, chunk)
+    end
+    for i = 1, 9 do
+        local chunk = chunks[i]
+        if not chunk or #chunk ~= 5 then
+            return false
+        end
+        local _, ones = chunk:gsub('1', '')
+        if ones % 2 == 0 then
+            return false
+        end
+        local digit = tonumber(chunk:sub(2), 2)
+        if (i < 9 and digit > 9) or (i == 9 and digit ~= 15) then
+            return false
+        end
+    end
+    return true
+end
+
+local function token_name(token)
+    if token == 1 then
+        return 'user'
+    elseif token == 2 then
+        return 'shadow'
+    end
+    return 'function ' .. token
+end
+
+local function print_em_id(padded_hex_id)
+    if padded_hex_id then
+        print(string.format("  ID for EM4102 is: %s", ac.green .. padded_hex_id .. ac.reset))
+    else
+        print("  No EM4102 downgrade for shadow and function cards")
+    end
+end
+
 local function calculate_id_net(blocks)
     local all_hex_values = {}
     for _, block in ipairs(blocks) do
@@ -197,8 +236,16 @@ local function calculate_id_switch(blocks)
             table.insert(all_decimal_values, dec)
         end
     end
-    if #all_decimal_values < 15 then
+    if #all_decimal_values < 24 then
         error(ac.red..' Error:'..ac.reset..' Not enough data after processing blocks 4, 5, 6, and 7')
+    end
+    -- digits 0-7 card number, digit 21 token type, 1 = user
+    local card_number = table.concat(all_decimal_values, '', 1, 8)
+    local token = all_decimal_values[22]
+    print('  Switch2 card number: ' .. ac.cyan .. card_number .. ac.reset)
+    print('  Switch2 token: ' .. ac.cyan .. token_name(token) .. ac.reset)
+    if token ~= 1 then
+        return nil, nil
     end
     local id_positions = {9, 11, 13, 15, 2, 4, 6, 8}
     local id_numbers = {}
@@ -277,6 +324,9 @@ local function handle_cloning(decimal_id, padded_hex_id, blocks, was_option_3)
             reset_log_file()
             --timer(5)
             verify_written_data(blocks)
+        elseif choice == "2" and (padded_hex_id == nil or padded_hex_id == "nil") then
+            print(ac.yellow .. "  No EM4102 downgrade for shadow and function cards." .. ac.reset)
+            goto ask_again
         elseif choice == "2" then
             io.write("  Place the" .. ac.cyan .. " T5577 " .. ac.reset .. "tag on the coil and press" .. ac.green .. " ENTER " .. ac.reset .. "to continue..")
             io.read()
@@ -330,10 +380,11 @@ local function is_valid_hex(input)
 end
 
 local function main(args)
+    for o, a in getopt.getopt(args, 'h') do
+        if o == 'h' then return help() end
+    end
+    p = pm3.pm3()
     while true do
-        for o, a in getopt.getopt(args, 'h') do
-             if o == 'h' then return help() end
-        end
         command('clear')
         print(dash)
         print(ac.green .. '  Select option: ' .. ac.reset)
@@ -384,7 +435,7 @@ local function main(args)
                         end
                     end
                     local decimal_id, padded_hex_id
-                    if blocks[5] and (blocks[5]:sub(4, 4) == 'F' or blocks[5]:sub(4, 4) == 'f') then
+                    if blocks[5] and is_net2(blocks[4], blocks[5]) then
                         print(dash)
                         print('  Identified Paxton ' .. ac.cyan .. 'Net2' .. ac.reset)
                         decimal_id, padded_hex_id = calculate_id_net({blocks[4], blocks[5]})
@@ -393,7 +444,7 @@ local function main(args)
                         print('  Identified Paxton ' .. ac.cyan .. 'Switch2' .. ac.reset)
                         decimal_id, padded_hex_id = calculate_id_switch({blocks[4], blocks[5], blocks[6], blocks[7]})
                     end
-                    print(string.format("  ID for EM4102 is: %s", ac.green .. padded_hex_id .. ac.reset))
+                    print_em_id(padded_hex_id)
                     print(dash)
                     handle_cloning(decimal_id, padded_hex_id, blocks, was_option_3)
                     break
@@ -415,7 +466,7 @@ local function main(args)
                 end
             end
             local decimal_id, padded_hex_id
-            if blocks[5] and (blocks[5]:sub(4, 4) == 'F' or blocks[5]:sub(4, 4) == 'f') then
+            if blocks[5] and is_net2(blocks[4], blocks[5]) then
                 print(ac.reset.. dash)
                 print('  Identified Paxton ' .. ac.cyan .. 'Net2' .. ac.reset)
                 decimal_id, padded_hex_id = calculate_id_net({blocks[4], blocks[5]})
@@ -425,12 +476,8 @@ local function main(args)
                 decimal_id, padded_hex_id = calculate_id_switch({blocks[4], blocks[5], blocks[6], blocks[7]})
             end
             print(dash)
-            print(string.format("  ID for EM4102 is: %s", ac.green .. padded_hex_id .. ac.reset))
+            print_em_id(padded_hex_id)
             print(dash)
-            if not padded_hex_id then
-                print(ac.red..'  ERROR: '..ac.reset.. 'Invalid block data provided')
-                return
-            end
             handle_cloning(decimal_id, padded_hex_id, blocks, was_option_3)
             break
         elseif input_option == "3" then

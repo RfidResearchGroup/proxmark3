@@ -485,60 +485,6 @@ static int gst_ndef_find_by_type_or_id(const uint8_t *message, size_t message_le
     return PM3_ENODATA;
 }
 
-static int gst_exchange_chained(bool activate_field, bool leave_field_on,
-                                uint8_t cla, uint8_t ins, uint8_t p1, uint8_t p2,
-                                const uint8_t *data, size_t data_len,
-                                uint8_t *result, size_t max_result_len,
-                                size_t *result_len, uint16_t *sw) {
-    if (result == NULL || result_len == NULL || sw == NULL) {
-        return PM3_EINVARG;
-    }
-    if (data_len > 255) {
-        PrintAndLogEx(ERR, "APDU payload too long: %zu (max 255)", data_len);
-        return PM3_EINVARG;
-    }
-
-    *result_len = 0;
-    *sw = 0;
-
-    uint8_t chunk[APDU_RES_LEN] = {0};
-    size_t chunk_len = 0;
-    sAPDU_t apdu = {cla, ins, p1, p2, (uint8_t)data_len, (uint8_t *)data};
-    int res = Iso7816ExchangeEx(CC_CONTACTLESS, activate_field, leave_field_on,
-                                apdu, true, 0, chunk, sizeof(chunk), &chunk_len, sw);
-    if (res != PM3_SUCCESS) {
-        return res;
-    }
-
-    if ((chunk_len + *result_len) > max_result_len) {
-        return PM3_EOVFLOW;
-    }
-    memcpy(result + *result_len, chunk, chunk_len);
-    *result_len += chunk_len;
-
-    while (((*sw >> 8) & 0xFF) == 0x61) {
-        uint16_t le = (*sw & 0xFF);
-        if (le == 0) {
-            le = 0x100;
-        }
-
-        chunk_len = 0;
-        sAPDU_t get_response = {cla, ISO7816_GET_RESPONSE, 0x00, 0x00, 0x00, NULL};
-        res = Iso7816ExchangeEx(CC_CONTACTLESS, false, leave_field_on, get_response, true, le,
-                                chunk, sizeof(chunk), &chunk_len, sw);
-        if (res != PM3_SUCCESS) {
-            return res;
-        }
-        if ((chunk_len + *result_len) > max_result_len) {
-            return PM3_EOVFLOW;
-        }
-        memcpy(result + *result_len, chunk, chunk_len);
-        *result_len += chunk_len;
-    }
-
-    return PM3_SUCCESS;
-}
-
 static int gst_parse_ose_response(const uint8_t *buf, size_t len, gst_ose_info_t *info) {
     if (buf == NULL || info == NULL || len == 0) {
         return PM3_EINVARG;
@@ -759,26 +705,17 @@ static void gst_print_feature_bit(const char *bits, uint8_t mask, uint8_t bit,
                                        is_enabled ? enabled : disabled));
 }
 
-static void gst_print_feature_bit_nested(const char *bits, uint8_t mask, uint8_t bit,
-                                         const char *enabled, const char *disabled) {
-    const bool is_enabled = (mask & (1U << bit)) != 0;
-    const int pad = 7 - bit;
-    PrintAndLogEx(INFO, "   %s",
-                  sprint_breakdown_bin(is_enabled ? C_GREEN : C_NONE, bits, 8, pad, 1,
-                                       is_enabled ? enabled : disabled));
-}
-
 static void gst_print_ose_transaction_mode(uint8_t mask) {
     const char *bits = sprint_bin(&mask, 1);
     PrintAndLogEx(INFO, "  Transaction mode........ " _YELLOW_("%s") " (" _YELLOW_("0x%02X") ")", bits, mask);
-    gst_print_feature_bit_nested(bits, mask, 7, "Payment enabled", "Payment enabled not set");
-    gst_print_feature_bit_nested(bits, mask, 6, "Payment requested", "Payment requested not set");
-    gst_print_feature_bit_nested(bits, mask, 5, "Reserved/unknown bit set", "Reserved/unknown bit clear");
-    gst_print_feature_bit_nested(bits, mask, 4, "Reserved/unknown bit set", "Reserved/unknown bit clear");
-    gst_print_feature_bit_nested(bits, mask, 3, "Pass enabled", "Pass enabled not set");
-    gst_print_feature_bit_nested(bits, mask, 2, "Pass requested", "Pass requested not set");
-    gst_print_feature_bit_nested(bits, mask, 1, "Reserved/unknown bit set", "Reserved/unknown bit clear");
-    gst_print_feature_bit_nested(bits, mask, 0, "Reserved/unknown bit set", "Reserved/unknown bit clear");
+    gst_print_feature_bit(bits, mask, 7, "Payment enabled", "Payment enabled not set");
+    gst_print_feature_bit(bits, mask, 6, "Payment requested", "Payment requested not set");
+    gst_print_feature_bit(bits, mask, 5, "Reserved/unknown bit set", "Reserved/unknown bit clear");
+    gst_print_feature_bit(bits, mask, 4, "Reserved/unknown bit set", "Reserved/unknown bit clear");
+    gst_print_feature_bit(bits, mask, 3, "Pass enabled", "Pass enabled not set");
+    gst_print_feature_bit(bits, mask, 2, "Pass requested", "Pass requested not set");
+    gst_print_feature_bit(bits, mask, 1, "Reserved/unknown bit set", "Reserved/unknown bit clear");
+    gst_print_feature_bit(bits, mask, 0, "Reserved/unknown bit set", "Reserved/unknown bit clear");
 }
 
 static void gst_print_ose_capabilities(uint8_t mask) {
@@ -893,9 +830,9 @@ static int gst_select_ose(gst_ose_info_t *info, bool activate_field, bool keep_f
     size_t response_len = 0;
     uint16_t sw = 0;
 
-    int res = gst_exchange_chained(activate_field, keep_field_on, 0x00, ISO7816_SELECT_FILE, 0x04, 0x00,
-                                   GST_OSE_AID, sizeof(GST_OSE_AID),
-                                   response, sizeof(response), &response_len, &sw);
+    int res = Iso7816ExchangeChained(CC_CONTACTLESS, activate_field, keep_field_on, 0x00, ISO7816_SELECT_FILE, 0x04, 0x00,
+                                     GST_OSE_AID, sizeof(GST_OSE_AID),
+                                     response, sizeof(response), &response_len, &sw);
     if (res != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "SELECT OSE exchange error");
         return res;
@@ -918,9 +855,9 @@ static int gst_select_smart_tap_v2(gst_select_info_t *info, bool keep_field_on) 
     size_t response_len = 0;
     uint16_t sw = 0;
 
-    int res = gst_exchange_chained(false, keep_field_on, 0x00, ISO7816_SELECT_FILE, 0x04, 0x00,
-                                   GST_SMART_TAP_V2_AID, sizeof(GST_SMART_TAP_V2_AID),
-                                   response, sizeof(response), &response_len, &sw);
+    int res = Iso7816ExchangeChained(CC_CONTACTLESS, false, keep_field_on, 0x00, ISO7816_SELECT_FILE, 0x04, 0x00,
+                                     GST_SMART_TAP_V2_AID, sizeof(GST_SMART_TAP_V2_AID),
+                                     response, sizeof(response), &response_len, &sw);
     if (res != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "SELECT Smart Tap v2 exchange error");
         return res;
@@ -936,59 +873,6 @@ static int gst_select_smart_tap_v2(gst_select_info_t *info, bool keep_field_on) 
     }
 
     return gst_parse_select_smart_tap_response(response, response_len, info);
-}
-
-static int gst_load_private_key_raw(const uint8_t private_key_bytes[32], mbedtls_ecp_keypair *keypair, pcrypto_rng_t *rng) {
-    if (private_key_bytes == NULL || keypair == NULL || rng == NULL || rng->seeded == false) {
-        return PM3_EINVARG;
-    }
-
-    mbedtls_ecp_keypair_init(keypair);
-    int ret = mbedtls_ecp_group_load(&keypair->grp, MBEDTLS_ECP_DP_SECP256R1);
-    if (ret != 0) {
-        return PM3_ESOFT;
-    }
-    ret = mbedtls_mpi_read_binary(&keypair->d, private_key_bytes, 32);
-    if (ret != 0) {
-        return PM3_ESOFT;
-    }
-    ret = mbedtls_ecp_check_privkey(&keypair->grp, &keypair->d);
-    if (ret != 0) {
-        return PM3_ESOFT;
-    }
-
-    ret = mbedtls_ecp_mul(&keypair->grp, &keypair->Q, &keypair->d, &keypair->grp.G,
-                          mbedtls_ctr_drbg_random, &rng->ctr_drbg);
-    if (ret != 0) {
-        return PM3_ESOFT;
-    }
-    ret = mbedtls_ecp_check_pubkey(&keypair->grp, &keypair->Q);
-    if (ret != 0) {
-        return PM3_ESOFT;
-    }
-    return PM3_SUCCESS;
-}
-
-static int gst_generate_ephemeral_keypair(mbedtls_ecp_keypair *keypair, pcrypto_rng_t *rng) {
-    if (keypair == NULL || rng == NULL || rng->seeded == false) {
-        return PM3_EINVARG;
-    }
-    mbedtls_ecp_keypair_init(keypair);
-    return (mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, keypair, mbedtls_ctr_drbg_random, &rng->ctr_drbg) == 0)
-           ? PM3_SUCCESS : PM3_ESOFT;
-}
-
-static int gst_export_pubkey_uncompressed(const mbedtls_ecp_keypair *keypair, uint8_t out[65]) {
-    if (keypair == NULL || out == NULL) {
-        return PM3_EINVARG;
-    }
-    size_t written = 0;
-    int ret = mbedtls_ecp_point_write_binary(&keypair->grp, &keypair->Q,
-                                             MBEDTLS_ECP_PF_UNCOMPRESSED, &written, out, 65);
-    if (ret != 0 || written != 65) {
-        return PM3_ESOFT;
-    }
-    return PM3_SUCCESS;
 }
 
 static int gst_export_pubkey_compressed(const mbedtls_ecp_keypair *keypair, uint8_t out[33]) {
@@ -1313,9 +1197,9 @@ static int gst_perform_get_data(uint32_t collector_id,
     uint8_t response_chunk[GST_MAX_BUFFER] = {0};
     size_t response_chunk_len = 0;
 
-    res = gst_exchange_chained(false, true, 0x90, 0x50, 0x00, 0x00,
-                               command_data, command_data_len,
-                               response_chunk, sizeof(response_chunk), &response_chunk_len, &local_sw);
+    res = Iso7816ExchangeChained(CC_CONTACTLESS, false, true, 0x90, 0x50, 0x00, 0x00,
+                                 command_data, command_data_len,
+                                 response_chunk, sizeof(response_chunk), &response_chunk_len, &local_sw);
     if (res != PM3_SUCCESS) {
         return res;
     }
@@ -1331,9 +1215,9 @@ static int gst_perform_get_data(uint32_t collector_id,
             return PM3_ETIMEOUT;
         }
         response_chunk_len = 0;
-        res = gst_exchange_chained(false, true, 0x90, 0xC0, 0x00, 0x00,
-                                   NULL, 0,
-                                   response_chunk, sizeof(response_chunk), &response_chunk_len, &local_sw);
+        res = Iso7816ExchangeChained(CC_CONTACTLESS, false, true, 0x90, 0xC0, 0x00, 0x00,
+                                     NULL, 0,
+                                     response_chunk, sizeof(response_chunk), &response_chunk_len, &local_sw);
         if (res != PM3_SUCCESS) {
             return res;
         }
@@ -1975,22 +1859,22 @@ static int gst_read(const gst_read_config_t *cfg) {
         goto out;
     }
 
-    status = gst_load_private_key_raw(cfg->reader_private_key, &longterm_key, &rng);
+    status = pcrypto_p256_load_private_key(cfg->reader_private_key, &longterm_key, &rng);
     if (status != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "Invalid reader private key");
         goto out;
     }
 
-    status = gst_export_pubkey_uncompressed(&longterm_key, longterm_public_key);
+    status = pcrypto_p256_export_pubkey(&longterm_key, longterm_public_key);
     if (status != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "Failed to export reader public key");
         goto out;
     }
 
     if (cfg->have_reader_ephemeral_private_key) {
-        status = gst_load_private_key_raw(cfg->reader_ephemeral_private_key, &reader_ephemeral_key, &rng);
+        status = pcrypto_p256_load_private_key(cfg->reader_ephemeral_private_key, &reader_ephemeral_key, &rng);
     } else {
-        status = gst_generate_ephemeral_keypair(&reader_ephemeral_key, &rng);
+        status = pcrypto_p256_generate_keypair(&reader_ephemeral_key, &rng);
     }
     if (status != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "Failed to prepare reader ephemeral key");
@@ -2125,9 +2009,9 @@ static int gst_read(const gst_read_config_t *cfg) {
         goto out;
     }
 
-    status = gst_exchange_chained(false, true, 0x90, 0x53, 0x00, 0x00,
-                                  negotiate_cmd, negotiate_cmd_len,
-                                  negotiate_response, sizeof(negotiate_response), &negotiate_response_len, &negotiate_sw);
+    status = Iso7816ExchangeChained(CC_CONTACTLESS, false, true, 0x90, 0x53, 0x00, 0x00,
+                                    negotiate_cmd, negotiate_cmd_len,
+                                    negotiate_response, sizeof(negotiate_response), &negotiate_response_len, &negotiate_sw);
     if (status != PM3_SUCCESS) {
         goto out;
     }
@@ -2142,9 +2026,9 @@ static int gst_read(const gst_read_config_t *cfg) {
         if (status != PM3_SUCCESS) {
             goto out;
         }
-        status = gst_exchange_chained(false, true, 0x90, 0x53, 0x00, 0x00,
-                                      negotiate_cmd, negotiate_cmd_len,
-                                      negotiate_response, sizeof(negotiate_response), &negotiate_response_len, &negotiate_sw);
+        status = Iso7816ExchangeChained(CC_CONTACTLESS, false, true, 0x90, 0x53, 0x00, 0x00,
+                                        negotiate_cmd, negotiate_cmd_len,
+                                        negotiate_response, sizeof(negotiate_response), &negotiate_response_len, &negotiate_sw);
         if (status != PM3_SUCCESS) {
             goto out;
         }

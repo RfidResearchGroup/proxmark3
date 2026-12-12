@@ -138,4 +138,82 @@ typedef struct {
     bool expectFsk;
 } PACKED iso15_tag_v4_t;
 
+// For CMD_HF_ISO15693_FINDAFI
+typedef struct {
+    uint32_t flags;
+} PACKED iso15_findafi_t;
+
+// For CMD_HF_ISO15693_EML_SETMEM, count bytes follow
+typedef struct {
+    uint32_t offset;
+    uint16_t count;
+    uint8_t data[];
+} PACKED iso15_eml_setmem_t;
+
+// For CMD_HF_ISO15693_EML_GETMEM
+typedef struct {
+    uint32_t offset;
+    uint16_t length;
+} PACKED iso15_eml_getmem_t;
+
+// For CMD_HF_ISO15693_SIMULATE
+typedef struct {
+    uint8_t uid[ISO15693_UID_LENGTH];
+    uint8_t block_size;
+} PACKED iso15_sim_t;
+
+// For CMD_HF_ISO15693_CSETUID, _V2 and _V3
+typedef struct {
+    uint8_t uid[ISO15693_UID_LENGTH];
+} PACKED iso15_csetuid_t;
+
+// For the SLIX commands that take only a password: DISABLE_PRIVACY, ENABLE_PRIVACY,
+// PASS_PROTECT_AFI and PASS_PROTECT_EAS
+typedef struct {
+    uint8_t pwd[4];
+} PACKED iso15_slix_pwd_t;
+
+// For CMD_HF_ISO15693_SLIX_ENABLE_EAS and _DISABLE_EAS
+typedef struct {
+    uint8_t pwd[4];
+    bool usepwd;
+} PACKED iso15_slix_eas_t;
+
+// For CMD_HF_ISO15693_SLIX_WRITE_PWD
+typedef struct {
+    uint8_t old_pwd[4];
+    uint8_t new_pwd[4];
+    uint8_t pwd_id;
+} PACKED iso15_slix_write_pwd_t;
+
+// For CMD_HF_ISO15693_SLIX_PROTECT_PAGE
+typedef struct {
+    uint8_t read_pwd[4];
+    uint8_t write_pwd[4];
+    uint8_t divide_ptr;
+    uint8_t prot_status;
+} PACKED iso15_slix_protect_page_t;
+
+// For CMD_HF_ISO15693_WRITE_AFI
+typedef struct {
+    uint8_t pwd[4];
+    bool use_pwd;
+    uint8_t uid[ISO15693_UID_LENGTH];
+    bool use_uid;
+    uint8_t afi;
+} PACKED iso15_write_afi_t;
+
+// wire sizes, firmware and client must agree
+PM3_STATIC_ASSERT(sizeof(iso15_raw_cmd_t) == 3, iso15_raw_cmd_t);
+PM3_STATIC_ASSERT(sizeof(iso15_findafi_t) == 4, iso15_findafi_t);
+PM3_STATIC_ASSERT(sizeof(iso15_eml_setmem_t) == 6, iso15_eml_setmem_t);
+PM3_STATIC_ASSERT(sizeof(iso15_eml_getmem_t) == 6, iso15_eml_getmem_t);
+PM3_STATIC_ASSERT(sizeof(iso15_sim_t) == 9, iso15_sim_t);
+PM3_STATIC_ASSERT(sizeof(iso15_csetuid_t) == 8, iso15_csetuid_t);
+PM3_STATIC_ASSERT(sizeof(iso15_slix_pwd_t) == 4, iso15_slix_pwd_t);
+PM3_STATIC_ASSERT(sizeof(iso15_slix_eas_t) == 5, iso15_slix_eas_t);
+PM3_STATIC_ASSERT(sizeof(iso15_slix_write_pwd_t) == 9, iso15_slix_write_pwd_t);
+PM3_STATIC_ASSERT(sizeof(iso15_slix_protect_page_t) == 10, iso15_slix_protect_page_t);
+PM3_STATIC_ASSERT(sizeof(iso15_write_afi_t) == 15, iso15_write_afi_t);
+
 #endif // _ISO15_H_

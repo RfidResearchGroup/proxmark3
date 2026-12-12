@@ -36,12 +36,15 @@
 #include "commonutil.h"
 #include "lfnedap.h"
 #include "crypto/libpcrypto.h"
+#include "fileutils.h"
+#include "mbedtls/platform_util.h"
 
 #define FIXED_71    0x71
 #define FIXED_40    0x40
 
 static int CmdHelp(const char *Cmd);
 static int NedapDecode(const uint8_t *data, size_t size);
+static int NedapParseKeys(struct arg_str *km, struct arg_str *kchall, struct arg_str *kresp, uint8_t key[16], bool *has_key, bool *card_keys);
 
 static const uint8_t invTranslateTable[16] = {8, 2, 1, 0xff, 4, 5, 0xff, 0xff, 0, 9, 6, 0xff, 3, 7, 0xff, 0xff};
 static const uint8_t preamble[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0}; // zero inside
@@ -50,35 +53,42 @@ static const uint8_t preamble[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0}; // zero ins
 int demodNedap(bool verbose) {
     (void) verbose; // unused so far
     uint8_t data[16];
-    size_t size, offset = 0;
+    size_t size = 0, offset = 0, available, start;
+    int ret = PM3_ESOFT;
 
-    if (ASKbiphaseDemod(0, 64, 1, 0, false) != PM3_SUCCESS) {
+    if (ASKbiphaseDemod(0, 64, 1, 0, false) == PM3_SUCCESS) {
+        while ((size == 0) && ((offset + 64 + sizeof(preamble)) <= g_DemodBufferLen)) {
+            available = g_DemodBufferLen - offset;
+            start = 0;
+            if (preambleSearchEx(g_DemodBuffer + offset, (uint8_t *) preamble, sizeof(preamble), &available, &start, true)) {
+                offset += start;
+                available = g_DemodBufferLen - offset;
+                if ((available >= 128) && (bits_to_array(g_DemodBuffer + offset, 128, data) == PM3_SUCCESS) && nedap_xs_identity_valid(data, sizeof(data))) {
+                    size = 128;
+                } else if ((available >= (64 + sizeof(preamble))) && (memcmp(g_DemodBuffer + offset + 64, preamble, sizeof(preamble)) == 0) && (bits_to_array(g_DemodBuffer + offset, 64, data) == PM3_SUCCESS) && nedap_xs_identity_valid(data, 8)) {
+                    // The next preamble distinguishes a short frame from a truncated long frame.
+                    size = 64;
+                }
+                if (size == 0) {
+                    offset++;
+                }
+            } else {
+                break;
+            }
+        }
+        if (size != 0) {
+            // set plot
+            setDemodBuff(g_DemodBuffer, size, offset);
+            setClockGrid(g_DemodClock, g_DemodStartIdx + (g_DemodClock * offset));
+            ret = NedapDecode(data, size);
+        } else {
+            PrintAndLogEx(DEBUG, "DEBUG: Error - NEDAP: no complete valid frame");
+        }
+    } else {
         if (g_debugMode) PrintAndLogEx(DEBUG, "DEBUG: Error - NEDAP: ASK/Biphase Demod failed");
-        return PM3_ESOFT;
     }
 
-    size = g_DemodBufferLen;
-    if (!preambleSearch(g_DemodBuffer, (uint8_t *) preamble, sizeof(preamble), &size, &offset)) {
-        PrintAndLogEx(DEBUG, "DEBUG: Error - NEDAP: preamble not found");
-        return PM3_ESOFT;
-    }
-
-    // set plot
-    setDemodBuff(g_DemodBuffer, size, offset);
-    setClockGrid(g_DemodClock, g_DemodStartIdx + (g_DemodClock * offset));
-
-    // sanity checks
-    if ((size != 128) && (size != 64)) {
-        PrintAndLogEx(DEBUG, "DEBUG: Error - NEDAP: Size not correct: %zu", size);
-        return PM3_ESOFT;
-    }
-
-    if (bits_to_array(g_DemodBuffer, size, data) != PM3_SUCCESS) {
-        PrintAndLogEx(DEBUG, "DEBUG: Error - NEDAP: bits_to_array error\n");
-        return PM3_ESOFT;
-    }
-
-    return NedapDecode(data, size);
+    return ret;
 }
 
 static int NedapDecode(const uint8_t *data, size_t size) {
@@ -283,7 +293,7 @@ static int CmdLFNedapReader(const char *Cmd) {
 
     int ret;
     do {
-        ret = lf_read(false, 16000);
+        ret = lf_read(false, 20000);
         if (ret == PM3_SUCCESS) {
             ret = demodNedap(!cm);
         }
@@ -416,97 +426,6 @@ static int CmdLFNedapClone(const char *Cmd) {
     return res;
 }
 
-static int CmdLFNedapSim(const char *Cmd) {
-
-    CLIParserContext *ctx;
-    CLIParserInit(&ctx, "lf nedap sim",
-                  "Enables simulation of NEDAP card with specified card number.\n"
-                  "Simulation runs until the button is pressed or another USB command is issued.",
-                  "lf nedap sim --st 1 --cc 101 --id 1337"
-                 );
-
-    void *argtable[] = {
-        arg_param_begin,
-        arg_u64_0(NULL, "st", "<dec>", "optional - sub type (0-15, default 5)"),
-        arg_u64_1(NULL, "cc", "<dec>", "customer code (0-255 for subtypes 8-11, otherwise 0-4095)"),
-        arg_u64_1(NULL, "id", "<dec>", "ID (0-999999 for subtypes 8-11, otherwise 0-99999)"),
-        arg_lit0("l", "long", "optional - long (128), default to short (64)"),
-        arg_param_end
-    };
-    CLIExecWithReturn(ctx, Cmd, argtable, false);
-
-    uint64_t subtype_arg = arg_get_u64_def(ctx, 1, 5);
-    uint64_t customer_arg = arg_get_u64_def(ctx, 2, 0);
-    uint64_t id_arg = arg_get_u64_def(ctx, 3, 0);
-    bool is_long = arg_get_lit(ctx, 4);
-    CLIParserFree(ctx);
-
-    bool six_digits = (subtype_arg >= 8) && (subtype_arg <= 11);
-    if (subtype_arg > 0xF) {
-        PrintAndLogEx(FAILED, "out-of-range, valid subtype is between 0-15");
-        return PM3_EINVARG;
-    }
-
-    if (customer_arg > (six_digits ? 0xFF : 0xFFF)) {
-        PrintAndLogEx(FAILED, "out-of-range, customer code max value is %u for this subtype", six_digits ? 255 : 4095);
-        return PM3_EINVARG;
-    }
-
-    if (id_arg > (six_digits ? 999999 : 99999)) {
-        PrintAndLogEx(FAILED, "out-of-range, id max value is %u for this subtype", six_digits ? 999999 : 99999);
-        return PM3_EINVARG;
-    }
-
-    uint8_t sub_type = (uint8_t)subtype_arg;
-    uint16_t customer_code = (uint16_t)customer_arg;
-    uint32_t id = (uint32_t)id_arg;
-    PrintAndLogEx(SUCCESS, "NEDAP (%s) - ID: " _GREEN_("%0*u") " subtype: " _GREEN_("%1u") " customer code: " _GREEN_("%u / 0x%03X")
-                  , is_long ? "128b" : "64b"
-                  , six_digits ? 6 : 5
-                  , id
-                  , sub_type
-                  , customer_code
-                  , customer_code
-                 );
-
-    // generate nedap bitstream
-    uint8_t max = (is_long) ? 16 : 8;
-    uint8_t data[16];
-    if (nedap_generate(sub_type, customer_code, id, is_long, data) == false) {
-        return PM3_EINVARG;
-    }
-
-    uint8_t bs[16 * 8] = {0};
-    bytes_to_bytebits(data, max, bs);
-
-    PrintAndLogEx(SUCCESS, "Simulating NEDAP - Raw: " _YELLOW_("%s"), sprint_hex_inrow(data, max));
-
-    // NEDAP,  Biphase = 2, clock 64, inverted,  (DIPhase == inverted BIphase)
-    lf_asksim_t *payload = calloc(1, sizeof(lf_asksim_t) + max * 8);
-    if (payload == NULL) {
-        PrintAndLogEx(WARNING, "Failed to allocate memory");
-        return PM3_EMALLOC;
-    }
-    payload->encoding = 2;
-    payload->invert = 1;
-    payload->separator = 0;
-    payload->clock = 64;
-    memcpy(payload->data, bs, max * 8);
-
-    clearCommandBuffer();
-    SendCommandNG(CMD_LF_ASK_SIMULATE, (uint8_t *)payload, sizeof(lf_asksim_t) + max * 8);
-    free(payload);
-
-    PacketResponseNG resp;
-    WaitForResponse(CMD_LF_ASK_SIMULATE, &resp);
-
-    PrintAndLogEx(INFO, "Done!");
-    if (resp.status != PM3_EOPABORTED) {
-        return resp.status;
-    }
-    return PM3_SUCCESS;
-}
-
 typedef struct {
     uint8_t kd[8];
     uint8_t kchall[8];
@@ -528,6 +447,214 @@ static void NedapDeriveKeys(const uint8_t id[8], const uint8_t key[16], bool car
         des_encrypt(calculation->kchall, key, calculation->kd);
         des_encrypt(calculation->kresp, key + 8, calculation->kd);
     }
+}
+
+static int NedapLoadProfile(const char *filename, uint8_t data[sizeof(((lf_nedap_sim_t *)0)->id) + sizeof(((lf_nedap_sim_t *)0)->key)], lf_nedap_profile_t *profile) {
+    uint8_t *file_data = NULL;
+    size_t data_len = 0;
+    int ret = loadFile_safeEx(filename, ".bin", (void **)&file_data, &data_len, false);
+
+    if (ret == PM3_SUCCESS) {
+        if (!nedap_profile_decode(file_data, data_len, profile)) {
+            PrintAndLogEx(ERR, "Invalid Nedap profile: %s", filename);
+            ret = PM3_EINVARG;
+        } else {
+            memcpy(data, file_data, data_len);
+            profile->id = data;
+            if (profile->keys != NULL) {
+                profile->keys = data + profile->id_len;
+            }
+        }
+        mbedtls_platform_zeroize(file_data, data_len);
+    }
+    free(file_data);
+    return ret;
+}
+
+static int NedapParseProfile(const char *Cmd, bool create, uint8_t data[sizeof(((lf_nedap_sim_t *)0)->id) + sizeof(((lf_nedap_sim_t *)0)->key)], lf_nedap_profile_t *profile, char filename[FILE_PATH_SIZE]) {
+    CLIParserContext *ctx;
+    nedap_auth_calculation_t calculation = {0};
+    uint8_t key[16] = {0};
+    uint64_t subtype, customer, id;
+    size_t arglen = 9;
+    int filename_len = 0, ret = PM3_SUCCESS;
+    bool has_file, no_flash, identity_args, key_args, is_long, six_digits, has_key = false, card_keys = false;
+
+    void *argtable[11] = {
+        arg_param_begin,
+        arg_u64_0(NULL, "st", "<dec>", "optional - sub type (0-15, default 5)"),
+        arg_u64_0(NULL, "cc", "<dec>", "customer code (0-255 for subtypes 8-11, otherwise 0-4095)"),
+        arg_u64_0(NULL, "id", "<dec>", "ID (0-999999 for subtypes 8-11, otherwise 0-99999)"),
+        arg_lit0("l", "long", "optional - long (128), default to short (64)"),
+        arg_str0(NULL, "key,km", "<hex>", "master key (8 or 16 bytes); excludes --kchall/--kresp"),
+        arg_str0(NULL, "kchall", "<hex>", "8-byte card challenge key; requires --kresp, excludes --km/--key"),
+        arg_str0(NULL, "kresp", "<hex>", "8-byte card response key; requires --kchall"),
+        arg_str0("f", "file", "<file>", create ? "output profile file; excludes --no-flash" : "input profile file; excludes identity and key arguments")
+    };
+
+    if (create) {
+        argtable[arglen++] = arg_lit0(NULL, "no-flash", "print a C profile for the standalone source; excludes --file");
+    }
+    argtable[arglen++] = arg_param_end;
+
+    CLIParserInit(&ctx, create ? "lf nedap create" : "lf nedap sim",
+                  create ?
+                  "Create a Nedap profile for simulation or standalone use (offline).\n"
+                  "Choose --file for a binary profile or --no-flash for a C initializer.\n"
+                  "Use --km to derive card keys, or provide both --kchall and --kresp.\n"
+                  "Only card keys are stored in the profile." :
+                  "Simulate a Nedap card from identity parameters or a profile file.\n"
+                  "Use --km to derive card keys, or provide both --kchall and --kresp.\n"
+                  "A profile file excludes identity and key arguments.\n"
+                  "Simulation runs until the button is pressed or another USB command is issued.",
+                  create ?
+                  "lf nedap create --st 5 --cc 101 --id 1337 --long -f card_a.bin\n"
+                  "lf nedap create --st 9 --cc 101 --id 123456 --long --km 0123456789ABCDEF23456789ABCDEF01 -f card_b.bin\n"
+                  "lf nedap create --st 5 --cc 0x123 --id 42425 --long --km 0123456789ABCDEF23456789ABCDEF01 --no-flash" :
+                  "lf nedap sim --st 1 --cc 101 --id 1337\n"
+                  "lf nedap sim --st 9 --cc 101 --id 123456 --long --km 0123456789ABCDEF23456789ABCDEF01\n"
+                  "lf nedap sim --st 9 --cc 101 --id 123456 --long --kchall 0123456789ABCDEF --kresp FEDCBA9876543210\n"
+                  "lf nedap sim -f card_a.bin"
+                 );
+    if (CLIParserParseString(ctx, Cmd, argtable, arglen, false) != 0) {
+        ret = PM3_ESOFT;
+    } else {
+        subtype = arg_get_u64_def(ctx, 1, 5);
+        customer = arg_get_u64_def(ctx, 2, 0);
+        id = arg_get_u64_def(ctx, 3, 0);
+        is_long = arg_get_lit(ctx, 4);
+        six_digits = (subtype >= 8) && (subtype <= 11);
+        has_file = (arg_get_str(ctx, 8)->count != 0);
+        no_flash = create && (arg_get_lit(ctx, 9) != 0);
+        identity_args = (arg_get_u64_count(ctx, 1) != 0) || (arg_get_u64_count(ctx, 2) != 0) || (arg_get_u64_count(ctx, 3) != 0) || is_long;
+        key_args = (arg_get_str(ctx, 5)->count != 0) || (arg_get_str(ctx, 6)->count != 0) || (arg_get_str(ctx, 7)->count != 0);
+
+        if ((CLIParamStrToBuf(arg_get_str(ctx, 8), (uint8_t *)filename, FILE_PATH_SIZE, &filename_len) != 0) || (has_file && (filename_len == 0))) {
+            PrintAndLogEx(ERR, "Invalid filename for --file");
+            ret = PM3_EINVARG;
+        } else if (create && (has_file == no_flash)) {
+            PrintAndLogEx(ERR, "Choose either --file or --no-flash");
+            ret = PM3_EINVARG;
+        } else if (!create && has_file) {
+            if (identity_args || key_args) {
+                PrintAndLogEx(ERR, "--file cannot be combined with identity or key arguments");
+                ret = PM3_EINVARG;
+            } else {
+                ret = NedapLoadProfile(filename, data, profile);
+            }
+        } else if ((arg_get_u64_count(ctx, 2) == 0) || (arg_get_u64_count(ctx, 3) == 0)) {
+            PrintAndLogEx(ERR, "Supply both --cc and --id");
+            ret = PM3_EINVARG;
+        } else if (subtype > 0xF) {
+            PrintAndLogEx(FAILED, "out-of-range, valid subtype is between 0-15");
+            ret = PM3_EINVARG;
+        } else if (customer > (six_digits ? 0xFF : 0xFFF)) {
+            PrintAndLogEx(FAILED, "out-of-range, customer code max value is %u for this subtype", six_digits ? 255 : 4095);
+            ret = PM3_EINVARG;
+        } else if (id > (six_digits ? 999999 : 99999)) {
+            PrintAndLogEx(FAILED, "out-of-range, id max value is %u for this subtype", six_digits ? 999999 : 99999);
+            ret = PM3_EINVARG;
+        } else {
+            ret = NedapParseKeys(arg_get_str(ctx, 5), arg_get_str(ctx, 6), arg_get_str(ctx, 7), key, &has_key, &card_keys);
+            if (ret == PM3_SUCCESS) {
+                // generate nedap bitstream
+                if (nedap_generate((uint8_t)subtype, (uint16_t)customer, (uint32_t)id, is_long, data)) {
+                    profile->id = data;
+                    profile->id_len = is_long ? 16 : 8;
+                    profile->keys = has_key ? data + profile->id_len : NULL;
+                    if (has_key) {
+                        NedapDeriveKeys(profile->id, key, card_keys, &calculation);
+                        memcpy(data + profile->id_len, calculation.kchall, sizeof(calculation.kchall));
+                        memcpy(data + profile->id_len + 8, calculation.kresp, sizeof(calculation.kresp));
+                    }
+                } else {
+                    ret = PM3_EINVARG;
+                }
+            }
+        }
+    }
+    CLIParserFree(ctx);
+    mbedtls_platform_zeroize(key, sizeof(key));
+    mbedtls_platform_zeroize(&calculation, sizeof(calculation));
+    return ret;
+}
+
+static void NedapPrintCBytes(const uint8_t *data, size_t len) {
+    size_t i;
+
+    for (i = 0; i < len; i++) {
+        PrintAndLogEx(NORMAL, "%s0x%02x" NOLF, (i == 0) ? "" : ", ", data[i]);
+    }
+}
+
+static int CmdLFNedapCreate(const char *Cmd) {
+    lf_nedap_profile_t profile = {.id = NULL, .id_len = 0, .keys = NULL};
+    uint8_t data[sizeof(((lf_nedap_sim_t *)0)->id) + sizeof(((lf_nedap_sim_t *)0)->key)] = {0};
+    char filename[FILE_PATH_SIZE] = {0};
+    int ret = NedapParseProfile(Cmd, true, data, &profile, filename);
+
+    if (ret == PM3_SUCCESS) {
+        if (filename[0] == '\0') {
+            PrintAndLogEx(NORMAL, "    {.id = (const uint8_t[]){" NOLF);
+            NedapPrintCBytes(profile.id, profile.id_len);
+            PrintAndLogEx(NORMAL, "}, .id_len = %u, .keys = " NOLF, profile.id_len);
+            if (profile.keys != NULL) {
+                PrintAndLogEx(NORMAL, "(const uint8_t[]){/* Kchall */ " NOLF);
+                NedapPrintCBytes(profile.keys, 8);
+                PrintAndLogEx(NORMAL, ", /* Kresp */ " NOLF);
+                NedapPrintCBytes(profile.keys + 8, 8);
+                PrintAndLogEx(NORMAL, "}" NOLF);
+            } else {
+                PrintAndLogEx(NORMAL, "NULL" NOLF);
+            }
+            PrintAndLogEx(NORMAL, "},");
+        } else {
+            (void)NedapDecode(profile.id, profile.id_len * 8);
+            ret = saveFile(filename, ".bin", data, profile.id_len + ((profile.keys != NULL) ? 16 : 0));
+        }
+    }
+    mbedtls_platform_zeroize(data, sizeof(data));
+    return ret;
+}
+
+static int CmdLFNedapSim(const char *Cmd) {
+    lf_nedap_profile_t profile = {.id = NULL, .id_len = 0, .keys = NULL};
+    lf_nedap_sim_t request = {0};
+    lf_asksim_t *payload = NULL;
+    uint8_t data[sizeof(request.id) + sizeof(request.key)] = {0};
+    char filename[FILE_PATH_SIZE] = {0};
+    size_t bit_count;
+    int ret = NedapParseProfile(Cmd, false, data, &profile, filename);
+
+    if (ret == PM3_SUCCESS) {
+        (void)NedapDecode(profile.id, profile.id_len * 8);
+        if (profile.keys != NULL) {
+            nedap_profile_to_sim(&profile, &request);
+            clearCommandBuffer();
+            SendCommandNG(CMD_LF_NEDAP_SIMULATE, (uint8_t *)&request, sizeof(request));
+            ret = lfsim_wait_check(CMD_LF_NEDAP_SIMULATE);
+        } else {
+            bit_count = profile.id_len * 8;
+            payload = calloc(1, sizeof(lf_asksim_t) + bit_count);
+            if (payload == NULL) {
+                PrintAndLogEx(WARNING, "Failed to allocate memory");
+                ret = PM3_EMALLOC;
+            } else {
+                // NEDAP,  Biphase = 2, clock 64, inverted,  (DIPhase == inverted BIphase)
+                payload->encoding = 2;
+                payload->invert = 1;
+                payload->clock = 64;
+                bytes_to_bytebits(profile.id, profile.id_len, payload->data);
+                clearCommandBuffer();
+                SendCommandNG(CMD_LF_ASK_SIMULATE, (uint8_t *)payload, sizeof(lf_asksim_t) + bit_count);
+                ret = lfsim_wait_check(CMD_LF_ASK_SIMULATE);
+            }
+            free(payload);
+        }
+    }
+    mbedtls_platform_zeroize(data, sizeof(data));
+    mbedtls_platform_zeroize(&request, sizeof(request));
+    return ret;
 }
 
 static void NedapAuthCalculate(const lf_nedap_auth_t *request, const lf_nedap_auth_response_t *result, nedap_auth_calculation_t *calculation) {
@@ -855,7 +982,8 @@ static command_t CommandTable[] = {
     {"reader", CmdLFNedapReader, IfPm3Lf,         "attempt to read and extract tag data"},
     {"auth",   CmdLFNedapAuth,   IfPm3Lf,         "authenticate a Nedap XS tag"},
     {"clone",  CmdLFNedapClone,  IfPm3Lf,         "clone Nedap tag to T55x7, Q5/T5555 or EM4305/4469"},
-    {"sim",    CmdLFNedapSim,    IfPm3Lf,         "simulate Nedap tag"},
+    {"create", CmdLFNedapCreate, AlwaysAvailable, "create a Nedap profile for simulation or standalone"},
+    {"sim",    CmdLFNedapSim,    IfPm3Lf,         "simulate Nedap tag from parameters or a profile file"},
     {NULL, NULL, NULL, NULL}
 };
 

@@ -63,6 +63,7 @@ static uint8_t t55xx_measure_broadcast_blocks_once(bool usepwd, uint32_t passwor
 static size_t t55xx_psk3_resolve(uint8_t nblk, uint32_t *only);
 static bool t55xx_block0_rotation_ambiguous(void);
 static bool t55xx_resolve_block0_rotation(uint8_t nblk);
+static int t55xx_trace_block1_start(uint8_t offset);
 
 // Default configuration
 static t55xx_conf_block_t config = {
@@ -1068,10 +1069,7 @@ static int CmdT55xxWakeUp(const char *Cmd) {
     else if (r3)
         downlink_mode = ref1of4;
 
-    struct p {
-        uint32_t password;
-        uint8_t flags;
-    } PACKED payload;
+    t55xx_wakeup_t payload;
 
     payload.password = password;
     payload.flags = (downlink_mode << 3);
@@ -3471,6 +3469,14 @@ static int CmdT55xxReadTrace(const char *Cmd) {
     uint8_t repeat = (config.offset > 5) ? 32 : 0;
 
     uint8_t si = config.offset + repeat;
+
+    // the offset was found in the block 0 capture, page 1 is another one
+    int block1 = (config.Q5) ? -1 : t55xx_trace_block1_start(si);
+    if (block1 >= 0) {
+        si = (uint8_t)block1;
+    }
+
+    const uint8_t start = si;
     uint32_t bl1 = PackBits(si, 32, g_DemodBuffer);
     uint32_t bl2 = PackBits(si + 32, 32, g_DemodBuffer);
 
@@ -3564,12 +3570,13 @@ static int CmdT55xxReadTrace(const char *Cmd) {
         else
             data.year += 2010;
 
-        printT55x7Trace(data, repeat);
+        printT55x7Trace(data, start);
     }
     return PM3_SUCCESS;
 }
 
-void printT55x7Trace(t55x7_tracedata_t data, uint8_t repeat) {
+// start: bit index of block 1 in the DemodBuffer
+void printT55x7Trace(t55x7_tracedata_t data, uint8_t start) {
     PrintAndLogEx(INFO, "--- " _CYAN_("T55x7 Trace Information") " ----------------------------------");
     PrintAndLogEx(INFO, " ACL Allocation class (ISO/IEC 15963-1)  : 0x%02X ( %d )", data.acl, data.acl);
     PrintAndLogEx(INFO, " MFC Manufacturer ID (ISO/IEC 7816-6)    : 0x%02X ( %d ) - %s", data.mfc, data.mfc, getTagInfo(data.mfc));
@@ -3582,8 +3589,8 @@ void printT55x7Trace(t55x7_tracedata_t data, uint8_t repeat) {
     PrintAndLogEx(INFO, "     Die Number..... %d", data.dw);
     PrintAndLogEx(INFO, "-------------------------------------------------------------");
     PrintAndLogEx(INFO, " Raw Data - Page 1");
-    PrintAndLogEx(INFO, "     Block 1... %08X - %s", data.bl1, sprint_bytebits_bin(g_DemodBuffer + config.offset + repeat, 32));
-    PrintAndLogEx(INFO, "     Block 2... %08X - %s", data.bl2, sprint_bytebits_bin(g_DemodBuffer + config.offset + repeat + 32, 32));
+    PrintAndLogEx(INFO, "     Block 1... %08X - %s", data.bl1, sprint_bytebits_bin(g_DemodBuffer + start, 32));
+    PrintAndLogEx(INFO, "     Block 2... %08X - %s", data.bl2, sprint_bytebits_bin(g_DemodBuffer + start + 32, 32));
     PrintAndLogEx(NORMAL, "");
 
     /*
@@ -4248,14 +4255,7 @@ bool AcquireData(uint8_t page, uint8_t block, bool pwdmode, uint32_t password, u
     //  b2 = brute_mem (armside function)
     // arg1: which block to read
     // arg2: password
-    struct p {
-        uint32_t password;
-        uint8_t  blockno;
-        uint8_t  page;
-        bool     pwdmode;
-        uint8_t  downlink_mode;
-    } PACKED;
-    struct p payload;
+    t55xx_readbl_t payload;
     payload.password      = password;
     payload.blockno       = block;
     payload.page          = page & 0x1;
@@ -5305,6 +5305,73 @@ static bool t55xx_trace_preamble_match(void) {
     return false;
 }
 
+// true if page 1 block 1 starts at bit i of the DemodBuffer: ACL 0xE0 and a known manufacturer
+static bool t55xx_trace_block1_at(size_t i) {
+
+    // the trace decode indexes the DemodBuffer with a uint8_t
+    if ((i + 64 > g_DemodBufferLen) || (i + 64 > 0xFF)) {
+        return false;
+    }
+
+    if (bytebits_to_byte(g_DemodBuffer + i, 8) != 0xE0) {
+        return false;
+    }
+
+    const uint32_t mfc = bytebits_to_byte(g_DemodBuffer + i + 8, 8);
+
+    for (size_t m = 0; m < ARRAYLEN(t55xx_trace_mfc); m++) {
+
+        if (mfc == t55xx_trace_mfc[m]) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// bit index of page 1 block 1 in the DemodBuffer: offset if block 1 is there, else the first match; -1 if not found
+static int t55xx_trace_block1_start(uint8_t offset) {
+
+    if (t55xx_trace_block1_at(offset)) {
+        return offset;
+    }
+
+    for (size_t i = 0; i + 64 <= 0xFF; i++) {
+
+        if (t55xx_trace_block1_at(i)) {
+            return (int)i;
+        }
+    }
+
+    return -1;
+}
+
+// true if the samples hold an EM410x frame, in either polarity
+static bool t55xx_em410x_stream(void) {
+    for (int invert = 0; invert < 2; invert++) {
+        bool st = true;
+
+        if (ASKDemod_ext(0, invert, 1, 0, false, false, false, 1, &st) != PM3_SUCCESS) {
+            continue;
+        }
+
+        // Em410xDecode() takes the parities out in place
+        uint8_t bits[512] = {0};
+        size_t size = sizeof(bits);
+        getDemodBuff(bits, &size);
+
+        uint32_t hi = 0;
+        uint64_t lo = 0;
+        size_t idx = 0;
+
+        if (Em410xDecode(bits, &size, &idx, &hi, &lo) > 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 bool tryDetectP1(bool getData) {
     uint8_t fc1 = 0, fc2 = 0, ans = 0;
     int clk = 0, firstClockEdge = 0;
@@ -5336,6 +5403,12 @@ bool tryDetectP1(bool getData) {
     // try ask clock detect.  it could be another type even if successful.
     clk = GetAskClock("", false);
     if (clk > 0) {
+        // a tag still sending EM410x frames ignored the page 1 read: no T55xx.
+        // Those frames can hold ACL E0 + a known MFC, e.g. IDs starting 06A or 06B
+        if (t55xx_em410x_stream()) {
+            return false;
+        }
+
         if (ASKDemod_ext(0, 0, 1, 0, false, false, false, 1, &st) == PM3_SUCCESS) {
 
             if (t55xx_trace_preamble_match()) {

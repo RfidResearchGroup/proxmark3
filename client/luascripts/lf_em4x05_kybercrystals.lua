@@ -16,8 +16,15 @@
 --]]
 
 local cmds = require('commands')
+local getopt = require('getopt')
 local utils = require('utils')
 
+
+local function help()
+    print("Program DIY kyber crystals and EM4305 chips from a profile")
+    print("Usage: script run lf_em4x05_kybercrystals [-h]")
+    print("Run it without arguments, then select a profile by number")
+end
 
 function send_command(cmd)
     core.console(cmd)
@@ -695,7 +702,13 @@ function select_profile()
 
     while true do
         io.write("\nSelect profile (1-" .. #profile_names .. "): ")
-        local choice = tonumber(io.read())
+        local input = io.read()
+        -- EOF, no more input
+        if input == nil then
+            return nil
+        end
+
+        local choice = tonumber(input)
 
         if choice and choice >= 1 and choice <= #profile_names then
             return profile_names[choice]
@@ -706,6 +719,10 @@ function select_profile()
 end
 
 function main()
+    for o, a in getopt.getopt(args, 'h') do
+        if o == 'h' then return help() end
+    end
+
     print("\n[=== kyber crystal programmer ===]")
 
     -- Get profile from command line argument or prompt user
@@ -713,6 +730,10 @@ function main()
     if not profile_name then
         --print("\nNo profile specified as argument.")
         profile_name = select_profile()
+        if profile_name == nil then
+            print("\nNo profile selected")
+            return
+        end
     end
 
     local data_to_write = get_profile_data(profile_name)

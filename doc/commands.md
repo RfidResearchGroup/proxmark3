@@ -381,8 +381,14 @@ Check column "offline" for their availability.
 |`hf felica rqsyscode    `|N       |`acquire System Code registered to the card.`
 |`hf felica auth1        `|N       |`authenticate a card. Start mutual authentication with Auth1`
 |`hf felica auth2        `|N       |`allow a card to authenticate a Reader/Writer. Complete mutual authentication`
+|`hf felica rqservicev2  `|N       |`verify the existence of Area or Service, and to acquire Key Version.`
+|`hf felica getsysstatus `|N       |`acquire the setup information in System.`
 |`hf felica rqspecver    `|N       |`acquire the version of card OS.`
 |`hf felica resetmode    `|N       |`reset Mode to Mode 0.`
+|`hf felica auth1v2      `|N       |`authenticate a card (AES).`
+|`hf felica auth2v2      `|N       |`allow a card to authenticate a Reader/Writer (AES).`
+|`hf felica readv2       `|N       |`read Block Data from authentication-required Service (AES).`
+|`hf felica writev2      `|N       |`write Block Data to authentication-required Service (AES).`
 |`hf felica litesim      `|N       |`Emulate empty NDEF FeliCa Lite-S tag`
 |`hf felica liteauth     `|N       |`authenticate a card.`
 |`hf felica litedump     `|N       |`Wait for and try dumping FelicaLite`
@@ -777,6 +783,7 @@ Check column "offline" for their availability.
 |`hf mfu desbrute        `|Y       |`Ultralight-C - 3DES key segment brute force`
 |`hf mfu aesauth         `|N       |`Ultralight-AES - Authentication`
 |`hf mfu aesgetuid       `|N       |`Ultralight-AES - Get UID when RID in use`
+|`hf mfu fmauth          `|N       |`FM11NT082C - Authentication`
 |`hf mfu setkey          `|N       |`Ultralight C/AES - Set 3DES/AES keys`
 |`hf mfu dump            `|N       |`Dump MIFARE Ultralight family tag to binary file`
 |`hf mfu incr            `|N       |`Increments Ev1/NTAG counter`
@@ -1046,17 +1053,11 @@ Check column "offline" for their availability.
 |`hw bootloader          `|N       |`Reboot into bootloader mode`
 |`hw connect             `|Y       |`Connect to the device via serial port`
 |`hw dbg                 `|N       |`Set device side debug level`
-|`hw fpga                `|N       |`Fpga commands`
 |`hw fpgaoff             `|N       |`Turn off FPGA on device`
-|`hw ant_pm5             `|N       |`Control the antennal of pm5`
-|`hw qc_pm5              `|Y       |`Perform QC test (hardware or IO) for the PM5`
-|`hw factorydata         `|N       |`Get/Set the factory data for Device`
 |`hw lcd                 `|N       |`Send command/data to LCD`
 |`hw lcdreset            `|N       |`Hardware reset LCD`
 |`hw ping                `|N       |`Test if the Proxmark3 is responsive`
-|`hw powersave           `|Y       |`Enable/disable the PM5 power-save idle`
 |`hw readmem             `|N       |`Read from MCU flash`
-|`hw rtttl               `|Y       |`Play an RTTTL string or file on the PM5 buzzer`
 |`hw reset               `|N       |`Reset the device`
 |`hw setlfdivisor        `|N       |`Drive LF antenna at 12MHz / (divisor + 1)`
 |`hw sethfthresh         `|N       |`Set thresholds in HF/14a mode`
@@ -1065,91 +1066,6 @@ Check column "offline" for their availability.
 |`hw tia                 `|N       |`Trigger a Timing Interval Acquisition to re-adjust the RealTimeCounter divider`
 |`hw tune                `|N       |`Measure tuning of device antenna`
 |`hw decay               `|N       |`Measure HF antenna decay after field-off`
-
-
-### hw bwm
-
- { BWM (battery/wireless module) commands... }
-
-|command                  |offline |description
-|-------                  |------- |-----------
-|`hw bwm help            `|Y       |`This help`
-|`hw bwm autooff         `|N       |`Show/set auto power-off (USB unplug, idle on battery)`
-|`hw bwm charge          `|N       |`Enable/disable battery charging (one-shot)`
-|`hw bwm name            `|N       |`Get/set the BWM BLE advertising name`
-|`hw bwm powersave       `|N       |`Show/set the BWM power-save switch (DFS, light sleep, slow adv)`
-|`hw bwm setcap          `|N       |`Set fuel-gauge design capacity (run once after battery change)`
-|`hw bwm upgrade         `|N       |`Reflash BWM (ESP32) firmware over the BWM link, no header`
-|`hw bwm vchg            `|N       |`Set charger charge-voltage target (default 4200 mV)`
-|`hw bwm wifi            `|N       |`Bring up WiFi (STA + TCP server) for a tcp: connection`
-|`hw bwm wifipower       `|N       |`WiFi fully off, or the modem power-save type (none/min/max)`
-
-
-### hw bwm ble
-
- { BLE: on/off, pairing, bonded devices, TX power... }
-
-|command                  |offline |description
-|-------                  |------- |-----------
-|`hw bwm ble help        `|Y       |`This help`
-|`hw bwm ble status      `|N       |`Show BLE settings: on/off, pairing, bonded devices, TX power`
-|`hw bwm ble on          `|N       |`Switch BLE on (persisted)`
-|`hw bwm ble off         `|N       |`Switch BLE off (persisted) - nothing can connect`
-|`hw bwm ble pairing     `|N       |`Require pairing with a passkey, set the passkey`
-|`hw bwm ble forget      `|N       |`Remove bonded devices`
-|`hw bwm ble txpower     `|N       |`Set advertising / connection TX power`
-
-
-### hw pm5
-
- { PM5 (ICSD USB host CDC) commands... }
-
-|command                  |offline |description
-|-------                  |------- |-----------
-|`hw pm5 help            `|Y       |`This help`
-
-
-### hw pm5 icsd
-
- { ICSD (USB host CDC) commands... }
-
-|command                  |offline |description
-|-------                  |------- |-----------
-|`hw pm5 icsd help       `|Y       |`This help`
-|`hw pm5 icsd init       `|Y       |`Force CEP into USB host CDC mode`
-|`hw pm5 icsd who        `|Y       |`Identify the device (sends "Who")`
-|`hw pm5 icsd rd         `|Y       |`Read a card frame (sends "RD")`
-|`hw pm5 icsd status     `|Y       |`Query device status (sends "STATUS")`
-|`hw pm5 icsd dump       `|Y       |`Dump a slot (sends "DUMP <slot>")`
-|`hw pm5 icsd clear      `|Y       |`Clear device state (sends "CLEAR")`
-|`hw pm5 icsd mode       `|Y       |`Set mode (sends "MODE <bridge|sniff>")`
-|`hw pm5 icsd timeout    `|Y       |`Set device timeout (sends "TIMEOUT <ms>")`
-|`hw pm5 icsd bits       `|Y       |`Query bit config (sends "BITS")`
-|`hw pm5 icsd brute      `|Y       |`Start brute force (sends "BRUTE")`
-|`hw pm5 icsd raw        `|Y       |`Send an arbitrary command string`
-
-
-### hw cep
-
- { CEP (Type-C Extended Port) commands... }
-
-|command                  |offline |description
-|-------                  |------- |-----------
-|`hw cep help            `|Y       |`This help`
-
-
-### hw cep logic
-
- { CEP bus logic logger: start/stop/status/fetch (PLATFORM_EXTRAS=CEPLOGIC) }
-
-|command                  |offline |description
-|-------                  |------- |-----------
-|`hw cep logic help      `|Y       |`This help`
-|`hw cep logic start     `|N       |`Start recording CEP bus traffic`
-|`hw cep logic stop      `|N       |`Stop recording`
-|`hw cep logic clear     `|N       |`Stop and discard the captured trace`
-|`hw cep logic status    `|N       |`Show recorder state (running/entries/overflow)`
-|`hw cep logic fetch     `|N       |`Pull the trace, as a VCD file and/or a plot`
 
 
 ### lf
@@ -1210,6 +1126,19 @@ Check column "offline" for their availability.
 |`lf destron reader      `|N       |`attempt to read and extract tag data`
 |`lf destron clone       `|N       |`clone Destron tag to T55x7, Q5/T5555 or EM4305/4469`
 |`lf destron sim         `|N       |`simulate Destron tag`
+
+
+### lf electra
+
+ { Electra RFIDs...           }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`lf electra help        `|Y       |`This help`
+|`lf electra demod       `|Y       |`demodulate an Electra tag from the GraphBuffer`
+|`lf electra reader      `|N       |`attempt to read and extract tag data`
+|`lf electra clone       `|N       |`clone Electra tag to T55x7, Q5/T5555 or EM4305/4469`
+|`lf electra sim         `|N       |`simulate Electra tag`
 
 
 ### lf em
@@ -1415,6 +1344,56 @@ Check column "offline" for their availability.
 |`lf hitag htu sim       `|N       |`Simulate Hitag µ transponder`
 
 
+### lf hitag aes
+
+ { HITAG AES (ID51) operations }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`lf hitag aes help      `|Y       |`This help`
+|`lf hitag aes selftest  `|Y       |`Offline protocol self test`
+|`lf hitag aes view      `|Y       |`Display content from tag dump file`
+|`lf hitag aes reader    `|N       |`Act like a HITAG AES reader`
+|`lf hitag aes auth      `|N       |`Test an AES key`
+|`lf hitag aes rdpg      `|N       |`Read a word`
+|`lf hitag aes wrpg      `|N       |`Write a word`
+|`lf hitag aes dump      `|N       |`Dump to file`
+
+
+### lf hitag ht3
+
+ { HITAG3 (ID52) operations }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`lf hitag ht3 help      `|Y       |`This help`
+|`lf hitag ht3 selftest  `|Y       |`Offline stream cipher self test`
+|`lf hitag ht3 view      `|Y       |`Display content from tag dump file`
+|`lf hitag ht3 reader    `|N       |`Act like a HITAG3 reader`
+|`lf hitag ht3 auth      `|N       |`Test a key`
+|`lf hitag ht3 rdpg      `|N       |`Read a word`
+|`lf hitag ht3 wrpg      `|N       |`Write a word`
+|`lf hitag ht3 dump      `|N       |`Dump to file`
+
+
+### lf hitag pro
+
+ { Hitag PRO operations }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`lf hitag pro help      `|Y       |`This help`
+|`lf hitag pro selftest  `|Y       |`Offline protocol self test`
+|`lf hitag pro config    `|Y       |`Show / set RF timing`
+|`lf hitag pro reader    `|N       |`Act like a Hitag PRO reader`
+|`lf hitag pro info      `|N       |`Read and decode configuration`
+|`lf hitag pro auth      `|N       |`Test an AES key`
+|`lf hitag pro rdbl      `|N       |`Read a block (8 pages)`
+|`lf hitag pro rdpg      `|N       |`Read a page`
+|`lf hitag pro wrpg      `|N       |`Write a page`
+|`lf hitag pro dump      `|N       |`Dump to file`
+
+
 ### lf ict
 
  { ICT RFIDs...               }
@@ -1573,6 +1552,20 @@ Check column "offline" for their availability.
 |`lf paradox reader      `|N       |`attempt to read and extract tag data`
 |`lf paradox clone       `|N       |`clone paradox tag to T55x7, Q5/T5555 or EM4305/4469`
 |`lf paradox sim         `|N       |`simulate paradox tag`
+
+
+### lf paxton
+
+ { Paxton RFIDs...            }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`lf paxton help         `|Y       |`This help`
+|`lf paxton decode       `|Y       |`decode card number from Hitag 2 pages 4-7`
+|`lf paxton reader       `|N       |`attempt to read and extract tag data`
+|`lf paxton clone        `|N       |`clone Paxton tag to Hitag 2, or EM4102 to T55x7, Q5/T5555 or EM4305/4469`
+|`lf paxton sim          `|N       |`simulate Paxton tag`
+|`lf paxton view         `|Y       |`view Paxton Hitag 2 dump file`
 
 
 ### lf pcf7931
@@ -1760,6 +1753,7 @@ Check column "offline" for their availability.
 |`mem spiffs copy        `|N       |`Copy a file to another (destructively) in SPIFFS file system`
 |`mem spiffs check       `|N       |`Check/try to defrag faulty/fragmented file system`
 |`mem spiffs dump        `|N       |`Dump a file from SPIFFS file system`
+|`mem spiffs format      `|N       |`Erase and recreate SPIFFS file system   * dangerous *`
 |`mem spiffs info        `|N       |`File system information and usage statistics`
 |`mem spiffs mount       `|N       |`Mount the SPIFFS file system if not already mounted`
 |`mem spiffs remove      `|N       |`Remove a file from SPIFFS file system`
@@ -1874,6 +1868,119 @@ Check column "offline" for their availability.
 |`piv authsign           `|N       |`Authenticate with the card`
 |`piv scan               `|N       |`Scan PIV card for known containers`
 |`piv list               `|Y       |`List ISO7816 history`
+
+
+### pm5
+
+ { Proxmark5 hardware commands... }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`pm5 help               `|Y       |`This help`
+|`pm5 ant                `|N       |`Control the antennal of pm5`
+|`pm5 factory            `|N       |`Get/Set the PM5 factory data`
+|`pm5 powersave          `|N       |`Show/set the PM5 power-save idle (runtime only)`
+|`pm5 qc                 `|N       |`Perform QC test (hardware or IO) for the PM5`
+|`pm5 rtttl              `|N       |`Play an RTTTL string or file on the PM5 buzzer`
+
+
+### pm5 fpga
+
+ { FPGA commands... }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`pm5 fpga help          `|Y       |`This help`
+|`pm5 fpga pwrpwm        `|N       |`Adjust the input voltage of the driver through FPGA.`
+|`pm5 fpga upgrade       `|N       |`Upgrade PM5 FPGA firmware`
+
+
+### pm5 cep
+
+ { CEP (Type-C Extended Port) commands... }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`pm5 cep help           `|Y       |`This help`
+
+
+### pm5 cep logic
+
+ { CEP bus logic logger: start/stop/status/fetch (PLATFORM_EXTRAS=CEPLOGIC) }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`pm5 cep logic help     `|Y       |`This help`
+|`pm5 cep logic clear    `|N       |`Stop and discard the captured trace`
+|`pm5 cep logic fetch    `|N       |`Pull the trace, as a VCD file and/or a plot`
+|`pm5 cep logic start    `|N       |`Start recording CEP bus traffic`
+|`pm5 cep logic status   `|N       |`Show recorder state (running/entries/overflow)`
+|`pm5 cep logic stop     `|N       |`Stop recording`
+
+
+### pm5 icsd
+
+ { ICSD (USB host CDC) commands... }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`pm5 icsd help          `|Y       |`This help`
+|`pm5 icsd bits          `|N       |`Query bit config (sends "BITS")`
+|`pm5 icsd brute         `|N       |`Start brute force (sends "BRUTE")`
+|`pm5 icsd clear         `|N       |`Clear device state (sends "CLEAR")`
+|`pm5 icsd dump          `|N       |`Dump a slot (sends "DUMP <slot>")`
+|`pm5 icsd init          `|N       |`Start the CEP USB host again after an error`
+|`pm5 icsd mode          `|N       |`Set mode (sends "MODE <bridge|sniff>")`
+|`pm5 icsd raw           `|N       |`Send an arbitrary command string`
+|`pm5 icsd rd            `|N       |`Read a card frame (sends "RD")`
+|`pm5 icsd status        `|N       |`State of the USB host and USB ID of the device`
+|`pm5 icsd timeout       `|N       |`Set device timeout (sends "TIMEOUT <ms>")`
+|`pm5 icsd who           `|N       |`Identify the device (sends "Who")`
+
+
+### pm5 bwm
+
+ { BWM (battery/wireless module) commands... }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`pm5 bwm help           `|Y       |`This help`
+|`pm5 bwm charge         `|N       |`Enable/disable battery charging (one-shot)`
+|`pm5 bwm idle           `|N       |`Show/set power-off after idle on battery`
+|`pm5 bwm name           `|N       |`Get/set the BWM BLE advertising name`
+|`pm5 bwm powersave      `|N       |`Show/set the BWM power-save switch (DFS, light sleep, slow adv)`
+|`pm5 bwm setcap         `|N       |`Set fuel-gauge design capacity (run once after battery change)`
+|`pm5 bwm unplug         `|N       |`Show/set power-off when the USB cable is pulled`
+|`pm5 bwm upgrade        `|N       |`Reflash BWM (ESP32) firmware over the BWM link, no header`
+|`pm5 bwm vchg           `|N       |`Set charger charge-voltage target (default 4200 mV)`
+
+
+### pm5 bwm ble
+
+ { BLE: on/off, pairing, bonded devices, TX power... }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`pm5 bwm ble help       `|Y       |`This help`
+|`pm5 bwm ble forget     `|N       |`Remove bonded devices`
+|`pm5 bwm ble off        `|N       |`Switch BLE off (persisted) - nothing can connect`
+|`pm5 bwm ble on         `|N       |`Switch BLE on (persisted)`
+|`pm5 bwm ble pairing    `|N       |`Require pairing with a passkey, set the passkey`
+|`pm5 bwm ble status     `|N       |`Show BLE settings: on/off, pairing, bonded devices, TX power`
+|`pm5 bwm ble txpower    `|N       |`Set advertising / connection TX power`
+
+
+### pm5 bwm wifi
+
+ { WiFi: on/off, status, modem sleep... }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`pm5 bwm wifi help      `|Y       |`This help`
+|`pm5 bwm wifi off       `|N       |`Turn WiFi fully off, back to BLE only (persisted)`
+|`pm5 bwm wifi on        `|N       |`Join a network and start the TCP server for a tcp: connection`
+|`pm5 bwm wifi sleep     `|N       |`Show/set the modem sleep type (none/min/max)`
+|`pm5 bwm wifi status    `|N       |`Show WiFi state, IP and modem sleep type`
 
 
 ### reveng

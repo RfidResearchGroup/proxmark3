@@ -51,6 +51,8 @@
 #define FULLIMAGE_SUBDIR     "armsrc" PATHSEP "obj" PATHSEP
 
 #define PACKED __attribute__((packed))
+// compile-time check, file scope; C99 has no _Static_assert
+#define PM3_STATIC_ASSERT(cond, name) typedef char pm3_static_assert_##name[(cond) ? 1 : -1]
 #define FORCE_INLINE inline __attribute__((always_inline))
 #define STATIC_FORCE_INLINE static inline __attribute__((always_inline))
 

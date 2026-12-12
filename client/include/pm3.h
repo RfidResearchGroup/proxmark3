@@ -20,6 +20,9 @@
 
 typedef struct pm3_device pm3;
 
+// Opens the Proxmark3 on `port`, such as "/dev/ttyACM0" or "tcp:192.168.1.77:18888".
+// Returns NULL if the port can't be opened or the device doesn't answer.
+// With port NULL, starts offline and never fails; `hw connect -p <port>` connects later.
 pm3 *pm3_open(const char *port);
 int pm3_console(pm3 *dev, const char *cmd, bool capture, bool quiet);
 const char *pm3_grabbed_output_get(pm3 *dev);

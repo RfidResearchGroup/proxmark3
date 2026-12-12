@@ -15,14 +15,17 @@ EVALENV=""
 FULLIMAGE="fullimage.elf"
 BOOTIMAGE="bootrom.elf"
 
-#Skip check if --list is used
-if [ ! "$1" == "--list" ]; then
+#Skip check if --list is used, except on macOS where --list scans BLE with the client
+if [ ! "$1" == "--list" ] || [ "$(uname)" = "Darwin" ]; then
     # try pm3 dirs in current repo workdir
     if [ -d "$PM3PATH/client/" ]; then
         if [ -x "$PM3PATH/client/proxmark3" ]; then
             CLIENT="$PM3PATH/client/proxmark3"
         elif [ -x "$PM3PATH/client/build/proxmark3" ]; then
             CLIENT="$PM3PATH/client/build/proxmark3"
+        elif [ "$1" == "--list" ]; then
+            # USB ports only
+            CLIENT=""
         else
             echo >&2 "[!!] In devel workdir but no executable found, did you compile it?"
             exit 1
@@ -129,6 +132,72 @@ function get_pm3_list_macOS {
             return
         fi
     done
+}
+
+# Append PM5 BLE ports up to $1 entries, macOS only. Scans only if Bluetooth access is granted.
+function add_pm3_list_ble {
+    local limit=$1
+    local out
+    if [ "$HOSTOS" != "DARWIN" ] || [ "$SCRIPT" != "pm3" ] || [ -z "$CLIENT" ] ||
+       [ ${#PM3LIST[@]} -ge "$limit" ]; then
+        return
+    fi
+    # Always ask for 9 so --list and -n number the ports the same
+    out=$("$CLIENT" --list-ble --authorized-only 9 </dev/null 2>/dev/null) || return
+    for DEV in $out; do
+        if [[ "$DEV" =~ ^ble:[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]; then
+            PM3LIST+=("$DEV")
+            if [ ${#PM3LIST[@]} -ge "$limit" ]; then
+                return
+            fi
+        fi
+    done
+}
+
+# USB product strings of the Proxmark COM ports, one "COMn product" per line
+function get_pm3_products_Windows {
+    $PSHEXE -NoProfile -command "Get-CimInstance -ClassName Win32_serialport | Where-Object {\$_.PNPDeviceID -like '*VID_9AC4&PID_4B8F*' -or \$_.PNPDeviceID -like '*VID_2D2D&PID_504D*'} | ForEach-Object { \$_.DeviceID + ' ' + (Get-PnpDeviceProperty -InstanceId \$_.PNPDeviceID -KeyName DEVPKEY_Device_BusReportedDeviceDesc).Data }" 2>/dev/null | tr -d '\r'
+}
+
+# Echo Proxmark3 or Proxmark5 for a --list entry, nothing if unknown. Never opens the port.
+function get_pm3_model {
+    local dev=$1
+    local product=""
+    case "$dev" in
+        ble:*)
+            echo "Proxmark5"
+            return
+            ;;
+        bt:*|/dev/rfcomm*|/dev/ttyUSB*)
+            # RDV4 Bluetooth add-on
+            echo "Proxmark3"
+            return
+            ;;
+    esac
+    case "$GETPM3LIST" in
+        get_pm3_list_Linux)
+            product=$(cat "/sys/class/tty/${dev#/dev/}/../../../product" 2>/dev/null)
+            if [ -z "$product" ] && command -v udevadm >/dev/null; then
+                product=$(udevadm info -q property -n "$dev" 2>/dev/null | sed -n 's/^ID_MODEL=//p')
+            fi
+            ;;
+        get_pm3_list_macOS)
+            product=$(ioreg -r -c "IOUSBHostDevice" -l | awk -F '"' -v dev="$dev" '
+                $2=="USB Product Name"{p=$4}
+                $2=="IODialinDevice" && $4==dev{print p; exit}')
+            ;;
+        get_pm3_list_Windows)
+            product=$(echo "$WINPRODUCTS" | awk -v com="$dev" '$1==com{print $2}')
+            ;;
+        get_pm3_list_WSL)
+            product=$(echo "$WINPRODUCTS" | awk -v com="COM${dev#/dev/ttyS}" '$1==com{print $2}')
+            ;;
+    esac
+    # firmware older than the PM5 product string reports proxmark3 on both
+    case "$product" in
+        proxmark3) echo "Proxmark3" ;;
+        proxmark5) echo "Proxmark5" ;;
+    esac
 }
 
 function get_pm3_list_Windows {
@@ -272,7 +341,7 @@ Usage:
 Arguments:
     -h/--help        this help
     -hh/--helpclient proxmark3 client help (the script will forward these options)
-    --list           list all detected com ports
+    --list           list all detected com ports with their model, and PM5 BLE ports on macOS
     -n <N>           connect device referred to the N:th number on the --list output
     -o/--offline     shortcut to use directly the proxmark3 client without guessing ports
 
@@ -297,6 +366,10 @@ elif [ "$SCRIPT" = "pm3-flash" ]; then
               ARGS+=("--unlock-bootloader")
           elif [ "$1" == "--force" ]; then
               ARGS+=("--force")
+          elif [ "$1" == "--no-fpga" ]; then
+              ARGS+=("--no-fpga")
+          elif [ "$1" == "--no-bwm" ]; then
+              ARGS+=("--no-bwm")
           else
               ARGS+=("--image" "$1")
           fi
@@ -315,11 +388,13 @@ Description:
     To see a list of available ports, use --list.
 
 Usage:
-    $SCRIPT [-n <N>] [-b] image.elf [image.elf...]
+    $SCRIPT [-n <N>] [-b] [--no-fpga] [--no-bwm] image.elf [image.elf...]
     $SCRIPT --list
 
 Options:
     -b         Enable flashing of bootloader area (DANGEROUS)
+    --no-fpga  PM5: don't upgrade the FPGA after the OS flash
+    --no-bwm   PM5: don't upgrade the BWM after the OS flash
 
 Example:
      $SCRIPT -b bootrom.elf fullimage.elf
@@ -337,6 +412,10 @@ elif [ "$SCRIPT" = "pm3-flash-all" ]; then
       while [ "$1" != "" ]; do
           if [ "$1" == "--force" ]; then
               ARGS+=("--force")
+          elif [ "$1" == "--no-fpga" ]; then
+              ARGS+=("--no-fpga")
+          elif [ "$1" == "--no-bwm" ]; then
+              ARGS+=("--no-bwm")
           fi
           shift;
       done
@@ -348,12 +427,14 @@ Quick helper script for flashing a Proxmark3 device via USB
 
 Description:
     The correct port name will be automatically guessed and the stock bootloader and firmware image will be flashed.
+    On a PM5 the FPGA is upgraded afterwards when it differs from fpga_pm5.bin, unless --no-fpga,
+    and the BWM when it is older than proxmark5_ble_wifi_module.bin, unless --no-bwm.
     You can also specify a first option -n N to access the Nth Proxmark3 connected on USB.
     If this doesn't work, you'll have to use manually the proxmark3 client, see "$CLIENT -h".
     To see a list of available ports, use --list.
 
 Usage:
-    $SCRIPT [-n <N>]
+    $SCRIPT [-n <N>] [--no-fpga] [--no-bwm]
     $SCRIPT --list
 EOF
   }
@@ -367,6 +448,10 @@ elif [ "$SCRIPT" = "pm3-flash-fullimage" ]; then
       while [ "$1" != "" ]; do
           if [ "$1" == "--force" ]; then
               ARGS+=("--force")
+          elif [ "$1" == "--no-fpga" ]; then
+              ARGS+=("--no-fpga")
+          elif [ "$1" == "--no-bwm" ]; then
+              ARGS+=("--no-bwm")
           fi
           shift;
       done
@@ -378,12 +463,14 @@ Quick helper script for flashing a Proxmark3 device via USB
 
 Description:
     The correct port name will be automatically guessed and the stock firmware image will be flashed.
+    On a PM5 the FPGA is upgraded afterwards when it differs from fpga_pm5.bin, unless --no-fpga,
+    and the BWM when it is older than proxmark5_ble_wifi_module.bin, unless --no-bwm.
     You can also specify a first option -n N to access the Nth Proxmark3 connected on USB.
     If this doesn't work, you'll have to use manually the proxmark3 client, see "$CLIENT -h".
     To see a list of available ports, use --list.
 
 Usage:
-    $SCRIPT [-n <N>]
+    $SCRIPT [-n <N>] [--no-fpga] [--no-bwm]
     $SCRIPT --list
 EOF
   }
@@ -397,6 +484,10 @@ elif [ "$SCRIPT" = "pm3-flash-bootrom" ]; then
       while [ "$1" != "" ]; do
           if [ "$1" == "--force" ]; then
               ARGS+=("--force")
+          elif [ "$1" == "--no-fpga" ]; then
+              ARGS+=("--no-fpga")
+          elif [ "$1" == "--no-bwm" ]; then
+              ARGS+=("--no-bwm")
           fi
           shift;
       done
@@ -467,8 +558,12 @@ if [ "$1" == "--list" ]; then
 fi
 
 # Number of the Proxmark3 we're interested in
+DETECTBLE=true
+SELECTN=false
 N=1
 if [ "$1" == "-n" ]; then
+    DETECTBLE=false
+    SELECTN=true
     shift
     if [ "$1" -ge 1 ] && [ "$1" -lt 10 ]; then
         N=$1
@@ -528,14 +623,23 @@ fi
 if $SHOWLIST; then
     # Probe for up to 9 devs
     $GETPM3LIST 9
+    add_pm3_list_ble 9
     if [ ${#PM3LIST} -lt 1 ]; then
         echo >&2 "[!!] No port found"
         exit 1
     fi
+    if [ "$GETPM3LIST" = "get_pm3_list_Windows" ] || [ "$GETPM3LIST" = "get_pm3_list_WSL" ]; then
+        WINPRODUCTS=$(get_pm3_products_Windows)
+    fi
     n=1
     for DEV in "${PM3LIST[@]}"
         do
-            echo "$n: $DEV"
+            MODEL=$(get_pm3_model "$DEV")
+            if [ -n "$MODEL" ]; then
+                echo "$n: $DEV ($MODEL)"
+            else
+                echo "$n: $DEV"
+            fi
             n=$((n+1))
         done
     exit 0
@@ -543,16 +647,54 @@ fi
 
 # Wait till we get at least N Proxmark3 devices
 $GETPM3LIST "$N"
-if [ ${#PM3LIST} -lt "$N" ]; then
+# -n counts the BLE ports of --list too
+if $SELECTN; then
+    add_pm3_list_ble "$N"
+fi
+BLE_SCAN_ACTIVE=false
+NEXT_BLE_SCAN=0
+if [ ${#PM3LIST[@]} -lt "$N" ]; then
     echo >&2 "[=] Waiting for Proxmark3 to appear..."
 fi
-while true; do
-    if [ ${#PM3LIST[*]} -ge "$N" ]; then
-        break
+while [ ${#PM3LIST[@]} -lt "$N" ]; do
+    BLEPORT=
+    if [ "$HOSTOS" = "DARWIN" ] && [ "$SCRIPT" = "pm3" ] && $DETECTBLE &&
+       [ "$SECONDS" -ge "$NEXT_BLE_SCAN" ]; then
+        if ! $BLE_SCAN_ACTIVE; then
+            # A successful scan can return an empty result.
+            exec 3< <(
+                exec </dev/null 2>/dev/null
+                if BLEPORT=$("$CLIENT" --list-ble --authorized-only 1); then
+                    printf '%s\n' "$BLEPORT"
+                else
+                    printf '%s\n' unavailable
+                fi
+            )
+            BLE_SCAN_ACTIVE=true
+        fi
+        if IFS= read -r -t 1 BLEPORT <&3; then
+            exec 3<&-
+            BLE_SCAN_ACTIVE=false
+            NEXT_BLE_SCAN=$((SECONDS + 2))
+            if [ "$BLEPORT" = "unavailable" ]; then
+                DETECTBLE=false
+            fi
+        else
+            BLEPORT=
+        fi
+    else
+        sleep .1
     fi
-    sleep .1
     $GETPM3LIST "$N"
+    if [ ${#PM3LIST[@]} -eq 0 ] &&
+       [[ "$BLEPORT" =~ ^ble:[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]; then
+        CMD "$BLEPORT" "$@"
+        exit $?
+    fi
 done
+if $BLE_SCAN_ACTIVE; then
+    exec 3<&-
+fi
 
 if [ ${#PM3LIST} -lt "$N" ]; then
     HELP() {

@@ -117,6 +117,10 @@ typedef enum {
     RESP_INDEX_SIGNATURE,
     RESP_INDEX_PPS,
     RESP_INDEX_PACK,
+    // ANTICOLLISION with 1 to 4 bytes of UID CLn, four per cascade level
+    RESP_INDEX_UIDC1_TAIL,
+    RESP_INDEX_UIDC2_TAIL = RESP_INDEX_UIDC1_TAIL + 4,
+    RESP_INDEX_UIDC3_TAIL = RESP_INDEX_UIDC2_TAIL + 4,
 } resp_index_t;
 
 #ifndef AddCrc14A

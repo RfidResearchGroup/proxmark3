@@ -147,14 +147,15 @@ set(SRC_ICLASS
         iclass.c
         ../common/iclass_legrec.c
         ../common/bitstream.c
-        optimized_ikeys.c
-        optimized_elite.c
+        ../common/iclass_ikeys.c
+        ../common/iclass_elite.c
         optimized_cipher.c
         sam_picopass.c
 )
 
 set(SRC_SEOS
         seos.c
+        sha1_process.c
         ../common/mbedtls/sha1.c
         ../common/mbedtls/sha256.c)
 
@@ -251,6 +252,7 @@ if ("${APP_CFLAGS}" MATCHES "WITH_HITAG")
             hitag2.c
             hitagS.c
             hitagu.c
+            hitagpro.c
             hitag2_crack.c
     )
     list(APPEND INC_DIRS ../common/hitag2)
@@ -297,6 +299,9 @@ set(LZ4_CFLAGS "-DLZ4_MEMORY_USAGE=8" "-DLZ4_HEAPMODE=0")
 list(APPEND APP_CFLAGS ${LZ4_CFLAGS})
 # lz4 includes:
 list(APPEND INC_DIRS ../common/lz4)
+
+# SEOS hashing: a loop for the SHA-1 block (sha1_process.c) and mbedtls's small SHA-256, about 6 KB less flash
+list(APPEND APP_CFLAGS -DMBEDTLS_SHA1_PROCESS_ALT -DMBEDTLS_SHA256_SMALLER)
 
 # stdint.h provided locally until GCC 4.5 becomes C99 compliant,
 # stack-protect , no-pie reduces size on Gentoo Hardened 8.2 gcc
@@ -354,7 +359,6 @@ set(THUMBSRC
         hfsnoop.c
         ../common/generator.c
         cmac_calc.c
-        cmac_3des.c
 )
 
 if (PM5)
@@ -543,6 +547,10 @@ target_link_options(fullimage.stage1.elf PRIVATE -Wl,-Map=${PROJECT_BINARY_DIR}/
 target_link_options(fullimage.stage1.elf PRIVATE -L ${CMAKE_CURRENT_LIST_DIR} -T ${LDSCRIPT} ${CROSS_LDFLAGS})
 target_compile_options(fullimage.stage1.elf PRIVATE ${CROSS_CFLAGS}) # !!!! WARN !!!! No -mthumb on here
 set_source_files_properties(${THUMBSRC} PROPERTIES COMPILE_OPTIONS "-mthumb") # THUMBSRC is '-mthumb' flag required.
+# Link-time optimisation, as in armsrc/Makefile: ARM mode, version and string.c objects kept out
+target_compile_options(fullimage.stage1.elf PRIVATE -flto=auto)
+set_property(SOURCE ${ARMSRC} ${VERSIONSRC} string.c APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
+target_link_options(fullimage.stage1.elf PRIVATE -flto=auto -Os -mthumb -mthumb-interwork -fno-builtin -fno-common -ffunction-sections -fdata-sections)
 target_include_directories(fullimage.stage1.elf PRIVATE ${INC_DIRS})
 target_link_libraries(fullimage.stage1.elf ${LIBS})
 if (NOT SKIP_FPGA_EMBED) # Link fpga data(not compressed)

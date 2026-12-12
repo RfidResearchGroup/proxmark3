@@ -2868,6 +2868,58 @@ jumptoend:
     return eml_res;
 }
 
+// SIMD options are declared on every build, the help text must not depend on the compiler
+static int mf_set_simd(bool in, bool im, bool is, bool ia, bool i2, bool i5, bool ie) {
+#if !defined(COMPILER_HAS_SIMD_X86)
+    if (im || is || ia || i2) {
+        PrintAndLogEx(WARNING, "MMX / SSE2 / AVX / AVX2 not supported by this client build");
+        return PM3_ENOTIMPL;
+    }
+#endif
+
+#if !defined(COMPILER_HAS_SIMD_AVX512)
+    if (i5) {
+        PrintAndLogEx(WARNING, "AVX512 not supported by this client build");
+        return PM3_ENOTIMPL;
+    }
+#endif
+
+#if !defined(COMPILER_HAS_SIMD_NEON)
+    if (ie) {
+        PrintAndLogEx(WARNING, "NEON not supported by this client build");
+        return PM3_ENOTIMPL;
+    }
+#endif
+
+    SetSIMDInstr(SIMD_AUTO);
+
+#if defined(COMPILER_HAS_SIMD_AVX512)
+    if (i5)
+        SetSIMDInstr(SIMD_AVX512);
+#endif
+
+#if defined(COMPILER_HAS_SIMD_X86)
+    if (i2)
+        SetSIMDInstr(SIMD_AVX2);
+    if (ia)
+        SetSIMDInstr(SIMD_AVX);
+    if (is)
+        SetSIMDInstr(SIMD_SSE2);
+    if (im)
+        SetSIMDInstr(SIMD_MMX);
+#endif
+
+#if defined(COMPILER_HAS_SIMD_NEON)
+    if (ie)
+        SetSIMDInstr(SIMD_NEON);
+#endif
+
+    if (in) {
+        SetSIMDInstr(SIMD_NONE);
+    }
+    return PM3_SUCCESS;
+}
+
 static int CmdHF14AMfNestedHard(const char *Cmd) {
 
     CLIParserContext *ctx;
@@ -2909,18 +2961,12 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
         arg_lit0("w",  "wr",             "Acquire nonces and UID, and write them to file `hf-mf-<UID>-nonces.bin`"),
 
         arg_lit0(NULL, "in", "None (use CPU regular instruction set)"),
-#if defined(COMPILER_HAS_SIMD_X86)
         arg_lit0(NULL, "im", "MMX"),
         arg_lit0(NULL, "is", "SSE2"),
         arg_lit0(NULL, "ia", "AVX"),
         arg_lit0(NULL, "i2", "AVX2"),
-#endif
-#if defined(COMPILER_HAS_SIMD_AVX512)
         arg_lit0(NULL, "i5", "AVX512"),
-#endif
-#if defined(COMPILER_HAS_SIMD_NEON)
         arg_lit0(NULL, "ie", "NEON"),
-#endif
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -2969,46 +3015,17 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
     bool nonce_file_write = arg_get_lit(ctx, 14);
 
     bool in = arg_get_lit(ctx, 15);
-#if defined(COMPILER_HAS_SIMD_X86)
     bool im = arg_get_lit(ctx, 16);
     bool is = arg_get_lit(ctx, 17);
     bool ia = arg_get_lit(ctx, 18);
     bool i2 = arg_get_lit(ctx, 19);
-#endif
-#if defined(COMPILER_HAS_SIMD_AVX512)
     bool i5 = arg_get_lit(ctx, 20);
-#endif
-#if defined(COMPILER_HAS_SIMD_NEON)
-    bool ie = arg_get_lit(ctx, 16);
-#endif
+    bool ie = arg_get_lit(ctx, 21);
     CLIParserFree(ctx);
 
     // set SIM instructions
-    SetSIMDInstr(SIMD_AUTO);
-
-#if defined(COMPILER_HAS_SIMD_AVX512)
-    if (i5)
-        SetSIMDInstr(SIMD_AVX512);
-#endif
-
-#if defined(COMPILER_HAS_SIMD_X86)
-    if (i2)
-        SetSIMDInstr(SIMD_AVX2);
-    if (ia)
-        SetSIMDInstr(SIMD_AVX);
-    if (is)
-        SetSIMDInstr(SIMD_SSE2);
-    if (im)
-        SetSIMDInstr(SIMD_MMX);
-#endif
-
-#if defined(COMPILER_HAS_SIMD_NEON)
-    if (ie)
-        SetSIMDInstr(SIMD_NEON);
-#endif
-
-    if (in) {
-        SetSIMDInstr(SIMD_NONE);
+    if (mf_set_simd(in, im, is, ia, i2, i5, ie) != PM3_SUCCESS) {
+        return PM3_ENOTIMPL;
     }
 
     // santiy checks
@@ -3164,18 +3181,12 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
 
         arg_lit0(NULL, "in", "None (use CPU regular instruction set)"),
-#if defined(COMPILER_HAS_SIMD_X86)
         arg_lit0(NULL, "im", "MMX"),
         arg_lit0(NULL, "is", "SSE2"),
         arg_lit0(NULL, "ia", "AVX"),
         arg_lit0(NULL, "i2", "AVX2"),
-#endif
-#if defined(COMPILER_HAS_SIMD_AVX512)
         arg_lit0(NULL, "i5", "AVX512"),
-#endif
-#if defined(COMPILER_HAS_SIMD_NEON)
         arg_lit0(NULL, "ie", "NEON"),
-#endif
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -3254,18 +3265,12 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
     bool m4 = arg_get_lit(ctx, 15);
 
     bool in = arg_get_lit(ctx, 16);
-#if defined(COMPILER_HAS_SIMD_X86)
     bool im = arg_get_lit(ctx, 17);
     bool is = arg_get_lit(ctx, 18);
     bool ia = arg_get_lit(ctx, 19);
     bool i2 = arg_get_lit(ctx, 20);
-#endif
-#if defined(COMPILER_HAS_SIMD_AVX512)
     bool i5 = arg_get_lit(ctx, 21);
-#endif
-#if defined(COMPILER_HAS_SIMD_NEON)
-    bool ie = arg_get_lit(ctx, 17);
-#endif
+    bool ie = arg_get_lit(ctx, 22);
 
     CLIParserFree(ctx);
 
@@ -3300,31 +3305,8 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
 
 
     // set SIM instructions
-    SetSIMDInstr(SIMD_AUTO);
-
-#if defined(COMPILER_HAS_SIMD_AVX512)
-    if (i5)
-        SetSIMDInstr(SIMD_AVX512);
-#endif
-
-#if defined(COMPILER_HAS_SIMD_X86)
-    if (i2)
-        SetSIMDInstr(SIMD_AVX2);
-    if (ia)
-        SetSIMDInstr(SIMD_AVX);
-    if (is)
-        SetSIMDInstr(SIMD_SSE2);
-    if (im)
-        SetSIMDInstr(SIMD_MMX);
-#endif
-
-#if defined(COMPILER_HAS_SIMD_NEON)
-    if (ie)
-        SetSIMDInstr(SIMD_NEON);
-#endif
-
-    if (in) {
-        SetSIMDInstr(SIMD_NONE);
+    if (mf_set_simd(in, im, is, ia, i2, i5, ie) != PM3_SUCCESS) {
+        return PM3_ENOTIMPL;
     }
 
     // Nested and Hardnested parameter
@@ -4406,6 +4388,46 @@ out:
     return autopwn_res;
 }
 
+// Writes the found keys into the sector trailers in emulator memory
+static int mf_keys_to_eml(const sector_t *e_sector, size_t sectors_cnt) {
+    int res = PM3_SUCCESS;
+
+    // fast push mode
+    g_conn.block_after_ACK = true;
+    uint8_t block[MFBLOCK_SIZE] = {0x00};
+    for (size_t i = 0; i < sectors_cnt; ++i) {
+        uint8_t b = mfFirstBlockOfSector(i) + mfNumBlocksPerSector(i) - 1;
+        res = mf_eml_get_mem(block, b, 1);
+        if (res != PM3_SUCCESS) {
+            g_conn.block_after_ACK = false;
+            break;
+        }
+
+        if (e_sector[i].foundKey[0])
+            num_to_bytes(e_sector[i].Key[0], MIFARE_KEY_SIZE, block);
+
+        if (e_sector[i].foundKey[1])
+            num_to_bytes(e_sector[i].Key[1], MIFARE_KEY_SIZE, block + 10);
+
+        if (i == sectors_cnt - 1) {
+            // Disable fast mode on last packet
+            g_conn.block_after_ACK = false;
+        }
+        res = mf_elm_set_mem(block, b, 1);
+        if (res != PM3_SUCCESS) {
+            g_conn.block_after_ACK = false;
+            break;
+        }
+    }
+
+    if (res == PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "Found keys have been transferred to the emulator memory");
+    } else {
+        PrintAndLogEx(FAILED, "Found keys have not been transferred to the emulator memory");
+    }
+    return res;
+}
+
 static int CmdHF14AMfChk_fast(const char *Cmd) {
     CLIParserContext *ctx;
     // the result of an emulator memory transfer the command was asked for
@@ -4633,41 +4655,9 @@ out:
         }
 
         if (transferToEml) {
-            // fast push mode
-            g_conn.block_after_ACK = true;
-            uint8_t block[MFBLOCK_SIZE] = {0x00};
-            for (i = 0; i < sectorsCnt; ++i) {
-                uint8_t b = mfFirstBlockOfSector(i) + mfNumBlocksPerSector(i) - 1;
-                eml_res = mf_eml_get_mem(block, b, 1);
-                if (eml_res != PM3_SUCCESS) {
-                    g_conn.block_after_ACK = false;
-                    break;
-                }
-
-                if (e_sector[i].foundKey[0])
-                    num_to_bytes(e_sector[i].Key[0], MIFARE_KEY_SIZE, block);
-
-                if (e_sector[i].foundKey[1])
-                    num_to_bytes(e_sector[i].Key[1], MIFARE_KEY_SIZE, block + 10);
-
-                if (i == sectorsCnt - 1) {
-                    // Disable fast mode on last packet
-                    g_conn.block_after_ACK = false;
-                }
-                eml_res = mf_elm_set_mem(block, b, 1);
-                if (eml_res != PM3_SUCCESS) {
-                    g_conn.block_after_ACK = false;
-                    break;
-                }
-            }
-            if (eml_res == PM3_SUCCESS) {
-                PrintAndLogEx(SUCCESS, "Found keys have been transferred to the emulator memory");
-
-                if (found_keys == (sectorsCnt << 1)) {
-                    eml_res = FastDumpWithEcFill(sectorsCnt, NULL);
-                }
-            } else {
-                PrintAndLogEx(FAILED, "Found keys have not been transferred to the emulator memory");
+            eml_res = mf_keys_to_eml(e_sector, sectorsCnt);
+            if ((eml_res == PM3_SUCCESS) && (found_keys == (sectorsCnt << 1))) {
+                eml_res = FastDumpWithEcFill(sectorsCnt, NULL);
             }
         }
 
@@ -4895,41 +4885,9 @@ out:
         printKeyTable(sectorsCnt, e_sector);
 
         if (transferToEml) {
-            // fast push mode
-            g_conn.block_after_ACK = true;
-            uint8_t block[MFBLOCK_SIZE] = {0x00};
-            for (i = 0; i < sectorsCnt; ++i) {
-                uint8_t b = mfFirstBlockOfSector(i) + mfNumBlocksPerSector(i) - 1;
-                eml_res = mf_eml_get_mem(block, b, 1);
-                if (eml_res != PM3_SUCCESS) {
-                    g_conn.block_after_ACK = false;
-                    break;
-                }
-
-                if (e_sector[i].foundKey[0])
-                    num_to_bytes(e_sector[i].Key[0], MIFARE_KEY_SIZE, block);
-
-                if (e_sector[i].foundKey[1])
-                    num_to_bytes(e_sector[i].Key[1], MIFARE_KEY_SIZE, block + 10);
-
-                if (i == sectorsCnt - 1) {
-                    // Disable fast mode on last packet
-                    g_conn.block_after_ACK = false;
-                }
-                eml_res = mf_elm_set_mem(block, b, 1);
-                if (eml_res != PM3_SUCCESS) {
-                    g_conn.block_after_ACK = false;
-                    break;
-                }
-            }
-            if (eml_res == PM3_SUCCESS) {
-                PrintAndLogEx(SUCCESS, "Found keys have been transferred to the emulator memory");
-
-                if (found_keys == (sectorsCnt << 1)) {
-                    eml_res = FastDumpWithEcFill(sectorsCnt, NULL);
-                }
-            } else {
-                PrintAndLogEx(FAILED, "Found keys have not been transferred to the emulator memory");
+            eml_res = mf_keys_to_eml(e_sector, sectorsCnt);
+            if ((eml_res == PM3_SUCCESS) && (found_keys == (sectorsCnt << 1))) {
+                eml_res = FastDumpWithEcFill(sectorsCnt, NULL);
             }
         }
 
@@ -5218,37 +5176,7 @@ out:
     if (transferToEml && found_keys == 0) {
         PrintAndLogEx(WARNING, "No keys found");
     } else if (transferToEml) {
-        // fast push mode
-        g_conn.block_after_ACK = true;
-        uint8_t block[MFBLOCK_SIZE] = {0x00};
-
-        for (int i = 0; i < sectors_cnt; ++i) {
-            uint8_t blockno = mfFirstBlockOfSector(i) + mfNumBlocksPerSector(i) - 1;
-            mf_eml_get_mem(block, blockno, 1);
-
-            if (e_sector[i].foundKey[0]) {
-                num_to_bytes(e_sector[i].Key[0], MIFARE_KEY_SIZE, block);
-            }
-
-            if (e_sector[i].foundKey[1]) {
-                num_to_bytes(e_sector[i].Key[1], MIFARE_KEY_SIZE, block + 10);
-            }
-
-            if (i == sectors_cnt - 1) {
-                // Disable fast mode on last packet
-                g_conn.block_after_ACK = false;
-            }
-            eml_res = mf_elm_set_mem(block, blockno, 1);
-            if (eml_res != PM3_SUCCESS) {
-                g_conn.block_after_ACK = false;
-                break;
-            }
-        }
-        if (eml_res == PM3_SUCCESS) {
-            PrintAndLogEx(SUCCESS, "Found keys have been transferred to the emulator memory");
-        } else {
-            PrintAndLogEx(FAILED, "Found keys have not been transferred to the emulator memory");
-        }
+        eml_res = mf_keys_to_eml(e_sector, sectors_cnt);
     }
 
     if (createDumpFile) {
@@ -5508,13 +5436,7 @@ static int CmdHF14AMfSim(const char *Cmd) {
                   , flags
                   , flags);
 
-    struct {
-        uint16_t flags;
-        uint8_t exitAfter;
-        uint8_t uid[10];
-        uint16_t atqa;
-        uint8_t sak;
-    } PACKED payload;
+    mf_sim_t payload;
 
     payload.flags = flags;
     payload.exitAfter = exitAfterNReads;
@@ -5548,6 +5470,11 @@ static int CmdHF14AMfSim(const char *Cmd) {
                 if (WaitForResponseTimeout(CMD_HF_MIFARE_SIMULATE, &resp, 1500) == false) {
                     keypress = kbd_enter_pressed();
                     continue;
+                }
+
+                // the simulation did not start
+                if (resp.status == PM3_EINIT) {
+                    return PM3_EINIT;
                 }
 
                 if (resp.status != PM3_SUCCESS) {
@@ -6042,6 +5969,8 @@ int CmdHF14AMfELoad(const char *Cmd) {
 
     // 12 is the size of the struct the fct mf_eml_set_mem_xt uses to transfer to device
     uint16_t max_avail_blocks = ((g_conn.max_cmd_data_size - 12) / block_width) * block_width;
+    // blockcnt of mf_eml_set_mem_xt is a byte
+    max_avail_blocks = MIN(max_avail_blocks, UINT8_MAX * block_width);
 
     while (bytes_read && cnt < block_cnt) {
         if (bytes_read <= max_avail_blocks) {
@@ -7055,13 +6984,19 @@ static int CmdHF14AMfCSave(const char *Cmd) {
         // fast push mode
         g_conn.block_after_ACK = true;
         for (int i = 0; i < block_cnt; i += 5) {
-            if (i == block_cnt - 1) {
+            int cnt = MIN(5, block_cnt - i);
+            if (i + cnt == block_cnt) {
                 // Disable fast mode on last packet
                 g_conn.block_after_ACK = false;
             }
-            if (mf_elm_set_mem(dump + (i * MFBLOCK_SIZE), i, 5) != PM3_SUCCESS) {
+
+            // the first packet zeroes the emulator memory, as in hf mf eload
+            uint8_t memset_flags = (i == 0) ? MFEMUL_MEMSET_CLEAR : 0;
+
+            if (mf_eml_set_mem_xt(dump + (i * MFBLOCK_SIZE), i, cnt, MFBLOCK_SIZE, memset_flags) != PM3_SUCCESS) {
                 PrintAndLogEx(WARNING, "Can't set emul block: " _YELLOW_("%d"), i);
             }
+
             if (i % 64 == 0) {
                 PrintAndLogEx(NORMAL, "");
                 PrintAndLogEx(INFO, "" NOLF) ;
@@ -7292,17 +7227,17 @@ static int CmdHf14AMfSetMod(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    uint8_t data[7] = {0};
-    memcpy(data + 1, key, 6);
+    mf_setmod_t payload = {0};
+    memcpy(payload.key, key, sizeof(payload.key));
 
     if (m1) {
-        data[0] = 1;
+        payload.mod = 1;
     } else {
-        data[0] = 0;
+        payload.mod = 0;
     }
 
     clearCommandBuffer();
-    SendCommandNG(CMD_HF_MIFARE_SETMOD, data, sizeof(data));
+    SendCommandNG(CMD_HF_MIFARE_SETMOD, (uint8_t *)&payload, sizeof(payload));
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_HF_MIFARE_SETMOD, &resp, 1500) == false) {
         PrintAndLogEx(WARNING, "command execution time out");
@@ -8413,11 +8348,7 @@ static int CmdHFMFPersonalize(const char *Cmd) {
 
     CLIParserFree(ctx);
 
-    struct {
-        uint8_t keytype;
-        uint8_t pers_option;
-        uint8_t key[6];
-    } PACKED payload;
+    mf_personalize_uid_t payload;
     payload.keytype = keytype;
     payload.pers_option = pers_option;
     memcpy(payload.key, key, sizeof(payload.key));
@@ -10207,7 +10138,10 @@ static int CmdHF14AGen4Save(const char *Cmd) {
             uint16_t chunk_size = MIN(max_avail_blocks, bytes_left);
             uint16_t blocks_to_send = chunk_size / MFBLOCK_SIZE;
 
-            if (mf_eml_set_mem_xt(dump + offset, cnt, blocks_to_send, MFBLOCK_SIZE, 0) != PM3_SUCCESS) {
+            // the first packet zeroes the emulator memory, as in hf mf eload
+            uint8_t flags = (cnt == 0) ? MFEMUL_MEMSET_CLEAR : 0;
+
+            if (mf_eml_set_mem_xt(dump + offset, cnt, blocks_to_send, MFBLOCK_SIZE, flags) != PM3_SUCCESS) {
                 PrintAndLogEx(FAILED, "Can't set emulator mem at block: %3d", cnt);
                 free(dump);
                 return PM3_ESOFT;

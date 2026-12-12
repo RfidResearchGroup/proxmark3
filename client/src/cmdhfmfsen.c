@@ -230,8 +230,8 @@ static void fm11_sen_inplace_row(const char *row) {
 
     char filtered[MAX_PRINT_BUFFER] = {0};
     char rendered[MAX_PRINT_BUFFER] = {0};
-    memcpy_filter_ansi(filtered, out, sizeof(filtered), !g_session.supports_colors);
-    memcpy_filter_emoji(rendered, filtered, sizeof(rendered), g_session.emoji_mode);
+    memcpy_filter_ansi(filtered, out, strlen(out) + 1, !g_session.supports_colors);
+    memcpy_filter_emoji(rendered, sizeof(rendered), filtered, strlen(filtered) + 1, g_session.emoji_mode);
 
     size_t len = strlen(rendered);
     pthread_mutex_lock(&g_print_lock);
@@ -396,13 +396,7 @@ static int fm11_collect_reader_material(const iso14a_card_select_t *card,
     FLAG_SET_UID_IN_DATA(flags, card->uidlen);
     flags |= FLAG_ATQA_IN_DATA | FLAG_SAK_IN_DATA;
 
-    struct {
-        uint16_t flags;
-        uint8_t exitAfter;
-        uint8_t uid[10];
-        uint16_t atqa;
-        uint8_t sak;
-    } PACKED payload = {0};
+    mf_sim_t payload = {0};
 
     payload.flags = flags;
     payload.exitAfter = 0;

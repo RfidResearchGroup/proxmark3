@@ -475,6 +475,11 @@ static int CmdLFHitagSRead(const char *Cmd) {
         return PM3_ESOFT;
     }
 
+    if (resp.length != sizeof(lf_hts_read_response_t)) {
+        PrintAndLogEx(WARNING, "wrong reply length %u", resp.length);
+        return PM3_ESOFT;
+    }
+
     lf_hts_read_response_t *card = (lf_hts_read_response_t *)resp.data.asBytes;
 
     hitags_config_t config = card->config_page.s;
@@ -660,6 +665,11 @@ static int CmdLFHitagSDump(const char *Cmd) {
         return PM3_ESOFT;
     }
 
+    if (resp.length != sizeof(lf_hts_read_response_t)) {
+        PrintAndLogEx(WARNING, "wrong reply length %u", resp.length);
+        return PM3_ESOFT;
+    }
+
     lf_hts_read_response_t *card = (lf_hts_read_response_t *)resp.data.asBytes;
 
     const int hts_mem_sizes[] = {1, 8, 64, 64};
@@ -761,6 +771,12 @@ static int CmdLFHitagSRestore(const char *Cmd) {
 
     if (resp.status != PM3_SUCCESS) {
         print_error(resp.reason);
+        free(dump);
+        return PM3_ESOFT;
+    }
+
+    if (resp.length != sizeof(lf_hts_read_response_t)) {
+        PrintAndLogEx(WARNING, "wrong reply length %u", resp.length);
         free(dump);
         return PM3_ESOFT;
     }

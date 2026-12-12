@@ -65,7 +65,8 @@
 # define prnt(args...) PrintAndLogEx(DEBUG, ## args );
 #else
 # include "dbprint.h"
-uint8_t g_debugMode = 0;
+// nothing on the device sets it: a constant lets the compiler drop the debug prints
+static const uint8_t g_debugMode = 0;
 # define prnt Dbprintf
 #endif
 
@@ -333,15 +334,15 @@ static size_t removeEm410xParity(uint8_t *bits, size_t startIdx, size_t fmt, siz
         parityWd = 0;
     }
 
-    if ((blen != 128) && validRowParitySkipColP && validColParity) {
+    if ((fmt != 128) && validRowParitySkipColP && validColParity) {
         *validShort = true;
     }
 
-    if ((blen == 128) && validRowParity) {
+    if ((fmt == 128) && validRowParity) {
         *validLong = true;
     }
 
-    if ((blen == 128) && validRowParitySkipColP && validColParity) {
+    if ((fmt == 128) && validRowParitySkipColP && validColParity) {
         *validShortExtended = true;
     }
 
@@ -498,12 +499,12 @@ static int getClosestClock(int testclk) {
 }
 
 void getNextLow(const uint8_t *samples, size_t size, int low, size_t *i) {
-    while ((samples[*i] > low) && (*i < size))
+    while ((*i < size) && (samples[*i] > low))
         *i += 1;
 }
 
 void getNextHigh(const uint8_t *samples, size_t size, int high, size_t *i) {
-    while ((samples[*i] < high) && (*i < size))
+    while ((*i < size) && (samples[*i] < high))
         *i += 1;
 }
 
@@ -831,8 +832,8 @@ int DetectASKClock(uint8_t *dest, size_t size, int *clock, int maxErr) {
     uint8_t clkCnt, tol;
     size_t j = 0;
     uint16_t bestErr[] = {1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000};
-    uint8_t bestStart[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    size_t errCnt, arrLoc, loopEnd;
+    size_t bestStart[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    size_t errCnt, arrLoc, loopEnd, searchEnd;
 
     if (found_clk) {
         clkCnt = found_clk;
@@ -848,7 +849,8 @@ int DetectASKClock(uint8_t *dest, size_t size, int *clock, int maxErr) {
         } else {
             tol = 0;
         }
-        //if no errors allowed - keep start within the first clock
+        // Limit strict searches to two clocks after the first full pulse.
+        loopCnt = 1000;
         if (!maxErr && size > clk[clkCnt] * 2 + tol && clk[clkCnt] < 128)
             loopCnt = clk[clkCnt] * 2;
 
@@ -857,10 +859,13 @@ int DetectASKClock(uint8_t *dest, size_t size, int *clock, int maxErr) {
         //try lining up the peaks by moving starting point (try first few clocks)
 
         // get to first full low to prime loop and skip incomplete first pulse
+        j = 0;
         getNextHigh(dest, size, peak_hi, &j);
         getNextLow(dest, size, peak_low, &j);
 
-        for (; j < loopCnt; j++) {
+        j = MAX(j, (size_t)tol);
+        searchEnd = j + MIN((size_t)loopCnt, size - j);
+        for (; (j < searchEnd) && ((size - j) >= (2U * clk[clkCnt] + tol)); j++) {
             errCnt = 0;
             // now that we have the first one lined up test rest of wave array
             loopEnd = ((size - j - tol) / clk[clkCnt]) - 1;
@@ -1601,6 +1606,9 @@ int BiphaseRawDecode(uint8_t *bits, size_t *size, int *offset, int invert) {
 
     if (*offset < 0) *offset = 0;
 
+    // the phase check below reads up to bits[offset + 49]
+    if ((size_t)*offset + 50 > *size) return -1;
+
     uint16_t bitnum = 0;
     uint16_t errCnt = 0;
     size_t i = *offset;
@@ -1617,7 +1625,7 @@ int BiphaseRawDecode(uint8_t *bits, size_t *size, int *offset, int invert) {
     // main loop
     for (i = *offset; i < *size - 1; i += 2) {
         //check for phase error
-        if (bits[i + 1] == bits[i + 2]) {
+        if (((i + 2) < *size) && (bits[i + 1] == bits[i + 2])) {
             bits[bitnum++] = 7;
             errCnt++;
         }
@@ -2305,11 +2313,6 @@ int Em410xDecode(uint8_t *bits, size_t *size, size_t *start_idx, uint32_t *hi, u
 
     *start_idx = 0;
 
-    bool adjust = false;
-    if (buflen < 128) {
-        adjust = true;
-    }
-
     // preamble 0111111111
     // include 0 in front to help get start pos
     uint8_t preamble[] = {0, 1, 1, 1, 1, 1, 1, 1, 1, 1};
@@ -2337,13 +2340,23 @@ int Em410xDecode(uint8_t *bits, size_t *size, size_t *start_idx, uint32_t *hi, u
     }
 
     size_t sidx = *start_idx + sizeof(preamble);
-    if (adjust) {
-        sidx--;
-    }
     // not 128 or 55..
     size_t fmt = period;
     if (fix != -1) {
         fmt = 80;
+    }
+
+    // one preamble: length unknown, short frame first
+    bool one_preamble = (fix == -1) && (period == buflen);
+    if (one_preamble) {
+        fmt = 64;
+    }
+
+    // removeEm410xParity() rewrites the bits even when it fails
+    uint8_t rows[110];
+    bool try_long = one_preamble && (sidx + sizeof(rows) <= buflen);
+    if (try_long) {
+        memcpy(rows, bits + sidx, sizeof(rows));
     }
 
 #ifndef ON_DEVICE
@@ -2353,6 +2366,11 @@ int Em410xDecode(uint8_t *bits, size_t *size, size_t *start_idx, uint32_t *hi, u
 
     // HACK
     *size = removeEm410xParity(bits, sidx, fmt, buflen, &validShort, &validShortExtended, &validLong);
+
+    if ((*size == 0) && try_long) {
+        *size = removeEm410xParity(rows, 0, 128, sizeof(rows), &validShort, &validShortExtended, &validLong);
+        memcpy(bits, rows, *size);
+    }
 
     if (validShort) {
         // std em410x format

@@ -35,9 +35,16 @@
 #include "comms.h"
 #include "fileutils.h"
 #include "flash.h"
+#include "cmdfpga.h"       // pm5_fpga_upgrade_if_outdated
+#include "cmdbwm.h"        // pm5_bwm_upgrade_if_outdated
 #include "preferences.h"
 #include "commonutil.h"
 #include "cmdscript.h"
+#include "uart/uart.h"       // uart_open / uart_close, quiet TCP probe
+
+#if defined(HAVE_COREBLUETOOTH) && !defined(LIBPM3)
+#include "uart/ble_macos.h"
+#endif
 
 #ifndef _WIN32
 #include <locale.h>
@@ -822,7 +829,7 @@ static void show_help(bool showFullHelp, char *exec_name) {
 #else // HAVE_PYTHON
     PrintAndLogEx(NORMAL, "        %s [[-p] <port>] [-b] [-w] [-f] [-d <0|1|2>] [--incognito] [--ncpu <num_cores>] [-c \"<command>\"]|[-l <lua_script_file>]|[-s <cmd_script_file>] [-i] [-- <arg0> <arg1>...]", exec_name);
 #endif // HAVE_PYTHON
-    PrintAndLogEx(NORMAL, "        %s [-p] <port> --flash [--unlock-bootloader] [--image <imagefile>]+ [-w] [-f] [-d <0|1|2>]", exec_name);
+    PrintAndLogEx(NORMAL, "        %s [-p] <port> --flash [--unlock-bootloader] [--no-fpga] [--no-bwm] [--image <imagefile>]+ [-w] [-f] [-d <0|1|2>]", exec_name);
 
     if (showFullHelp) {
 
@@ -856,6 +863,8 @@ static void show_help(bool showFullHelp, char *exec_name) {
         PrintAndLogEx(NORMAL, "      --unlock-bootloader                 Enable flashing of bootloader area *DANGEROUS* (need --flash)");
         PrintAndLogEx(NORMAL, "      --force                             Enable flashing even if firmware seems to not match client version");
         PrintAndLogEx(NORMAL, "      --image <imagefile>                 image to flash. Can be specified several times.");
+        PrintAndLogEx(NORMAL, "      --no-fpga                           PM5: don't upgrade the FPGA after an OS flash when it differs from fpga_pm5.bin");
+        PrintAndLogEx(NORMAL, "      --no-bwm                            PM5: don't upgrade the BWM after an OS flash when it is older than proxmark5_ble_wifi_module.bin");
         PrintAndLogEx(NORMAL, "\nOptions in memory dump mode:");
         PrintAndLogEx(NORMAL, "      --dumpmem <dumpfile>                dumps Proxmark3 flash memory to file");
         PrintAndLogEx(NORMAL, "      --dumpaddr <address>                starting address for dump, default 0");
@@ -985,7 +994,132 @@ finish:
 
 #endif //LIBPM3
 
-int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[], bool can_write_bl, bool force) {
+// True if one of the images writes above the bootloader, ie an OS image
+static bool flash_has_os(const flash_file_t *files, uint8_t num_files, const flash_dev_t *flash_dev) {
+    for (int i = 0; i < num_files; i++) {
+        for (int j = 0; j < files[i].num_segs; j++) {
+            if (files[i].segments[j].start >= flash_dev->boot_end) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static bool flash_port_wireless(const char *serial_port_name) {
+    return (strncmp(serial_port_name, "tcp:", 4) == 0) || (strncmp(serial_port_name, "udp:", 4) == 0) ||
+           (strncmp(serial_port_name, "bt:", 3) == 0) || (strncmp(serial_port_name, "ble:", 4) == 0);
+}
+
+// Reopen the port until the new firmware answers. A reset BWM takes a few
+// seconds to rejoin WiFi or advertise again.
+static bool flash_reconnect(const char *serial_port_name, uint32_t settle_ms) {
+    bool wireless = flash_port_wireless(serial_port_name);
+    bool tcp = (strncmp(serial_port_name, "tcp:", 4) == 0);
+    int attempts = wireless ? 30 : 5;
+
+    msleep(settle_ms);
+    for (int attempt = 0; attempt < attempts; attempt++) {
+
+        // probe quietly, every refused connect would print an error
+        if (tcp) {
+            serial_port sp = uart_open(serial_port_name, USART_BAUD_RATE, true);
+            if ((sp == INVALID_SERIAL_PORT) || (sp == CLAIMED_SERIAL_PORT)) {
+                msleep(1000);
+                continue;
+            }
+            uart_close(sp);
+        }
+
+        if (OpenProxmark(&g_session.current_device, serial_port_name, wireless == false, 20, false, USART_BAUD_RATE) == false) {
+            if (wireless == false) {
+                return false;
+            }
+            msleep(1000);
+            continue;
+        }
+        if (wireless == false) {
+            PrintAndLogEx(NORMAL, _GREEN_(" found"));
+        }
+        if (TestProxmark(g_session.current_device) == PM3_SUCCESS) {
+            return true;
+        }
+        CloseProxmark(g_session.current_device);
+        msleep(wireless ? 1000 : 300);
+    }
+    return false;
+}
+
+// PM5: after an OS flash, bring the FPGA flash up to fpga_pm5.bin and the BWM
+// up to proxmark5_ble_wifi_module.bin in client/resources
+static int flash_pm5_after_os(const char *serial_port_name, bool fpga, bool bwm) {
+
+    const char *fpga_hint = "Hint: Check `" _YELLOW_("hw version") "`, run `" _YELLOW_("pm5 fpga upgrade -f fpga_pm5.bin") "` if the FPGA is outdated";
+    const char *bwm_hint = "Hint: Check `" _YELLOW_("hw status") "`, run `" _YELLOW_("pm5 bwm upgrade -f proxmark5_ble_wifi_module.bin") "` if the BWM is outdated";
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(SUCCESS, _CYAN_("%s"), fpga ? "Checking FPGA..." : "Checking BWM...");
+
+    // let the bootloader's port go away, then reopen until the new OS answers
+    bool wireless = flash_port_wireless(serial_port_name);
+    if (flash_reconnect(serial_port_name, wireless ? 2000 : 300) == false) {
+        PrintAndLogEx(WARNING, "No answer from the new firmware, %s not checked", fpga ? (bwm ? "FPGA and BWM" : "FPGA") : "BWM");
+        PrintAndLogEx(WARNING, "Main firmware verified, but the %s check or update failed", fpga ? (bwm ? "FPGA / BWM" : "FPGA") : "BWM");
+        if (fpga) {
+            PrintAndLogEx(HINT, "%s", fpga_hint);
+        }
+        if (bwm) {
+            PrintAndLogEx(HINT, "%s", bwm_hint);
+        }
+        return PM3_ETIMEOUT;
+    }
+
+    int ret = PM3_SUCCESS;
+    if (fpga && IfPm5()) {
+        ret = pm5_fpga_upgrade_if_outdated();
+        if (ret != PM3_SUCCESS) {
+            PrintAndLogEx(WARNING, "Main firmware verified, but the FPGA check or update failed");
+            PrintAndLogEx(HINT, "%s", fpga_hint);
+        }
+    }
+
+    bool connected = true;
+    if (bwm && IfPm5()) {
+        if (fpga) {
+            PrintAndLogEx(NORMAL, "");
+            PrintAndLogEx(SUCCESS, _CYAN_("Checking BWM..."));
+        }
+
+        bool reset = false;
+        int res = pm5_bwm_upgrade_if_outdated(&reset);
+        if (reset) {
+            // the upgrade reset the PM5: let its port go away, then wait for the new boot
+            CloseProxmark(g_session.current_device);
+            connected = flash_reconnect(serial_port_name, wireless ? 4000 : 1500);
+            if (connected) {
+                res = pm5_bwm_verify_bundled();
+            } else {
+                PrintAndLogEx(WARNING, "No answer after the BWM upgrade reset, BWM not verified");
+                res = PM3_ETIMEOUT;
+            }
+        }
+
+        if (res != PM3_SUCCESS) {
+            PrintAndLogEx(WARNING, "Main firmware verified, but the BWM check or update failed");
+            PrintAndLogEx(HINT, "%s", bwm_hint);
+            if (ret == PM3_SUCCESS) {
+                ret = res;
+            }
+        }
+    }
+
+    if (connected) {
+        CloseProxmark(g_session.current_device);
+    }
+    return ret;
+}
+
+int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[], bool can_write_bl, bool force, bool fpga, bool bwm) {
 
     int ret = PM3_EUNDEF;
     flash_file_t files[FLASH_MAX_FILES] = {0};
@@ -1034,6 +1168,13 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
         PrintAndLogEx(NORMAL, "");
     }
     t_loaded = msclock();
+
+    // connect by address: a name lookup per attempt is slow on mDNS (.local)
+    char net_port[256] = {0};
+    if (uart_resolve_net_port(serial_port_name, net_port, sizeof(net_port))) {
+        PrintAndLogEx(DEBUG, "Connecting via " _YELLOW_("%s"), net_port);
+        serial_port_name = net_port;
+    }
 
     if (OpenProxmark(&g_session.current_device, serial_port_name, true, 60, true, FLASHMODE_SPEED)) {
         PrintAndLogEx(NORMAL, _GREEN_(" found"));
@@ -1114,6 +1255,12 @@ finish:
                       (uint32_t)(t_verified - t_written), (uint32_t)(msclock() - t_verified), (uint32_t)(msclock() - t_start));
     }
 
+    // preserve the FPGA / BWM result after a successful OS flash
+    if ((ret == PM3_SUCCESS) && (fpga || bwm) && (keep_bootloader == false) &&
+            (flash_dev.chiptype == MAIN_CHIP_TYPE_AT32) && flash_has_os(files, num_files, &flash_dev)) {
+        ret = flash_pm5_after_os(serial_port_name, fpga, bwm);
+    }
+
 finish2:
     for (int i = 0 ; i < num_files; ++i) {
         flash_free(&files[i]);
@@ -1167,6 +1314,26 @@ void pm3_init(void) {
 
 #ifndef LIBPM3
 int main(int argc, char *argv[]) {
+#ifdef HAVE_COREBLUETOOTH
+    // The wrapper scans before opening a port or loading preferences.
+    if (argc > 1 && strcmp(argv[1], "--list-ble") == 0) {
+        char identifiers[9][BLE_MACOS_UUID_SIZE];
+        size_t limit = ARRAYLEN(identifiers);
+        bool authorized_only = argc > 2 && strcmp(argv[2], "--authorized-only") == 0;
+        int limit_arg = authorized_only ? 3 : 2;
+        if (argc == limit_arg + 1 && argv[limit_arg][0] >= '1' && argv[limit_arg][0] <= '9' && argv[limit_arg][1] == '\0') {
+            limit = argv[limit_arg][0] - '0';
+        } else if (argc != limit_arg) {
+            fprintf(stderr, "Usage: %s --list-ble [--authorized-only] [1-9]\n", argv[0]);
+            return EXIT_FAILURE;
+        }
+        size_t count = ble_macos_discover(identifiers, limit, authorized_only);
+        for (size_t i = 0; i < count; ++i) {
+            printf("ble:%s\n", identifiers[i]);
+        }
+        return EXIT_SUCCESS;
+    }
+#endif
     pm3_init();
     bool waitCOMPort = false;
     bool addScriptExec = false;
@@ -1184,6 +1351,8 @@ int main(int argc, char *argv[]) {
     bool reboot_bootloader_mode = false;
     bool flash_can_write_bl = false;
     bool flash_force = false;
+    bool flash_fpga = true;
+    bool flash_bwm = true;
     bool debug_mode_forced = false;
     int flash_num_files = 0;
     const char *flash_filenames[FLASH_MAX_FILES];
@@ -1480,6 +1649,18 @@ int main(int argc, char *argv[]) {
             continue;
         }
 
+        // PM5, skip the FPGA upgrade after the OS flash
+        if (strcmp(argv[i], "--no-fpga") == 0) {
+            flash_fpga = false;
+            continue;
+        }
+
+        // PM5, skip the BWM upgrade after the OS flash
+        if (strcmp(argv[i], "--no-bwm") == 0) {
+            flash_bwm = false;
+            continue;
+        }
+
         // flash file
         if (strcmp(argv[i], "--image") == 0) {
             if (flash_num_files == FLASH_MAX_FILES) {
@@ -1545,7 +1726,7 @@ int main(int argc, char *argv[]) {
     }
 
     if (flash_mode) {
-        int ret = flash_pm3(port, flash_num_files, flash_filenames, flash_can_write_bl, flash_force);
+        int ret = flash_pm3(port, flash_num_files, flash_filenames, flash_can_write_bl, flash_force, flash_fpga, flash_bwm);
         exit((ret == PM3_SUCCESS) ? EXIT_SUCCESS : EXIT_FAILURE);
     }
 
@@ -1585,16 +1766,32 @@ int main(int argc, char *argv[]) {
         // --wait on a tcp: port means "listen and accept an incoming connection"
         // rather than the usual "retry connecting until the endpoint appears".
         g_conn.listen_for_incoming = waitCOMPort && (strncmp(port, "tcp:", 4) == 0);
-        OpenProxmark(&g_session.current_device, port, waitCOMPort, 20, false, speed);
-    }
-
-    if (g_session.pm3_present && (TestProxmark(g_session.current_device) != PM3_SUCCESS)) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " cannot communicate with the Proxmark3\n");
-        CloseProxmark(g_session.current_device);
-    }
-
-    if ((port != NULL) && (g_session.pm3_present == false)) {
-        exit(EXIT_FAILURE);
+#ifdef HAVE_COREBLUETOOTH
+        bool retry_ble_startup = strncmp(port, "ble:", 4) == 0;
+#else
+        bool retry_ble_startup = false;
+#endif
+        unsigned attempts = retry_ble_startup ? 3 : 1;
+        // BLE retries the connection and startup ping together.
+        bool wait_for_port = waitCOMPort && !retry_ble_startup;
+        for (unsigned i = 0; i < attempts; i++) {
+            OpenProxmark(&g_session.current_device, port, wait_for_port, 20, false, speed);
+            if (g_session.pm3_present) {
+                if (TestProxmark(g_session.current_device) == PM3_SUCCESS) {
+                    break;
+                }
+                PrintAndLogEx(ERR, _RED_("ERROR:") " cannot communicate with the Proxmark3\n");
+                CloseProxmark(g_session.current_device);
+            }
+            // Retry before running any commands, including scripts.
+            if (i + 1 < attempts) {
+                PrintAndLogEx(INFO, "Retrying the BLE device");
+                msleep(500);
+            }
+        }
+        if (g_session.pm3_present == false) {
+            exit(EXIT_FAILURE);
+        }
     }
 
     if (g_session.pm3_present == false) {

@@ -408,6 +408,11 @@ static int CmdLFHitagURead(const char *Cmd) {
         return PM3_ESOFT;
     }
 
+    if (resp.length != sizeof(lf_htu_read_response_t)) {
+        PrintAndLogEx(WARNING, "wrong reply length %u", resp.length);
+        return PM3_ESOFT;
+    }
+
     lf_htu_read_response_t *card = (lf_htu_read_response_t *)resp.data.asBytes;
 
     PrintAndLogEx(NORMAL, "");
@@ -580,6 +585,11 @@ static int CmdLFHitagUDump(const char *Cmd) {
 
     if (resp.status != PM3_SUCCESS) {
         print_error(resp.reason);
+        return PM3_ESOFT;
+    }
+
+    if (resp.length != sizeof(lf_htu_read_response_t)) {
+        PrintAndLogEx(WARNING, "wrong reply length %u", resp.length);
         return PM3_ESOFT;
     }
 

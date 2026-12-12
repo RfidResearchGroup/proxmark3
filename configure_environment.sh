@@ -441,7 +441,7 @@ cc_probe() {
 
     local hdr="$1"
     shift
-    printf '#include <%s>\nint main(void) { return 0; }\n' "$hdr" > "$PROBE_DIR/probe.c"
+    printf '#include <stdio.h>\n#include <%s>\nint main(void) { return 0; }\n' "$hdr" > "$PROBE_DIR/probe.c"
     "$CC" "$PROBE_DIR/probe.c" -o "$PROBE_DIR/probe.out" "$@" >/dev/null 2>&1
 }
 
@@ -698,7 +698,7 @@ if [ ! -f "$PLATFORM_FILE" ]; then
         printf '           2) Proxmark3 RDV4 with the Blue Shark BT add-on\n'
         printf '           3) Proxmark3 RDV1 / RDV2 / Easy / generic clone\n'
         printf '           4) Proxmark5 Iceman Edition\n'
-        printf '           5) Proxmark5 with the Battery Wireless Mod\n'
+        printf '           5) Proxmark5 with the BWM (Battery Wireless Mod)\n'
         printf '           6) iCopy-X or Proxmark3 Max\n'
         printf '           7) Proxmark3 Ultimate\n'
         printf '           0) skip, I will write Makefile.platform myself\n'
@@ -1033,6 +1033,10 @@ for path in sys.argv[1:]:
                 continue
             except Exception:
                 print("SKIP", name)
+                continue
+
+            if not op or want is None:
+                print("OK", name, got)
                 continue
 
             have, need = aligned(as_tuple(got), as_tuple(want))

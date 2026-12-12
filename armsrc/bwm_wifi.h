@@ -33,8 +33,12 @@
 #define BWM_CMD_WAIT_FOR_WIFI_CONNECT_TASK 2051   // payload: 1 byte timeout(s); resp: {result, err_reason}
 #define BWM_CMD_START_TCP_SERVER           2201   // no payload
 #define BWM_CMD_SET_TCP_SERVER_PORT        2205   // payload: uint16 LE port
+#define BWM_CMD_GET_UDP_SERVER_STATUS      2400   // resp: u8 state; CMD_ERROR when not in UDP forward mode
+#define BWM_CMD_START_UDP_SERVER           2401   // no payload
+#define BWM_CMD_SET_UDP_SERVER_PORT        2405   // payload: uint16 LE port
 
 #define BWM_WIFI_FORWARD_TCP_SERVER        0      // wifi_forward_type_t::WIFI_FORWARD_TCP_SERVER
+#define BWM_WIFI_FORWARD_UDP_SERVER        2      // wifi_forward_type_t::WIFI_FORWARD_UDP_SERVER
 #ifndef BWM_CMD_CMD_ERROR
 #define BWM_CMD_CMD_ERROR                  8091   // slave bcast: command error report
 #endif
@@ -48,11 +52,11 @@
 int bwm_cmd(uint16_t cmd, const uint8_t *req, uint16_t req_len,
             uint8_t *resp, uint16_t *resp_len, uint32_t timeout_ms);
 
-// High-level: full STA-join + TCP-server bring-up. On success writes the
+// High-level: full STA-join + TCP- or UDP-server bring-up. On success writes the
 // BWM's IPv4 (host byte order, a in low byte) to *ip_out.
 // PM3_ENODATA: no IP yet but not refused (may still come up), PM3_EFAILED: join refused.
 int bwm_wifi_forward_up(const char *ssid, const char *password,
-                        const char *hostname, uint16_t tcp_port, uint32_t *ip_out);
+                        const char *hostname, uint16_t port, bool udp, uint32_t *ip_out);
 
 // Tear down WiFi forward mode (disconnect STA + stop TCP server, back to
 // BLE-only). Persisted on the BWM so it stays off across reboots.
@@ -70,6 +74,8 @@ int bwm_wifi_forward_down(void);
 #define BWM_WIFI_STATE_STOPPED       4
 #define BWM_WIFI_STATE_OFF           0xFF
 int bwm_wifi_forward_status(uint8_t *state, uint32_t *ip_out);
+// true when the module forwards over its UDP server rather than TCP
+bool bwm_wifi_forward_is_udp(void);
 
 // ESP OTA over the BWM UART link (no header/soldering): drives the ESP's own
 // OTA commands to reflash a *working* BWM to a new ESP image.
@@ -92,6 +98,7 @@ int bwm_wifi_forward_status(uint8_t *state, uint32_t *ip_out);
 #define BWM_CMD_GET_SYS_READY_STATUS 1018 // resp: u8 1=ready; bwm_cmd() probes it after idle
 #define BWM_CMD_GET_SYS_CHIP_INFO  1023   // resp: bwm_chip_info_t. Newer ESP fw only
 #define BWM_CMD_GET_SYS_RUNTIME_STATS 1024 // resp: u32 uptime s, u8 reset reason, 4 x u16 uart rx errors, u8 n, n x {u8 len, name, u16 stack free}
+#define BWM_CMD_SET_SYS_FULL_SPEED_HOLD 1025  // req: u8 0=release 1=hold; resp: u8 applied. Not persisted, ESP drops it 300 s after the last hold
 #define BWM_CMD_STOP_BLE_SPP       4022   // no payload: stop BLE during OTA (flash contention)
 #define BWM_CMD_START_BLE_SPP      4021   // no payload: restore BLE after OTA
 #define BWM_CMD_SET_BLE_DEVICE_NAME 4002   // req: name bytes
@@ -101,6 +108,8 @@ int bwm_wifi_forward_status(uint8_t *state, uint32_t *ip_out);
 #define BWM_CMD_SET_SYS_POWER_SAVE 1019   // req: u8 0=off 1=on; resp: u8 applied state
 #define BWM_CMD_GET_SYS_POWER_SAVE 1020   // resp: u8 state
 int bwm_esp_get_power_save(uint8_t *state, uint32_t timeout_ms);
+// Hold the ESP at full clock while the AT32 flashes itself; PM3_EFAILED on older ESP fw.
+int bwm_esp_full_speed_hold(bool hold, uint32_t timeout_ms);
 // Host settings the module stores for us (app_host NVS); the ids are ours.
 #define BWM_CMD_SET_SYS_HOST_VALUE 1021   // req: [id u8][value u32]; resp: u32
 #define BWM_CMD_GET_SYS_HOST_VALUE 1022   // req: [id u8]; resp: [present u8][value u32]
@@ -131,7 +140,7 @@ int bwm_esp_set_forward_tagged(bool on, uint8_t *applied);
 // JEDEC manufacturer byte -> flash maker name, "?" if unknown
 const char *bwm_flash_vendor(uint8_t mfr);
 
-// BLE settings behind `hw bwm ble` (app_com_defs.h, BLE block @4000).
+// BLE settings behind `pm5 bwm ble` (app_com_defs.h, BLE block @4000).
 #define BWM_CMD_GET_BLE_DEVICE_ADDR    4007   // resp: 6 bytes
 #define BWM_CMD_SET_BLE_BONDING_ENABLE 4008   // req: u8; takes effect at the next stack start
 #define BWM_CMD_GET_BLE_BONDING_ENABLE 4009   // resp: u8
@@ -145,14 +154,17 @@ const char *bwm_flash_vendor(uint8_t mfr);
 #define BWM_CMD_GET_BLE_TX_POWER       4019   // req: u8 type; resp: u8 level
 #define BWM_CMD_SET_BLE_ENABLE         4023   // req: u8 (persisted, applied at once); resp: u8 stored. Newer ESP fw only
 #define BWM_CMD_GET_BLE_ENABLE         4024   // resp: u8
+#define BWM_CMD_SET_BLE_ADV_FAST       4025   // req: u8 0=release 1=hold; resp: u8 applied. Not persisted, ESP drops it 180 s after the last hold. Newer ESP fw only
 int bwm_esp_set_ble_enable(bool on, uint8_t *stored);
+// Fast advertising despite power save; PM3_EFAILED on older ESP fw.
+int bwm_esp_ble_adv_fast(bool hold, uint32_t timeout_ms);
 int bwm_esp_set_ble_bonding(bool on);
 int bwm_esp_set_ble_key(const uint8_t key[6]);
 int bwm_esp_ble_forget(uint8_t idx);        // 0xFF = all
 int bwm_esp_set_ble_txpower(uint8_t type, uint8_t level);
 // Stop + start the stack so a bonding change applies; no-op while it is stopped.
 int bwm_esp_ble_restart(void);
-// Best-effort snapshot for `hw bwm ble`; fields the module cannot answer read 0xFF.
+// Best-effort snapshot for `pm5 bwm ble`; fields the module cannot answer read 0xFF.
 // PM3_ETIMEOUT (nothing filled in) when the module does not answer the first query.
 int bwm_esp_ble_status(bwm_ble_status_t *st);
 // ESP WiFi modem power-save type (0 none, 1 min, 2 max), persisted on the ESP.

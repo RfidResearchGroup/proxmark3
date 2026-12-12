@@ -40,6 +40,7 @@ int CmdVchDemod(const char *Cmd);
 int CmdLFfind(const char *Cmd);
 int CmdLFRelay(const char *Cmd);
 
+bool lf_use_realtime(bool verbose, uint64_t samples);
 int lf_read(bool verbose, uint64_t samples);
 int lf_read_cotag(bool realtime, bool verbose, uint64_t samples);
 int lf_sniff(bool realtime, bool verbose, uint64_t samples);

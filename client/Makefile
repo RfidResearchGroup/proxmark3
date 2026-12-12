@@ -27,7 +27,11 @@ endif
 include ../Makefile.defs
 
 ifeq ($(PLATFORM),PM3ICOPYX)
-  INCLUDES += -DICOPYX
+  INCLUDES += -DICOPYX -DXC3
+endif
+
+ifeq ($(PLATFORM),PM3ULTIMATE)
+  INCLUDES += -DXC2S50
 endif
 
 ifeq ($(PLATFORM),PM5)
@@ -199,11 +203,11 @@ PM3INCLUDES += $(ID48LIBINC)
 ## Lua
 ifneq ($(SKIPLUASYSTEM),1)
     ifdef MACPORTS_PREFIX
-        LUAINCLUDES = $(shell $(PKG_CONFIG_ENV) pkg-config --cflags lua-5.4 2>/dev/null)
-        LUALDLIBS = $(shell $(PKG_CONFIG_ENV) pkg-config --libs lua-5.4 2>/dev/null)
+        LUAINCLUDES := $(shell $(PKG_CONFIG_ENV) pkg-config --cflags lua-5.4 2>/dev/null)
+        LUALDLIBS := $(shell $(PKG_CONFIG_ENV) pkg-config --libs lua-5.4 2>/dev/null)
     else
-        LUAINCLUDES = $(shell $(PKG_CONFIG_ENV) pkg-config --cflags lua5.4 2>/dev/null)
-        LUALDLIBS = $(shell $(PKG_CONFIG_ENV) pkg-config --libs lua5.4 2>/dev/null)
+        LUAINCLUDES := $(shell $(PKG_CONFIG_ENV) pkg-config --cflags lua5.4 2>/dev/null)
+        LUALDLIBS := $(shell $(PKG_CONFIG_ENV) pkg-config --libs lua5.4 2>/dev/null)
     endif
     ifneq ($(LUALDLIBS),)
         LUALIB =
@@ -219,8 +223,8 @@ PM3INCLUDES += $(LUALIBINC)
 ## Jansson
 # Jansson section needs to be after Lua to avoid interferences on macOS if a locally incompatible Lua was available, see PR 1155
 ifneq ($(SKIPJANSSONSYSTEM),1)
-    JANSSONINCLUDES = $(shell $(PKG_CONFIG_ENV) pkg-config --cflags jansson 2>/dev/null)
-    JANSSONLDLIBS = $(shell $(PKG_CONFIG_ENV) pkg-config --libs jansson 2>/dev/null)
+    JANSSONINCLUDES := $(shell $(PKG_CONFIG_ENV) pkg-config --cflags jansson 2>/dev/null)
+    JANSSONLDLIBS := $(shell $(PKG_CONFIG_ENV) pkg-config --libs jansson 2>/dev/null)
     ifneq ($(JANSSONLDLIBS),)
         JANSSONLIB =
         JANSSONLIBLD = $(JANSSONLDLIBS)
@@ -297,22 +301,26 @@ LDLIBS += -lbz2
 LDLIBS += -llz4
 
 ## ZLIB
-ZLIBINCLUDES = $(shell $(PKG_CONFIG_ENV) pkg-config --cflags zlib 2>/dev/null)
-ZLIBLDLIBS = $(shell $(PKG_CONFIG_ENV) pkg-config --libs zlib 2>/dev/null)
+ZLIBINCLUDES := $(shell $(PKG_CONFIG_ENV) pkg-config --cflags zlib 2>/dev/null)
+ZLIBLDLIBS := $(shell $(PKG_CONFIG_ENV) pkg-config --libs zlib 2>/dev/null)
 ifneq ($(ZLIBLDLIBS),)
     LDLIBS += $(ZLIBLDLIBS)
     PM3INCLUDES += $(ZLIBINCLUDES)
     ZLIB_FOUND = 1
 endif
 
-## Bluez (optional)
+## Native Bluetooth (optional)
 ifneq ($(SKIPBT),1)
-    BTINCLUDES = $(shell $(PKG_CONFIG_ENV) pkg-config --cflags bluez 2>/dev/null)
-    BTLDLIBS = $(shell $(PKG_CONFIG_ENV) pkg-config --libs bluez 2>/dev/null)
-    ifneq ($(BTLDLIBS),)
-        BTLIBLD = $(BTLDLIBS)
-        BTLIBINC = $(BTINCLUDES)
-        BT_FOUND = 1
+    ifdef IS_MACOS
+        COREBLUETOOTH_FOUND = 1
+    else
+        BTINCLUDES := $(shell $(PKG_CONFIG_ENV) pkg-config --cflags bluez 2>/dev/null)
+        BTLDLIBS := $(shell $(PKG_CONFIG_ENV) pkg-config --libs bluez 2>/dev/null)
+        ifneq ($(BTLDLIBS),)
+            BTLIBLD = $(BTLDLIBS)
+            BTLIBINC = $(BTINCLUDES)
+            BT_FOUND = 1
+        endif
     endif
 endif
 LDLIBS += $(BTLIBLD)
@@ -330,15 +338,15 @@ endif
 ## Python3 (optional)
 ifneq ($(SKIPPYTHON),1)
 # since python3.8, applications willing to embed python must use -embed:
-    PYTHONINCLUDES = $(shell $(PKG_CONFIG_ENV) pkg-config --cflags $(PYTHON3_PKGCONFIG)-embed 2>/dev/null)
-    PYTHONLDLIBS = $(shell $(PKG_CONFIG_ENV) pkg-config --libs $(PYTHON3_PKGCONFIG)-embed 2>/dev/null)
+    PYTHONINCLUDES := $(shell $(PKG_CONFIG_ENV) pkg-config --cflags $(PYTHON3_PKGCONFIG)-embed 2>/dev/null)
+    PYTHONLDLIBS := $(shell $(PKG_CONFIG_ENV) pkg-config --libs $(PYTHON3_PKGCONFIG)-embed 2>/dev/null)
     ifneq ($(PYTHONLDLIBS),)
         PYTHONLIBLD = $(PYTHONLDLIBS)
         PYTHONLIBINC = $(subst -I,-isystem ,$(PYTHONINCLUDES))
         PYTHON_FOUND = 1
     else
-        PYTHONINCLUDES = $(shell $(PKG_CONFIG_ENV) pkg-config --cflags $(PYTHON3_PKGCONFIG) 2>/dev/null)
-        PYTHONLDLIBS = $(shell $(PKG_CONFIG_ENV) pkg-config --libs $(PYTHON3_PKGCONFIG) 2>/dev/null)
+        PYTHONINCLUDES := $(shell $(PKG_CONFIG_ENV) pkg-config --cflags $(PYTHON3_PKGCONFIG) 2>/dev/null)
+        PYTHONLDLIBS := $(shell $(PKG_CONFIG_ENV) pkg-config --libs $(PYTHON3_PKGCONFIG) 2>/dev/null)
         ifneq ($(PYTHONLDLIBS),)
             PYTHONLIBLD = $(PYTHONLDLIBS)
             PYTHONLIBINC = $(subst -I,-isystem ,$(PYTHONINCLUDES))
@@ -353,11 +361,11 @@ PM3INCLUDES += $(PYTHONLIBINC)
 ifneq ($(SKIPQT),1)
     ifneq ($(SKIPQT6),1)
         # Check for correctly configured Qt6
-        QTINCLUDES = $(shell $(PKG_CONFIG_ENV) pkg-config --cflags Qt6Core Qt6Widgets Qt6Gui 2>/dev/null)
-        QTLDLIBS = $(shell $(PKG_CONFIG_ENV) pkg-config --libs Qt6Core Qt6Widgets Qt6Gui 2>/dev/null)
-        MOC = $(shell $(PKG_CONFIG_ENV) pkg-config --variable=libexecdir Qt6Core 2>/dev/null)/moc
-        UIC = $(shell $(PKG_CONFIG_ENV) pkg-config --variable=libexecdir Qt6Core 2>/dev/null)/uic
-        QMAKE = $(shell $(PKG_CONFIG_ENV) pkg-config --variable=bindir Qt6Core 2>/dev/null)/qmake
+        QTINCLUDES := $(shell $(PKG_CONFIG_ENV) pkg-config --cflags Qt6Core Qt6Widgets Qt6Gui 2>/dev/null)
+        QTLDLIBS := $(shell $(PKG_CONFIG_ENV) pkg-config --libs Qt6Core Qt6Widgets Qt6Gui 2>/dev/null)
+        MOC := $(shell $(PKG_CONFIG_ENV) pkg-config --variable=libexecdir Qt6Core 2>/dev/null)/moc
+        UIC := $(shell $(PKG_CONFIG_ENV) pkg-config --variable=libexecdir Qt6Core 2>/dev/null)/uic
+        QMAKE := $(shell $(PKG_CONFIG_ENV) pkg-config --variable=bindir Qt6Core 2>/dev/null)/qmake
         ifeq ($(QTINCLUDES),)
             # pkg-config not available for Qt6.2.4 (e.g. Ubuntu 22.04), fall back to qmake6
             QMAKE6 := $(shell command -v qmake6 2>/dev/null)
@@ -387,11 +395,11 @@ ifneq ($(SKIPQT),1)
     endif
     ifneq ($(QT6_FOUND),1)
         # if Qt6 not found check for correctly configured Qt5
-        QTINCLUDES = $(shell $(PKG_CONFIG_ENV) pkg-config --cflags Qt5Core Qt5Widgets 2>/dev/null)
-        QTLDLIBS = $(shell $(PKG_CONFIG_ENV) pkg-config --libs Qt5Core Qt5Widgets 2>/dev/null)
-        MOC = $(shell $(PKG_CONFIG_ENV) pkg-config --variable=host_bins Qt5Core 2>/dev/null)/moc
-        UIC = $(shell $(PKG_CONFIG_ENV) pkg-config --variable=host_bins Qt5Core 2>/dev/null)/uic
-        QMAKE = $(shell $(PKG_CONFIG_ENV) pkg-config --variable=host_bins Qt5Core 2>/dev/null)/qmake
+        QTINCLUDES := $(shell $(PKG_CONFIG_ENV) pkg-config --cflags Qt5Core Qt5Widgets 2>/dev/null)
+        QTLDLIBS := $(shell $(PKG_CONFIG_ENV) pkg-config --libs Qt5Core Qt5Widgets 2>/dev/null)
+        MOC := $(shell $(PKG_CONFIG_ENV) pkg-config --variable=host_bins Qt5Core 2>/dev/null)/moc
+        UIC := $(shell $(PKG_CONFIG_ENV) pkg-config --variable=host_bins Qt5Core 2>/dev/null)/uic
+        QMAKE := $(shell $(PKG_CONFIG_ENV) pkg-config --variable=host_bins Qt5Core 2>/dev/null)/qmake
     endif
     ifeq ($(QTLDLIBS),)
         # if both pkg-config commands failed, search in common places
@@ -427,8 +435,8 @@ CXXINCLUDES += $(QTINCLUDES_FIX)
 
 ## GD (optional)
 ifneq ($(SKIPGD),1)
-    GDINCLUDES = $(shell $(PKG_CONFIG_ENV) pkg-config --cflags gdlib 2>/dev/null)
-    GDLDLIBS = $(shell $(PKG_CONFIG_ENV) pkg-config --libs gdlib 2>/dev/null)
+    GDINCLUDES := $(shell $(PKG_CONFIG_ENV) pkg-config --cflags gdlib 2>/dev/null)
+    GDLDLIBS := $(shell $(PKG_CONFIG_ENV) pkg-config --libs gdlib 2>/dev/null)
     ifneq ($(GDLDLIBS),)
         LDLIBS += $(GDLDLIBS)
         PM3INCLUDES += $(GDINCLUDES)
@@ -511,6 +519,9 @@ endif
 ifeq ($(BT_FOUND),1)
     PM3CFLAGS += -DHAVE_BLUEZ
 endif
+ifeq ($(COREBLUETOOTH_FOUND),1)
+    PM3CFLAGS += -DHAVE_COREBLUETOOTH
+endif
 
 ifeq ($(PYTHON_FOUND),1)
     PM3CFLAGS += -DHAVE_PYTHON
@@ -572,6 +583,10 @@ ifdef IS_MACOS
     # M* macOS devices return arm
     PM3LDFLAGS += -framework Foundation -framework AppKit
 endif
+ifeq ($(COREBLUETOOTH_FOUND),1)
+    PM3_INFOPLIST = Info.plist
+    PM3LDFLAGS += -framework CoreBluetooth -Wl,-sectcreate,__TEXT,__info_plist,$(PM3_INFOPLIST)
+endif
 
 ###################
 # printing status #
@@ -603,6 +618,8 @@ endif
 
 ifeq ($(SKIPBT),1)
     $(info native BT support: skipped)
+else ifeq ($(COREBLUETOOTH_FOUND),1)
+    $(info native BT support: CoreBluetooth enabled)
 else
     ifeq ($(BT_FOUND),1)
         $(info native BT support: Bluez found, enabled)
@@ -769,6 +786,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdhffmcos.c \
         cmdhffudan.c \
         cmdhfgallagher.c \
+        cmdhfgoodisplay.c \
         cmdhfgp.c \
         cmdhfgst.c \
         cmdhfksx6924.c \
@@ -796,6 +814,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdhftopaz.c \
         cmdhftexkom.c \
         cmdhfvas.c \
+        cmdhfwaveshare.c \
         cmdhfxerox.c \
         cmdhw.c \
         cmdfpga.c \
@@ -803,6 +822,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdlfawid.c \
         cmdlfcotag.c \
         cmdlfdestron.c \
+        cmdlfelectra.c \
         cmdlfem.c \
         cmdlfem410x.c \
         cmdlfem4x05.c \
@@ -815,6 +835,9 @@ SRCS =  mifare/aiddesfire.c \
         cmdlfhitag.c \
         cmdlfhitaghts.c \
         cmdlfhitagu.c \
+        cmdlfhitag3.c \
+        cmdlfhitagaes.c \
+        cmdlfhitagpro.c \
         cmdlfict.c \
         cmdlfidteck.c \
         cmdlfindala.c \
@@ -827,6 +850,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdlfnoralsy.c \
         cmdlfpac.c \
         cmdlfparadox.c \
+        cmdlfpaxton.c \
         cmdlfpcf7931.c \
         cmdlfpresco.c \
         cmdlfpyramid.c \
@@ -889,6 +913,8 @@ SRCS =  mifare/aiddesfire.c \
         generator.c \
         graph.c \
         hidsio.c \
+        hitagaes_core.c \
+        hitagpro_core.c \
         jansson_path.c \
         jsonutils.c \
         iso4217.c \
@@ -995,20 +1021,22 @@ SRCS += bitstream.c \
         crc64.c \
         commonutil.c \
         hitag2/hitag2_crypto.c \
+        hitag3/hitag3_crypto.c \
+        iclass_elite.c \
+        iclass_ikeys.c \
         iclass_legrec.c \
         iso15693tools.c \
         legic_prng.c \
         lfdemod.c \
         lfnedap.c \
         lfnexwatch.c \
+        printcipher.c \
         rtttl.c \
         util_posix.c
 
 ifeq ($(GD_FOUND),1)
     # electronic shelf labels
-    SRCS += imgutils.c \
-            cmdhfgoodisplay.c \
-            cmdhfwaveshare.c
+    SRCS += imgutils.c
 endif
 
 # swig
@@ -1038,6 +1066,9 @@ endif
 ifdef IS_DARWIN
     OBJCSRCS = util_darwin.m
 endif
+ifeq ($(COREBLUETOOTH_FOUND),1)
+    OBJCSRCS += uart/ble_macos.m
+endif
 
 OBJS = $(SRCS:%.c=$(OBJDIR)/%.o)
 OBJS += $(SWIGSRCS:%.c=$(OBJDIR)/%.o)
@@ -1060,7 +1091,7 @@ all: $(BINS)
 all-static: LDLIBS:=-static $(LDLIBS)
 all-static: $(BINS)
 
-proxmark3: $(OBJS) $(STATICLIBS) lualibs/pm3_cmd.lua lualibs/mfc_default_keys.lua
+proxmark3: $(OBJS) $(STATICLIBS) lualibs/pm3_cmd.lua lualibs/mfc_default_keys.lua $(PM3_INFOPLIST)
 	$(info [=] CXX $@)
 #	$(Q)$(CXX) $(PM3LDFLAGS) $(OBJS) $(STATICLIBS) $(LDLIBS) -o $@
 	$(Q)$(CXX) $(PM3CFLAGS) $(PM3LDFLAGS) $(OBJS) $(STATICLIBS) $(LDLIBS) -o $@
@@ -1272,11 +1303,13 @@ $(OBJDIR)/%.o : %.cpp $(OBJDIR)/%.d
 	$(Q)$(CXX) $(DEPFLAGS) $(PM3CXXFLAGS) $(CXXINCLUDES) -c -o $@ $<
 	$(Q)$(POSTCOMPILE)
 
+$(OBJDIR)/uart/ble_macos.o: PM3OBJCFLAGS = -fobjc-arc
+
 %.o: %.m
 $(OBJDIR)/%.o : %.m $(OBJDIR)/%.d
 	$(info [-] CC $<)
 	$(Q)$(MKDIR) $(dir $@)
-	$(Q)$(CC) $(DEPFLAGS) $(PM3CFLAGS) -c -o $@ $<
+	$(Q)$(CC) $(DEPFLAGS) $(PM3CFLAGS) $(PM3OBJCFLAGS) -c -o $@ $<
 	$(Q)$(POSTCOMPILE)
 
 DEPENDENCY_FILES = $(patsubst %.c, $(OBJDIR)/%.d, $(SRCS)) \

@@ -170,6 +170,9 @@ typedef enum {
     jsfHitag2,
     jsfHitagS,
     jsfHitagU,
+    jsfHitag3,
+    jsfHitagAes,
+    jsfHitagPro,
     jsfIclass,
     jsf14b,
     jsf14b_v2,
@@ -421,6 +424,15 @@ int loadFile_safeEx(const char *preferredName, const char *suffix, void **pdata,
 int checkFileSHA512(const char *sha512filename, uint8_t *data, size_t datalen);
 
 /**
+ * @brief Path of the <name>.sha512.txt next to a .bin image, searched like loadFile_safe(filename, ".bin")
+ * @param filename the image, suffix optional
+ * @param sha512filename buffer for the path
+ * @param len size of the buffer
+ * @return true if the image was found
+ */
+bool getFileSHA512Path(const char *filename, char *sha512filename, size_t len);
+
+/**
  * @brief Utility function to load a text file. This method takes a preferred name.
  * E.g. dumpdata-15.json,  tries to search for it,  and allocated memory.
  *
@@ -480,6 +492,8 @@ int loadFileNFC_safe(const char *preferredName, void *data, size_t maxdatalen, s
 int loadFileJSON(const char *preferredName, void *data, size_t maxdatalen, size_t *datalen, void (*callback)(json_t *));
 int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, size_t *datalen, bool verbose, void (*callback)(json_t *));
 int loadFileJSONroot(const char *preferredName, void **proot, bool verbose);
+// as loadFileJSONroot, from the resources dir, root must be an array
+int loadFileJSONrootArray(const char *preferredName, void **proot, bool verbose);
 
 /**
  * @brief  Utility function to load data from a DICTIONARY textfile. This method takes a preferred name.
@@ -623,6 +637,14 @@ int pm3_load_dump(const char *fn, void **pdump, size_t *dumplen, size_t maxdumpl
 int pm3_save_dump(const char *fn, uint8_t *d, size_t n, JSONFileType jsft);
 // as pm3_save_dump, but lets the caller add fields the raw dump cannot carry,
 // such as the Hitag u UID and ICR which arrive separately from the pages
+// HITAG3 / HITAG AES dump json callback helper: Card.Key (null without a key), unread words to null.
+// unread is [HITAG3_SEGMENTS][HITAG3_GROUPS][HITAG3_GROUP_WORDS], non-zero = not read
+void hitag3_json_extra(json_t *root, const uint8_t *key, size_t keylen, const uint8_t *unread, int groups);
+// reverse of hitag3_json_extra: FileType, Card.Key (keylen 0 if null), words not stored set in unread
+void hitag3_json_meta(json_t *root, char *ftype, size_t ftypelen, uint8_t *key, size_t keymax, size_t *keylen, uint8_t *unread);
+// HITAG PRO, same pair.  unread is [HITAGPRO_SEGMENTS][HITAGPRO_BLOCKS], non-zero = block not read
+void hitagpro_json_extra(json_t *root, const uint8_t *key, size_t keylen, const uint8_t *unread);
+void hitagpro_json_meta(json_t *root, char *ftype, size_t ftypelen, uint8_t *key, size_t keymax, size_t *keylen, uint8_t *unread);
 int pm3_save_dump_cb(const char *fn, uint8_t *d, size_t n, JSONFileType jsft, void (*callback)(json_t *));
 int pm3_save_dump_json(const char *fn, uint8_t *d, size_t n, JSONFileType jsft);
 

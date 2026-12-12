@@ -110,8 +110,6 @@ local function help()
     print(ac.cyan..'  Arguments'..ac.reset)
     print(arguments)
     print(line)
-    timer(30)
-    core.console('clear')
     print(ac.cyan..'  Example usage'..ac.reset)
     print(example)
 end

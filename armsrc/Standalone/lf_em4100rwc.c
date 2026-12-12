@@ -222,7 +222,6 @@ void RunMod(void) {
                                          , LF_CLOCK
                                          , (uint32_t)(em4100rwc_low[selected] >> 32)
                                          , (uint32_t)(em4100rwc_low[selected] & 0xffffffff)
-                                         , false
                                          , true
                                         );
                     led_slot(selected);
