@@ -769,16 +769,20 @@ static bool files_reach_second_bank(flash_file_t *files, uint8_t num_files, uint
 }
 
 // Sending simple cmd without any parameters or data payload, just for arg0.
-static void send_cmd_for_arg0(const uint64_t cmd, uint32_t *arg0) {
+// Only for commands the bootloader says it understands, so no reply is a link fault.
+static int send_cmd_for_arg0(const uint64_t cmd, uint32_t *arg0) {
     for (int attempt = 0; attempt < 2; attempt++) {
         clearCommandBuffer();
         SendCommandBL(cmd, 0, 0, 0, NULL, 0);
         PacketResponseNG resp;
         if (WaitForResponseTimeout(cmd, &resp, 8000)) {
             *arg0 = resp.oldarg[0];
-            return;
+            return PM3_SUCCESS;
         }
     }
+    PrintAndLogEx(ERR, "No reply from bootloader to command 0x%04x", (uint16_t)cmd);
+    PrintAndLogEx(INFO, "Nothing was written.");
+    return PM3_ETIMEOUT;
 }
 
 // Go into flashing mode
@@ -796,6 +800,12 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
         return ret;
     }
 
+    // a button press booted the OS again, or the handover got lost (wireless)
+    if ((state & DEVICE_INFO_FLAG_CURRENT_MODE_BOOTROM) != DEVICE_INFO_FLAG_CURRENT_MODE_BOOTROM) {
+        PrintAndLogEx(ERR, "Proxmark3 is running the OS, not the bootloader. Nothing was written.");
+        return PM3_EFAILED;
+    }
+
     if (port_is_wireless(serial_port_name) &&
             ((state & DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM) != DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM)) {
         PrintAndLogEx(ERR, "This bootloader cannot flash over a wireless link (flags 0x%08x)", state);
@@ -806,12 +816,18 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
 
     flash_dev->chiptype = MAIN_CHIP_TYPE_NONE;
     if ((state & DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_TYPE) == DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_TYPE) {
-        send_cmd_for_arg0(CMD_CHIP_TYPE, &flash_dev->chiptype);
+        ret = send_cmd_for_arg0(CMD_CHIP_TYPE, &flash_dev->chiptype);
+        if (ret != PM3_SUCCESS) {
+            return ret;
+        }
     }
 
     uint32_t chipinfo = 0;
     if ((state & DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_INFO) == DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_INFO) {
-        send_cmd_for_arg0(CMD_CHIP_INFO, &chipinfo);
+        ret = send_cmd_for_arg0(CMD_CHIP_INFO, &chipinfo);
+        if (ret != PM3_SUCCESS) {
+            return ret;
+        }
     }
 
     // --unlock-bootloader only permits bootloader writes, it doesn't mean the loaded files actually contain one,
@@ -822,7 +838,10 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
     int version = BL_VERSION_INVALID;
     if ((state & DEVICE_INFO_FLAG_UNDERSTANDS_VERSION) == DEVICE_INFO_FLAG_UNDERSTANDS_VERSION) {
         // Get bootrom version for features and sanity checks
-        send_cmd_for_arg0(CMD_BL_VERSION, (uint32_t *)&version);
+        ret = send_cmd_for_arg0(CMD_BL_VERSION, (uint32_t *)&version);
+        if (ret != PM3_SUCCESS) {
+            return ret;
+        }
         // Is version invalid or outside of expected range? maybe bootrom is very old or corrupted?
         if ((BL_VERSION_MAJOR(version) < BL_VERSION_FIRST_MAJOR) || (BL_VERSION_MAJOR(version) > BL_VERSION_LAST_MAJOR)) {
             version = BL_VERSION_INVALID; // version info seems fishy
