@@ -377,15 +377,16 @@ existing connection without touching the config.
 ### 3.1 Bring up WiFi
 
 ```
-pm5 bwm wifi on --ssid <ssid> [--pwd <password>] [--port <n>] [--hostname <name>]
+pm5 bwm wifi on --ssid <ssid> [--pwd <password>] [--port <n>] [--hostname <name>] [--udp]
 ```
 
 | Argument            | Description                              |
 | ------------------- | ---------------------------------------- |
 | `--ssid <ssid>`     | WiFi network to join **(required)**      |
 | `--pwd <password>`  | WiFi password (omit for an open network) |
-| `--port <dec>`      | TCP server listen port (default `18888`) |
+| `--port <dec>`      | TCP / UDP server listen port (default `18888`) |
 | `--hostname <name>` | DHCP hostname (default `Proxmark5`)      |
+| `--udp`             | UDP server instead of TCP, for a `udp:` connection |
 
 `pm5 bwm wifi status`, `pm5 bwm wifi off` and `pm5 bwm wifi sleep` are separate
 subcommands (see 3.3, 3.4 and 3.5).
@@ -394,6 +395,7 @@ subcommands (see 3.3, 3.4 and 3.5).
 pm5 bwm wifi on --ssid Home --pwd secret
 pm5 bwm wifi on --ssid Home --pwd secret --port 9000 --hostname pm5-lab
 pm5 bwm wifi on --ssid OpenGuestWiFi                       # open network
+pm5 bwm wifi on --ssid Home --pwd secret --udp             # UDP server
 ```
 
 The join can take ~15 s. On success it prints the assigned IP and the connect
@@ -414,6 +416,8 @@ Or, as we're using the default port, just
 ```
 ./pm3 -p tcp:192.168.1.77
 ```
+With `--udp`, connect with `udp:` instead, e.g. `./pm3 -p udp:192.168.1.77:18888`.
+UDP has no retransmission, so prefer TCP unless you need UDP.
 
 > [!NOTE]
 > Connecting **by hostname** works only if your router registers DHCP client names

@@ -974,7 +974,7 @@ static const CLIParserOption bwm_wifi_ps_opts[] = {
 };
 
 // ---------------------------------------------------------------------------
-// pm5 bwm wifi: STA + TCP server (CMD_PM5_BWM_WIFI), modem sleep (CMD_PM5_BWM_WIFI_PS)
+// pm5 bwm wifi: STA + TCP / UDP server (CMD_PM5_BWM_WIFI), modem sleep (CMD_PM5_BWM_WIFI_PS)
 // ---------------------------------------------------------------------------
 
 static int CmdBwmWifiStatus(const char *Cmd) {
@@ -1009,6 +1009,8 @@ static int CmdBwmWifiStatus(const char *Cmd) {
     if (r.length >= 5) {
         ip = r.data.asBytes[1] | (r.data.asBytes[2] << 8) | (r.data.asBytes[3] << 16) | ((uint32_t)r.data.asBytes[4] << 24);
     }
+    // older firmware sends no protocol byte: TCP
+    bool udp = (r.length >= 6) && (r.data.asBytes[5] != 0);
 
     bwm_print_wifi_state(state, ip, true);
 
@@ -1020,7 +1022,8 @@ static int CmdBwmWifiStatus(const char *Cmd) {
     if (state == BWM_WIFI_STATE_OFF) {
         PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("pm5 bwm wifi on --ssid <ssid> --pwd <pwd>") "`");
     } else if ((state == 2) && ip) {
-        PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("pm3 -p tcp:%u.%u.%u.%u:<port>") "`",
+        PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("pm3 -p %s:%u.%u.%u.%u:<port>") "`",
+                      udp ? "udp" : "tcp",
                       ip & 0xFF,
                       (ip >> 8) & 0xFF,
                       (ip >> 16) & 0xFF,
@@ -1036,16 +1039,19 @@ static int CmdBwmWifiOn(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "pm5 bwm wifi on",
                   "Bring up the BWM in STA + TCP-server mode: join a WiFi network and\n"
-                  "start a TCP server so the client can connect over WiFi.",
+                  "start a TCP server so the client can connect over WiFi.\n"
+                  "With --udp it starts a UDP server instead, for a udp: connection.",
                   "pm5 bwm wifi on --ssid Home --pwd secret                  --> bring up, port 18888\n"
-                  "pm5 bwm wifi on --ssid \"My Home\" --pwd secret --port 9000 --> quote an SSID with spaces, port 9000");
+                  "pm5 bwm wifi on --ssid \"My Home\" --pwd secret --port 9000 --> quote an SSID with spaces, port 9000\n"
+                  "pm5 bwm wifi on --ssid Home --pwd secret --udp            --> UDP server, port 18888");
 
     void *argtable[] = {
         arg_param_begin,
         arg_str1(NULL, "ssid", "<ssid>", "WiFi SSID to join"),
         arg_str0(NULL, "pwd",  "<pwd>",  "WiFi password (omit for open network)"),
-        arg_int0(NULL, "port", "<dec>",  "TCP server listen port (default 18888)"),
+        arg_int0(NULL, "port", "<dec>",  "TCP / UDP server listen port (default 18888)"),
         arg_str0(NULL, "hostname", "<name>", "DHCP hostname (default Proxmark5)"),
+        arg_lit0(NULL, "udp", "UDP server instead of TCP"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -1067,6 +1073,7 @@ static int CmdBwmWifiOn(const char *Cmd) {
         strcpy((char *)host, "Proxmark5");
         host_len = 9;
     }
+    bool udp = arg_get_lit(ctx, 5);
     CLIParserFree(ctx);
 
     if (ssid_len == 0) {
@@ -1082,7 +1089,7 @@ static int CmdBwmWifiOn(const char *Cmd) {
     // payload: [action:u8][port:u16 LE][ssid\0][pwd\0][hostname\0]
     uint8_t data[200] = {0};
     int n = 0;
-    data[n++] = BWM_WIFI_ACTION_START;
+    data[n++] = udp ? BWM_WIFI_ACTION_START_UDP : BWM_WIFI_ACTION_START;
     data[n++] = (uint8_t)(port & 0xFF);
     data[n++] = (uint8_t)((port >> 8) & 0xFF);
     memcpy(&data[n], ssid, ssid_len);
@@ -1095,7 +1102,7 @@ static int CmdBwmWifiOn(const char *Cmd) {
     n += host_len;
     data[n++] = 0;
 
-    PrintAndLogEx(INFO, "Bringing up BWM WiFi (SSID \"%s\", port %d)... this can take ~15s", ssid, port);
+    PrintAndLogEx(INFO, "Bringing up BWM WiFi (SSID \"%s\", %s port %d)... this can take ~15s", ssid, udp ? "UDP" : "TCP", port);
 
     clearCommandBuffer();
     SendCommandNG(CMD_PM5_BWM_WIFI, data, n);
@@ -1118,15 +1125,17 @@ static int CmdBwmWifiOn(const char *Cmd) {
     uint32_t ip = resp.data.asDwords[0];
     bwm_print_wifi_state(2, ip, true);
 
-    PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("pm3 -p tcp:%u.%u.%u.%u:%d") "`",
+    const char *proto = udp ? "udp" : "tcp";
+    PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("pm3 -p %s:%u.%u.%u.%u:%d") "`",
+                  proto,
                   ip & 0xFF,
                   (ip >> 8) & 0xFF,
                   (ip >> 16) & 0xFF,
                   (ip >> 24) & 0xFF,
                   port
                  );
-    PrintAndLogEx(HINT, "      by name: `" _YELLOW_("pm3 -p tcp:%s:%d") "`", host, port);
-    PrintAndLogEx(HINT, "      by mDNS: `" _YELLOW_("pm3 -p tcp:%s.local:%d") "`", host, port);
+    PrintAndLogEx(HINT, "      by name: `" _YELLOW_("pm3 -p %s:%s:%d") "`", proto, host, port);
+    PrintAndLogEx(HINT, "      by mDNS: `" _YELLOW_("pm3 -p %s:%s.local:%d") "`", proto, host, port);
     return PM3_SUCCESS;
 }
 
@@ -1184,7 +1193,7 @@ static int CmdHelpBwmWifi(const char *Cmd);
 static command_t BwmWifiCommandTable[] = {
     {"help",   CmdHelpBwmWifi,   AlwaysAvailable, "This help"},
     {"off",    CmdBwmWifiOff,    IfBwm, "Turn WiFi fully off, back to BLE only (persisted)"},
-    {"on",     CmdBwmWifiOn,     IfBwm, "Join a network and start the TCP server for a tcp: connection"},
+    {"on",     CmdBwmWifiOn,     IfBwm, "Join a network and start the TCP (or UDP) server for a tcp: / udp: connection"},
     {"sleep",  CmdBwmWifiSleep,  IfBwm, "Show/set the modem sleep type (none/min/max)"},
     {"status", CmdBwmWifiStatus, IfBwm, "Show WiFi state, IP and modem sleep type"},
     {NULL, NULL, NULL, NULL}

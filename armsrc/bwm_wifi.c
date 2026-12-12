@@ -196,7 +196,7 @@ static const char *bwm_wifi_reason_str(uint8_t reason) {
 }
 
 int bwm_wifi_forward_up(const char *ssid, const char *password,
-                        const char *hostname, uint16_t tcp_port, uint32_t *ip_out) {
+                        const char *hostname, uint16_t port, bool udp, uint32_t *ip_out) {
     int r;
     uint8_t b;
     const uint32_t TO = 2000;   // per-config-step timeout (ms)
@@ -209,17 +209,17 @@ int bwm_wifi_forward_up(const char *ssid, const char *password,
     //    disable handler always acks, so ignore its result.
     (void)bwm_cmd(BWM_CMD_SET_TO_WIFI_DISABLE_MODE, NULL, 0, NULL, NULL, TO);
 
-    // 1) forwarding target = TCP server
-    b = BWM_WIFI_FORWARD_TCP_SERVER;
+    // 1) forwarding target = TCP or UDP server
+    b = udp ? BWM_WIFI_FORWARD_UDP_SERVER : BWM_WIFI_FORWARD_TCP_SERVER;
     if ((r = step(BWM_CMD_SET_TO_WIFI_FORWARD_MODE, &b, 1, NULL, NULL, TO, "set forward mode")) != PM3_SUCCESS) return r;
 
     // 2) STA credentials
     if ((r = step(BWM_CMD_SET_WIFI_CONNECT_CFG_SSID, (const uint8_t *)ssid, (uint16_t)strlen(ssid), NULL, NULL, TO, "set ssid")) != PM3_SUCCESS) return r;
     if ((r = step(BWM_CMD_SET_WIFI_CONNECT_CFG_PWD, (const uint8_t *)password, (uint16_t)strlen(password), NULL, NULL, TO, "set password")) != PM3_SUCCESS) return r;
 
-    // 3) TCP listen port (LE)
-    uint8_t p2[2] = { (uint8_t)(tcp_port & 0xFF), (uint8_t)(tcp_port >> 8) };
-    if ((r = step(BWM_CMD_SET_TCP_SERVER_PORT, p2, 2, NULL, NULL, TO, "set tcp port")) != PM3_SUCCESS) return r;
+    // 3) listen port (LE)
+    uint8_t p2[2] = { (uint8_t)(port & 0xFF), (uint8_t)(port >> 8) };
+    if ((r = step(udp ? BWM_CMD_SET_UDP_SERVER_PORT : BWM_CMD_SET_TCP_SERVER_PORT, p2, 2, NULL, NULL, TO, "set port")) != PM3_SUCCESS) return r;
 
     // 3b) DHCP hostname - must be set before the join so it rides the DHCP request
     if ((r = step(BWM_CMD_SET_WIFI_CFG_HOST_NAME, (const uint8_t *)hostname, (uint16_t)strlen(hostname), NULL, NULL, TO, "set hostname")) != PM3_SUCCESS) return r;
@@ -265,8 +265,8 @@ int bwm_wifi_forward_up(const char *ssid, const char *password,
         return PM3_ENODATA;
     }
 
-    // 6) start the TCP server (binds the STA interface now that it has an IP)
-    if ((r = step(BWM_CMD_START_TCP_SERVER, NULL, 0, NULL, NULL, TO, "start tcp server")) != PM3_SUCCESS) return r;
+    // 6) start the TCP / UDP server (binds the STA interface now that it has an IP)
+    if ((r = step(udp ? BWM_CMD_START_UDP_SERVER : BWM_CMD_START_TCP_SERVER, NULL, 0, NULL, NULL, TO, "start server")) != PM3_SUCCESS) return r;
 
     *ip_out = ip;
     return PM3_SUCCESS;
@@ -300,6 +300,13 @@ int bwm_wifi_forward_status(uint8_t *state, uint32_t *ip_out) {
         }
     }
     return PM3_SUCCESS;
+}
+
+bool bwm_wifi_forward_is_udp(void) {
+    // the module has no getter for the forward type; its UDP server exists only in UDP mode
+    uint8_t st = 0;
+    uint16_t sl = sizeof(st);
+    return (bwm_cmd(BWM_CMD_GET_UDP_SERVER_STATUS, NULL, 0, &st, &sl, 2000) == PM3_SUCCESS) && (sl >= 1);
 }
 
 int bwm_wifi_forward_down(void) {

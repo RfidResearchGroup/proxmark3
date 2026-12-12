@@ -33,8 +33,12 @@
 #define BWM_CMD_WAIT_FOR_WIFI_CONNECT_TASK 2051   // payload: 1 byte timeout(s); resp: {result, err_reason}
 #define BWM_CMD_START_TCP_SERVER           2201   // no payload
 #define BWM_CMD_SET_TCP_SERVER_PORT        2205   // payload: uint16 LE port
+#define BWM_CMD_GET_UDP_SERVER_STATUS      2400   // resp: u8 state; CMD_ERROR when not in UDP forward mode
+#define BWM_CMD_START_UDP_SERVER           2401   // no payload
+#define BWM_CMD_SET_UDP_SERVER_PORT        2405   // payload: uint16 LE port
 
 #define BWM_WIFI_FORWARD_TCP_SERVER        0      // wifi_forward_type_t::WIFI_FORWARD_TCP_SERVER
+#define BWM_WIFI_FORWARD_UDP_SERVER        2      // wifi_forward_type_t::WIFI_FORWARD_UDP_SERVER
 #ifndef BWM_CMD_CMD_ERROR
 #define BWM_CMD_CMD_ERROR                  8091   // slave bcast: command error report
 #endif
@@ -48,11 +52,11 @@
 int bwm_cmd(uint16_t cmd, const uint8_t *req, uint16_t req_len,
             uint8_t *resp, uint16_t *resp_len, uint32_t timeout_ms);
 
-// High-level: full STA-join + TCP-server bring-up. On success writes the
+// High-level: full STA-join + TCP- or UDP-server bring-up. On success writes the
 // BWM's IPv4 (host byte order, a in low byte) to *ip_out.
 // PM3_ENODATA: no IP yet but not refused (may still come up), PM3_EFAILED: join refused.
 int bwm_wifi_forward_up(const char *ssid, const char *password,
-                        const char *hostname, uint16_t tcp_port, uint32_t *ip_out);
+                        const char *hostname, uint16_t port, bool udp, uint32_t *ip_out);
 
 // Tear down WiFi forward mode (disconnect STA + stop TCP server, back to
 // BLE-only). Persisted on the BWM so it stays off across reboots.
@@ -70,6 +74,8 @@ int bwm_wifi_forward_down(void);
 #define BWM_WIFI_STATE_STOPPED       4
 #define BWM_WIFI_STATE_OFF           0xFF
 int bwm_wifi_forward_status(uint8_t *state, uint32_t *ip_out);
+// true when the module forwards over its UDP server rather than TCP
+bool bwm_wifi_forward_is_udp(void);
 
 // ESP OTA over the BWM UART link (no header/soldering): drives the ESP's own
 // OTA commands to reflash a *working* BWM to a new ESP image.

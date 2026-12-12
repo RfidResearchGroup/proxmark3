@@ -4826,9 +4826,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             } else if (action == BWM_WIFI_ACTION_STATUS) {
                 uint8_t state = 0;
                 res = bwm_wifi_forward_status(&state, &ip);
-                uint8_t st[5] = { state,
+                uint8_t udp = ((res == PM3_SUCCESS) && (state != BWM_WIFI_STATE_OFF) && bwm_wifi_forward_is_udp()) ? 1 : 0;
+                uint8_t st[6] = { state,
                                   (uint8_t)(ip & 0xFF), (uint8_t)((ip >> 8) & 0xFF),
-                                  (uint8_t)((ip >> 16) & 0xFF), (uint8_t)((ip >> 24) & 0xFF)
+                                  (uint8_t)((ip >> 16) & 0xFF), (uint8_t)((ip >> 24) & 0xFF),
+                                  udp
                                 };
                 reply_ng(CMD_PM5_BWM_WIFI, res, st, sizeof(st));
             } else {
@@ -4836,7 +4838,7 @@ static void PacketReceived(PacketCommandNG *packet) {
                 char *ssid = (char *)&packet->data.asBytes[3];
                 char *pwd  = ssid + strlen(ssid) + 1;
                 char *host = pwd + strlen(pwd) + 1;
-                res = bwm_wifi_forward_up(ssid, pwd, host, port, &ip);
+                res = bwm_wifi_forward_up(ssid, pwd, host, port, (action == BWM_WIFI_ACTION_START_UDP), &ip);
                 reply_ng(CMD_PM5_BWM_WIFI, res, (uint8_t *)&ip, sizeof(ip));
             }
 #else

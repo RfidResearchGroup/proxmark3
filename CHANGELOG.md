@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `pm5 bwm wifi on --udp` - a UDP server on the PM5 BWM for a `udp:` connection, `pm5 bwm wifi status` hints `udp:` or `tcp:` to match (@iceman1001)
 - Fixed `udp:` connections dropping frames over 1472 bytes - the client now sends them in datagrams of at most 1400 bytes, the PM5 BWM does not reassemble IP fragments (@iceman1001)
 - Changed PM5 flashing over WiFi / BLE - the FPGA and BWM checks after the OS flash now run there too, instead of being skipped (@iceman1001)
 - Changed `pm3-flash-fullimage`, `pm3-flash-all` - on a PM5 the BWM is upgraded after the OS flash when it runs an older release than `proxmark5_ble_wifi_module.bin`, `--no-bwm` skips it (@iceman1001)
