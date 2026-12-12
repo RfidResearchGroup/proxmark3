@@ -335,6 +335,10 @@ void PrintAndLogEx(logLevel_t level, const char *fmt, ...) {
                     PrintAndLogEx_spinidx = 0;
                 }
             } else {
+                // index is shared with the longer emoji spinner
+                if (PrintAndLogEx_spinidx >= ARRAYLEN(spinner)) {
+                    PrintAndLogEx_spinidx = 0;
+                }
                 strncpy(prefix, spinner[PrintAndLogEx_spinidx], sizeof(prefix) - 1);
                 PrintAndLogEx_spinidx++;
                 if (PrintAndLogEx_spinidx >= ARRAYLEN(spinner)) {
@@ -393,8 +397,8 @@ void PrintAndLogEx(logLevel_t level, const char *fmt, ...) {
             if (!(g_printAndLog & PRINTANDLOG_GRAB)) {
                 char buffer3[sizeof(buffer2)] = {0};
                 char buffer4[sizeof(buffer2)] = {0};
-                memcpy_filter_ansi(buffer3, buffer2, sizeof(buffer2), !g_session.supports_colors);
-                memcpy_filter_emoji(buffer4, buffer3, sizeof(buffer3), g_session.emoji_mode);
+                memcpy_filter_ansi(buffer3, buffer2, strlen(buffer2) + 1, !g_session.supports_colors);
+                memcpy_filter_emoji(buffer4, buffer3, strlen(buffer3) + 1, g_session.emoji_mode);
                 fprintf(stream, "\r%s", buffer4);
                 fflush(stream);
             }
@@ -476,10 +480,10 @@ static void fPrintAndLog(FILE *stream, const char *fmt, ...) {
     }
 
     bool filter_ansi = !g_session.supports_colors;
-    memcpy_filter_ansi(buffer2, buffer, sizeof(buffer), filter_ansi);
+    memcpy_filter_ansi(buffer2, buffer, strlen(buffer) + 1, filter_ansi);
 
     if ((g_printAndLog & PRINTANDLOG_PRINT) == PRINTANDLOG_PRINT) {
-        memcpy_filter_emoji(buffer3, buffer2, sizeof(buffer2), g_session.emoji_mode);
+        memcpy_filter_emoji(buffer3, buffer2, strlen(buffer2) + 1, g_session.emoji_mode);
         fprintf(stream, "%s", buffer3);
         if (linefeed) {
             fprintf(stream, "\n");
@@ -499,10 +503,10 @@ static void fPrintAndLog(FILE *stream, const char *fmt, ...) {
     if (((g_printAndLog & PRINTANDLOG_LOG) && logging && logfile) ||
             (g_printAndLog & PRINTANDLOG_GRAB)) {
 
-        memcpy_filter_emoji(buffer3, buffer2, sizeof(buffer2), EMO_ALTTEXT);
+        memcpy_filter_emoji(buffer3, buffer2, strlen(buffer2) + 1, EMO_ALTTEXT);
 
         if (filter_ansi == false) {
-            memcpy_filter_ansi(buffer, buffer3, sizeof(buffer3), true);
+            memcpy_filter_ansi(buffer, buffer3, strlen(buffer3) + 1, true);
         }
     }
 
@@ -602,42 +606,58 @@ void memcpy_filter_ansi(void *dest, const void *src, size_t n, bool filter) {
     }
 }
 
-static bool emojify_token(const char *token, uint8_t token_length, const char **emojified_token, uint8_t *emojified_token_length, emojiMode_t mode) {
-    int i = 0;
-    while (EmojiTable[i].alias && EmojiTable[i].emoji) {
-        if ((strlen(EmojiTable[i].alias) == token_length) && (0 == memcmp(EmojiTable[i].alias, token, token_length))) {
-            switch (mode) {
-                case EMO_EMOJI: {
-                    *emojified_token = EmojiTable[i].emoji;
-                    *emojified_token_length = strlen(EmojiTable[i].emoji);
-                    break;
-                }
-                case EMO_ALTTEXT: {
-                    int j = 0;
-                    *emojified_token_length = 0;
-                    while (EmojiAltTable[j].alias && EmojiAltTable[j].alttext) {
-                        if ((strlen(EmojiAltTable[j].alias) == token_length) && (0 == memcmp(EmojiAltTable[j].alias, token, token_length))) {
-                            *emojified_token = EmojiAltTable[j].alttext;
-                            *emojified_token_length = strlen(EmojiAltTable[j].alttext);
-                            break;
-                        }
-                        ++j;
-                    }
-                    break;
-                }
-                case EMO_NONE: {
-                    *emojified_token_length = 0;
-                    break;
-                }
-                case EMO_ALIAS: { // should never happen
-                    return false;
-                }
-            }
-            return true;
-        }
-        ++i;
+typedef struct {
+    const char *token;
+    uint8_t length;
+} emoji_key_t;
+
+// token is not NUL terminated, alias is
+static int emoji_cmp(const void *key, const void *elem) {
+    const emoji_key_t *k = (const emoji_key_t *)key;
+    const char *alias = ((const emoji_t *)elem)->alias;
+    int res = strncmp(k->token, alias, k->length);
+    if ((res == 0) && (alias[k->length] != '\0')) {
+        return -1;
     }
-    return false;
+    return res;
+}
+
+static bool emojify_token(const char *token, uint8_t token_length, const char **emojified_token, uint8_t *emojified_token_length, emojiMode_t mode) {
+    // EmojiTable is sorted by alias, minus the NULL terminator
+    emoji_key_t key = { token, token_length };
+    const emoji_t *e = bsearch(&key, EmojiTable, ARRAYLEN(EmojiTable) - 1, sizeof(emoji_t), emoji_cmp);
+    if (e == NULL) {
+        return false;
+    }
+
+    switch (mode) {
+        case EMO_EMOJI: {
+            *emojified_token = e->emoji;
+            *emojified_token_length = strlen(e->emoji);
+            break;
+        }
+        case EMO_ALTTEXT: {
+            int j = 0;
+            *emojified_token_length = 0;
+            while (EmojiAltTable[j].alias && EmojiAltTable[j].alttext) {
+                if ((strlen(EmojiAltTable[j].alias) == token_length) && (0 == memcmp(EmojiAltTable[j].alias, token, token_length))) {
+                    *emojified_token = EmojiAltTable[j].alttext;
+                    *emojified_token_length = strlen(EmojiAltTable[j].alttext);
+                    break;
+                }
+                ++j;
+            }
+            break;
+        }
+        case EMO_NONE: {
+            *emojified_token_length = 0;
+            break;
+        }
+        case EMO_ALIAS: { // should never happen
+            return false;
+        }
+    }
+    return true;
 }
 
 static bool token_charset(uint8_t c) {
@@ -681,8 +701,11 @@ void memcpy_filter_emoji(void *dest, const void *src, size_t n, emojiMode_t mode
                         current_token = rsrc + i;
                         current_token_length = 1;
                     } else {
-                        memcpy(rdest + si, emojified_token, emojified_token_length);
-                        si += emojified_token_length;
+                        // EMO_NONE leaves emojified_token NULL
+                        if (emojified_token_length > 0) {
+                            memcpy(rdest + si, emojified_token, emojified_token_length);
+                            si += emojified_token_length;
+                        }
                         current_token_length = 0;
                     }
                 } else if (token_charset(current_char)) { // continuing the current token.

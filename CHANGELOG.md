@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed client printing - `PrintAndLogEx` filters only the printed text instead of the whole 2 KB buffer and finds emojis by binary search, about 3x faster per line and 20x on lines with `:xx:` pairs. Fixed an out-of-bounds spinner read after leaving emoji mode (@iceman1001)
 - Fixed PM5 BWM still running the old firmware after `pm5 bwm upgrade` - the reset now retries the ESP reboot when it could not be sent (@iceman1001)
 - Changed firmware build - link-time optimisation for armsrc, about 13.6 KB less flash on RDV4 and 11.4 KB on PM5 (@antiklesys)
 - Fixed PM5 losing USB commands that the host sends with a short pause in them (`pm5 bwm upgrade` stalled from a Mac) - the firmware now waits for up to 30 ms of silence instead of under 1 ms, RDV4 the same (@iceman1001)
