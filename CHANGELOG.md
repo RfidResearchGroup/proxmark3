@@ -6,7 +6,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hf 15 view/eview -z` - the last block of a repeated run at the end of memory is shown again, and the run check no longer reads past the last block (@iceman1001)
 - Changed PM5 bundled BWM firmware to V10 - OTA erases 64 KB blocks as the image arrives instead of 2.4 s up front, so BLE upgrades from macOS keep the link; BLE asks for a 4 s supervision timeout; UDP client sends in datagrams of at most 1400 bytes (@iceman1001)
 - Added `ws` command - serves this client to a web browser over a WebSocket on 127.0.0.1, with streamed coloured output, break and stop (@iceman1001)
-- Added `-p ws://host[:port][/path]` client port - talks to the device through a WebSocket server such as the PM5 BWM's, login key from `PM3_WS_KEY`, defaults port 81 and path `/pm5` (@iceman1001)
+- Added `-p ws://host[:port][/path]` client port - talks to the device through any WebSocket server that passes the PM3 byte stream, defaults port 80 and path `/`. See `doc/websocket.md` (@iceman1001)
 - Changed `pm3 --list` - shows if each port is a Proxmark3 or Proxmark5 (@iceman1001)
 - Changed PM5 USB product string to `proxmark5`, also renames its Linux `/dev/serial/by-id` link (@iceman1001)
 - Fixed client stack overflow when printing text full of emoji aliases in emoji mode, e.g. a crafted NDEF payload - output is now cut to the buffer. Also no longer drops text after a `:` followed by 255+ letters (@iceman1001)

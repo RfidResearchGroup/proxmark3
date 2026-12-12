@@ -13,7 +13,7 @@
 //
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
-// WebSocket client link for ws:// ports (RFC 6455, PM5 BWM login)
+// WebSocket client link for ws:// ports (RFC 6455)
 //-----------------------------------------------------------------------------
 
 #include "uart_ws.h"
@@ -37,11 +37,10 @@ typedef int ws_socket_t;
 
 #include "uart.h"         // uart_parse_address_port
 #include "ui.h"
-#include "util.h"         // str_dup, hex_to_bytes
+#include "util.h"         // str_dup
 #include "util_posix.h"   // msclock
 #include "mbedtls/sha1.h"
 #include "mbedtls/base64.h"
-#include "mbedtls/md.h"
 #include "mbedtls/entropy.h"
 #include "mbedtls/ctr_drbg.h"
 
@@ -53,15 +52,8 @@ typedef int ws_socket_t;
 
 #define WS_RX_SIZE        4096
 #define WS_MAX_FRAME      4096   // largest frame we send
-#define WS_TIMEOUT_MS     5000   // the BWM drops a client that has not logged in by then
-#define WS_NOKEY_WAIT_MS  1000   // a server with login on sends its challenge at once
+#define WS_TIMEOUT_MS     5000   // for the upgrade answer
 #define WS_TX_TIMEOUT_MS  1000
-
-// BWM login: "PM5A" | version | nonce(16) | max_frame(u16 LE), answered by HMAC-SHA256(key, nonce)
-#define WS_CHALLENGE_LEN  23
-#define WS_NONCE_LEN      16
-#define WS_LOGIN_VERSION  1
-#define WS_SMALL_MSG      64
 
 #define WS_OP_BINARY      0x2
 #define WS_OP_CLOSE       0x8
@@ -74,8 +66,6 @@ struct ws_link {
     uint32_t rx_len;
     uint64_t payload_left;       // data bytes still due in the current frame
     uint8_t tx[8 + WS_MAX_FRAME];
-    uint32_t max_frame;
-    uint16_t close_code;         // from the server's close frame
     bool closed;
     mbedtls_entropy_context entropy;
     mbedtls_ctr_drbg_context drbg;
@@ -121,7 +111,7 @@ static int ws_write_all(const ws_link_t *ws, const uint8_t *buf, uint32_t len) {
     return PM3_SUCCESS;
 }
 
-// One masked frame, len <= max_frame
+// One masked frame, len <= WS_MAX_FRAME
 static int ws_send_frame(ws_link_t *ws, uint8_t opcode, const uint8_t *data, uint32_t len) {
     uint8_t *f = ws->tx;
     uint32_t n = 0;
@@ -210,7 +200,6 @@ static int ws_next_frame(ws_link_t *ws) {
 
     const uint8_t *p = ws->rx + hlen;
     if (op == WS_OP_CLOSE) {
-        ws->close_code = (plen >= 2) ? ((p[0] << 8) | p[1]) : 1005;
         ws_send_frame(ws, WS_OP_CLOSE, p, (plen >= 2) ? 2 : 0);
         ws->closed = true;
         return -1;
@@ -280,7 +269,7 @@ int ws_link_send(ws_link_t *ws, const uint8_t *data, uint32_t len) {
 
     uint32_t pos = 0;
     while (pos < len) {
-        uint32_t chunk = MIN(len - pos, ws->max_frame);
+        uint32_t chunk = MIN(len - pos, WS_MAX_FRAME);
         int res = ws_send_frame(ws, WS_OP_BINARY, data + pos, chunk);
         if (res != PM3_SUCCESS) {
             return res;
@@ -288,67 +277,6 @@ int ws_link_send(ws_link_t *ws, const uint8_t *data, uint32_t len) {
         pos += chunk;
     }
     return PM3_SUCCESS;
-}
-
-// Waits for a whole short data message at the front of rx, control frames handled.
-// 1 found, 2 a longer data message, 0 timeout, < 0 link gone
-static int ws_peek_message(ws_link_t *ws, uint32_t timeout_ms, const uint8_t **payload, uint32_t *plen, uint32_t *flen) {
-    uint64_t deadline = msclock() + timeout_ms;
-    for (;;) {
-        uint8_t op;
-        uint32_t hlen;
-        uint64_t len;
-        if (ws_header(ws, &op, &hlen, &len)) {
-            if (op >= WS_OP_CLOSE) {
-                int res = ws_next_frame(ws);
-                if (res < 0) {
-                    return -1;
-                }
-
-                if (res > 0) {
-                    continue;
-                }
-            } else if (len > WS_SMALL_MSG) {
-                return 2;
-            } else if (ws->rx_len >= hlen + len) {
-                *payload = ws->rx + hlen;
-                *plen = (uint32_t)len;
-                *flen = hlen + (uint32_t)len;
-                return 1;
-            }
-        }
-
-        uint64_t now = msclock();
-        if (now >= deadline) {
-            return 0;
-        }
-
-        int res = ws_wait(ws, false, (uint32_t)(deadline - now));
-        if (res == 0) {
-            return 0;
-        }
-
-        if ((res < 0) || (ws_link_fill(ws) < 0)) {
-            return -1;
-        }
-    }
-}
-
-static void ws_print_close(const ws_link_t *ws) {
-    switch (ws->close_code) {
-        case 0:
-            PrintAndLogEx(ERR, "error: WebSocket link lost");
-            break;
-        case 1008:
-            PrintAndLogEx(ERR, "error: WebSocket login refused, wrong key?");
-            break;
-        case 1013:
-            PrintAndLogEx(ERR, "error: WebSocket server busy, another client is connected");
-            break;
-        default:
-            PrintAndLogEx(ERR, "error: WebSocket server closed the link ( " _RED_("%u") " )", ws->close_code);
-            break;
-    }
 }
 
 static bool ws_handshake(ws_link_t *ws, const char *host, bool isIPv6, const char *port, const char *path, bool slient) {
@@ -455,97 +383,6 @@ static bool ws_handshake(ws_link_t *ws, const char *host, bool isIPv6, const cha
     return true;
 }
 
-static bool ws_is_challenge(const uint8_t *p, uint32_t len) {
-    return (len == WS_CHALLENGE_LEN) && (memcmp(p, "PM5A", 4) == 0);
-}
-
-static bool ws_login(ws_link_t *ws, bool slient) {
-    const uint8_t *p = NULL;
-    uint32_t plen = 0, flen = 0;
-
-    const char *hex = getenv(UART_WS_KEY_ENV);
-    if ((hex == NULL) || (hex[0] == '\0')) {
-        int res = ws_peek_message(ws, WS_NOKEY_WAIT_MS, &p, &plen, &flen);
-        if (res < 0) {
-            if (slient == false) {
-                ws_print_close(ws);
-            }
-            return false;
-        }
-
-        if ((res == 1) && ws_is_challenge(p, plen)) {
-            if (slient == false) {
-                PrintAndLogEx(ERR, "error: WebSocket server wants a login, set " _YELLOW_(UART_WS_KEY_ENV) " to the key in hex");
-            }
-            return false;
-        }
-        // login is off, anything received is data
-        return true;
-    }
-
-    uint8_t key[64] = {0};
-    int keylen = hex_to_bytes(hex, key, sizeof(key));
-    bool ok = false;
-    if ((keylen < 16) || (keylen > 64)) {
-        if (slient == false) {
-            PrintAndLogEx(ERR, "error: " _YELLOW_(UART_WS_KEY_ENV) " must be 16..64 bytes in hex");
-        }
-        goto out;
-    }
-
-    int res = ws_peek_message(ws, WS_TIMEOUT_MS, &p, &plen, &flen);
-    if ((res != 1) || (ws_is_challenge(p, plen) == false)) {
-        if (slient == false) {
-            if (res < 0) {
-                ws_print_close(ws);
-            } else if (res == 0) {
-                PrintAndLogEx(ERR, "error: no login challenge from the WebSocket server, unset " _YELLOW_(UART_WS_KEY_ENV) " if login is off");
-            } else {
-                PrintAndLogEx(ERR, "error: unexpected first message from the WebSocket server");
-            }
-        }
-        goto out;
-    }
-
-    if (p[4] != WS_LOGIN_VERSION) {
-        if (slient == false) {
-            PrintAndLogEx(ERR, "error: WebSocket login version %u not supported", p[4]);
-        }
-        goto out;
-    }
-
-    uint8_t mac[32];
-    mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), key, keylen, p + 5, WS_NONCE_LEN, mac);
-    uint16_t max_frame = p[5 + WS_NONCE_LEN] | (p[6 + WS_NONCE_LEN] << 8);
-    if (max_frame > 0) {
-        ws->max_frame = MIN(max_frame, WS_MAX_FRAME);
-    }
-    ws_consume(ws, flen);
-
-    if (ws_send_frame(ws, WS_OP_BINARY, mac, sizeof(mac)) != PM3_SUCCESS) {
-        if (slient == false) {
-            PrintAndLogEx(ERR, "error: WebSocket login send failed");
-        }
-        goto out;
-    }
-
-    res = ws_peek_message(ws, WS_TIMEOUT_MS, &p, &plen, &flen);
-    if ((res == 1) && (plen == 4) && (memcmp(p, "PM5K", 4) == 0)) {
-        ws_consume(ws, flen);
-        ok = true;
-    } else if (slient == false) {
-        if (res < 0) {
-            ws_print_close(ws);
-        } else {
-            PrintAndLogEx(ERR, "error: no login answer from the WebSocket server");
-        }
-    }
-
-out:
-    memset(key, 0, sizeof(key));
-    return ok;
-}
-
 static void ws_free(ws_link_t *ws) {
     mbedtls_ctr_drbg_free(&ws->drbg);
     mbedtls_entropy_free(&ws->entropy);
@@ -590,14 +427,12 @@ ws_link_t *ws_link_open(const void *socket, const char *pcPortName, bool slient)
 #else
     ws->s = *(const int *)socket;
 #endif
-    ws->max_frame = WS_MAX_FRAME;
     ws->closed = true;   // until the upgrade
     mbedtls_entropy_init(&ws->entropy);
     mbedtls_ctr_drbg_init(&ws->drbg);
 
     bool ok = (mbedtls_ctr_drbg_seed(&ws->drbg, mbedtls_entropy_func, &ws->entropy, NULL, 0) == 0) &&
-              ws_handshake(ws, host, isIPv6, (port == NULL) ? UART_WS_DEFAULT_PORT : port, path, slient) &&
-              ws_login(ws, slient);
+              ws_handshake(ws, host, isIPv6, (port == NULL) ? UART_WS_DEFAULT_PORT : port, path, slient);
     free(addrPortStr);
 
     if (ok == false) {

@@ -13,7 +13,7 @@
 //
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
-// WebSocket client link for ws:// ports (PM5 BWM WebSocket server)
+// WebSocket client link for ws:// ports
 //-----------------------------------------------------------------------------
 
 #ifndef UART_WS_H__
@@ -21,16 +21,13 @@
 
 #include "common.h"
 
-// BWM defaults
-#define UART_WS_DEFAULT_PORT "81"
-#define UART_WS_DEFAULT_PATH "pm5"
-
-// hex login key, 16..64 bytes
-#define UART_WS_KEY_ENV "PM3_WS_KEY"
+// RFC 6455 defaults; the path is given without its leading '/'
+#define UART_WS_DEFAULT_PORT "80"
+#define UART_WS_DEFAULT_PATH ""
 
 typedef struct ws_link ws_link_t;
 
-// HTTP upgrade and BWM login on a connected TCP socket (int / SOCKET *).
+// HTTP upgrade on a connected TCP socket (int / SOCKET *).
 // NULL on failure, printed unless slient.
 ws_link_t *ws_link_open(const void *socket, const char *pcPortName, bool slient);
 
