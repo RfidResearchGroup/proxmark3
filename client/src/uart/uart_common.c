@@ -24,6 +24,7 @@
 
 #include "comms.h"
 #include "ui.h"
+#include "util.h"     // str_dup
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -136,4 +137,71 @@ int uart_parse_address_port(char *addrPortStr, const char **addrStr, const char 
     }
 
     return PM3_SUCCESS;
+}
+
+bool uart_resolve_net_port(const char *pcPortName, char *out, size_t outlen) {
+
+    bool isTCP = (strncmp(pcPortName, "tcp:", 4) == 0);
+    if ((isTCP == false) && (strncmp(pcPortName, "udp:", 4) != 0)) {
+        return false;
+    }
+
+    char *addrPortStr = str_dup(pcPortName + 4);
+    if (addrPortStr == NULL) {
+        return false;
+    }
+
+    // keep the bind option as given
+    const char *bindStr = strstr(pcPortName, ",bind=");
+    char *bindCut = strstr(addrPortStr, ",bind=");
+    if (bindCut != NULL) {
+        *bindCut = '\0';
+    }
+
+    const char *addrStr = NULL;
+    const char *portStr = NULL;
+    bool isIPv6 = false;
+    if ((uart_parse_address_port(addrPortStr, &addrStr, &portStr, &isIPv6) != PM3_SUCCESS) || isIPv6) {
+        free(addrPortStr);
+        return false;
+    }
+
+#ifdef _WIN32
+    WSADATA wsaData;
+    if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
+        free(addrPortStr);
+        return false;
+    }
+#endif
+
+    // IPv4 only: an IPv6 link-local result would need its scope id
+    struct addrinfo info;
+    memset(&info, 0, sizeof(info));
+    info.ai_family = AF_INET;
+    info.ai_socktype = isTCP ? SOCK_STREAM : SOCK_DGRAM;
+
+    bool ok = false;
+    struct addrinfo *addr = NULL;
+    if ((getaddrinfo(addrStr, (portStr == NULL) ? "18888" : portStr, &info, &addr) == 0) && (addr != NULL)) {
+        struct sockaddr_in sa4;
+        memcpy(&sa4, addr->ai_addr, sizeof(sa4));
+        char ip[INET_ADDRSTRLEN] = {0};
+        if (inet_ntop(AF_INET, &sa4.sin_addr, ip, sizeof(ip)) != NULL) {
+            int n = snprintf(out, outlen, "%.4s%s%s%s%s",
+                             pcPortName,
+                             ip,
+                             (portStr == NULL) ? "" : ":",
+                             (portStr == NULL) ? "" : portStr,
+                             (bindStr == NULL) ? "" : bindStr
+                            );
+            ok = (n > 0) && ((size_t)n < outlen);
+        }
+        freeaddrinfo(addr);
+    }
+
+#ifdef _WIN32
+    WSACleanup();
+#endif
+    free(addrPortStr);
+    return ok;
 }

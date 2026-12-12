@@ -105,4 +105,9 @@ bool uart_bind(void *socket, const char *bindAddrStr, const char *bindPortStr, b
  */
 int uart_parse_address_port(char *addrPortStr, const char **addrStr, const char **portStr, bool *isIPv6);
 
+/* tcp:/udp: port name with the host looked up once, as an IPv4 address.
+   False for other ports, IPv6 and names that do not resolve.
+ */
+bool uart_resolve_net_port(const char *pcPortName, char *out, size_t outlen);
+
 #endif // _UART_H_
