@@ -894,6 +894,108 @@ static int CmdLFHitag3Dump(const char *Cmd) {
     return res;
 }
 
+int hitag3_view_file(const char *fn, const char *ftype) {
+    const size_t row = HITAG3_SEGMENTS * HITAG3_GROUP_WORDS * HITAG3_WORD_SIZE;
+    uint8_t *dump = NULL;
+    size_t len = 0;
+    int res = pm3_load_dump(fn, (void **)&dump, &len, HITAG3_UID_SIZE + HITAG3_GROUPS * row);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if ((len < HITAG3_UID_SIZE + row) || ((len - HITAG3_UID_SIZE) % row)) {
+        PrintAndLogEx(FAILED, "File size %zu is not UID + whole groups of 8 segments", len);
+        free(dump);
+        return PM3_EFILE;
+    }
+
+    const int groups = (int)((len - HITAG3_UID_SIZE) / row);
+
+    // .bin / .eml carry no key and no record of failed reads
+    char jtype[20] = {0};
+    uint8_t key[16] = {0};
+    size_t keylen = 0;
+    uint8_t unread[HITAG3_SEGMENTS][HITAG3_GROUPS][HITAG3_GROUP_WORDS] = {{{0}}};
+    bool json = (get_filetype(fn) == JSON);
+    if (json) {
+        json_t *root = NULL;
+        if (loadFileJSONroot(fn, (void **)&root, false) == PM3_SUCCESS) {
+            hitag3_json_meta(root, jtype, sizeof(jtype), key, sizeof(key), &keylen, &unread[0][0][0]);
+            json_decref(root);
+        }
+
+        if (strcmp(jtype, ftype)) {
+            PrintAndLogEx(WARNING, "File is a `" _YELLOW_("%s") "` dump, not `" _YELLOW_("%s") "`", jtype, ftype);
+        }
+    }
+
+    int nread = 0;
+    for (int s = 0; s < HITAG3_SEGMENTS; s++) {
+        for (int g = 0; g < groups; g++) {
+            for (int w = 0; w < HITAG3_GROUP_WORDS; w++) {
+                nread += (unread[s][g][w] == 0);
+            }
+        }
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(SUCCESS, "UID...... " _GREEN_("%s"), sprint_hex_inrow(dump, HITAG3_UID_SIZE));
+    if (json == false) {
+        PrintAndLogEx(SUCCESS, "Key...... not in file");
+    } else if (keylen) {
+        PrintAndLogEx(SUCCESS, "Key...... " _YELLOW_("%s"), sprint_hex_inrow(key, keylen));
+    } else {
+        PrintAndLogEx(SUCCESS, "Key...... none, plain read");
+    }
+
+    PrintAndLogEx(SUCCESS, "Groups... %d per segment", groups);
+    if (json) {
+        PrintAndLogEx(SUCCESS, "Words.... %d of %d read", nread, HITAG3_SEGMENTS * groups * HITAG3_GROUP_WORDS);
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, "seg | grp | words");
+    PrintAndLogEx(INFO, "----+-----+------------------------------------------------------------------------");
+    const uint8_t *p = dump + HITAG3_UID_SIZE;
+    for (int s = 0; s < HITAG3_SEGMENTS; s++) {
+        for (int g = 0; g < groups; g++) {
+            char line[HITAG3_GROUP_WORDS * 9 + 1] = {0};
+            char *lp = line;
+            for (int w = 0; w < HITAG3_GROUP_WORDS; w++, p += HITAG3_WORD_SIZE) {
+                if (unread[s][g][w]) {
+                    lp += snprintf(lp, sizeof(line) - (lp - line), " --------");
+                } else {
+                    lp += snprintf(lp, sizeof(line) - (lp - line), " %s", sprint_hex_inrow(p, HITAG3_WORD_SIZE));
+                }
+            }
+            PrintAndLogEx(INFO, " %2d |  %2d |%s", s, g, line);
+        }
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    free(dump);
+    return PM3_SUCCESS;
+}
+
+static int CmdLFHitag3View(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "lf hitag ht3 view",
+                  "Print a HITAG3 dump file (.bin or .json), as saved by `lf hitag ht3 dump`.\n"
+                  "Words the dump could not read are shown as --------, json only.",
+                  "lf hitag ht3 view -f lf-ht3-01020304-dump.json");
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str1("f", "file", "<fn>", "Specify a filename for dump file"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+    char fn[FILE_PATH_SIZE] = {0};
+    int fnlen = 0;
+    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)fn, FILE_PATH_SIZE, &fnlen);
+    CLIParserFree(ctx);
+    return hitag3_view_file(fn, "hitag3");
+}
+
 // ---------------------------------------------------------------- selftest
 
 typedef struct {
@@ -1038,6 +1140,7 @@ static int CmdLFHitag3Selftest(const char *Cmd) {
 static command_t CommandTable[] = {
     {"help",        CmdHelp,                    AlwaysAvailable, "This help"},
     {"selftest",    CmdLFHitag3Selftest,        AlwaysAvailable, "Offline stream cipher self test"},
+    {"view",        CmdLFHitag3View,            AlwaysAvailable, "Display content from tag dump file"},
     {"-----------", CmdHelp,                    IfPm3Hitag,      "----------- " _CYAN_("General") " -----------"},
     {"reader",      CmdLFHitag3Reader,          IfPm3Hitag,      "Act like a HITAG3 reader"},
     {"auth",        CmdLFHitag3Auth,            IfPm3Hitag,      "Test a key"},

@@ -1225,6 +1225,37 @@ void hitag3_json_extra(json_t *root, const uint8_t *key, size_t keylen, const ui
     }
 }
 
+void hitag3_json_meta(json_t *root, char *ftype, size_t ftypelen, uint8_t *key, size_t keymax, size_t *keylen, uint8_t *unread) {
+    *keylen = 0;
+    if (ftypelen) {
+        ftype[0] = '\0';
+    }
+
+    memset(unread, 0, HITAG3_SEGMENTS * HITAG3_GROUPS * HITAG3_GROUP_WORDS);
+    if (root == NULL) {
+        return;
+    }
+
+    const char *s = json_load_str(root, "$.FileType");
+    if (s && ftypelen) {
+        snprintf(ftype, ftypelen, "%s", s);
+    }
+
+    JsonLoadBufAsHex(root, "$.Card.Key", key, keymax, keylen);
+
+    char path[PATH_MAX_LENGTH] = {0};
+    for (int sg = 0; sg < HITAG3_SEGMENTS; sg++) {
+        for (int g = 0; g < HITAG3_GROUPS; g++) {
+            for (int w = 0; w < HITAG3_GROUP_WORDS; w++) {
+                snprintf(path, sizeof(path), JSON_HITAG3_WORD_PATH, sg, g, w);
+                if (json_is_string(json_path_get((const json_t *)root, path)) == false) {
+                    unread[(sg * HITAG3_GROUPS + g) * HITAG3_GROUP_WORDS + w] = 1;
+                }
+            }
+        }
+    }
+}
+
 int prepareJSON(json_t *root, JSONFileType ftype, uint8_t *data, size_t datalen, bool verbose, void (*callback)(json_t *)) {
     if (ftype != jsfCustom) {
         if (data == NULL || datalen == 0) {
@@ -2965,6 +2996,48 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
             }
 
             sptr += len;
+        }
+
+        *datalen = sptr;
+        goto out;
+    }
+
+    // same layout as the .bin: UID, then per segment its groups.  Words stored as null load as 00
+    if (!strcmp(ctype, "hitag3") || !strcmp(ctype, "hitagaes")) {
+        const uint32_t groups = json_load_int(root, "$.Card.GroupsRead", 0);
+        if (groups < 1 || groups > HITAG3_GROUPS) {
+            PrintAndLogEx(ERR, "loadFileJSONex: invalid Card.GroupsRead");
+            retval = PM3_ESOFT;
+            goto out;
+        }
+
+        const size_t total = HITAG3_UID_SIZE + (HITAG3_SEGMENTS * groups * HITAG3_GROUP_WORDS * HITAG3_WORD_SIZE);
+        if (total > maxdatalen) {
+            PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu, file needs %zu", maxdatalen, total);
+            retval = PM3_EMALLOC;
+            goto out;
+        }
+
+        memset(udata.bytes, 0, total);
+        JsonLoadBufAsHex(root, "$.Card.UID", udata.bytes, HITAG3_UID_SIZE, &len);
+        if (len != HITAG3_UID_SIZE) {
+            PrintAndLogEx(ERR, "loadFileJSONex: invalid Card.UID");
+            retval = PM3_ESOFT;
+            goto out;
+        }
+
+        size_t sptr = HITAG3_UID_SIZE;
+        for (int s = 0; s < HITAG3_SEGMENTS; s++) {
+            for (int g = 0; g < (int)groups; g++) {
+                for (int w = 0; w < HITAG3_GROUP_WORDS; w++, sptr += HITAG3_WORD_SIZE) {
+                    snprintf(blocks, sizeof(blocks), JSON_HITAG3_WORD_PATH, s, g, w);
+                    if (JsonLoadBufAsHex(root, blocks, &udata.bytes[sptr], HITAG3_WORD_SIZE, &len) == 0 && len != HITAG3_WORD_SIZE) {
+                        PrintAndLogEx(ERR, "loadFileJSONex: invalid word, segment %d group %d word %d", s, g, w);
+                        retval = PM3_ESOFT;
+                        goto out;
+                    }
+                }
+            }
         }
 
         *datalen = sptr;

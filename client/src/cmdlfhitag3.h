@@ -23,5 +23,6 @@
 
 int CmdLFHitag3(const char *Cmd);
 int read_ht3_uid(uint8_t *uid);      // uid: 4 bytes
+int hitag3_view_file(const char *fn, const char *ftype);   // ftype: json FileType, "hitag3" or "hitagaes"
 
 #endif //CMDLFHITAG3_H__

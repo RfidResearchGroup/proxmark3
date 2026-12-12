@@ -27,6 +27,7 @@
 #include <mbedtls/entropy.h>
 
 #include "cliparser.h"
+#include "cmdlfhitag3.h"    // hitag3_view_file, same layout
 #include "cmdparser.h"      // command_t
 #include "commonutil.h"
 #include "comms.h"
@@ -677,11 +678,31 @@ static int CmdLFHitagAesSelftest(const char *Cmd) {
     return (fails == 0) ? PM3_SUCCESS : PM3_ESOFT;
 }
 
+static int CmdLFHitagAesView(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "lf hitag aes view",
+                  "Print a HITAG AES dump file (.bin or .json), as saved by `lf hitag aes dump`.\n"
+                  "Words the dump could not read are shown as --------, json only.",
+                  "lf hitag aes view -f lf-htaes-01020304-dump.json");
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str1("f", "file", "<fn>", "Specify a filename for dump file"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+    char fn[FILE_PATH_SIZE] = {0};
+    int fnlen = 0;
+    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)fn, FILE_PATH_SIZE, &fnlen);
+    CLIParserFree(ctx);
+    return hitag3_view_file(fn, "hitagaes");
+}
+
 // ---------------------------------------------------------------- command table
 
 static command_t CommandTable[] = {
     {"help",        CmdHelp,                    AlwaysAvailable, "This help"},
     {"selftest",    CmdLFHitagAesSelftest,      AlwaysAvailable, "Offline protocol self test"},
+    {"view",        CmdLFHitagAesView,          AlwaysAvailable, "Display content from tag dump file"},
     {"-----------", CmdHelp,                    IfPm3Hitag,      "----------- " _CYAN_("General") " -----------"},
     {"reader",      CmdLFHitagAesReader,        IfPm3Hitag,      "Act like a HITAG AES reader"},
     {"auth",        CmdLFHitagAesAuth,          IfPm3Hitag,      "Test an AES key"},
