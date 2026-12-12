@@ -1879,6 +1879,7 @@ static int CmdHF14ACmdRaw(const char *Cmd) {
                   "Sends raw bytes over ISO14443a. With option to use TOPAZ 14a mode.",
                   "hf 14a raw -sc 3000     -> select, crc, where 3000 == 'read block 00'\n"
                   "hf 14a raw -ak -b 7 40  -> send 7 bit byte 0x40\n"
+                  "hf 14a raw --ts -skc C0 -> timeslot select, CRC-B, no parity\n"
                   "Crypto1 session example, with special auth shortcut 6xxx<key>:\n"
                   "hf 14a raw --crypto1 -skc 6000FFFFFFFFFFFF\n"
                   "hf 14a raw --crypto1 -kc 3000\n"
@@ -1901,6 +1902,7 @@ static int CmdHF14ACmdRaw(const char *Cmd) {
         arg_lit0(NULL, "topaz",           "Use Topaz protocol to send command"),
         arg_lit0(NULL, "crypto1",         "Use crypto1 session"),
         arg_lit0(NULL, "schann", "use secure channel. Must have key"),
+        arg_lit0(NULL, "ts",              "Use Type A timeslot (CRC-B, no parity)"),
         arg_strx1(NULL, NULL,     "<hex>", "Raw bytes to send"),
         arg_param_end
     };
@@ -1919,11 +1921,17 @@ static int CmdHF14ACmdRaw(const char *Cmd) {
     bool topazmode = arg_get_lit(ctx, 11);
     bool crypto1mode = arg_get_lit(ctx, 12);
     bool use_schann = arg_get_lit(ctx, 13);
+    bool timeslot = arg_get_lit(ctx, 14);
 
     int datalen = 0;
     uint8_t data[PM3_CMD_DATA_SIZE - sizeof(iso14a_raw_cmd_t)] = {0};
-    CLIGetHexWithReturn(ctx, 14, data, &datalen);
+    CLIGetHexWithReturn(ctx, 15, data, &datalen);
     CLIParserFree(ctx);
+
+    if (timeslot && (topazmode || crypto1mode || use_schann)) {
+        PrintAndLogEx(FAILED, "timeslot mode cannot be used with topaz, crypto1 or schann");
+        return PM3_EINVARG;
+    }
 
     bool bTimeout = (timeout) ? true : false;
 
@@ -1948,7 +1956,7 @@ static int CmdHF14ACmdRaw(const char *Cmd) {
     }
 
     // the CRC of the frame format in use, for the command and for its answer
-    CrcType_t crc_type = (topazmode) ? CRC_14443_B : CRC_14443_A;
+    CrcType_t crc_type = (topazmode || timeslot) ? CRC_14443_B : CRC_14443_A;
 
     if (crc && datalen > 0 && datalen < sizeof(data) - 2) {
         uint8_t first, second;
@@ -1957,11 +1965,24 @@ static int CmdHF14ACmdRaw(const char *Cmd) {
         data[datalen++] = second;
     }
 
+    if (timeslot && active_select) {
+        // timeslot select leaves the field on
+        if (hf14a_timeslot_select(false, verbose, false) != PM3_SUCCESS) {
+            PrintAndLogEx(WARNING, "Can't select card.");
+            return PM3_ESOFT;
+        }
+        active_select = false;
+    }
+
     if (active || active_select) {
         flags |= ISO14A_CONNECT;
         flags |= ISO14A_CLEARTRACE;
         if (active)
             flags |= ISO14A_NO_SELECT;
+    }
+
+    if (timeslot) {
+        flags |= ISO14A_NO_PARITY;
     }
 
     uint32_t timeout_etu = 0;
