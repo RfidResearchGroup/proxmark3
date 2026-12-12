@@ -6,7 +6,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed PM5 BWM still running the old firmware after `pm5 bwm upgrade` - the reset now retries the ESP reboot when it could not be sent (@iceman1001)
 - Changed firmware build - link-time optimisation for armsrc, about 13.6 KB less flash on RDV4 and 11.4 KB on PM5 (@antiklesys)
 - Fixed PM5 losing USB commands that the host sends with a short pause in them (`pm5 bwm upgrade` stalled from a Mac) - the firmware now waits for up to 30 ms of silence instead of under 1 ms, RDV4 the same (@iceman1001)
-- Changed PM5 flashing over `tcp:` / `udp:` - the host name is looked up once, the reconnects use its address, faster with an mDNS name such as `proxmark5.local` (@iceman1001)
+- Changed PM5 flashing over `tcp:` / `udp:` - the host name is looked up once and every connect uses its address, faster with an mDNS name such as `proxmark5.local` (@iceman1001)
 - Changed `pm5 bwm upgrade` - the running BWM firmware is shown as outdated only when it is an older release than the image, as newer or differs otherwise (@iceman1001)
 - Added `ws_console.py` Python script (prototype) - drive the client from a web browser over a WebSocket, localhost only, token and origin checked, stop with <Enter> or the page (@iceman1001)
 - Changed PM5 bundled BWM firmware to V9 - the WiFi UDP server sends in datagrams of at most 1400 bytes, so replies over 1472 bytes reach hosts behind a NAT such as WSL2 (@iceman1001)

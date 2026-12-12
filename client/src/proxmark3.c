@@ -1169,6 +1169,13 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
     }
     t_loaded = msclock();
 
+    // connect by address: a name lookup per attempt is slow on mDNS (.local)
+    char net_port[256] = {0};
+    if (uart_resolve_net_port(serial_port_name, net_port, sizeof(net_port))) {
+        PrintAndLogEx(DEBUG, "Connecting via " _YELLOW_("%s"), net_port);
+        serial_port_name = net_port;
+    }
+
     if (OpenProxmark(&g_session.current_device, serial_port_name, true, 60, true, FLASHMODE_SPEED)) {
         PrintAndLogEx(NORMAL, _GREEN_(" found"));
     } else {
@@ -1177,13 +1184,6 @@ int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[]
         goto finish2;
     }
     t_opened = msclock();
-
-    // reconnect by address: a name lookup per attempt is slow on mDNS (.local)
-    char net_port[256] = {0};
-    if (uart_resolve_net_port(serial_port_name, net_port, sizeof(net_port))) {
-        PrintAndLogEx(DEBUG, "Reconnecting via " _YELLOW_("%s"), net_port);
-        serial_port_name = net_port;
-    }
 
     ret = flash_start_flashing(can_write_bl, serial_port_name, &flash_dev, files, num_files);
     if (ret != PM3_SUCCESS) {
