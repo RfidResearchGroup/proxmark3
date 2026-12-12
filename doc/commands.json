@@ -158,8 +158,8 @@
             "command": "analyse units",
             "description": "experiments of unit conversions found in HF. ETU (1/13.56mhz), US or SSP_CLK (1/3.39MHz)",
             "notes": [
-                "analyse uints --etu 10",
-                "analyse uints --us 100"
+                "analyse units --etu 10",
+                "analyse units --us 100"
             ],
             "offline": true,
             "options": [
@@ -1034,7 +1034,7 @@
             "notes": [
                 "emv genac -k 0102 -> generate AC with 2-byte CDOLdata and keep field ON after command",
                 "emv genac -t 01020304 -> generate AC with 4-byte CDOL data, show result in TLV",
-                "emv genac -Daac 01020304 -> generate AC with 4-byte CDOL data and terminal decision 'declined'",
+                "emv genac -d aac 01020304 -> generate AC with 4-byte CDOL data and terminal decision 'declined'",
                 "emv genac -pmt 9F 37 04 -> load params from file, make CDOL data from CDOL, generate AC with CDOL, show result in TLV"
             ],
             "offline": false,
@@ -1313,7 +1313,7 @@
         },
         "help": {
             "command": "help",
-            "description": "help Use `<command> help` for details of a command prefs { Edit client/device preferences... } -------- ----------------------- Technology ----------------------- analyse { Analyse utils... } data { Plot window / data buffer manipulation... } emv { EMV ISO-14443 / ISO-7816... } hf { High frequency commands... } hw { Hardware commands... } lf { Low frequency commands... } mad { MAD commands... } mqtt { MQTT commmands... } nfc { NFC commands... } piv { PIV commands... } reveng { CRC calculations from RevEng software... } smart { Smart card ISO-7816 commands... } script { Scripting commands... } trace { Trace manipulation... } wiegand { Wiegand format manipulation... } -------- ----------------------- General ----------------------- clear Clear screen hints Turn hints on / off msleep Add a pause in milliseconds rem Add a text line in log file quit exit Exit program --------------------------------------------------------------------------------------- auto available offline: no Run LF SEARCH / HF SEARCH / DATA PLOT / DATA SAVE",
+            "description": "help Use `<command> help` for details of a command prefs { Edit client/device preferences... } -------- ----------------------- Technology ----------------------- analyse { Analyse utils... } data { Plot window / data buffer manipulation... } emv { EMV ISO-14443 / ISO-7816... } hf { High frequency commands... } hw { Hardware commands... } lf { Low frequency commands... } mad { MAD commands... } mqtt { MQTT commmands... } nfc { NFC commands... } piv { PIV commands... } pm5 { Proxmark5 hardware commands... } reveng { CRC calculations from RevEng software... } smart { Smart card ISO-7816 commands... } script { Scripting commands... } trace { Trace manipulation... } wiegand { Wiegand format manipulation... } -------- ----------------------- General ----------------------- clear Clear screen hints Turn hints on / off msleep Add a pause in milliseconds rem Add a text line in log file quit exit Exit program --------------------------------------------------------------------------------------- auto available offline: no Run LF SEARCH / HF SEARCH / DATA PLOT / DATA SAVE",
             "notes": [
                 "auto"
             ],
@@ -1401,6 +1401,51 @@
                 "-0, --off disable chaining"
             ],
             "usage": "hf 14a chaining [-h10]"
+        },
+        "hf 14a config": {
+            "command": "hf 14a config",
+            "description": "Configure 14a settings (use with caution) `-v` also prints examples for reviving Gen2 cards & configuring polling loop annotations",
+            "notes": [
+                "hf 14a config -> Print current configuration",
+                "hf 14a config --std -> Reset default configuration (follow standard)",
+                "hf 14a config --atqa std -> Follow standard",
+                "hf 14a config --atqa force -> Force execution of anticollision",
+                "hf 14a config --atqa skip -> Skip anticollision",
+                "hf 14a config --bcc std -> Follow standard",
+                "hf 14a config --bcc fix -> Fix bad BCC in anticollision",
+                "hf 14a config --bcc ignore -> Ignore bad BCC and use it as such",
+                "hf 14a config --cl2 std -> Follow standard",
+                "hf 14a config --cl2 force -> Execute CL2",
+                "hf 14a config --cl2 skip -> Skip CL2",
+                "hf 14a config --cl3 std -> Follow standard",
+                "hf 14a config --cl3 force -> Execute CL3",
+                "hf 14a config --cl3 skip -> Skip CL3",
+                "hf 14a config --rats std -> Follow standard",
+                "hf 14a config --rats force -> Execute RATS",
+                "hf 14a config --rats skip -> Skip RATS",
+                "hf 14a config --mag on -> Enable Apple magsafe polling",
+                "hf 14a config --mag off -> Disable Apple magsafe polling",
+                "hf 14a config --pla <hex> -> Set polling loop annotation (max 22 bytes)",
+                "hf 14a config --pla off -> Disable polling loop annotation",
+                "hf 14a config --pla ecp.access.[tci] -> ECP Access (default TCI: ffff)",
+                "hf 14a config --pla ecp.transit.[tci/name] -> ECP Transit (emv/tfl/navigo or hex TCI)",
+                "hf 14a config --pla ecp.(vasorpay/vasandpay/vasonly/payonly) -> ECP VAS",
+                "hf 14a config --pla ecp.gymkit -> ECP GymKit"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--atqa <std|force|skip> Configure ATQA<>anticollision behavior",
+                "--bcc <std|fix|ignore> Configure BCC behavior",
+                "--cl2 <std|force|skip> Configure SAK<>CL2 behavior",
+                "--cl3 <std|force|skip> Configure SAK<>CL3 behavior",
+                "--rats <std|force|skip> Configure RATS behavior",
+                "--mag <on|off> Configure Apple MagSafe polling",
+                "--pla <hex|off|ecp> Configure polling loop annotation",
+                "--std Reset default configuration: follow all standard",
+                "-v, --verbose verbose output"
+            ],
+            "usage": "hf 14a config [-hv] [--atqa <std|force|skip>] [--bcc <std|fix|ignore>] [--cl2 <std|force|skip>] [--cl3 <std|force|skip>] [--rats <std|force|skip>] [--mag <on|off>] [--pla <hex|off|ecp>] [--std]"
         },
         "hf 14a cuids": {
             "command": "hf 14a cuids",
@@ -1696,7 +1741,41 @@
         },
         "hf 14b help": {
             "command": "hf 14b help",
-            "description": "--------- ----------------------- General ----------------------- help This help list List ISO-14443-B history --------- ----------------------- Operations ----------------------- view Display content from tag dump file --------------------------------------------------------------------------------------- hf 14b config available offline: no --------------------------------------------------------------------------------------- hf 14b list available offline: yes Alias of `trace list -t 14b -c` with selected protocol data to annotate trace buffer You can load a trace from file (see `trace load -h`) or it be downloaded from device by default It accepts all other arguments of `trace list`. Note that some might not be relevant for this specific protocol",
+            "description": "--------- ----------------------- General ----------------------- help This help list List ISO-14443-B history --------- ----------------------- Operations ----------------------- view Display content from tag dump file --------------------------------------------------------------------------------------- hf 14b config available offline: no Configure 14b settings (use with caution)",
+            "notes": [
+                "hf 14b config -> Print current configuration",
+                "hf 14b config --std -> Reset default configuration",
+                "hf 14b config --pla <hex> -> Set polling loop annotation (max 22 bytes)",
+                "hf 14b config --pla off -> Disable polling loop annotation",
+                "hf 14b config --pla ecp.access -> Set ECP Access (default)",
+                "hf 14b config --pla ecp.transit.emv -> Set ECP Transit for EMV"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "--pla <hex|off> Configure polling loop annotation",
+                "--std Reset default configuration",
+                "-v, --verbose verbose output"
+            ],
+            "usage": "hf 14b config [-hv] [--pla <hex|off>] [--std]"
+        },
+        "hf 14b info": {
+            "command": "hf 14b info",
+            "description": "Tag information for ISO/IEC 14443 type B based tags",
+            "notes": [
+                "hf 14b info"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-s, --aidsearch checks if AIDs from aidlist.json is present on the card and prints information about found AIDs",
+                "-v, --verbose verbose output"
+            ],
+            "usage": "hf 14b info [-hsv]"
+        },
+        "hf 14b list": {
+            "command": "hf 14b list",
+            "description": "Alias of `trace list -t 14b -c` with selected protocol data to annotate trace buffer You can load a trace from file (see `trace load -h`) or it be downloaded from device by default It accepts all other arguments of `trace list`. Note that some might not be relevant for this specific protocol",
             "notes": [
                 "hf 14b list --frame -> show frame delay times",
                 "hf 14b list -1 -> use trace buffer"
@@ -1714,20 +1793,6 @@
                 "-f, --file <fn> filename of dictionary"
             ],
             "usage": "hf 14b list [-h1crux] [--frame] [-f <fn>]"
-        },
-        "hf 14b info": {
-            "command": "hf 14b info",
-            "description": "Tag information for ISO/IEC 14443 type B based tags",
-            "notes": [
-                "hf 14b info"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "-s, --aidsearch checks if AIDs from aidlist.json is present on the card and prints information about found AIDs",
-                "-v, --verbose verbose output"
-            ],
-            "usage": "hf 14b info [-hsv]"
         },
         "hf 14b ndefread": {
             "command": "hf 14b ndefread",
@@ -2682,7 +2747,7 @@
             "command": "hf cipurse default",
             "description": "Set default parameters for access to cipurse card",
             "notes": [
-                "hf cipurse default --reset -> reset parameters to default",
+                "hf cipurse default --clear -> reset parameters to default",
                 "hf cipurse default -n 1 -k 65656565656565656565656565656565 --fid 2ff7 -> Set key, key id and file id",
                 "hf cipurse default --aid 4144204632 -> set default application id"
             ],
@@ -3032,9 +3097,8 @@
             "command": "hf felica auth1",
             "description": "Initiate mutual authentication. This command must always be executed before Auth2 command and mutual authentication is achieve only after Auth2 command has succeeded. INCOMPLETE / EXPERIMENTAL COMMAND!!!",
             "notes": [
-                "hf felica auth1 --an 01 --acl 0000 --sn 01 --scl 8B00 --key AAAAAAAAAAAAAAAABBBBBBBBBBBBBBBB",
-                "hf felica auth1 --an 01 --acl 0000 --sn 01 --scl 8B00 --key AAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAA",
-                "hf felica auth1 --idm 11100910C11BC407 --an 01 --acl 0000 --sn 01 ..scl 8B00 --key AAAAAAAAAAAAAAAABBBBBBBBBBBBBBBB"
+                "hf felica auth1 --an 01 --acl 0000 --sn 01 --scl 8B00 --gsk 0011223344556677 --usk 8899AABBCCDDEEFF",
+                "hf felica auth1 --idm 11100910C11BC407 --an 01 --acl 0000 --sn 01 --scl 8B00 --gsk 0011223344556677 --usk 8899AABBCCDDEEFF"
             ],
             "offline": false,
             "options": [
@@ -3044,27 +3108,64 @@
                 "--idm <hex> set custom IDm",
                 "--sn <hex> number of service, 1 byte",
                 "--scl <hex> service code list, 2 bytes",
-                "-k, --key <hex> 3des key, 16 bytes",
+                "--gsk <hex> group service key, 8 bytes",
+                "--usk <hex> user service key, 8 bytes",
                 "-v, --verbose verbose output"
             ],
-            "usage": "hf felica auth1 [-hv] [--an <hex>] [--acl <hex>] [--idm <hex>] [--sn <hex>] [--scl <hex>] [-k <hex>]"
+            "usage": "hf felica auth1 [-hv] [--an <hex>] [--acl <hex>] [--idm <hex>] [--sn <hex>] [--scl <hex>] [--gsk <hex>] [--usk <hex>]"
+        },
+        "hf felica auth1v2": {
+            "command": "hf felica auth1v2",
+            "description": "Start AES mutual authentication with Authentication1 v2. Raw mode sends --c1a as given and prints C1B, C2A and C3C, no keys needed. Key mode uses card key H = K_group XOR K_ind, checks C1B and recovers R2. Use -k to keep the field on for `hf felica auth2v2`. INCOMPLETE / EXPERIMENTAL COMMAND!!!",
+            "notes": [
+                "hf felica auth1v2 -c FFFF00000008 --c1a 00000000000000000000000000000000",
+                "hf felica auth1v2 -c 00000008 --kgroup 3925042E238282F085BCEE62593C2385 --kind 00000000000000000000000000000000 -k"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-c, --code <hex> Node Code List (little endian), 1..32 codes",
+                "--idm <hex> use custom IDm",
+                "--op <hex> operation parameter, 1 byte (def 00)",
+                "--c1a <hex> raw C1A challenge, 16 bytes",
+                "--kgroup <hex> AES group key, 16 bytes",
+                "--kind <hex> AES individualisation code K_ind, 16 bytes",
+                "-k, --keep keep field on for auth2v2",
+                "-v, --verbose verbose output"
+            ],
+            "usage": "hf felica auth1v2 [-hkv] -c <hex> [--idm <hex>] [--op <hex>] [--c1a <hex>] [--kgroup <hex>] [--kind <hex>]"
         },
         "hf felica auth2": {
             "command": "hf felica auth2",
-            "description": "Complete mutual authentication. This command can only be executed subsquent to Auth1 INCOMPLETE / EXPERIMENTAL COMMAND!!! EXPERIMENTAL COMMAND - M2c/P2c will be not checked",
+            "description": "Complete mutual authentication. This command can only be executed subsquent to Auth1 INCOMPLETE / EXPERIMENTAL COMMAND!!!",
             "notes": [
-                "hf felica auth2 --cc 0102030405060708 --key AAAAAAAAAAAAAAAABBBBBBBBBBBBBBBB",
-                "hf felica auth2 --idm 11100910C11BC407 --cc 0102030405060708 --key AAAAAAAAAAAAAAAABBBBBBBBBBBBBBBB"
+                "hf felica auth2 --cc 0102030405060708 --gsk 0011223344556677 --usk 8899AABBCCDDEEFF",
+                "hf felica auth2 --idm 11100910C11BC407 --cc 0102030405060708 --gsk 0011223344556677 --usk 8899AABBCCDDEEFF"
             ],
             "offline": false,
             "options": [
                 "-h, --help This help",
                 "--idm <hex> set custom IDm",
                 "-c, --cc <hex> M3c card challenge, 8 bytes",
-                "-k, --key <hex> 3des M3c decryption key, 16 bytes",
+                "--gsk <hex> group service key, 8 bytes",
+                "--usk <hex> user service key, 8 bytes",
                 "-v, --verbose verbose output"
             ],
-            "usage": "hf felica auth2 [-hv] [--idm <hex>] [-c <hex>] [-k <hex>]"
+            "usage": "hf felica auth2 [-hv] [--idm <hex>] [-c <hex>] [--gsk <hex>] [--usk <hex>]"
+        },
+        "hf felica auth2v2": {
+            "command": "hf felica auth2v2",
+            "description": "Complete AES mutual authentication with Authentication2 v2. Needs a key mode `hf felica auth1v2 -k` right before. Use -k to keep the field on for readv2/writev2. INCOMPLETE / EXPERIMENTAL COMMAND!!!",
+            "notes": [
+                "hf felica auth2v2 -k"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-k, --keep keep field on for readv2/writev2",
+                "-v, --verbose verbose output"
+            ],
+            "usage": "hf felica auth2v2 [-hkv]"
         },
         "hf felica discnodes": {
             "command": "hf felica discnodes",
@@ -3107,6 +3208,21 @@
                 "--selftest Run the transit parsers self tests and exit"
             ],
             "usage": "hf felica dump [-h] [--no-auth] [-r <dec>] [--idm <hex>] [-f <fn>] [--ns] [--no-ic-optimizations] [--selftest]"
+        },
+        "hf felica getsysstatus": {
+            "command": "hf felica getsysstatus",
+            "description": "Use this command to acquire the setup information in System (Get System Status). The meaning of the returned flag and data is unknown, they are printed raw.",
+            "notes": [
+                "hf felica getsysstatus",
+                "hf felica getsysstatus --idm 11100910C11BC407"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--idm <hex> use custom IDm",
+                "-v, --verbose verbose output"
+            ],
+            "usage": "hf felica getsysstatus [-hv] [--idm <hex>]"
         },
         "hf felica help": {
             "command": "hf felica help",
@@ -3251,6 +3367,22 @@
             ],
             "usage": "hf felica reader [-hs@] [--sys <hex>]"
         },
+        "hf felica readv2": {
+            "command": "hf felica readv2",
+            "description": "Read blocks from authentication-required Services in an AES session (Read v2). Block list elements refer to the node list order of auth1v2. Needs `hf felica auth2v2 -k` right before. INCOMPLETE / EXPERIMENTAL COMMAND!!!",
+            "notes": [
+                "hf felica readv2 -b 8000",
+                "hf felica readv2 -b 800080018002 -k"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-b, --ble <hex> block list elements, 2 or 3 bytes each",
+                "-k, --keep keep field on for further commands",
+                "-v, --verbose verbose output"
+            ],
+            "usage": "hf felica readv2 [-hkv] -b <hex>"
+        },
         "hf felica resetmode": {
             "command": "hf felica resetmode",
             "description": "Use this command to reset Mode to Mode 0.",
@@ -3285,8 +3417,8 @@
             "command": "hf felica rqservice",
             "description": "Use this command to verify the existence of Area and Service, and to acquire Key Version: - When the specified Area or Service exists, the card returns Key Version. - When the specified Area or Service does not exist, the card returns FFFFh as Key Version. For Node Code List of a command packet, Area Code or Service Code of the target of acquisition of Key Version shall be enumerated in Little Endian format. If Key Version of System is the target of acquisition, FFFFh shall be specified in the command packet.",
             "notes": [
-                "hf felcia rqservice --node 01 --code FFFF",
-                "hf felcia rqservice -a --code FFFF",
+                "hf felica rqservice --node 01 --code FFFF",
+                "hf felica rqservice -a --code FFFF",
                 "hf felica rqservice --idm 011204126417E405 --node 01 --code FFFF"
             ],
             "offline": false,
@@ -3298,6 +3430,22 @@
                 "--idm <hex> use custom IDm"
             ],
             "usage": "hf felica rqservice [-ha] [-n <hex>] [-c <hex>] [--idm <hex>]"
+        },
+        "hf felica rqservicev2": {
+            "command": "hf felica rqservicev2",
+            "description": "Use this command to verify the existence of Area or Service, and to acquire Key Version (v2). The card returns the encryption identifier and AES key versions, followed by DES key versions when it holds both. Node codes are given in little endian, FFFF is the System.",
+            "notes": [
+                "hf felica rqservicev2 -c FFFF",
+                "hf felica rqservicev2 -c FFFF00000008",
+                "hf felica rqservicev2 --idm 010110019822D501 -c FFFF00000008"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-c, --code <hex> Node Code List (little endian), 1..32 codes",
+                "--idm <hex> use custom IDm"
+            ],
+            "usage": "hf felica rqservicev2 [-h] -c <hex> [--idm <hex>]"
         },
         "hf felica rqspecver": {
             "command": "hf felica rqspecver",
@@ -3413,6 +3561,22 @@
                 "-v, --verbose verbose output"
             ],
             "usage": "hf felica wrbl [-hv] [-d <hex>] [--idm <hex>] [--sn <hex>] [--scl <hex>] [--bn <hex>] [--ble <hex>]"
+        },
+        "hf felica writev2": {
+            "command": "hf felica writev2",
+            "description": "Write blocks to authentication-required Services in an AES session (Write v2). Block list elements refer to the node list order of auth1v2. Needs `hf felica auth2v2 -k` right before. INCOMPLETE / EXPERIMENTAL COMMAND!!!",
+            "notes": [
+                "hf felica writev2 -b 8000 -d 000102030405060708090A0B0C0D0E0F"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-b, --ble <hex> block list elements, 2 or 3 bytes each",
+                "-d, --data <hex> block data, 16 bytes per block",
+                "-k, --keep keep field on for further commands",
+                "-v, --verbose verbose output"
+            ],
+            "usage": "hf felica writev2 [-hkv] -b <hex> -d <hex>"
         },
         "hf fido assert": {
             "command": "hf fido assert",
@@ -4283,7 +4447,7 @@
             "command": "hf gallagher diversifykey",
             "description": "Diversify Gallagher key Specify site key is required if using non-default key",
             "notes": [
-                "hf gallagher diversify --uid 11223344556677 --aid 2081f4"
+                "hf gallagher diversifykey --uid 11223344556677 --aid 2081f4"
             ],
             "offline": true,
             "options": [
@@ -4294,7 +4458,7 @@
                 "--sitekey <hex> Site key to compute diversified keys (16 bytes)",
                 "--apdu Show APDU requests and responses"
             ],
-            "usage": "hf gallagher diversify [-h] --aid <hex> [--keynum <dec>] [--uid <hex>] [--sitekey <hex>] [--apdu]"
+            "usage": "hf gallagher diversifykey [-h] --aid <hex> [--keynum <dec>] [--uid <hex>] [--sitekey <hex>] [--apdu]"
         },
         "hf gallagher encode": {
             "command": "hf gallagher encode",
@@ -7772,9 +7936,8 @@
             "command": "hf mfdes createmfcmapping",
             "description": "Create a Mifare Classic mapping on a DESFire EV3C. The MFC License MAC key (AES only) must have been set previously as PICC key number 50.",
             "notes": [
-                "hf mfdes createmfcmapping --aid 123456 --fid 01 --mfc-keys FFFFFFFFFFFF111111111111222222222222 --mfc-blocks 4,5,6,8",
-                "-> Map blocks 4, 5, 6, 8 where sector 1 key A is FFFFFFFFFFFF with key B readable,",
-                "-> sector 2 keys are 111111111111 and 222222222222 with key B used for authentication"
+                "hf mfdes createmfcmapping --aid 123456 --fid 01 -b 4,5,6,8",
+                "-> Map blocks 4, 5, 6, 8 to file 01 of application 123456"
             ],
             "offline": false,
             "options": [
@@ -8114,7 +8277,7 @@
             "command": "hf mfdes freemem",
             "description": "Get card's free memory. Can be done with or without authentication. Master key may be provided.",
             "notes": [
-                "hf mfdes getfreemem -> execute with default factory setup"
+                "hf mfdes freemem -> execute with default factory setup"
             ],
             "offline": false,
             "options": [
@@ -8132,7 +8295,7 @@
                 "--no-auth Execute without authentication",
                 "--dfname <hex> Application ISO DF Name (5-16 hex bytes, big endian)"
             ],
-            "usage": "hf mfdes getfreemem [-hav] [-n <dec>] [-t <DES|2TDEA|3TDEA|AES>] [-k <hex>] [--kdf <none|AN10922|gallagher>] [-i <hex>] [-m <plain|mac|encrypt>] [-c <native|niso|iso>] [--schann <d40|ev1|ev2|lrp>] [--no-auth] [--dfname <hex>]"
+            "usage": "hf mfdes freemem [-hav] [-n <dec>] [-t <DES|2TDEA|3TDEA|AES>] [-k <hex>] [--kdf <none|AN10922|gallagher>] [-i <hex>] [-m <plain|mac|encrypt>] [-c <native|niso|iso>] [--schann <d40|ev1|ev2|lrp>] [--no-auth] [--dfname <hex>]"
         },
         "hf mfdes getaids": {
             "command": "hf mfdes getaids",
@@ -8945,8 +9108,7 @@
             "command": "hf mfp acl",
             "description": "Print decoded MIFARE Plus access rights (ACL), A = key A B = key B AB = both key A and B ACCESS = access bytes inside sector trailer block Increment, decrement, transfer, restore is for value blocks",
             "notes": [
-                "hf mf acl",
-                "hf mf acl -d 0FFF0780"
+                "hf mfp acl -d 0FFF0780"
             ],
             "offline": true,
             "options": [
@@ -9403,8 +9565,8 @@
             "command": "hf mfu amiibo",
             "description": "Tries to read all memory from amiibo tag and decrypt it",
             "notes": [
-                "hf mfu amiiboo --dec -f hf-mfu-04579DB27C4880-dump.bin -> decrypt file",
-                "hf mfu amiiboo -v --dec -> decrypt tag"
+                "hf mfu amiibo --dec -i hf-mfu-04579DB27C4880-dump.bin -> decrypt file",
+                "hf mfu amiibo -v --dec -> decrypt tag"
             ],
             "offline": false,
             "options": [
@@ -9594,12 +9756,26 @@
             ],
             "usage": "hf mfu eview [-hzv] [-e <dec>]"
         },
+        "hf mfu fmauth": {
+            "command": "hf mfu fmauth",
+            "description": "Tests a PRINTcipher-48 key on a Fudan FM11NT082C tag, both directions. Tag auth (ACT_AUTH) - tag proves it holds the key Reader auth (AUTH) - reader proves it holds the key Key is sk1 (6 bytes) || sk2 (4 bytes), factory key is all zero",
+            "notes": [
+                "hf mfu fmauth",
+                "hf mfu fmauth -k 00000000000000000000"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-k, --key <hex> Authentication key (10 bytes, def: all zero)"
+            ],
+            "usage": "hf mfu fmauth [-h] [-k <hex>]"
+        },
         "hf mfu help": {
             "command": "hf mfu help",
             "description": "help This help list List MIFARE Ultralight / NTAG history keygen Generate DES/3DES/AES MIFARE diversified keys pwdgen Generate pwd from known algos desbrute Ultralight-C - 3DES key segment brute force view Display content from tag dump file --------------------------------------------------------------------------------------- hf mfu list available offline: yes Alias of `trace list -t 14a -c` with selected protocol data to annotate trace buffer You can load a trace from file (see `trace load -h`) or it be downloaded from device by default It accepts all other arguments of `trace list`. Note that some might not be relevant for this specific protocol",
             "notes": [
-                "hf 14a list --frame -> show frame delay times",
-                "hf 14a list -1 -> use trace buffer"
+                "hf mfu list --frame -> show frame delay times",
+                "hf mfu list -1 -> use trace buffer"
             ],
             "offline": true,
             "options": [
@@ -9613,7 +9789,7 @@
                 "or to import into Wireshark using encapsulation type \"ISO 14443\"",
                 "-f, --file <fn> filename of dictionary"
             ],
-            "usage": "hf 14a list [-h1crux] [--frame] [-f <fn>]"
+            "usage": "hf mfu list [-h1crux] [--frame] [-f <fn>]"
         },
         "hf mfu incr": {
             "command": "hf mfu incr",
@@ -9702,12 +9878,13 @@
             "offline": false,
             "options": [
                 "-h, --help This help",
+                "-k, --key <hex> Replace default key for NDEF",
                 "-l Swap entered key's endianness",
                 "-f, --file <fn> Save raw NDEF to file",
                 "-v, --verbose Verbose output",
                 "--schann use secure channel. Must have key"
             ],
-            "usage": "hf mfu ndefread [-hlv] [-k Replace default key for NDEF] [-f <fn>] [--schann]"
+            "usage": "hf mfu ndefread [-hlv] [-k <hex>] [-f <fn>] [--schann]"
         },
         "hf mfu ndefwrite": {
             "command": "hf mfu ndefwrite",
@@ -10698,7 +10875,7 @@
                 "-h, --help This help",
                 "-p, --parse Parse the certificates as ASN.1"
             ],
-            "usage": "hf telsa info [-hp]"
+            "usage": "hf tesla info [-hp]"
         },
         "hf tesla list": {
             "command": "hf tesla list",
@@ -11075,8 +11252,8 @@
             "command": "hf xerox help",
             "description": "help This help list List ISO-14443B history -------- ----------------------- Operations ----------------------- view Display content from tag dump file --------------------------------------------------------------------------------------- hf xerox list available offline: yes Alias of `trace list -t 14b -c` with selected protocol data to annotate trace buffer You can load a trace from file (see `trace load -h`) or it be downloaded from device by default It accepts all other arguments of `trace list`. Note that some might not be relevant for this specific protocol",
             "notes": [
-                "hf 14b list --frame -> show frame delay times",
-                "hf 14b list -1 -> use trace buffer"
+                "hf xerox list --frame -> show frame delay times",
+                "hf xerox list -1 -> use trace buffer"
             ],
             "offline": true,
             "options": [
@@ -11090,7 +11267,7 @@
                 "or to import into Wireshark using encapsulation type \"ISO 14443\"",
                 "-f, --file <fn> filename of dictionary"
             ],
-            "usage": "hf 14b list [-h1crux] [--frame] [-f <fn>]"
+            "usage": "hf xerox list [-h1crux] [--frame] [-f <fn>]"
         },
         "hf xerox info": {
             "command": "hf xerox info",
@@ -11163,21 +11340,6 @@
             ],
             "usage": "hints [-h10]"
         },
-        "hw ant_pm5": {
-            "command": "hw ant_pm5",
-            "description": "Control the antennal of pm5",
-            "notes": [
-                "hw ant_pm5 --set <u8_data> -> Write the data of IO data register",
-                "hw ant_pm5 -m --set <u8_data> -> Write the data of IO map register"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "-m, --map Write the IO map register",
-                "-s, --set <u8_data> Set PM5 antenna"
-            ],
-            "usage": "hw ant_pm5 [-hm] [-s <u8_data>]"
-        },
         "hw bootloader": {
             "command": "hw bootloader",
             "description": "Reboot Proxmark3 into bootloader mode",
@@ -11201,306 +11363,6 @@
                 "-h, --help This help"
             ],
             "usage": "hw break [-h]"
-        },
-        "hw bwm ble forget": {
-            "command": "hw bwm ble forget",
-            "description": "Remove bonded (paired) devices from the module, so they must pair again with the passkey. Indexes are the ones `hw bwm ble status` lists.",
-            "notes": [
-                "hw bwm ble forget --all",
-                "hw bwm ble forget -i 0"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "-i, --idx <dec> index of the bonded device to remove",
-                "--all remove all bonded devices"
-            ],
-            "usage": "hw bwm ble forget [-h] [-i <dec>] [--all]"
-        },
-        "hw bwm ble help": {
-            "command": "hw bwm ble help",
-            "description": "help This help --------------------------------------------------------------------------------------- hw bwm ble status available offline: no Show the module's BLE settings: on/off, name, address, pairing and passkey, bonded devices, TX power.",
-            "notes": [
-                "hw bwm ble status"
-            ],
-            "offline": true,
-            "options": [
-                "-h, --help This help"
-            ],
-            "usage": "hw bwm ble status [-h]"
-        },
-        "hw bwm ble off": {
-            "command": "hw bwm ble off",
-            "description": "Switch the module's BLE radio on or off. Persisted on the module, applied at once. Off means nothing can connect over BLE at all; the PM5 stays reachable over USB (and WiFi if configured). Needs a BWM firmware with the BLE switch. Over BLE, `off` cuts your own connection.",
-            "notes": [
-                "hw bwm ble off"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help"
-            ],
-            "usage": "hw bwm ble off [-h]"
-        },
-        "hw bwm ble on": {
-            "command": "hw bwm ble on",
-            "description": "Switch the module's BLE radio on or off. Persisted on the module, applied at once. Off means nothing can connect over BLE at all; the PM5 stays reachable over USB (and WiFi if configured). Needs a BWM firmware with the BLE switch. Over BLE, `off` cuts your own connection.",
-            "notes": [
-                "hw bwm ble on"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help"
-            ],
-            "usage": "hw bwm ble on [-h]"
-        },
-        "hw bwm ble pairing": {
-            "command": "hw bwm ble pairing",
-            "description": "Require pairing before a BLE client can use the device. The module ships with pairing off: anyone in range can connect and run commands. With it on, a client must pair once with the 6-digit passkey (LE Secure Connections, MITM) and the data characteristic only works over the encrypted link; paired (bonded) devices reconnect without the key until you forget them. Both settings persist on the module. A change of on/off restarts the BLE stack, which drops a connected client - reconnect (and pair) afterwards. The factory passkey is 123456; set your own.",
-            "notes": [
-                "hw bwm ble pairing --on -> require pairing",
-                "hw bwm ble pairing --on -k 482913 -> require pairing with this passkey",
-                "hw bwm ble pairing -k 482913 -> change the passkey only",
-                "hw bwm ble pairing --off -> open access again"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "--on require pairing",
-                "--off don't require pairing",
-                "-k, --key <6 digits> passkey a client must enter"
-            ],
-            "usage": "hw bwm ble pairing [-h] [--on] [--off] [-k <6 digits>]"
-        },
-        "hw bwm ble txpower": {
-            "command": "hw bwm ble txpower",
-            "description": "Set the module's BLE transmit power for advertising and/or connections. Steps of 3 dB from -24 to 18 dBm, plus 20. Lower saves a little battery and shrinks the range at which the device can be found. Persisted on the module.",
-            "notes": [
-                "hw bwm ble txpower -a 0 -c 0 -> 0 dBm for both",
-                "hw bwm ble txpower -a -6 -> quieter advertising only"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "-a, --adv <dBm> advertising power",
-                "-c, --conn <dBm> connection power"
-            ],
-            "usage": "hw bwm ble txpower [-h] [-a <dBm>] [-c <dBm>]"
-        },
-        "hw bwm charge": {
-            "command": "hw bwm charge",
-            "description": "Enable or disable BWM battery charging by clearing/setting the AW32001E charge-enable bit (CEB, REG01[3]). One-shot: The charger watchdog reverts this after ~160 s unless serviced. Charging may stop on its own. Use to nudge a top-up.",
-            "notes": [
-                "hw bwm charge --off -> disable charging",
-                "hw bwm charge --on -> enable charging"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "--on enable charging",
-                "--off disable charging"
-            ],
-            "usage": "hw bwm charge [-h] [--on] [--off]"
-        },
-        "hw bwm help": {
-            "command": "hw bwm help",
-            "description": "help This help --------------------------------------------------------------------------------------- hw bwm autooff available offline: no Show or set automatic power-off (PM5 only). Two triggers: - USB was present and the cable is pulled: off at once, so a BWM-equipped PM5 doesn't silently drain the battery; --unplug off only restarts the idle clock instead; - on battery with no command, button press or BLE/WiFi client for --idle seconds: off (0 = never, the default). Button power-on is unaffected. Stored on the BWM; without a module, defaults.",
-            "notes": [
-                "hw bwm autooff -> show the current state",
-                "hw bwm autooff --off -> disable both triggers",
-                "hw bwm autooff --on -> re-enable",
-                "hw bwm autooff --idle 300 -> also off after 5 min idle on battery",
-                "hw bwm autooff --idle 0 -> USB-unplug trigger only (default)",
-                "hw bwm autooff --unplug off --idle 300 -> survive the unplug, off 5 min idle later"
-            ],
-            "offline": true,
-            "options": [
-                "-h, --help This help",
-                "--on enable auto power-off",
-                "--off disable auto power-off",
-                "-i, --idle <sec> idle timeout on battery in seconds, 0 = never",
-                "-u, --unplug <on|off> power off when USB is pulled (default on)"
-            ],
-            "usage": "hw bwm autooff [-h] [--on] [--off] [-i <sec>] [-u <on|off>]"
-        },
-        "hw bwm name": {
-            "command": "hw bwm name",
-            "description": "Get or set the BWM BLE advertising name (stored on the BWM, in NVS). With no --set, prints the current name. Setting a name stores it and reboots the BWM to apply it - this briefly drops a BLE/WiFi connection; reconnect after a few seconds. Over USB the reboot is not noticeable.",
-            "notes": [
-                "hw bwm name -> show current BLE name",
-                "hw bwm name --set MyPM5 -> set BLE name to 'MyPM5'"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "--set <name> new BLE name (1-15 chars); omit to read current name"
-            ],
-            "usage": "hw bwm name [-h] [--set <name>]"
-        },
-        "hw bwm powersave": {
-            "command": "hw bwm powersave",
-            "description": "Show or set the BWM (ESP32) power-save switch, stored on the BWM in NVS. Default is on: the ESP scales its clock down, light-sleeps between link traffic, and after 30 s of fast advertising (boot, disconnect) advertises once a second. off pins it at full clock, no sleep, fast advertising throughout. Applies at once and survives reboots. PM5 only.",
-            "notes": [
-                "hw bwm powersave -> show the current state",
-                "hw bwm powersave --off -> stock always-on behaviour",
-                "hw bwm powersave --on -> re-enable power saving"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "--on enable power saving",
-                "--off disable power saving"
-            ],
-            "usage": "hw bwm powersave [-h] [--on] [--off]"
-        },
-        "hw bwm setcap": {
-            "command": "hw bwm setcap",
-            "description": "Program the BWM fuel gauge (BQ27427) Design Capacity for the fitted cell, select its 4.2 V chemistry profile and set 0 % to the 3300 mV shutdown floor (the firmware also does this at boot after a gauge reset). Run ONCE after fitting or replacing the battery. This triggers a gauge config-update; do not run it repeatedly, as that disrupts the Impedance Track learning cycle. PM5 only.",
-            "notes": [
-                "hw bwm setcap -> set design capacity to default 500 mAh",
-                "hw bwm setcap --cap 500 -> set design capacity to 500 mAh"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "--cap <mAh> design capacity in mAh (default 500)"
-            ],
-            "usage": "hw bwm setcap [-h] [--cap <mAh>]"
-        },
-        "hw bwm upgrade": {
-            "command": "hw bwm upgrade",
-            "description": "Reflash the BWM (ESP32) firmware over the BWM link - no header, no soldering. Requires a BWM that still responds; this updates a wrong-version ESP, it cannot recover a fully bricked one (that still needs the 5-pin header + esptool).",
-            "notes": [
-                "hw bwm upgrade -f bwm_esp32.bin"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "-f, --file <fn> ESP32 firmware image (.bin)",
-                "--delay <ms> per-chunk delay (default 0)"
-            ],
-            "usage": "hw bwm upgrade [-h] -f <fn> [--delay <ms>]"
-        },
-        "hw bwm vchg": {
-            "command": "hw bwm vchg",
-            "description": "Set the BWM charger (AW32001E) charge-voltage regulation target. Lowering it below 4.2 V reduces top-of-charge stress and extends cell life. Snaps to the nearest 15 mV step; clamped to 3600..4200 mV. This is a runtime register write (reverts on the charger watchdog / POR); the firmware re-applies the 4200 mV default at every boot.",
-            "notes": [
-                "hw bwm vchg -> set charge voltage to default 4200 mV",
-                "hw bwm vchg --mv 4100 -> set charge voltage to 4100 mV (->4.095 V)"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "--mv <mV> charge voltage in mV (default 4200, clamped 3600..4200)"
-            ],
-            "usage": "hw bwm vchg [-h] [--mv <mV>]"
-        },
-        "hw bwm wifi": {
-            "command": "hw bwm wifi",
-            "description": "Bring up the BWM in STA + TCP-server mode: join a WiFi network and start a TCP server so the client can connect over WiFi. PM5 only.",
-            "notes": [
-                "hw bwm wifi --status -> show connection state + IP",
-                "hw bwm wifi --stop -> tear down WiFi, back to BLE-only",
-                "hw bwm wifi --ssid Home --pwd secret -> bring up, port 18888",
-                "hw bwm wifi --ssid \"My Home\" --pwd secret --port 9000 -> quote an SSID with spaces, port 9000"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "--ssid <ssid> WiFi SSID to join",
-                "--pwd <pwd> WiFi password (omit for open network)",
-                "--port <dec> TCP server listen port (default 18888)",
-                "--hostname <name> DHCP hostname (default Proxmark5)",
-                "--status show connection state and IP",
-                "--stop tear down WiFi, back to BLE-only"
-            ],
-            "usage": "hw bwm wifi [-h] [--ssid <ssid>] [--pwd <pwd>] [--port <dec>] [--hostname <name>] [--status] [--stop]"
-        },
-        "hw bwm wifipower": {
-            "command": "hw bwm wifipower",
-            "description": "Show or set how much power the BWM (ESP32) spends on WiFi. off turns WiFi fully off (BLE-only, persisted; the default state, same as `hw bwm wifi --stop`). Bring it back with hw bwm wifi --ssid <ssid> --pwd <pwd>. The other three set the modem power-save type while WiFi is up, stored on the BWM: min (default) sleeps between DTIM beacons, max for the whole listen interval, none never. Independent of hw bwm powersave. PM5 only.",
-            "notes": [
-                "hw bwm wifipower -> show whether WiFi is up and the power-save type",
-                "hw bwm wifipower -m off -> WiFi fully off, BLE-only",
-                "hw bwm wifipower -m none -> modem always on while WiFi is up",
-                "hw bwm wifipower -m min -> ESP-IDF default (DTIM sleep)",
-                "hw bwm wifipower -m max -> deepest modem sleep"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "-m, --mode <off|none|min|max> WiFi off, or the modem power-save type"
-            ],
-            "usage": "hw bwm wifipower [-h] [-m <off|none|min|max>]"
-        },
-        "hw cep help": {
-            "command": "hw cep help",
-            "description": "help This help ======================================================================================= hw cep logic { CEP bus logic logger: start/stop/status/fetch (PLATFORM_EXTRAS=CEPLOGIC) } --------------------------------------------------------------------------------------- hw cep logic help available offline: yes help This help --------------------------------------------------------------------------------------- hw cep logic start available offline: no Start recording CEP bus traffic (PM5 built with PLATFORM_EXTRAS=CEPLOGIC): every SPI1 MOSI/MISO byte and USART1 handshake byte, each with a capture timestamp. Does not clear a previous capture - use 'hw cep logic clear' first for a fresh one.",
-            "notes": [
-                "hw cep logic start",
-                "hw cep logic start -i -> skip FAP-style idle MOSI polls (0xFF/0x00), so the",
-                "4096-entry ring lasts for real traffic, not filler"
-            ],
-            "offline": true,
-            "options": [
-                "-h, --help This help",
-                "-i, --skipidle don't record 0xFF/0x00 MOSI idle-poll filler"
-            ],
-            "usage": "hw cep logic start [-hi]"
-        },
-        "hw cep logic clear": {
-            "command": "hw cep logic clear",
-            "description": "Stop recording and discard the captured trace (PM5 built with PLATFORM_EXTRAS=CEPLOGIC).",
-            "notes": [
-                "hw cep logic clear"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help"
-            ],
-            "usage": "hw cep logic clear [-h]"
-        },
-        "hw cep logic fetch": {
-            "command": "hw cep logic fetch",
-            "description": "Pull the recorded CEP bus trace (PM5 built with PLATFORM_EXTRAS=CEPLOGIC). Byte/timestamp resolution - every SPI1 MOSI/MISO byte and USART1 handshake byte PM5 itself moved, with a capture timestamp - not an electrical edge-level capture. Plain run just prints the count; add -a for the decoded data table, -f to save a VCD file for PulseView/GTKWave, and/or -g to load the trace into this client's own graph window (zoom/pan, decoded commands/responses/handshakes as markers).",
-            "notes": [
-                "hw cep logic fetch -> just show how many entries",
-                "hw cep logic fetch -a -> print the decoded data table",
-                "hw cep logic fetch -f trace -> save for PulseView/GTKWave",
-                "hw cep logic fetch -g -> load into the graph window",
-                "hw cep logic fetch -a -f trace -> both"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "-f, --file <fn> save the trace as a VCD file",
-                "-a, --ascii print the decoded data table",
-                "-g, --graph load into the graph window, with decoded markers"
-            ],
-            "usage": "hw cep logic fetch [-hag] [-f <fn>]"
-        },
-        "hw cep logic status": {
-            "command": "hw cep logic status",
-            "description": "Show the CEP bus logger's state (PM5 built with PLATFORM_EXTRAS=CEPLOGIC).",
-            "notes": [
-                "hw cep logic status"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help"
-            ],
-            "usage": "hw cep logic status [-h]"
-        },
-        "hw cep logic stop": {
-            "command": "hw cep logic stop",
-            "description": "Stop recording CEP bus traffic (PM5 built with PLATFORM_EXTRAS=CEPLOGIC).",
-            "notes": [
-                "hw cep logic stop"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help"
-            ],
-            "usage": "hw cep logic stop [-h]"
         },
         "hw connect": {
             "command": "hw connect",
@@ -11551,23 +11413,9 @@
             ],
             "usage": "hw decay [-h] [--ms <dec>] [--us <dec>]"
         },
-        "hw factorydata": {
-            "command": "hw factorydata",
-            "description": "Get/Set the factory data for Device",
-            "notes": [
-                "hw factorydata --load <file> -> Write the factory data to device from file",
-                "hw factorydata -> Read and parse the factory data from device"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "--load <fn> Load factory data from file to device"
-            ],
-            "usage": "hw factorydata [-h] [--load <fn>]"
-        },
-        "hw fpga": {
-            "command": "hw fpga",
-            "description": "help This help ------------- ----------------------- Operation ----------------------- --------------------------------------------------------------------------------------- hw fpgaoff available offline: no Turn of fpga and antenna field",
+        "hw fpgaoff": {
+            "command": "hw fpgaoff",
+            "description": "Turn of fpga and antenna field",
             "notes": [
                 "hw fpgaoff"
             ],
@@ -11632,180 +11480,6 @@
             ],
             "usage": "hw ping [-h] [-l <dec>]"
         },
-        "hw pm5 help": {
-            "command": "hw pm5 help",
-            "description": "help This help ======================================================================================= hw pm5 icsd { ICSD (USB host CDC) commands... } --------------------------------------------------------------------------------------- hw pm5 icsd help available offline: yes help This help --------------------------------------------------------------------------------------- hw pm5 icsd init available offline: no Start the USB host of the CEP port again after an error stopped it. The host starts by itself when a device is plugged in.",
-            "notes": [
-                "hw pm5 icsd init"
-            ],
-            "offline": true,
-            "options": [
-                "-h, --help This help"
-            ],
-            "usage": "hw pm5 icsd init [-h]"
-        },
-        "hw pm5 icsd bits": {
-            "command": "hw pm5 icsd bits",
-            "description": "Send a command to the attached ICSD device over USB host CDC.",
-            "notes": [
-                "hw pm5 icsd bits"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help"
-            ],
-            "usage": "hw pm5 icsd bits [-h]"
-        },
-        "hw pm5 icsd brute": {
-            "command": "hw pm5 icsd brute",
-            "description": "Send a command to the attached ICSD device over USB host CDC.",
-            "notes": [
-                "hw pm5 icsd brute"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help"
-            ],
-            "usage": "hw pm5 icsd brute [-h]"
-        },
-        "hw pm5 icsd clear": {
-            "command": "hw pm5 icsd clear",
-            "description": "Send a command to the attached ICSD device over USB host CDC.",
-            "notes": [
-                "hw pm5 icsd clear"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help"
-            ],
-            "usage": "hw pm5 icsd clear [-h]"
-        },
-        "hw pm5 icsd dump": {
-            "command": "hw pm5 icsd dump",
-            "description": "Dump a slot from the ICSD device (sends \"DUMP <slot>\").",
-            "notes": [
-                "hw pm5 icsd dump 1"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "<slot> slot number to dump (0-7)"
-            ],
-            "usage": "hw pm5 icsd dump [-h] [<slot>]"
-        },
-        "hw pm5 icsd mode": {
-            "command": "hw pm5 icsd mode",
-            "description": "Set the ICSD device mode (sends \"MODE <bridge|sniff>\").",
-            "notes": [
-                "hw pm5 icsd mode --mode bridge"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "-m, --mode <bridge|sniff> operating mode"
-            ],
-            "usage": "hw pm5 icsd mode [-h] -m <bridge|sniff>"
-        },
-        "hw pm5 icsd raw": {
-            "command": "hw pm5 icsd raw",
-            "description": "Send an arbitrary command string to the ICSD device. An RD to a Nikola T. Lab iCS Decoder is the one it takes per power-up: rd then only listens.",
-            "notes": [
-                "hw pm5 icsd raw \"Who\""
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "<cmd> raw command string (e.g. \"Who\")"
-            ],
-            "usage": "hw pm5 icsd raw [-h] <cmd>"
-        },
-        "hw pm5 icsd rd": {
-            "command": "hw pm5 icsd rd",
-            "description": "Read a card frame from the ICSD device (sends \"RD\"). A Nikola T. Lab iCS Decoder gets RD once per connection, then rd listens for one second.",
-            "notes": [
-                "hw pm5 icsd rd",
-                "hw pm5 icsd rd -v -> Wiegand formats and clone commands of the card",
-                "hw pm5 icsd rd -@ -> continuous mode, present the cards"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "-@ continuous reader mode",
-                "-v, --verbose Wiegand formats and clone commands of each record"
-            ],
-            "usage": "hw pm5 icsd rd [-h@v]"
-        },
-        "hw pm5 icsd status": {
-            "command": "hw pm5 icsd status",
-            "description": "Show the state of the CEP USB host and the USB ID of the device on it.",
-            "notes": [
-                "hw pm5 icsd status"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help"
-            ],
-            "usage": "hw pm5 icsd status [-h]"
-        },
-        "hw pm5 icsd timeout": {
-            "command": "hw pm5 icsd timeout",
-            "description": "Set the ICSD device response timeout (sends \"TIMEOUT <ms>\").",
-            "notes": [
-                "hw pm5 icsd timeout --ms 500"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "-t, --ms <ms> timeout in milliseconds"
-            ],
-            "usage": "hw pm5 icsd timeout [-h] -t <ms>"
-        },
-        "hw pm5 icsd who": {
-            "command": "hw pm5 icsd who",
-            "description": "Send a command to the attached ICSD device over USB host CDC.",
-            "notes": [
-                "hw pm5 icsd who"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help"
-            ],
-            "usage": "hw pm5 icsd who [-h]"
-        },
-        "hw powersave": {
-            "command": "hw powersave",
-            "description": "Toggle the PM5 power-save idle. Default is on: between commands the core drops from 288 to 48 MHz with the PLL off, the FPGA clock stopped and the CPU halted (WFI) until the next interrupt or the 1 ms wake tick. Commands run at full speed; turn it off to keep the core at 288 MHz and spinning. Runtime only: resets to on at each boot. See `hw status` for the idle stats.",
-            "notes": [
-                "hw powersave off -> stay at 288 MHz, no idle sleep",
-                "hw powersave on -> re-enable the power-save idle"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help"
-            ],
-            "usage": "hw powersave [-h]"
-        },
-        "hw qc_pm5": {
-            "command": "hw qc_pm5",
-            "description": "QC Test for the PM5",
-            "notes": [
-                "hw qc_pm5 -> run hardware QC test with default 20 second timeout",
-                "hw qc_pm5 -t 3 -> run hardware QC test with a 3 second timeout",
-                "hw qc_pm5 --iolow <index> --pwd <hex> -> drive PM5 test IO <index> low",
-                "hw qc_pm5 --iohigh <index> --pwd <hex> -> drive PM5 test IO <index> high",
-                "hw qc_pm5 --ioreset <index> --pwd <hex> -> reset PM5 test IO <index> to default"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "-t, --timeout <s> test sequence timeout in seconds (default 20)",
-                "--iolow <index> drive PM5 test IO <index> low",
-                "--iohigh <index> drive PM5 test IO <index> high",
-                "--ioreset <index> reset PM5 test IO <index> to default",
-                "--pwd <hex> QC test password in hex (required for IO tests)"
-            ],
-            "usage": "hw qc_pm5 [-h] [-t <s>] [--iolow <index>] [--iohigh <index>] [--ioreset <index>] [--pwd <hex>]"
-        },
         "hw readmem": {
             "command": "hw readmem",
             "description": "Reads processor flash memory into a file or views on console",
@@ -11835,21 +11509,6 @@
                 "-h, --help This help"
             ],
             "usage": "hw reset [-h]"
-        },
-        "hw rtttl": {
-            "command": "hw rtttl",
-            "description": "Play an RTTTL melody on the PM5 buzzer. Maximum 2047 text bytes. Playback blocks the device until completion, press the pm5 button or <Enter> to abort it.",
-            "notes": [
-                "hw rtttl --data \"Cancan:d=16,o=5,b=200:c6,8g,8g,a,g,f,e,8d,8d,8e,8f,g,g,8c6,8a,g,f,e,8d,8c\"",
-                "hw rtttl --file melody.rtttl"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "-f, --file <path> RTTTL text file",
-                "-d, --data <text> RTTTL string (quote it)"
-            ],
-            "usage": "hw rtttl [-h] [-f <path>] [-d <text>]"
         },
         "hw sethfthresh": {
             "command": "hw sethfthresh",
@@ -13338,6 +12997,118 @@
             ],
             "usage": "lf hid watch [-h]"
         },
+        "lf hitag aes auth": {
+            "command": "lf hitag aes auth",
+            "description": "Test an AES key: GET_UID + AUTH, nothing is read. Key: AES key, 32 hex digits. rc 0 = key correct, 2 = no answer to step 2, 3 = step 2 mismatch.",
+            "notes": [
+                "lf hitag aes auth -k 00112233445566778899AABBCCDDEEFF",
+                "lf hitag aes auth --kf mykey.bin -v"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-k, --key <hex> AES key, 32 hex digits",
+                "--kf <fn> key file, 16 bytes or 32 hex digits",
+                "-v, --verbose verbose"
+            ],
+            "usage": "lf hitag aes auth [-hv] [-k <hex>] [--kf <fn>]"
+        },
+        "lf hitag aes dump": {
+            "command": "lf hitag aes dump",
+            "description": "Read all segments and save to file. Without a key only plain-readable segments are read. With a key it authenticates before each segment and reads in session. Saves .bin: UID (4), then per segment its groups in order, 32 bytes each. Saves .json: Card.UID, Card.Key (as -k, null without a key), then segments / groups / words; words not read are null. Key: AES key, 32 hex digits.",
+            "notes": [
+                "lf hitag aes dump",
+                "lf hitag aes dump -k 00112233445566778899AABBCCDDEEFF -f mytag"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-k, --key <hex> AES key, 32 hex digits",
+                "--kf <fn> key file",
+                "-f, --file <fn> save filename",
+                "--groups <1-15> groups to read per segment, default 1",
+                "-v, --verbose verbose"
+            ],
+            "usage": "lf hitag aes dump [-hv] [-k <hex>] [--kf <fn>] [-f <fn>] [--groups <1-15>]"
+        },
+        "lf hitag aes help": {
+            "command": "lf hitag aes help",
+            "description": "help This help selftest Offline protocol self test view Display content from tag dump file --------------------------------------------------------------------------------------- lf hitag aes selftest available offline: yes Offline self test of the HITAG AES (ID51) protocol core: reversed-byte AES-128, 10-bit command encoding, authentication state machine and session XOR. No device needed.",
+            "notes": [
+                "lf hitag aes selftest"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "lf hitag aes selftest [-h]"
+        },
+        "lf hitag aes rdpg": {
+            "command": "lf hitag aes rdpg",
+            "description": "Read one 4-byte word: select the segment, then the group, then read the word. Without a key the read is plain (select + group + read); with a key it authenticates first. Key: AES key, 32 hex digits.",
+            "notes": [
+                "lf hitag aes rdpg -s 0 -w 0",
+                "lf hitag aes rdpg -s 1 -g 2 -w 3 -k 00112233445566778899AABBCCDDEEFF"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-s, --seg <0-7> segment",
+                "-g, --grp <0-14> group in segment, default 0",
+                "-w, --word <0-7> word in group",
+                "-k, --key <hex> AES key, 32 hex digits",
+                "--kf <fn> key file",
+                "-v, --verbose verbose"
+            ],
+            "usage": "lf hitag aes rdpg [-hv] -s <0-7> [-g <0-14>] -w <0-7> [-k <hex>] [--kf <fn>]"
+        },
+        "lf hitag aes reader": {
+            "command": "lf hitag aes reader",
+            "description": "Act like a HITAG AES reader (GET_UID, 0xF0 5 bits).",
+            "notes": [
+                "lf hitag aes reader",
+                "lf hitag aes reader -v"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-v, --verbose verbose, show raw samples"
+            ],
+            "usage": "lf hitag aes reader [-hv]"
+        },
+        "lf hitag aes view": {
+            "command": "lf hitag aes view",
+            "description": "Print a HITAG AES dump file (.bin or .json), as saved by `lf hitag aes dump`. Words the dump could not read are shown as --------, json only.",
+            "notes": [
+                "lf hitag aes view -f lf-htaes-01020304-dump.json"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file"
+            ],
+            "usage": "lf hitag aes view [-h] -f <fn>"
+        },
+        "lf hitag aes wrpg": {
+            "command": "lf hitag aes wrpg",
+            "description": "Write one 4-byte word: select the segment, then the group, then write the word. Writing segment 0 (key / config) needs --force. Key: AES key, 32 hex digits.",
+            "notes": [
+                "lf hitag aes wrpg -s 1 -g 2 -w 3 -d 11223344 -k 00112233445566778899AABBCCDDEEFF"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-s, --seg <0-7> segment",
+                "-g, --grp <0-14> group in segment, default 0",
+                "-w, --word <0-7> word in group",
+                "-d, --data <hex> 4 bytes",
+                "-k, --key <hex> AES key, 32 hex digits",
+                "--kf <fn> key file",
+                "--force confirm a write to segment 0 (key / config area)",
+                "-v, --verbose verbose"
+            ],
+            "usage": "lf hitag aes wrpg [-hv] -s <0-7> [-g <0-14>] -w <0-7> -d <hex> [-k <hex>] [--kf <fn>] [--force]"
+        },
         "lf hitag cc": {
             "command": "lf hitag cc",
             "description": "Check challenges, load a file with saved hitag crypto challenges and test them all. The file should be 8 * 60 bytes long, the file extension defaults to `.cc`",
@@ -13440,7 +13211,7 @@
         },
         "lf hitag help": {
             "command": "lf hitag help",
-            "description": "help This help list List Hitag trace history hts { Hitag S/8211 operations } htu { Hitag \u00b5/8265 operations } test Perform self tests view Display content from tag dump file lookup Uses authentication trace to check for key in dictionary file --------------------------------------------------------------------------------------- lf hitag list available offline: yes Alias of `trace list -t ht2` with selected protocol data to annotate trace buffer You can load a trace from file (see `trace load -h`) or it be downloaded from device by default It accepts all other arguments of `trace list`. Note that some might not be relevant for this specific protocol",
+            "description": "help This help list List Hitag trace history hts { Hitag S/8211 operations } htu { Hitag \u00b5/8265 operations } aes { HITAG AES (ID51) operations } ht3 { HITAG3 (ID52) operations } pro { Hitag PRO operations } test Perform self tests view Display content from tag dump file lookup Uses authentication trace to check for key in dictionary file --------------------------------------------------------------------------------------- lf hitag list available offline: yes Alias of `trace list -t ht2` with selected protocol data to annotate trace buffer You can load a trace from file (see `trace load -h`) or it be downloaded from device by default It accepts all other arguments of `trace list`. Note that some might not be relevant for this specific protocol",
             "notes": [
                 "lf hitag list --frame -> show frame delay times",
                 "lf hitag list -1 -> use trace buffer"
@@ -13458,6 +13229,118 @@
                 "-f, --file <fn> filename of dictionary"
             ],
             "usage": "lf hitag list [-h1crux] [--frame] [-f <fn>]"
+        },
+        "lf hitag ht3 auth": {
+            "command": "lf hitag ht3 auth",
+            "description": "Test a key: GET_UID + AUTH, nothing is read. Key: HITAG3 key, 24 hex digits (12 bytes). rc 0 = key correct, 2 = no answer to step 2, 3 = step 2 mismatch.",
+            "notes": [
+                "lf hitag ht3 auth -k 001122334455667788990011",
+                "lf hitag ht3 auth --kf mykey.bin -v"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-k, --key <hex> HITAG3 key, 24 hex digits (12 bytes)",
+                "--kf <fn> key file, 12 bytes or 24 hex digits",
+                "-v, --verbose verbose"
+            ],
+            "usage": "lf hitag ht3 auth [-hv] [-k <hex>] [--kf <fn>]"
+        },
+        "lf hitag ht3 dump": {
+            "command": "lf hitag ht3 dump",
+            "description": "Read all segments and save to file. Without a key only plain-readable segments are read. With a key it authenticates before each segment and reads in session. Saves .bin: UID (4), then per segment its groups in order, 32 bytes each. Saves .json: Card.UID, Card.Key (as -k, null without a key), then segments / groups / words; words not read are null. Key: HITAG3 key, 24 hex digits (12 bytes).",
+            "notes": [
+                "lf hitag ht3 dump",
+                "lf hitag ht3 dump -k 001122334455667788990011 -f mytag"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-k, --key <hex> HITAG3 key, 24 hex digits (12 bytes)",
+                "--kf <fn> key file",
+                "-f, --file <fn> save filename",
+                "--groups <1-15> groups to read per segment, default 1",
+                "-v, --verbose verbose"
+            ],
+            "usage": "lf hitag ht3 dump [-hv] [-k <hex>] [--kf <fn>] [-f <fn>] [--groups <1-15>]"
+        },
+        "lf hitag ht3 help": {
+            "command": "lf hitag ht3 help",
+            "description": "help This help selftest Offline stream cipher self test view Display content from tag dump file --------------------------------------------------------------------------------------- lf hitag ht3 selftest available offline: yes Offline self test of the HITAG3 (ID52) stream cipher: 64-bit LFSR, nonlinear filter, absorb/generate, full authentication calculation, protocol frames. No device needed.",
+            "notes": [
+                "lf hitag ht3 selftest"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "lf hitag ht3 selftest [-h]"
+        },
+        "lf hitag ht3 rdpg": {
+            "command": "lf hitag ht3 rdpg",
+            "description": "Read one 4-byte word: select the segment, then the group, then read the word. Without a key the read is plain (select + group + read); with a key it authenticates first. Key: HITAG3 key, 24 hex digits (12 bytes).",
+            "notes": [
+                "lf hitag ht3 rdpg -s 0 -w 0",
+                "lf hitag ht3 rdpg -s 1 -g 2 -w 3 -k 001122334455667788990011"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-s, --seg <0-7> segment",
+                "-g, --grp <0-14> group in segment, default 0",
+                "-w, --word <0-7> word in group",
+                "-k, --key <hex> HITAG3 key, 24 hex digits (12 bytes)",
+                "--kf <fn> key file",
+                "-v, --verbose verbose"
+            ],
+            "usage": "lf hitag ht3 rdpg [-hv] -s <0-7> [-g <0-14>] -w <0-7> [-k <hex>] [--kf <fn>]"
+        },
+        "lf hitag ht3 reader": {
+            "command": "lf hitag ht3 reader",
+            "description": "Act like a HITAG3 reader (GET_UID, 0xE0 5 bits).",
+            "notes": [
+                "lf hitag ht3 reader",
+                "lf hitag ht3 reader -v"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-v, --verbose verbose, show raw samples"
+            ],
+            "usage": "lf hitag ht3 reader [-hv]"
+        },
+        "lf hitag ht3 view": {
+            "command": "lf hitag ht3 view",
+            "description": "Print a HITAG3 dump file (.bin or .json), as saved by `lf hitag ht3 dump`. Words the dump could not read are shown as --------, json only.",
+            "notes": [
+                "lf hitag ht3 view -f lf-ht3-01020304-dump.json"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file"
+            ],
+            "usage": "lf hitag ht3 view [-h] -f <fn>"
+        },
+        "lf hitag ht3 wrpg": {
+            "command": "lf hitag ht3 wrpg",
+            "description": "Write one 4-byte word: select the segment, then the group, then write the word. Writing segment 0 (key / config) needs --force. Key: HITAG3 key, 24 hex digits (12 bytes).",
+            "notes": [
+                "lf hitag ht3 wrpg -s 1 -g 2 -w 3 -d 11223344 -k 001122334455667788990011"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-s, --seg <0-7> segment",
+                "-g, --grp <0-14> group in segment, default 0",
+                "-w, --word <0-7> word in group",
+                "-d, --data <hex> 4 bytes",
+                "-k, --key <hex> HITAG3 key, 24 hex digits (12 bytes)",
+                "--kf <fn> key file",
+                "--force confirm a write to segment 0 (key / config area)",
+                "-v, --verbose verbose"
+            ],
+            "usage": "lf hitag ht3 wrpg [-hv] -s <0-7> [-g <0-14>] -w <0-7> -d <hex> [-k <hex>] [--kf <fn>] [--force]"
         },
         "lf hitag hts dump": {
             "command": "lf hitag hts dump",
@@ -13741,6 +13624,166 @@
                 "--nrar <hex> specify nonce / answer as 8 hex bytes"
             ],
             "usage": "lf hitag lookup [-h] [-f <fn>] [-k <hex>] -u <hex> [--nr <hex>] [--ar <hex>] [--nrar <hex>]"
+        },
+        "lf hitag pro auth": {
+            "command": "lf hitag pro auth",
+            "description": "Test an AES key: GET_UID + AES_AUTH, nothing is read. Key: AES key, 32 hex digits as typed in the reference tool (Edit0..Edit3); used byte-reversed. rc 0 = key correct, 1 = no answer to step 1, 2 = no answer to step 2, 3 = step 2 answer mismatch. A wrong key gives 2 or 3 depending on the tag.",
+            "notes": [
+                "lf hitag pro auth -k 00112233445566778899AABBCCDDEEFF",
+                "lf hitag pro auth --kf mykey.txt -v"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-k, --key <hex> AES key, 32 hex digits (see above)",
+                "--kf <fn> key file, same order as -k",
+                "-v, --verbose verbose"
+            ],
+            "usage": "lf hitag pro auth [-hv] [-k <hex>] [--kf <fn>]"
+        },
+        "lf hitag pro config": {
+            "command": "lf hitag pro config",
+            "description": "Show or set the RF timing used by the Hitag PRO commands (client session only). All values are in carrier periods T0 = 8 us unless noted. The RF layer is an assumption (HITAG2-like BPLM / Manchester); tune these against a real tag.",
+            "notes": [
+                "lf hitag pro config",
+                "lf hitag pro config --t0 22 --t1 30",
+                "lf hitag pro config --hb 32 --sof 3",
+                "lf hitag pro config --reset"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "--tlow <dec> reader field gap (4..10)",
+                "--t0 <dec> BPLM '0' bit length (18..22)",
+                "--t1 <dec> BPLM '1' bit length (26..32)",
+                "--tstop <dec> field on after the EOF gap",
+                "--hb <dec> tag half-bit: 8 / 16 / 32 (8, 4, 2 kbit/s)",
+                "--treset <ms> field off before power-up, ms",
+                "--tpow <dec> field on to first command",
+                "--twtx <dec> quiet before each command",
+                "--twrx <dec> reader EOF to start of sampling",
+                "--trxto <dec> max wait for the tag's first edge",
+                "--sof <dec> tag SOF length in bits, 0 = auto (GET_UID CRC)",
+                "--reset restore defaults"
+            ],
+            "usage": "lf hitag pro config [-h] [--tlow <dec>] [--t0 <dec>] [--t1 <dec>] [--tstop <dec>] [--hb <dec>] [--treset <ms>] [--tpow <dec>] [--twtx <dec>] [--twrx <dec>] [--trxto <dec>] [--sof <dec>] [--reset]"
+        },
+        "lf hitag pro dump": {
+            "command": "lf hitag pro dump",
+            "description": "Read configuration and every readable block, save to file. Segments with READ = Plain or Plain+Ciph are read plain; Ciphered ones need a key. File layout: UID (4), config pages 0..4 (20), then each segment's blocks in order, 32 bytes each, as many as its size byte says. Unread blocks are zero. Key: AES key, 32 hex digits as typed in the reference tool (Edit0..Edit3); used byte-reversed.",
+            "notes": [
+                "lf hitag pro dump",
+                "lf hitag pro dump -k 00112233445566778899AABBCCDDEEFF -f mytag"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-k, --key <hex> AES key, 32 hex digits (see above)",
+                "--kf <fn> key file, same order as -k",
+                "-f, --file <fn> save filename",
+                "-v, --verbose verbose"
+            ],
+            "usage": "lf hitag pro dump [-hv] [-k <hex>] [--kf <fn>] [-f <fn>]"
+        },
+        "lf hitag pro help": {
+            "command": "lf hitag pro help",
+            "description": "help This help selftest Offline protocol self test config Show / set RF timing --------------------------------------------------------------------------------------- lf hitag pro selftest available offline: yes Offline self test of the Hitag PRO protocol core, no device needed: AES-128 (FIPS-197 C.1), CRC-8, and the reference frames bit-exact, including the full AES authentication and session. Each group has a perturbed negative case that must fail.",
+            "notes": [
+                "lf hitag pro selftest"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "lf hitag pro selftest [-h]"
+        },
+        "lf hitag pro info": {
+            "command": "lf hitag pro info",
+            "description": "Read UID and configuration pages 0..4, decode segment sizes and access rights.",
+            "notes": [
+                "lf hitag pro info"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-v, --verbose verbose, show raw samples"
+            ],
+            "usage": "lf hitag pro info [-hv]"
+        },
+        "lf hitag pro rdbl": {
+            "command": "lf hitag pro rdbl",
+            "description": "Read a 32-byte block (8 pages) of a segment, plain or authenticated. Key: AES key, 32 hex digits as typed in the reference tool (Edit0..Edit3); used byte-reversed.",
+            "notes": [
+                "lf hitag pro rdbl -s 4 -b 0",
+                "lf hitag pro rdbl -s 0 -b 0 -k 00112233445566778899AABBCCDDEEFF -> AES key FFEEDDCC..1100"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-s, --seg <0-7> segment",
+                "-b, --blk <0-31> block in segment",
+                "-k, --key <hex> AES key, 32 hex digits (see above)",
+                "--kf <fn> key file, 16 bytes or 32 hex digits, same order as -k",
+                "-v, --verbose verbose"
+            ],
+            "usage": "lf hitag pro rdbl [-hv] -s <0-7> -b <0-31> [-k <hex>] [--kf <fn>]"
+        },
+        "lf hitag pro rdpg": {
+            "command": "lf hitag pro rdpg",
+            "description": "Read one page, from a block (-s -b -p) or from the configuration area (--cfg -p). Key: AES key, 32 hex digits as typed in the reference tool (Edit0..Edit3); used byte-reversed.",
+            "notes": [
+                "lf hitag pro rdpg -s 4 -b 1 -p 2",
+                "lf hitag pro rdpg --cfg -p 4",
+                "lf hitag pro rdpg -s 0 -b 0 -p 1 -k 00112233445566778899AABBCCDDEEFF"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-s, --seg <0-7> segment",
+                "-b, --blk <0-31> block in segment",
+                "-p, --page <0-7> page",
+                "--cfg configuration area, pages 0..4",
+                "-k, --key <hex> AES key, 32 hex digits (see above)",
+                "--kf <fn> key file, same order as -k",
+                "-v, --verbose verbose"
+            ],
+            "usage": "lf hitag pro rdpg [-hv] [-s <0-7>] [-b <0-31>] -p <0-7> [--cfg] [-k <hex>] [--kf <fn>]"
+        },
+        "lf hitag pro reader": {
+            "command": "lf hitag pro reader",
+            "description": "Act like a Hitag PRO reader (GET_UID).",
+            "notes": [
+                "lf hitag pro reader",
+                "lf hitag pro reader -v"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-v, --verbose verbose, show raw samples"
+            ],
+            "usage": "lf hitag pro reader [-hv]"
+        },
+        "lf hitag pro wrpg": {
+            "command": "lf hitag pro wrpg",
+            "description": "Write one page, in a block (-s -b -p) or in the configuration area (--cfg -p). Writing configuration pages, or segment 0 block 0 (key pages 1..4), can lock the tag or change its key permanently; those need --force. Key: AES key, 32 hex digits as typed in the reference tool (Edit0..Edit3); used byte-reversed.",
+            "notes": [
+                "lf hitag pro wrpg -s 4 -b 1 -p 3 -d 11223344",
+                "lf hitag pro wrpg -s 3 -b 0 -p 0 -d 11223344 -k 00112233445566778899AABBCCDDEEFF"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-s, --seg <0-7> segment",
+                "-b, --blk <0-31> block in segment",
+                "-p, --page <0-7> page",
+                "-d, --data <hex> 4 bytes, first byte sent first",
+                "--cfg configuration area page 0..4",
+                "-k, --key <hex> AES key, 32 hex digits (see above)",
+                "--kf <fn> key file, same order as -k",
+                "--force confirm a write to config or key pages",
+                "-v, --verbose verbose"
+            ],
+            "usage": "lf hitag pro wrpg [-hv] [-s <0-7>] [-b <0-31>] -p <0-7> -d <hex> [--cfg] [-k <hex>] [--kf <fn>] [--force]"
         },
         "lf hitag read": {
             "command": "lf hitag read",
@@ -14051,7 +14094,7 @@
                 "lf indala demod --raw a0000000f4cbdd01 -> decode raw 64-bit or 224-bit Indala hex",
                 "lf indala demod --clock 32 -> demod a Indala tag from the GraphBuffer using a clock of RF/32",
                 "lf indala demod --clock 32 -i -> demod a Indala tag from the GraphBuffer using a clock of RF/32 and inverting data",
-                "lf indala demod --clock 64 -i --maxerror 0 -> demod a Indala tag from the GraphBuffer using a clock of RF/64, inverting data and allowing 0 demod errors"
+                "lf indala demod --clock 64 -i --maxerr 0 -> demod a Indala tag from the GraphBuffer using a clock of RF/64, inverting data and allowing 0 demod errors"
             ],
             "offline": true,
             "options": [
@@ -16151,6 +16194,18 @@
             ],
             "usage": "mem spiffs dump [-ht] -s <fn> [-d <fn>]"
         },
+        "mem spiffs format": {
+            "command": "mem spiffs format",
+            "description": "* * * Warning * * * This command erases the device SPIFFS file system and recreates it empty. Use it when `mem spiffs wipe` and `mem spiffs check` cannot repair it. Also clears the flash chip write protection",
+            "notes": [
+                "mem spiffs format"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "mem spiffs format [-h]"
+        },
         "mem spiffs help": {
             "command": "mem spiffs help",
             "description": "help This help --------------------------------------------------------------------------------------- mem spiffs test available offline: no Test SPIFFS Operations, require wiping pages 0 and 1",
@@ -16552,12 +16607,13 @@
             "offline": false,
             "options": [
                 "-h, --help This help",
+                "-k, --key <hex> Replace default key for NDEF",
                 "-l Swap entered key's endianness",
                 "-f, --file <fn> Save raw NDEF to file",
                 "-v, --verbose Verbose output",
                 "--schann use secure channel. Must have key"
             ],
-            "usage": "hf mfu ndefread [-hlv] [-k Replace default key for NDEF] [-f <fn>] [--schann]"
+            "usage": "hf mfu ndefread [-hlv] [-k <hex>] [-f <fn>] [--schann]"
         },
         "nfc type2 write": {
             "command": "nfc type2 write",
@@ -16675,7 +16731,7 @@
             "command": "piv authsign",
             "description": "Send a nonce and ask the PIV card to sign it",
             "notes": [
-                "piv sign -sk -> select card, select applet, sign a NULL nonce"
+                "piv authsign -sk --nonce 01020304 -> select card, select applet, sign the nonce 01020304"
             ],
             "offline": false,
             "options": [
@@ -16690,7 +16746,7 @@
                 "--slot <dec id> Slot number. Default will be 0x9E (card auth cert).",
                 "--alg <dec> Algorithm to use to sign. Example values: 06=RSA-1024, 07=RSA-2048, 17=ECC-P256 (default), 20=ECC-P384"
             ],
-            "usage": "piv sign [-hskatw] [--aid <hex>] --nonce <hex> [--slot <dec id>] [--alg <dec>]"
+            "usage": "piv authsign [-hskatw] [--aid <hex>] --nonce <hex> [--slot <dec id>] [--alg <dec>]"
         },
         "piv getdata": {
             "command": "piv getdata",
@@ -16751,6 +16807,587 @@
                 "--aid <hex> Applet ID to select. By default A0000003080000100 will be used"
             ],
             "usage": "piv scan [-hskatw] [--aid <hex>]"
+        },
+        "pm5 bwm ble help": {
+            "command": "pm5 bwm ble help",
+            "description": "help This help --------------------------------------------------------------------------------------- pm5 bwm ble forget available offline: no Remove bonded (paired) devices from the module, so they must pair again with the passkey. Indexes are the ones `pm5 bwm ble status` lists.",
+            "notes": [
+                "pm5 bwm ble forget --all",
+                "pm5 bwm ble forget -i 0"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-i, --idx <dec> index of the bonded device to remove",
+                "--all remove all bonded devices"
+            ],
+            "usage": "pm5 bwm ble forget [-h] [-i <dec>] [--all]"
+        },
+        "pm5 bwm ble off": {
+            "command": "pm5 bwm ble off",
+            "description": "Switch the module's BLE radio on or off. Persisted on the module, applied at once. Off means nothing can connect over BLE at all; the PM5 stays reachable over USB (and WiFi if configured). Needs a BWM firmware with the BLE switch. Over BLE, `off` cuts your own connection.",
+            "notes": [
+                "pm5 bwm ble off"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "pm5 bwm ble off [-h]"
+        },
+        "pm5 bwm ble on": {
+            "command": "pm5 bwm ble on",
+            "description": "Switch the module's BLE radio on or off. Persisted on the module, applied at once. Off means nothing can connect over BLE at all; the PM5 stays reachable over USB (and WiFi if configured). Needs a BWM firmware with the BLE switch. Over BLE, `off` cuts your own connection.",
+            "notes": [
+                "pm5 bwm ble on"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "pm5 bwm ble on [-h]"
+        },
+        "pm5 bwm ble pairing": {
+            "command": "pm5 bwm ble pairing",
+            "description": "Require pairing before a BLE client can use the device. The module ships with pairing off: anyone in range can connect and run commands. With it on, a client must pair once with the 6-digit passkey (LE Secure Connections, MITM) and the data characteristic only works over the encrypted link; paired (bonded) devices reconnect without the key until you forget them. Both settings persist on the module. A change of on/off restarts the BLE stack, which drops a connected client - reconnect (and pair) afterwards. The factory passkey is 123456; set your own.",
+            "notes": [
+                "pm5 bwm ble pairing --on -> require pairing",
+                "pm5 bwm ble pairing --on -k 482913 -> require pairing with this passkey",
+                "pm5 bwm ble pairing -k 482913 -> change the passkey only",
+                "pm5 bwm ble pairing --off -> open access again"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--on require pairing",
+                "--off don't require pairing",
+                "-k, --key <6 digits> passkey a client must enter"
+            ],
+            "usage": "pm5 bwm ble pairing [-h] [--on] [--off] [-k <6 digits>]"
+        },
+        "pm5 bwm ble status": {
+            "command": "pm5 bwm ble status",
+            "description": "Show the module's BLE settings: on/off, name, address, pairing and passkey, bonded devices, TX power.",
+            "notes": [
+                "pm5 bwm ble status"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "pm5 bwm ble status [-h]"
+        },
+        "pm5 bwm ble txpower": {
+            "command": "pm5 bwm ble txpower",
+            "description": "Set the module's BLE transmit power for advertising and/or connections. Steps of 3 dB from -24 to 18 dBm, plus 20. Lower saves a little battery and shrinks the range at which the device can be found. Persisted on the module.",
+            "notes": [
+                "pm5 bwm ble txpower -a 0 -c 0 -> 0 dBm for both",
+                "pm5 bwm ble txpower -a -6 -> quieter advertising only"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-a, --adv <dBm> advertising power",
+                "-c, --conn <dBm> connection power"
+            ],
+            "usage": "pm5 bwm ble txpower [-h] [-a <dBm>] [-c <dBm>]"
+        },
+        "pm5 bwm help": {
+            "command": "pm5 bwm help",
+            "description": "help This help --------------------------------------------------------------------------------------- pm5 bwm charge available offline: no Enable or disable BWM battery charging by clearing/setting the AW32001E charge-enable bit (CEB, REG01[3]). One-shot: The charger watchdog reverts this after ~160 s unless serviced. Charging may stop on its own. Use to nudge a top-up.",
+            "notes": [
+                "pm5 bwm charge --off -> disable charging",
+                "pm5 bwm charge --on -> enable charging"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "--on enable charging",
+                "--off disable charging"
+            ],
+            "usage": "pm5 bwm charge [-h] [--on] [--off]"
+        },
+        "pm5 bwm idle": {
+            "command": "pm5 bwm idle",
+            "description": "Show or set power-off after idle on battery (PM5 only). Idle means no command, button press or BLE/WiFi client. Default off. Button power-on is unaffected. Stored on the BWM; without a module, defaults.",
+            "notes": [
+                "pm5 bwm idle -> show the current state",
+                "pm5 bwm idle -t 300 -> power off after 5 min idle on battery",
+                "pm5 bwm idle --off -> never (default)"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-t, --timeout <sec> idle timeout on battery in seconds",
+                "--off no idle power-off"
+            ],
+            "usage": "pm5 bwm idle [-h] [-t <sec>] [--off]"
+        },
+        "pm5 bwm name": {
+            "command": "pm5 bwm name",
+            "description": "Get or set the BWM BLE advertising name (stored on the BWM, in NVS). With no --set, prints the current name. Setting a name stores it and reboots the BWM to apply it - this briefly drops a BLE/WiFi connection; reconnect after a few seconds. Over USB the reboot is not noticeable.",
+            "notes": [
+                "pm5 bwm name -> show current BLE name",
+                "pm5 bwm name --set MyPM5 -> set BLE name to 'MyPM5'"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--set <name> new BLE name (1-15 chars); omit to read current name"
+            ],
+            "usage": "pm5 bwm name [-h] [--set <name>]"
+        },
+        "pm5 bwm powersave": {
+            "command": "pm5 bwm powersave",
+            "description": "Show or set the BWM (ESP32) power-save switch, stored on the BWM in NVS. Default is on: the ESP scales its clock down, light-sleeps between link traffic, and after 30 s of fast advertising (boot, disconnect) advertises once a second. off pins it at full clock, no sleep, fast advertising throughout. Applies at once and survives reboots. PM5 only.",
+            "notes": [
+                "pm5 bwm powersave -> show the current state",
+                "pm5 bwm powersave --off -> stock always-on behaviour",
+                "pm5 bwm powersave --on -> re-enable power saving"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--on enable power saving",
+                "--off disable power saving"
+            ],
+            "usage": "pm5 bwm powersave [-h] [--on] [--off]"
+        },
+        "pm5 bwm setcap": {
+            "command": "pm5 bwm setcap",
+            "description": "Program the BWM fuel gauge (BQ27427) Design Capacity for the fitted cell, select its 4.2 V chemistry profile and set 0 % to the 3300 mV shutdown floor (the firmware also does this at boot after a gauge reset). Run ONCE after fitting or replacing the battery. This triggers a gauge config-update; do not run it repeatedly, as that disrupts the Impedance Track learning cycle. PM5 only.",
+            "notes": [
+                "pm5 bwm setcap -> set design capacity to default 500 mAh",
+                "pm5 bwm setcap --cap 500 -> set design capacity to 500 mAh"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--cap <mAh> design capacity in mAh (default 500)"
+            ],
+            "usage": "pm5 bwm setcap [-h] [--cap <mAh>]"
+        },
+        "pm5 bwm unplug": {
+            "command": "pm5 bwm unplug",
+            "description": "Show or set power-off when the USB cable is pulled (PM5 only). Default on, so a BWM-equipped PM5 doesn't silently drain the battery. With --off, pulling USB only restarts the `pm5 bwm idle` clock. Button power-on is unaffected. Stored on the BWM; without a module, defaults.",
+            "notes": [
+                "pm5 bwm unplug -> show the current state",
+                "pm5 bwm unplug --off -> keep running, `pm5 bwm idle` still applies",
+                "pm5 bwm unplug --on -> power off when USB is pulled (default)"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--on power off when USB is pulled",
+                "--off keep running when USB is pulled"
+            ],
+            "usage": "pm5 bwm unplug [-h] [--on] [--off]"
+        },
+        "pm5 bwm upgrade": {
+            "command": "pm5 bwm upgrade",
+            "description": "Reflash the BWM (ESP32) firmware over the BWM link - no header, no soldering. Requires a BWM that still responds; this updates a wrong-version ESP, it cannot recover a fully bricked one (that still needs the 5-pin header + esptool).",
+            "notes": [
+                "pm5 bwm upgrade -f proxmark5_ble_wifi_module.bin -> needs proxmark5_ble_wifi_module.sha512.txt next to it"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> ESP32 firmware image (.bin)",
+                "--delay <ms> per-chunk delay (default 0)"
+            ],
+            "usage": "pm5 bwm upgrade [-h] -f <fn> [--delay <ms>]"
+        },
+        "pm5 bwm vchg": {
+            "command": "pm5 bwm vchg",
+            "description": "Set the BWM charger (AW32001E) charge-voltage regulation target. Lowering it below 4.2 V reduces top-of-charge stress and extends cell life. Snaps to the nearest 15 mV step; clamped to 3600..4200 mV. This is a runtime register write (reverts on the charger watchdog / POR); the firmware re-applies the 4200 mV default at every boot.",
+            "notes": [
+                "pm5 bwm vchg -> set charge voltage to default 4200 mV",
+                "pm5 bwm vchg --mv 4100 -> set charge voltage to 4100 mV (->4.095 V)"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--mv <mV> charge voltage in mV (default 4200, clamped 3600..4200)"
+            ],
+            "usage": "pm5 bwm vchg [-h] [--mv <mV>]"
+        },
+        "pm5 bwm wifi help": {
+            "command": "pm5 bwm wifi help",
+            "description": "help This help --------------------------------------------------------------------------------------- pm5 bwm wifi off available offline: no Turn BWM WiFi fully off, back to BLE only. Persisted; the default state. Over WiFi, `off` cuts your own connection.",
+            "notes": [
+                "pm5 bwm wifi off"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "pm5 bwm wifi off [-h]"
+        },
+        "pm5 bwm wifi on": {
+            "command": "pm5 bwm wifi on",
+            "description": "Bring up the BWM in STA + TCP-server mode: join a WiFi network and start a TCP server so the client can connect over WiFi.",
+            "notes": [
+                "pm5 bwm wifi on --ssid Home --pwd secret -> bring up, port 18888",
+                "pm5 bwm wifi on --ssid \"My Home\" --pwd secret --port 9000 -> quote an SSID with spaces, port 9000"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--ssid <ssid> WiFi SSID to join",
+                "--pwd <pwd> WiFi password (omit for open network)",
+                "--port <dec> TCP server listen port (default 18888)",
+                "--hostname <name> DHCP hostname (default Proxmark5)"
+            ],
+            "usage": "pm5 bwm wifi on [-h] --ssid <ssid> [--pwd <pwd>] [--port <dec>] [--hostname <name>]"
+        },
+        "pm5 bwm wifi sleep": {
+            "command": "pm5 bwm wifi sleep",
+            "description": "Show or set the WiFi modem sleep type, used while WiFi is up and stored on the BWM: min (default) sleeps between DTIM beacons, max for the whole listen interval, none never. Independent of pm5 bwm powersave.",
+            "notes": [
+                "pm5 bwm wifi sleep -> show whether WiFi is up and the sleep type",
+                "pm5 bwm wifi sleep -m none -> modem always on while WiFi is up",
+                "pm5 bwm wifi sleep -m min -> ESP-IDF default (DTIM sleep)",
+                "pm5 bwm wifi sleep -m max -> deepest modem sleep"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-m, --mode <none|min|max> modem sleep type"
+            ],
+            "usage": "pm5 bwm wifi sleep [-h] [-m <none|min|max>]"
+        },
+        "pm5 bwm wifi status": {
+            "command": "pm5 bwm wifi status",
+            "description": "Show the BWM WiFi state, its IP address and the modem sleep type.",
+            "notes": [
+                "pm5 bwm wifi status"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "pm5 bwm wifi status [-h]"
+        },
+        "pm5 cep help": {
+            "command": "pm5 cep help",
+            "description": "help This help ======================================================================================= pm5 cep logic { CEP bus logic logger: start/stop/status/fetch (PLATFORM_EXTRAS=CEPLOGIC) } --------------------------------------------------------------------------------------- pm5 cep logic help available offline: yes help This help --------------------------------------------------------------------------------------- pm5 cep logic clear available offline: no Stop recording and discard the captured trace (PM5 built with PLATFORM_EXTRAS=CEPLOGIC).",
+            "notes": [
+                "pm5 cep logic clear"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "pm5 cep logic clear [-h]"
+        },
+        "pm5 cep logic fetch": {
+            "command": "pm5 cep logic fetch",
+            "description": "Pull the recorded CEP bus trace (PM5 built with PLATFORM_EXTRAS=CEPLOGIC). Byte/timestamp resolution - every SPI1 MOSI/MISO byte and USART1 handshake byte PM5 itself moved, with a capture timestamp - not an electrical edge-level capture. Plain run just prints the count; add -a for the decoded data table, -f to save a VCD file for PulseView/GTKWave, and/or -g to load the trace into this client's own graph window (zoom/pan, decoded commands/responses/handshakes as markers).",
+            "notes": [
+                "pm5 cep logic fetch -> just show how many entries",
+                "pm5 cep logic fetch -a -> print the decoded data table",
+                "pm5 cep logic fetch -f trace -> save for PulseView/GTKWave",
+                "pm5 cep logic fetch -g -> load into the graph window",
+                "pm5 cep logic fetch -a -f trace -> both"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> save the trace as a VCD file",
+                "-a, --ascii print the decoded data table",
+                "-g, --graph load into the graph window, with decoded markers"
+            ],
+            "usage": "pm5 cep logic fetch [-hag] [-f <fn>]"
+        },
+        "pm5 cep logic start": {
+            "command": "pm5 cep logic start",
+            "description": "Start recording CEP bus traffic (PM5 built with PLATFORM_EXTRAS=CEPLOGIC): every SPI1 MOSI/MISO byte and USART1 handshake byte, each with a capture timestamp. Does not clear a previous capture - use 'pm5 cep logic clear' first for a fresh one.",
+            "notes": [
+                "pm5 cep logic start",
+                "pm5 cep logic start -i -> skip FAP-style idle MOSI polls (0xFF/0x00), so the",
+                "4096-entry ring lasts for real traffic, not filler"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-i, --skipidle don't record 0xFF/0x00 MOSI idle-poll filler"
+            ],
+            "usage": "pm5 cep logic start [-hi]"
+        },
+        "pm5 cep logic status": {
+            "command": "pm5 cep logic status",
+            "description": "Show the CEP bus logger's state (PM5 built with PLATFORM_EXTRAS=CEPLOGIC).",
+            "notes": [
+                "pm5 cep logic status"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "pm5 cep logic status [-h]"
+        },
+        "pm5 cep logic stop": {
+            "command": "pm5 cep logic stop",
+            "description": "Stop recording CEP bus traffic (PM5 built with PLATFORM_EXTRAS=CEPLOGIC).",
+            "notes": [
+                "pm5 cep logic stop"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "pm5 cep logic stop [-h]"
+        },
+        "pm5 factory": {
+            "command": "pm5 factory",
+            "description": "Get/Set the factory data for Device",
+            "notes": [
+                "pm5 factory --load <file> -> Write the factory data to device from file",
+                "pm5 factory -> Read and parse the factory data from device"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--load <fn> Load factory data from file to device"
+            ],
+            "usage": "pm5 factory [-h] [--load <fn>]"
+        },
+        "pm5 fpga help": {
+            "command": "pm5 fpga help",
+            "description": "help This help ------------- ----------------------- Operation ----------------------- --------------------------------------------------------------------------------------- pm5 fpga pwrpwm available offline: no Set the proportion of low levels of PWM output from FPGA for controlling driver voltage.",
+            "notes": [
+                "pm5 fpga pwrpwm -c 1000 -> Set pwm low-level count to 1000 for HF driver power.",
+                "pm5 fpga pwrpwm -c 1000 -l -> Set pwm low-level count to 1000 for LF driver power."
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-l, --lf Set the driver voltage for LF. When not specified as LF, default setting for HF.",
+                "-c, --count <int> PWM output low level counting used to control the voltage of the driver. The larger the value, the higher the voltage; the smaller the value, the lower the voltage."
+            ],
+            "usage": "pm5 fpga pwrpwm [-hl] [-c <int>]"
+        },
+        "pm5 fpga upgrade": {
+            "command": "pm5 fpga upgrade",
+            "description": "Upgrade PM5 FPGA firmware",
+            "notes": [
+                "pm5 fpga upgrade -f fpga_pm5.bin",
+                "pm5 fpga upgrade -f fpga_pm5.bin -s -> load into SRAM only, for testing. A power cycle reverts"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify firmware file name, suffix optional",
+                "-s, --sram load into SRAM instead of flash (developers)"
+            ],
+            "usage": "pm5 fpga upgrade [-hs] -f <fn>"
+        },
+        "pm5 help": {
+            "command": "pm5 help",
+            "description": "help This help ------------- ----------------------- General ----------------------- ------------- ------------------------ Addon ------------------------ ------------- ------------------- Battery module -------------------- --------------------------------------------------------------------------------------- pm5 ant available offline: no Control the antennal of pm5",
+            "notes": [
+                "pm5 ant --set <u8_data> -> Write the data of IO data register",
+                "pm5 ant -m --set <u8_data> -> Write the data of IO map register"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-m, --map Write the IO map register",
+                "-s, --set <u8_data> Set PM5 antenna"
+            ],
+            "usage": "pm5 ant [-hm] [-s <u8_data>]"
+        },
+        "pm5 icsd brute": {
+            "command": "pm5 icsd brute",
+            "description": "Send a command to the attached ICSD device over USB host CDC.",
+            "notes": [
+                "pm5 icsd brute"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "pm5 icsd brute [-h]"
+        },
+        "pm5 icsd clear": {
+            "command": "pm5 icsd clear",
+            "description": "Send a command to the attached ICSD device over USB host CDC.",
+            "notes": [
+                "pm5 icsd clear"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "pm5 icsd clear [-h]"
+        },
+        "pm5 icsd dump": {
+            "command": "pm5 icsd dump",
+            "description": "Dump a slot from the ICSD device (sends \"DUMP <slot>\").",
+            "notes": [
+                "pm5 icsd dump 1"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "<slot> slot number to dump (0-7)"
+            ],
+            "usage": "pm5 icsd dump [-h] [<slot>]"
+        },
+        "pm5 icsd help": {
+            "command": "pm5 icsd help",
+            "description": "help This help --------------------------------------------------------------------------------------- pm5 icsd bits available offline: no Send a command to the attached ICSD device over USB host CDC.",
+            "notes": [
+                "pm5 icsd bits"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "pm5 icsd bits [-h]"
+        },
+        "pm5 icsd init": {
+            "command": "pm5 icsd init",
+            "description": "Start the USB host of the CEP port again after an error stopped it. The host starts by itself when a device is plugged in.",
+            "notes": [
+                "pm5 icsd init"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "pm5 icsd init [-h]"
+        },
+        "pm5 icsd mode": {
+            "command": "pm5 icsd mode",
+            "description": "Set the ICSD device mode (sends \"MODE <bridge|sniff>\").",
+            "notes": [
+                "pm5 icsd mode --mode bridge"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-m, --mode <bridge|sniff> operating mode"
+            ],
+            "usage": "pm5 icsd mode [-h] -m <bridge|sniff>"
+        },
+        "pm5 icsd raw": {
+            "command": "pm5 icsd raw",
+            "description": "Send an arbitrary command string to the ICSD device. An RD to a Nikola T. Lab iCS Decoder is the one it takes per power-up: rd then only listens.",
+            "notes": [
+                "pm5 icsd raw \"Who\""
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "<cmd> raw command string (e.g. \"Who\")"
+            ],
+            "usage": "pm5 icsd raw [-h] <cmd>"
+        },
+        "pm5 icsd rd": {
+            "command": "pm5 icsd rd",
+            "description": "Read a card frame from the ICSD device (sends \"RD\"). A Nikola T. Lab iCS Decoder gets RD once per connection, then rd listens for one second.",
+            "notes": [
+                "pm5 icsd rd",
+                "pm5 icsd rd -v -> Wiegand formats and clone commands of the card",
+                "pm5 icsd rd -@ -> continuous mode, present the cards"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-@ continuous reader mode",
+                "-v, --verbose Wiegand formats and clone commands of each record"
+            ],
+            "usage": "pm5 icsd rd [-h@v]"
+        },
+        "pm5 icsd status": {
+            "command": "pm5 icsd status",
+            "description": "Show the state of the CEP USB host and the USB ID of the device on it.",
+            "notes": [
+                "pm5 icsd status"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "pm5 icsd status [-h]"
+        },
+        "pm5 icsd timeout": {
+            "command": "pm5 icsd timeout",
+            "description": "Set the ICSD device response timeout (sends \"TIMEOUT <ms>\").",
+            "notes": [
+                "pm5 icsd timeout --ms 500"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-t, --ms <ms> timeout in milliseconds"
+            ],
+            "usage": "pm5 icsd timeout [-h] -t <ms>"
+        },
+        "pm5 icsd who": {
+            "command": "pm5 icsd who",
+            "description": "Send a command to the attached ICSD device over USB host CDC.",
+            "notes": [
+                "pm5 icsd who"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "pm5 icsd who [-h]"
+        },
+        "pm5 powersave": {
+            "command": "pm5 powersave",
+            "description": "Show or set the PM5 power-save idle. Default is on: between commands the core drops from 288 to 48 MHz with the PLL off, the FPGA clock stopped and the CPU halted (WFI) until the next interrupt or the 1 ms wake tick. Commands run at full speed; turn it off to keep the core at 288 MHz and spinning. Runtime only: resets to on at each boot. See `hw status` for the idle stats.",
+            "notes": [
+                "pm5 powersave -> show the current state",
+                "pm5 powersave --off -> stay at 288 MHz, no idle sleep",
+                "pm5 powersave --on -> re-enable the power-save idle"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--on enable the power-save idle",
+                "--off disable the power-save idle"
+            ],
+            "usage": "pm5 powersave [-h] [--on] [--off]"
+        },
+        "pm5 qc": {
+            "command": "pm5 qc",
+            "description": "QC Test for the PM5",
+            "notes": [
+                "pm5 qc -> run hardware QC test with default 20 second timeout",
+                "pm5 qc -t 3 -> run hardware QC test with a 3 second timeout",
+                "pm5 qc --iolow <index> --pwd <hex> -> drive PM5 test IO <index> low",
+                "pm5 qc --iohigh <index> --pwd <hex> -> drive PM5 test IO <index> high",
+                "pm5 qc --ioreset <index> --pwd <hex> -> reset PM5 test IO <index> to default"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-t, --timeout <s> test sequence timeout in seconds (default 20)",
+                "--iolow <index> drive PM5 test IO <index> low",
+                "--iohigh <index> drive PM5 test IO <index> high",
+                "--ioreset <index> reset PM5 test IO <index> to default",
+                "--pwd <hex> QC test password in hex (required for IO tests)"
+            ],
+            "usage": "pm5 qc [-h] [-t <s>] [--iolow <index>] [--iohigh <index>] [--ioreset <index>] [--pwd <hex>]"
+        },
+        "pm5 rtttl": {
+            "command": "pm5 rtttl",
+            "description": "Play an RTTTL melody on the PM5 buzzer. Maximum 2047 text bytes. Playback blocks the device until completion, press the pm5 button or <Enter> to abort it.",
+            "notes": [
+                "pm5 rtttl --data \"Cancan:d=16,o=5,b=200:c6,8g,8g,a,g,f,e,8d,8d,8e,8f,g,g,8c6,8a,g,f,e,8d,8c\"",
+                "pm5 rtttl --file melody.rtttl"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <path> RTTTL text file",
+                "-d, --data <text> RTTTL string (quote it)"
+            ],
+            "usage": "pm5 rtttl [-h] [-f <path>] [-d <text>]"
         },
         "prefs get barmode": {
             "command": "prefs get barmode",
@@ -17572,8 +18209,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 979,
+        "commands_extracted": 1017,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-10T07:53:27+00:00"
+        "extracted_on": "2026-12-12T00:12:04+00:00"
     }
 }

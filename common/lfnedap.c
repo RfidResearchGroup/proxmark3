@@ -168,6 +168,34 @@ bool nedap_xs_identity_valid(const uint8_t *d, unsigned len) {
     return ret;
 }
 
+bool nedap_profile_decode(const uint8_t *data, size_t len, lf_nedap_profile_t *profile) {
+    bool ret = ((profile != NULL) && ((len == 8) || (len == 16) || (len == 24) || (len == (sizeof(((lf_nedap_sim_t *)0)->id) + sizeof(((lf_nedap_sim_t *)0)->key)))));
+    unsigned id_len = (len > 16) ? len - 16 : len;
+
+    if (profile != NULL) {
+        *profile = (lf_nedap_profile_t) {.id = NULL, .id_len = 0, .keys = NULL};
+    }
+    if (ret) {
+        ret = nedap_xs_identity_valid(data, id_len);
+        if (ret) {
+            profile->id = data;
+            profile->id_len = id_len;
+            profile->keys = (len > 16) ? data + id_len : NULL;
+        }
+    }
+    return ret;
+}
+
+void nedap_profile_to_sim(const lf_nedap_profile_t *profile, lf_nedap_sim_t *request) {
+    memset(request, 0, sizeof(*request));
+    memcpy(request->id, profile->id, profile->id_len);
+    request->id_len = profile->id_len;
+    if (profile->keys != NULL) {
+        memcpy(request->key, profile->keys, sizeof(request->key));
+        request->flags = NEDAP_SIM_CARD_KEYS;
+    }
+}
+
 // Eight central samples of a 16-cycle half-bit; avoid its RF transitions.
 static unsigned nedap_xs_mean(const uint8_t *p) {
     unsigned ret = 0, i;

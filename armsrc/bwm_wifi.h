@@ -148,7 +148,10 @@ const char *bwm_flash_vendor(uint8_t mfr);
 #define BWM_CMD_GET_BLE_TX_POWER       4019   // req: u8 type; resp: u8 level
 #define BWM_CMD_SET_BLE_ENABLE         4023   // req: u8 (persisted, applied at once); resp: u8 stored. Newer ESP fw only
 #define BWM_CMD_GET_BLE_ENABLE         4024   // resp: u8
+#define BWM_CMD_SET_BLE_ADV_FAST       4025   // req: u8 0=release 1=hold; resp: u8 applied. Not persisted, ESP drops it 180 s after the last hold. Newer ESP fw only
 int bwm_esp_set_ble_enable(bool on, uint8_t *stored);
+// Fast advertising despite power save; PM3_EFAILED on older ESP fw.
+int bwm_esp_ble_adv_fast(bool hold, uint32_t timeout_ms);
 int bwm_esp_set_ble_bonding(bool on);
 int bwm_esp_set_ble_key(const uint8_t key[6]);
 int bwm_esp_ble_forget(uint8_t idx);        // 0xFF = all

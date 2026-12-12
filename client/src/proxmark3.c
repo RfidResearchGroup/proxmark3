@@ -1004,7 +1004,7 @@ static bool flash_has_os(const flash_file_t *files, uint8_t num_files, const fla
 }
 
 // PM5: after an OS flash, bring the FPGA flash up to fpga_pm5.bin in client/resources
-static void flash_pm5_fpga(const char *serial_port_name) {
+static int flash_pm5_fpga(const char *serial_port_name) {
 
     const char *hint = "Hint: Check `" _YELLOW_("hw version") "`, run `" _YELLOW_("pm5 fpga upgrade -f fpga_pm5.bin") "` if the FPGA is outdated";
 
@@ -1013,7 +1013,7 @@ static void flash_pm5_fpga(const char *serial_port_name) {
             (strncmp(serial_port_name, "bt:", 3) == 0) || (strncmp(serial_port_name, "ble:", 4) == 0)) {
         PrintAndLogEx(INFO, "FPGA not checked over a wireless link");
         PrintAndLogEx(HINT, "%s", hint);
-        return;
+        return PM3_SUCCESS;
     }
 
     PrintAndLogEx(NORMAL, "");
@@ -1037,14 +1037,18 @@ static void flash_pm5_fpga(const char *serial_port_name) {
 
     if (ok == false) {
         PrintAndLogEx(WARNING, "No answer from the new firmware, FPGA not checked");
+        PrintAndLogEx(WARNING, "Main firmware verified, but the FPGA check or update failed");
         PrintAndLogEx(HINT, "%s", hint);
-        return;
+        return PM3_ETIMEOUT;
     }
 
-    if (IfPm5() && (pm5_fpga_upgrade_if_outdated() != PM3_SUCCESS)) {
+    int ret = IfPm5() ? pm5_fpga_upgrade_if_outdated() : PM3_SUCCESS;
+    if (ret != PM3_SUCCESS) {
+        PrintAndLogEx(WARNING, "Main firmware verified, but the FPGA check or update failed");
         PrintAndLogEx(HINT, "%s", hint);
     }
     CloseProxmark(g_session.current_device);
+    return ret;
 }
 
 int flash_pm3(char *serial_port_name, uint8_t num_files, const char *filenames[], bool can_write_bl, bool force, bool fpga) {
@@ -1176,10 +1180,10 @@ finish:
                       (uint32_t)(t_verified - t_written), (uint32_t)(msclock() - t_verified), (uint32_t)(msclock() - t_start));
     }
 
-    // the OS is flashed either way, the FPGA step only reports
+    // preserve the FPGA result after a successful OS flash
     if ((ret == PM3_SUCCESS) && fpga && (keep_bootloader == false) &&
             (flash_dev.chiptype == MAIN_CHIP_TYPE_AT32) && flash_has_os(files, num_files, &flash_dev)) {
-        flash_pm5_fpga(serial_port_name);
+        ret = flash_pm5_fpga(serial_port_name);
     }
 
 finish2:

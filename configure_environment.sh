@@ -441,7 +441,7 @@ cc_probe() {
 
     local hdr="$1"
     shift
-    printf '#include <%s>\nint main(void) { return 0; }\n' "$hdr" > "$PROBE_DIR/probe.c"
+    printf '#include <stdio.h>\n#include <%s>\nint main(void) { return 0; }\n' "$hdr" > "$PROBE_DIR/probe.c"
     "$CC" "$PROBE_DIR/probe.c" -o "$PROBE_DIR/probe.out" "$@" >/dev/null 2>&1
 }
 

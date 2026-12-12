@@ -47,17 +47,9 @@ static int CmdHelp(const char *Cmd);
 }
 
 static const lf_htpro_timing_t htpro_timing_default = HTPRO_TIMING_DEFAULT;
-lf_htpro_timing_t s_timing = HTPRO_TIMING_DEFAULT;
-uint8_t s_sof_cfg = 0;              // 0 = auto
-uint8_t s_sof_found = 0;            // learnt from the last GET_UID CRC
-
-typedef struct {
-    bool field_on;
-    bool verbose;
-    uint8_t sof;
-    bool have_samples;
-    lf_htpro_resp_t last;
-} htpro_live_t;
+static lf_htpro_timing_t s_timing = HTPRO_TIMING_DEFAULT;
+static uint8_t s_sof_cfg = 0;       // 0 = auto
+static uint8_t s_sof_found = 0;     // learnt from the last GET_UID CRC
 
 // ---------------------------------------------------------------- live transport
 static void htpro_print_samples(const lf_htpro_resp_t *r) {
@@ -91,7 +83,7 @@ static int htpro_send(htpro_live_t *l, uint8_t flags, const htpro_frame_t *tx, P
     return PM3_SUCCESS;
 }
 
-static int htpro_live_xfer(void *c, const htpro_frame_t *tx, uint8_t rx_bits, uint8_t raw[HTPRO_RAW_LEN]) {
+int htpro_live_xfer(void *c, const htpro_frame_t *tx, uint8_t rx_bits, uint8_t raw[HTPRO_RAW_LEN]) {
     htpro_live_t *l = (htpro_live_t *)c;
     PacketResponseNG resp;
 
@@ -124,13 +116,13 @@ static int htpro_live_xfer(void *c, const htpro_frame_t *tx, uint8_t rx_bits, ui
     return 0;
 }
 
-static void htpro_rand(void *ctx, uint8_t *out, size_t n) {
+void htpro_live_rand(void *ctx, uint8_t *out, size_t n) {
     (void)ctx;
     mbedtls_entropy_context entropy;
     mbedtls_ctr_drbg_context drbg;
     mbedtls_entropy_init(&entropy);
     mbedtls_ctr_drbg_init(&drbg);
-    const char *pers = "lf hitag pro";
+    const char *pers = "lf hitag";
     if (mbedtls_ctr_drbg_seed(&drbg, mbedtls_entropy_func, &entropy, (const uint8_t *)pers, strlen(pers)) != 0 ||
             mbedtls_ctr_drbg_random(&drbg, out, n) != 0) {
         for (size_t i = 0; i < n; i++) {
@@ -141,18 +133,22 @@ static void htpro_rand(void *ctx, uint8_t *out, size_t n) {
     mbedtls_entropy_free(&entropy);
 }
 
-static void htpro_begin(htpro_ctx_t *ctx, htpro_live_t *l, bool verbose) {
+void htpro_live_begin(htpro_live_t *l, bool verbose) {
     memset(l, 0, sizeof(*l));
     l->verbose = verbose;
     l->sof = s_sof_cfg ? s_sof_cfg : (s_sof_found ? s_sof_found : HTPRO_SOF_BITS);
-    htpro_init(ctx, htpro_live_xfer, l, htpro_rand, NULL);
 }
 
-static void htpro_end(htpro_live_t *l) {
+void htpro_live_end(htpro_live_t *l) {
     if (l->field_on) {
         PacketResponseNG resp;
         htpro_send(l, HTPRO_XF_FIELD_OFF, NULL, &resp);
     }
+}
+
+static void htpro_begin(htpro_ctx_t *ctx, htpro_live_t *l, bool verbose) {
+    htpro_live_begin(l, verbose);
+    htpro_init(ctx, htpro_live_xfer, l, htpro_live_rand, NULL);
 }
 
 // SOF auto: on a failed GET_UID, re-frame the same samples with other SOF lengths
@@ -188,7 +184,8 @@ static bool htpro_uid_resof(htpro_ctx_t *ctx, htpro_live_t *l) {
     return false;
 }
 
-static int htpro_live_uid(htpro_ctx_t *ctx, htpro_live_t *l) {
+// quiet, for the lf search probe
+static int htpro_live_uid_quiet(htpro_ctx_t *ctx, htpro_live_t *l) {
     int res = HTPRO_ENORESP;
     for (int i = 0; i < 3; i++) {
         res = htpro_get_uid(ctx, NULL);
@@ -202,7 +199,14 @@ static int htpro_live_uid(htpro_ctx_t *ctx, htpro_live_t *l) {
             return HTPRO_OK;
         }
     }
-    PrintAndLogEx(FAILED, "GET_UID failed, %s", htpro_err_str(res));
+    return res;
+}
+
+static int htpro_live_uid(htpro_ctx_t *ctx, htpro_live_t *l) {
+    int res = htpro_live_uid_quiet(ctx, l);
+    if (res != HTPRO_OK) {
+        PrintAndLogEx(FAILED, "GET_UID failed, %s", htpro_err_str(res));
+    }
     return res;
 }
 
@@ -334,7 +338,7 @@ static int CmdLFHitagProReader(const char *Cmd) {
     htpro_live_t l;
     htpro_begin(&hp, &l, verbose);
     int res = htpro_live_uid(&hp, &l);
-    htpro_end(&l);
+    htpro_live_end(&l);
     if (res != HTPRO_OK) {
         return htpro_res2pm3(res);
     }
@@ -351,8 +355,8 @@ int read_htpro_uid(void) {
     htpro_ctx_t hp;
     htpro_live_t l;
     htpro_begin(&hp, &l, false);
-    int res = htpro_live_uid(&hp, &l);
-    htpro_end(&l);
+    int res = htpro_live_uid_quiet(&hp, &l);
+    htpro_live_end(&l);
     if (res != HTPRO_OK) {
         return PM3_ESOFT;
     }
@@ -417,7 +421,7 @@ static int CmdLFHitagProInfo(const char *Cmd) {
     if (res == HTPRO_OK) {
         res = htpro_read_config(&hp, cfg);
     }
-    htpro_end(&l);
+    htpro_live_end(&l);
 
     if (hp.have_uid) {
         PrintAndLogEx(NORMAL, "");
@@ -502,7 +506,7 @@ static int CmdLFHitagProRdbl(const char *Cmd) {
             break;
         }
     }
-    htpro_end(&l);
+    htpro_live_end(&l);
 
     if (n) {
         PrintAndLogEx(NORMAL, "");
@@ -577,7 +581,7 @@ static int CmdLFHitagProRdpg(const char *Cmd) {
             PrintAndLogEx(FAILED, "READ page %d failed, %s", page, htpro_err_str(res));
         }
     }
-    htpro_end(&l);
+    htpro_live_end(&l);
 
     if (res == HTPRO_OK) {
         if (use_cfg) {
@@ -670,7 +674,7 @@ static int CmdLFHitagProWrpg(const char *Cmd) {
     if (res == HTPRO_OK) {
         res = htpro_write(&hp, page, data);
     }
-    htpro_end(&l);
+    htpro_live_end(&l);
 
     if (res == HTPRO_OK) {
         PrintAndLogEx(SUCCESS, "write ( " _GREEN_("ok") " )");
@@ -724,7 +728,7 @@ static int CmdLFHitagProAuth(const char *Cmd) {
     if (res == HTPRO_OK) {
         rc = htpro_live_auth(&hp, key, verbose);
     }
-    htpro_end(&l);
+    htpro_live_end(&l);
 
     if (res != HTPRO_OK) {
         return htpro_res2pm3(res);
@@ -734,13 +738,23 @@ static int CmdLFHitagProAuth(const char *Cmd) {
     return (rc == HTPRO_AUTH_OK) ? PM3_SUCCESS : PM3_ESOFT;
 }
 
+static uint8_t s_htpro_unread[HITAGPRO_SEGMENTS][HITAGPRO_BLOCKS];
+static uint8_t s_htpro_key[HTPRO_KEY_LEN];      // as typed
+static bool s_htpro_have_key = false;
+
+static void htpro_json_callback(json_t *root) {
+    hitagpro_json_extra(root, s_htpro_have_key ? s_htpro_key : NULL, sizeof(s_htpro_key), &s_htpro_unread[0][0]);
+}
+
 static int CmdLFHitagProDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag pro dump",
                   "Read configuration and every readable block, save to file.\n"
                   "Segments with READ = Plain or Plain+Ciph are read plain; Ciphered ones need a key.\n"
-                  "File layout: UID (4), config pages 0..4 (20), then each segment's blocks in order,\n"
+                  "Saves .bin: UID (4), config pages 0..4 (20), then each segment's blocks in order,\n"
                   "32 bytes each, as many as its size byte says.  Unread blocks are zero.\n"
+                  "Saves .json: Card.UID, Card.Key (as -k, null without a key), config pages,\n"
+                  "then segments / blocks / pages; pages of blocks not read are null.\n"
                   "Key: " HTPRO_KEY_HELP ".",
                   "lf hitag pro dump\n"
                   "lf hitag pro dump -k 00112233445566778899AABBCCDDEEFF -f mytag");
@@ -775,7 +789,7 @@ static int CmdLFHitagProDump(const char *Cmd) {
         res = htpro_read_config(&hp, cfg);
     }
     if (res != HTPRO_OK) {
-        htpro_end(&l);
+        htpro_live_end(&l);
         return htpro_res2pm3(res);
     }
     htpro_print_config((const uint8_t (*)[HTPRO_PAGE_LEN])cfg);
@@ -786,12 +800,23 @@ static int CmdLFHitagProDump(const char *Cmd) {
     }
     uint8_t *dump = calloc(4 + sizeof(cfg) + total, sizeof(uint8_t));
     if (dump == NULL) {
-        htpro_end(&l);
+        htpro_live_end(&l);
         PrintAndLogEx(WARNING, "Failed to allocate memory");
         return PM3_EMALLOC;
     }
     memcpy(dump, hp.uid, HTPRO_UID_LEN);
     memcpy(dump + 4, cfg, sizeof(cfg));
+
+    memset(s_htpro_unread, 0, sizeof(s_htpro_unread));
+    for (int s = 0; s < HTPRO_SEGMENTS; s++) {
+        memset(s_htpro_unread[s], 1, cfg[s / 4][s % 4] & 0x1F);
+    }
+
+    s_htpro_have_key = have_key;
+    if (have_key) {
+        // key is byte-reversed from what was typed, reversing again gives it back
+        htpro_key_from_typed(key, s_htpro_key);
+    }
 
     PrintAndLogEx(NORMAL, "");
     size_t off = 4 + sizeof(cfg);
@@ -816,6 +841,7 @@ static int CmdLFHitagProDump(const char *Cmd) {
                 r = htpro_read(&hp, p, dump + off + p * 4);
             }
             if (r == HTPRO_OK) {
+                s_htpro_unread[s][b] = 0;
                 nread++;
                 PrintAndLogEx(SUCCESS, " %d:%2d | %s", s, b, sprint_hex_inrow(dump + off, 32));
             } else {
@@ -825,7 +851,7 @@ static int CmdLFHitagProDump(const char *Cmd) {
             }
         }
     }
-    htpro_end(&l);
+    htpro_live_end(&l);
 
     PrintAndLogEx(INFO, "blocks read %d, skipped %d (denied or no key), failed %d", nread, nskip, nfail);
 
@@ -834,9 +860,127 @@ static int CmdLFHitagProDump(const char *Cmd) {
         fptr += snprintf(fptr, sizeof(fn), "lf-htpro-");
         FillFileNameByUID(fptr, hp.uid, "-dump", HTPRO_UID_LEN);
     }
-    res = pm3_save_dump(fn, dump, 4 + sizeof(cfg) + total, jsfRaw);
+    res = pm3_save_dump_cb(fn, dump, 4 + sizeof(cfg) + total, jsfHitagPro, htpro_json_callback);
     free(dump);
     return res;
+}
+
+static int CmdLFHitagProView(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "lf hitag pro view",
+                  "Print a Hitag PRO dump file (.bin or .json), as saved by `lf hitag pro dump`.\n"
+                  "Blocks not read are shown as --------.  A .bin does not record them, there only\n"
+                  "READ = Denied segments are known, and ciphered ones read without a key are zero.",
+                  "lf hitag pro view -f lf-htpro-01020304-dump.json");
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str1("f", "file", "<fn>", "Specify a filename for dump file"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+    char fn[FILE_PATH_SIZE] = {0};
+    int fnlen = 0;
+    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)fn, FILE_PATH_SIZE, &fnlen);
+    CLIParserFree(ctx);
+
+    const size_t hdr = HTPRO_UID_LEN + HTPRO_CFG_PAGES * HTPRO_PAGE_LEN;
+    // size byte holds up to 31 blocks per segment
+    const size_t maxlen = hdr + HTPRO_SEGMENTS * 0x1F * HTPRO_BLOCK_PAGES * HTPRO_PAGE_LEN;
+    uint8_t *dump = NULL;
+    size_t len = 0;
+    int res = pm3_load_dump(fn, (void **)&dump, &len, maxlen);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if (len < hdr) {
+        PrintAndLogEx(FAILED, "File size %zu, too short for UID and config", len);
+        free(dump);
+        return PM3_EFILE;
+    }
+
+    uint8_t cfg[HTPRO_CFG_PAGES][HTPRO_PAGE_LEN];
+    memcpy(cfg, dump + HTPRO_UID_LEN, sizeof(cfg));
+
+    size_t total = 0;
+    for (int s = 0; s < HTPRO_SEGMENTS; s++) {
+        total += (cfg[s / 4][s % 4] & 0x1F) * HTPRO_BLOCK_PAGES * HTPRO_PAGE_LEN;
+    }
+
+    if (len != hdr + total) {
+        PrintAndLogEx(FAILED, "File size %zu, config says %zu", len, hdr + total);
+        free(dump);
+        return PM3_EFILE;
+    }
+
+    // only a hitagpro json carries the key and which blocks were read; older json is FileType raw
+    char jtype[20] = {0};
+    uint8_t key[HTPRO_KEY_LEN] = {0};
+    size_t keylen = 0;
+    uint8_t unread[HITAGPRO_SEGMENTS][HITAGPRO_BLOCKS] = {{0}};
+    bool meta = false;
+    if (get_filetype(fn) == JSON) {
+        json_t *root = NULL;
+        if (loadFileJSONroot(fn, (void **)&root, false) == PM3_SUCCESS) {
+            hitagpro_json_meta(root, jtype, sizeof(jtype), key, sizeof(key), &keylen, &unread[0][0]);
+            json_decref(root);
+        }
+
+        meta = (strcmp(jtype, "hitagpro") == 0);
+        if (meta == false) {
+            memset(unread, 0, sizeof(unread));
+        }
+    }
+
+    int nblocks = 0, nread = 0;
+    for (int s = 0; s < HTPRO_SEGMENTS; s++) {
+        const bool denied = (((cfg[2 + s / 4][s % 4] >> 2) & 3) == 0);
+        for (int b = 0; b < (cfg[s / 4][s % 4] & 0x1F); b++) {
+            if (denied) {
+                unread[s][b] = 1;
+            }
+
+            nblocks++;
+            nread += (unread[s][b] == 0);
+        }
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(SUCCESS, "UID.... " _GREEN_("%s"), sprint_hex_inrow(dump, HTPRO_UID_LEN));
+    PrintAndLogEx(SUCCESS, "Chip... %s (type nibble 0x%02X)", htpro_chip_str(dump[3]), dump[3] & 0xF0);
+    if (meta == false) {
+        PrintAndLogEx(SUCCESS, "Key.... not in file");
+    } else if (keylen) {
+        PrintAndLogEx(SUCCESS, "Key.... " _YELLOW_("%s"), sprint_hex_inrow(key, keylen));
+    } else {
+        PrintAndLogEx(SUCCESS, "Key.... none, plain read");
+    }
+
+    if (meta) {
+        PrintAndLogEx(SUCCESS, "Read... %d of %d blocks", nread, nblocks);
+    }
+
+    htpro_print_config((const uint8_t (*)[HTPRO_PAGE_LEN])cfg);
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, "seg | blk | pages");
+    PrintAndLogEx(INFO, "----+-----+------------------------------------------------------------------------");
+    const uint8_t *p = dump + hdr;
+    for (int s = 0; s < HTPRO_SEGMENTS; s++) {
+        const int nblk = cfg[s / 4][s % 4] & 0x1F;
+        for (int b = 0; b < nblk; b++) {
+            char line[HTPRO_BLOCK_PAGES * 9 + 1] = {0};
+            char *lp = line;
+            for (int pg = 0; pg < HTPRO_BLOCK_PAGES; pg++, p += HTPRO_PAGE_LEN) {
+                lp += snprintf(lp, sizeof(line) - (lp - line), " %s", unread[s][b] ? "--------" : sprint_hex_inrow(p, HTPRO_PAGE_LEN));
+            }
+            PrintAndLogEx(INFO, " %2d |  %2d |%s", s, b, line);
+        }
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    free(dump);
+    return PM3_SUCCESS;
 }
 
 static int CmdLFHitagProConfig(const char *Cmd) {
@@ -1144,6 +1288,7 @@ static command_t CommandTable[] = {
     {"help",        CmdHelp,                AlwaysAvailable, "This help"},
     {"selftest",    CmdLFHitagProSelftest,  AlwaysAvailable, "Offline protocol self test"},
     {"config",      CmdLFHitagProConfig,    AlwaysAvailable, "Show / set RF timing"},
+    {"view",        CmdLFHitagProView,      AlwaysAvailable, "Display content from tag dump file"},
     {"-----------", CmdHelp,                IfPm3Hitag,      "----------- " _CYAN_("General") " -----------"},
     {"reader",      CmdLFHitagProReader,    IfPm3Hitag,      "Act like a Hitag PRO reader"},
     {"info",        CmdLFHitagProInfo,      IfPm3Hitag,      "Read and decode configuration"},

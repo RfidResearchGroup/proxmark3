@@ -296,6 +296,51 @@ static void pm5_autooff_sprint(char *dst) {
 }
 #endif // WITH_PM5_AUTOOFF
 
+#ifdef WITH_BWM_FORWARD
+// On USB power the ESP advertises fast: idle current does not matter there, and
+// low-duty adverts are easy for a short host scan to miss.
+#define BWM_ADV_FAST_REFRESH_MS   60000   // ESP drops the hold after 180 s
+#define BWM_ADV_FAST_RETRY_MS     5000    // the ESP may still be booting
+#define BWM_ADV_FAST_TRIES        6
+
+static void bwm_usb_adv_poll(void) {
+    static bool setup = false;
+    static bool usb_prev = false;     // a battery boot sends nothing: the ESP starts released
+    static bool done = false;         // released, or ESP fw without the command
+    static uint8_t tries = 0;         // failed sends since the last change or success
+    static uint32_t last_tick = 0;
+    static uint32_t wait_ms = 0;      // until the next send
+
+    if (setup == false) {
+        gpio_vusb_setup();
+        setup = true;
+    }
+
+    bool usb = Gpio_VUSB_Read();
+    if (usb != usb_prev) {
+        usb_prev = usb;
+        done = false;
+        tries = 0;
+        wait_ms = 0;
+    }
+    if (done || (tries >= BWM_ADV_FAST_TRIES) || (GetTickCountDelta(last_tick) < wait_ms)) {
+        return;
+    }
+
+    int r = bwm_esp_ble_adv_fast(usb, 300);
+    last_tick = GetTickCount();
+    if ((r == PM3_SUCCESS) && usb) {
+        tries = 0;
+        wait_ms = BWM_ADV_FAST_REFRESH_MS;
+    } else if ((r == PM3_SUCCESS) || (r == PM3_EFAILED)) {
+        done = true;
+    } else {
+        tries++;
+        wait_ms = BWM_ADV_FAST_RETRY_MS;
+    }
+}
+#endif // WITH_BWM_FORWARD
+
 #ifdef WITH_LCD
 #include "LCD_disabled.h"
 #endif
@@ -1648,8 +1693,9 @@ static void PacketReceived(PacketCommandNG *packet) {
             if (mode >= FPGA_BITSTREAM_MIN && mode <= FPGA_BITSTREAM_MAX) {
                 FpgaDownloadAndGo(mode);
                 reply_ng(CMD_SET_FPGAMODE, PM3_SUCCESS, NULL, 0);
+            } else {
+                reply_ng(CMD_SET_FPGAMODE, PM3_EINVARG, NULL, 0);
             }
-            reply_ng(CMD_SET_FPGAMODE, PM3_EINVARG, NULL, 0);
             break;
         }
         // emulator
@@ -5268,6 +5314,7 @@ void __attribute__((noreturn)) AppMain(void) {
 #endif
 #ifdef WITH_BWM_FORWARD
         bwm_fwd_tag_poll();
+        bwm_usb_adv_poll();
 #endif
 
         if (*_stack_start != 0xdeadbeef) {

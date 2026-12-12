@@ -29,7 +29,7 @@
 - `git clone https://github.com/RfidResearchGroup/proxmark3.git`
 - `cd proxmark3`
 - Run the Configuration Script.  This script will ask you about your target device and other various environment questions.
-- `./configure-environment.sh`
+- `./configure_environment.sh`
 
 ## Build
 
@@ -101,7 +101,7 @@ script run first_flash_update_bwm
 ```
 [#] BWM
                            ___
-[#]   Firmware............ |V7| on ESP32-C2, link 1.5 Mbps, BLE off
+[#]   Firmware............ |V8| on ESP32-C2, link 1.5 Mbps, BLE off
                            ````
 ```
   * You have finished flashing the BWM.
