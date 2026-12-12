@@ -170,6 +170,10 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 #define ISO14443A_CMD_READBLOCK     0x30
 #define ISO14443A_CMD_WUPA          0x52
 #define ISO14443A_CMD_OPTS          0x35
+// Type A timeslot, ISO14443-3 Annex C. SEL_t / HLTA_t carry CID_t in b6 b3-b1
+#define ISO14443A_CMD_REQ_ID        0x08
+#define ISO14443A_CMD_SEL_T         0x40
+#define ISO14443A_CMD_HLTA_T        0x18
 #define ISO14443A_CMD_ANTICOLL_OR_SELECT     0x93
 #define ISO14443A_CMD_ANTICOLL_OR_SELECT_2   0x95
 #define ISO14443A_CMD_ANTICOLL_OR_SELECT_3   0x97

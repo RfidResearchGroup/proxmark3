@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `trace list -t 14a` - Type A timeslot frames show CRC-B, no false parity errors, and Annex C names REQ-ID / SEL_t / HLTA_t (@iceman1001)
 - Added `hf 14a raw --ts` - Type A timeslot frames, CRC-B without parity, `-s` does the timeslot select (@iceman1001)
 - Fixed `hf search` - short AID search reselects the card and continues after a failed exchange instead of stopping (@iceman1001)
 - Changed `hf 14a info` / `hf mf info` - HID SEOS also detected by its ATS, not only by ATQA (@iceman1001)

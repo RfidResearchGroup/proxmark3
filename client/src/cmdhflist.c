@@ -64,6 +64,9 @@ static bool gs_14a4_apdu_open = false;
 // last annotateIso14443a() frame was a response APDU ending in SW1 SW2
 static bool gs_14a4_last_sw = false;
 
+// last Type A timeslot reader command, names the tag answer to it
+static uint8_t gs_14a_ts_cmd = 0;
+
 bool annotateIso14443aLastHasSW(void) {
     return gs_14a4_last_sw;
 }
@@ -392,7 +395,8 @@ int applyIso14443a(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool 
                 break;
             */
             case ISO14443A_CMD_OPTS:
-                snprintf(exp, size, "OPTIONAL TIMESLOT");
+                snprintf(exp, size, "REQA_t");
+                gs_14a_ts_cmd = ISO14443A_CMD_OPTS;
                 break;
             case MIFARE_CMD_INC:
                 annotateCmdOperand(exp, size, "INC", true, cmd, cmdsize);
@@ -733,6 +737,50 @@ static size_t iso14a4_apdu_frame(uint8_t *cmd, uint16_t cmdsize, bool is_respons
     gs_14a4_apdu_open = true;
     *chained_first = chaining;
     return hdr;
+}
+
+// ISO14443-3 Annex C, Type A timeslot: no parity, CRC-B
+void annotateIso14443aTimeslot(char *exp, size_t size, const uint8_t *cmd, uint16_t cmdsize, bool is_response) {
+
+    gs_14a4_last_sw = false;
+
+    if (is_response) {
+        switch (gs_14a_ts_cmd) {
+            case ISO14443A_CMD_OPTS:
+                snprintf(exp, size, "ATQA_t");
+                break;
+            case ISO14443A_CMD_REQ_ID:
+                snprintf(exp, size, "ATQ-ID");
+                break;
+            case ISO14443A_CMD_SEL_T:
+                // ProxIC 13.8.1: an ATR in place of SAK_t
+                snprintf(exp, size, (cmd[0] == 0x3B && cmdsize > 3) ? "ATR" : "SAK_t");
+                break;
+            case ISO14443A_CMD_HLTA_T:
+                snprintf(exp, size, "HLTA_t ACK");
+                break;
+            default:
+                break;
+        }
+        gs_14a_ts_cmd = 0;
+        return;
+    }
+
+    gs_14a_ts_cmd = 0;
+
+    // CID_t 8-15 sets b6 of SEL_t and HLTA_t
+    uint8_t cid = (cmd[0] & 0x07) | ((cmd[0] & 0x20) >> 2);
+
+    if (cmd[0] == ISO14443A_CMD_REQ_ID && cmdsize == 5) {
+        snprintf(exp, size, "REQ-ID");
+        gs_14a_ts_cmd = ISO14443A_CMD_REQ_ID;
+    } else if ((cmd[0] & 0xD8) == ISO14443A_CMD_SEL_T && cmdsize == 11) {
+        snprintf(exp, size, "SEL_t CID %u", cid);
+        gs_14a_ts_cmd = ISO14443A_CMD_SEL_T;
+    } else if ((cmd[0] & 0xD8) == ISO14443A_CMD_HLTA_T && cmdsize == 3) {
+        snprintf(exp, size, "HLTA_t CID %u", cid);
+        gs_14a_ts_cmd = ISO14443A_CMD_HLTA_T;
+    }
 }
 
 void annotateIso14443a(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool is_response) {
