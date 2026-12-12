@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed PM5 bundled BWM firmware to V10 - OTA erases 64 KB blocks as the image arrives instead of 2.4 s up front, so BLE upgrades from macOS keep the link; BLE asks for a 4 s supervision timeout; UDP client sends in datagrams of at most 1400 bytes (@iceman1001)
 - Added `ws` command - serves this client to a web browser over a WebSocket on 127.0.0.1, with streamed coloured output, break and stop (@iceman1001)
 - Added `-p ws://host[:port][/path]` client port - talks to the device through a WebSocket server such as the PM5 BWM's, login key from `PM3_WS_KEY`, defaults port 81 and path `/pm5` (@iceman1001)
 - Changed `pm3 --list` - each port shows its model, e.g. `1: /dev/ttyACM0 (Proxmark5)`, read from the USB product string without opening the port. PM5 firmware now reports USB product `proxmark5`, a PM5 on older firmware still lists as Proxmark3 (@iceman1001)
