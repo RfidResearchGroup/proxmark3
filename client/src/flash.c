@@ -954,7 +954,8 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
 
     // Wireless: a whole block in flight, so no round trip per packet. Only with a bootrom that says it
     // takes that, and never for the bootloader itself, as on USB.
-    flash_dev->pipeline = port_is_wireless(serial_port_name) &&
+    flash_dev->wireless = port_is_wireless(serial_port_name);
+    flash_dev->pipeline = flash_dev->wireless &&
                           ((state & DEVICE_INFO_FLAG_UNDERSTANDS_BWM_PIPELINE) == DEVICE_INFO_FLAG_UNDERSTANDS_BWM_PIPELINE) &&
                           (bl_targeted == false);
     if (flash_dev->pipeline) {
@@ -1174,6 +1175,14 @@ static int write_block(uint32_t address, int magic, uint8_t *data, uint32_t leng
                     }
                     msleep(400);
                     clearCommandBuffer(); // late ACKs of this attempt must not count for the next
+                    // USB: the bootrom appends packets to the unit, so drop the ones it has or the retry lands shifted
+                    if (flash_dev->wireless == false) {
+                        int res = flash_finish_writes(flash_dev);
+                        if (res != PM3_SUCCESS) {
+                            free(block_buf);
+                            return res;
+                        }
+                    }
                     break;
                 }
                 report_write_nack(&resp, flash_dev);

@@ -4,6 +4,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Added `lf hitag ht3/aes/pro view`, and the dump .json now follows the tag memory: segments / groups / words (HITAG3, HITAG AES) or config / segments / blocks / pages (HITAG PRO), with the key used; words not read are null (@iceman1001)
+- Changed PM5 - on USB power the BWM advertises BLE at the fast interval, so a short `--list` scan finds it; needs BWM firmware with command 4025 (@iceman1001)
+- Fixed PM5 flashing over USB - a block retried after a lost packet landed shifted and failed verify; the flasher now has the bootloader drop the half-received unit first (@iceman1001)
 - Fixed flashing - a truncated or damaged ELF file crashed the client, and `--force` on an ELF without version information crashed it in the bootloader; both now stop before the device is touched (@iceman1001)
 - Fixed flashing - a button abort or a lost handover (USB, WiFi, BLE), or a lost bootloader reply, ended in "update your bootloader" advice and timeouts; it now stops with the cause (@iceman1001)
 - Changed PM5 flashing - a failed FPGA check/upgrade after a successful OS flash now exits with an error (@bwoodruff)
