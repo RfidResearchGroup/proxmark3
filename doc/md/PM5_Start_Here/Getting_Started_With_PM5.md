@@ -10,6 +10,7 @@
 - [Flash the Bootrom](#Flash-The-Bootrom)
 - [Flash the Fullimage](#Flash-The-Fullimage)
 - [Flash the BWM](#Flash-the-BWM)
+- [Update over WiFi or BLE](#Update-over-WiFi-or-BLE)
 - [DFU Install](#DFU-Install)
 - [Use with a Flipper Zero](#Use-with-a-Flipper-Zero)
 - [Build Extras](#Build-Extras)
@@ -117,6 +118,21 @@ script run first_flash_update_bwm
 
 
 You've completed your first full flashing!  Now go do amazing things!
+
+
+## Update over WiFi or BLE
+
+Once the BWM is installed and running, later updates don't need the USB cable. Give the flasher the wireless port instead:
+```
+./pm3-flash-fullimage -p tcp:<ip>:18888
+./pm3-flash-fullimage -p udp:<ip>:18888
+./pm3-flash-fullimage -p ble:<address>
+```
+* It flashes the fullimage, reconnects, then upgrades the FPGA and the BWM, the same as over USB. `--no-fpga` and `--no-bwm` work here too.
+* `tcp:` / `udp:` need WiFi on first (`pm5 bwm wifi on`), see the [BWM Usage Document](./PM5-BWM-USAGE.md) for this and for `ble:` ports.
+* It takes about half a minute, up to a minute and a half when the BWM is upgraded too.
+* The bootrom and the first full flashing still go over USB.
+* Keep the PM5 charged and in range. If a wireless flash fails, finish it over USB with `./pm3-flash-fullimage`.
 
 
 ## DFU Install
