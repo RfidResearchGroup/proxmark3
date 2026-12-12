@@ -155,6 +155,7 @@ set(SRC_ICLASS
 
 set(SRC_SEOS
         seos.c
+        sha1_process.c
         ../common/mbedtls/sha1.c
         ../common/mbedtls/sha256.c)
 
@@ -298,6 +299,9 @@ set(LZ4_CFLAGS "-DLZ4_MEMORY_USAGE=8" "-DLZ4_HEAPMODE=0")
 list(APPEND APP_CFLAGS ${LZ4_CFLAGS})
 # lz4 includes:
 list(APPEND INC_DIRS ../common/lz4)
+
+# SEOS hashing: a loop for the SHA-1 block (sha1_process.c) and mbedtls's small SHA-256, about 6 KB less flash
+list(APPEND APP_CFLAGS -DMBEDTLS_SHA1_PROCESS_ALT -DMBEDTLS_SHA256_SMALLER)
 
 # stdint.h provided locally until GCC 4.5 becomes C99 compliant,
 # stack-protect , no-pie reduces size on Gentoo Hardened 8.2 gcc
