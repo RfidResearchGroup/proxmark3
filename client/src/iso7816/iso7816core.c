@@ -181,7 +181,7 @@ static int iso7816_exchange_core(Iso7816CommandChannel channel, bool activate_fi
     }
 
     if (*result_len < 2) {
-        return 200;
+        return ISO7816_ERR_SHORT_REPLY;
     }
 
     *result_len -= 2;
@@ -220,7 +220,7 @@ static int iso7816_exchange_core(Iso7816CommandChannel channel, bool activate_fi
                 PrintAndLogEx(ERR, "APDU chaining len " _RED_("%02x"), *sw & 0xFF);
             } else {
                 PrintAndLogEx(ERR, "APDU (%02x%02x) ERROR... " _RED_("%4X") " - %s", apdu.CLA, apdu.INS, isw, GetAPDUCodeDescription(*sw >> 8, *sw & 0xFF));
-                return 5;
+                return ISO7816_ERR_STATUS;
             }
         }
     }

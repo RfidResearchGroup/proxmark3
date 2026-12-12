@@ -111,7 +111,7 @@ reader           Act like an EMV reader
 readrec          Read files from card
 roca             Extract public keys and run ROCA test
 scan             Scan EMV card and save it contents to json file for emulator
-search           Try to select all applets from applets list and print installed applets
+search           Find applications using the client's list of AIDs
 select           Select applet
 ```
 
@@ -119,9 +119,11 @@ The default terminal country (`9F1A`) is 643 (Russia), the transaction currency 
 
 All main commands are parts of EMV specification. Commands than not described there:
 
+`emv search -s` activates the card and lists the applications that accept SELECT. It retries the same AID once after a timeout, a card exchange error or a short reply. If the card rejects SELECT, the search continues with the next AID.
+
 `emv reader -v` checks each transaction log record against the log format (`9F4F`). If a record is too short, the reader reports its number and skips it.
 
-`emv scan` - scans card and saves all records to json file. Can be executed with or without tags disassembly. 
+`emv scan` saves the records to JSON with or without TLV decoding. It accepts padding between TLV fields. If a record is missing or a response cannot be exported, the scan stops before writing the file, including with `--extract` and `--merge`.
 
 `emv roca` - extract public keys from cards (part of `emv scan`)
 

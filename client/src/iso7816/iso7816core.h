@@ -26,6 +26,9 @@
 #define APDU_RES_LEN 260
 #define APDU_AID_LEN 50
 
+#define ISO7816_ERR_STATUS 5
+#define ISO7816_ERR_SHORT_REPLY 200
+
 typedef enum {
     ISODEP_INACTIVE = 0,
     ISODEP_NFCA,

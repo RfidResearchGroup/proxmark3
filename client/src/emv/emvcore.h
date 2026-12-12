@@ -48,12 +48,44 @@ enum CardPSVendor {
     CV_DINERS,
     CV_OTHER,
 };
-enum CardPSVendor GetCardPSVendor(uint8_t *AID, size_t AIDlen);
+enum CardPSVendor GetCardPSVendor(const uint8_t *AID, size_t AIDlen);
 
 bool TLVPrintFromBuffer(uint8_t *data, int datalen);
 void TLVPrintFromTLV(struct tlvdb *tlv);
 void TLVPrintFromTLVLev(struct tlvdb *tlv, int level);
-void TLVPrintAIDlistFromSelectTLV(struct tlvdb *tlv);
+
+// EMV Book 1 v4.4, section 12.4, ADF name length.
+// https://www.emvco.com/specifications/book-1-application-independent-icc-to-terminal-interface-requirements-2/
+#define EMV_AID_MIN_LEN 5
+#define EMV_AID_MAX_LEN 16
+
+// EMV Book 1 (PSE) and Book B (PPSE).
+#define EMV_PSE_NAME "1PAY.SYS.DDF01"
+#define EMV_PPSE_NAME "2PAY.SYS.DDF01"
+
+typedef struct emv_application {
+    struct emv_application *next;
+    uint8_t aid[EMV_AID_MAX_LEN];
+    size_t aid_len;
+    char label[17];
+    uint8_t priority;
+    bool has_priority;
+    bool from_ppse;
+    bool has_kernel_id;
+    uint8_t kernel_id[8];
+    size_t kernel_id_len;
+} emv_application_t;
+
+typedef struct {
+    uint8_t aid[EMV_AID_MAX_LEN];
+    size_t aid_len;
+    uint8_t directory;
+    uint16_t sw;
+} emv_select_rejection_t;
+
+void EMVPrintApplications(const emv_application_t *apps);
+void EMVFreeApplications(emv_application_t *apps);
+bool EMVDirectoryMatches(struct tlvdb *fci, uint8_t number);
 
 struct tlvdb *GetPANFromTrack2(const struct tlv *track2);
 struct tlvdb *GetdCVVRawFromTrack2(const struct tlv *track2);
@@ -62,12 +94,19 @@ struct tlvdb *GetdCVVRawFromTrack2(const struct tlv *track2);
 int EMVExchange(Iso7816CommandChannel channel, bool LeaveFieldON, sAPDU_t apdu, uint8_t *Result, size_t MaxResultLen, size_t *ResultLen, uint16_t *sw, struct tlvdb *tlv);
 
 // search application
-int EMVSearchPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFieldON, uint8_t PSENum, bool decodeTLV, struct tlvdb *tlv, bool quiet);
-int EMVSearch(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFieldON, bool decodeTLV, struct tlvdb *tlv, bool verbose);
+int EMVSearchPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFieldON, uint8_t PSENum, bool decodeTLV,
+                 emv_application_t **apps, bool quiet, emv_select_rejection_t *rejection);
+// A reply too short to carry a status word says nothing about the outcome,
+// so it earns the same single retry as a lost exchange.
+bool EMVRetryProbe(int res, int attempt);
+int EMVSearch(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFieldON, bool decodeTLV, emv_application_t **apps, bool verbose);
 int EMVSelectPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFieldON, uint8_t PSENum, uint8_t *Result, size_t MaxResultLen, size_t *ResultLen, uint16_t *sw);
+int EMVResponseStatus(int res, uint16_t sw);
 int EMVSelect(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFieldON, uint8_t *AID, size_t AIDLen, uint8_t *Result, size_t MaxResultLen, size_t *ResultLen, uint16_t *sw, struct tlvdb *tlv);
 // select application
-int EMVSelectApplication(struct tlvdb *tlv, uint8_t *AID, size_t *AIDlen);
+const struct tlv *EMVApplicationName(const struct tlvdb *fci);
+const emv_application_t *EMVChooseApplication(const emv_application_t *apps);
+int EMVSelectApplication(const emv_application_t *apps, uint8_t *AID, size_t *AIDlen);
 // Get Processing Options
 int EMVGPO(Iso7816CommandChannel channel, bool LeaveFieldON, uint8_t *PDOL, size_t PDOLLen, uint8_t *Result, size_t MaxResultLen, size_t *ResultLen, uint16_t *sw, struct tlvdb *tlv);
 int EMVReadRecord(Iso7816CommandChannel channel, bool LeaveFieldON, uint8_t SFI, uint8_t SFIrec, uint8_t *Result, size_t MaxResultLen, size_t *ResultLen, uint16_t *sw, struct tlvdb *tlv);

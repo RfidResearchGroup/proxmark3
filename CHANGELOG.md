@@ -111,6 +111,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Updated `doc/md/PM5_Start_Here/Getting_Started_With_PM5.md` (@innocentbystanderproxmark)
 - Added `lf hitag pro` - HITAG PRO reader: uid, info, AES key test, page and block read / write, dump; the RF timing is not yet checked against a real tag, `lf hitag pro config` changes it (@iceman1001)
 - Fixed PM3 Ultimate FPGA images - the HF, ISO15693 and FeliCa images held the LF design and every mode loaded the first embedded image, needs rebuilt firmware (@antiklesys)
+- Fixed `emv scan` - a response with EMV padding between TLV elements is saved like an unpadded one instead of being rejected (@adrian-stepien)
+- Fixed `emv search` - retry the same AID once after a short SELECT reply (error 200) (@adrian-stepien)
 - Fixed `data print`, `rawdemod`, `manrawdecode`, `biphaserawdecode` - bits cut after about 1400, a buffer overflow above 3350 (@matrix)
 - Fixed `data print -o` - above 255 it was cut to 8 bits, past the DemodBuffer it read, and with `-i` wrote, out of bounds (@matrix)
 - Fixed `data manrawdecode` - EM410x IDs are decoded again (@matrix)

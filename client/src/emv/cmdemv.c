@@ -694,19 +694,20 @@ static int CmdEMVSearch(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "emv search",
-                  "Tries to select all applets from applet list\n",
-                  "emv search -s   -> select card and search\n"
-                  "emv search -st  -> select card, search and show result in TLV\n");
+                  "Try each application identifier (AID) in the client's list.\n"
+                  "Use -s to activate the card first. Otherwise the field must be active.",
+                  "emv search -s  -> list applications that accept SELECT\n"
+                  "emv search -st -> decode each successful SELECT response");
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("s",  "select",  "Activate field and select card"),
-        arg_lit0("k",  "keep",    "Keep field ON for next command"),
+        arg_lit0("s",  "select",  "Activate the field and select the card"),
+        arg_lit0("k",  "keep",    "Keep the field on for the next command"),
         arg_lit0("a",  "apdu",    "Show APDU requests and responses"),
-        arg_lit0("t",  "tlv",     "TLV decode results of selected applets"),
-        arg_lit0("w",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
-        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface (default)"),
-        arg_lit0(NULL, "t1", "use protocol T=1 on the contact interface"),
+        arg_lit0("t",  "tlv",     "Decode TLV fields in each SELECT response"),
+        arg_lit0("w",  "wired",   "Use contact mode (contactless by default)"),
+        arg_lit0(NULL, "t0",      "Use T=0 on the contact interface (default)"),
+        arg_lit0(NULL, "t1",      "Use T=1 on the contact interface"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -730,14 +731,20 @@ static int CmdEMVSearch(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    emv_application_t *apps = NULL;
+
+    bool old_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
+    int res = EMVSearch(channel, activateField, leaveSignalON, decodeTLV, &apps, false);
+    SetAPDULogging(old_logging);
 
-    const char *al = "Applets list";
-    struct tlvdb *t = tlvdb_fixed(1, strlen(al), (const unsigned char *)al);
-
-    if (EMVSearch(channel, activateField, leaveSignalON, decodeTLV, t, false)) {
-
-        PrintAndLogEx(FAILED, "Search failed, no answer from the card");
+    if (res != PM3_SUCCESS) {
+        if (res == PM3_ENODATA)
+            PrintAndLogEx(FAILED, "No known application accepted SELECT");
+        else if (res == PM3_ECARDEXCHANGE)
+            PrintAndLogEx(FAILED, "Application search stopped without a status word");
+        else if (res != PM3_EOPABORTED)
+            PrintAndLogEx(FAILED, "Search stopped (error %d)", res);
 
         // Without activation the ARM never reads the ATR, so it does not know
         // which protocols the card offers and cannot redirect a T=0 request to
@@ -746,21 +753,19 @@ static int CmdEMVSearch(const char *Cmd) {
             PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("emv search -w -s") "`");
         }
 
-        tlvdb_free(t);
-        SetAPDULogging(false);
-        return PM3_ERFTRANS;
+        EMVFreeApplications(apps);
+        return res;
     }
 
     PrintAndLogEx(SUCCESS, "Search completed.");
 
     // print list here
     if (decodeTLV == false) {
-        TLVPrintAIDlistFromSelectTLV(t);
+        EMVPrintApplications(apps);
     }
 
-    tlvdb_free(t);
+    EMVFreeApplications(apps);
 
-    SetAPDULogging(false);
     return PM3_SUCCESS;
 }
 
@@ -1340,7 +1345,7 @@ static int CmdEMVInternalAuthenticate(const char *Cmd) {
 
 #define dreturn(n) { \
     free(pdol_data_tlv); \
-    tlvdb_free(tlvSelect); \
+    EMVFreeApplications(apps); \
     tlvdb_free(tlvRoot); \
     DropFieldEx( channel ); \
     SetAPDULogging(false); \
@@ -1545,13 +1550,9 @@ static int CmdEMVExec(const char *Cmd) {
 
     int res;
 
-    struct tlvdb *tlvSelect = NULL;
+    emv_application_t *apps = NULL;
     struct tlvdb *tlvRoot = NULL;
     struct tlv *pdol_data_tlv = NULL;
-
-    // init applets list tree
-    const char *al = "Applets list";
-    tlvSelect = tlvdb_fixed(1, strlen(al), (const unsigned char *)al);
 
     // Application Selection
     // https://www.openscdp.org/scripts/tutorial/emv/applicationselection.html
@@ -1560,18 +1561,18 @@ static int CmdEMVExec(const char *Cmd) {
         PrintAndLogEx(NORMAL, "");
         PrintAndLogEx(INFO, "* PPSE.");
         SetAPDULogging(show_apdu);
-        res = EMVSearchPSE(channel, activateField, true, psenum, decodeTLV, tlvSelect, true);
+        res = EMVSearchPSE(channel, activateField, true, psenum, decodeTLV, &apps, true, NULL);
 
         // check PPSE instead of PSE and vice versa
         if (res) {
             PrintAndLogEx(INFO, "Check PPSE instead of PSE and vice versa...");
-            res = EMVSearchPSE(channel, false, true, psenum == 1 ? 2 : 1, decodeTLV, tlvSelect, false);
+            res = EMVSearchPSE(channel, false, true, psenum == 1 ? 2 : 1, decodeTLV, &apps, false, NULL);
         }
 
         // check PPSE and select application id
         if (!res) {
-            TLVPrintAIDlistFromSelectTLV(tlvSelect);
-            EMVSelectApplication(tlvSelect, AID, &AIDlen);
+            EMVPrintApplications(apps);
+            EMVSelectApplication(apps, AID, &AIDlen);
         }
     }
 
@@ -1579,13 +1580,13 @@ static int CmdEMVExec(const char *Cmd) {
     if (!AIDlen) {
         PrintAndLogEx(INFO, "\n* Search AID in list.");
         SetAPDULogging(false);
-        if (EMVSearch(channel, activateField, true, decodeTLV, tlvSelect, false)) {
+        if (EMVSearch(channel, activateField, true, decodeTLV, &apps, false)) {
             dreturn(PM3_ERFTRANS);
         }
 
         // check search and select application id
-        TLVPrintAIDlistFromSelectTLV(tlvSelect);
-        EMVSelectApplication(tlvSelect, AID, &AIDlen);
+        EMVPrintApplications(apps);
+        EMVSelectApplication(apps, AID, &AIDlen);
     }
 
     // Init TLV tree
@@ -2111,11 +2112,40 @@ static int CmdEMVExec(const char *Cmd) {
     // Destroy TLV's
     free(pdol_data_tlv);
 
-    tlvdb_free(tlvSelect);
+    EMVFreeApplications(apps);
     tlvdb_free(tlvRoot);
 
     PrintAndLogEx(SUCCESS, "\n* Transaction completed.");
     SetAPDULogging(false);
+    return PM3_SUCCESS;
+}
+
+static int emv_scan_save_application(json_t *root, const emv_application_t *selected) {
+    if (JsonSaveBufAsHex(root, "$.Application.AID", (uint8_t *)selected->aid, selected->aid_len))
+        return PM3_EFILE;
+
+    // A merged file may still name the previous application's kernel.
+    json_object_del(json_object_get(root, "Application"), "KernelID");
+    if (selected->from_ppse && selected->has_kernel_id && selected->kernel_id_len &&
+            JsonSaveBufAsHex(root, "$.Application.KernelID", (uint8_t *)selected->kernel_id, selected->kernel_id_len))
+        return PM3_EFILE;
+    return PM3_SUCCESS;
+}
+
+static int emv_scan_save_response(json_t *root, json_t *obj, const char *path, const uint8_t *buf, size_t len, bool extract) {
+    // The JSON format expects one complete template per response. EMV padding
+    // is accepted here as everywhere else in the reader.
+    struct tlvdb *db = tlvdb_parse_emv(buf, len);
+    if (!db) {
+        PrintAndLogEx(ERR, "Cannot represent %s as a single TLV template. Scan not saved", path);
+        return PM3_EWRONGANSWER;
+    }
+    int res = extract ? JsonSaveTLVTree(root, obj, path, db) : JsonSaveTLVTreeElm(obj, path, db, true, true, false);
+    tlvdb_free(db);
+    if (res || !json_is_object(json_path_get(obj, path))) {
+        PrintAndLogEx(ERR, "Cannot save %s. Scan not saved", path);
+        return PM3_EFILE;
+    }
     return PM3_SUCCESS;
 }
 
@@ -2218,12 +2248,18 @@ static int CmdEMVScan(const char *Cmd) {
 
         if (!json_is_object(root)) {
             PrintAndLogEx(ERR, "Invalid json format. root must be an object");
+            json_decref(root);
             return PM3_EFILE;
         }
     } else {
         root = json_object();
+        if (!root)
+            return PM3_EMALLOC;
     }
 
+    bool old_logging = GetAPDULogging();
+    emv_application_t *apps = NULL;
+    struct tlvdb *tlvRoot = NULL;
     SetAPDULogging(show_apdu);
 
     // drop field at start
@@ -2237,7 +2273,8 @@ static int CmdEMVScan(const char *Cmd) {
 
         iso14a_card_select_t card;
         if (Hf14443_4aGetCardData(&card) != PM3_SUCCESS) {
-            return PM3_ERFTRANS;
+            res = PM3_ERFTRANS;
+            goto out;
         }
 
         JsonSaveStr(root, "$.Card.Contactless.Communication", "iso14443-4a");
@@ -2248,77 +2285,77 @@ static int CmdEMVScan(const char *Cmd) {
     } else {
         PrintAndLogEx(INFO, "GET ATR");
 
-        smart_card_atr_t card;
+        smart_card_atr_t card = {0};
         smart_select(true, &card);
         if (!card.atr_len) {
             PrintAndLogEx(ERR, "Can't get ATR from a smart card.");
-            return PM3_ERFTRANS;
+            res = PM3_ERFTRANS;
+            goto out;
         }
 
         JsonSaveStr(root, "$.Card.Contact.Communication", "iso7816");
         JsonSaveBufAsHex(root, "$.Card.Contact.ATR", (uint8_t *)card.atr, card.atr_len);
     }
 
-    // init applets list tree
-    const char *al = "Applets list";
-    struct tlvdb *tlvSelect = tlvdb_fixed(1, strlen(al), (const unsigned char *)al);
-
     // EMV PPSE
     PrintAndLogEx(INFO, "PPSE");
     res = EMVSelectPSE(channel, true, true, 2, buf, sizeof(buf), &len, &sw);
 
+    if (res != PM3_SUCCESS && res != PM3_EAPDU_FAIL)
+        goto out;
     if (!res && sw == ISO7816_OK) {
         if (decodeTLV)
             TLVPrintFromBuffer(buf, len);
 
         JsonSaveBufAsHex(root, "$.PPSE.AID", (uint8_t *)"2PAY.SYS.DDF01", 14);
 
-        struct tlvdb *fci = tlvdb_parse_multi(buf, len);
-        if (extractTLVElements)
-            JsonSaveTLVTree(root, root, "$.PPSE.FCITemplate", fci);
-        else
-            JsonSaveTLVTreeElm(root, "$.PPSE.FCITemplate", fci, true, true, false);
-        JsonSaveTLVValue(root, "$.Application.KernelID", tlvdb_find_full(fci, 0x9f2a));
-        tlvdb_free(fci);
+        res = emv_scan_save_response(root, root, "$.PPSE.FCITemplate", buf, len, extractTLVElements);
+        if (res != PM3_SUCCESS)
+            goto out;
     }
 
-    res = EMVSearchPSE(channel, false, true, psenum, decodeTLV, tlvSelect, false);
+    res = EMVSearchPSE(channel, false, true, psenum, decodeTLV, &apps, false, NULL);
 
     // check PPSE and select application id
     if (!res) {
-        TLVPrintAIDlistFromSelectTLV(tlvSelect);
+        EMVPrintApplications(apps);
+    } else if (res != PM3_EAPDU_FAIL && res != PM3_ENODATA) {
+        goto out;
     } else {
         // EMV SEARCH with AID list
         SetAPDULogging(false);
         PrintAndLogEx(INFO, "AID search.");
-        if (EMVSearch(channel, false, true, decodeTLV, tlvSelect, false)) {
-            PrintAndLogEx(ERR, "Can't found any of EMV AID, exiting...");
-            tlvdb_free(tlvSelect);
-            DropFieldEx(channel);
-            return PM3_ERFTRANS;
+        res = EMVSearch(channel, false, true, decodeTLV, &apps, false);
+        if (res != PM3_SUCCESS) {
+            PrintAndLogEx(ERR, "Application search failed (error %d)", res);
+            goto out;
         }
 
         // check search and select application id
-        TLVPrintAIDlistFromSelectTLV(tlvSelect);
+        EMVPrintApplications(apps);
     }
 
     // EMV SELECT application
     SetAPDULogging(show_apdu);
-    EMVSelectApplication(tlvSelect, AID, &AIDlen);
-
-    tlvdb_free(tlvSelect);
-
-    if (!AIDlen) {
+    const emv_application_t *selected = EMVChooseApplication(apps);
+    if (!selected) {
         PrintAndLogEx(INFO, "Can't select AID. EMV AID not found, exiting...");
-        DropFieldEx(channel);
-        return PM3_ERFTRANS;
+        res = PM3_ENODATA;
+        goto out;
     }
-
-    JsonSaveBufAsHex(root, "$.Application.AID", AID, AIDlen);
+    AIDlen = selected->aid_len;
+    memcpy(AID, selected->aid, AIDlen);
+    res = emv_scan_save_application(root, selected);
+    if (res != PM3_SUCCESS)
+        goto out;
 
     // Init TLV tree
     const char *alr = "Root terminal TLV tree";
-    struct tlvdb *tlvRoot = tlvdb_fixed(1, strlen(alr), (const unsigned char *)alr);
+    tlvRoot = tlvdb_fixed(1, strlen(alr), (const unsigned char *)alr);
+    if (!tlvRoot) {
+        res = PM3_EMALLOC;
+        goto out;
+    }
 
     // EMV SELECT applet
 
@@ -2328,26 +2365,27 @@ static int CmdEMVScan(const char *Cmd) {
 
     if (res) {
         PrintAndLogEx(ERR, "Can't select AID (%d), exiting...", res);
-        tlvdb_free(tlvRoot);
-        DropFieldEx(channel);
-        return PM3_ERFTRANS;
+        goto out;
     }
 
     if (decodeTLV)
         TLVPrintFromBuffer(buf, len);
+
+    const struct tlv *name = EMVApplicationName(tlvdb_elm_get_next(tlvRoot));
+    if (!name || name->len != AIDlen || memcmp(name->value, AID, AIDlen)) {
+        PrintAndLogEx(ERR, "Application SELECT returned a missing or mismatched DF name. Scan not saved");
+        res = PM3_EWRONGANSWER;
+        goto out;
+    }
 
     // save mode
     if (tlvdb_get(tlvRoot, 0x9f38, NULL)) {
         JsonSaveStr(root, "$.Application.Mode", TransactionTypeStr[TrType]);
     }
 
-    struct tlvdb *fci = tlvdb_parse_multi(buf, len);
-    if (extractTLVElements)
-        JsonSaveTLVTree(root, root, "$.Application.FCITemplate", fci);
-    else
-        JsonSaveTLVTreeElm(root, "$.Application.FCITemplate", fci, true, true, false);
-
-    tlvdb_free(fci);
+    res = emv_scan_save_response(root, root, "$.Application.FCITemplate", buf, len, extractTLVElements);
+    if (res != PM3_SUCCESS)
+        goto out;
 
     // create transaction parameters
     PrintAndLogEx(INFO, "Init transaction parameters");
@@ -2357,19 +2395,17 @@ static int CmdEMVScan(const char *Cmd) {
     struct tlv *pdol_data_tlv = dol_process(tlvdb_get(tlvRoot, 0x9f38, NULL), tlvRoot, 0x83);
     if (!pdol_data_tlv) {
         PrintAndLogEx(ERR, "Can't create PDOL TLV");
-        tlvdb_free(tlvRoot);
-        DropFieldEx(channel);
-        return PM3_ESOFT;
+        res = PM3_ESOFT;
+        goto out;
     }
 
     size_t pdol_data_tlv_data_len;
     unsigned char *pdol_data_tlv_data = tlv_encode(pdol_data_tlv, &pdol_data_tlv_data_len);
     if (!pdol_data_tlv_data) {
         PrintAndLogEx(ERR, "Can't create PDOL data");
-        tlvdb_free(tlvRoot);
         free(pdol_data_tlv);
-        DropFieldEx(channel);
-        return PM3_ESOFT;
+        res = PM3_ESOFT;
+        goto out;
     }
     PrintAndLogEx(INFO, "PDOL data[%zu]: %s", pdol_data_tlv_data_len, sprint_hex(pdol_data_tlv_data, pdol_data_tlv_data_len));
 
@@ -2381,22 +2417,20 @@ static int CmdEMVScan(const char *Cmd) {
 
     if (res) {
         PrintAndLogEx(ERR, "GPO error(%d): %4x, exiting...", res, sw);
-        tlvdb_free(tlvRoot);
-        DropFieldEx(channel);
-        return PM3_ERFTRANS;
+        goto out;
+    }
+    if (sw != ISO7816_OK) {
+        res = PM3_EAPDU_FAIL;
+        goto out;
     }
     ProcessGPOResponseFormat1(tlvRoot, buf, len, decodeTLV);
 
-    struct tlvdb *gpofci = tlvdb_parse_multi(buf, len);
-    if (extractTLVElements)
-        JsonSaveTLVTree(root, root, "$.Application.GPO", gpofci);
-    else
-        JsonSaveTLVTreeElm(root, "$.Application.GPO", gpofci, true, true, false);
+    res = emv_scan_save_response(root, root, "$.Application.GPO", buf, len, extractTLVElements);
+    if (res != PM3_SUCCESS)
+        goto out;
 
-    JsonSaveTLVValue(root, "$.ApplicationData.AIP", tlvdb_find_full(gpofci, 0x82));
-    JsonSaveTLVValue(root, "$.ApplicationData.AFL", tlvdb_find_full(gpofci, 0x94));
-
-    tlvdb_free(gpofci);
+    JsonSaveTLVValue(root, "$.ApplicationData.AIP", tlvdb_find_full(tlvRoot, 0x82));
+    JsonSaveTLVValue(root, "$.ApplicationData.AFL", tlvdb_find_full(tlvRoot, 0x94));
 
     PrintAndLogEx(INFO, "Read records from AFL");
     const struct tlv *AFL = tlvdb_get(tlvRoot, 0x94, NULL);
@@ -2404,7 +2438,8 @@ static int CmdEMVScan(const char *Cmd) {
     while (AFL && AFL->len) {
         if (AFL->len % 4) {
             PrintAndLogEx(ERR, "Wrong AFL length: %zu", AFL->len);
-            break;
+            res = PM3_EWRONGANSWER;
+            goto out;
         }
 
         json_t *sfijson = json_path_get(root, "$.Application.Records");
@@ -2417,7 +2452,8 @@ static int CmdEMVScan(const char *Cmd) {
 
         if (!json_is_array(sfijson)) {
             PrintAndLogEx(ERR, "Internal logic error. `$.Application.Records` is not an array.");
-            break;
+            res = PM3_EFILE;
+            goto out;
         }
 
         for (int i = 0; i < AFL->len / 4; i++) {
@@ -2429,22 +2465,35 @@ static int CmdEMVScan(const char *Cmd) {
 
             PrintAndLogEx(INFO, "   SFI[%02x] start:%02x end:%02x offline:%02x", SFI, SFIstart, SFIend, SFIoffline);
             if (SFI == 0 || SFI == 31 || SFIstart == 0 || SFIstart > SFIend) {
-                PrintAndLogEx(ERR, "SFI ERROR! Skipped...");
-                continue;
+                PrintAndLogEx(ERR, "Invalid AFL entry for SFI %u", SFI);
+                res = PM3_EWRONGANSWER;
+                goto out;
             }
 
             for (int n = SFIstart; n <= SFIend; n++) {
                 PrintAndLogEx(INFO, "     SFI[%02x] %d", SFI, n);
 
                 res = EMVReadRecord(channel, true, SFI, n, buf, sizeof(buf), &len, &sw, tlvRoot);
-                if (res) {
-                    PrintAndLogEx(ERR, "SFI[%02x]. APDU error %4x", SFI, sw);
-                    continue;
+                if (res != PM3_SUCCESS || sw != ISO7816_OK || !len) {
+                    if (res == PM3_SUCCESS)
+                        res = sw == ISO7816_OK ? PM3_EWRONGANSWER : PM3_EAPDU_FAIL;
+                    PrintAndLogEx(ERR, "Missing SFI %u record %d (error %d, status %04X). Scan not saved", SFI, n, res, sw);
+                    goto out;
+                }
+                if (SFI <= 10 && (buf[0] != 0x70 || len < 3)) {
+                    PrintAndLogEx(ERR, "Invalid SFI %u record %d. Scan not saved", SFI, n);
+                    res = PM3_EWRONGANSWER;
+                    goto out;
                 }
 
                 // Build Input list for Offline Data Authentication
                 // EMV 4.3 book3 10.3, page 96
                 if (first_time && SFIoffline) {
+                    if (len > sizeof(ODAI_list) - ODAI_listlen) {
+                        PrintAndLogEx(ERR, "Offline authentication data too long. Scan not saved");
+                        res = PM3_EWRONGANSWER;
+                        goto out;
+                    }
                     if (SFI < 11) {
                         const unsigned char *abuf = buf;
                         size_t elmlen = len;
@@ -2468,19 +2517,20 @@ static int CmdEMVScan(const char *Cmd) {
                 }
 
                 json_t *jsonelm = json_object();
-                json_array_append_new(sfijson, jsonelm);
-
-                JsonSaveHex(jsonelm, "SFI", SFI, 1);
-                JsonSaveHex(jsonelm, "RecordNum", n, 1);
-                JsonSaveHex(jsonelm, "Offline", SFIoffline, 1);
-
-                struct tlvdb *rsfi = tlvdb_parse_multi(buf, len);
-                if (extractTLVElements) {
-                    JsonSaveTLVTree(root, jsonelm, "$.Data", rsfi);
-                } else {
-                    JsonSaveTLVTreeElm(jsonelm, "$.Data", rsfi, true, true, false);
+                if (!jsonelm || json_array_append_new(sfijson, jsonelm)) {
+                    res = PM3_EMALLOC;
+                    goto out;
                 }
-                tlvdb_free(rsfi);
+                if (JsonSaveHex(jsonelm, "SFI", SFI, 1) || JsonSaveHex(jsonelm, "RecordNum", n, 1) ||
+                        JsonSaveHex(jsonelm, "Offline", SFIoffline, 1)) {
+                    res = PM3_EFILE;
+                    goto out;
+                }
+                res = emv_scan_save_response(root, jsonelm, "$.Data", buf, len, extractTLVElements);
+                if (res != PM3_SUCCESS) {
+                    PrintAndLogEx(ERR, "Cannot save SFI %u record %d", SFI, n);
+                    goto out;
+                }
             }
         }
         break;
@@ -2501,16 +2551,22 @@ static int CmdEMVScan(const char *Cmd) {
         PKISetStrictExecution(true);
     }
 
+out:
     // free tlv object
     tlvdb_free(tlvRoot);
-
+    EMVFreeApplications(apps);
     DropFieldEx(channel);
-    SetAPDULogging(false);
+    SetAPDULogging(old_logging);
+    if (res != PM3_SUCCESS) {
+        json_decref(root);
+        return res;
+    }
 
     if (MergeJSON == false) {
         // create unique new name
         char *fname = newfilenamemcopy((char *)filename, ".json");
         if (fname == NULL) {
+            json_decref(root);
             return PM3_EMALLOC;
         }
         strcpy((char *)filename, fname);
@@ -2519,6 +2575,7 @@ static int CmdEMVScan(const char *Cmd) {
 
     res = json_dump_file(root, (char *)filename, JSON_INDENT(2));
     if (res) {
+        json_decref(root);
         PrintAndLogEx(ERR, "Can't save the file: %s", filename);
         return PM3_EFILE;
     }
@@ -2562,6 +2619,87 @@ static int emv_test_tlv(void) {
     valid = valid && !db;
     tlvdb_free(db);
     PrintAndLogEx(valid ? SUCCESS : FAILED, "EMV tag encoding and replacement %s", valid ? "passed" : "failed");
+    return valid ? PM3_SUCCESS : PM3_EWRONGANSWER;
+}
+
+static int emv_test_response_status(void) {
+    bool valid = EMVResponseStatus(PM3_SUCCESS, ISO7816_OK) == PM3_SUCCESS &&
+                 EMVResponseStatus(PM3_SUCCESS, 0) == PM3_EWRONGANSWER &&
+                 EMVResponseStatus(ISO7816_ERR_STATUS, 0) == PM3_EWRONGANSWER &&
+                 EMVResponseStatus(PM3_SUCCESS, 0x6a83) == PM3_EAPDU_FAIL &&
+                 EMVResponseStatus(ISO7816_ERR_STATUS, 0x6a83) == PM3_EAPDU_FAIL &&
+                 EMVResponseStatus(ISO7816_ERR_SHORT_REPLY, 0) == ISO7816_ERR_SHORT_REPLY &&
+                 EMVResponseStatus(PM3_ETIMEOUT, 0) == PM3_ETIMEOUT &&
+                 EMVResponseStatus(PM3_EOPABORTED, 0x6a83) == PM3_EOPABORTED &&
+                 // Retry a missing reply once, but never retry a rejected SELECT.
+                 EMVRetryProbe(ISO7816_ERR_SHORT_REPLY, 0) && !EMVRetryProbe(ISO7816_ERR_SHORT_REPLY, 1) &&
+                 EMVRetryProbe(PM3_ECARDEXCHANGE, 0) && !EMVRetryProbe(PM3_ECARDEXCHANGE, 1) &&
+                 EMVRetryProbe(PM3_ETIMEOUT, 0) && !EMVRetryProbe(PM3_ETIMEOUT, 1) &&
+                 !EMVRetryProbe(PM3_EAPDU_FAIL, 0) && !EMVRetryProbe(PM3_SUCCESS, 0);
+    PrintAndLogEx(valid ? SUCCESS : FAILED, "EMV response status with and without tracing %s", valid ? "passed" : "failed");
+    return valid ? PM3_SUCCESS : PM3_EWRONGANSWER;
+}
+
+static int emv_test_scan(void) {
+    emv_application_t second = {
+        .aid = {0xf0, 0, 0, 0, 2}, .aid_len = 5, .priority = 1, .has_priority = true,
+        .from_ppse = true, .has_kernel_id = true, .kernel_id = {3}, .kernel_id_len = 1
+    };
+    emv_application_t first = {
+        .next = &second, .aid = {0xf0, 0, 0, 0, 1}, .aid_len = 5, .priority = 2, .has_priority = true,
+        .from_ppse = true, .has_kernel_id = true, .kernel_id = {2}, .kernel_id_len = 1
+    };
+    json_t *root = json_object();
+    if (!root)
+        return PM3_EMALLOC;
+    const emv_application_t *app = EMVChooseApplication(&first);
+    bool valid = app == &second && emv_scan_save_application(root, app) == PM3_SUCCESS;
+    const char *aid = json_string_value(json_path_get(root, "$.Application.AID"));
+    const char *kernel = json_string_value(json_path_get(root, "$.Application.KernelID"));
+    valid = valid && aid && !strcmp(aid, "F0 00 00 00 02") && kernel && !strcmp(kernel, "03");
+    first.next = NULL;
+    second.next = &first;
+    valid = valid && EMVChooseApplication(&second) == &second;
+    second.has_kernel_id = false;
+    second.kernel_id_len = 0;
+    valid = valid && emv_scan_save_application(root, &second) == PM3_SUCCESS &&
+            !json_path_get(root, "$.Application.KernelID");
+
+    static const uint8_t padded[] = {0x70, 7, 0x50, 1, 'A', 0, 0x51, 1, 'B'};
+    static const uint8_t plain[] = {0x70, 6, 0x50, 1, 'A', 0x51, 1, 'B'};
+    uint8_t output = g_printAndLog;
+    g_printAndLog = 0;
+    for (int mode = 0; mode < 2; mode++) {
+        json_t *record = json_object();
+        bool ok1 = emv_scan_save_response(root, record, "$.Data", padded, sizeof(padded), mode) == PM3_SUCCESS;
+        json_t *data = json_object_get(record, "Data");
+        json_t *childs = data ? json_object_get(data, "Childs") : NULL;
+        // json_equal does not take ownership, so the temporaries need releasing.
+        json_t *exp0 = json_pack("{s:s}", "appdata", "ApplicationLabel");
+        json_t *exp1 = json_pack("{s:s, s:s, s:s, s:s}", "name", "File reference data element",
+                                 "tag", "51", "length", "01", "value", "42");
+        json_t *expv = json_string("50 01 41 00 51 01 42");
+        bool ok2 = mode ? (json_is_array(childs) && json_array_size(childs) == 2 &&
+                           json_equal(json_array_get(childs, 0), exp0) &&
+                           json_equal(json_array_get(childs, 1), exp1)) :
+                   (json_is_object(data) &&
+                    json_equal(json_object_get(data, "value"), expv));
+        json_decref(exp0);
+        json_decref(exp1);
+        json_decref(expv);
+        json_t *plainrecord = json_object();
+        bool ok3 = emv_scan_save_response(root, plainrecord, "$.Data", plain, sizeof(plain), mode) == PM3_SUCCESS;
+        bool ok4 = json_is_object(json_object_get(plainrecord, "Data"));
+        valid = valid && record && ok1 && ok2 && ok3 && ok4;
+        json_decref(record);
+        json_decref(plainrecord);
+        json_t *invalid = json_pack("{s:i}", "Data", 0);
+        valid = valid && invalid && emv_scan_save_response(root, invalid, "$.Data", plain, sizeof(plain), mode) == PM3_EFILE;
+        json_decref(invalid);
+    }
+    g_printAndLog = output;
+    json_decref(root);
+    PrintAndLogEx(valid ? SUCCESS : FAILED, "EMV scan response checks %s", valid ? "passed" : "failed");
     return valid ? PM3_SUCCESS : PM3_EWRONGANSWER;
 }
 
@@ -2664,6 +2802,12 @@ static int CmdEMVTest(const char *Cmd) {
     int res = emv_test_tlv();
     if (res != PM3_SUCCESS)
         return res;
+    res = emv_test_response_status();
+    if (res != PM3_SUCCESS)
+        return res;
+    res = emv_test_scan();
+    if (res != PM3_SUCCESS)
+        return res;
     res = emv_test_dol();
     if (res != PM3_SUCCESS)
         return res;
@@ -2736,37 +2880,35 @@ static int CmdEMVRoca(const char *Cmd) {
     size_t ODAI_listlen = 0;
     int res;
 
-    // init applets list tree
-    const char *al = "Applets list";
-    struct tlvdb *tlvSelect = tlvdb_fixed(1, strlen(al), (const unsigned char *)al);
+    emv_application_t *apps = NULL;
 
     // EMV PPSE
     PrintAndLogEx(INFO, "PPSE");
-    res = EMVSearchPSE(channel, false, true, psenum, false, tlvSelect, false);
+    res = EMVSearchPSE(channel, false, true, psenum, false, &apps, false, NULL);
 
     // check PPSE and select application id
     if (!res) {
-        TLVPrintAIDlistFromSelectTLV(tlvSelect);
+        EMVPrintApplications(apps);
     } else {
         // EMV SEARCH with AID list
         PrintAndLogEx(INFO, "starting AID search");
-        if (EMVSearch(channel, false, true, false, tlvSelect, false)) {
+        if (EMVSearch(channel, false, true, false, &apps, false)) {
             PrintAndLogEx(ERR, "Can't found any of EMV AID, exiting");
-            tlvdb_free(tlvSelect);
+            EMVFreeApplications(apps);
             DropFieldEx(channel);
             SetAPDULogging(false);
             return PM3_ERFTRANS;
         }
 
         // check search and select application id
-        TLVPrintAIDlistFromSelectTLV(tlvSelect);
+        EMVPrintApplications(apps);
     }
 
     // EMV SELECT application
     SetAPDULogging(false);
-    EMVSelectApplication(tlvSelect, AID, &AIDlen);
+    EMVSelectApplication(apps, AID, &AIDlen);
 
-    tlvdb_free(tlvSelect);
+    EMVFreeApplications(apps);
 
     if (!AIDlen) {
         PrintAndLogEx(INFO, "Can't select AID or EMV AID not found, exiting");
@@ -3088,23 +3230,22 @@ static int emv_run_reader(const emv_reader_options_t *options) {
         }
 
         // init applets list tree
-        const char *al = "Applets";
-        struct tlvdb *tlvSelect = tlvdb_fixed(1, strlen(al), (const unsigned char *)al);
+        emv_application_t *apps = NULL;
 
         // Search the expected directory then the other - a card may carry 1PAY
         // or 2PAY and plenty carry only one. First call activates the field,
         // the fallback reuses it. Both stay quiet: a card without the
         // directory we guessed at is ordinary, and the AID sweep below is the
         // real fallback, so its failure is the one worth reporting.
-        res = EMVSearchPSE(channel, true, true, psenum, false, tlvSelect, true);
+        res = EMVSearchPSE(channel, true, true, psenum, false, &apps, true, NULL);
         if (res) {
-            res = EMVSearchPSE(channel, false, true, (psenum == 1) ? 2 : 1, false, tlvSelect, true);
+            res = EMVSearchPSE(channel, false, true, (psenum == 1) ? 2 : 1, false, &apps, true, NULL);
         }
 
         if (res) {
             // EMV SEARCH with AID list
             DropFieldEx(channel);
-            if (EMVSearch(channel, true, true, false, tlvSelect, false)) {
+            if (EMVSearch(channel, true, true, false, &apps, false)) {
                 PrintAndLogEx(FAILED, "No EMV application found (no PSE, no PPSE, no known AID)");
                 if (channel == CC_CONTACT) {
                     smart_card_atr_t atr;
@@ -3112,15 +3253,15 @@ static int emv_run_reader(const emv_reader_options_t *options) {
                         PrintAndLogEx(HINT, "Hint: Is a card in the slot? Try `" _YELLOW_("smart info") "`");
                     }
                 }
-                tlvdb_free(tlvSelect);
+                EMVFreeApplications(apps);
                 DropFieldEx(channel);
                 continue;
             }
         }
 
         // select application
-        EMVSelectApplication(tlvSelect, AID, &AIDlen);
-        tlvdb_free(tlvSelect);
+        EMVSelectApplication(apps, AID, &AIDlen);
+        EMVFreeApplications(apps);
 
         if (AIDlen == 0) {
             DropFieldEx(channel);
@@ -3134,6 +3275,7 @@ static int emv_run_reader(const emv_reader_options_t *options) {
         // EMV SELECT applet
         res = EMVSelect(channel, false, true, AID, AIDlen, buf, sizeof(buf), &len, &sw, tlvRoot);
         if (res) {
+            tlvdb_free(tlvRoot);
             DropFieldEx(channel);
             continue;
         }
@@ -3170,6 +3312,7 @@ static int emv_run_reader(const emv_reader_options_t *options) {
         if (AFL && AFL->len) {
 
             if (AFL->len % 4) {
+                tlvdb_free(tlvRoot);
                 continue;
             }
 
@@ -3241,7 +3384,7 @@ static command_t CommandTable[] =  {
     {"readrec",     CmdEMVReadRecord,               IfPm3Iso14443,   "Read files from card"},
     {"roca",        CmdEMVRoca,                     IfPm3Iso14443,   "Extract public keys and run ROCA test"},
     {"scan",        CmdEMVScan,                     IfPm3Iso14443,   "Scan EMV card and save it contents to json file for emulator"},
-    {"search",      CmdEMVSearch,                   IfPm3Iso14443,   "Try to select all applets from applets list and print installed applets"},
+    {"search",      CmdEMVSearch,                   IfPm3Iso14443,   "Find applications using the client's list of AIDs"},
     {"select",      CmdEMVSelect,                   IfPm3Iso14443,   "Select applet"},
     {"-----------", CmdHelp,                        IfPm3Iso14443a,  "---------------------- " _CYAN_("simulation") " ---------------------"},
     {"smart2nfc",   CmdEMVSmartToNFC,               IfPm3Smartcard,  "Complete transaction as a nfc smart card, using the ISO-7816 interface for auth"},

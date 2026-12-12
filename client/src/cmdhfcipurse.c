@@ -178,7 +178,6 @@ static int CmdHFCipurseInfo(const char *Cmd) {
         DropField();
         return res;
     }
-    PrintAndLogEx(INFO, "Application `" _YELLOW_("AF F1") "` selected " _GREEN_("successfully"));
 
     if (sw != ISO7816_OK) {
         if (sw == 0x0000) {
@@ -194,6 +193,7 @@ static int CmdHFCipurseInfo(const char *Cmd) {
         return PM3_SUCCESS;
     }
 
+    PrintAndLogEx(INFO, "Application `" _YELLOW_("AF F1") "` selected " _GREEN_("successfully"));
     PrintAndLogEx(INFO, "Cipurse card ( " _GREEN_("ok") " )");
 
     if (!infoPrinted) {

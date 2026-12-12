@@ -30,7 +30,7 @@
 #include "ksx6924core.h"
 
 #include <string.h>
-#include "emv/emvcore.h"
+#include "iso7816/iso7816core.h"
 #include "iso7816/apduinfo.h"
 #include "fido/fidocore.h" // FIDOExchange
 #include "protocols.h"
@@ -373,17 +373,8 @@ int KSX6924Select(bool ActivateField, bool LeaveFieldON, uint8_t *Result, size_t
 
     // Cashbee
     //uint8_t aid[] = {0xD4, 0x10, 0x00, 0x00, 0x14, 0x00, 0x01};
-    return EMVSelect(CC_CONTACTLESS,
-                     ActivateField,
-                     LeaveFieldON,
-                     aid,
-                     sizeof(aid),
-                     Result,
-                     MaxResultLen,
-                     ResultLen,
-                     sw,
-                     NULL
-                    );
+    return Iso7816Select(CC_CONTACTLESS, ActivateField, LeaveFieldON, aid, sizeof(aid),
+                         Result, MaxResultLen, ResultLen, sw);
 }
 
 /**
