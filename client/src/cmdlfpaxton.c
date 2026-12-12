@@ -418,7 +418,7 @@ static uint8_t paxton_wire_chars(const uint8_t *bits, int blen, uint8_t *chars, 
 
 static bool paxton_wire_digits(const uint8_t *chars, uint8_t from, uint8_t cnt, uint32_t *num) {
     *num = 0;
-    for (uint8_t i = from; i < from + cnt; i++) {
+    for (int i = from; i < from + cnt; i++) {
         if (chars[i] > 9) {
             return false;
         }
