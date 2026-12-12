@@ -40,6 +40,7 @@
 #include "preferences.h"
 #include "commonutil.h"
 #include "cmdscript.h"
+#include "uart/uart.h"       // uart_open / uart_close, quiet TCP probe
 
 #if defined(HAVE_COREBLUETOOTH) && !defined(LIBPM3)
 #include "uart/ble_macos.h"
@@ -1005,19 +1006,46 @@ static bool flash_has_os(const flash_file_t *files, uint8_t num_files, const fla
     return false;
 }
 
-// Reopen the port until the new firmware answers
+static bool flash_port_wireless(const char *serial_port_name) {
+    return (strncmp(serial_port_name, "tcp:", 4) == 0) || (strncmp(serial_port_name, "udp:", 4) == 0) ||
+           (strncmp(serial_port_name, "bt:", 3) == 0) || (strncmp(serial_port_name, "ble:", 4) == 0);
+}
+
+// Reopen the port until the new firmware answers. A reset BWM takes a few
+// seconds to rejoin WiFi or advertise again.
 static bool flash_reconnect(const char *serial_port_name, uint32_t settle_ms) {
+    bool wireless = flash_port_wireless(serial_port_name);
+    bool tcp = (strncmp(serial_port_name, "tcp:", 4) == 0);
+    int attempts = wireless ? 30 : 5;
+
     msleep(settle_ms);
-    for (int attempt = 0; attempt < 5; attempt++) {
-        if (OpenProxmark(&g_session.current_device, serial_port_name, true, 20, false, USART_BAUD_RATE) == false) {
-            return false;
+    for (int attempt = 0; attempt < attempts; attempt++) {
+
+        // probe quietly, every refused connect would print an error
+        if (tcp) {
+            serial_port sp = uart_open(serial_port_name, USART_BAUD_RATE, true);
+            if ((sp == INVALID_SERIAL_PORT) || (sp == CLAIMED_SERIAL_PORT)) {
+                msleep(1000);
+                continue;
+            }
+            uart_close(sp);
         }
-        PrintAndLogEx(NORMAL, _GREEN_(" found"));
+
+        if (OpenProxmark(&g_session.current_device, serial_port_name, wireless == false, 20, false, USART_BAUD_RATE) == false) {
+            if (wireless == false) {
+                return false;
+            }
+            msleep(1000);
+            continue;
+        }
+        if (wireless == false) {
+            PrintAndLogEx(NORMAL, _GREEN_(" found"));
+        }
         if (TestProxmark(g_session.current_device) == PM3_SUCCESS) {
             return true;
         }
         CloseProxmark(g_session.current_device);
-        msleep(300);
+        msleep(wireless ? 1000 : 300);
     }
     return false;
 }
@@ -1029,25 +1057,12 @@ static int flash_pm5_after_os(const char *serial_port_name, bool fpga, bool bwm)
     const char *fpga_hint = "Hint: Check `" _YELLOW_("hw version") "`, run `" _YELLOW_("pm5 fpga upgrade -f fpga_pm5.bin") "` if the FPGA is outdated";
     const char *bwm_hint = "Hint: Check `" _YELLOW_("hw status") "`, run `" _YELLOW_("pm5 bwm upgrade -f proxmark5_ble_wifi_module.bin") "` if the BWM is outdated";
 
-    // the reset drops a BLE / WiFi link to the BWM
-    if ((strncmp(serial_port_name, "tcp:", 4) == 0) || (strncmp(serial_port_name, "udp:", 4) == 0) ||
-            (strncmp(serial_port_name, "bt:", 3) == 0) || (strncmp(serial_port_name, "ble:", 4) == 0)) {
-        if (fpga) {
-            PrintAndLogEx(INFO, "FPGA not checked over a wireless link");
-            PrintAndLogEx(HINT, "%s", fpga_hint);
-        }
-        if (bwm) {
-            PrintAndLogEx(INFO, "BWM not checked over a wireless link");
-            PrintAndLogEx(HINT, "%s", bwm_hint);
-        }
-        return PM3_SUCCESS;
-    }
-
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(SUCCESS, _CYAN_("%s"), fpga ? "Checking FPGA..." : "Checking BWM...");
 
     // let the bootloader's port go away, then reopen until the new OS answers
-    if (flash_reconnect(serial_port_name, 300) == false) {
+    bool wireless = flash_port_wireless(serial_port_name);
+    if (flash_reconnect(serial_port_name, wireless ? 2000 : 300) == false) {
         PrintAndLogEx(WARNING, "No answer from the new firmware, %s not checked", fpga ? (bwm ? "FPGA and BWM" : "FPGA") : "BWM");
         PrintAndLogEx(WARNING, "Main firmware verified, but the %s check or update failed", fpga ? (bwm ? "FPGA / BWM" : "FPGA") : "BWM");
         if (fpga) {
@@ -1080,7 +1095,7 @@ static int flash_pm5_after_os(const char *serial_port_name, bool fpga, bool bwm)
         if (reset) {
             // the upgrade reset the PM5: let its port go away, then wait for the new boot
             CloseProxmark(g_session.current_device);
-            connected = flash_reconnect(serial_port_name, 1500);
+            connected = flash_reconnect(serial_port_name, wireless ? 4000 : 1500);
             if (connected) {
                 res = pm5_bwm_verify_bundled();
             } else {
