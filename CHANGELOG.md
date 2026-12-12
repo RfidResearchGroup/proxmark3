@@ -5,6 +5,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 ## [unreleased][unreleased]
 - Fixed `trace list -t 14a` - Type A timeslot frames show CRC-B, no false parity errors, and Annex C names REQ-ID / SEL_t / HLTA_t (@iceman1001)
 - Added `hf 14a raw --ts` - Type A timeslot frames, CRC-B without parity, `-s` does the timeslot select (@iceman1001)
+- Added `lf nedap sniff` - finite and continuous USB capture with client-side decoding of identities, control, challenges and responses; finite captures remain available in the GraphBuffer (@gentilkiwi)
 - Fixed `hf search` - short AID search reselects the card and continues after a failed exchange instead of stopping (@iceman1001)
 - Changed `pm3-flash-all` - fullimage written pipelined / dual plane after the bootrom (@antiklesys)
 - Changed `hf 14a info` / `hf mf info` - HID SEOS also detected by its ATS, not only by ATQA (@iceman1001)
