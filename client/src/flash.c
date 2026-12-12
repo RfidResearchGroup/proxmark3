@@ -309,6 +309,11 @@ static int print_and_validate_version(flash_file_t *ctx) {
     return PM3_EUNDEF;
 }
 
+// True if len bytes at off lie inside the file
+static bool elf_in_file(long fsize, uint64_t off, uint64_t len) {
+    return (off + len) <= (uint64_t)fsize;
+}
+
 // Load an ELF file for flashing
 int flash_load(flash_file_t *ctx, bool force) {
     FILE *fd;
@@ -356,7 +361,8 @@ int flash_load(flash_file_t *ctx, bool force) {
     }
 
     ehdr = (Elf32_Ehdr_t *)ctx->elf;
-    if (memcmp(ehdr->e_ident, elf_ident, sizeof(elf_ident))
+    if ((elf_in_file(fsize, 0, sizeof(Elf32_Ehdr_t)) == false)
+            || memcmp(ehdr->e_ident, elf_ident, sizeof(elf_ident))
             || le32(ehdr->e_version) != 1) {
         PrintAndLogEx(ERR, "Not an ELF file or wrong ELF type");
         res = PM3_EFILE;
@@ -388,25 +394,64 @@ int flash_load(flash_file_t *ctx, bool force) {
         goto fail;
     }
 
+    // a truncated or damaged file must not take us past the end of the buffer
+    const uint16_t shnum = le16(ehdr->e_shnum);
+    const uint16_t shstrndx = le16(ehdr->e_shstrndx);
+    bool damaged = (elf_in_file(fsize, le32(ehdr->e_phoff), (uint64_t)le16(ehdr->e_phnum) * sizeof(Elf32_Phdr_t)) == false) ||
+                   (elf_in_file(fsize, le32(ehdr->e_shoff), (uint64_t)shnum * sizeof(Elf32_Shdr_t)) == false) ||
+                   (shstrndx >= shnum);
+
     ctx->num_phdrs = le16(ehdr->e_phnum);
     ctx->phdrs = (Elf32_Phdr_t *)(ctx->elf + le32(ehdr->e_phoff));
     shdrs = (Elf32_Shdr_t *)(ctx->elf + le32(ehdr->e_shoff));
-    shstr = ctx->elf + le32(shdrs[ehdr->e_shstrndx].sh_offset);
 
-    for (uint16_t i = 0; i < le16(ehdr->e_shnum); i++) {
+    // flash_prepare copies the PT_LOAD data out
+    for (uint16_t i = 0; (damaged == false) && (i < ctx->num_phdrs); i++) {
+        if ((le32(ctx->phdrs[i].p_type) == PT_LOAD) &&
+                (elf_in_file(fsize, le32(ctx->phdrs[i].p_offset), le32(ctx->phdrs[i].p_filesz)) == false)) {
+            damaged = true;
+        }
+    }
+
+    if ((damaged == false) && (le32(shdrs[shstrndx].sh_offset) >= fsize)) {
+        damaged = true;
+    }
+
+    if (damaged) {
+        PrintAndLogEx(ERR, "ELF file is truncated or damaged");
+        res = PM3_EFILE;
+        goto fail;
+    }
+
+    const uint32_t shstr_off = le32(shdrs[shstrndx].sh_offset);
+    shstr = ctx->elf + shstr_off;
+
+    for (uint16_t i = 0; i < shnum; i++) {
+
+        // names are NUL terminated at the latest by the extra byte after the file
+        if (((uint64_t)shstr_off + le32(shdrs[i].sh_name)) >= (uint64_t)fsize) {
+            continue;
+        }
 
         if (strcmp(((char *)shstr) + shdrs[i].sh_name, ".version_information") == 0) {
-            ctx->ver_info = (struct version_information_t *)(ctx->elf + le32(shdrs[i].sh_offset));
-            res = print_and_validate_version(ctx);
+            if (elf_in_file(fsize, le32(shdrs[i].sh_offset), sizeof(struct version_information_t))) {
+                ctx->ver_info = (struct version_information_t *)(ctx->elf + le32(shdrs[i].sh_offset));
+                res = print_and_validate_version(ctx);
+            }
             break;
         }
 
         if (strcmp(((char *)shstr) + shdrs[i].sh_name, ".bootphase1") == 0) {
+            if ((le32(shdrs[i].sh_size) < sizeof(uint32_t)) ||
+                    (elf_in_file(fsize, le32(shdrs[i].sh_offset), le32(shdrs[i].sh_size)) == false)) {
+                break;
+            }
             uint32_t offset;
             memcpy(&offset, ctx->elf + le32(shdrs[i].sh_offset) + le32(shdrs[i].sh_size) - 4, sizeof(uint32_t));
             if (offset >= le32(shdrs[i].sh_addr)) {
                 offset -= le32(shdrs[i].sh_addr);
-                if (offset < le32(shdrs[i].sh_size)) {
+                if ((offset < le32(shdrs[i].sh_size)) &&
+                        elf_in_file(fsize, (uint64_t)le32(shdrs[i].sh_offset) + offset, sizeof(struct version_information_t))) {
                     ctx->ver_info = (struct version_information_t *)(ctx->elf + le32(shdrs[i].sh_offset) + offset);
                     res = print_and_validate_version(ctx);
                 }
@@ -422,6 +467,13 @@ int flash_load(flash_file_t *ctx, bool force) {
     // We could not find proper version_information
     if (res == PM3_EUNDEF) {
         PrintAndLogEx(WARNING, "Unable to check version_information");
+    }
+
+    // the version magic is what flash_prepare checks the chip type against, --force can't skip it
+    if (ctx->ver_info == NULL) {
+        PrintAndLogEx(ERR, "No version information, this file can't be flashed");
+        res = PM3_EFILE;
+        goto fail;
     }
 
     if (force) {

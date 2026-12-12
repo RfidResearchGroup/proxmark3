@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed flashing - a truncated or damaged ELF file crashed the client, and `--force` on an ELF without version information crashed it in the bootloader; both now stop before the device is touched (@iceman1001)
 - Fixed flashing - a button abort or a lost handover (USB, WiFi, BLE), or a lost bootloader reply, ended in "update your bootloader" advice and timeouts; it now stops with the cause (@iceman1001)
 - Changed PM5 flashing - a failed FPGA check/upgrade after a successful OS flash now exits with an error (@bwoodruff)
 - Changed `pm5 bwm autooff` - the USB-unplug trigger moved from `-u <on|off>` to its own `pm5 bwm unplug --on/--off` (@iceman1001)
