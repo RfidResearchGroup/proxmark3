@@ -322,6 +322,8 @@ elif [ "$SCRIPT" = "pm3-flash" ]; then
               ARGS+=("--force")
           elif [ "$1" == "--no-fpga" ]; then
               ARGS+=("--no-fpga")
+          elif [ "$1" == "--no-bwm" ]; then
+              ARGS+=("--no-bwm")
           else
               ARGS+=("--image" "$1")
           fi
@@ -340,12 +342,13 @@ Description:
     To see a list of available ports, use --list.
 
 Usage:
-    $SCRIPT [-n <N>] [-b] [--no-fpga] image.elf [image.elf...]
+    $SCRIPT [-n <N>] [-b] [--no-fpga] [--no-bwm] image.elf [image.elf...]
     $SCRIPT --list
 
 Options:
     -b         Enable flashing of bootloader area (DANGEROUS)
     --no-fpga  PM5: don't upgrade the FPGA after the OS flash
+    --no-bwm   PM5: don't upgrade the BWM after the OS flash
 
 Example:
      $SCRIPT -b bootrom.elf fullimage.elf
@@ -365,6 +368,8 @@ elif [ "$SCRIPT" = "pm3-flash-all" ]; then
               ARGS+=("--force")
           elif [ "$1" == "--no-fpga" ]; then
               ARGS+=("--no-fpga")
+          elif [ "$1" == "--no-bwm" ]; then
+              ARGS+=("--no-bwm")
           fi
           shift;
       done
@@ -376,13 +381,14 @@ Quick helper script for flashing a Proxmark3 device via USB
 
 Description:
     The correct port name will be automatically guessed and the stock bootloader and firmware image will be flashed.
-    On a PM5 the FPGA is upgraded afterwards when it differs from fpga_pm5.bin, unless --no-fpga.
+    On a PM5 the FPGA is upgraded afterwards when it differs from fpga_pm5.bin, unless --no-fpga,
+    and the BWM when it is older than proxmark5_ble_wifi_module.bin, unless --no-bwm.
     You can also specify a first option -n N to access the Nth Proxmark3 connected on USB.
     If this doesn't work, you'll have to use manually the proxmark3 client, see "$CLIENT -h".
     To see a list of available ports, use --list.
 
 Usage:
-    $SCRIPT [-n <N>] [--no-fpga]
+    $SCRIPT [-n <N>] [--no-fpga] [--no-bwm]
     $SCRIPT --list
 EOF
   }
@@ -398,6 +404,8 @@ elif [ "$SCRIPT" = "pm3-flash-fullimage" ]; then
               ARGS+=("--force")
           elif [ "$1" == "--no-fpga" ]; then
               ARGS+=("--no-fpga")
+          elif [ "$1" == "--no-bwm" ]; then
+              ARGS+=("--no-bwm")
           fi
           shift;
       done
@@ -409,13 +417,14 @@ Quick helper script for flashing a Proxmark3 device via USB
 
 Description:
     The correct port name will be automatically guessed and the stock firmware image will be flashed.
-    On a PM5 the FPGA is upgraded afterwards when it differs from fpga_pm5.bin, unless --no-fpga.
+    On a PM5 the FPGA is upgraded afterwards when it differs from fpga_pm5.bin, unless --no-fpga,
+    and the BWM when it is older than proxmark5_ble_wifi_module.bin, unless --no-bwm.
     You can also specify a first option -n N to access the Nth Proxmark3 connected on USB.
     If this doesn't work, you'll have to use manually the proxmark3 client, see "$CLIENT -h".
     To see a list of available ports, use --list.
 
 Usage:
-    $SCRIPT [-n <N>] [--no-fpga]
+    $SCRIPT [-n <N>] [--no-fpga] [--no-bwm]
     $SCRIPT --list
 EOF
   }
@@ -431,6 +440,8 @@ elif [ "$SCRIPT" = "pm3-flash-bootrom" ]; then
               ARGS+=("--force")
           elif [ "$1" == "--no-fpga" ]; then
               ARGS+=("--no-fpga")
+          elif [ "$1" == "--no-bwm" ]; then
+              ARGS+=("--no-bwm")
           fi
           shift;
       done

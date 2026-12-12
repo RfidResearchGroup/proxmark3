@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `pm3-flash-fullimage`, `pm3-flash-all` - on a PM5 the BWM is upgraded after the OS flash when it runs an older release than `proxmark5_ble_wifi_module.bin`, `--no-bwm` skips it (@iceman1001)
 - Changed SEOS simulation hashing - a looped SHA-1 block and mbedtls's small SHA-256 in the firmware, 6 KB less flash (@antiklesys)
 - Changed flashing - no "short-press the button" advice after a reset that gets through, and a reset that never leaves the client is reported (@iceman1001)
 - Fixed `lf search` printing "GET_UID failed" from the Hitag PRO probe, and `lf hitag aes/ht3 reader` naming Hitag PRO chips for HITAG AES / HITAG3 tags (@iceman1001)

@@ -70,7 +70,8 @@ For more options, look [here](#Build-Extras)
 * Put your Proxmark5 into Boot Mode. (See above)
 * Run `./pm3-flash-fullimage`
   * Once the firmware is flashed, it reconnects and upgrades the FPGA when its usercode differs from `client/resources/fpga_pm5.bin`.
-  * `./pm3-flash-fullimage --no-fpga` skips the FPGA step.
+  * Then it upgrades the BWM when its firmware is an older release than `client/resources/proxmark5_ble_wifi_module.bin`. A dev build or a newer release is left alone.
+  * `./pm3-flash-fullimage --no-fpga` skips the FPGA step, `--no-bwm` the BWM step.
 
 
 ### Did you Proxmark5 come with a battery pre-installed?  Do this next:

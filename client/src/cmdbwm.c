@@ -520,25 +520,48 @@ static int bwm_get_version(char *out, size_t outlen) {
     return PM3_SUCCESS;
 }
 
-// Does the running BWM fw match the image? ESP reports only the git hash,
-// the image app descriptor holds the full describe string (e.g. V1-12-g<hash>).
-static const char *bwm_ver_tag(const char *running, const uint8_t *fw, size_t fwlen) {
+// Version string from the image's app descriptor, false if it has none
+static bool bwm_image_version(const uint8_t *fw, size_t fwlen, char *out, size_t outlen) {
     // esp_app_desc_t.version[32] at 0x30
-    if (running == NULL || running[0] == 0 || fwlen < 0x50 || fw[0x30] == 0) {
-        return " ( " _CYAN_("n/a") " )";
+    if ((fwlen < 0x50) || (fw[0x30] == 0) || (outlen < 33)) {
+        return false;
     }
+    memset(out, 0, outlen);
+    memcpy(out, fw + 0x30, 32);
+    return true;
+}
 
-    char img[33] = {0};
-    memcpy(img, fw + 0x30, 32);
-
+static bool bwm_ver_match(const char *running, const char *img) {
     size_t rl = strlen(running);
     size_t il = strlen(img);
     bool match = (strcmp(img, running) == 0);
     if (match == false && il > rl + 2) {
         match = (strncmp(img + il - rl - 2, "-g", 2) == 0) && (strcmp(img + il - rl, running) == 0);
     }
+    return match;
+}
 
-    return match ? " ( " _GREEN_("ok") " )" : " ( " _RED_("outdated") " )";
+// Does the running BWM fw match the image? ESP reports only the git hash,
+// the image app descriptor holds the full describe string (e.g. V1-12-g<hash>).
+static const char *bwm_ver_tag(const char *running, const uint8_t *fw, size_t fwlen) {
+    char img[33];
+    if (running == NULL || running[0] == 0 || bwm_image_version(fw, fwlen, img, sizeof(img)) == false) {
+        return " ( " _CYAN_("n/a") " )";
+    }
+    return bwm_ver_match(running, img) ? " ( " _GREEN_("ok") " )" : " ( " _RED_("outdated") " )";
+}
+
+// N of a release "VN" or of a build on top of one "VN-<n>-g<hash>", 0 for anything else
+static int bwm_release_number(const char *ver) {
+    if ((ver[0] != 'V') || (isdigit((unsigned char)ver[1]) == 0)) {
+        return 0;
+    }
+    char *end = NULL;
+    long n = strtol(ver + 1, &end, 10);
+    if ((n <= 0) || (n > 9999) || ((*end != '\0') && (*end != '-'))) {
+        return 0;
+    }
+    return (int)n;
 }
 
 static int CmdBWMUpgrade(const char *Cmd) {
@@ -565,6 +588,14 @@ static int CmdBWMUpgrade(const char *Cmd) {
     if (fnlen == 0) {
         PrintAndLogEx(FAILED, "no filename given");
         return PM3_EINVARG;
+    }
+    return pm5_bwm_upgrade(fn, write_delay_ms, NULL);
+}
+
+int pm5_bwm_upgrade(const char *fn, uint32_t write_delay_ms, bool *reset) {
+
+    if (reset) {
+        *reset = false;
     }
 
     uint8_t *fw = NULL;
@@ -619,12 +650,14 @@ static int CmdBWMUpgrade(const char *Cmd) {
         return PM3_EFILE;
     }
 
-    // Show the running version before the upload.
-    char ver_before[64] = {0};
-    if (bwm_get_version(ver_before, sizeof(ver_before)) == PM3_SUCCESS) {
-        PrintAndLogEx(INFO, "Current BWM firmware..... " _YELLOW_("%s") "%s", ver_before, bwm_ver_tag(ver_before, fw, fwlen));
-    } else {
-        PrintAndLogEx(INFO, "Current BWM firmware..... unknown%s", bwm_ver_tag(NULL, fw, fwlen));
+    // Show the running version before the upload. The flasher (reset) has shown it already.
+    if (reset == NULL) {
+        char ver_before[64] = {0};
+        if (bwm_get_version(ver_before, sizeof(ver_before)) == PM3_SUCCESS) {
+            PrintAndLogEx(INFO, "Current BWM firmware..... " _YELLOW_("%s") "%s", ver_before, bwm_ver_tag(ver_before, fw, fwlen));
+        } else {
+            PrintAndLogEx(INFO, "Current BWM firmware..... unknown%s", bwm_ver_tag(NULL, fw, fwlen));
+        }
     }
 
     // No resume (DEV.md 8.4): a chunk lost mid-transfer restarts the whole upload.
@@ -671,7 +704,12 @@ static int CmdBWMUpgrade(const char *Cmd) {
         free(fw);
         clearCommandBuffer();
         SendCommandNG(CMD_HARDWARE_RESET, NULL, 0);
-        PrintAndLogEx(INFO, "PM5 reset requested. Reconnect, then run " _YELLOW_("hw status") " to check the running BWM version.");
+        if (reset) {
+            *reset = true;
+            PrintAndLogEx(INFO, "PM5 reset requested");
+        } else {
+            PrintAndLogEx(INFO, "PM5 reset requested. Reconnect, then run " _YELLOW_("hw status") " to check the running BWM version.");
+        }
         return res;
     }
     free(fw);
@@ -684,6 +722,103 @@ static int CmdBWMUpgrade(const char *Cmd) {
     (void)WaitForResponseTimeout(CMD_PM5_BWM_ESP_OTA, &resp, 8000);
     PrintAndLogEx(FAILED, "BWM firmware update could not be confirmed after %d attempts", max_attempts);
     return PM3_EFAILED;
+}
+
+// Path (caller frees) and version of proxmark5_ble_wifi_module.bin in client/resources
+static int bwm_bundled_image(char **path, char *ver, size_t verlen) {
+    *path = NULL;
+    if (searchFile(path, RESOURCES_SUBDIR, "proxmark5_ble_wifi_module", ".bin", true) != PM3_SUCCESS) {
+        PrintAndLogEx(WARNING, "No " _YELLOW_("proxmark5_ble_wifi_module.bin") " in client/resources, BWM not checked");
+        return PM3_EFILE;
+    }
+
+    uint8_t *fw = NULL;
+    size_t fwlen = 0;
+    bool ok = (loadFile_safeEx(*path, "", (void **)&fw, &fwlen, false) == PM3_SUCCESS) &&
+              bwm_image_version(fw, fwlen, ver, verlen);
+    free(fw);
+    if (ok == false) {
+        PrintAndLogEx(WARNING, "No version in " _YELLOW_("%s") ", BWM not checked", *path);
+        free(*path);
+        *path = NULL;
+        return PM3_EFILE;
+    }
+    return PM3_SUCCESS;
+}
+
+int pm5_bwm_upgrade_if_outdated(bool *reset) {
+
+    *reset = false;
+    if (IfBwm() == false) {
+        PrintAndLogEx(INFO, "Firmware without BWM support, BWM not checked");
+        return PM3_SUCCESS;
+    }
+
+    char *path = NULL;
+    char image[33] = {0};
+    int res = bwm_bundled_image(&path, image, sizeof(image));
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    char running[64] = {0};
+    if (bwm_get_version(running, sizeof(running)) != PM3_SUCCESS) {
+        PrintAndLogEx(INFO, "No BWM answered, BWM not checked");
+        free(path);
+        return PM3_SUCCESS;
+    }
+
+    if (bwm_ver_match(running, image)) {
+        PrintAndLogEx(SUCCESS, "BWM firmware " _YELLOW_("%s") " ( " _GREEN_("ok") " )", running);
+        free(path);
+        return PM3_SUCCESS;
+    }
+
+    // only an older module is upgraded, a newer or dev build is left alone
+    int n_image = bwm_release_number(image);
+    if ((n_image == 0) || (bwm_release_number(running) >= n_image)) {
+        PrintAndLogEx(INFO, "BWM firmware " _YELLOW_("%s") " ( not older ), image %s, left as is", running, image);
+        free(path);
+        return PM3_SUCCESS;
+    }
+
+    PrintAndLogEx(INFO, "BWM firmware " _YELLOW_("%s") " ( " _RED_("outdated") " ), image %s", running, image);
+    res = pm5_bwm_upgrade(path, 0, reset);
+    free(path);
+    // after a reset the caller reconnects and verifies
+    return *reset ? PM3_SUCCESS : res;
+}
+
+int pm5_bwm_verify_bundled(void) {
+
+    char *path = NULL;
+    char image[33] = {0};
+    int res = bwm_bundled_image(&path, image, sizeof(image));
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+    free(path);
+
+    // the module may still be booting
+    char running[64] = {0};
+    for (int attempt = 0; attempt < 3; attempt++) {
+        if (bwm_get_version(running, sizeof(running)) == PM3_SUCCESS) {
+            break;
+        }
+        running[0] = 0;
+        msleep(1000);
+    }
+
+    if (running[0] == 0) {
+        PrintAndLogEx(WARNING, "No answer from the BWM after the upgrade");
+        return PM3_ETIMEOUT;
+    }
+    if (bwm_ver_match(running, image) == false) {
+        PrintAndLogEx(WARNING, "BWM firmware " _YELLOW_("%s") " does not match the image %s after the upgrade", running, image);
+        return PM3_EFAILED;
+    }
+    PrintAndLogEx(SUCCESS, "BWM firmware " _YELLOW_("%s") " ( " _GREEN_("ok") " )", running);
+    return PM3_SUCCESS;
 }
 
 static int CmdHelpBwm(const char *Cmd);
