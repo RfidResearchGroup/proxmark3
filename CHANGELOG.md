@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed FPGA bitstream loading - each bitstream is its own LZ4 stream and a switch decodes only that one, RDV4 255 -> 131 ms per switch (@antiklesys)
+- Added `hw fpgabench` - times FPGA bitstream switches (@antiklesys)
 - Changed `hf search` - short AID search also probes eMRTD, NDEF Type 4, Calypso, KS X 6924, Tesla and GlobalPlatform ISD (@iceman1001)
 - Changed `hf mf info` - stops early on HID SEOS cards and hints at `hf seos info` (@iceman1001)
 - Fixed in-place progress lines still printing on the terminal while output is silenced, e.g. `ws` without `--echo` or Python scripts in quiet mode (@iceman1001)
@@ -44,8 +46,6 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `lf search`, `lf t55xx p1detect` - some EM410x tags, e.g. every ID starting 06A or 06B, were reported as a T55xx (@matrix)
 - Fixed `CMD_SET_FPGAMODE` - a successful FPGA bitstream switch also sent a PM3_EINVARG reply (@antiklesys)
 - Fixed `hf mf csave/gsave --emu` - the tail of an earlier, bigger dump stayed in the emulator memory (@matrix)
-- Changed FPGA bitstream loading - each bitstream is its own LZ4 stream and a switch decodes only that one, RDV4 255 -> 131 ms per switch (@antiklesys)
-- Added `hw fpgabench` - times FPGA bitstream switches (@antiklesys)
 - Fixed `hf cryptorf dump` sending the pointer instead of the read command, and `hf_14b_calypso.lua` / `hf_14b_mobib.lua` never seeing a reply, sending 8 extra bytes per APDU and misparsing the response (@0xMattijs)
 - Changed PM5 commands moved from `hw` to a new top-level `pm5`: `hw bwm`, `hw cep`, `hw fpga`, `hw pm5 icsd/factory`, `hw powersave`, `hw rtttl`, `hw ant_pm5` -> `pm5 ant`, `hw qc_pm5` -> `pm5 qc`. No aliases (@iceman1001)
 - Changed `pm5 bwm wifi` - now a subtree like `pm5 bwm ble`: `status` (also shows the modem sleep type), `on --ssid`, `off`, `sleep -m none|min|max`; `wifipower` removed (@iceman1001)

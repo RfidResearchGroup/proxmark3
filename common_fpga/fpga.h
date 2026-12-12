@@ -21,16 +21,15 @@
 #include <inttypes.h>
 
 #define FPGA_BITSTREAM_FIXED_HEADER_SIZE    sizeof(bitparse_fixed_header)
-#define FPGA_INTERLEAVE_SIZE                288
 #if defined XC3
 #define FPGA_TYPE "3s100evq100"
-#define FPGA_CONFIG_SIZE                    72864L  // FPGA .bit file rounded up to next multiple of FPGA_INTERLEAVE_SIZE
+#define FPGA_CONFIG_SIZE                    72864L  // FPGA .bit file rounded up to next multiple of 288
 #elif defined XC2S50
 #define FPGA_TYPE "2s50tq144"
-#define FPGA_CONFIG_SIZE                    69984L  // FPGA .bit file rounded up to next multiple of FPGA_INTERLEAVE_SIZE
+#define FPGA_CONFIG_SIZE                    69984L  // FPGA .bit file rounded up to next multiple of 288
 #else
 #define FPGA_TYPE "2s30vq100"
-#define FPGA_CONFIG_SIZE                    42336L  // FPGA .bit file rounded up to next multiple of FPGA_INTERLEAVE_SIZE
+#define FPGA_CONFIG_SIZE                    42336L  // FPGA .bit file rounded up to next multiple of 288
 #endif
 // LZ4 sliding-window / staging size for ONE compressed block, not the image:
 // fpga_compress chops each bitstream into blocks of at most this

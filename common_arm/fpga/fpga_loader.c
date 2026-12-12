@@ -54,8 +54,15 @@ static int downloaded_bitstream = FPGA_BITSTREAM_UNKNOWN;
 static int get_from_fpga_stream(lz4_streamp_t compressed_fpga_stream, uint8_t *output_buffer) {
     if (fpga_image_ptr == output_buffer + FPGA_RING_BUFFER_BYTES) { // need more data
         fpga_image_ptr = output_buffer;
-        int cmp_bytes;
-        memcpy(&cmp_bytes, compressed_fpga_stream->next_in, sizeof(int));
+        int cmp_bytes = 0;
+        if (compressed_fpga_stream->avail_in >= 4) {
+            memcpy(&cmp_bytes, compressed_fpga_stream->next_in, sizeof(int));
+        }
+        // the block must fit in what is left of this bitstream's stream
+        if (cmp_bytes <= 0 || cmp_bytes > compressed_fpga_stream->avail_in - 4) {
+            Dbprintf("FPGA stream ended early");
+            return -1;
+        }
         compressed_fpga_stream->next_in += 4;
         compressed_fpga_stream->avail_in -= cmp_bytes + 4;
         int res = LZ4_decompress_safe_continue(compressed_fpga_stream->lz4StreamDecode,
@@ -113,6 +120,10 @@ static bool reset_fpga_stream(int bitstream_target, lz4_streamp_t compressed_fpg
     uint32_t all_len = (uint32_t)_binary_obj_fpga_all_bit_z_end - (uint32_t)_binary_obj_fpga_all_bit_z_start;
     uint32_t count, start, end = all_len;
     memcpy(&count, all, sizeof(uint32_t));
+    if (count != (uint32_t)g_fpga_bitstream_num) {
+        Dbprintf("FPGA image holds %u bitstreams, version table %d", (unsigned int)count, g_fpga_bitstream_num);
+        return false;
+    }
 
     int idx = bitstream_target_to_index(bitstream_target);
     if (idx < 0 || (uint32_t)idx >= count) {

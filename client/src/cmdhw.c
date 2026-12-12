@@ -639,14 +639,10 @@ static int64_t fpga_bench_switch(uint8_t mode) {
     uint64_t t0 = msclock();
     SendCommandNG(CMD_SET_FPGAMODE, &mode, sizeof(mode));
 
-    // the device also sends a PM3_EINVARG after PM3_SUCCESS, skip any such stray reply
     PacketResponseNG resp;
-    do {
-        if (WaitForResponseTimeout(CMD_SET_FPGAMODE, &resp, 5000) == false) {
-            return -1;
-        }
-    } while (resp.status == PM3_EINVARG);
-
+    if (WaitForResponseTimeout(CMD_SET_FPGAMODE, &resp, 5000) == false) {
+        return -1;
+    }
     if (resp.status != PM3_SUCCESS) {
         return -1;
     }
@@ -658,7 +654,8 @@ static int CmdFPGABench(const char *Cmd) {
     CLIParserInit(&ctx, "hw fpgabench",
                   "Time FPGA bitstream switches. Cycles LF, HF, HF 15 and FeliCa so that every\n"
                   "switch loads a different bitstream, and reports the host side round trip per target.\n"
-                  "A target the firmware was built without loads its first bitstream instead.",
+                  "A target the firmware was built without loads its first bitstream instead.\n"
+                  "PM5 does not download a bitstream, there this only times the mode switch.",
                   "hw fpgabench\n"
                   "hw fpgabench -n 100"
                  );
