@@ -53,7 +53,7 @@ define KNOWN_STANDALONE_DEFINITIONS
 | LF_MULTIHID      | LF HID 26 Bit (H1031) multi simulator  |
 |                  | - Shain Lakin                          |
 +-----------------------------------------------------------+
-| LF_NEDAP_SIM     | LF Nedap ID simple simulator           |
+| LF_NEDAP_SIM     | LF Nedap ID / XS auth simulator        |
 |                  |                                        |
 +-----------------------------------------------------------+
 | LF_NEXID         | LF Nexwatch collector to flashmem      |
