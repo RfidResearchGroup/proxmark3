@@ -188,7 +188,8 @@ static bool htpro_uid_resof(htpro_ctx_t *ctx, htpro_live_t *l) {
     return false;
 }
 
-static int htpro_live_uid(htpro_ctx_t *ctx, htpro_live_t *l) {
+// quiet, for the lf search probe
+static int htpro_live_uid_quiet(htpro_ctx_t *ctx, htpro_live_t *l) {
     int res = HTPRO_ENORESP;
     for (int i = 0; i < 3; i++) {
         res = htpro_get_uid(ctx, NULL);
@@ -202,7 +203,14 @@ static int htpro_live_uid(htpro_ctx_t *ctx, htpro_live_t *l) {
             return HTPRO_OK;
         }
     }
-    PrintAndLogEx(FAILED, "GET_UID failed, %s", htpro_err_str(res));
+    return res;
+}
+
+static int htpro_live_uid(htpro_ctx_t *ctx, htpro_live_t *l) {
+    int res = htpro_live_uid_quiet(ctx, l);
+    if (res != HTPRO_OK) {
+        PrintAndLogEx(FAILED, "GET_UID failed, %s", htpro_err_str(res));
+    }
     return res;
 }
 
@@ -351,7 +359,7 @@ int read_htpro_uid(void) {
     htpro_ctx_t hp;
     htpro_live_t l;
     htpro_begin(&hp, &l, false);
-    int res = htpro_live_uid(&hp, &l);
+    int res = htpro_live_uid_quiet(&hp, &l);
     htpro_end(&l);
     if (res != HTPRO_OK) {
         return PM3_ESOFT;
