@@ -12532,6 +12532,14 @@ static int CmdHF14AMfInfo(const char *Cmd) {
         PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("emv info") "`");
     }
 
+    // SAK 20, no MIFARE Classic emulation
+    if ((card_type & HID_SEOS) == HID_SEOS) {
+        PrintAndLogEx(NORMAL, "");
+        PrintAndLogEx(INFO, "HID SEOS detected");
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf seos info") "`");
+        goto out;
+    }
+
     if ((card_type & MTFUDAN) == MTFUDAN) {
         PrintAndLogEx(NORMAL, "");
         PrintAndLogEx(INFO, "FUDAN FM11RF005 detected");
