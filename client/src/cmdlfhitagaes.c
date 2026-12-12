@@ -273,18 +273,32 @@ static int CmdLFHitagAesReader(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
-int read_htaes_uid(void) {
-    htaes_ctx_t ha;
-    htaes_live_t l;
-    htaes_begin(&ha, &l, false);
-    int res = htaes_live_uid(&ha, &l);
-    htaes_end(&l);
-    if (res != HTPRO_OK) {
-        return PM3_ESOFT;
+// lf search probe, quiet.  No CRC on GET_UID: two power-ups must agree, all 00 / FF is a square wave
+int read_htaes_uid(uint8_t *uid) {
+    uint8_t first[HTPRO_UID_LEN] = {0};
+    for (int n = 0; n < 2; n++) {
+        htaes_ctx_t ha;
+        htaes_live_t l;
+        htaes_begin(&ha, &l, false);
+        int res = HTPRO_ENORESP;
+        for (int i = 0; i < 3 && res != HTPRO_OK; i++) {
+            res = htaes_get_uid(&ha, uid);
+        }
+        htaes_end(&l);
+        if (res != HTPRO_OK) {
+            return PM3_ESOFT;
+        }
+
+        if (n == 0) {
+            memcpy(first, uid, HTPRO_UID_LEN);
+        } else if (memcmp(first, uid, HTPRO_UID_LEN) != 0) {
+            return PM3_ESOFT;
+        }
     }
-    PrintAndLogEx(SUCCESS, "UID....... " _GREEN_("%s"), sprint_hex_inrow(ha.uid, HTPRO_UID_LEN));
-    PrintAndLogEx(SUCCESS, "TYPE...... " _GREEN_("%s") " (type nibble 0x%02X)", htpro_chip_str(ha.uid[3]), ha.uid[3] & 0xF0);
-    return PM3_SUCCESS;
+
+    const uint8_t any = uid[0] | uid[1] | uid[2] | uid[3];
+    const uint8_t all = uid[0] & uid[1] & uid[2] & uid[3];
+    return (any == 0x00 || all == 0xFF) ? PM3_ESOFT : PM3_SUCCESS;
 }
 
 static int CmdLFHitagAesAuth(const char *Cmd) {
@@ -500,13 +514,25 @@ static int CmdLFHitagAesWrpg(const char *Cmd) {
     return htaes_res2pm3(res);
 }
 
+// key and unread words of the dump, parked here for the json callback
+static uint8_t s_htaes_unread[HITAG3_SEGMENTS][HITAG3_GROUPS][HITAG3_GROUP_WORDS];
+static int s_htaes_groups = 0;
+static uint8_t s_htaes_key[HTAES_KEY_LEN];
+static bool s_htaes_have_key = false;
+
+static void htaes_json_callback(json_t *root) {
+    hitag3_json_extra(root, s_htaes_have_key ? s_htaes_key : NULL, sizeof(s_htaes_key), &s_htaes_unread[0][0][0], s_htaes_groups);
+}
+
 static int CmdLFHitagAesDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag aes dump",
                   "Read all segments and save to file.\n"
                   "Without a key only plain-readable segments are read.\n"
                   "With a key it authenticates before each segment and reads in session.\n"
-                  "File layout: UID (4), then per segment its groups in order, 32 bytes each.\n"
+                  "Saves .bin: UID (4), then per segment its groups in order, 32 bytes each.\n"
+                  "Saves .json: Card.UID, Card.Key (as -k, null without a key), then segments / groups / words;\n"
+                  "words not read are null.\n"
                   "Key: " HTAES_KEY_HELP ".",
                   "lf hitag aes dump\n"
                   "lf hitag aes dump -k 00112233445566778899AABBCCDDEEFF -f mytag");
@@ -541,6 +567,12 @@ static int CmdLFHitagAesDump(const char *Cmd) {
     // 8 segments x 15 groups x 8 words x 4 bytes max
     uint8_t dump[4 + HTAES_SEGMENTS * HTAES_GROUPS * 8 * HTPRO_PAGE_LEN];
     memset(dump, 0, sizeof(dump));
+    memset(s_htaes_unread, 1, sizeof(s_htaes_unread));
+    s_htaes_groups = groups;
+    s_htaes_have_key = have_key;
+    if (have_key) {
+        memcpy(s_htaes_key, key, sizeof(s_htaes_key));
+    }
 
     htaes_ctx_t ha;
     htaes_live_t l;
@@ -592,6 +624,7 @@ static int CmdLFHitagAesDump(const char *Cmd) {
             for (int w = 0; w < 8; w++) {
                 res = htaes_read(&ha, w, dump + off + w * HTPRO_PAGE_LEN);
                 if (res == HTPRO_OK) {
+                    s_htaes_unread[s][g][w] = 0;
                     nread++;
                 } else {
                     nfail++;
@@ -609,7 +642,7 @@ static int CmdLFHitagAesDump(const char *Cmd) {
         fptr += snprintf(fptr, sizeof(fn), "lf-htaes-");
         FillFileNameByUID(fptr, ha.uid, "-dump", HTPRO_UID_LEN);
     }
-    res = pm3_save_dump(fn, dump, 4 + HTAES_SEGMENTS * groups * 8 * HTPRO_PAGE_LEN, jsfRaw);
+    res = pm3_save_dump_cb(fn, dump, 4 + HTAES_SEGMENTS * groups * 8 * HTPRO_PAGE_LEN, jsfHitagAes, htaes_json_callback);
     return res;
 }
 

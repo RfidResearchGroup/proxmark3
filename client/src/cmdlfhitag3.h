@@ -22,6 +22,6 @@
 #include "common.h"
 
 int CmdLFHitag3(const char *Cmd);
-int read_ht3_uid(void);
+int read_ht3_uid(uint8_t *uid);      // uid: 4 bytes
 
 #endif //CMDLFHITAG3_H__

@@ -29,7 +29,7 @@
 - `git clone https://github.com/RfidResearchGroup/proxmark3.git`
 - `cd proxmark3`
 - Run the Configuration Script.  This script will ask you about your target device and other various environment questions.
-- `./configure-environment.sh`
+- `./configure_environment.sh`
 
 ## Build
 

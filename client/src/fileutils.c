@@ -1203,6 +1203,28 @@ void desfire_dump_free(desfire_dump_t *dump) {
     }
 }
 
+#define JSON_HITAG3_WORD_PATH   "$.segments.%d.groups.%d.words.%d"
+
+void hitag3_json_extra(json_t *root, const uint8_t *key, size_t keylen, const uint8_t *unread, int groups) {
+    if (key && keylen) {
+        JsonSaveBufAsHexCompact(root, "$.Card.Key", (uint8_t *)key, keylen);
+    } else {
+        JsonSaveJsonObject(root, "$.Card.Key", json_null());
+    }
+
+    char path[PATH_MAX_LENGTH] = {0};
+    for (int s = 0; s < HITAG3_SEGMENTS; s++) {
+        for (int g = 0; g < groups && g < HITAG3_GROUPS; g++) {
+            for (int w = 0; w < HITAG3_GROUP_WORDS; w++) {
+                if (unread[(s * HITAG3_GROUPS + g) * HITAG3_GROUP_WORDS + w]) {
+                    snprintf(path, sizeof(path), JSON_HITAG3_WORD_PATH, s, g, w);
+                    JsonSaveJsonObject(root, path, json_null());
+                }
+            }
+        }
+    }
+}
+
 int prepareJSON(json_t *root, JSONFileType ftype, uint8_t *data, size_t datalen, bool verbose, void (*callback)(json_t *)) {
     if (ftype != jsfCustom) {
         if (data == NULL || datalen == 0) {
@@ -1399,6 +1421,33 @@ int prepareJSON(json_t *root, JSONFileType ftype, uint8_t *data, size_t datalen,
             for (size_t i = 0; i < (datalen / HITAGU_BLOCK_SIZE); i++) {
                 snprintf(path, sizeof(path), "$.blocks.%zu", i);
                 JsonSaveBufAsHexCompact(root, path, data + (i * HITAGU_BLOCK_SIZE), HITAGU_BLOCK_SIZE);
+            }
+            break;
+        }
+        // HITAG3 / HITAG AES: UID, then per segment its groups of 8 words; the group count
+        // follows from the length.  The caller adds the key and nulls unread words, see hitag3_json_extra()
+        case jsfHitag3:
+        case jsfHitagAes: {
+            const size_t row = HITAG3_SEGMENTS * HITAG3_GROUP_WORDS * HITAG3_WORD_SIZE;
+            if ((datalen < HITAG3_UID_SIZE + row) || ((datalen - HITAG3_UID_SIZE) % row) ||
+                    ((datalen - HITAG3_UID_SIZE) / row > HITAG3_GROUPS)) {
+                return PM3_EINVARG;
+            }
+            const int groups = (int)((datalen - HITAG3_UID_SIZE) / row);
+
+            JsonSaveStr(root, "FileType", (ftype == jsfHitag3) ? "hitag3" : "hitagaes");
+            JsonSaveBufAsHexCompact(root, "$.Card.UID", data, HITAG3_UID_SIZE);
+            JsonSaveInt(root, "$.Card.Segments", HITAG3_SEGMENTS);
+            JsonSaveInt(root, "$.Card.GroupsRead", groups);
+
+            uint8_t *word = data + HITAG3_UID_SIZE;
+            for (int s = 0; s < HITAG3_SEGMENTS; s++) {
+                for (int g = 0; g < groups; g++) {
+                    for (int w = 0; w < HITAG3_GROUP_WORDS; w++, word += HITAG3_WORD_SIZE) {
+                        snprintf(path, sizeof(path), JSON_HITAG3_WORD_PATH, s, g, w);
+                        JsonSaveBufAsHexCompact(root, path, word, HITAG3_WORD_SIZE);
+                    }
+                }
             }
             break;
         }

@@ -36,7 +36,8 @@
 #include "util.h"        // g_debugMode
 
 // Sends CMD_PM5_BWM_AUTOOFF, KEEP fields leave a setting as is; prints the reply.
-static int bwm_autooff_exchange(bool set, uint8_t set_enabled, uint32_t set_idle_s, uint8_t set_unplug) {
+// A set also turns the firmware's master switch on, the client has no other use for it.
+static int bwm_autooff_exchange(bool set, uint32_t set_idle_s, uint8_t set_unplug) {
     struct {
         uint8_t action;
         uint8_t enabled;
@@ -44,7 +45,7 @@ static int bwm_autooff_exchange(bool set, uint8_t set_enabled, uint32_t set_idle
         uint8_t unplug;
     } PACKED payload = {
         .action = set ? BWM_AUTOOFF_ACTION_SET : BWM_AUTOOFF_ACTION_GET,
-        .enabled = set_enabled,
+        .enabled = set ? 1 : BWM_AUTOOFF_KEEP_U8,
         .idle_s = set_idle_s,
         .unplug = set_unplug,
     };
@@ -69,10 +70,15 @@ static int bwm_autooff_exchange(bool set, uint8_t set_enabled, uint32_t set_idle
 
     bool enabled = (resp.length >= 1) && (resp.data.asBytes[0] != 0);
     PrintAndLogEx(INFO, "--- " _CYAN_("BWM auto power-off") " ----------------");
-    PrintAndLogEx(SUCCESS, "Auto power-off...... %s", enabled ? _GREEN_("on") : _YELLOW_("off"));
     if (resp.length < 5) {
         // firmware before the idle timeout: it only reports the switch
+        PrintAndLogEx(SUCCESS, "Auto power-off...... %s", enabled ? _GREEN_("on") : _YELLOW_("off"));
         return PM3_SUCCESS;
+    }
+
+    // master switch off, e.g. from an older client: both triggers are held off
+    if (enabled == false) {
+        PrintAndLogEx(WARNING, "Auto power-off...... " _YELLOW_("off") ", any `pm5 bwm idle` / `unplug` set turns it on");
     }
 
     uint32_t idle_s;
@@ -123,49 +129,44 @@ static int bwm_autooff_exchange(bool set, uint8_t set_enabled, uint32_t set_idle
     return PM3_SUCCESS;
 }
 
-static int CmdBwmAutoOff(const char *Cmd) {
+static int CmdBwmIdle(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "pm5 bwm autooff",
-                  "Show or set automatic power-off (PM5 only). Two triggers:\n"
-                  " - USB was present and the cable is pulled: off at once, so a BWM-equipped\n"
-                  "   PM5 doesn't silently drain the battery; see `pm5 bwm unplug`;\n"
-                  " - on battery with no command, button press or BLE/WiFi client for --idle\n"
-                  "   seconds: off (0 = never, the default).\n"
-                  "--on/--off switch both triggers. Button power-on is unaffected.\n"
-                  "Stored on the BWM; without a module, defaults.",
-                  "pm5 bwm autooff               --> show the current state\n"
-                  "pm5 bwm autooff --off         --> disable both triggers\n"
-                  "pm5 bwm autooff --on          --> re-enable\n"
-                  "pm5 bwm autooff --idle 300    --> also off after 5 min idle on battery\n"
-                  "pm5 bwm autooff --idle 0      --> USB-unplug trigger only (default)");
+    CLIParserInit(&ctx, "pm5 bwm idle",
+                  "Show or set power-off after idle on battery (PM5 only).\n"
+                  "Idle means no command, button press or BLE/WiFi client. Default off.\n"
+                  "Button power-on is unaffected. Stored on the BWM; without a module, defaults.",
+                  "pm5 bwm idle                   --> show the current state\n"
+                  "pm5 bwm idle -t 300            --> power off after 5 min idle on battery\n"
+                  "pm5 bwm idle --off             --> never (default)");
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0(NULL, "on", "enable auto power-off"),
-        arg_lit0(NULL, "off", "disable auto power-off"),
-        arg_int0("i", "idle", "<sec>", "idle timeout on battery in seconds, 0 = never"),
+        arg_int0("t", "timeout", "<sec>", "idle timeout on battery in seconds"),
+        arg_lit0(NULL, "off", "no idle power-off"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    bool on = arg_get_lit(ctx, 1);
+    int timeout = arg_get_int_def(ctx, 1, -1);
     bool off = arg_get_lit(ctx, 2);
-    int idle = arg_get_int_def(ctx, 3, -1);
     CLIParserFree(ctx);
 
-    if (on && off) {
-        PrintAndLogEx(WARNING, "specify " _YELLOW_("--on") " or " _YELLOW_("--off") ", not both");
+    if ((timeout >= 0) && off) {
+        PrintAndLogEx(WARNING, "specify " _YELLOW_("-t") " or " _YELLOW_("--off") ", not both");
         return PM3_EINVARG;
     }
 
-    if ((idle < -1) || (idle > (int)BWM_AUTOOFF_IDLE_MAX_S)) {
-        PrintAndLogEx(WARNING, "idle must be 0 to %lu seconds", (unsigned long)BWM_AUTOOFF_IDLE_MAX_S);
+    if ((timeout == 0) || (timeout < -1) || (timeout > (int)BWM_AUTOOFF_IDLE_MAX_S)) {
+        PrintAndLogEx(WARNING, "timeout must be 1 to %lu seconds", (unsigned long)BWM_AUTOOFF_IDLE_MAX_S);
         return PM3_EINVARG;
     }
 
-    return bwm_autooff_exchange(on || off || (idle >= 0),
-                                on ? 1 : (off ? 0 : BWM_AUTOOFF_KEEP_U8),
-                                (idle >= 0) ? (uint32_t)idle : BWM_AUTOOFF_KEEP_U32,
+    if (off) {
+        timeout = 0;
+    }
+
+    return bwm_autooff_exchange(timeout >= 0,
+                                (timeout >= 0) ? (uint32_t)timeout : BWM_AUTOOFF_KEEP_U32,
                                 BWM_AUTOOFF_KEEP_U8);
 }
 
@@ -173,11 +174,11 @@ static int CmdBwmUnplug(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "pm5 bwm unplug",
                   "Show or set power-off when the USB cable is pulled (PM5 only).\n"
-                  "Default on. With --off, pulling USB only restarts the idle clock of\n"
-                  "`pm5 bwm autooff --idle`. Needs auto power-off on.\n"
-                  "Stored on the BWM; without a module, defaults.",
+                  "Default on, so a BWM-equipped PM5 doesn't silently drain the battery.\n"
+                  "With --off, pulling USB only restarts the `pm5 bwm idle` clock.\n"
+                  "Button power-on is unaffected. Stored on the BWM; without a module, defaults.",
                   "pm5 bwm unplug                 --> show the current state\n"
-                  "pm5 bwm unplug --off           --> keep running, `pm5 bwm autooff --idle` still applies\n"
+                  "pm5 bwm unplug --off           --> keep running, `pm5 bwm idle` still applies\n"
                   "pm5 bwm unplug --on            --> power off when USB is pulled (default)");
 
     void *argtable[] = {
@@ -198,7 +199,6 @@ static int CmdBwmUnplug(const char *Cmd) {
     }
 
     return bwm_autooff_exchange(on || off,
-                                BWM_AUTOOFF_KEEP_U8,
                                 BWM_AUTOOFF_KEEP_U32,
                                 on ? 1 : (off ? 0 : BWM_AUTOOFF_KEEP_U8));
 }
@@ -1407,9 +1407,9 @@ static int CmdBwmBle(const char *Cmd) {
 
 static command_t BwmCommandTable[] = {
     {"help",     CmdHelpBwm,    AlwaysAvailable, "This help"},
-    {"autooff",  CmdBwmAutoOff, IfBwm, "Show/set auto power-off (master switch, idle on battery)"},
     {"ble",      CmdBwmBle,     IfBwm, "{ BLE: on/off, pairing, bonded devices, TX power... }"},
     {"charge",   CmdBwmCharge,  IfBwm, "Enable/disable battery charging (one-shot)"},
+    {"idle",     CmdBwmIdle,    IfBwm, "Show/set power-off after idle on battery"},
     {"name",     CmdBwmName,    IfBwm, "Get/set the BWM BLE advertising name"},
     {"powersave", CmdBwmPowerSave, IfBwm, "Show/set the BWM power-save switch (DFS, light sleep, slow adv)"},
     {"setcap",   CmdBwmSetCap,  IfBwm, "Set fuel-gauge design capacity (run once after battery change)"},

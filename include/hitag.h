@@ -47,6 +47,13 @@
 #define HITAGU_CONFIG_PADR      0xFF
 #define HITAGU_PASSWORD_PADR    0xFE
 
+// HITAG3 (ID52) and HITAG AES (ID51): 8 segments, each up to 15 groups of 8 words
+#define HITAG3_UID_SIZE         4
+#define HITAG3_SEGMENTS         8
+#define HITAG3_GROUPS           15
+#define HITAG3_GROUP_WORDS      8
+#define HITAG3_WORD_SIZE        4
+
 // Hitag µ IC Revision (ICR) values
 #define HITAGU_ICR_STANDARD      0x10  // Standard Hitag µ
 #define HITAGU_ICR_ADVANCED      0x20  // Hitag µ advanced
