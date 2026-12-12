@@ -271,22 +271,28 @@ static int CmdHIDReader(const char *Cmd) {
         PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
     }
 
+    int res;
     do {
-        lf_read(false, 16000);
-        demodHID(!cm);
+        res = lf_read(false, 16000);
+        if (res == PM3_EOPABORTED) {
+            return PM3_SUCCESS;
+        }
+        // a failed read leaves the previous samples in the graph buffer
+        if (res == PM3_SUCCESS) {
+            demodHID(!cm);
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
-    return PM3_SUCCESS;
+    return cm ? PM3_SUCCESS : res;
 }
 
-// this read loops on device side.
-// uses the demod in lfops.c
+// same as lf hid reader -@
 static int CmdHIDWatch(const char *Cmd) {
     CLIParserContext *ctx;
 
     CLIParserInit(&ctx, "lf hid watch",
                   "Enables HID compatible reader mode printing details.\n"
-                  "By default, values are printed and logged until the button is pressed or another USB command is issued.\n",
+                  "Values are printed until <Enter> is pressed, same as `lf hid reader -@`.\n",
                   "lf hid watch"
                  );
 
@@ -298,10 +304,7 @@ static int CmdHIDWatch(const char *Cmd) {
     CLIParserFree(ctx);
 
     PrintAndLogEx(SUCCESS, "Watching for HID Prox cards - place tag on antenna");
-    PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " to stop reading cards");
-    clearCommandBuffer();
-    SendCommandNG(CMD_LF_HID_WATCH, NULL, 0);
-    return lfsim_wait_check(CMD_LF_HID_WATCH);
+    return CmdHIDReader("-@");
 }
 
 static int CmdHIDSim(const char *Cmd) {

@@ -44,6 +44,7 @@
 static uint64_t gs_em410xid = 0;
 
 static int CmdHelp(const char *Cmd);
+static int CmdEM410xReader(const char *Cmd);
 /* Read the ID of an EM410x tag.
  * Format:
  *   1111 1111 1           <-- standard non-repeatable header
@@ -304,13 +305,12 @@ int AskEm410xDemod(int clk, int invert, int maxErr, size_t maxLen, bool amplify,
     return AskEm410xDecode(verbose, hi, lo);
 }
 
-// this read loops on device side.
-// uses the demod in lfops.c
+// same as lf em 410x reader -@
 static int CmdEM410xWatch(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf em 410x watch",
                   "Enables Electro Marine (EM) compatible reader mode printing details of scanned tags.\n"
-                  "Run until the button is pressed or another USB command is issued.",
+                  "Run until <Enter> is pressed, same as `lf em 410x reader -@`.",
                   "lf em 410x watch"
                  );
 
@@ -322,9 +322,7 @@ static int CmdEM410xWatch(const char *Cmd) {
     CLIParserFree(ctx);
 
     PrintAndLogEx(SUCCESS, "Watching for EM410x cards - place tag on Proxmark3 antenna");
-    clearCommandBuffer();
-    SendCommandNG(CMD_LF_EM410X_WATCH, NULL, 0);
-    return lfsim_wait_check(CMD_LF_EM410X_WATCH);
+    return CmdEM410xReader("-@");
 }
 
 // by marshmellow
@@ -442,18 +440,25 @@ static int CmdEM410xReader(const char *Cmd) {
         PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
     }
 
+    int res;
     do {
         uint32_t hi = 0;
         uint64_t lo = 0;
-        lf_read(false, 12288);
-        AskEm410xDemod(clk, invert, max_err, max_len, amplify, &hi, &lo, verbose);
+        res = lf_read(false, 12288);
+        if (res == PM3_EOPABORTED) {
+            return PM3_SUCCESS;
+        }
+        // a failed read leaves the previous samples in the graph buffer
+        if (res == PM3_SUCCESS) {
+            AskEm410xDemod(clk, invert, max_err, max_len, amplify, &hi, &lo, verbose);
+        }
 
         if (break_first && gs_em410xid != 0) {
             break;
         }
     } while (cm && (kbd_enter_pressed() == false));
 
-    return PM3_SUCCESS;
+    return cm ? PM3_SUCCESS : res;
 }
 
 // emulate an EM410X tag

@@ -1827,12 +1827,6 @@ static void PacketReceived(PacketCommandNG *packet) {
             }
             break;
         }
-        case CMD_LF_HID_WATCH: {
-            uint32_t high, low;
-            int res = lf_hid_watch(0, &high, &low, true);
-            reply_ng(CMD_LF_HID_WATCH, res, NULL, 0);
-            break;
-        }
         case CMD_LF_HID_SIMULATE: {
             lf_hidsim_t *payload = (lf_hidsim_t *)packet->data.asBytes;
             CmdHIDsimTAG(payload->hi2, payload->hi, payload->lo, payload->longFMT, 1);
@@ -1877,19 +1871,6 @@ static void PacketReceived(PacketCommandNG *packet) {
         case CMD_LF_HID_CLONE: {
             lf_hidsim_t *payload = (lf_hidsim_t *)packet->data.asBytes;
             CopyHIDtoT55x7(payload->hi2, payload->hi, payload->lo, payload->longFMT, payload->Q5, payload->EM, true);
-            break;
-        }
-        case CMD_LF_IO_WATCH: {
-            uint32_t high, low;
-            int res = lf_io_watch(0, &high, &low, true);
-            reply_ng(CMD_LF_IO_WATCH, res, NULL, 0);
-            break;
-        }
-        case CMD_LF_EM410X_WATCH: {
-            uint32_t high;
-            uint64_t low;
-            int res = lf_em410x_watch(0, &high, &low, true);
-            reply_ng(CMD_LF_EM410X_WATCH, res, NULL, 0);
             break;
         }
         case CMD_LF_EM410X_CLONE: {
@@ -2032,12 +2013,6 @@ static void PacketReceived(PacketCommandNG *packet) {
             }
             em4x05_protect_t *payload = (em4x05_protect_t *) packet->data.asBytes;
             EM4xProtectWord(payload->data, payload->password, payload->usepwd, true);
-            break;
-        }
-        case CMD_LF_AWID_WATCH:  {
-            uint32_t high, low;
-            int res = lf_awid_watch(0, &high, &low, true);
-            reply_ng(CMD_LF_AWID_WATCH, res, NULL, 0);
             break;
         }
         case CMD_LF_VIKING_CLONE: {
