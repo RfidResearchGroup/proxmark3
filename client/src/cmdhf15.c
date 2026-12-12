@@ -2008,7 +2008,7 @@ static void print_blocks_15693(iso15_tag_t *tag, bool dense_output) {
         // but the blocks in between are replaced with a single line of "......" if dense_output is enabled
         if (dense_output &&
                 (i > 3) &&
-                (i < (tag->pagesCount - 1)) &&
+                (i < (tag->pagesCount - 2)) &&
                 (in_repeated_block == false) &&
                 (memcmp(blk, blk - blocksize, blocksize) == 0) &&
                 (memcmp(blk, blk + blocksize, blocksize) == 0) &&
@@ -2019,7 +2019,7 @@ static void print_blocks_15693(iso15_tag_t *tag, bool dense_output) {
             in_repeated_block = true;
             PrintAndLogEx(INFO, "  ......");
         } else if (in_repeated_block &&
-                   (memcmp(blk, blk + blocksize, blocksize) || i == tag->pagesCount)
+                   ((i == tag->pagesCount - 1) || memcmp(blk, blk + blocksize, blocksize))
                   ) {
             // in a repeating block, but the next block doesn't match anymore, or we're at the end block
             in_repeated_block = false;
