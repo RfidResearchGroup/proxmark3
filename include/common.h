@@ -111,10 +111,13 @@ extern bool g_tearoff_enabled;
 // PM5 is at32f435 of CM4 kernal, not at91sam7s arm7, so PM5 unsupported 'arm' old instruction sets.
 // about diff see: https://community.arm.com/support-forums/f/architectures-and-processors-forum/5814/what-is-difference-between-arm7-and-arm-cortex-m-series
 // if you use '__attribute__((target("arm")))' for CM4 kernal, will error when compile(error: target CPU does not support ARM mode)
+// host builds of firmware code (tools/fwtest) define it empty
+#ifndef RAMFUNC
 #ifdef PM5
 #define RAMFUNC __attribute((section(".ramfunc"))) __attribute__((noinline))
 #else
 #define RAMFUNC __attribute((long_call, section(".ramfunc"))) __attribute__((target("arm"))) __attribute__((noinline))
+#endif
 #endif
 
 #ifndef PM3_ROTR
