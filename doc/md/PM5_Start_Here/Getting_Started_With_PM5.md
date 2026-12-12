@@ -20,7 +20,7 @@
 
 
 ## Assumptions
-* If the BWM is connected, disconnect it for the first full flashing. (Bootrom and Fullimage)
+* If the Bluetooth and WiFi Module (BWM) is connected, disconnect it for the first full flashing. (Bootrom and Fullimage)
   * [Physically uninstall the BWM and Battery](https://github.com/RfidResearchGroup/Proxmark5_BWM_esp32/blob/master/INSTALL.md)
 
 ## Prepare The Environment
