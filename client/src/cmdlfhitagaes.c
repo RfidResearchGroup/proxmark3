@@ -269,8 +269,7 @@ static int CmdLFHitagAesReader(const char *Cmd) {
         return htaes_res2pm3(res);
     }
 
-    PrintAndLogEx(SUCCESS, "UID.... " _GREEN_("%s"), sprint_hex_inrow(ha.uid, HTPRO_UID_LEN));
-    PrintAndLogEx(SUCCESS, "Chip... %s (type nibble 0x%02X)", htpro_chip_str(ha.uid[3]), ha.uid[3] & 0xF0);
+    PrintAndLogEx(SUCCESS, "UID... " _GREEN_("%s"), sprint_hex_inrow(ha.uid, HTPRO_UID_LEN));
     return PM3_SUCCESS;
 }
 

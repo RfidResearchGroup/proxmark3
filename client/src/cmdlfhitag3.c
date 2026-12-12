@@ -516,8 +516,7 @@ static int CmdLFHitag3Reader(const char *Cmd) {
         return ht3_res2pm3(res);
     }
 
-    PrintAndLogEx(SUCCESS, "UID.... " _GREEN_("%s"), sprint_hex_inrow(p.uid, HTPRO_UID_LEN));
-    PrintAndLogEx(SUCCESS, "Chip... %s (type nibble 0x%02X)", htpro_chip_str(p.uid[3]), p.uid[3] & 0xF0);
+    PrintAndLogEx(SUCCESS, "UID... " _GREEN_("%s"), sprint_hex_inrow(p.uid, HTPRO_UID_LEN));
     return PM3_SUCCESS;
 }
 
