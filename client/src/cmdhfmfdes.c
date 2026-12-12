@@ -6128,10 +6128,6 @@ static int CmdHF14ADesChFileSettings(const char *Cmd) {
     uint8_t sdata[250] = {0};
     int sdatalen = sizeof(sdata);
     CLIGetHexWithReturn(ctx, 14, sdata, &sdatalen);
-    if (res) {
-        CLIParserFree(ctx);
-        return PM3_EINVARG;
-    }
 
     if (sdatalen > 18) {
         PrintAndLogEx(ERR, "File settings length must be less than 18 instead of %d.", sdatalen);
