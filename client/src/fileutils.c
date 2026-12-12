@@ -3031,7 +3031,8 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
             for (int g = 0; g < (int)groups; g++) {
                 for (int w = 0; w < HITAG3_GROUP_WORDS; w++, sptr += HITAG3_WORD_SIZE) {
                     snprintf(blocks, sizeof(blocks), JSON_HITAG3_WORD_PATH, s, g, w);
-                    if (JsonLoadBufAsHex(root, blocks, &udata.bytes[sptr], HITAG3_WORD_SIZE, &len) == 0 && len != HITAG3_WORD_SIZE) {
+                    // 1 = missing or null, a word not read
+                    if (JsonLoadBufAsHex(root, blocks, &udata.bytes[sptr], HITAG3_WORD_SIZE, &len) != 1 && len != HITAG3_WORD_SIZE) {
                         PrintAndLogEx(ERR, "loadFileJSONex: invalid word, segment %d group %d word %d", s, g, w);
                         retval = PM3_ESOFT;
                         goto out;
