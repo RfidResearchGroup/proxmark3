@@ -592,6 +592,12 @@ int bwm_esp_full_speed_hold(bool hold, uint32_t timeout_ms) {
     return bwm_esp_u8_cmd(BWM_CMD_SET_SYS_FULL_SPEED_HOLD, &v, 1, &applied, timeout_ms);
 }
 
+int bwm_esp_ble_adv_fast(bool hold, uint32_t timeout_ms) {
+    uint8_t v = hold ? 1 : 0;
+    uint8_t applied = 0;
+    return bwm_esp_u8_cmd(BWM_CMD_SET_BLE_ADV_FAST, &v, 1, &applied, timeout_ms);
+}
+
 int bwm_esp_get_wifi_ps(uint8_t *mode) {
     return bwm_esp_u8_cmd(BWM_CMD_GET_WIFI_CFG_PS_MODE, NULL, 0, mode, 3000);
 }
