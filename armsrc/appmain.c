@@ -4583,7 +4583,12 @@ static void PacketReceived(PacketCommandNG *packet) {
 #ifdef WITH_BWM_FORWARD
             bwm_fwd_prepare_reset();
             if (s_bwm_ota_reboot_pending) {
-                (void)bwm_esp_reboot();
+                // not sent = the ESP stays on the old image until a power cycle
+                for (int i = 0; i < 5; i++) {
+                    if (bwm_esp_reboot() == PM3_SUCCESS) {
+                        break;
+                    }
+                }
             }
 #endif
             usb_disable();
