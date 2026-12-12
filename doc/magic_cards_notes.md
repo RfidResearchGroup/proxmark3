@@ -1161,18 +1161,18 @@ Sectors 2-15
 
 ^[Top](#top)
 
-| Command | Purpose |
-|---|---|
-| `gdmgetcfg` | Read + parse the config block |
-| `gdmsetcfg` | Write raw 16 bytes (`-d`) or individual flags (`--wakestyle/--cuid/--cl2/--shadow/--magicauth/--statenc/--sigsec`) for the config block |
-| `gdmparsecfg` | Offline decode of a config block |
-| `gdmgetblk` | Read public block |
-| `gdmsetblk` | Write a public block |
-| `gdmgethidblk` | Read hidden block |
-| `gdmsethidblk` | Write a hidden block |
-| `gdmsetuid` | Set 4-byte / 7-byte UID, or F3 perso (`--f3d`) |
-| `gdmwipe` | Wipe to a known clean 4-byte template (`-a` for 4K) |
-| `gdmsetsig` | Write EV1 signature (hidden blocks 5/6), enable sigsec, write default signature key sector |
+| Command        | Purpose                                                                                                                                 |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `gdmgetcfg`    | Read + parse the config block                                                                                                           |
+| `gdmsetcfg`    | Write raw 16 bytes (`-d`) or individual flags (`--wakestyle/--cuid/--cl2/--shadow/--magicauth/--statenc/--sigsec`) for the config block |
+| `gdmparsecfg`  | Offline decode of a config block                                                                                                        |
+| `gdmgetblk`    | Read public block                                                                                                                       |
+| `gdmsetblk`    | Write a public block                                                                                                                    |
+| `gdmgethidblk` | Read hidden block                                                                                                                       |
+| `gdmsethidblk` | Write a hidden block                                                                                                                    |
+| `gdmsetuid`    | Set 4-byte / 7-byte UID, or F3 perso (`--f3d`)                                                                                          |
+| `gdmwipe`      | Wipe to a known clean 4-byte template (`-a` for 4K)                                                                                     |
+| `gdmsetsig`    | Write EV1 signature (hidden blocks 5/6), enable sigsec, write default signature key sector                                              |
 
 ### libnfc commands
 
@@ -2728,11 +2728,11 @@ Three kinds of UID changeable ISO15693 tags are known, called V1 (Gen1), V2 (Gen
 
 ^[Top](#top)
 
-| Kind | Blocks on tags tested | Set UID with |
-|------|-----------------------|--------------|
-| V1 (Gen1) | 28/40/56 | `hf 15 csetuid` |
-| V2 (Gen2) | 64 | `hf 15 csetuid --v2` |
-| V3 (Gen3) | 80 | `hf 15 csetuid --v3`, then `hf 15 cfinalize` |
+| Kind      | Blocks on tags tested | Set UID with                                 |
+| --------- | --------------------- | -------------------------------------------- |
+| V1 (Gen1) | 28/40/56              | `hf 15 csetuid`                              |
+| V2 (Gen2) | 64                    | `hf 15 csetuid --v2`                         |
+| V3 (Gen3) | 80                    | `hf 15 csetuid --v3`, then `hf 15 cfinalize` |
 
 The block counts come from the few tags tested, they are only a hint.
 
@@ -2898,7 +2898,7 @@ The card will be identified only if the password is the default one. One can ide
 hf 14a raw -s -c -t 1000 CF00000000C6
 ```
 
-If the card is an Ultimate Magic Card, it returns 30 or 32 bytes.
+If the card is an Ultimate Magic Card, it returns 30-32 bytes. If CC returns 06A0 as the last two bytes and the config is 31-bytes long, it is a v2. If it returns 32-bytes, it is the original 06A0 which has broken features.
 
 ### Magic commands
 
@@ -2911,6 +2911,8 @@ There are two ways to program this card.
    ***OR***
 
    2.  Use the hf_mf_ultimatecard.lua script commands designated but the `script run hf_mf_ultimatecard` examples. This script is nof fully compartible with new version UMC.
+   
+   **NOTE**: Using this script with the 06A0 v2 is not ideal due to config mismatches. Avoid existing tools that write the full config (F0/F1 commands). You can reset the v2 to defaults with: hf 14a raw -sc -t 1000 CF00000000F000000000000002090978009102BDAC19131011121314151604001800FF0001
 
 
 script run hf_mf_ultimatecard.lua -h
@@ -3013,6 +3015,8 @@ The CF..CC command is commonly considered to be a way of determining UMC version
 - 02AA "Card type limited functionality"
 
 **NOTE**: Some versions (eg, 6666) return just the version + crc (4-bytes) others (eg, 06A0) return a zero padded version + crc (7-bytes).
+
+**NOTE**: As of October 2026 there is a new version of the 06A0 variant. This one has a 31-byte config instead of 32. It has working UL-C auth and more.
 
 ### Proxmark3 commands
 
@@ -3263,6 +3267,8 @@ hf 14a raw -s -c -t 1000 CF000000006B3F
 **For UMC 06A0 and 6666**
 
 Despite varying memory structures on their specs, the UMC derives things like the PWD and PACK from fixed pages. The PWD is stored at E5 which matches the NTAG216/I2C transponders while the PACK is stored at 13 like an NTAG210 or an Ultralight EV1.
+
+**NOTE**: the 06A0 v2 sets its PW/PACK at the last two pages of the read range set by a 6B command. IE, for an NTAG216 use CF<pw>6BE6 and it will behave as you would expect a real transponder to re: writes and PW/PACK handling. It does not obfuscate them from a standard (30) read command as a legitimate transponder would.
 
 #### Set NTAG PWD
 
