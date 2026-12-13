@@ -24,8 +24,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  PS2_VERSION: 2026.12.13.4
-  PS2_SHA256: f05741eca9f9c12d77991eddeb033f68595398d55ae1d88171172d24aae0a890
+  PS2_VERSION: 2026.12.13.9
+  # of ProxSpace2-<version>.tar.zst
+  PS2_SHA256: e21a84c7dd576b89773fa71eec16575fea7f49053cdeaee51a0b60b9fc1aac5e
   # the ccache cache would not outlive the job
   PS2_CCACHE: 0
 
@@ -41,12 +42,14 @@ jobs:
       - name: ProxSpace2 install
         shell: pwsh
         run: |
-          $url = "https://github.com/Antiklesys/ProxSpace2/releases/download/v$env:PS2_VERSION/ProxSpace2-$env:PS2_VERSION.exe"
-          $exe = Join-Path $env:RUNNER_TEMP 'ProxSpace2.exe'
-          curl.exe -fsSL --retry 3 -o $exe $url
-          if ((Get-FileHash $exe).Hash -ne $env:PS2_SHA256) { throw "checksum mismatch: $url" }
-          $p = Start-Process -FilePath $exe -ArgumentList '-y', '-oC:\ProxSpace2' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "unpacking failed ($($p.ExitCode))" }
+          $url = "https://github.com/Antiklesys/ProxSpace2/releases/download/v$env:PS2_VERSION/ProxSpace2-$env:PS2_VERSION.tar.zst"
+          $bundle = Join-Path $env:RUNNER_TEMP 'ProxSpace2.tar.zst'
+          curl.exe -fsSL --retry 3 -o $bundle $url
+          if ((Get-FileHash $bundle).Hash -ne $env:PS2_SHA256) { throw "checksum mismatch: $url" }
+          New-Item -ItemType Directory -Force C:\ProxSpace2 | Out-Null
+          # Windows' tar (reads zstd), not a Git for Windows tar on PATH
+          & "$env:SystemRoot\System32\tar.exe" -xf $bundle -C C:\ProxSpace2
+          if ($LASTEXITCODE -ne 0) { throw "unpacking failed ($LASTEXITCODE)" }
 
       - name: ProxSpace2 info
         run: ps2-info
@@ -82,12 +85,14 @@ jobs:
       - name: ProxSpace2 install
         shell: pwsh
         run: |
-          $url = "https://github.com/Antiklesys/ProxSpace2/releases/download/v$env:PS2_VERSION/ProxSpace2-$env:PS2_VERSION.exe"
-          $exe = Join-Path $env:RUNNER_TEMP 'ProxSpace2.exe'
-          curl.exe -fsSL --retry 3 -o $exe $url
-          if ((Get-FileHash $exe).Hash -ne $env:PS2_SHA256) { throw "checksum mismatch: $url" }
-          $p = Start-Process -FilePath $exe -ArgumentList '-y', '-oC:\ProxSpace2' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "unpacking failed ($($p.ExitCode))" }
+          $url = "https://github.com/Antiklesys/ProxSpace2/releases/download/v$env:PS2_VERSION/ProxSpace2-$env:PS2_VERSION.tar.zst"
+          $bundle = Join-Path $env:RUNNER_TEMP 'ProxSpace2.tar.zst'
+          curl.exe -fsSL --retry 3 -o $bundle $url
+          if ((Get-FileHash $bundle).Hash -ne $env:PS2_SHA256) { throw "checksum mismatch: $url" }
+          New-Item -ItemType Directory -Force C:\ProxSpace2 | Out-Null
+          # Windows' tar (reads zstd), not a Git for Windows tar on PATH
+          & "$env:SystemRoot\System32\tar.exe" -xf $bundle -C C:\ProxSpace2
+          if ($LASTEXITCODE -ne 0) { throw "unpacking failed ($LASTEXITCODE)" }
 
       - uses: actions/checkout@v7
 
