@@ -70,7 +70,7 @@ Iceman repository is considered to be the pinnacle of features and functionality
 # How to build?
 
 ## Proxmark5
-The last hardware generation is called Proxmark5.  It has 
+The last hardware generation is called Proxmark5 which has:
   - MCU:  AT32F435,  a 288 MHz Artery Cortex-M4 
   - Gowin FPGA
   - TypeC Extended Port (CEP)
@@ -80,9 +80,8 @@ The last hardware generation is called Proxmark5.  It has
     - 13.56 MHz High Frequency Antenna (HF)
     - as a addon:  860-960 MHz Ultra High Frequency Antenna (UHF),  ** not developed yet **
 
-At the moment, Proxmark5-specific instructions are all grouped in [a single Getting Started guide](doc/md/PM5_Start_Here/Getting_Started_With_PM5.md).
-Read it to build, flash and run your Proxmark5 device. See the instruction links in the tables above to get the compilation environment.
-- ⚠ The firmware is not stable at the moment and is actively being developed at.  
+Proxmark5-specific instructions are all grouped in [a single Getting Started guide](doc/md/PM5_Start_Here/Getting_Started_With_PM5.md).
+See the instruction links in the tables above to get the compilation environment.
 
 
 ## Proxmark3 RDV4
@@ -150,13 +149,10 @@ See the [Changelog file](CHANGELOG.md) which we try to keep updated.
 > 👉 **Remember!** If you intend to contribute to the code, please read the [coding style notes](CONTRIBUTING.md) first.
 We usually merge your contributions fast since we do like the idea of getting a functionality in the Proxmark3 and weed out the bugs afterwards.
 
-The [public roadmap](https://github.com/RfidResearchGroup/proxmark3/wiki/Public-Roadmap) is an excellent start to read if you are interesting in contributing.
-
 
 ## Supported operating systems
 
 This repo compiles nicely on 
-   - WSL1 on Windows 10
    - WSL2 on Windows 10/11
    - Proxspace environment [release v3.xx](https://github.com/Gator96100/ProxSpace/releases)
    - Windows/MinGW environment
@@ -204,7 +200,7 @@ Use this bibtex to cite this repository globally:
 If you need to refer to a specific state of the repository, use a commit number or a date of access, e.g.:
 ```
   note = {Accessed: commit 12327f71a27da23831901847886aaf20e8ad3ca0}
-  note = {Accessed: 2021-01-01}
+  note = {Accessed: 2026-01-01}
 ```
 
 ## Copyright and licensing terms
