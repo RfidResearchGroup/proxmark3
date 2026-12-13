@@ -543,7 +543,7 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
     // Authenticate response - nonce
     uint8_t rAUTH_NT[4] = {0, 0, 0, 1};
     uint8_t rAUTH_NT_keystream[4];
-    // NT modulation, coded at SELECT to answer the first AUTH sooner
+    // NT modulation, coded once, nonce bytes set at REQA/WUPA
     uint8_t nt_modulation[(9 * sizeof(rAUTH_NT)) + 4];
     tag_response_info_t nt_response = { .response = rAUTH_NT, .response_n = sizeof(rAUTH_NT), .modulation = nt_modulation };
     uint32_t nonce = 0;
@@ -568,6 +568,8 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
         return;
     }
 
+    prepare_tag_modulation(&nt_response, sizeof(nt_modulation));
+
     // We need to listen to the high-frequency, peak-detected path.
     iso14443a_setup(FPGA_HF_ISO14443A_TAGSIM_LISTEN);
 
@@ -581,8 +583,8 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
     int counter = 0;
     bool finished = false;
     bool running_nested_auth_attack = false;
-    // 7-bit HALT probe seen, until the next full frame
-    bool halt_probe = false;
+    // 7-bit probe seen, until the next frame of 2+ bytes
+    bool probe_7bit = false;
     bool button_pushed = BUTTON_PRESS();
     while ((button_pushed == false) && (finished == false)) {
 
@@ -610,7 +612,7 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
             }
             LEDsoff();
             cardSTATE = MFEMUL_NOFIELD;
-            halt_probe = false;
+            probe_7bit = false;
 
             if (g_dbglevel >= DBG_EXTENDED) {
                 Dbprintf("cardSTATE = MFEMUL_NOFIELD");
@@ -626,23 +628,25 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
             break;
         }
 
-        // Protected readers send 50(7), 40(7), REQA, an RF pause, then a SELECT without anticollision.
-        // A genuine tag stays silent and the pause, which the decoder drops, makes it miss that SELECT.
-        if (receivedCmd_len == 1 && uart->bitCount == 7 && receivedCmd[0] == ISO14443A_CMD_HALT
+        // A genuine tag that isn't idle or halted goes idle without reply on any 7-bit frame but REQA/WUPA.
+        if (receivedCmd_len == 1 && uart->bitCount == 7
+                && receivedCmd[0] != ISO14443A_CMD_REQA && receivedCmd[0] != ISO14443A_CMD_WUPA
                 && cardSTATE != MFEMUL_NOFIELD && cardSTATE != MFEMUL_IDLE && cardSTATE != MFEMUL_HALTED) {
             iso14a_sim_trace_rx(receivedCmd);
             cardSTATE_TO_IDLE();
-            halt_probe = true;
-            if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL] 7-bit HALT probe, cardSTATE = MFEMUL_IDLE");
+            probe_7bit = true;
+            if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL] 7-bit probe %02X, cardSTATE = MFEMUL_IDLE", receivedCmd[0]);
             continue;
         }
 
-        if (halt_probe && receivedCmd_len > 1) {
-            halt_probe = false;
+        // Some readers (e.g. IronLogic) send 50(7), 40(7), REQA, an RF pause the decoder drops,
+        // then a SELECT without anticollision. A genuine tag misses that SELECT because of the pause.
+        if (probe_7bit && receivedCmd_len > 1) {
+            probe_7bit = false;
             if (cardSTATE == MFEMUL_SELECT && receivedCmd_len == 9 && receivedCmd[1] == 0x70) {
                 iso14a_sim_trace_rx(receivedCmd);
                 cardSTATE_TO_IDLE();
-                if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL_SELECT] SELECT after HALT probe ignored");
+                if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL_SELECT] SELECT after 7-bit probe ignored");
                 continue;
             }
         }
@@ -663,6 +667,10 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
             nonce = prng_successor(selTimer, 32);
             // prepare NT for nested authentication
             num_to_bytes(nonce, 4, rAUTH_NT);
+            // and its modulation for the first authentication
+            for (uint8_t i = 0; i < sizeof(rAUTH_NT); i++) {
+                set_tag_modulation_byte(&nt_response, i, rAUTH_NT[i]);
+            }
             num_to_bytes(cuid ^ nonce, 4, rAUTH_NT_keystream);
 
             LED_B_OFF();
@@ -749,7 +757,6 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
                         if (g_dbglevel >= DBG_EXTENDED) Dbprintf("SELECT CLx %02x%02x%02x%02x received", receivedCmd[2], receivedCmd[3], receivedCmd[4], receivedCmd[5]);
                         if (cl_finished) {
                             LED_B_ON();
-                            prepare_tag_modulation(&nt_response, sizeof(nt_modulation));
                             cardSTATE = MFEMUL_WORK;
                             if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL_SELECT] cardSTATE = MFEMUL_WORK");
                         }
@@ -846,7 +853,7 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
 
                     running_nested_auth_attack = false;
                     if (!encrypted_data) {
-                        // first authentication: Crypto1 is loaded in MFEMUL_AUTH1, so the sim listens right after NT
+                        // first authentication, Crypto1 is loaded in MFEMUL_AUTH1
                         // Receive Cmd in clear txt
                         // rAUTH_NT contains prepared nonce for authenticate
                         EmSendPrecompiledCmd(&nt_response);
@@ -1264,7 +1271,8 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
                 cardRr = ar ^ crypto1_word(pcs, 0, 0);
 
                 // test if auth KO
-                if (cardRr != prng_successor(nonce, 64)) {
+                uint32_t nt_succ64 = prng_successor(nonce, 64);
+                if (cardRr != nt_succ64) {
                     // Collect AR/NR per keytype & sector
                     if (running_nested_auth_attack) {
                         ar_nr_resp[0].nr = nr;
@@ -1318,7 +1326,7 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
                                  , nr
                                  , cardRr
                                  , nonce // nt
-                                 , prng_successor(nonce, 64)
+                                 , nt_succ64
                                 );
                     }
                     cardAUTHKEY = AUTHKEYNONE; // not authenticated
@@ -1328,7 +1336,7 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
                     break;
                 }
 
-                ans = prng_successor(nonce, 96);
+                ans = prng_successor(nt_succ64, 32);
                 num_to_bytes(ans, 4, response);
                 mf_crypto1_encrypt(pcs, response, 4, response_par);
                 EmSendCmdPar(response, 4, response_par);
