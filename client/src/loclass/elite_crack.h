@@ -35,6 +35,8 @@
 #ifndef ELITE_CRACK_H
 #define ELITE_CRACK_H
 
+#include "iclass_elite.h"  // permutekey, hash1, hash2
+
 //Crack status, see below
 #define LOCLASS_CRACKED         0x0100
 #define LOCLASS_BEING_CRACKED   0x0200
@@ -49,15 +51,6 @@ typedef struct {
     uint8_t mac[4];
 } loclass_dumpdata_t;
 
-
-void permutekey(const uint8_t key[8], uint8_t dest[8]);
-/**
- * Permutes  a key from iclass specific format to NIST format
- * @brief permutekey_rev
- * @param key
- * @param dest
- */
-void permutekey_rev(const uint8_t key[8], uint8_t dest[8]);
 
 /**
  * Perform a bruteforce against a file which has been saved by pm3
@@ -97,14 +90,6 @@ int bruteforceDump(uint8_t dump[], size_t dumpsize, uint16_t keytable[]);
  * @return
  */
 int bruteforceItem(loclass_dumpdata_t item, uint16_t keytable[]);
-/**
- * Hash1 takes CSN as input, and determines what bytes in the keytable will be used
- * when constructing the K_sel.
- * @param csn the CSN used
- * @param k output
- */
-void hash1(const uint8_t *csn, uint8_t *k);
-void hash2(uint8_t *key64, uint8_t *outp_keytable);
 /**
  * From dismantling iclass-paper:
  *  Assume that an adversary somehow learns the first 16 bytes of hash2(K_cus ), i.e., y [0] and z [0] .

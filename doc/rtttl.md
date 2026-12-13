@@ -15,12 +15,12 @@ text file. Available on PM5 with or without BWM. Use matching client and firmwar
 ## Usage
 
 ```text
-hw rtttl --data "Demo:d=8,o=5,b=120:c,e,g,4p"
-hw rtttl --file "melody.rtttl"
+pm5 rtttl --data "Demo:d=8,o=5,b=120:c,e,g,4p"
+pm5 rtttl --file "melody.rtttl"
 ```
 
 Specify exactly one of `--data` or `--file`. Quote file paths containing spaces.
-See `hw rtttl --help` for command options.
+See `pm5 rtttl --help` for command options.
 
 ## Limits
 

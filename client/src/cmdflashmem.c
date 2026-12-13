@@ -819,7 +819,7 @@ static int CmdFlashMemInfo(const char *Cmd) {
     }
 
     if (IfPm5()) {
-        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hw pm5 factory") "` for the PM5 signature");
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("pm5 factory") "` for the PM5 signature");
     }
 
     // end here if we not going to create a signature

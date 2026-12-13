@@ -13,6 +13,9 @@ for line in p.grabbed_output.split('\n'):
 print("Device:", p.name)
 p.console("Rem passthru remark! :coffee:", capture=False, quiet=False)
 
+print("Streaming:")
+p.console_stream("hw status", lambda s: print("live>", s, end=''))
+
 import json
 print("Fetching prefs:")
 p.console("prefs show --json")

@@ -418,7 +418,7 @@ static uint8_t paxton_wire_chars(const uint8_t *bits, int blen, uint8_t *chars, 
 
 static bool paxton_wire_digits(const uint8_t *chars, uint8_t from, uint8_t cnt, uint32_t *num) {
     *num = 0;
-    for (uint8_t i = from; i < from + cnt; i++) {
+    for (int i = from; i < from + cnt; i++) {
         if (chars[i] > 9) {
             return false;
         }
@@ -888,6 +888,16 @@ static int CmdPaxtonSim(const char *Cmd) {
     clearCommandBuffer();
     SendCommandNG(CMD_LF_HITAG_ELOAD, (uint8_t *)payload, sizeof(lf_hitag_t) + HITAG2_MAX_BYTE_SIZE);
     free(payload);
+
+    PacketResponseNG resp;
+    if (WaitForResponseTimeout(CMD_LF_HITAG_ELOAD, &resp, 1500) == false) {
+        PrintAndLogEx(WARNING, "timeout while waiting for reply");
+        return PM3_ETIMEOUT;
+    }
+    if (resp.status != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "failed to load emulator memory ( %d )", resp.status);
+        return resp.status;
+    }
 
     // tag content comes from emulator memory, zero = firmware defaults
     hitag_sim_t sim = {0};

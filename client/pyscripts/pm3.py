@@ -68,6 +68,9 @@ class pm3(object):
 
     def console(self, cmd, capture=True, quiet=True):
         return _pm3.pm3_console(self, cmd, capture, quiet)
+
+    def console_stream(self, cmd, cb, quiet=True):
+        return _pm3.pm3_console_stream(self, cmd, cb, quiet)
     name = property(_pm3.pm3_name_get)
     grabbed_output = property(_pm3.pm3_grabbed_output_get)
 

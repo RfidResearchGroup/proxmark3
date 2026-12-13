@@ -151,19 +151,38 @@ static void stamp(Cell scene[FH][FW], int x, int y, const char *text, Cell ink) 
     }
 }
 
-static void draw_hold(Cell scene[FH][FW], int pct) {
-    int spread = (pct < HOLD_PCT + 12) ? (HOLD_PCT + 12 - pct) / 3 : 0;
-    stamp(scene, PALM_X - 2, PALM_Y - 2, ".:::.", ice);
-    stamp(scene, PALM_X - 4 - spread, PALM_Y - 1, ".+", ice);
-    stamp(scene, PALM_X + 3 + spread, PALM_Y - 1, "+.", ice);
-    stamp(scene, PALM_X - 5 - spread, PALM_Y, ":(", ice);
-    stamp(scene, PALM_X + 4 + spread, PALM_Y, "):", ice);
-    stamp(scene, PALM_X - 4 - spread, PALM_Y + 1, "'+", ice);
-    stamp(scene, PALM_X + 3 + spread, PALM_Y + 1, "+'", ice);
-    stamp(scene, PALM_X - 2, PALM_Y + 2, "':::'", ice);
-    stamp(scene, PALM_X - 1, PALM_Y - 1, ".+.", white);
-    stamp(scene, PALM_X - 2, PALM_Y, "<#@#>", white);
-    stamp(scene, PALM_X - 1, PALM_Y + 1, "'+'", white);
+static void draw_energy_ball(Cell scene[FH][FW], int pct, uint64_t now_ms) {
+    if (pct < HOLD_PCT / 6) {
+        stamp(scene, PALM_X, PALM_Y, ".", ice);
+        return;
+    }
+    if (pct < HOLD_PCT / 3) {
+        stamp(scene, PALM_X - 1, PALM_Y, "(+)", ice);
+        return;
+    }
+
+    int x = PALM_X;
+    int spread = 0;
+    if (pct >= HOLD_PCT) {
+        static const int shake[4] = {0, -1, 0, 1};
+        x += shake[(now_ms / 65) % 4];
+        spread = (pct < HOLD_PCT + 12) ? (HOLD_PCT + 12 - pct) / 3 : 0;
+    } else if (pct >= HOLD_PCT / 2) {
+        spread = 4 * (pct - HOLD_PCT / 2) / (HOLD_PCT - 1 - HOLD_PCT / 2);
+    }
+    stamp(scene, x - 1, PALM_Y - 1, ".+.", white);
+    stamp(scene, x - 2, PALM_Y, "<#@#>", white);
+    stamp(scene, x - 1, PALM_Y + 1, "'+'", white);
+    if (pct >= HOLD_PCT / 2) {
+        stamp(scene, x - 2, PALM_Y - 2, ".:::.", ice);
+        stamp(scene, x - 4 - spread, PALM_Y - 1, ".+", ice);
+        stamp(scene, x + 3 + spread, PALM_Y - 1, "+.", ice);
+        stamp(scene, x - 5 - spread, PALM_Y, ":(", ice);
+        stamp(scene, x + 4 + spread, PALM_Y, "):", ice);
+        stamp(scene, x - 4 - spread, PALM_Y + 1, "'+", ice);
+        stamp(scene, x + 3 + spread, PALM_Y + 1, "+'", ice);
+        stamp(scene, x - 2, PALM_Y + 2, "':::'", ice);
+    }
 }
 
 static void draw_release(Cell scene[FH][FW], int pct, int tip) {
@@ -183,7 +202,7 @@ static void draw_release(Cell scene[FH][FW], int pct, int tip) {
         stamp(scene, tip - 2, PALM_Y - 1, ".>>", white);
         stamp(scene, tip - 3, PALM_Y, "==#>", white);
         stamp(scene, tip - 2, PALM_Y + 1, "'>>", white);
-    } else if (pct < 100) {
+    } else {
         int spread = 1 + (pct - IMPACT_PCT) / 2;
         stamp(scene, tip - 1, PALM_Y, "-*<", white);
         for (int dy = 1; dy <= 3; dy++) {
@@ -193,7 +212,7 @@ static void draw_release(Cell scene[FH][FW], int pct, int tip) {
     }
 }
 
-static void compose_frame(Cell scene[FH][FW], int pct, int glyph_mode, int mode) {
+static void compose_frame(Cell scene[FH][FW], int pct, int glyph_mode, int mode, uint64_t now_ms) {
     double flight = (pct - RELEASE_PCT) / (double)(IMPACT_PCT - RELEASE_PCT);
     double travel = pow(fmin(1.0, fmax(0.0, flight)), 1.35);
     int tip = PALM_X + (int)lround((IMPACT_X - PALM_X) * travel);
@@ -203,7 +222,9 @@ static void compose_frame(Cell scene[FH][FW], int pct, int glyph_mode, int mode)
     for (int y = 0; y < FH; y++) {
         for (int x = 0; x < FW; x++) {
             Cell cell = FRAME[y][x];
-            if (cell.fire && x >= PALM_X) {
+            if (pct == 100 && x >= PALM_X) {
+                cell = blank;
+            } else if (cell.fire && x >= PALM_X) {
                 double dx = x - PALM_X + 4.0;
                 double radius = mode ? dx : hypot(dx, 1.5 * (y - PALM_Y));
                 double delta = (radius - front) / 2.5;
@@ -221,11 +242,9 @@ static void compose_frame(Cell scene[FH][FW], int pct, int glyph_mode, int mode)
             scene[y][x] = cell;
         }
     }
-    if (pct < HOLD_PCT) {
-        stamp(scene, PALM_X - 2, PALM_Y, "(+)", ice);
-    } else if (pct < RELEASE_PCT) {
-        draw_hold(scene, pct);
-    } else {
+    if (pct < RELEASE_PCT) {
+        draw_energy_ball(scene, pct, now_ms);
+    } else if (pct < 100) {
         draw_release(scene, pct, tip);
     }
 }
@@ -322,10 +341,6 @@ static int render_progress_bar(char *dst, int pct, int bar_width) {
     return len;
 }
 
-static double now_sec(void) {
-    return msclock() / 1000.0;
-}
-
 // --- animation thread ----------------------------------------------------
 static void *anim_thread(void *arg) {
     (void)arg;
@@ -343,7 +358,7 @@ static void *anim_thread(void *arg) {
     double frame_dt = 1.0 / g_fps;
 
     while (g_running) {
-        double t0 = now_sec();
+        uint64_t t0 = msclock();
         int pct = g_progress;   // single-read snapshot
 
         // On terminal resize: flush the diff cache so all rows redraw cleanly
@@ -356,7 +371,7 @@ static void *anim_thread(void *arg) {
         int width = terminal_width();
         int first_col = (width < FW) ? FW - width : 0;
         int bw = bar_inner_width(width);
-        compose_frame(scene, pct, g_glyph_mode, g_wave_mode);
+        compose_frame(scene, pct, g_glyph_mode, g_wave_mode, t0);
 
         int n = 0;
 
@@ -393,7 +408,7 @@ static void *anim_thread(void *arg) {
         fflush(stdout);
 
         // fixed-timestep with render-time compensation
-        double remain = frame_dt - (now_sec() - t0);
+        double remain = frame_dt - (msclock() - t0) / 1000.0;
         if (remain > 0) {
             msleep((uint32_t)(remain * 1000));
         }

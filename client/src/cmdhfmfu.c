@@ -1333,7 +1333,7 @@ static void ulc_print_config_verdict(ulc_cfg_vuln_t v) {
             PrintAndLogEx(SUCCESS, "Attack....... " _GREEN_("partial key overwrite"));
             break;
         case ULC_CFG_READ_PROTECTED:
-            PrintAndLogEx(INFO, "ULC config... " _YELLOW_("read protected") ", can't assess the key page lock");
+            PrintAndLogEx(INFO, "ULC config... " _YELLOW_("read protected"));
             break;
         case ULC_CFG_UNKNOWN:
         default:

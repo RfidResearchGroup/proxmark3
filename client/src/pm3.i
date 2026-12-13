@@ -19,6 +19,67 @@
     }
 #endif
 %include "exception.i"
+
+/* console_stream(): take a callable for (cb, ctx) */
+#ifdef SWIGPYTHON
+%{
+static void pm3_py_output_cb(const char *text, void *ctx) {
+    // may run on the comms thread
+    PyGILState_STATE gstate = PyGILState_Ensure();
+    PyObject *s = PyUnicode_DecodeUTF8(text, strlen(text), "replace");
+    PyObject *res = NULL;
+    if (s != NULL) {
+        res = PyObject_CallFunctionObjArgs((PyObject *)ctx, s, NULL);
+        Py_DECREF(s);
+    }
+    if (res == NULL) {
+        PyErr_WriteUnraisable((PyObject *)ctx);
+    }
+    Py_XDECREF(res);
+    PyGILState_Release(gstate);
+}
+%}
+%typemap(in) (pm3_output_cb_t cb, void *ctx) {
+    if (!PyCallable_Check($input)) {
+        SWIG_exception_fail(SWIG_TypeError, "callback must be callable");
+    }
+    $1 = pm3_py_output_cb;
+    $2 = $input;
+}
+/* let the comms thread take the GIL for the callback */
+%exception console_stream {
+    Py_BEGIN_ALLOW_THREADS
+    $action
+    Py_END_ALLOW_THREADS
+}
+#endif
+#ifdef SWIGLUA
+%{
+typedef struct {
+    lua_State *L;
+    int idx;
+} pm3_lua_output_t;
+
+static void pm3_lua_output_cb(const char *text, void *ctx) {
+    pm3_lua_output_t *o = (pm3_lua_output_t *)ctx;
+    // the function stays on the caller's stack for the whole call
+    lua_pushvalue(o->L, o->idx);
+    lua_pushstring(o->L, text);
+    if (lua_pcall(o->L, 1, 0, 0) != LUA_OK) {
+        fprintf(stderr, "console_stream callback: %s\n", lua_tostring(o->L, -1));
+        lua_pop(o->L, 1);
+    }
+}
+%}
+%typemap(in) (pm3_output_cb_t cb, void *ctx) (pm3_lua_output_t luaout) {
+    luaL_checktype(L, $input, LUA_TFUNCTION);
+    luaout.L = L;
+    luaout.idx = $input;
+    $1 = pm3_lua_output_cb;
+    $2 = &luaout;
+}
+#endif
+
 /* Raise instead of wrapping a NULL device */
 %exception pm3() {
     $action
@@ -62,6 +123,7 @@ typedef struct {
             }
         }
         int console(char *cmd, bool capture = true, bool quiet = true);
+        int console_stream(const char *cmd, pm3_output_cb_t cb, void *ctx, bool quiet = true);
         char const * const name;
         char const * const grabbed_output;
     }

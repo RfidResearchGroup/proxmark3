@@ -642,6 +642,21 @@ static int trace_colour_hex(char *line, size_t line_size, size_t pos) {
     return (int)(pre + post);
 }
 
+// Type A timeslot frames: logged without parity, ending in CRC-B
+static bool is_14a_timeslot_frame(const tracelog_hdr_t *hdr, uint8_t *frame, uint16_t data_len) {
+    if (data_len < 3) {
+        return false;
+    }
+
+    const uint8_t *par = hdr->frame + hdr->data_len;
+    for (uint16_t i = 0; i < TRACELOG_PARITY_LEN(hdr); i++) {
+        if (par[i]) {
+            return false;
+        }
+    }
+    return (iso14443B_CRC_check(frame, data_len) == TRACE_CRC_OK);
+}
+
 static uint32_t printTraceLine(uint32_t tracepos, uint32_t traceLen, uint8_t *trace, uint8_t protocol, bool showWaitCycles, bool markCRCBytes, uint32_t *prev_eot, bool use_us,
                                const uint64_t *mfDicKeys, uint32_t mfDicKeysCount) {
     // sanity check
@@ -714,6 +729,8 @@ static uint32_t printTraceLine(uint32_t tracepos, uint32_t traceLen, uint8_t *tr
     // both: their CRC covers the whole frame, an iCLASS one the bytes after the command
     bool iclass_15693_frame = (protocol == ICLASS) && (hdr->isResponse == false) && (data_len >= 3) && (iso15693_CRC_check(frame, data_len) == 1);
 
+    bool timeslot_frame = (protocol == ISO_14443A) && is_14a_timeslot_frame(hdr, frame, data_len);
+
     //Check the CRC status
     trace_crc_status_t crcStatus = TRACE_CRC_NONE;
 
@@ -743,7 +760,7 @@ static uint32_t printTraceLine(uint32_t tracepos, uint32_t traceLen, uint8_t *tr
             case ISO_14443A:
             case MFDES:
             case LTO:
-                crcStatus = iso14443A_CRC_check(hdr->isResponse, frame, data_len);
+                crcStatus = (timeslot_frame) ? TRACE_CRC_B_OK : iso14443A_CRC_check(hdr->isResponse, frame, data_len);
                 break;
             case SEOS:
                 crcStatus = seos_CRC_check(hdr->isResponse, frame, data_len);
@@ -857,6 +874,7 @@ static uint32_t printTraceLine(uint32_t tracepos, uint32_t traceLen, uint8_t *tr
                 && protocol != FELICA
                 && protocol != LTO
                 && protocol != PROTO_CRYPTORF
+                && timeslot_frame == false
                 && (hdr->isResponse || protocol == ISO_14443A || protocol == PROTO_MIFARE || protocol == PROTO_MFPLUS || protocol == SEOS)
                 && (oddparity8(frame[j]) != ((parityBits >> (7 - (j & 0x0007))) & 0x01))) {
 
@@ -1037,7 +1055,11 @@ static uint32_t printTraceLine(uint32_t tracepos, uint32_t traceLen, uint8_t *tr
         case ISO_14443A:
         case ISO_7816_4:
         case PROTO_FMCOS20:
-            annotateIso14443a(explanation, sizeof(explanation), frame, data_len, hdr->isResponse);
+            if (timeslot_frame) {
+                annotateIso14443aTimeslot(explanation, sizeof(explanation), frame, data_len, hdr->isResponse);
+            } else {
+                annotateIso14443a(explanation, sizeof(explanation), frame, data_len, hdr->isResponse);
+            }
             break;
         case ISO_14443B:
             annotateIso14443b(explanation, sizeof(explanation), frame, data_len, hdr->isResponse);

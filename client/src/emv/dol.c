@@ -102,7 +102,7 @@ struct tlv *dol_process(const struct tlv *tlv, const struct tlvdb *tlvdb, tlv_ta
     return res_tlv;
 }
 
-struct tlvdb *dol_parse(const struct tlv *tlv, const unsigned char *data, size_t data_len) {
+struct tlvdb *dol_parse_ex(const struct tlv *tlv, const unsigned char *data, size_t data_len, bool exact_len) {
     if (!tlv)
         return NULL;
 
@@ -112,7 +112,7 @@ struct tlvdb *dol_parse(const struct tlv *tlv, const unsigned char *data, size_t
     size_t pos = 0;
     struct tlvdb *db = NULL;
 
-    if (res_len != data_len)
+    if (exact_len && res_len != data_len)
         return NULL;
 
     while (left) {
@@ -136,4 +136,8 @@ struct tlvdb *dol_parse(const struct tlv *tlv, const unsigned char *data, size_t
     }
 
     return db;
+}
+
+struct tlvdb *dol_parse(const struct tlv *tlv, const unsigned char *data, size_t data_len) {
+    return dol_parse_ex(tlv, data, data_len, true);
 }

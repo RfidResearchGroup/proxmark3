@@ -27,7 +27,11 @@ endif
 include ../Makefile.defs
 
 ifeq ($(PLATFORM),PM3ICOPYX)
-  INCLUDES += -DICOPYX
+  INCLUDES += -DICOPYX -DXC3
+endif
+
+ifeq ($(PLATFORM),PM3ULTIMATE)
+  INCLUDES += -DXC2S50
 endif
 
 ifeq ($(PLATFORM),PM5)
@@ -790,6 +794,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdhfsecc.c \
         cmdhficlass.c \
         cmdhfict.c \
+        cmdhfictel.c \
         cmdhflegic.c \
         cmdhfjooki.c \
         cmdhflist.c \
@@ -831,6 +836,8 @@ SRCS =  mifare/aiddesfire.c \
         cmdlfhitag.c \
         cmdlfhitaghts.c \
         cmdlfhitagu.c \
+        cmdlfhitag3.c \
+        cmdlfhitagaes.c \
         cmdlfhitagpro.c \
         cmdlfict.c \
         cmdlfidteck.c \
@@ -867,6 +874,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdtrace.c \
         cmdusart.c \
         cmdwiegand.c \
+        cmdws.c \
         comms.c \
         crypto/asn1dump.c \
         crypto/asn1utils.c\
@@ -907,6 +915,7 @@ SRCS =  mifare/aiddesfire.c \
         generator.c \
         graph.c \
         hidsio.c \
+        hitagaes_core.c \
         hitagpro_core.c \
         jansson_path.c \
         jsonutils.c \
@@ -993,6 +1002,7 @@ SRCS =  mifare/aiddesfire.c \
         uart/uart_posix.c \
         uart/ble_posix.c \
         uart/uart_win32.c \
+        uart/uart_ws.c \
         scripting.c \
         ui.c \
         util.c \
@@ -1014,11 +1024,15 @@ SRCS += bitstream.c \
         crc64.c \
         commonutil.c \
         hitag2/hitag2_crypto.c \
+        hitag3/hitag3_crypto.c \
+        iclass_elite.c \
+        iclass_ikeys.c \
         iclass_legrec.c \
         iso15693tools.c \
         legic_prng.c \
         lfdemod.c \
         lfnedap.c \
+        lfnexwatch.c \
         printcipher.c \
         rtttl.c \
         util_posix.c
