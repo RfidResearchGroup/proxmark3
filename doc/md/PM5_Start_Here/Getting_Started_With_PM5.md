@@ -85,8 +85,7 @@ The end goal of the first step here is to end up with your battery at over 50% a
 * The next step will update (in order) the `fullimage`, `FPGA` if not the most current, and finally the `BWM`, all 3 of these with the most recent copies that exist in
   `./client/resources/` of `fpga_pm5.bin` and `proxmark5_ble_wifi_module.bin` respectively
 * Run `./pm3-flash-fullimage`
-* Now we verify versions:
-  * FPGA verification first: Run `./pm3 -c 'hw verions' | grep -i usercode` It'll look something like this:
+* Now we verify versions: FPGA verification first: Run `./pm3 -c 'hw verions' | grep -i usercode` It'll look something like this:
 
 ```
 $ ./pm3 -c 'hw version' | grep -i usercode
