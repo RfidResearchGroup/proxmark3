@@ -5367,7 +5367,12 @@ void __attribute__((noreturn)) AppMain(void) {
         }
 
         // Press button for one second to enter a possible standalone mode
+#ifdef PM5
+        // CLICKED also reports double-click
+        button_status = BUTTON_CLICKED(1000);
+#else
         button_status = BUTTON_HELD(1000);
+#endif
 #ifdef WITH_PM5_AUTOOFF
         if (button_status != BUTTON_NO_CLICK) {
             pm5_autooff_touch();   // any press is an interaction
@@ -5378,11 +5383,12 @@ void __attribute__((noreturn)) AppMain(void) {
             * So this is the trigger to execute a standalone mod.  Generic entrypoint by following the standalone/standalone.h headerfile
             * All standalone mod "main loop" should be the RunMod() function.
             */
-#ifndef PM5
             allow_send_wtx = false;
             RunMod();
             allow_send_wtx = true;
-#else // TODO DXL Test long press to device shutdown, temporarily blocking standalone mod
+        }
+#ifdef PM5
+        else if (button_status == BUTTON_DOUBLE_CLICK) { // TODO DXL Test long press to device shutdown
 
             /*
             StartTicks();
@@ -5438,9 +5444,8 @@ void __attribute__((noreturn)) AppMain(void) {
                 Gpio_ARM_Power_ON_Low();
                 while (1); // Wait for system power off.
             }
-
-#endif
         }
+#endif
 
 #ifdef PM5
         // WFI sleep adds ~40-50ms of latency before the main loop notices a
