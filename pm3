@@ -345,7 +345,11 @@ Description:
      * the correct port name will be automatically guessed;
      * the script will wait for a Proxmark3 to be connected (same as option -w of the client).
     You can also specify a first option -n N to access the Nth Proxmark3 connected.
-    To see a list of available ports, use --list.
+    Wifi Connections are now possible by one of the following:
+    ${SCRIPT} -p tcp:<ip>:18888
+    ${SCRIPT} -p udp:<ip>:18888
+    ${SCRIPT} -p ble:<Bluetooth Hardare Address>
+    To see a list of available USB ports, use --list.
 
 Usage:
     $SCRIPT [-n <N>] [<any other proxmark3 client option>]
@@ -361,10 +365,11 @@ Arguments:
     -o/--offline     shortcut to use directly the proxmark3 client without guessing ports
 
 Samples:
-    ./$SCRIPT                       -- Auto detect/ select com port in the following order BT, USB/CDC, BT DONGLE
-    ./$SCRIPT -p /dev/ttyACM0       -- connect to port /dev/ttyACM0
-    ./$SCRIPT -n 2                  -- use second item from the --list output
-    ./$SCRIPT -c 'lf search' -i     -- run command and stay in client once completed
+    ./$SCRIPT                           -- Auto detect/ select com port in the following order BT, USB/CDC, BT DONGLE
+    ./$SCRIPT -p /dev/ttyACM0           -- connect to port /dev/ttyACM0
+    ./$SCRIPT -p tcp:10.1.10.50:18888   -- connect to the Proxmark5 on IP 10.1.10.50 on port 18888 using tcp
+    ./$SCRIPT -n 2                      -- use second item from the --list output
+    ./$SCRIPT -c 'lf search' -i         -- run command and stay in client once completed
 
 
 EOF
@@ -400,7 +405,11 @@ Description:
     The usage is similar to the old proxmark3-flasher binary, except that the correct port name will be automatically guessed.
     You can also specify a first option -n N to access the Nth Proxmark3 connected on USB.
     If this doesn't work, you'll have to use manually the proxmark3 client, see "$CLIENT -h".
-    To see a list of available ports, use --list.
+    Wifi Flashing is possible by one of the following:
+    ${SCRIPT} -p tcp:<ip>:18888
+    ${SCRIPT} -p udp:<ip>:18888
+    ${SCRIPT} -p ble:<Bluetooth Hardare Address>
+    To see a list of available USB ports, use --list.
 
 Usage:
     $SCRIPT [-n <N>] [-b] [--no-fpga] [--no-bwm] image.elf [image.elf...]
@@ -446,7 +455,11 @@ Description:
     and the BWM when it is older than proxmark5_ble_wifi_module.bin, unless --no-bwm.
     You can also specify a first option -n N to access the Nth Proxmark3 connected on USB.
     If this doesn't work, you'll have to use manually the proxmark3 client, see "$CLIENT -h".
-    To see a list of available ports, use --list.
+    Wifi Flashing is possible by one of the following:
+    ${SCRIPT} -p tcp:<ip>:18888
+    ${SCRIPT} -p udp:<ip>:18888
+    ${SCRIPT} -p ble:<Bluetooth Hardare Address>
+    To see a list of available USB ports, use --list.
 
 Usage:
     $SCRIPT [-n <N>] [--no-fpga] [--no-bwm]
@@ -482,7 +495,11 @@ Description:
     and the BWM when it is older than proxmark5_ble_wifi_module.bin, unless --no-bwm.
     You can also specify a first option -n N to access the Nth Proxmark3 connected on USB.
     If this doesn't work, you'll have to use manually the proxmark3 client, see "$CLIENT -h".
-    To see a list of available ports, use --list.
+    Wifi Flashing is possible by one of the following:
+    ${SCRIPT} -p tcp:<ip>:18888
+    ${SCRIPT} -p udp:<ip>:18888
+    ${SCRIPT} -p ble:<Bluetooth Hardare Address>
+    To see a list of available USB ports, use --list.
 
 Usage:
     $SCRIPT [-n <N>] [--no-fpga] [--no-bwm]
@@ -516,7 +533,11 @@ Description:
     The correct port name will be automatically guessed and the stock bootloader will be flashed.
     You can also specify a first option -n N to access the Nth Proxmark3 connected on USB.
     If this doesn't work, you'll have to use manually the proxmark3 client, see "$CLIENT -h".
-    To see a list of available ports, use --list.
+    Wifi Flashing is possible by one of the following:
+    ${SCRIPT} -p tcp:<ip>:18888
+    ${SCRIPT} -p udp:<ip>:18888
+    ${SCRIPT} -p ble:<Bluetooth Hardare Address>
+    To see a list of available USB ports, use --list.
 
 Usage:
     $SCRIPT [-n <N>]
@@ -713,7 +734,7 @@ if [ ${#PM3LIST} -lt "$N" ]; then
       cat << EOF
 [!!] No port found, abort
 
-[?] Hint: try '$SCRIPT --list' to see list of available ports,  and use the -n command like below
+[?] Hint: try '$SCRIPT --list' to see list of available USB ports,  and use the -n command like below
 [?]    $SCRIPT [-n <N>]
 
 EOF
