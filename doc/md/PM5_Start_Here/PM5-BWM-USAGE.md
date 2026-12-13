@@ -177,7 +177,7 @@ The BWM advertises as:
 | Address   | `58:2A:BD:34:F1:82` (LE Public, Espressif OUI) |
 | Service   | `0xAE86` (16-bit)                              |
 | Data char | `0xAE88` (`WRITE` / `WRITE_NO_RSP` / `NOTIFY`) |
-| Security  | none (plaintext GATT, no bonding)              |
+| Security  | off by default; optional pairing, see [`pm5 bwm ble`](#pm5-bwm-ble--ble-onoff-pairing-bonded-devices) |
 
 > [!NOTE]
 > `58:2A:BD:34:F1:82` is just an example — each module has its own address. Find
@@ -212,6 +212,28 @@ connected to the PM5 while only the BWM's ESP restarts.
 > If a device is connected over BLE when you change the name, the running
 > advertisement can't change mid-connection; the new name shows up on the next
 > scan after the reboot.
+
+### `pm5 bwm ble` — BLE on/off, pairing, bonded devices
+
+The module ships with BLE on and pairing **off**: anyone in range can connect and
+run commands. `pm5 bwm ble status` shows the current settings (on/off, name,
+address, pairing and passkey, bonded devices, TX power) and warns while access is open.
+
+```
+pm5 bwm ble status                    # show BLE settings
+pm5 bwm ble pairing --on              # require pairing
+pm5 bwm ble pairing --on -k 482913    # require pairing with this passkey
+pm5 bwm ble pairing -k 482913         # change the passkey only
+pm5 bwm ble pairing --off             # open access again
+pm5 bwm ble forget --all              # remove all bonded devices (or -i <n>)
+```
+
+With pairing on, a client must pair once with the 6-digit passkey (LE Secure
+Connections, MITM protection) and the data characteristic only works over the
+encrypted link; bonded devices reconnect without the key until you forget them.
+The factory passkey is `123456`, so set your own. The settings persist on the
+module. Turning pairing on or off restarts the BLE stack, which drops a connected
+client; reconnect (and pair) afterwards.
 
 ### 2.1 Native BLE transport
 
@@ -357,7 +379,8 @@ Or, as we're using the default port, just
 ./client/proxmark3 tcp:localhost
 ```
 
-No pairing is needed (the BWM has no BLE security). The same app also does classic
+No pairing is needed unless it was turned on with
+[`pm5 bwm ble pairing --on`](#pm5-bwm-ble--ble-onoff-pairing-bonded-devices). The same app also does classic
 Bluetooth, so one setup covers a Blueshark-equipped Proxmark3 too.
 
 > [!NOTE]
