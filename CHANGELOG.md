@@ -5,6 +5,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 ## [unreleased][unreleased]
 - Updated `doc/md/PM5_Start_Here/Getting_Started_With_PM5.md` (@innocentbystanderproxmark)
 - Added Windows CI pilot on ProxSpace2, next to the ProxSpace workflow (@antiklesys)
+- Added `hf ictel info/rdbl/dump/list` - NTT IC telephone card over ISO14443-A timeslot, READ named in `trace list -t 14a`, `hf search` hint (@iceman1001)
 - Fixed `trace list -t 14a` - Type A timeslot frames show CRC-B, no false parity errors, and Annex C names REQ-ID / SEL_t / HLTA_t (@iceman1001)
 - Added `hf 14a raw --ts` - Type A timeslot frames, CRC-B without parity, `-s` does the timeslot select (@iceman1001)
 - Added `lf nedap sniff` - finite and continuous USB capture with client-side decoding of identities, control, challenges and responses; finite captures remain available in the GraphBuffer (@gentilkiwi)

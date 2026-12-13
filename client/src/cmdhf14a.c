@@ -754,8 +754,8 @@ int Hf14443_4aGetCardData(iso14a_card_select_t *card) {
 }
 
 // Annex C uses CRC-B and continuous frames without parity.
-static int hf14a_timeslot_exchange(const uint8_t *data, uint16_t len, bool request,
-                                   PacketResponseNG *resp, uint16_t *rlen) {
+int hf14a_timeslot_exchange(const uint8_t *data, uint16_t len, bool request,
+                            PacketResponseNG *resp, uint16_t *rlen) {
     uint8_t frame[11];
     if (len > sizeof(frame) - 2) {
         return PM3_EINVARG;
@@ -764,7 +764,7 @@ static int hf14a_timeslot_exchange(const uint8_t *data, uint16_t len, bool reque
     uint32_t flags = ISO14A_RAW | ISO14A_NO_PARITY | ISO14A_NO_DISCONNECT |
                      ISO14A_SET_TIMEOUT | ISO14A_SET_WAIT_US;
     if (request) {
-        flags |= ISO14A_CONNECT | ISO14A_NO_SELECT;
+        flags |= ISO14A_CONNECT | ISO14A_NO_SELECT | ISO14A_CLEARTRACE;
     } else {
         compute_crc(CRC_14443_B, frame, len, &frame[len], &frame[len + 1]);
         len += 2;
@@ -789,7 +789,7 @@ static int hf14a_timeslot_exchange(const uint8_t *data, uint16_t len, bool reque
     return PM3_SUCCESS;
 }
 
-static int hf14a_timeslot_select(bool disconnect_after, bool verbose, bool print_info) {
+int hf14a_timeslot_connect(uint8_t *uid, uint8_t *atqa, uint8_t *sak, uint16_t *sak_len) {
     const uint8_t reqa_t[] = {0x35};
     const uint8_t req_id[] = {0x08, 0x44, 0x00};
     uint8_t sel_t[9] = {0x40}; // CID_t 0
@@ -801,7 +801,7 @@ static int hf14a_timeslot_select(bool disconnect_after, bool verbose, bool print
     if (res != PM3_SUCCESS) {
         goto out;
     }
-    uint8_t atqa = resp.data.asBytes[0];
+    *atqa = resp.data.asBytes[0];
 
     stage = "REQ-ID";
     res = hf14a_timeslot_exchange(req_id, sizeof(req_id), false, &resp, &len);
@@ -823,27 +823,43 @@ static int hf14a_timeslot_select(bool disconnect_after, bool verbose, bool print
         res = PM3_ESOFT;
         goto out;
     }
+    memcpy(uid, sel_t + 1, 8);
+    memcpy(sak, resp.data.asBytes, len);
+    *sak_len = len;
+out:
+    if (res != PM3_SUCCESS) {
+        DropField();
+        PrintAndLogEx(DEBUG, "Timeslot %s failed (%d)", stage, res);
+    }
+    return res;
+}
+
+static int hf14a_timeslot_select(bool disconnect_after, bool verbose, bool print_info) {
+    uint8_t uid[8] = {0};
+    uint8_t atqa = 0;
+    uint8_t sak[33] = {0};
+    uint16_t len = 0;
+    int res = hf14a_timeslot_connect(uid, &atqa, sak, &len);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
     if (print_info) {
         PrintAndLogEx(NORMAL, "");
         PrintAndLogEx(INFO, "---------- " _CYAN_("ISO14443-A Timeslot Information") " ----------");
     }
-    PrintAndLogEx(SUCCESS, "   UID: " _GREEN_("%s"), sprint_hex(sel_t + 1, 8));
+    PrintAndLogEx(SUCCESS, "   UID: " _GREEN_("%s"), sprint_hex(uid, 8));
     if (verbose) {
         PrintAndLogEx(SUCCESS, "ATQA_T: " _GREEN_("%02X"), atqa);
         if (len == 1) {
-            PrintAndLogEx(SUCCESS, " SAK_T: " _GREEN_("%02X"), resp.data.asBytes[0]);
+            PrintAndLogEx(SUCCESS, " SAK_T: " _GREEN_("%02X"), sak[0]);
         } else {
             // ProxIC 13.8.1: ATR with CRC-B in place of the contact ATR checksum.
-            PrintAndLogEx(SUCCESS, "   ATR: " _GREEN_("%s"), sprint_hex(resp.data.asBytes, len));
+            PrintAndLogEx(SUCCESS, "   ATR: " _GREEN_("%s"), sprint_hex(sak, len));
         }
         PrintAndLogEx(NORMAL, "");
     }
-out:
-    if (disconnect_after || res != PM3_SUCCESS) {
+    if (disconnect_after) {
         DropField();
-    }
-    if (res != PM3_SUCCESS) {
-        PrintAndLogEx(DEBUG, "Timeslot %s failed (%d)", stage, res);
     }
     return res;
 }

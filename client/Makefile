@@ -794,6 +794,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdhfsecc.c \
         cmdhficlass.c \
         cmdhfict.c \
+        cmdhfictel.c \
         cmdhflegic.c \
         cmdhfjooki.c \
         cmdhflist.c \

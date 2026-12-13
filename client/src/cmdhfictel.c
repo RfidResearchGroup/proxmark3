@@ -1,0 +1,339 @@
+//-----------------------------------------------------------------------------
+// Copyright (C) Proxmark3 contributors. See AUTHORS.md for details.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// See LICENSE.txt for the text of the license.
+//-----------------------------------------------------------------------------
+// High frequency NTT IC telephone card commands (ISO14443-A timeslot)
+//-----------------------------------------------------------------------------
+
+#include "cmdhfictel.h"
+
+#include <string.h>
+#include "cliparser.h"
+#include "cmdparser.h"      // command_t
+#include "comms.h"
+#include "cmdhf14a.h"       // timeslot select / exchange
+#include "cmdtrace.h"
+#include "fileutils.h"
+#include "emv/emvjson.h"    // JsonSaveBufAsHexCompact
+#include "protocols.h"
+#include "ui.h"
+#include "util.h"
+
+#define ICTEL_UID_SIZE          8
+#define ICTEL_BLOCK_SIZE        8
+#define ICTEL_BLOCKS            16
+
+// READ answers
+#define ICTEL_STATUS_OK         0x06
+#define ICTEL_STATUS_PARAM      0x11
+#define ICTEL_STATUS_REFUSED    0x12
+
+// SAK_t seen on an unused card (corner intact) and on a used one
+#define ICTEL_SAK_UNUSED        0x42
+#define ICTEL_SAK_USED          0x06
+
+static int CmdHelp(const char *Cmd);
+
+typedef struct {
+    uint8_t uid[ICTEL_UID_SIZE];
+    uint8_t atqa;
+    uint8_t sak;
+} ictel_card_t;
+
+// card and block status of the last dump, for its json
+static ictel_card_t ictel_dump_card;
+static uint8_t ictel_dump_status[ICTEL_BLOCKS];
+
+static const char *ictel_sak_str(uint8_t sak) {
+    switch (sak) {
+        case ICTEL_SAK_UNUSED:
+            return "unused, corner intact";
+        case ICTEL_SAK_USED:
+            return "used, corner snapped";
+        default:
+            return "unknown";
+    }
+}
+
+static const char *ictel_status_str(uint8_t status) {
+    switch (status) {
+        case ICTEL_STATUS_OK:
+            return "ok";
+        case ICTEL_STATUS_PARAM:
+            return "parameter error";
+        case ICTEL_STATUS_REFUSED:
+            return "read refused";
+        default:
+            return "unknown";
+    }
+}
+
+static const char *ictel_block_note(uint8_t blockno) {
+    switch (blockno) {
+        case 3:
+            return "UID";
+        case 9:
+            return "MAC (DES?)";
+        case 13:
+        case 14:
+        case 15:
+            return "dial memo?";
+        default:
+            return "";
+    }
+}
+
+// selects with CID_t 0 and leaves the field on
+static int ictel_select(ictel_card_t *card) {
+    uint8_t sak[33] = {0};
+    uint16_t sak_len = 0;
+    int res = hf14a_timeslot_connect(card->uid, &card->atqa, sak, &sak_len);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    // a ProxIC card answers SEL_t with an ATR
+    if (sak_len != 1) {
+        DropField();
+        return PM3_ESOFT;
+    }
+    card->sak = sak[0];
+    return PM3_SUCCESS;
+}
+
+// an unused card does not answer, PM3_ETIMEOUT
+static int ictel_read_block(uint8_t blockno, uint8_t *status, uint8_t *data) {
+    uint8_t cmd[] = {ICTEL_CMD_READ, (uint8_t)(blockno << 3), 0x00};
+    PacketResponseNG resp;
+    uint16_t len = 0;
+    int res = hf14a_timeslot_exchange(cmd, sizeof(cmd), false, &resp, &len);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    *status = resp.data.asBytes[0];
+    if (*status == ICTEL_STATUS_OK) {
+        if (len != 1 + ICTEL_BLOCK_SIZE) {
+            return PM3_ESOFT;
+        }
+        memcpy(data, resp.data.asBytes + 1, ICTEL_BLOCK_SIZE);
+    }
+    return PM3_SUCCESS;
+}
+
+static void ictel_json_callback(json_t *root) {
+    JsonSaveBufAsHexCompact(root, "$.Card.UID", ictel_dump_card.uid, sizeof(ictel_dump_card.uid));
+    JsonSaveBufAsHexCompact(root, "$.Card.SAK", &ictel_dump_card.sak, 1);
+    JsonSaveBufAsHexCompact(root, "$.Card.BlockStatus", ictel_dump_status, sizeof(ictel_dump_status));
+}
+
+static int CmdHFIctelInfo(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf ictel info",
+                  "Get info about a NTT IC telephone card",
+                  "hf ictel info");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    CLIParserFree(ctx);
+
+    ictel_card_t card;
+    memset(&card, 0, sizeof(card));
+    int res = ictel_select(&card);
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(WARNING, "No NTT IC telephone card found");
+        return res;
+    }
+
+    // block 3 holds the UID
+    uint8_t status = 0;
+    uint8_t data[ICTEL_BLOCK_SIZE] = {0};
+    res = ictel_read_block(3, &status, data);
+    DropField();
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, "--- " _CYAN_("NTT IC Telephone Card Information") " ---------------------");
+    PrintAndLogEx(SUCCESS, "UID...... " _GREEN_("%s"), sprint_hex(card.uid, sizeof(card.uid)));
+    PrintAndLogEx(SUCCESS, "ATQA_t... %02X", card.atqa);
+    PrintAndLogEx(SUCCESS, "SAK_t.... %02X ( %s )", card.sak, ictel_sak_str(card.sak));
+
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "Read..... " _RED_("no answer"));
+    } else if (status != ICTEL_STATUS_OK) {
+        PrintAndLogEx(SUCCESS, "Read..... " _RED_("%02X") " ( %s )", status, ictel_status_str(status));
+    } else {
+        PrintAndLogEx(SUCCESS, "Read..... " _GREEN_("ok"));
+    }
+
+    PrintAndLogEx(NORMAL, "");
+
+    if (res == PM3_SUCCESS && status == ICTEL_STATUS_OK) {
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf ictel dump") "`");
+        PrintAndLogEx(NORMAL, "");
+    }
+    return PM3_SUCCESS;
+}
+
+static int CmdHFIctelRdBl(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf ictel rdbl",
+                  "Read a block from a NTT IC telephone card",
+                  "hf ictel rdbl -b 1");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_int1("b", "blk", "<dec>", "block number (0-15)"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+    int blockno = arg_get_int_def(ctx, 1, 0);
+    CLIParserFree(ctx);
+
+    if (blockno < 0 || blockno >= ICTEL_BLOCKS) {
+        PrintAndLogEx(WARNING, "Block number must be 0 - %d", ICTEL_BLOCKS - 1);
+        return PM3_EINVARG;
+    }
+
+    ictel_card_t card;
+    memset(&card, 0, sizeof(card));
+    int res = ictel_select(&card);
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(WARNING, "No NTT IC telephone card found");
+        return res;
+    }
+
+    uint8_t status = 0;
+    uint8_t data[ICTEL_BLOCK_SIZE] = {0};
+    res = ictel_read_block(blockno, &status, data);
+    DropField();
+
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "No answer to read, SAK_t %02X ( %s )", card.sak, ictel_sak_str(card.sak));
+        return res;
+    }
+
+    if (status != ICTEL_STATUS_OK) {
+        PrintAndLogEx(FAILED, "Block %d... " _RED_("%02X") " ( %s )", blockno, status, ictel_status_str(status));
+        return PM3_ESOFT;
+    }
+
+    PrintAndLogEx(SUCCESS, "Block %d... " _GREEN_("%s"), blockno, sprint_hex(data, sizeof(data)));
+    return PM3_SUCCESS;
+}
+
+static int CmdHFIctelDump(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf ictel dump",
+                  "Dump all blocks of a NTT IC telephone card to file (bin/json)\n"
+                  "Read refused blocks are saved as 00, the json holds each block's status.\n"
+                  "If no <name> given, UID will be used as filename",
+                  "hf ictel dump\n"
+                  "hf ictel dump --ns");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
+        arg_lit0(NULL, "ns", "no save to file"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    int fnlen = 0;
+    char filename[FILE_PATH_SIZE] = {0};
+    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
+    bool nosave = arg_get_lit(ctx, 2);
+    CLIParserFree(ctx);
+
+    memset(&ictel_dump_card, 0, sizeof(ictel_dump_card));
+    memset(ictel_dump_status, 0, sizeof(ictel_dump_status));
+
+    int res = ictel_select(&ictel_dump_card);
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(WARNING, "No NTT IC telephone card found");
+        return res;
+    }
+
+    uint8_t mem[ICTEL_BLOCKS * ICTEL_BLOCK_SIZE] = {0};
+    for (uint8_t i = 0; i < ICTEL_BLOCKS; i++) {
+        res = ictel_read_block(i, &ictel_dump_status[i], mem + (i * ICTEL_BLOCK_SIZE));
+        if (res != PM3_SUCCESS) {
+            break;
+        }
+    }
+    DropField();
+
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "No answer to read, SAK_t %02X ( %s )", ictel_dump_card.sak, ictel_sak_str(ictel_dump_card.sak));
+        return res;
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, "UID... " _GREEN_("%s"), sprint_hex(ictel_dump_card.uid, sizeof(ictel_dump_card.uid)));
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, " blk | data                    | note");
+    PrintAndLogEx(INFO, "-----+-------------------------+------------");
+    for (uint8_t i = 0; i < ICTEL_BLOCKS; i++) {
+        if (ictel_dump_status[i] == ICTEL_STATUS_OK) {
+            PrintAndLogEx(INFO, " %3u | %s| %s", i, sprint_hex(mem + (i * ICTEL_BLOCK_SIZE), ICTEL_BLOCK_SIZE), ictel_block_note(i));
+        } else {
+            PrintAndLogEx(INFO, " %3u | " _RED_("%-23s") " | %s", i, ictel_status_str(ictel_dump_status[i]), ictel_block_note(i));
+        }
+    }
+    PrintAndLogEx(INFO, "-----+-------------------------+------------");
+    PrintAndLogEx(NORMAL, "");
+
+    if (nosave) {
+        PrintAndLogEx(INFO, "Called with no save option");
+        PrintAndLogEx(NORMAL, "");
+        return PM3_SUCCESS;
+    }
+
+    if (filename[0] == 0) {
+        char *fptr = filename;
+        fptr += snprintf(fptr, sizeof(filename), "hf-ictel-");
+        FillFileNameByUID(fptr, ictel_dump_card.uid, "-dump", sizeof(ictel_dump_card.uid));
+    }
+
+    // the json also gets the UID, SAK_t and each block's status
+    pm3_save_dump_cb(filename, mem, sizeof(mem), jsfRaw, ictel_json_callback);
+    return PM3_SUCCESS;
+}
+
+static int CmdHFIctelList(const char *Cmd) {
+    return CmdTraceListAlias(Cmd, "hf ictel", "14a");
+}
+
+static command_t CommandTable[] = {
+    {"help",    CmdHelp,         AlwaysAvailable, "This help"},
+    {"list",    CmdHFIctelList,  AlwaysAvailable, "List ISO-14443A timeslot history"},
+    {"--------", CmdHelp,        AlwaysAvailable, "----------------------- " _CYAN_("Operations") " -----------------------"},
+    {"info",    CmdHFIctelInfo,  IfPm3Iso14443a,  "Tag information"},
+    {"dump",    CmdHFIctelDump,  IfPm3Iso14443a,  "Read all blocks, save to file"},
+    {"rdbl",    CmdHFIctelRdBl,  IfPm3Iso14443a,  "Read a block"},
+    {NULL, NULL, NULL, NULL}
+};
+
+static int CmdHelp(const char *Cmd) {
+    (void)Cmd; // Cmd is not used so far
+    CmdsHelp(CommandTable);
+    return PM3_SUCCESS;
+}
+
+int CmdHFIctel(const char *Cmd) {
+    clearCommandBuffer();
+    return CmdsParse(CommandTable, Cmd);
+}

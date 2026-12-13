@@ -759,6 +759,11 @@ void annotateIso14443aTimeslot(char *exp, size_t size, const uint8_t *cmd, uint1
             case ISO14443A_CMD_HLTA_T:
                 snprintf(exp, size, "HLTA_t ACK");
                 break;
+            case ICTEL_CMD_READ:
+                if (cmdsize == 3) {
+                    snprintf(exp, size, (cmd[0] == 0x12) ? "read refused" : "parameter error");
+                }
+                break;
             default:
                 break;
         }
@@ -780,6 +785,9 @@ void annotateIso14443aTimeslot(char *exp, size_t size, const uint8_t *cmd, uint1
     } else if ((cmd[0] & 0xD8) == ISO14443A_CMD_HLTA_T && cmdsize == 3) {
         snprintf(exp, size, "HLTA_t CID %u", cid);
         gs_14a_ts_cmd = ISO14443A_CMD_HLTA_T;
+    } else if ((cmd[0] & 0xF8) == ICTEL_CMD_READ && cmdsize == 5) {
+        snprintf(exp, size, "READ BLOCK(%u) CID %u", cmd[1] >> 3, cmd[0] & 0x07);
+        gs_14a_ts_cmd = ICTEL_CMD_READ;
     }
 }
 

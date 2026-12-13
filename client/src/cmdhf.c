@@ -43,6 +43,7 @@
 #include "cmdhfgst.h"       // Google Smart Tap
 #include "cmdhficlass.h"    // ICLASS
 #include "cmdhfict.h"       // ICT MFC / DESfire cards
+#include "cmdhfictel.h"     // NTT IC telephone card
 #include "cmdhfjooki.h"     // MFU based Jooki
 #include "cmdhfksx6924.h"   // KS X 6924
 #include "cmdhflegic.h"     // LEGIC
@@ -147,6 +148,11 @@ int CmdHFSearch(const char *Cmd) {
 
             if (sel_state == 1)
                 infoHF14A4Applications(verbose);
+
+            // ISO14443-A timeslot, the NTT IC telephone card
+            if (sel_state == 5) {
+                PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf ictel info") "`");
+            }
         }
     }
 
@@ -725,6 +731,7 @@ static command_t CommandTable[] = {
     {"secc",        CmdHFHIDConfig,   AlwaysAvailable, "{ iClass SE Config Card Emulator...   }"},
     {"iclass",      CmdHFiClass,      AlwaysAvailable, "{ ICLASS RFIDs...                     }"},
     {"ict",         CmdHFICT,         AlwaysAvailable, "{ ICT MFC/DESfire RFIDs...            }"},
+    {"ictel",       CmdHFIctel,       AlwaysAvailable, "{ NTT IC telephone cards...           }"},
     {"jooki",       CmdHF_Jooki,      AlwaysAvailable, "{ Jooki RFIDs...                      }"},
     {"ksx6924",     CmdHFKSX6924,     AlwaysAvailable, "{ KS X 6924 (T-Money, Snapper+) RFIDs }"},
     {"legic",       CmdHFLegic,       AlwaysAvailable, "{ LEGIC RFIDs...                      }"},

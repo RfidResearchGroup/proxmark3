@@ -70,6 +70,10 @@ void SendIso14aReaderEx(uint32_t flags, const uint8_t *data, uint16_t datalen, u
                         uint16_t lenbits, uint32_t timeout, uint32_t wait_us);
 void SendIso14aReader(uint32_t flags, const uint8_t *data, uint16_t len);
 bool WaitForIso14aReply(PacketResponseNG *resp, uint32_t timeout_ms, uint16_t *len, uint8_t *sel);
+// Type A timeslot frame, CRC-B added and checked. request: the 7 bit REQA_t
+int hf14a_timeslot_exchange(const uint8_t *data, uint16_t len, bool request, PacketResponseNG *resp, uint16_t *rlen);
+// Type A timeslot select with CID_t 0, field left on. uid 8 bytes, sak 33 bytes: SAK_t or ATR
+int hf14a_timeslot_connect(uint8_t *uid, uint8_t *atqa, uint8_t *sak, uint16_t *sak_len);
 
 int CmdHF14A(const char *Cmd);
 int CmdHF14ASniff(const char *Cmd);         // used by hf topaz sniff

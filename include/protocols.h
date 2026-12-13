@@ -174,6 +174,8 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 #define ISO14443A_CMD_REQ_ID        0x08
 #define ISO14443A_CMD_SEL_T         0x40
 #define ISO14443A_CMD_HLTA_T        0x18
+// NTT IC telephone card: READ | CID_t, block * 8, 00
+#define ICTEL_CMD_READ              0x20
 #define ISO14443A_CMD_ANTICOLL_OR_SELECT     0x93
 #define ISO14443A_CMD_ANTICOLL_OR_SELECT_2   0x95
 #define ISO14443A_CMD_ANTICOLL_OR_SELECT_3   0x97
