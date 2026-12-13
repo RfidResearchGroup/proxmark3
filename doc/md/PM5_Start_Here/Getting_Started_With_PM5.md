@@ -4,11 +4,10 @@
 
 - [Assumptions](#Assumptions)
 - [Prepare The Environment](#Prepare-The-Environment)
-- [Makefile Changes](#Makefile-Changes)
 - [Build](#Build)
 - [Flashing](#Flashing)
 - [Flash the Bootrom](#Flash-The-Bootrom)
-- [Flash the Fullimage](#Flash-The-Fullimage)
+- [Flash the Fullimage](#Flash-the-FullImage,-FPGA,-and-BWM)
 - [BWM Button Operations](#BWM-Button-Operations)
 - [DFU Install](#DFU-Install)
 - [Use with a Flipper Zero](#Use-with-a-Flipper-Zero)
@@ -66,6 +65,7 @@ For more options, look [here](#Build-Extras)
   * Using the wrong version can throw unexpected errors for the Proxmark5 like these:
   * `[=] Permitted flash range: 0x08000000-0x08100000`
   * `[!!]  The elf file is not applicable to the currently connected device.`
+  * ARCH USERS: If you get weird issues trying this, try `sudo ./pm3-flash-bootrom` if this works, you have a permisisons problem (and now you have a workaround.)
 * If the above hangs or thows and error, try this: [DFU Install](#DFU-Install)
 * Unplug.
 
@@ -88,22 +88,22 @@ The end goal of the first step here is to end up with your battery at over 50% a
 * Now we verify versions:
   * FPGA verification first: Run `./pm3 -c 'hw verions' | grep -i usercode` It'll look something like this:
 
-```bash
+```
 $ ./pm3 -c 'hw version' | grep -i usercode
   Usercode... 0x0000817E ( ok )
 ```
 
-    * If you see the word "ok" at the end of the line, your FPGA up to date!
-    * If you see the word "outdated" something went wrong.
+  * If you see the word "ok" at the end of the line, your FPGA up to date!
+  * If you see the word "outdated" something went wrong.
   * Optional: BWM verification: Run `./pm3 -c `hw status` | grep -i firmware`  
 
-```bash
+```
 $ ./pm3 -c 'hw status' | grep -i firmware
 [#]   Firmware............ V10 on ESP32-C2, link 1.5 Mbps, BLE advertising
 ```
 
-    * You're looking for the first entry after Firmware to be V10 OR LATER.
-    * If you don't see a version of V10 or later, something went wrong.
+  * You're looking for the first entry after Firmware to be V10 OR LATER.
+  * If you don't see a version of V10 or later, something went wrong.
 
 With or without a BWM, you've completed your first full flashing!  Now go do amazing things!
 
@@ -177,6 +177,7 @@ Standalone modes are disabled for now, to ease debugging.
 
 ## Links to Further Reading
 
+- [Fun things to try with your PM5](./Fun_Things_to_Try.md)
 - [PM5 <--> Flipper Usage](./PM5-FLIPPER-USAGE.md)
 - [Flash the PM5 Over Wifi or BLE](./PM5-Wireless-Flashing.md)
 - [BWM Usage Document](./PM5-BWM-USAGE.md)
@@ -185,4 +186,3 @@ Standalone modes are disabled for now, to ease debugging.
 - [PM5 RGB Controller](./PM5_Controllers/PM5_RGB_Controller_RM.md)
 - [PM5 BWM Install](https://github.com/RfidResearchGroup/Proxmark5_BWM_esp32/blob/master/INSTALL.md)
 - [Compile the FPGA Image From Source](./Compiling_the_FGPA.md)
-
