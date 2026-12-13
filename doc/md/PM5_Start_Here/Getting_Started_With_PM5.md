@@ -7,7 +7,7 @@
 - [Build](#Build)
 - [Flashing](#Flashing)
 - [Flash the Bootrom](#Flash-The-Bootrom)
-- [Flash the Fullimage](#Flash-the-FullImage--FPGA--and-BWM)
+- [Flash the Fullimage](#Flash-the-FullImage-FPGA-and-BWM)
 - [BWM Button Operations](#BWM-Button-Operations)
 - [DFU Install](#DFU-Install)
 - [Use with a Flipper Zero](#Use-with-a-Flipper-Zero)
@@ -69,7 +69,7 @@ For more options, look [here](#Build-Extras)
 * If the above hangs or thows and error, try this: [DFU Install](#DFU-Install)
 * Unplug.
 
-## Flash the FullImage, FPGA, and BWM
+## Flash the FullImage FPGA and BWM
 
 The end goal of the first step here is to end up with your battery at over 50% as measured by `hw status`.  The BWM firmware is MORE stable than it was when it was initally released.  It's still considered "unstable" and a work in progress, '"bleeding edge baby!" -Iceman' so things can break or become problematic without advanced notice.  If you require stability, use the Proxmark3 for engagements/etc.
 
