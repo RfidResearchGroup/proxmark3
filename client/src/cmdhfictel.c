@@ -33,6 +33,7 @@
 #define ICTEL_UID_SIZE          8
 #define ICTEL_BLOCK_SIZE        8
 #define ICTEL_BLOCKS            16
+#define ICTEL_UID_BLOCK         3
 // remaining units, 16 bit little endian
 #define ICTEL_UNITS_BLOCK       7
 
@@ -86,7 +87,7 @@ static const char *ictel_status_str(uint8_t status) {
 
 static const char *ictel_block_note(uint8_t blockno) {
     switch (blockno) {
-        case 3:
+        case ICTEL_UID_BLOCK:
             return "UID";
         case ICTEL_UNITS_BLOCK:
             return "units";
@@ -158,41 +159,12 @@ static int CmdHFIctelInfo(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
     CLIParserFree(ctx);
 
-    ictel_card_t card;
-    memset(&card, 0, sizeof(card));
-    int res = ictel_select(&card);
-    if (res != PM3_SUCCESS) {
-        PrintAndLogEx(WARNING, "No NTT IC telephone card found");
-        return res;
-    }
-
-    uint8_t status = 0;
-    uint8_t data[ICTEL_BLOCK_SIZE] = {0};
-    res = ictel_read_block(ICTEL_UNITS_BLOCK, &status, data);
-    DropField();
-
-    PrintAndLogEx(NORMAL, "");
-    PrintAndLogEx(INFO, "--- " _CYAN_("NTT IC Telephone Card Information") " ---------------------");
-    PrintAndLogEx(SUCCESS, "UID...... " _GREEN_("%s"), sprint_hex(card.uid, sizeof(card.uid)));
-    PrintAndLogEx(SUCCESS, "ATQA_t... %02X", card.atqa);
-    PrintAndLogEx(SUCCESS, "SAK_t.... %02X ( %s )", card.sak, ictel_sak_str(card.sak));
-
-    if (res != PM3_SUCCESS) {
-        PrintAndLogEx(SUCCESS, "Read..... " _RED_("no answer"));
-    } else if (status != ICTEL_STATUS_OK) {
-        PrintAndLogEx(SUCCESS, "Read..... " _RED_("%02X") " ( %s )", status, ictel_status_str(status));
-    } else {
-        PrintAndLogEx(SUCCESS, "Read..... " _GREEN_("ok"));
-        PrintAndLogEx(SUCCESS, "Units.... " _YELLOW_("%u"), (uint16_t)(data[0] | (data[1] << 8)));
-    }
-
-    PrintAndLogEx(NORMAL, "");
-
-    if (res == PM3_SUCCESS && status == ICTEL_STATUS_OK) {
+    int res = info_ictel(true);
+    if (res == PM3_SUCCESS) {
         PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf ictel dump") "`");
         PrintAndLogEx(NORMAL, "");
     }
-    return PM3_SUCCESS;
+    return res;
 }
 
 static int CmdHFIctelRdBl(const char *Cmd) {
@@ -352,4 +324,48 @@ static int CmdHelp(const char *Cmd) {
 int CmdHFIctel(const char *Cmd) {
     clearCommandBuffer();
     return CmdsParse(CommandTable, Cmd);
+}
+
+int info_ictel(bool verbose) {
+    ictel_card_t card;
+    memset(&card, 0, sizeof(card));
+    int res = ictel_select(&card);
+    if (res != PM3_SUCCESS) {
+        if (verbose) {
+            PrintAndLogEx(WARNING, "No NTT IC telephone card found");
+        }
+        return res;
+    }
+
+    // positive id, the UID block echoes the UID
+    uint8_t status = 0;
+    uint8_t data[ICTEL_BLOCK_SIZE] = {0};
+    res = ictel_read_block(ICTEL_UID_BLOCK, &status, data);
+    if (res != PM3_SUCCESS || status != ICTEL_STATUS_OK || memcmp(data, card.uid, sizeof(card.uid)) != 0) {
+        DropField();
+        if (verbose) {
+            PrintAndLogEx(WARNING, "No NTT IC telephone card found");
+        }
+        return PM3_ESOFT;
+    }
+
+    res = ictel_read_block(ICTEL_UNITS_BLOCK, &status, data);
+    DropField();
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, "--- " _CYAN_("NTT IC Telephone Card Information") " ---------------------");
+    PrintAndLogEx(SUCCESS, "UID...... " _GREEN_("%s"), sprint_hex(card.uid, sizeof(card.uid)));
+    PrintAndLogEx(SUCCESS, "ATQA_t... %02X", card.atqa);
+    PrintAndLogEx(SUCCESS, "SAK_t.... %02X ( %s )", card.sak, ictel_sak_str(card.sak));
+
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "Units.... " _RED_("no answer"));
+    } else if (status != ICTEL_STATUS_OK) {
+        PrintAndLogEx(SUCCESS, "Units.... " _RED_("%02X") " ( %s )", status, ictel_status_str(status));
+    } else {
+        PrintAndLogEx(SUCCESS, "Units.... " _YELLOW_("%u"), (uint16_t)(data[0] | (data[1] << 8)));
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    return PM3_SUCCESS;
 }

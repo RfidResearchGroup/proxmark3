@@ -150,8 +150,8 @@ int CmdHFSearch(const char *Cmd) {
                 infoHF14A4Applications(verbose);
 
             // ISO14443-A timeslot, the NTT IC telephone card
-            if (sel_state == 5) {
-                PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf ictel info") "`");
+            if (sel_state == 5 && info_ictel(false) == PM3_SUCCESS) {
+                PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf ictel") "` commands\n");
             }
         }
     }
