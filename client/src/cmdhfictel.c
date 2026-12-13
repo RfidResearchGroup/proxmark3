@@ -272,10 +272,10 @@ static int CmdHFIctelDump(const char *Cmd) {
     uint8_t answered = 0;
     for (uint8_t i = 0; i < ICTEL_BLOCKS; i++) {
         res = ictel_read_block(i, &ictel_dump_status[i], mem + (i * ICTEL_BLOCK_SIZE));
+        // card stays selected after a silent read, a reconnect can be missed
         if (res == PM3_ETIMEOUT) {
             ictel_dump_status[i] = ICTEL_STATUS_NONE;
-            ictel_card_t card;
-            res = ictel_select(&card);
+            res = PM3_SUCCESS;
         } else if (res == PM3_SUCCESS) {
             answered++;
         }
