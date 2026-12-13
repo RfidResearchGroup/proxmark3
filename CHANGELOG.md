@@ -9,6 +9,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `hf search` - shows `hf ictel info` for a positively identified NTT IC telephone card (@iceman1001)
 - Changed `hf ictel info` - shows the remaining units, block 7 (@iceman1001)
 - Fixed `hf ictel dump` - continues past blocks an unused card leaves unanswered (@iceman1001)
+- Fixed `hf mf sim` - passes the clone checks of IronLogic CP-Z-2 readers (7-bit HALT probe, faster first AUTH answer) (@mishamyte)
 - Updated `doc/md/PM5_Start_Here/Getting_Started_With_PM5.md` (@innocentbystanderproxmark)
 - Added Windows CI pilot on ProxSpace2, next to the ProxSpace workflow (@antiklesys)
 - Added `hf ictel info/rdbl/dump/list` - NTT IC telephone card over ISO14443-A timeslot, READ named in `trace list -t 14a`, `hf search` hint (@iceman1001)
