@@ -1,4 +1,18 @@
-
+#-----------------------------------------------------------------------------
+# Copyright (C) Proxmark3 contributors. See AUTHORS.md for details.
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# See LICENSE.txt for the text of the license.
+#-----------------------------------------------------------------------------
 import argparse
 import re
 import sys
@@ -41,7 +55,7 @@ PARTIAL_TYPES = {10, 14, 26, 27, 28, 29, 30, 31, 32}
 
 
 def build_parser():
-    # Same options as hf_mf_ultimatecard.lua
+    # A subset of the options of hf_mf_ultimatecard.lua
     parser = argparse.ArgumentParser(
         description="Script for configuring the UMC By Mike Faith @ Dangerous Things with thanks to Nathan Glaser.\n2026 v1.0.0 2026-12",
         formatter_class=argparse.RawTextHelpFormatter,  # keep \n and \t in help and description as written
@@ -52,8 +66,6 @@ def build_parser():
                         help="Read magic configuration")
     parser.add_argument("-k", "--key", type=hex_arg(4), default="00000000",
                         help="Ultimate Magic Card key (default: 00000000)")
-    parser.add_argument("-u", "--uid", type=hex_arg(4, 7, 10),
-                        help="Set UID on tag (4, 7 or 10 bytes)")
     parser.add_argument("-t", "--type", type=int, choices=TYPES, metavar="TYPE",
                         help="Tag type to impersonate:\n"
                         + "\n".join(f"\t{'*' if n in PARTIAL_TYPES else ' '}{n:>2} = {t['name'].strip()}"
@@ -64,23 +76,8 @@ def build_parser():
                         help="Set NTAG PACK on tag (2 bytes)")
     parser.add_argument("-s", "--signature", type=hex_arg(32),
                         help="Set signature data on tag (32 bytes)")
-    parser.add_argument("-o", "--otp", type=hex_arg(4),
-                        help="Set One-Time Programmable data on tag (4 bytes)")
-    parser.add_argument("-v", "--version", type=hex_arg(8),
-                        help="Set version data on tag (8 bytes)")
-    parser.add_argument("-q", "--atqasak", type=hex_arg(3),
-                        help="Set ATQA/SAK on tag (<2b ATQA><1b SAK>)")
-    parser.add_argument("-g", "--gtu", type=hex_arg(1),
-                        help="Set GTU shadow mode (1 byte)")
-    parser.add_argument("-z", "--ats", type=hex_arg(*range(1, 18)),
-                        help="Configure ATS (<1b length><0-16b ATS>). "
-                        "Length 00 disables ATS")
     parser.add_argument("-w", "--wipe", type=int, choices=[0, 1],
                         help="Wipe and configure as MIFARE (0) or UL (1)")
-    parser.add_argument("-m", "--ulmode", choices=["00", "01", "02", "03"],
-                        help="Ultralight mode: 00 UL EV1, 01 NTAG, 02 UL-C, 03 UL")
-    parser.add_argument("-n", "--ulprotocol", choices=["00", "01"],
-                        help="Ultralight protocol: 00 MFC, 01 UL")
     parser.add_argument("-b", "--maxblk", type=hex_arg(1),
                         help="Set maximum read/write blocks (1 byte)")
 
@@ -854,21 +851,8 @@ def main():
         if args.type is not None and "CF6900" in TYPES[args.type]["commands"]:
             stop("PWD/PACK only apply to Ultralight/NTAG types")
         write_pwd_pack(args.pwd, args.pack, args.key, version, last_page)
-    if args.uid:
-        print(f"UID specified: {args.uid}")
     if args.signature:
         write_signature(args.signature, args.key)
-    if args.otp:
-        print(f"OTP specified: {args.otp}")
-    if args.version:
-        print(f"Version specified: {args.version}")
-    if args.atqasak:
-        print(f"ATQA specified: {args.atqasak[:4]}")
-        print(f"SAK specified: {args.atqasak[4:]}")
-    if args.gtu:
-        print(f"GTU specified: {args.gtu}")
-    if args.ats:
-        print(f"ATS specified: {args.ats}")
     if args.config:
         if len(sys.argv) > 2:  # something else ran first: read the configuration again
             version = detect_version(args.key)
