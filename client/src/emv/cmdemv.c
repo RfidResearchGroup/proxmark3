@@ -49,22 +49,48 @@ static void ParamLoadDefaults(struct tlvdb *tlvRoot) {
     // 9F02:(Amount, authorized (Numeric)) len:6
     TLV_ADD(0x9F02, "\x00\x00\x00\x00\x01\x00");
     // 9F1A:(Terminal Country Code) len:2
-    TLV_ADD(0x9F1A, "ru");
+    // n3, BCD of the ISO 3166-1 *numeric* code - not the alpha-2 letters.
+    // US 0840, GB 0826, DE 0276, RU 0643, UA 0804
+    TLV_ADD(0x9F1A, "\x08\x40");
     // 5F2A:(Transaction Currency Code) len:2
     // USD 840, EUR 978, RUR 810, RUB 643, RUR 810(old), UAH 980, AZN 031, n/a 999
-    TLV_ADD(0x5F2A, "\x090\x78");
-    // 9A:(Transaction Date) len:3
-    TLV_ADD(0x9A,   "\x00\x00\x00");
+    // NB: C hex escapes are greedy. The old "\x090\x78" is \x090 then \x78,
+    // i.e. 90 78 - not a currency code at all.
+    TLV_ADD(0x5F2A, "\x08\x40");
+    // 9A:(Transaction Date) len:3, BCD YYMMDD. 00 00 00 is not a valid date;
+    // some kernels check it. Static here - ideally filled from the host clock.
+    TLV_ADD(0x9A,   "\x26\x01\x01");
     // 9C:(Transaction Type) len:1
     //     | 00 => Goods and Service
     //     | 01 => Cash
     TLV_ADD(0x9C,   "\x00");
     // 9F37 Unpredictable Number (UN) len:4
-    TLV_ADD(0x9F37, "\x01\x02\x03\x04");
+    // The terminal's anti-replay nonce. A constant defeats the point of it,
+    // so draw a fresh one; keep the old fixed value if the RNG is unavailable
+    // so behaviour degrades rather than breaks.
+    uint8_t un[4] = {0x01, 0x02, 0x03, 0x04};
+    if (pcrypto_rng_fill_oneshot(un, sizeof(un), "emv un") != 0) {
+        PrintAndLogEx(DEBUG, "RNG unavailable, using a fixed Unpredictable Number (9F37)");
+    }
+    tlvdb_change_or_add_node(tlvRoot, 0x9F37, sizeof(un), un);
+
     // 9F6A Unpredictable Number (MSD for UDOL) len:4
-    TLV_ADD(0x9F6A, "\x01\x02\x03\x04");
+    uint8_t un_msd[4] = {0x01, 0x02, 0x03, 0x05};
+    if (pcrypto_rng_fill_oneshot(un_msd, sizeof(un_msd), "emv un msd") != 0) {
+        PrintAndLogEx(DEBUG, "RNG unavailable, using a fixed Unpredictable Number (9F6A)");
+    }
+    tlvdb_change_or_add_node(tlvRoot, 0x9F6A, sizeof(un_msd), un_msd);
     // 9F66:(Terminal Transaction Qualifiers (TTQ)) len:4
     TLV_ADD(0x9F66, "\x26\x00\x00\x00"); // qVSDC
+    // 9F35:(Terminal Type) len:1
+    // 22: attended, offline with online capability. 00 is not a valid terminal
+    // type; kernels that ask for this tag in their PDOL answer 6985 when the
+    // terminal claims to be one.
+    TLV_ADD(0x9F35, "\x22");
+    // 9F6E:(Enhanced Contactless Reader Capabilities) len:4
+    // Amex Expresspay requests this in its PDOL. Visa decodes the same tag as
+    // Form Factor Indicator, so this value is Amex shaped.
+    TLV_ADD(0x9F6E, "\xD8\xE0\x00\x00");
     // 95:(Terminal Verification Results) len:5
     // all OK TVR
     TLV_ADD(0x95,   "\x00\x00\x00\x00\x00");
