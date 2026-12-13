@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf ictel info` - shows the remaining units, block 7 (@iceman1001)
+- Fixed `hf ictel dump` - continues past blocks an unused card leaves unanswered (@iceman1001)
 - Updated `doc/md/PM5_Start_Here/Getting_Started_With_PM5.md` (@innocentbystanderproxmark)
 - Added Windows CI pilot on ProxSpace2, next to the ProxSpace workflow (@antiklesys)
 - Added `hf ictel info/rdbl/dump/list` - NTT IC telephone card over ISO14443-A timeslot, READ named in `trace list -t 14a`, `hf search` hint (@iceman1001)

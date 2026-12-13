@@ -33,8 +33,11 @@
 #define ICTEL_UID_SIZE          8
 #define ICTEL_BLOCK_SIZE        8
 #define ICTEL_BLOCKS            16
+// remaining units, 16 bit little endian
+#define ICTEL_UNITS_BLOCK       7
 
-// READ answers
+// READ answers, NONE: no answer
+#define ICTEL_STATUS_NONE       0x00
 #define ICTEL_STATUS_OK         0x06
 #define ICTEL_STATUS_PARAM      0x11
 #define ICTEL_STATUS_REFUSED    0x12
@@ -74,6 +77,8 @@ static const char *ictel_status_str(uint8_t status) {
             return "parameter error";
         case ICTEL_STATUS_REFUSED:
             return "read refused";
+        case ICTEL_STATUS_NONE:
+            return "no answer";
         default:
             return "unknown";
     }
@@ -83,6 +88,8 @@ static const char *ictel_block_note(uint8_t blockno) {
     switch (blockno) {
         case 3:
             return "UID";
+        case ICTEL_UNITS_BLOCK:
+            return "units";
         case 9:
             return "MAC (DES?)";
         case 13:
@@ -112,7 +119,7 @@ static int ictel_select(ictel_card_t *card) {
     return PM3_SUCCESS;
 }
 
-// an unused card does not answer, PM3_ETIMEOUT
+// an unused card leaves protected blocks unanswered, PM3_ETIMEOUT
 static int ictel_read_block(uint8_t blockno, uint8_t *status, uint8_t *data) {
     uint8_t cmd[] = {ICTEL_CMD_READ, (uint8_t)(blockno << 3), 0x00};
     PacketResponseNG resp;
@@ -159,10 +166,9 @@ static int CmdHFIctelInfo(const char *Cmd) {
         return res;
     }
 
-    // block 3 holds the UID
     uint8_t status = 0;
     uint8_t data[ICTEL_BLOCK_SIZE] = {0};
-    res = ictel_read_block(3, &status, data);
+    res = ictel_read_block(ICTEL_UNITS_BLOCK, &status, data);
     DropField();
 
     PrintAndLogEx(NORMAL, "");
@@ -177,6 +183,7 @@ static int CmdHFIctelInfo(const char *Cmd) {
         PrintAndLogEx(SUCCESS, "Read..... " _RED_("%02X") " ( %s )", status, ictel_status_str(status));
     } else {
         PrintAndLogEx(SUCCESS, "Read..... " _GREEN_("ok"));
+        PrintAndLogEx(SUCCESS, "Units.... " _YELLOW_("%u"), (uint16_t)(data[0] | (data[1] << 8)));
     }
 
     PrintAndLogEx(NORMAL, "");
@@ -239,7 +246,7 @@ static int CmdHFIctelDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf ictel dump",
                   "Dump all blocks of a NTT IC telephone card to file (bin/json)\n"
-                  "Read refused blocks are saved as 00, the json holds each block's status.\n"
+                  "Refused or unanswered blocks are saved as 00, the json holds each block's status.\n"
                   "If no <name> given, UID will be used as filename",
                   "hf ictel dump\n"
                   "hf ictel dump --ns");
@@ -268,17 +275,26 @@ static int CmdHFIctelDump(const char *Cmd) {
     }
 
     uint8_t mem[ICTEL_BLOCKS * ICTEL_BLOCK_SIZE] = {0};
+    uint8_t answered = 0;
     for (uint8_t i = 0; i < ICTEL_BLOCKS; i++) {
         res = ictel_read_block(i, &ictel_dump_status[i], mem + (i * ICTEL_BLOCK_SIZE));
+        if (res == PM3_ETIMEOUT) {
+            ictel_dump_status[i] = ICTEL_STATUS_NONE;
+            ictel_card_t card;
+            res = ictel_select(&card);
+        } else if (res == PM3_SUCCESS) {
+            answered++;
+        }
+
         if (res != PM3_SUCCESS) {
             break;
         }
     }
     DropField();
 
-    if (res != PM3_SUCCESS) {
+    if (res != PM3_SUCCESS || answered == 0) {
         PrintAndLogEx(FAILED, "No answer to read, SAK_t %02X ( %s )", ictel_dump_card.sak, ictel_sak_str(ictel_dump_card.sak));
-        return res;
+        return (res != PM3_SUCCESS) ? res : PM3_ESOFT;
     }
 
     PrintAndLogEx(NORMAL, "");
