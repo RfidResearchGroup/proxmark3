@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf ictel info` - shows the maker name (Denso, Hitachi, Tokin) from block 4 (@iceman1001)
 - Fixed `hf ictel dump` - reads on after an unanswered block instead of reconnecting (@iceman1001)
 - Changed `hf ictel info` - shows the maker mark and the issue and expiry month (@iceman1001)
 - Added NTT IC telephone card dumps in `traces/ictel` and a `hf ictel info` trace (@iceman1001)

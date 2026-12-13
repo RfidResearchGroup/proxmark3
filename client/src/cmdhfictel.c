@@ -34,6 +34,8 @@
 #define ICTEL_BLOCK_SIZE        8
 #define ICTEL_BLOCKS            16
 #define ICTEL_UID_BLOCK         3
+// byte 1 = maker initial in ASCII
+#define ICTEL_MAKER_BLOCK       4
 // issue and expiry YYYYMM, BCD with the digits stored in reverse
 #define ICTEL_DATES_BLOCK       5
 // remaining units, 16 bit little endian
@@ -101,6 +103,19 @@ static const char *ictel_block_note(uint8_t blockno) {
             return "dial memo?";
         default:
             return "";
+    }
+}
+
+static const char *ictel_maker_str(uint8_t initial) {
+    switch (initial) {
+        case 'D':
+            return "Denso";
+        case 'H':
+            return "Hitachi";
+        case 'T':
+            return "Tokin";
+        default:
+            return NULL;
     }
 }
 
@@ -371,6 +386,14 @@ int info_ictel(bool verbose) {
         return PM3_ESOFT;
     }
 
+    uint8_t maker_status = 0;
+    uint8_t maker[ICTEL_BLOCK_SIZE] = {0};
+    int maker_res = ictel_read_block(ICTEL_MAKER_BLOCK, &maker_status, maker);
+    const char *maker_name = NULL;
+    if (maker_res == PM3_SUCCESS && maker_status == ICTEL_STATUS_OK) {
+        maker_name = ictel_maker_str(maker[1]);
+    }
+
     uint8_t dates_status = 0;
     uint8_t dates[ICTEL_BLOCK_SIZE] = {0};
     int dates_res = ictel_read_block(ICTEL_DATES_BLOCK, &dates_status, dates);
@@ -386,7 +409,12 @@ int info_ictel(bool verbose) {
 
     // circled maker mark on the back, UID byte 2 = 0x10 + mark
     uint8_t mark = card.uid[2];
-    if ((mark >> 4) == 1 && (mark & 0x0F) >= 1 && (mark & 0x0F) <= 9) {
+    bool mark_ok = ((mark >> 4) == 1 && (mark & 0x0F) >= 1 && (mark & 0x0F) <= 9);
+    if (maker_name && mark_ok) {
+        PrintAndLogEx(SUCCESS, "Maker.... " _YELLOW_("%s") " ( mark %u )", maker_name, mark & 0x0F);
+    } else if (maker_name) {
+        PrintAndLogEx(SUCCESS, "Maker.... " _YELLOW_("%s"), maker_name);
+    } else if (mark_ok) {
         PrintAndLogEx(SUCCESS, "Maker.... " _YELLOW_("%u") " ( printed mark )", mark & 0x0F);
     } else {
         PrintAndLogEx(SUCCESS, "Maker.... " _RED_("%02X") " ( unknown )", mark);
