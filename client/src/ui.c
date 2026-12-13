@@ -57,12 +57,39 @@ uint32_t g_GraphStart_old = 0;
 double g_GraphPixelsPerPoint = 1.f; // How many visual pixels are between each sample point (x axis)
 static bool flushAfterWrite = false;
 static print_hook_t s_print_hook = NULL;
+static output_cb_t s_output_cb = NULL;
+static void *s_output_ctx = NULL;
 double g_GridOffset = 0;
 bool g_GridLocked = false;
 
 pthread_mutex_t g_print_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static void fPrintAndLog(FILE *stream, const char *fmt, ...);
+
+// caller holds g_print_lock
+static void output_cb_emit(const char *text, bool linefeed, bool inplace) {
+    if ((s_output_cb == NULL) || (g_printAndLog & PRINTANDLOG_GRAB)) {
+        return;
+    }
+
+    char emo[MAX_PRINT_BUFFER] = {0};
+    // room for the leading \r and the trailing \n
+    char out[MAX_PRINT_BUFFER + 2] = {0};
+    memcpy_filter_emoji(emo, sizeof(emo), text, strlen(text) + 1, EMO_ALTTEXT);
+
+    size_t n = 0;
+    if (inplace) {
+        out[n++] = '\r';
+    }
+    memcpy_filter_ansi(out + n, emo, strlen(emo) + 1, true);
+
+    if (linefeed) {
+        n = strlen(out);
+        out[n] = '\n';
+        out[n + 1] = 0;
+    }
+    s_output_cb(out, s_output_ctx);
+}
 
 #ifdef _WIN32
 #define MKDIR_CHK _mkdir(path)
@@ -399,6 +426,13 @@ void PrintAndLogEx(logLevel_t level, const char *fmt, ...) {
                 s_print_hook(buffer2, false, true);
                 pthread_mutex_unlock(&g_print_lock);
             }
+
+            if (s_output_cb != NULL) {
+                pthread_mutex_lock(&g_print_lock);
+                output_cb_emit(buffer2, false, true);
+                pthread_mutex_unlock(&g_print_lock);
+            }
+
             // ignore INPLACE if rest of output is grabbed or not printed
             if (!(g_printAndLog & PRINTANDLOG_GRAB) && (g_printAndLog & PRINTANDLOG_PRINT)) {
                 char buffer3[sizeof(buffer2)] = {0};
@@ -489,6 +523,8 @@ static void fPrintAndLog(FILE *stream, const char *fmt, ...) {
         s_print_hook(buffer, linefeed, false);
     }
 
+    output_cb_emit(buffer, linefeed, false);
+
     bool filter_ansi = !g_session.supports_colors;
     memcpy_filter_ansi(buffer2, buffer, strlen(buffer) + 1, filter_ansi);
 
@@ -558,6 +594,20 @@ static void fPrintAndLog(FILE *stream, const char *fmt, ...) {
 void SetPrintHook(print_hook_t hook) {
     pthread_mutex_lock(&g_print_lock);
     s_print_hook = hook;
+    pthread_mutex_unlock(&g_print_lock);
+}
+
+void SetOutputCallback(output_cb_t cb, void *ctx, output_cb_t *prev_cb, void **prev_ctx) {
+    pthread_mutex_lock(&g_print_lock);
+    if (prev_cb != NULL) {
+        *prev_cb = s_output_cb;
+    }
+
+    if (prev_ctx != NULL) {
+        *prev_ctx = s_output_ctx;
+    }
+    s_output_cb = cb;
+    s_output_ctx = ctx;
     pthread_mutex_unlock(&g_print_lock);
 }
 

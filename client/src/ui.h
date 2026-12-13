@@ -94,6 +94,10 @@ bool GetFlushAfterWrite(void);
 // text with ANSI codes and emoji aliases; the hook must not print.
 typedef void (*print_hook_t)(const char *text, bool linefeed, bool inplace);
 void SetPrintHook(print_hook_t hook);
+// Also hand every printed chunk to cb (NULL: none), unless grabbed. Called under the print lock,
+// text as grabbed: no ANSI codes, emoji alt text. Previous cb/ctx in prev_cb/prev_ctx if not NULL.
+typedef void (*output_cb_t)(const char *text, void *ctx);
+void SetOutputCallback(output_cb_t cb, void *ctx, output_cb_t *prev_cb, void **prev_ctx);
 void memcpy_filter_ansi(void *dest, const void *src, size_t n, bool filter);
 void memcpy_filter_rlmarkers(void *dest, const void *src, size_t n);
 void memcpy_filter_emoji(void *dest, size_t dest_size, const void *src, size_t n, emojiMode_t mode);
