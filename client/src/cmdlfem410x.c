@@ -108,8 +108,6 @@ static void em410x_construct_emul_graph(uint8_t *uid, uint8_t clock, uint8_t gap
 // print 64 bit EM410x ID in multiple formats
 void printEM410x(uint32_t hi, uint64_t id, bool verbose, int type) {
 
-    if (!id && !hi) return;
-
     if (verbose == false) {
         if (type & 0x1) { // Short ID
             PrintAndLogEx(SUCCESS, "EM 410x ID "_GREEN_("%010" PRIX64), id);
@@ -255,11 +253,6 @@ static int ask_em410x_binary_decode(bool verbose, uint32_t *hi, uint64_t *lo, ui
         return PM3_ESOFT;
     }
 
-    if (!lo && !hi) {
-        PrintAndLogEx(DEBUG, "DEBUG: Error - Em410x decoded to all zeros");
-        return PM3_ESOFT;
-    }
-
     PrintAndLogEx(DEBUG, "DEBUG: Em410x idx: %zu, Len: %zu, Printing DemodBuffer:", *idx, *size);
     if (g_debugMode) {
         printDemodBuff(0, false, false, true);
@@ -291,7 +284,8 @@ int AskEm410xDecode(bool verbose, uint32_t *hi, uint64_t *lo) {
 
     if (ret == PM3_SUCCESS) {
         // set g_GraphBuffer for clone or sim command
-        setDemodBuff(g_DemodBuffer, (size == 40) ? 64 : 128, idx + 1);
+        // 44 bits kept from a 64-bit frame
+        setDemodBuff(g_DemodBuffer, (size == 44) ? 64 : 128, idx + 1);
         setClockGrid(g_DemodClock, g_DemodStartIdx + ((idx + 1)*g_DemodClock));
     }
     return ret;
@@ -381,11 +375,22 @@ static int CmdEM410xDemod(const char *Cmd) {
     uint64_t lo = 0;
 
     if (bin_len) {
-        // 111111111011110010010100001110010101001101110001100100000010010011111100001111
+        // 1111111111011110010010100001110010101001101110001100100000010010011111100001111
         size_t demodlen = bin_len;
         size_t start_idx = 0;
-        uint8_t arr[sizeof(bin)] = {0};
-        binstr_2_binarray(arr, (char *)bin, bin_len);
+        // arr[0] stays 0, the bits follow it
+        uint8_t arr[sizeof(bin) + 1] = {0};
+        binstr_2_binarray(arr + 1, (char *)bin, bin_len);
+
+        // as given, on a copy: the decode overwrites the bits
+        uint8_t bits[sizeof(bin)] = {0};
+        memcpy(bits, arr + 1, bin_len);
+        if (ask_em410x_binary_decode(true, &hi, &lo, bits, &demodlen, &start_idx) == PM3_SUCCESS) {
+            return PM3_SUCCESS;
+        }
+
+        // a frame given from its header lacks the stop bit 0 before it
+        demodlen = (size_t)bin_len + 1;
         return ask_em410x_binary_decode(true, &hi, &lo, arr, &demodlen, &start_idx);
     }
 
@@ -619,6 +624,13 @@ static int CmdEM410xSpoof(const char *Cmd) {
     // loops if the captured ID was in XL-format.
     gs_em410xid = 0;
     CmdEM410xReader("-b@");
+
+    // <Enter> before an ID was read
+    if (gs_em410xid == 0) {
+        PrintAndLogEx(WARNING, "aborted via keyboard!");
+        return PM3_EOPABORTED;
+    }
+
     PrintAndLogEx(SUCCESS, "Replaying captured EM Tag ID "_YELLOW_("%010" PRIx64), gs_em410xid);
     CmdLFSim("");
     return PM3_SUCCESS;

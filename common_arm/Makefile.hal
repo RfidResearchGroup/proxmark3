@@ -244,7 +244,7 @@ ifneq (,$(findstring CEPLOGIC,$(PLATFORM_EXTRAS_TMP)))
     ifeq ($(SKIP_CEP),1)
         $(error PLATFORM_EXTRAS token CEPLOGIC needs CEP itself - drop SKIP_CEP=1)
     endif
-    # hw cep logic: the CEP bus byte/timestamp logger (see doc/cep_logic_notes.md).
+    # pm5 cep logic: the CEP bus byte/timestamp logger (see doc/cep_logic_notes.md).
     # Opt-in - it adds a 4096-entry ring buffer (24KB, 6 bytes/entry) plus a
     # fetch staging buffer (~3KB), ~27KB total, on top of plain WITH_CEP.
     PLATFORM_DEFS += -DWITH_CEP_LOGIC

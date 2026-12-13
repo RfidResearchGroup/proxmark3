@@ -31,35 +31,27 @@
 // Flavio D. Garcia, Gerhard de Koning Gans, Roel Verdult and
 // Milosch Meriac in the paper "Dismantling IClass".
 //-----------------------------------------------------------------------------
-#ifndef IKEYS_H
-#define IKEYS_H
+#ifndef ICLASS_ELITE_H
+#define ICLASS_ELITE_H
 
-#include <inttypes.h>
+#include <stdint.h>
+#include <stdlib.h>
 
+void permutekey(const uint8_t key[8], uint8_t dest[8]);
 /**
- * @brief
- *Definition 11. Let the function hash0 : F 82 × F 82 × (F 62 ) 8 → (F 82 ) 8 be defined as
- *  hash0(x, y, z [0] . . . z [7] ) = k [0] . . . k [7] where
- * z'[i] = (z[i] mod (63-i)) + i        i =  0...3
- * z'[i+4] = (z[i+4] mod (64-i)) + i    i =  0...3
- * ẑ = check(z');
- * @param c
- * @param k this is where the diversified key is put (should be 8 bytes)
- * @return
- */
-void hash0(uint64_t c, uint8_t k[8]);
-/**
- * @brief Performs Elite-class key diversification
- * @param csn
- * @param key
- * @param div_key
- */
-
-void diversifyKey(uint8_t *csn, uint8_t *key, uint8_t *div_key);
-/**
- * @brief Permutes a key from standard NIST format to Iclass specific format
+ * Permutes  a key from iclass specific format to NIST format
+ * @brief permutekey_rev
  * @param key
  * @param dest
  */
+void permutekey_rev(const uint8_t key[8], uint8_t dest[8]);
+/**
+ * Hash1 takes CSN as input, and determines what bytes in the keytable will be used
+ * when constructing the K_sel.
+ * @param csn the CSN used
+ * @param k output
+ */
+void hash1(const uint8_t *csn, uint8_t *k);
+void hash2(uint8_t *key64, uint8_t *outp_keytable);
 
-#endif // IKEYS_H
+#endif

@@ -53,7 +53,7 @@ From "Dismantling iclass":
     output of hash0 is the diversified card key k = k [0] , . . . , k [7] ∈ (F 82 ) 8 .
 
 **/
-#include "optimized_ikeys.h"
+#include "iclass_ikeys.h"
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -62,15 +62,25 @@ From "Dismantling iclass":
 #include "bitstream.h"
 #include "commonutil.h"  // bytes_to_num
 
-static uint8_t pi[35] = {
+#ifndef ON_DEVICE
+#include <stdio.h>
+#include <string.h>
+#include "ui.h"
+#include "util.h"   // g_debugMode
+# define hash0_dbg(...) do { if (g_debugMode > 0) PrintAndLogEx(DEBUG, __VA_ARGS__); } while (0)
+# define hash0_state(desc, c) do { if (g_debugMode > 0) hash0_print_state(desc, c); } while (0)
+#else
+# define hash0_dbg(...)
+# define hash0_state(desc, c)
+#endif
+
+const uint8_t hash0_pi[35] = {
     0x0F, 0x17, 0x1B, 0x1D, 0x1E, 0x27, 0x2B, 0x2D,
     0x2E, 0x33, 0x35, 0x39, 0x36, 0x3A, 0x3C, 0x47,
     0x4B, 0x4D, 0x4E, 0x53, 0x55, 0x56, 0x59, 0x5A,
     0x5C, 0x63, 0x65, 0x66, 0x69, 0x6A, 0x6C, 0x71,
     0x72, 0x74, 0x78
 };
-
-static mbedtls_des_context ctx_enc;
 
 /**
  * @brief The key diversification algorithm uses 6-bit bytes.
@@ -83,7 +93,7 @@ static mbedtls_des_context ctx_enc;
  * @param n bitnumber
  * @return
  */
-static uint8_t getSixBitByte(uint64_t c, int n) {
+uint8_t getSixBitByte(uint64_t c, int n) {
     return (c >> (42 - 6 * n)) & 0x3F;
 }
 
@@ -93,7 +103,7 @@ static uint8_t getSixBitByte(uint64_t c, int n) {
  * @param z the value to place there
  * @param n bitnumber.
  */
-static void pushbackSixBitByte(uint64_t *c, uint8_t z, int n) {
+void pushbackSixBitByte(uint64_t *c, uint8_t z, int n) {
     //0x XXXX YYYY ZZZZ ZZZZ ZZZZ
     //             ^z0         ^z7
     //z0:  1111 1100 0000 0000
@@ -118,7 +128,7 @@ static void pushbackSixBitByte(uint64_t *c, uint8_t z, int n) {
  * @param c
  * @return
  */
-static uint64_t swapZvalues(uint64_t c) {
+uint64_t swapZvalues(uint64_t c) {
     uint64_t newz = 0;
     pushbackSixBitByte(&newz, getSixBitByte(c, 0), 7);
     pushbackSixBitByte(&newz, getSixBitByte(c, 1), 6);
@@ -194,6 +204,26 @@ static uint64_t check(uint64_t z) {
     return ck1 | ck2 >> 24;
 }
 
+#ifndef ON_DEVICE
+void hash0_print_state(const char *desc, uint64_t c) {
+    if (g_debugMode == 0)
+        return;
+
+    char s[60] = {0};
+    snprintf(s, sizeof(s), "%s : ", desc);
+
+    uint8_t x = (c & 0xFF00000000000000) >> 56;
+    uint8_t y = (c & 0x00FF000000000000) >> 48;
+
+    snprintf(s + strlen(s), sizeof(s) - strlen(s), "  %02x %02x", x, y);
+
+    for (uint8_t i = 0; i < 8; i++)
+        snprintf(s + strlen(s), sizeof(s) - strlen(s), " %02x", getSixBitByte(c, i));
+
+    PrintAndLogEx(DEBUG, "%s", s);
+}
+#endif
+
 static void permute(BitstreamIn_t *p_in, uint64_t z, int l, int r, BitstreamOut_t *out) {
     if (bitsLeft(p_in) == 0)
         return;
@@ -226,6 +256,9 @@ static void permute(BitstreamIn_t *p_in, uint64_t z, int l, int r, BitstreamOut_
 void hash0(uint64_t c, uint8_t k[8]) {
     c = swapZvalues(c);
 
+    hash0_dbg("          | x| y|z0|z1|z2|z3|z4|z5|z6|z7|");
+    hash0_state("origin", c);
+
     //These 64 bits are divided as c = x, y, z [0] , . . . , z [7]
     // x = 8 bits
     // y = 8 bits
@@ -243,11 +276,18 @@ void hash0(uint64_t c, uint8_t k[8]) {
         pushbackSixBitByte(&zP, _zn4, n + 4);
     }
 
+    hash0_state("0|0|z'", zP);
+
     uint64_t zCaret = check(zP);
-    uint8_t p = pi[x % 35];
+
+    hash0_state("0|0|z^", zP);
+
+    uint8_t p = hash0_pi[x % 35];
 
     if (x & 1) //Check if x7 is 1
         p = ~p;
+
+    hash0_dbg("     p : %02x", p);
 
     BitstreamIn_t p_in = { &p, 8, 0 };
     uint8_t outbuffer[] = {0, 0, 0, 0, 0, 0, 0, 0};
@@ -261,6 +301,8 @@ void hash0(uint64_t c, uint8_t k[8]) {
     uint64_t zTilde = bytes_to_num(outbuffer, sizeof(outbuffer));
 
     zTilde >>= 16;
+
+    hash0_state("0|0|z~", zTilde);
 
     for (int i = 0; i < 8; i++) {
         // the key on index i is first a bit from y
@@ -306,6 +348,12 @@ void hash0(uint64_t c, uint8_t k[8]) {
  * @param div_key
  */
 void diversifyKey(uint8_t *csn, uint8_t *key, uint8_t *div_key) {
+#ifdef ON_DEVICE
+    static mbedtls_des_context ctx_enc;
+#else
+    // the client calls this from worker threads
+    mbedtls_des_context ctx_enc;
+#endif
     // Prepare the DES key
     mbedtls_des_setkey_enc(&ctx_enc, key);
 
@@ -313,6 +361,7 @@ void diversifyKey(uint8_t *csn, uint8_t *key, uint8_t *div_key) {
 
     // Calculate DES(CSN, KEY)
     mbedtls_des_crypt_ecb(&ctx_enc, csn, crypted_csn);
+    mbedtls_des_free(&ctx_enc);
 
     //Calculate HASH0(DES))
     uint64_t c_csn = bytes_to_num(crypted_csn, sizeof(crypted_csn));

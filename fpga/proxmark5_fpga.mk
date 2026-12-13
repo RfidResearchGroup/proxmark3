@@ -84,14 +84,14 @@ $(PM5_NAME).fs: $(PM5_OUT)/$(PM5_NAME).fs
 $(PM5_NAME).bin: $(PM5_OUT)/$(PM5_NAME).bin
 	$(Q)$(CP) $< .
 
-# sha512sum format; `hw fpga config` refuses an image without it
+# sha512sum format; `pm5 fpga upgrade` refuses an image without it
 PM5_SHA512 = $(OC_ENV) $(OC_PYTHON) -c "import hashlib; n = '$(PM5_NAME).bin'; print(hashlib.sha512(open(n, 'rb').read()).hexdigest() + '  ' + n)" > $(PM5_NAME).sha512.txt
 
 $(PM5_NAME).sha512.txt: $(PM5_NAME).bin
 	$(Q)$(PM5_SHA512)
 
-# Ship the bitstream to the client resources, where `hw fpga config` and the
-# update_fpga scripts find it. Kept apart from `all` so a local test build does
+# Ship the bitstream to the client resources, where `pm5 fpga upgrade` and
+# pm3-flash-fullimage find it. Kept apart from `all` so a local test build does
 # not replace the released image by accident.
 PM5_RELEASE_DIR = ../client/resources
 

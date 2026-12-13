@@ -45,7 +45,6 @@ bool HasGraphData(void);
 void setGraphBuffer(const uint8_t *src, size_t size);
 size_t getFromGraphBuffer(uint8_t *dest);
 size_t getFromGraphBufferEx(uint8_t *dest, size_t maxLen);
-size_t getGraphBufferChunk(uint8_t *dest, size_t start, size_t end);
 void convertGraphFromBitstream(void);
 void convertGraphFromBitstreamEx(int hi, int low);
 bool isGraphBitstream(void);

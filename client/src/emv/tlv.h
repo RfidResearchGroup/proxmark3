@@ -83,6 +83,7 @@ bool tlv_equal(const struct tlv *a, const struct tlv *b);
 
 bool tlv_get_uint8(const struct tlv *etlv, uint8_t *value);
 bool tlv_get_int(const struct tlv *etlv, int *value);
+unsigned long tlv_value_numeric(const struct tlv *tlv, unsigned start, unsigned end);
 
 bool tlvdb_get_uint8(const struct tlvdb *tlvRoot, tlv_tag_t tag, uint8_t *value);
 

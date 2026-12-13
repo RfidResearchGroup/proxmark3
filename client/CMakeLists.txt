@@ -335,7 +335,10 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/common/crc64.c
         ${PM3_ROOT}/common/lfdemod.c
         ${PM3_ROOT}/common/lfnedap.c
+        ${PM3_ROOT}/common/lfnexwatch.c
         ${PM3_ROOT}/common/legic_prng.c
+        ${PM3_ROOT}/common/iclass_elite.c
+        ${PM3_ROOT}/common/iclass_ikeys.c
         ${PM3_ROOT}/common/iclass_legrec.c
         ${PM3_ROOT}/common/iso15693tools.c
         ${PM3_ROOT}/common/printcipher.c
@@ -343,6 +346,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/common/generator.c
         ${PM3_ROOT}/common/bruteforce.c
         ${PM3_ROOT}/common/hitag2/hitag2_crypto.c
+        ${PM3_ROOT}/common/hitag3/hitag3_crypto.c
         ${PM3_ROOT}/client/src/crypto/asn1dump.c
         ${PM3_ROOT}/client/src/crypto/asn1utils.c
         ${PM3_ROOT}/client/src/crypto/duoxcrypto.c
@@ -413,6 +417,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/uart/uart_posix.c
         ${PM3_ROOT}/client/src/uart/ble_posix.c
         ${PM3_ROOT}/client/src/uart/uart_win32.c
+        ${PM3_ROOT}/client/src/uart/uart_ws.c
         ${PM3_ROOT}/client/src/ui/overlays.ui
         ${PM3_ROOT}/client/src/ui/image.ui
         ${PM3_ROOT}/client/src/aidsearch.c
@@ -447,6 +452,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdhfgst.c
         ${PM3_ROOT}/client/src/cmdhficlass.c
         ${PM3_ROOT}/client/src/cmdhfict.c
+        ${PM3_ROOT}/client/src/cmdhfictel.c
         ${PM3_ROOT}/client/src/cmdhfjooki.c
         ${PM3_ROOT}/client/src/cmdhfksx6924.c
         ${PM3_ROOT}/client/src/cmdhflegic.c
@@ -489,6 +495,8 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdlfhitag.c
         ${PM3_ROOT}/client/src/cmdlfhitaghts.c
         ${PM3_ROOT}/client/src/cmdlfhitagu.c
+        ${PM3_ROOT}/client/src/cmdlfhitag3.c
+        ${PM3_ROOT}/client/src/cmdlfhitagaes.c
         ${PM3_ROOT}/client/src/cmdlfhitagpro.c
         ${PM3_ROOT}/client/src/cmdlfict.c
         ${PM3_ROOT}/client/src/cmdlfidteck.c
@@ -525,6 +533,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdtrace.c
         ${PM3_ROOT}/client/src/cmdusart.c
         ${PM3_ROOT}/client/src/cmdwiegand.c
+        ${PM3_ROOT}/client/src/cmdws.c
         ${PM3_ROOT}/client/src/comms.c
         ${PM3_ROOT}/client/src/fileutils.c
         ${PM3_ROOT}/client/src/flash.c
@@ -532,6 +541,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/frame_progress.c
         ${PM3_ROOT}/client/src/graph.c
         ${PM3_ROOT}/client/src/hidsio.c
+        ${PM3_ROOT}/client/src/hitagaes_core.c
         ${PM3_ROOT}/client/src/hitagpro_core.c
         ${PM3_ROOT}/client/src/iso4217.c
         ${PM3_ROOT}/client/src/jansson_path.c
@@ -641,6 +651,14 @@ if (APPLE)
       set(ADDITIONAL_LNK "-framework Foundation" "-framework AppKit")
     endif()
 endif (APPLE)
+
+if(PLATFORM STREQUAL "PM3ICOPYX")
+    add_definitions("-DICOPYX" "-DXC3")
+endif()
+
+if(PLATFORM STREQUAL "PM3ULTIMATE")
+    add_definitions("-DXC2S50")
+endif()
 
 if(PLATFORM STREQUAL "PM5")
     add_definitions("-DDEFAULT_PM5")

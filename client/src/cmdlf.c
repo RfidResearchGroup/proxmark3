@@ -45,7 +45,10 @@
 #include "cmdlfem4x70.h"    // for em4x70
 #include "cmdlfhid.h"       // for hid menu
 #include "cmdlfhitag.h"     // for hitag menu
+#include "cmdlfhitag3.h"    // for HITAG3 sub commands
+#include "cmdlfhitagaes.h"  // for HITAG AES sub commands
 #include "cmdlfhitaghts.h"  // for hitag S sub commands
+#include "cmdlfhitagpro.h"  // for Hitag PRO sub commands
 #include "cmdlfhitagu.h"    // for hitag µ sub commands
 #include "cmdlfict.h"       // for ICT menu
 #include "cmdlfidteck.h"    // for idteck menu
@@ -1737,6 +1740,34 @@ static bool check_chiptype(bool getDeviceData) {
         if (read_htu_uid() == PM3_SUCCESS) {
             PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("Hitag µ / 8265"));
             PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag htu") "` commands");
+            retval = true;
+            goto out;
+        }
+
+        // Hitag PRO
+        if (read_htpro_uid() == PM3_SUCCESS) {
+            PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("Hitag PRO"));
+            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag pro") "` commands");
+            retval = true;
+            goto out;
+        }
+
+        // HITAG AES / HITAG3: no CRC on GET_UID, so probe both; a tag answering both stays unnamed
+        uint8_t aes_uid[4] = {0}, ht3_uid[4] = {0};
+        const bool is_aes = (read_htaes_uid(aes_uid) == PM3_SUCCESS);
+        const bool is_ht3 = (read_ht3_uid(ht3_uid) == PM3_SUCCESS);
+        if (is_aes || is_ht3) {
+            PrintAndLogEx(SUCCESS, "UID....... " _GREEN_("%s"), sprint_hex_inrow(is_aes ? aes_uid : ht3_uid, sizeof(aes_uid)));
+            if (is_aes && is_ht3) {
+                PrintAndLogEx(SUCCESS, "Chipset... " _YELLOW_("HITAG AES or HITAG3") " (answers both UID requests)");
+                PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag aes") "` or `" _YELLOW_("lf hitag ht3") "` commands");
+            } else if (is_aes) {
+                PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("HITAG AES (ID51)"));
+                PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag aes") "` commands");
+            } else {
+                PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("HITAG3 (ID52)"));
+                PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag ht3") "` commands");
+            }
             retval = true;
             goto out;
         }

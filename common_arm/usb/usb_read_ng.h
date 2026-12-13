@@ -32,7 +32,7 @@ typedef struct {
 
     uint8_t *buffer;        // buffer for read ng of platform.
     size_t   buffer_size;   // buffer size
-    uint16_t timeout;       // read timeout if no data ready.
+    uint16_t idle_timeout_ms; // read timeout if no data ready, in ms.
 } usb_read_ng_config_t;
 
 // setup usb read ng, implement all usb related function for platform.

@@ -3117,8 +3117,9 @@ done:
 
 #define SWIGTYPE_p_char swig_types[0]
 #define SWIGTYPE_p_pm3 swig_types[1]
-static swig_type_info *swig_types[3];
-static swig_module_info swig_module = {swig_types, 2, 0, 0, 0, 0};
+#define SWIGTYPE_p_pm3_output_cb_t swig_types[2]
+static swig_type_info *swig_types[4];
+static swig_module_info swig_module = {swig_types, 3, 0, 0, 0, 0};
 #define SWIG_TypeQuery(name) SWIG_TypeQueryModule(&swig_module, &swig_module, name)
 #define SWIG_MangledTypeQuery(name) SWIG_MangledTypeQueryModule(&swig_module, &swig_module, name)
 
@@ -3148,6 +3149,23 @@ static swig_module_info swig_module = {swig_types, 2, 0, 0, 0, 0};
 /* Include the header in the wrapper code */
 #include "pm3.h"
 #include "comms.h"
+
+
+static void pm3_py_output_cb(const char *text, void *ctx) {
+    // may run on the comms thread
+    PyGILState_STATE gstate = PyGILState_Ensure();
+    PyObject *s = PyUnicode_DecodeUTF8(text, strlen(text), "replace");
+    PyObject *res = NULL;
+    if (s != NULL) {
+        res = PyObject_CallFunctionObjArgs((PyObject *)ctx, s, NULL);
+        Py_DECREF(s);
+    }
+    if (res == NULL) {
+        PyErr_WriteUnraisable((PyObject *)ctx);
+    }
+    Py_XDECREF(res);
+    PyGILState_Release(gstate);
+}
 
 SWIGINTERN pm3 *new_pm3__SWIG_0(void) {
 //            printf("SWIG pm3 constructor, get current pm3\n");
@@ -3615,6 +3633,63 @@ fail:
 }
 
 
+SWIGINTERN PyObject *_wrap_pm3_console_stream(PyObject *self, PyObject *args) {
+    PyObject *resultobj = 0;
+    pm3 *arg1 = (pm3 *) 0 ;
+    char *arg2 = (char *) 0 ;
+    pm3_output_cb_t arg3 ;
+    void *arg4 = (void *) 0 ;
+    bool arg5 = (bool) true ;
+    void *argp1 = 0 ;
+    int res1 = 0 ;
+    int res2 ;
+    char *buf2 = 0 ;
+    int alloc2 = 0 ;
+    bool val5 ;
+    int ecode5 = 0 ;
+    PyObject *swig_obj[4] ;
+    int result;
+
+    (void)self;
+    if (!SWIG_Python_UnpackTuple(args, "pm3_console_stream", 3, 4, swig_obj)) SWIG_fail;
+    res1 = SWIG_ConvertPtr(swig_obj[0], &argp1, SWIGTYPE_p_pm3, 0 |  0);
+    if (!SWIG_IsOK(res1)) {
+        SWIG_exception_fail(SWIG_ArgError(res1), "in method '" "pm3_console_stream" "', argument " "1"" of type '" "pm3 *""'");
+    }
+    arg1 = (pm3 *)(argp1);
+    res2 = SWIG_AsCharPtrAndSize(swig_obj[1], &buf2, NULL, &alloc2);
+    if (!SWIG_IsOK(res2)) {
+        SWIG_exception_fail(SWIG_ArgError(res2), "in method '" "pm3_console_stream" "', argument " "2"" of type '" "char const *""'");
+    }
+    arg2 = (char *)(buf2);
+    {
+        if (!PyCallable_Check(swig_obj[2])) {
+            SWIG_exception_fail(SWIG_TypeError, "callback must be callable");
+        }
+        arg3 = pm3_py_output_cb;
+        arg4 = swig_obj[2];
+    }
+    if (swig_obj[3]) {
+        ecode5 = SWIG_AsVal_bool(swig_obj[3], &val5);
+        if (!SWIG_IsOK(ecode5)) {
+            SWIG_exception_fail(SWIG_ArgError(ecode5), "in method '" "pm3_console_stream" "', argument " "5"" of type '" "bool""'");
+        }
+        arg5 = (bool)(val5);
+    }
+    {
+        Py_BEGIN_ALLOW_THREADS
+        result = (int)pm3_console_stream(arg1, (char const *)arg2, arg3, arg4, arg5);
+        Py_END_ALLOW_THREADS
+    }
+    resultobj = SWIG_From_int((int)(result));
+    if (alloc2 == SWIG_NEWOBJ) free((char *)buf2);
+    return resultobj;
+fail:
+    if (alloc2 == SWIG_NEWOBJ) free((char *)buf2);
+    return NULL;
+}
+
+
 SWIGINTERN PyObject *_wrap_pm3_name_get(PyObject *self, PyObject *args) {
     PyObject *resultobj = 0;
     pm3 *arg1 = (pm3 *) 0 ;
@@ -3678,6 +3753,7 @@ static PyMethodDef SwigMethods[] = {
     { "new_pm3", _wrap_new_pm3, METH_VARARGS, NULL},
     { "delete_pm3", _wrap_delete_pm3, METH_O, NULL},
     { "pm3_console", _wrap_pm3_console, METH_VARARGS, NULL},
+    { "pm3_console_stream", _wrap_pm3_console_stream, METH_VARARGS, NULL},
     { "pm3_name_get", _wrap_pm3_name_get, METH_O, NULL},
     { "pm3_grabbed_output_get", _wrap_pm3_grabbed_output_get, METH_O, NULL},
     { "pm3_swigregister", pm3_swigregister, METH_O, NULL},
@@ -3690,18 +3766,22 @@ static PyMethodDef SwigMethods[] = {
 
 static swig_type_info _swigt__p_char = {"_p_char", "char *", 0, 0, (void *)0, 0};
 static swig_type_info _swigt__p_pm3 = {"_p_pm3", "pm3 *", 0, 0, (void *)0, 0};
+static swig_type_info _swigt__p_pm3_output_cb_t = {"_p_pm3_output_cb_t", "pm3_output_cb_t *", 0, 0, (void *)0, 0};
 
 static swig_type_info *swig_type_initial[] = {
     &_swigt__p_char,
     &_swigt__p_pm3,
+    &_swigt__p_pm3_output_cb_t,
 };
 
 static swig_cast_info _swigc__p_char[] = {  {&_swigt__p_char, 0, 0, 0}, {0, 0, 0, 0}};
 static swig_cast_info _swigc__p_pm3[] = {  {&_swigt__p_pm3, 0, 0, 0}, {0, 0, 0, 0}};
+static swig_cast_info _swigc__p_pm3_output_cb_t[] = {  {&_swigt__p_pm3_output_cb_t, 0, 0, 0}, {0, 0, 0, 0}};
 
 static swig_cast_info *swig_cast_initial[] = {
     _swigc__p_char,
     _swigc__p_pm3,
+    _swigc__p_pm3_output_cb_t,
 };
 
 
