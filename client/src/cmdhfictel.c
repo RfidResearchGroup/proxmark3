@@ -34,6 +34,8 @@
 #define ICTEL_BLOCK_SIZE        8
 #define ICTEL_BLOCKS            16
 #define ICTEL_UID_BLOCK         3
+// issue and expiry YYYYMM, BCD with the digits stored in reverse
+#define ICTEL_DATES_BLOCK       5
 // remaining units, 16 bit little endian
 #define ICTEL_UNITS_BLOCK       7
 
@@ -100,6 +102,26 @@ static const char *ictel_block_note(uint8_t blockno) {
         default:
             return "";
     }
+}
+
+// one nibble swapped BCD byte, -1 if not BCD
+static int ictel_bcd_rev(uint8_t b) {
+    if ((b & 0x0F) > 9 || (b >> 4) > 9) {
+        return -1;
+    }
+    return ((b & 0x0F) * 10) + (b >> 4);
+}
+
+// YYYY-MM from 3 bytes: month, year lo, year hi
+static void ictel_print_date(const char *label, const uint8_t *d) {
+    int yh = ictel_bcd_rev(d[2]);
+    int yl = ictel_bcd_rev(d[1]);
+    int mm = ictel_bcd_rev(d[0]);
+    if (yh < 0 || yl < 0 || mm < 1 || mm > 12) {
+        PrintAndLogEx(SUCCESS, "%s" _RED_("%s"), label, sprint_hex_inrow(d, 3));
+        return;
+    }
+    PrintAndLogEx(SUCCESS, "%s" _YELLOW_("%02d%02d-%02d"), label, yh, yl, mm);
 }
 
 // selects with CID_t 0 and leaves the field on
@@ -349,6 +371,10 @@ int info_ictel(bool verbose) {
         return PM3_ESOFT;
     }
 
+    uint8_t dates_status = 0;
+    uint8_t dates[ICTEL_BLOCK_SIZE] = {0};
+    int dates_res = ictel_read_block(ICTEL_DATES_BLOCK, &dates_status, dates);
+
     res = ictel_read_block(ICTEL_UNITS_BLOCK, &status, data);
     DropField();
 
@@ -357,6 +383,23 @@ int info_ictel(bool verbose) {
     PrintAndLogEx(SUCCESS, "UID...... " _GREEN_("%s"), sprint_hex(card.uid, sizeof(card.uid)));
     PrintAndLogEx(SUCCESS, "ATQA_t... %02X", card.atqa);
     PrintAndLogEx(SUCCESS, "SAK_t.... %02X ( %s )", card.sak, ictel_sak_str(card.sak));
+
+    // circled maker mark on the back, UID byte 2 = 0x10 + mark
+    uint8_t mark = card.uid[2];
+    if ((mark >> 4) == 1 && (mark & 0x0F) >= 1 && (mark & 0x0F) <= 9) {
+        PrintAndLogEx(SUCCESS, "Maker.... " _YELLOW_("%u") " ( printed mark )", mark & 0x0F);
+    } else {
+        PrintAndLogEx(SUCCESS, "Maker.... " _RED_("%02X") " ( unknown )", mark);
+    }
+
+    if (dates_res != PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "Issued... " _RED_("no answer"));
+    } else if (dates_status != ICTEL_STATUS_OK) {
+        PrintAndLogEx(SUCCESS, "Issued... " _RED_("%02X") " ( %s )", dates_status, ictel_status_str(dates_status));
+    } else {
+        ictel_print_date("Issued... ", dates + 3);
+        ictel_print_date("Expires.. ", dates);
+    }
 
     if (res != PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "Units.... " _RED_("no answer"));
