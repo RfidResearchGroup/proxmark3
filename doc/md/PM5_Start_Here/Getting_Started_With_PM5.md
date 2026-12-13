@@ -7,7 +7,7 @@
 - [Build](#Build)
 - [Flashing](#Flashing)
 - [Flash the Bootrom](#Flash-The-Bootrom)
-- [Flash the Fullimage](#Flash-the-FullImage,-FPGA,-and-BWM)
+- [Flash the Fullimage](#Flash-the-FullImage--FPGA--and-BWM)
 - [BWM Button Operations](#BWM-Button-Operations)
 - [DFU Install](#DFU-Install)
 - [Use with a Flipper Zero](#Use-with-a-Flipper-Zero)
