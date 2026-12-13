@@ -104,7 +104,7 @@ $ ./pm3 -c 'hw status' | grep -i firmware
   * You're looking for the first entry after Firmware to be V10 OR LATER.
   * If you don't see a version of V10 or later, something went wrong.
 
-With or without a BWM, you've completed your first full flashing!  Now go do amazing things!
+With or without a BWM, you've completed your first full flashing!  You never have to remove your BWM again, unless you brick it or you WANT to.  Now go do amazing things!
 
 You've completed your first full flashing!  Now go do amazing things!
 
