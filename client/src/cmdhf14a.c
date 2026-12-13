@@ -967,8 +967,15 @@ static int CmdHF14AReader(const char *Cmd) {
                 }
                 PrintAndLogEx(NORMAL, "");
             }
-            if ((disconnectAfter == false) && (silent == false)) {
-                PrintAndLogEx(SUCCESS, "Card is selected. You can now start sending commands");
+            if (disconnectAfter == false) {
+                // Field on is not enough: iso7816_exchange_core() refuses an APDU
+                // while ISO-DEP is inactive, and this path never marked it active.
+                if (card.sak & 0x20) {      // ISO14443-4 compliant
+                    SetISODEPState(ISODEP_NFCA);
+                }
+                if (silent == false) {
+                    PrintAndLogEx(SUCCESS, "Card is selected. You can now start sending commands");
+                }
             }
         }
 plot:
