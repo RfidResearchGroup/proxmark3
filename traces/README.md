@@ -126,6 +126,7 @@
 |hf_14a_mful_aes_defaultkey.trace         |Reading of a UL-AES with AES authentication|
 |hf_14a_mful_aes_defaultkey_secure_message.trace|Reading of a UL-AES with AES authentication, GetVersion with secure message|
 |hf_seos_sniff_fc54_cn64001.trace         |Sniff of a reader reading a Seos card, FC 54 CN 64001|
+|hf_14a_ictel_info.trace                  |Execution of `hf ictel info` against a NTT IC telephone card, ISO14443-A timeslot|
 
 ## LF demodulated traces
 
@@ -252,6 +253,15 @@ Used by `doc/hid_downgrade.md`
 |iclass/iclass-flipper.picopass           |The same credential in Flipper Zero Picopass format|
 |iclass/hf-iclass-se-weird.json           |iCLASS SE whose AIA points the SIO past block 6, for `hf iclass view`|
 |iclass/encoder.cfg                       |HID Omnikey 5427CK Gen2 config for the automatic iCLASS downgrade|
+
+## NTT IC telephone card images
+
+`hf ictel dump` output, 16 blocks of eight bytes. Unreadable blocks are zero, `BlockStatus` holds the READ answer per block: `06` ok, `12` refused, `00` no answer.
+
+|filename|description|
+|--------|-----------|
+|ictel/hf-ictel-F0011300000D5ABB-dump.json|105 units, expiry 2004-09-30, unused (corner intact), 105 units left. Blocks 13-15 hold test frames written during analysis, the original dial memo is lost|
+|ictel/hf-ictel-F0011100001492D9-dump.json|105 units, expiry 2004-09-30, used up (corner snapped), 0 units left|
 
 ## ST25TB card images
 
