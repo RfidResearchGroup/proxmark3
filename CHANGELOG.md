@@ -4,6 +4,15 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed Windows documentation from the archived ProxSpace to ProxSpace2 (@antiklesys)
+- Added `hf felica seacauth2` - SEAC Authentication2 (@iceman1001)
+- Added `hf felica seacraw` - sends raw SEAC frames in one field (@iceman1001)
+- Changed `hf felica seacauth1` - polls and authenticates in one field (@iceman1001)
+- Changed `hf felica list` - annotates more SEAC frames (@iceman1001)
+- Changed `hf felica auth1` and `hf felica auth2` - take group and user service keys, diversified with the IDm (@iceman1001)
+- Added `hf felica rqservicev2` - AES and DES key versions of nodes (@iceman1001)
+- Added `hf felica getsysstatus` - Get System Status, printed raw (@iceman1001)
+- Added `hf felica auth1v2`, `auth2v2`, `readv2` and `writev2` - experimental AES mutual authentication and secure messaging (@iceman1001)
+- Changed `hf felica dump` - prints the key versions of each node (@iceman1001)
 - Changed `hf ictel info` - shows the maker name (Denso, Hitachi, Tokin) from block 4 (@iceman1001)
 - Fixed `hf ictel dump` - reads on after an unanswered block instead of reconnecting (@iceman1001)
 - Changed `hf ictel info` - shows the maker mark and the issue and expiry month (@iceman1001)

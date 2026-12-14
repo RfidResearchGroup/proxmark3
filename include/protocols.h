@@ -918,24 +918,29 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 //           Higher set bits may delay the response beyond the reader timeout.
 //           Observed: omitted~=38%, 00/01=100%, 0F=97%, 4F=50%, 64/65~=10%, FF=0%.
 // Response: CMD | 01 01 | Selector | IDm[8] | CTX[2]
+//           CTX is the key version the reader passes to its SAM for Auth1.
+// Unlike FeliCa (response code = CMD + 1), every SEAC response echoes CMD.
 #define FELICA_SEAC_POLLING_CMD                         0x00
 
 // Request:  CMD | 01 01 | Selector | IDm[8] | Challenge1a[8]
 // Response: CMD | 01 01 | Selector | Challenge1b[8] | Challenge2a[8] | Trailer[1]
+//           An all-zero Challenge1a is the reader's presence re-check, not an authentication.
 #define FELICA_SEAC_AUTHENTICATION1_CMD                 0x01
 
 // Request:  CMD | 01 01 | Selector | Challenge2b[8]
 // Response: CMD | 01 01 | Selector | ProtectedIDi[8]
 #define FELICA_SEAC_AUTHENTICATION2_CMD                 0x02
 
-// Request/response: CMD | ProtectedBody[N]
+// Request/response: CMD | ProtectedBody[N], N <= 64
 #define FELICA_SEAC_WRITE_CMD                           0x03
 
-// Request/response: CMD | ProtectedBody[N]
+// Request/response: CMD | ProtectedBody[N], N <= 64
 #define FELICA_SEAC_READ_CMD                            0x04
 
 // Request/response: CMD | ProtectedBody[N]
+//           Read or write with N > 64, and every format.
 #define FELICA_SEAC_EXTENDED_CMD                        0xFF
+#define FELICA_SEAC_SHORT_BODY_MAX_LEN                  64U
 
 
 // FeliCa protocol
