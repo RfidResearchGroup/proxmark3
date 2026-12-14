@@ -1,0 +1,116 @@
+name: Windows Build and Test (ProxSpace2)
+
+# Pilot of ProxSpace2 (https://github.com/Antiklesys/ProxSpace2), run next to
+# windows.yml so changes are tested on both ProxSpace and ProxSpace2.
+
+on:
+  push:
+    paths-ignore:
+      - 'doc/**'
+      - 'docker/**'
+      - 'traces/**'
+      - '.vscode/**'
+      - '**.md'
+  pull_request:
+    paths-ignore:
+      - 'doc/**'
+      - 'docker/**'
+      - 'traces/**'
+      - '.vscode/**'
+      - '**.md'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PS2_VERSION: 2026.12.13.9
+  # of ProxSpace2-<version>.tar.zst
+  PS2_SHA256: e21a84c7dd576b89773fa71eec16575fea7f49053cdeaee51a0b60b9fc1aac5e
+  # the ccache cache would not outlive the job
+  PS2_CCACHE: 0
+
+jobs:
+  make:
+    runs-on: windows-latest
+    defaults:
+      run:
+        # login shell of the bundle, as users get it
+        shell: C:\ProxSpace2\ProxSpace2.cmd -eo pipefail {0}
+
+    steps:
+      - name: ProxSpace2 install
+        shell: pwsh
+        run: |
+          $url = "https://github.com/Antiklesys/ProxSpace2/releases/download/v$env:PS2_VERSION/ProxSpace2-$env:PS2_VERSION.tar.zst"
+          $bundle = Join-Path $env:RUNNER_TEMP 'ProxSpace2.tar.zst'
+          curl.exe -fsSL --retry 3 -o $bundle $url
+          if ((Get-FileHash $bundle).Hash -ne $env:PS2_SHA256) { throw "checksum mismatch: $url" }
+          New-Item -ItemType Directory -Force C:\ProxSpace2 | Out-Null
+          # Windows' tar (reads zstd), not a Git for Windows tar on PATH
+          & "$env:SystemRoot\System32\tar.exe" -xf $bundle -C C:\ProxSpace2
+          if ($LASTEXITCODE -ne 0) { throw "unpacking failed ($LASTEXITCODE)" }
+
+      - name: ProxSpace2 info
+        run: ps2-info
+
+      - uses: actions/checkout@v7
+
+      - name: make clean
+        run: make clean
+
+      - name: Build
+        run: make -j $(($(nproc) + 1)) V=1
+
+      # -j1: the bundle's profile sets MAKEFLAGS=-j<cores>, windows.yml tests serially
+      - name: Test
+        run: make -j1 check
+
+      - name: make clean
+        run: make clean
+
+      - name: Build btaddon
+        run: make -j $(($(nproc) + 1)) V=1 PLATFORM_EXTRAS=BTADDON recovery
+
+      - name: Check BTADDON firmware artifacts
+        run: make -j1 PLATFORM_EXTRAS=BTADDON bootrom/check armsrc/check recovery/check
+
+  cmake:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: C:\ProxSpace2\ProxSpace2.cmd -eo pipefail {0}
+
+    steps:
+      - name: ProxSpace2 install
+        shell: pwsh
+        run: |
+          $url = "https://github.com/Antiklesys/ProxSpace2/releases/download/v$env:PS2_VERSION/ProxSpace2-$env:PS2_VERSION.tar.zst"
+          $bundle = Join-Path $env:RUNNER_TEMP 'ProxSpace2.tar.zst'
+          curl.exe -fsSL --retry 3 -o $bundle $url
+          if ((Get-FileHash $bundle).Hash -ne $env:PS2_SHA256) { throw "checksum mismatch: $url" }
+          New-Item -ItemType Directory -Force C:\ProxSpace2 | Out-Null
+          # Windows' tar (reads zstd), not a Git for Windows tar on PATH
+          & "$env:SystemRoot\System32\tar.exe" -xf $bundle -C C:\ProxSpace2
+          if ($LASTEXITCODE -ne 0) { throw "unpacking failed ($LASTEXITCODE)" }
+
+      - uses: actions/checkout@v7
+
+      - name: Prepare cmake build folders
+        run: |
+          mkdir -p client/build
+          ln -s ../cmdscripts client/build/
+          ln -s ../luascripts client/build/
+          ln -s ../pyscripts client/build/
+          ln -s ../lualibs client/build/
+
+      - name: Initiate cmake environment
+        run: cmake -G"MSYS Makefiles" ..
+        working-directory: client/build/
+
+      - name: Build cmake
+        run: make -j $(($(nproc) + 1)) VERBOSE=1
+        working-directory: client/build/
+
+      - name: Test cmake
+        run: make -j1 client/check CHECKARGS="--clientbin ./client/build/proxmark3"

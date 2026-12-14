@@ -698,9 +698,6 @@ static int DesfirePCRun(DesfireContext_t *dctx, const uint8_t proximity_key[MFDE
         if (prepare_extension_present) {
             PrintAndLogEx(INFO, "Prepare extension      : %02X", prepare_extension);
         }
-    }
-
-    if (verbose) {
         PrintAndLogEx(INFO, "Random challenge       : %s", sprint_hex(random_challenge, sizeof(random_challenge)));
     }
 
@@ -6128,10 +6125,6 @@ static int CmdHF14ADesChFileSettings(const char *Cmd) {
     uint8_t sdata[250] = {0};
     int sdatalen = sizeof(sdata);
     CLIGetHexWithReturn(ctx, 14, sdata, &sdatalen);
-    if (res) {
-        CLIParserFree(ctx);
-        return PM3_EINVARG;
-    }
 
     if (sdatalen > 18) {
         PrintAndLogEx(ERR, "File settings length must be less than 18 instead of %d.", sdatalen);

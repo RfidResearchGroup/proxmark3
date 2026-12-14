@@ -451,6 +451,8 @@ int mf_read_uid(uint8_t *uid, int *uidlen, int *nxptype) {
                                    , select_status
                                    , card.ats_len - ats_hist_pos
                                    , card.ats + ats_hist_pos
+                                   , card.ats_len
+                                   , card.ats
                                    , version_hw_available
                                    , &version_hw
                                   );
@@ -3406,6 +3408,8 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
                                   , select_status
                                   , card.ats_len - ats_hist_pos
                                   , card.ats + ats_hist_pos
+                                  , card.ats_len
+                                  , card.ats
                                   , version_hw_available
                                   , &version_hw
                                  );
@@ -5892,7 +5896,7 @@ int CmdHF14AMfELoad(const char *Cmd) {
     }
 
     // ICEMAN:  bug.  if device has been using ICLASS commands,
-    // the device needs to load the HF fpga image. It takes 1.5 second.
+    // the device needs to load the HF fpga image. It takes about 130 ms on a RDV4.
     set_fpga_mode(FPGA_BITSTREAM_HF);
 
     // use RDV4 spiffs
@@ -6989,9 +6993,14 @@ static int CmdHF14AMfCSave(const char *Cmd) {
                 // Disable fast mode on last packet
                 g_conn.block_after_ACK = false;
             }
-            if (mf_elm_set_mem(dump + (i * MFBLOCK_SIZE), i, cnt) != PM3_SUCCESS) {
+
+            // the first packet zeroes the emulator memory, as in hf mf eload
+            uint8_t memset_flags = (i == 0) ? MFEMUL_MEMSET_CLEAR : 0;
+
+            if (mf_eml_set_mem_xt(dump + (i * MFBLOCK_SIZE), i, cnt, MFBLOCK_SIZE, memset_flags) != PM3_SUCCESS) {
                 PrintAndLogEx(WARNING, "Can't set emul block: " _YELLOW_("%d"), i);
             }
+
             if (i % 64 == 0) {
                 PrintAndLogEx(NORMAL, "");
                 PrintAndLogEx(INFO, "" NOLF) ;
@@ -10008,7 +10017,7 @@ static int CmdHF14AGen4Save(const char *Cmd) {
     CLIParserFree(ctx);
 
     // ICEMAN:  bug.  if device has been using ICLASS commands,
-    // the device needs to load the HF fpga image. It takes 1.5 second.
+    // the device needs to load the HF fpga image. It takes about 130 ms on a RDV4.
     set_fpga_mode(FPGA_BITSTREAM_HF);
 
     // validations
@@ -10133,7 +10142,10 @@ static int CmdHF14AGen4Save(const char *Cmd) {
             uint16_t chunk_size = MIN(max_avail_blocks, bytes_left);
             uint16_t blocks_to_send = chunk_size / MFBLOCK_SIZE;
 
-            if (mf_eml_set_mem_xt(dump + offset, cnt, blocks_to_send, MFBLOCK_SIZE, 0) != PM3_SUCCESS) {
+            // the first packet zeroes the emulator memory, as in hf mf eload
+            uint8_t flags = (cnt == 0) ? MFEMUL_MEMSET_CLEAR : 0;
+
+            if (mf_eml_set_mem_xt(dump + offset, cnt, blocks_to_send, MFBLOCK_SIZE, flags) != PM3_SUCCESS) {
                 PrintAndLogEx(FAILED, "Can't set emulator mem at block: %3d", cnt);
                 free(dump);
                 return PM3_ESOFT;
@@ -12494,6 +12506,8 @@ static int CmdHF14AMfInfo(const char *Cmd) {
                                     , select_status
                                     , card.ats_len - ats_hist_pos
                                     , card.ats + ats_hist_pos
+                                    , card.ats_len
+                                    , card.ats
                                     , version_hw_available
                                     , &version_hw
                                    );
@@ -12522,6 +12536,14 @@ static int CmdHF14AMfInfo(const char *Cmd) {
         PrintAndLogEx(NORMAL, "");
         PrintAndLogEx(INFO, "EMV detected");
         PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("emv info") "`");
+    }
+
+    // SAK 20, no MIFARE Classic emulation
+    if ((card_type & HID_SEOS) == HID_SEOS) {
+        PrintAndLogEx(NORMAL, "");
+        PrintAndLogEx(INFO, "HID SEOS detected");
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf seos info") "`");
+        goto out;
     }
 
     if ((card_type & MTFUDAN) == MTFUDAN) {

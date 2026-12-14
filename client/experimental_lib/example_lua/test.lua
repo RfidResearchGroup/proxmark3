@@ -14,6 +14,9 @@ end
 print("Device:", p.name)
 p:console("Rem passthru remark! :coffee:", false, false)
 
+print("Streaming:")
+p:console_stream("hw status", function(s) io.write("live> ", s) end)
+
 local json = require("dkjson")
 print("Fetching prefs:")
 p:console("prefs show --json")

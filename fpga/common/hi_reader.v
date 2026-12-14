@@ -102,98 +102,72 @@ always @(negedge adc_clk)
 
 `ifdef WITH_HF_15
 reg [1:0] fskout = 2'd0;
-reg last0 = 1'b0;
 
 reg [7:0] avg = 8'd0;
 reg [127:0] avg128 = 128'd0;
-reg [7:0] diff16 = 8'd0;
-reg [7:0] diff28 = 8'd0;
-reg [7:0] diff32 = 8'd0;
 
 reg [11:0] match16 = 12'd0;
 reg [11:0] match32 = 12'd0;
 reg [11:0] match28 = 12'd0;
 
+// Everything below is computed once per sample pair (odd corr_i_cnt) as plain
+// wires, so XST builds each adder and comparator once.
+wire [7:0] avg_n = avg + adc_d[7:1];
+
+wire [7:0] tap16 = avg128[63:56];
+wire [7:0] tap28 = avg128[111:104];
+wire [7:0] tap32 = avg128[127:120];
+// |avg_n - tap|: one subtraction, negated when it went below zero
+wire [8:0] s16 = {1'b0, avg_n} - {1'b0, tap16};
+wire [8:0] s28 = {1'b0, avg_n} - {1'b0, tap28};
+wire [8:0] s32 = {1'b0, avg_n} - {1'b0, tap32};
+wire [7:0] diff16 = (s16[7:0] ^ {8{s16[8]}}) + s16[8];
+wire [7:0] diff28 = (s28[7:0] ^ {8{s28[8]}}) + s28[8];
+wire [7:0] diff32 = (s32[7:0] ^ {8{s32[8]}}) + s32[8];
+
+wire match_load = (corr_i_cnt[4:1] == 4'b0000); // every 32 clock (8*4)
+wire [11:0] m16_n = (match_load ? 12'd0 : match16) + diff16;
+wire [11:0] m28_n = (match_load ? 12'd0 : match28) + diff28;
+wire [11:0] m32_n = (match_load ? 12'd0 : match32) + diff32;
+
+wire last0 = (fskout == 2'b0);
+wire [11:0] m28_16 = m28_n + 12'd16;    // 12 bit, wraps
+wire [11:0] m32_16 = m32_n + 12'd16;
+wire use28 = (m28_n < m32_n);
+// (max - min) and (match16 - min), low 8 bits only
+wire [7:0] lo_min = use28 ? m28_n[7:0] : m32_n[7:0];
+wire [7:0] lo_max = use28 ? m32_n[7:0] : m28_n[7:0];
+wire [7:0] dmm = lo_max - lo_min;
+wire [7:0] d16 = m16_n[7:0] - lo_min;
+
+reg [1:0] fsk_n;
+always @(*)
+begin
+    if (m16_n < 12'd64 && last0)
+        fsk_n = 2'b00; // not yet started
+    else if ((m16_n | m28_n | m32_n) == 12'b0)
+        fsk_n = 2'b00; // signal likely ended
+    else if (((m16_n <= m28_16) && (m16_n <= m32_16)) || (m28_n <= 12'd16 && m32_n <= 12'd16))
+        fsk_n = last0 ? 2'b00 : 2'b11; // 16 match better than 28 or 32 but already started
+    else if (({dmm, 1'b0} > {1'b0, d16}) || !last0)
+        fsk_n = use28 ? 2'b01 : 2'b10;
+    else
+        fsk_n = 2'b00;
+end
+
 always @(negedge adc_clk)
 begin
     if (corr_i_cnt[0] == 1'b0) // every 2 clock
-        avg = adc_d[7:1];
+        avg <= adc_d[7:1];
     else
     begin
-        avg = avg + adc_d[7:1];
-        if (corr_i_cnt[0] == 1'b1)  // every 2 clock
-        begin
-            if (avg > avg128[63:56])
-                diff16 = avg - avg128[63:56];
-            else
-                diff16 = avg128[63:56] - avg;
-
-            if (avg > avg128[111:104])
-                diff28 = avg - avg128[111:104];
-            else
-                diff28 = avg128[111:104] - avg;
-
-            if (avg > avg128[127:120])
-                diff32 = avg - avg128[127:120];
-            else
-                diff32 = avg128[127:120] - avg;
-
-            avg128[127:8] = avg128[119:0];
-            avg128[7:0] = avg;
-
-            if (corr_i_cnt[4:1] == 4'b0000) // every 32 clock (8*4)
-            begin
-                match16 = diff16;
-                match28 = diff28;
-                match32 = diff32;
-            end
-            else
-            begin
-                match16 = match16 + diff16;
-                match28 = match28 + diff28;
-                match32 = match32 + diff32;
-
-                if (corr_i_cnt[4:1] == 4'b1111) // every 32 clock (8*4)
-                begin
-                    last0 = (fskout == 2'b0);
-                    if (match16 < 12'd64 && last0)
-                        fskout = 2'b00; // not yet started
-                    else if  ((match16 | match28 | match32) == 12'b0)
-                        fskout = 2'b00; // signal likely ended
-                    else if (((match16 <= match28 + 12'd16) && (match16 <= match32+ 12'd16)) ||
-                            (match28 <= 12'd16 && match32 <= 12'd16))
-                    begin
-                        if (!last0)
-                            fskout = 2'b11; // 16 match better than 28 or 32 but already started
-                    end
-                    else
-                    begin
-                        if (match28 < match32)
-                        begin
-                            diff28 = (match32 - match28) & 8'hFF;
-                            diff16 = (match16 - match28) & 8'hFF;
-                            if (diff28*2 > diff16)
-                                fskout = 2'b01;
-                            else if (!last0)
-                            begin
-                                fskout = 2'b01;
-                            end
-                        end
-                        else //if (match32 <= match28)
-                        begin
-                            diff32 = (match28 - match32) & 8'hFF;
-                            diff16 = (match16 - match32) & 8'hFF;
-                            if (diff32*2 > diff16)
-                                fskout = 2'b10;
-                            else if (!last0)
-                            begin
-                                fskout = 2'b10;
-                            end
-                        end
-                    end
-                end
-            end
-        end
+        avg <= avg_n;
+        avg128 <= {avg128[119:0], avg_n};
+        match16 <= m16_n;
+        match28 <= m28_n;
+        match32 <= m32_n;
+        if (corr_i_cnt[4:1] == 4'b1111) // every 32 clock (8*4)
+            fskout <= fsk_n;
     end
 end
 `endif
@@ -218,15 +192,9 @@ reg [12:0] min_ci_cq_2; // min_ci_cq / 2
 
 always @(*)
 begin
-    if (corr_i_accum[13] == 1'b0)
-        abs_ci <= corr_i_accum;
-    else
-        abs_ci <= -corr_i_accum;
-
-    if (corr_q_accum[13] == 1'b0)
-        abs_cq <= corr_q_accum;
-    else
-        abs_cq <= -corr_q_accum;
+    // two's complement negate when negative: invert and add the sign bit
+    abs_ci <= (corr_i_accum ^ {14{corr_i_accum[13]}}) + corr_i_accum[13];
+    abs_cq <= (corr_q_accum ^ {14{corr_q_accum[13]}}) + corr_q_accum[13];
 
     if (abs_ci > abs_cq)
     begin

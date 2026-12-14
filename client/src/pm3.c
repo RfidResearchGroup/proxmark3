@@ -98,6 +98,28 @@ int pm3_console(pm3_device_t *dev, const char *cmd, bool capture, bool quiet) {
     return ret;
 }
 
+int pm3_console_stream(pm3_device_t *dev, const char *cmd, pm3_output_cb_t cb, void *ctx, bool quiet) {
+    // For now, there is no real device context:
+    (void) dev;
+    if (cb == NULL) {
+        return PM3_EINVARG;
+    }
+
+    uint8_t prev_printAndLog = g_printAndLog;
+    output_cb_t prev_cb = NULL;
+    void *prev_ctx = NULL;
+    SetOutputCallback(cb, ctx, &prev_cb, &prev_ctx);
+    // grabbing would take the output from cb
+    g_printAndLog &= ~PRINTANDLOG_GRAB;
+    if (quiet) {
+        g_printAndLog &= ~PRINTANDLOG_PRINT;
+    }
+    int ret = CommandReceived(cmd);
+    SetOutputCallback(prev_cb, prev_ctx, NULL, NULL);
+    g_printAndLog = prev_printAndLog;
+    return ret;
+}
+
 const char *pm3_name_get(pm3_device_t *dev) {
     return dev->g_conn->serial_port_name;
 }
@@ -136,5 +158,5 @@ int pm3_flash(const char *port, const char *const *images, int nimages,
     if (g_session.pm3_present) {
         CloseProxmark(g_session.current_device);
     }
-    return flash_pm3((char *)port, (uint8_t)nimages, files, unlock_bootloader, force, true);
+    return flash_pm3((char *)port, (uint8_t)nimages, files, unlock_bootloader, force, true, true);
 }

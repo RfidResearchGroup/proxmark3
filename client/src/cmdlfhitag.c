@@ -2058,6 +2058,18 @@ static int CmdLFHitagEload(const char *Cmd) {
         clearCommandBuffer();
         SendCommandNG(CMD_LF_HITAG_ELOAD, (uint8_t *)payload, 3 + bytes_read);
         free(payload);
+
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_LF_HITAG_ELOAD, &resp, 1500) == false) {
+            PrintAndLogEx(WARNING, "timeout while waiting for reply");
+            free(dump);
+            return PM3_ETIMEOUT;
+        }
+        if (resp.status != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "failed to load dump into emulator memory ( %d )", resp.status);
+            free(dump);
+            return resp.status;
+        }
     }
 
     free(dump);

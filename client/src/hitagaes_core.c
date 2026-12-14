@@ -251,26 +251,69 @@ const char *htaes_auth_str(int rc) {
 // --- selftest ---
 
 typedef struct {
-    htpro_frame_t last_tx;
-    uint8_t last_rx_bits;
-    const uint8_t *reply;       // pre-encoded raw reply
-    int call_count;
+    uint8_t nbits;
+    uint8_t d[8];
+} htaes_test_frame_t;
+
+typedef struct {
+    const htaes_test_frame_t *replies;  // one per exchange
+    htaes_test_frame_t tx[12];
+    int n;
 } htaes_test_xfer_t;
 
 static int test_xfer(void *c, const htpro_frame_t *tx, uint8_t rx_bits, uint8_t raw[HTPRO_RAW_LEN]) {
     htaes_test_xfer_t *t = (htaes_test_xfer_t *)c;
-    t->last_tx = *tx;
-    t->last_rx_bits = rx_bits;
-    t->call_count++;
-    if (rx_bits > 0 && t->reply) {
-        memcpy(raw, t->reply, HTPRO_RAW_LEN);
+    if (t->n >= (int)(sizeof(t->tx) / sizeof(t->tx[0])) || tx->nbits > 64) {
+        return -1;
     }
+    htaes_test_frame_t *r = &t->tx[t->n];
+    memset(r, 0, sizeof(*r));
+    r->nbits = tx->nbits;
+    memcpy(r->d, tx->data, (tx->nbits + 7) / 8);
+    if (tx->nbits % 8) {
+        r->d[tx->nbits / 8] &= (uint8_t)(0xFF << (8 - tx->nbits % 8));
+    }
+    if (rx_bits) {
+        htpro_encode_raw(t->replies[t->n].d, t->replies[t->n].nbits, raw);
+    }
+    t->n++;
     return 0;
 }
 
 static void test_rand(void *ctx, uint8_t *out, size_t n) {
     (void)ctx;
     memset(out, 0x42, n);
+}
+
+// GET_UID, AUTH, SELECT(1), CMD10(2), READ(3), WRITE(3), READ(3); returns failed checks
+static int htaes_test_flow(const uint8_t key[HTAES_KEY_LEN], int *auth_rc, uint8_t rd[2][HTPRO_PAGE_LEN], htaes_test_xfer_t *mock) {
+    static const htaes_test_frame_t replies[] = {
+        { 32, { 0x4A, 0x3B, 0x2C, 0x1D } },                 // UID
+        { 48, { 0 } },                                      // step 1, ignored
+        { 48, { 0x4E, 0x30, 0xC3, 0x1C, 0x10, 0xEE } },     // state0[2:8]
+        { 16, { 0xAB, 0xC0 } },
+        { 10, { 0x55, 0x40 } },
+        { 32, { 0xDE, 0xAD, 0xBE, 0xEF } },
+        { 10, { 0x12, 0x00 } },
+        {  0, { 0 } },
+        { 32, { 0x01, 0x02, 0x03, 0x04 } },
+    };
+    int fail = 0;
+    htaes_ctx_t ctx;
+    memset(mock, 0, sizeof(*mock));
+    mock->replies = replies;
+    htaes_init(&ctx, test_xfer, mock, test_rand, NULL);
+    fail += (htaes_get_uid(&ctx, NULL) != HTPRO_OK);
+    *auth_rc = htaes_auth(&ctx, key);
+    if (*auth_rc != HTAES_AUTH_OK) {
+        return fail;
+    }
+    fail += (htaes_select(&ctx, 1) != HTPRO_OK);
+    fail += (htaes_command10(&ctx, 2) != HTPRO_OK);
+    fail += (htaes_read(&ctx, 3, rd[0]) != HTPRO_OK);
+    fail += (htaes_write(&ctx, 3, (const uint8_t *)"\x11\x22\x33\x44") != HTPRO_OK);
+    fail += (htaes_read(&ctx, 3, rd[1]) != HTPRO_OK);
+    return fail;
 }
 
 int htaes_selftest(void) {
@@ -334,71 +377,31 @@ int htaes_selftest(void) {
         fail++;
     }
 
-    // 8. Full auth flow with mock exchange
-    // Encode tv_uid as a raw reply for the GET_UID exchange
-    uint8_t uid_raw[HTPRO_RAW_LEN];
-    htpro_encode_raw(tv_uid, 32, uid_raw);
-
-    // Encode state0[2..7] as the auth step 2 reply
-    uint8_t verify_raw[HTPRO_RAW_LEN];
-    htpro_encode_raw(tv_state0 + 2, 48, verify_raw);
-
-    htaes_test_xfer_t mock = {0};
-    htaes_ctx_t ctx;
-    htaes_init(&ctx, test_xfer, &mock, test_rand, NULL);
-
-    // GET_UID
-    mock.reply = uid_raw;
-    int res = htaes_get_uid(&ctx, NULL);
-    if (res != HTPRO_OK || memcmp(ctx.uid, tv_uid, 4) != 0) {
+    // 8. Protocol flow, TX frames and decrypted reads from C2Pwn/hitag3
+    static const htaes_test_frame_t tv_tx[] = {
+        {  5, { 0xF0 } },
+        { 64, { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } },
+        { 16, { 0xF8, 0x94 } },
+        { 10, { 0x29, 0x00 } },
+        { 10, { 0x85, 0x80 } },
+        { 10, { 0xD5, 0x00 } },
+        { 10, { 0xCF, 0xC0 } },
+        { 32, { 0x08, 0xED, 0x3F, 0xE0 } },
+        { 10, { 0xC2, 0x00 } },
+    };
+    static const uint8_t tv_rd[2][HTPRO_PAGE_LEN] = { { 0x56, 0x29, 0x3E, 0x62 }, { 0xFF, 0x73, 0x1C, 0x9B } };
+    htaes_test_xfer_t mock;
+    uint8_t rd[2][HTPRO_PAGE_LEN] = {{0}};
+    int rc = -1;
+    fail += htaes_test_flow(tv_key, &rc, rd, &mock);
+    if (rc != HTAES_AUTH_OK || mock.n != (int)(sizeof(tv_tx) / sizeof(tv_tx[0]))) {
+        fail++;
+    } else if (memcmp(mock.tx, tv_tx, sizeof(tv_tx)) != 0 || memcmp(rd, tv_rd, sizeof(tv_rd)) != 0) {
         fail++;
     }
 
-    // Auth: mock needs to serve different replies per call
-    // Call 1 (step1 64-bit): any reply (ignored, 48 rx)
-    // Call 2 (step2 16-bit): state0[2..7]
-    // We set the reply before each sub-call won't work with single mock.
-    // Instead, test the state computation and frame bytes directly.
-
-    memcpy(ctx.key, tv_key, HTAES_KEY_LEN);
-    uint8_t test_block[16] = {0};
-    memcpy(test_block, tv_uid, 4);
-    memcpy(test_block + 4, tv_uid, 4);
-    htaes_transform(ctx.key, test_block);
-    if (memcmp(test_block, tv_state0, 16) != 0) {
-        fail++;
-    }
-
-    // Verify auth step 2 frame
-    htaes_build_auth_step2(&f, tv_state0);
-    if (f.data[0] != 0xF8 || f.data[1] != 0x94 || f.nbits != 16) {
-        fail++;
-    }
-
-    // 9. Session command XOR: read(0) after auth
-    // First advance: state0 -> state1
-    memcpy(ctx.state, tv_state0, HTAES_STATE_LEN);
-    memcpy(ctx.key, tv_key, HTAES_KEY_LEN);
-    htaes_build_command(&f, 0, HTAES_BIAS_READ);
-    // manually advance state (same as advance_and_xor)
-    uint8_t adv_state[16];
-    memcpy(adv_state, tv_state0, 16);
-    htaes_transform(tv_key, adv_state);
-    if (memcmp(adv_state, tv_state1, 16) != 0) {
-        fail++;
-    }
-    // XOR command bytes
-    uint8_t expected_b0 = 0xC1 ^ tv_state1[0];     // 0xC1 ^ 0x26 = 0xE7
-    uint8_t expected_b1 = 0xC0 ^ tv_state1[1];     // 0xC0 ^ 0xB5 = 0x75
-    if (expected_b0 != 0xE7 || expected_b1 != 0x75) {
-        fail++;
-    }
-
-    // 10. Read unmask: state1[2:6] = CB 8E 4B EF
-    if (tv_state1[2] != 0xCB || tv_state1[3] != 0x8E ||
-        tv_state1[4] != 0x4B || tv_state1[5] != 0xEF) {
-        fail++;
-    }
+    // 9. Protocol negative: wrong key, step 2 verify mismatch
+    fail += (htaes_test_flow(bad_key, &rc, rd, &mock) != 0) || (rc != HTAES_AUTH_MISMATCH);
 
     return fail;
 }

@@ -104,7 +104,15 @@ bool IsReconnectedOk(void);
 bool IsCommunicationThreadDead(void);
 bool SetCommunicationReceiveMode(bool isRawMode);
 void SetCommunicationRawReceiveBuffer(uint8_t *buffer, size_t len);
+// Bytes received, including stream data discarded after an error.
 size_t GetCommunicationRawReceiveNum(void);
+
+// Arm raw reception before starting the device's stream.
+int StartRawDataStream(size_t capacity);
+// Queued bytes precede persistent errors; 0 on timeout. A zero timeout never waits.
+int ReadRawDataStream(uint8_t *buffer, size_t len, uint32_t ms_timeout);
+// Caller stops the device and drains the stream first; waits for RX before freeing.
+void StopRawDataStream(void);
 
 bool OpenProxmarkSilent(pm3_device_t **dev, const char *port, uint32_t speed);
 bool OpenProxmark(pm3_device_t **dev, const char *port, bool wait_for_port, int timeout, bool flash_mode, uint32_t speed);

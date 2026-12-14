@@ -794,6 +794,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdhfsecc.c \
         cmdhficlass.c \
         cmdhfict.c \
+        cmdhfictel.c \
         cmdhflegic.c \
         cmdhfjooki.c \
         cmdhflist.c \
@@ -873,6 +874,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdtrace.c \
         cmdusart.c \
         cmdwiegand.c \
+        cmdws.c \
         comms.c \
         crypto/asn1dump.c \
         crypto/asn1utils.c\
@@ -1000,6 +1002,7 @@ SRCS =  mifare/aiddesfire.c \
         uart/uart_posix.c \
         uart/ble_posix.c \
         uart/uart_win32.c \
+        uart/uart_ws.c \
         scripting.c \
         ui.c \
         util.c \
@@ -1029,6 +1032,7 @@ SRCS += bitstream.c \
         legic_prng.c \
         lfdemod.c \
         lfnedap.c \
+        lfnexwatch.c \
         printcipher.c \
         rtttl.c \
         util_posix.c

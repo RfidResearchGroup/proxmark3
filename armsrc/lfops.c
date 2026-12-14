@@ -1097,10 +1097,20 @@ void CmdHIDsimTAG(uint32_t hi2, uint32_t hi, uint32_t lo, uint8_t longFMT, bool 
     reply_ng(CMD_LF_HID_SIMULATE, PM3_EOPABORTED, NULL, 0);
 }
 
+// upper bound of BigBuf samples fcAll() writes. A clock shorter than a wave
+// lets the remainder go negative and wavesPerClock wrap, so reject it
+static bool fsksim_fits(uint8_t fchigh, uint8_t fclow, uint8_t clk, uint16_t bits) {
+    uint8_t fc_max = MAX(fchigh, fclow);
+    if (fchigh == 0 || fclow == 0 || clk < fc_max) {
+        return false;
+    }
+    return ((uint32_t)bits * clk + fc_max) <= BigBuf_max_traceLen();
+}
+
 // prepare a waveform pattern in the buffer based on the ID given then
 // simulate a FSK tag until the button is pressed
 // arg1 contains fcHigh and fcLow, arg2 contains STT marker and clock
-void CmdFSKsimTAGEx(uint8_t fchigh, uint8_t fclow, uint8_t separator, uint8_t clk, uint16_t bitslen, const uint8_t *bits, bool ledcontrol, int numcycles) {
+int CmdFSKsimTAGEx(uint8_t fchigh, uint8_t fclow, uint8_t separator, uint8_t clk, uint16_t bitslen, const uint8_t *bits, bool ledcontrol, int numcycles) {
 
     FpgaDownloadAndGo(FPGA_BITSTREAM_LF);
 
@@ -1108,6 +1118,10 @@ void CmdFSKsimTAGEx(uint8_t fchigh, uint8_t fclow, uint8_t separator, uint8_t cl
     BigBuf_free();
     BigBuf_Clear_ext(false);
     set_tracing(false);
+
+    if (fsksim_fits(fchigh, fclow, clk, bitslen) == false) {
+        return PM3_EINVARG;
+    }
 
     int n = 0, i = 0;
     int16_t remainder = 0;
@@ -1130,14 +1144,15 @@ void CmdFSKsimTAGEx(uint8_t fchigh, uint8_t fclow, uint8_t separator, uint8_t cl
     if (ledcontrol) LED_A_ON();
     SimulateTagLowFrequencyEx(n, 0, ledcontrol, numcycles);
     if (ledcontrol) LED_A_OFF();
+    return PM3_SUCCESS;
 }
 
 // prepare a waveform pattern in the buffer based on the ID given then
 // simulate a FSK tag until the button is pressed
 // arg1 contains fcHigh and fcLow, arg2 contains STT marker and clock
 void CmdFSKsimTAG(uint8_t fchigh, uint8_t fclow, uint8_t separator, uint8_t clk, uint16_t bitslen, const uint8_t *bits, bool ledcontrol) {
-    CmdFSKsimTAGEx(fchigh, fclow, separator, clk, bitslen, bits, ledcontrol, -1);
-    reply_ng(CMD_LF_FSK_SIMULATE, PM3_EOPABORTED, NULL, 0);
+    int res = CmdFSKsimTAGEx(fchigh, fclow, separator, clk, bitslen, bits, ledcontrol, -1);
+    reply_ng(CMD_LF_FSK_SIMULATE, (res == PM3_SUCCESS) ? PM3_EOPABORTED : res, NULL, 0);
 }
 
 // compose ask waveform for one bit(ASK)
@@ -1194,10 +1209,20 @@ static void leadingZeroBiphaseSimBits(int *n, uint8_t clock, uint8_t *phase) {
 }
 */
 
+// upper bound: leading zeros, two passes, separator
+static bool asksim_fits(uint8_t clk, uint16_t size) {
+    return ((8 + 2 * (uint32_t)size) * clk + 4 * clk) <= BigBuf_max_traceLen();
+}
 
 // args clock, ask/man or askraw, invert, transmission separator
 void CmdASKsimTAG(uint8_t encoding, uint8_t invert, uint8_t separator, uint8_t clk,
                   uint16_t size, const uint8_t *bits, bool ledcontrol) {
+
+    if (clk == 0 || size == 0 || asksim_fits(clk, size) == false) {
+        reply_ng(CMD_LF_ASK_SIMULATE, PM3_EINVARG, NULL, 0);
+        return;
+    }
+
     FpgaDownloadAndGo(FPGA_BITSTREAM_LF);
     set_tracing(false);
 
@@ -1276,9 +1301,20 @@ static void pskSimBit(uint8_t waveLen, int *n, uint8_t clk, uint8_t *curPhase, b
     }
 }
 
+// upper bound: pskSimBit() rounds each bit up to whole waves
+static bool psksim_fits(uint8_t carrier, uint8_t clk, uint16_t size) {
+    return ((uint32_t)size * (clk + carrier)) <= BigBuf_max_traceLen();
+}
+
 // args clock, carrier, invert,
 void CmdPSKsimTAG(uint8_t carrier, uint8_t invert, uint8_t clk, uint16_t size,
                   const uint8_t *bits, bool ledcontrol) {
+
+    if (carrier == 0 || clk == 0 || psksim_fits(carrier, clk, size) == false) {
+        reply_ng(CMD_LF_PSK_SIMULATE, PM3_EINVARG, NULL, 0);
+        return;
+    }
+
     FpgaDownloadAndGo(FPGA_BITSTREAM_LF);
     set_tracing(false);
 
@@ -1311,9 +1347,19 @@ static void nrzSimBit(uint8_t c, int *n, uint8_t clock) {
     *n += clock;
 }
 
+// upper bound: leading zeros, two passes
+static bool nrzsim_fits(uint8_t clk, uint16_t size) {
+    return ((8 + 2 * (uint32_t)size) * clk) <= BigBuf_max_traceLen();
+}
+
 // args clock,
 void CmdNRZsimTAG(uint8_t invert, uint8_t separator, uint8_t clk, uint16_t size,
                   const uint8_t *bits, bool ledcontrol) {
+
+    if (clk == 0 || size == 0 || nrzsim_fits(clk, size) == false) {
+        reply_ng(CMD_LF_NRZ_SIMULATE, PM3_EINVARG, NULL, 0);
+        return;
+    }
 
     FpgaDownloadAndGo(FPGA_BITSTREAM_LF);
     set_tracing(false);

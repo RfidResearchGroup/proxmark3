@@ -19,6 +19,7 @@
 #include "string.h"
 #include "cmd.h"
 #include "printf.h"
+#include "logtext.h"
 
 #define DEBUG 1
 #define DEBUG_MAX_MSG_SIZE  200
@@ -26,12 +27,27 @@
 // Debug print functions, to go out over USB, to the usual PC-side client.
 //=============================================================================
 
+// .logtext is laid out but never flashed: a string's offset in it finds the string in .logblob
+extern const char __logtext_start[];
+extern const uint8_t __logblob_start[], __logblob_end[];
+
+typedef struct {
+    uint16_t flag;
+    uint8_t buf[DEBUG_MAX_MSG_SIZE];
+} PACKED dbg_msg_t;
+
+static void logtext_load(const char *text, char *out, size_t outsz) {
+    uint32_t off = (uintptr_t)text - (uintptr_t)__logtext_start;
+    if (logtext_get(__logblob_start, __logblob_end - __logblob_start, off, out, outsz) < 0) {
+        // only a first stage link, which is never flashed, lacks the blob
+        out[0] = '?';
+        out[1] = 0;
+    }
+}
+
 void DbpStringEx(uint32_t flags, const char *src, size_t srclen) {
 #if DEBUG
-    struct {
-        uint16_t flag;
-        uint8_t buf[DEBUG_MAX_MSG_SIZE];
-    } PACKED data;
+    dbg_msg_t data;
     data.flag = flags;
     uint16_t len = MIN(srclen, sizeof(data.buf));
     memcpy(data.buf, src, len);
@@ -39,36 +55,42 @@ void DbpStringEx(uint32_t flags, const char *src, size_t srclen) {
 #endif
 }
 
-void DbpString(const char *str) {
+void DbpLogtext(const char *text) {
 #if DEBUG
-    DbpStringEx(FLAG_LOG, str, strlen(str));
+    dbg_msg_t data;
+    data.flag = FLAG_LOG;
+    logtext_load(text, (char *)data.buf, sizeof(data.buf));
+    reply_ng(CMD_DEBUG_PRINT_STRING, PM3_SUCCESS, (uint8_t *)&data, sizeof(data.flag) + strlen((char *)data.buf));
 #endif
 }
 
-void DbprintfEx(uint32_t flags, const char *fmt, ...) {
-#if DEBUG
-    // should probably limit size here; oh well, let's just use a big buffer
-    char s[DEBUG_MAX_MSG_SIZE] = {0x00};
-    va_list ap;
-    va_start(ap, fmt);
-    kvsprintf(fmt, s, 10, ap);
-    va_end(ap);
+static void dbg_vprintf(uint32_t flags, const char *text, va_list ap) {
+    char fmt[DEBUG_MAX_MSG_SIZE];
+    logtext_load(text, fmt, sizeof(fmt));
 
-    DbpStringEx(flags, s, strlen(s));
+    // should probably limit size here; oh well, let's just use a big buffer
+    dbg_msg_t data;
+    memset(&data, 0, sizeof(data));
+    data.flag = flags;
+    kvsprintf(fmt, (char *)data.buf, 10, ap);
+    reply_ng(CMD_DEBUG_PRINT_STRING, PM3_SUCCESS, (uint8_t *)&data, sizeof(data.flag) + strlen((char *)data.buf));
+}
+
+void DbprintfExLogtext(uint32_t flags, const char *text, ...) {
+#if DEBUG
+    va_list ap;
+    va_start(ap, text);
+    dbg_vprintf(flags, text, ap);
+    va_end(ap);
 #endif
 }
 
-void Dbprintf(const char *fmt, ...) {
+void DbprintfLogtext(const char *text, ...) {
 #if DEBUG
-    // should probably limit size here; oh well, let's just use a big buffer
-    char output_string[DEBUG_MAX_MSG_SIZE] = {0x00};
     va_list ap;
-
-    va_start(ap, fmt);
-    kvsprintf(fmt, output_string, 10, ap);
+    va_start(ap, text);
+    dbg_vprintf(FLAG_LOG, text, ap);
     va_end(ap);
-
-    DbpString(output_string);
 #endif
 }
 

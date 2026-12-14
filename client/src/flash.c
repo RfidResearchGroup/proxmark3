@@ -309,6 +309,11 @@ static int print_and_validate_version(flash_file_t *ctx) {
     return PM3_EUNDEF;
 }
 
+// True if len bytes at off lie inside the file
+static bool elf_in_file(long fsize, uint64_t off, uint64_t len) {
+    return (off + len) <= (uint64_t)fsize;
+}
+
 // Load an ELF file for flashing
 int flash_load(flash_file_t *ctx, bool force) {
     FILE *fd;
@@ -356,7 +361,8 @@ int flash_load(flash_file_t *ctx, bool force) {
     }
 
     ehdr = (Elf32_Ehdr_t *)ctx->elf;
-    if (memcmp(ehdr->e_ident, elf_ident, sizeof(elf_ident))
+    if ((elf_in_file(fsize, 0, sizeof(Elf32_Ehdr_t)) == false)
+            || memcmp(ehdr->e_ident, elf_ident, sizeof(elf_ident))
             || le32(ehdr->e_version) != 1) {
         PrintAndLogEx(ERR, "Not an ELF file or wrong ELF type");
         res = PM3_EFILE;
@@ -388,25 +394,64 @@ int flash_load(flash_file_t *ctx, bool force) {
         goto fail;
     }
 
+    // a truncated or damaged file must not take us past the end of the buffer
+    const uint16_t shnum = le16(ehdr->e_shnum);
+    const uint16_t shstrndx = le16(ehdr->e_shstrndx);
+    bool damaged = (elf_in_file(fsize, le32(ehdr->e_phoff), (uint64_t)le16(ehdr->e_phnum) * sizeof(Elf32_Phdr_t)) == false) ||
+                   (elf_in_file(fsize, le32(ehdr->e_shoff), (uint64_t)shnum * sizeof(Elf32_Shdr_t)) == false) ||
+                   (shstrndx >= shnum);
+
     ctx->num_phdrs = le16(ehdr->e_phnum);
     ctx->phdrs = (Elf32_Phdr_t *)(ctx->elf + le32(ehdr->e_phoff));
     shdrs = (Elf32_Shdr_t *)(ctx->elf + le32(ehdr->e_shoff));
-    shstr = ctx->elf + le32(shdrs[ehdr->e_shstrndx].sh_offset);
 
-    for (uint16_t i = 0; i < le16(ehdr->e_shnum); i++) {
+    // flash_prepare copies the PT_LOAD data out
+    for (uint16_t i = 0; (damaged == false) && (i < ctx->num_phdrs); i++) {
+        if ((le32(ctx->phdrs[i].p_type) == PT_LOAD) &&
+                (elf_in_file(fsize, le32(ctx->phdrs[i].p_offset), le32(ctx->phdrs[i].p_filesz)) == false)) {
+            damaged = true;
+        }
+    }
+
+    if ((damaged == false) && (le32(shdrs[shstrndx].sh_offset) >= fsize)) {
+        damaged = true;
+    }
+
+    if (damaged) {
+        PrintAndLogEx(ERR, "ELF file is truncated or damaged");
+        res = PM3_EFILE;
+        goto fail;
+    }
+
+    const uint32_t shstr_off = le32(shdrs[shstrndx].sh_offset);
+    shstr = ctx->elf + shstr_off;
+
+    for (uint16_t i = 0; i < shnum; i++) {
+
+        // names are NUL terminated at the latest by the extra byte after the file
+        if (((uint64_t)shstr_off + le32(shdrs[i].sh_name)) >= (uint64_t)fsize) {
+            continue;
+        }
 
         if (strcmp(((char *)shstr) + shdrs[i].sh_name, ".version_information") == 0) {
-            ctx->ver_info = (struct version_information_t *)(ctx->elf + le32(shdrs[i].sh_offset));
-            res = print_and_validate_version(ctx);
+            if (elf_in_file(fsize, le32(shdrs[i].sh_offset), sizeof(struct version_information_t))) {
+                ctx->ver_info = (struct version_information_t *)(ctx->elf + le32(shdrs[i].sh_offset));
+                res = print_and_validate_version(ctx);
+            }
             break;
         }
 
         if (strcmp(((char *)shstr) + shdrs[i].sh_name, ".bootphase1") == 0) {
+            if ((le32(shdrs[i].sh_size) < sizeof(uint32_t)) ||
+                    (elf_in_file(fsize, le32(shdrs[i].sh_offset), le32(shdrs[i].sh_size)) == false)) {
+                break;
+            }
             uint32_t offset;
             memcpy(&offset, ctx->elf + le32(shdrs[i].sh_offset) + le32(shdrs[i].sh_size) - 4, sizeof(uint32_t));
             if (offset >= le32(shdrs[i].sh_addr)) {
                 offset -= le32(shdrs[i].sh_addr);
-                if (offset < le32(shdrs[i].sh_size)) {
+                if ((offset < le32(shdrs[i].sh_size)) &&
+                        elf_in_file(fsize, (uint64_t)le32(shdrs[i].sh_offset) + offset, sizeof(struct version_information_t))) {
                     ctx->ver_info = (struct version_information_t *)(ctx->elf + le32(shdrs[i].sh_offset) + offset);
                     res = print_and_validate_version(ctx);
                 }
@@ -422,6 +467,13 @@ int flash_load(flash_file_t *ctx, bool force) {
     // We could not find proper version_information
     if (res == PM3_EUNDEF) {
         PrintAndLogEx(WARNING, "Unable to check version_information");
+    }
+
+    // the version magic is what flash_prepare checks the chip type against, --force can't skip it
+    if (ctx->ver_info == NULL) {
+        PrintAndLogEx(ERR, "No version information, this file can't be flashed");
+        res = PM3_EFILE;
+        goto fail;
     }
 
     if (force) {
@@ -470,7 +522,8 @@ static bool port_is_wireless(const char *name) {
     return (strncmp(name, "tcp:", 4) == 0) ||
            (strncmp(name, "udp:", 4) == 0) ||
            (strncmp(name, "bt:", 3) == 0) ||
-           (strncmp(name, "ble:", 4) == 0);
+           (strncmp(name, "ble:", 4) == 0) ||
+           (strncmp(name, "ws://", 5) == 0);
 }
 
 // Get the state of the proxmark, backwards compatible
@@ -490,7 +543,8 @@ static int get_proxmark_state(uint32_t *state, const char *serial_port_name, boo
         } else {
             PrintAndLogEx(ERR, "No reply from bootloader.");
         }
-        PrintAndLogEx(INFO, "Nothing was written. Short-press the button to leave flash mode.");
+        // the reset that follows likely won't get through either
+        PrintAndLogEx(INFO, "Nothing was written. Short-press the button if it stays in flash mode.");
         return PM3_ETIMEOUT;
     }
 
@@ -734,21 +788,28 @@ static void flash_dev_at91_init(uint32_t chipinfo, flash_dev_t *flash_dev, int v
     }
 }
 
-// True if at least one loaded ELF file has a PHDR matching the bootrom start address,
+// True if at least one loaded ELF file has a PHDR starting in the bootrom area,
 // i.e. this operation actually writes bootloader code (as opposed to merely being allowed to via --unlock-bootloader).
-static bool files_target_bootloader(flash_file_t *files, uint8_t num_files, uint32_t boot_start) {
+static bool files_target_bootloader(flash_file_t *files, uint8_t num_files, uint32_t boot_start, uint32_t boot_end) {
     for (uint8_t f = 0; f < num_files; f++) {
         Elf32_Phdr_t *phdr = files[f].phdrs;
         for (uint16_t i = 0; i < files[f].num_phdrs; i++, phdr++) {
             if (le32(phdr->p_type) != PT_LOAD || !le32(phdr->p_filesz)) {
                 continue;
             }
-            if (le32(phdr->p_paddr) == boot_start) {
+            uint32_t paddr = le32(phdr->p_paddr);
+            if ((paddr >= boot_start) && (paddr < boot_end)) {
                 return true;
             }
         }
     }
     return false;
+}
+
+static void print_dual_plane(const flash_dev_t *flash_dev) {
+    if (flash_dev->dual_plane) {
+        PrintAndLogEx(INFO, "Programming both flash banks at the same time (PM3_FLASH_DUALPLANE=0 to turn off)");
+    }
 }
 
 // True if at least one loaded ELF file writes at or past bank_end,
@@ -769,16 +830,20 @@ static bool files_reach_second_bank(flash_file_t *files, uint8_t num_files, uint
 }
 
 // Sending simple cmd without any parameters or data payload, just for arg0.
-static void send_cmd_for_arg0(const uint64_t cmd, uint32_t *arg0) {
+// Only for commands the bootloader says it understands, so no reply is a link fault.
+static int send_cmd_for_arg0(const uint64_t cmd, uint32_t *arg0) {
     for (int attempt = 0; attempt < 2; attempt++) {
         clearCommandBuffer();
         SendCommandBL(cmd, 0, 0, 0, NULL, 0);
         PacketResponseNG resp;
         if (WaitForResponseTimeout(cmd, &resp, 8000)) {
             *arg0 = resp.oldarg[0];
-            return;
+            return PM3_SUCCESS;
         }
     }
+    PrintAndLogEx(ERR, "No reply from bootloader to command 0x%04x", (uint16_t)cmd);
+    PrintAndLogEx(INFO, "Nothing was written.");
+    return PM3_ETIMEOUT;
 }
 
 // Go into flashing mode
@@ -796,33 +861,49 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
         return ret;
     }
 
+    // a button press booted the OS again, or the handover got lost (wireless)
+    if ((state & DEVICE_INFO_FLAG_CURRENT_MODE_BOOTROM) != DEVICE_INFO_FLAG_CURRENT_MODE_BOOTROM) {
+        PrintAndLogEx(ERR, "Proxmark3 is running the OS, not the bootloader. Nothing was written.");
+        return PM3_EFAILED;
+    }
+
     if (port_is_wireless(serial_port_name) &&
             ((state & DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM) != DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM)) {
         PrintAndLogEx(ERR, "This bootloader cannot flash over a wireless link (flags 0x%08x)", state);
         PrintAndLogEx(INFO, "Flash the bootrom over USB once, then retry.");
-        PrintAndLogEx(INFO, "Nothing was written. Short-press the button to leave flash mode.");
+        PrintAndLogEx(INFO, "Nothing was written.");
         return PM3_EOPABORTED;
     }
 
     flash_dev->chiptype = MAIN_CHIP_TYPE_NONE;
     if ((state & DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_TYPE) == DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_TYPE) {
-        send_cmd_for_arg0(CMD_CHIP_TYPE, &flash_dev->chiptype);
+        ret = send_cmd_for_arg0(CMD_CHIP_TYPE, &flash_dev->chiptype);
+        if (ret != PM3_SUCCESS) {
+            return ret;
+        }
     }
 
     uint32_t chipinfo = 0;
     if ((state & DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_INFO) == DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_INFO) {
-        send_cmd_for_arg0(CMD_CHIP_INFO, &chipinfo);
+        ret = send_cmd_for_arg0(CMD_CHIP_INFO, &chipinfo);
+        if (ret != PM3_SUCCESS) {
+            return ret;
+        }
     }
 
     // --unlock-bootloader only permits bootloader writes, it doesn't mean the loaded files actually contain one,
     // so derive the real intent from the PHDR address ranges of the files being flashed.
     uint32_t boot_start_guess = (flash_dev->chiptype == MAIN_CHIP_TYPE_AT32) ? FLASH_START_AT32 : FLASH_START_AT91;
-    bool bl_targeted = files_target_bootloader(files, num_files, boot_start_guess);
+    uint32_t boot_end_guess = (flash_dev->chiptype == MAIN_CHIP_TYPE_AT32) ? BOOTLOADER_END_AT32 : BOOTLOADER_END_AT91;
+    bool bl_targeted = files_target_bootloader(files, num_files, boot_start_guess, boot_end_guess);
 
     int version = BL_VERSION_INVALID;
     if ((state & DEVICE_INFO_FLAG_UNDERSTANDS_VERSION) == DEVICE_INFO_FLAG_UNDERSTANDS_VERSION) {
         // Get bootrom version for features and sanity checks
-        send_cmd_for_arg0(CMD_BL_VERSION, (uint32_t *)&version);
+        ret = send_cmd_for_arg0(CMD_BL_VERSION, (uint32_t *)&version);
+        if (ret != PM3_SUCCESS) {
+            return ret;
+        }
         // Is version invalid or outside of expected range? maybe bootrom is very old or corrupted?
         if ((BL_VERSION_MAJOR(version) < BL_VERSION_FIRST_MAJOR) || (BL_VERSION_MAJOR(version) > BL_VERSION_LAST_MAJOR)) {
             version = BL_VERSION_INVALID; // version info seems fishy
@@ -870,20 +951,22 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
     // Not when writing the bootloader: it is small, and a failure there is the one that bricks.
     // Not on macOS: the USB-CDC TTY stack splits queued writes at non-64-byte boundaries,
     // stranding zero padding at the start of the next command.
-    flash_dev->pipeline_depth = 1;
+    flash_dev->os_pipeline_depth = 1;
 #if !defined(ICOPYX) && !defined(__APPLE__)
     if (((state & DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE) == DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE) &&
-            (bl_targeted == false) &&
             (port_is_wireless(serial_port_name) == false) &&
             ((flash_dev->block_size % PM3_CMD_DATA_SIZE_OLD) == 0)) {
-        flash_dev->pipeline_depth = (flash_dev->block_size / PM3_CMD_DATA_SIZE_OLD) + 1;
+        flash_dev->os_pipeline_depth = (flash_dev->block_size / PM3_CMD_DATA_SIZE_OLD) + 1;
     }
 #endif
+    // the rest of the image gets os_pipeline_depth once the bootloader is written
+    flash_dev->pipeline_depth = bl_targeted ? 1 : flash_dev->os_pipeline_depth;
     PrintAndLogEx(DEBUG, "Write pipeline depth %u", flash_dev->pipeline_depth);
 
     // Wireless: a whole block in flight, so no round trip per packet. Only with a bootrom that says it
     // takes that, and never for the bootloader itself, as on USB.
-    flash_dev->pipeline = port_is_wireless(serial_port_name) &&
+    flash_dev->wireless = port_is_wireless(serial_port_name);
+    flash_dev->pipeline = flash_dev->wireless &&
                           ((state & DEVICE_INFO_FLAG_UNDERSTANDS_BWM_PIPELINE) == DEVICE_INFO_FLAG_UNDERSTANDS_BWM_PIPELINE) &&
                           (bl_targeted == false);
     if (flash_dev->pipeline) {
@@ -898,18 +981,19 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
     // only promises reading one bank while the other programs, so it needs the bootrom CRC to verify.
     const uint32_t at91_bank_size = (AT91C_IFLASH_NB_OF_PAGES / 2) * AT91C_IFLASH_PAGE_SIZE;
     const char *dual_env = getenv("PM3_FLASH_DUALPLANE");
-    flash_dev->dual_plane = ((dual_env == NULL) || (strcmp(dual_env, "0") != 0)) &&
-                            ((state & DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE) == DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE) &&
-                            flash_dev->can_crc &&
-                            (flash_dev->chiptype == MAIN_CHIP_TYPE_AT91) &&
-                            (flash_dev->block_size == PM3_CMD_DATA_SIZE_OLD) &&
+    flash_dev->os_dual_plane = ((dual_env == NULL) || (strcmp(dual_env, "0") != 0)) &&
+                               ((state & DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE) == DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE) &&
+                               flash_dev->can_crc &&
+                               (flash_dev->chiptype == MAIN_CHIP_TYPE_AT91) &&
+                               (flash_dev->block_size == PM3_CMD_DATA_SIZE_OLD) &&
+                               (flash_dev->os_pipeline_depth > 1) &&
+                               ((flash_dev->flash_end - flash_dev->flash_start) > at91_bank_size) &&
+                               files_reach_second_bank(files, num_files, FLASH_START_AT91 + at91_bank_size);
+    // CMD_START_FLASH carries either the unlock magic or the dual plane flag
+    flash_dev->dual_plane = flash_dev->os_dual_plane &&
                             (flash_dev->pipeline_depth > 1) &&
-                            (enable_bl_writes == false) &&
-                            ((flash_dev->flash_end - flash_dev->flash_start) > at91_bank_size) &&
-                            files_reach_second_bank(files, num_files, FLASH_START_AT91 + at91_bank_size);
-    if (flash_dev->dual_plane) {
-        PrintAndLogEx(INFO, "Programming both flash banks at the same time (PM3_FLASH_DUALPLANE=0 to turn off)");
-    }
+                            (enable_bl_writes == false);
+    print_dual_plane(flash_dev);
 
     // If you need to flash bootrom, the start addr must be 'flash_start', otherwise, it can be 'boot_end' to skip the bootrom area and save some time.
     uint32_t start_flash_addr = enable_bl_writes ? flash_dev->flash_start : flash_dev->boot_end;
@@ -1103,6 +1187,14 @@ static int write_block(uint32_t address, int magic, uint8_t *data, uint32_t leng
                     }
                     msleep(400);
                     clearCommandBuffer(); // late ACKs of this attempt must not count for the next
+                    // USB: the bootrom appends packets to the unit, so drop the ones it has or the retry lands shifted
+                    if (flash_dev->wireless == false) {
+                        int res = flash_finish_writes(flash_dev);
+                        if (res != PM3_SUCCESS) {
+                            free(block_buf);
+                            return res;
+                        }
+                    }
                     break;
                 }
                 report_write_nack(&resp, flash_dev);
@@ -1334,19 +1426,49 @@ int flash_write(flash_file_t *ctx, flash_dev_t *flash_dev) {
     return PM3_SUCCESS;
 }
 
-// After the last write, CMD_START_FLASH again with the same arguments. A bootrom that left the
-// last unit programming waits for it and reports a failure; older ones just ACK it.
-int flash_finish_writes(flash_dev_t *flash_dev) {
-    if (flash_dev->start_flash_sent == false) {
-        return PM3_SUCCESS;
-    }
-    SendCommandBL(CMD_START_FLASH, flash_dev->start_addr, flash_dev->flash_end, flash_dev->start_magic, NULL, 0);
+// CMD_START_FLASH and its ACK, a NACK reports an earlier write failure
+static int start_flash_wait(const flash_dev_t *flash_dev, uint32_t addr, uint32_t magic) {
+    SendCommandBL(CMD_START_FLASH, addr, flash_dev->flash_end, magic, NULL, 0);
     PacketResponseNG resp;
     int ret = wait_for_ack(&resp, 15000, true);
     if (ret == PM3_ESOFT) {
         report_write_nack(&resp, flash_dev);
     }
     return ret;
+}
+
+// After the last write, CMD_START_FLASH again with the same arguments. A bootrom that left the
+// last unit programming waits for it and reports a failure; older ones just ACK it.
+int flash_finish_writes(flash_dev_t *flash_dev) {
+    if (flash_dev->start_flash_sent == false) {
+        return PM3_SUCCESS;
+    }
+    return start_flash_wait(flash_dev, flash_dev->start_addr, flash_dev->start_magic);
+}
+
+bool flash_file_targets_bootloader(flash_file_t *ctx, const flash_dev_t *flash_dev) {
+    return files_target_bootloader(ctx, 1, flash_dev->flash_start, flash_dev->boot_end);
+}
+
+// Once the bootloader is written, CMD_START_FLASH for the OS area only. Like flash_finish_writes()
+// it waits for the last unit and reports a failure; it also locks the bootloader again, so the
+// rest of the image can use the pipeline and dual plane that bootloader writes leave off.
+int flash_lock_bootloader(flash_dev_t *flash_dev) {
+    if ((flash_dev->start_flash_sent == false) || (flash_dev->start_magic != START_FLASH_MAGIC)) {
+        return PM3_SUCCESS;
+    }
+    uint32_t magic = flash_dev->os_dual_plane ? START_FLASH_DUAL_PLANE : 0;
+    int ret = start_flash_wait(flash_dev, flash_dev->boot_end, magic);
+    if (ret != PM3_SUCCESS) {
+        return ret;
+    }
+    flash_dev->start_addr = flash_dev->boot_end;
+    flash_dev->start_magic = magic;
+    flash_dev->pipeline_depth = flash_dev->os_pipeline_depth;
+    flash_dev->dual_plane = flash_dev->os_dual_plane;
+    PrintAndLogEx(DEBUG, "Bootloader locked, write pipeline depth %u", flash_dev->pipeline_depth);
+    print_dual_plane(flash_dev);
+    return PM3_SUCCESS;
 }
 
 // Read a segment back and report the first byte that differs
@@ -1468,8 +1590,13 @@ void flash_free(flash_file_t *ctx) {
 }
 
 // just reset the unit
+// No reply to a reset, so only a reset that never left the host is caught
 int flash_stop_flashing(void) {
     SendCommandBL(CMD_HARDWARE_RESET, 0, 0, 0, NULL, 0);
+    if ((g_session.pm3_present == false) || (WaitForTxIdle(500) == false)) {
+        PrintAndLogEx(WARNING, "Reset not sent, short-press the button to leave flash mode");
+        return PM3_ETIMEOUT;
+    }
     msleep(100);
     return PM3_SUCCESS;
 }
