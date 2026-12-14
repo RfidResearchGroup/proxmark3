@@ -13,6 +13,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Added `hf felica getsysstatus` - Get System Status, printed raw (@iceman1001)
 - Added `hf felica auth1v2`, `auth2v2`, `readv2` and `writev2` - experimental AES mutual authentication and secure messaging (@iceman1001)
 - Changed `hf felica dump` - prints the key versions of each node (@iceman1001)
+- Changed `hf ictel info` - SAK_t text reports only the corner state, not card use (@iceman1001)
 - Changed `hf ictel info` - shows the maker name (Denso, Hitachi, Tokin) from block 4 (@iceman1001)
 - Fixed `hf ictel dump` - reads on after an unanswered block instead of reconnecting (@iceman1001)
 - Changed `hf ictel info` - shows the maker mark and the issue and expiry month (@iceman1001)

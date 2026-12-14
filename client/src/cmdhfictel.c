@@ -47,9 +47,9 @@
 #define ICTEL_STATUS_PARAM      0x11
 #define ICTEL_STATUS_REFUSED    0x12
 
-// SAK_t seen on an unused card (corner intact) and on a used one
-#define ICTEL_SAK_UNUSED        0x42
-#define ICTEL_SAK_USED          0x06
+// SAK_t follows the corner loop the chip senses, not card use
+#define ICTEL_SAK_INTACT        0x42
+#define ICTEL_SAK_SNAPPED       0x06
 
 static int CmdHelp(const char *Cmd);
 
@@ -65,10 +65,10 @@ static uint8_t ictel_dump_status[ICTEL_BLOCKS];
 
 static const char *ictel_sak_str(uint8_t sak) {
     switch (sak) {
-        case ICTEL_SAK_UNUSED:
-            return "unused, corner intact";
-        case ICTEL_SAK_USED:
-            return "used, corner snapped";
+        case ICTEL_SAK_INTACT:
+            return "corner intact";
+        case ICTEL_SAK_SNAPPED:
+            return "corner snapped";
         default:
             return "unknown";
     }
