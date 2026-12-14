@@ -1760,7 +1760,7 @@ void AcquireRawAdcSamplesIso15693(void) {
 }
 
 // RAMFUNC and the carrier shortcut below keep up with the 211.9k samples/s the FPGA sends (from flash: 77%)
-void RAMFUNC SniffIso15693(uint8_t jam_search_len, uint8_t *jam_search_string, bool iclass) {
+void RAMFUNC SniffIso15693(uint8_t jam_search_len, uint8_t *jam_search_string, bool iclass, bool host_abort) {
 
     LEDsoff();
     LED_A_ON();
@@ -1856,7 +1856,7 @@ void RAMFUNC SniffIso15693(uint8_t jam_search_len, uint8_t *jam_search_string, b
 
                 WDT_HIT();
                 if (BUTTON_PRESS() ||
-                        ((usb_read_ng_has_buffered_data() || data_available_fast()) && data_available())) {
+                        (host_abort && (usb_read_ng_has_buffered_data() || data_available_fast()) && data_available())) {
                     break;
                 }
             }
