@@ -6352,6 +6352,46 @@ static int felica_dump_collect_key_versions(felica_dump_system_t *system, uint32
     return ret;
 }
 
+// node codes in network order, as the service list above
+static void felica_dump_print_key_versions(const felica_dump_system_t *system) {
+    bool any = false;
+    for (size_t i = 0; i < system->node_count; i++) {
+        any |= system->nodes[i].aes_key_version.has_value || system->nodes[i].des_key_version.has_value;
+    }
+
+    if (any == false) {
+        return;
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, "--- " _CYAN_("Key versions %04X") " ---------------------------", system->system_code);
+    PrintAndLogEx(INFO, " node | type    | AES  | DES  | read");
+    PrintAndLogEx(INFO, "------+---------+------+------+--------");
+    for (size_t i = 0; i < system->node_count; i++) {
+        const felica_dump_node_t *n = &system->nodes[i];
+        const char *type = "Service";
+        bool keyless = false;
+        if (n->type == FELICA_NODE_TYPE_SYSTEM) {
+            type = "System ";
+        } else if (n->type == FELICA_NODE_TYPE_AREA) {
+            type = "Area   ";
+        } else {
+            keyless = (felica_node_attribute(n->node_code_le) & FELICA_SERVICE_ATTRIBUTE_UNAUTH_READ) != 0;
+        }
+
+        char aes[5] = "--";
+        char des[5] = "--";
+        if (n->aes_key_version.has_value) {
+            snprintf(aes, sizeof(aes), "%04X", n->aes_key_version.value);
+        }
+        if (n->des_key_version.has_value) {
+            snprintf(des, sizeof(des), "%04X", n->des_key_version.value);
+        }
+        PrintAndLogEx(INFO, " %04X | %s | %-4s | %-4s | %s", BSWAP_16(n->node_code_le), type, aes, des,
+                      keyless ? _GREEN_("no key") : "key");
+    }
+}
+
 static int felica_dump_discovery_visitor(const felica_discovered_node_t *node, void *ctx) {
     if (node == NULL || ctx == NULL) {
         return PM3_EINVARG;
@@ -7615,7 +7655,9 @@ static int CmdHFFelicaDump(const char *Cmd) {
     }
 
     for (size_t i = 0; i < dump_system_count; i++) {
-        (void)felica_dump_collect_key_versions(&dump_systems[i], retry_count);
+        if (felica_dump_collect_key_versions(&dump_systems[i], retry_count) == PM3_SUCCESS) {
+            felica_dump_print_key_versions(&dump_systems[i]);
+        }
     }
 
     DropField();
