@@ -81,23 +81,35 @@ def build_parser():
     parser.add_argument("-b", "--maxblk", type=hex_arg(1),
                         help="Set maximum read/write blocks (1 byte)")
 
-
     return parser
 
-# Shared by every NTAG type: UL protocol, NTAG mode, ATQA 0044 / SAK 00, ATS off,
-# GTU off, 7-byte UID, then UID pages 0-2 (04E10CDA993C80 + BCCs)
+
+# Shared by every Ultralight and NTAG type: ATQA 0044 / SAK 00, ATS off, GTU off, 7-byte UID
+UL_NTAG_COMMON = [
+    "CF35440000",
+    "CF3400",
+    "CF3203",
+    "CF6801",
+]
+
+# Shared by every NTAG type: UL protocol, NTAG mode, then UID pages 0-2 (04E10CDA993C80 + BCCs)
 # Every page is written with the backdoor command CF CD <page> <16 bytes>; only the first
 # 4 bytes map to the UL page. A normal WRITE (A2) to pages 0-2 would need direct write enabled.
 NTAG_COMMON = [
     "CF6901",
     "CF6A01",
-    "CF35440000",
-    "CF3400",
-    "CF3203",
-    "CF6801",
+] + UL_NTAG_COMMON + [
     "CFCD0004E10C61000000000000000000000000",
     "CFCD01DA993C80000000000000000000000000",
     "CFCD02FF480000000000000000000000000000",
+]
+
+# Shared by every Ultralight type: UID pages 0-2 (04112233445566 + BCCs), then page 3 (OTP) zeroed
+UL_COMMON = [
+    "CFCD00041122BF000000000000000000000000",
+    "CFCD0133445566000000000000000000000000",
+    "CFCD0244480000000000000000000000000000",
+    "CFCD0300000000000000000000000000000000",
 ]
 
 # MIFARE Classic types: MFC protocol, ATS off, GTU mode 02 (as the lua script sets them).
@@ -186,14 +198,7 @@ TYPES = {
             "commands": [
                 "CF6901",
                 "CF6A03",
-                "CF35440000",
-                "CF3400",
-                "CF3203",
-                "CF6801",
-                "CFCD00041122BF000000000000000000000000",
-                "CFCD0133445566000000000000000000000000",
-                "CFCD0244480000000000000000000000000000",
-                "CFCD0300000000000000000000000000000000",
+            ] + UL_NTAG_COMMON + UL_COMMON + [
                 "CFCDFA00000000000000000000000000000000",
                 "CFCDFB00000000000000000000000000000000",
                 "CF6B0F"
@@ -204,14 +209,7 @@ TYPES = {
             "commands": [
                 "CF6901",
                 "CF6A02",
-                "CF35440000",
-                "CF3400",
-                "CF3203",
-                "CF6801",
-                "CFCD00041122BF000000000000000000000000",
-                "CFCD0133445566000000000000000000000000",
-                "CFCD0244480000000000000000000000000000",
-                "CFCD0300000000000000000000000000000000",
+            ] + UL_NTAG_COMMON + UL_COMMON + [
                 "CFCD2A30000000000000000000000000000000",
                 "CFCD2B80000000000000000000000000000000",
                 "CFCD2C42524541000000000000000000000000",
@@ -227,14 +225,7 @@ TYPES = {
             "commands": [
                 "CF6901",
                 "CF6A00",
-                "CF35440000",
-                "CF3400",
-                "CF3203",
-                "CF6801",
-                "CFCD00041122BF000000000000000000000000",
-                "CFCD0133445566000000000000000000000000",
-                "CFCD0244480000000000000000000000000000",
-                "CFCD0300000000000000000000000000000000",
+            ] + UL_NTAG_COMMON + UL_COMMON + [
                 "CFCD10000000FF000000000000000000000000",
                 "CFCD1100050000000000000000000000000000",
                 "CFCDFA00040301000000000000000000000000",
@@ -246,14 +237,7 @@ TYPES = {
             "commands": [
                 "CF6901",
                 "CF6A00",
-                "CF35440000",
-                "CF3400",
-                "CF3203",
-                "CF6801",
-                "CFCD00041122BF000000000000000000000000",
-                "CFCD0133445566000000000000000000000000",
-                "CFCD0244480000000000000000000000000000",
-                "CFCD0300000000000000000000000000000000",
+            ] + UL_NTAG_COMMON + UL_COMMON + [
                 "CFCD25000000FF000000000000000000000000",
                 "CFCD2600050000000000000000000000000000",
                 "CFCDFA00040301000000000000000000000000",
