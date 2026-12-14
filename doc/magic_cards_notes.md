@@ -3283,7 +3283,7 @@ or
 ```
 script run hf_mf_ultimatecard -p <new 4-byte PWD>
 ```
-#### Set NTAG PACK
+#### Set NTAG PACK (06A0 v1)
 ```
 hf mfu wrbl -b 13 -d <2-byte PACK>0000
 ```
@@ -3295,6 +3295,11 @@ or
 ```
 script run hf_mf_ultimatecard -a <2-byte PACK>
 ```
+
+**NOTE**: version 06A0 v2 places the password and PACK on the two pages before the UMC's max read block.
+
+### UL EV1 Counter
+INCR_CNT doesn't respond. But READ_CNT does. Counter values are stored in the first three bytes of page 0xE7.
 
 ### Set shadow mode (GTU)
 
@@ -3314,7 +3319,7 @@ And these conclusions were made after a number of tests with UMC (new version, c
 
 Mode 1: For new card this mode looks like a bug. Reading/writing first two block use *buf23*. Reading other blocks use invalid region of memory and all returned data looks like pseudo-random. All acl looks like invalid. All data is readable by the keys and acl wich was written in *buf0*. Any writing operations in this mode use copy of *buf0* and only it. It`s not affected any other buffers. So if you change keys or/and acl you will must use new keys to read data.
 
-Example (not work with new UMC):
+Example (not work with 06A0 v1--works with v2):
 `script run hf_mf_ultimatecard -w 1 -g 00 -t 18 -u 04112233445566 -s 112233445566778899001122334455667788990011223344556677 -p FFFFFFFF -a 8080 -o 11111111 -g 01`
 
 * -w 1 = wipe the card in Ultralight Mode
