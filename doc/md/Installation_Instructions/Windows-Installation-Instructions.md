@@ -7,15 +7,14 @@
 - [Windows Installation instructions](#windows-installation-instructions)
   - [Table of Contents](#table-of-contents)
   - [Installing on WSL 2](#installing-on-wsl-2)
-  - [Installing dev-environment with ProxSpace](#installing-dev-environment-with-proxspace)
-  - [Video Installation guide](#video-installation-guide)
-  - [Driver Installation ( Windows 7 )](#driver-installation--windows-7-)
-  - [Download ProxSpace repo](#download-proxspace-repo)
-  - [Launch ProxSpace](#launch-proxspace)
+  - [Installing dev-environment with ProxSpace2](#installing-dev-environment-with-proxspace2)
+  - [Install ProxSpace2](#install-proxspace2)
+  - [Launch ProxSpace2](#launch-proxspace2)
   - [Clone the Iceman repository](#clone-the-iceman-repository)
   - [Compile and use the project](#compile-and-use-the-project)
+  - [Update ProxSpace2](#update-proxspace2)
   - [Done!](#done)
-- [Installing pre-compiled binaries with ProxSpace](#installing-pre-compiled-binaries-with-proxspace)
+- [Installing pre-compiled binaries](#installing-pre-compiled-binaries)
 - [Installing dev-environment with WSL 1](#installing-dev-environment-with-wsl-1)
     - [More about WSL 1](#more-about-wsl-1)
   - [X Server Installation](#x-server-installation)
@@ -30,7 +29,7 @@
 
 There are three ways to install, build and use Proxmark3 on Windows:
 
-* Using Gator96100 **ProxSpace**, a package to assist in your Windows installation of MinGW
+* Using **ProxSpace2**, a ready-to-use MSYS2 environment with everything needed to build the client and firmware. It replaces Gator96100's ProxSpace, which is archived.
 * Using native **WSL 1**, if you're running a Windows 10 version recent enough (FCU 1709 or later)
 * Using native **WSL 2**, if you're running Windows 11 (Build 22000 or later), and has its [own readme](Windows-WSL2-Installation-Instructions.md).
 
@@ -41,54 +40,56 @@ We have listed three ways to use these two setups  (dev environment vs pre-compi
 ^[Top](#top)
 Installing on WSL 2 use this [installation readme](Windows-WSL2-Installation-Instructions.md).
 
-## Installing dev-environment with ProxSpace
+## Installing dev-environment with ProxSpace2
 ^[Top](#top)
 
-## Video Installation guide
+[ProxSpace2](https://github.com/Antiklesys/ProxSpace2) is a self-contained folder: no admin rights are needed and nothing is installed system-wide. It needs 64-bit Windows 10 (1809 or later) or Windows 11. Each release is tested by building and testing this repository.
+
+## Install ProxSpace2
 ^[Top](#top)
 
-_note:  this video is out-of-date but still informative_
-[![Windows Installation tutorial](https://raw.githubusercontent.com/Chrissy-Morgan/Proxmark3-RDV4-ParrotOS/master/screenshot-www.youtube.com-2019.03.17-20-44-33.png)](https://youtu.be/zzF0NCMJnYU "Windows Installation Tutorial")
+In PowerShell:
 
-## Driver Installation ( Windows 7 )
-^[Top](#top)
-
-_note: for Windows 7 you will need this step.  On a later Windows edition skip this._
-
-Install required drivers for your Windows installation. You may need admin privileges to do this.  
-Step by step guides are online such as [RyscCorps](https://store.ryscc.com/blogs/news/how-to-install-a-proxmark3-driver-on-windows-10).
-
-## Download ProxSpace repo
-^[Top](#top)
-
-Download the Gator96100 ProxSpace package from https://github.com/Gator96100/ProxSpace/releases
-
-Extract 'ProxSpace' to a location path without spaces.  
-
-Good example 
+```powershell
+irm https://github.com/Antiklesys/ProxSpace2/releases/latest/download/install.ps1 | iex
 ```
-D:\OneDrive\Documents\GitHub
-``` 
+
+This installs ProxSpace2 to `C:\ProxSpace2` and adds a Start menu shortcut and a Windows Terminal profile. To choose another folder, or to also clone this repository:
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/Antiklesys/ProxSpace2/releases/latest/download/install.ps1))) -Path D:\ProxSpace2 -Clone
+```
+
+Choose a path without spaces.
+
+Good example
+```
+D:\ProxSpace2
+```
 
 Bad example
 ```
-C:\My Documents\My Projects\proxspace
-                  ^
+C:\My Documents\ProxSpace2
+     ^
 ```
 
-If you're running Windows in a Virtualbox guest, make sure not to install ProxSpace on a vbox shared drive. (It's ok later to move the `/pm3` subfolder to a shared drive and edit the `*.bat`)
+If you're running Windows in a VirtualBox guest, don't install ProxSpace2 on a shared drive.
 
-## Launch ProxSpace
+For more options, see the [ProxSpace2 README](https://github.com/Antiklesys/ProxSpace2).
+
+## Launch ProxSpace2
 ^[Top](#top)
 
-Run `runme64.bat`.
+Open ProxSpace2 from the Start menu or Windows Terminal, or run `ProxSpace2.cmd` in the install folder.
 
-You'll get a Bash prompt and your home directory should become the ProxSpace `pm3` sub-directory.
+You'll get a Bash prompt in the ProxSpace2 `pm3` sub-directory, which is your home directory.
 
 Please note you will need to use `/` in paths as you are using Bash.
 
 ## Clone the Iceman repository
 ^[Top](#top)
+
+Skip the `git clone` if you installed with `-Clone`.
 
 ```sh
 cd
@@ -96,10 +97,11 @@ git clone https://github.com/RfidResearchGroup/proxmark3.git
 cd proxmark3
 ```
 
-If you're a contributing developer, you probably want to be able to use `make style`. If so, you've got to install astyle:
+If you're a contributing developer, you probably want to be able to use `make style`. If so, you've got to install astyle. ProxSpace2 ships without package databases, so update the environment first:
 
 ```sh
-pacman -S mingw-w64-x86_64-astyle
+pacman -Syu
+pacman -S mingw-w64-ucrt-x86_64-astyle
 ```
 
 ## Compile and use the project
@@ -107,13 +109,20 @@ pacman -S mingw-w64-x86_64-astyle
 
 To use the compiled client, the only differences are that executables end with `.exe` (e.g. `proxmark3.exe`) and that the Proxmark3 port is one of your `comX` ports where "X" is the com port number assigned to proxmark3 under Windows, so commands like `proxmark3 /dev/ttyACMX` become `proxmark3.exe comX`.
 
+ProxSpace2 runs `make` in parallel by default (`MAKEFLAGS=-j<cores>`); set `MAKEFLAGS` yourself to override it.
+
+## Update ProxSpace2
+^[Top](#top)
+
+Run the install command again. It replaces the environment and keeps the `pm3` workspace with your clones. Close ProxSpace2 first.
+
 ## Done!
 ^[Top](#top)
 
 Now you're ready to follow the [compilation instructions](/doc/md/Use_of_Proxmark/0_Compilation-Instructions.md).
 
 
-# Installing pre-compiled binaries with ProxSpace
+# Installing pre-compiled binaries
 ^[Top](#top)
 
 There are a community effort by @gator96100 to make up-to-date precompiled version of the official repository and this repository.

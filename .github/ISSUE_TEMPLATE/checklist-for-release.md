@@ -26,7 +26,7 @@ Run `tools/release_tests.sh` on:
 
 - [ ] RPI Zero
 - [ ] WSL
-- [ ] ProxSpace v3.xx
+- [ ] ProxSpace2 (latest release)
 - via Docker
   - [ ] Archlinux
   - [ ] Debian Stable

@@ -20,11 +20,8 @@
 #  make         (VERBOSE=1 if needed)
 #
 # MINGW:
-#  On ProxSpace 3.4:
-#    cmake -G"MSYS Makefiles" ..
-#  On Proxspace 3.3 or less, you need to install cmake:
-#    pacman -S mingw-w64-ucrt-x86_64-cmake
-#    /ucrt64/bin/cmake -G"MSYS Makefiles" ..
+#  On ProxSpace2 (cmake and ninja included):
+#    cmake -G"MSYS Makefiles" ..   (or -G Ninja)
 #
 # Android cross-compilation: (ANDROID_ABI=arm64-v8a for a 64b version)
 # cmake \

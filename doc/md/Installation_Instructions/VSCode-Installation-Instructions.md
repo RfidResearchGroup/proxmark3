@@ -8,7 +8,7 @@
 - [Visual Studio Code for debugging](#visual-studio-code-for-debugging)
   - [Debian / Ubuntu / Kali / ParrotOS / Raspbian](#debian--ubuntu--kali--parrotos--raspbian)
   - [Windows: WSL](#windows-wsl)
-  - [Windows: ProxSpace](#windows-proxspace)
+  - [Windows: ProxSpace2](#windows-proxspace2)
 
 
 
@@ -68,14 +68,14 @@ code .
 ```
 
 
-## Windows: ProxSpace
+## Windows: ProxSpace2
 ^[Top](#top)
 
 Download and install [Visual Studio Code](https://code.visualstudio.com/) 
 
 Download and install [J-Link Software and Documentation pack for Windows](https://www.segger.com/downloads/jlink/JLink_Windows.exe) 
 
-Enter PorxSpace (`runme64.bat`)  and enter your project folder.
+Open [ProxSpace2](Windows-Installation-Instructions.md#installing-dev-environment-with-proxspace2) (Start menu, Windows Terminal or `ProxSpace2.cmd`) and enter your project folder.
 
 Setup the Visual Studio Code configuration, by running:
 ```sh
