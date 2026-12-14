@@ -34,6 +34,13 @@ lists `CEP`.
 - Attach a Flipper Zero fitted with the Flipper transfer module/cable, running
   the Proxmark5_FlipperZero_FAP app.
 - The Flipper supplies 5V to the PM5 via USB OTG when the app launches.
+- Use a **fully wired** USB-C cable. The link carries UART and SPI over the
+  connector rather than USB, so it needs conductors a charge-oriented cable does
+  not have. Wattage is not the thing to look at, and neither is thickness: plenty
+  of 100W cables are thick from their power copper alone and are USB 2.0 only,
+  omitting both the SuperSpeed pairs and the SBU lines. Go by the speed marking —
+  5 Gbps or faster is wired for this, 480 Mbps or `USB 2.0` is not. A link that
+  never comes up with a known-good Flipper and app is usually the cable.
 
 ---
 
