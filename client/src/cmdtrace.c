@@ -2050,6 +2050,10 @@ int CmdTraceList(const char *Cmd) {
             annotateHitag2_init();
         }
 
+        if (protocol == FELICA) {
+            annotateFelica_init();
+        }
+
         uint32_t previous_EOT = 0;
         uint32_t *prev_EOT = NULL;
         if (use_relative) {

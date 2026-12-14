@@ -80,6 +80,9 @@
 #define FELICA_SEAC_AUTH1_FRAME_LEN 21U
 #define FELICA_SEAC_POLL_RESPONSE_DATA_LEN (FELICA_SEAC_IDM_LEN + FELICA_SEAC_CTX_LEN)
 #define FELICA_SEAC_AUTH1_RESPONSE_DATA_LEN ((2U * FELICA_SEAC_CHALLENGE_LEN) + 1U)
+#define FELICA_SEAC_AUTH2_FRAME_LEN 13U
+#define FELICA_SEAC_AUTH2_RESPONSE_DATA_LEN 8U
+#define FELICA_SEAC_RAW_MAX_FRAMES 8
 #define FELICA_REQUEST_SYSTEM_CODE_ATTEMPTS 5U
 #define FELICA_CMD_ATTEMPTS_UNKNOWN 3U
 #define FELICA_CMD_ATTEMPTS_SUPPORTED 5U
@@ -2588,16 +2591,37 @@ static bool get_seac_response_data(const PacketResponseNG *resp, uint8_t command
     return true;
 }
 
+// The card holds its Auth1 state only while powered, so a SEAC transaction keeps
+// one field from the first frame on; the caller drops it when done.
+static uint8_t seac_frame_flags(bool first) {
+    uint8_t flags = FELICA_RAW | FELICA_APPEND_CRC | FELICA_NO_DISCONNECT;
+    if (first) {
+        flags |= FELICA_CONNECT | FELICA_CLEARTRACE | FELICA_NO_SELECT;
+    }
+    return flags;
+}
+
 static int poll_seac(uint8_t selector, uint8_t *idm, uint8_t *ctx, uint32_t retries) {
     uint8_t poll_frame[FELICA_SEAC_POLL_FRAME_LEN] = {
         FELICA_SEAC_POLL_FRAME_LEN, FELICA_SEAC_POLLING_CMD, 0x01, 0x01, selector, FELICA_SEAC_POLL_TIME_SLOT,
     };
-    const uint8_t seac_flags = FELICA_CONNECT | FELICA_CLEARTRACE | FELICA_RAW | FELICA_APPEND_CRC | FELICA_NO_SELECT;
 
     PacketResponseNG resp;
-    int ret = send_felica_payload_with_retries(seac_flags, sizeof(poll_frame), poll_frame, false,
-                                               -1, FELICA_SEAC_POLL_TIMEOUT_MS, retries,
+    int ret = PM3_ERFTRANS;
+    for (uint32_t attempt = 0; attempt <= retries; attempt++) {
+        // the field is kept on, so cycle it by hand before a retry
+        if (attempt > 0) {
+            DropField();
+        }
+
+        ret = send_felica_payload_with_retries(seac_frame_flags(true), sizeof(poll_frame), poll_frame, false,
+                                               -1, FELICA_SEAC_POLL_TIMEOUT_MS, 0,
                                                0, false, &resp, NULL);
+        if (ret == PM3_SUCCESS) {
+            break;
+        }
+    }
+
     if (ret != PM3_SUCCESS) {
         return ret;
     }
@@ -2626,9 +2650,8 @@ static int auth1_seac(uint8_t selector, const uint8_t *idm, const uint8_t *chall
     memcpy(auth1_frame + 5, idm, FELICA_SEAC_IDM_LEN);
     memcpy(auth1_frame + 5 + FELICA_SEAC_IDM_LEN, challenge1a, FELICA_SEAC_CHALLENGE_LEN);
 
-    const uint8_t seac_flags = FELICA_CONNECT | FELICA_CLEARTRACE | FELICA_RAW | FELICA_APPEND_CRC | FELICA_NO_SELECT;
     PacketResponseNG resp;
-    int ret = send_felica_payload_with_retries(seac_flags, sizeof(auth1_frame), auth1_frame, false,
+    int ret = send_felica_payload_with_retries(seac_frame_flags(false), sizeof(auth1_frame), auth1_frame, false,
                                                -1, FELICA_SEAC_POLL_TIMEOUT_MS, FELICA_SEAC_POLL_RETRY_COUNT,
                                                0, false, &resp, NULL);
     if (ret != PM3_SUCCESS) {
@@ -2649,11 +2672,98 @@ static int auth1_seac(uint8_t selector, const uint8_t *idm, const uint8_t *chall
     return PM3_SUCCESS;
 }
 
+static int auth2_seac(uint8_t selector, const uint8_t *challenge2b, uint8_t *protected_idi) {
+    uint8_t auth2_frame[FELICA_SEAC_AUTH2_FRAME_LEN] = {0};
+    auth2_frame[0] = (uint8_t)sizeof(auth2_frame);
+    auth2_frame[1] = FELICA_SEAC_AUTHENTICATION2_CMD;
+    auth2_frame[2] = 0x01;
+    auth2_frame[3] = 0x01;
+    auth2_frame[4] = selector;
+    memcpy(auth2_frame + 5, challenge2b, FELICA_SEAC_CHALLENGE_LEN);
+
+    PacketResponseNG resp;
+    int ret = send_felica_payload_with_retries(seac_frame_flags(false), sizeof(auth2_frame), auth2_frame, false,
+                                               -1, FELICA_SEAC_POLL_TIMEOUT_MS, FELICA_SEAC_POLL_RETRY_COUNT,
+                                               0, false, &resp, NULL);
+    if (ret != PM3_SUCCESS) {
+        return ret;
+    }
+
+    const uint8_t *response_data = NULL;
+    size_t response_data_len = 0;
+    if (get_seac_response_data(&resp, FELICA_SEAC_AUTHENTICATION2_CMD, selector,
+                               &response_data, &response_data_len) == false ||
+            response_data_len != FELICA_SEAC_AUTH2_RESPONSE_DATA_LEN) {
+        return PM3_ESOFT;
+    }
+
+    memcpy(protected_idi, response_data, FELICA_SEAC_AUTH2_RESPONSE_DATA_LEN);
+    return PM3_SUCCESS;
+}
+
+static const char *seac_cmd_name(uint8_t cmd) {
+    switch (cmd) {
+        case FELICA_SEAC_POLLING_CMD:
+            return "POLLING";
+        case FELICA_SEAC_AUTHENTICATION1_CMD:
+            return "AUTHENTICATION1";
+        case FELICA_SEAC_AUTHENTICATION2_CMD:
+            return "AUTHENTICATION2";
+        case FELICA_SEAC_WRITE_CMD:
+            return "WRITE";
+        case FELICA_SEAC_READ_CMD:
+            return "READ";
+        case FELICA_SEAC_EXTENDED_CMD:
+            return "EXTENDED";
+        default:
+            return "?";
+    }
+}
+
+// body = CMD | payload. A SEAC card echoes CMD, where FeliCa answers CMD + 1.
+// Sent once: a raw frame may write, so it is never retried.
+static int seac_exchange_raw(bool first, const uint8_t *body, size_t body_len,
+                             uint8_t *rx_body, size_t rx_body_max, size_t *rx_body_len) {
+    if (body_len == 0 || body_len > FELICA_MAX_DATA_SIZE) {
+        return PM3_EINVARG;
+    }
+
+    uint8_t frame[FELICA_MAX_DATA_SIZE + 1] = {0};
+    frame[0] = (uint8_t)(body_len + 1);
+    memcpy(frame + 1, body, body_len);
+
+    PacketResponseNG resp;
+    int ret = send_felica_payload_with_retries(seac_frame_flags(first), (uint16_t)(body_len + 1), frame, false,
+                                               -1, FELICA_SEAC_POLL_TIMEOUT_MS, 0,
+                                               0, false, &resp, NULL);
+    if (ret != PM3_SUCCESS) {
+        return ret;
+    }
+
+    // sync and CRC were checked on receipt: B2 4D | LEN | CMD | payload | CRC[2]
+    const uint8_t *rx = resp.data.asBytes;
+    const size_t rx_len = rx[2];
+    if (rx_len < 2 || rx_len + 4U > resp.length || rx_len - 1U > rx_body_max) {
+        return PM3_ELENGTH;
+    }
+
+    memcpy(rx_body, rx + 3, rx_len - 1U);
+    *rx_body_len = rx_len - 1U;
+    return rx[3] == body[0] ? PM3_SUCCESS : PM3_EWRONGANSWER;
+}
+
+static void print_seac_card(uint8_t selector, const uint8_t *idm, const uint8_t *ctx) {
+    PrintAndLogEx(INFO, "Selector....... " _YELLOW_("%02X"), selector);
+    PrintAndLogEx(INFO, "IDm............ " _YELLOW_("%s"), sprint_hex_inrow(idm, FELICA_SEAC_IDM_LEN));
+    PrintAndLogEx(INFO, "CTX............ " _YELLOW_("%s") " (key version)", sprint_hex_inrow(ctx, FELICA_SEAC_CTX_LEN));
+}
+
 // retries: poll attempts after the first, each one restarts the field
 int info_felica_seac(uint32_t retries) {
     uint8_t idm[FELICA_SEAC_IDM_LEN] = {0};
     uint8_t ctx[FELICA_SEAC_CTX_LEN] = {0};
     int ret = poll_seac(0x01, idm, ctx, retries);
+    DropField();
     if (ret != PM3_SUCCESS) {
         return ret;
     }
@@ -2661,8 +2771,7 @@ int info_felica_seac(uint32_t retries) {
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Tag Information") " ---------------------------");
     PrintAndLogEx(INFO, "Type........... " _YELLOW_("FeliCa SEAC"));
-    PrintAndLogEx(INFO, "IDm............ " _YELLOW_("%s"), sprint_hex_inrow(idm, sizeof(idm)));
-    PrintAndLogEx(INFO, "CTX............ " _YELLOW_("%s"), sprint_hex_inrow(ctx, sizeof(ctx)));
+    print_seac_card(0x01, idm, ctx);
     PrintAndLogEx(NORMAL, "");
     return PM3_SUCCESS;
 }
@@ -3253,10 +3362,69 @@ static int CmdHFFelicaInfo(const char *Cmd) {
     return ret == PM3_SUCCESS ? ret : info_felica_seac(FELICA_SEAC_POLL_RETRY_COUNT);
 }
 
+static int seac_parse_selector(CLIParserContext *ctx, int idx, uint8_t *selector) {
+    uint8_t selector_data[1] = {0};
+    int selector_len = 0;
+    int ret = CLIParamHexToBuf(arg_get_str(ctx, idx), selector_data, sizeof(selector_data), &selector_len);
+    if (ret != PM3_SUCCESS || (selector_len != 0 && selector_len != (int)sizeof(selector_data))) {
+        PrintAndLogEx(ERR, "Selector must be exactly 1 byte");
+        return PM3_EINVARG;
+    }
+    *selector = selector_len == 0 ? 0x01 : selector_data[0];
+    return PM3_SUCCESS;
+}
+
+static int seac_parse_challenge(CLIParserContext *ctx, int idx, const char *name, bool required, uint8_t *challenge) {
+    int challenge_len = 0;
+    int ret = CLIParamHexToBuf(arg_get_str(ctx, idx), challenge, FELICA_SEAC_CHALLENGE_LEN, &challenge_len);
+    if (ret != PM3_SUCCESS || (challenge_len != 0 && challenge_len != FELICA_SEAC_CHALLENGE_LEN) ||
+            (required && challenge_len == 0)) {
+        PrintAndLogEx(ERR, "%s must be exactly 8 bytes", name);
+        return PM3_EINVARG;
+    }
+    return PM3_SUCCESS;
+}
+
+typedef struct {
+    uint8_t selector;
+    uint8_t idm[FELICA_SEAC_IDM_LEN];
+    uint8_t ctx[FELICA_SEAC_CTX_LEN];
+    uint8_t challenge1a[FELICA_SEAC_CHALLENGE_LEN];
+    uint8_t challenge1b[FELICA_SEAC_CHALLENGE_LEN];
+    uint8_t challenge2a[FELICA_SEAC_CHALLENGE_LEN];
+    uint8_t trailer;
+} seac_auth1_result_t;
+
+// Leaves the field on, the caller drops it.
+static int seac_poll_and_auth1(seac_auth1_result_t *r) {
+    int ret = poll_seac(r->selector, r->idm, r->ctx, FELICA_SEAC_POLL_RETRY_COUNT);
+    if (ret != PM3_SUCCESS) {
+        PrintAndLogEx(ERR, "No SEAC card response for selector %02X", r->selector);
+        return ret;
+    }
+
+    ret = auth1_seac(r->selector, r->idm, r->challenge1a, r->challenge1b, r->challenge2a, &r->trailer);
+    if (ret != PM3_SUCCESS) {
+        PrintAndLogEx(ERR, "No valid SEAC Authentication1 response");
+    }
+    return ret;
+}
+
+static void print_seac_auth1(const seac_auth1_result_t *r) {
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, "--- " _CYAN_("SEAC Authentication1") " ----------------------");
+    print_seac_card(r->selector, r->idm, r->ctx);
+    PrintAndLogEx(INFO, "Challenge1a.... " _YELLOW_("%s"), sprint_hex_inrow(r->challenge1a, sizeof(r->challenge1a)));
+    PrintAndLogEx(INFO, "Challenge1b.... " _YELLOW_("%s"), sprint_hex_inrow(r->challenge1b, sizeof(r->challenge1b)));
+    PrintAndLogEx(INFO, "Challenge2a.... " _YELLOW_("%s"), sprint_hex_inrow(r->challenge2a, sizeof(r->challenge2a)));
+    PrintAndLogEx(INFO, "Trailer........ " _YELLOW_("%02X"), r->trailer);
+}
+
 static int CmdHFFelicaSeacAuth1(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf felica seacauth1",
-                  "Send FeliCa SEAC Authentication1",
+                  "Send FeliCa SEAC Authentication1 after polling, in one field.\n"
+                  "Challenge1a defaults to all zero, a real one comes from the reader's SAM.",
                   "hf felica seacauth1\n"
                   "hf felica seacauth1 --selector 0F\n"
                   "hf felica seacauth1 --challenge 0001020304050607\n"
@@ -3270,53 +3438,164 @@ static int CmdHFFelicaSeacAuth1(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    uint8_t selector_data[1] = {0};
-    int selector_len = 0;
-    int ret = CLIParamHexToBuf(arg_get_str(ctx, 1), selector_data, sizeof(selector_data), &selector_len);
-    if (ret != PM3_SUCCESS || (selector_len != 0 && selector_len != (int)sizeof(selector_data))) {
+    seac_auth1_result_t r = {0};
+    if (seac_parse_selector(ctx, 1, &r.selector) != PM3_SUCCESS ||
+            seac_parse_challenge(ctx, 2, "Challenge1a", false, r.challenge1a) != PM3_SUCCESS) {
         CLIParserFree(ctx);
-        PrintAndLogEx(ERR, "Selector must be exactly 1 byte");
         return PM3_EINVARG;
     }
-
-    uint8_t challenge1a[FELICA_SEAC_CHALLENGE_LEN] = {0};
-    int challenge_len = 0;
-    ret = CLIParamHexToBuf(arg_get_str(ctx, 2), challenge1a, sizeof(challenge1a), &challenge_len);
     CLIParserFree(ctx);
-    if (ret != PM3_SUCCESS || (challenge_len != 0 && challenge_len != (int)sizeof(challenge1a))) {
-        PrintAndLogEx(ERR, "Challenge1a must be exactly 8 bytes");
-        return PM3_EINVARG;
-    }
 
-    const uint8_t selector = selector_len == 0 ? 0x01 : selector_data[0];
-    uint8_t idm[FELICA_SEAC_IDM_LEN] = {0};
-    uint8_t seac_ctx[FELICA_SEAC_CTX_LEN] = {0};
-    ret = poll_seac(selector, idm, seac_ctx, FELICA_SEAC_POLL_RETRY_COUNT);
+    int ret = seac_poll_and_auth1(&r);
+    DropField();
     if (ret != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "No SEAC card response for selector %02X", selector);
         return ret;
     }
 
-    uint8_t challenge1b[FELICA_SEAC_CHALLENGE_LEN] = {0};
-    uint8_t challenge2a[FELICA_SEAC_CHALLENGE_LEN] = {0};
-    uint8_t trailer = 0;
-    ret = auth1_seac(selector, idm, challenge1a, challenge1b, challenge2a, &trailer);
-    if (ret != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "No valid SEAC Authentication1 response");
-        return ret;
-    }
-
-    PrintAndLogEx(NORMAL, "");
-    PrintAndLogEx(INFO, "--- " _CYAN_("SEAC Authentication1") " ----------------------");
-    PrintAndLogEx(INFO, "Selector....... " _YELLOW_("%02X"), selector);
-    PrintAndLogEx(INFO, "IDm............ " _YELLOW_("%s"), sprint_hex_inrow(idm, sizeof(idm)));
-    PrintAndLogEx(INFO, "CTX............ " _YELLOW_("%s"), sprint_hex_inrow(seac_ctx, sizeof(seac_ctx)));
-    PrintAndLogEx(INFO, "Challenge1a.... " _YELLOW_("%s"), sprint_hex_inrow(challenge1a, sizeof(challenge1a)));
-    PrintAndLogEx(INFO, "Challenge1b.... " _YELLOW_("%s"), sprint_hex_inrow(challenge1b, sizeof(challenge1b)));
-    PrintAndLogEx(INFO, "Challenge2a.... " _YELLOW_("%s"), sprint_hex_inrow(challenge2a, sizeof(challenge2a)));
-    PrintAndLogEx(INFO, "Trailer........ " _YELLOW_("%02X"), trailer);
+    print_seac_auth1(&r);
     PrintAndLogEx(NORMAL, "");
     return PM3_SUCCESS;
+}
+
+static int CmdHFFelicaSeacAuth2(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf felica seacauth2",
+                  "Run SEAC Polling, Authentication1 and Authentication2 in one field.\n"
+                  "SEAC keys live only in the reader's SAM: Challenge1a and Challenge2b must\n"
+                  "come from a SAM or a captured transaction. A card that accepts a replayed\n"
+                  "pair returns ProtectedIDi, which the SAM decrypts into the card ID.",
+                  "hf felica seacauth2 --challenge2 0011223344556677\n"
+                  "hf felica seacauth2 -s 0F -c 0001020304050607 --challenge2 0011223344556677");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0("s", "selector", "<hex>", "selector, 1 byte (default 01)"),
+        arg_str0("c", "challenge", "<hex>", "Challenge1a, 8 bytes (default all zero)"),
+        arg_str1(NULL, "challenge2", "<hex>", "Challenge2b, 8 bytes"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+
+    seac_auth1_result_t r = {0};
+    uint8_t challenge2b[FELICA_SEAC_CHALLENGE_LEN] = {0};
+    if (seac_parse_selector(ctx, 1, &r.selector) != PM3_SUCCESS ||
+            seac_parse_challenge(ctx, 2, "Challenge1a", false, r.challenge1a) != PM3_SUCCESS ||
+            seac_parse_challenge(ctx, 3, "Challenge2b", true, challenge2b) != PM3_SUCCESS) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+    CLIParserFree(ctx);
+
+    int ret = seac_poll_and_auth1(&r);
+    if (ret != PM3_SUCCESS) {
+        DropField();
+        return ret;
+    }
+
+    uint8_t protected_idi[FELICA_SEAC_AUTH2_RESPONSE_DATA_LEN] = {0};
+    int ret2 = auth2_seac(r.selector, challenge2b, protected_idi);
+    DropField();
+
+    print_seac_auth1(&r);
+    PrintAndLogEx(INFO, "--- " _CYAN_("SEAC Authentication2") " ----------------------");
+    PrintAndLogEx(INFO, "Challenge2b.... " _YELLOW_("%s"), sprint_hex_inrow(challenge2b, sizeof(challenge2b)));
+    if (ret2 != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "Authentication2 ( " _RED_("no valid response") " )");
+        PrintAndLogEx(NORMAL, "");
+        return ret2;
+    }
+    PrintAndLogEx(INFO, "ProtectedIDi... " _GREEN_("%s"), sprint_hex_inrow(protected_idi, sizeof(protected_idi)));
+    PrintAndLogEx(NORMAL, "");
+    return PM3_SUCCESS;
+}
+
+static int CmdHFFelicaSeacRaw(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf felica seacraw",
+                  "Send SEAC frames in one field, e.g. to replay a captured transaction.\n"
+                  "Each -d is CMD | payload; LEN and CRC are added. A SEAC card echoes CMD.\n"
+                  "Read (04) and write (03) carry up to 64 payload bytes, longer bodies and\n"
+                  "formats go out as FF. Frames 03 and FF can change the card and need --force.",
+                  "hf felica seacraw -d 0001010101                                 -> poll, selector 01\n"
+                  "hf felica seacraw -p -d 0101010101020304050607080000000000000000 -> presence probe, IDm 0102030405060708");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_lit0("p", "poll", "poll first and print IDm / CTX"),
+        arg_str0("s", "selector", "<hex>", "polling selector, 1 byte (default 01)"),
+        arg_strn("d", "data", "<hex>", 1, FELICA_SEAC_RAW_MAX_FRAMES, "frame: CMD | payload, repeatable, sent in order"),
+        arg_lit0(NULL, "force", "allow frames 03 (write) and FF (extended read/write/format)"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+
+    bool poll = arg_get_lit(ctx, 1);
+    uint8_t selector = 0x01;
+    if (seac_parse_selector(ctx, 2, &selector) != PM3_SUCCESS) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+
+    struct arg_str *frames_arg = arg_get_str(ctx, 3);
+    bool force = arg_get_lit(ctx, 4);
+    int frame_count = frames_arg->count;
+    uint8_t frames[FELICA_SEAC_RAW_MAX_FRAMES][FELICA_MAX_DATA_SIZE];
+    int frame_lens[FELICA_SEAC_RAW_MAX_FRAMES] = {0};
+    for (int i = 0; i < frame_count; i++) {
+        if (param_gethex_to_eol(frames_arg->sval[i], 0, frames[i], FELICA_MAX_DATA_SIZE, &frame_lens[i]) != 0 ||
+                frame_lens[i] == 0) {
+            CLIParserFree(ctx);
+            PrintAndLogEx(ERR, "Frame %d: expected 1..%u hex bytes", i + 1, FELICA_MAX_DATA_SIZE);
+            return PM3_EINVARG;
+        }
+        uint8_t cmd = frames[i][0];
+        if ((cmd == FELICA_SEAC_WRITE_CMD || cmd == FELICA_SEAC_EXTENDED_CMD) && force == false) {
+            CLIParserFree(ctx);
+            PrintAndLogEx(ERR, "Frame %d is %02X (%s), add --force to send it", i + 1, cmd, seac_cmd_name(cmd));
+            return PM3_EINVARG;
+        }
+        if ((cmd == FELICA_SEAC_WRITE_CMD || cmd == FELICA_SEAC_READ_CMD) &&
+                frame_lens[i] - 1 > (int)FELICA_SEAC_SHORT_BODY_MAX_LEN) {
+            PrintAndLogEx(WARNING, "Frame %d: %d payload bytes, a reader would send this as FF", i + 1, frame_lens[i] - 1);
+        }
+    }
+    CLIParserFree(ctx);
+
+    bool first = true;
+    if (poll) {
+        uint8_t idm[FELICA_SEAC_IDM_LEN] = {0};
+        uint8_t seac_ctx[FELICA_SEAC_CTX_LEN] = {0};
+        int ret = poll_seac(selector, idm, seac_ctx, FELICA_SEAC_POLL_RETRY_COUNT);
+        if (ret != PM3_SUCCESS) {
+            DropField();
+            PrintAndLogEx(ERR, "No SEAC card response for selector %02X", selector);
+            return ret;
+        }
+        print_seac_card(selector, idm, seac_ctx);
+        first = false;
+    }
+
+    int ret = PM3_SUCCESS;
+    for (int i = 0; i < frame_count; i++) {
+        uint8_t rx[FELICA_MAX_DATA_SIZE] = {0};
+        size_t rx_len = 0;
+        uint8_t cmd = frames[i][0];
+        PrintAndLogEx(INFO, "%-15s -> %s", seac_cmd_name(cmd), sprint_hex_inrow(frames[i], frame_lens[i]));
+        ret = seac_exchange_raw(first, frames[i], frame_lens[i], rx, sizeof(rx), &rx_len);
+        first = false;
+        if (ret == PM3_EWRONGANSWER) {
+            PrintAndLogEx(FAILED, "%-15s <- %s ( " _RED_("CMD not echoed") " )", "", sprint_hex_inrow(rx, rx_len));
+            break;
+        }
+        if (ret != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "%-15s <- ( " _RED_("no valid response") " )", "");
+            break;
+        }
+        PrintAndLogEx(SUCCESS, "%-15s <- " _GREEN_("%s"), "", sprint_hex_inrow(rx, rx_len));
+    }
+
+    DropField();
+    return ret;
 }
 
 /**
@@ -9741,6 +10020,8 @@ static command_t CommandTable[] = {
     {"wrbl",            CmdHFFelicaWritePlain,            IfPm3Felica,     "write block data to an authentication-not-required Service."},
     {"-----------",     CmdHelp,                          AlwaysAvailable, "----------------------- " _CYAN_("FeliCa SEAC") " -----------------------"},
     {"seacauth1",       CmdHFFelicaSeacAuth1,             IfPm3Felica,     "FeliCa SEAC Authentication1"},
+    {"seacauth2",       CmdHFFelicaSeacAuth2,             IfPm3Felica,     "FeliCa SEAC Polling + Authentication1 + Authentication2"},
+    {"seacraw",         CmdHFFelicaSeacRaw,               IfPm3Felica,     "Send raw FeliCa SEAC frames in one field"},
     {"-----------",     CmdHelp,                          AlwaysAvailable, "----------------------- " _CYAN_("FeliCa Standard") " -----------------------"},
     {"dump",            CmdHFFelicaDump,                  AlwaysAvailable, "Wait for and try dumping FeliCa"},
     {"discnodes",       CmdHFFelicaDiscoverNodes,         IfPm3Felica,     "discover Area Code and Service Code nodes."},
