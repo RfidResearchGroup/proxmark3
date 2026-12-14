@@ -7,6 +7,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Added `hf felica seacraw` - sends raw SEAC frames in one field (@iceman1001)
 - Changed `hf felica seacauth1` - polls and authenticates in one field (@iceman1001)
 - Changed `hf felica list` - annotates more SEAC frames (@iceman1001)
+- Changed `hf felica auth1` and `hf felica auth2` - take group and user service keys, diversified with the IDm (@iceman1001)
 - Changed `hf ictel info` - shows the maker name (Denso, Hitachi, Tokin) from block 4 (@iceman1001)
 - Fixed `hf ictel dump` - reads on after an unanswered block instead of reconnecting (@iceman1001)
 - Changed `hf ictel info` - shows the maker mark and the issue and expiry month (@iceman1001)

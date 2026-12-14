@@ -6542,16 +6542,17 @@ static int send_write_without_encryption(uint8_t flags, uint16_t datalen, uint8_
     return PM3_SUCCESS;
 }
 
-/**
- * Reverses the master secret. Example: AA AA AA AA AA AA AA BB to BB AA AA AA AA AA AA AA
- * @param master_key the secret which order will be reversed.
- * @param length in bytes of the master secret.
- * @param reverse_master_key output in which the reversed secret is stored.
- */
-static void reverse_3des_key(const uint8_t *master_key, int length, uint8_t *reverse_master_key) {
-    for (int i = 0; i < length; i++) {
-        reverse_master_key[i] = master_key[(length - 1) - i];
+// fixed reader challenge Rc, auth2 checks the card's transaction id against Rc[2..7]
+static const uint8_t felica_auth_rc[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+
+// card keys from group/user service keys, as felica_auth_try_candidate
+static void felica_auth_diversify(const uint8_t gsk[8], const uint8_t usk[8], const uint8_t idm[8],
+                                  uint8_t l[8], uint8_t alpha[8], uint8_t beta[8]) {
+    for (size_t i = 0; i < 8; i++) {
+        l[i] = gsk[i] ^ idm[i];
     }
+    des_encrypt(alpha, usk, l);
+    des_encrypt(beta, l, alpha);
 }
 
 /**
@@ -6565,9 +6566,8 @@ static int CmdHFFelicaAuthentication1(const char *Cmd) {
                   "Initiate mutual authentication. This command must always be executed before Auth2 command\n"
                   "and mutual authentication is achieve only after Auth2 command has succeeded.\n"
                   _RED_("INCOMPLETE / EXPERIMENTAL COMMAND!!!"),
-                  "hf felica auth1 --an 01 --acl 0000 --sn 01 --scl 8B00 --key AAAAAAAAAAAAAAAABBBBBBBBBBBBBBBB\n"
-                  "hf felica auth1 --an 01 --acl 0000 --sn 01 --scl 8B00 --key AAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAA\n"
-                  "hf felica auth1 --idm 11100910C11BC407 --an 01 --acl 0000 --sn 01 ..scl 8B00 --key AAAAAAAAAAAAAAAABBBBBBBBBBBBBBBB\n"
+                  "hf felica auth1 --an 01 --acl 0000 --sn 01 --scl 8B00 --gsk 0011223344556677 --usk 8899AABBCCDDEEFF\n"
+                  "hf felica auth1 --idm 11100910C11BC407 --an 01 --acl 0000 --sn 01 --scl 8B00 --gsk 0011223344556677 --usk 8899AABBCCDDEEFF\n"
                  );
     void *argtable[] = {
         arg_param_begin,
@@ -6576,7 +6576,8 @@ static int CmdHFFelicaAuthentication1(const char *Cmd) {
         arg_str0(NULL, "idm", "<hex>", "set custom IDm"),
         arg_str0(NULL, "sn",  "<hex>", "number of service, 1 byte"),
         arg_str0(NULL, "scl", "<hex>", "service code list, 2 bytes"),
-        arg_str0("k", "key",  "<hex>", "3des key, 16 bytes"),
+        arg_str0(NULL, "gsk", "<hex>", "group service key, 8 bytes"),
+        arg_str0(NULL, "usk", "<hex>", "user service key, 8 bytes"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };
@@ -6622,19 +6623,32 @@ static int CmdHFFelicaAuthentication1(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    uint8_t key[24] = {0};
-    int keylen = 0;
-    res = CLIParamHexToBuf(arg_get_str(ctx, 6), key, sizeof(key), &keylen);
+    uint8_t gsk[8] = {0};
+    int gsklen = 0;
+    res = CLIParamHexToBuf(arg_get_str(ctx, 6), gsk, sizeof(gsk), &gsklen);
     if (res) {
         CLIParserFree(ctx);
         return PM3_EINVARG;
     }
 
-    bool verbose = arg_get_lit(ctx, 7);
+    uint8_t usk[8] = {0};
+    int usklen = 0;
+    res = CLIParamHexToBuf(arg_get_str(ctx, 7), usk, sizeof(usk), &usklen);
+    if (res) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+
+    bool verbose = arg_get_lit(ctx, 8);
     CLIParserFree(ctx);
     if (verbose) {
         print_authentication1();
         return PM3_SUCCESS;
+    }
+
+    if (gsklen != 8 || usklen != 8) {
+        PrintAndLogEx(ERR, "Need group and user service keys, 8 bytes each");
+        return PM3_EINVARG;
     }
 
     uint8_t data[PM3_CMD_DATA_SIZE];
@@ -6647,8 +6661,8 @@ static int CmdHFFelicaAuthentication1(const char *Cmd) {
     // Area Code List (2),
     // Number of Service (1),
     // Service Code List (2),
-    // M1c (16)
-    uint16_t datalen = 32;
+    // M1c (8)
+    uint16_t datalen = 24;
     data[0] = (datalen & 0xFF);
     data[1] = 0x10; // Command ID
 
@@ -6658,6 +6672,9 @@ static int CmdHFFelicaAuthentication1(const char *Cmd) {
         return res;
     }
     memcpy(data + 2, resolved_idm, sizeof(resolved_idm));
+
+    uint8_t l[8], alpha[8], beta[8];
+    felica_auth_diversify(gsk, usk, resolved_idm, l, alpha, beta);
 
     if (anlen) {
         data[10] = an[0];
@@ -6673,38 +6690,12 @@ static int CmdHFFelicaAuthentication1(const char *Cmd) {
         data[14] = scl[0];
         data[15] = scl[1];
     }
-    if (keylen) {
-        memcpy(data + 16, key, keylen);
-    }
-
     // READER CHALLENGE - (RANDOM To Encrypt = Rac)
-    uint8_t nonce[8] = {1, 2, 3, 4, 5, 6, 7, 8};
-    PrintAndLogEx(INFO, "Reader challenge (unencrypted): %s", sprint_hex(nonce, 8));
+    PrintAndLogEx(INFO, "Reader challenge (unencrypted): %s", sprint_hex(felica_auth_rc, 8));
 
-    // Create M1c Challenge with 3DES (3 Keys = 24, 2 Keys = 16)
-    uint8_t master_key[24] = {0};
-    mbedtls_des3_context des3_ctx;
-    mbedtls_des3_init(&des3_ctx);
-
-    if (keylen == 24) {
-
-        mbedtls_des3_set3key_enc(&des3_ctx, master_key);
-        PrintAndLogEx(INFO, "3DES Master Secret: %s", sprint_hex(master_key, keylen));
-
-    } else if (keylen == 16) {
-
-        // Assumption: Master secret split in half for Kac, Kbc
-        mbedtls_des3_set2key_enc(&des3_ctx, master_key);
-        PrintAndLogEx(INFO, "3DES Master Secret: %s", sprint_hex(master_key, keylen));
-    } else {
-        PrintAndLogEx(ERR, "Invalid key length");
-        mbedtls_des3_free(&des3_ctx);
-        return PM3_EINVARG;
-    }
-
+    // M1c = 3DES(alpha, L)(Rc)
     uint8_t output[8];
-    mbedtls_des3_crypt_ecb(&des3_ctx, nonce, output);
-    mbedtls_des3_free(&des3_ctx);
+    felica_auth_des3_encrypt(alpha, l, felica_auth_rc, output);
 
     PrintAndLogEx(INFO, "3DES ENCRYPTED M1c: %s", sprint_hex(output, sizeof(output)));
 
@@ -6736,27 +6727,19 @@ static int CmdHFFelicaAuthentication1(const char *Cmd) {
     PrintAndLogEx(SUCCESS, "M3C... %s", sprint_hex(auth1_response.m3c, sizeof(auth1_response.m3c)));
 
 
-    mbedtls_des3_init(&des3_ctx);
+    // M2c = 3DES(L, beta)(Rc)
+    uint8_t m2c[8];
+    felica_auth_des3_encrypt(l, beta, felica_auth_rc, m2c);
 
-    // Assumption: Key swap method used
-    uint8_t rev_master_key[16];
-    reverse_3des_key(master_key, 16, rev_master_key);
-    mbedtls_des3_set2key_dec(&des3_ctx, rev_master_key);
-
-    uint8_t p2c[8];
-    mbedtls_des3_crypt_ecb(&des3_ctx, auth1_response.m2c, p2c);
-    mbedtls_des3_free(&des3_ctx);
-
-    bool is_key_correct = memcmp(p2c, nonce, sizeof(nonce)) == 0;
+    bool is_key_correct = memcmp(m2c, auth1_response.m2c, sizeof(m2c)) == 0;
 
     if (is_key_correct) {
         PrintAndLogEx(SUCCESS, "Auth1 done with correct key material!");
-        PrintAndLogEx(SUCCESS, "Use Auth2 now with M3C and same key");
+        PrintAndLogEx(SUCCESS, "Use Auth2 now with M3C and same keys");
     } else {
-        PrintAndLogEx(INFO, "3DES secret (swapped decryption): %s", sprint_hex(rev_master_key, 16));
-        PrintAndLogEx(INFO, "P2c: %s", sprint_hex(p2c, 8));
-        PrintAndLogEx(ERR, "Can't decrypt M2C with master secret (P1c != P2c)!");
-        PrintAndLogEx(ERR, "Probably wrong keys or wrong decryption method");
+        PrintAndLogEx(INFO, "Expected M2c: %s", sprint_hex(m2c, sizeof(m2c)));
+        PrintAndLogEx(ERR, "M2C does not match (Rc not recovered)!");
+        PrintAndLogEx(ERR, "Probably wrong keys");
     }
 
     return PM3_SUCCESS;
@@ -6772,16 +6755,16 @@ static int CmdHFFelicaAuthentication2(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf felica auth2",
                   "Complete mutual authentication. This command can only be executed subsquent to Auth1\n"
-                  _RED_("INCOMPLETE / EXPERIMENTAL COMMAND!!!\n")
-                  _RED_("EXPERIMENTAL COMMAND - M2c/P2c will be not checked"),
-                  "hf felica auth2 --cc 0102030405060708 --key AAAAAAAAAAAAAAAABBBBBBBBBBBBBBBB\n"
-                  "hf felica auth2 --idm 11100910C11BC407 --cc 0102030405060708 --key AAAAAAAAAAAAAAAABBBBBBBBBBBBBBBB\n"
+                  _RED_("INCOMPLETE / EXPERIMENTAL COMMAND!!!"),
+                  "hf felica auth2 --cc 0102030405060708 --gsk 0011223344556677 --usk 8899AABBCCDDEEFF\n"
+                  "hf felica auth2 --idm 11100910C11BC407 --cc 0102030405060708 --gsk 0011223344556677 --usk 8899AABBCCDDEEFF\n"
                  );
     void *argtable[] = {
         arg_param_begin,
         arg_str0(NULL, "idm", "<hex>", "set custom IDm"),
         arg_str0("c", "cc", "<hex>", "M3c card challenge, 8 bytes"),
-        arg_str0("k", "key",  "<hex>", "3des M3c decryption key, 16 bytes"),
+        arg_str0(NULL, "gsk", "<hex>", "group service key, 8 bytes"),
+        arg_str0(NULL, "usk", "<hex>", "user service key, 8 bytes"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };
@@ -6803,19 +6786,32 @@ static int CmdHFFelicaAuthentication2(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    uint8_t key[16] = {0};
-    int keylen = 0;
-    res = CLIParamHexToBuf(arg_get_str(ctx, 3), key, sizeof(key), &keylen);
+    uint8_t gsk[8] = {0};
+    int gsklen = 0;
+    res = CLIParamHexToBuf(arg_get_str(ctx, 3), gsk, sizeof(gsk), &gsklen);
     if (res) {
         CLIParserFree(ctx);
         return PM3_EINVARG;
     }
 
-    bool verbose = arg_get_lit(ctx, 4);
+    uint8_t usk[8] = {0};
+    int usklen = 0;
+    res = CLIParamHexToBuf(arg_get_str(ctx, 4), usk, sizeof(usk), &usklen);
+    if (res) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+
+    bool verbose = arg_get_lit(ctx, 5);
     CLIParserFree(ctx);
     if (verbose) {
         print_authentication2();
         return PM3_SUCCESS;
+    }
+
+    if (cclen != 8 || gsklen != 8 || usklen != 8) {
+        PrintAndLogEx(ERR, "Need M3c, group and user service keys, 8 bytes each");
+        return PM3_EINVARG;
     }
 
     uint8_t data[PM3_CMD_DATA_SIZE];
@@ -6832,59 +6828,21 @@ static int CmdHFFelicaAuthentication2(const char *Cmd) {
     }
     memcpy(data + 2, resolved_idm, sizeof(resolved_idm));
 
-    if (cclen) {
-        memcpy(data + 16, cc, cclen);
-    }
-
-    if (keylen) {
-        memcpy(data + 16, key, keylen);
-    }
-
     // M3c (8) == cc
 //    unsigned char m3c[8];  == cc
 
+    uint8_t l[8], alpha[8], beta[8];
+    felica_auth_diversify(gsk, usk, resolved_idm, l, alpha, beta);
 
-    mbedtls_des3_context des3_ctx_enc;
-    mbedtls_des3_context des3_ctx_dec;
-
-    mbedtls_des3_init(&des3_ctx_enc);
-    mbedtls_des3_init(&des3_ctx_dec);
-
-    if (keylen == 16) {
-
-        // set encryption context
-        mbedtls_des3_set2key_enc(&des3_ctx_enc, key);
-
-        // Create M4c challenge response with 3DES
-        uint8_t rev_key[16];
-        reverse_3des_key(key, sizeof(key), rev_key);
-
-        // set decryption context
-        mbedtls_des3_set2key_dec(&des3_ctx_dec, rev_key);
-
-        // Assumption: Key swap method used for E2
-        PrintAndLogEx(INFO, "3DES Master Secret (encryption)... %s", sprint_hex_inrow(key, sizeof(key)));
-        PrintAndLogEx(INFO, "3DES Master Secret (decryption)... %s", sprint_hex_inrow(rev_key, sizeof(rev_key)));
-    } else {
-        PrintAndLogEx(ERR, "Invalid key length");
-        mbedtls_des3_free(&des3_ctx_enc);
-        mbedtls_des3_free(&des3_ctx_dec);
-        return PM3_EINVARG;
-    }
-
-    // Decrypt m3c with reverse_master_key
-    unsigned char p3c[8];
-    mbedtls_des3_crypt_ecb(&des3_ctx_dec, cc, p3c);
+    // P3c = 3DES-dec(L, beta)(M3c), card challenge Rb and session key
+    uint8_t p3c[8];
+    felica_auth_des3_decrypt(l, beta, cc, p3c);
     PrintAndLogEx(INFO, "3DES decrypted M3c = P3c... %s", sprint_hex_inrow(p3c, sizeof(p3c)));
 
-    // Encrypt p3c with master_key
-    unsigned char m4c[8];
-    mbedtls_des3_crypt_ecb(&des3_ctx_enc, p3c, m4c);
+    // M4c = 3DES(alpha, L)(P3c)
+    uint8_t m4c[8];
+    felica_auth_des3_encrypt(alpha, l, p3c, m4c);
     PrintAndLogEx(INFO, "3DES encrypted M4c......... %s", sprint_hex_inrow(m4c, sizeof(m4c)));
-
-    // free contexts
-    mbedtls_des3_free(&des3_ctx_enc);
-    mbedtls_des3_free(&des3_ctx_dec);
 
     // Add M4c Challenge to frame
     memcpy(data + 10, m4c, sizeof(m4c));
@@ -6900,16 +6858,25 @@ static int CmdHFFelicaAuthentication2(const char *Cmd) {
         return PM3_ERFTRANS;
     }
 
-    felica_auth2_response_t auth2_response;
-    memcpy(&auth2_response, (felica_auth2_response_t *)resp.data.asBytes, sizeof(felica_auth2_response_t));
-    if (auth2_response.code[0] != 0x12) {
-        PrintAndLogEx(SUCCESS, "Auth2 response:");
-        PrintAndLogEx(SUCCESS, "IDtc.............. %s", sprint_hex(auth2_response.IDtc, sizeof(auth2_response.IDtc)));
-        PrintAndLogEx(SUCCESS, "IDi (encrypted)... %s", sprint_hex(auth2_response.IDi, sizeof(auth2_response.IDi)));
-        PrintAndLogEx(SUCCESS, "PMi (encrypted)... %s", sprint_hex(auth2_response.PMi, sizeof(auth2_response.PMi)));
-    } else {
+    // sync, len, code, then 32 bytes DES-CBC under P3c
+    const size_t offset = sizeof(felica_frame_response_noidm_t);
+    const felica_frame_response_noidm_t *hdr = (const felica_frame_response_noidm_t *)resp.data.asBytes;
+    if (resp.length < offset + FELICA_AUTH2_CIPHERTEXT_LEN || hdr->cmd_code[0] != FELICA_AUTHENTICATION2_RES) {
         PrintAndLogEx(ERR, "Got wrong frame format");
+        return PM3_ERFTRANS;
     }
+
+    uint8_t idi[8] = {0};
+    uint8_t pmi[8] = {0};
+    if (felica_auth_validate_authentication2(resp.data.asBytes + offset, p3c, felica_auth_rc + 2, idi, pmi) == false) {
+        PrintAndLogEx(ERR, "Auth2 response MAC or transaction id mismatch");
+        return PM3_ESOFT;
+    }
+
+    PrintAndLogEx(SUCCESS, "Auth2 response:");
+    PrintAndLogEx(SUCCESS, "IDi........... %s", sprint_hex(idi, sizeof(idi)));
+    PrintAndLogEx(SUCCESS, "PMi........... %s", sprint_hex(pmi, sizeof(pmi)));
+    PrintAndLogEx(SUCCESS, "Session key... %s", sprint_hex(p3c, sizeof(p3c)));
     return PM3_SUCCESS;
 }
 
