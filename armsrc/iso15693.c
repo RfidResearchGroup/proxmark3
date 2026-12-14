@@ -71,6 +71,7 @@
 #include "dbprint.h"
 #include "fpga_loader.h"
 #include "commonutil.h"
+#include "usb_read_ng.h"
 #include "ticks_apis.h"
 #include "fpga_apis.h"
 #include "rssi_apis.h"
@@ -1854,7 +1855,8 @@ void RAMFUNC SniffIso15693(uint8_t jam_search_len, uint8_t *jam_search_string, b
                 FPGA_SSC_DMA_RX_Refresh_Repeat(dma->buf, DMA_BUFFER_SIZE);
 
                 WDT_HIT();
-                if (BUTTON_PRESS()) {
+                if (BUTTON_PRESS() ||
+                        ((usb_read_ng_has_buffered_data() || data_available_fast()) && data_available())) {
                     break;
                 }
             }

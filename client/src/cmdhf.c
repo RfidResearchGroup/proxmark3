@@ -65,6 +65,11 @@
 #include "cmdhfgoodisplay.h" // Goodisplay
 #include "cmdhfxerox.h"     // Xerox
 #include "cmdtrace.h"       // trace list
+#include "crc16.h"          // check_crc
+#include "protocols.h"      // poll command codes
+#include "iso15693tools.h"  // ISO15_REQ_INVENTORY
+#include "commonutil.h"     // ARRAYLEN
+#include "util_posix.h"     // msclock
 #include "ui.h"
 #include "proxgui.h"
 #include "cmddata.h"
@@ -688,6 +693,210 @@ int handle_hf_plot(bool show_plot) {
     return PM3_SUCCESS;
 }
 
+typedef enum {
+    HF_RID_REQA,
+    HF_RID_WUPA,
+    HF_RID_REQB,
+    HF_RID_WUPB,
+    HF_RID_INITIATE,
+    HF_RID_INVENTORY15,
+    HF_RID_ACTALL,
+    HF_RID_FELICA_POLL,
+    HF_RID_POLL_COUNT,
+} hf_rid_poll_t;
+
+static const char *const hf_rid_poll_names[HF_RID_POLL_COUNT] = {
+    "REQA", "WUPA", "REQB", "WUPB", "SRx INITIATE", "INVENTORY", "ACTALL", "POLLING",
+};
+
+typedef struct {
+    const char *name;
+    uint16_t cmd;
+    uint8_t payload_len;
+} hf_rid_pass_t;
+
+static const hf_rid_pass_t hf_rid_passes[] = {
+    {"ISO14443-A",        CMD_HF_ISO14443A_SNIFF, 1},
+    {"ISO14443-B",        CMD_HF_ISO14443B_SNIFF, 0},
+    {"ISO15693 / iCLASS", CMD_HF_ISO15693_SNIFF,  0},
+    {"FeliCa",            CMD_HF_FELICA_SNIFF,    4},
+};
+
+typedef struct {
+    uint32_t polls[HF_RID_POLL_COUNT];
+    uint32_t reader_frames;
+    uint32_t tag_frames;
+} hf_rid_stats_t;
+
+static int hf_rid_classify(uint16_t cmd, const uint8_t *f, uint16_t len) {
+    switch (cmd) {
+        case CMD_HF_ISO14443A_SNIFF:
+            if (len == 1 && f[0] == ISO14443A_CMD_REQA) return HF_RID_REQA;
+            if (len == 1 && f[0] == ISO14443A_CMD_WUPA) return HF_RID_WUPA;
+            break;
+        case CMD_HF_ISO14443B_SNIFF:
+            if (len == 5 && f[0] == ISO14443B_REQB && check_crc(CRC_14443_B, f, len)) {
+                return (f[2] & 0x08) ? HF_RID_WUPB : HF_RID_REQB;
+            }
+            if (len == 4 && f[0] == ISO14443B_INITIATE && f[1] == 0x00 && check_crc(CRC_14443_B, f, len)) {
+                return HF_RID_INITIATE;
+            }
+            break;
+        case CMD_HF_ISO15693_SNIFF:
+            if (len == 1 && f[0] == ICLASS_CMD_ACTALL) return HF_RID_ACTALL;
+            if (len >= 5 && (f[0] & ISO15_REQ_INVENTORY) && f[1] == ISO15693_INVENTORY && check_crc(CRC_15693, f, len)) {
+                return HF_RID_INVENTORY15;
+            }
+            break;
+        case CMD_HF_FELICA_SNIFF:
+            if (len >= 10 && f[0] == 0xB2 && f[1] == 0x4D && f[3] == FELICA_POLLING_REQ && check_crc(CRC_FELICA, f + 2, len - 2)) {
+                return HF_RID_FELICA_POLL;
+            }
+            break;
+        default:
+            break;
+    }
+    return -1;
+}
+
+static int hf_rid_run_pass(const hf_rid_pass_t *p, uint32_t window_ms, hf_rid_stats_t *st) {
+
+    uint8_t payload[4] = {0};
+    PacketResponseNG resp;
+
+    clearCommandBuffer();
+    SendCommandNG(p->cmd, payload, p->payload_len);
+
+    bool done = false;
+    bool aborted = false;
+    uint64_t t0 = msclock();
+    while (msclock() - t0 < window_ms) {
+        if (kbd_enter_pressed()) {
+            aborted = true;
+            break;
+        }
+        if (WaitForResponseTimeout(p->cmd, &resp, 100)) {
+            done = true;
+            break;
+        }
+    }
+
+    if (done == false) {
+        SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+        if (WaitForResponseTimeout(p->cmd, &resp, 2500) == false) {
+            PrintAndLogEx(WARNING, "%s sniff did not stop", p->name);
+            return PM3_ETIMEOUT;
+        }
+    } else if (resp.status == PM3_EOPABORTED) {
+        aborted = true;
+    } else if (resp.status != PM3_SUCCESS) {
+        PrintAndLogEx(WARNING, "%s sniff failed (%d)", p->name, resp.status);
+        return resp.status;
+    }
+
+    if (aborted) {
+        return PM3_EOPABORTED;
+    }
+
+    uint8_t *trace = NULL;
+    uint32_t trace_len = 0;
+    int res = download_trace_ex(&trace, &trace_len);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    uint32_t pos = 0;
+    while (pos + TRACELOG_HDR_LEN <= trace_len) {
+        const tracelog_hdr_t *hdr = (const tracelog_hdr_t *)(trace + pos);
+        uint32_t next = pos + TRACELOG_HDR_LEN + hdr->data_len + TRACELOG_PARITY_LEN(hdr);
+        if (next > trace_len) {
+            break;
+        }
+
+        if (hdr->data_len > 0) {
+            if (hdr->isResponse) {
+                st->tag_frames++;
+            } else {
+                st->reader_frames++;
+                int poll = hf_rid_classify(p->cmd, hdr->frame, hdr->data_len);
+                if (poll >= 0) {
+                    st->polls[poll]++;
+                }
+            }
+        }
+        pos = next;
+    }
+
+    free(trace);
+    return PM3_SUCCESS;
+}
+
+static int CmdHFReaderId(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf readerid",
+                  "Identify which HF protocols a reader polls for.\n"
+                  "Listens passively to ISO14443-A, ISO14443-B, ISO15693 / iCLASS and FeliCa in turn\n"
+                  "and reports the poll commands it recognizes.\n"
+                  "Place the Proxmark3 antenna on the reader, with no card in the field.",
+                  "hf readerid\n"
+                  "hf readerid -t 5000    -> listen 5 s per protocol"
+                 );
+    void *argtable[] = {
+        arg_param_begin,
+        arg_u64_0("t", "time", "<ms>", "listen time per protocol (default 2000)"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    uint32_t window_ms = arg_get_u32_def(ctx, 1, 2000);
+    CLIParserFree(ctx);
+
+    if (window_ms < 100) {
+        PrintAndLogEx(WARNING, "Listen time must be at least 100 ms");
+        return PM3_EINVARG;
+    }
+
+    PrintAndLogEx(INFO, "Listening %u ms per protocol. Press " _GREEN_("<Enter>") " to abort", window_ms);
+    PrintAndLogEx(NORMAL, "");
+
+    bool found = false;
+    for (size_t i = 0; i < ARRAYLEN(hf_rid_passes); i++) {
+        const hf_rid_pass_t *p = &hf_rid_passes[i];
+        hf_rid_stats_t st = {0};
+
+        int res = hf_rid_run_pass(p, window_ms, &st);
+        if (res == PM3_EOPABORTED) {
+            PrintAndLogEx(WARNING, "\naborted by user");
+            return res;
+        }
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+
+        char polls[128] = {0};
+        size_t off = 0;
+        for (int j = 0; j < HF_RID_POLL_COUNT; j++) {
+            if (st.polls[j] && off < sizeof(polls)) {
+                off += snprintf(polls + off, sizeof(polls) - off, "%s%s x%u", off ? ", " : "", hf_rid_poll_names[j], st.polls[j]);
+            }
+        }
+
+        if (off) {
+            found = true;
+            PrintAndLogEx(SUCCESS, "%-18s " _GREEN_("%s") "  ( %u reader / %u tag frames )", p->name, polls, st.reader_frames, st.tag_frames);
+        } else if (st.reader_frames) {
+            PrintAndLogEx(INFO, "%-18s no poll command recognized  ( %u reader / %u tag frames )", p->name, st.reader_frames, st.tag_frames);
+        } else {
+            PrintAndLogEx(INFO, "%-18s " _YELLOW_("no reader frames"), p->name);
+        }
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    if (found == false) {
+        PrintAndLogEx(HINT, "Hint: No polling detected. Check the reader field with `" _YELLOW_("hf tune") "` or listen longer with `" _YELLOW_("-t") "`");
+    }
+    return PM3_SUCCESS;
+}
+
 int CmdHFPlot(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf plot",
@@ -755,6 +964,7 @@ static command_t CommandTable[] = {
     {"help",        CmdHelp,          AlwaysAvailable, "This help"},
     {"list",        CmdHFList,        AlwaysAvailable, "List protocol data in trace buffer"},
     {"plot",        CmdHFPlot,        IfPm3Hfplot,     "Plot signal"},
+    {"readerid",    CmdHFReaderId,    IfPm3Present,    "Identify the protocols a reader polls for"},
     {"tune",        CmdHFTune,        IfPm3Present,    "Continuously measure HF antenna tuning"},
     {"search",      CmdHFSearch,      AlwaysAvailable, "Search for known HF tags"},
     {"sniff",       CmdHFSniff,       IfPm3Hfsniff,    "Generic HF Sniff"},

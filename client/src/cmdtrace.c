@@ -1426,7 +1426,7 @@ static uint32_t printTraceLine(uint32_t tracepos, uint32_t traceLen, uint8_t *tr
 
 // Download the device side trace into a buffer owned by the caller,  who must
 // free it.  The client side trace buffer ( gs_trace ) is left untouched
-static int download_trace_ex(uint8_t **ptrace, uint32_t *ptrace_len) {
+int download_trace_ex(uint8_t **ptrace, uint32_t *ptrace_len) {
 
     if (IfPm3Present() == false) {
         PrintAndLogEx(FAILED, "You requested a trace upload in offline mode, consider using parameter `" _YELLOW_("-1") "` for working from Tracebuffer");

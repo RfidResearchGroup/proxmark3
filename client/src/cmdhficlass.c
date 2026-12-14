@@ -1045,7 +1045,8 @@ static int CmdHFiClassSniff(const char *Cmd) {
     clearCommandBuffer();
     SendCommandNG(CMD_HF_ICLASS_SNIFF, payload, sizeof(payload));
 
-    WaitForResponse(CMD_HF_ICLASS_SNIFF, &resp);
+    PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort sniffing");
+    WaitForSimulation(CMD_HF_ICLASS_SNIFF, &resp);
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf iclass list") "` to view captured tracelog");
