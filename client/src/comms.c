@@ -455,6 +455,25 @@ bool IsReconnectedOk(void) {
     return ret;
 }
 
+// A network link can pause inside a frame for longer than the rx timeout
+#define COMM_FRAME_REST_MS 3000
+
+static int uart_receive_rest(const serial_port port, uint8_t *buf, uint32_t len, uint32_t *rxlen) {
+    uint64_t deadline = msclock() + COMM_FRAME_REST_MS;
+    while (*rxlen < len) {
+        uint32_t got = 0;
+        int res = uart_receive(port, buf + *rxlen, len - *rxlen, &got);
+        *rxlen += got;
+        if ((res != PM3_SUCCESS) && (res != PM3_ENODATA)) {
+            return res;
+        }
+        if ((*rxlen < len) && (msclock() > deadline)) {
+            return PM3_ETIMEOUT;
+        }
+    }
+    return PM3_SUCCESS;
+}
+
 // The communications thread.
 // signals to main thread when a response is ready to process.
 //
@@ -573,6 +592,9 @@ __attribute__((force_align_arg_pointer))
                 __atomic_store_n(&comm_raw_data, NULL, __ATOMIC_SEQ_CST);
             }
             res = uart_receive(sp, (uint8_t *)&rx_raw.pre, sizeof(PacketResponseNGPreamble), &rxlen);
+            if ((res == PM3_SUCCESS) && (rxlen > 0) && (rxlen < sizeof(PacketResponseNGPreamble))) {
+                res = uart_receive_rest(sp, (uint8_t *)&rx_raw.pre, sizeof(PacketResponseNGPreamble), &rxlen);
+            }
 
             if ((res == PM3_SUCCESS) && (rxlen == sizeof(PacketResponseNGPreamble))) {
 
@@ -592,7 +614,8 @@ __attribute__((force_align_arg_pointer))
 
                     if ((!error) && (length > 0)) { // Get the variable length payload
 
-                        res = uart_receive(sp, (uint8_t *)&rx_raw.data, length, &rxlen);
+                        rxlen = 0;
+                        res = uart_receive_rest(sp, (uint8_t *)&rx_raw.data, length, &rxlen);
 
                         if ((res != PM3_SUCCESS) || (rxlen != length)) {
 
@@ -643,7 +666,8 @@ __attribute__((force_align_arg_pointer))
                     }
 
                     if (!error) {                        // Get the postamble
-                        res = uart_receive(sp, (uint8_t *)&rx_raw.foopost, sizeof(PacketResponseNGPostamble), &rxlen);
+                        rxlen = 0;
+                        res = uart_receive_rest(sp, (uint8_t *)&rx_raw.foopost, sizeof(PacketResponseNGPostamble), &rxlen);
                         if ((res != PM3_SUCCESS) || (rxlen != sizeof(PacketResponseNGPostamble))) {
                             PrintAndLogEx(WARNING, "Received packet frame without postamble");
                             error = true;
