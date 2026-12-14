@@ -6575,6 +6575,26 @@ static int CmdHF14AMfCSetBlk(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// A single wakeup/auth attempt: wakeup type, magic-auth command, and key.
+typedef struct {
+    uint8_t wakeup_type;
+    uint8_t auth_cmd;
+    uint8_t key[6];
+} gdm_wakeup_t;
+
+static int gdm_write_data_block(const gdm_wakeup_t *w, uint8_t write_cmd,
+                                uint8_t block_no, const uint8_t *data);
+
+// 1K EV1 blocks 64-71 live in GDM/USCUID hidden blocks 0-7
+static int mf_cload_set_block(uint8_t blockno, uint8_t *data, uint8_t flags, bool m1ev1, bool gdm) {
+    if (m1ev1 == false || blockno < MIFARE_1K_MAXBLOCK) {
+        return mf_chinese_set_block(blockno, data, NULL, flags);
+    }
+
+    gdm_wakeup_t w = { .wakeup_type = gdm ? MF_WAKE_GDM_ALT : MF_WAKE_GEN1A };
+    return gdm_write_data_block(&w, MIFARE_MAGIC_GDM_WRITEBLOCK, blockno - MIFARE_1K_MAXBLOCK, data);
+}
+
 static int CmdHF14AMfCLoad(const char *Cmd) {
 
     CLIParserContext *ctx;
@@ -6646,6 +6666,9 @@ static int CmdHF14AMfCLoad(const char *Cmd) {
         PrintAndLogEx(INFO, "Normally only a GDM / UMC card will handle the extra sectors");
     }
 
+    // the magic write session ends before the EV1 hidden blocks
+    uint16_t cset_cnt = m1ev1 ? MIFARE_1K_MAXBLOCK : block_cnt;
+
     if (fill_from_emulator) {
 
         PrintAndLogEx(INFO, "Start upload from emulator memory");
@@ -6672,12 +6695,12 @@ static int CmdHF14AMfCLoad(const char *Cmd) {
             }
 
             // Done. Magic Halt and switch off field.
-            if (b == (block_cnt - 1)) {
+            if (b == (cset_cnt - 1)) {
                 flags = MAGIC_HALT + MAGIC_OFF;
             }
 
             // write to card
-            if (mf_chinese_set_block(b, buf8, NULL, flags)) {
+            if (mf_cload_set_block(b, buf8, flags, m1ev1, gdm)) {
                 PrintAndLogEx(WARNING, "Can't set magic card block: %d", b);
                 return PM3_ESOFT;
             }
@@ -6720,11 +6743,11 @@ static int CmdHF14AMfCLoad(const char *Cmd) {
         }
 
         // switch off field
-        if (blockno == (block_cnt - 1)) {
+        if (blockno == (cset_cnt - 1)) {
             flags = MAGIC_HALT + MAGIC_OFF;
         }
 
-        if (mf_chinese_set_block(blockno, data + (MFBLOCK_SIZE * blockno), NULL, flags)) {
+        if (mf_cload_set_block(blockno, data + (MFBLOCK_SIZE * blockno), flags, m1ev1, gdm)) {
             PrintAndLogEx(WARNING, "Can't set magic card block: %d", blockno);
             PrintAndLogEx(HINT, "Hint: Verify that it is a GDM and not USCUID derivative");
             free(data);
@@ -10398,13 +10421,6 @@ static int gdm_resolve_wakeup(bool gdm, bool gen1a, bool wupa, int keylen,
     }
     return PM3_SUCCESS;
 }
-
-// A single wakeup/auth attempt: wakeup type, magic-auth command, and key.
-typedef struct {
-    uint8_t wakeup_type;
-    uint8_t auth_cmd;
-    uint8_t key[6];
-} gdm_wakeup_t;
 
 static const char *gdm_wakeup_name(const gdm_wakeup_t *w) {
     if (w->auth_cmd == MIFARE_MAGIC_GDM_AUTH_KEY) {
