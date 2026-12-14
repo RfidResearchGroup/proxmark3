@@ -49,6 +49,10 @@ bool hid_config_card_jam(const uint8_t *cmd, int len, uint8_t *dma_buf);
 
 static uint32_t iso14a_timeout;
 
+// when set, the tag-sim receive loop ignores host-link data as an abort reason
+// (standalone use: only the button stops the sim)
+static bool s_tagsim_ignore_host = false;
+
 // the block number for the ISO14443-4 PCB
 static uint8_t iso14_pcb_blocknum = 0;
 
@@ -318,6 +322,10 @@ hf14a_config_t *getHf14aConfig(void) {
 
 void iso14a_set_trigger(bool enable) {
     g_trigger = enable;
+}
+
+void iso14a_set_tagsim_ignore_host(bool enable) {
+    s_tagsim_ignore_host = enable;
 }
 
 void iso14a_set_timeout(uint32_t timeout) {
@@ -3358,7 +3366,7 @@ int EmGetCmdTimeout(uint8_t *received, uint16_t received_max_len, uint16_t *len,
         // ever 3 * 4000,  check if we got any data from client
         // takes long time,  usually messes with simualtion: only between frames
         if (flip >= 3 && Uart.state == STATE_14A_UNSYNCD) {
-            if (data_available()) {
+            if (s_tagsim_ignore_host == false && data_available()) {
                 Dbprintf("----------- " _GREEN_("Breaking / Data") " ----------");
                 return 1;
             }

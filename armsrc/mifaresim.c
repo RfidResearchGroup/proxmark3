@@ -568,6 +568,10 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
         return;
     }
 
+    // standalone sim: only the button stops it, host-link data does not
+    bool ignore_host = (flags & FLAG_SIM_NO_HOST_ABORT) == FLAG_SIM_NO_HOST_ABORT;
+    iso14a_set_tagsim_ignore_host(ignore_host);
+
     prepare_tag_modulation(&nt_response, sizeof(nt_modulation));
 
     // We need to listen to the high-frequency, peak-detected path.
@@ -591,7 +595,7 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
         WDT_HIT();
 
         if (counter == 1000) {
-            if (data_available()) {
+            if (ignore_host == false && data_available()) {
                 Dbprintf("----------- " _GREEN_("BREAKING") " ----------");
                 break;
             }
@@ -1520,6 +1524,7 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
         reply_ng(CMD_HF_MIFARE_SIMULATE, button_pushed ? PM3_EOPABORTED : PM3_SUCCESS, (uint8_t *)&ar_nr_resp[index], sizeof(nonces_t));
     }
 
+    iso14a_set_tagsim_ignore_host(false);
     FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
     LEDsoff();
     set_tracing(false);
