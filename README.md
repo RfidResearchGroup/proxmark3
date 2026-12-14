@@ -154,7 +154,7 @@ We usually merge your contributions fast since we do like the idea of getting a 
 
 This repo compiles nicely on 
    - WSL2 on Windows 10/11
-   - Proxspace environment [release v3.xx](https://github.com/Gator96100/ProxSpace/releases)
+   - ProxSpace2 environment [releases](https://github.com/Antiklesys/ProxSpace2/releases)
    - Windows/MinGW environment
    - Ubuntu, ParrotOS, Gentoo, Pentoo, Kali, NetHunter, Arch Linux, Fedora, Debian, Raspbian
    - Android / Termux
