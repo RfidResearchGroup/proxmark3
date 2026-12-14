@@ -10310,6 +10310,20 @@
             ],
             "usage": "hf plot [-h]"
         },
+        "hf readerid": {
+            "command": "hf readerid",
+            "description": "Identify which HF protocols a reader polls for. Listens passively to ISO14443-A, ISO14443-B, ISO15693 / iCLASS and FeliCa in turn and reports the poll commands it recognizes. Place the Proxmark3 antenna on the reader, with no card in the field.",
+            "notes": [
+                "hf readerid",
+                "hf readerid -t 5000 -> listen 5 s per protocol"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-t, --time <ms> listen time per protocol (default 2000)"
+            ],
+            "usage": "hf readerid [-h] [-t <ms>]"
+        },
         "hf saflok cksum": {
             "command": "hf saflok cksum",
             "description": "Generate Saflok checksum and append to block",

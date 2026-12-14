@@ -26,5 +26,6 @@ int CmdTraceList(const char *Cmd);
 int CmdTraceListAlias(const char *Cmd, const char *alias, const char *protocol);
 bool ImportTraceBuffer(const uint8_t *trace_src, uint32_t trace_len);
 void ClearTraceBuffer(void);
+int download_trace_ex(uint8_t **ptrace, uint32_t *ptrace_len);
 
 #endif

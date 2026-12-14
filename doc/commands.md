@@ -187,6 +187,7 @@ Check column "offline" for their availability.
 |`hf help                `|Y       |`This help`
 |`hf list                `|Y       |`List protocol data in trace buffer`
 |`hf plot                `|N       |`Plot signal`
+|`hf readerid            `|N       |`Identify the protocols a reader polls for`
 |`hf tune                `|N       |`Continuously measure HF antenna tuning`
 |`hf search              `|Y       |`Search for known HF tags`
 |`hf sniff               `|N       |`Generic HF Sniff`
