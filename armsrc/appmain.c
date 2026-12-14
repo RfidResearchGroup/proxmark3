@@ -5384,7 +5384,13 @@ void __attribute__((noreturn)) AppMain(void) {
             * All standalone mod "main loop" should be the RunMod() function.
             */
             allow_send_wtx = false;
+#ifdef PM5
+            pm5_power_boost();   // standalone timing assumes the full 288 MHz clock, like commands
+#endif
             RunMod();
+#ifdef PM5
+            pm5_power_unboost();
+#endif
             allow_send_wtx = true;
         }
 #ifdef PM5
