@@ -1,12 +1,5 @@
 [
   {
-    "name": "Transaction Date",
-    "tag": "9A",
-    "value": "00 00 00",
-    "length": 3,
-    "hint": "format: YYMMDD"
-  },
-  {
     "name": "Transaction Type",
     "tag": "9C",
     "value": "00",
@@ -23,16 +16,16 @@
   {
     "name": "Transaction Currency Code",
     "tag": "5F 2A",
-    "value": "09 80",
+    "value": "08 40",
     "length": 2,
     "hint": "USD 840, EUR 978, RUB 643, RUR 810(old), UAH 980, AZN 031, n/a 999"
   },
   {
     "name": "Terminal Country Code",
     "tag": "9F 1A",
-    "value": "72 75",
+    "value": "08 40",
     "length": 2,
-    "hint": "ISO3166: de, en (65 6e), uk(75 6b), ru (72 75), us, ua"
+    "hint": "n3, BCD of the ISO 3166-1 numeric code: US 0840, GB 0826, DE 0276, RU 0643, UA 0804"
   },
   {
     "name": "Terminal Transaction Qualifiers (TTQ)",
@@ -42,17 +35,17 @@
     "hint": "qVSDC 26 00 00 00, gen AC from GPO 26 80 00 00, MSD 86 00 00 00, VSDC 46 00 00 00"
   },
   {
-    "name": "Unpredictable Number",
-    "tag": "9F 37",
-    "value": "01 02 03 04",
-    "length": 4,
-    "hint": "4 byte random number"
+    "name": "Terminal Type",
+    "tag": "9F 35",
+    "value": "22",
+    "length": 1,
+    "hint": "21: attended online only, 22: attended offline with online capability, 23: attended offline only, 25: unattended online only. 00 is not a valid terminal type and some kernels answer 6985"
   },
   {
-    "name": "Unpredictable Number (MSD for UDOL)",
-    "tag": "9F 6A",
-    "value": "01 02 03 05",
+    "name": "Enhanced Contactless Reader Capabilities",
+    "tag": "9F 6E",
+    "value": "D8 E0 00 00",
     "length": 4,
-    "hint": "4 byte random number"
+    "hint": "Amex Expresspay reader capabilities. Visa decodes the same tag as Form Factor Indicator, so this value is Amex shaped. Try C8 00 00 00 if 6985 persists"
   }
 ]
