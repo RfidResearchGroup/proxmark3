@@ -742,7 +742,7 @@ def wipe(mode: int, key: str, version: dict):
 GTU_MODES = {
     "00": "Pre-write/Shadow Mode",
     "01": "Restore Mode",
-    "02": "Disabled",
+    "02": "Disabled -- seems to not be disabled",
     "03": "Disabled, high speed R/W mode for Ultralight",
     "04": "Restore Mode",
 }
