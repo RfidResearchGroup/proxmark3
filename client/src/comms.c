@@ -1164,9 +1164,7 @@ int TestProxmark(pm3_device_t *dev) {
     // that initiates the BT connection
     timeout = 10000;
 #else
-    // Same for BLE: the ping waits on the BWM's forwarding handshake and the
-    // ESP<->MCU UART on top of the BLE round trip.
-    timeout = is_ble_conn ? 10000 : 1000;
+    timeout = 1000;
 #endif
 
     PacketResponseNG resp;
@@ -1185,8 +1183,13 @@ int TestProxmark(pm3_device_t *dev) {
     }
 
     SendCommandNG(CMD_CAPABILITIES, NULL, 0);
-    // Same link as the ping; 1 s here would only move the failure one step later.
-    if (WaitForResponseTimeoutW(CMD_CAPABILITIES, &resp, timeout, false) == false) {
+    uint32_t capabilities_timeout = 1000;
+#ifdef HAVE_BLUEZ
+    if (is_ble_conn) {
+        capabilities_timeout = 10000;
+    }
+#endif
+    if (WaitForResponseTimeoutW(CMD_CAPABILITIES, &resp, capabilities_timeout, false) == false) {
         if (is_ble_conn && !IsCommunicationThreadDead()) {
             PrintAndLogEx(WARNING, "BLE: PM3 did not answer the capabilities request");
         }
