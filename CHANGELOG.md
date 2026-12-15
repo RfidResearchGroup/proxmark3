@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf 14b dump` - ASK CTS read with MULTIREAD, 4 blocks per frame (@iceman1001)
+- Added ASK CTS command annotations to `hf 14b list` (@iceman1001)
 - Changed `hf 14b dump` - dumps and saves ASK CTS tags, replaces `hf 14b ctdump` (@iceman1001)
 - Added `14b ct` JSON dump format and ASK CTS support in `hf 14b view` (@iceman1001)
 - Fixed client dropping reply frames when a TCP link stalls mid frame (@0xMattijs)

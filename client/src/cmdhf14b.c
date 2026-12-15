@@ -58,6 +58,7 @@
 #define CTS_BLOCK_SIZE 2
 #define CTS256_BLOCK_COUNT 16
 #define CTS512_BLOCK_COUNT 32
+#define CTS_MULTREAD_BLOCKS 4
 
 
 // SR memory sizes
@@ -1656,7 +1657,8 @@ static int select_cts_card_14443b(bool disconnect, iso14b_cts_card_select_t *car
     return PM3_SUCCESS;
 }
 
-static int read_cts_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
+// one byte CTS read command, expects datalen bytes + CRC back
+static int cts_read_cmd(uint8_t cmd, uint8_t *out, uint8_t datalen) {
     uint8_t psize = sizeof(iso14b_raw_cmd_t) + 1;
     iso14b_raw_cmd_t *packet = (iso14b_raw_cmd_t *)calloc(1, psize);
     if (packet == NULL) {
@@ -1666,7 +1668,7 @@ static int read_cts_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
     packet->flags = (ISO14B_APPEND_CRC | ISO14B_RAW);
     packet->timeout = 0;
     packet->rawlen = 1;
-    packet->raw[0] = ASK_READ | (blockno & ASK_BLOCK_ADDRESS_MASK);
+    packet->raw[0] = cmd;
 
     clearCommandBuffer();
     PacketResponseNG resp;
@@ -1680,7 +1682,7 @@ static int read_cts_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
         return resp.status;
     }
 
-    if (resp.length != CTS_BLOCK_SIZE + 2) {
+    if (resp.length != datalen + 2) {
         return PM3_ELENGTH;
     }
 
@@ -1689,9 +1691,23 @@ static int read_cts_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
     }
 
     if (out) {
-        memcpy(out, resp.data.asBytes, MIN(out_len, CTS_BLOCK_SIZE));
+        memcpy(out, resp.data.asBytes, datalen);
     }
     return PM3_SUCCESS;
+}
+
+static int read_cts_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
+    uint8_t d[CTS_BLOCK_SIZE] = {0};
+    int res = cts_read_cmd(ASK_READ | (blockno & ASK_BLOCK_ADDRESS_MASK), d, sizeof(d));
+    if (res == PM3_SUCCESS && out) {
+        memcpy(out, d, MIN(out_len, CTS_BLOCK_SIZE));
+    }
+    return res;
+}
+
+// MULTIREAD returns 4 blocks from blockno, wrapping after block 31
+static int read_cts_multi(uint8_t blockno, uint8_t *out) {
+    return cts_read_cmd(ASK_MULTREAD | (blockno & ASK_BLOCK_ADDRESS_MASK), out, CTS_MULTREAD_BLOCKS * CTS_BLOCK_SIZE);
 }
 
 static int read_sr_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
@@ -2036,7 +2052,27 @@ static int read_ct_dump(iso14b_cts_card_select_t *card, uint8_t *data, uint16_t 
 
     PrintAndLogEx(INFO, "Reading %u blocks", block_count);
 
+    // MULTIREAD is only documented for CTS512B, fall back to READ if it fails
+    bool use_multi = true;
     for (uint8_t blockno = 0; blockno < block_count; blockno++) {
+
+        if (use_multi && (blockno % CTS_MULTREAD_BLOCKS) == 0) {
+            status = PM3_ESOFT;
+            for (uint8_t retry = 0; retry < 3; retry++) {
+                status = read_cts_multi(blockno, data + (blockno * CTS_BLOCK_SIZE));
+                if (status == PM3_SUCCESS) {
+                    break;
+                }
+                PrintAndLogEx(DEBUG, "multiread %u failed, status %d, retry %u", blockno, status, retry + 1);
+            }
+
+            if (status == PM3_SUCCESS) {
+                blockno += (CTS_MULTREAD_BLOCKS - 1);
+                continue;
+            }
+            use_multi = false;
+        }
+
         status = PM3_ESOFT;
         for (uint8_t retry = 0; retry < 3; retry++) {
             status = read_cts_block(blockno, data + (blockno * CTS_BLOCK_SIZE), CTS_BLOCK_SIZE);
