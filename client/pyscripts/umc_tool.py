@@ -80,15 +80,43 @@ def build_parser():
                         help="Wipe and configure as MIFARE (0) or UL (1)")
     parser.add_argument("-b", "--maxblk", type=hex_arg(1),
                         help="Set maximum read/write blocks (1 byte)")
+    parser.add_argument("-g", "--gtu", choices=["00", "01", "02", "03", "04"],
+                        help="Shadow (GTU) mode:\n"
+                             "\t00 = pre-write\n"
+                             "\t01 = restore\n"
+                             "\t02 = disabled\n"
+                             "\t03 = disabled, high speed R/W mode for Ultralight\n"
+                             "\t04 = split mode")
+    parser.add_argument("-d", "--direct-write", choices=["00", "01", "02"],
+                        help="Direct write to block 0:\n"
+                             "\t00 = on (like a Gen2 card)\n"
+                             "\t01 = off (like a genuine card)\n"
+                             "\t02 = factory default")
+    parser.add_argument("-x", "--vanity-sak", type=hex_arg(1),
+                        help="Set vanity SAK: the SAK stored in block 0 (1 byte).\n"
+                             "Does not change the SAK the card answers with")
+    parser.add_argument("-u", "--uid", type=hex_arg(4, 7, 10),
+                        help="Set UID (4, 7 or 10 bytes). Must match the UID length of the current type")
+    parser.add_argument("-q", "--atqasak", type=hex_arg(3),
+                        help="Set ATQA/SAK the card answers with (<2b ATQA><1b SAK>), e.g. 004408")
+    parser.add_argument("-z", "--ats", type=hex_arg(*range(1, 18)),
+                        help="Set ATS (<1b length><0-16b ATS>). Length 00 disables ATS")
+    parser.add_argument("-n", "--ulprotocol", choices=["00", "01"],
+                        help="Protocol: 00 = MIFARE Classic, 01 = Ultralight/NTAG")
+    parser.add_argument("-m", "--ulmode", choices=["00", "01", "02", "03"],
+                        help="Ultralight mode: 00 = UL EV1, 01 = NTAG, 02 = UL-C, 03 = UL")
+    parser.add_argument("-o", "--otp", type=hex_arg(4),
+                        help="Set OTP, Ultralight/NTAG page 3 (4 bytes)")
+    parser.add_argument("-v", "--version", type=hex_arg(8),
+                        help="Set version data returned by GET_VERSION (8 bytes)")
 
     return parser
 
 
-# Shared by every Ultralight and NTAG type: ATQA 0044 / SAK 00, ATS off, GTU off, 7-byte UID
+# Shared by every Ultralight and NTAG type: ATQA 0044 / SAK 00, ATS off, 7-byte UID
 UL_NTAG_COMMON = [
     "CF35440000",
     "CF3400",
-    "CF3203",
     "CF6801",
 ]
 
@@ -112,12 +140,13 @@ UL_COMMON = [
     "CFCD0300000000000000000000000000000000",
 ]
 
-# MIFARE Classic types: MFC protocol, ATS off, GTU mode 02 (as the lua script sets them).
-# Each type then sets ATQA/SAK, UID length, block 0 (UID + BCC) and the last block.
+# MIFARE Classic types: MFC protocol, ATS off. Shadow (GTU) mode is left alone, use -g.
+# Each type then sets ATQA/SAK, UID length, the full block 0 and the last block.
+# Block 0, 4-byte UID: UID, BCC, SAK, ATQA, manufacturer data. 7/10-byte: UID, SAK, ATQA, data (no BCC).
+# The 1k and 4k types store SAK 88 / 98 in block 0, as genuine cards do; they still answer 08 / 18.
 MFC_COMMON = [
     "CF6900",
     "CF3400",
-    "CF3202",
 ]
 
 TYPES = {
@@ -125,7 +154,7 @@ TYPES = {
             "commands": MFC_COMMON + [
                 "CF35040009",
                 "CF6800",
-                "CFCD000411223304",
+                "CFCD0001020304040904000000000000000000",
                 "CF6B13"
             ]
         },
@@ -133,7 +162,7 @@ TYPES = {
             "commands": MFC_COMMON + [
                 "CF35440009",
                 "CF6801",
-                "CFCD000411223344556673",
+                "CFCD0004112233445566094400000000000000",
                 "CF6B13"
             ]
         },
@@ -141,7 +170,7 @@ TYPES = {
             "commands": MFC_COMMON + [
                 "CF35840009",
                 "CF6802",
-                "CFCD000411223344556677889915",
+                "CFCD0004112233445566778899098400000000",
                 "CF6B13"
             ]
         },
@@ -149,7 +178,7 @@ TYPES = {
             "commands": MFC_COMMON + [
                 "CF35040008",
                 "CF6800",
-                "CFCD000411223304",
+                "CFCD0001020304048804000000000000000000",
                 "CF6B3F"
             ]
         },
@@ -157,7 +186,7 @@ TYPES = {
             "commands": MFC_COMMON + [
                 "CF35440008",
                 "CF6801",
-                "CFCD000411223344556673",
+                "CFCD0004112233445566884400000000000000",
                 "CF6B3F"
             ]
         },
@@ -165,7 +194,7 @@ TYPES = {
             "commands": MFC_COMMON + [
                 "CF35840008",
                 "CF6802",
-                "CFCD000411223344556677889915",
+                "CFCD0004112233445566778899888400000000",
                 "CF6B3F"
             ]
         },
@@ -173,7 +202,7 @@ TYPES = {
             "commands": MFC_COMMON + [
                 "CF35020018",
                 "CF6800",
-                "CFCD000411223304",
+                "CFCD0001020304049802000000000000000000",
                 "CF6BFF"
             ]
         },
@@ -181,7 +210,7 @@ TYPES = {
             "commands": MFC_COMMON + [
                 "CF35420018",
                 "CF6801",
-                "CFCD000411223344556673",
+                "CFCD0004112233445566984200000000000000",
                 "CF6BFF"
             ]
         },
@@ -189,7 +218,7 @@ TYPES = {
             "commands": MFC_COMMON + [
                 "CF35820018",
                 "CF6802",
-                "CFCD000411223344556677889915",
+                "CFCD0004112233445566778899988200000000",
                 "CF6BFF"
             ]
         },
@@ -383,10 +412,9 @@ TYPES = {
             "commands": [
                 "CF6900",
                 "CF3406067577810280",
-                "CF3202",
                 "CF35440320",
                 "CF6801",
-                "CFCD000411223344556673"
+                "CFCD0004112233445566204403000000000000"
             ]
         },
     # SAK 28/38: ISO 14443-4 card with MIFARE Classic 1k/4k (AN10833)
@@ -394,10 +422,9 @@ TYPES = {
             "commands": [
                 "CF6900",
                 "CF3406067577810280",
-                "CF3202",
                 "CF35440328",
                 "CF6801",
-                "CFCD000411223344556673",
+                "CFCD0004112233445566284403000000000000",
                 "CF6B3F"
             ]
         },
@@ -405,10 +432,9 @@ TYPES = {
             "commands": [
                 "CF6900",
                 "CF3406067577810280",
-                "CF3202",
                 "CF35440338",
                 "CF6801",
-                "CFCD000411223344556673",
+                "CFCD0004112233445566384403000000000000",
                 "CF6BFF"
             ]
         },
@@ -417,10 +443,9 @@ TYPES = {
             "commands": [
                 "CF6900",
                 "CF340C0C75778002C1052F2F0035C7",
-                "CF3202",
                 "CF35440008",
                 "CF6801",
-                "CFCD000411223344556673",
+                "CFCD0004112233445566084400000000000000",
                 "CF6B7F"
             ]
         },
@@ -428,10 +453,9 @@ TYPES = {
             "commands": [
                 "CF6900",
                 "CF340C0C75778002C1052F2F0035C7",
-                "CF3202",
                 "CF35420018",
                 "CF6801",
-                "CFCD000411223344556673",
+                "CFCD0004112233445566184200000000000000",
                 "CF6BFF"
             ]
         },
@@ -439,10 +463,9 @@ TYPES = {
             "commands": [
                 "CF6900",
                 "CF340C0C75778002C1052F2F01BCD6",
-                "CF3202",
                 "CF35440008",
                 "CF6801",
-                "CFCD000411223344556673",
+                "CFCD0004112233445566084400000000000000",
                 "CF6B7F"
             ]
         },
@@ -450,10 +473,9 @@ TYPES = {
             "commands": [
                 "CF6900",
                 "CF340C0C75778002C1052F2F01BCD6",
-                "CF3202",
                 "CF35420018",
                 "CF6801",
-                "CFCD000411223344556673",
+                "CFCD0004112233445566184200000000000000",
                 "CF6BFF"
             ]
         },
@@ -811,6 +833,78 @@ def show_config(key: str, version: dict):
     print(f" - Max R/W Block     {cfg['max_block']}")
 
 
+SAK_OFFSET = {"00": 5, "01": 7, "02": 10}  # byte of block 0 holding the SAK, by UID length setting
+UID_BYTES = {"00": 4, "01": 7, "02": 10}
+
+
+def card_config(key: str) -> dict:
+    """Read the card's current configuration."""
+    return parse_config(query("CFC6", key))
+
+
+def patch_block(block: int, offset: int, data: str, key: str):
+    """Replace bytes of one block, starting at byte offset, leaving the rest as it is."""
+    current = read_block(block, key)
+    if len(current) != 32:
+        stop(f"Could not read block {block:02X}: {current or 'no response'}")
+    patched = current[:2 * offset] + data + current[2 * offset + len(data):]
+    send_checked(f"CFCD{block:02X}{patched}", key, is_first=True, is_last=True)
+
+
+def set_vanity_sak(sak: str, key: str):
+    """Change only the SAK stored in block 0. The SAK the card answers with (CF 35) is untouched."""
+    cfg = card_config(key)
+    if cfg["protocol"] != "00":
+        stop("The vanity SAK only applies to MIFARE Classic types")
+    offset = SAK_OFFSET[cfg["uid_length"]]
+    print(f"Setting vanity SAK to {sak} (block 0, byte {offset})")
+    patch_block(0, offset, sak, key)
+
+
+def set_uid(uid: str, key: str):
+    """Write a new UID. MFC: block 0 (with BCC for 4-byte). UL/NTAG: pages 0-2 with both BCCs."""
+    cfg = card_config(key)
+    expected = UID_BYTES[cfg["uid_length"]]
+    if len(uid) // 2 != expected:
+        stop(f"The card is set for a {expected}-byte UID. Give a {expected}-byte UID or change the type first.")
+    b = bytes.fromhex(uid)
+    print(f"Setting UID to {uid}")
+    if cfg["protocol"] == "00":
+        bcc = f"{b[0] ^ b[1] ^ b[2] ^ b[3]:02X}" if expected == 4 else ""  # only 4-byte UIDs store a BCC
+        patch_block(0, 0, uid + bcc, key)
+    else:
+        if expected != 7:
+            stop("Ultralight/NTAG UIDs are 7 bytes")
+        patch_block(0, 0, f"{uid[:6]}{0x88 ^ b[0] ^ b[1] ^ b[2]:02X}", key)
+        patch_block(1, 0, uid[6:], key)
+        patch_block(2, 0, f"{b[3] ^ b[4] ^ b[5] ^ b[6]:02X}", key)
+
+
+def set_atqa_sak(atqa_sak: str, key: str):
+    """Set the ATQA/SAK the card answers with, the same way the types do (CF 35)."""
+    atqa, sak = atqa_sak[:4], atqa_sak[4:]
+    print(f"Setting ATQA to {atqa} and SAK to {sak}")
+    send_checked(f"CF35{atqa[2:]}{atqa[:2]}{sak}", key, is_first=True, is_last=True)  # ATQA bytes are swapped
+
+
+def require_ultralight(what: str, key: str):
+    if card_config(key)["protocol"] != "01":
+        stop(f"{what} only applies to Ultralight/NTAG types")
+
+
+def set_otp(otp: str, key: str):
+    require_ultralight("OTP", key)
+    print(f"Setting OTP (page 03) to {otp}")
+    patch_block(3, 0, otp, key)
+
+
+def set_version(version_bytes: str, key: str):
+    require_ultralight("Version data", key)
+    print(f"Setting version data (pages FA-FB) to {version_bytes}")
+    patch_block(0xFA, 0, version_bytes[:8], key)
+    patch_block(0xFB, 0, version_bytes[8:], key)
+
+
 def main():
     parser = build_parser()
     args = parser.parse_args()
@@ -827,16 +921,43 @@ def main():
     if args.type is not None:
         set_type(args.type, args.key)
         last_page = last_page_of(args.type)
+    if args.ulprotocol:
+        print(f"Setting protocol to {args.ulprotocol}")
+        send_checked(f"CF69{args.ulprotocol}", args.key, is_first=True, is_last=True)
+    if args.ulmode:
+        print(f"Setting Ultralight mode to {args.ulmode}")
+        send_checked(f"CF6A{args.ulmode}", args.key, is_first=True, is_last=True)
+    if args.atqasak:
+        set_atqa_sak(args.atqasak, args.key)
+    if args.ats:
+        if int(args.ats[:2], 16) != len(args.ats) // 2 - 1:
+            stop(f"ATS length byte {args.ats[:2]} does not match the {len(args.ats) // 2 - 1} ATS bytes given")
+        print(f"Setting ATS to {args.ats[2:] or 'disabled'}")
+        send_checked(f"CF34{args.ats}", args.key, is_first=True, is_last=True)
     if args.maxblk:
         print(f"Setting max read/write page to {args.maxblk}")
         send_checked(f"CF6B{args.maxblk}", args.key, is_first=True, is_last=True)
         last_page = int(args.maxblk, 16)
+    if args.gtu:
+        print(f"Setting shadow (GTU) mode to {args.gtu}")
+        send_checked(f"CF32{args.gtu}", args.key, is_first=True, is_last=True)
+    if args.direct_write:
+        print(f"Setting direct write to block 0 to {args.direct_write}")
+        send_checked(f"CFCF{args.direct_write}", args.key, is_first=True, is_last=True)
+    if args.uid:
+        set_uid(args.uid, args.key)
     if args.pwd or args.pack:
         if args.type is not None and "CF6900" in TYPES[args.type]["commands"]:
             stop("PWD/PACK only apply to Ultralight/NTAG types")
         write_pwd_pack(args.pwd, args.pack, args.key, version, last_page)
     if args.signature:
         write_signature(args.signature, args.key)
+    if args.otp:
+        set_otp(args.otp, args.key)
+    if args.version:
+        set_version(args.version, args.key)
+    if args.vanity_sak:
+        set_vanity_sak(args.vanity_sak, args.key)
     if args.config:
         if len(sys.argv) > 2:  # something else ran first: read the configuration again
             version = detect_version(args.key)
