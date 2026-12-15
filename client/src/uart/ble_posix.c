@@ -48,7 +48,9 @@
 #define ATT_OP_HANDLE_NOTIFY    0x1B
 #define ATT_OP_HANDLE_INDICATE  0x1D
 
+#define ATT_ECODE_AUTHENTICATION 0x05
 #define ATT_ECODE_REQ_NOT_SUPP  0x06
+#define ATT_ECODE_INSUFF_ENC    0x0F
 
 // GATT attribute type UUIDs
 #define GATT_CHARACTERISTIC     0x2803
@@ -222,14 +224,44 @@ static int att_find_cccd(int fd, uint16_t val_handle, uint16_t *out_cccd) {
     return -1;
 }
 
+// Returns 0, the ATT error code the server answered with, or -1.
 static int att_subscribe(int fd, uint16_t cccd_handle) {
     uint8_t req[5] = { ATT_OP_WRITE_REQ };
     put16(&req[1], cccd_handle);
     req[3] = 0x01;   // notifications
     req[4] = 0x00;
-    uint8_t rsp[16];
+    uint8_t rsp[16] = {0};
     int n = att_txn(fd, req, sizeof(req), ATT_OP_WRITE_RSP, rsp, sizeof(rsp));
-    return (n >= 1) ? 0 : -1;
+    if (n >= 1) {
+        return 0;
+    }
+    return (rsp[0] == ATT_OP_ERROR) ? rsp[4] : -1;
+}
+
+static bool att_needs_security(int err) {
+    return (err == ATT_ECODE_AUTHENTICATION) || (err == ATT_ECODE_INSUFF_ENC);
+}
+
+#define BLE_ENCRYPT_WAIT_MS      5000
+#define BLE_ENCRYPT_RETRY_MS     250
+
+// A device that requires pairing refuses the subscription on a plain link.
+// Ask the kernel to encrypt with the stored bond, then retry until it has.
+static int ble_subscribe_encrypted(int fd, uint16_t cccd_handle) {
+    struct bt_security sec = { .level = BT_SECURITY_MEDIUM };
+    if (setsockopt(fd, SOL_BLUETOOTH, BT_SECURITY, &sec, sizeof(sec)) < 0) {
+        PrintAndLogEx(DEBUG, "BLE: cannot raise link security (%s)", strerror(errno));
+        return ATT_ECODE_AUTHENTICATION;
+    }
+    int err = ATT_ECODE_AUTHENTICATION;
+    for (int waited = 0; waited < BLE_ENCRYPT_WAIT_MS; waited += BLE_ENCRYPT_RETRY_MS) {
+        usleep(BLE_ENCRYPT_RETRY_MS * 1000);
+        err = att_subscribe(fd, cccd_handle);
+        if ((err == 0) || ((err > 0) && !att_needs_security(err))) {
+            break;
+        }
+    }
+    return err;
 }
 
 // ---- name -> address resolution (LE discovery via the BlueZ mgmt API) ----
@@ -475,55 +507,105 @@ static int ble_l2cap_connect(const char *mac) {
     return fd;
 }
 
+typedef enum {
+    BLE_SETUP_OK = 0,
+    BLE_SETUP_MTU,
+    BLE_SETUP_CHAR,
+    BLE_SETUP_CCCD,
+    BLE_SETUP_PAIRING,
+    BLE_SETUP_NOTIFY,
+} ble_setup_t;
+
+// MTU, discovery and subscription on a fresh link.
+static ble_setup_t ble_setup(int fd, uint16_t chr_uuid16, ble_conn_t *conn) {
+    if (att_exchange_mtu(fd, &conn->mtu) != 0) {
+        return BLE_SETUP_MTU;
+    }
+    if (att_find_char(fd, chr_uuid16, &conn->val_handle) != 0) {
+        return BLE_SETUP_CHAR;
+    }
+    uint16_t cccd = 0;
+    if (att_find_cccd(fd, conn->val_handle, &cccd) != 0) {
+        return BLE_SETUP_CCCD;
+    }
+    int sub = att_subscribe(fd, cccd);
+    bool secured = att_needs_security(sub);
+    if (secured) {
+        sub = ble_subscribe_encrypted(fd, cccd);
+    }
+    if (sub == 0) {
+        return BLE_SETUP_OK;
+    }
+    return secured ? BLE_SETUP_PAIRING : BLE_SETUP_NOTIFY;
+}
+
+// The peer can miss the start of a connection (HCI reason 0x3E): the link
+// drops during setup and the next send fails with one of these.
+static bool ble_link_lost(int err) {
+    return (err == ENOTCONN) || (err == ECONNRESET) || (err == EPIPE) || (err == ESHUTDOWN);
+}
+
+#define BLE_SETUP_TRIES          3
+
 int ble_connect(const char *mac, uint16_t chr_uuid16, ble_conn_t *conn) {
     memset(conn, 0, sizeof(*conn));
     conn->fd = -1;
 
-    int fd = -1;
-    int last_errno = 0;
-    for (int attempt = 1; attempt <= BLE_CONNECT_TRIES; attempt++) {
-        fd = ble_l2cap_connect(mac);
-        if (fd >= 0) break;
-        if (fd == -2) return -1;              // hard setup failure, already logged
-        last_errno = errno;                   // retryable connect failure
-        if (attempt < BLE_CONNECT_TRIES) {
-            usleep(BLE_CONNECT_BACKOFF_MS * 1000);
+    for (int setup_try = 1; setup_try <= BLE_SETUP_TRIES; setup_try++) {
+        int fd = -1;
+        int last_errno = 0;
+        for (int attempt = 1; attempt <= BLE_CONNECT_TRIES; attempt++) {
+            fd = ble_l2cap_connect(mac);
+            if (fd >= 0) break;
+            if (fd == -2) return -1;              // hard setup failure, already logged
+            last_errno = errno;                   // retryable connect failure
+            if (attempt < BLE_CONNECT_TRIES) {
+                usleep(BLE_CONNECT_BACKOFF_MS * 1000);
+            }
         }
-    }
-    if (fd < 0) {
-        PrintAndLogEx(ERR, "BLE: cannot connect to " _YELLOW_("%s") " (%s)", mac, strerror(last_errno));
+        if (fd < 0) {
+            PrintAndLogEx(ERR, "BLE: cannot connect to " _YELLOW_("%s") " (%s)", mac, strerror(last_errno));
+            return -1;
+        }
+
+        errno = 0;
+        ble_setup_t st = ble_setup(fd, chr_uuid16, conn);
+        int setup_errno = errno;
+        if (st == BLE_SETUP_OK) {
+            conn->fd = fd;
+            PrintAndLogEx(SUCCESS, "BLE connected, MTU " _GREEN_("%u") ", char handle " _GREEN_("0x%04X"),
+                          conn->mtu, conn->val_handle);
+            return 0;
+        }
+
+        bool lost = ble_link_lost(setup_errno);
+        close(fd);
+        if (lost && (st != BLE_SETUP_PAIRING) && (setup_try < BLE_SETUP_TRIES)) {
+            PrintAndLogEx(DEBUG, "BLE: link dropped during setup, reconnecting");
+            usleep(BLE_CONNECT_BACKOFF_MS * 1000);
+            continue;
+        }
+
+        switch (st) {
+            case BLE_SETUP_MTU:
+                PrintAndLogEx(ERR, "BLE: ATT MTU exchange failed");
+                break;
+            case BLE_SETUP_CHAR:
+                PrintAndLogEx(ERR, "BLE: SPP characteristic " _YELLOW_("0x%04X") " not found", chr_uuid16);
+                break;
+            case BLE_SETUP_CCCD:
+                PrintAndLogEx(ERR, "BLE: notification descriptor (CCCD) not found");
+                break;
+            case BLE_SETUP_PAIRING:
+                PrintAndLogEx(ERR, "BLE: the device requires pairing. Pair it once, for example with " _YELLOW_("bluetoothctl --agent KeyboardOnly") ", then " _YELLOW_("pair %s"), mac);
+                break;
+            case BLE_SETUP_NOTIFY:
+            case BLE_SETUP_OK:
+                PrintAndLogEx(ERR, "BLE: failed to enable notifications");
+                break;
+        }
         return -1;
     }
-
-    conn->fd = fd;
-
-    if (att_exchange_mtu(fd, &conn->mtu) != 0) {
-        PrintAndLogEx(ERR, "BLE: ATT MTU exchange failed");
-        goto fail;
-    }
-
-    if (att_find_char(fd, chr_uuid16, &conn->val_handle) != 0) {
-        PrintAndLogEx(ERR, "BLE: SPP characteristic " _YELLOW_("0x%04X") " not found", chr_uuid16);
-        goto fail;
-    }
-
-    uint16_t cccd = 0;
-    if (att_find_cccd(fd, conn->val_handle, &cccd) != 0) {
-        PrintAndLogEx(ERR, "BLE: notification descriptor (CCCD) not found");
-        goto fail;
-    }
-    if (att_subscribe(fd, cccd) != 0) {
-        PrintAndLogEx(ERR, "BLE: failed to enable notifications");
-        goto fail;
-    }
-
-    PrintAndLogEx(SUCCESS, "BLE connected, MTU " _GREEN_("%u") ", char handle " _GREEN_("0x%04X"),
-                  conn->mtu, conn->val_handle);
-    return 0;
-
-fail:
-    close(fd);
-    conn->fd = -1;
     return -1;
 }
 
