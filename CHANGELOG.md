@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added a hint before macOS asks for Bluetooth access, as it aborts the client when the launching app cannot ask (@tioan)
 - Added ASK CTS printed serial to `hf 14b info`, `hf 14b dump` and `hf 14b view` (@iceman1001)
 - Changed `hf 14b rdbl` - reads ASK CTS blocks, replaces `hf 14b ctrdbl` (@iceman1001)
 - Changed `hf 14b dump` - ASK CTS read with MULTIREAD, 4 blocks per frame (@iceman1001)
