@@ -45,6 +45,7 @@
 #include "parseeasycard.h"
 #include "parseerg.h"
 #include "parsegautrain.h"
+#include "parseholo.h"
 #include "parseintercode.h"
 #include "parseintercodemfdes.h"
 #include "parseintertic.h"
@@ -776,6 +777,7 @@ static const transit_mfdes_file_t clipper_summary[] = {
     {CLIPPER_AID_CARD, CLIPPER_FID_IDENTITY}, {CLIPPER_AID_CARD, CLIPPER_FID_ECASH},
     {CLIPPER_AID_MOBILE, CLIPPER_FID_IDENTITY}, {CLIPPER_AID_MOBILE, CLIPPER_FID_ECASH},
 };
+static const transit_mfdes_file_t holo_summary[] = { {HOLO_AID, HOLO_FID_ID}, {HOLO_AID, HOLO_FID_TIME} };
 static const transit_mfdes_file_t itso_summary[] = { {ITSO_AID, ITSO_FID_SHELL} };
 static const transit_mfdes_file_t myki_summary[] = { {MYKI_AID_1, MYKI_FID_SERIAL} };
 static const transit_mfdes_file_t nol_summary[] = { {NOL_AID_SERIAL, NOL_FID_SERIAL} };
@@ -792,6 +794,8 @@ static const transit_mfdes_file_t intercard_summary[] = { {INTERCARD_AID, INTERC
 static const transit_mfdes_parser_t mfdes_parsers[] = {
     {"Clipper", "San Francisco Bay Area", TRANSIT_HINT_MFDES, is_valid_clipper_card, clipper_parser_parse, clipper_selftest, clipper_identify, clipper_summary, ARRAYLEN(clipper_summary)},
     {"Hafilat", "Abu Dhabi, UAE", TRANSIT_HINT_MFDES, is_valid_hafilat_card, hafilat_parser_parse, hafilat_selftest, hafilat_identify, NULL, 0},
+    // everything decoded is in file 00, which info already reads
+    {"HOLO", "Honolulu, Hawaii", "hf mfdes info", is_valid_holo_card, holo_parser_parse, holo_selftest, holo_identify, holo_summary, ARRAYLEN(holo_summary)},
     {"HSL", "Helsinki / Waltti, Finland", TRANSIT_HINT_MFDES, is_valid_hsl_card, hsl_parser_parse, hsl_selftest, hsl_identify, hsl_summary, ARRAYLEN(hsl_summary)},
     {"Intercard", "Germany / Switzerland", TRANSIT_HINT_MFDES, is_valid_intercard_card, intercard_parser_parse, intercard_selftest, intercard_identify, intercard_summary, ARRAYLEN(intercard_summary)},
     {"ITSO", "United Kingdom", TRANSIT_HINT_MFDES, is_valid_itso_card, itso_parser_parse, itso_selftest, itso_identify, itso_summary, ARRAYLEN(itso_summary)},

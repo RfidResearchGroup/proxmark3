@@ -2024,6 +2024,22 @@ void DesfireCheckAuthCommandsPrint(AuthCommandsChk_t *authCmdCheck) {
     PrintAndLogEx(SUCCESS, "   Auth LRP.......... %s", authCmdCheck->authLRP ? _GREEN_("YES") : _RED_("NO"));
 }
 
+// The PICC master key's cipher, judged by which authenticate commands the card
+// answers.  0x0A takes DES and 2TDEA keys, 0x1A also takes 3TDEA, 0xAA only AES.
+// DES and 2TDEA answer the same commands, so they stay one answer.
+static const char *DesfirePICCKeyTypeFromAuth(const AuthCommandsChk_t *chk) {
+    if (chk->authAES && chk->auth == false && chk->authISO == false) {
+        return "AES";
+    }
+    if (chk->auth && chk->authAES == false) {
+        return "DES / 2TDEA";
+    }
+    if (chk->authISO && chk->auth == false && chk->authAES == false) {
+        return "3TDEA";
+    }
+    return "unknown";
+}
+
 int DesfireFillPICCInfo(DesfireContext_t *dctx, PICCInfo_t *PICCInfo, bool deepmode) {
     uint8_t buf[250] = {0};
     size_t buflen = 0;
@@ -2227,7 +2243,16 @@ void DesfirePrintPICCInfo(DesfireContext_t *dctx, PICCInfo_t *PICCInfo) {
     }
 
     if (PICCInfo->numberOfKeys > 0) {
-        PrintKeySettings(PICCInfo->keySettings, PICCInfo->numKeysRaw, false, true);
+        // At PICC level the key type bits of GetKeySettings can't be trusted: a
+        // PICC whose master key is AES (HOLO cards, for one) still answers 0x01,
+        // which reads as DES.  When the auth commands were probed, the ones the
+        // card accepts name the cipher instead.
+        bool type_from_auth = PICCInfo->authCmdCheck.checked;
+        PrintKeySettings(PICCInfo->keySettings, PICCInfo->numKeysRaw, false, type_from_auth == false);
+        if (type_from_auth) {
+            PrintAndLogEx(SUCCESS, "Key type... " _GREEN_("%s") " ( from the auth commands answered )", DesfirePICCKeyTypeFromAuth(&PICCInfo->authCmdCheck));
+            PrintAndLogEx(SUCCESS, "Key cnt.... " _YELLOW_("%d"), PICCInfo->numKeysRaw & 0x0F);
+        }
         PrintAndLogEx(SUCCESS, "PICC key "_YELLOW_("0") " version: %d (0x%02x)", PICCInfo->keyVersion0, PICCInfo->keyVersion0);
     }
 }

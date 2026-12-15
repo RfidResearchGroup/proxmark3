@@ -1603,9 +1603,16 @@ static int AuthCheckDesfire(DesfireContext_t *dctx,
     size_t datalen = 0;
 
     res = DesfireGetKeySettings(dctx, data, &datalen);
-    if (res == PM3_SUCCESS && datalen >= 2) {
-
+    bool settings_ok = (res == PM3_SUCCESS && datalen >= 2);
+    if (settings_ok) {
         numkeys = data[1] & 0x0F;
+    }
+
+    // The key type bits of the second key settings byte name an application's
+    // cipher.  At PICC level they can't be trusted:  a PICC whose master key is
+    // AES (HOLO cards, for one) still answers 0x01, which reads as DES, and
+    // checking DES keys there only collects refusals.  So the PICC is probed.
+    if (settings_ok && curaid != 0x000000) {
 
         switch (data[1] >> 6) {
             case 0:
@@ -1624,13 +1631,13 @@ static int AuthCheckDesfire(DesfireContext_t *dctx,
 
     } else {
 
-        // key settings are not readable.  Ask the card which AUTH commands it
-        // answers instead, the same way `hf mfdes detect` does
+        // key settings are not readable, or this is the PICC.  Ask the card
+        // which AUTH commands it answers instead, the same way `hf mfdes detect` does
         AuthCommandsChk_t authCmdCheck = {0};
         DesfireCheckAuthCommands(ISW6bAID, curaid, NULL, 0, &authCmdCheck);
 
         if (authCmdCheck.checked == false) {
-            PrintAndLogEx(ERR, "AID 0x%06X, could not get key settings, keys " _YELLOW_("not checked"), curaid);
+            PrintAndLogEx(ERR, "AID 0x%06X, could not tell the key type, keys " _YELLOW_("not checked"), curaid);
             gaps->skippedaid++;
             DropField();
             return PM3_ESOFT;
