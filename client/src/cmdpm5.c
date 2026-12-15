@@ -768,13 +768,14 @@ static int CmdPM5QCTest(const char *Cmd) {
     CLIParserInit(&ctx, "pm5 qc", "QC Test for the PM5",
                   "pm5 qc                  -> run hardware QC test with default 20 second timeout\n"
                   "pm5 qc -t 3             -> run hardware QC test with a 3 second timeout\n"
+                  "pm5 qc -t 0             -> run hardware QC test until the button or <Enter> is pressed\n"
                   "pm5 qc --iolow <index> --pwd <hex>   -> drive PM5 test IO <index> low\n"
                   "pm5 qc --iohigh <index> --pwd <hex>  -> drive PM5 test IO <index> high\n"
                   "pm5 qc --ioreset <index> --pwd <hex> -> reset PM5 test IO <index> to default");
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0("t", "timeout", "<s>", "test sequence timeout in seconds (default 20)"),
+        arg_u64_0("t", "timeout", "<s>", "test sequence timeout in seconds, 0 for none (default 20)"),
         arg_u64_0(NULL, "iolow", "<index>", "drive PM5 test IO <index> low"),
         arg_u64_0(NULL, "iohigh", "<index>", "drive PM5 test IO <index> high"),
         arg_u64_0(NULL, "ioreset", "<index>", "reset PM5 test IO <index> to default"),
@@ -851,19 +852,26 @@ static int CmdPM5QCTest(const char *Cmd) {
         return PM3_SUCCESS;
     }
 
-    if (timeout_ms == 0) {
-        PrintAndLogEx(ERR, "timeout must be greater than zero");
-        return PM3_EINVARG;
-    }
-
     PrintAndLogEx(INFO, "Performing QC test for the PM5...");
+    if (timeout_ms == 0) {
+        PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to abort");
+    }
 
     clearCommandBuffer();
     SendCommandNG(CMD_PM5_QC_TEST_HW, (uint8_t *)&timeout_ms, sizeof(timeout_ms));
 
     PacketResponseNG resp;
-    // wait a bit longer than the device side sequence timeout, with headroom for RTC drift
-    if (WaitForResponseTimeout(CMD_PM5_QC_TEST_HW, &resp, timeout_ms + (timeout_ms / 5) + 1000) == false) {
+    // with a timeout, wait a bit longer than the device side sequence, with headroom for RTC drift
+    if (timeout_ms == 0) {
+        while (WaitForResponseTimeoutW(CMD_PM5_QC_TEST_HW, &resp, 500, false) == false) {
+            if (kbd_enter_pressed()) {
+                SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+                WaitForResponseTimeoutW(CMD_PM5_QC_TEST_HW, &resp, 2000, false);
+                PrintAndLogEx(WARNING, "aborted via keyboard!");
+                return PM3_EOPABORTED;
+            }
+        }
+    } else if (WaitForResponseTimeoutW(CMD_PM5_QC_TEST_HW, &resp, timeout_ms + (timeout_ms / 5) + 1000, false) == false) {
         SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
         PrintAndLogEx(WARNING, "command execution time out");
         return PM3_ETIMEOUT;
