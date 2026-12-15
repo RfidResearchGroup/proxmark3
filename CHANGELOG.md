@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed client on Linux not connecting over BLE to a PM5 BWM that requires pairing - it now encrypts the link with the stored bond (@0xMattijs)
 - Fixed client dropping reply frames when a TCP link stalls mid frame (@0xMattijs)
 - Changed Windows documentation from the archived ProxSpace to ProxSpace2 (@antiklesys)
 - Added `hf felica seacauth2` - SEAC Authentication2 (@iceman1001)
