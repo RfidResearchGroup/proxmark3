@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `pm5 bwm info` - BWM chip, heap, forwarding and runtime stats, moved from `hw status` debug output (@0xMattijs)
 - Changed `lf pyramid` - now identifies Anytime Fitness fobs (@bettse)
 - Fixed `lf pyramid reader` / `lf search` missing Pyramid tags that use the top data bits, preamble is 16 bits (@bettse)
 - Added ASK CTS printed serial to `hf 14b info`, `hf 14b dump` and `hf 14b view` (@iceman1001)
