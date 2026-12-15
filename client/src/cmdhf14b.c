@@ -786,8 +786,8 @@ static bool is_ct_dump(const uint8_t *data, size_t len) {
     return (len == ((size_t)product_info->block_count * CTS_BLOCK_SIZE));
 }
 
-// print UID info from ASK CT chips
-static void print_ct_general_info(void *vcard) {
+// print UID info from ASK CT chips, blk2 is optional
+static void print_ct_general_info(void *vcard, const uint8_t *blk2) {
     iso14b_cts_card_select_t card;
     memcpy(&card, (iso14b_cts_card_select_t *)vcard, sizeof(iso14b_cts_card_select_t));
 
@@ -798,6 +798,11 @@ static void print_ct_general_info(void *vcard) {
     PrintAndLogEx(SUCCESS, " UID          : " _GREEN_("%s") " ( " _YELLOW_("%010u") " )", sprint_hex(card.uid, sizeof(card.uid)), uid32);
     PrintAndLogEx(SUCCESS, " Product Code : %02X ( " _YELLOW_("%s") " )", card.pc, product_info->name);
     PrintAndLogEx(SUCCESS, " Fab Code     : %02X", card.fc);
+    if (blk2) {
+        // serial as printed on the card: 00, product code, block 2, UID
+        uint64_t serial = ((uint64_t)card.pc << 48) | ((uint64_t)MemLeToUint2byte(blk2) << 32) | uid32;
+        PrintAndLogEx(SUCCESS, " Serial       : " _GREEN_("%016" PRIX64), serial);
+    }
     PrintAndLogEx(NORMAL, "");
 }
 
@@ -1877,7 +1882,7 @@ static bool HF14B_ask_ct_reader(bool verbose, uint32_t field) {
 
     switch (resp.status) {
         case PM3_SUCCESS: {
-            print_ct_general_info(resp.data.asBytes);
+            print_ct_general_info(resp.data.asBytes, NULL);
             PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 14b dump") "`");
             return true;
         }
@@ -2120,7 +2125,7 @@ static int read_ct_block_print(int blockno, bool verbose) {
     }
 
     if (verbose) {
-        print_ct_general_info(&card);
+        print_ct_general_info(&card, NULL);
     }
 
     uint8_t out[CTS_BLOCK_SIZE] = {0};
@@ -2346,7 +2351,7 @@ static int CmdHF14BDump(const char *Cmd) {
             return res;
         }
 
-        print_ct_general_info(&ct_card);
+        print_ct_general_info(&ct_card, data + (2 * CTS_BLOCK_SIZE));
         print_ct_blocks(data, datalen);
 
         if (nosave) {
@@ -3364,7 +3369,7 @@ static int CmdHF14BView(const char *Cmd) {
             .fc = dump[1],
         };
         memcpy(ct_card.uid, dump + (3 * CTS_BLOCK_SIZE), sizeof(ct_card.uid));
-        print_ct_general_info(&ct_card);
+        print_ct_general_info(&ct_card, dump + (2 * CTS_BLOCK_SIZE));
         print_ct_blocks(dump, bytes_read);
         free(dump);
         return PM3_SUCCESS;
@@ -3624,6 +3629,23 @@ int CmdHF14B(const char *Cmd) {
 }
 
 // get and print all info known about any known 14b tag
+// ASK CTS info, block 2 is read for the serial
+static bool HF14B_ask_ct_info(bool verbose) {
+    iso14b_cts_card_select_t card = {0};
+    if (select_cts_card_14443b(false, &card, verbose) != PM3_SUCCESS) {
+        switch_off_field_14b();
+        return false;
+    }
+
+    uint8_t blk2[CTS_BLOCK_SIZE] = {0};
+    int res = read_cts_block(2, blk2, sizeof(blk2));
+    switch_off_field_14b();
+
+    print_ct_general_info(&card, (res == PM3_SUCCESS) ? blk2 : NULL);
+    PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 14b dump") "`");
+    return true;
+}
+
 int infoHF14B(bool verbose, bool do_aid_search) {
 
     clear_trace_14b();
@@ -3641,7 +3663,7 @@ int infoHF14B(bool verbose, bool do_aid_search) {
         return PM3_SUCCESS;
 
     // try ASK CT 14b
-    if (HF14B_ask_ct_reader(verbose, ISO14B_CONNECT | ISO14B_DISCONNECT))
+    if (HF14B_ask_ct_info(verbose))
         return PM3_SUCCESS;
 
     // try Type B' / Innovatron APGEN
