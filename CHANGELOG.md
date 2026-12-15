@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `lf pyramid` - now identifies Anytime Fitness fobs (@bettse)
 - Fixed `lf pyramid reader` / `lf search` missing Pyramid tags that use the top data bits, preamble is 16 bits (@bettse)
 - Fixed client dropping reply frames when a TCP link stalls mid frame (@0xMattijs)
 - Changed Windows documentation from the archived ProxSpace to ProxSpace2 (@antiklesys)
