@@ -607,7 +607,7 @@ int detectPyramid(uint8_t *dest, size_t *size, int *waveStartIdx) {
 
     size_t orig_size = *size;
     size_t startIdx = 0;
-    uint8_t preamble[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1};
+    uint8_t preamble[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
     if (!preambleSearch(dest, preamble, sizeof(preamble), size, &startIdx)) {
         return -4; // preamble not found
     }
