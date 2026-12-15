@@ -1624,6 +1624,20 @@ int prepareJSON(json_t *root, JSONFileType ftype, uint8_t *data, size_t datalen,
             }
             break;
         }
+        case jsf14b_ct: {
+            JsonSaveStr(root, "FileType", "14b ct");
+            // block 0 = product code, fab code. blocks 3-4 = UID
+            if (datalen >= 10) {
+                JsonSaveBufAsHexCompact(root, "$.Card.UID", data + 6, 4);
+                JsonSaveBufAsHexCompact(root, "$.Card.ProductCode", data, 1);
+                JsonSaveBufAsHexCompact(root, "$.Card.FabCode", data + 1, 1);
+            }
+            for (size_t i = 0; i < datalen / 2; i++) {
+                snprintf(path, sizeof(path), "$.blocks.%zu", i);
+                JsonSaveBufAsHexCompact(root, path, &data[i * 2], 2);
+            }
+            break;
+        }
         // handles ISO15693 in iso15_tag_t format
         case jsf15_v4:
         case jsf15_v5: {
@@ -3871,6 +3885,27 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
             snprintf(blocks, sizeof(blocks), "$.blocks.%d", i);
             JsonLoadBufAsHex(root, blocks, &udata.bytes[sptr], 4, &len);
             if (load_file_sanity(ctype, 4, i, len) == false) {
+                break;
+            }
+            sptr += len;
+        }
+
+        *datalen = sptr;
+        goto out;
+    }
+
+    if (!strcmp(ctype, "14b ct")) {
+        size_t sptr = 0;
+        for (int i = 0; i < (maxdatalen / 2); i++) {
+            if (sptr + 2 > maxdatalen) {
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                retval = PM3_EMALLOC;
+                goto out;
+            }
+
+            snprintf(blocks, sizeof(blocks), "$.blocks.%d", i);
+            JsonLoadBufAsHex(root, blocks, &udata.bytes[sptr], 2, &len);
+            if (load_file_sanity(ctype, 2, i, len) == false) {
                 break;
             }
             sptr += len;
