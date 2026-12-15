@@ -2094,24 +2094,8 @@ static int read_ct_dump(iso14b_cts_card_select_t *card, uint8_t *data, uint16_t 
     return PM3_SUCCESS;
 }
 
-static int CmdHF14BCtRdBl(const char *Cmd) {
-    CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hf 14b ctrdbl",
-                  "Read an ASK CTS / C-ticket block",
-                  "hf 14b ctrdbl -b 6\n"
-                  "hf 14b ctrdbl --block 15 -v"
-                 );
-
-    void *argtable[] = {
-        arg_param_begin,
-        arg_int1("b", "block", "<dec>", "block number"),
-        arg_lit0("v", "verbose", "verbose output"),
-        arg_param_end
-    };
-    CLIExecWithReturn(ctx, Cmd, argtable, false);
-    int blockno = arg_get_int_def(ctx, 1, -1);
-    bool verbose = arg_get_lit(ctx, 2);
-    CLIParserFree(ctx);
+// read and print one ASK CTS / C-ticket block
+static int read_ct_block_print(int blockno, bool verbose) {
 
     if (blockno < 0 || blockno > ASK_BLOCK_ADDRESS_MASK) {
         PrintAndLogEx(FAILED, "block number out of range, max %u (0x%02X), got " _RED_("%d"),
@@ -2123,7 +2107,7 @@ static int CmdHF14BCtRdBl(const char *Cmd) {
     int status = select_cts_card_14443b(false, &card, verbose);
     if (status != PM3_SUCCESS) {
         switch_off_field_14b();
-        PrintAndLogEx(WARNING, "no ASK CTS / C-ticket tag found");
+        PrintAndLogEx(WARNING, "no SRx or ASK CTS / C-ticket tag found");
         return status;
     }
 
@@ -2151,21 +2135,24 @@ static int CmdHF14BCtRdBl(const char *Cmd) {
 }
 
 // Read SRI512|SRIX4K block
-static int CmdHF14BSriRdBl(const char *Cmd) {
+static int CmdHF14BRdBl(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14b rdbl",
-                  "Read SRI512 | SRIX4K block",
+                  "Read SRI512 | SRIX4K | ASK CTS block",
                   "hf 14b rdbl -b 06\n"
+                  "hf 14b rdbl -b 15 -v\n"
                  );
 
     void *argtable[] = {
         arg_param_begin,
         arg_int0("b", "block",   "<dec>", "block number"),
+        arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
     int blockno = arg_get_int_def(ctx, 1, -1);
+    bool verbose = arg_get_lit(ctx, 2);
     CLIParserFree(ctx);
 
     /*
@@ -2191,8 +2178,11 @@ static int CmdHF14BSriRdBl(const char *Cmd) {
     int status = read_sr_block(blockno, out, sizeof(out));
     if (status == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "block %02u... " _GREEN_("%s") " | " _GREEN_("%s"), blockno, sprint_hex(out, sizeof(out)), sprint_ascii(out, sizeof(out)));
+        return status;
     }
-    return status;
+
+    // no SRx tag, try ASK CTS
+    return read_ct_block_print(blockno, verbose);
 }
 
 // New command to write a SRI512/SRIX4K tag.
@@ -3609,7 +3599,7 @@ static command_t CommandTable[] = {
     {"info",      CmdHF14Binfo,        IfPm3Iso14443b,  "Tag information"},
     {"ndefread",  CmdHF14BNdefRead,    IfPm3Iso14443b,  "Read NDEF file on tag"},
     {"raw",       CmdHF14BRaw,         IfPm3Iso14443b,  "Send raw hex data to tag"},
-    {"rdbl",      CmdHF14BSriRdBl,     IfPm3Iso14443b,  "Read SRI512/SRIX4 block"},
+    {"rdbl",      CmdHF14BRdBl,        IfPm3Iso14443b,  "Read SRI512/SRIX4/ASK CTS block"},
     {"reader",    CmdHF14BReader,      IfPm3Iso14443b,  "Act as a ISO-14443-B reader to identify a tag"},
     {"restore",   CmdHF14BRestore,     IfPm3Iso14443b,  "Restore from file to all memory pages of an ISO-14443-B tag"},
     {"sim",       CmdHF14BSim,         IfPm3Iso14443b,  "Fake ISO ISO-14443-B tag"},
@@ -3617,8 +3607,6 @@ static command_t CommandTable[] = {
     {"wrbl",      CmdHF14BSriWrbl,     IfPm3Iso14443b,  "Write data to a SRI512/SRIX4 tag"},
     {"tearoff",   CmdHF14BSriTearoff,  IfPm3Iso14443b,  "Tear-off attack on ST25TB/SRx counter blocks"},
     {"view",      CmdHF14BView,        AlwaysAvailable, "Display content from tag dump file"},
-    {"---------", CmdHelp,             IfPm3Iso14443b,  "------------------ " _CYAN_("ASK CTS / C-ticket") " ------------------"},
-    {"ctrdbl",    CmdHF14BCtRdBl,      IfPm3Iso14443b,  "Read ASK CTS/C-ticket block"},
     {"---------", CmdHelp,             IfPm3Iso14443b,  "------------------------- " _CYAN_("Magic") " -----------------------"},
     {"setuid",    CmdHF14BSetUID,      IfPm3Iso14443b,   "Set UID for magic card"},
     {NULL, NULL, NULL, NULL}
