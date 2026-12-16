@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added Leap (Dublin) parser to `hf mfdes view` / `info` (@iceman1001)
 - Added HSL (Helsinki) and Waltti parser to `hf mfdes view` / `info` (@iceman1001)
 - Added Tampere travel card parser to `hf mfdes view` / `info` (@iceman1001)
 - Added ORCA (Seattle), MagnaCarta and Intercard parsers to `hf mfdes view` / `info` (@iceman1001)
