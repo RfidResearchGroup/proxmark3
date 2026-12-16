@@ -38,12 +38,15 @@
 #include "parseitso.h"
 #include "parsebilheteunico.h"
 #include "parsebonobus.h"
+#include "parseintercard.h"
 #include "parsekazan.h"
 #include "parsekyiv.h"
+#include "parseorca.h"
 #include "parseoyster.h"
 #include "parsetouchngo.h"
 #include "parseyargor.h"
 #include "parselisboaviva.h"
+#include "parsemagnacarta.h"
 #include "parsemetromoney.h"
 #include "parsemetroq.h"
 #include "parsemobib.h"
@@ -491,6 +494,35 @@ bool transit_mfdes_info_has_aid(const transit_mfdes_info_t *info, uint32_t aid) 
     return false;
 }
 
+const desfire_dump_app_t *transit_mfdes_app(const desfire_dump_t *dump, uint32_t aid) {
+    for (uint8_t i = 0; dump != NULL && i < dump->appcount && i < DESFIRE_MAX_APP_COUNT; i++) {
+        if (dump->app[i].aid == aid) {
+            return &dump->app[i];
+        }
+    }
+    return NULL;
+}
+
+const desfire_dump_file_t *transit_mfdes_file(const desfire_dump_app_t *app, uint8_t fid) {
+    for (uint8_t i = 0; app != NULL && i < app->filecount && i < DESFIRE_MAX_FILE_COUNT; i++) {
+        if (app->files[i].num == fid) {
+            return &app->files[i];
+        }
+    }
+    return NULL;
+}
+
+const uint8_t *transit_mfdes_file_data(const desfire_dump_t *dump, uint32_t aid, uint8_t fid, uint32_t minlen, uint32_t *len) {
+    const desfire_dump_file_t *f = transit_mfdes_file(transit_mfdes_app(dump, aid), fid);
+    if (f == NULL || f->read_ok == false || f->data == NULL || f->datalen < minlen) {
+        return NULL;
+    }
+    if (len != NULL) {
+        *len = f->datalen;
+    }
+    return f->data;
+}
+
 //-----------------------------------------------------------------------------
 // Dispatch tables, one row per card system, NULL name ends a table.
 // A row without detect only identifies.
@@ -603,15 +635,21 @@ static const transit_mfdes_file_t itso_summary[] = { {ITSO_AID, ITSO_FID_SHELL} 
 static const transit_mfdes_file_t myki_summary[] = { {MYKI_AID_1, MYKI_FID_SERIAL} };
 static const transit_mfdes_file_t nol_summary[] = { {NOL_AID_SERIAL, NOL_FID_SERIAL} };
 static const transit_mfdes_file_t opal_summary[] = { {OPAL_AID, OPAL_FID_CARD} };
+static const transit_mfdes_file_t orca_summary[] = { {ORCA_AID_INFO, ORCA_FID_SERIAL}, {ORCA_AID, ORCA_FID_BALANCE} };
+static const transit_mfdes_file_t magnacarta_summary[] = { {MAGNACARTA_AID, MAGNACARTA_FID_BALANCE} };
+static const transit_mfdes_file_t intercard_summary[] = { {INTERCARD_AID, INTERCARD_FID_BALANCE} };
 
 static const transit_mfdes_parser_t mfdes_parsers[] = {
     {"Clipper", "San Francisco Bay Area", TRANSIT_HINT_MFDES, is_valid_clipper_card, clipper_parser_parse, clipper_selftest, clipper_identify, clipper_summary, ARRAYLEN(clipper_summary)},
     {"Hafilat", "Abu Dhabi, UAE", TRANSIT_HINT_MFDES, is_valid_hafilat_card, hafilat_parser_parse, hafilat_selftest, hafilat_identify, NULL, 0},
+    {"Intercard", "Germany / Switzerland", TRANSIT_HINT_MFDES, is_valid_intercard_card, intercard_parser_parse, intercard_selftest, intercard_identify, intercard_summary, ARRAYLEN(intercard_summary)},
     {"ITSO", "United Kingdom", TRANSIT_HINT_MFDES, is_valid_itso_card, itso_parser_parse, itso_selftest, itso_identify, itso_summary, ARRAYLEN(itso_summary)},
+    {"MagnaCarta", "Germany", TRANSIT_HINT_MFDES, is_valid_magnacarta_card, magnacarta_parser_parse, magnacarta_selftest, magnacarta_identify, magnacarta_summary, ARRAYLEN(magnacarta_summary)},
     {"metroCARD", "Adelaide, Australia", TRANSIT_HINT_MFDES, is_valid_adelaide_card, adelaide_parser_parse, adelaide_selftest, adelaide_identify, NULL, 0},
     {"myki", "Melbourne, Australia", TRANSIT_HINT_MFDES, is_valid_myki_card, myki_parser_parse, myki_selftest, myki_identify, myki_summary, ARRAYLEN(myki_summary)},
     {"nol", "Dubai, UAE", TRANSIT_HINT_MFDES, is_valid_nol_card, nol_parser_parse, nol_selftest, nol_identify, nol_summary, ARRAYLEN(nol_summary)},
     {"Opal", "Sydney, Australia", TRANSIT_HINT_MFDES, is_valid_opal_card, opal_parser_parse, opal_selftest, opal_identify, opal_summary, ARRAYLEN(opal_summary)},
+    {"ORCA", "Seattle, Washington", TRANSIT_HINT_MFDES, is_valid_orca_card, orca_parser_parse, orca_selftest, orca_identify, orca_summary, ARRAYLEN(orca_summary)},
     // card number is in the ATS, balance and trips need keys
     {"T-Mobilitat", "Barcelona, Spain", "hf mfdes info", is_valid_tmobilitat_card, tmobilitat_parser_parse, tmobilitat_selftest, tmobilitat_identify, NULL, 0},
     {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0}

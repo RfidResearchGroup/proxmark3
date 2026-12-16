@@ -493,6 +493,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseeasycard.c
         ${PM3_ROOT}/client/src/parsers/parseerg.c
         ${PM3_ROOT}/client/src/parsers/parsegautrain.c
+        ${PM3_ROOT}/client/src/parsers/parseintercard.c
         ${PM3_ROOT}/client/src/parsers/parseintercode.c
         ${PM3_ROOT}/client/src/parsers/parseintercodemfdes.c
         ${PM3_ROOT}/client/src/parsers/parseintertic.c
@@ -500,6 +501,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsekazan.c
         ${PM3_ROOT}/client/src/parsers/parsekyiv.c
         ${PM3_ROOT}/client/src/parsers/parselisboaviva.c
+        ${PM3_ROOT}/client/src/parsers/parsemagnacarta.c
         ${PM3_ROOT}/client/src/parsers/parsemetromoney.c
         ${PM3_ROOT}/client/src/parsers/parsemetroq.c
         ${PM3_ROOT}/client/src/parsers/parsemobib.c
@@ -509,6 +511,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseoctopus.c
         ${PM3_ROOT}/client/src/parsers/parseopal.c
         ${PM3_ROOT}/client/src/parsers/parseopus.c
+        ${PM3_ROOT}/client/src/parsers/parseorca.c
         ${PM3_ROOT}/client/src/parsers/parseotago.c
         ${PM3_ROOT}/client/src/parsers/parseovc.c
         ${PM3_ROOT}/client/src/parsers/parseoyster.c

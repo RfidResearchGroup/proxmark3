@@ -251,6 +251,13 @@ typedef struct {
 void transit_mfdes_info_from_dump(const desfire_dump_t *dump, transit_mfdes_info_t *info);
 bool transit_mfdes_info_has_aid(const transit_mfdes_info_t *info, uint32_t aid);
 
+// NULL when the application or file is not in the dump
+const desfire_dump_app_t *transit_mfdes_app(const desfire_dump_t *dump, uint32_t aid);
+const desfire_dump_file_t *transit_mfdes_file(const desfire_dump_app_t *app, uint8_t fid);
+
+// Contents of a read file holding at least minlen bytes, else NULL; len may be NULL
+const uint8_t *transit_mfdes_file_data(const desfire_dump_t *dump, uint32_t aid, uint8_t fid, uint32_t minlen, uint32_t *len);
+
 int transit_mfdes_identify(const transit_mfdes_info_t *info, transit_idents_t *ids);
 
 // Self test helper, identifies a dump from its application list and ATS
