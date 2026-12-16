@@ -36,6 +36,7 @@
 #include "parseintercodemfdes.h"
 #include "parseintertic.h"
 #include "parseitso.h"
+#include "parsebilheteunico.h"
 #include "parsekazan.h"
 #include "parsekyiv.h"
 #include "parsetouchngo.h"
@@ -559,6 +560,7 @@ typedef struct {
 } transit_calypso_parser_t;
 
 static const transit_mfc_parser_t mfc_parsers[] = {
+    {"Bilhete Unico", "Sao Paulo, Brazil", is_valid_bilhete_card, bilhete_parser_parse, bilhete_selftest, NULL, NULL},
     {"Bip!", "Santiago, Chile", is_valid_bip_card, bip_parser_parse, bip_selftest, &bip_keyset, NULL},
     {"CharlieCard", "MBTA, Boston", is_valid_charlie_card, charlie_parser_parse, charlie_selftest, &charlie_keyset, NULL},
     {"EasyCard", "Taipei, Taiwan", is_valid_easycard_card, easycard_parser_parse, easycard_selftest, NULL, easycard_identify},

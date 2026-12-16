@@ -958,6 +958,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parserkf.c \
         parsers/parsenortic.c \
         parsers/parsetransit.c \
+        parsers/parsebilheteunico.c \
         parsers/parsebip.c \
         parsers/parsecalypso.c \
         parsers/parsecharlie.c \

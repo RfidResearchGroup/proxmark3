@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added Bilhete Unico (Sao Paulo) parser to `hf mf view` (@iceman1001)
 - Added Kyiv Metro, Touch 'n Go and KomuterLink parsers to `hf mf view` / `info` (@iceman1001)
 - Added EasyCard (Taipei) and Waikato BUSIT / Rotorua SmartRide parsers to `hf mf view` / `info` (@iceman1001)
 - Added Warsaw, Metro Q (Houston), Selecta France and Cifial hotel key parsers to `hf mf view` / `info` (@iceman1001)
