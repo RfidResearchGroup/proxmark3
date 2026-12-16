@@ -979,6 +979,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parseplantain.c \
         parsers/parseravkav.c \
         parsers/parserenfe.c \
+        parsers/parsericaricami.c \
         parsers/parsesmartrider.c \
         parsers/parsesuica.c \
         parsers/parsetmobilitat.c \

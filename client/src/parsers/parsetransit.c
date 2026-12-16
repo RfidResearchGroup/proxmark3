@@ -45,6 +45,7 @@
 #include "parseplantain.h"
 #include "parseravkav.h"
 #include "parserenfe.h"
+#include "parsericaricami.h"
 #include "parsesmartrider.h"
 #include "parsesuica.h"
 #include "parsetmobilitat.h"
@@ -537,6 +538,7 @@ static const transit_mfc_parser_t mfc_parsers[] = {
     {"Nextfare", "Cubic, Brisbane / Los Angeles / Minneapolis", is_valid_nextfare_card, nextfare_parser_parse, nextfare_selftest, NULL, nextfare_identify},
     {"Podorozhnik", "Saint Petersburg, Russia", is_valid_plantain_card, plantain_parser_parse, plantain_selftest, &plantain_keyset, NULL},
     {"RENFE Suma 10", "Renfe Cercanias, Spain", is_valid_renfe_card, renfe_parser_parse, renfe_selftest, &renfe_keyset, NULL},
+    {"RicaricaMi", "Milan, Italy", is_valid_ricaricami_card, ricaricami_parser_parse, ricaricami_selftest, NULL, ricaricami_identify},
     {"SmartRider", "Transperth, Perth", is_valid_smartrider_card, smartrider_parser_parse, smartrider_selftest, &smartrider_keyset, NULL},
     {"Troika", "Moscow, Russia", is_valid_troika_card, troika_parser_parse, troika_selftest, &troika_keyset, NULL},
     {"Umarsh", "Russia", is_valid_umarsh_card, umarsh_parser_parse, umarsh_selftest, NULL, NULL},

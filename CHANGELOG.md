@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added RicaricaMi (Milan) transit parser to `hf mf view` / `info` (@iceman1001)
 - Added Pisa Carta Mobile transit parser to `hf calypso info` and `hf mfu info` / `view` (@iceman1001)
 - Added Venezia Unica (Venice) transit parser to `hf calypso info` and `hf mfu info` / `view` (@iceman1001)
 - Added Lisboa Viva (Lisbon) transit parser to `hf calypso info` (@iceman1001)

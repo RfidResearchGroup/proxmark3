@@ -574,6 +574,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseplantain.c
         ${PM3_ROOT}/client/src/parsers/parseravkav.c
         ${PM3_ROOT}/client/src/parsers/parserenfe.c
+        ${PM3_ROOT}/client/src/parsers/parsericaricami.c
         ${PM3_ROOT}/client/src/parsers/parsesmartrider.c
         ${PM3_ROOT}/client/src/parsers/parsesuica.c
         ${PM3_ROOT}/client/src/parsers/parsetmobilitat.c
