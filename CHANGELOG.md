@@ -5,6 +5,12 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 ## [unreleased][unreleased]
 - Changed `lf pyramid` - now identifies Anytime Fitness fobs (@bettse)
 - Fixed `lf pyramid reader` / `lf search` missing Pyramid tags that use the top data bits, preamble is 16 bits (@bettse)
+- Added ASK CTS printed serial to `hf 14b info`, `hf 14b dump` and `hf 14b view` (@iceman1001)
+- Changed `hf 14b rdbl` - reads ASK CTS blocks, replaces `hf 14b ctrdbl` (@iceman1001)
+- Changed `hf 14b dump` - ASK CTS read with MULTIREAD, 4 blocks per frame (@iceman1001)
+- Added ASK CTS command annotations to `hf 14b list` (@iceman1001)
+- Changed `hf 14b dump` - dumps and saves ASK CTS tags, replaces `hf 14b ctdump` (@iceman1001)
+- Added `14b ct` JSON dump format and ASK CTS support in `hf 14b view` (@iceman1001)
 - Fixed client dropping reply frames when a TCP link stalls mid frame (@0xMattijs)
 - Changed Windows documentation from the archived ProxSpace to ProxSpace2 (@antiklesys)
 - Added `hf felica seacauth2` - SEAC Authentication2 (@iceman1001)
