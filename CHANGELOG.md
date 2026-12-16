@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added Venezia Unica (Venice) transit parser to `hf calypso info` and `hf mfu info` / `view` (@iceman1001)
 - Added Lisboa Viva (Lisbon) transit parser to `hf calypso info` (@iceman1001)
 - Changed MOBIB parser - prints the purchase date from the purse load log 1014 (@iceman1001)
 - Changed Opus parser - prints the holder part of the environment (@iceman1001)

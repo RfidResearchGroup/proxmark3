@@ -983,6 +983,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parsetmobilitat.c \
         parsers/parsetroika.c \
         parsers/parsetrt.c \
+        parsers/parsevenezia.c \
         parsers/parseumarsh.c \
         parsers/parseventra.c \
         parsers/parsezolotayakorona.c \

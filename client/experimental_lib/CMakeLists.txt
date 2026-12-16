@@ -508,6 +508,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsetmobilitat.c
         ${PM3_ROOT}/client/src/parsers/parsetroika.c
         ${PM3_ROOT}/client/src/parsers/parsetrt.c
+        ${PM3_ROOT}/client/src/parsers/parsevenezia.c
         ${PM3_ROOT}/client/src/parsers/parseumarsh.c
         ${PM3_ROOT}/client/src/parsers/parseventra.c
         ${PM3_ROOT}/client/src/parsers/parsezolotayakorona.c

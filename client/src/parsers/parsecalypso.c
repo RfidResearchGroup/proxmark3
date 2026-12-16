@@ -162,6 +162,24 @@ void en1545_datetime_str(char *out, size_t outlen, uint64_t days, uint64_t minut
     snprintf(out, outlen, "%s %02u:%02u", d, (unsigned)((minutes / 60) % 24), (unsigned)(minutes % 60));
 }
 
+void en1545_date_packed_str(char *out, size_t outlen, uint64_t date) {
+    if (date == 0) {
+        snprintf(out, outlen, "-");
+        return;
+    }
+    snprintf(out, outlen, "%04u-%02u-%02u", (unsigned)(date >> 9) + 2000, (unsigned)((date >> 5) & 0xF), (unsigned)(date & 0x1F));
+}
+
+void en1545_datetime_packed_str(char *out, size_t outlen, uint64_t date, uint64_t time) {
+    if (date == 0) {
+        snprintf(out, outlen, "-");
+        return;
+    }
+    char d[16];
+    en1545_date_packed_str(d, sizeof(d), date);
+    snprintf(out, outlen, "%s %02u:%02u", d, (unsigned)(time >> 6), (unsigned)(time & 0x3F));
+}
+
 void calypso_bcd_date_str(char *out, size_t outlen, uint32_t bcd) {
     if (bcd == 0) {
         snprintf(out, outlen, "-");

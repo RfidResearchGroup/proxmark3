@@ -74,6 +74,10 @@ bool en1545_get_string(const en1545_parsed_t *p, const uint8_t *buf, size_t bufl
 void en1545_date_str(char *out, size_t outlen, uint64_t days);
 void en1545_datetime_str(char *out, size_t outlen, uint64_t days, uint64_t minutes);
 
+// Packed date: 7 bit year from 2000, 4 bit month, 5 bit day. Packed time: 5 bit hour, 6 bit minute
+void en1545_date_packed_str(char *out, size_t outlen, uint64_t date);
+void en1545_datetime_packed_str(char *out, size_t outlen, uint64_t date, uint64_t time);
+
 // YYYYMMDD in BCD, 0 prints as "-", hex when not a date
 void calypso_bcd_date_str(char *out, size_t outlen, uint32_t bcd);
 
