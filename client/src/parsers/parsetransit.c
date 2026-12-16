@@ -37,9 +37,11 @@
 #include "parseintertic.h"
 #include "parseitso.h"
 #include "parsebilheteunico.h"
+#include "parsebonobus.h"
 #include "parsekazan.h"
 #include "parsekyiv.h"
 #include "parsetouchngo.h"
+#include "parseyargor.h"
 #include "parselisboaviva.h"
 #include "parsemetromoney.h"
 #include "parsemetroq.h"
@@ -562,6 +564,7 @@ typedef struct {
 static const transit_mfc_parser_t mfc_parsers[] = {
     {"Bilhete Unico", "Sao Paulo, Brazil", is_valid_bilhete_card, bilhete_parser_parse, bilhete_selftest, NULL, NULL},
     {"Bip!", "Santiago, Chile", is_valid_bip_card, bip_parser_parse, bip_selftest, &bip_keyset, NULL},
+    {"Bonobus", "Cadiz, Spain", is_valid_bonobus_card, bonobus_parser_parse, bonobus_selftest, &bonobus_keyset, NULL},
     {"CharlieCard", "MBTA, Boston", is_valid_charlie_card, charlie_parser_parse, charlie_selftest, &charlie_keyset, NULL},
     {"EasyCard", "Taipei, Taiwan", is_valid_easycard_card, easycard_parser_parse, easycard_selftest, NULL, easycard_identify},
     {"ERG", "Christchurch Metrocard / Manly Fast Ferry", is_valid_erg_card, erg_parser_parse, erg_selftest, NULL, erg_identify},
@@ -585,6 +588,7 @@ static const transit_mfc_parser_t mfc_parsers[] = {
     {"Umarsh", "Russia", is_valid_umarsh_card, umarsh_parser_parse, umarsh_selftest, NULL, NULL},
     {"BUSIT", "Waikato / Rotorua SmartRide, New Zealand", is_valid_waikato_card, waikato_parser_parse, waikato_selftest, NULL, waikato_identify},
     {"Warsaw", "Warszawska Karta Miejska, Poland", is_valid_warsaw_card, warsaw_parser_parse, warsaw_selftest, NULL, warsaw_identify},
+    {"YarGorTrans", "Yaroslavl, Russia", is_valid_yargor_card, yargor_parser_parse, yargor_selftest, NULL, NULL},
     {"Zolotaya Korona", "Russia", is_valid_zolotayakorona_card, zolotayakorona_parser_parse, zolotayakorona_selftest, NULL, zolotayakorona_identify},
     {NULL, NULL, NULL, NULL, NULL, NULL, NULL}
 };

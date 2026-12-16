@@ -960,6 +960,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parsetransit.c \
         parsers/parsebilheteunico.c \
         parsers/parsebip.c \
+        parsers/parsebonobus.c \
         parsers/parsecalypso.c \
         parsers/parsecharlie.c \
         parsers/parsecifial.c \
@@ -1001,6 +1002,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parseumarsh.c \
         parsers/parseventra.c \
         parsers/parsewarsaw.c \
+        parsers/parseyargor.c \
         parsers/parsezolotayakorona.c \
         parsers/hrtparser/hrtparser.c \
         pm3.c \

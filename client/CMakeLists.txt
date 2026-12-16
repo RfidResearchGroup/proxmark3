@@ -555,6 +555,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsetransit.c
         ${PM3_ROOT}/client/src/parsers/parsebilheteunico.c
         ${PM3_ROOT}/client/src/parsers/parsebip.c
+        ${PM3_ROOT}/client/src/parsers/parsebonobus.c
         ${PM3_ROOT}/client/src/parsers/parsecalypso.c
         ${PM3_ROOT}/client/src/parsers/parsecharlie.c
         ${PM3_ROOT}/client/src/parsers/parsecifial.c
@@ -596,6 +597,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseumarsh.c
         ${PM3_ROOT}/client/src/parsers/parseventra.c
         ${PM3_ROOT}/client/src/parsers/parsewarsaw.c
+        ${PM3_ROOT}/client/src/parsers/parseyargor.c
         ${PM3_ROOT}/client/src/parsers/parsezolotayakorona.c
         ${PM3_ROOT}/client/src/parsers/hrtparser/hrtparser.c
         ${PM3_ROOT}/client/src/pla.c
