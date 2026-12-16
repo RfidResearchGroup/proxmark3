@@ -48,6 +48,8 @@
 #include "parsetampere.h"
 #include "parsetouchngo.h"
 #include "parseyargor.h"
+#include "parseedy.h"
+#include "parsekmt.h"
 #include "parselisboaviva.h"
 #include "parsemagnacarta.h"
 #include "parsemetromoney.h"
@@ -684,6 +686,8 @@ static const transit_felica_parser_t felica_parsers[] = {
     {"Japan IC", "Suica / PASMO / ICOCA ..., Japan", is_valid_suica_card, suica_parser_parse, suica_selftest, suica_identify},
     {"Octopus", "Hong Kong", is_valid_octopus_card, octopus_parser_parse, octopus_selftest, octopus_identify},
     {"Shenzhen Tong", "Shenzhen, China", NULL, NULL, NULL, szt_identify},
+    {"Kartu Multi Trip", "KRL Commuterline, Jakarta", is_valid_kmt_card, kmt_parser_parse, kmt_selftest, kmt_identify},
+    {"Edy", "Japan", is_valid_edy_card, edy_parser_parse, edy_selftest, edy_identify},
     {NULL, NULL, NULL, NULL, NULL, NULL}
 };
 
