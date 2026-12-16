@@ -493,6 +493,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseeasycard.c
         ${PM3_ROOT}/client/src/parsers/parseerg.c
         ${PM3_ROOT}/client/src/parsers/parsegautrain.c
+        ${PM3_ROOT}/client/src/parsers/parsehsl.c
         ${PM3_ROOT}/client/src/parsers/parseintercard.c
         ${PM3_ROOT}/client/src/parsers/parseintercode.c
         ${PM3_ROOT}/client/src/parsers/parseintercodemfdes.c

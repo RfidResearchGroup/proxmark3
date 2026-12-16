@@ -38,6 +38,7 @@
 #include "parseitso.h"
 #include "parsebilheteunico.h"
 #include "parsebonobus.h"
+#include "parsehsl.h"
 #include "parseintercard.h"
 #include "parsekazan.h"
 #include "parsekyiv.h"
@@ -639,11 +640,16 @@ static const transit_mfdes_file_t opal_summary[] = { {OPAL_AID, OPAL_FID_CARD} }
 static const transit_mfdes_file_t orca_summary[] = { {ORCA_AID_INFO, ORCA_FID_SERIAL}, {ORCA_AID, ORCA_FID_BALANCE} };
 static const transit_mfdes_file_t magnacarta_summary[] = { {MAGNACARTA_AID, MAGNACARTA_FID_BALANCE} };
 static const transit_mfdes_file_t tampere_summary[] = { {TAMPERE_AID, TAMPERE_FID_SERIAL}, {TAMPERE_AID, TAMPERE_FID_VALUE} };
+static const transit_mfdes_file_t hsl_summary[] = {
+    {HSL_AID_V1, HSL_FID_INFO}, {HSL_AID_V1, HSL_FID_PURSE}, {HSL_AID_V2, HSL_FID_INFO}, {HSL_AID_V2, HSL_FID_PURSE},
+    {HSL_AID_WALTTI, HSL_FID_INFO}, {HSL_AID_WALTTI, HSL_FID_PURSE},
+};
 static const transit_mfdes_file_t intercard_summary[] = { {INTERCARD_AID, INTERCARD_FID_BALANCE} };
 
 static const transit_mfdes_parser_t mfdes_parsers[] = {
     {"Clipper", "San Francisco Bay Area", TRANSIT_HINT_MFDES, is_valid_clipper_card, clipper_parser_parse, clipper_selftest, clipper_identify, clipper_summary, ARRAYLEN(clipper_summary)},
     {"Hafilat", "Abu Dhabi, UAE", TRANSIT_HINT_MFDES, is_valid_hafilat_card, hafilat_parser_parse, hafilat_selftest, hafilat_identify, NULL, 0},
+    {"HSL", "Helsinki / Waltti, Finland", TRANSIT_HINT_MFDES, is_valid_hsl_card, hsl_parser_parse, hsl_selftest, hsl_identify, hsl_summary, ARRAYLEN(hsl_summary)},
     {"Intercard", "Germany / Switzerland", TRANSIT_HINT_MFDES, is_valid_intercard_card, intercard_parser_parse, intercard_selftest, intercard_identify, intercard_summary, ARRAYLEN(intercard_summary)},
     {"ITSO", "United Kingdom", TRANSIT_HINT_MFDES, is_valid_itso_card, itso_parser_parse, itso_selftest, itso_identify, itso_summary, ARRAYLEN(itso_summary)},
     {"MagnaCarta", "Germany", TRANSIT_HINT_MFDES, is_valid_magnacarta_card, magnacarta_parser_parse, magnacarta_selftest, magnacarta_identify, magnacarta_summary, ARRAYLEN(magnacarta_summary)},
