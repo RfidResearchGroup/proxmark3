@@ -145,6 +145,8 @@ typedef struct {
     transit_calypso_record_t contract_counters[4];                      // SFI 0A..0D, 202A..202D
     uint8_t event_count;
     transit_calypso_record_t events[TRANSIT_CALYPSO_MAX_EVENTS];        // SFI 08, 2010
+    uint8_t special_event_count;
+    transit_calypso_record_t special_events[TRANSIT_CALYPSO_MAX_EVENTS]; // SFI 1D, 2040
     transit_calypso_record_t holder_ext[2];                             // 3F1C, no SFI
     transit_calypso_record_t ep_load_log;                               // 1000/1014 by path, SFI 14 differs on MOBIB
 } transit_calypso_card_t;

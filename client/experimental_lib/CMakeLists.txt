@@ -500,6 +500,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseoctopus.c
         ${PM3_ROOT}/client/src/parsers/parseopal.c
         ${PM3_ROOT}/client/src/parsers/parseopus.c
+        ${PM3_ROOT}/client/src/parsers/parsepisa.c
         ${PM3_ROOT}/client/src/parsers/parseplantain.c
         ${PM3_ROOT}/client/src/parsers/parseravkav.c
         ${PM3_ROOT}/client/src/parsers/parserenfe.c

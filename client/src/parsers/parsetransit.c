@@ -41,6 +41,7 @@
 #include "parseoctopus.h"
 #include "parseopal.h"
 #include "parseopus.h"
+#include "parsepisa.h"
 #include "parseplantain.h"
 #include "parseravkav.h"
 #include "parserenfe.h"
@@ -568,6 +569,7 @@ static const transit_mfu_parser_t mfu_parsers[] = {
     {"TRT", "Tianjin Metro, China", is_valid_trt_card, trt_parser_parse, trt_selftest, TRANSIT_ID_POSSIBLE},
     {"Ventra", "Chicago Transit Authority", is_valid_ventra_card, ventra_parser_parse, ventra_selftest, TRANSIT_ID_POSSIBLE},
     {"Venezia Unica", "Venice, Italy", is_valid_venezia_ul_card, venezia_ul_parser_parse, venezia_ul_selftest, TRANSIT_ID_POSSIBLE},
+    {"Pisa Carta Mobile", "Pisa, Italy", is_valid_pisa_ul_card, pisa_ul_parser_parse, pisa_ul_selftest, TRANSIT_ID_POSSIBLE},
     {NULL, NULL, NULL, NULL, NULL, TRANSIT_ID_NONE}
 };
 
@@ -591,6 +593,7 @@ static const transit_calypso_parser_t calypso_parsers[] = {
     {"MOBIB", "Brussels, Belgium", is_valid_mobib_card, mobib_parser_parse, mobib_selftest, TRANSIT_ID_MATCH},
     {"Lisboa Viva", "Lisbon, Portugal", is_valid_lisboaviva_card, lisboaviva_parser_parse, lisboaviva_selftest, TRANSIT_ID_MATCH},
     {"Venezia Unica", "Venice, Italy", is_valid_venezia_card, venezia_parser_parse, venezia_selftest, TRANSIT_ID_MATCH},
+    {"Pisa Carta Mobile", "Pisa, Italy", is_valid_pisa_card, pisa_parser_parse, pisa_selftest, TRANSIT_ID_MATCH},
     {NULL, NULL, NULL, NULL, NULL, TRANSIT_ID_NONE}
 };
 

@@ -975,6 +975,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parseoctopus.c \
         parsers/parseopal.c \
         parsers/parseopus.c \
+        parsers/parsepisa.c \
         parsers/parseplantain.c \
         parsers/parseravkav.c \
         parsers/parserenfe.c \
