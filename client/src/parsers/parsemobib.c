@@ -275,6 +275,14 @@ static uint8_t mobib_counter_use(uint64_t tariff) {
     return (uint8_t)((tariff >> 10) & 0x7);
 }
 
+// Purchase day, bits 2..15 of the purse load log, 0 when not read
+static uint64_t mobib_purchase_date(const transit_calypso_card_t *card) {
+    if (card->ep_load_log.len < 2) {
+        return 0;
+    }
+    return transit_bits_be(card->ep_load_log.data, card->ep_load_log.len, 2, 14);
+}
+
 // Highest event serial, the card's transaction counter
 static uint64_t mobib_transaction_count(const transit_calypso_card_t *card) {
     uint64_t max = 0;
@@ -442,6 +450,13 @@ int mobib_parser_parse(const transit_calypso_card_t *card) {
     }
     calypso_print_serial(card, false);
     mobib_print_env(card);
+
+    uint64_t purchased = mobib_purchase_date(card);
+    if (purchased != 0) {
+        char buf[32];
+        en1545_date_str(buf, sizeof(buf), purchased);
+        transit_print_kv("Purchased", "%s", buf);
+    }
     mobib_print_holder(card);
     transit_print_kv("Transactions", "%" PRIu64, mobib_transaction_count(card));
 
@@ -562,6 +577,17 @@ int mobib_selftest(void) {
 
     card.counters.len = TRANSIT_CALYPSO_REC_LEN;
     transit_set_bits_be(card.counters.data, card.counters.len, 0, 24, 7);
+
+    // purse load log record 1 of the blank card: no purchase date
+    static const uint8_t blank_load_log[] = {0x00, 0x00, 0x00, 0x73};
+    card.ep_load_log.len = TRANSIT_CALYPSO_REC_LEN;
+    memcpy(card.ep_load_log.data, blank_load_log, sizeof(blank_load_log));
+    ok &= transit_check("blank no purchase", mobib_purchase_date(&card), 0);
+    // bought 2024-02-20
+    int32_t bought = transit_days_from_civil(2024, 2, 20) - TRANSIT_DAYS_TO_1997;
+    transit_set_bits_be(card.ep_load_log.data, card.ep_load_log.len, 2, 14, (uint64_t)bought);
+    en1545_date_str(buf, sizeof(buf), mobib_purchase_date(&card));
+    ok &= transit_check_str("purchase date", buf, "2024-02-20");
 
     // event v3: bus 71, stop 1234, at 2024-03-15 08:05, transaction 42
     int32_t day = transit_days_from_civil(2024, 3, 15) - TRANSIT_DAYS_TO_1997;

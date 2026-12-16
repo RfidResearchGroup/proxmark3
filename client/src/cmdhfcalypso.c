@@ -53,6 +53,8 @@
 #define CALYPSO_TICKET_DIR_ID    0x2000
 #define CALYPSO_TICKET_ENV_FILE_ID 0x2001
 #define CALYPSO_HOLDER_EXT_FILE_ID 0x3F1C
+#define CALYPSO_EP_DIR_ID        0x1000
+#define CALYPSO_EP_LOAD_LOG_FILE_ID 0x1014
 #define CALYPSO_ICC_SERIAL_OFF   0x0C
 #define CALYPSO_ICC_CHECK_OFF    0x1B
 #define CALYPSO_ICC_CHECK_META_OFF 0x10
@@ -2093,6 +2095,25 @@ static void calypso_read_holder_ext(transit_calypso_card_t *card) {
     }
 }
 
+// Purse load log, record 1, selected MF / 1000 / 1014
+static void calypso_read_ep_load_log(transit_calypso_card_t *card) {
+    static const uint16_t path[] = {0x3F00, CALYPSO_EP_DIR_ID, CALYPSO_EP_LOAD_LOG_FILE_ID};
+    uint16_t sw = 0;
+    for (size_t i = 0; i < ARRAYLEN(path); i++) {
+        int res = calypso_select_file_by_id(path[i], &sw);
+        if (res != PM3_SUCCESS || calypso_select_sw_has_file(sw) == false) {
+            return;
+        }
+    }
+
+    size_t len = 0;
+    int res = calypso_read_current_record(1, CALYPSO_LEGACY_RECORD_LEN, card->ep_load_log.data, sizeof(card->ep_load_log.data), &len, &sw);
+    if (res != PM3_SUCCESS || sw != ISO7816_OK) {
+        len = 0;
+    }
+    card->ep_load_log.len = (uint8_t)len;
+}
+
 // Contracts, events and counters for the transit parsers, by SFI in the selected application
 static void calypso_run_transit_parsers(const calypso_select_result_t *selected, const uint8_t *icc, size_t icc_len,
                                         const uint8_t *env, size_t env_len) {
@@ -2148,8 +2169,9 @@ static void calypso_run_transit_parsers(const calypso_select_result_t *selected,
         card.event_count++;
     }
 
-    // last, selecting it leaves the application DF
+    // last, selecting these leaves the application DF
     calypso_read_holder_ext(&card);
+    calypso_read_ep_load_log(&card);
 
     (void)transit_calypso_parse(&card);
 }
