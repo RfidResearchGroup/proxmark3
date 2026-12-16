@@ -511,6 +511,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseopus.c
         ${PM3_ROOT}/client/src/parsers/parseotago.c
         ${PM3_ROOT}/client/src/parsers/parseovc.c
+        ${PM3_ROOT}/client/src/parsers/parseoyster.c
         ${PM3_ROOT}/client/src/parsers/parsepisa.c
         ${PM3_ROOT}/client/src/parsers/parseplantain.c
         ${PM3_ROOT}/client/src/parsers/parseravkav.c
