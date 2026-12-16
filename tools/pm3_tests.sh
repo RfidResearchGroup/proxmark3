@@ -783,6 +783,8 @@ while true; do
                                                                      "G-Prox-II - Len: 40 FC: 123 Card: 555666777 xor: 141"; then break; fi
       if ! CheckExecute "lf pyramid 35 raw test"            "$CLIENTBIN -c 'lf pyramid demod --raw 00010101010101010102017c802649c4'" \
                                                                      "Pyramid - len: 35, FC: 1000 Card: 1234 - Wiegand: 007d009a4"; then break; fi
+      if ! CheckExecute "lf pyramid anytime fitness raw"    "$CLIENTBIN -c 'lf pyramid demod --raw 0001c10101013b0410519b6de6317ffe'" \
+                                                                     "Pyramid - len: 90, Anytime Fitness, ID: 44D6DCCC3F"; then break; fi
       if ! CheckExecute "lf pyramid bad crc reject"         "$CLIENTBIN -c 'lf pyramid demod --raw 00010101010101010102017c802649c5' 2>&1" \
                                                                      "Invalid Pyramid raw data"; then break; fi
       if ! CheckExecute "lf io ssf raw test"                "$CLIENTBIN -c 'lf io demod --raw 007840603059cf3f'" \

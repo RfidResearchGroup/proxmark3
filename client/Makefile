@@ -958,31 +958,60 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parserkf.c \
         parsers/parsenortic.c \
         parsers/parsetransit.c \
+        parsers/parsebilheteunico.c \
         parsers/parsebip.c \
+        parsers/parsebonobus.c \
         parsers/parsecalypso.c \
         parsers/parsecharlie.c \
+        parsers/parsecifial.c \
         parsers/parseclipper.c \
+        parsers/parseeasycard.c \
+        parsers/parseedy.c \
+        parsers/parseerg.c \
+        parsers/parsegautrain.c \
+        parsers/parsehsl.c \
+        parsers/parseintercard.c \
         parsers/parseintercode.c \
+        parsers/parseintercodemfdes.c \
         parsers/parseintertic.c \
         parsers/parseitso.c \
         parsers/parsekazan.c \
+        parsers/parsekmt.c \
+        parsers/parsekyiv.c \
+        parsers/parseleap.c \
+        parsers/parselisboaviva.c \
+        parsers/parsemagnacarta.c \
         parsers/parsemetromoney.c \
+        parsers/parsemetroq.c \
+        parsers/parsemobib.c \
         parsers/parsemyki.c \
         parsers/parsenextfare.c \
         parsers/parsenol.c \
         parsers/parseoctopus.c \
         parsers/parseopal.c \
         parsers/parseopus.c \
+        parsers/parseorca.c \
+        parsers/parseotago.c \
+        parsers/parseovc.c \
+        parsers/parseoyster.c \
+        parsers/parsepisa.c \
         parsers/parseplantain.c \
         parsers/parseravkav.c \
         parsers/parserenfe.c \
+        parsers/parsericaricami.c \
+        parsers/parseselecta.c \
         parsers/parsesmartrider.c \
         parsers/parsesuica.c \
+        parsers/parsetampere.c \
         parsers/parsetmobilitat.c \
+        parsers/parsetouchngo.c \
         parsers/parsetroika.c \
         parsers/parsetrt.c \
+        parsers/parsevenezia.c \
         parsers/parseumarsh.c \
         parsers/parseventra.c \
+        parsers/parsewarsaw.c \
+        parsers/parseyargor.c \
         parsers/parsezolotayakorona.c \
         parsers/hrtparser/hrtparser.c \
         pm3.c \

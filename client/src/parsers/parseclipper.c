@@ -188,7 +188,7 @@ static void clipper_station_str(char *out, size_t outlen, uint16_t agency, uint1
 // Newer Muni readers store a 4 digit vehicle number and a letter, 20461 is 2046A
 static void clipper_vehicle_str(char *out, size_t outlen, uint16_t v) {
     if (v == 0 || v == 0xFFFF) {
-        snprintf(out, outlen, "-");
+        snprintf(out, outlen, TRANSIT_NA);
     } else if (v <= 9999) {
         snprintf(out, outlen, "%u", v);
     } else {
@@ -223,7 +223,7 @@ static const char *clipper_mode_str(uint16_t transport, uint16_t agency) {
 
 static void clipper_time_str(char *out, size_t outlen, uint32_t t) {
     if (t == 0) {
-        snprintf(out, outlen, "-");
+        snprintf(out, outlen, TRANSIT_NA);
         return;
     }
     transit_datetime_str(out, outlen, (int64_t)t - CLIPPER_EPOCH_OFFSET);
@@ -314,7 +314,7 @@ static void clipper_print_trips(const desfire_dump_app_t *app) {
         PrintAndLogEx(INFO, "%s UTC  %-12s %-5s  fare " _YELLOW_("%s"), ts,
                       clipper_agency_name(t->agency), clipper_mode_str(t->transport, t->agency), fare);
         PrintAndLogEx(INFO, "    from %s  to %s  exit %s  vehicle %s  route %04X", from,
-                      (t->end != 0) ? to : "-", te, veh, t->route);
+                      (t->end != 0) ? to : TRANSIT_NA, te, veh, t->route);
     }
     if (n == 0) {
         PrintAndLogEx(INFO, "no trips recorded");
@@ -481,7 +481,7 @@ int clipper_selftest(void) {
     clipper_vehicle_str(buf, sizeof(buf), 0x5084);
     ok &= transit_check_str("vehicle 5084", buf, "2061B");
     clipper_vehicle_str(buf, sizeof(buf), 0xffff);
-    ok &= transit_check_str("vehicle FFFF", buf, "-");
+    ok &= transit_check_str("vehicle FFFF", buf, TRANSIT_NA);
 
     app->aid = 0x534531;
     ok &= transit_check("other AID rejected", is_valid_clipper_card(dump), false);

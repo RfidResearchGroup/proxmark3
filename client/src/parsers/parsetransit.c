@@ -27,26 +27,55 @@
 
 #include "parsebip.h"
 #include "parsecharlie.h"
+#include "parsecifial.h"
 #include "parseclipper.h"
+#include "parseeasycard.h"
+#include "parseerg.h"
+#include "parsegautrain.h"
 #include "parseintercode.h"
+#include "parseintercodemfdes.h"
 #include "parseintertic.h"
 #include "parseitso.h"
+#include "parsebilheteunico.h"
+#include "parsebonobus.h"
+#include "parsehsl.h"
+#include "parseintercard.h"
 #include "parsekazan.h"
+#include "parsekyiv.h"
+#include "parseleap.h"
+#include "parseorca.h"
+#include "parseoyster.h"
+#include "parsetampere.h"
+#include "parsetouchngo.h"
+#include "parseyargor.h"
+#include "parseedy.h"
+#include "parsekmt.h"
+#include "parselisboaviva.h"
+#include "parsemagnacarta.h"
 #include "parsemetromoney.h"
+#include "parsemetroq.h"
+#include "parsemobib.h"
 #include "parsemyki.h"
 #include "parsenextfare.h"
 #include "parsenol.h"
 #include "parseoctopus.h"
 #include "parseopal.h"
 #include "parseopus.h"
+#include "parseotago.h"
+#include "parseovc.h"
+#include "parsepisa.h"
 #include "parseplantain.h"
 #include "parseravkav.h"
 #include "parserenfe.h"
+#include "parsericaricami.h"
+#include "parseselecta.h"
 #include "parsesmartrider.h"
 #include "parsesuica.h"
 #include "parsetmobilitat.h"
 #include "parsetroika.h"
 #include "parsetrt.h"
+#include "parsevenezia.h"
+#include "parsewarsaw.h"
 #include "parseumarsh.h"
 #include "parseventra.h"
 #include "parsezolotayakorona.h"
@@ -128,6 +157,22 @@ bool transit_is_zero(const uint8_t *buf, size_t len) {
         }
     }
     return true;
+}
+
+int transit_luhn(const char *digits) {
+    int sum = 0;
+    size_t n = strlen(digits);
+    for (size_t i = 0; i < n; i++) {
+        int d = digits[n - 1 - i] - '0';
+        if ((i & 1) == 0) {
+            d *= 2;
+            if (d > 9) {
+                d -= 9;
+            }
+        }
+        sum += d;
+    }
+    return (10 - (sum % 10)) % 10;
 }
 
 int transit_bcd(uint8_t b) {
@@ -454,6 +499,35 @@ bool transit_mfdes_info_has_aid(const transit_mfdes_info_t *info, uint32_t aid) 
     return false;
 }
 
+const desfire_dump_app_t *transit_mfdes_app(const desfire_dump_t *dump, uint32_t aid) {
+    for (uint8_t i = 0; dump != NULL && i < dump->appcount && i < DESFIRE_MAX_APP_COUNT; i++) {
+        if (dump->app[i].aid == aid) {
+            return &dump->app[i];
+        }
+    }
+    return NULL;
+}
+
+const desfire_dump_file_t *transit_mfdes_file(const desfire_dump_app_t *app, uint8_t fid) {
+    for (uint8_t i = 0; app != NULL && i < app->filecount && i < DESFIRE_MAX_FILE_COUNT; i++) {
+        if (app->files[i].num == fid) {
+            return &app->files[i];
+        }
+    }
+    return NULL;
+}
+
+const uint8_t *transit_mfdes_file_data(const desfire_dump_t *dump, uint32_t aid, uint8_t fid, uint32_t minlen, uint32_t *len) {
+    const desfire_dump_file_t *f = transit_mfdes_file(transit_mfdes_app(dump, aid), fid);
+    if (f == NULL || f->read_ok == false || f->data == NULL || f->datalen < minlen) {
+        return NULL;
+    }
+    if (len != NULL) {
+        *len = f->datalen;
+    }
+    return f->data;
+}
+
 //-----------------------------------------------------------------------------
 // Dispatch tables, one row per card system, NULL name ends a table.
 // A row without detect only identifies.
@@ -526,16 +600,34 @@ typedef struct {
 } transit_calypso_parser_t;
 
 static const transit_mfc_parser_t mfc_parsers[] = {
+    {"Bilhete Unico", "Sao Paulo, Brazil", is_valid_bilhete_card, bilhete_parser_parse, bilhete_selftest, NULL, NULL},
     {"Bip!", "Santiago, Chile", is_valid_bip_card, bip_parser_parse, bip_selftest, &bip_keyset, NULL},
+    {"Bonobus", "Cadiz, Spain", is_valid_bonobus_card, bonobus_parser_parse, bonobus_selftest, &bonobus_keyset, NULL},
     {"CharlieCard", "MBTA, Boston", is_valid_charlie_card, charlie_parser_parse, charlie_selftest, &charlie_keyset, NULL},
+    {"EasyCard", "Taipei, Taiwan", is_valid_easycard_card, easycard_parser_parse, easycard_selftest, NULL, easycard_identify},
+    {"ERG", "Christchurch Metrocard / Manly Fast Ferry", is_valid_erg_card, erg_parser_parse, erg_selftest, NULL, erg_identify},
+    {"Gautrain", "Gauteng, South Africa", is_valid_gautrain_card, gautrain_parser_parse, gautrain_selftest, NULL, gautrain_identify},
+    {"Cifial", "hotel key", is_valid_cifial_card, cifial_parser_parse, cifial_selftest, NULL, NULL},
     {"Kazan", "Kazan, Russia", is_valid_kazan_card, kazan_parser_parse, kazan_selftest, &kazan_keyset, NULL},
+    {"KomuterLink", "KTM Komuter, Malaysia", is_valid_komuterlink_card, komuterlink_parser_parse, komuterlink_selftest, NULL, komuterlink_identify},
+    {"Kyiv Metro", "Kyiv, Ukraine", is_valid_kyiv_card, kyiv_parser_parse, kyiv_selftest, &kyiv_keyset, NULL},
     {"Metromoney", "Tbilisi, Georgia", is_valid_metromoney_card, metromoney_parser_parse, metromoney_selftest, &metromoney_keyset, NULL},
+    {"Metro Q", "Houston, USA", is_valid_metroq_card, metroq_parser_parse, metroq_selftest, NULL, metroq_identify},
     {"Nextfare", "Cubic, Brisbane / Los Angeles / Minneapolis", is_valid_nextfare_card, nextfare_parser_parse, nextfare_selftest, NULL, nextfare_identify},
+    {"Otago GoCard", "Dunedin / Queenstown, New Zealand", is_valid_otago_card, otago_parser_parse, otago_selftest, NULL, otago_identify},
+    {"OV-chipkaart", "Netherlands", is_valid_ovc_card, ovc_parser_parse, ovc_selftest, NULL, ovc_identify},
+    {"Oyster", "Transport for London", is_valid_oyster_card, oyster_parser_parse, oyster_selftest, NULL, oyster_identify},
     {"Podorozhnik", "Saint Petersburg, Russia", is_valid_plantain_card, plantain_parser_parse, plantain_selftest, &plantain_keyset, NULL},
     {"RENFE Suma 10", "Renfe Cercanias, Spain", is_valid_renfe_card, renfe_parser_parse, renfe_selftest, &renfe_keyset, NULL},
+    {"RicaricaMi", "Milan, Italy", is_valid_ricaricami_card, ricaricami_parser_parse, ricaricami_selftest, NULL, ricaricami_identify},
+    {"Selecta France", "vending, France", is_valid_selecta_card, selecta_parser_parse, selecta_selftest, NULL, selecta_identify},
     {"SmartRider", "Transperth, Perth", is_valid_smartrider_card, smartrider_parser_parse, smartrider_selftest, &smartrider_keyset, NULL},
+    {"Touch 'n Go", "Malaysia", is_valid_touchngo_card, touchngo_parser_parse, touchngo_selftest, NULL, touchngo_identify},
     {"Troika", "Moscow, Russia", is_valid_troika_card, troika_parser_parse, troika_selftest, &troika_keyset, NULL},
     {"Umarsh", "Russia", is_valid_umarsh_card, umarsh_parser_parse, umarsh_selftest, NULL, NULL},
+    {"BUSIT", "Waikato / Rotorua SmartRide, New Zealand", is_valid_waikato_card, waikato_parser_parse, waikato_selftest, NULL, waikato_identify},
+    {"Warsaw", "Warszawska Karta Miejska, Poland", is_valid_warsaw_card, warsaw_parser_parse, warsaw_selftest, NULL, warsaw_identify},
+    {"YarGorTrans", "Yaroslavl, Russia", is_valid_yargor_card, yargor_parser_parse, yargor_selftest, NULL, NULL},
     {"Zolotaya Korona", "Russia", is_valid_zolotayakorona_card, zolotayakorona_parser_parse, zolotayakorona_selftest, NULL, zolotayakorona_identify},
     {NULL, NULL, NULL, NULL, NULL, NULL, NULL}
 };
@@ -548,15 +640,31 @@ static const transit_mfdes_file_t itso_summary[] = { {ITSO_AID, ITSO_FID_SHELL} 
 static const transit_mfdes_file_t myki_summary[] = { {MYKI_AID_1, MYKI_FID_SERIAL} };
 static const transit_mfdes_file_t nol_summary[] = { {NOL_AID_SERIAL, NOL_FID_SERIAL} };
 static const transit_mfdes_file_t opal_summary[] = { {OPAL_AID, OPAL_FID_CARD} };
+static const transit_mfdes_file_t orca_summary[] = { {ORCA_AID_INFO, ORCA_FID_SERIAL}, {ORCA_AID, ORCA_FID_BALANCE} };
+static const transit_mfdes_file_t magnacarta_summary[] = { {MAGNACARTA_AID, MAGNACARTA_FID_BALANCE} };
+static const transit_mfdes_file_t tampere_summary[] = { {TAMPERE_AID, TAMPERE_FID_SERIAL}, {TAMPERE_AID, TAMPERE_FID_VALUE} };
+static const transit_mfdes_file_t hsl_summary[] = {
+    {HSL_AID_V1, HSL_FID_INFO}, {HSL_AID_V1, HSL_FID_PURSE}, {HSL_AID_V2, HSL_FID_INFO}, {HSL_AID_V2, HSL_FID_PURSE},
+    {HSL_AID_WALTTI, HSL_FID_INFO}, {HSL_AID_WALTTI, HSL_FID_PURSE},
+};
+static const transit_mfdes_file_t intercard_summary[] = { {INTERCARD_AID, INTERCARD_FID_BALANCE} };
 
 static const transit_mfdes_parser_t mfdes_parsers[] = {
     {"Clipper", "San Francisco Bay Area", TRANSIT_HINT_MFDES, is_valid_clipper_card, clipper_parser_parse, clipper_selftest, clipper_identify, clipper_summary, ARRAYLEN(clipper_summary)},
+    {"Hafilat", "Abu Dhabi, UAE", TRANSIT_HINT_MFDES, is_valid_hafilat_card, hafilat_parser_parse, hafilat_selftest, hafilat_identify, NULL, 0},
+    {"HSL", "Helsinki / Waltti, Finland", TRANSIT_HINT_MFDES, is_valid_hsl_card, hsl_parser_parse, hsl_selftest, hsl_identify, hsl_summary, ARRAYLEN(hsl_summary)},
+    {"Intercard", "Germany / Switzerland", TRANSIT_HINT_MFDES, is_valid_intercard_card, intercard_parser_parse, intercard_selftest, intercard_identify, intercard_summary, ARRAYLEN(intercard_summary)},
     {"ITSO", "United Kingdom", TRANSIT_HINT_MFDES, is_valid_itso_card, itso_parser_parse, itso_selftest, itso_identify, itso_summary, ARRAYLEN(itso_summary)},
+    {"Leap", "Dublin, Ireland", TRANSIT_HINT_MFDES, is_valid_leap_card, leap_parser_parse, leap_selftest, leap_identify, NULL, 0},
+    {"MagnaCarta", "Germany", TRANSIT_HINT_MFDES, is_valid_magnacarta_card, magnacarta_parser_parse, magnacarta_selftest, magnacarta_identify, magnacarta_summary, ARRAYLEN(magnacarta_summary)},
+    {"metroCARD", "Adelaide, Australia", TRANSIT_HINT_MFDES, is_valid_adelaide_card, adelaide_parser_parse, adelaide_selftest, adelaide_identify, NULL, 0},
     {"myki", "Melbourne, Australia", TRANSIT_HINT_MFDES, is_valid_myki_card, myki_parser_parse, myki_selftest, myki_identify, myki_summary, ARRAYLEN(myki_summary)},
     {"nol", "Dubai, UAE", TRANSIT_HINT_MFDES, is_valid_nol_card, nol_parser_parse, nol_selftest, nol_identify, nol_summary, ARRAYLEN(nol_summary)},
     {"Opal", "Sydney, Australia", TRANSIT_HINT_MFDES, is_valid_opal_card, opal_parser_parse, opal_selftest, opal_identify, opal_summary, ARRAYLEN(opal_summary)},
+    {"ORCA", "Seattle, Washington", TRANSIT_HINT_MFDES, is_valid_orca_card, orca_parser_parse, orca_selftest, orca_identify, orca_summary, ARRAYLEN(orca_summary)},
     // card number is in the ATS, balance and trips need keys
     {"T-Mobilitat", "Barcelona, Spain", "hf mfdes info", is_valid_tmobilitat_card, tmobilitat_parser_parse, tmobilitat_selftest, tmobilitat_identify, NULL, 0},
+    {"Tampere", "Tampere, Finland", TRANSIT_HINT_MFDES, is_valid_tampere_card, tampere_parser_parse, tampere_selftest, tampere_identify, tampere_summary, ARRAYLEN(tampere_summary)},
     {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0}
 };
 
@@ -564,6 +672,8 @@ static const transit_mfu_parser_t mfu_parsers[] = {
     {"Troika Ultralight", "Moscow, Russia", is_valid_troika_ul_card, troika_ul_parser_parse, troika_ul_selftest, TRANSIT_ID_POSSIBLE},
     {"TRT", "Tianjin Metro, China", is_valid_trt_card, trt_parser_parse, trt_selftest, TRANSIT_ID_POSSIBLE},
     {"Ventra", "Chicago Transit Authority", is_valid_ventra_card, ventra_parser_parse, ventra_selftest, TRANSIT_ID_POSSIBLE},
+    {"Venezia Unica", "Venice, Italy", is_valid_venezia_ul_card, venezia_ul_parser_parse, venezia_ul_selftest, TRANSIT_ID_POSSIBLE},
+    {"Pisa Carta Mobile", "Pisa, Italy", is_valid_pisa_ul_card, pisa_ul_parser_parse, pisa_ul_selftest, TRANSIT_ID_POSSIBLE},
     {NULL, NULL, NULL, NULL, NULL, TRANSIT_ID_NONE}
 };
 
@@ -576,6 +686,8 @@ static const transit_felica_parser_t felica_parsers[] = {
     {"Japan IC", "Suica / PASMO / ICOCA ..., Japan", is_valid_suica_card, suica_parser_parse, suica_selftest, suica_identify},
     {"Octopus", "Hong Kong", is_valid_octopus_card, octopus_parser_parse, octopus_selftest, octopus_identify},
     {"Shenzhen Tong", "Shenzhen, China", NULL, NULL, NULL, szt_identify},
+    {"Kartu Multi Trip", "KRL Commuterline, Jakarta", is_valid_kmt_card, kmt_parser_parse, kmt_selftest, kmt_identify},
+    {"Edy", "Japan", is_valid_edy_card, edy_parser_parse, edy_selftest, edy_identify},
     {NULL, NULL, NULL, NULL, NULL, NULL}
 };
 
@@ -584,6 +696,10 @@ static const transit_calypso_parser_t calypso_parsers[] = {
     {"Intercode", "France", is_valid_intercode_card, intercode_parser_parse, intercode_selftest, TRANSIT_ID_MATCH},
     {"Opus", "Montreal / Quebec", is_valid_opus_card, opus_parser_parse, opus_selftest, TRANSIT_ID_MATCH},
     {"Rav-Kav", "Israel", is_valid_ravkav_card, ravkav_parser_parse, ravkav_selftest, TRANSIT_ID_MATCH},
+    {"MOBIB", "Brussels, Belgium", is_valid_mobib_card, mobib_parser_parse, mobib_selftest, TRANSIT_ID_MATCH},
+    {"Lisboa Viva", "Lisbon, Portugal", is_valid_lisboaviva_card, lisboaviva_parser_parse, lisboaviva_selftest, TRANSIT_ID_MATCH},
+    {"Venezia Unica", "Venice, Italy", is_valid_venezia_card, venezia_parser_parse, venezia_selftest, TRANSIT_ID_MATCH},
+    {"Pisa Carta Mobile", "Pisa, Italy", is_valid_pisa_card, pisa_parser_parse, pisa_selftest, TRANSIT_ID_MATCH},
     {NULL, NULL, NULL, NULL, NULL, TRANSIT_ID_NONE}
 };
 

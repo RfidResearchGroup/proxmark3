@@ -56,6 +56,9 @@ bool transit_is_zero(const uint8_t *buf, size_t len);
 // Two digit BCD byte, -1 when a nibble is not a digit
 int transit_bcd(uint8_t b);
 
+// Luhn check digit for a string of decimal digits
+int transit_luhn(const char *digits);
+
 //-----------------------------------------------------------------------------
 // Formatting, all write a NUL terminated string into out
 //-----------------------------------------------------------------------------
@@ -81,6 +84,9 @@ void transit_print_header(const char *title);
 
 // Cyan banner padded with dashes to the header width
 void transit_print_section(const char *title);
+
+// Value not set on the card
+#define TRANSIT_NA              _RED_("n/a")
 
 // "Label........... value", value formatted printf style
 void transit_print_kv(const char *label, const char *fmt, ...) __attribute__((format(PM3_PRINTF_FORMAT, 2, 3)));
@@ -123,19 +129,22 @@ const transit_felica_service_t *transit_felica_find_service(const transit_felica
 //-----------------------------------------------------------------------------
 
 #define TRANSIT_CALYPSO_REC_LEN         29
+#define TRANSIT_CALYPSO_REC_MAX         64      // larger records exist, Pisa uses 48
 #define TRANSIT_CALYPSO_MAX_CONTRACTS   8
 #define TRANSIT_CALYPSO_MAX_EVENTS      3
 
 typedef struct {
     uint8_t len;                // 0 when not read
-    uint8_t data[TRANSIT_CALYPSO_REC_LEN];
+    uint8_t data[TRANSIT_CALYPSO_REC_MAX];
 } transit_calypso_record_t;
 
 typedef struct {
     uint8_t serial[8];
     bool has_serial;
     transit_calypso_record_t icc;           // SFI 02, 0002
+    transit_calypso_record_t id;            // SFI 03, 0003, holder name on Lisboa Viva
     transit_calypso_record_t env;           // SFI 07, 2001
+    transit_calypso_record_t env2;          // record 2, Intercode holder runs on into it
     transit_calypso_record_t contract_list; // SFI 1E, 2050
     transit_calypso_record_t counters;      // SFI 19, 2069
     uint8_t contract_count;
@@ -143,6 +152,10 @@ typedef struct {
     transit_calypso_record_t contract_counters[4];                      // SFI 0A..0D, 202A..202D
     uint8_t event_count;
     transit_calypso_record_t events[TRANSIT_CALYPSO_MAX_EVENTS];        // SFI 08, 2010
+    uint8_t special_event_count;
+    transit_calypso_record_t special_events[TRANSIT_CALYPSO_MAX_EVENTS]; // SFI 1D, 2040
+    transit_calypso_record_t holder_ext[2];                             // 3F1C, no SFI
+    transit_calypso_record_t ep_load_log;                               // 1000/1014 by path, SFI 14 differs on MOBIB
 } transit_calypso_card_t;
 
 //-----------------------------------------------------------------------------
@@ -237,6 +250,13 @@ typedef struct {
 
 void transit_mfdes_info_from_dump(const desfire_dump_t *dump, transit_mfdes_info_t *info);
 bool transit_mfdes_info_has_aid(const transit_mfdes_info_t *info, uint32_t aid);
+
+// NULL when the application or file is not in the dump
+const desfire_dump_app_t *transit_mfdes_app(const desfire_dump_t *dump, uint32_t aid);
+const desfire_dump_file_t *transit_mfdes_file(const desfire_dump_app_t *app, uint8_t fid);
+
+// Contents of a read file holding at least minlen bytes, else NULL; len may be NULL
+const uint8_t *transit_mfdes_file_data(const desfire_dump_t *dump, uint32_t aid, uint8_t fid, uint32_t minlen, uint32_t *len);
 
 int transit_mfdes_identify(const transit_mfdes_info_t *info, transit_idents_t *ids);
 
