@@ -27,6 +27,7 @@
 
 #include "parsebip.h"
 #include "parsecharlie.h"
+#include "parsecifial.h"
 #include "parseclipper.h"
 #include "parseerg.h"
 #include "parsegautrain.h"
@@ -37,6 +38,7 @@
 #include "parsekazan.h"
 #include "parselisboaviva.h"
 #include "parsemetromoney.h"
+#include "parsemetroq.h"
 #include "parsemobib.h"
 #include "parsemyki.h"
 #include "parsenextfare.h"
@@ -51,12 +53,14 @@
 #include "parseravkav.h"
 #include "parserenfe.h"
 #include "parsericaricami.h"
+#include "parseselecta.h"
 #include "parsesmartrider.h"
 #include "parsesuica.h"
 #include "parsetmobilitat.h"
 #include "parsetroika.h"
 #include "parsetrt.h"
 #include "parsevenezia.h"
+#include "parsewarsaw.h"
 #include "parseumarsh.h"
 #include "parseventra.h"
 #include "parsezolotayakorona.h"
@@ -540,17 +544,21 @@ static const transit_mfc_parser_t mfc_parsers[] = {
     {"CharlieCard", "MBTA, Boston", is_valid_charlie_card, charlie_parser_parse, charlie_selftest, &charlie_keyset, NULL},
     {"ERG", "Christchurch Metrocard / Manly Fast Ferry", is_valid_erg_card, erg_parser_parse, erg_selftest, NULL, erg_identify},
     {"Gautrain", "Gauteng, South Africa", is_valid_gautrain_card, gautrain_parser_parse, gautrain_selftest, NULL, gautrain_identify},
+    {"Cifial", "hotel key", is_valid_cifial_card, cifial_parser_parse, cifial_selftest, NULL, NULL},
     {"Kazan", "Kazan, Russia", is_valid_kazan_card, kazan_parser_parse, kazan_selftest, &kazan_keyset, NULL},
     {"Metromoney", "Tbilisi, Georgia", is_valid_metromoney_card, metromoney_parser_parse, metromoney_selftest, &metromoney_keyset, NULL},
+    {"Metro Q", "Houston, USA", is_valid_metroq_card, metroq_parser_parse, metroq_selftest, NULL, metroq_identify},
     {"Nextfare", "Cubic, Brisbane / Los Angeles / Minneapolis", is_valid_nextfare_card, nextfare_parser_parse, nextfare_selftest, NULL, nextfare_identify},
     {"Otago GoCard", "Dunedin / Queenstown, New Zealand", is_valid_otago_card, otago_parser_parse, otago_selftest, NULL, otago_identify},
     {"OV-chipkaart", "Netherlands", is_valid_ovc_card, ovc_parser_parse, ovc_selftest, NULL, ovc_identify},
     {"Podorozhnik", "Saint Petersburg, Russia", is_valid_plantain_card, plantain_parser_parse, plantain_selftest, &plantain_keyset, NULL},
     {"RENFE Suma 10", "Renfe Cercanias, Spain", is_valid_renfe_card, renfe_parser_parse, renfe_selftest, &renfe_keyset, NULL},
     {"RicaricaMi", "Milan, Italy", is_valid_ricaricami_card, ricaricami_parser_parse, ricaricami_selftest, NULL, ricaricami_identify},
+    {"Selecta France", "vending, France", is_valid_selecta_card, selecta_parser_parse, selecta_selftest, NULL, selecta_identify},
     {"SmartRider", "Transperth, Perth", is_valid_smartrider_card, smartrider_parser_parse, smartrider_selftest, &smartrider_keyset, NULL},
     {"Troika", "Moscow, Russia", is_valid_troika_card, troika_parser_parse, troika_selftest, &troika_keyset, NULL},
     {"Umarsh", "Russia", is_valid_umarsh_card, umarsh_parser_parse, umarsh_selftest, NULL, NULL},
+    {"Warsaw", "Warszawska Karta Miejska, Poland", is_valid_warsaw_card, warsaw_parser_parse, warsaw_selftest, NULL, warsaw_identify},
     {"Zolotaya Korona", "Russia", is_valid_zolotayakorona_card, zolotayakorona_parser_parse, zolotayakorona_selftest, NULL, zolotayakorona_identify},
     {NULL, NULL, NULL, NULL, NULL, NULL, NULL}
 };

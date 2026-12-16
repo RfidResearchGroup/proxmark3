@@ -82,6 +82,9 @@ void transit_print_header(const char *title);
 // Cyan banner padded with dashes to the header width
 void transit_print_section(const char *title);
 
+// Value not set on the card
+#define TRANSIT_NA              _RED_("n/a")
+
 // "Label........... value", value formatted printf style
 void transit_print_kv(const char *label, const char *fmt, ...) __attribute__((format(PM3_PRINTF_FORMAT, 2, 3)));
 
