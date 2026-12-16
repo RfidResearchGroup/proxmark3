@@ -53,6 +53,8 @@
 #define CALYPSO_TICKET_DIR_ID    0x2000
 #define CALYPSO_TICKET_ENV_FILE_ID 0x2001
 #define CALYPSO_HOLDER_EXT_FILE_ID 0x3F1C
+#define CALYPSO_ID_SFI           0x03
+#define CALYPSO_ID_FILE_ID       0x0003
 #define CALYPSO_EP_DIR_ID        0x1000
 #define CALYPSO_EP_LOAD_LOG_FILE_ID 0x1014
 #define CALYPSO_ICC_SERIAL_OFF   0x0C
@@ -2068,23 +2070,23 @@ static bool calypso_read_transit_record(uint8_t sfi, uint8_t record, transit_cal
     return true;
 }
 
-// Holder extended file, by file id like the ICC file
-static void calypso_read_holder_ext(transit_calypso_card_t *card) {
+// MF file without SFI, by file id like the ICC file, records 1..n
+static void calypso_read_mf_records(uint16_t file_id, transit_calypso_record_t *recs, uint8_t n) {
     uint16_t sw = 0;
-    int res = calypso_select_file_by_id(CALYPSO_HOLDER_EXT_FILE_ID, &sw);
+    int res = calypso_select_file_by_id(file_id, &sw);
     if (res == PM3_SUCCESS && calypso_select_sw_has_file(sw) == false) {
         // it sits under the MF
         res = calypso_select_file_by_id(0x3F00, &sw);
         if (res == PM3_SUCCESS && calypso_select_sw_has_file(sw)) {
-            res = calypso_select_file_by_id(CALYPSO_HOLDER_EXT_FILE_ID, &sw);
+            res = calypso_select_file_by_id(file_id, &sw);
         }
     }
     if (res != PM3_SUCCESS || calypso_select_sw_has_file(sw) == false) {
         return;
     }
 
-    for (uint8_t i = 0; i < ARRAYLEN(card->holder_ext); i++) {
-        transit_calypso_record_t *rec = &card->holder_ext[i];
+    for (uint8_t i = 0; i < n; i++) {
+        transit_calypso_record_t *rec = &recs[i];
         size_t len = 0;
         res = calypso_read_current_record(i + 1, CALYPSO_LEGACY_RECORD_LEN, rec->data, sizeof(rec->data), &len, &sw);
         if (res != PM3_SUCCESS || sw != ISO7816_OK || len == 0) {
@@ -2141,6 +2143,7 @@ static void calypso_run_transit_parsers(const calypso_select_result_t *selected,
     }
 
     (void)calypso_read_transit_record(0x07, 2, &card.env2);
+    (void)calypso_read_transit_record(CALYPSO_ID_SFI, 1, &card.id);
     (void)calypso_read_transit_record(0x1E, 1, &card.contract_list);
     (void)calypso_read_transit_record(0x19, 1, &card.counters);
 
@@ -2170,7 +2173,10 @@ static void calypso_run_transit_parsers(const calypso_select_result_t *selected,
     }
 
     // last, selecting these leaves the application DF
-    calypso_read_holder_ext(&card);
+    calypso_read_mf_records(CALYPSO_HOLDER_EXT_FILE_ID, card.holder_ext, ARRAYLEN(card.holder_ext));
+    if (card.id.len == 0) {
+        calypso_read_mf_records(CALYPSO_ID_FILE_ID, &card.id, 1);
+    }
     calypso_read_ep_load_log(&card);
 
     (void)transit_calypso_parse(&card);

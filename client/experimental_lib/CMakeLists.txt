@@ -491,6 +491,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseintertic.c
         ${PM3_ROOT}/client/src/parsers/parseitso.c
         ${PM3_ROOT}/client/src/parsers/parsekazan.c
+        ${PM3_ROOT}/client/src/parsers/parselisboaviva.c
         ${PM3_ROOT}/client/src/parsers/parsemetromoney.c
         ${PM3_ROOT}/client/src/parsers/parsemobib.c
         ${PM3_ROOT}/client/src/parsers/parsemyki.c

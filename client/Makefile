@@ -966,6 +966,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parseintertic.c \
         parsers/parseitso.c \
         parsers/parsekazan.c \
+        parsers/parselisboaviva.c \
         parsers/parsemetromoney.c \
         parsers/parsemobib.c \
         parsers/parsemyki.c \

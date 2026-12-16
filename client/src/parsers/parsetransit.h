@@ -135,6 +135,7 @@ typedef struct {
     uint8_t serial[8];
     bool has_serial;
     transit_calypso_record_t icc;           // SFI 02, 0002
+    transit_calypso_record_t id;            // SFI 03, 0003, holder name on Lisboa Viva
     transit_calypso_record_t env;           // SFI 07, 2001
     transit_calypso_record_t env2;          // record 2, Intercode holder runs on into it
     transit_calypso_record_t contract_list; // SFI 1E, 2050
