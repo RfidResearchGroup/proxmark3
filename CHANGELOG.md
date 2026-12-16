@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added OV-chipkaart (Netherlands) transit parser to `hf mf view` / `info` (@iceman1001)
 - Added Otago GoCard transit parser to `hf mf view` / `info` (@iceman1001)
 - Changed `hf calypso info` - keeps records up to 64 bytes, Pisa trips show value B (@iceman1001)
 - Added ERG transit parser (Christchurch Metrocard, Manly Fast Ferry) to `hf mf view` / `info` (@iceman1001)

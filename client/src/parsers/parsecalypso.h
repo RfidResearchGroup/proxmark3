@@ -44,6 +44,7 @@ typedef struct en1545_field {
 #define EN1545_NSUB(a)          (uint8_t)(sizeof(a) / sizeof((a)[0]))
 #define EN1545_INT(n, b)        { EN1545_K_INT, (b), (n), NULL, 0, NULL }
 #define EN1545_BITMAP(a)        { EN1545_K_BITMAP, 0, NULL, (a), EN1545_NSUB(a), NULL }
+#define EN1545_BITMAP_INFIX(i, a) { EN1545_K_BITMAP, 0, NULL, (a), EN1545_NSUB(a), &(i) }
 #define EN1545_BITMAP_REV(a)    { EN1545_K_BITMAP_REV, 0, NULL, (a), EN1545_NSUB(a), NULL }
 #define EN1545_BITMAP_REV_INFIX(i, a) { EN1545_K_BITMAP_REV, 0, NULL, (a), EN1545_NSUB(a), &(i) }
 #define EN1545_CONTAINER(a)     { EN1545_K_CONTAINER, 0, NULL, (a), EN1545_NSUB(a), NULL }
