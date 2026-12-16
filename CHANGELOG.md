@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed Opus parser - prints the holder part of the environment (@iceman1001)
 - Changed Intercode / Navigo parser - prints the holder part of the environment (@iceman1001)
 - Added MOBIB (Brussels) transit parser to `hf calypso info` (@iceman1001)
 - Changed `hf calypso info` - reads up to 8 contracts from 2020 and the holder file 3F1C (@iceman1001)
