@@ -123,12 +123,13 @@ const transit_felica_service_t *transit_felica_find_service(const transit_felica
 //-----------------------------------------------------------------------------
 
 #define TRANSIT_CALYPSO_REC_LEN         29
+#define TRANSIT_CALYPSO_REC_MAX         64      // larger records exist, Pisa uses 48
 #define TRANSIT_CALYPSO_MAX_CONTRACTS   8
 #define TRANSIT_CALYPSO_MAX_EVENTS      3
 
 typedef struct {
     uint8_t len;                // 0 when not read
-    uint8_t data[TRANSIT_CALYPSO_REC_LEN];
+    uint8_t data[TRANSIT_CALYPSO_REC_MAX];
 } transit_calypso_record_t;
 
 typedef struct {

@@ -93,7 +93,7 @@ extern const en1545_field_t calypso_intercode_env;
 extern const en1545_field_t calypso_intercode_env_holder;
 
 // Environment records 1 and 2 back to back, returns the length
-#define CALYPSO_ENV_CONCAT_LEN  (2 * TRANSIT_CALYPSO_REC_LEN)
+#define CALYPSO_ENV_CONCAT_LEN  (2 * TRANSIT_CALYPSO_REC_MAX)
 size_t calypso_env_concat(const transit_calypso_card_t *card, uint8_t *out);
 
 // EnvNetworkId of an Intercode style environment, 0 when not read

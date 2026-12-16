@@ -26,6 +26,8 @@
 
 #define PISA_SECS_TO_1997       ((int64_t)TRANSIT_DAYS_TO_1997 * 86400)
 
+#define PISA_REC_LEN            48
+
 #define PISA_UL_PAGE            4
 #define PISA_UL_MIN_LEN         (16 * PISA_UL_PAGE)
 #define PISA_UL_BLOCK_LEN       16
@@ -55,13 +57,16 @@ static const en1545_field_t pi_c_fields[] = {
 
 static const en1545_field_t pisa_contract = EN1545_CONTAINER(pi_c_fields);
 
-// Metrodroid continues with ValueB at bit 321, past a 29 byte record
+// 48 byte record
 static const en1545_field_t pi_e_fields[] = {
     EN1545_INT("EventUnknownA", 71),
     EN1545_INT("EventDateTime", 30),
     EN1545_INT("EventUnknownB", 82),
     EN1545_INT("EventFirstStampDateTime", 30),
     EN1545_INT("ValueA", 16),
+    EN1545_INT("EventUnknownC", 92),
+    EN1545_INT("ValueB", 16),
+    EN1545_INT("EventUnknownD", 47),
 };
 
 static const en1545_field_t pisa_event = EN1545_CONTAINER(pi_e_fields);
@@ -187,7 +192,12 @@ static void pisa_print_event(const transit_calypso_card_t *card, uint8_t n) {
     transit_print_kv(label, _YELLOW_("%s"), when);
     pisa_datetime_str(when, sizeof(when), en1545_get_or(&e, "EventFirstStampDateTime", 0, 0));
     transit_print_kv("  First stamp", "%s", when);
-    transit_print_kv("  Value A", "%" PRIu64, en1545_get_or(&e, "ValueA", 0, 0));
+    uint64_t b;
+    if (en1545_get(&e, "ValueB", 0, &b)) {
+        transit_print_kv("  Value A / B", "%" PRIu64 " / %" PRIu64, en1545_get_or(&e, "ValueA", 0, 0), b);
+    } else {
+        transit_print_kv("  Value A", "%" PRIu64, en1545_get_or(&e, "ValueA", 0, 0));
+    }
 }
 
 static void pisa_print_special_event(const transit_calypso_card_t *card, uint8_t n) {
@@ -218,7 +228,7 @@ int pisa_parser_parse(const transit_calypso_card_t *card) {
 
     transit_print_header("Carta Mobile (Pisa)");
 
-    char buf[TRANSIT_CALYPSO_REC_LEN + 1];
+    char buf[TRANSIT_CALYPSO_REC_MAX + 1];
     if (pisa_serial_str(card, buf, sizeof(buf))) {
         transit_print_kv("Card number", _YELLOW_("%s"), buf);
     }
@@ -293,10 +303,11 @@ int pisa_selftest(void) {
     // event 2024-03-15 08:30:00, first stamp 08:10:00
     uint64_t day = (uint64_t)(transit_days_from_civil(2024, 3, 15) - TRANSIT_DAYS_TO_1997) * 86400;
     transit_calypso_record_t *e = &card.events[0];
-    e->len = TRANSIT_CALYPSO_REC_LEN;
+    e->len = PISA_REC_LEN;
     transit_set_bits_be(e->data, e->len, 71, 30, day + (8 * 3600) + (30 * 60));
     transit_set_bits_be(e->data, e->len, 183, 30, day + (8 * 3600) + (10 * 60));
     transit_set_bits_be(e->data, e->len, 213, 16, 42);
+    transit_set_bits_be(e->data, e->len, 321, 16, 7);
     card.event_count = 1;
 
     // special event 2024-03-16 12:05
@@ -339,6 +350,10 @@ int pisa_selftest(void) {
     pisa_datetime_str(buf, sizeof(buf), en1545_get_or(&ep, "EventFirstStampDateTime", 0, 0));
     ok &= transit_check_str("event first stamp", buf, "2024-03-15 08:10:00");
     ok &= transit_check("event value A", en1545_get_or(&ep, "ValueA", 0, 0), 42);
+    ok &= transit_check("event value B", en1545_get_or(&ep, "ValueB", 0, 0), 7);
+    // a 29 byte record ends before value B
+    (void)en1545_parse(e->data, TRANSIT_CALYPSO_REC_LEN, 0, &pisa_event, &ep);
+    ok &= transit_check("short record, no B", en1545_get(&ep, "ValueB", 0, NULL), false);
 
     en1545_parsed_t sp;
     (void)en1545_parse(se->data, se->len, 0, &pisa_special_event, &sp);

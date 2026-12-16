@@ -25,7 +25,7 @@
 #include "ui.h"                 // PrintAndLogEx
 #include "parsecalypso.h"
 
-#define MOBIB_EXT_HOLDER_LEN    (2 * TRANSIT_CALYPSO_REC_LEN)
+#define MOBIB_EXT_HOLDER_LEN    (2 * TRANSIT_CALYPSO_REC_MAX)
 #define MOBIB_EXT_NAME_OFF      205
 #define MOBIB_EXT_NAME_BITS     259
 
