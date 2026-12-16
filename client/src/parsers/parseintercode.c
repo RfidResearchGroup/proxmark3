@@ -78,7 +78,7 @@ static const en1545_field_t ev_fields[] = {
     EN1545_BITMAP(ev_bitmap),
 };
 
-static const en1545_field_t intercode_event = EN1545_CONTAINER(ev_fields);
+const en1545_field_t intercode_event = EN1545_CONTAINER(ev_fields);
 
 static const en1545_field_t cl_item[] = {
     EN1545_INT("ContractsNetworkId", 24),
@@ -240,7 +240,7 @@ static const en1545_field_t t46_fields[] = { INTERCODE_COMMON_HEAD, EN1545_BITMA
 static const en1545_field_t tother_fields[] = { INTERCODE_COMMON_HEAD, EN1545_INT("ContractData", 0) };
 
 static const en1545_field_t contract_20 = EN1545_BITMAP(t20_fields);
-static const en1545_field_t contract_46 = EN1545_BITMAP(t46_fields);
+const en1545_field_t intercode_contract_46 = EN1545_BITMAP(t46_fields);
 static const en1545_field_t contract_other = EN1545_BITMAP(tother_fields);
 
 //-----------------------------------------------------------------------------
@@ -511,7 +511,7 @@ static void intercode_print_contract(const transit_calypso_card_t *card, uint8_t
     if (type == 0x20) {
         layout = &contract_20;
     } else if (type == 0x46) {
-        layout = &contract_46;
+        layout = &intercode_contract_46;
     } else if (type != 0xFF) {
         layout = &contract_other;
     }

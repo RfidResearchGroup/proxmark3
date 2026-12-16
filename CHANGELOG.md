@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added Adelaide metroCARD and Hafilat (Abu Dhabi) transit parsers to `hf mfdes view` / `info` (@iceman1001)
 - Added Gautrain (Gauteng) transit parser to `hf mf view` / `info` (@iceman1001)
 - Added RicaricaMi (Milan) transit parser to `hf mf view` / `info` (@iceman1001)
 - Added Pisa Carta Mobile transit parser to `hf calypso info` and `hf mfu info` / `view` (@iceman1001)

@@ -30,6 +30,7 @@
 #include "parseclipper.h"
 #include "parsegautrain.h"
 #include "parseintercode.h"
+#include "parseintercodemfdes.h"
 #include "parseintertic.h"
 #include "parseitso.h"
 #include "parsekazan.h"
@@ -559,7 +560,9 @@ static const transit_mfdes_file_t opal_summary[] = { {OPAL_AID, OPAL_FID_CARD} }
 
 static const transit_mfdes_parser_t mfdes_parsers[] = {
     {"Clipper", "San Francisco Bay Area", TRANSIT_HINT_MFDES, is_valid_clipper_card, clipper_parser_parse, clipper_selftest, clipper_identify, clipper_summary, ARRAYLEN(clipper_summary)},
+    {"Hafilat", "Abu Dhabi, UAE", TRANSIT_HINT_MFDES, is_valid_hafilat_card, hafilat_parser_parse, hafilat_selftest, hafilat_identify, NULL, 0},
     {"ITSO", "United Kingdom", TRANSIT_HINT_MFDES, is_valid_itso_card, itso_parser_parse, itso_selftest, itso_identify, itso_summary, ARRAYLEN(itso_summary)},
+    {"metroCARD", "Adelaide, Australia", TRANSIT_HINT_MFDES, is_valid_adelaide_card, adelaide_parser_parse, adelaide_selftest, adelaide_identify, NULL, 0},
     {"myki", "Melbourne, Australia", TRANSIT_HINT_MFDES, is_valid_myki_card, myki_parser_parse, myki_selftest, myki_identify, myki_summary, ARRAYLEN(myki_summary)},
     {"nol", "Dubai, UAE", TRANSIT_HINT_MFDES, is_valid_nol_card, nol_parser_parse, nol_selftest, nol_identify, nol_summary, ARRAYLEN(nol_summary)},
     {"Opal", "Sydney, Australia", TRANSIT_HINT_MFDES, is_valid_opal_card, opal_parser_parse, opal_selftest, opal_identify, opal_summary, ARRAYLEN(opal_summary)},
