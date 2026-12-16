@@ -145,7 +145,7 @@ int kmt_parser_parse(const transit_felica_card_t *card) {
             continue;
         }
         char label[16], when[32], amount[24], station[32];
-        snprintf(label, sizeof(label), "Trip %u", ++n);
+        snprintf(label, sizeof(label), "Trip %u", (unsigned)++n);
         kmt_time_str(when, sizeof(when), (uint32_t)transit_bits_be(b, 4, 0, 32));
         int32_t a = (int32_t)transit_bits_be(b + 4, 4, 0, 32);
         // fares are stored as paid, top ups and shop payments as credit
