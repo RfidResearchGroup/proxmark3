@@ -70,6 +70,9 @@ uint64_t en1545_get_or(const en1545_parsed_t *p, const char *name, uint8_t idx, 
 void en1545_date_str(char *out, size_t outlen, uint64_t days);
 void en1545_datetime_str(char *out, size_t outlen, uint64_t days, uint64_t minutes);
 
+// YYYYMMDD in BCD, 0 prints as "-", hex when not a date
+void calypso_bcd_date_str(char *out, size_t outlen, uint32_t bcd);
+
 // Intercode ticketing environment, also used by Opus
 extern const en1545_field_t calypso_intercode_env;
 

@@ -3,6 +3,9 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added MOBIB (Brussels) transit parser to `hf calypso info` (@iceman1001)
+- Changed `hf calypso info` - reads up to 8 contracts from 2020 and the holder file 3F1C (@iceman1001)
+- Changed Rav-Kav parser - prints holder birth date and id number (@iceman1001)
 - Changed `lf pyramid` - now identifies Anytime Fitness fobs (@bettse)
 - Fixed `lf pyramid reader` / `lf search` missing Pyramid tags that use the top data bits, preamble is 16 bits (@bettse)
 - Added ASK CTS printed serial to `hf 14b info`, `hf 14b dump` and `hf 14b view` (@iceman1001)

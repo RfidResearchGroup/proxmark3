@@ -130,6 +130,22 @@ void en1545_datetime_str(char *out, size_t outlen, uint64_t days, uint64_t minut
     snprintf(out, outlen, "%s %02u:%02u", d, (unsigned)((minutes / 60) % 24), (unsigned)(minutes % 60));
 }
 
+void calypso_bcd_date_str(char *out, size_t outlen, uint32_t bcd) {
+    if (bcd == 0) {
+        snprintf(out, outlen, "-");
+        return;
+    }
+    int cc = transit_bcd((uint8_t)(bcd >> 24));
+    int yy = transit_bcd((uint8_t)(bcd >> 16));
+    int mm = transit_bcd((uint8_t)(bcd >> 8));
+    int dd = transit_bcd((uint8_t)bcd);
+    if (cc < 0 || yy < 0 || mm < 1 || mm > 12 || dd < 1 || dd > 31) {
+        snprintf(out, outlen, "%08X", bcd);
+        return;
+    }
+    snprintf(out, outlen, "%02d%02d-%02d-%02d", cc, yy, mm, dd);
+}
+
 //-----------------------------------------------------------------------------
 // Intercode ticketing environment, holder part left out
 //-----------------------------------------------------------------------------

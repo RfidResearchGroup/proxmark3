@@ -33,6 +33,7 @@
 #include "parseitso.h"
 #include "parsekazan.h"
 #include "parsemetromoney.h"
+#include "parsemobib.h"
 #include "parsemyki.h"
 #include "parsenextfare.h"
 #include "parsenol.h"
@@ -584,6 +585,7 @@ static const transit_calypso_parser_t calypso_parsers[] = {
     {"Intercode", "France", is_valid_intercode_card, intercode_parser_parse, intercode_selftest, TRANSIT_ID_MATCH},
     {"Opus", "Montreal / Quebec", is_valid_opus_card, opus_parser_parse, opus_selftest, TRANSIT_ID_MATCH},
     {"Rav-Kav", "Israel", is_valid_ravkav_card, ravkav_parser_parse, ravkav_selftest, TRANSIT_ID_MATCH},
+    {"MOBIB", "Brussels, Belgium", is_valid_mobib_card, mobib_parser_parse, mobib_selftest, TRANSIT_ID_MATCH},
     {NULL, NULL, NULL, NULL, NULL, TRANSIT_ID_NONE}
 };
 
