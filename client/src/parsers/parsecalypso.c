@@ -112,6 +112,38 @@ uint64_t en1545_get_or(const en1545_parsed_t *p, const char *name, uint8_t idx, 
     return v;
 }
 
+// leading and trailing blanks dropped, as Metrodroid En1545FixedString
+bool en1545_get_string(const en1545_parsed_t *p, const uint8_t *buf, size_t buflen, const char *name, uint8_t idx,
+                       char *out, size_t outlen) {
+    if (outlen == 0) {
+        return false;
+    }
+    out[0] = '\0';
+    for (uint8_t i = 0; i < p->count; i++) {
+        const en1545_value_t *v = &p->v[i];
+        if (v->idx != idx || strcmp(v->name, name) != 0) {
+            continue;
+        }
+        size_t n = 0;
+        size_t last = 0;
+        size_t end = (size_t)v->off + v->bits;
+        for (size_t off = v->off; off + 5 <= end && off + 5 <= buflen * 8 && n + 1 < outlen; off += 5) {
+            uint8_t c = (uint8_t)transit_bits_be(buf, buflen, off, 5);
+            if (c == 0 || c == 31) {
+                if (n != 0) {
+                    out[n++] = ' ';
+                }
+            } else {
+                out[n++] = (char)('A' + c - 1);
+                last = n;
+            }
+        }
+        out[last] = '\0';
+        return true;
+    }
+    return false;
+}
+
 void en1545_date_str(char *out, size_t outlen, uint64_t days) {
     if (days == 0) {
         snprintf(out, outlen, "-");
@@ -147,7 +179,7 @@ void calypso_bcd_date_str(char *out, size_t outlen, uint32_t bcd) {
 }
 
 //-----------------------------------------------------------------------------
-// Intercode ticketing environment, holder part left out
+// Intercode ticketing environment and holder
 //-----------------------------------------------------------------------------
 
 static const en1545_field_t env_data[] = {
@@ -172,6 +204,60 @@ static const en1545_field_t env_fields[] = {
 
 const en1545_field_t calypso_intercode_env = EN1545_CONTAINER(env_fields);
 
+static const en1545_field_t holder_name[] = {
+    EN1545_INT("HolderSurname", 85),
+    EN1545_INT("HolderForename", 85),
+};
+
+// birth date is BCD
+static const en1545_field_t holder_birth[] = {
+    EN1545_INT("HolderBirthDate", 32),
+    EN1545_INT("HolderBirthPlace", 115),
+};
+
+static const en1545_field_t holder_profile[] = {
+    EN1545_INT("HolderProfileNetworkId", 24),
+    EN1545_INT("HolderProfileNumber", 8),
+    EN1545_INT("HolderProfileDate", 14),
+};
+
+static const en1545_field_t holder_profile_bm[] = {
+    EN1545_BITMAP(holder_profile),
+};
+
+static const en1545_field_t holder_data[] = {
+    EN1545_INT("HolderDataCardStatus", 4),
+    EN1545_INT("HolderDataTeleReglement", 4),
+    EN1545_INT("HolderDataResidence", 17),
+    EN1545_INT("HolderDataCommercialID", 6),
+    EN1545_INT("HolderDataWorkPlace", 17),
+    EN1545_INT("HolderDataStudyPlace", 17),
+    EN1545_INT("HolderDataSaleDevice", 16),
+    EN1545_INT("HolderDataAuthenticator", 16),
+    EN1545_INT("HolderDataProfileStart1", 14),
+    EN1545_INT("HolderDataProfileStart2", 14),
+    EN1545_INT("HolderDataProfileStart3", 14),
+    EN1545_INT("HolderDataProfileStart4", 14),
+};
+
+static const en1545_field_t holder_bitmap[] = {
+    EN1545_BITMAP(holder_name),
+    EN1545_BITMAP(holder_birth),
+    EN1545_INT("HolderBirthName", 85),
+    EN1545_INT("HolderIdNumber", 32),
+    EN1545_INT("HolderCountryAlpha", 24),
+    EN1545_INT("HolderCompany", 32),
+    EN1545_REPEAT(2, holder_profile_bm),
+    EN1545_BITMAP(holder_data),
+};
+
+static const en1545_field_t env_holder_fields[] = {
+    EN1545_CONTAINER(env_fields),
+    EN1545_BITMAP(holder_bitmap),
+};
+
+const en1545_field_t calypso_intercode_env_holder = EN1545_CONTAINER(env_holder_fields);
+
 //-----------------------------------------------------------------------------
 // Calypso helpers
 //-----------------------------------------------------------------------------
@@ -185,6 +271,12 @@ uint32_t calypso_intercode_network(const transit_calypso_card_t *card) {
         return 0;
     }
     return (uint32_t)transit_bits_be(card->env.data, card->env.len, 13, 24);
+}
+
+size_t calypso_env_concat(const transit_calypso_card_t *card, uint8_t *out) {
+    memcpy(out, card->env.data, card->env.len);
+    memcpy(out + card->env.len, card->env2.data, card->env2.len);
+    return (size_t)card->env.len + card->env2.len;
 }
 
 bool calypso_record_empty(const transit_calypso_record_t *rec) {

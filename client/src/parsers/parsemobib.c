@@ -238,25 +238,6 @@ static size_t mobib_holder_ext(const transit_calypso_card_t *card, uint8_t *out)
     return len;
 }
 
-// 1 = 'A', 0 and 31 are blanks, leading and trailing ones dropped
-static void mobib_name_str(const uint8_t *buf, size_t buflen, char *out, size_t outlen) {
-    size_t n = 0;
-    size_t last = 0;
-    size_t end = MOBIB_EXT_NAME_OFF + MOBIB_EXT_NAME_BITS;
-    for (size_t off = MOBIB_EXT_NAME_OFF; off + 5 <= end && off + 5 <= buflen * 8 && n + 1 < outlen; off += 5) {
-        uint8_t c = (uint8_t)transit_bits_be(buf, buflen, off, 5);
-        if (c == 0 || c == 31) {
-            if (n != 0) {
-                out[n++] = ' ';
-            }
-        } else {
-            out[n++] = (char)('A' + c - 1);
-            last = n;
-        }
-    }
-    out[last] = '\0';
-}
-
 // Agencies from Metrodroid data/mobib/operators.csv
 static const char *mobib_provider_str(uint64_t provider) {
     switch (provider) {
@@ -356,7 +337,7 @@ static void mobib_print_holder(const transit_calypso_card_t *card) {
     }
 
     char name[64];
-    mobib_name_str(ext, len, name, sizeof(name));
+    (void)en1545_get_string(&h, ext, len, "ExtHolderName", 0, name, sizeof(name));
     transit_print_kv("Holder name", _YELLOW_("%s"), name);
     if (gender == 1) {
         transit_print_kv("Gender", "male");
@@ -555,7 +536,7 @@ int mobib_selftest(void) {
     ok &= transit_check("gender", en1545_get_or(&h, "ExtHolderGender", 0, 0), 2);
     calypso_bcd_date_str(buf, sizeof(buf), (uint32_t)en1545_get_or(&h, "ExtHolderDateOfBirth", 0, 0));
     ok &= transit_check_str("holder birth date", buf, "1990-01-31");
-    mobib_name_str(ext, len, buf, sizeof(buf));
+    ok &= transit_check("holder name read", en1545_get_string(&h, ext, len, "ExtHolderName", 0, buf, sizeof(buf)), true);
     ok &= transit_check_str("holder name", buf, "DUPONT MARIE");
 
     // contract v4: Jump 10 trips, 14.00 EUR, sold 2024-03-01, duration 30, 7 trips left

@@ -2119,6 +2119,7 @@ static void calypso_run_transit_parsers(const calypso_select_result_t *selected,
         transit_print_idents(&transit_ids);
     }
 
+    (void)calypso_read_transit_record(0x07, 2, &card.env2);
     (void)calypso_read_transit_record(0x1E, 1, &card.contract_list);
     (void)calypso_read_transit_record(0x19, 1, &card.counters);
 
