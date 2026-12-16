@@ -27,6 +27,7 @@
 typedef enum {
     EN1545_K_INT,           // fixed width field, wider than 64 bits is only marked present
     EN1545_K_BITMAP,        // presence bitmap, one bit per child, lowest bit first
+    EN1545_K_BITMAP_REV,    // presence bitmap, first child on the highest bit
     EN1545_K_CONTAINER,     // children in sequence
     EN1545_K_REPEAT,        // counter of `bits` width, then the single child that many times
 } en1545_kind_t;
@@ -37,12 +38,16 @@ typedef struct en1545_field {
     const char *name;
     const struct en1545_field *sub;
     uint8_t nsub;
+    const struct en1545_field *infix;   // bitmaps only, parsed between the mask and the children
 } en1545_field_t;
 
-#define EN1545_INT(n, b)        { EN1545_K_INT, (b), (n), NULL, 0 }
-#define EN1545_BITMAP(a)        { EN1545_K_BITMAP, 0, NULL, (a), (uint8_t)(sizeof(a) / sizeof((a)[0])) }
-#define EN1545_CONTAINER(a)     { EN1545_K_CONTAINER, 0, NULL, (a), (uint8_t)(sizeof(a) / sizeof((a)[0])) }
-#define EN1545_REPEAT(c, a)     { EN1545_K_REPEAT, (c), NULL, (a), 1 }
+#define EN1545_NSUB(a)          (uint8_t)(sizeof(a) / sizeof((a)[0]))
+#define EN1545_INT(n, b)        { EN1545_K_INT, (b), (n), NULL, 0, NULL }
+#define EN1545_BITMAP(a)        { EN1545_K_BITMAP, 0, NULL, (a), EN1545_NSUB(a), NULL }
+#define EN1545_BITMAP_REV(a)    { EN1545_K_BITMAP_REV, 0, NULL, (a), EN1545_NSUB(a), NULL }
+#define EN1545_BITMAP_REV_INFIX(i, a) { EN1545_K_BITMAP_REV, 0, NULL, (a), EN1545_NSUB(a), &(i) }
+#define EN1545_CONTAINER(a)     { EN1545_K_CONTAINER, 0, NULL, (a), EN1545_NSUB(a), NULL }
+#define EN1545_REPEAT(c, a)     { EN1545_K_REPEAT, (c), NULL, (a), 1, NULL }
 
 #define EN1545_MAX_VALUES       64
 

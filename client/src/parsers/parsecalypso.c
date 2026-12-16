@@ -52,14 +52,19 @@ static size_t en1545_walk(const uint8_t *buf, size_t buflen, size_t off, const e
             }
             return off + f->bits;
         }
-        case EN1545_K_BITMAP: {
+        case EN1545_K_BITMAP:
+        case EN1545_K_BITMAP_REV: {
             if (off + f->nsub > total) {
                 return off + f->nsub;
             }
             uint64_t mask = transit_bits_be(buf, buflen, off, f->nsub);
             off += f->nsub;
+            if (f->infix != NULL) {
+                off = en1545_walk(buf, buflen, off, f->infix, idx, out);
+            }
             for (uint8_t i = 0; i < f->nsub; i++) {
-                if ((mask >> i) & 1) {
+                uint8_t bit = (f->kind == EN1545_K_BITMAP_REV) ? (f->nsub - 1 - i) : i;
+                if ((mask >> bit) & 1) {
                     off = en1545_walk(buf, buflen, off, &f->sub[i], idx, out);
                 }
             }
@@ -418,6 +423,20 @@ static const en1545_field_t st_fields[] = {
 
 static const en1545_field_t st_struct = EN1545_CONTAINER(st_fields);
 
+static const en1545_field_t st_infix_fields[] = {
+    EN1545_INT("Infix", 4),
+};
+
+static const en1545_field_t st_infix = EN1545_CONTAINER(st_infix_fields);
+
+static const en1545_field_t st_rev_bm[] = {
+    EN1545_INT("First", 4),
+    EN1545_INT("Second", 4),
+    EN1545_INT("Third", 4),
+};
+
+static const en1545_field_t st_rev = EN1545_BITMAP_REV_INFIX(st_infix, st_rev_bm);
+
 bool en1545_selftest(void) {
     PrintAndLogEx(INFO, "");
     PrintAndLogEx(INFO, "Testing EN 1545 walker");
@@ -455,5 +474,18 @@ bool en1545_selftest(void) {
     // truncated: tail no longer fits and must not be stored
     (void)en1545_parse(buf, 15, 0, &st_struct, &p);
     ok &= transit_check("truncated tail dropped", en1545_get(&p, "Tail", 0, NULL), false);
+
+    // reversed bitmap 101: First and Third, after the infix
+    uint8_t rbuf[2] = {0};
+    transit_set_bits_be(rbuf, sizeof(rbuf), 0, 3, 0x5);
+    transit_set_bits_be(rbuf, sizeof(rbuf), 3, 4, 0xA);
+    transit_set_bits_be(rbuf, sizeof(rbuf), 7, 4, 0x3);
+    transit_set_bits_be(rbuf, sizeof(rbuf), 11, 4, 0xC);
+    end = en1545_parse(rbuf, sizeof(rbuf), 0, &st_rev, &p);
+    ok &= transit_check("reversed end offset", end, 15);
+    ok &= transit_check("infix", en1545_get_or(&p, "Infix", 0, 0xFF), 0xA);
+    ok &= transit_check("reversed first", en1545_get_or(&p, "First", 0, 0xFF), 0x3);
+    ok &= transit_check("reversed no second", en1545_get(&p, "Second", 0, NULL), false);
+    ok &= transit_check("reversed third", en1545_get_or(&p, "Third", 0, 0xFF), 0xC);
     return ok;
 }
