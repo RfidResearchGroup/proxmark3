@@ -27,6 +27,17 @@
 #include "appmain.h"
 #include "cmd.h"
 
+#ifdef PM5
+// the AT32 TI-mode SPI resyncs on every 8-bit frame pulse, so read bytes
+static void RAMFUNC optimizedSniff(uint8_t *dest, uint32_t dsize) {
+    while (dsize > 0) {
+        if (FPGA_SSC_RX_Ready()) {
+            *dest++ = (uint8_t)FPGA_SSC_RX_Value();
+            dsize--;
+        }
+    }
+}
+#else
 static void RAMFUNC optimizedSniff(uint16_t *dest, uint32_t dsize) {
     while (dsize > 0) {
         if (FPGA_SSC_RX_Ready()) {
@@ -36,13 +47,30 @@ static void RAMFUNC optimizedSniff(uint16_t *dest, uint32_t dsize) {
         }
     }
 }
+#endif
 
 static void RAMFUNC skipSniff(uint8_t *dest, uint32_t dsize, uint8_t skipMode, uint8_t skipRatio) {
     uint32_t accum = (skipMode == HF_SNOOP_SKIP_MIN) ? 0xffffffff : 0;
     uint8_t ratioindx = 0;
+#ifdef PM5
+    uint8_t lo = 0;
+    bool have_lo = false;
+#endif
     while (dsize > 0) {
         if (FPGA_SSC_RX_Ready()) {
+#ifdef PM5
+            // pair up two 8-bit frames
+            uint8_t b = (uint8_t)FPGA_SSC_RX_Value();
+            if (have_lo == false) {
+                lo = b;
+                have_lo = true;
+                continue;
+            }
+            have_lo = false;
+            volatile uint16_t val = lo | (b << 8);
+#else
             volatile uint16_t val = (uint16_t)(FPGA_SSC_RX_Value());
+#endif
             switch (skipMode) {
                 case HF_SNOOP_SKIP_MAX:
                     if (accum < (val & 0xff))
@@ -102,7 +130,11 @@ int HfSniff(uint32_t samplesToSkip, uint32_t triggersToSkip, uint32_t *len, uint
     FpgaSetupSsc(FPGA_MAJOR_MODE_HF_SNIFF);
 
     // Setting Frame Mode For better performance on high speed data transfer.
+#ifdef PM5
+    FpgaUpdateFrameMode(8, false, false);
+#else
     FpgaUpdateFrameMode(16, false, false);
+#endif
 
     FpgaWriteConfWord(FPGA_MAJOR_MODE_HF_SNIFF);
     SpinDelay(100);
@@ -158,16 +190,21 @@ int HfSniff(uint32_t samplesToSkip, uint32_t triggersToSkip, uint32_t *len, uint
 
     if (aborted == false) {
 
+#ifdef PM5
+        // one sample per frame
+        samplesToSkip *= 2;
+#endif
         // skip samples loop
         while (samplesToSkip != 0) {
 
             if (FPGA_SSC_RX_Ready()) {
+                (void)FPGA_SSC_RX_Value();
                 samplesToSkip--;
             }
         }
 
         if (skipMode == 0)
-            optimizedSniff((uint16_t *)mem, *len);
+            optimizedSniff((void *)mem, *len);
         else
             skipSniff(mem, *len, skipMode, skipRatio);
 
