@@ -117,7 +117,7 @@ static const en1545_field_t ravkav_event = EN1545_CONTAINER(rk_e_fields);
 
 static void ravkav_secs_str(char *out, size_t outlen, uint64_t secs) {
     if (secs == 0) {
-        snprintf(out, outlen, "-");
+        snprintf(out, outlen, TRANSIT_NA);
         return;
     }
     transit_datetime_str(out, outlen, (int64_t)secs + RAVKAV_SECS_TO_1997);

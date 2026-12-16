@@ -118,7 +118,7 @@ static bool pisa_tariff_uses_counter(uint64_t tariff) {
 
 static void pisa_datetime_str(char *out, size_t outlen, uint64_t secs) {
     if (secs == 0) {
-        snprintf(out, outlen, "-");
+        snprintf(out, outlen, TRANSIT_NA);
         return;
     }
     transit_datetime_str(out, outlen, (int64_t)secs + PISA_SECS_TO_1997);

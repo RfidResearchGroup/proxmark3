@@ -151,7 +151,7 @@ bool en1545_get_string(const en1545_parsed_t *p, const uint8_t *buf, size_t bufl
 
 void en1545_date_str(char *out, size_t outlen, uint64_t days) {
     if (days == 0) {
-        snprintf(out, outlen, "-");
+        snprintf(out, outlen, TRANSIT_NA);
         return;
     }
     transit_date_str(out, outlen, (int32_t)days + TRANSIT_DAYS_TO_1997);
@@ -159,7 +159,7 @@ void en1545_date_str(char *out, size_t outlen, uint64_t days) {
 
 void en1545_datetime_str(char *out, size_t outlen, uint64_t days, uint64_t minutes) {
     if (days == 0 && minutes == 0) {
-        snprintf(out, outlen, "-");
+        snprintf(out, outlen, TRANSIT_NA);
         return;
     }
     char d[16];
@@ -169,7 +169,7 @@ void en1545_datetime_str(char *out, size_t outlen, uint64_t days, uint64_t minut
 
 void en1545_date_packed_str(char *out, size_t outlen, uint64_t date) {
     if (date == 0) {
-        snprintf(out, outlen, "-");
+        snprintf(out, outlen, TRANSIT_NA);
         return;
     }
     snprintf(out, outlen, "%04u-%02u-%02u", (unsigned)(date >> 9) + 2000, (unsigned)((date >> 5) & 0xF), (unsigned)(date & 0x1F));
@@ -177,7 +177,7 @@ void en1545_date_packed_str(char *out, size_t outlen, uint64_t date) {
 
 void en1545_datetime_packed_str(char *out, size_t outlen, uint64_t date, uint64_t time) {
     if (date == 0) {
-        snprintf(out, outlen, "-");
+        snprintf(out, outlen, TRANSIT_NA);
         return;
     }
     char d[16];
@@ -187,7 +187,7 @@ void en1545_datetime_packed_str(char *out, size_t outlen, uint64_t date, uint64_
 
 void calypso_bcd_date_str(char *out, size_t outlen, uint32_t bcd) {
     if (bcd == 0) {
-        snprintf(out, outlen, "-");
+        snprintf(out, outlen, TRANSIT_NA);
         return;
     }
     int cc = transit_bcd((uint8_t)(bcd >> 24));

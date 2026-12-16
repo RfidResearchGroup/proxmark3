@@ -405,7 +405,7 @@ static void mobib_print_event(const transit_calypso_card_t *card, uint8_t n) {
     uint64_t provider = 0;
     bool has_provider = en1545_get(&e, "EventServiceProvider", 0, &provider);
     transit_print_kv(label, _YELLOW_("%s") "  %s, transaction %" PRIu64, when,
-                     has_provider ? mobib_provider_str(provider) : "-", en1545_get_or(&e, "EventSerialNumber", 0, 0));
+                     has_provider ? mobib_provider_str(provider) : TRANSIT_NA, en1545_get_or(&e, "EventSerialNumber", 0, 0));
 
     uint64_t v;
     if (provider == MOBIB_PROVIDER_BUS || provider == MOBIB_PROVIDER_TRAM) {
