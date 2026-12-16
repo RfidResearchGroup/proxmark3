@@ -18,6 +18,8 @@
 #include "cmdhf.h"
 
 #include <ctype.h>          // tolower
+#include <math.h>           // fabs, round
+#include <stdlib.h>         // qsort, abs
 #include "cmdparser.h"      // command_t
 #include "cliparser.h"      // parse
 #include "comms.h"          // clearCommandBuffer
@@ -534,6 +536,76 @@ const CLIParserOption HFSnoopSkipModeOpts[] = {
     {0,    NULL},
 };
 
+// Run one `hf sniff` and download the samples. Caller frees *samples.
+static int hf_sniff_capture(const hf_sniff_t *params, uint8_t **samples, uint32_t *len) {
+    *samples = NULL;
+    *len = 0;
+
+    clearCommandBuffer();
+    SendCommandNG(CMD_HF_SNIFF, (uint8_t *)params, sizeof(*params));
+
+    for (;;) {
+
+        if (kbd_enter_pressed()) {
+            SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+            PrintAndLogEx(WARNING, "\naborted via keyboard!");
+            return PM3_EOPABORTED;
+        }
+
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_HF_SNIFF, &resp, 1000) == false) {
+            continue;
+        }
+
+        if (resp.status == PM3_EOPABORTED) {
+            PrintAndLogEx(INFO, "Button pressed, user aborted");
+            return PM3_EOPABORTED;
+        }
+
+        if (resp.status != PM3_SUCCESS) {
+            PrintAndLogEx(WARNING, "HF sniff failed (status %d)", resp.status);
+            return resp.status;
+        }
+
+        uint32_t n;
+        if (resp.length == sizeof(uint16_t)) {
+            n = resp.data.asDwords[0] & 0xFFFF;
+        } else if (resp.length == sizeof(uint32_t)) {
+            n = resp.data.asDwords[0];
+        } else {
+            PrintAndLogEx(WARNING, "Invalid HF sniff response length");
+            return PM3_ESOFT;
+        }
+
+        if (n == 0 || n > g_pm3_capabilities.bigbuf_size) {
+            PrintAndLogEx(WARNING, "Invalid HF sniff sample count");
+            return PM3_ESOFT;
+        }
+
+        PrintAndLogEx(INFO, "HF sniff (%u samples)", n);
+
+        // download bigbuf_calloc:d.
+        // it reserve memory from the higher end.
+        // At the moment, sniff takes all free memory in bigbuff. If this changes,
+        // we can't start from beginning idx 0 but from that hi-to-start-of-allocated.
+        uint32_t start = g_pm3_capabilities.bigbuf_size - n;
+        uint8_t *buf = calloc(n, sizeof(uint8_t));
+        if (buf == NULL) {
+            return PM3_EMALLOC;
+        }
+
+        if (GetFromDevice(BIG_BUF, buf, n, start, NULL, 0, NULL, 10000, true) == false) {
+            PrintAndLogEx(WARNING, "failed to download samples to client");
+            free(buf);
+            return PM3_ETIMEOUT;
+        }
+
+        *samples = buf;
+        *len = n;
+        return PM3_SUCCESS;
+    }
+}
+
 // Collects pars of u8,
 // uses 16bit transfers from FPGA for speed
 // Takes all available bigbuff memory
@@ -587,73 +659,25 @@ int CmdHFSniff(const char *Cmd) {
                      );
     }
 
-    clearCommandBuffer();
-    SendCommandNG(CMD_HF_SNIFF, (uint8_t *)&params, sizeof(params));
+    uint8_t *samples = NULL;
+    uint32_t len = 0;
+    int res = hf_sniff_capture(&params, &samples, &len);
+    if (res == PM3_EOPABORTED) {
+        PrintAndLogEx(INFO, "Done!");
+        return PM3_SUCCESS;
+    }
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
 
-    for (;;) {
+    PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("data hpf") "` to remove offset");
+    PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("data plot") "` to view");
+    PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("data save") "` to save");
 
-        if (kbd_enter_pressed()) {
-            SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-            PrintAndLogEx(WARNING, "\naborted via keyboard!");
-            break;
-        }
-
-        PacketResponseNG resp;
-        if (WaitForResponseTimeout(CMD_HF_SNIFF, &resp, 1000)) {
-
-            if (resp.status == PM3_EOPABORTED) {
-                PrintAndLogEx(INFO, "Button pressed, user aborted");
-                break;
-            }
-
-            if (resp.status != PM3_SUCCESS) {
-                PrintAndLogEx(WARNING, "HF sniff failed (status %d)", resp.status);
-                return resp.status;
-            }
-
-            uint32_t len;
-            if (resp.length == sizeof(uint16_t)) {
-                len = resp.data.asDwords[0] & 0xFFFF;
-            } else if (resp.length == sizeof(uint32_t)) {
-                len = resp.data.asDwords[0];
-            } else {
-                PrintAndLogEx(WARNING, "Invalid HF sniff response length");
-                return PM3_ESOFT;
-            }
-
-            if (len == 0 || len > g_pm3_capabilities.bigbuf_size) {
-                PrintAndLogEx(WARNING, "Invalid HF sniff sample count");
-                return PM3_ESOFT;
-            }
-
-            PrintAndLogEx(INFO, "HF sniff (%u samples)", len);
-
-            PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("data hpf") "` to remove offset");
-            PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("data plot") "` to view");
-            PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("data save") "` to save");
-
-            // download bigbuf_calloc:d.
-            // it reserve memory from the higher end.
-            // At the moment, sniff takes all free memory in bigbuff. If this changes,
-            // we can't start from beginning idx 0 but from that hi-to-start-of-allocated.
-            uint32_t start = g_pm3_capabilities.bigbuf_size - len;
-            uint8_t *samples = calloc(len, sizeof(uint8_t));
-            if (samples == NULL) {
-                return PM3_EMALLOC;
-            }
-
-            if (GetFromDevice(BIG_BUF, samples, len, start, NULL, 0, NULL, 10000, true) == false) {
-                PrintAndLogEx(WARNING, "failed to download samples to client");
-                free(samples);
-                return PM3_ETIMEOUT;
-            }
-            int res = getSamplesFromBufEx(samples, len, 8, false);
-            free(samples);
-            if (res != PM3_SUCCESS) {
-                return res;
-            }
-            break;
-        }
+    res = getSamplesFromBufEx(samples, len, 8, false);
+    free(samples);
+    if (res != PM3_SUCCESS) {
+        return res;
     }
     PrintAndLogEx(INFO, "Done!");
     return PM3_SUCCESS;
@@ -708,6 +732,232 @@ static int CmdHFList(const char *Cmd) {
     return CmdTraceListAlias(Cmd, "hf", "raw");
 }
 
+// hf readerid: find reader frames in a raw `hf sniff` capture.
+// The sniff path shows each field step as a spike away from the idle level,
+// one sign for a field drop and the other for a field rise.
+#define RID_ETU_US          (128.0 / 13.56)  // 9.44 us
+#define RID_SAMPLE_US       (8.0 / 13.56)    // hf sniff samples at fc/8
+#define RID_SPIKE           60               // deviation from idle that counts as a step
+#define RID_REARM           25               // back near idle, ready for the next step
+#define RID_FRAME_GAP_US    300.0
+#define RID_MIN_EDGES       4
+
+enum { RID_14A, RID_14B, RID_15, RID_FELICA, RID_COUNT };
+static const char *const rid_names[RID_COUNT] = {"ISO14443-A", "ISO14443-B", "ISO15693", "FeliCa"};
+
+typedef struct {
+    double t;    // etu
+    int8_t sign;
+} rid_edge_t;
+
+static int rid_cmp_double(const void *a, const void *b) {
+    double x = *(const double *)a, y = *(const double *)b;
+    return (x > y) - (x < y);
+}
+
+static size_t rid_find_edges(const uint8_t *x, uint32_t len, rid_edge_t *edges) {
+    uint32_t hist[256] = {0};
+    for (uint32_t i = 0; i < len; i++) {
+        hist[x[i]]++;
+    }
+    int idle = 0;
+    for (uint32_t acc = 0; idle < 255; idle++) {
+        acc += hist[idle];
+        if (acc > len / 2) {
+            break;
+        }
+    }
+
+    size_t n = 0;
+    bool armed = true;
+    for (uint32_t i = 0; i < len; i++) {
+        int v = (int)x[i] - idle;
+        int8_t sign = (v > 0) ? 1 : -1;
+        if (abs(v) > RID_SPIKE && (armed || sign != edges[n - 1].sign)) {
+            edges[n].t = i * RID_SAMPLE_US / RID_ETU_US;
+            edges[n].sign = sign;
+            n++;
+            armed = false;
+        } else if (abs(v) < RID_REARM) {
+            armed = true;
+        }
+    }
+    return n;
+}
+
+// pol: sign of a field drop
+static int rid_classify_frame(const rid_edge_t *e, size_t n, int pol, double *buf) {
+
+    size_t fast = 0;
+    for (size_t i = 1; i < n; i++) {
+        if (fabs(e[i].t - e[i - 1].t - 0.25) <= 0.08) {
+            fast++;
+        }
+    }
+    if (fast >= 16) {
+        return RID_FELICA;
+    }
+
+    // lows: field drop to field rise. 14B SOF is 10-11 etu low, then 2-3 etu high
+    size_t nlow = 0;
+    double min_high = 1e9;
+    for (size_t i = 0; i + 1 < n; i++) {
+        double w = e[i + 1].t - e[i].t;
+        if (e[i].sign == pol && e[i + 1].sign != pol) {
+            if (w >= 9.5 && w <= 11.5 && i + 2 < n && e[i + 2].sign == pol) {
+                double h = e[i + 2].t - e[i + 1].t;
+                if (h >= 1.5 && h <= 3.5) {
+                    return RID_14B;
+                }
+            }
+            buf[nlow++] = w;
+        } else if (e[i].sign != pol && e[i + 1].sign == pol) {
+            min_high = MIN(min_high, w);
+        }
+    }
+    if (nlow < 3) {
+        return -1;
+    }
+    qsort(buf, nlow, sizeof(double), rid_cmp_double);
+    double median = buf[nlow / 2];
+
+    if (median >= 0.15 && median <= 0.5) {
+        // Modified Miller: pauses start on a half-etu grid
+        size_t on_grid = 0, total = 0;
+        double last = -1;
+        for (size_t i = 0; i < n; i++) {
+            if (e[i].sign != pol) {
+                continue;
+            }
+            if (last >= 0) {
+                double g = (e[i].t - last) * 2;
+                if (fabs(g - round(g)) < 0.15) {
+                    on_grid++;
+                }
+                total++;
+            }
+            last = e[i].t;
+        }
+        if (total && on_grid * 5 > total * 4) {
+            return RID_14A;
+        }
+    }
+
+    if (median >= 0.8 && median <= 1.2 && min_high >= 0.8) {
+        return RID_15;
+    }
+    return -1;
+}
+
+static void rid_classify(const rid_edge_t *e, size_t n, uint32_t counts[RID_COUNT], bool verbose) {
+    double *buf = calloc(n + 1, sizeof(double));
+    if (buf == NULL) {
+        return;
+    }
+
+    uint32_t c[2][RID_COUNT] = {{0}};
+    for (int p = 0; p < 2; p++) {
+        int pol = p ? -1 : 1;
+        size_t start = 0;
+        for (size_t i = 1; i <= n; i++) {
+            if (i < n && (e[i].t - e[i - 1].t) * RID_ETU_US <= RID_FRAME_GAP_US) {
+                continue;
+            }
+            if (i - start >= RID_MIN_EDGES) {
+                int r = rid_classify_frame(&e[start], i - start, pol, buf);
+                if (r >= 0) {
+                    c[p][r]++;
+                }
+            }
+            start = i;
+        }
+    }
+
+    // the polarity that explains more frames wins
+    uint32_t sum[2] = {0};
+    for (int r = 0; r < RID_COUNT; r++) {
+        sum[0] += c[0][r];
+        sum[1] += c[1][r];
+    }
+    int p = (sum[1] > sum[0]) ? 1 : 0;
+    for (int r = 0; r < RID_COUNT; r++) {
+        counts[r] += c[p][r];
+        if (verbose && c[p][r]) {
+            PrintAndLogEx(INFO, "  %-11s %u frame(s)", rid_names[r], c[p][r]);
+        }
+    }
+    free(buf);
+}
+
+static int CmdHFReaderId(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf readerid",
+                  "Identify which HF protocols a reader polls for.\n"
+                  "Takes raw `hf sniff` captures and classifies the reader frames\n"
+                  "by their modulation timing: ISO14443-A, ISO14443-B, ISO15693 and FeliCa.\n"
+                  "Place the antenna on the reader, with no card in the field.",
+                  "hf readerid\n"
+                  "hf readerid -n 10    -> take 10 captures"
+                 );
+    void *argtable[] = {
+        arg_param_begin,
+        arg_u64_0("n", NULL, "<dec>", "number of captures (default 3)"),
+        arg_lit0("v", "verbose", "show results per capture"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    uint32_t captures = arg_get_u32_def(ctx, 1, 3);
+    bool verbose = arg_get_lit(ctx, 2);
+    CLIParserFree(ctx);
+
+    if (captures == 0 || captures > 100) {
+        PrintAndLogEx(WARNING, "Number of captures must be between 1 and 100");
+        return PM3_EINVARG;
+    }
+
+    PrintAndLogEx(INFO, "Waiting for a reader field. Press " _GREEN_("<Enter>") " to abort");
+
+    hf_sniff_t params = {0};
+    uint32_t counts[RID_COUNT] = {0};
+
+    for (uint32_t c = 0; c < captures; c++) {
+        uint8_t *samples = NULL;
+        uint32_t len = 0;
+        int res = hf_sniff_capture(&params, &samples, &len);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+
+        rid_edge_t *edges = calloc(len, sizeof(rid_edge_t));
+        if (edges == NULL) {
+            free(samples);
+            return PM3_EMALLOC;
+        }
+        size_t n = rid_find_edges(samples, len, edges);
+        free(samples);
+
+        if (verbose) {
+            PrintAndLogEx(INFO, "Capture %u: %zu edges", c + 1, n);
+        }
+        rid_classify(edges, n, counts, verbose);
+        free(edges);
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    bool found = false;
+    for (int r = 0; r < RID_COUNT; r++) {
+        if (counts[r]) {
+            PrintAndLogEx(SUCCESS, "%-11s " _GREEN_("yes") " ( %u frame(s) )", rid_names[r], counts[r]);
+            found = true;
+        }
+    }
+    if (found == false) {
+        PrintAndLogEx(WARNING, "No reader frames recognized");
+        PrintAndLogEx(HINT, "Hint: Try more captures with `" _YELLOW_("hf readerid -n 10") "`");
+    }
+    return PM3_SUCCESS;
+}
+
 static command_t CommandTable[] = {
 
     {"--------",    CmdHelp,          AlwaysAvailable, "----------------------- " _CYAN_("High Frequency") " -----------------------"},
@@ -757,6 +1007,7 @@ static command_t CommandTable[] = {
     {"plot",        CmdHFPlot,        IfPm3Hfplot,     "Plot signal"},
     {"tune",        CmdHFTune,        IfPm3Present,    "Continuously measure HF antenna tuning"},
     {"search",      CmdHFSearch,      AlwaysAvailable, "Search for known HF tags"},
+    {"readerid",    CmdHFReaderId,    IfPm3Hfsniff,    "Identify the protocols a reader polls for"},
     {"sniff",       CmdHFSniff,       IfPm3Hfsniff,    "Generic HF Sniff"},
     {NULL, NULL, NULL, NULL}
 };

@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf readerid` - identifies the HF protocols a reader polls for from raw `hf sniff` captures (@0xMattijs)
 - Fixed `hf sniff` on PM5 - read 8-bit frames so samples are not garbled, and `--sp` skips sample pairs instead of loop iterations (@0xMattijs)
 - Added Lisboa Viva (Lisbon) transit parser to `hf calypso info` (@iceman1001)
 - Changed MOBIB parser - prints the purchase date from the purse load log 1014 (@iceman1001)

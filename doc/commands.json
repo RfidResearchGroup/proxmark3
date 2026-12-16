@@ -10379,6 +10379,21 @@
             ],
             "usage": "hf plot [-h]"
         },
+        "hf readerid": {
+            "command": "hf readerid",
+            "description": "Identify which HF protocols a reader polls for. Takes raw `hf sniff` captures and classifies the reader frames by their modulation timing: ISO14443-A, ISO14443-B, ISO15693 and FeliCa. Place the antenna on the reader, with no card in the field.",
+            "notes": [
+                "hf readerid",
+                "hf readerid -n 10 -> take 10 captures"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-n <dec> number of captures (default 3)",
+                "-v, --verbose show results per capture"
+            ],
+            "usage": "hf readerid [-hv] [-n <dec>]"
+        },
         "hf saflok cksum": {
             "command": "hf saflok cksum",
             "description": "Generate Saflok checksum and append to block",
@@ -18353,8 +18368,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 1025,
+        "commands_extracted": 1026,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-15T09:29:21+00:00"
+        "extracted_on": "2026-12-16T11:49:02+00:00"
     }
 }
