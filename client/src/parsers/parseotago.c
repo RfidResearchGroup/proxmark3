@@ -13,7 +13,7 @@
 //
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
-// Otago GoCard (Dunedin / Queenstown, New Zealand) parser for MIFARE Classic dumps
+// Otago GoCard, Waikato BUSIT and Rotorua SmartRide parsers for MIFARE Classic dumps
 //-----------------------------------------------------------------------------
 
 #include "parseotago.h"
@@ -28,9 +28,12 @@
 #define OTAGO_TRIPS             4
 #define OTAGO_TRIP_LEN          17
 #define OTAGO_MAGIC             0x4321
+#define WAIKATO_MAGIC           0x4850
+#define WAIKATO_REC_LEN         7
 
 // sector 0 block 1
 static const uint8_t otago_valid[] = {'V', 'a', 'l', 'i', 'd'};
+static const uint8_t waikato_panda[] = {'P', 'a', 'n', 'd', 'a'};
 
 static uint32_t otago_be(const uint8_t *p, uint8_t n) {
     uint32_t v = 0;
@@ -190,4 +193,109 @@ int otago_selftest(void) {
         ok &= (otago_parser_parse(dump, sizeof(dump)) == PM3_SUCCESS);
     }
     return transit_selftest_result("Otago GoCard", ok);
+}
+
+//-----------------------------------------------------------------------------
+// Waikato BUSIT ("Panda") and Rotorua SmartRide ("Valid")
+//-----------------------------------------------------------------------------
+
+static bool waikato_is_busit(const uint8_t *b1) {
+    return memcmp(b1, waikato_panda, sizeof(waikato_panda)) == 0;
+}
+
+bool is_valid_waikato_card(const uint8_t *dump, size_t dumplen) {
+    const uint8_t *b1 = transit_mfc_block(dump, dumplen, 0, 1);
+    const uint8_t *s1 = transit_mfc_block(dump, dumplen, 1, 0);
+    if (b1 == NULL || s1 == NULL || dumplen < OTAGO_DUMP_LEN) {
+        return false;
+    }
+    return (waikato_is_busit(b1) || memcmp(b1, otago_valid, sizeof(otago_valid)) == 0) && otago_be(s1 + 2, 2) == WAIKATO_MAGIC;
+}
+
+// "Valid" is shared with Otago, the sector 1 magic is not in the info probe
+transit_id_t waikato_identify(const transit_mfc_info_t *info) {
+    if (info->block1 == NULL) {
+        return TRANSIT_ID_NONE;
+    }
+    return (waikato_is_busit(info->block1) || memcmp(info->block1, otago_valid, sizeof(otago_valid)) == 0) ? TRANSIT_ID_POSSIBLE : TRANSIT_ID_NONE;
+}
+
+// 7 bytes: A, time, B, cost little endian
+static void waikato_print_rec(const char *label, const uint8_t *r, const char *what) {
+    uint8_t ff[WAIKATO_REC_LEN];
+    memset(ff, 0xFF, sizeof(ff));
+    if (transit_is_zero(r, WAIKATO_REC_LEN) || memcmp(r, ff, sizeof(ff)) == 0) {
+        return;
+    }
+    char when[32];
+    char buf[32];
+    otago_time_str(when, sizeof(when), r + 1);
+    transit_money_str(buf, sizeof(buf), otago_le(r + 5, 2), 2, "NZD");
+    transit_print_kv(label, _YELLOW_("%s") "  %s, %s ( %02X/%02X )", when, what, buf, r[0], r[4]);
+}
+
+int waikato_parser_parse(const uint8_t *dump, size_t dumplen) {
+    if (is_valid_waikato_card(dump, dumplen) == false) {
+        return PM3_EINVARG;
+    }
+
+    uint8_t bs = otago_balance_sector(dump, dumplen);
+    const uint8_t *bal = transit_mfc_block(dump, dumplen, bs + 1, 1);
+    const uint8_t *last = transit_mfc_block(dump, dumplen, bs + 2, 0);
+    char buf[32];
+
+    transit_print_header(waikato_is_busit(transit_mfc_block(dump, dumplen, 0, 1)) ? "BUSIT (Waikato)" : "SmartRide (Rotorua)");
+    transit_print_kv("Card number", _YELLOW_("%x"), otago_be(transit_mfc_block(dump, dumplen, 1, 0) + 4, 4));
+    transit_money_str(buf, sizeof(buf), otago_le(bal + 9, 2), 2, "NZD");
+    transit_print_kv("Balance", _GREEN_("%s") " ( sector %u )", buf, bs);
+
+    // 5 bit day, 4 bit month, 7 bit year from 1991
+    uint32_t d = (uint32_t)transit_bits_be(bal + 7, 2, 0, 5);
+    uint32_t m = (uint32_t)transit_bits_be(bal + 7, 2, 5, 4);
+    uint32_t y = (uint32_t)transit_bits_be(bal + 7, 2, 9, 7) + 1991;
+    transit_print_kv("Last used", "%04u-%02u-%02u", y, m, d);
+
+    waikato_print_rec("Top up", last + WAIKATO_REC_LEN, "ticket machine");
+    waikato_print_rec("Trip", last, "bus");
+    return PM3_SUCCESS;
+}
+
+int waikato_selftest(void) {
+    PrintAndLogEx(INFO, "");
+    PrintAndLogEx(INFO, "Testing Waikato BUSIT decode");
+
+    static uint8_t dump[OTAGO_DUMP_LEN];
+    memset(dump, 0, sizeof(dump));
+    memcpy(otago_blk(dump, 0, 1), waikato_panda, sizeof(waikato_panda));
+    uint8_t *s1 = otago_blk(dump, 1, 0);
+    s1[2] = 0x48;
+    s1[3] = 0x50;
+    s1[7] = 0x42;
+
+    // balance sector 1: 5.60 NZD, last used 2016-08-20
+    uint8_t *bal = otago_blk(dump, 2, 1);
+    bal[9] = 0x30;
+    bal[10] = 0x02;
+    transit_set_bits_be(bal + 7, 2, 0, 5, 20);
+    transit_set_bits_be(bal + 7, 2, 5, 4, 8);
+    transit_set_bits_be(bal + 7, 2, 9, 7, 2016 - 1991);
+
+    // trip 2016-08-20 17:10, 2.50 NZD
+    uint8_t *last = otago_blk(dump, 3, 0);
+    otago_put_time(last + 1, 2016, 8, 20, (17 * 60) + 10);
+    last[5] = 0xFA;
+
+    bool ok = true;
+    ok &= transit_check("detect", is_valid_waikato_card(dump, sizeof(dump)), true);
+    ok &= transit_check("not Otago", is_valid_otago_card(dump, sizeof(dump)), false);
+    ok &= transit_mfc_check_identify("identify", dump, sizeof(dump), "BUSIT", TRANSIT_ID_POSSIBLE);
+    char buf[32];
+    otago_time_str(buf, sizeof(buf), last + 1);
+    ok &= transit_check_str("trip time", buf, "2016-08-20 17:10");
+    ok &= transit_check("balance", otago_le(bal + 9, 2), 560);
+
+    if (ok) {
+        ok &= (waikato_parser_parse(dump, sizeof(dump)) == PM3_SUCCESS);
+    }
+    return transit_selftest_result("BUSIT", ok);
 }

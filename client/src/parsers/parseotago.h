@@ -13,9 +13,10 @@
 //
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
-// Otago GoCard (Dunedin / Queenstown, New Zealand) parser for MIFARE Classic dumps
+// Otago GoCard, Waikato BUSIT and Rotorua SmartRide (New Zealand) parsers for
+// MIFARE Classic dumps, one vendor format
 //
-// Layout from Metrodroid transit/otago (GPLv3).
+// Layouts from Metrodroid transit/otago and transit/waikato (GPLv3).
 //-----------------------------------------------------------------------------
 
 #ifndef PARSEOTAGO_H__
@@ -28,5 +29,10 @@ bool is_valid_otago_card(const uint8_t *dump, size_t dumplen);
 int otago_parser_parse(const uint8_t *dump, size_t dumplen);
 int otago_selftest(void);
 transit_id_t otago_identify(const transit_mfc_info_t *info);
+
+bool is_valid_waikato_card(const uint8_t *dump, size_t dumplen);
+int waikato_parser_parse(const uint8_t *dump, size_t dumplen);
+int waikato_selftest(void);
+transit_id_t waikato_identify(const transit_mfc_info_t *info);
 
 #endif
