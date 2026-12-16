@@ -435,6 +435,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdhf15.c
         ${PM3_ROOT}/client/src/cmdhfaliro.c
         ${PM3_ROOT}/client/src/cmdhfcalypso.c
+        ${PM3_ROOT}/client/src/cmdhfcepas.c
         ${PM3_ROOT}/client/src/cmdhfcipurse.c
         ${PM3_ROOT}/client/src/cmdhfcryptorf.c
         ${PM3_ROOT}/client/src/cmdhfemrtd.c
@@ -563,6 +564,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseeasycard.c
         ${PM3_ROOT}/client/src/parsers/parseedy.c
         ${PM3_ROOT}/client/src/parsers/parseerg.c
+        ${PM3_ROOT}/client/src/parsers/parseezlink.c
         ${PM3_ROOT}/client/src/parsers/parsegautrain.c
         ${PM3_ROOT}/client/src/parsers/parsehsl.c
         ${PM3_ROOT}/client/src/parsers/parseintercard.c

@@ -778,6 +778,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdhf15.c \
         cmdhfaliro.c \
         cmdhfcalypso.c \
+        cmdhfcepas.c \
         cmdhfcryptorf.c \
         cmdhfepa.c \
         cmdhfemrtd.c \
@@ -968,6 +969,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parseeasycard.c \
         parsers/parseedy.c \
         parsers/parseerg.c \
+        parsers/parseezlink.c \
         parsers/parsegautrain.c \
         parsers/parsehsl.c \
         parsers/parseintercard.c \
