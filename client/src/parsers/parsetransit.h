@@ -56,6 +56,9 @@ bool transit_is_zero(const uint8_t *buf, size_t len);
 // Two digit BCD byte, -1 when a nibble is not a digit
 int transit_bcd(uint8_t b);
 
+// Luhn check digit for a string of decimal digits
+int transit_luhn(const char *digits);
+
 //-----------------------------------------------------------------------------
 // Formatting, all write a NUL terminated string into out
 //-----------------------------------------------------------------------------

@@ -971,6 +971,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parseintertic.c \
         parsers/parseitso.c \
         parsers/parsekazan.c \
+        parsers/parsekyiv.c \
         parsers/parselisboaviva.c \
         parsers/parsemetromoney.c \
         parsers/parsemetroq.c \
@@ -992,6 +993,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parsesmartrider.c \
         parsers/parsesuica.c \
         parsers/parsetmobilitat.c \
+        parsers/parsetouchngo.c \
         parsers/parsetroika.c \
         parsers/parsetrt.c \
         parsers/parsevenezia.c \

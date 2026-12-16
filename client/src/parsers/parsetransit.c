@@ -37,6 +37,8 @@
 #include "parseintertic.h"
 #include "parseitso.h"
 #include "parsekazan.h"
+#include "parsekyiv.h"
+#include "parsetouchngo.h"
 #include "parselisboaviva.h"
 #include "parsemetromoney.h"
 #include "parsemetroq.h"
@@ -143,6 +145,22 @@ bool transit_is_zero(const uint8_t *buf, size_t len) {
         }
     }
     return true;
+}
+
+int transit_luhn(const char *digits) {
+    int sum = 0;
+    size_t n = strlen(digits);
+    for (size_t i = 0; i < n; i++) {
+        int d = digits[n - 1 - i] - '0';
+        if ((i & 1) == 0) {
+            d *= 2;
+            if (d > 9) {
+                d -= 9;
+            }
+        }
+        sum += d;
+    }
+    return (10 - (sum % 10)) % 10;
 }
 
 int transit_bcd(uint8_t b) {
@@ -548,6 +566,8 @@ static const transit_mfc_parser_t mfc_parsers[] = {
     {"Gautrain", "Gauteng, South Africa", is_valid_gautrain_card, gautrain_parser_parse, gautrain_selftest, NULL, gautrain_identify},
     {"Cifial", "hotel key", is_valid_cifial_card, cifial_parser_parse, cifial_selftest, NULL, NULL},
     {"Kazan", "Kazan, Russia", is_valid_kazan_card, kazan_parser_parse, kazan_selftest, &kazan_keyset, NULL},
+    {"KomuterLink", "KTM Komuter, Malaysia", is_valid_komuterlink_card, komuterlink_parser_parse, komuterlink_selftest, NULL, komuterlink_identify},
+    {"Kyiv Metro", "Kyiv, Ukraine", is_valid_kyiv_card, kyiv_parser_parse, kyiv_selftest, &kyiv_keyset, NULL},
     {"Metromoney", "Tbilisi, Georgia", is_valid_metromoney_card, metromoney_parser_parse, metromoney_selftest, &metromoney_keyset, NULL},
     {"Metro Q", "Houston, USA", is_valid_metroq_card, metroq_parser_parse, metroq_selftest, NULL, metroq_identify},
     {"Nextfare", "Cubic, Brisbane / Los Angeles / Minneapolis", is_valid_nextfare_card, nextfare_parser_parse, nextfare_selftest, NULL, nextfare_identify},
@@ -558,6 +578,7 @@ static const transit_mfc_parser_t mfc_parsers[] = {
     {"RicaricaMi", "Milan, Italy", is_valid_ricaricami_card, ricaricami_parser_parse, ricaricami_selftest, NULL, ricaricami_identify},
     {"Selecta France", "vending, France", is_valid_selecta_card, selecta_parser_parse, selecta_selftest, NULL, selecta_identify},
     {"SmartRider", "Transperth, Perth", is_valid_smartrider_card, smartrider_parser_parse, smartrider_selftest, &smartrider_keyset, NULL},
+    {"Touch 'n Go", "Malaysia", is_valid_touchngo_card, touchngo_parser_parse, touchngo_selftest, NULL, touchngo_identify},
     {"Troika", "Moscow, Russia", is_valid_troika_card, troika_parser_parse, troika_selftest, &troika_keyset, NULL},
     {"Umarsh", "Russia", is_valid_umarsh_card, umarsh_parser_parse, umarsh_selftest, NULL, NULL},
     {"BUSIT", "Waikato / Rotorua SmartRide, New Zealand", is_valid_waikato_card, waikato_parser_parse, waikato_selftest, NULL, waikato_identify},

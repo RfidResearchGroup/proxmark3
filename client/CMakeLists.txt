@@ -566,6 +566,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseintertic.c
         ${PM3_ROOT}/client/src/parsers/parseitso.c
         ${PM3_ROOT}/client/src/parsers/parsekazan.c
+        ${PM3_ROOT}/client/src/parsers/parsekyiv.c
         ${PM3_ROOT}/client/src/parsers/parselisboaviva.c
         ${PM3_ROOT}/client/src/parsers/parsemetromoney.c
         ${PM3_ROOT}/client/src/parsers/parsemetroq.c
@@ -587,6 +588,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsesmartrider.c
         ${PM3_ROOT}/client/src/parsers/parsesuica.c
         ${PM3_ROOT}/client/src/parsers/parsetmobilitat.c
+        ${PM3_ROOT}/client/src/parsers/parsetouchngo.c
         ${PM3_ROOT}/client/src/parsers/parsetroika.c
         ${PM3_ROOT}/client/src/parsers/parsetrt.c
         ${PM3_ROOT}/client/src/parsers/parsevenezia.c
