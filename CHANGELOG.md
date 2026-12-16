@@ -84,6 +84,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Updated `doc/md/PM5_Start_Here/Getting_Started_With_PM5.md` (@innocentbystanderproxmark)
 - Added Windows CI pilot on ProxSpace2, next to the ProxSpace workflow (@antiklesys)
 - Added `hf ictel info/rdbl/dump/list` - NTT IC telephone card over ISO14443-A timeslot, READ named in `trace list -t 14a`, `hf search` hint (@iceman1001)
+- Added HOLO (Honolulu) transit card decoding to `hf mfdes info` / `dump` / `view` - identifies the application, decodes the ID record and timestamp, and verifies the issuer signature over the UID (@Musashii-kun)
+- Changed `hf mfdes info --deep` / `hf mfdes chk` - the PICC master key type comes from the authenticate commands the card answers when they name one cipher, and from the key settings byte otherwise, so an AES PICC that reports 0x01 is no longer read as DES (@Musashii-kun)
 - Fixed `trace list -t 14a` - Type A timeslot frames show CRC-B, no false parity errors, and Annex C names REQ-ID / SEL_t / HLTA_t (@iceman1001)
 - Added `hf 14a raw --ts` - Type A timeslot frames, CRC-B without parity, `-s` does the timeslot select (@iceman1001)
 - Added `lf nedap sniff` - finite and continuous USB capture with client-side decoding of identities, control, challenges and responses; finite captures remain available in the GraphBuffer (@gentilkiwi)

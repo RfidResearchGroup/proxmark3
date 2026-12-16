@@ -41,9 +41,11 @@
 #define HOLO_FIELDS_LEN         0x10    // the record must reach this far to decode the fields
 #define HOLO_HEADER_LEN         0x1C    // signed part of the record
 #define HOLO_SIG_MAXLEN         56      // DER of two 24 byte integers, with room for sign bytes
+#define HOLO_KEY_LEN            49      // uncompressed point on P-192
+#define HOLO_COLLAPSE_MIN       8       // a field this long of one repeated byte is printed as a count
 
 // Issuer public key, uncompressed point on P-192
-static const uint8_t holo_issuer_key[49] = {
+static const uint8_t holo_issuer_key[HOLO_KEY_LEN] = {
     0x04,
     0x23, 0x4D, 0x46, 0xE1, 0x0F, 0x8A, 0x54, 0x61, 0x6C, 0x35, 0xF7, 0x6F,
     0x41, 0xE6, 0xCE, 0x46, 0xD1, 0x05, 0x19, 0x0A, 0xF6, 0x7F, 0xD3, 0x7A,
@@ -51,11 +53,10 @@ static const uint8_t holo_issuer_key[49] = {
     0x09, 0x58, 0x30, 0x49, 0x64, 0x96, 0xB0, 0x23, 0xE9, 0x2D, 0xC9, 0x61
 };
 
-// The key signatures are checked against, and its name for the output.  Only
-// HOLO can sign a record for the real key, so the self test points these at a
-// test key of its own while it runs
-static const uint8_t *holo_key = holo_issuer_key;
-static const char *holo_key_name = "HOLO issuer key";
+// The name of the issuer key in the output.  Only HOLO can sign a record for
+// that key, so the self test hands the parse and verify calls a test key of its
+// own instead
+#define HOLO_ISSUER_KEY_NAME    "HOLO issuer key"
 
 typedef enum {
     HOLO_SIG_VALID = 0,
@@ -169,7 +170,10 @@ static const uint8_t holo_seen_f1_00[1] = { 0x01 };
 // Bytes as spaced hex, "01 00 00".  out needs HOLO_HEX_MAX * 3 + 4 bytes
 static void holo_hex(const uint8_t *d, size_t n, char *out) {
     static const char digit[] = "0123456789ABCDEF";
-    size_t shown = (n > HOLO_HEX_MAX) ? HOLO_HEX_MAX : n;
+    size_t shown = n;
+    if (shown > HOLO_HEX_MAX) {
+        shown = HOLO_HEX_MAX;
+    }
     char *o = out;
     for (size_t i = 0; i < shown; i++) {
         if (i > 0) {
@@ -187,7 +191,10 @@ static void holo_hex(const uint8_t *d, size_t n, char *out) {
 
 // A field whose meaning isn't known, shown raw and set against what the four
 // cards seen held there:  all zero when seen is NULL, else the bytes in seen.
-// A card that differs is flagged, since that is where a meaning may show up
+// A card that differs is flagged, since that is where a meaning may show up.
+//
+// Padding runs to tens of bytes, and a line of hex zeros tells the reader
+// nothing a count doesn't, so a long field of one repeated byte is collapsed
 static void holo_print_unknown(const char *label, const uint8_t *d, size_t n, const uint8_t *seen) {
     if (n == 0) {
         return;
@@ -198,6 +205,11 @@ static void holo_print_unknown(const char *label, const uint8_t *d, size_t n, co
             same = false;
             break;
         }
+    }
+
+    if (same && seen == NULL && n >= HOLO_COLLAPSE_MIN) {
+        transit_print_kv(label, "%zu bytes, all %02X ( unknown )", n, d[0]);
+        return;
     }
 
     char hex[HOLO_HEX_MAX * 3 + 4];
@@ -215,8 +227,9 @@ static void holo_print_unknown(const char *label, const uint8_t *d, size_t n, co
 // Signature
 //-----------------------------------------------------------------------------
 
-// Checks the issuer signature of a file 00 record against the card's UID
-static holo_sig_t holo_check_signature(const uint8_t *uid, const uint8_t *rec, uint32_t reclen) {
+// Checks the signature of a file 00 record against the card's UID, with the
+// public key it should have been signed by
+static holo_sig_t holo_check_signature(const uint8_t *pubkey, const uint8_t *uid, const uint8_t *rec, uint32_t reclen) {
 
     if (uid == NULL) {
         return HOLO_SIG_NO_UID;
@@ -239,8 +252,8 @@ static holo_sig_t holo_check_signature(const uint8_t *uid, const uint8_t *rec, u
     uint8_t sig[HOLO_SIG_MAXLEN];
     memcpy(sig, rec + HOLO_HEADER_LEN, siglen);
 
-    uint8_t key[sizeof(holo_issuer_key)];
-    memcpy(key, holo_key, sizeof(key));
+    uint8_t key[HOLO_KEY_LEN];
+    memcpy(key, pubkey, sizeof(key));
 
     // hash = true: SHA-256 of the message, cut to the curve's 192 bits by mbedtls
     int res = ecdsa_signature_verify(MBEDTLS_ECP_DP_SECP192R1, key, msg, sizeof(msg), sig, siglen, true);
@@ -261,7 +274,9 @@ bool is_valid_holo_card(const desfire_dump_t *dump) {
     return holo_identify(&info) == TRANSIT_ID_MATCH;
 }
 
-int holo_parser_parse(const desfire_dump_t *dump) {
+// The parse, with the key the signature is checked against and the name the
+// output calls it by.  Only the self test passes anything but the issuer key
+static int holo_parse_with_key(const desfire_dump_t *dump, const uint8_t *pubkey, const char *keyname) {
 
     const desfire_dump_app_t *app = holo_find_app(dump);
     if (app == NULL) {
@@ -299,9 +314,9 @@ int holo_parser_parse(const desfire_dump_t *dump) {
         }
 
         if (holo_bcd_str(rec + HOLO_OFF_LAST4, 2, digits)) {
-            transit_print_kv("Card number", "... " _YELLOW_("%s") " ( 0E-0F, last 4 digits, the rest is only printed on the card )", digits);
-            // the last of the 4 is the Luhn check digit of the full printed number
-            transit_print_kv("Check digit", "%c ( Luhn, catches typos in the printed number; checking it needs all 19 digits )", digits[3]);
+            // the last of the 4 is the Luhn check digit of the full printed
+            // number, which can't be checked without all 19 digits
+            transit_print_kv("Card number", "... " _YELLOW_("%s") " ( 0E-0F, last 4 digits, the rest is only printed on the card; the last is its Luhn check digit )", digits);
         } else {
             transit_print_kv("Card number", _RED_("not BCD") " ( 0E-0F: %s )", sprint_hex_inrow(rec + HOLO_OFF_LAST4, 2));
         }
@@ -322,7 +337,7 @@ int holo_parser_parse(const desfire_dump_t *dump) {
 
     uint8_t uid[HOLO_UID_LEN];
     bool have_uid = holo_get_uid(dump, uid);
-    holo_sig_t sig_status = holo_check_signature(have_uid ? uid : NULL, rec, len);
+    holo_sig_t sig_status = holo_check_signature(pubkey, have_uid ? uid : NULL, rec, len);
     if (sig_status == HOLO_SIG_BAD_LAYOUT) {
         sig_end = HOLO_HEADER_LEN;
     }
@@ -330,7 +345,7 @@ int holo_parser_parse(const desfire_dump_t *dump) {
     switch (sig_status) {
         case HOLO_SIG_VALID:
             transit_print_kv("Signature", _GREEN_("valid") " ( %02X-%02X, %s, P-192, covers UID %s )",
-                             HOLO_HEADER_LEN, (unsigned int)(sig_end - 1), holo_key_name, sprint_hex_inrow(uid, HOLO_UID_LEN));
+                             HOLO_HEADER_LEN, (unsigned int)(sig_end - 1), keyname, sprint_hex_inrow(uid, HOLO_UID_LEN));
             break;
         case HOLO_SIG_INVALID:
             transit_print_kv("Signature", _RED_("invalid") " for UID %s, record or UID does not match issuer signature ( %02X-%02X )",
@@ -382,18 +397,23 @@ int holo_parser_parse(const desfire_dump_t *dump) {
     return PM3_SUCCESS;
 }
 
+int holo_parser_parse(const desfire_dump_t *dump) {
+    return holo_parse_with_key(dump, holo_issuer_key, HOLO_ISSUER_KEY_NAME);
+}
+
 //-----------------------------------------------------------------------------
 // Self test, a synthetic card
 //
 // No real card data:  the UID, serial, card number and timestamp are made up.
 // The record is signed with a test key, because only HOLO can sign for the
-// issuer key.  Its private half is SHA-256("HOLO parser self test key") mod n
+// issuer key, and that key is passed to the verify and parse calls in the
+// issuer key's place.  Its private half is SHA-256("HOLO parser self test key") mod n
 // on P-192, so the vector can be made again.  The issuer key itself is checked
 // for being a valid P-192 point here, and against real cards by hand.
 //-----------------------------------------------------------------------------
 
 // Uncompressed P-192 public key of the test key
-static const uint8_t holo_test_key[49] = {
+static const uint8_t holo_test_key[HOLO_KEY_LEN] = {
     0x04, 0xCC, 0x82, 0xFA, 0x52, 0x8D, 0x33, 0x9B, 0x63, 0x70, 0x36, 0xEE,
     0xD9, 0x0A, 0x38, 0xFF, 0xE5, 0x99, 0x61, 0x5F, 0xBD, 0xE3, 0xB1, 0xBC,
     0x6E, 0xEA, 0x4D, 0x5C, 0xBC, 0x24, 0x98, 0x27, 0xC4, 0xB7, 0x41, 0xC3,
@@ -491,26 +511,24 @@ int holo_selftest(void) {
 
     // the issuer key:  a typo in it would leave it off the curve
     ok &= transit_check("issuer key on P-192", holo_key_on_curve(holo_issuer_key, sizeof(holo_issuer_key)), true);
-    ok &= transit_check("test record, issuer key", holo_check_signature(uid, record, sizeof(record)), HOLO_SIG_INVALID);
+    ok &= transit_check("test record, issuer key", holo_check_signature(holo_issuer_key, uid, record, sizeof(record)), HOLO_SIG_INVALID);
 
-    // the signature checks themselves, against the test key
-    holo_key = holo_test_key;
-    holo_key_name = "self test key";
-
-    ok &= transit_check("signature valid", holo_check_signature(uid, record, sizeof(record)), HOLO_SIG_VALID);
+    // the signature checks themselves, against the test key.  Compared here
+    // rather than passed as the wanted value, so the line reads 1 and not 0
+    ok &= transit_check("signature valid", holo_check_signature(holo_test_key, uid, record, sizeof(record)) == HOLO_SIG_VALID, true);
 
     // one changed bit in the signed header
     record[0x0F] ^= 0x01;
-    ok &= transit_check("altered record rejected", holo_check_signature(uid, record, sizeof(record)), HOLO_SIG_INVALID);
+    ok &= transit_check("altered record rejected", holo_check_signature(holo_test_key, uid, record, sizeof(record)), HOLO_SIG_INVALID);
     record[0x0F] ^= 0x01;
 
     // the same record on another chip
     uint8_t other_uid[HOLO_UID_LEN];
     memcpy(other_uid, uid, sizeof(other_uid));
     other_uid[6] ^= 0x01;
-    ok &= transit_check("other UID rejected", holo_check_signature(other_uid, record, sizeof(record)), HOLO_SIG_INVALID);
+    ok &= transit_check("other UID rejected", holo_check_signature(holo_test_key, other_uid, record, sizeof(record)), HOLO_SIG_INVALID);
 
-    ok &= transit_check("no UID", holo_check_signature(NULL, record, sizeof(record)), HOLO_SIG_NO_UID);
+    ok &= transit_check("no UID", holo_check_signature(holo_test_key, NULL, record, sizeof(record)), HOLO_SIG_NO_UID);
 
     app->aid = 0x534531;
     ok &= transit_check("other AID rejected", is_valid_holo_card(dump), false);
@@ -518,11 +536,8 @@ int holo_selftest(void) {
     app->aid = HOLO_AID;
 
     if (ok) {
-        holo_parser_parse(dump);
+        holo_parse_with_key(dump, holo_test_key, "self test key");
     }
-
-    holo_key = holo_issuer_key;
-    holo_key_name = "HOLO issuer key";
 
     free(dump);
     return transit_selftest_result("HOLO", ok);

@@ -647,6 +647,7 @@ const uint8_t *transit_mfdes_file_data(const desfire_dump_t *dump, uint32_t aid,
 
 #define TRANSIT_HINT_MFC        "hf mf autopwn"
 #define TRANSIT_HINT_MFDES      "hf mfdes dump --no-auth"
+#define TRANSIT_HINT_MFDES_INFO "hf mfdes info"
 #define TRANSIT_HINT_MFU        "hf mfu dump"
 #define TRANSIT_HINT_ST25TB     "hf 14b dump"
 #define TRANSIT_HINT_FELICA     "hf felica dump"
@@ -795,7 +796,7 @@ static const transit_mfdes_parser_t mfdes_parsers[] = {
     {"Clipper", "San Francisco Bay Area", TRANSIT_HINT_MFDES, is_valid_clipper_card, clipper_parser_parse, clipper_selftest, clipper_identify, clipper_summary, ARRAYLEN(clipper_summary)},
     {"Hafilat", "Abu Dhabi, UAE", TRANSIT_HINT_MFDES, is_valid_hafilat_card, hafilat_parser_parse, hafilat_selftest, hafilat_identify, NULL, 0},
     // everything decoded is in file 00, which info already reads
-    {"HOLO", "Honolulu, Hawaii", "hf mfdes info", is_valid_holo_card, holo_parser_parse, holo_selftest, holo_identify, holo_summary, ARRAYLEN(holo_summary)},
+    {"HOLO", "Honolulu, Hawaii", TRANSIT_HINT_MFDES_INFO, is_valid_holo_card, holo_parser_parse, holo_selftest, holo_identify, holo_summary, ARRAYLEN(holo_summary)},
     {"HSL", "Helsinki / Waltti, Finland", TRANSIT_HINT_MFDES, is_valid_hsl_card, hsl_parser_parse, hsl_selftest, hsl_identify, hsl_summary, ARRAYLEN(hsl_summary)},
     {"Intercard", "Germany / Switzerland", TRANSIT_HINT_MFDES, is_valid_intercard_card, intercard_parser_parse, intercard_selftest, intercard_identify, intercard_summary, ARRAYLEN(intercard_summary)},
     {"ITSO", "United Kingdom", TRANSIT_HINT_MFDES, is_valid_itso_card, itso_parser_parse, itso_selftest, itso_identify, itso_summary, ARRAYLEN(itso_summary)},
