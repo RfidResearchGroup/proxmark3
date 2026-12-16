@@ -43,6 +43,7 @@
 #include "parsekyiv.h"
 #include "parseorca.h"
 #include "parseoyster.h"
+#include "parsetampere.h"
 #include "parsetouchngo.h"
 #include "parseyargor.h"
 #include "parselisboaviva.h"
@@ -637,6 +638,7 @@ static const transit_mfdes_file_t nol_summary[] = { {NOL_AID_SERIAL, NOL_FID_SER
 static const transit_mfdes_file_t opal_summary[] = { {OPAL_AID, OPAL_FID_CARD} };
 static const transit_mfdes_file_t orca_summary[] = { {ORCA_AID_INFO, ORCA_FID_SERIAL}, {ORCA_AID, ORCA_FID_BALANCE} };
 static const transit_mfdes_file_t magnacarta_summary[] = { {MAGNACARTA_AID, MAGNACARTA_FID_BALANCE} };
+static const transit_mfdes_file_t tampere_summary[] = { {TAMPERE_AID, TAMPERE_FID_SERIAL}, {TAMPERE_AID, TAMPERE_FID_VALUE} };
 static const transit_mfdes_file_t intercard_summary[] = { {INTERCARD_AID, INTERCARD_FID_BALANCE} };
 
 static const transit_mfdes_parser_t mfdes_parsers[] = {
@@ -652,6 +654,7 @@ static const transit_mfdes_parser_t mfdes_parsers[] = {
     {"ORCA", "Seattle, Washington", TRANSIT_HINT_MFDES, is_valid_orca_card, orca_parser_parse, orca_selftest, orca_identify, orca_summary, ARRAYLEN(orca_summary)},
     // card number is in the ATS, balance and trips need keys
     {"T-Mobilitat", "Barcelona, Spain", "hf mfdes info", is_valid_tmobilitat_card, tmobilitat_parser_parse, tmobilitat_selftest, tmobilitat_identify, NULL, 0},
+    {"Tampere", "Tampere, Finland", TRANSIT_HINT_MFDES, is_valid_tampere_card, tampere_parser_parse, tampere_selftest, tampere_identify, tampere_summary, ARRAYLEN(tampere_summary)},
     {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0}
 };
 

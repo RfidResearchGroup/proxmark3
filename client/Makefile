@@ -998,6 +998,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parseselecta.c \
         parsers/parsesmartrider.c \
         parsers/parsesuica.c \
+        parsers/parsetampere.c \
         parsers/parsetmobilitat.c \
         parsers/parsetouchngo.c \
         parsers/parsetroika.c \

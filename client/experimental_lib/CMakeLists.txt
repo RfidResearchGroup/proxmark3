@@ -523,6 +523,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseselecta.c
         ${PM3_ROOT}/client/src/parsers/parsesmartrider.c
         ${PM3_ROOT}/client/src/parsers/parsesuica.c
+        ${PM3_ROOT}/client/src/parsers/parsetampere.c
         ${PM3_ROOT}/client/src/parsers/parsetmobilitat.c
         ${PM3_ROOT}/client/src/parsers/parsetouchngo.c
         ${PM3_ROOT}/client/src/parsers/parsetroika.c
