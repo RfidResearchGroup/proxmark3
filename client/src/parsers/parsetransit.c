@@ -28,6 +28,7 @@
 #include "parsebip.h"
 #include "parsecharlie.h"
 #include "parseclipper.h"
+#include "parseerg.h"
 #include "parsegautrain.h"
 #include "parseintercode.h"
 #include "parseintercodemfdes.h"
@@ -535,6 +536,7 @@ typedef struct {
 static const transit_mfc_parser_t mfc_parsers[] = {
     {"Bip!", "Santiago, Chile", is_valid_bip_card, bip_parser_parse, bip_selftest, &bip_keyset, NULL},
     {"CharlieCard", "MBTA, Boston", is_valid_charlie_card, charlie_parser_parse, charlie_selftest, &charlie_keyset, NULL},
+    {"ERG", "Christchurch Metrocard / Manly Fast Ferry", is_valid_erg_card, erg_parser_parse, erg_selftest, NULL, erg_identify},
     {"Gautrain", "Gauteng, South Africa", is_valid_gautrain_card, gautrain_parser_parse, gautrain_selftest, NULL, gautrain_identify},
     {"Kazan", "Kazan, Russia", is_valid_kazan_card, kazan_parser_parse, kazan_selftest, &kazan_keyset, NULL},
     {"Metromoney", "Tbilisi, Georgia", is_valid_metromoney_card, metromoney_parser_parse, metromoney_selftest, &metromoney_keyset, NULL},
