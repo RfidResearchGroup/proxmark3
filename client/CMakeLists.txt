@@ -557,6 +557,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseaic.c
         ${PM3_ROOT}/client/src/parsers/parseaime.c
         ${PM3_ROOT}/client/src/parsers/parseandalucia.c
+        ${PM3_ROOT}/client/src/parsers/parsebambu.c
         ${PM3_ROOT}/client/src/parsers/parsebanapass.c
         ${PM3_ROOT}/client/src/parsers/parsebilheteunico.c
         ${PM3_ROOT}/client/src/parsers/parsebip.c

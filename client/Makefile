@@ -962,6 +962,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parseaic.c \
         parsers/parseaime.c \
         parsers/parseandalucia.c \
+        parsers/parsebambu.c \
         parsers/parsebanapass.c \
         parsers/parsebilheteunico.c \
         parsers/parsebip.c \
