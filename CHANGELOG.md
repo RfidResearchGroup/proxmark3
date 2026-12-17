@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf mf info` - also tries the Microel UID key (@iceman1001)
 - Added HI! and Microel KDFs to `hf mf keygen` (@iceman1001)
 - Added RENFE Regular parser to `hf mf view` (@iceman1001)
 - Added T-money and Snapper trip history to `hf ksx6924 info` (@iceman1001)
