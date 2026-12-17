@@ -583,6 +583,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsemobib.c
         ${PM3_ROOT}/client/src/parsers/parsemyki.c
         ${PM3_ROOT}/client/src/parsers/parsenextfare.c
+        ${PM3_ROOT}/client/src/parsers/parsenextfareul.c
         ${PM3_ROOT}/client/src/parsers/parsenol.c
         ${PM3_ROOT}/client/src/parsers/parseoctopus.c
         ${PM3_ROOT}/client/src/parsers/parseopal.c

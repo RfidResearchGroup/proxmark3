@@ -59,6 +59,7 @@
 #include "parsemobib.h"
 #include "parsemyki.h"
 #include "parsenextfare.h"
+#include "parsenextfareul.h"
 #include "parsenol.h"
 #include "parseoctopus.h"
 #include "parseopal.h"
@@ -727,6 +728,8 @@ static const transit_mfu_parser_t mfu_parsers[] = {
     {"Ventra", "Chicago Transit Authority", is_valid_ventra_card, ventra_parser_parse, ventra_selftest, TRANSIT_ID_POSSIBLE},
     {"Venezia Unica", "Venice, Italy", is_valid_venezia_ul_card, venezia_ul_parser_parse, venezia_ul_selftest, TRANSIT_ID_POSSIBLE},
     {"Pisa Carta Mobile", "Pisa, Italy", is_valid_pisa_ul_card, pisa_ul_parser_parse, pisa_ul_selftest, TRANSIT_ID_POSSIBLE},
+    {"Compass", "TransLink, Vancouver", is_valid_compass_card, compass_parser_parse, compass_selftest, TRANSIT_ID_POSSIBLE},
+    {"Nextfare Ultralight", "unknown issuer", is_valid_nextfare_ul_card, nextfare_ul_parser_parse, nextfare_ul_selftest, TRANSIT_ID_POSSIBLE},
     {NULL, NULL, NULL, NULL, NULL, TRANSIT_ID_NONE}
 };
 
