@@ -28,6 +28,7 @@
 #include "ui.h"                 // PrintAndLogEx
 
 #include "parsebip.h"
+#include "parseandalucia.h"
 #include "parsecharlie.h"
 #include "parsechina.h"
 #include "parsecifial.h"
@@ -42,6 +43,7 @@
 #include "parsebilheteunico.h"
 #include "parsebonobus.h"
 #include "parsehsl.h"
+#include "parsehi.h"
 #include "parseintercard.h"
 #include "parsekazan.h"
 #include "parsekyiv.h"
@@ -75,6 +77,7 @@
 #include "parsericaricami.h"
 #include "parseselecta.h"
 #include "parsesmartrider.h"
+#include "parsesocialmoscow.h"
 #include "parsesuica.h"
 #include "parsetmobilitat.h"
 #include "parsetroika.h"
@@ -682,6 +685,7 @@ typedef struct {
 } transit_china_parser_t;
 
 static const transit_mfc_parser_t mfc_parsers[] = {
+    {"Andalucia", "Consorcio de Transportes, Andalucia, Spain", is_valid_andalucia_card, andalucia_parser_parse, andalucia_selftest, &andalucia_keyset, NULL},
     {"Bilhete Unico", "Sao Paulo, Brazil", is_valid_bilhete_card, bilhete_parser_parse, bilhete_selftest, NULL, NULL},
     {"Bip!", "Santiago, Chile", is_valid_bip_card, bip_parser_parse, bip_selftest, &bip_keyset, NULL},
     {"Bonobus", "Cadiz, Spain", is_valid_bonobus_card, bonobus_parser_parse, bonobus_selftest, &bonobus_keyset, NULL},
@@ -689,12 +693,14 @@ static const transit_mfc_parser_t mfc_parsers[] = {
     {"EasyCard", "Taipei, Taiwan", is_valid_easycard_card, easycard_parser_parse, easycard_selftest, NULL, easycard_identify},
     {"ERG", "Christchurch Metrocard / Manly Fast Ferry", is_valid_erg_card, erg_parser_parse, erg_selftest, NULL, erg_identify},
     {"Gautrain", "Gauteng, South Africa", is_valid_gautrain_card, gautrain_parser_parse, gautrain_selftest, NULL, gautrain_identify},
+    {"HI! card", "location unknown", is_valid_hi_card, hi_parser_parse, hi_selftest, &hi_keyset, NULL},
     {"Cifial", "hotel key", is_valid_cifial_card, cifial_parser_parse, cifial_selftest, NULL, NULL},
     {"Kazan", "Kazan, Russia", is_valid_kazan_card, kazan_parser_parse, kazan_selftest, &kazan_keyset, NULL},
     {"KomuterLink", "KTM Komuter, Malaysia", is_valid_komuterlink_card, komuterlink_parser_parse, komuterlink_selftest, NULL, komuterlink_identify},
     {"Kyiv Metro", "Kyiv, Ukraine", is_valid_kyiv_card, kyiv_parser_parse, kyiv_selftest, &kyiv_keyset, NULL},
     {"Metromoney", "Tbilisi, Georgia", is_valid_metromoney_card, metromoney_parser_parse, metromoney_selftest, &metromoney_keyset, NULL},
     {"Metro Q", "Houston, USA", is_valid_metroq_card, metroq_parser_parse, metroq_selftest, NULL, metroq_identify},
+    {"Moscow Social card", "Moscow, Russia", is_valid_socialmoscow_card, socialmoscow_parser_parse, socialmoscow_selftest, &socialmoscow_keyset, NULL},
     {"Nextfare", "Cubic, Brisbane / Los Angeles / Minneapolis", is_valid_nextfare_card, nextfare_parser_parse, nextfare_selftest, NULL, nextfare_identify},
     {"Otago GoCard", "Dunedin / Queenstown, New Zealand", is_valid_otago_card, otago_parser_parse, otago_selftest, NULL, otago_identify},
     {"OV-chipkaart", "Netherlands", is_valid_ovc_card, ovc_parser_parse, ovc_selftest, NULL, ovc_identify},
@@ -711,6 +717,7 @@ static const transit_mfc_parser_t mfc_parsers[] = {
     {"Warsaw", "Warszawska Karta Miejska, Poland", is_valid_warsaw_card, warsaw_parser_parse, warsaw_selftest, NULL, warsaw_identify},
     {"YarGorTrans", "Yaroslavl, Russia", is_valid_yargor_card, yargor_parser_parse, yargor_selftest, NULL, NULL},
     {"Zolotaya Korona", "Russia", is_valid_zolotayakorona_card, zolotayakorona_parser_parse, zolotayakorona_selftest, NULL, zolotayakorona_identify},
+    {"Zolotaya Korona Online", "Russia", is_valid_zkonline_card, zkonline_parser_parse, zkonline_selftest, NULL, NULL},
     {NULL, NULL, NULL, NULL, NULL, NULL, NULL}
 };
 
