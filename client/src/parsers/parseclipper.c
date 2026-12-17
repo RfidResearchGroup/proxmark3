@@ -15,6 +15,9 @@
 //-----------------------------------------------------------------------------
 // Clipper (San Francisco Bay Area) parser for MIFARE DESFire dumps
 //-----------------------------------------------------------------------------
+// Station names from resources/stations/clipper.json. VTA, Muni and GG Ferry
+// stops and all ID mappings from Metrodroid data/clipper (GPLv3), see its NOTICE.
+//-----------------------------------------------------------------------------
 
 #include "parseclipper.h"
 
@@ -421,6 +424,8 @@ int clipper_selftest(void) {
     clipper_station_str(buf, sizeof(buf), t[0].agency, t[0].to);
     ok &= transit_check_str("trip to", buf, "Dublin/Pleasanton");
     ok &= transit_check_str("trip mode", clipper_mode_str(t[0].transport, t[0].agency), "metro");
+    clipper_station_str(buf, sizeof(buf), 0x0011, 0x001A);
+    ok &= transit_check_str("VTA station", buf, "Diridon");
 
     // vehicle numbers from real cards
     clipper_vehicle_str(buf, sizeof(buf), 0x0422);
