@@ -40,4 +40,9 @@ transit_id_t hsl_identify(const transit_mfdes_info_t *info);
 int hsl_parser_parse(const desfire_dump_t *dump);
 int hsl_selftest(void);
 
+// HSL and Tampere Ultralight tickets, page 4 reads v? 92 46 21
+bool is_valid_hsl_ul_card(const uint8_t *data, size_t datalen);
+int hsl_ul_parser_parse(const uint8_t *data, size_t datalen);
+int hsl_ul_selftest(void);
+
 #endif

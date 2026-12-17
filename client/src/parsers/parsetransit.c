@@ -734,6 +734,7 @@ static const transit_mfu_parser_t mfu_parsers[] = {
     {"Nextfare Ultralight", "unknown issuer", is_valid_nextfare_ul_card, nextfare_ul_parser_parse, nextfare_ul_selftest, TRANSIT_ID_POSSIBLE},
     {"OV-chipkaart single-use", "Netherlands", is_valid_ovc_ul_card, ovc_ul_parser_parse, ovc_ul_selftest, TRANSIT_ID_POSSIBLE},
     {"MRT Ultralight", "location unknown", is_valid_mrt_ul_card, mrt_ul_parser_parse, mrt_ul_selftest, TRANSIT_ID_POSSIBLE},
+    {"HSL Ultralight", "Helsinki / Tampere, Finland", is_valid_hsl_ul_card, hsl_ul_parser_parse, hsl_ul_selftest, TRANSIT_ID_POSSIBLE},
     {NULL, NULL, NULL, NULL, NULL, TRANSIT_ID_NONE}
 };
 
