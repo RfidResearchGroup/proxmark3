@@ -72,6 +72,7 @@
 #include "parseovc.h"
 #include "parsepisa.h"
 #include "parseplantain.h"
+#include "parseppk.h"
 #include "parseravkav.h"
 #include "parserenfe.h"
 #include "parsericaricami.h"
@@ -333,7 +334,7 @@ int transit_selftest_result(const char *name, bool ok) {
 // Station tables, loaded once per network
 //-----------------------------------------------------------------------------
 
-#define TRANSIT_STATION_NETWORKS    8
+#define TRANSIT_STATION_NETWORKS    16
 
 static struct {
     char network[16];
@@ -707,6 +708,9 @@ static const transit_mfc_parser_t mfc_parsers[] = {
     {"Oyster", "Transport for London", is_valid_oyster_card, oyster_parser_parse, oyster_selftest, NULL, oyster_identify},
     {"Podorozhnik", "Saint Petersburg, Russia", is_valid_plantain_card, plantain_parser_parse, plantain_selftest, &plantain_keyset, NULL},
     {"RENFE Suma 10", "Renfe Cercanias, Spain", is_valid_renfe_card, renfe_parser_parse, renfe_selftest, &renfe_keyset, NULL},
+    {"SevPPK", "Northern suburban rail, Russia", is_valid_sevppk_card, sevppk_parser_parse, sevppk_selftest, &sevppk_keyset, NULL},
+    {"SKPPK", "North Caucasus suburban rail, Russia", is_valid_skppk_card, skppk_parser_parse, skppk_selftest, &skppk_keyset, NULL},
+    {"SZPPK", "North-West suburban rail, Russia", is_valid_szppk_card, szppk_parser_parse, szppk_selftest, &szppk_keyset, NULL},
     {"RicaricaMi", "Milan, Italy", is_valid_ricaricami_card, ricaricami_parser_parse, ricaricami_selftest, NULL, ricaricami_identify},
     {"Selecta France", "vending, France", is_valid_selecta_card, selecta_parser_parse, selecta_selftest, NULL, selecta_identify},
     {"SmartRider", "Transperth, Perth", is_valid_smartrider_card, smartrider_parser_parse, smartrider_selftest, &smartrider_keyset, NULL},

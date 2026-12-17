@@ -1003,6 +1003,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parseoyster.c \
         parsers/parsepisa.c \
         parsers/parseplantain.c \
+        parsers/parseppk.c \
         parsers/parseravkav.c \
         parsers/parserenfe.c \
         parsers/parsericaricami.c \

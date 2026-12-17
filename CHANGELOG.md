@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added SevPPK, SKPPK and SZPPK suburban rail ticket parsers to `hf mf view` / `info` (@iceman1001)
 - Added Moscow Social card, HI!, Andalucia and Zolotaya Korona Online parsers to `hf mf view` / `info` (@iceman1001)
 - Added Metrodroid VTA, Muni and GG Ferry stops to Clipper stations (@iceman1001)
 - Added China CPU card parsers (T-Union, City Union, Beijing, Wuhan Tong, Shenzhen Tong), no reader command yet (@iceman1001)
