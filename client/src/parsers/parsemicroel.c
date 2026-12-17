@@ -25,30 +25,15 @@
 
 #include "ui.h"                 // PrintAndLogEx
 #include "util.h"               // sprint_hex_inrow
+#include "generator.h"          // mfc_algo_microel_one
 #include "parsetransitmfc.h"
 
 #define MICROEL_KEY_SECTOR      1
 
-// key A of every sector, from the byte sum of a 4 byte UID
-static uint64_t microel_key_a(const uint8_t *uid) {
-    static const uint8_t xor_key[] = {0x01, 0x92, 0xA7, 0x75, 0x2B, 0xF9};
-    uint8_t sum = (uint8_t)(uid[0] + uid[1] + uid[2] + uid[3]);
-    if (sum & 1) {
-        sum += 2;
-    }
-
-    uint8_t first = (uint8_t)((sum ^ xor_key[0]) >> 4);
-    uint8_t mask = 0;
-    if (first == 0x2 || first == 0x3 || first == 0xA || first == 0xB) {
-        mask = 0x40;
-    } else if (first == 0x6 || first == 0x7 || first == 0xE || first == 0xF) {
-        mask = 0xC0;
-    }
-
+// key A or B of sectors 0 and 1, from the byte sum of a 4 byte UID
+static uint64_t microel_key(const uint8_t *uid, uint8_t keytype) {
     uint64_t key = 0;
-    for (uint8_t i = 0; i < sizeof(xor_key); i++) {
-        key = (key << 8) | (uint8_t)(sum ^ xor_key[i] ^ mask);
-    }
+    mfc_algo_microel_one(uid, MICROEL_KEY_SECTOR, keytype, &key);
     return key;
 }
 
@@ -56,7 +41,7 @@ bool is_valid_microel_card(const uint8_t *dump, size_t dumplen) {
     if (dumplen != 1024 || transit_mfc_uid_len(dump, dumplen) != 4) {
         return false;
     }
-    return transit_mfc_key(dump, dumplen, MICROEL_KEY_SECTOR, false) == microel_key_a(dump);
+    return transit_mfc_key(dump, dumplen, MICROEL_KEY_SECTOR, false) == microel_key(dump, 0);
 }
 
 static uint16_t microel_credit(const uint8_t *block) {
@@ -69,15 +54,14 @@ int microel_parser_parse(const uint8_t *dump, size_t dumplen) {
     }
 
     char buf[24];
-    uint64_t key_a = microel_key_a(dump);
     transit_print_header("Microel");
     transit_print_kv("UID", _YELLOW_("%s"), sprint_hex_inrow(dump, 4));
     transit_money_str(buf, sizeof(buf), microel_credit(dump + (4 * 16)), 2, "EUR");
     transit_print_kv("Credit", _GREEN_("%s"), buf);
     transit_money_str(buf, sizeof(buf), microel_credit(dump + (5 * 16)), 2, "EUR");
     transit_print_kv("Previous credit", "%s", buf);
-    transit_print_kv("Key A", "%012" PRIX64, key_a);
-    transit_print_kv("Key B", "%012" PRIX64, (uint64_t)(key_a ^ 0xFFFFFFFFFFFFULL));
+    transit_print_kv("Key A", "%012" PRIX64, microel_key(dump, 0));
+    transit_print_kv("Key B", "%012" PRIX64, microel_key(dump, 1));
     return PM3_SUCCESS;
 }
 
@@ -93,7 +77,8 @@ int microel_selftest(void) {
     dump[(4 * 16) + 5] = 0xE8;      // 10.00
     dump[(4 * 16) + 6] = 0x03;
 
-    bool ok = transit_check("key A", microel_key_a(dump), 0xEB784D9FC113);
+    bool ok = transit_check("key A", microel_key(dump, 0), 0xEB784D9FC113);
+    ok &= transit_check("key B", microel_key(dump, 1), 0x1487B2603EEC);
     ok &= transit_check("detected", is_valid_microel_card(dump, sizeof(dump)), 1);
     ok &= transit_check("credit", microel_credit(dump + (4 * 16)), 1000);
 

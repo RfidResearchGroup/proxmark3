@@ -13152,7 +13152,7 @@ static int CmdHF14AMfISEN(const char *Cmd) {
 static int CmdHF14AMfKeyGen(const char *Cmd) {
     CLIParserContext *ctx;
 
-    char kdf_list[256] = {0};
+    char kdf_list[512] = {0};
     snprintf(kdf_list, sizeof(kdf_list), "Available KDFs:");
 
     const kdf_t *kdf_table = get_kdf_table();
@@ -13164,7 +13164,7 @@ static int CmdHF14AMfKeyGen(const char *Cmd) {
         strncat(kdf_list, tmp, sizeof(kdf_list) - strlen(kdf_list) - 1);
     }
 
-    char help_text[512] = {0};
+    char help_text[768] = {0};
     snprintf(help_text, sizeof(help_text),
              "Generate key table for some known KDFs\n%s", kdf_list);
 
