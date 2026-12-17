@@ -968,27 +968,25 @@ static const char *bwm_flash_vendor(uint8_t mfr) {
 
 static void bwm_print_runtime_stats(const uint8_t *d, uint16_t len) {
     if (len < 14) {
-        PrintAndLogEx(INFO, "Uptime.............. ( BWM firmware w/o runtime stats )");
+        PrintAndLogEx(INFO, "Uptime............... ( BWM firmware w/o runtime stats )");
         return;
     }
     // ESP32-C2: a software restart reads as watchdog, the uptime tells
-    PrintAndLogEx(INFO, "Uptime.............. " _YELLOW_("%u") " s, last reset: %s",
+    PrintAndLogEx(INFO, "Uptime............... " _YELLOW_("%u") " s, last reset: %s",
                   MemLeToUint4byte(d), bwm_reset_reason(d[4]));
-    PrintAndLogEx(INFO, "UART RX errors...... fifo overflow " _YELLOW_("%u") ", ring full " _YELLOW_("%u")
+    PrintAndLogEx(INFO, "UART RX errors....... fifo overflow " _YELLOW_("%u") ", ring full " _YELLOW_("%u")
                   ", crc " _YELLOW_("%u") ", timeout " _YELLOW_("%u"),
                   MemLeToUint2byte(d + 5), MemLeToUint2byte(d + 7), MemLeToUint2byte(d + 9), MemLeToUint2byte(d + 11));
 
     uint8_t count = d[13];
     uint16_t i = 14;
-    if (count) {
-        PrintAndLogEx(INFO, "Task stack never used:");
-    }
     for (uint8_t t = 0; t < count && i < len; t++) {
         uint8_t nlen = d[i++];
         if ((i + nlen + 2) > len) {
             break;
         }
-        PrintAndLogEx(INFO, "   %-16.*s " _YELLOW_("%5u") " B", nlen, (const char *)d + i, MemLeToUint2byte(d + i + nlen));
+        PrintAndLogEx(INFO, "%s %-16.*s " _YELLOW_("%5u") " B", (t == 0) ? "Stack never used....." : "                     ",
+                      nlen, (const char *)d + i, MemLeToUint2byte(d + i + nlen));
         i += nlen + 2;
     }
 }
@@ -1023,41 +1021,42 @@ static int CmdBwmInfo(const char *Cmd) {
 
     if (info.flags & BWM_INFO_ESP) {
         if (info.flags & BWM_INFO_CHIP) {
-            PrintAndLogEx(INFO, "Chip................ " _YELLOW_("%s v%u.%u") " pkg %u, flash " _YELLOW_("%s") " %06X (%u MB)",
+            PrintAndLogEx(INFO, "Chip................. " _YELLOW_("%s v%u.%u") " pkg %u, flash " _YELLOW_("%s") " %06X (%u MB)",
                           (info.chip_model == 12) ? "ESP32-C2" : "ESP32 model ?",
                           info.chip_rev / 100, info.chip_rev % 100, info.chip_pkg,
                           bwm_flash_vendor(info.flash_id >> 16), info.flash_id & 0xFFFFFF, info.flash_size >> 20);
         } else {
-            PrintAndLogEx(INFO, "Chip................ ( BWM firmware w/o chip info )");
+            PrintAndLogEx(INFO, "Chip................. ( BWM firmware w/o chip info )");
         }
         if (info.flags & BWM_INFO_PS) {
-            PrintAndLogEx(INFO, "Power save.......... " _YELLOW_("%s"), info.power_save ? "on" : "off");
+            PrintAndLogEx(INFO, "Power save........... " _YELLOW_("%s"), info.power_save ? "on" : "off");
         }
-        PrintAndLogEx(INFO, "Free heap........... " _YELLOW_("%u") " B", info.heap[0]);
+        PrintAndLogEx(INFO, "Free heap............ " _YELLOW_("%u") " B", info.heap[0]);
         if (info.heap_n >= 3) {
-            PrintAndLogEx(INFO, "Lowest since boot... " _YELLOW_("%u") " B", info.heap[1]);
-            PrintAndLogEx(INFO, "Largest free block.. " _YELLOW_("%u") " B", info.heap[2]);
+            PrintAndLogEx(INFO, "Lowest since boot.... " _YELLOW_("%u") " B", info.heap[1]);
+            PrintAndLogEx(INFO, "Largest free block... " _YELLOW_("%u") " B", info.heap[2]);
         } else {
-            PrintAndLogEx(INFO, "Lowest since boot... ( BWM firmware w/o heap history )");
+            PrintAndLogEx(INFO, "Lowest since boot.... ( BWM firmware w/o heap history )");
         }
     } else {
         PrintAndLogEx(WARNING, "BWM did not answer, PM5 side only");
     }
 
     // PM5's copy of the ESP LINK_STATE broadcasts, which holds off the idle power-off
-    PrintAndLogEx(INFO, "Tracked client...... " _YELLOW_("%s"), info.client_tracked ? "connected (BLE or WiFi)" : "none");
-    PrintAndLogEx(INFO, "Fwd frames.......... " _YELLOW_("%u") " sent, " _YELLOW_("%u") " acked, " _YELLOW_("%u") " errored",
+    PrintAndLogEx(INFO, "Tracked client....... " _YELLOW_("%s"), info.client_tracked ? "connected (BLE or WiFi)" : "none");
+    PrintAndLogEx(INFO, "Fwd frames........... " _YELLOW_("%u") " sent, " _YELLOW_("%u") " acked, " _YELLOW_("%u") " errored",
                   info.fc_frames, info.fc_acks, info.fc_errors);
-    PrintAndLogEx(INFO, "Fwd gate............ " _YELLOW_("%u") " timeouts, " _YELLOW_("%u") " forgotten, peak in flight " _YELLOW_("%u") " B",
+    PrintAndLogEx(INFO, "Fwd gate............. " _YELLOW_("%u") " timeouts, " _YELLOW_("%u") " forgotten, peak in flight " _YELLOW_("%u") " B",
                   info.fc_timeouts, info.fc_forgotten, info.fc_bytes_max);
-    PrintAndLogEx(INFO, "Fwd now............. " _YELLOW_("%u") " frames / " _YELLOW_("%u") " B in flight",
+    PrintAndLogEx(INFO, "Fwd now.............. " _YELLOW_("%u") " frames / " _YELLOW_("%u") " B in flight",
                   info.fc_in_flight_frames, info.fc_in_flight_bytes);
-    PrintAndLogEx(INFO, "Fwd routing......... " _YELLOW_("%s"), info.fwd_tagged ? "per host" : "every host");
+    PrintAndLogEx(INFO, "Fwd routing.......... " _YELLOW_("%s"), info.fwd_tagged ? "per host" : "every host");
 
     if (info.flags & BWM_INFO_ESP) {
         uint16_t rt_len = MIN(info.rt_len, (uint16_t)(resp.length - sizeof(bwm_info_t)));
         bwm_print_runtime_stats(resp.data.asBytes + sizeof(bwm_info_t), rt_len);
     }
+    PrintAndLogEx(NORMAL, "");
     return PM3_SUCCESS;
 }
 

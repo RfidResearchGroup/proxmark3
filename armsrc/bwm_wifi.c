@@ -8,7 +8,6 @@
 #include "ticks_apis.h"      // GetTickCount / GetTickCountDelta
 #include "dbprint.h"
 #include "string.h"
-#include "commonutil.h"   // ARRAYLEN
 
 // app_com CRC-16/CCITT-FALSE (same as bwm_forward)
 static uint16_t wifi_crc16(const uint8_t *d, size_t n, uint16_t crc) {
