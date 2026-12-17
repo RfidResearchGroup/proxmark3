@@ -586,6 +586,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseitso.c
         ${PM3_ROOT}/client/src/parsers/parsekazan.c
         ${PM3_ROOT}/client/src/parsers/parsekmt.c
+        ${PM3_ROOT}/client/src/parsers/parseksx6924.c
         ${PM3_ROOT}/client/src/parsers/parsekyiv.c
         ${PM3_ROOT}/client/src/parsers/parseleap.c
         ${PM3_ROOT}/client/src/parsers/parselisboaviva.c
