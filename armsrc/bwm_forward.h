@@ -77,7 +77,7 @@ bool bwm_fwd_reply_is_wifi(void);
 // Run waiting RX bytes through the app_com parser (acks, forward data, replies).
 void bwm_fwd_pump(void);
 
-// Flow-control diagnostics since boot (hw status at debug level).
+// Flow-control diagnostics since boot (pm5 bwm info).
 typedef struct {
     uint32_t frames;            // forward frames sent
     uint32_t acks;              // SLAVE_RESP acks seen
