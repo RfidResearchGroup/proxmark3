@@ -1,0 +1,194 @@
+[
+    {
+        "id": "00040001",
+        "name": "Colma"
+    },
+    {
+        "id": "00040002",
+        "name": "Daly City"
+    },
+    {
+        "id": "00040003",
+        "name": "Balboa Park"
+    },
+    {
+        "id": "00040004",
+        "name": "Glen Park"
+    },
+    {
+        "id": "00040005",
+        "name": "24th St Mission"
+    },
+    {
+        "id": "00040006",
+        "name": "16th St Mission"
+    },
+    {
+        "id": "00040007",
+        "name": "Civic Center/UN Plaza"
+    },
+    {
+        "id": "00040008",
+        "name": "Powell St"
+    },
+    {
+        "id": "00040009",
+        "name": "Montgomery St"
+    },
+    {
+        "id": "0004000A",
+        "name": "Embarcadero"
+    },
+    {
+        "id": "0004000B",
+        "name": "West Oakland"
+    },
+    {
+        "id": "0004000C",
+        "name": "12th St/Oakland City Center"
+    },
+    {
+        "id": "0004000D",
+        "name": "19th St/Oakland"
+    },
+    {
+        "id": "0004000E",
+        "name": "MacArthur"
+    },
+    {
+        "id": "0004000F",
+        "name": "Rockridge"
+    },
+    {
+        "id": "00040010",
+        "name": "Orinda"
+    },
+    {
+        "id": "00040011",
+        "name": "Lafayette"
+    },
+    {
+        "id": "00040012",
+        "name": "Walnut Creek"
+    },
+    {
+        "id": "00040013",
+        "name": "Pleasant Hill/Contra Costa Centre"
+    },
+    {
+        "id": "00040014",
+        "name": "Concord"
+    },
+    {
+        "id": "00040015",
+        "name": "North Concord/Martinez"
+    },
+    {
+        "id": "00040016",
+        "name": "Pittsburg/Bay Point"
+    },
+    {
+        "id": "00040017",
+        "name": "Ashby"
+    },
+    {
+        "id": "00040018",
+        "name": "Downtown Berkeley"
+    },
+    {
+        "id": "00040019",
+        "name": "North Berkeley"
+    },
+    {
+        "id": "0004001A",
+        "name": "El Cerrito Plaza"
+    },
+    {
+        "id": "0004001B",
+        "name": "El Cerrito Del Norte"
+    },
+    {
+        "id": "0004001C",
+        "name": "Richmond"
+    },
+    {
+        "id": "0004001D",
+        "name": "Lake Merritt"
+    },
+    {
+        "id": "0004001E",
+        "name": "Fruitvale"
+    },
+    {
+        "id": "0004001F",
+        "name": "Coliseum"
+    },
+    {
+        "id": "00040020",
+        "name": "San Leandro"
+    },
+    {
+        "id": "00040021",
+        "name": "Bay Fair"
+    },
+    {
+        "id": "00040022",
+        "name": "Hayward"
+    },
+    {
+        "id": "00040023",
+        "name": "South Hayward"
+    },
+    {
+        "id": "00040024",
+        "name": "Union City"
+    },
+    {
+        "id": "00040025",
+        "name": "Fremont"
+    },
+    {
+        "id": "00040026",
+        "name": "Castro Valley"
+    },
+    {
+        "id": "00040027",
+        "name": "Dublin/Pleasanton"
+    },
+    {
+        "id": "00040028",
+        "name": "South San Francisco"
+    },
+    {
+        "id": "00040029",
+        "name": "San Bruno"
+    },
+    {
+        "id": "0004002A",
+        "name": "SFO Airport"
+    },
+    {
+        "id": "0004002B",
+        "name": "Millbrae"
+    },
+    {
+        "id": "0004002C",
+        "name": "West Dublin/Pleasanton"
+    },
+    {
+        "id": "0004002D",
+        "name": "OAK Airport"
+    },
+    {
+        "id": "0004002E",
+        "name": "Warm Springs/South Fremont"
+    },
+    {
+        "id": "0004002F",
+        "name": "Milpitas"
+    },
+    {
+        "id": "00040030",
+        "name": "Berryessa/North San Jose"
+    }
+]

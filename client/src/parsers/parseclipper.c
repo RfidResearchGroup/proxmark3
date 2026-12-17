@@ -55,57 +55,6 @@ static const clipper_name_t clipper_agencies[] = {
     {0x001b, "SF Bay Ferry"},
 };
 
-static const clipper_name_t clipper_bart_stations[] = {
-    {0x0001, "Colma"},
-    {0x0002, "Daly City"},
-    {0x0003, "Balboa Park"},
-    {0x0004, "Glen Park"},
-    {0x0005, "24th St Mission"},
-    {0x0006, "16th St Mission"},
-    {0x0007, "Civic Center/UN Plaza"},
-    {0x0008, "Powell St"},
-    {0x0009, "Montgomery St"},
-    {0x000a, "Embarcadero"},
-    {0x000b, "West Oakland"},
-    {0x000c, "12th St/Oakland City Center"},
-    {0x000d, "19th St/Oakland"},
-    {0x000e, "MacArthur"},
-    {0x000f, "Rockridge"},
-    {0x0010, "Orinda"},
-    {0x0011, "Lafayette"},
-    {0x0012, "Walnut Creek"},
-    {0x0013, "Pleasant Hill/Contra Costa Centre"},
-    {0x0014, "Concord"},
-    {0x0015, "North Concord/Martinez"},
-    {0x0016, "Pittsburg/Bay Point"},
-    {0x0017, "Ashby"},
-    {0x0018, "Downtown Berkeley"},
-    {0x0019, "North Berkeley"},
-    {0x001a, "El Cerrito Plaza"},
-    {0x001b, "El Cerrito Del Norte"},
-    {0x001c, "Richmond"},
-    {0x001d, "Lake Merritt"},
-    {0x001e, "Fruitvale"},
-    {0x001f, "Coliseum"},
-    {0x0020, "San Leandro"},
-    {0x0021, "Bay Fair"},
-    {0x0022, "Hayward"},
-    {0x0023, "South Hayward"},
-    {0x0024, "Union City"},
-    {0x0025, "Fremont"},
-    {0x0026, "Castro Valley"},
-    {0x0027, "Dublin/Pleasanton"},
-    {0x0028, "South San Francisco"},
-    {0x0029, "San Bruno"},
-    {0x002a, "SFO Airport"},
-    {0x002b, "Millbrae"},
-    {0x002c, "West Dublin/Pleasanton"},
-    {0x002d, "OAK Airport"},
-    {0x002e, "Warm Springs/South Fremont"},
-    {0x002f, "Milpitas"},
-    {0x0030, "Berryessa/North San Jose"},
-};
-
 typedef struct {
     uint16_t agency;
     int16_t fare;
@@ -174,10 +123,10 @@ static const char *clipper_agency_name(uint16_t agency) {
 }
 
 static void clipper_station_str(char *out, size_t outlen, uint16_t agency, uint16_t station) {
-    const char *s = NULL;
-    if (agency == CLIPPER_AGENCY_BART) {
-        s = clipper_lookup(clipper_bart_stations, ARRAYLEN(clipper_bart_stations), station);
-    }
+    // agency, then station, 4 hex digits each
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%04X%04X", agency, station);
+    const char *s = transit_station_field("clipper", sid, "name");
     if (s != NULL) {
         snprintf(out, outlen, "%s", s);
     } else {
