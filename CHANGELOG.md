@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added RENFE Regular parser to `hf mf view` (@iceman1001)
 - Added T-money and Snapper trip history to `hf ksx6924 info` (@iceman1001)
 - Added a hint before macOS asks for Bluetooth access, as it aborts the client when the launching app cannot ask (@tioan)
 - Changed `pm5 bwm wifi status` - shows the server port in the connect hint (@0xMattijs)

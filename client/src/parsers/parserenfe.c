@@ -13,7 +13,7 @@
 //
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
-// RENFE Cercanias Suma 10 parser for MIFARE Classic dumps
+// RENFE Cercanias Suma 10 and RENFE Regular parsers for MIFARE Classic dumps
 //-----------------------------------------------------------------------------
 
 #include "parserenfe.h"
@@ -21,13 +21,14 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "commonutil.h"         // MemBeToUint2byte
+#include "commonutil.h"         // MemBeToUint2byte, MemLeToUint2byte
 #include "ui.h"                 // PrintAndLogEx
 #include "util.h"               // sprint_hex_inrow
 #include "parsetransit.h"
 
 #define RENFE_DUMP_MIN          1024
 #define RENFE_BLK(b)            ((b) * 16)
+#define RENFE_BLOCK_SIZE        16
 
 static const transit_mfc_key_t renfe_keys[2] = {
     {0, TRANSIT_MFC_KEY_A, 0xA8844B0BCA06}, {1, TRANSIT_MFC_KEY_A, 0xCB5ED0E57B08},
@@ -179,4 +180,157 @@ int renfe_selftest(void) {
     ok &= transit_mfc_check_identify("not identified", d, sizeof(d), "RENFE Suma 10", TRANSIT_ID_NONE);
 
     return transit_selftest_result("RENFE Suma 10", ok);
+}
+
+//-----------------------------------------------------------------------------
+// RENFE Regular, fields LSB first. Metroflip's region and trip guesses are left out
+//-----------------------------------------------------------------------------
+
+static const transit_mfc_key_t renfe_regular_keys[2] = {
+    {0, TRANSIT_MFC_KEY_A, 0x37E0DB717D08}, {1, TRANSIT_MFC_KEY_A, 0x421BFA445657},
+};
+
+// Metroflip accepts either key
+const transit_mfc_keyset_t renfe_regular_keyset = { renfe_regular_keys, ARRAYLEN(renfe_regular_keys), true };
+
+bool is_valid_renfe_regular_card(const uint8_t *dump, size_t dumplen) {
+    if (dump == NULL || dumplen < RENFE_DUMP_MIN) {
+        return false;
+    }
+    return transit_mfc_keyset_match_dump(&renfe_regular_keyset, dump, dumplen);
+}
+
+// 15 bit date, year 6 + 2000, month 4, day 5
+static bool renfe_regular_date(const uint8_t *b, size_t off, char *out, size_t outlen) {
+    uint32_t v = (uint32_t)transit_bits_le(b, RENFE_BLOCK_SIZE, off, 15);
+    unsigned y = 2000 + (v & 0x3F);
+    unsigned m = (v >> 6) & 0x0F;
+    unsigned d = (v >> 10) & 0x1F;
+    if (m < 1 || m > 12 || d < 1 || d > 31) {
+        snprintf(out, outlen, TRANSIT_NA);
+        return false;
+    }
+    snprintf(out, outlen, "%04u-%02u-%02u", y, m, d);
+    return true;
+}
+
+// Sale and top up records, date at bit 86, minutes of day at bit 101
+static void renfe_regular_sale_str(const uint8_t *b, char *when, size_t whenlen, char *term, size_t termlen) {
+    if (renfe_regular_date(b, 86, when, whenlen)) {
+        uint32_t t = (uint32_t)transit_bits_le(b, RENFE_BLOCK_SIZE, 101, 11);
+        if (t < 1440) {
+            size_t n = strlen(when);
+            snprintf(when + n, whenlen - n, " %02u:%02u", t / 60, t % 60);
+        }
+    }
+
+    // terminal letter, then a 13 bit number
+    if (b[0] >= 0x20 && b[0] <= 0x7E) {
+        snprintf(term, termlen, "%c-%u", b[0], (unsigned)transit_bits_le(b, RENFE_BLOCK_SIZE, 8, 13));
+    } else {
+        snprintf(term, termlen, TRANSIT_NA);
+    }
+}
+
+static bool renfe_regular_empty(const uint8_t *b) {
+    for (uint8_t i = 0; i < 8; i++) {
+        if (b[i] != 0x00 && b[i] != 0xFF) {
+            return false;
+        }
+    }
+    return true;
+}
+
+int renfe_regular_parser_parse(const uint8_t *dump, size_t dumplen) {
+    if (is_valid_renfe_regular_card(dump, dumplen) == false) {
+        return PM3_EINVARG;
+    }
+
+    transit_print_header("RENFE Regular");
+    transit_print_kv("UID", _YELLOW_("%s"), sprint_hex_inrow(dump, 4));
+
+    char s[64];
+    const uint8_t *b8 = dump + RENFE_BLK(8);
+    renfe_regular_date(b8, 14, s, sizeof(s));
+    transit_print_kv("Start", "%s", s);
+    renfe_regular_date(b8, 29, s, sizeof(s));
+    transit_print_kv("Expiry", "%s", s);
+    transit_print_kv("Tariff", "%u", (unsigned)transit_bits_le(b8, RENFE_BLOCK_SIZE, 56, 10));
+
+    uint16_t price = MemLeToUint2byte(dump + RENFE_BLK(12));
+    if (price > 0 && price < 50000) {
+        transit_money_str(s, sizeof(s), price, 2, "EUR");
+        transit_print_kv("Price", _GREEN_("%s"), s);
+    } else {
+        transit_print_kv("Price", TRANSIT_NA);
+    }
+
+    renfe_regular_date(dump + RENFE_BLK(13), 0, s, sizeof(s));
+    transit_print_kv("Title start", "%s", s);
+
+    char term[16];
+    const uint8_t *b57 = dump + RENFE_BLK(57);
+    if (renfe_regular_empty(b57) == false) {
+        renfe_regular_sale_str(b57, s, sizeof(s), term, sizeof(term));
+        transit_print_kv("Sale", "%s", s);
+        transit_print_kv("Sale terminal", "%s", term);
+        transit_print_kv("Sale tariff", "%u", (unsigned)transit_bits_le(b57, RENFE_BLOCK_SIZE, 76, 10));
+    }
+
+    const uint8_t *b61 = dump + RENFE_BLK(61);
+    if (renfe_regular_empty(b61) == false) {
+        renfe_regular_sale_str(b61, s, sizeof(s), term, sizeof(term));
+        transit_print_kv("Last charge", "%s", s);
+        transit_print_kv("Charge terminal", "%s", term);
+    }
+
+    PrintAndLogEx(INFO, "");
+    PrintAndLogEx(INFO, _RED_("Send copy to iceman of this command output!"));
+    return PM3_SUCCESS;
+}
+
+static void renfe_regular_set_date(uint8_t *b, size_t off, unsigned y, unsigned m, unsigned d) {
+    transit_set_bits_le(b, RENFE_BLOCK_SIZE, off, 15, (y - 2000) | (m << 6) | (d << 10));
+}
+
+int renfe_regular_selftest(void) {
+    PrintAndLogEx(INFO, "");
+    PrintAndLogEx(INFO, "Testing RENFE Regular decode");
+
+    static uint8_t d[RENFE_DUMP_MIN];
+    memset(d, 0, sizeof(d));
+    memcpy(d + RENFE_BLK(3), "\x37\xE0\xDB\x71\x7D\x08", 6);
+
+    uint8_t *b8 = d + RENFE_BLK(8);
+    renfe_regular_set_date(b8, 14, 2024, 3, 15);
+    renfe_regular_set_date(b8, 29, 2025, 3, 14);
+    memcpy(d + RENFE_BLK(12), "\xE8\x03", 2);
+
+    uint8_t *b57 = d + RENFE_BLK(57);
+    b57[0] = 'T';
+    transit_set_bits_le(b57, RENFE_BLOCK_SIZE, 8, 13, 1234);
+    renfe_regular_set_date(b57, 86, 2024, 3, 15);
+    transit_set_bits_le(b57, RENFE_BLOCK_SIZE, 101, 11, 8 * 60 + 5);
+
+    char date[64], term[16];
+    bool ok = true;
+    ok &= transit_check("detected", is_valid_renfe_regular_card(d, sizeof(d)), true);
+    ok &= transit_mfc_check_identify("identify", d, sizeof(d), "RENFE Regular", TRANSIT_ID_MATCH);
+    ok &= transit_check("start", renfe_regular_date(b8, 14, date, sizeof(date)), true);
+    ok &= transit_check_str("start date", date, "2024-03-15");
+    renfe_regular_date(b8, 29, date, sizeof(date));
+    ok &= transit_check_str("expiry", date, "2025-03-14");
+    ok &= transit_check("price", MemLeToUint2byte(d + RENFE_BLK(12)), 1000);
+    renfe_regular_sale_str(b57, date, sizeof(date), term, sizeof(term));
+    ok &= transit_check_str("sale", date, "2024-03-15 08:05");
+    ok &= transit_check_str("terminal", term, "T-1234");
+    ok &= transit_check("no title start", renfe_regular_date(d + RENFE_BLK(13), 0, date, sizeof(date)), false);
+    ok &= transit_check("parse", renfe_regular_parser_parse(d, sizeof(d)), PM3_SUCCESS);
+    ok &= transit_check("not Suma 10", is_valid_renfe_card(d, sizeof(d)), false);
+
+    d[RENFE_BLK(3)] ^= 0xFF;
+    ok &= transit_check("wrong key", is_valid_renfe_regular_card(d, sizeof(d)), false);
+    ok &= transit_mfc_check_identify("not identified", d, sizeof(d), "RENFE Regular", TRANSIT_ID_NONE);
+
+    return transit_selftest_result("RENFE Regular", ok);
 }
