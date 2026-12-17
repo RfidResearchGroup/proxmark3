@@ -51,7 +51,19 @@ typedef enum {
     BLE_CACHE_CANCELING
 } ble_cache_state_t;
 
+// TCC asks the responsible app (usually the terminal) and aborts the client if that app cannot ask.
+static void bluetooth_permission_hint(void) {
+    static bool shown = false;
+    if (@available(macOS 10.15, *)) {
+        if (shown == false && CBManager.authorization == CBManagerAuthorizationNotDetermined) {
+            shown = true;
+            PrintAndLogEx(HINT, "Hint: macOS asks the app that started the client for Bluetooth access. If the client aborts now, start it from Terminal, iTerm2 or Ghostty");
+        }
+    }
+}
+
 static CBCentralManager *new_central(id<CBCentralManagerDelegate> delegate, dispatch_queue_t queue) {
+    bluetooth_permission_hint();
     return [[CBCentralManager alloc] initWithDelegate:delegate
                                                queue:queue
                                              options:@{CBCentralManagerOptionShowPowerAlertKey: @NO}];
