@@ -1123,6 +1123,11 @@ static const CLIParserOption bwm_wifi_ps_opts[] = {
 // pm5 bwm wifi: STA + TCP / UDP server (CMD_PM5_BWM_WIFI), modem sleep (CMD_PM5_BWM_WIFI_PS)
 // ---------------------------------------------------------------------------
 
+#define BWM_WIFI_DEFAULT_PORT  18888
+
+// listen port this client gave `pm5 bwm wifi on`, else the default
+static uint16_t g_bwm_wifi_port = BWM_WIFI_DEFAULT_PORT;
+
 static int CmdBwmWifiStatus(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "pm5 bwm wifi status",
@@ -1168,12 +1173,13 @@ static int CmdBwmWifiStatus(const char *Cmd) {
     if (state == BWM_WIFI_STATE_OFF) {
         PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("pm5 bwm wifi on --ssid <ssid> --pwd <pwd>") "`");
     } else if ((state == 2) && ip) {
-        PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("pm3 -p %s:%u.%u.%u.%u:<port>") "`",
+        PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("pm3 -p %s:%u.%u.%u.%u:%u") "`",
                       udp ? "udp" : "tcp",
                       ip & 0xFF,
                       (ip >> 8) & 0xFF,
                       (ip >> 16) & 0xFF,
-                      (ip >> 24) & 0xFF
+                      (ip >> 24) & 0xFF,
+                      g_bwm_wifi_port
                      );
     }
 
@@ -1210,7 +1216,7 @@ static int CmdBwmWifiOn(const char *Cmd) {
     int pwd_len = 0;
     CLIParamStrToBuf(arg_get_str(ctx, 2), pwd, sizeof(pwd), &pwd_len);
 
-    int port = arg_get_int_def(ctx, 3, 18888);
+    int port = arg_get_int_def(ctx, 3, BWM_WIFI_DEFAULT_PORT);
 
     uint8_t host[33] = {0};
     int host_len = 0;
@@ -1257,6 +1263,11 @@ static int CmdBwmWifiOn(const char *Cmd) {
     if (WaitForResponseTimeout(CMD_PM5_BWM_WIFI, &resp, 60000) == false) {
         PrintAndLogEx(WARNING, "command timeout");
         return PM3_ETIMEOUT;
+    }
+
+    // PM3_ENODATA: the server may still come up on this port
+    if ((resp.status == PM3_SUCCESS) || (resp.status == PM3_ENODATA)) {
+        g_bwm_wifi_port = port;
     }
 
     if (resp.status != PM3_SUCCESS) {
