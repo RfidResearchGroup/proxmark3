@@ -449,6 +449,30 @@ local _names = {
 --{"", "", "0030", "air", "SWAPFORCE", "Free Ranger"},
 --{"", "", "0030", "air", "SWAPFORCE", "Boom Jet"},
 
+-- from Flipper skylanders.nfc, variants from Dolphin Skylander.cpp
+{"3200", "800c", "0020", "", "item", "Battle Hammer"},
+{"3201", "810c", "0020", "", "item", "Sky Diamond"},
+{"3202", "820c", "0020", "", "item", "Platinum Sheep"},
+{"3203", "830c", "0020", "", "item", "Groove Machine"},
+{"3204", "840c", "0020", "", "item", "UFO Hat"},
+{"3300", "e40c", "0020", "", "item", "Sheep Wreck Island"},
+{"3301", "e50c", "0020", "", "item", "Tower of Time"},
+{"3302", "e60c", "0622", "", "item", "Fiery Forge"},
+{"3303", "e70c", "0622", "", "item", "Arkeyan Crossbow"},
+{"3220", "940c", "0040", "air", "vehicle", "Jet Stream"},
+{"3232", "a00c", "0040", "air", "vehicle", "Sky Slicer"},
+{"3233", "a10c", "0040", "air", "vehicle", "Clown Cruiser"},
+{"3233", "a10c", "0244", "air", "vehicle", "Dark Clown Cruiser"},
+{"3241", "a90c", "0040", "life", "vehicle", "Buzz Wing"},
+{"3406", "4e0d", "0041", "air", "supercharger", "Stormblade"},
+{"3406", "4e0d", "0e41", "air", "supercharger", "Snow-Brite Stormblade"},
+{"3413", "550d", "0041", "air", "supercharger", "Hurricane Jet-Vac"},
+{"3413", "550d", "0345", "air", "supercharger", "Legendary Hurricane Jet-Vac"},
+-- variant unknown
+--{"235", "eb00", "", "", "item", "Imaginite Mystery Chest"},
+--{"601", "5902", "", "", "", "King Pen"},
+--{"613", "6502", "", "", "", "Golden Queen"},
+--{"685", "ad02", "", "", "", "Fire Acorn"},
 }
 
 local function find( main, sub)

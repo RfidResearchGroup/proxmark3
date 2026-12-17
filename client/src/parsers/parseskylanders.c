@@ -25,7 +25,7 @@
 #include <string.h>
 
 #include "commonutil.h"         // ARRAYLEN, MemLeToUint2byte
-#include "crc16.h"              // Crc16ex
+#include "crc16.h"              // init_table, crc16_ccitt
 #include "jansson.h"
 #include "ui.h"                 // PrintAndLogEx
 #include "util.h"               // sprint_hex_inrow
@@ -79,7 +79,8 @@ static const char *skylanders_field(const json_t *e, const char *field) {
 
 // CRC-16/CCITT-FALSE over blocks 0 and 1 up to byte 0x1D, stored little endian at 0x1E
 static bool skylanders_crc_ok(const uint8_t *dump) {
-    return Crc16ex(CRC_CCITT, dump, 0x1E) == MemLeToUint2byte(dump + 0x1E);
+    init_table(CRC_CCITT);
+    return crc16_ccitt(dump, 0x1E) == MemLeToUint2byte(dump + 0x1E);
 }
 
 int skylanders_parser_parse(const uint8_t *dump, size_t dumplen) {

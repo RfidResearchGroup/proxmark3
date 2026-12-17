@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added 18 Skylanders figures from Flipper and Dolphin to `default_toys.lua` (@iceman1001)
 - Added Sonicare brush head and All-In-One pass parsers to `hf mfu view` / `info` (@iceman1001)
 - Added Bambu Lab filament spool parser to `hf mf view` (@iceman1001)
 - Added Disney Infinity and Skylanders figure parsers to `hf mf view` (@iceman1001)
