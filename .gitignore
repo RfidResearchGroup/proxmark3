@@ -78,6 +78,8 @@ cov-int/
 !client/resources/calypso/*.json
 !client/resources/stations/
 !client/resources/stations/*.json
+!client/resources/parsers/
+!client/resources/parsers/*.json
 client/src/ui/ui_image.h
 client/src/ui/ui_overlays.h
 client/deps/reveng/bmptst

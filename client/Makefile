@@ -972,6 +972,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parsecifial.c \
         parsers/parsecsc.c \
         parsers/parseclipper.c \
+        parsers/parsedisneyinfinity.c \
         parsers/parseeasycard.c \
         parsers/parseedy.c \
         parsers/parseerg.c \
@@ -1016,6 +1017,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parserenfe.c \
         parsers/parsericaricami.c \
         parsers/parseselecta.c \
+        parsers/parseskylanders.c \
         parsers/parsesmartrider.c \
         parsers/parsesocialmoscow.c \
         parsers/parsesuica.c \

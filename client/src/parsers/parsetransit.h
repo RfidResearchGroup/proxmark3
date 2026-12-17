@@ -98,6 +98,13 @@ bool transit_check_str(const char *what, const char *got, const char *want);
 // Final self test line, returns PM3_SUCCESS or PM3_ESOFT
 int transit_selftest_result(const char *name, bool ok);
 
+// Root array of resources/<path>.json, NULL when it does not load
+struct json_t;
+const struct json_t *transit_table(const char *path);
+
+// Field of the entry with this "id" in resources/<path>.json, NULL if none
+const char *transit_table_field(const char *path, const char *id, const char *field);
+
 // Field of the station with this "id" in resources/stations/<network>.json, NULL if none
 const char *transit_station_field(const char *network, const char *id, const char *field);
 
