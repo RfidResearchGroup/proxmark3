@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added China CPU card parsers (T-Union, City Union, Beijing, Wuhan Tong, Shenzhen Tong), no reader command yet (@iceman1001)
 - Added HSL / Tampere Ultralight parser to `hf mfu view` / `info` (@iceman1001)
 - Added OV-chipkaart single-use and MRT Ultralight parsers to `hf mfu view` / `info` (@iceman1001)
 - Added Clipper Ultralight parser to `hf mfu view` / `info` (@iceman1001)

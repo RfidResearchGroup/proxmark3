@@ -489,6 +489,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsebonobus.c
         ${PM3_ROOT}/client/src/parsers/parsecalypso.c
         ${PM3_ROOT}/client/src/parsers/parsecharlie.c
+        ${PM3_ROOT}/client/src/parsers/parsechina.c
         ${PM3_ROOT}/client/src/parsers/parsecifial.c
         ${PM3_ROOT}/client/src/parsers/parseclipper.c
         ${PM3_ROOT}/client/src/parsers/parseeasycard.c

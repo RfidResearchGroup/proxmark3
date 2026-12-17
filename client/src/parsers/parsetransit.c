@@ -29,6 +29,7 @@
 
 #include "parsebip.h"
 #include "parsecharlie.h"
+#include "parsechina.h"
 #include "parsecifial.h"
 #include "parseclipper.h"
 #include "parseeasycard.h"
@@ -654,6 +655,15 @@ typedef struct {
     transit_id_t id_level;
 } transit_calypso_parser_t;
 
+typedef struct {
+    const char *name;
+    const char *region;
+    bool (*detect)(const transit_china_card_t *card);
+    int (*parse)(const transit_china_card_t *card);
+    int (*selftest)(void);
+    transit_id_t id_level;
+} transit_china_parser_t;
+
 static const transit_mfc_parser_t mfc_parsers[] = {
     {"Bilhete Unico", "Sao Paulo, Brazil", is_valid_bilhete_card, bilhete_parser_parse, bilhete_selftest, NULL, NULL},
     {"Bip!", "Santiago, Chile", is_valid_bip_card, bip_parser_parse, bip_selftest, &bip_keyset, NULL},
@@ -761,6 +771,15 @@ static const transit_calypso_parser_t calypso_parsers[] = {
     {"Lisboa Viva", "Lisbon, Portugal", is_valid_lisboaviva_card, lisboaviva_parser_parse, lisboaviva_selftest, TRANSIT_ID_MATCH},
     {"Venezia Unica", "Venice, Italy", is_valid_venezia_card, venezia_parser_parse, venezia_selftest, TRANSIT_ID_MATCH},
     {"Pisa Carta Mobile", "Pisa, Italy", is_valid_pisa_card, pisa_parser_parse, pisa_selftest, TRANSIT_ID_MATCH},
+    {NULL, NULL, NULL, NULL, NULL, TRANSIT_ID_NONE}
+};
+
+static const transit_china_parser_t china_parsers[] = {
+    {"China T-Union", "China, nationwide", is_valid_tunion_card, tunion_parser_parse, tunion_selftest, TRANSIT_ID_MATCH},
+    {"City Union", "China, Shanghai and other cities", is_valid_cityunion_card, cityunion_parser_parse, cityunion_selftest, TRANSIT_ID_MATCH},
+    {"Beijing Yikatong", "Beijing, China", is_valid_beijing_card, beijing_parser_parse, beijing_selftest, TRANSIT_ID_MATCH},
+    {"Wuhan Tong", "Wuhan, China", is_valid_wuhantong_card, wuhantong_parser_parse, wuhantong_selftest, TRANSIT_ID_MATCH},
+    {"Shenzhen Tong", "Shenzhen, China", is_valid_szt_cpu_card, szt_cpu_parser_parse, szt_cpu_selftest, TRANSIT_ID_MATCH},
     {NULL, NULL, NULL, NULL, NULL, TRANSIT_ID_NONE}
 };
 
@@ -1116,5 +1135,29 @@ bool transit_st25tb_check_identify(const char *what, const uint8_t *data, size_t
 bool transit_calypso_check_identify(const char *what, const transit_calypso_card_t *card, const char *name, transit_id_t want) {
     transit_idents_t ids;
     transit_calypso_identify(card, &ids);
+    return transit_check_ident(what, &ids, name, want);
+}
+
+int transit_china_parse(const transit_china_card_t *card) {
+    TRANSIT_RUN_PARSERS(china_parsers, card != NULL, card);
+}
+
+int transit_china_selftest(void) {
+    TRANSIT_RUN_SELFTESTS(china_parsers);
+}
+
+int transit_china_identify(const transit_china_card_t *card, transit_idents_t *ids) {
+    memset(ids, 0, sizeof(*ids));
+    for (size_t i = 0; card != NULL && china_parsers[i].name != NULL; i++) {
+        if (china_parsers[i].detect(card)) {
+            transit_ident_add(ids, china_parsers[i].name, china_parsers[i].region, NULL, china_parsers[i].id_level);
+        }
+    }
+    return ids->count;
+}
+
+bool transit_china_check_identify(const char *what, const transit_china_card_t *card, const char *name, transit_id_t want) {
+    transit_idents_t ids;
+    transit_china_identify(card, &ids);
     return transit_check_ident(what, &ids, name, want);
 }

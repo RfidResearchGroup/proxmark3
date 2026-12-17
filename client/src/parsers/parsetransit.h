@@ -161,6 +161,31 @@ typedef struct {
     transit_calypso_record_t ep_load_log;                               // 1000/1014 by path, SFI 14 differs on MOBIB
 } transit_calypso_card_t;
 
+// China CPU cards (PBOC e-purse / JT/T 978 style), what a reader collects
+#define TRANSIT_CHINA_NAME_MAX      16
+#define TRANSIT_CHINA_FILE_MAX      64
+#define TRANSIT_CHINA_LOG_REC_LEN   23
+#define TRANSIT_CHINA_LOG_MAX       32
+#define TRANSIT_CHINA_BALANCES      4
+
+typedef struct {
+    uint8_t len;                // 0 when not read
+    uint8_t data[TRANSIT_CHINA_FILE_MAX];
+} transit_china_file_t;
+
+typedef struct {
+    uint8_t name[TRANSIT_CHINA_NAME_MAX];   // AID or DF name that selected the app
+    uint8_t name_len;
+    bool has_balance[TRANSIT_CHINA_BALANCES];
+    uint8_t balance[TRANSIT_CHINA_BALANCES][4];                 // GET BALANCE 80 5C 0i 02 04
+    transit_china_file_t file04;                                // EFs under 1001, else MF
+    transit_china_file_t file05;
+    transit_china_file_t file0a;
+    transit_china_file_t file15;                                // Shenzhen: FCI tag 8C when absent
+    uint8_t log_count;
+    uint8_t log[TRANSIT_CHINA_LOG_MAX][TRANSIT_CHINA_LOG_REC_LEN];  // records of EF / SFI 18
+} transit_china_card_t;
+
 //-----------------------------------------------------------------------------
 // Identification from the partial data an info command has at hand
 //-----------------------------------------------------------------------------
@@ -281,11 +306,13 @@ bool transit_felica_check_identify(const char *what, uint16_t system_code, const
 int transit_mfu_identify(const uint8_t *data, size_t datalen, transit_idents_t *ids);
 int transit_st25tb_identify(const uint8_t *data, size_t datalen, const uint8_t *uid, transit_idents_t *ids);
 int transit_calypso_identify(const transit_calypso_card_t *card, transit_idents_t *ids);
+int transit_china_identify(const transit_china_card_t *card, transit_idents_t *ids);
 
 // Self test helpers for the three above
 bool transit_mfu_check_identify(const char *what, const uint8_t *data, size_t datalen, const char *name, transit_id_t want);
 bool transit_st25tb_check_identify(const char *what, const uint8_t *data, size_t datalen, const char *name, transit_id_t want);
 bool transit_calypso_check_identify(const char *what, const transit_calypso_card_t *card, const char *name, transit_id_t want);
+bool transit_china_check_identify(const char *what, const transit_china_card_t *card, const char *name, transit_id_t want);
 
 //-----------------------------------------------------------------------------
 // Dispatch per technology, return how many parsers matched
@@ -312,5 +339,9 @@ int transit_felica_selftest(void);
 
 int transit_calypso_parse(const transit_calypso_card_t *card);
 int transit_calypso_selftest(void);
+
+// China CPU cards, no reader command yet
+int transit_china_parse(const transit_china_card_t *card);
+int transit_china_selftest(void);
 
 #endif
