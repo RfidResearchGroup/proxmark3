@@ -37,29 +37,6 @@
 #define KMT_TYPE_TRAIN          1
 #define KMT_TYPE_POS            2
 
-static const struct {
-    uint16_t id;
-    const char *name;
-} kmt_stations[] = {
-    {0x0101, "Bogor"}, {0x0102, "Cilebut"}, {0x0103, "Bojonggede"}, {0x0104, "Citayam"}, {0x0105, "Depok"},
-    {0x0106, "Depok Baru"}, {0x0107, "Pondok Cina"}, {0x0108, "Univ. Indonesia"}, {0x0109, "Univ. Pancasila"},
-    {0x0110, "Lenteng Agung"}, {0x0111, "Tanjung Barat"}, {0x0112, "Pasar Minggu"}, {0x0113, "Pasar Minggu Baru"},
-    {0x0114, "Duren Kalibata"}, {0x0115, "Cawang"}, {0x0116, "Tebet"}, {0x0117, "Manggarai"}, {0x0118, "Cikini"},
-    {0x0119, "Gondangdia"}, {0x0120, "Juanda"}, {0x0121, "Sawah Besar"}, {0x0122, "Mangga Besar"},
-    {0x0123, "Jayakarta"}, {0x0124, "Jakarta Kota"}, {0x0125, "Bekasi"}, {0x0126, "Kranji"}, {0x0127, "Cakung"},
-    {0x0128, "Klender Baru"}, {0x0129, "Buaran"}, {0x0130, "Klender"}, {0x0131, "Jatinegara"}, {0x0132, "Pondok Jati"},
-    {0x0133, "Kramat"}, {0x0134, "Gang Sentiong"}, {0x0135, "Pasar Senen"}, {0x0136, "Kemayoran"}, {0x0137, "Rajawali"},
-    {0x0138, "Kampung Bandan"}, {0x0139, "Tangerang"}, {0x0141, "Poris"}, {0x0146, "Duri"}, {0x0147, "Karet"},
-    {0x0148, "Sudirman"}, {0x0149, "Tanah Abang"}, {0x0150, "Palmerah"}, {0x0151, "Kebayoran"},
-    {0x0152, "Pondok Ranji"}, {0x0153, "Jurang Mangu"}, {0x0154, "Sudimara"}, {0x0155, "Rawabuntu"},
-    {0x0156, "Serpong"}, {0x0157, "Cisauk"}, {0x0158, "Cicayur"}, {0x0159, "Parung Panjang"}, {0x0160, "Cilejit"},
-    {0x0161, "Daru"}, {0x0162, "Tenjo"}, {0x0163, "Tigaraksa"}, {0x0164, "Maja"}, {0x0165, "Citeras"},
-    {0x0166, "Rangkasbitung"}, {0x0169, "Tanah Tinggi"}, {0x0173, "Angke"}, {0x0176, "Bekasi Timur"},
-    {0x0177, "Tambun"}, {0x0178, "Cikarang"}, {0xFF02, "Batuceper"}, {0xFF04, "Kalideres"}, {0xFF05, "Rawa Buaya"},
-    {0xFF06, "Bojong Indah"}, {0xFF07, "Taman Kota"}, {0xFF08, "Pesing"}, {0xFF09, "Grogol"}, {0xFF13, "Ancol"},
-    {0xFF14, "Tanjung Priok"}, {0xFF22, "Cibitung"}, {0xFF23, "Cibinong"}, {0xFF24, "Nambo"},
-};
-
 static const transit_felica_service_t *kmt_service(const transit_felica_card_t *card, uint16_t code) {
     const transit_felica_service_t *s = transit_felica_find_service(transit_felica_find_system(card, KMT_SYSTEM_CODE), code);
     return (s != NULL && s->block_count > 0 && s->blocks != NULL) ? s : NULL;
@@ -74,12 +51,9 @@ transit_id_t kmt_identify(const uint16_t *system_codes, size_t count) {
 }
 
 static const char *kmt_station_str(uint16_t id) {
-    for (size_t i = 0; i < ARRAYLEN(kmt_stations); i++) {
-        if (kmt_stations[i].id == id) {
-            return kmt_stations[i].name;
-        }
-    }
-    return NULL;
+    char sid[8];
+    snprintf(sid, sizeof(sid), "%04X", id);
+    return transit_station_field("kmt", sid, "name");
 }
 
 // Jakarta local time

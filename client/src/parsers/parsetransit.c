@@ -23,6 +23,8 @@
 #include <string.h>
 
 #include "commonutil.h"         // num_to_bytes
+#include "fileutils.h"          // loadFileJSONrootArray
+#include "jansson.h"
 #include "ui.h"                 // PrintAndLogEx
 
 #include "parsebip.h"
@@ -302,6 +304,57 @@ bool transit_check_str(const char *what, const char *got, const char *want) {
 int transit_selftest_result(const char *name, bool ok) {
     PrintAndLogEx(INFO, "%s selftest ( %s )", name, ok ? _GREEN_("ok") : _RED_("fail"));
     return ok ? PM3_SUCCESS : PM3_ESOFT;
+}
+
+//-----------------------------------------------------------------------------
+// Station tables, loaded once per network
+//-----------------------------------------------------------------------------
+
+#define TRANSIT_STATION_NETWORKS    8
+
+static struct {
+    char network[16];
+    json_t *root;               // NULL when the file did not load
+} transit_station_cache[TRANSIT_STATION_NETWORKS];
+
+static json_t *transit_station_root(const char *network) {
+    size_t i = 0;
+    for (; i < ARRAYLEN(transit_station_cache) && transit_station_cache[i].network[0] != 0; i++) {
+        if (strcmp(transit_station_cache[i].network, network) == 0) {
+            return transit_station_cache[i].root;
+        }
+    }
+
+    if (i >= ARRAYLEN(transit_station_cache) || strlen(network) >= sizeof(transit_station_cache[i].network)) {
+        return NULL;
+    }
+
+    char path[32];
+    snprintf(path, sizeof(path), "stations/%s", network);
+    json_t *root = NULL;
+    if (loadFileJSONrootArray(path, (void **)&root, false) != PM3_SUCCESS) {
+        root = NULL;
+    }
+
+    snprintf(transit_station_cache[i].network, sizeof(transit_station_cache[i].network), "%s", network);
+    transit_station_cache[i].root = root;
+    return root;
+}
+
+const char *transit_station_field(const char *network, const char *id, const char *field) {
+    if (network == NULL || id == NULL || field == NULL) {
+        return NULL;
+    }
+
+    const json_t *root = transit_station_root(network);
+    for (size_t i = 0; root != NULL && i < json_array_size(root); i++) {
+        const json_t *e = json_array_get(root, i);
+        const char *sid = json_string_value(json_object_get(e, "id"));
+        if (sid != NULL && strcmp(sid, id) == 0) {
+            return json_string_value(json_object_get(e, field));
+        }
+    }
+    return NULL;
 }
 
 //-----------------------------------------------------------------------------

@@ -15,7 +15,7 @@
 //-----------------------------------------------------------------------------
 // EZ-Link / NETS FlashPay (Singapore) parser for CEPAS purses
 //-----------------------------------------------------------------------------
-// Station names from resources/cepas/stations.json: LTA DataMall data,
+// Station names from resources/stations/ezlink.json: LTA DataMall data,
 // Singapore Open Data Licence v1.0, line codes from Metrodroid.
 //-----------------------------------------------------------------------------
 
@@ -26,13 +26,9 @@
 #include <string.h>
 
 #include "commonutil.h"         // ARRAYLEN
-#include "fileutils.h"          // loadFileJSONrootArray
-#include "jansson.h"
 #include "parsetransit.h"
 #include "ui.h"                 // PrintAndLogEx
 #include "util.h"               // sprint_hex_inrow
-
-#define EZLINK_STATIONS_RESOURCE    "cepas/stations"
 
 #define EZLINK_TYPE_RETAIL      0x01
 #define EZLINK_TYPE_TOPUP_OLD   0x03
@@ -44,9 +40,6 @@
 #define EZLINK_TYPE_BUS_REFUND  0x76
 #define EZLINK_TYPE_CREATION2   0xF0
 
-static json_t *ezlink_stations = NULL;
-static bool ezlink_stations_loaded = false;
-
 // days and seconds count from 1995-01-01, Singapore local time
 static int32_t ezlink_epoch_days(void) {
     return transit_days_from_civil(1995, 1, 1);
@@ -54,24 +47,6 @@ static int32_t ezlink_epoch_days(void) {
 
 bool is_valid_ezlink_purse(const uint8_t *purse, size_t purse_len) {
     return purse != NULL && purse_len >= EZLINK_PURSE_MIN_LEN;
-}
-
-static const char *ezlink_station_name(const char *id) {
-    if (ezlink_stations_loaded == false) {
-        ezlink_stations_loaded = true;
-        if (loadFileJSONrootArray(EZLINK_STATIONS_RESOURCE, (void **)&ezlink_stations, false) != PM3_SUCCESS) {
-            ezlink_stations = NULL;
-        }
-    }
-
-    for (size_t i = 0; ezlink_stations != NULL && i < json_array_size(ezlink_stations); i++) {
-        json_t *e = json_array_get(ezlink_stations, i);
-        const char *sid = json_string_value(json_object_get(e, "id"));
-        if (sid != NULL && strcmp(sid, id) == 0) {
-            return json_string_value(json_object_get(e, "name"));
-        }
-    }
-    return NULL;
 }
 
 static const char *ezlink_issuer(const uint8_t *can) {
@@ -109,7 +84,7 @@ static const char *ezlink_type_str(uint8_t type) {
 }
 
 static void ezlink_name_or_id(char *out, size_t outlen, const char *id) {
-    const char *name = ezlink_station_name(id);
+    const char *name = transit_station_field("ezlink", id, "name");
     snprintf(out, outlen, "%s", (name != NULL) ? name : id);
 }
 

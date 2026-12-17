@@ -98,6 +98,9 @@ bool transit_check_str(const char *what, const char *got, const char *want);
 // Final self test line, returns PM3_SUCCESS or PM3_ESOFT
 int transit_selftest_result(const char *name, bool ok);
 
+// Field of the station with this "id" in resources/stations/<network>.json, NULL if none
+const char *transit_station_field(const char *network, const char *id, const char *field);
+
 //-----------------------------------------------------------------------------
 // FeliCa view handed to the parsers. Service codes are as the specs write
 // them, e.g. 0x090F for the Suica history.

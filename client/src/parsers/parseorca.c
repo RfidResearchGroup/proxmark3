@@ -56,56 +56,6 @@ static const struct {
     {6, "Pierce Transit"}, {7, "Sound Transit"}, {8, "Washington State Ferries"},
 };
 
-static const struct {
-    uint8_t id;
-    const char *name;
-} orca_lines[] = {
-    {1, "Link 1 Line"}, {6, "Sounder N Line"}, {7, "Sounder S Line"},
-};
-
-// agency << 16 | reader
-static const struct {
-    uint32_t id;
-    uint8_t line;
-    const char *name;
-} orca_stations[] = {
-    {0x70001, 6, "Everett Station"},
-    {0x70002, 6, "Edmonds Station"},
-    {0x70003, 6, "King Street"},
-    {0x70004, 7, "Tukwila Station"},
-    {0x70005, 7, "Kent"},
-    {0x70006, 7, "Auburn Station"},
-    {0x70007, 7, "Sumner Station"},
-    {0x70008, 7, "Puyallup Station"},
-    {0x70009, 7, "Tacoma Dome Station"},
-    {0x71E01, 6, "Mukilteo Station"},
-    {0x71E02, 7, "Lakewood Station"},
-    {0x7286F, 1, "University of Washington"},
-    {0x72870, 1, "Capitol Hill"},
-    {0x72871, 1, "Angle Lake"},
-    {0x73389, 1, "Westlake"},
-    {0x7338A, 1, "University Street"},
-    {0x7338B, 1, "Pioneer Square"},
-    {0x7338C, 1, "International District/Chinatown"},
-    {0x7338D, 1, "Stadium"},
-    {0x7338E, 1, "SODO"},
-    {0x7338F, 1, "Beacon Hill"},
-    {0x73390, 1, "Mount Baker"},
-    {0x73391, 1, "Columbia City"},
-    {0x73392, 1, "Othello"},
-    {0x73393, 1, "Rainier Beach"},
-    {0x73394, 1, "Tukwila International Blvd"},
-    {0x73395, 1, "SeaTac/Airport"},
-    {0x737E5, 7, "South Tacoma Station"},
-    {0x73AA8, 1, "Northgate"},
-    {0x73AA9, 1, "Roosevelt"},
-    {0x73AAA, 1, "U District"},
-    {0x82775, 0, "Seattle Terminal"},
-    {0x82777, 0, "Bainbridge Island Terminal"},
-    {0x82778, 0, "Fauntleroy Terminal"},
-    {0x82783, 0, "Anacortes Terminal"},
-};
-
 typedef struct {
     bool topup;
     uint8_t agency;
@@ -137,25 +87,6 @@ static const char *orca_agency_str(uint8_t id) {
     return NULL;
 }
 
-static const char *orca_line_str(uint8_t id) {
-    for (size_t i = 0; i < ARRAYLEN(orca_lines); i++) {
-        if (orca_lines[i].id == id) {
-            return orca_lines[i].name;
-        }
-    }
-    return NULL;
-}
-
-static int orca_station_idx(uint8_t agency, uint32_t coach) {
-    uint32_t id = ((uint32_t)agency << 16) | (coach & 0xFFFF);
-    for (size_t i = 0; i < ARRAYLEN(orca_stations); i++) {
-        if (orca_stations[i].id == id) {
-            return (int)i;
-        }
-    }
-    return -1;
-}
-
 static const char *orca_type_str(uint8_t type) {
     switch (type) {
         case ORCA_TRANS_CANCEL:
@@ -180,10 +111,13 @@ static void orca_where_str(char *out, size_t outlen, const orca_txn_t *t) {
         return;
     }
 
-    int st = orca_station_idx(t->agency, t->coach);
-    const char *line = (st >= 0) ? orca_line_str(orca_stations[st].line) : NULL;
-    if (st >= 0) {
-        snprintf(out, outlen, "%s%s%s", orca_stations[st].name, line ? ", " : "", line ? line : "");
+    // agency byte, then the reader's low 16 bits
+    char sid[8];
+    snprintf(sid, sizeof(sid), "%02X%04X", t->agency, (unsigned)(t->coach & 0xFFFF));
+    const char *name = transit_station_field("orca", sid, "name");
+    const char *line = transit_station_field("orca", sid, "line");
+    if (name != NULL) {
+        snprintf(out, outlen, "%s%s%s", name, line ? ", " : "", line ? line : "");
     } else if (t->agency == ORCA_AGENCY_ST && t->ftp == ORCA_FTP_LINK) {
         snprintf(out, outlen, "light rail, station %u", t->coach);
     } else if (t->agency == ORCA_AGENCY_ST && t->ftp == ORCA_FTP_SOUNDER) {
@@ -262,7 +196,7 @@ int orca_parser_parse(const desfire_dump_t *dump) {
     for (uint8_t i = 0; i < n; i++) {
         const orca_txn_t *t = &txns[i];
         char label[16], when[32], fare[24], bal[24], where[80], agency[32];
-        snprintf(label, sizeof(label), "Txn %u", i + 1);
+        snprintf(label, sizeof(label), "Txn %u", (unsigned)i + 1U);
         transit_datetime_str(when, sizeof(when), t->time);
         // refunds on tap off and top ups add to the purse
         bool credit = t->topup || t->type == ORCA_TRANS_TAP_OUT;
