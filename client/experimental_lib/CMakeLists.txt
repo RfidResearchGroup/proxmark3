@@ -484,7 +484,10 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parserkf.c
         ${PM3_ROOT}/client/src/parsers/parsenortic.c
         ${PM3_ROOT}/client/src/parsers/parsetransit.c
+        ${PM3_ROOT}/client/src/parsers/parseaic.c
+        ${PM3_ROOT}/client/src/parsers/parseaime.c
         ${PM3_ROOT}/client/src/parsers/parseandalucia.c
+        ${PM3_ROOT}/client/src/parsers/parsebanapass.c
         ${PM3_ROOT}/client/src/parsers/parsebilheteunico.c
         ${PM3_ROOT}/client/src/parsers/parsebip.c
         ${PM3_ROOT}/client/src/parsers/parsebonobus.c

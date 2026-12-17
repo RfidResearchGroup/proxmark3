@@ -29,6 +29,9 @@
 
 #include "parsebip.h"
 #include "parseandalucia.h"
+#include "parseaic.h"
+#include "parseaime.h"
+#include "parsebanapass.h"
 #include "parsecharlie.h"
 #include "parsechina.h"
 #include "parsecifial.h"
@@ -700,7 +703,9 @@ typedef struct {
 } transit_china_parser_t;
 
 static const transit_mfc_parser_t mfc_parsers[] = {
+    {"Aime", "SEGA arcade card", is_valid_aime_card, aime_parser_parse, aime_selftest, &aime_keyset, NULL},
     {"Andalucia", "Consorcio de Transportes, Andalucia, Spain", is_valid_andalucia_card, andalucia_parser_parse, andalucia_selftest, &andalucia_keyset, NULL},
+    {"Banapass", "Bandai Namco arcade card", is_valid_banapass_card, banapass_parser_parse, banapass_selftest, &banapass_keyset, NULL},
     {"Bilhete Unico", "Sao Paulo, Brazil", is_valid_bilhete_card, bilhete_parser_parse, bilhete_selftest, NULL, NULL},
     {"Bip!", "Santiago, Chile", is_valid_bip_card, bip_parser_parse, bip_selftest, &bip_keyset, NULL},
     {"Bonobus", "Cadiz, Spain", is_valid_bonobus_card, bonobus_parser_parse, bonobus_selftest, &bonobus_keyset, NULL},
@@ -808,6 +813,7 @@ static const transit_felica_parser_t felica_parsers[] = {
     {"Shenzhen Tong", "Shenzhen, China", NULL, NULL, NULL, szt_identify},
     {"Kartu Multi Trip", "KRL Commuterline, Jakarta", is_valid_kmt_card, kmt_parser_parse, kmt_selftest, kmt_identify},
     {"Edy", "Japan", is_valid_edy_card, edy_parser_parse, edy_selftest, edy_identify},
+    {"Amusement IC", "Arcade card, Japan", is_valid_aic_card, aic_parser_parse, aic_selftest, aic_identify},
     {NULL, NULL, NULL, NULL, NULL, NULL}
 };
 

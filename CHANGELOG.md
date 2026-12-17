@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added Aime and Banapass parsers to `hf mf view` / `info`, Amusement IC parser to `hf felica dump` (@iceman1001)
 - Added Hotel key (Saflok / Onity / VingCard) and H World parsers to `hf mf view` / `info` (@iceman1001)
 - Added MiZIP, Microel, CSC Service Works, WashCity and TREA parsers to `hf mf view` / `info` (@iceman1001)
 - Added `pm5 bwm info` - BWM chip, heap, forwarding and runtime stats, moved from `hw status` debug output (@0xMattijs)
