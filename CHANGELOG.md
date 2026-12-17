@@ -4,6 +4,11 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed `pm5 bwm wifi status` - shows the server port in the connect hint (@0xMattijs)
+- Added 18 Skylanders figures from Flipper and Dolphin to `default_toys.lua` (@iceman1001)
+- Added Sonicare brush head and All-In-One pass parsers to `hf mfu view` / `info` (@iceman1001)
+- Added Bambu Lab filament spool parser to `hf mf view` (@iceman1001)
+- Added Disney Infinity and Skylanders figure parsers to `hf mf view` (@iceman1001)
+- Added Aime and Banapass parsers to `hf mf view` / `info`, Amusement IC parser to `hf felica dump` (@iceman1001)
 - Added Hotel key (Saflok / Onity / VingCard) and H World parsers to `hf mf view` / `info` (@iceman1001)
 - Added MiZIP, Microel, CSC Service Works, WashCity and TREA parsers to `hf mf view` / `info` (@iceman1001)
 - Added `pm5 bwm info` - BWM chip, heap, forwarding and runtime stats, moved from `hw status` debug output (@0xMattijs)

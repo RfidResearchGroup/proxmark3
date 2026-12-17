@@ -484,7 +484,12 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parserkf.c
         ${PM3_ROOT}/client/src/parsers/parsenortic.c
         ${PM3_ROOT}/client/src/parsers/parsetransit.c
+        ${PM3_ROOT}/client/src/parsers/parseaic.c
+        ${PM3_ROOT}/client/src/parsers/parseaime.c
+        ${PM3_ROOT}/client/src/parsers/parseallinone.c
         ${PM3_ROOT}/client/src/parsers/parseandalucia.c
+        ${PM3_ROOT}/client/src/parsers/parsebambu.c
+        ${PM3_ROOT}/client/src/parsers/parsebanapass.c
         ${PM3_ROOT}/client/src/parsers/parsebilheteunico.c
         ${PM3_ROOT}/client/src/parsers/parsebip.c
         ${PM3_ROOT}/client/src/parsers/parsebonobus.c
@@ -494,6 +499,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsecifial.c
         ${PM3_ROOT}/client/src/parsers/parsecsc.c
         ${PM3_ROOT}/client/src/parsers/parseclipper.c
+        ${PM3_ROOT}/client/src/parsers/parsedisneyinfinity.c
         ${PM3_ROOT}/client/src/parsers/parseeasycard.c
         ${PM3_ROOT}/client/src/parsers/parseedy.c
         ${PM3_ROOT}/client/src/parsers/parseerg.c
@@ -538,8 +544,10 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parserenfe.c
         ${PM3_ROOT}/client/src/parsers/parsericaricami.c
         ${PM3_ROOT}/client/src/parsers/parseselecta.c
+        ${PM3_ROOT}/client/src/parsers/parseskylanders.c
         ${PM3_ROOT}/client/src/parsers/parsesmartrider.c
         ${PM3_ROOT}/client/src/parsers/parsesocialmoscow.c
+        ${PM3_ROOT}/client/src/parsers/parsesonicare.c
         ${PM3_ROOT}/client/src/parsers/parsesuica.c
         ${PM3_ROOT}/client/src/parsers/parsetampere.c
         ${PM3_ROOT}/client/src/parsers/parsetmobilitat.c

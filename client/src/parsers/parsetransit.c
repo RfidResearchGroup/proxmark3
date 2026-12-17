@@ -28,7 +28,15 @@
 #include "ui.h"                 // PrintAndLogEx
 
 #include "parsebip.h"
+#include "parseallinone.h"
 #include "parseandalucia.h"
+#include "parseaic.h"
+#include "parseaime.h"
+#include "parsebanapass.h"
+#include "parsebambu.h"
+#include "parsedisneyinfinity.h"
+#include "parseskylanders.h"
+#include "parsesonicare.h"
 #include "parsecharlie.h"
 #include "parsechina.h"
 #include "parsecifial.h"
@@ -338,46 +346,48 @@ int transit_selftest_result(const char *name, bool ok) {
 }
 
 //-----------------------------------------------------------------------------
-// Station tables, loaded once per network
+// Lookup tables in resources, loaded once per file
 //-----------------------------------------------------------------------------
 
-#define TRANSIT_STATION_NETWORKS    16
+#define TRANSIT_TABLES              16
 
 static struct {
-    char network[16];
+    char path[32];
     json_t *root;               // NULL when the file did not load
-} transit_station_cache[TRANSIT_STATION_NETWORKS];
+} transit_table_cache[TRANSIT_TABLES];
 
-static json_t *transit_station_root(const char *network) {
-    size_t i = 0;
-    for (; i < ARRAYLEN(transit_station_cache) && transit_station_cache[i].network[0] != 0; i++) {
-        if (strcmp(transit_station_cache[i].network, network) == 0) {
-            return transit_station_cache[i].root;
-        }
-    }
-
-    if (i >= ARRAYLEN(transit_station_cache) || strlen(network) >= sizeof(transit_station_cache[i].network)) {
+const json_t *transit_table(const char *path) {
+    if (path == NULL) {
         return NULL;
     }
 
-    char path[32];
-    snprintf(path, sizeof(path), "stations/%s", network);
+    size_t i = 0;
+    for (; i < ARRAYLEN(transit_table_cache) && transit_table_cache[i].path[0] != 0; i++) {
+        if (strcmp(transit_table_cache[i].path, path) == 0) {
+            return transit_table_cache[i].root;
+        }
+    }
+
+    if (i >= ARRAYLEN(transit_table_cache) || strlen(path) >= sizeof(transit_table_cache[i].path)) {
+        return NULL;
+    }
+
     json_t *root = NULL;
     if (loadFileJSONrootArray(path, (void **)&root, false) != PM3_SUCCESS) {
         root = NULL;
     }
 
-    snprintf(transit_station_cache[i].network, sizeof(transit_station_cache[i].network), "%s", network);
-    transit_station_cache[i].root = root;
+    snprintf(transit_table_cache[i].path, sizeof(transit_table_cache[i].path), "%s", path);
+    transit_table_cache[i].root = root;
     return root;
 }
 
-const char *transit_station_field(const char *network, const char *id, const char *field) {
-    if (network == NULL || id == NULL || field == NULL) {
+const char *transit_table_field(const char *path, const char *id, const char *field) {
+    if (id == NULL || field == NULL) {
         return NULL;
     }
 
-    const json_t *root = transit_station_root(network);
+    const json_t *root = transit_table(path);
     for (size_t i = 0; root != NULL && i < json_array_size(root); i++) {
         const json_t *e = json_array_get(root, i);
         const char *sid = json_string_value(json_object_get(e, "id"));
@@ -386,6 +396,16 @@ const char *transit_station_field(const char *network, const char *id, const cha
         }
     }
     return NULL;
+}
+
+const char *transit_station_field(const char *network, const char *id, const char *field) {
+    if (network == NULL) {
+        return NULL;
+    }
+
+    char path[32];
+    snprintf(path, sizeof(path), "stations/%s", network);
+    return transit_table_field(path, id, field);
 }
 
 //-----------------------------------------------------------------------------
@@ -700,10 +720,14 @@ typedef struct {
 } transit_china_parser_t;
 
 static const transit_mfc_parser_t mfc_parsers[] = {
+    {"Aime", "SEGA arcade card", is_valid_aime_card, aime_parser_parse, aime_selftest, &aime_keyset, NULL},
     {"Andalucia", "Consorcio de Transportes, Andalucia, Spain", is_valid_andalucia_card, andalucia_parser_parse, andalucia_selftest, &andalucia_keyset, NULL},
+    {"Banapass", "Bandai Namco arcade card", is_valid_banapass_card, banapass_parser_parse, banapass_selftest, &banapass_keyset, NULL},
+    {"Bambu Lab", "Filament spool tag", is_valid_bambu_card, bambu_parser_parse, bambu_selftest, NULL, NULL},
     {"Bilhete Unico", "Sao Paulo, Brazil", is_valid_bilhete_card, bilhete_parser_parse, bilhete_selftest, NULL, NULL},
     {"Bip!", "Santiago, Chile", is_valid_bip_card, bip_parser_parse, bip_selftest, &bip_keyset, NULL},
     {"Bonobus", "Cadiz, Spain", is_valid_bonobus_card, bonobus_parser_parse, bonobus_selftest, &bonobus_keyset, NULL},
+    {"Disney Infinity", "Toy figure", is_valid_disneyinfinity_card, disneyinfinity_parser_parse, disneyinfinity_selftest, NULL, NULL},
     {"CharlieCard", "MBTA, Boston", is_valid_charlie_card, charlie_parser_parse, charlie_selftest, &charlie_keyset, NULL},
     {"EasyCard", "Taipei, Taiwan", is_valid_easycard_card, easycard_parser_parse, easycard_selftest, NULL, easycard_identify},
     {"ERG", "Christchurch Metrocard / Manly Fast Ferry", is_valid_erg_card, erg_parser_parse, erg_selftest, NULL, erg_identify},
@@ -733,6 +757,7 @@ static const transit_mfc_parser_t mfc_parsers[] = {
     {"TREA / Washtec", "car wash, Italy", is_valid_trea_card, trea_parser_parse, trea_selftest, NULL, NULL},
     {"RicaricaMi", "Milan, Italy", is_valid_ricaricami_card, ricaricami_parser_parse, ricaricami_selftest, NULL, ricaricami_identify},
     {"Selecta France", "vending, France", is_valid_selecta_card, selecta_parser_parse, selecta_selftest, NULL, selecta_identify},
+    {"Skylanders", "Toy figure", is_valid_skylanders_card, skylanders_parser_parse, skylanders_selftest, &skylanders_keyset, NULL},
     {"SmartRider", "Transperth, Perth", is_valid_smartrider_card, smartrider_parser_parse, smartrider_selftest, &smartrider_keyset, NULL},
     {"Touch 'n Go", "Malaysia", is_valid_touchngo_card, touchngo_parser_parse, touchngo_selftest, NULL, touchngo_identify},
     {"Troika", "Moscow, Russia", is_valid_troika_card, troika_parser_parse, troika_selftest, &troika_keyset, NULL},
@@ -794,6 +819,8 @@ static const transit_mfu_parser_t mfu_parsers[] = {
     {"OV-chipkaart single-use", "Netherlands", is_valid_ovc_ul_card, ovc_ul_parser_parse, ovc_ul_selftest, TRANSIT_ID_POSSIBLE},
     {"MRT Ultralight", "location unknown", is_valid_mrt_ul_card, mrt_ul_parser_parse, mrt_ul_selftest, TRANSIT_ID_POSSIBLE},
     {"HSL Ultralight", "Helsinki / Tampere, Finland", is_valid_hsl_ul_card, hsl_ul_parser_parse, hsl_ul_selftest, TRANSIT_ID_POSSIBLE},
+    {"Philips Sonicare", "Toothbrush head", is_valid_sonicare_card, sonicare_parser_parse, sonicare_selftest, TRANSIT_ID_MATCH},
+    {"All-In-One", "Ride pass, location unknown", is_valid_allinone_card, allinone_parser_parse, allinone_selftest, TRANSIT_ID_POSSIBLE},
     {NULL, NULL, NULL, NULL, NULL, TRANSIT_ID_NONE}
 };
 
@@ -808,6 +835,7 @@ static const transit_felica_parser_t felica_parsers[] = {
     {"Shenzhen Tong", "Shenzhen, China", NULL, NULL, NULL, szt_identify},
     {"Kartu Multi Trip", "KRL Commuterline, Jakarta", is_valid_kmt_card, kmt_parser_parse, kmt_selftest, kmt_identify},
     {"Edy", "Japan", is_valid_edy_card, edy_parser_parse, edy_selftest, edy_identify},
+    {"Amusement IC", "Arcade card, Japan", is_valid_aic_card, aic_parser_parse, aic_selftest, aic_identify},
     {NULL, NULL, NULL, NULL, NULL, NULL}
 };
 
