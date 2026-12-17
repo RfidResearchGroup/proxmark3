@@ -28,6 +28,7 @@
 #include "ui.h"                 // PrintAndLogEx
 
 #include "parsebip.h"
+#include "parseallinone.h"
 #include "parseandalucia.h"
 #include "parseaic.h"
 #include "parseaime.h"
@@ -35,6 +36,7 @@
 #include "parsebambu.h"
 #include "parsedisneyinfinity.h"
 #include "parseskylanders.h"
+#include "parsesonicare.h"
 #include "parsecharlie.h"
 #include "parsechina.h"
 #include "parsecifial.h"
@@ -817,6 +819,8 @@ static const transit_mfu_parser_t mfu_parsers[] = {
     {"OV-chipkaart single-use", "Netherlands", is_valid_ovc_ul_card, ovc_ul_parser_parse, ovc_ul_selftest, TRANSIT_ID_POSSIBLE},
     {"MRT Ultralight", "location unknown", is_valid_mrt_ul_card, mrt_ul_parser_parse, mrt_ul_selftest, TRANSIT_ID_POSSIBLE},
     {"HSL Ultralight", "Helsinki / Tampere, Finland", is_valid_hsl_ul_card, hsl_ul_parser_parse, hsl_ul_selftest, TRANSIT_ID_POSSIBLE},
+    {"Philips Sonicare", "Toothbrush head", is_valid_sonicare_card, sonicare_parser_parse, sonicare_selftest, TRANSIT_ID_MATCH},
+    {"All-In-One", "Ride pass, location unknown", is_valid_allinone_card, allinone_parser_parse, allinone_selftest, TRANSIT_ID_POSSIBLE},
     {NULL, NULL, NULL, NULL, NULL, TRANSIT_ID_NONE}
 };
 

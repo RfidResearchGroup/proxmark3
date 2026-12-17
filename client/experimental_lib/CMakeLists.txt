@@ -486,6 +486,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsetransit.c
         ${PM3_ROOT}/client/src/parsers/parseaic.c
         ${PM3_ROOT}/client/src/parsers/parseaime.c
+        ${PM3_ROOT}/client/src/parsers/parseallinone.c
         ${PM3_ROOT}/client/src/parsers/parseandalucia.c
         ${PM3_ROOT}/client/src/parsers/parsebambu.c
         ${PM3_ROOT}/client/src/parsers/parsebanapass.c
@@ -546,6 +547,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseskylanders.c
         ${PM3_ROOT}/client/src/parsers/parsesmartrider.c
         ${PM3_ROOT}/client/src/parsers/parsesocialmoscow.c
+        ${PM3_ROOT}/client/src/parsers/parsesonicare.c
         ${PM3_ROOT}/client/src/parsers/parsesuica.c
         ${PM3_ROOT}/client/src/parsers/parsetampere.c
         ${PM3_ROOT}/client/src/parsers/parsetmobilitat.c
