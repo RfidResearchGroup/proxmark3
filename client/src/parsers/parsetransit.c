@@ -44,6 +44,8 @@
 #include "parsebilheteunico.h"
 #include "parsebonobus.h"
 #include "parsehsl.h"
+#include "parsehotel.h"
+#include "parsehworld.h"
 #include "parsehi.h"
 #include "parseintercard.h"
 #include "parsekazan.h"
@@ -707,6 +709,8 @@ static const transit_mfc_parser_t mfc_parsers[] = {
     {"ERG", "Christchurch Metrocard / Manly Fast Ferry", is_valid_erg_card, erg_parser_parse, erg_selftest, NULL, erg_identify},
     {"Gautrain", "Gauteng, South Africa", is_valid_gautrain_card, gautrain_parser_parse, gautrain_selftest, NULL, gautrain_identify},
     {"HI! card", "location unknown", is_valid_hi_card, hi_parser_parse, hi_selftest, &hi_keyset, NULL},
+    {"Hotel key", "Saflok / Onity / VingCard", is_valid_hotel_card, hotel_parser_parse, hotel_selftest, &hotel_keyset, NULL},
+    {"H World", "hotel key, China", is_valid_hworld_card, hworld_parser_parse, hworld_selftest, &hworld_keyset, NULL},
     {"Cifial", "hotel key", is_valid_cifial_card, cifial_parser_parse, cifial_selftest, NULL, NULL},
     {"CSC Service Works", "laundry, USA", is_valid_csc_card, csc_parser_parse, csc_selftest, NULL, NULL},
     {"Kazan", "Kazan, Russia", is_valid_kazan_card, kazan_parser_parse, kazan_selftest, &kazan_keyset, NULL},

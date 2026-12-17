@@ -975,6 +975,8 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parseezlink.c \
         parsers/parsegautrain.c \
         parsers/parsehi.c \
+        parsers/parsehotel.c \
+        parsers/parsehworld.c \
         parsers/parsehsl.c \
         parsers/parseintercard.c \
         parsers/parseintercode.c \
