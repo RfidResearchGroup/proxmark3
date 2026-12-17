@@ -292,15 +292,32 @@ void transit_print_kv(const char *label, const char *fmt, ...) {
     PrintAndLogEx(SUCCESS, "%s %s", lbl, val);
 }
 
+// longest selftest label, plus three dots
+#define TRANSIT_CHECK_WIDTH     33
+
+static void transit_check_print(const char *what, const char *got, bool ok) {
+    char lbl[TRANSIT_CHECK_WIDTH + 4];
+    size_t n = strlen(what);
+    if (n > TRANSIT_CHECK_WIDTH - 3) {
+        n = TRANSIT_CHECK_WIDTH - 3;
+    }
+    memcpy(lbl, what, n);
+    memset(lbl + n, '.', TRANSIT_CHECK_WIDTH - n);
+    lbl[TRANSIT_CHECK_WIDTH] = '\0';
+    PrintAndLogEx(INFO, "  %s %s ( %s )", lbl, got, ok ? _GREEN_("ok") : _RED_("fail"));
+}
+
 bool transit_check(const char *what, uint64_t got, uint64_t want) {
     bool ok = (got == want);
-    PrintAndLogEx(INFO, "  %-28s %14" PRIu64 "  ( %s )", what, got, ok ? _GREEN_("ok") : _RED_("fail"));
+    char buf[24];
+    snprintf(buf, sizeof(buf), "%" PRIu64, got);
+    transit_check_print(what, buf, ok);
     return ok;
 }
 
 bool transit_check_str(const char *what, const char *got, const char *want) {
     bool ok = (got != NULL && want != NULL && strcmp(got, want) == 0);
-    PrintAndLogEx(INFO, "  %-28s %14s  ( %s )", what, got ? got : "(null)", ok ? _GREEN_("ok") : _RED_("fail"));
+    transit_check_print(what, got ? got : "(null)", ok);
     return ok;
 }
 
