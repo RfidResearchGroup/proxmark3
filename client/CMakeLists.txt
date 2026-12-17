@@ -435,6 +435,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdhf15.c
         ${PM3_ROOT}/client/src/cmdhfaliro.c
         ${PM3_ROOT}/client/src/cmdhfcalypso.c
+        ${PM3_ROOT}/client/src/cmdhfcepas.c
         ${PM3_ROOT}/client/src/cmdhfcipurse.c
         ${PM3_ROOT}/client/src/cmdhfcryptorf.c
         ${PM3_ROOT}/client/src/cmdhfemrtd.c
@@ -553,31 +554,83 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parserkf.c
         ${PM3_ROOT}/client/src/parsers/parsenortic.c
         ${PM3_ROOT}/client/src/parsers/parsetransit.c
+        ${PM3_ROOT}/client/src/parsers/parseaic.c
+        ${PM3_ROOT}/client/src/parsers/parseaime.c
+        ${PM3_ROOT}/client/src/parsers/parseallinone.c
+        ${PM3_ROOT}/client/src/parsers/parseandalucia.c
+        ${PM3_ROOT}/client/src/parsers/parsebambu.c
+        ${PM3_ROOT}/client/src/parsers/parsebanapass.c
+        ${PM3_ROOT}/client/src/parsers/parsebilheteunico.c
         ${PM3_ROOT}/client/src/parsers/parsebip.c
+        ${PM3_ROOT}/client/src/parsers/parsebonobus.c
         ${PM3_ROOT}/client/src/parsers/parsecalypso.c
         ${PM3_ROOT}/client/src/parsers/parsecharlie.c
+        ${PM3_ROOT}/client/src/parsers/parsechina.c
+        ${PM3_ROOT}/client/src/parsers/parsecifial.c
+        ${PM3_ROOT}/client/src/parsers/parsecsc.c
         ${PM3_ROOT}/client/src/parsers/parseclipper.c
+        ${PM3_ROOT}/client/src/parsers/parsedisneyinfinity.c
+        ${PM3_ROOT}/client/src/parsers/parseeasycard.c
+        ${PM3_ROOT}/client/src/parsers/parseedy.c
+        ${PM3_ROOT}/client/src/parsers/parseerg.c
+        ${PM3_ROOT}/client/src/parsers/parseezlink.c
+        ${PM3_ROOT}/client/src/parsers/parsegautrain.c
+        ${PM3_ROOT}/client/src/parsers/parsehi.c
+        ${PM3_ROOT}/client/src/parsers/parsehotel.c
+        ${PM3_ROOT}/client/src/parsers/parsehworld.c
+        ${PM3_ROOT}/client/src/parsers/parsehsl.c
+        ${PM3_ROOT}/client/src/parsers/parseintercard.c
         ${PM3_ROOT}/client/src/parsers/parseintercode.c
+        ${PM3_ROOT}/client/src/parsers/parseintercodemfdes.c
         ${PM3_ROOT}/client/src/parsers/parseintertic.c
         ${PM3_ROOT}/client/src/parsers/parseitso.c
         ${PM3_ROOT}/client/src/parsers/parsekazan.c
+        ${PM3_ROOT}/client/src/parsers/parsekmt.c
+        ${PM3_ROOT}/client/src/parsers/parsekyiv.c
+        ${PM3_ROOT}/client/src/parsers/parseleap.c
+        ${PM3_ROOT}/client/src/parsers/parselisboaviva.c
+        ${PM3_ROOT}/client/src/parsers/parsemagnacarta.c
         ${PM3_ROOT}/client/src/parsers/parsemetromoney.c
+        ${PM3_ROOT}/client/src/parsers/parsemetroq.c
+        ${PM3_ROOT}/client/src/parsers/parsemicroel.c
+        ${PM3_ROOT}/client/src/parsers/parsemizip.c
+        ${PM3_ROOT}/client/src/parsers/parsemobib.c
+        ${PM3_ROOT}/client/src/parsers/parsemrtul.c
         ${PM3_ROOT}/client/src/parsers/parsemyki.c
         ${PM3_ROOT}/client/src/parsers/parsenextfare.c
+        ${PM3_ROOT}/client/src/parsers/parsenextfareul.c
         ${PM3_ROOT}/client/src/parsers/parsenol.c
         ${PM3_ROOT}/client/src/parsers/parseoctopus.c
         ${PM3_ROOT}/client/src/parsers/parseopal.c
         ${PM3_ROOT}/client/src/parsers/parseopus.c
+        ${PM3_ROOT}/client/src/parsers/parseorca.c
+        ${PM3_ROOT}/client/src/parsers/parseotago.c
+        ${PM3_ROOT}/client/src/parsers/parseovc.c
+        ${PM3_ROOT}/client/src/parsers/parseoyster.c
+        ${PM3_ROOT}/client/src/parsers/parsepisa.c
         ${PM3_ROOT}/client/src/parsers/parseplantain.c
+        ${PM3_ROOT}/client/src/parsers/parseppk.c
         ${PM3_ROOT}/client/src/parsers/parseravkav.c
         ${PM3_ROOT}/client/src/parsers/parserenfe.c
+        ${PM3_ROOT}/client/src/parsers/parsericaricami.c
+        ${PM3_ROOT}/client/src/parsers/parseselecta.c
+        ${PM3_ROOT}/client/src/parsers/parseskylanders.c
         ${PM3_ROOT}/client/src/parsers/parsesmartrider.c
+        ${PM3_ROOT}/client/src/parsers/parsesocialmoscow.c
+        ${PM3_ROOT}/client/src/parsers/parsesonicare.c
         ${PM3_ROOT}/client/src/parsers/parsesuica.c
+        ${PM3_ROOT}/client/src/parsers/parsetampere.c
         ${PM3_ROOT}/client/src/parsers/parsetmobilitat.c
+        ${PM3_ROOT}/client/src/parsers/parsetrea.c
+        ${PM3_ROOT}/client/src/parsers/parsetouchngo.c
         ${PM3_ROOT}/client/src/parsers/parsetroika.c
         ${PM3_ROOT}/client/src/parsers/parsetrt.c
+        ${PM3_ROOT}/client/src/parsers/parsevenezia.c
         ${PM3_ROOT}/client/src/parsers/parseumarsh.c
         ${PM3_ROOT}/client/src/parsers/parseventra.c
+        ${PM3_ROOT}/client/src/parsers/parsewarsaw.c
+        ${PM3_ROOT}/client/src/parsers/parsewashcity.c
+        ${PM3_ROOT}/client/src/parsers/parseyargor.c
         ${PM3_ROOT}/client/src/parsers/parsezolotayakorona.c
         ${PM3_ROOT}/client/src/parsers/hrtparser/hrtparser.c
         ${PM3_ROOT}/client/src/pla.c

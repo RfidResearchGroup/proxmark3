@@ -15,6 +15,9 @@
 //-----------------------------------------------------------------------------
 // Clipper (San Francisco Bay Area) parser for MIFARE DESFire dumps
 //-----------------------------------------------------------------------------
+// Station names from resources/stations/clipper.json. VTA, Muni and GG Ferry
+// stops and all ID mappings from Metrodroid data/clipper (GPLv3), see its NOTICE.
+//-----------------------------------------------------------------------------
 
 #include "parseclipper.h"
 
@@ -53,57 +56,6 @@ static const clipper_name_t clipper_agencies[] = {
     {0x0012, "Muni"},
     {0x0019, "GG Ferry"},
     {0x001b, "SF Bay Ferry"},
-};
-
-static const clipper_name_t clipper_bart_stations[] = {
-    {0x0001, "Colma"},
-    {0x0002, "Daly City"},
-    {0x0003, "Balboa Park"},
-    {0x0004, "Glen Park"},
-    {0x0005, "24th St Mission"},
-    {0x0006, "16th St Mission"},
-    {0x0007, "Civic Center/UN Plaza"},
-    {0x0008, "Powell St"},
-    {0x0009, "Montgomery St"},
-    {0x000a, "Embarcadero"},
-    {0x000b, "West Oakland"},
-    {0x000c, "12th St/Oakland City Center"},
-    {0x000d, "19th St/Oakland"},
-    {0x000e, "MacArthur"},
-    {0x000f, "Rockridge"},
-    {0x0010, "Orinda"},
-    {0x0011, "Lafayette"},
-    {0x0012, "Walnut Creek"},
-    {0x0013, "Pleasant Hill/Contra Costa Centre"},
-    {0x0014, "Concord"},
-    {0x0015, "North Concord/Martinez"},
-    {0x0016, "Pittsburg/Bay Point"},
-    {0x0017, "Ashby"},
-    {0x0018, "Downtown Berkeley"},
-    {0x0019, "North Berkeley"},
-    {0x001a, "El Cerrito Plaza"},
-    {0x001b, "El Cerrito Del Norte"},
-    {0x001c, "Richmond"},
-    {0x001d, "Lake Merritt"},
-    {0x001e, "Fruitvale"},
-    {0x001f, "Coliseum"},
-    {0x0020, "San Leandro"},
-    {0x0021, "Bay Fair"},
-    {0x0022, "Hayward"},
-    {0x0023, "South Hayward"},
-    {0x0024, "Union City"},
-    {0x0025, "Fremont"},
-    {0x0026, "Castro Valley"},
-    {0x0027, "Dublin/Pleasanton"},
-    {0x0028, "South San Francisco"},
-    {0x0029, "San Bruno"},
-    {0x002a, "SFO Airport"},
-    {0x002b, "Millbrae"},
-    {0x002c, "West Dublin/Pleasanton"},
-    {0x002d, "OAK Airport"},
-    {0x002e, "Warm Springs/South Fremont"},
-    {0x002f, "Milpitas"},
-    {0x0030, "Berryessa/North San Jose"},
 };
 
 typedef struct {
@@ -174,10 +126,10 @@ static const char *clipper_agency_name(uint16_t agency) {
 }
 
 static void clipper_station_str(char *out, size_t outlen, uint16_t agency, uint16_t station) {
-    const char *s = NULL;
-    if (agency == CLIPPER_AGENCY_BART) {
-        s = clipper_lookup(clipper_bart_stations, ARRAYLEN(clipper_bart_stations), station);
-    }
+    // agency, then station, 4 hex digits each
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%04X%04X", agency, station);
+    const char *s = transit_station_field("clipper", sid, "name");
     if (s != NULL) {
         snprintf(out, outlen, "%s", s);
     } else {
@@ -188,11 +140,11 @@ static void clipper_station_str(char *out, size_t outlen, uint16_t agency, uint1
 // Newer Muni readers store a 4 digit vehicle number and a letter, 20461 is 2046A
 static void clipper_vehicle_str(char *out, size_t outlen, uint16_t v) {
     if (v == 0 || v == 0xFFFF) {
-        snprintf(out, outlen, "-");
+        snprintf(out, outlen, TRANSIT_NA);
     } else if (v <= 9999) {
         snprintf(out, outlen, "%u", v);
     } else {
-        snprintf(out, outlen, "%u%X", v / 10, (v % 10) + 9);
+        snprintf(out, outlen, "%u%X", (unsigned)(v / 10), (unsigned)((v % 10) + 9));
     }
 }
 
@@ -223,7 +175,7 @@ static const char *clipper_mode_str(uint16_t transport, uint16_t agency) {
 
 static void clipper_time_str(char *out, size_t outlen, uint32_t t) {
     if (t == 0) {
-        snprintf(out, outlen, "-");
+        snprintf(out, outlen, TRANSIT_NA);
         return;
     }
     transit_datetime_str(out, outlen, (int64_t)t - CLIPPER_EPOCH_OFFSET);
@@ -314,7 +266,7 @@ static void clipper_print_trips(const desfire_dump_app_t *app) {
         PrintAndLogEx(INFO, "%s UTC  %-12s %-5s  fare " _YELLOW_("%s"), ts,
                       clipper_agency_name(t->agency), clipper_mode_str(t->transport, t->agency), fare);
         PrintAndLogEx(INFO, "    from %s  to %s  exit %s  vehicle %s  route %04X", from,
-                      (t->end != 0) ? to : "-", te, veh, t->route);
+                      (t->end != 0) ? to : TRANSIT_NA, te, veh, t->route);
     }
     if (n == 0) {
         PrintAndLogEx(INFO, "no trips recorded");
@@ -472,6 +424,8 @@ int clipper_selftest(void) {
     clipper_station_str(buf, sizeof(buf), t[0].agency, t[0].to);
     ok &= transit_check_str("trip to", buf, "Dublin/Pleasanton");
     ok &= transit_check_str("trip mode", clipper_mode_str(t[0].transport, t[0].agency), "metro");
+    clipper_station_str(buf, sizeof(buf), 0x0011, 0x001A);
+    ok &= transit_check_str("VTA station", buf, "Diridon");
 
     // vehicle numbers from real cards
     clipper_vehicle_str(buf, sizeof(buf), 0x0422);
@@ -481,7 +435,7 @@ int clipper_selftest(void) {
     clipper_vehicle_str(buf, sizeof(buf), 0x5084);
     ok &= transit_check_str("vehicle 5084", buf, "2061B");
     clipper_vehicle_str(buf, sizeof(buf), 0xffff);
-    ok &= transit_check_str("vehicle FFFF", buf, "-");
+    ok &= transit_check_str("vehicle FFFF", buf, TRANSIT_NA);
 
     app->aid = 0x534531;
     ok &= transit_check("other AID rejected", is_valid_clipper_card(dump), false);
@@ -494,4 +448,203 @@ int clipper_selftest(void) {
 
     free(dump);
     return transit_selftest_result("Clipper", ok);
+}
+
+//-----------------------------------------------------------------------------
+// Clipper Ultralight, layout from Metrodroid ClipperUltralight*
+//-----------------------------------------------------------------------------
+
+#define CLIPPER_UL_PAGE_SIZE    4
+#define CLIPPER_UL_MIN_LEN      (16 * CLIPPER_UL_PAGE_SIZE)
+#define CLIPPER_UL_TRIP_LEN     (5 * CLIPPER_UL_PAGE_SIZE)
+#define CLIPPER_UL_HIDDEN       1
+
+// Two trip records of five pages each, last 4 bytes a hash
+static const uint8_t clipper_ul_trip_pages[] = { 6, 11 };
+
+typedef struct {
+    bool used;
+    uint8_t seq;
+    uint32_t type;
+    uint32_t minutes;           // since 1900, UTC
+    uint32_t station;
+    uint8_t agency;
+    uint8_t balance_seq;
+    uint8_t trips_left;
+    uint16_t transfer;          // minutes after the trip, 0 none
+} clipper_ul_trip_t;
+
+bool is_valid_clipper_ul_card(const uint8_t *data, size_t datalen) {
+    return data != NULL && datalen >= CLIPPER_UL_MIN_LEN && data[4 * CLIPPER_UL_PAGE_SIZE] == 0x13;
+}
+
+static void clipper_ul_read_trip(const uint8_t *r, uint16_t base, clipper_ul_trip_t *t) {
+    t->used = (transit_is_zero(r, CLIPPER_UL_TRIP_LEN) == false);
+    t->seq = (uint8_t)transit_bits_be(r, CLIPPER_UL_TRIP_LEN, 0, 7);
+    t->type = (uint32_t)transit_bits_be(r, CLIPPER_UL_TRIP_LEN, 7, 17);
+    t->minutes = ((uint32_t)base * 1440U) - (uint32_t)transit_bits_be(r, CLIPPER_UL_TRIP_LEN, 24, 17);
+    t->station = (uint32_t)transit_bits_be(r, CLIPPER_UL_TRIP_LEN, 41, 17);
+    t->agency = (uint8_t)transit_bits_be(r, CLIPPER_UL_TRIP_LEN, 68, 5);
+    t->balance_seq = (uint8_t)transit_bits_be(r, CLIPPER_UL_TRIP_LEN, 80, 4);
+    t->trips_left = (uint8_t)transit_bits_be(r, CLIPPER_UL_TRIP_LEN, 84, 6);
+    t->transfer = (uint16_t)transit_bits_be(r, CLIPPER_UL_TRIP_LEN, 100, 10);
+}
+
+// balance sequence first, both wrap
+static bool clipper_ul_seq_greater(const clipper_ul_trip_t *a, const clipper_ul_trip_t *b) {
+    if (a->balance_seq != b->balance_seq) {
+        return ((a->balance_seq - b->balance_seq) & 0x8) == 0;
+    }
+    return ((a->seq - b->seq) & 0x40) == 0;
+}
+
+static const char *clipper_ul_rider_str(uint8_t type) {
+    switch (type) {
+        case 0x04:
+            return "adult";
+        case 0x44:
+            return "senior";
+        case 0x84:
+            return "RTC";
+        case 0xC4:
+            return "youth";
+        default:
+            return "unknown";
+    }
+}
+
+static void clipper_ul_product_str(char *out, size_t outlen, uint16_t product) {
+    uint8_t p = product & 0x0F;
+    if (p >= 0x3 && p <= 0xA) {
+        static const char *riders[] = { "adult", "senior", "RTC", "youth" };
+        snprintf(out, outlen, "%s, %s", ((p & 1) == 1) ? "single" : "return", riders[(p - 3) / 2]);
+    } else {
+        snprintf(out, outlen, "%04X", product);
+    }
+}
+
+static void clipper_ul_minutes_str(char *out, size_t outlen, uint32_t minutes) {
+    transit_datetime_str(out, outlen, ((int64_t)minutes * 60) - CLIPPER_EPOCH_OFFSET);
+    out[16] = 0;
+}
+
+int clipper_ul_parser_parse(const uint8_t *data, size_t datalen) {
+    if (is_valid_clipper_ul_card(data, datalen) == false) {
+        return PM3_EINVARG;
+    }
+
+    const uint8_t *p4 = data + (4 * CLIPPER_UL_PAGE_SIZE);
+    const uint8_t *p5 = data + (5 * CLIPPER_UL_PAGE_SIZE);
+    uint16_t product = (p5[0] << 8) | p5[1];
+    uint16_t base = (p5[2] << 8) | p5[3];
+    char buf[48];
+
+    clipper_ul_trip_t t[ARRAYLEN(clipper_ul_trip_pages)];
+    const clipper_ul_trip_t *last = NULL;
+    for (size_t i = 0; i < ARRAYLEN(clipper_ul_trip_pages); i++) {
+        clipper_ul_read_trip(data + (clipper_ul_trip_pages[i] * CLIPPER_UL_PAGE_SIZE), base, &t[i]);
+        if (t[i].used && (last == NULL || clipper_ul_seq_greater(&t[i], last))) {
+            last = &t[i];
+        }
+    }
+
+    transit_print_header("Clipper Ultralight");
+    transit_print_kv("Serial", _YELLOW_("%u"), (unsigned)MemBeToUint4byte(data + (3 * CLIPPER_UL_PAGE_SIZE)));
+    transit_print_kv("Ticket type", "%s ( %02X )", clipper_ul_rider_str(p4[1]), p4[1]);
+    clipper_ul_product_str(buf, sizeof(buf), product);
+    transit_print_kv("Product", "%s", buf);
+    // Muni products carry 0x21, not its agency id
+    uint16_t pagency = ((product >> 4) == 0x21) ? 0x12 : (product >> 4);
+    transit_print_kv("Agency", "%s ( %02X )", clipper_agency_name(pagency), product >> 4);
+    clipper_ul_minutes_str(buf, sizeof(buf), (uint32_t)(base - 89) * 1440U);
+    transit_print_kv("Purchased", "%.10s", buf);
+    clipper_ul_minutes_str(buf, sizeof(buf), (uint32_t)base * 1440U);
+    transit_print_kv("Valid until", "%.10s", buf);
+
+    if (last == NULL) {
+        transit_print_kv("Trips left", "%s", "unused");
+    } else {
+        transit_print_kv("Trips left", "%u", last->trips_left);
+        if (last->transfer != 0) {
+            clipper_ul_minutes_str(buf, sizeof(buf), last->minutes + last->transfer);
+            transit_print_kv("Transfer until", "%s", buf);
+        }
+    }
+
+    transit_print_section("Trips, newest first");
+    for (size_t n = 0; n < ARRAYLEN(clipper_ul_trip_pages); n++) {
+        const clipper_ul_trip_t *x = (n == 0) ? last : NULL;
+        if (n == 1 && last != NULL) {
+            x = (last == &t[0]) ? &t[1] : &t[0];
+        }
+        if (x == NULL || x->used == false) {
+            continue;
+        }
+        char label[16], when[32], where[48];
+        snprintf(label, sizeof(label), "Trip %u", (unsigned)n + 1U);
+        clipper_ul_minutes_str(when, sizeof(when), x->minutes);
+        clipper_station_str(where, sizeof(where), x->agency, (uint16_t)x->station);
+        transit_print_kv(label, _YELLOW_("%s") "  %s, %s%s, seq %u, type %05X", when, clipper_agency_name(x->agency), where,
+                         (x->type == CLIPPER_UL_HIDDEN) ? ", hidden" : "", x->seq, (unsigned)x->type);
+    }
+    return PM3_SUCCESS;
+}
+
+int clipper_ul_selftest(void) {
+    PrintAndLogEx(INFO, "");
+    PrintAndLogEx(INFO, "Testing Clipper Ultralight decode");
+
+    // adult return ticket, base 2019-03-01, one BART trip at Powell St
+    uint8_t data[20 * CLIPPER_UL_PAGE_SIZE] = { 0 };
+    data[3 * 4] = 0x00;
+    data[3 * 4 + 1] = 0x12;
+    data[3 * 4 + 2] = 0x34;
+    data[3 * 4 + 3] = 0x56;
+    data[4 * 4] = 0x13;
+    data[4 * 4 + 1] = 0x04;
+    uint16_t base = (uint16_t)(transit_days_from_civil(2019, 3, 1) + CLIPPER_DAYS_TO_1970);
+    data[5 * 4] = 0x00;
+    data[5 * 4 + 1] = 0x44;
+    data[5 * 4 + 2] = base >> 8;
+    data[5 * 4 + 3] = base & 0xFF;
+
+    uint8_t *r = data + (6 * 4);
+    transit_set_bits_be(r, CLIPPER_UL_TRIP_LEN, 0, 7, 3);
+    transit_set_bits_be(r, CLIPPER_UL_TRIP_LEN, 7, 17, 0x00010);
+    // 2019-02-27 08:15, one day and 15:45 before the base
+    transit_set_bits_be(r, CLIPPER_UL_TRIP_LEN, 24, 17, 1440 + (15 * 60) + 45);
+    transit_set_bits_be(r, CLIPPER_UL_TRIP_LEN, 41, 17, 0x0008);
+    transit_set_bits_be(r, CLIPPER_UL_TRIP_LEN, 68, 5, CLIPPER_AGENCY_BART);
+    transit_set_bits_be(r, CLIPPER_UL_TRIP_LEN, 80, 4, 1);
+    transit_set_bits_be(r, CLIPPER_UL_TRIP_LEN, 84, 6, 1);
+    transit_set_bits_be(r, CLIPPER_UL_TRIP_LEN, 100, 10, 120);
+
+    bool ok = transit_check("detected", is_valid_clipper_ul_card(data, sizeof(data)), true);
+    ok &= transit_mfu_check_identify("identify", data, sizeof(data), "Clipper Ultralight", TRANSIT_ID_POSSIBLE);
+
+    clipper_ul_trip_t t;
+    clipper_ul_read_trip(r, base, &t);
+    ok &= transit_check("seq", t.seq, 3);
+    ok &= transit_check("agency", t.agency, CLIPPER_AGENCY_BART);
+    ok &= transit_check("trips left", t.trips_left, 1);
+    char buf[48];
+    clipper_ul_minutes_str(buf, sizeof(buf), t.minutes);
+    ok &= transit_check_str("trip time", buf, "2019-02-27 08:15");
+    clipper_station_str(buf, sizeof(buf), t.agency, (uint16_t)t.station);
+    ok &= transit_check_str("station", buf, "Powell St");
+    clipper_ul_product_str(buf, sizeof(buf), 0x0044);
+    ok &= transit_check_str("product", buf, "return, adult");
+
+    clipper_ul_trip_t o = t;
+    o.balance_seq = 0xF;
+    ok &= transit_check("balance seq wraps", clipper_ul_seq_greater(&t, &o), true);
+    if (ok) {
+        ok &= (clipper_ul_parser_parse(data, sizeof(data)) == PM3_SUCCESS);
+    }
+
+    data[4 * 4] = 0x14;
+    ok &= transit_check("other header rejected", is_valid_clipper_ul_card(data, sizeof(data)), false);
+    ok &= transit_mfu_check_identify("not identified", data, sizeof(data), "Clipper Ultralight", TRANSIT_ID_NONE);
+
+    return transit_selftest_result("Clipper Ultralight", ok);
 }

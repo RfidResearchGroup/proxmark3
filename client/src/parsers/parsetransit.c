@@ -23,30 +23,83 @@
 #include <string.h>
 
 #include "commonutil.h"         // num_to_bytes
+#include "fileutils.h"          // loadFileJSONrootArray
+#include "jansson.h"
 #include "ui.h"                 // PrintAndLogEx
 
 #include "parsebip.h"
+#include "parseallinone.h"
+#include "parseandalucia.h"
+#include "parseaic.h"
+#include "parseaime.h"
+#include "parsebanapass.h"
+#include "parsebambu.h"
+#include "parsedisneyinfinity.h"
+#include "parseskylanders.h"
+#include "parsesonicare.h"
 #include "parsecharlie.h"
+#include "parsechina.h"
+#include "parsecifial.h"
+#include "parsecsc.h"
 #include "parseclipper.h"
+#include "parseeasycard.h"
+#include "parseerg.h"
+#include "parsegautrain.h"
 #include "parseintercode.h"
+#include "parseintercodemfdes.h"
 #include "parseintertic.h"
 #include "parseitso.h"
+#include "parsebilheteunico.h"
+#include "parsebonobus.h"
+#include "parsehsl.h"
+#include "parsehotel.h"
+#include "parsehworld.h"
+#include "parsehi.h"
+#include "parseintercard.h"
 #include "parsekazan.h"
+#include "parsekyiv.h"
+#include "parseleap.h"
+#include "parseorca.h"
+#include "parseoyster.h"
+#include "parsetampere.h"
+#include "parsetouchngo.h"
+#include "parseyargor.h"
+#include "parseedy.h"
+#include "parsekmt.h"
+#include "parselisboaviva.h"
+#include "parsemagnacarta.h"
 #include "parsemetromoney.h"
+#include "parsemetroq.h"
+#include "parsemicroel.h"
+#include "parsemizip.h"
+#include "parsemobib.h"
+#include "parsemrtul.h"
 #include "parsemyki.h"
 #include "parsenextfare.h"
+#include "parsenextfareul.h"
 #include "parsenol.h"
 #include "parseoctopus.h"
 #include "parseopal.h"
 #include "parseopus.h"
+#include "parseotago.h"
+#include "parseovc.h"
+#include "parsepisa.h"
 #include "parseplantain.h"
+#include "parseppk.h"
 #include "parseravkav.h"
 #include "parserenfe.h"
+#include "parsericaricami.h"
+#include "parseselecta.h"
 #include "parsesmartrider.h"
+#include "parsesocialmoscow.h"
 #include "parsesuica.h"
 #include "parsetmobilitat.h"
 #include "parsetroika.h"
+#include "parsetrea.h"
 #include "parsetrt.h"
+#include "parsevenezia.h"
+#include "parsewarsaw.h"
+#include "parsewashcity.h"
 #include "parseumarsh.h"
 #include "parseventra.h"
 #include "parsezolotayakorona.h"
@@ -128,6 +181,22 @@ bool transit_is_zero(const uint8_t *buf, size_t len) {
         }
     }
     return true;
+}
+
+int transit_luhn(const char *digits) {
+    int sum = 0;
+    size_t n = strlen(digits);
+    for (size_t i = 0; i < n; i++) {
+        int d = digits[n - 1 - i] - '0';
+        if ((i & 1) == 0) {
+            d *= 2;
+            if (d > 9) {
+                d -= 9;
+            }
+        }
+        sum += d;
+    }
+    return (10 - (sum % 10)) % 10;
 }
 
 int transit_bcd(uint8_t b) {
@@ -242,21 +311,101 @@ void transit_print_kv(const char *label, const char *fmt, ...) {
     PrintAndLogEx(SUCCESS, "%s %s", lbl, val);
 }
 
+// longest selftest label, plus three dots
+#define TRANSIT_CHECK_WIDTH     33
+
+static void transit_check_print(const char *what, const char *got, bool ok) {
+    char lbl[TRANSIT_CHECK_WIDTH + 4];
+    size_t n = strlen(what);
+    if (n > TRANSIT_CHECK_WIDTH - 3) {
+        n = TRANSIT_CHECK_WIDTH - 3;
+    }
+    memcpy(lbl, what, n);
+    memset(lbl + n, '.', TRANSIT_CHECK_WIDTH - n);
+    lbl[TRANSIT_CHECK_WIDTH] = '\0';
+    PrintAndLogEx(INFO, "  %s %s ( %s )", lbl, got, ok ? _GREEN_("ok") : _RED_("fail"));
+}
+
 bool transit_check(const char *what, uint64_t got, uint64_t want) {
     bool ok = (got == want);
-    PrintAndLogEx(INFO, "  %-28s %14" PRIu64 "  ( %s )", what, got, ok ? _GREEN_("ok") : _RED_("fail"));
+    char buf[24];
+    snprintf(buf, sizeof(buf), "%" PRIu64, got);
+    transit_check_print(what, buf, ok);
     return ok;
 }
 
 bool transit_check_str(const char *what, const char *got, const char *want) {
     bool ok = (got != NULL && want != NULL && strcmp(got, want) == 0);
-    PrintAndLogEx(INFO, "  %-28s %14s  ( %s )", what, got ? got : "(null)", ok ? _GREEN_("ok") : _RED_("fail"));
+    transit_check_print(what, got ? got : "(null)", ok);
     return ok;
 }
 
 int transit_selftest_result(const char *name, bool ok) {
     PrintAndLogEx(INFO, "%s selftest ( %s )", name, ok ? _GREEN_("ok") : _RED_("fail"));
     return ok ? PM3_SUCCESS : PM3_ESOFT;
+}
+
+//-----------------------------------------------------------------------------
+// Lookup tables in resources, loaded once per file
+//-----------------------------------------------------------------------------
+
+#define TRANSIT_TABLES              16
+
+static struct {
+    char path[32];
+    json_t *root;               // NULL when the file did not load
+} transit_table_cache[TRANSIT_TABLES];
+
+const json_t *transit_table(const char *path) {
+    if (path == NULL) {
+        return NULL;
+    }
+
+    size_t i = 0;
+    for (; i < ARRAYLEN(transit_table_cache) && transit_table_cache[i].path[0] != 0; i++) {
+        if (strcmp(transit_table_cache[i].path, path) == 0) {
+            return transit_table_cache[i].root;
+        }
+    }
+
+    if (i >= ARRAYLEN(transit_table_cache) || strlen(path) >= sizeof(transit_table_cache[i].path)) {
+        return NULL;
+    }
+
+    json_t *root = NULL;
+    if (loadFileJSONrootArray(path, (void **)&root, false) != PM3_SUCCESS) {
+        root = NULL;
+    }
+
+    snprintf(transit_table_cache[i].path, sizeof(transit_table_cache[i].path), "%s", path);
+    transit_table_cache[i].root = root;
+    return root;
+}
+
+const char *transit_table_field(const char *path, const char *id, const char *field) {
+    if (id == NULL || field == NULL) {
+        return NULL;
+    }
+
+    const json_t *root = transit_table(path);
+    for (size_t i = 0; root != NULL && i < json_array_size(root); i++) {
+        const json_t *e = json_array_get(root, i);
+        const char *sid = json_string_value(json_object_get(e, "id"));
+        if (sid != NULL && strcmp(sid, id) == 0) {
+            return json_string_value(json_object_get(e, field));
+        }
+    }
+    return NULL;
+}
+
+const char *transit_station_field(const char *network, const char *id, const char *field) {
+    if (network == NULL) {
+        return NULL;
+    }
+
+    char path[32];
+    snprintf(path, sizeof(path), "stations/%s", network);
+    return transit_table_field(path, id, field);
 }
 
 //-----------------------------------------------------------------------------
@@ -429,6 +578,13 @@ bool transit_mfc_keyset_match_info(const transit_mfc_keyset_t *ks, const transit
     return (info != NULL) && transit_mfc_keyset_match(ks, transit_mfc_info_has, info);
 }
 
+uint8_t transit_mfc_uid_len(const uint8_t *dump, size_t dumplen) {
+    if (dump == NULL || dumplen < 16) {
+        return 0;
+    }
+    return ((dump[0] ^ dump[1] ^ dump[2] ^ dump[3]) == dump[4]) ? 4 : 7;
+}
+
 //-----------------------------------------------------------------------------
 // DESFire application list
 //-----------------------------------------------------------------------------
@@ -452,6 +608,35 @@ bool transit_mfdes_info_has_aid(const transit_mfdes_info_t *info, uint32_t aid) 
         }
     }
     return false;
+}
+
+const desfire_dump_app_t *transit_mfdes_app(const desfire_dump_t *dump, uint32_t aid) {
+    for (uint8_t i = 0; dump != NULL && i < dump->appcount && i < DESFIRE_MAX_APP_COUNT; i++) {
+        if (dump->app[i].aid == aid) {
+            return &dump->app[i];
+        }
+    }
+    return NULL;
+}
+
+const desfire_dump_file_t *transit_mfdes_file(const desfire_dump_app_t *app, uint8_t fid) {
+    for (uint8_t i = 0; app != NULL && i < app->filecount && i < DESFIRE_MAX_FILE_COUNT; i++) {
+        if (app->files[i].num == fid) {
+            return &app->files[i];
+        }
+    }
+    return NULL;
+}
+
+const uint8_t *transit_mfdes_file_data(const desfire_dump_t *dump, uint32_t aid, uint8_t fid, uint32_t minlen, uint32_t *len) {
+    const desfire_dump_file_t *f = transit_mfdes_file(transit_mfdes_app(dump, aid), fid);
+    if (f == NULL || f->read_ok == false || f->data == NULL || f->datalen < minlen) {
+        return NULL;
+    }
+    if (len != NULL) {
+        *len = f->datalen;
+    }
+    return f->data;
 }
 
 //-----------------------------------------------------------------------------
@@ -525,18 +710,64 @@ typedef struct {
     transit_id_t id_level;
 } transit_calypso_parser_t;
 
+typedef struct {
+    const char *name;
+    const char *region;
+    bool (*detect)(const transit_china_card_t *card);
+    int (*parse)(const transit_china_card_t *card);
+    int (*selftest)(void);
+    transit_id_t id_level;
+} transit_china_parser_t;
+
 static const transit_mfc_parser_t mfc_parsers[] = {
+    {"Aime", "SEGA arcade card", is_valid_aime_card, aime_parser_parse, aime_selftest, &aime_keyset, NULL},
+    {"Andalucia", "Consorcio de Transportes, Andalucia, Spain", is_valid_andalucia_card, andalucia_parser_parse, andalucia_selftest, &andalucia_keyset, NULL},
+    {"Banapass", "Bandai Namco arcade card", is_valid_banapass_card, banapass_parser_parse, banapass_selftest, &banapass_keyset, NULL},
+    {"Bambu Lab", "Filament spool tag", is_valid_bambu_card, bambu_parser_parse, bambu_selftest, NULL, NULL},
+    {"Bilhete Unico", "Sao Paulo, Brazil", is_valid_bilhete_card, bilhete_parser_parse, bilhete_selftest, NULL, NULL},
     {"Bip!", "Santiago, Chile", is_valid_bip_card, bip_parser_parse, bip_selftest, &bip_keyset, NULL},
+    {"Bonobus", "Cadiz, Spain", is_valid_bonobus_card, bonobus_parser_parse, bonobus_selftest, &bonobus_keyset, NULL},
+    {"Disney Infinity", "Toy figure", is_valid_disneyinfinity_card, disneyinfinity_parser_parse, disneyinfinity_selftest, NULL, NULL},
     {"CharlieCard", "MBTA, Boston", is_valid_charlie_card, charlie_parser_parse, charlie_selftest, &charlie_keyset, NULL},
+    {"EasyCard", "Taipei, Taiwan", is_valid_easycard_card, easycard_parser_parse, easycard_selftest, NULL, easycard_identify},
+    {"ERG", "Christchurch Metrocard / Manly Fast Ferry", is_valid_erg_card, erg_parser_parse, erg_selftest, NULL, erg_identify},
+    {"Gautrain", "Gauteng, South Africa", is_valid_gautrain_card, gautrain_parser_parse, gautrain_selftest, NULL, gautrain_identify},
+    {"HI! card", "location unknown", is_valid_hi_card, hi_parser_parse, hi_selftest, &hi_keyset, NULL},
+    {"Hotel key", "Saflok / Onity / VingCard", is_valid_hotel_card, hotel_parser_parse, hotel_selftest, &hotel_keyset, NULL},
+    {"H World", "hotel key, China", is_valid_hworld_card, hworld_parser_parse, hworld_selftest, &hworld_keyset, NULL},
+    {"Cifial", "hotel key", is_valid_cifial_card, cifial_parser_parse, cifial_selftest, NULL, NULL},
+    {"CSC Service Works", "laundry, USA", is_valid_csc_card, csc_parser_parse, csc_selftest, NULL, NULL},
     {"Kazan", "Kazan, Russia", is_valid_kazan_card, kazan_parser_parse, kazan_selftest, &kazan_keyset, NULL},
+    {"KomuterLink", "KTM Komuter, Malaysia", is_valid_komuterlink_card, komuterlink_parser_parse, komuterlink_selftest, NULL, komuterlink_identify},
+    {"Kyiv Metro", "Kyiv, Ukraine", is_valid_kyiv_card, kyiv_parser_parse, kyiv_selftest, &kyiv_keyset, NULL},
     {"Metromoney", "Tbilisi, Georgia", is_valid_metromoney_card, metromoney_parser_parse, metromoney_selftest, &metromoney_keyset, NULL},
+    {"Metro Q", "Houston, USA", is_valid_metroq_card, metroq_parser_parse, metroq_selftest, NULL, metroq_identify},
+    {"Microel", "vending, Italy", is_valid_microel_card, microel_parser_parse, microel_selftest, NULL, NULL},
+    {"MiZIP", "vending / laundry", is_valid_mizip_card, mizip_parser_parse, mizip_selftest, NULL, NULL},
+    {"Moscow Social card", "Moscow, Russia", is_valid_socialmoscow_card, socialmoscow_parser_parse, socialmoscow_selftest, &socialmoscow_keyset, NULL},
     {"Nextfare", "Cubic, Brisbane / Los Angeles / Minneapolis", is_valid_nextfare_card, nextfare_parser_parse, nextfare_selftest, NULL, nextfare_identify},
+    {"Otago GoCard", "Dunedin / Queenstown, New Zealand", is_valid_otago_card, otago_parser_parse, otago_selftest, NULL, otago_identify},
+    {"OV-chipkaart", "Netherlands", is_valid_ovc_card, ovc_parser_parse, ovc_selftest, NULL, ovc_identify},
+    {"Oyster", "Transport for London", is_valid_oyster_card, oyster_parser_parse, oyster_selftest, NULL, oyster_identify},
     {"Podorozhnik", "Saint Petersburg, Russia", is_valid_plantain_card, plantain_parser_parse, plantain_selftest, &plantain_keyset, NULL},
     {"RENFE Suma 10", "Renfe Cercanias, Spain", is_valid_renfe_card, renfe_parser_parse, renfe_selftest, &renfe_keyset, NULL},
+    {"SevPPK", "Northern suburban rail, Russia", is_valid_sevppk_card, sevppk_parser_parse, sevppk_selftest, &sevppk_keyset, NULL},
+    {"SKPPK", "North Caucasus suburban rail, Russia", is_valid_skppk_card, skppk_parser_parse, skppk_selftest, &skppk_keyset, NULL},
+    {"SZPPK", "North-West suburban rail, Russia", is_valid_szppk_card, szppk_parser_parse, szppk_selftest, &szppk_keyset, NULL},
+    {"TREA / Washtec", "car wash, Italy", is_valid_trea_card, trea_parser_parse, trea_selftest, NULL, NULL},
+    {"RicaricaMi", "Milan, Italy", is_valid_ricaricami_card, ricaricami_parser_parse, ricaricami_selftest, NULL, ricaricami_identify},
+    {"Selecta France", "vending, France", is_valid_selecta_card, selecta_parser_parse, selecta_selftest, NULL, selecta_identify},
+    {"Skylanders", "Toy figure", is_valid_skylanders_card, skylanders_parser_parse, skylanders_selftest, &skylanders_keyset, NULL},
     {"SmartRider", "Transperth, Perth", is_valid_smartrider_card, smartrider_parser_parse, smartrider_selftest, &smartrider_keyset, NULL},
+    {"Touch 'n Go", "Malaysia", is_valid_touchngo_card, touchngo_parser_parse, touchngo_selftest, NULL, touchngo_identify},
     {"Troika", "Moscow, Russia", is_valid_troika_card, troika_parser_parse, troika_selftest, &troika_keyset, NULL},
     {"Umarsh", "Russia", is_valid_umarsh_card, umarsh_parser_parse, umarsh_selftest, NULL, NULL},
+    {"BUSIT", "Waikato / Rotorua SmartRide, New Zealand", is_valid_waikato_card, waikato_parser_parse, waikato_selftest, NULL, waikato_identify},
+    {"Warsaw", "Warszawska Karta Miejska, Poland", is_valid_warsaw_card, warsaw_parser_parse, warsaw_selftest, NULL, warsaw_identify},
+    {"WashCity", "car wash, Europe", is_valid_washcity_card, washcity_parser_parse, washcity_selftest, &washcity_keyset, NULL},
+    {"YarGorTrans", "Yaroslavl, Russia", is_valid_yargor_card, yargor_parser_parse, yargor_selftest, NULL, NULL},
     {"Zolotaya Korona", "Russia", is_valid_zolotayakorona_card, zolotayakorona_parser_parse, zolotayakorona_selftest, NULL, zolotayakorona_identify},
+    {"Zolotaya Korona Online", "Russia", is_valid_zkonline_card, zkonline_parser_parse, zkonline_selftest, NULL, NULL},
     {NULL, NULL, NULL, NULL, NULL, NULL, NULL}
 };
 
@@ -548,15 +779,31 @@ static const transit_mfdes_file_t itso_summary[] = { {ITSO_AID, ITSO_FID_SHELL} 
 static const transit_mfdes_file_t myki_summary[] = { {MYKI_AID_1, MYKI_FID_SERIAL} };
 static const transit_mfdes_file_t nol_summary[] = { {NOL_AID_SERIAL, NOL_FID_SERIAL} };
 static const transit_mfdes_file_t opal_summary[] = { {OPAL_AID, OPAL_FID_CARD} };
+static const transit_mfdes_file_t orca_summary[] = { {ORCA_AID_INFO, ORCA_FID_SERIAL}, {ORCA_AID, ORCA_FID_BALANCE} };
+static const transit_mfdes_file_t magnacarta_summary[] = { {MAGNACARTA_AID, MAGNACARTA_FID_BALANCE} };
+static const transit_mfdes_file_t tampere_summary[] = { {TAMPERE_AID, TAMPERE_FID_SERIAL}, {TAMPERE_AID, TAMPERE_FID_VALUE} };
+static const transit_mfdes_file_t hsl_summary[] = {
+    {HSL_AID_V1, HSL_FID_INFO}, {HSL_AID_V1, HSL_FID_PURSE}, {HSL_AID_V2, HSL_FID_INFO}, {HSL_AID_V2, HSL_FID_PURSE},
+    {HSL_AID_WALTTI, HSL_FID_INFO}, {HSL_AID_WALTTI, HSL_FID_PURSE},
+};
+static const transit_mfdes_file_t intercard_summary[] = { {INTERCARD_AID, INTERCARD_FID_BALANCE} };
 
 static const transit_mfdes_parser_t mfdes_parsers[] = {
     {"Clipper", "San Francisco Bay Area", TRANSIT_HINT_MFDES, is_valid_clipper_card, clipper_parser_parse, clipper_selftest, clipper_identify, clipper_summary, ARRAYLEN(clipper_summary)},
+    {"Hafilat", "Abu Dhabi, UAE", TRANSIT_HINT_MFDES, is_valid_hafilat_card, hafilat_parser_parse, hafilat_selftest, hafilat_identify, NULL, 0},
+    {"HSL", "Helsinki / Waltti, Finland", TRANSIT_HINT_MFDES, is_valid_hsl_card, hsl_parser_parse, hsl_selftest, hsl_identify, hsl_summary, ARRAYLEN(hsl_summary)},
+    {"Intercard", "Germany / Switzerland", TRANSIT_HINT_MFDES, is_valid_intercard_card, intercard_parser_parse, intercard_selftest, intercard_identify, intercard_summary, ARRAYLEN(intercard_summary)},
     {"ITSO", "United Kingdom", TRANSIT_HINT_MFDES, is_valid_itso_card, itso_parser_parse, itso_selftest, itso_identify, itso_summary, ARRAYLEN(itso_summary)},
+    {"Leap", "Dublin, Ireland", TRANSIT_HINT_MFDES, is_valid_leap_card, leap_parser_parse, leap_selftest, leap_identify, NULL, 0},
+    {"MagnaCarta", "Germany", TRANSIT_HINT_MFDES, is_valid_magnacarta_card, magnacarta_parser_parse, magnacarta_selftest, magnacarta_identify, magnacarta_summary, ARRAYLEN(magnacarta_summary)},
+    {"metroCARD", "Adelaide, Australia", TRANSIT_HINT_MFDES, is_valid_adelaide_card, adelaide_parser_parse, adelaide_selftest, adelaide_identify, NULL, 0},
     {"myki", "Melbourne, Australia", TRANSIT_HINT_MFDES, is_valid_myki_card, myki_parser_parse, myki_selftest, myki_identify, myki_summary, ARRAYLEN(myki_summary)},
     {"nol", "Dubai, UAE", TRANSIT_HINT_MFDES, is_valid_nol_card, nol_parser_parse, nol_selftest, nol_identify, nol_summary, ARRAYLEN(nol_summary)},
     {"Opal", "Sydney, Australia", TRANSIT_HINT_MFDES, is_valid_opal_card, opal_parser_parse, opal_selftest, opal_identify, opal_summary, ARRAYLEN(opal_summary)},
+    {"ORCA", "Seattle, Washington", TRANSIT_HINT_MFDES, is_valid_orca_card, orca_parser_parse, orca_selftest, orca_identify, orca_summary, ARRAYLEN(orca_summary)},
     // card number is in the ATS, balance and trips need keys
     {"T-Mobilitat", "Barcelona, Spain", "hf mfdes info", is_valid_tmobilitat_card, tmobilitat_parser_parse, tmobilitat_selftest, tmobilitat_identify, NULL, 0},
+    {"Tampere", "Tampere, Finland", TRANSIT_HINT_MFDES, is_valid_tampere_card, tampere_parser_parse, tampere_selftest, tampere_identify, tampere_summary, ARRAYLEN(tampere_summary)},
     {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0}
 };
 
@@ -564,6 +811,16 @@ static const transit_mfu_parser_t mfu_parsers[] = {
     {"Troika Ultralight", "Moscow, Russia", is_valid_troika_ul_card, troika_ul_parser_parse, troika_ul_selftest, TRANSIT_ID_POSSIBLE},
     {"TRT", "Tianjin Metro, China", is_valid_trt_card, trt_parser_parse, trt_selftest, TRANSIT_ID_POSSIBLE},
     {"Ventra", "Chicago Transit Authority", is_valid_ventra_card, ventra_parser_parse, ventra_selftest, TRANSIT_ID_POSSIBLE},
+    {"Venezia Unica", "Venice, Italy", is_valid_venezia_ul_card, venezia_ul_parser_parse, venezia_ul_selftest, TRANSIT_ID_POSSIBLE},
+    {"Pisa Carta Mobile", "Pisa, Italy", is_valid_pisa_ul_card, pisa_ul_parser_parse, pisa_ul_selftest, TRANSIT_ID_POSSIBLE},
+    {"Compass", "TransLink, Vancouver", is_valid_compass_card, compass_parser_parse, compass_selftest, TRANSIT_ID_POSSIBLE},
+    {"Clipper Ultralight", "San Francisco Bay Area", is_valid_clipper_ul_card, clipper_ul_parser_parse, clipper_ul_selftest, TRANSIT_ID_POSSIBLE},
+    {"Nextfare Ultralight", "unknown issuer", is_valid_nextfare_ul_card, nextfare_ul_parser_parse, nextfare_ul_selftest, TRANSIT_ID_POSSIBLE},
+    {"OV-chipkaart single-use", "Netherlands", is_valid_ovc_ul_card, ovc_ul_parser_parse, ovc_ul_selftest, TRANSIT_ID_POSSIBLE},
+    {"MRT Ultralight", "location unknown", is_valid_mrt_ul_card, mrt_ul_parser_parse, mrt_ul_selftest, TRANSIT_ID_POSSIBLE},
+    {"HSL Ultralight", "Helsinki / Tampere, Finland", is_valid_hsl_ul_card, hsl_ul_parser_parse, hsl_ul_selftest, TRANSIT_ID_POSSIBLE},
+    {"Philips Sonicare", "Toothbrush head", is_valid_sonicare_card, sonicare_parser_parse, sonicare_selftest, TRANSIT_ID_MATCH},
+    {"All-In-One", "Ride pass, location unknown", is_valid_allinone_card, allinone_parser_parse, allinone_selftest, TRANSIT_ID_POSSIBLE},
     {NULL, NULL, NULL, NULL, NULL, TRANSIT_ID_NONE}
 };
 
@@ -576,6 +833,9 @@ static const transit_felica_parser_t felica_parsers[] = {
     {"Japan IC", "Suica / PASMO / ICOCA ..., Japan", is_valid_suica_card, suica_parser_parse, suica_selftest, suica_identify},
     {"Octopus", "Hong Kong", is_valid_octopus_card, octopus_parser_parse, octopus_selftest, octopus_identify},
     {"Shenzhen Tong", "Shenzhen, China", NULL, NULL, NULL, szt_identify},
+    {"Kartu Multi Trip", "KRL Commuterline, Jakarta", is_valid_kmt_card, kmt_parser_parse, kmt_selftest, kmt_identify},
+    {"Edy", "Japan", is_valid_edy_card, edy_parser_parse, edy_selftest, edy_identify},
+    {"Amusement IC", "Arcade card, Japan", is_valid_aic_card, aic_parser_parse, aic_selftest, aic_identify},
     {NULL, NULL, NULL, NULL, NULL, NULL}
 };
 
@@ -584,6 +844,19 @@ static const transit_calypso_parser_t calypso_parsers[] = {
     {"Intercode", "France", is_valid_intercode_card, intercode_parser_parse, intercode_selftest, TRANSIT_ID_MATCH},
     {"Opus", "Montreal / Quebec", is_valid_opus_card, opus_parser_parse, opus_selftest, TRANSIT_ID_MATCH},
     {"Rav-Kav", "Israel", is_valid_ravkav_card, ravkav_parser_parse, ravkav_selftest, TRANSIT_ID_MATCH},
+    {"MOBIB", "Brussels, Belgium", is_valid_mobib_card, mobib_parser_parse, mobib_selftest, TRANSIT_ID_MATCH},
+    {"Lisboa Viva", "Lisbon, Portugal", is_valid_lisboaviva_card, lisboaviva_parser_parse, lisboaviva_selftest, TRANSIT_ID_MATCH},
+    {"Venezia Unica", "Venice, Italy", is_valid_venezia_card, venezia_parser_parse, venezia_selftest, TRANSIT_ID_MATCH},
+    {"Pisa Carta Mobile", "Pisa, Italy", is_valid_pisa_card, pisa_parser_parse, pisa_selftest, TRANSIT_ID_MATCH},
+    {NULL, NULL, NULL, NULL, NULL, TRANSIT_ID_NONE}
+};
+
+static const transit_china_parser_t china_parsers[] = {
+    {"China T-Union", "China, nationwide", is_valid_tunion_card, tunion_parser_parse, tunion_selftest, TRANSIT_ID_MATCH},
+    {"City Union", "China, Shanghai and other cities", is_valid_cityunion_card, cityunion_parser_parse, cityunion_selftest, TRANSIT_ID_MATCH},
+    {"Beijing Yikatong", "Beijing, China", is_valid_beijing_card, beijing_parser_parse, beijing_selftest, TRANSIT_ID_MATCH},
+    {"Wuhan Tong", "Wuhan, China", is_valid_wuhantong_card, wuhantong_parser_parse, wuhantong_selftest, TRANSIT_ID_MATCH},
+    {"Shenzhen Tong", "Shenzhen, China", is_valid_szt_cpu_card, szt_cpu_parser_parse, szt_cpu_selftest, TRANSIT_ID_MATCH},
     {NULL, NULL, NULL, NULL, NULL, TRANSIT_ID_NONE}
 };
 
@@ -939,5 +1212,29 @@ bool transit_st25tb_check_identify(const char *what, const uint8_t *data, size_t
 bool transit_calypso_check_identify(const char *what, const transit_calypso_card_t *card, const char *name, transit_id_t want) {
     transit_idents_t ids;
     transit_calypso_identify(card, &ids);
+    return transit_check_ident(what, &ids, name, want);
+}
+
+int transit_china_parse(const transit_china_card_t *card) {
+    TRANSIT_RUN_PARSERS(china_parsers, card != NULL, card);
+}
+
+int transit_china_selftest(void) {
+    TRANSIT_RUN_SELFTESTS(china_parsers);
+}
+
+int transit_china_identify(const transit_china_card_t *card, transit_idents_t *ids) {
+    memset(ids, 0, sizeof(*ids));
+    for (size_t i = 0; card != NULL && china_parsers[i].name != NULL; i++) {
+        if (china_parsers[i].detect(card)) {
+            transit_ident_add(ids, china_parsers[i].name, china_parsers[i].region, NULL, china_parsers[i].id_level);
+        }
+    }
+    return ids->count;
+}
+
+bool transit_china_check_identify(const char *what, const transit_china_card_t *card, const char *name, transit_id_t want) {
+    transit_idents_t ids;
+    transit_china_identify(card, &ids);
     return transit_check_ident(what, &ids, name, want);
 }

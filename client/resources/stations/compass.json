@@ -1,0 +1,270 @@
+[
+    {
+        "id": "0001",
+        "name": "Waterfront Station"
+    },
+    {
+        "id": "0002",
+        "name": "Burrard Station"
+    },
+    {
+        "id": "0003",
+        "name": "Granville Station"
+    },
+    {
+        "id": "0004",
+        "name": "Stadium-Chinatown Station"
+    },
+    {
+        "id": "0005",
+        "name": "Main Street-Science World Station"
+    },
+    {
+        "id": "0006",
+        "name": "Broadway Station"
+    },
+    {
+        "id": "0007",
+        "name": "Nanaimo Station"
+    },
+    {
+        "id": "0008",
+        "name": "29th Ave Station"
+    },
+    {
+        "id": "0009",
+        "name": "Joyce-Collingwood Station"
+    },
+    {
+        "id": "000A",
+        "name": "Patterson Station"
+    },
+    {
+        "id": "000B",
+        "name": "Metrotown Station"
+    },
+    {
+        "id": "000C",
+        "name": "Royal Oak Station"
+    },
+    {
+        "id": "000D",
+        "name": "Edmonds Station"
+    },
+    {
+        "id": "000E",
+        "name": "22nd St. Station"
+    },
+    {
+        "id": "000F",
+        "name": "New Westminster Station"
+    },
+    {
+        "id": "0010",
+        "name": "Columbia Station"
+    },
+    {
+        "id": "0011",
+        "name": "Scott Road Station"
+    },
+    {
+        "id": "0012",
+        "name": "Gateway Station"
+    },
+    {
+        "id": "0013",
+        "name": "Surrey Central Station"
+    },
+    {
+        "id": "0014",
+        "name": "King George Station"
+    },
+    {
+        "id": "001F",
+        "name": "VCC/Clark Station"
+    },
+    {
+        "id": "0020",
+        "name": "Commercial Station"
+    },
+    {
+        "id": "0021",
+        "name": "Renfrew Station"
+    },
+    {
+        "id": "0022",
+        "name": "Rupert Station"
+    },
+    {
+        "id": "0023",
+        "name": "Gilmore Station"
+    },
+    {
+        "id": "0024",
+        "name": "Brentwood Station"
+    },
+    {
+        "id": "0025",
+        "name": "Holdom Station"
+    },
+    {
+        "id": "0026",
+        "name": "Sperling-Burnaby Lake Station"
+    },
+    {
+        "id": "0027",
+        "name": "Lake City Way Station"
+    },
+    {
+        "id": "0028",
+        "name": "Production Way-University Station"
+    },
+    {
+        "id": "0029",
+        "name": "Lougheed Station"
+    },
+    {
+        "id": "002A",
+        "name": "Braid Station"
+    },
+    {
+        "id": "002B",
+        "name": "Sapperton Station"
+    },
+    {
+        "id": "0032",
+        "name": "Waterfront Station"
+    },
+    {
+        "id": "0033",
+        "name": "Vancouver City Centre Station"
+    },
+    {
+        "id": "0034",
+        "name": "Yaletown-Roundhouse Station"
+    },
+    {
+        "id": "0035",
+        "name": "Olympic Village Station"
+    },
+    {
+        "id": "0036",
+        "name": "Broadway-City Hall Station"
+    },
+    {
+        "id": "0037",
+        "name": "King Edward Station"
+    },
+    {
+        "id": "0039",
+        "name": "Oakridge-41st Avenue Station"
+    },
+    {
+        "id": "003A",
+        "name": "Langara-49th Avenue Station"
+    },
+    {
+        "id": "003C",
+        "name": "Marine Drive Station"
+    },
+    {
+        "id": "003D",
+        "name": "Bridgeport Station"
+    },
+    {
+        "id": "003F",
+        "name": "Aberdeen Station"
+    },
+    {
+        "id": "0040",
+        "name": "Lansdowne Station"
+    },
+    {
+        "id": "0041",
+        "name": "Brighouse Station"
+    },
+    {
+        "id": "0046",
+        "name": "Templeton Station"
+    },
+    {
+        "id": "0047",
+        "name": "Sea Island Station"
+    },
+    {
+        "id": "0049",
+        "name": "YVR Station"
+    },
+    {
+        "id": "004B",
+        "name": "London Drugs"
+    },
+    {
+        "id": "004C",
+        "name": "BC Ferries"
+    },
+    {
+        "id": "0050",
+        "name": "Waterfront Station"
+    },
+    {
+        "id": "0051",
+        "name": "Port Moody Station"
+    },
+    {
+        "id": "0052",
+        "name": "Coquitlam Central Station"
+    },
+    {
+        "id": "0053",
+        "name": "Port Coquitlam Station"
+    },
+    {
+        "id": "0054",
+        "name": "Pitt Meadows Station"
+    },
+    {
+        "id": "0055",
+        "name": "Maple Meadows Station"
+    },
+    {
+        "id": "0056",
+        "name": "Port Haney Station"
+    },
+    {
+        "id": "0057",
+        "name": "Mission City Station"
+    },
+    {
+        "id": "005A",
+        "name": "Lonsdale Quay"
+    },
+    {
+        "id": "005B",
+        "name": "Burquitlam Station"
+    },
+    {
+        "id": "005D",
+        "name": "Moody Centre Station"
+    },
+    {
+        "id": "005E",
+        "name": "Inlet Centre Station"
+    },
+    {
+        "id": "0060",
+        "name": "Coquitlam Central Station"
+    },
+    {
+        "id": "0061",
+        "name": "Lincoln Station"
+    },
+    {
+        "id": "0062",
+        "name": "Lafarge Lake Station"
+    },
+    {
+        "id": "0063",
+        "name": "Lincoln Station"
+    }
+]

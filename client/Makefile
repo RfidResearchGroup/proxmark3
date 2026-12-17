@@ -778,6 +778,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdhf15.c \
         cmdhfaliro.c \
         cmdhfcalypso.c \
+        cmdhfcepas.c \
         cmdhfcryptorf.c \
         cmdhfepa.c \
         cmdhfemrtd.c \
@@ -958,31 +959,83 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parserkf.c \
         parsers/parsenortic.c \
         parsers/parsetransit.c \
+        parsers/parseaic.c \
+        parsers/parseaime.c \
+        parsers/parseallinone.c \
+        parsers/parseandalucia.c \
+        parsers/parsebambu.c \
+        parsers/parsebanapass.c \
+        parsers/parsebilheteunico.c \
         parsers/parsebip.c \
+        parsers/parsebonobus.c \
         parsers/parsecalypso.c \
         parsers/parsecharlie.c \
+        parsers/parsechina.c \
+        parsers/parsecifial.c \
+        parsers/parsecsc.c \
         parsers/parseclipper.c \
+        parsers/parsedisneyinfinity.c \
+        parsers/parseeasycard.c \
+        parsers/parseedy.c \
+        parsers/parseerg.c \
+        parsers/parseezlink.c \
+        parsers/parsegautrain.c \
+        parsers/parsehi.c \
+        parsers/parsehotel.c \
+        parsers/parsehworld.c \
+        parsers/parsehsl.c \
+        parsers/parseintercard.c \
         parsers/parseintercode.c \
+        parsers/parseintercodemfdes.c \
         parsers/parseintertic.c \
         parsers/parseitso.c \
         parsers/parsekazan.c \
+        parsers/parsekmt.c \
+        parsers/parsekyiv.c \
+        parsers/parseleap.c \
+        parsers/parselisboaviva.c \
+        parsers/parsemagnacarta.c \
         parsers/parsemetromoney.c \
+        parsers/parsemetroq.c \
+        parsers/parsemicroel.c \
+        parsers/parsemizip.c \
+        parsers/parsemobib.c \
+        parsers/parsemrtul.c \
         parsers/parsemyki.c \
         parsers/parsenextfare.c \
+        parsers/parsenextfareul.c \
         parsers/parsenol.c \
         parsers/parseoctopus.c \
         parsers/parseopal.c \
         parsers/parseopus.c \
+        parsers/parseorca.c \
+        parsers/parseotago.c \
+        parsers/parseovc.c \
+        parsers/parseoyster.c \
+        parsers/parsepisa.c \
         parsers/parseplantain.c \
+        parsers/parseppk.c \
         parsers/parseravkav.c \
         parsers/parserenfe.c \
+        parsers/parsericaricami.c \
+        parsers/parseselecta.c \
+        parsers/parseskylanders.c \
         parsers/parsesmartrider.c \
+        parsers/parsesocialmoscow.c \
+        parsers/parsesonicare.c \
         parsers/parsesuica.c \
+        parsers/parsetampere.c \
         parsers/parsetmobilitat.c \
+        parsers/parsetrea.c \
+        parsers/parsetouchngo.c \
         parsers/parsetroika.c \
         parsers/parsetrt.c \
+        parsers/parsevenezia.c \
         parsers/parseumarsh.c \
         parsers/parseventra.c \
+        parsers/parsewarsaw.c \
+        parsers/parsewashcity.c \
+        parsers/parseyargor.c \
         parsers/parsezolotayakorona.c \
         parsers/hrtparser/hrtparser.c \
         pm3.c \

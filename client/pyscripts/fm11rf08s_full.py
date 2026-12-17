@@ -769,7 +769,7 @@ def dumpBambu(data):
         TrayUID_s = data[9][6:53]
 
         Block10_0to3 = data[10][6:17]
-        SpoolWidth_um = int(data[10][21:23] + data[14][18:20], 16)
+        SpoolWidth_um = int(data[10][21:23] + data[10][18:20], 16)
         Block10_6to15 = data[10][24:50]
 
         ProductionDateTime_s = bytes.fromhex(data[12][6:53]).decode('ascii').rstrip('\x00')
