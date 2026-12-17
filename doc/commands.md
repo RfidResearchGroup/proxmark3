@@ -231,7 +231,7 @@ Check column "offline" for their availability.
 |`hf 14b info            `|N       |`Tag information`
 |`hf 14b ndefread        `|N       |`Read NDEF file on tag`
 |`hf 14b raw             `|N       |`Send raw hex data to tag`
-|`hf 14b rdbl            `|N       |`Read SRI512/SRIX4 block`
+|`hf 14b rdbl            `|N       |`Read SRI512/SRIX4/ASK CTS block`
 |`hf 14b reader          `|N       |`Act as a ISO-14443-B reader to identify a tag`
 |`hf 14b restore         `|N       |`Restore from file to all memory pages of an ISO-14443-B tag`
 |`hf 14b sim             `|N       |`Fake ISO ISO-14443-B tag`
@@ -239,8 +239,6 @@ Check column "offline" for their availability.
 |`hf 14b wrbl            `|N       |`Write data to a SRI512/SRIX4 tag`
 |`hf 14b tearoff         `|N       |`Tear-off attack on ST25TB/SRx counter blocks`
 |`hf 14b view            `|Y       |`Display content from tag dump file`
-|`hf 14b ctdump          `|N       |`Dump ASK CTS/C-ticket`
-|`hf 14b ctrdbl          `|N       |`Read ASK CTS/C-ticket block`
 |`hf 14b setuid          `|N       |`Set UID for magic card`
 
 
@@ -373,6 +371,8 @@ Check column "offline" for their availability.
 |`hf felica sniff        `|N       |`Sniff ISO 18092/FeliCa traffic`
 |`hf felica wrbl         `|N       |`write block data to an authentication-not-required Service.`
 |`hf felica seacauth1    `|N       |`FeliCa SEAC Authentication1`
+|`hf felica seacauth2    `|N       |`FeliCa SEAC Polling + Authentication1 + Authentication2`
+|`hf felica seacraw      `|N       |`Send raw FeliCa SEAC frames in one field`
 |`hf felica dump         `|Y       |`Wait for and try dumping FeliCa`
 |`hf felica discnodes    `|N       |`discover Area Code and Service Code nodes.`
 |`hf felica sim          `|N       |`Emulate FeliCa Standard from dump file`
@@ -582,6 +582,19 @@ Check column "offline" for their availability.
 |`hf ict info            `|N       |`Tag information`
 |`hf ict list            `|Y       |`List ICT history`
 |`hf ict reader          `|Y       |`Act like an IS14443-a reader`
+
+
+### hf ictel
+
+ { NTT IC telephone cards...           }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`hf ictel help          `|Y       |`This help`
+|`hf ictel list          `|Y       |`List ISO-14443A timeslot history`
+|`hf ictel info          `|N       |`Tag information`
+|`hf ictel dump          `|N       |`Read all blocks, save to file`
+|`hf ictel rdbl          `|N       |`Read a block`
 
 
 ### hf jooki
@@ -1500,6 +1513,7 @@ Check column "offline" for their availability.
 |`lf nedap demod         `|Y       |`demodulate Nedap tag from the GraphBuffer`
 |`lf nedap reader        `|N       |`attempt to read and extract tag data`
 |`lf nedap auth          `|N       |`authenticate a Nedap XS tag`
+|`lf nedap sniff         `|Y       |`sniff Nedap identities and XS authentication`
 |`lf nedap clone         `|N       |`clone Nedap tag to T55x7, Q5/T5555 or EM4305/4469`
 |`lf nedap create        `|Y       |`create a Nedap profile for simulation or standalone`
 |`lf nedap sim           `|N       |`simulate Nedap tag from parameters or a profile file`

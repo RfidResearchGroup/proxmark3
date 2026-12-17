@@ -24,6 +24,7 @@
 
 #include "common.h"
 #include "parsetransit.h"
+#include "parsecalypso.h"
 
 // Country 250 (France) in the top 12 bits of EnvNetworkId
 #define INTERCODE_COUNTRY_FRANCE    0x250
@@ -38,5 +39,9 @@ int navigo_selftest(void);
 bool is_valid_intercode_card(const transit_calypso_card_t *card);
 int intercode_parser_parse(const transit_calypso_card_t *card);
 int intercode_selftest(void);
+
+// Event (local time) and contract type 46 layouts, also on Intercode style DESFire cards
+extern const en1545_field_t intercode_event;
+extern const en1545_field_t intercode_contract_46;
 
 #endif

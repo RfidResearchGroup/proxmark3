@@ -176,6 +176,7 @@ typedef enum {
     jsfIclass,
     jsf14b,
     jsf14b_v2,
+    jsf14b_ct,
     jsf15,
     jsf15_v2,
     jsf15_v3,

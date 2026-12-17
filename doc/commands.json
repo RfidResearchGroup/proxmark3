@@ -1548,6 +1548,7 @@
             "notes": [
                 "hf 14a raw -sc 3000 -> select, crc, where 3000 == 'read block 00'",
                 "hf 14a raw -ak -b 7 40 -> send 7 bit byte 0x40",
+                "hf 14a raw --ts -skc C0 -> timeslot select, CRC-B, no parity",
                 "Crypto1 session example, with special auth shortcut 6xxx<key>:",
                 "hf 14a raw --crypto1 -skc 6000FFFFFFFFFFFF",
                 "hf 14a raw --crypto1 -kc 3000",
@@ -1570,9 +1571,10 @@
                 "--topaz Use Topaz protocol to send command",
                 "--crypto1 Use crypto1 session",
                 "--schann use secure channel. Must have key",
+                "--ts Use Type A timeslot (CRC-B, no parity)",
                 "<hex> Raw bytes to send"
             ],
-            "usage": "hf 14a raw [-hack3rsv] [-t <ms>] [-b <dec>] [-w <us>] [--topaz] [--crypto1] [--schann] <hex> [<hex>]..."
+            "usage": "hf 14a raw [-hack3rsv] [-t <ms>] [-b <dec>] [-w <us>] [--topaz] [--crypto1] [--schann] [--ts] <hex> [<hex>]..."
         },
         "hf 14a reader": {
             "command": "hf 14a reader",
@@ -1694,35 +1696,6 @@
             ],
             "usage": "hf 14b apdu [-hskte] [--decode] [-m <hex>] [-l <int>] -d <hex> [--timeout <dec>]"
         },
-        "hf 14b ctdump": {
-            "command": "hf 14b ctdump",
-            "description": "Read and print ASK CTS / C-ticket memory blocks",
-            "notes": [
-                "hf 14b ctdump",
-                "hf 14b ctdump -v"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "-v, --verbose verbose output"
-            ],
-            "usage": "hf 14b ctdump [-hv]"
-        },
-        "hf 14b ctrdbl": {
-            "command": "hf 14b ctrdbl",
-            "description": "Read an ASK CTS / C-ticket block",
-            "notes": [
-                "hf 14b ctrdbl -b 6",
-                "hf 14b ctrdbl --block 15 -v"
-            ],
-            "offline": false,
-            "options": [
-                "-h, --help This help",
-                "-b, --block <dec> block number",
-                "-v, --verbose verbose output"
-            ],
-            "usage": "hf 14b ctrdbl [-hv] -b <dec>"
-        },
         "hf 14b dump": {
             "command": "hf 14b dump",
             "description": "This command dumps the contents of a ISO-14443-B tag and save it to file Tries to autodetect cardtype, memory size defaults to SRI4K",
@@ -1837,16 +1810,18 @@
         },
         "hf 14b rdbl": {
             "command": "hf 14b rdbl",
-            "description": "Read SRI512 | SRIX4K block",
+            "description": "Read SRI512 | SRIX4K | ASK CTS block",
             "notes": [
-                "hf 14b rdbl -b 06"
+                "hf 14b rdbl -b 06",
+                "hf 14b rdbl -b 15 -v"
             ],
             "offline": false,
             "options": [
                 "-h, --help This help",
-                "-b, --block <dec> block number"
+                "-b, --block <dec> block number",
+                "-v, --verbose verbose output"
             ],
-            "usage": "hf 14b rdbl [-h] [-b <dec>]"
+            "usage": "hf 14b rdbl [-hv] [-b <dec>]"
         },
         "hf 14b reader": {
             "command": "hf 14b reader",
@@ -1940,7 +1915,7 @@
         },
         "hf 14b view": {
             "command": "hf 14b view",
-            "description": "Print a ISO14443-B dump file (bin/eml/json) note: - command expects the filename to contain a UID which is needed to determine card memory type",
+            "description": "Print a ISO14443-B dump file (bin/eml/json) note: - command expects the filename to contain a UID which is needed to determine card memory type - ASK CTS dumps are detected from their content",
             "notes": [
                 "hf 14b view -f hf-14b-01020304-dump.bin",
                 "hf 14b view --selftest"
@@ -3496,7 +3471,7 @@
         },
         "hf felica seacauth1": {
             "command": "hf felica seacauth1",
-            "description": "Send FeliCa SEAC Authentication1",
+            "description": "Send FeliCa SEAC Authentication1 after polling, in one field. Challenge1a defaults to all zero, a real one comes from the reader's SAM.",
             "notes": [
                 "hf felica seacauth1",
                 "hf felica seacauth1 --selector 0F",
@@ -3510,6 +3485,39 @@
                 "-c, --challenge <hex> Challenge1a, 8 bytes (default all zero)"
             ],
             "usage": "hf felica seacauth1 [-h] [-s <hex>] [-c <hex>]"
+        },
+        "hf felica seacauth2": {
+            "command": "hf felica seacauth2",
+            "description": "Run SEAC Polling, Authentication1 and Authentication2 in one field. SEAC keys live only in the reader's SAM: Challenge1a and Challenge2b must come from a SAM or a captured transaction. A card that accepts a replayed pair returns ProtectedIDi, which the SAM decrypts into the card ID.",
+            "notes": [
+                "hf felica seacauth2 --challenge2 0011223344556677",
+                "hf felica seacauth2 -s 0F -c 0001020304050607 --challenge2 0011223344556677"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-s, --selector <hex> selector, 1 byte (default 01)",
+                "-c, --challenge <hex> Challenge1a, 8 bytes (default all zero)",
+                "--challenge2 <hex> Challenge2b, 8 bytes"
+            ],
+            "usage": "hf felica seacauth2 [-h] [-s <hex>] [-c <hex>] --challenge2 <hex>"
+        },
+        "hf felica seacraw": {
+            "command": "hf felica seacraw",
+            "description": "Send SEAC frames in one field, e.g. to replay a captured transaction. Each -d is CMD | payload; LEN and CRC are added. A SEAC card echoes CMD. Read (04) and write (03) carry up to 64 payload bytes, longer bodies and formats go out as FF. Frames 03 and FF can change the card and need --force.",
+            "notes": [
+                "hf felica seacraw -d 0001010101 -> poll, selector 01",
+                "hf felica seacraw -p -d 0101010101020304050607080000000000000000 -> presence probe, IDm 0102030405060708"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-p, --poll poll first and print IDm / CTX",
+                "-s, --selector <hex> polling selector, 1 byte (default 01)",
+                "-d, --data <hex> frame: CMD | payload, repeatable, sent in order",
+                "--force allow frames 03 (write) and FF (extended read/write/format)"
+            ],
+            "usage": "hf felica seacraw [-hp] [-s <hex>] -d <hex> [-d <hex>]... [--force]"
         },
         "hf felica sim": {
             "command": "hf felica sim",
@@ -4656,7 +4664,7 @@
         },
         "hf help": {
             "command": "hf help",
-            "description": "-------- ----------------------- High Frequency ----------------------- 14a { ISO14443A RFIDs... } 14b { ISO14443B RFIDs... } 15 { ISO15693 RFIDs... } aliro { ALIRO digital access credentials... } calypso { Calypso transport cards... } cipurse { Cipurse transport Cards... } epa { German Identification Card... } emrtd { Machine Readable Travel Document... } felica { ISO18092 / FeliCa RFIDs... } fido { FIDO and FIDO2 authenticators... } fmcos { FMCOS CPU cards... } fudan { Fudan RFIDs... } gallagher { Gallagher DESFire RFIDs... } goodisplay { Goodisplay NFC ePaper... } gp { GlobalPlatform secure elements... } gst { Google Smart Tap passes... } secc { iClass SE Config Card Emulator... } iclass { ICLASS RFIDs... } ict { ICT MFC/DESfire RFIDs... } jooki { Jooki RFIDs... } ksx6924 { KS X 6924 (T-Money, Snapper+) RFIDs } legic { LEGIC RFIDs... } lto { LTO Cartridge Memory RFIDs... } mf { MIFARE RFIDs... } mfp { MIFARE Plus RFIDs... } mfu { MIFARE Ultralight RFIDs... } mfdes { MIFARE Desfire RFIDs... } ntag424 { NXP NTAG 4242 DNA RFIDs... } saflok { Saflok MFC RFIDs... } seos { SEOS RFIDs... } st25ta { ST25TA RFIDs... } tesla { TESLA Cards... } texkom { Texkom RFIDs... } thinfilm { Thinfilm RFIDs... } topaz { TOPAZ (NFC Type 1) RFIDs... } vas { Apple Value Added Service... } waveshare { Waveshare NFC ePaper... } xerox { Fuji/Xerox cartridge RFIDs... } ----------- --------------------- General --------------------- help This help list List protocol data in trace buffer search Search for known HF tags --------------------------------------------------------------------------------------- hf list available offline: yes Alias of `trace list -t raw` with selected protocol data to annotate trace buffer You can load a trace from file (see `trace load -h`) or it be downloaded from device by default It accepts all other arguments of `trace list`. Note that some might not be relevant for this specific protocol",
+            "description": "-------- ----------------------- High Frequency ----------------------- 14a { ISO14443A RFIDs... } 14b { ISO14443B RFIDs... } 15 { ISO15693 RFIDs... } aliro { ALIRO digital access credentials... } calypso { Calypso transport cards... } cipurse { Cipurse transport Cards... } epa { German Identification Card... } emrtd { Machine Readable Travel Document... } felica { ISO18092 / FeliCa RFIDs... } fido { FIDO and FIDO2 authenticators... } fmcos { FMCOS CPU cards... } fudan { Fudan RFIDs... } gallagher { Gallagher DESFire RFIDs... } goodisplay { Goodisplay NFC ePaper... } gp { GlobalPlatform secure elements... } gst { Google Smart Tap passes... } secc { iClass SE Config Card Emulator... } iclass { ICLASS RFIDs... } ict { ICT MFC/DESfire RFIDs... } ictel { NTT IC telephone cards... } jooki { Jooki RFIDs... } ksx6924 { KS X 6924 (T-Money, Snapper+) RFIDs } legic { LEGIC RFIDs... } lto { LTO Cartridge Memory RFIDs... } mf { MIFARE RFIDs... } mfp { MIFARE Plus RFIDs... } mfu { MIFARE Ultralight RFIDs... } mfdes { MIFARE Desfire RFIDs... } ntag424 { NXP NTAG 4242 DNA RFIDs... } saflok { Saflok MFC RFIDs... } seos { SEOS RFIDs... } st25ta { ST25TA RFIDs... } tesla { TESLA Cards... } texkom { Texkom RFIDs... } thinfilm { Thinfilm RFIDs... } topaz { TOPAZ (NFC Type 1) RFIDs... } vas { Apple Value Added Service... } waveshare { Waveshare NFC ePaper... } xerox { Fuji/Xerox cartridge RFIDs... } ----------- --------------------- General --------------------- help This help list List protocol data in trace buffer search Search for known HF tags --------------------------------------------------------------------------------------- hf list available offline: yes Alias of `trace list -t raw` with selected protocol data to annotate trace buffer You can load a trace from file (see `trace load -h`) or it be downloaded from device by default It accepts all other arguments of `trace list`. Note that some might not be relevant for this specific protocol",
             "notes": [
                 "hf list --frame -> show frame delay times",
                 "hf list -1 -> use trace buffer"
@@ -5416,6 +5424,67 @@
                 "-h, --help This help"
             ],
             "usage": "hf ict reader [-h]"
+        },
+        "hf ictel dump": {
+            "command": "hf ictel dump",
+            "description": "Dump all blocks of a NTT IC telephone card to file (bin/json) Refused or unanswered blocks are saved as 00, the json holds each block's status. If no <name> given, UID will be used as filename",
+            "notes": [
+                "hf ictel dump",
+                "hf ictel dump --ns"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file",
+                "--ns no save to file"
+            ],
+            "usage": "hf ictel dump [-h] [-f <fn>] [--ns]"
+        },
+        "hf ictel help": {
+            "command": "hf ictel help",
+            "description": "help This help list List ISO-14443A timeslot history -------- ----------------------- Operations ----------------------- --------------------------------------------------------------------------------------- hf ictel list available offline: yes Alias of `trace list -t 14a` with selected protocol data to annotate trace buffer You can load a trace from file (see `trace load -h`) or it be downloaded from device by default It accepts all other arguments of `trace list`. Note that some might not be relevant for this specific protocol",
+            "notes": [
+                "hf ictel list --frame -> show frame delay times",
+                "hf ictel list -1 -> use trace buffer"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-1, --buffer use data from trace buffer",
+                "--frame show frame delay times",
+                "-c mark CRC bytes",
+                "-r show frame delay times relative to the previous transfer",
+                "-u display times in microseconds instead of clock cycles",
+                "-x show hexdump to convert to pcap(ng)",
+                "or to import into Wireshark using encapsulation type \"ISO 14443\"",
+                "-f, --file <fn> filename of dictionary"
+            ],
+            "usage": "hf ictel list [-h1crux] [--frame] [-f <fn>]"
+        },
+        "hf ictel info": {
+            "command": "hf ictel info",
+            "description": "Get info about a NTT IC telephone card",
+            "notes": [
+                "hf ictel info"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "hf ictel info [-h]"
+        },
+        "hf ictel rdbl": {
+            "command": "hf ictel rdbl",
+            "description": "Read a block from a NTT IC telephone card",
+            "notes": [
+                "hf ictel rdbl -b 1"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-b, --blk <dec> block number (0-15)"
+            ],
+            "usage": "hf ictel rdbl [-h] -b <dec>"
         },
         "hf jooki decode": {
             "command": "hf jooki decode",
@@ -14506,7 +14575,7 @@
         },
         "lf nedap help": {
             "command": "lf nedap help",
-            "description": "help This help demod demodulate Nedap tag from the GraphBuffer create create a Nedap profile for simulation or standalone --------------------------------------------------------------------------------------- lf nedap demod available offline: yes Try to find Nedap preamble, if found decode / descramble data",
+            "description": "help This help demod demodulate Nedap tag from the GraphBuffer sniff sniff Nedap identities and XS authentication create create a Nedap profile for simulation or standalone --------------------------------------------------------------------------------------- lf nedap demod available offline: yes Try to find Nedap preamble, if found decode / descramble data",
             "notes": [
                 "lf nedap demod"
             ],
@@ -14551,6 +14620,25 @@
                 "-f, --file <file> input profile file; excludes identity and key arguments"
             ],
             "usage": "lf nedap sim [-hl] [--st <dec>] [--cc <dec>] [--id <dec>] [--key <hex>] [--kchall <hex>] [--kresp <hex>] [-f <file>]"
+        },
+        "lf nedap sniff": {
+            "command": "lf nedap sniff",
+            "description": "Passively decode Nedap identity and XS ctrl/challenge/response exchanges. Finite captures remain in the GraphBuffer for data plot / data save. Use -@ for continuous USB sampling with bounded client buffers. Offline input must be sampled at 125 kS/s, 8 bits per sample, without decimation.",
+            "notes": [
+                "lf nedap sniff",
+                "lf nedap sniff -s 500000",
+                "lf nedap sniff -@",
+                "lf nedap sniff -1 -v"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-1 decode the current GraphBuffer without capturing",
+                "-s, --samples <dec> sample limit (default: 500000; incompatible with -1 and -@)",
+                "-v, --verbose show sample positions and RF encodings",
+                "-@ capture continuously until Enter or the device button"
+            ],
+            "usage": "lf nedap sniff [-h1v@] [-s <dec>]"
         },
         "lf nexwatch clone": {
             "command": "lf nexwatch clone",
@@ -18265,8 +18353,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 1020,
+        "commands_extracted": 1025,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-12T07:34:58+00:00"
+        "extracted_on": "2026-12-15T09:29:21+00:00"
     }
 }

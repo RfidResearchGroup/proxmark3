@@ -39,6 +39,15 @@
 
 static int CmdHelp(const char *Cmd);
 
+// data bits (parity removed) shared by every Anytime Fitness fob seen so far.
+// 11, 28 zeros, then 21 fixed bits.  The 40 bits after it differ per fob.
+static const uint8_t pyramid_anytime_prefix[] = {
+    1, 1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1
+};
+
 //Pyramid Prox demod - FSK RF/50 with preamble of 0000000000000001  (always a 128 bit data stream)
 //print full Farpointe Data/Pyramid Prox ID and some bit format details if found
 static int pyramid_decode_bits(const uint8_t *bits, size_t len, bool is_raw) {
@@ -133,7 +142,13 @@ static int pyramid_decode_bits(const uint8_t *bits, size_t len, bool is_raw) {
 
     uint8_t fmtLen = (uint8_t)(plen - j - 1);
 
-    if (fmtLen == 26) {
+    // the 91 data bits start at work[7]
+    if (memcmp(work + 7, pyramid_anytime_prefix, sizeof(pyramid_anytime_prefix)) == 0) {
+        // 40 bits left after the shared prefix. Their meaning is not known yet.
+        uint32_t idHi = bytebits_to_byte(work + 58, 8);
+        uint32_t idLo = bytebits_to_byte(work + 66, 32);
+        PrintAndLogEx(SUCCESS, "Pyramid - len: " _GREEN_("%d") ", Anytime Fitness, ID: " _GREEN_("%02X%08X") ", Raw: %08x%08x%08x%08x", fmtLen, idHi, idLo, rawHi3, rawHi2, rawHi, rawLo);
+    } else if (fmtLen == 26) {
         uint32_t fc = bytebits_to_byte(work + 73, 8);
         uint32_t cardnum = bytebits_to_byte(work + 81, 16);
         uint32_t code1 = bytebits_to_byte(work + 72, fmtLen);
@@ -607,7 +622,7 @@ int detectPyramid(uint8_t *dest, size_t *size, int *waveStartIdx) {
 
     size_t orig_size = *size;
     size_t startIdx = 0;
-    uint8_t preamble[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1};
+    uint8_t preamble[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
     if (!preambleSearch(dest, preamble, sizeof(preamble), size, &startIdx)) {
         return -4; // preamble not found
     }

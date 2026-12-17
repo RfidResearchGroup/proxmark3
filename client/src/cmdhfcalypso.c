@@ -52,6 +52,11 @@
 #define CALYPSO_TICKET_ENV_SFI   0x07
 #define CALYPSO_TICKET_DIR_ID    0x2000
 #define CALYPSO_TICKET_ENV_FILE_ID 0x2001
+#define CALYPSO_HOLDER_EXT_FILE_ID 0x3F1C
+#define CALYPSO_ID_SFI           0x03
+#define CALYPSO_ID_FILE_ID       0x0003
+#define CALYPSO_EP_DIR_ID        0x1000
+#define CALYPSO_EP_LOAD_LOG_FILE_ID 0x1014
 #define CALYPSO_ICC_SERIAL_OFF   0x0C
 #define CALYPSO_ICC_CHECK_OFF    0x1B
 #define CALYPSO_ICC_CHECK_META_OFF 0x10
@@ -2065,6 +2070,52 @@ static bool calypso_read_transit_record(uint8_t sfi, uint8_t record, transit_cal
     return true;
 }
 
+// MF file without SFI, by file id like the ICC file, records 1..n
+static void calypso_read_mf_records(uint16_t file_id, transit_calypso_record_t *recs, uint8_t n) {
+    uint16_t sw = 0;
+    int res = calypso_select_file_by_id(file_id, &sw);
+    if (res == PM3_SUCCESS && calypso_select_sw_has_file(sw) == false) {
+        // it sits under the MF
+        res = calypso_select_file_by_id(0x3F00, &sw);
+        if (res == PM3_SUCCESS && calypso_select_sw_has_file(sw)) {
+            res = calypso_select_file_by_id(file_id, &sw);
+        }
+    }
+    if (res != PM3_SUCCESS || calypso_select_sw_has_file(sw) == false) {
+        return;
+    }
+
+    for (uint8_t i = 0; i < n; i++) {
+        transit_calypso_record_t *rec = &recs[i];
+        size_t len = 0;
+        res = calypso_read_current_record(i + 1, CALYPSO_LEGACY_RECORD_LEN, rec->data, sizeof(rec->data), &len, &sw);
+        if (res != PM3_SUCCESS || sw != ISO7816_OK || len == 0) {
+            rec->len = 0;
+            return;
+        }
+        rec->len = (uint8_t)len;
+    }
+}
+
+// Purse load log, record 1, selected MF / 1000 / 1014
+static void calypso_read_ep_load_log(transit_calypso_card_t *card) {
+    static const uint16_t path[] = {0x3F00, CALYPSO_EP_DIR_ID, CALYPSO_EP_LOAD_LOG_FILE_ID};
+    uint16_t sw = 0;
+    for (size_t i = 0; i < ARRAYLEN(path); i++) {
+        int res = calypso_select_file_by_id(path[i], &sw);
+        if (res != PM3_SUCCESS || calypso_select_sw_has_file(sw) == false) {
+            return;
+        }
+    }
+
+    size_t len = 0;
+    int res = calypso_read_current_record(1, CALYPSO_LEGACY_RECORD_LEN, card->ep_load_log.data, sizeof(card->ep_load_log.data), &len, &sw);
+    if (res != PM3_SUCCESS || sw != ISO7816_OK) {
+        len = 0;
+    }
+    card->ep_load_log.len = (uint8_t)len;
+}
+
 // Contracts, events and counters for the transit parsers, by SFI in the selected application
 static void calypso_run_transit_parsers(const calypso_select_result_t *selected, const uint8_t *icc, size_t icc_len,
                                         const uint8_t *env, size_t env_len) {
@@ -2091,17 +2142,19 @@ static void calypso_run_transit_parsers(const calypso_select_result_t *selected,
         transit_print_idents(&transit_ids);
     }
 
+    (void)calypso_read_transit_record(0x07, 2, &card.env2);
+    (void)calypso_read_transit_record(CALYPSO_ID_SFI, 1, &card.id);
     (void)calypso_read_transit_record(0x1E, 1, &card.contract_list);
     (void)calypso_read_transit_record(0x19, 1, &card.counters);
 
-    // records are numbered from 1, a missing one ends the file
-    for (uint8_t i = 0; i < 4; i++) {
+    // records are numbered from 1, a missing one ends the file. Mobib keeps 12 here
+    for (uint8_t i = 0; i < TRANSIT_CALYPSO_MAX_CONTRACTS; i++) {
         if (calypso_read_transit_record(0x09, i + 1, &card.contracts[i]) == false) {
             break;
         }
         card.contract_count++;
     }
-    // second contracts file, only after a full first one
+    // second contracts file, only after a first one of exactly four
     for (uint8_t i = 4; card.contract_count == 4 && i < TRANSIT_CALYPSO_MAX_CONTRACTS; i++) {
         if (calypso_read_transit_record(0x06, i - 3, &card.contracts[i]) == false) {
             break;
@@ -2118,6 +2171,19 @@ static void calypso_run_transit_parsers(const calypso_select_result_t *selected,
         }
         card.event_count++;
     }
+    for (uint8_t i = 0; i < TRANSIT_CALYPSO_MAX_EVENTS; i++) {
+        if (calypso_read_transit_record(0x1D, i + 1, &card.special_events[i]) == false) {
+            break;
+        }
+        card.special_event_count++;
+    }
+
+    // last, selecting these leaves the application DF
+    calypso_read_mf_records(CALYPSO_HOLDER_EXT_FILE_ID, card.holder_ext, ARRAYLEN(card.holder_ext));
+    if (card.id.len == 0) {
+        calypso_read_mf_records(CALYPSO_ID_FILE_ID, &card.id, 1);
+    }
+    calypso_read_ep_load_log(&card);
 
     (void)transit_calypso_parse(&card);
 }
