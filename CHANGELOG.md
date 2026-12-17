@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added Clipper Ultralight parser to `hf mfu view` / `info` (@iceman1001)
 - Added Compass (Vancouver) and generic Nextfare Ultralight parsers to `hf mfu view` / `info` (@iceman1001)
 - Changed EZ-Link, KMT and ORCA station tables to `client/resources/stations/*.json` (@iceman1001)
 - Added `hf cepas info`, `dump` and `view` for CEPAS e-purse cards with EZ-Link / NETS FlashPay decoding (@iceman1001)
