@@ -248,6 +248,9 @@ typedef struct {
 bool transit_mfc_keyset_match_dump(const transit_mfc_keyset_t *ks, const uint8_t *dump, size_t dumplen);
 bool transit_mfc_keyset_match_info(const transit_mfc_keyset_t *ks, const transit_mfc_info_t *info);
 
+// UID length from block 0: 4 when byte 4 is its BCC, else 7, 0 without block 0
+uint8_t transit_mfc_uid_len(const uint8_t *dump, size_t dumplen);
+
 // Distinct signature keys of a sector for one key type, 6 bytes each, returns the count
 size_t transit_mfc_signature_keys(uint8_t sector, uint8_t keytype, uint8_t *keys, size_t maxkeys);
 

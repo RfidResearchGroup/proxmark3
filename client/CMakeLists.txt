@@ -562,6 +562,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsecharlie.c
         ${PM3_ROOT}/client/src/parsers/parsechina.c
         ${PM3_ROOT}/client/src/parsers/parsecifial.c
+        ${PM3_ROOT}/client/src/parsers/parsecsc.c
         ${PM3_ROOT}/client/src/parsers/parseclipper.c
         ${PM3_ROOT}/client/src/parsers/parseeasycard.c
         ${PM3_ROOT}/client/src/parsers/parseedy.c
@@ -583,6 +584,8 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsemagnacarta.c
         ${PM3_ROOT}/client/src/parsers/parsemetromoney.c
         ${PM3_ROOT}/client/src/parsers/parsemetroq.c
+        ${PM3_ROOT}/client/src/parsers/parsemicroel.c
+        ${PM3_ROOT}/client/src/parsers/parsemizip.c
         ${PM3_ROOT}/client/src/parsers/parsemobib.c
         ${PM3_ROOT}/client/src/parsers/parsemrtul.c
         ${PM3_ROOT}/client/src/parsers/parsemyki.c
@@ -608,6 +611,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsesuica.c
         ${PM3_ROOT}/client/src/parsers/parsetampere.c
         ${PM3_ROOT}/client/src/parsers/parsetmobilitat.c
+        ${PM3_ROOT}/client/src/parsers/parsetrea.c
         ${PM3_ROOT}/client/src/parsers/parsetouchngo.c
         ${PM3_ROOT}/client/src/parsers/parsetroika.c
         ${PM3_ROOT}/client/src/parsers/parsetrt.c
@@ -615,6 +619,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseumarsh.c
         ${PM3_ROOT}/client/src/parsers/parseventra.c
         ${PM3_ROOT}/client/src/parsers/parsewarsaw.c
+        ${PM3_ROOT}/client/src/parsers/parsewashcity.c
         ${PM3_ROOT}/client/src/parsers/parseyargor.c
         ${PM3_ROOT}/client/src/parsers/parsezolotayakorona.c
         ${PM3_ROOT}/client/src/parsers/hrtparser/hrtparser.c
