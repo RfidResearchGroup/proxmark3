@@ -462,6 +462,16 @@ static void troika_print_block(const troika_block_t *t, const char *where) {
     }
 }
 
+bool troika_print_transport_block(const uint8_t *b, const char *where) {
+    if (troika_check(b) == false) {
+        return false;
+    }
+    troika_block_t t;
+    troika_decode(b, &t);
+    troika_print_block(&t, where);
+    return true;
+}
+
 //-----------------------------------------------------------------------------
 // MIFARE Classic
 //-----------------------------------------------------------------------------

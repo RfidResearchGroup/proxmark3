@@ -44,4 +44,9 @@ transit_id_t clipper_identify(const transit_mfdes_info_t *info);
 int clipper_parser_parse(const desfire_dump_t *dump);
 int clipper_selftest(void);
 
+// Clipper Ultralight paper tickets, page 4 starts with 0x13
+bool is_valid_clipper_ul_card(const uint8_t *data, size_t datalen);
+int clipper_ul_parser_parse(const uint8_t *data, size_t datalen);
+int clipper_ul_selftest(void);
+
 #endif
