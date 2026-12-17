@@ -72,4 +72,9 @@ int ovc_parser_parse(const uint8_t *dump, size_t dumplen);
 int ovc_selftest(void);
 transit_id_t ovc_identify(const transit_mfc_info_t *info);
 
+// single-use Ultralight tickets, first record byte C0 or C8
+bool is_valid_ovc_ul_card(const uint8_t *data, size_t datalen);
+int ovc_ul_parser_parse(const uint8_t *data, size_t datalen);
+int ovc_ul_selftest(void);
+
 #endif

@@ -23,6 +23,7 @@
 
 #include "commonutil.h"             // ARRAYLEN
 #include "ui.h"                     // PrintAndLogEx
+#include "util.h"                   // sprint_hex_inrow
 #include "parsetransitmfc.h"
 
 #define OVC_INDEX_LEN           (4 * TRANSIT_MFC_BLOCK_SIZE)
@@ -586,4 +587,106 @@ int ovc_selftest(void) {
         ok &= (ovc_parser_parse(dump, sizeof(dump)) == PM3_SUCCESS);
     }
     return transit_selftest_result("OV-chipkaart", ok);
+}
+
+//-----------------------------------------------------------------------------
+// Single-use Ultralight, layout from Metrodroid OvcUltralightTransitData
+//-----------------------------------------------------------------------------
+
+#define OVC_UL_PAGE_SIZE        4
+#define OVC_UL_REC_LEN          (4 * OVC_UL_PAGE_SIZE)
+#define OVC_UL_MIN_LEN          (12 * OVC_UL_PAGE_SIZE)
+
+static const uint8_t ovc_ul_rec_pages[] = { 4, 8 };
+
+typedef struct {
+    uint8_t a;
+    uint16_t serial;
+    uint16_t provider;
+    uint8_t type;
+    uint16_t date;              // days since 1997
+    uint16_t time;              // minutes
+    uint8_t balance_seq;
+} ovc_ul_rec_t;
+
+bool is_valid_ovc_ul_card(const uint8_t *data, size_t datalen) {
+    if (data == NULL || datalen < OVC_UL_MIN_LEN) {
+        return false;
+    }
+    uint8_t b = data[4 * OVC_UL_PAGE_SIZE];
+    return b == 0xC0 || b == 0xC8;
+}
+
+static void ovc_ul_read(const uint8_t *r, ovc_ul_rec_t *x) {
+    x->a = r[0];
+    x->serial = (uint16_t)transit_bits_be(r, OVC_UL_REC_LEN, 8, 12);
+    x->provider = (uint16_t)transit_bits_be(r, OVC_UL_REC_LEN, 20, 12);
+    x->type = (uint8_t)transit_bits_be(r, OVC_UL_REC_LEN, 32, 3);
+    x->date = (uint16_t)transit_bits_be(r, OVC_UL_REC_LEN, 35, 14);
+    x->time = (uint16_t)transit_bits_be(r, OVC_UL_REC_LEN, 49, 11);
+    x->balance_seq = (uint8_t)transit_bits_be(r, OVC_UL_REC_LEN, 60, 4);
+}
+
+int ovc_ul_parser_parse(const uint8_t *data, size_t datalen) {
+    if (is_valid_ovc_ul_card(data, datalen) == false) {
+        return PM3_EINVARG;
+    }
+
+    transit_print_header("OV-chipkaart single-use");
+    uint8_t n = 0;
+    for (size_t i = 0; i < ARRAYLEN(ovc_ul_rec_pages); i++) {
+        const uint8_t *r = data + (ovc_ul_rec_pages[i] * OVC_UL_PAGE_SIZE);
+        if (transit_is_zero(r, OVC_UL_REC_LEN)) {
+            continue;
+        }
+        ovc_ul_rec_t x;
+        ovc_ul_read(r, &x);
+        char label[16], when[32], agency[32];
+        snprintf(label, sizeof(label), "Trip %u", (unsigned)++n);
+        en1545_datetime_str(when, sizeof(when), x.date, x.time);
+        ovc_agency_line(agency, sizeof(agency), x.provider);
+        transit_print_kv(label, _YELLOW_("%s") "  %s, %s, txn %u, balance seq %u, record %02X, data %s", when,
+                         ovc_transaction_str(x.type), agency, x.serial, x.balance_seq, x.a, sprint_hex_inrow(r + 8, 8));
+    }
+    if (n == 0) {
+        transit_print_kv("Trips", "%s", "none");
+    }
+    return PM3_SUCCESS;
+}
+
+int ovc_ul_selftest(void) {
+    PrintAndLogEx(INFO, "");
+    PrintAndLogEx(INFO, "Testing OV-chipkaart single-use decode");
+
+    // NS check in, 2019-06-03 09:10
+    uint8_t data[16 * OVC_UL_PAGE_SIZE] = { 0 };
+    uint8_t *r = data + (4 * OVC_UL_PAGE_SIZE);
+    r[0] = 0xC0;
+    uint16_t date = (uint16_t)(transit_days_from_civil(2019, 6, 3) - TRANSIT_DAYS_TO_1997);
+    transit_set_bits_be(r, OVC_UL_REC_LEN, 8, 12, 0x123);
+    transit_set_bits_be(r, OVC_UL_REC_LEN, 20, 12, 0x004);
+    transit_set_bits_be(r, OVC_UL_REC_LEN, 32, 3, 1);
+    transit_set_bits_be(r, OVC_UL_REC_LEN, 35, 14, date);
+    transit_set_bits_be(r, OVC_UL_REC_LEN, 49, 11, (9 * 60) + 10);
+    transit_set_bits_be(r, OVC_UL_REC_LEN, 60, 4, 2);
+
+    bool ok = transit_check("detected", is_valid_ovc_ul_card(data, sizeof(data)), true);
+    ok &= transit_mfu_check_identify("identify", data, sizeof(data), "OV-chipkaart single-use", TRANSIT_ID_POSSIBLE);
+    ovc_ul_rec_t x;
+    ovc_ul_read(r, &x);
+    ok &= transit_check("provider", x.provider, 4);
+    ok &= transit_check("type", x.type, 1);
+    ok &= transit_check("balance seq", x.balance_seq, 2);
+    char buf[32];
+    en1545_datetime_str(buf, sizeof(buf), x.date, x.time);
+    ok &= transit_check_str("time", buf, "2019-06-03 09:10");
+    if (ok) {
+        ok &= (ovc_ul_parser_parse(data, sizeof(data)) == PM3_SUCCESS);
+    }
+
+    r[0] = 0xC1;
+    ok &= transit_check("other byte rejected", is_valid_ovc_ul_card(data, sizeof(data)), false);
+    ok &= transit_mfu_check_identify("not identified", data, sizeof(data), "OV-chipkaart single-use", TRANSIT_ID_NONE);
+
+    return transit_selftest_result("OV-chipkaart single-use", ok);
 }

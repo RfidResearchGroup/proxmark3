@@ -57,6 +57,7 @@
 #include "parsemetromoney.h"
 #include "parsemetroq.h"
 #include "parsemobib.h"
+#include "parsemrtul.h"
 #include "parsemyki.h"
 #include "parsenextfare.h"
 #include "parsenextfareul.h"
@@ -731,6 +732,8 @@ static const transit_mfu_parser_t mfu_parsers[] = {
     {"Compass", "TransLink, Vancouver", is_valid_compass_card, compass_parser_parse, compass_selftest, TRANSIT_ID_POSSIBLE},
     {"Clipper Ultralight", "San Francisco Bay Area", is_valid_clipper_ul_card, clipper_ul_parser_parse, clipper_ul_selftest, TRANSIT_ID_POSSIBLE},
     {"Nextfare Ultralight", "unknown issuer", is_valid_nextfare_ul_card, nextfare_ul_parser_parse, nextfare_ul_selftest, TRANSIT_ID_POSSIBLE},
+    {"OV-chipkaart single-use", "Netherlands", is_valid_ovc_ul_card, ovc_ul_parser_parse, ovc_ul_selftest, TRANSIT_ID_POSSIBLE},
+    {"MRT Ultralight", "location unknown", is_valid_mrt_ul_card, mrt_ul_parser_parse, mrt_ul_selftest, TRANSIT_ID_POSSIBLE},
     {NULL, NULL, NULL, NULL, NULL, TRANSIT_ID_NONE}
 };
 

@@ -581,6 +581,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsemetromoney.c
         ${PM3_ROOT}/client/src/parsers/parsemetroq.c
         ${PM3_ROOT}/client/src/parsers/parsemobib.c
+        ${PM3_ROOT}/client/src/parsers/parsemrtul.c
         ${PM3_ROOT}/client/src/parsers/parsemyki.c
         ${PM3_ROOT}/client/src/parsers/parsenextfare.c
         ${PM3_ROOT}/client/src/parsers/parsenextfareul.c
