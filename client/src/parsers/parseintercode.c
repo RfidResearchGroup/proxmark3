@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // Intercode (French Calypso networks) parser, Navigo included
+// Navigo station names from resources/stations/navigo.json, Metrodroid
+// data/navigo (GPLv3, from Cardpeek), see its NOTICE.
 //-----------------------------------------------------------------------------
 
 #include "parseintercode.h"
@@ -28,6 +30,11 @@
 // Navigo service providers whose metro / tram locations are sector + station
 #define NAVIGO_PROVIDER_SNCF    2
 #define NAVIGO_PROVIDER_RATP    3
+
+// event code high nibble
+#define NAVIGO_TRANSPORT_METRO  3
+#define NAVIGO_TRANSPORT_TRAM   4
+#define NAVIGO_TRANSPORT_TRAIN  5
 
 //-----------------------------------------------------------------------------
 // Layouts
@@ -573,12 +580,28 @@ static void intercode_print_contract(const transit_calypso_card_t *card, uint8_t
     }
 }
 
+// Metrodroid key: transport << 24 | provider << 16 | location,
+// SNCF / RATP trains 05 03 xx, metro / tram 03 02 xx, both without the low nibble
+static const char *navigo_station_name(uint64_t provider, uint8_t transport, uint64_t loc) {
+    uint32_t id = ((uint32_t)transport << 24) | (uint32_t)(provider << 16) | (uint32_t)loc;
+    if (provider == NAVIGO_PROVIDER_RATP || provider == NAVIGO_PROVIDER_SNCF) {
+        if (transport == NAVIGO_TRANSPORT_TRAIN) {
+            id = (id & 0xFF00FFF0) | 0x00030000;
+        } else if (transport == NAVIGO_TRANSPORT_METRO || transport == NAVIGO_TRANSPORT_TRAM) {
+            id = (id & 0x0000FFF0) | 0x03020000;
+        }
+    }
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", id);
+    return transit_station_field("navigo", sid, "name");
+}
+
 static void intercode_print_event(const transit_calypso_card_t *card, uint8_t n, bool navigo) {
     en1545_parsed_t e;
     (void)en1545_parse(card->events[n].data, card->events[n].len, 0, &intercode_event, &e);
 
     char when[32];
-    char where[64];
+    char where[128];
     char label[16];
     uint64_t code = en1545_get_or(&e, "EventCode", 0, 0);
     uint64_t provider = en1545_get_or(&e, "EventServiceProvider", 0, 0);
@@ -590,10 +613,13 @@ static void intercode_print_event(const transit_calypso_card_t *card, uint8_t n,
     uint64_t loc;
     if (en1545_get(&e, "EventLocationId", 0, &loc)) {
         uint32_t sector = (uint32_t)(loc >> 9);
-        if (navigo && (provider == NAVIGO_PROVIDER_RATP || provider == NAVIGO_PROVIDER_SNCF) && (transport == 3 || transport == 4)) {
+        const char *name = navigo ? navigo_station_name(provider, transport, loc) : NULL;
+        if (navigo && (provider == NAVIGO_PROVIDER_RATP || provider == NAVIGO_PROVIDER_SNCF) && (transport == NAVIGO_TRANSPORT_METRO || transport == NAVIGO_TRANSPORT_TRAM)) {
             const char *sname = (sector < ARRAYLEN(navigo_sectors)) ? navigo_sectors[sector] : NULL;
-            snprintf(where, sizeof(where), ", sector %u ( %s ) station %u", sector,
+            snprintf(where, sizeof(where), ", %s%ssector %u ( %s ) station %u", name ? name : "", name ? ", " : "", sector,
                      sname ? sname : "unknown", (uint32_t)((loc >> 4) & 0x1F));
+        } else if (name != NULL) {
+            snprintf(where, sizeof(where), ", %s ( location %" PRIu64 " )", name, loc);
         } else {
             snprintf(where, sizeof(where), ", location %" PRIu64, loc);
         }
@@ -805,6 +831,10 @@ static bool intercode_selftest_common(bool navigo) {
     ok &= transit_check("intercode detect", is_valid_intercode_card(&card), navigo == false);
     ok &= transit_calypso_check_identify("navigo identify", &card, "Navigo", navigo ? TRANSIT_ID_MATCH : TRANSIT_ID_NONE);
     ok &= transit_calypso_check_identify("intercode identify", &card, "Intercode", navigo ? TRANSIT_ID_NONE : TRANSIT_ID_MATCH);
+    if (navigo) {
+        ok &= transit_check_str("metro station", navigo_station_name(NAVIGO_PROVIDER_RATP, NAVIGO_TRANSPORT_METRO, (8u << 9) | (5u << 4)), "Goncourt");
+        ok &= transit_check_str("RER station", navigo_station_name(NAVIGO_PROVIDER_SNCF, NAVIGO_TRANSPORT_TRAIN, 0x3450), "Val de Fontenay");
+    }
 
     en1545_parsed_t env;
     (void)en1545_parse(card.env.data, card.env.len, 0, &calypso_intercode_env, &env);

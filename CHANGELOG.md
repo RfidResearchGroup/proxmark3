@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added Navigo station names and Opus route names (@iceman1001)
 - Added MOBIB, Lisboa Viva, RicaricaMi, Gautrain and Shenzhen station names (@iceman1001)
 - Changed `hf mf view` - HI! card checks and prints the UID derived keys (@iceman1001)
 - Changed `hf mf info` - also tries the Microel UID key (@iceman1001)
