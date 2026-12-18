@@ -14,6 +14,7 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // OV-chipkaart (Netherlands) parser for MIFARE Classic 4K dumps
+// Station names from resources/stations/ovc.json, Metrodroid data/ovc (GPLv3).
 //-----------------------------------------------------------------------------
 
 #include "parseovc.h"
@@ -370,6 +371,17 @@ static void ovc_print_contract(uint8_t n, const ovc_sub_t *s) {
     }
 }
 
+// Metrodroid key (company - 1) << 16 | station, TLS (0) has no stations
+static const char *ovc_station_name(uint64_t provider, uint64_t loc) {
+    uint32_t company = (uint32_t)(provider & 0xFFFF);
+    if (company == 0) {
+        return NULL;
+    }
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", ((company - 1) << 16) | (uint32_t)(loc & 0xFFFF));
+    return transit_station_field("ovc", sid, "name");
+}
+
 static void ovc_print_trip(uint8_t n, const en1545_parsed_t *t) {
     char label[16];
     char when[32];
@@ -381,7 +393,8 @@ static void ovc_print_trip(uint8_t n, const en1545_parsed_t *t) {
 
     uint64_t v;
     if (en1545_get(t, "EventLocationId", 0, &v)) {
-        transit_print_kv("  Station", "%" PRIu64, v);
+        const char *st = ovc_station_name(en1545_get_or(t, "EventServiceProvider", 0, 0), v);
+        transit_print_kv("  Station", "%" PRIu64 "%s%s%s", v, st ? " ( " : "", st ? st : "", st ? " )" : "");
     }
     if (en1545_get(t, "EventPriceAmount", 0, &v)) {
         char buf[32];
@@ -579,6 +592,8 @@ int ovc_selftest(void) {
     ok &= transit_check_str("trip time", buf, "2024-04-02 08:01");
     ok &= transit_check("trip type", en1545_get_or(&t, "TransactionType", 0, 0), 1);
     ok &= transit_check("trip station", en1545_get_or(&t, "EventLocationId", 0, 0), 58);
+    ok &= transit_check_str("NS station", ovc_station_name(4, 58), "Amsterdam Centraal");
+    ok &= transit_check("TLS no station", ovc_station_name(0, 58) == NULL, true);
     ok &= transit_check("trip plausible", ovc_trip_plausible(&t), true);
     (void)en1545_parse(tb, OVC_TRIP_LEN, 0, &ovc_trip, &t);
     ok &= transit_check("never seen dropped", ovc_trip_plausible(&t), false);
