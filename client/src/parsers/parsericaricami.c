@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // RicaricaMi (Milan, Italy) parser for MIFARE Classic dumps
+// Station names from resources/stations/ricaricami.json, Metrodroid
+// data/ricaricami (GPLv3, AMAT open data).
 //-----------------------------------------------------------------------------
 
 #include "parsericaricami.h"
@@ -407,6 +409,13 @@ static void rm_trip_when(const en1545_parsed_t *t, char *out, size_t outlen) {
     en1545_datetime_str(out, outlen, date, time);
 }
 
+// Metrodroid key: transport << 24 | location
+static const char *rm_station_name(uint64_t transport, uint64_t loc) {
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", (uint32_t)((transport << 24) | loc));
+    return transit_station_field("ricaricami", sid, "name");
+}
+
 static void rm_print_trip(uint8_t n, const uint8_t *data) {
     en1545_parsed_t t;
     (void)en1545_parse(data, 2 * TRANSIT_MFC_BLOCK_SIZE, 0, &rm_trip, &t);
@@ -431,7 +440,12 @@ static void rm_print_trip(uint8_t n, const uint8_t *data) {
     // bus stop 999 is no stop
     uint64_t loc;
     if (en1545_get(&t, "EventLocationId", 0, &loc) && loc != 0 && !(transport == RM_TRANSPORT_BUS && loc == 999)) {
-        transit_print_kv("  Station", "%03" PRIX64, loc);
+        const char *name = rm_station_name(transport, loc);
+        if (name != NULL) {
+            transit_print_kv("  Station", "%s ( %03" PRIX64 " )", name, loc);
+        } else {
+            transit_print_kv("  Station", "%03" PRIX64, loc);
+        }
     }
     uint64_t v;
     if (en1545_get(&t, "EventVehicleId", 0, &v)) {
@@ -601,6 +615,8 @@ int ricaricami_selftest(void) {
     ok &= transit_check("trip 1 has route", rm_route_str(&tp, buf, sizeof(buf)), true);
     ok &= transit_check_str("trip 1 route", buf, "M2");
     ok &= transit_check("trip 1 location", en1545_get_or(&tp, "EventLocationId", 0, 0), 0x123);
+    ok &= transit_check_str("metro station", rm_station_name(RM_TRANSPORT_METRO, 0x39F), "CENTRALE FS");
+    ok &= transit_check_str("trenord station", rm_station_name(RM_TRANSPORT_TRENORD2, 0x4A6), "Malpensa T1");
     ok &= transit_check("trip 2 used", rm_trip_data(dump, sizeof(dump), 1, td), true);
     (void)en1545_parse(td, sizeof(td), 0, &rm_trip, &tp);
     rm_trip_when(&tp, buf, sizeof(buf));

@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // MOBIB (Brussels, Belgium) Calypso parser
+// Station names from resources/stations/mobib.json, Metrodroid data/mobib
+// (GPLv3, STIB/MIVB and MOBIB Extractor data), see its NOTICE.
 //-----------------------------------------------------------------------------
 
 #include "parsemobib.h"
@@ -256,6 +258,21 @@ static const char *mobib_provider_str(uint64_t provider) {
     }
 }
 
+// Metrodroid key: provider << 22, then bus/tram route << 13 | stop or the station
+static const char *mobib_station_name(uint64_t provider, uint64_t route, uint64_t loc) {
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", (uint32_t)((provider << 22) | (route << 13) | loc));
+    return transit_station_field("mobib", sid, "name");
+}
+
+static void mobib_print_place(const char *label, const char *name, uint64_t v) {
+    if (name != NULL) {
+        transit_print_kv(label, "%s ( %" PRIu64 " )", name, v);
+    } else {
+        transit_print_kv(label, "%" PRIu64, v);
+    }
+}
+
 static const char *mobib_tariff_str(uint64_t tariff) {
     switch (tariff) {
         case 0x2801:
@@ -409,14 +426,15 @@ static void mobib_print_event(const transit_calypso_card_t *card, uint8_t n) {
 
     uint64_t v;
     if (provider == MOBIB_PROVIDER_BUS || provider == MOBIB_PROVIDER_TRAM) {
-        if (en1545_get(&e, "EventRouteNumber", 0, &v)) {
-            transit_print_kv("  Route", "%" PRIu64, v);
+        uint64_t route = 0;
+        if (en1545_get(&e, "EventRouteNumber", 0, &route)) {
+            transit_print_kv("  Route", "%" PRIu64, route);
         }
         if (en1545_get(&e, "EventLocationIdBus", 0, &v)) {
-            transit_print_kv("  Stop", "%" PRIu64, v);
+            mobib_print_place("  Stop", mobib_station_name(provider, route, v), v);
         }
     } else if (en1545_get(&e, "EventLocationId", 0, &v)) {
-        transit_print_kv("  Station", "%" PRIu64, v);
+        mobib_print_place("  Station", mobib_station_name(provider, 0, v), v);
     }
 
     if (en1545_get(&e, "EventPassengerCount", 0, &v) && v != 0) {
@@ -654,6 +672,8 @@ int mobib_selftest(void) {
     ok &= transit_check("v2 station", en1545_get_or(&ep, "EventLocationId", 0, 0), 4711);
     ok &= transit_check("v2 serial", en1545_get_or(&ep, "EventSerialNumber", 0, 0), 41);
     ok &= transit_check("transactions", mobib_transaction_count(&card), 42);
+    ok &= transit_check_str("metro station", mobib_station_name(0, 0, 14658), "DE BROUCKERE");
+    ok &= transit_check_str("bus stop", mobib_station_name(MOBIB_PROVIDER_BUS, 14, 1016), "WILLEBROEK");
 
     // a Navigo environment must not match
     transit_calypso_card_t fr;

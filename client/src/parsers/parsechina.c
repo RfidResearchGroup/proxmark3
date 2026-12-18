@@ -16,7 +16,8 @@
 // China CPU card parsers: T-Union, City Union, Beijing, Wuhan Tong, Shenzhen Tong
 //
 // Layout from Metrodroid (GPLv3), transit/china. Transaction types from the
-// PBOC e-purse log (JR/T 0025).
+// PBOC e-purse log (JR/T 0025). Shenzhen metro names from
+// resources/stations/shenzhen.json, Metrodroid data/szt.
 //-----------------------------------------------------------------------------
 
 #include "parsechina.h"
@@ -120,8 +121,17 @@ static void china_trip_str(char *out, size_t outlen, const uint8_t *r, bool szt)
     }
 
     if (szt && r[9] != CHINA_TYPE_EP_LOAD && transport == CHINA_SZT_METRO) {
-        snprintf(out + n, outlen - n, "metro station %06X gate %02X",
-                 (unsigned)((station >> 8) & 0xFFFFFF), (unsigned)(station & 0xFF));
+        // Metrodroid key: low 32 bits without the gate byte
+        char sid[12];
+        snprintf(sid, sizeof(sid), "%08X", (uint32_t)(station & 0xFFFFFF00));
+        const char *st = transit_station_field("shenzhen", sid, "name");
+        if (st != NULL) {
+            snprintf(out + n, outlen - n, "metro %s ( %06X ) gate %02X",
+                     st, (unsigned)((station >> 8) & 0xFFFFFF), (unsigned)(station & 0xFF));
+        } else {
+            snprintf(out + n, outlen - n, "metro station %06X gate %02X",
+                     (unsigned)((station >> 8) & 0xFFFFFF), (unsigned)(station & 0xFF));
+        }
     } else if (szt && r[9] != CHINA_TYPE_EP_LOAD && transport == CHINA_SZT_BUS) {
         snprintf(out + n, outlen - n, "bus %X", (unsigned)(station & 0xFFFFFFFF));
     } else {
@@ -548,9 +558,10 @@ int szt_cpu_selftest(void) {
     transit_set_bits_le(card.file15.data + 16, 4, 0, 32, 295018271);
     transit_set_bits_be(card.file15.data + 20, 4, 0, 32, 0x20180101);
     transit_set_bits_be(card.file15.data + 24, 4, 0, 32, 0x20280101);
-    card.log_count = 2;
+    card.log_count = 3;
     china_test_trip(card.log[0], 11, 400, 0x09, 0x0000612345FEULL);
     china_test_trip(card.log[1], 12, 200, 0x06, 0x000030004567ULL);
+    china_test_trip(card.log[2], 13, 300, 0x06, 0x00006800110AULL);
 
     char buf[128];
     bool ok = transit_china_check_identify("identify", &card, "Shenzhen Tong", TRANSIT_ID_MATCH);
@@ -561,5 +572,7 @@ int szt_cpu_selftest(void) {
     ok &= transit_check_str("metro", buf, "2019-03-14 08:30:59  #11, composite purchase, 4.00 CNY, metro station 612345 gate FE");
     china_trip_str(buf, sizeof(buf), card.log[1], true);
     ok &= transit_check_str("bus", buf, "2019-03-14 08:30:59  #12, EP purchase, 2.00 CNY, bus 30004567");
+    china_trip_str(buf, sizeof(buf), card.log[2], true);
+    ok &= transit_check_str("metro name", buf, "2019-03-14 08:30:59  #13, EP purchase, 3.00 CNY, metro Luohu ( 680011 ) gate 0A");
     return transit_selftest_result("Shenzhen Tong", ok);
 }
