@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed Skylanders table - rebuilt from Dolphin and Cemu, 532 variants, adds game (@iceman1001)
 - Changed Skylanders and Disney Infinity Lua tables to read the resources/parsers json files (@iceman1001)
 - Changed `fm11rf08s_full.py` - Bambu spool width shown in mm (@iceman1001)
 - Changed `hf mf autopwn` - also tries the Bambu, Snapmaker and Vanderbilt KDF keys (@iceman1001)
