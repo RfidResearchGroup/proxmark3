@@ -141,24 +141,10 @@ static const imd_system_t imd_hafilat = {
 // Dump access
 //-----------------------------------------------------------------------------
 
-static const desfire_dump_app_t *imd_find_app(const desfire_dump_t *dump, uint32_t aid) {
-    for (uint8_t i = 0; dump != NULL && i < dump->appcount && i < DESFIRE_MAX_APP_COUNT; i++) {
-        if (dump->app[i].aid == aid) {
-            return &dump->app[i];
-        }
-    }
-    return NULL;
-}
-
 // first record of a record file, whole data file otherwise
 static const desfire_dump_file_t *imd_find_file(const desfire_dump_app_t *app, uint8_t fid) {
-    for (uint8_t i = 0; app != NULL && i < app->filecount && i < DESFIRE_MAX_FILE_COUNT; i++) {
-        const desfire_dump_file_t *f = &app->files[i];
-        if (f->num == fid && f->read_ok && f->data != NULL && f->datalen > 0) {
-            return f;
-        }
-    }
-    return NULL;
+    const desfire_dump_file_t *f = transit_mfdes_file(app, fid);
+    return (f != NULL && f->read_ok && f->data != NULL && f->datalen > 0) ? f : NULL;
 }
 
 // UID bytes 1..6, little endian
@@ -258,7 +244,7 @@ static void imd_print_trip(const imd_system_t *sys, uint8_t n, const en1545_pars
 }
 
 static int imd_parse(const imd_system_t *sys, const desfire_dump_t *dump) {
-    const desfire_dump_app_t *app = imd_find_app(dump, sys->aid);
+    const desfire_dump_app_t *app = transit_mfdes_app(dump, sys->aid);
     if (app == NULL) {
         return PM3_EINVARG;
     }
@@ -318,7 +304,7 @@ static int imd_parse(const imd_system_t *sys, const desfire_dump_t *dump) {
 }
 
 bool is_valid_adelaide_card(const desfire_dump_t *dump) {
-    return imd_find_app(dump, ADELAIDE_AID) != NULL;
+    return transit_mfdes_app(dump, ADELAIDE_AID) != NULL;
 }
 
 transit_id_t adelaide_identify(const transit_mfdes_info_t *info) {
@@ -330,7 +316,7 @@ int adelaide_parser_parse(const desfire_dump_t *dump) {
 }
 
 bool is_valid_hafilat_card(const desfire_dump_t *dump) {
-    return imd_find_app(dump, HAFILAT_AID) != NULL;
+    return transit_mfdes_app(dump, HAFILAT_AID) != NULL;
 }
 
 transit_id_t hafilat_identify(const transit_mfdes_info_t *info) {
@@ -432,7 +418,7 @@ static bool imd_selftest(const imd_system_t *sys, const char *name, uint16_t pur
     }
 
     bool ok = true;
-    ok &= transit_check("detect", imd_find_app(dump, sys->aid) != NULL, true);
+    ok &= transit_check("detect", transit_mfdes_app(dump, sys->aid) != NULL, true);
     ok &= transit_mfdes_check_identify("identify", dump, name, TRANSIT_ID_MATCH);
 
     uint64_t serial = 0;

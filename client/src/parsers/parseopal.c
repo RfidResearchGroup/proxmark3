@@ -74,27 +74,6 @@ static const char *opal_action_str(uint8_t a) {
     return (a < 13) ? actions[a] : "unknown";
 }
 
-static const desfire_dump_app_t *opal_find_app(const desfire_dump_t *dump) {
-    if (dump == NULL) {
-        return NULL;
-    }
-    for (uint8_t i = 0; i < dump->appcount && i < DESFIRE_MAX_APP_COUNT; i++) {
-        if (dump->app[i].aid == OPAL_AID) {
-            return &dump->app[i];
-        }
-    }
-    return NULL;
-}
-
-static const desfire_dump_file_t *opal_find_file(const desfire_dump_app_t *app, uint8_t fid) {
-    for (uint8_t i = 0; i < app->filecount && i < DESFIRE_MAX_FILE_COUNT; i++) {
-        if (app->files[i].num == fid) {
-            return &app->files[i];
-        }
-    }
-    return NULL;
-}
-
 // The 16 bytes read as one little endian 128 bit number, field 0 at the top
 static void opal_decode(const uint8_t *raw, opal_card_t *c) {
     uint8_t d[OPAL_CARD_LEN];
@@ -143,7 +122,7 @@ bool is_valid_opal_card(const desfire_dump_t *dump) {
 
 int opal_parser_parse(const desfire_dump_t *dump) {
 
-    const desfire_dump_app_t *app = opal_find_app(dump);
+    const desfire_dump_app_t *app = transit_mfdes_app(dump, OPAL_AID);
     if (app == NULL) {
         return PM3_EINVARG;
     }
@@ -151,7 +130,7 @@ int opal_parser_parse(const desfire_dump_t *dump) {
     transit_print_header("Opal");
     transit_print_kv("Issuer", "Transport for NSW, Sydney");
 
-    const desfire_dump_file_t *f = opal_find_file(app, OPAL_FID_CARD);
+    const desfire_dump_file_t *f = transit_mfdes_file(app, OPAL_FID_CARD);
     if (f == NULL || f->read_ok == false || f->data == NULL || f->datalen < OPAL_CARD_LEN) {
         PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("hf mfdes dump --no-auth") "`");
         return PM3_SUCCESS;

@@ -75,29 +75,13 @@ typedef struct {
 //-----------------------------------------------------------------------------
 
 static const desfire_dump_app_t *clipper_find_app(const desfire_dump_t *dump) {
-    if (dump == NULL) {
-        return NULL;
-    }
-    for (uint8_t i = 0; i < dump->appcount && i < DESFIRE_MAX_APP_COUNT; i++) {
-        if (dump->app[i].aid == CLIPPER_AID_CARD || dump->app[i].aid == CLIPPER_AID_MOBILE) {
-            return &dump->app[i];
-        }
-    }
-    return NULL;
-}
-
-static const desfire_dump_file_t *clipper_find_file(const desfire_dump_app_t *app, uint8_t fid) {
-    for (uint8_t i = 0; i < app->filecount && i < DESFIRE_MAX_FILE_COUNT; i++) {
-        if (app->files[i].num == fid) {
-            return &app->files[i];
-        }
-    }
-    return NULL;
+    const desfire_dump_app_t *app = transit_mfdes_app(dump, CLIPPER_AID_CARD);
+    return (app != NULL) ? app : transit_mfdes_app(dump, CLIPPER_AID_MOBILE);
 }
 
 // File contents when read and at least minlen long, NULL otherwise
 static const uint8_t *clipper_file_data(const desfire_dump_app_t *app, uint8_t fid, uint32_t minlen, uint32_t *len) {
-    const desfire_dump_file_t *f = clipper_find_file(app, fid);
+    const desfire_dump_file_t *f = transit_mfdes_file(app, fid);
     if (f == NULL || f->read_ok == false || f->data == NULL || f->datalen < minlen) {
         return NULL;
     }

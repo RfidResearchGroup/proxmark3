@@ -29,27 +29,6 @@
 // Every card number starts with 308425
 #define MYKI_PREFIX             308425
 
-static const desfire_dump_app_t *myki_find_app(const desfire_dump_t *dump, uint32_t aid) {
-    if (dump == NULL) {
-        return NULL;
-    }
-    for (uint8_t i = 0; i < dump->appcount && i < DESFIRE_MAX_APP_COUNT; i++) {
-        if (dump->app[i].aid == aid) {
-            return &dump->app[i];
-        }
-    }
-    return NULL;
-}
-
-static const desfire_dump_file_t *myki_find_file(const desfire_dump_app_t *app, uint8_t fid) {
-    for (uint8_t i = 0; i < app->filecount && i < DESFIRE_MAX_FILE_COUNT; i++) {
-        if (app->files[i].num == fid) {
-            return &app->files[i];
-        }
-    }
-    return NULL;
-}
-
 // Luhn check digit for a string of decimal digits
 static int myki_luhn(const char *s) {
     int sum = 0;
@@ -99,7 +78,7 @@ int myki_parser_parse(const desfire_dump_t *dump) {
     transit_print_header("myki");
     transit_print_kv("Issuer", "Public Transport Victoria, Melbourne");
 
-    const desfire_dump_file_t *f = myki_find_file(myki_find_app(dump, MYKI_AID_1), MYKI_FID_SERIAL);
+    const desfire_dump_file_t *f = transit_mfdes_file(transit_mfdes_app(dump, MYKI_AID_1), MYKI_FID_SERIAL);
     if (f == NULL || f->read_ok == false || f->data == NULL || f->datalen < 8) {
         PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("hf mfdes dump --no-auth") "`");
         return PM3_SUCCESS;
