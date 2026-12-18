@@ -870,6 +870,25 @@ add_library(pm3rrg_rdv4_static STATIC
         ${ADDITIONAL_SRC}
 )
 
+# bundled deps, always linked. Their headers go before ADDITIONAL_DIRS,
+# so e.g. libcbor's cbor.h in a system prefix can't shadow tinycbor's
+set(PM3_BUNDLED_DEPS
+        pm3rrg_rdv4_mbedtls
+        pm3rrg_rdv4_cliparser
+        pm3rrg_rdv4_lua
+        pm3rrg_rdv4_tinycbor
+        pm3rrg_rdv4_amiibo
+        pm3rrg_rdv4_reveng
+        pm3rrg_rdv4_hardnested
+        pm3rrg_rdv4_id48
+        pm3rrg_rdv4_mqtt
+        pm3rrg_rdv4_vec
+)
+set(PM3_BUNDLED_INCLUDE_DIRS "")
+foreach (dep IN LISTS PM3_BUNDLED_DEPS)
+    list(APPEND PM3_BUNDLED_INCLUDE_DIRS $<TARGET_PROPERTY:${dep},INTERFACE_INCLUDE_DIRECTORIES>)
+endforeach()
+
 set(PM3_LIBRARY_TARGETS pm3rrg_rdv4 pm3rrg_rdv4_static)
 foreach (target IN LISTS PM3_LIBRARY_TARGETS)
     target_compile_definitions(${target} PRIVATE LIBPM3)
@@ -880,6 +899,7 @@ foreach (target IN LISTS PM3_LIBRARY_TARGETS)
             ${PM3_ROOT}/include
             ${PM3_ROOT}/client/src
             ${PM3_ROOT}/client/include
+            ${PM3_BUNDLED_INCLUDE_DIRS}
             ${ADDITIONAL_DIRS}
     )
 endforeach()
@@ -955,16 +975,7 @@ endif (NOT WHEREAMI_FOUND)
 foreach (target IN LISTS PM3_LIBRARY_TARGETS)
     target_link_libraries(${target} PRIVATE
             m
-            pm3rrg_rdv4_mbedtls
-            pm3rrg_rdv4_cliparser
-            pm3rrg_rdv4_lua
-            pm3rrg_rdv4_tinycbor
-            pm3rrg_rdv4_amiibo
-            pm3rrg_rdv4_reveng
-            pm3rrg_rdv4_hardnested
-            pm3rrg_rdv4_id48
-            pm3rrg_rdv4_mqtt
-            pm3rrg_rdv4_vec
+            ${PM3_BUNDLED_DEPS}
             ${ADDITIONAL_LNK})
 endforeach()
 

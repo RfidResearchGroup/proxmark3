@@ -1057,12 +1057,32 @@ if (MINGW)
     set(ADDITIONAL_LNK ws2_32 ${ADDITIONAL_LNK})
 endif (MINGW)
 
+# bundled deps, always linked. Their headers go before ADDITIONAL_DIRS,
+# so e.g. libcbor's cbor.h in a system prefix can't shadow tinycbor's
+set(PM3_BUNDLED_DEPS
+        pm3rrg_rdv4_mbedtls
+        pm3rrg_rdv4_cliparser
+        pm3rrg_rdv4_lua
+        pm3rrg_rdv4_tinycbor
+        pm3rrg_rdv4_amiibo
+        pm3rrg_rdv4_reveng
+        pm3rrg_rdv4_hardnested
+        pm3rrg_rdv4_id48
+        pm3rrg_rdv4_mqtt
+        pm3rrg_rdv4_vec
+)
+set(PM3_BUNDLED_INCLUDE_DIRS "")
+foreach (dep IN LISTS PM3_BUNDLED_DEPS)
+    list(APPEND PM3_BUNDLED_INCLUDE_DIRS $<TARGET_PROPERTY:${dep},INTERFACE_INCLUDE_DIRECTORIES>)
+endforeach()
+
 target_include_directories(proxmark3 PRIVATE
         ${PM3_ROOT}/common
         ${PM3_ROOT}/common_fpga
         ${PM3_ROOT}/include
         ${PM3_ROOT}/client/src
         ${PM3_ROOT}/client/include
+        ${PM3_BUNDLED_INCLUDE_DIRS}
         ${ADDITIONAL_DIRS}
 )
 
@@ -1091,16 +1111,7 @@ endif (NOT WHEREAMI_FOUND)
 
 target_link_libraries(proxmark3 PRIVATE
         m
-        pm3rrg_rdv4_mbedtls
-        pm3rrg_rdv4_cliparser
-        pm3rrg_rdv4_lua
-        pm3rrg_rdv4_tinycbor
-        pm3rrg_rdv4_amiibo
-        pm3rrg_rdv4_reveng
-        pm3rrg_rdv4_hardnested
-        pm3rrg_rdv4_id48
-        pm3rrg_rdv4_mqtt
-        pm3rrg_rdv4_vec
+        ${PM3_BUNDLED_DEPS}
         ${ADDITIONAL_LNK})
 
 if (NOT SKIPPTHREAD EQUAL 1)

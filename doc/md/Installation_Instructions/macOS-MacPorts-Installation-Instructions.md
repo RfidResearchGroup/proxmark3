@@ -51,17 +51,9 @@ These instructions will show how to setup the environment on OSX to the point wh
       export PATH="$MACPORTS_PREFIX/libexec/gnubin:$MACPORTS_PREFIX/bin:$MACPORTS_PREFIX/sbin:$PATH"
       ```
 
-      For a somewhat seamless development environment, you can use these in your shell rc file:
+      MacPorts' `pkg-config` already searches `$MACPORTS_PREFIX/lib/pkgconfig`, which is how the build finds its libraries, so no compiler flags are needed.
 
-      ```bash
-      export C_INCLUDE_PATH="$MACPORTS_PREFIX/include:$C_INCLUDE_PATH"
-      export CPLUS_INCLUDE_PATH="$MACPORTS_PREFIX/include:$CPLUS_INCLUDE_PATH"
-      export LIBRARY_PATH="$MACPORTS_PREFIX/lib:$LIBRARY_PATH"
-      export LDFLAGS="-L$MACPORTS_PREFIX/lib $LDFLAGS"
-      export CFLAGS="-I$MACPORTS_PREFIX/include $CFLAGS"
-      export CPPFLAGS="-isystem$MACPORTS_PREFIX/include -I$MACPORTS_PREFIX/include $CPPFLAGS"
-      export PKG_CONFIG_PATH="$MACPORTS_PREFIX/lib/pkgconfig:$MACPORTS_PREFIX/share/pkgconfig:$PKG_CONFIG_PATH"
-      ```
+      Don't export `CFLAGS` or `LDFLAGS` in your shell rc file: the build uses them in place of its own defaults, which silently drops its warning (`-Wall -Werror`, ...) and hardening flags.
 
 2. Install dependencies:
 
@@ -69,20 +61,19 @@ These instructions will show how to setup the environment on OSX to the point wh
     sudo port install \
         gd2 \
         lz4 \
-        qt6 \
         bzip2 \
         lua54 \
         jansson \
         readline \
+        openssl3 \
         coreutils \
-        openssl11 \
         pkgconfig \
-        python312 \
+        python314 \
         qt6-qtbase \
-        py312-pexpect \
-        py312-bitstring \
-        py312-sslcrypto \
-        py312-ansicolors \
+        py314-pexpect \
+        py314-bitstring \
+        py314-sslcrypto \
+        py314-ansicolors \
         arm-none-eabi-gcc \
         arm-none-eabi-binutils
     ```
@@ -92,30 +83,36 @@ These instructions will show how to setup the environment on OSX to the point wh
     MacPorts doesn't handle Python version defaults when it comes to pkg-config. So even if you have done:
 
     ```bash
-    sudo port install python312 cython312
-
-    sudo port select --set python python312  # this also makes calls to "python" operate on python3.12
-    sudo port select --set python3 python312
-    sudo port select --set cython cython312
+    sudo port select --set python python314  # this also makes calls to "python" operate on python3.14
+    sudo port select --set python3 python314
     ```
 
-    This won't set a default python3.pc (and python3-embed.pc) under the MacPorts pkgconfig includes folder.
+    This won't set a default python3.pc (and python3-embed.pc) under the MacPorts pkgconfig includes folder, and the client will be built without Python support.
 
-    To fix that, you can either follow these steps:
+    The simplest fix is to name the versioned package when building:
+
+    ```bash
+    make PYTHON3_PKGCONFIG=python-3.14                   # Makefile
+    cmake -DPYTHON3_PKGCONFIG=python-3.14 ..             # CMake
+    ```
+
+    _Or_ you can follow these steps:
 
     ```bash
     cd /opt/local/lib/pkgconfig
-    sudo ln -svf python-3.12.pc python3.pc
-    sudo ln -svf python-3.12-embed.pc python3-embed.pc
+    sudo ln -svf python-3.14.pc python3.pc
+    sudo ln -svf python-3.14-embed.pc python3-embed.pc
     ```
 
     _Or_ you can use a framework definition in your shell rc file:
 
     ```bash
     export MACPORTS_FRAMEWORKS_DIR="$MACPORTS_PREFIX/Library/Frameworks"
-    export PYTHON_FRAMEWORK_DIR="$MACPORTS_FRAMEWORKS_DIR/Python.framework/Versions/3.12"
+    export PYTHON_FRAMEWORK_DIR="$MACPORTS_FRAMEWORKS_DIR/Python.framework/Versions/3.14"
     export PKG_CONFIG_PATH="$PYTHON_FRAMEWORK_DIR/lib/pkgconfig:$PKG_CONFIG_PATH"
     ```
+
+    Whichever you pick, keep it on the same version as the `py3xx-*` packages above and the selected `python3`.
 
 4. (optional) Install makefile dependencies:
 
