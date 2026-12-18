@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // Intercode style MIFARE DESFire cards: Adelaide metroCARD and Abu Dhabi Hafilat
+// Adelaide route and Hafilat operator names from resources/stations/*.json, Metrodroid
+// data/adelaide and data/hafilat (GPLv3).
 //-----------------------------------------------------------------------------
 
 #include "parseintercodemfdes.h"
@@ -94,6 +96,8 @@ typedef struct {
     const char *currency;
     const char *(*tariff_str)(uint64_t tariff);
     void (*serial_str)(char *out, size_t outlen, uint64_t serial);
+    const char *lines;          // resources/stations table or NULL
+    const char *operators;
 } imd_system_t;
 
 static const char *adelaide_tariff_str(uint64_t tariff) {
@@ -129,12 +133,12 @@ static const uint8_t imd_contract_fids[] = {0x10, 0x11, 0x12, 0x13};
 
 static const imd_system_t imd_adelaide = {
     "metroCARD (Adelaide)", ADELAIDE_AID, &intercode_event, adelaide_logs, ARRAYLEN(adelaide_logs),
-    "AUD", adelaide_tariff_str, adelaide_serial_str
+    "AUD", adelaide_tariff_str, adelaide_serial_str, "adelaide_lines", NULL
 };
 
 static const imd_system_t imd_hafilat = {
     "Hafilat (Abu Dhabi)", HAFILAT_AID, &hafilat_trip, hafilat_logs, ARRAYLEN(hafilat_logs),
-    "AED", hafilat_tariff_str, hafilat_serial_str
+    "AED", hafilat_tariff_str, hafilat_serial_str, NULL, "hafilat_operators"
 };
 
 //-----------------------------------------------------------------------------
@@ -210,22 +214,36 @@ static void imd_print_contract(const imd_system_t *sys, const char *label, const
     }
 }
 
+// Name from a resources/stations table, NULL if none
+static const char *imd_name(const char *table, uint32_t id) {
+    if (table == NULL) {
+        return NULL;
+    }
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", id);
+    return transit_station_field(table, sid, "name");
+}
+
 static void imd_print_trip(const imd_system_t *sys, uint8_t n, const en1545_parsed_t *e) {
     char when[32];
     char label[16];
     uint64_t code = en1545_get_or(e, "EventCode", 0, 0);
     en1545_datetime_str(when, sizeof(when), en1545_get_or(e, "EventDate", 0, 0), en1545_get_or(e, "EventTime", 0, 0));
+    uint64_t provider = en1545_get_or(e, "EventServiceProvider", 0, 0);
+    const char *op = imd_name(sys->operators, (uint32_t)provider);
     snprintf(label, sizeof(label), "Event %u", n);
-    transit_print_kv(label, _YELLOW_("%s") "  %s %s, provider %" PRIu64, when, calypso_transport_str((uint8_t)(code >> 4)),
-                     calypso_event_action_str(code & 0x0F), en1545_get_or(e, "EventServiceProvider", 0, 0));
+    transit_print_kv(label, _YELLOW_("%s") "  %s %s, provider %" PRIu64 "%s%s%s", when, calypso_transport_str((uint8_t)(code >> 4)),
+                     calypso_event_action_str(code & 0x0F), provider, op ? " ( " : "", op ? op : "", op ? " )" : "");
 
     uint64_t v;
     if (en1545_get(e, "EventLocationId", 0, &v)) {
         transit_print_kv("  Location", "%" PRIu64, v);
     }
     // route 0 is none
+    // Metrodroid key transport << 24 | provider << 16 | route
     if (en1545_get(e, "EventRouteNumber", 0, &v) && v != 0) {
-        transit_print_kv("  Route", "%" PRIu64, v);
+        const char *line = imd_name(sys->lines, (uint32_t)(((code >> 4) << 24) | (provider << 16) | v));
+        transit_print_kv("  Route", "%" PRIu64 "%s%s%s", v, line ? " ( " : "", line ? line : "", line ? " )" : "");
     }
     if (en1545_get(e, "EventVehicleId", 0, &v)) {
         transit_print_kv("  Vehicle", "%" PRIu64, v);
@@ -443,6 +461,12 @@ static bool imd_selftest(const imd_system_t *sys, const char *name, uint16_t pur
     ok &= transit_check("trip code", en1545_get_or(&p, "EventCode", 0, 0), 0x11);
     ok &= transit_check("trip location", en1545_get_or(&p, "EventLocationId", 0, 0), 300);
     ok &= transit_check("trip route", en1545_get_or(&p, "EventRouteNumber", 0, 0), 25);
+    if (sys->lines != NULL) {
+        ok &= transit_check_str("line name", imd_name(sys->lines, 0x01010001), "100");
+    }
+    if (sys->operators != NULL) {
+        ok &= transit_check_str("operator name", imd_name(sys->operators, 11), "Bus");
+    }
 
     if (ok) {
         ok &= (imd_parse(sys, dump) == PM3_SUCCESS);

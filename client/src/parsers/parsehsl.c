@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // HSL (Helsinki) and Waltti (Finland) parser for MIFARE DESFire dumps
+// Waltti region names from resources/stations/waltti_regions.json, Metrodroid
+// data/waltti (GPLv3).
 //-----------------------------------------------------------------------------
 
 #include "parsehsl.h"
@@ -407,8 +409,13 @@ static bool hsl_waltti_area_str(char *out, size_t outlen, uint64_t region, uint6
     if (zone == 0) {
         return false;
     }
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", (unsigned)region);
+    const char *name = transit_station_field("waltti_regions", sid, "name");
+    char reg[48];
+    snprintf(reg, sizeof(reg), "region %u%s%s%s", (unsigned)region, name ? " ( " : "", name ? name : "", name ? " )" : "");
     if (validity == false && zone <= 10) {
-        snprintf(out, outlen, "region %u, zone %c", (unsigned)region, (char)('A' + zone - 1));
+        snprintf(out, outlen, "%s, zone %c", reg, (char)('A' + zone - 1));
         return true;
     }
     uint8_t start = 0, end = 0;
@@ -427,9 +434,9 @@ static bool hsl_waltti_area_str(char *out, size_t outlen, uint64_t region, uint6
         }
     }
     if (start == 0) {
-        snprintf(out, outlen, "region %u, zone %u", (unsigned)region, (unsigned)zone);
+        snprintf(out, outlen, "%s, zone %u", reg, (unsigned)zone);
     } else {
-        snprintf(out, outlen, "region %u, zones %c - %c", (unsigned)region, (char)('A' + start - 1), (char)('A' + end - 1));
+        snprintf(out, outlen, "%s, zones %c - %c", reg, (char)('A' + start - 1), (char)('A' + end - 1));
     }
     return true;
 }
@@ -975,6 +982,8 @@ int hsl_ul_selftest(void) {
     ok &= transit_check("price", en1545_get_or(a, "ContractPriceAmount", 0, 0), 360);
     hsl_parsed_area_str(buf, sizeof(buf), a, "Contract", true, 0, HSL_UL_CITY_TAMPERE);
     ok &= transit_check_str("Tampere zones", buf, "zones ABC");
+    hsl_waltti_area_str(buf, sizeof(buf), 245, 1, false);
+    ok &= transit_check_str("Waltti region", buf, "region 245 ( Tampere ), zone A");
     en1545_datetime_str(buf, sizeof(buf), en1545_get_or(a, "ContractEndDate", 0, 0), en1545_get_or(a, "ContractEndTimeLocal", 0, 0));
     ok &= transit_check_str("valid until", buf, "2020-02-10 10:32");
     en1545_parse(r, HSL_UL_ARVO_LEN, HSL_UL_EMBED_BITS, &hsl_embed_v1, a);

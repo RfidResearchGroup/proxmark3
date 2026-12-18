@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // ORCA (Seattle) parser for MIFARE DESFire dumps
+// Streetcar and BRT stop names from resources/stations/orca_*.json, Metrodroid
+// data/orca (GPLv3).
 //-----------------------------------------------------------------------------
 
 #include "parseorca.h"
@@ -112,7 +114,7 @@ static void orca_where_str(char *out, size_t outlen, const orca_txn_t *t) {
     }
 
     // agency byte, then the reader's low 16 bits
-    char sid[8];
+    char sid[12];
     snprintf(sid, sizeof(sid), "%02X%04X", t->agency, (unsigned)(t->coach & 0xFFFF));
     const char *name = transit_station_field("orca", sid, "name");
     const char *line = transit_station_field("orca", sid, "line");
@@ -125,9 +127,14 @@ static void orca_where_str(char *out, size_t outlen, const orca_txn_t *t) {
     } else if (t->agency == ORCA_AGENCY_WSF) {
         snprintf(out, outlen, "ferry, terminal %u", t->coach);
     } else if (t->ftp == ORCA_FTP_STREETCAR) {
-        snprintf(out, outlen, "streetcar, stop %u", t->coach);
+        snprintf(sid, sizeof(sid), "%08X", (unsigned)t->coach);
+        const char *stop = transit_station_field("orca_streetcar", sid, "name");
+        snprintf(out, outlen, "streetcar, stop %u%s%s%s", t->coach, stop ? " ( " : "", stop ? stop : "", stop ? " )" : "");
     } else if (t->ftp == ORCA_FTP_BRT && (t->agency == ORCA_AGENCY_KCM || t->agency == ORCA_AGENCY_CT)) {
-        snprintf(out, outlen, "%s, stop %u", (t->agency == ORCA_AGENCY_KCM) ? "RapidRide" : "Swift", t->coach);
+        snprintf(sid, sizeof(sid), "%08X", (unsigned)t->coach);
+        const char *stop = transit_station_field("orca_brt", sid, "name");
+        snprintf(out, outlen, "%s, stop %u%s%s%s", (t->agency == ORCA_AGENCY_KCM) ? "RapidRide" : "Swift", t->coach,
+                 stop ? " ( " : "", stop ? stop : "", stop ? " )" : "");
     } else if (t->agency == ORCA_AGENCY_KCM && t->ftp == ORCA_FTP_PURSE_DEBIT) {
         snprintf(out, outlen, "%s", (t->coach == ORCA_COACH_MONORAIL) ? "Seattle Monorail" : "King County Water Taxi");
     } else if (t->agency == ORCA_AGENCY_ST) {
@@ -289,6 +296,16 @@ int orca_selftest(void) {
     orca_where_str(buf, sizeof(buf), &t);
     ok &= transit_check_str("ferry terminal", buf, "Seattle Terminal");
     ok &= transit_check("ferry fare", t.fare, 177);
+    memset(&t, 0, sizeof(t));
+    t.agency = ORCA_AGENCY_KCM;
+    t.ftp = ORCA_FTP_BRT;
+    t.coach = 0x1FA5;
+    orca_where_str(buf, sizeof(buf), &t);
+    ok &= transit_check_str("BRT stop", buf, "RapidRide, stop 8101 ( Bellevue Transit Center )");
+    t.ftp = ORCA_FTP_STREETCAR;
+    t.coach = 0x2329;
+    orca_where_str(buf, sizeof(buf), &t);
+    ok &= transit_check_str("streetcar stop", buf, "streetcar, stop 9001 ( McGraw Square )");
 
     if (ok) {
         ok &= (orca_parser_parse(dump) == PM3_SUCCESS);

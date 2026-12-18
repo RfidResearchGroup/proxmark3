@@ -1,0 +1,162 @@
+[
+    {
+        "id": "00000065",
+        "name": "Uudenmaan ELY-keskus"
+    },
+    {
+        "id": "00000066",
+        "name": "Varsinais-Suomen ELY-keskus"
+    },
+    {
+        "id": "00000069",
+        "name": "Pirkanmaan ELY-keskus"
+    },
+    {
+        "id": "0000006A",
+        "name": "Kaakkois-Suomen ELY-keskus"
+    },
+    {
+        "id": "0000006C",
+        "name": "Pohjois-Savon ELY-keskus"
+    },
+    {
+        "id": "0000006E",
+        "name": "Keski-Suomen ELY-keskus"
+    },
+    {
+        "id": "0000006F",
+        "name": "Etelä-Pohjanmaan ELY-keskus"
+    },
+    {
+        "id": "00000071",
+        "name": "Pohjois-Pohjanmaan ELY-keskus"
+    },
+    {
+        "id": "00000073",
+        "name": "Lapin ELY-keskus"
+    },
+    {
+        "id": "00000097",
+        "name": "HSL"
+    },
+    {
+        "id": "00000098",
+        "name": "Liikenteen turvallisuusvirasto"
+    },
+    {
+        "id": "000000B5",
+        "name": "POSELY-IISALMI"
+    },
+    {
+        "id": "000000B6",
+        "name": "POSELY-KUOPIO"
+    },
+    {
+        "id": "000000B7",
+        "name": "POSELY-JOENSUU"
+    },
+    {
+        "id": "000000B8",
+        "name": "POSELY- MIKKELI"
+    },
+    {
+        "id": "000000C9",
+        "name": "Hyvinkää"
+    },
+    {
+        "id": "000000CB",
+        "name": "Hämeenlinna"
+    },
+    {
+        "id": "000000CD",
+        "name": "Imatra"
+    },
+    {
+        "id": "000000CF",
+        "name": "Joensuu"
+    },
+    {
+        "id": "000000D1",
+        "name": "Jyväskylä"
+    },
+    {
+        "id": "000000D3",
+        "name": "Kajaani"
+    },
+    {
+        "id": "000000D5",
+        "name": "Merilappi"
+    },
+    {
+        "id": "000000D7",
+        "name": "Kokkola"
+    },
+    {
+        "id": "000000D9",
+        "name": "Kotka"
+    },
+    {
+        "id": "000000DB",
+        "name": "Kouvola"
+    },
+    {
+        "id": "000000DD",
+        "name": "Kuopio"
+    },
+    {
+        "id": "000000DF",
+        "name": "Lahti"
+    },
+    {
+        "id": "000000E1",
+        "name": "Lappeenranta"
+    },
+    {
+        "id": "000000E3",
+        "name": "Mikkeli"
+    },
+    {
+        "id": "000000E5",
+        "name": "Oulu"
+    },
+    {
+        "id": "000000E7",
+        "name": "Pori"
+    },
+    {
+        "id": "000000E9",
+        "name": "Rauma"
+    },
+    {
+        "id": "000000EB",
+        "name": "Riihimäki"
+    },
+    {
+        "id": "000000ED",
+        "name": "Rovaniemi"
+    },
+    {
+        "id": "000000EF",
+        "name": "Salo"
+    },
+    {
+        "id": "000000F1",
+        "name": "Savonlinna"
+    },
+    {
+        "id": "000000F3",
+        "name": "Seinajoki"
+    },
+    {
+        "id": "000000F5",
+        "name": "Tampere"
+    },
+    {
+        "id": "000000F7",
+        "name": "Turku"
+    },
+    {
+        "id": "000000F9",
+        "name": "Vaasa"
+    }
+]
