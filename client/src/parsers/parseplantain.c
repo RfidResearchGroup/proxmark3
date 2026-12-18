@@ -127,19 +127,7 @@ static void plantain_serial_str(char *out, size_t outlen, const uint8_t *blk0) {
     snprintf(d, sizeof(d), "96433078%017" PRIu64, v);
 
     // Luhn over the 25 digits, doubling from the rightmost
-    int sum = 0;
-    size_t n = strlen(d);
-    for (size_t i = 0; i < n; i++) {
-        int x = d[n - 1 - i] - '0';
-        if ((i & 1) == 0) {
-            x *= 2;
-            if (x > 9) {
-                x -= 9;
-            }
-        }
-        sum += x;
-    }
-    int luhn = (10 - (sum % 10)) % 10;
+    int luhn = transit_luhn(d);
     snprintf(out, outlen, "%.4s %.4s %.4s %.4s %.4s %.4s %.1s%d", d, d + 4, d + 8, d + 12, d + 16, d + 20, d + 24, luhn);
 }
 

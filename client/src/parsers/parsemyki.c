@@ -20,7 +20,6 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
 #include "commonutil.h"         // MemLeToUint4byte
 #include "ui.h"                 // PrintAndLogEx
@@ -28,23 +27,6 @@
 
 // Every card number starts with 308425
 #define MYKI_PREFIX             308425
-
-// Luhn check digit for a string of decimal digits
-static int myki_luhn(const char *s) {
-    int sum = 0;
-    size_t n = strlen(s);
-    for (size_t i = 0; i < n; i++) {
-        int d = s[n - 1 - i] - '0';
-        if ((i & 1) == 0) {
-            d *= 2;
-            if (d > 9) {
-                d -= 9;
-            }
-        }
-        sum += d;
-    }
-    return (10 - (sum % 10)) % 10;
-}
 
 // 15 digit card number, false when the file does not carry one
 static bool myki_serial_str(const uint8_t *d, char *out, size_t outlen) {
@@ -55,7 +37,7 @@ static bool myki_serial_str(const uint8_t *d, char *out, size_t outlen) {
     }
     char digits[16];
     snprintf(digits, sizeof(digits), "%06u%08u", s1, s2);
-    snprintf(out, outlen, "%s%d", digits, myki_luhn(digits));
+    snprintf(out, outlen, "%s%d", digits, transit_luhn(digits));
     return true;
 }
 
