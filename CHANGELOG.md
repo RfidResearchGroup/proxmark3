@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf mf autopwn` - also tries the Bambu, Snapmaker and Vanderbilt KDF keys (@iceman1001)
+- Changed `hf mf info` - identifies Microel cards by their UID key (@iceman1001)
 - Changed `hf gp transit` into `info`, `dump` and `view` - China transit cards to/from json (@iceman1001)
 - Added NDEF decoding of Bluetooth secure LE OOB records (@iceman1001)
 - Fixed NDEF Bluetooth OOB length, MAC format and EIR parsing (@iceman1001)

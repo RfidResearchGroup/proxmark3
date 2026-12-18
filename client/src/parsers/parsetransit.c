@@ -744,7 +744,7 @@ static const transit_mfc_parser_t mfc_parsers[] = {
     {"Kyiv Metro", "Kyiv, Ukraine", is_valid_kyiv_card, kyiv_parser_parse, kyiv_selftest, &kyiv_keyset, NULL},
     {"Metromoney", "Tbilisi, Georgia", is_valid_metromoney_card, metromoney_parser_parse, metromoney_selftest, &metromoney_keyset, NULL},
     {"Metro Q", "Houston, USA", is_valid_metroq_card, metroq_parser_parse, metroq_selftest, NULL, metroq_identify},
-    {"Microel", "vending, Italy", is_valid_microel_card, microel_parser_parse, microel_selftest, NULL, NULL},
+    {"Microel", "vending, Italy", is_valid_microel_card, microel_parser_parse, microel_selftest, NULL, microel_identify},
     {"MiZIP", "vending / laundry", is_valid_mizip_card, mizip_parser_parse, mizip_selftest, NULL, NULL},
     {"Moscow Social card", "Moscow, Russia", is_valid_socialmoscow_card, socialmoscow_parser_parse, socialmoscow_selftest, &socialmoscow_keyset, NULL},
     {"Nextfare", "Cubic, Brisbane / Los Angeles / Minneapolis", is_valid_nextfare_card, nextfare_parser_parse, nextfare_selftest, NULL, nextfare_identify},
@@ -1024,6 +1024,8 @@ static uint32_t transit_mfc_info_probe_dump(const uint8_t *dump, size_t dumplen,
     transit_mfc_dump_ctx_t ctx = { dump, dumplen, 0 };
     transit_mfc_probe(info, TRANSIT_MFC_MAX_SECTORS, transit_mfc_dump_check, &ctx);
     info->block1 = transit_mfc_block(dump, dumplen, 0, 1);
+    info->uidlen = transit_mfc_uid_len(dump, dumplen);
+    info->uid = (info->uidlen > 0) ? dump : NULL;
     return ctx.calls;
 }
 
