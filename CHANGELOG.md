@@ -10,6 +10,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Added station, route and operator names for Rav-Kav, Tisseo, TransGironde, OuRA!, Pass Pass, metroCARD, Hafilat, ORCA and Waltti (@iceman1001)
 - Added Japan IC (Suica) rail and bus station names (@iceman1001)
 - Added OV-chipkaart station names (@iceman1001)
+- Added `hf gp transit` - read and decode China transit CPU cards (@iceman1001)
 - Added Navigo station names and Opus route names (@iceman1001)
 - Added MOBIB, Lisboa Viva, RicaricaMi, Gautrain and Shenzhen station names (@iceman1001)
 - Changed `hf mf view` - HI! card checks and prints the UID derived keys (@iceman1001)

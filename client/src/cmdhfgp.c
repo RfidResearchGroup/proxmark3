@@ -16,6 +16,7 @@
 // GlobalPlatform commands
 //
 // CRS: GPC Contactless Services v1.2 (GPC_SPE_025), section 3.11
+// transit: China CPU transit cards, read as Metrodroid ChinaCard does
 //-----------------------------------------------------------------------------
 
 #include "cmdhfgp.h"
@@ -33,6 +34,7 @@
 #include "iso7816/apduinfo.h"   // GetAPDUCodeDescription
 #include "protocols.h"          // ISO7816_OK
 #include "commonutil.h"         // ARRAYLEN
+#include "parsers/parsetransit.h"  // transit_china_parse
 
 #define GP_SW_MORE_DATA     0x6310
 #define GP_CRS_MAX_ROUNDS   32
@@ -1092,6 +1094,207 @@ int gp_info(Iso7816CommandChannel channel, bool verbose) {
     return PM3_SUCCESS;
 }
 
+//-----------------------------------------------------------------------------
+// China transit CPU cards (PBOC e-purse)
+//-----------------------------------------------------------------------------
+
+#define GP_CHINA_DF             0x1001
+#define GP_CHINA_FID_LOG        0x18
+#define GP_CHINA_FILES          5
+
+// application names the China parsers match on
+static const uint8_t gp_china_tunion[] = {0xA0, 0x00, 0x00, 0x06, 0x32, 0x01, 0x01, 0x05};
+static const uint8_t gp_china_cityunion[] = {0xA0, 0x00, 0x00, 0x00, 0x03, 0x86, 0x98, 0x07, 0x01};
+
+typedef struct {
+    const uint8_t *name;
+    uint8_t len;
+} gp_china_app_t;
+
+static const gp_china_app_t gp_china_apps[] = {
+    { gp_china_tunion, sizeof(gp_china_tunion) },
+    { gp_china_cityunion, sizeof(gp_china_cityunion) },
+    { (const uint8_t *)"OC", 2 },
+    { (const uint8_t *)"PBOC", 4 },
+    { (const uint8_t *)"AP1.WHCTC", 9 },
+    { (const uint8_t *)"PAY.SZT", 7 },
+};
+
+typedef struct {
+    Iso7816CommandChannel channel;
+    transit_china_card_t *card;
+    bool got[GP_CHINA_FILES];
+    const char *src[GP_CHINA_FILES];
+} gp_china_read_t;
+
+static const uint8_t gp_china_fids[GP_CHINA_FILES] = {0x04, 0x05, 0x0A, 0x15, GP_CHINA_FID_LOG};
+
+// true on 9000
+static bool gp_china_apdu(Iso7816CommandChannel channel, uint8_t cla, uint8_t ins, uint8_t p1, uint8_t p2,
+                          const uint8_t *data, uint8_t lc, uint16_t le, uint8_t *resp, size_t resp_max, size_t *resp_len) {
+    // on the stack, a static address in a PACKED sAPDU_t is an unaligned pointer macOS ld rejects
+    uint8_t buf[16] = {0};
+    if (lc > sizeof(buf)) {
+        return false;
+    }
+    if (lc > 0) {
+        memcpy(buf, data, lc);
+    }
+    sAPDU_t apdu = {cla, ins, p1, p2, lc, buf};
+    uint16_t sw = 0;
+    *resp_len = 0;
+    int res = Iso7816ExchangeEx(channel, false, true, apdu, true, le, resp, resp_max, resp_len, &sw);
+    return (res >= PM3_SUCCESS) && (sw == ISO7816_OK);
+}
+
+static bool gp_china_select_fid(Iso7816CommandChannel channel, uint16_t fid) {
+    uint8_t resp[APDU_RES_LEN] = {0};
+    size_t resp_len = 0;
+    uint8_t id[2] = {fid >> 8, fid & 0xFF};
+    return gp_china_apdu(channel, 0x00, 0xA4, 0x00, 0x00, id, sizeof(id), 0, resp, sizeof(resp), &resp_len);
+}
+
+// selected EF or SFI (0 = current EF), log as records, others as binary
+static bool gp_china_read_file(gp_china_read_t *r, uint8_t i, uint8_t sfi, const char *src) {
+    uint8_t resp[APDU_RES_LEN] = {0};
+    size_t resp_len = 0;
+    transit_china_card_t *card = r->card;
+
+    if (gp_china_fids[i] == GP_CHINA_FID_LOG) {
+        uint8_t n = 0;
+        uint8_t p2 = (uint8_t)((sfi << 3) | 0x04);
+        while (n < TRANSIT_CHINA_LOG_MAX &&
+                gp_china_apdu(r->channel, 0x00, 0xB2, n + 1, p2, NULL, 0, 0, resp, sizeof(resp), &resp_len)) {
+            memset(card->log[n], 0, TRANSIT_CHINA_LOG_REC_LEN);
+            memcpy(card->log[n], resp, MIN(resp_len, (size_t)TRANSIT_CHINA_LOG_REC_LEN));
+            n++;
+        }
+        if (n == 0) {
+            return false;
+        }
+        card->log_count = n;
+    } else {
+        uint8_t p1 = (sfi == 0) ? 0x00 : (uint8_t)(0x80 | sfi);
+        if (gp_china_apdu(r->channel, 0x00, 0xB0, p1, 0x00, NULL, 0, 0, resp, sizeof(resp), &resp_len) == false || resp_len == 0) {
+            return false;
+        }
+        transit_china_file_t *files[] = {&card->file04, &card->file05, &card->file0a, &card->file15};
+        transit_china_file_t *f = files[i];
+        f->len = (uint8_t)MIN(resp_len, (size_t)TRANSIT_CHINA_FILE_MAX);
+        memcpy(f->data, resp, f->len);
+    }
+    r->got[i] = true;
+    r->src[i] = src;
+    return true;
+}
+
+// SELECT the application named in card, sw 0 when nothing answered
+static int gp_china_select_app(Iso7816CommandChannel channel, const transit_china_card_t *card, bool activate,
+                               uint8_t *fci, size_t fci_max, size_t *fci_len, uint16_t *sw) {
+    uint8_t name[TRANSIT_CHINA_NAME_MAX] = {0};
+    memcpy(name, card->name, card->name_len);
+    *sw = 0;
+    return Iso7816Select(channel, activate, true, name, card->name_len, fci, fci_max, fci_len, sw);
+}
+
+// Shenzhen keeps the card info in FCI 6F / A5 / 8C when EF 15 is absent
+static void gp_china_szt_fci(transit_china_file_t *f, const uint8_t *fci, size_t fci_len) {
+    const uint8_t *v = NULL;
+    size_t vlen = 0;
+    if (gp_tlv_find(fci, fci_len, 0x6F, &v, &vlen) &&
+            gp_tlv_find(v, vlen, 0xA5, &v, &vlen) &&
+            gp_tlv_find(v, vlen, 0x8C, &v, &vlen)) {
+        f->len = (uint8_t)MIN(vlen, (size_t)TRANSIT_CHINA_FILE_MAX);
+        memcpy(f->data, v, f->len);
+    }
+}
+
+// EFs as Metrodroid looks them up: under DF 1001, then in the application, then by SFI
+static int gp_china_read(Iso7816CommandChannel channel, transit_china_card_t *card, bool verbose) {
+    memset(card, 0, sizeof(*card));
+    gp_china_read_t r = { .channel = channel, .card = card };
+
+    uint8_t fci[APDU_RES_LEN] = {0};
+    size_t fci_len = 0;
+    bool found = false;
+    for (size_t i = 0; i < ARRAYLEN(gp_china_apps) && found == false; i++) {
+        memcpy(card->name, gp_china_apps[i].name, gp_china_apps[i].len);
+        card->name_len = gp_china_apps[i].len;
+        uint16_t sw = 0;
+        int res = gp_china_select_app(channel, card, (i == 0), fci, sizeof(fci), &fci_len, &sw);
+        if (res != PM3_SUCCESS && sw == 0) {
+            PrintAndLogEx(FAILED, "No ISO14443-4 card found or exchange failed");
+            DropFieldEx(channel);
+            return PM3_ECARDEXCHANGE;
+        }
+        found = (sw == ISO7816_OK);
+    }
+    if (found == false) {
+        PrintAndLogEx(FAILED, "No China transit application found");
+        DropFieldEx(channel);
+        return PM3_ENODATA;
+    }
+
+    uint8_t resp[APDU_RES_LEN] = {0};
+    size_t resp_len = 0;
+    for (uint8_t i = 0; i < TRANSIT_CHINA_BALANCES; i++) {
+        if (gp_china_apdu(channel, 0x80, 0x5C, i, 0x02, NULL, 0, 4, resp, sizeof(resp), &resp_len) && resp_len >= 4) {
+            memcpy(card->balance[i], resp, 4);
+            card->has_balance[i] = true;
+        }
+    }
+
+    bool in_app = true;
+    if (gp_china_select_fid(channel, GP_CHINA_DF)) {
+        for (uint8_t i = 0; i < GP_CHINA_FILES; i++) {
+            if (gp_china_select_fid(channel, gp_china_fids[i])) {
+                (void)gp_china_read_file(&r, i, 0, "DF 1001");
+            }
+        }
+        // back into the application for the next passes
+        uint16_t sw = 0;
+        (void)gp_china_select_app(channel, card, false, resp, sizeof(resp), &resp_len, &sw);
+        in_app = (sw == ISO7816_OK);
+    }
+
+    for (uint8_t i = 0; in_app && i < GP_CHINA_FILES; i++) {
+        if (r.got[i] == false && gp_china_select_fid(channel, gp_china_fids[i])) {
+            (void)gp_china_read_file(&r, i, 0, "application");
+        }
+    }
+
+    for (uint8_t i = 0; in_app && i < GP_CHINA_FILES; i++) {
+        if (r.got[i] == false) {
+            (void)gp_china_read_file(&r, i, gp_china_fids[i], "SFI");
+        }
+    }
+    DropFieldEx(channel);
+
+    if (card->file15.len == 0 && card->name_len == 7 && memcmp(card->name, "PAY.SZT", 7) == 0) {
+        gp_china_szt_fci(&card->file15, fci, fci_len);
+    }
+
+    if (verbose) {
+        PrintAndLogEx(INFO, "Application.... %s", sprint_hex_inrow(card->name, card->name_len));
+        for (uint8_t i = 0; i < TRANSIT_CHINA_BALANCES; i++) {
+            if (card->has_balance[i]) {
+                PrintAndLogEx(INFO, "Balance %u...... %s", i, sprint_hex_inrow(card->balance[i], 4));
+            }
+        }
+        transit_china_file_t *files[] = {&card->file04, &card->file05, &card->file0a, &card->file15};
+        for (uint8_t i = 0; i < GP_CHINA_FILES; i++) {
+            if (r.got[i] == false) {
+                PrintAndLogEx(INFO, "EF %02X.......... " _RED_("not read"), gp_china_fids[i]);
+            } else if (gp_china_fids[i] == GP_CHINA_FID_LOG) {
+                PrintAndLogEx(INFO, "EF %02X.......... %u records ( %s )", gp_china_fids[i], card->log_count, r.src[i]);
+            } else {
+                PrintAndLogEx(INFO, "EF %02X.......... %s ( %s )", gp_china_fids[i], sprint_hex_inrow(files[i]->data, files[i]->len), r.src[i]);
+            }
+        }
+    }
+    return PM3_SUCCESS;
+}
+
 static int CmdHFGPInfo(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf gp info",
@@ -1155,6 +1358,56 @@ static int CmdHFGPCrs(const char *Cmd) {
     return res;
 }
 
+static int CmdHFGPTransit(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf gp transit",
+                  "Read a China transit CPU card and decode it.\n"
+                  "T-Union, City Union, Beijing Yikatong, Wuhan Tong and Shenzhen Tong.\n"
+                  "Plain SELECT, GET BALANCE and READ BINARY / RECORD, no keys needed.",
+                  "hf gp transit\n"
+                  "hf gp transit -v\n"
+                  "hf gp transit --selftest");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_lit0("a", "apdu", "Show APDU requests and responses"),
+        arg_lit0("v", "verbose", "Verbose output"),
+        arg_lit0(NULL, "selftest", "Run the China transit parsers self tests and exit"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    bool apdu_log = arg_get_lit(ctx, 1);
+    bool verbose = arg_get_lit(ctx, 2);
+    bool selftest = arg_get_lit(ctx, 3);
+    CLIParserFree(ctx);
+
+    if (selftest) {
+        return transit_china_selftest();
+    }
+
+    // listed as always available so the self test runs offline
+    if (IfPm3Iso14443() == false) {
+        PrintAndLogEx(WARNING, "Only offline mode is available, use `" _YELLOW_("--selftest") "`");
+        return PM3_ENOTTY;
+    }
+
+    transit_china_card_t *card = calloc(1, sizeof(transit_china_card_t));
+    if (card == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        return PM3_EMALLOC;
+    }
+
+    SetAPDULogging(apdu_log);
+    int res = gp_china_read(CC_CONTACTLESS, card, verbose);
+    SetAPDULogging(false);
+    if (res == PM3_SUCCESS) {
+        (void)transit_china_parse(card);
+    }
+    free(card);
+    return res;
+}
+
 static command_t CommandTable[] = {
     {"-----------", CmdHelp,     AlwaysAvailable, "----------------------- " _CYAN_("General") " -----------------------"},
     {"help",        CmdHelp,     AlwaysAvailable, "This help"},
@@ -1162,6 +1415,7 @@ static command_t CommandTable[] = {
     {"aids",        CmdHFGPAids, IfPm3Iso14443,   "Find applet AIDs via partial SELECT walk"},
     {"info",        CmdHFGPInfo, IfPm3Iso14443,   "Read card info without authentication"},
     {"crs",         CmdHFGPCrs,  IfPm3Iso14443,   "List contactless applets via the CRS registry"},
+    {"transit",     CmdHFGPTransit, AlwaysAvailable, "Read and decode China transit CPU cards"},
     {NULL, NULL, NULL, NULL}
 };
 
