@@ -35,6 +35,11 @@
 #include "protocols.h"          // ISO7816_OK
 #include "commonutil.h"         // ARRAYLEN
 #include "parsers/parsetransit.h"  // transit_china_parse
+#include "cmdhf14a.h"            // SelectCard14443A_4
+#include "cmdhf14b.h"            // select_card_14443b_4
+#include "iso14b.h"              // iso14b_card_select_t
+#include "fileutils.h"          // saveFileJSONroot
+#include "emv/emvjson.h"        // JsonSaveBufAsHexCompact
 
 #define GP_SW_MORE_DATA     0x6310
 #define GP_CRS_MAX_ROUNDS   32
@@ -1120,14 +1125,41 @@ static const gp_china_app_t gp_china_apps[] = {
     { (const uint8_t *)"PAY.SZT", 7 },
 };
 
+#define GP_CHINA_FILE_TYPE      "china-transit"
+
+// where an EF came from, kept in the dump
+typedef enum {
+    GP_CHINA_SRC_NONE = 0,
+    GP_CHINA_SRC_DF,
+    GP_CHINA_SRC_APP,
+    GP_CHINA_SRC_SFI,
+    GP_CHINA_SRC_FCI,
+} gp_china_src_t;
+
+static const char *const gp_china_src_names[] = {"", "DF 1001", "application", "SFI", "FCI"};
+
 typedef struct {
-    Iso7816CommandChannel channel;
-    transit_china_card_t *card;
-    bool got[GP_CHINA_FILES];
-    const char *src[GP_CHINA_FILES];
-} gp_china_read_t;
+    uint8_t uid[10];
+    uint8_t uidlen;
+    bool is14b;
+    uint8_t fci[APDU_RES_LEN];
+    size_t fci_len;
+    uint8_t src[GP_CHINA_FILES];    // gp_china_src_t
+    transit_china_card_t card;
+} gp_china_dump_t;
 
 static const uint8_t gp_china_fids[GP_CHINA_FILES] = {0x04, 0x05, 0x0A, 0x15, GP_CHINA_FID_LOG};
+
+// binary EF by index into gp_china_fids, NULL for the log
+static const transit_china_file_t *gp_china_file(const transit_china_card_t *card, uint8_t i) {
+    const transit_china_file_t *files[] = {&card->file04, &card->file05, &card->file0a, &card->file15};
+    return (i < ARRAYLEN(files)) ? files[i] : NULL;
+}
+
+static bool gp_china_has_file(const transit_china_card_t *card, uint8_t i) {
+    const transit_china_file_t *f = gp_china_file(card, i);
+    return (f == NULL) ? (card->log_count > 0) : (f->len > 0);
+}
 
 // true on 9000
 static bool gp_china_apdu(Iso7816CommandChannel channel, uint8_t cla, uint8_t ins, uint8_t p1, uint8_t p2,
@@ -1155,16 +1187,16 @@ static bool gp_china_select_fid(Iso7816CommandChannel channel, uint16_t fid) {
 }
 
 // selected EF or SFI (0 = current EF), log as records, others as binary
-static bool gp_china_read_file(gp_china_read_t *r, uint8_t i, uint8_t sfi, const char *src) {
+static bool gp_china_read_file(Iso7816CommandChannel channel, gp_china_dump_t *d, uint8_t i, uint8_t sfi, gp_china_src_t src) {
     uint8_t resp[APDU_RES_LEN] = {0};
     size_t resp_len = 0;
-    transit_china_card_t *card = r->card;
+    transit_china_card_t *card = &d->card;
 
     if (gp_china_fids[i] == GP_CHINA_FID_LOG) {
         uint8_t n = 0;
         uint8_t p2 = (uint8_t)((sfi << 3) | 0x04);
         while (n < TRANSIT_CHINA_LOG_MAX &&
-                gp_china_apdu(r->channel, 0x00, 0xB2, n + 1, p2, NULL, 0, 0, resp, sizeof(resp), &resp_len)) {
+                gp_china_apdu(channel, 0x00, 0xB2, n + 1, p2, NULL, 0, 0, resp, sizeof(resp), &resp_len)) {
             memset(card->log[n], 0, TRANSIT_CHINA_LOG_REC_LEN);
             memcpy(card->log[n], resp, MIN(resp_len, (size_t)TRANSIT_CHINA_LOG_REC_LEN));
             n++;
@@ -1175,7 +1207,7 @@ static bool gp_china_read_file(gp_china_read_t *r, uint8_t i, uint8_t sfi, const
         card->log_count = n;
     } else {
         uint8_t p1 = (sfi == 0) ? 0x00 : (uint8_t)(0x80 | sfi);
-        if (gp_china_apdu(r->channel, 0x00, 0xB0, p1, 0x00, NULL, 0, 0, resp, sizeof(resp), &resp_len) == false || resp_len == 0) {
+        if (gp_china_apdu(channel, 0x00, 0xB0, p1, 0x00, NULL, 0, 0, resp, sizeof(resp), &resp_len) == false || resp_len == 0) {
             return false;
         }
         transit_china_file_t *files[] = {&card->file04, &card->file05, &card->file0a, &card->file15};
@@ -1183,22 +1215,21 @@ static bool gp_china_read_file(gp_china_read_t *r, uint8_t i, uint8_t sfi, const
         f->len = (uint8_t)MIN(resp_len, (size_t)TRANSIT_CHINA_FILE_MAX);
         memcpy(f->data, resp, f->len);
     }
-    r->got[i] = true;
-    r->src[i] = src;
+    d->src[i] = (uint8_t)src;
     return true;
 }
 
 // SELECT the application named in card, sw 0 when nothing answered
-static int gp_china_select_app(Iso7816CommandChannel channel, const transit_china_card_t *card, bool activate,
+static int gp_china_select_app(Iso7816CommandChannel channel, const transit_china_card_t *card,
                                uint8_t *fci, size_t fci_max, size_t *fci_len, uint16_t *sw) {
     uint8_t name[TRANSIT_CHINA_NAME_MAX] = {0};
     memcpy(name, card->name, card->name_len);
     *sw = 0;
-    return Iso7816Select(channel, activate, true, name, card->name_len, fci, fci_max, fci_len, sw);
+    return Iso7816Select(channel, false, true, name, card->name_len, fci, fci_max, fci_len, sw);
 }
 
 // Shenzhen keeps the card info in FCI 6F / A5 / 8C when EF 15 is absent
-static void gp_china_szt_fci(transit_china_file_t *f, const uint8_t *fci, size_t fci_len) {
+static bool gp_china_szt_fci(transit_china_file_t *f, const uint8_t *fci, size_t fci_len) {
     const uint8_t *v = NULL;
     size_t vlen = 0;
     if (gp_tlv_find(fci, fci_len, 0x6F, &v, &vlen) &&
@@ -1206,24 +1237,49 @@ static void gp_china_szt_fci(transit_china_file_t *f, const uint8_t *fci, size_t
             gp_tlv_find(v, vlen, 0x8C, &v, &vlen)) {
         f->len = (uint8_t)MIN(vlen, (size_t)TRANSIT_CHINA_FILE_MAX);
         memcpy(f->data, v, f->len);
+        return (f->len > 0);
     }
+    return false;
+}
+
+static int gp_china_connect(gp_china_dump_t *d) {
+    iso14a_card_select_t a;
+    if (SelectCard14443A_4(false, false, &a) == PM3_SUCCESS) {
+        d->uidlen = MIN(a.uidlen, sizeof(d->uid));
+        memcpy(d->uid, a.uid, d->uidlen);
+        d->is14b = false;
+        return PM3_SUCCESS;
+    }
+
+    iso14b_card_select_t b;
+    if (select_card_14443b_4(false, &b) == PM3_SUCCESS) {
+        d->uidlen = MIN(b.uidlen, sizeof(d->uid));
+        memcpy(d->uid, b.uid, d->uidlen);
+        d->is14b = true;
+        return PM3_SUCCESS;
+    }
+    return PM3_ECARDEXCHANGE;
 }
 
 // EFs as Metrodroid looks them up: under DF 1001, then in the application, then by SFI
-static int gp_china_read(Iso7816CommandChannel channel, transit_china_card_t *card, bool verbose) {
-    memset(card, 0, sizeof(*card));
-    gp_china_read_t r = { .channel = channel, .card = card };
+static int gp_china_read(Iso7816CommandChannel channel, gp_china_dump_t *d) {
+    memset(d, 0, sizeof(*d));
+    transit_china_card_t *card = &d->card;
 
-    uint8_t fci[APDU_RES_LEN] = {0};
-    size_t fci_len = 0;
+    if (gp_china_connect(d) != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "No ISO14443-4 card found");
+        DropFieldEx(channel);
+        return PM3_ECARDEXCHANGE;
+    }
+
     bool found = false;
     for (size_t i = 0; i < ARRAYLEN(gp_china_apps) && found == false; i++) {
         memcpy(card->name, gp_china_apps[i].name, gp_china_apps[i].len);
         card->name_len = gp_china_apps[i].len;
         uint16_t sw = 0;
-        int res = gp_china_select_app(channel, card, (i == 0), fci, sizeof(fci), &fci_len, &sw);
+        int res = gp_china_select_app(channel, card, d->fci, sizeof(d->fci), &d->fci_len, &sw);
         if (res != PM3_SUCCESS && sw == 0) {
-            PrintAndLogEx(FAILED, "No ISO14443-4 card found or exchange failed");
+            PrintAndLogEx(FAILED, "ISO14443-4 exchange failed");
             DropFieldEx(channel);
             return PM3_ECARDEXCHANGE;
         }
@@ -1248,47 +1304,166 @@ static int gp_china_read(Iso7816CommandChannel channel, transit_china_card_t *ca
     if (gp_china_select_fid(channel, GP_CHINA_DF)) {
         for (uint8_t i = 0; i < GP_CHINA_FILES; i++) {
             if (gp_china_select_fid(channel, gp_china_fids[i])) {
-                (void)gp_china_read_file(&r, i, 0, "DF 1001");
+                (void)gp_china_read_file(channel, d, i, 0, GP_CHINA_SRC_DF);
             }
         }
         // back into the application for the next passes
         uint16_t sw = 0;
-        (void)gp_china_select_app(channel, card, false, resp, sizeof(resp), &resp_len, &sw);
+        (void)gp_china_select_app(channel, card, resp, sizeof(resp), &resp_len, &sw);
         in_app = (sw == ISO7816_OK);
     }
 
     for (uint8_t i = 0; in_app && i < GP_CHINA_FILES; i++) {
-        if (r.got[i] == false && gp_china_select_fid(channel, gp_china_fids[i])) {
-            (void)gp_china_read_file(&r, i, 0, "application");
+        if (gp_china_has_file(card, i) == false && gp_china_select_fid(channel, gp_china_fids[i])) {
+            (void)gp_china_read_file(channel, d, i, 0, GP_CHINA_SRC_APP);
         }
     }
 
     for (uint8_t i = 0; in_app && i < GP_CHINA_FILES; i++) {
-        if (r.got[i] == false) {
-            (void)gp_china_read_file(&r, i, gp_china_fids[i], "SFI");
+        if (gp_china_has_file(card, i) == false) {
+            (void)gp_china_read_file(channel, d, i, gp_china_fids[i], GP_CHINA_SRC_SFI);
         }
     }
     DropFieldEx(channel);
 
-    if (card->file15.len == 0 && card->name_len == 7 && memcmp(card->name, "PAY.SZT", 7) == 0) {
-        gp_china_szt_fci(&card->file15, fci, fci_len);
+    // EF 15
+    if (card->file15.len == 0 && card->name_len == 7 && memcmp(card->name, "PAY.SZT", 7) == 0 &&
+            gp_china_szt_fci(&card->file15, d->fci, d->fci_len)) {
+        d->src[3] = GP_CHINA_SRC_FCI;
     }
+    return PM3_SUCCESS;
+}
 
+static void gp_china_print(const gp_china_dump_t *d, bool verbose) {
+    const transit_china_card_t *card = &d->card;
     if (verbose) {
+        PrintAndLogEx(INFO, "%s........... %s", d->is14b ? "PUPI" : "UID.", sprint_hex_inrow(d->uid, d->uidlen));
+        PrintAndLogEx(INFO, "Protocol....... %s", d->is14b ? "ISO14443-B" : "ISO14443-A");
         PrintAndLogEx(INFO, "Application.... %s", sprint_hex_inrow(card->name, card->name_len));
+        if (d->fci_len > 0) {
+            PrintAndLogEx(INFO, "FCI............ %s", sprint_hex_inrow(d->fci, d->fci_len));
+        }
         for (uint8_t i = 0; i < TRANSIT_CHINA_BALANCES; i++) {
             if (card->has_balance[i]) {
                 PrintAndLogEx(INFO, "Balance %u...... %s", i, sprint_hex_inrow(card->balance[i], 4));
             }
         }
-        transit_china_file_t *files[] = {&card->file04, &card->file05, &card->file0a, &card->file15};
         for (uint8_t i = 0; i < GP_CHINA_FILES; i++) {
-            if (r.got[i] == false) {
+            const char *src = (d->src[i] < ARRAYLEN(gp_china_src_names)) ? gp_china_src_names[d->src[i]] : "";
+            const transit_china_file_t *f = gp_china_file(card, i);
+            if (gp_china_has_file(card, i) == false) {
                 PrintAndLogEx(INFO, "EF %02X.......... " _RED_("not read"), gp_china_fids[i]);
-            } else if (gp_china_fids[i] == GP_CHINA_FID_LOG) {
-                PrintAndLogEx(INFO, "EF %02X.......... %u records ( %s )", gp_china_fids[i], card->log_count, r.src[i]);
+            } else if (f == NULL) {
+                PrintAndLogEx(INFO, "EF %02X.......... %u records%s%s%s", gp_china_fids[i], card->log_count,
+                              src[0] ? " ( " : "", src, src[0] ? " )" : "");
+                for (uint8_t n = 0; n < card->log_count; n++) {
+                    PrintAndLogEx(INFO, "Record %2u...... %s", n + 1, sprint_hex_inrow(card->log[n], TRANSIT_CHINA_LOG_REC_LEN));
+                }
             } else {
-                PrintAndLogEx(INFO, "EF %02X.......... %s ( %s )", gp_china_fids[i], sprint_hex_inrow(files[i]->data, files[i]->len), r.src[i]);
+                PrintAndLogEx(INFO, "EF %02X.......... %s%s%s%s", gp_china_fids[i], sprint_hex_inrow(f->data, f->len),
+                              src[0] ? " ( " : "", src, src[0] ? " )" : "");
+            }
+        }
+    }
+    (void)transit_china_parse(card);
+}
+
+static json_t *gp_china_to_json(const gp_china_dump_t *d) {
+    const transit_china_card_t *card = &d->card;
+    json_t *root = json_object();
+    if (root == NULL) {
+        return NULL;
+    }
+    JsonSaveStr(root, "$.Created", "proxmark3");
+    JsonSaveStr(root, "$.FileType", GP_CHINA_FILE_TYPE);
+    JsonSaveBufAsHexCompact(root, "$.Card.UID", (uint8_t *)d->uid, d->uidlen);
+    JsonSaveStr(root, "$.Card.Protocol", d->is14b ? "14b" : "14a");
+    JsonSaveBufAsHexCompact(root, "$.Application.Name", (uint8_t *)card->name, card->name_len);
+    if (d->fci_len > 0) {
+        JsonSaveBufAsHexCompact(root, "$.Application.FCI", (uint8_t *)d->fci, d->fci_len);
+    }
+
+    char path[32];
+    for (uint8_t i = 0; i < TRANSIT_CHINA_BALANCES; i++) {
+        if (card->has_balance[i]) {
+            snprintf(path, sizeof(path), "$.Balances.%u", i);
+            JsonSaveBufAsHexCompact(root, path, (uint8_t *)card->balance[i], 4);
+        }
+    }
+
+    for (uint8_t i = 0; i < GP_CHINA_FILES; i++) {
+        if (gp_china_has_file(card, i) == false) {
+            continue;
+        }
+        const transit_china_file_t *f = gp_china_file(card, i);
+        if (f == NULL) {
+            json_t *recs = json_array();
+            for (uint8_t n = 0; n < card->log_count; n++) {
+                json_array_append_new(recs, json_string(sprint_hex_inrow(card->log[n], TRANSIT_CHINA_LOG_REC_LEN)));
+            }
+            snprintf(path, sizeof(path), "$.Files.EF%02X.Records", gp_china_fids[i]);
+            JsonSaveJsonObject(root, path, recs);
+        } else {
+            snprintf(path, sizeof(path), "$.Files.EF%02X.Data", gp_china_fids[i]);
+            JsonSaveBufAsHexCompact(root, path, (uint8_t *)f->data, f->len);
+        }
+        if (d->src[i] > GP_CHINA_SRC_NONE && d->src[i] < ARRAYLEN(gp_china_src_names)) {
+            snprintf(path, sizeof(path), "$.Files.EF%02X.Source", gp_china_fids[i]);
+            JsonSaveStr(root, path, gp_china_src_names[d->src[i]]);
+        }
+    }
+    return root;
+}
+
+static int gp_china_from_json(json_t *root, gp_china_dump_t *d) {
+    const char *ft = json_string_value(json_object_get(root, "FileType"));
+    if (ft == NULL || strcmp(ft, GP_CHINA_FILE_TYPE) != 0) {
+        PrintAndLogEx(ERR, "Not a China transit dump file");
+        return PM3_EFILE;
+    }
+
+    transit_china_card_t *card = &d->card;
+    size_t len = 0;
+    if (JsonLoadBufAsHex(root, "$.Card.UID", d->uid, sizeof(d->uid), &len) == 0) {
+        d->uidlen = (uint8_t)len;
+    }
+    const char *proto = json_string_value(json_path_get(root, "$.Card.Protocol"));
+    d->is14b = (proto != NULL && strcmp(proto, "14b") == 0);
+    if (JsonLoadBufAsHex(root, "$.Application.Name", card->name, sizeof(card->name), &len) == 0) {
+        card->name_len = (uint8_t)len;
+    }
+    (void)JsonLoadBufAsHex(root, "$.Application.FCI", d->fci, sizeof(d->fci), &d->fci_len);
+
+    char path[32];
+    for (uint8_t i = 0; i < TRANSIT_CHINA_BALANCES; i++) {
+        snprintf(path, sizeof(path), "$.Balances.%u", i);
+        card->has_balance[i] = (JsonLoadBufAsHex(root, path, card->balance[i], 4, &len) == 0 && len == 4);
+    }
+
+    transit_china_file_t *files[] = {&card->file04, &card->file05, &card->file0a, &card->file15};
+    for (uint8_t i = 0; i < GP_CHINA_FILES; i++) {
+        snprintf(path, sizeof(path), "$.Files.EF%02X", gp_china_fids[i]);
+        json_t *e = json_path_get(root, path);
+        if (json_is_object(e) == false) {
+            continue;
+        }
+
+        if (gp_china_fids[i] == GP_CHINA_FID_LOG) {
+            json_t *recs = json_object_get(e, "Records");
+            for (size_t n = 0; n < json_array_size(recs) && card->log_count < TRANSIT_CHINA_LOG_MAX; n++) {
+                const char *hex = json_string_value(json_array_get(recs, n));
+                if (hex != NULL && hex_to_bytes(hex, card->log[card->log_count], TRANSIT_CHINA_LOG_REC_LEN) > 0) {
+                    card->log_count++;
+                }
+            }
+        } else if (JsonLoadBufAsHex(e, "$.Data", files[i]->data, sizeof(files[i]->data), &len) == 0) {
+            files[i]->len = (uint8_t)len;
+        }
+
+        const char *src = json_string_value(json_object_get(e, "Source"));
+        for (uint8_t s = GP_CHINA_SRC_DF; src != NULL && s < ARRAYLEN(gp_china_src_names); s++) {
+            if (strcmp(src, gp_china_src_names[s]) == 0) {
+                d->src[i] = s;
             }
         }
     }
@@ -1358,26 +1533,129 @@ static int CmdHFGPCrs(const char *Cmd) {
     return res;
 }
 
-static int CmdHFGPTransit(const char *Cmd) {
+static int CmdHFGPTransitHelp(const char *Cmd);
+
+static int CmdHFGPTransitInfo(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hf gp transit",
+    CLIParserInit(&ctx, "hf gp transit info",
                   "Read a China transit CPU card and decode it.\n"
                   "T-Union, City Union, Beijing Yikatong, Wuhan Tong and Shenzhen Tong.\n"
                   "Plain SELECT, GET BALANCE and READ BINARY / RECORD, no keys needed.",
-                  "hf gp transit\n"
-                  "hf gp transit -v\n"
-                  "hf gp transit --selftest");
+                  "hf gp transit info\n"
+                  "hf gp transit info -v");
 
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("a", "apdu", "Show APDU requests and responses"),
+        arg_lit0("v", "verbose", "Verbose output"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    bool apdu_log = arg_get_lit(ctx, 1);
+    bool verbose = arg_get_lit(ctx, 2);
+    CLIParserFree(ctx);
+
+    gp_china_dump_t *d = calloc(1, sizeof(gp_china_dump_t));
+    if (d == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        return PM3_EMALLOC;
+    }
+
+    SetAPDULogging(apdu_log);
+    int res = gp_china_read(CC_CONTACTLESS, d);
+    SetAPDULogging(false);
+    if (res == PM3_SUCCESS) {
+        gp_china_print(d, verbose);
+    }
+    free(d);
+    return res;
+}
+
+static int CmdHFGPTransitDump(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf gp transit dump",
+                  "Read a China transit CPU card, decode it and save it to a json file.\n"
+                  "If no <name> given, UID will be used as filename",
+                  "hf gp transit dump\n"
+                  "hf gp transit dump --ns");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
+        arg_lit0(NULL, "ns", "no save to file"),
+        arg_lit0("a", "apdu", "Show APDU requests and responses"),
+        arg_lit0("v", "verbose", "Verbose output"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    int fnlen = 0;
+    char filename[FILE_PATH_SIZE] = {0};
+    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
+    bool nosave = arg_get_lit(ctx, 2);
+    bool apdu_log = arg_get_lit(ctx, 3);
+    bool verbose = arg_get_lit(ctx, 4);
+    CLIParserFree(ctx);
+
+    gp_china_dump_t *d = calloc(1, sizeof(gp_china_dump_t));
+    if (d == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        return PM3_EMALLOC;
+    }
+
+    SetAPDULogging(apdu_log);
+    int res = gp_china_read(CC_CONTACTLESS, d);
+    SetAPDULogging(false);
+    if (res != PM3_SUCCESS) {
+        free(d);
+        return res;
+    }
+
+    gp_china_print(d, verbose);
+
+    if (nosave) {
+        PrintAndLogEx(INFO, "Called with no save option");
+        PrintAndLogEx(NORMAL, "");
+        free(d);
+        return PM3_SUCCESS;
+    }
+
+    if (filename[0] == 0) {
+        char *fptr = filename;
+        fptr += snprintf(fptr, sizeof(filename), "hf-gp-transit-");
+        FillFileNameByUID(fptr, d->uid, "-dump", d->uidlen);
+    }
+
+    json_t *root = gp_china_to_json(d);
+    free(d);
+    if (root == NULL) {
+        return PM3_EMALLOC;
+    }
+    res = saveFileJSONroot(filename, root, JSON_INDENT(2), true);
+    json_decref(root);
+    return res;
+}
+
+static int CmdHFGPTransitView(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf gp transit view",
+                  "Decode a China transit dump file",
+                  "hf gp transit view -f hf-gp-transit-01020304-dump.json\n"
+                  "hf gp transit view --selftest");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
         arg_lit0("v", "verbose", "Verbose output"),
         arg_lit0(NULL, "selftest", "Run the China transit parsers self tests and exit"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    bool apdu_log = arg_get_lit(ctx, 1);
+    int fnlen = 0;
+    char filename[FILE_PATH_SIZE] = {0};
+    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
     bool verbose = arg_get_lit(ctx, 2);
     bool selftest = arg_get_lit(ctx, 3);
     CLIParserFree(ctx);
@@ -1386,26 +1664,50 @@ static int CmdHFGPTransit(const char *Cmd) {
         return transit_china_selftest();
     }
 
-    // listed as always available so the self test runs offline
-    if (IfPm3Iso14443() == false) {
-        PrintAndLogEx(WARNING, "Only offline mode is available, use `" _YELLOW_("--selftest") "`");
-        return PM3_ENOTTY;
+    if (fnlen == 0) {
+        PrintAndLogEx(ERR, "Must specify a filename");
+        return PM3_EINVARG;
     }
 
-    transit_china_card_t *card = calloc(1, sizeof(transit_china_card_t));
-    if (card == NULL) {
+    json_t *root = NULL;
+    int res = loadFileJSONroot(filename, (void **)&root, true);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    gp_china_dump_t *d = calloc(1, sizeof(gp_china_dump_t));
+    if (d == NULL) {
+        json_decref(root);
         PrintAndLogEx(WARNING, "Failed to allocate memory");
         return PM3_EMALLOC;
     }
 
-    SetAPDULogging(apdu_log);
-    int res = gp_china_read(CC_CONTACTLESS, card, verbose);
-    SetAPDULogging(false);
+    res = gp_china_from_json(root, d);
+    json_decref(root);
     if (res == PM3_SUCCESS) {
-        (void)transit_china_parse(card);
+        gp_china_print(d, verbose);
     }
-    free(card);
+    free(d);
     return res;
+}
+
+static command_t CommandTransitTable[] = {
+    {"help",        CmdHFGPTransitHelp, AlwaysAvailable, "This help"},
+    {"dump",        CmdHFGPTransitDump, IfPm3Iso14443,   "Read, decode and save to json file"},
+    {"info",        CmdHFGPTransitInfo, IfPm3Iso14443,   "Read and decode"},
+    {"view",        CmdHFGPTransitView, AlwaysAvailable, "Decode a json dump file"},
+    {NULL, NULL, NULL, NULL}
+};
+
+static int CmdHFGPTransit(const char *Cmd) {
+    clearCommandBuffer();
+    return CmdsParse(CommandTransitTable, Cmd);
+}
+
+static int CmdHFGPTransitHelp(const char *Cmd) {
+    (void)Cmd; // Cmd is not used so far
+    CmdsHelp(CommandTransitTable);
+    return PM3_SUCCESS;
 }
 
 static command_t CommandTable[] = {
@@ -1415,7 +1717,7 @@ static command_t CommandTable[] = {
     {"aids",        CmdHFGPAids, IfPm3Iso14443,   "Find applet AIDs via partial SELECT walk"},
     {"info",        CmdHFGPInfo, IfPm3Iso14443,   "Read card info without authentication"},
     {"crs",         CmdHFGPCrs,  IfPm3Iso14443,   "List contactless applets via the CRS registry"},
-    {"transit",     CmdHFGPTransit, AlwaysAvailable, "Read and decode China transit CPU cards"},
+    {"transit",     CmdHFGPTransit, AlwaysAvailable, "{ China transit CPU cards... }"},
     {NULL, NULL, NULL, NULL}
 };
 

@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf gp transit` into `info`, `dump` and `view` - China transit cards to/from json (@iceman1001)
 - Added NDEF decoding of Bluetooth secure LE OOB records (@iceman1001)
 - Fixed NDEF Bluetooth OOB length, MAC format and EIR parsing (@iceman1001)
 - Added NDEF decoding of BLE OOB, handover carrier/alt carrier records and unknown types (@iceman1001)
