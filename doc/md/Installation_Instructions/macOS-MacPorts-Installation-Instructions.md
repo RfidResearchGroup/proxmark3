@@ -42,16 +42,14 @@ These instructions will show how to setup the environment on OSX to the point wh
       ```bash
       export MACPORTS_PREFIX="/opt/local"
 
-      # Proxmark3 build system does not auto-detect MacPorts installations
-      # (this is sort of intentional). So USE_MACPORTS has to be set first.
-      export USE_MACPORTS=1
-
       # GNU coreutils is a required dependency for Proxmark3.
       # Please install it with `sudo port install coreutils`.
       export PATH="$MACPORTS_PREFIX/libexec/gnubin:$MACPORTS_PREFIX/bin:$MACPORTS_PREFIX/sbin:$PATH"
       ```
 
-      MacPorts' `pkg-config` already searches `$MACPORTS_PREFIX/lib/pkgconfig`, which is how the build finds its libraries, so no compiler flags are needed.
+      MacPorts' `pkg-config` already searches `$MACPORTS_PREFIX/lib/pkgconfig`, which is how the build finds its libraries, so no compiler flags are needed. For the same reason `USE_MACPORTS=1` is no longer required, as long as MacPorts' `pkg-config` comes first in `PATH`. It is still supported and useful at times, e.g. when another `pkg-config` comes first in `PATH`.
+
+      If Homebrew is also installed, also set `USE_BREW=0`: the build enables Homebrew automatically whenever it finds it, and would mix its headers and libraries in.
 
       Don't export `CFLAGS` or `LDFLAGS` in your shell rc file: the build uses them in place of its own defaults, which silently drops its warning (`-Wall -Werror`, ...) and hardening flags.
 

@@ -203,12 +203,11 @@ PM3INCLUDES += $(ID48LIBINC)
 ## Lua
 # system libraries' -I become -isystem, so bundled headers win (e.g. tinycbor over libcbor's cbor.h)
 ifneq ($(SKIPLUASYSTEM),1)
-    ifdef MACPORTS_PREFIX
-        LUAINCLUDES := $(shell $(PKG_CONFIG_ENV) pkg-config --cflags lua-5.4 2>/dev/null)
-        LUALDLIBS := $(shell $(PKG_CONFIG_ENV) pkg-config --libs lua-5.4 2>/dev/null)
-    else
-        LUAINCLUDES := $(shell $(PKG_CONFIG_ENV) pkg-config --cflags lua5.4 2>/dev/null)
-        LUALDLIBS := $(shell $(PKG_CONFIG_ENV) pkg-config --libs lua5.4 2>/dev/null)
+    # lua-5.4: MacPorts' lua54 before 2023 only shipped that name
+    LUAPKG := $(shell for p in lua5.4 lua-5.4; do $(PKG_CONFIG_ENV) pkg-config --exists $$p 2>/dev/null && { echo $$p; break; }; done)
+    ifneq ($(LUAPKG),)
+        LUAINCLUDES := $(shell $(PKG_CONFIG_ENV) pkg-config --cflags $(LUAPKG) 2>/dev/null)
+        LUALDLIBS := $(shell $(PKG_CONFIG_ENV) pkg-config --libs $(LUAPKG) 2>/dev/null)
     endif
     ifneq ($(LUALDLIBS),)
         LUALIB =
