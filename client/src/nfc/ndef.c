@@ -1258,10 +1258,18 @@ static void ndefDecodeBtEir(const uint8_t *d, size_t len) {
                 break;
             // 0x08 SHORT_NAME, 0x09 COMPLETE_NAME
             case 0x08:
-                PrintAndLogEx(INFO, "Short name...... " _YELLOW_("%.*s"), eir_dlen, eir);
+                if (is_printable_ascii(eir, eir_dlen)) {
+                    PrintAndLogEx(INFO, "Short name...... " _YELLOW_("%.*s"), eir_dlen, eir);
+                } else {
+                    PrintAndLogEx(INFO, "Short name...... %s", sprint_hex_inrow(eir, eir_dlen));
+                }
                 break;
             case 0x09:
-                PrintAndLogEx(INFO, "Complete name... " _YELLOW_("%.*s"), eir_dlen, eir);
+                if (is_printable_ascii(eir, eir_dlen)) {
+                    PrintAndLogEx(INFO, "Complete name... " _YELLOW_("%.*s"), eir_dlen, eir);
+                } else {
+                    PrintAndLogEx(INFO, "Complete name... %s", sprint_hex_inrow(eir, eir_dlen));
+                }
                 break;
             case 0x0D:
                 if (eir_dlen != 3) {
@@ -1333,7 +1341,22 @@ static int ndefDecodeMime_bt_secure_le_oob(NDEFHeader_t *ndef) {
         return PM3_SUCCESS;
     }
     PrintAndLogEx(INFO, "Type............ " _YELLOW_("%.*s"), (int)ndef->TypeLen, ndef->Type);
-    PrintAndLogEx(INFO, "To be implemented. Feel free to contribute!");
+
+    // seen on Apple GymKit: 2 byte OOB length, then AD structures
+    if (ndef->PayloadLen < 2) {
+        PrintAndLogEx(INFO, "payload too short");
+        return PM3_SUCCESS;
+    }
+
+    uint16_t ooblen = MemLeToUint2byte(ndef->Payload);
+    PrintAndLogEx(INFO, "OOB data len.... %u", ooblen);
+
+    size_t limit = ndef->PayloadLen;
+    if (ooblen >= 2 && ooblen < limit) {
+        limit = ooblen;
+    }
+    ndefDecodeBtEir(ndef->Payload + 2, limit - 2);
+    PrintAndLogEx(NORMAL, "");
     return PM3_SUCCESS;
 }
 
