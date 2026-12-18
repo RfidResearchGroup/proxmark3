@@ -576,6 +576,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseezlink.c
         ${PM3_ROOT}/client/src/parsers/parsegautrain.c
         ${PM3_ROOT}/client/src/parsers/parsehi.c
+        ${PM3_ROOT}/client/src/parsers/parseholo.c
         ${PM3_ROOT}/client/src/parsers/parsehotel.c
         ${PM3_ROOT}/client/src/parsers/parsehworld.c
         ${PM3_ROOT}/client/src/parsers/parsehsl.c
