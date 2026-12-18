@@ -3194,8 +3194,8 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
     int in_keys_len = 0;
-    // 100 user keys, then the 8 keys added once the card is known
-    uint8_t in_keys[(100 + 8) * MIFARE_KEY_SIZE] = {0};
+    // 100 user keys, then the 9 keys added once the card is known
+    uint8_t in_keys[(100 + 9) * MIFARE_KEY_SIZE] = {0};
 
     // 16 byte keys are AES keys for the AES only sectors of a MIFARE Plus
     int aes_in_len = 0;
@@ -3509,6 +3509,9 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
     num_to_bytes(key1, MIFARE_KEY_SIZE, in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE));
 
     mfc_algo_touch_one(card.uid, 0, MF_KEY_A, &key1);
+    num_to_bytes(key1, MIFARE_KEY_SIZE, in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE));
+
+    mfc_algo_microel_one(card.uid, 0, MF_KEY_A, &key1);
     num_to_bytes(key1, MIFARE_KEY_SIZE, in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE));
 
 
@@ -13152,7 +13155,7 @@ static int CmdHF14AMfISEN(const char *Cmd) {
 static int CmdHF14AMfKeyGen(const char *Cmd) {
     CLIParserContext *ctx;
 
-    char kdf_list[256] = {0};
+    char kdf_list[512] = {0};
     snprintf(kdf_list, sizeof(kdf_list), "Available KDFs:");
 
     const kdf_t *kdf_table = get_kdf_table();
@@ -13164,7 +13167,7 @@ static int CmdHF14AMfKeyGen(const char *Cmd) {
         strncat(kdf_list, tmp, sizeof(kdf_list) - strlen(kdf_list) - 1);
     }
 
-    char help_text[512] = {0};
+    char help_text[768] = {0};
     snprintf(help_text, sizeof(help_text),
              "Generate key table for some known KDFs\n%s", kdf_list);
 

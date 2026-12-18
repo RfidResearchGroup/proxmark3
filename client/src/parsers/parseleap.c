@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // Leap (Dublin, TFI) parser for MIFARE DESFire dumps
+// Stop names from resources/stations/leap.json, Metrodroid data/tfi_leap
+// (GPLv3, TFI GTFS under CC BY 4.0), see its NOTICE.
 //-----------------------------------------------------------------------------
 
 #include "parseleap.h"
@@ -222,6 +224,14 @@ static void leap_print_accumulators(const char *label, const uint8_t *d) {
     transit_print_kv(label, "%s", line);
 }
 
+// Metrodroid key: agency << 16 | stop
+static void leap_stop_str(char *out, size_t outlen, uint16_t agency, int32_t stop) {
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", ((uint32_t)agency << 16) | ((uint32_t)stop & 0xFFFF));
+    const char *st = transit_station_field("leap", sid, "name");
+    snprintf(out, outlen, "%d%s%s%s", stop, st ? " ( " : "", st ? st : "", st ? " )" : "");
+}
+
 int leap_parser_parse(const desfire_dump_t *dump) {
     if (is_valid_leap_card(dump) == false) {
         return PM3_EINVARG;
@@ -274,7 +284,7 @@ int leap_parser_parse(const desfire_dump_t *dump) {
 
     for (uint8_t i = 0; i < n; i++) {
         const leap_event_t *e = &ev[i];
-        char label[16], agency[24], where[64] = {0};
+        char label[16], agency[24], where[192] = {0};
         snprintf(label, sizeof(label), "Event %u", i + 1);
         leap_time_str(buf, sizeof(buf), e->time);
         transit_money_str(buf2, sizeof(buf2), e->amount, 2, "EUR");
@@ -285,9 +295,14 @@ int leap_parser_parse(const desfire_dump_t *dump) {
             snprintf(agency, sizeof(agency), "agency %u", e->agency);
         }
         if (e->from >= 0 && e->to >= 0) {
-            snprintf(where, sizeof(where), ", stop %d to %d", e->from, e->to);
+            char from[80], to[80];
+            leap_stop_str(from, sizeof(from), e->agency, e->from);
+            leap_stop_str(to, sizeof(to), e->agency, e->to);
+            snprintf(where, sizeof(where), ", stop %s to %s", from, to);
         } else if (e->from >= 0) {
-            snprintf(where, sizeof(where), ", stop %d", e->from);
+            char from[80];
+            leap_stop_str(from, sizeof(from), e->agency, e->from);
+            snprintf(where, sizeof(where), ", stop %s", from);
         }
         transit_print_kv(label, _YELLOW_("%s") " UTC  %s%s%s, %s, code %02X", buf, e->topup ? "top up, " : "", agency, where, buf2, e->code);
     }
@@ -357,6 +372,9 @@ int leap_selftest(void) {
     leap_collect(f6, NULL, 0, ev, &n);
     ok &= transit_check("events", n, 1);
     ok &= transit_check("Luas", ev[0].agency, 23);
+    char st[80];
+    leap_stop_str(st, sizeof(st), 0x14, 0x41);
+    ok &= transit_check_str("stop name", st, "65 ( UCD )");
     ok &= transit_check_str("fare", (ev[0].amount == -200) ? "ok" : "bad", "ok");
 
     if (ok) {

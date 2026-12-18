@@ -1,0 +1,547 @@
+[
+    {
+        "id": "00000007",
+        "name": "Songshan Airport",
+        "local_name": "松山機場"
+    },
+    {
+        "id": "00000008",
+        "name": "Zhongshan Junior High School",
+        "local_name": "中山國中"
+    },
+    {
+        "id": "00000009",
+        "name": "Nanjing Fuxing",
+        "local_name": "南京復興"
+    },
+    {
+        "id": "0000000A",
+        "name": "Zhongxiao Fuxing",
+        "local_name": "忠孝復興"
+    },
+    {
+        "id": "0000000B",
+        "name": "Daan",
+        "local_name": "大安"
+    },
+    {
+        "id": "0000000C",
+        "name": "Technology Building",
+        "local_name": "科技大樓"
+    },
+    {
+        "id": "0000000D",
+        "name": "Liuzhangli",
+        "local_name": "六張犁"
+    },
+    {
+        "id": "0000000E",
+        "name": "Linguang",
+        "local_name": "麟光"
+    },
+    {
+        "id": "0000000F",
+        "name": "Xinhai",
+        "local_name": "辛亥"
+    },
+    {
+        "id": "00000010",
+        "name": "Wanfang Hospital",
+        "local_name": "萬芳醫院"
+    },
+    {
+        "id": "00000011",
+        "name": "Wanfang Community",
+        "local_name": "萬芳社區"
+    },
+    {
+        "id": "00000012",
+        "name": "Muzha",
+        "local_name": "木柵"
+    },
+    {
+        "id": "00000013",
+        "name": "Taipei Zoo",
+        "local_name": "動物園"
+    },
+    {
+        "id": "00000015",
+        "name": "Dazhi",
+        "local_name": "大直"
+    },
+    {
+        "id": "00000016",
+        "name": "Jiannan Rd.",
+        "local_name": "劍南路"
+    },
+    {
+        "id": "00000017",
+        "name": "Xihu",
+        "local_name": "西湖"
+    },
+    {
+        "id": "00000018",
+        "name": "Gangqian",
+        "local_name": "港墘"
+    },
+    {
+        "id": "00000019",
+        "name": "Wende",
+        "local_name": "文德"
+    },
+    {
+        "id": "0000001A",
+        "name": "Neihu",
+        "local_name": "內湖"
+    },
+    {
+        "id": "0000001B",
+        "name": "Dahu Park",
+        "local_name": "大湖公園"
+    },
+    {
+        "id": "0000001C",
+        "name": "Huzhou",
+        "local_name": "葫洲"
+    },
+    {
+        "id": "0000001D",
+        "name": "Donghu",
+        "local_name": "東湖"
+    },
+    {
+        "id": "0000001E",
+        "name": "Nangang Software Park",
+        "local_name": "南港軟體園區"
+    },
+    {
+        "id": "0000001F",
+        "name": "Taipei Nangang Exhibition Center",
+        "local_name": "南港展覽館"
+    },
+    {
+        "id": "00000020",
+        "name": "Xiaobitan",
+        "local_name": "小碧潭"
+    },
+    {
+        "id": "00000021",
+        "name": "Xindian",
+        "local_name": "新店"
+    },
+    {
+        "id": "00000022",
+        "name": "Xindian District Office",
+        "local_name": "新店區公所"
+    },
+    {
+        "id": "00000023",
+        "name": "Qizhang",
+        "local_name": "七張"
+    },
+    {
+        "id": "00000024",
+        "name": "Dapinglin",
+        "local_name": "大坪林"
+    },
+    {
+        "id": "00000025",
+        "name": "Jingmei",
+        "local_name": "景美"
+    },
+    {
+        "id": "00000026",
+        "name": "Wanlong",
+        "local_name": "萬隆"
+    },
+    {
+        "id": "00000027",
+        "name": "Gongguan",
+        "local_name": "公館"
+    },
+    {
+        "id": "00000028",
+        "name": "Taipower Building",
+        "local_name": "台電大樓"
+    },
+    {
+        "id": "00000029",
+        "name": "Guting",
+        "local_name": "古亭"
+    },
+    {
+        "id": "0000002A",
+        "name": "C.K.S. Memorial Hall",
+        "local_name": "中正紀念堂"
+    },
+    {
+        "id": "0000002B",
+        "name": "Xiaonanmen",
+        "local_name": "小南門"
+    },
+    {
+        "id": "0000002D",
+        "name": "Dingxi",
+        "local_name": "頂溪"
+    },
+    {
+        "id": "0000002E",
+        "name": "Yongan Market",
+        "local_name": "永安市場"
+    },
+    {
+        "id": "0000002F",
+        "name": "Jingan",
+        "local_name": "景安"
+    },
+    {
+        "id": "00000030",
+        "name": "Nanshijiao",
+        "local_name": "南勢角"
+    },
+    {
+        "id": "00000032",
+        "name": "NTU Hospital",
+        "local_name": "台大醫院"
+    },
+    {
+        "id": "00000033",
+        "name": "Taipei Main Station",
+        "local_name": "台北車站"
+    },
+    {
+        "id": "00000034",
+        "name": "Taipei Main Station",
+        "local_name": "台北車站"
+    },
+    {
+        "id": "00000035",
+        "name": "Zhongshan",
+        "local_name": "中山"
+    },
+    {
+        "id": "00000036",
+        "name": "Shuanglian",
+        "local_name": "雙連"
+    },
+    {
+        "id": "00000037",
+        "name": "Minquan W. Rd.",
+        "local_name": "民權西路"
+    },
+    {
+        "id": "00000038",
+        "name": "Yuanshan",
+        "local_name": "圓山"
+    },
+    {
+        "id": "00000039",
+        "name": "Jiantan",
+        "local_name": "劍潭"
+    },
+    {
+        "id": "0000003A",
+        "name": "Shilin",
+        "local_name": "士林"
+    },
+    {
+        "id": "0000003B",
+        "name": "Zhishan",
+        "local_name": "芝山"
+    },
+    {
+        "id": "0000003C",
+        "name": "Mingde",
+        "local_name": "明德"
+    },
+    {
+        "id": "0000003D",
+        "name": "Shipai",
+        "local_name": "石牌"
+    },
+    {
+        "id": "0000003E",
+        "name": "Qilian",
+        "local_name": "唭哩岸"
+    },
+    {
+        "id": "0000003F",
+        "name": "Qiyan",
+        "local_name": "奇岩"
+    },
+    {
+        "id": "00000040",
+        "name": "Beitou",
+        "local_name": "北投"
+    },
+    {
+        "id": "00000041",
+        "name": "Xinbeitou",
+        "local_name": "新北投"
+    },
+    {
+        "id": "00000042",
+        "name": "Fuxinggang",
+        "local_name": "復興崗"
+    },
+    {
+        "id": "00000043",
+        "name": "Zhongyi",
+        "local_name": "忠義"
+    },
+    {
+        "id": "00000044",
+        "name": "Guandu",
+        "local_name": "關渡"
+    },
+    {
+        "id": "00000045",
+        "name": "Zhuwei",
+        "local_name": "竹圍"
+    },
+    {
+        "id": "00000046",
+        "name": "Hongshulin",
+        "local_name": "紅樹林"
+    },
+    {
+        "id": "00000047",
+        "name": "Tamsui",
+        "local_name": "淡水"
+    },
+    {
+        "id": "0000004C",
+        "name": "Dingpu",
+        "local_name": "頂埔"
+    },
+    {
+        "id": "0000004D",
+        "name": "Yongning",
+        "local_name": "永寧"
+    },
+    {
+        "id": "0000004E",
+        "name": "Tucheng",
+        "local_name": "土城"
+    },
+    {
+        "id": "0000004F",
+        "name": "Haishan",
+        "local_name": "海山"
+    },
+    {
+        "id": "00000050",
+        "name": "Far Eastern Hospital",
+        "local_name": "亞東醫院"
+    },
+    {
+        "id": "00000051",
+        "name": "Fuzhong",
+        "local_name": "府中"
+    },
+    {
+        "id": "00000052",
+        "name": "Banqiao",
+        "local_name": "板橋"
+    },
+    {
+        "id": "00000053",
+        "name": "Xinpu",
+        "local_name": "新埔"
+    },
+    {
+        "id": "00000054",
+        "name": "Jiangzicui",
+        "local_name": "江子翠"
+    },
+    {
+        "id": "00000055",
+        "name": "Longshan Temple",
+        "local_name": "龍山寺"
+    },
+    {
+        "id": "00000056",
+        "name": "Ximen",
+        "local_name": "西門"
+    },
+    {
+        "id": "00000058",
+        "name": "Shandao Temple",
+        "local_name": "善導寺"
+    },
+    {
+        "id": "00000059",
+        "name": "Zhongxiao Xinsheng",
+        "local_name": "忠孝新生"
+    },
+    {
+        "id": "0000005B",
+        "name": "Zhongxiao Dunhua",
+        "local_name": "忠孝敦化"
+    },
+    {
+        "id": "0000005C",
+        "name": "S.Y.S. Memorial Hall",
+        "local_name": "國父紀念館"
+    },
+    {
+        "id": "0000005D",
+        "name": "Taipei City Hall",
+        "local_name": "市政府"
+    },
+    {
+        "id": "0000005E",
+        "name": "Yongchun",
+        "local_name": "永春"
+    },
+    {
+        "id": "0000005F",
+        "name": "Houshanpi",
+        "local_name": "後山埤"
+    },
+    {
+        "id": "00000060",
+        "name": "Kunyang",
+        "local_name": "昆陽"
+    },
+    {
+        "id": "00000061",
+        "name": "Nangang",
+        "local_name": "南港"
+    },
+    {
+        "id": "00000063",
+        "name": "Xiangshan",
+        "local_name": "象山"
+    },
+    {
+        "id": "00000064",
+        "name": "Taipei 101/World Trade Center",
+        "local_name": "台北101/世貿"
+    },
+    {
+        "id": "00000065",
+        "name": "Xinyi Anhe",
+        "local_name": "信義安和"
+    },
+    {
+        "id": "00000067",
+        "name": "Daan Park",
+        "local_name": "大安森林公園"
+    },
+    {
+        "id": "00000069",
+        "name": "Beimen",
+        "local_name": "北門"
+    },
+    {
+        "id": "0000006D",
+        "name": "Taipei Arena",
+        "local_name": "台北小巨蛋"
+    },
+    {
+        "id": "0000006E",
+        "name": "Nanjing Sanmin",
+        "local_name": "南京三民"
+    },
+    {
+        "id": "0000006F",
+        "name": "Songshan",
+        "local_name": "松山"
+    },
+    {
+        "id": "00000079",
+        "name": "Fu Jen University",
+        "local_name": "輔大"
+    },
+    {
+        "id": "0000007A",
+        "name": "Xinzhuang",
+        "local_name": "新莊"
+    },
+    {
+        "id": "0000007B",
+        "name": "Touqianzhuang",
+        "local_name": "頭前庄"
+    },
+    {
+        "id": "0000007C",
+        "name": "Xianse Temple",
+        "local_name": "先嗇宮"
+    },
+    {
+        "id": "0000007D",
+        "name": "Sanchong",
+        "local_name": "三重"
+    },
+    {
+        "id": "0000007E",
+        "name": "Cailiao",
+        "local_name": "菜寮"
+    },
+    {
+        "id": "0000007F",
+        "name": "Taipei Bridge",
+        "local_name": "台北橋"
+    },
+    {
+        "id": "00000080",
+        "name": "Daqiaotou",
+        "local_name": "大橋頭"
+    },
+    {
+        "id": "00000082",
+        "name": "Zhongshan Elementary School",
+        "local_name": "中山國小"
+    },
+    {
+        "id": "00000083",
+        "name": "Xingtian Temple",
+        "local_name": "行天宮"
+    },
+    {
+        "id": "00000084",
+        "name": "Songjiang Nanjing",
+        "local_name": "松江南京"
+    },
+    {
+        "id": "00000086",
+        "name": "Dongmen",
+        "local_name": "東門"
+    },
+    {
+        "id": "000000AE",
+        "name": "Luzhou",
+        "local_name": "蘆洲"
+    },
+    {
+        "id": "000000AF",
+        "name": "Sanmin Senior High School",
+        "local_name": "三民高中"
+    },
+    {
+        "id": "000000B0",
+        "name": "St. Ignatius High School",
+        "local_name": "徐匯中學"
+    },
+    {
+        "id": "000000B1",
+        "name": "Sanhe Junior High School",
+        "local_name": "三和國中"
+    },
+    {
+        "id": "000000B2",
+        "name": "Sanchong Elementary School",
+        "local_name": "三重國小"
+    },
+    {
+        "id": "000000B3",
+        "name": "Huilong",
+        "local_name": "迴龍"
+    },
+    {
+        "id": "000000B4",
+        "name": "Danfeng",
+        "local_name": "丹鳳"
+    }
+]

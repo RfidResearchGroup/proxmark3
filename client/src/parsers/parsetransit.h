@@ -98,6 +98,16 @@ bool transit_check_str(const char *what, const char *got, const char *want);
 // Final self test line, returns PM3_SUCCESS or PM3_ESOFT
 int transit_selftest_result(const char *name, bool ok);
 
+// Root array of resources/<path>.json, NULL when it does not load
+struct json_t;
+const struct json_t *transit_table(const char *path);
+
+// Field of the entry with this "id" in resources/<path>.json, NULL if none
+const char *transit_table_field(const char *path, const char *id, const char *field);
+
+// Field of the station with this "id" in resources/stations/<network>.json, NULL if none
+const char *transit_station_field(const char *network, const char *id, const char *field);
+
 //-----------------------------------------------------------------------------
 // FeliCa view handed to the parsers. Service codes are as the specs write
 // them, e.g. 0x090F for the Suica history.
@@ -157,6 +167,31 @@ typedef struct {
     transit_calypso_record_t holder_ext[2];                             // 3F1C, no SFI
     transit_calypso_record_t ep_load_log;                               // 1000/1014 by path, SFI 14 differs on MOBIB
 } transit_calypso_card_t;
+
+// China CPU cards (PBOC e-purse / JT/T 978 style), what a reader collects
+#define TRANSIT_CHINA_NAME_MAX      16
+#define TRANSIT_CHINA_FILE_MAX      64
+#define TRANSIT_CHINA_LOG_REC_LEN   23
+#define TRANSIT_CHINA_LOG_MAX       32
+#define TRANSIT_CHINA_BALANCES      4
+
+typedef struct {
+    uint8_t len;                // 0 when not read
+    uint8_t data[TRANSIT_CHINA_FILE_MAX];
+} transit_china_file_t;
+
+typedef struct {
+    uint8_t name[TRANSIT_CHINA_NAME_MAX];   // AID or DF name that selected the app
+    uint8_t name_len;
+    bool has_balance[TRANSIT_CHINA_BALANCES];
+    uint8_t balance[TRANSIT_CHINA_BALANCES][4];                 // GET BALANCE 80 5C 0i 02 04
+    transit_china_file_t file04;                                // EFs under 1001, else MF
+    transit_china_file_t file05;
+    transit_china_file_t file0a;
+    transit_china_file_t file15;                                // Shenzhen: FCI tag 8C when absent
+    uint8_t log_count;
+    uint8_t log[TRANSIT_CHINA_LOG_MAX][TRANSIT_CHINA_LOG_REC_LEN];  // records of EF / SFI 18
+} transit_china_card_t;
 
 //-----------------------------------------------------------------------------
 // Identification from the partial data an info command has at hand
@@ -220,6 +255,9 @@ typedef struct {
 bool transit_mfc_keyset_match_dump(const transit_mfc_keyset_t *ks, const uint8_t *dump, size_t dumplen);
 bool transit_mfc_keyset_match_info(const transit_mfc_keyset_t *ks, const transit_mfc_info_t *info);
 
+// UID length from block 0: 4 when byte 4 is its BCC, else 7, 0 without block 0
+uint8_t transit_mfc_uid_len(const uint8_t *dump, size_t dumplen);
+
 // Distinct signature keys of a sector for one key type, 6 bytes each, returns the count
 size_t transit_mfc_signature_keys(uint8_t sector, uint8_t keytype, uint8_t *keys, size_t maxkeys);
 
@@ -278,11 +316,13 @@ bool transit_felica_check_identify(const char *what, uint16_t system_code, const
 int transit_mfu_identify(const uint8_t *data, size_t datalen, transit_idents_t *ids);
 int transit_st25tb_identify(const uint8_t *data, size_t datalen, const uint8_t *uid, transit_idents_t *ids);
 int transit_calypso_identify(const transit_calypso_card_t *card, transit_idents_t *ids);
+int transit_china_identify(const transit_china_card_t *card, transit_idents_t *ids);
 
 // Self test helpers for the three above
 bool transit_mfu_check_identify(const char *what, const uint8_t *data, size_t datalen, const char *name, transit_id_t want);
 bool transit_st25tb_check_identify(const char *what, const uint8_t *data, size_t datalen, const char *name, transit_id_t want);
 bool transit_calypso_check_identify(const char *what, const transit_calypso_card_t *card, const char *name, transit_id_t want);
+bool transit_china_check_identify(const char *what, const transit_china_card_t *card, const char *name, transit_id_t want);
 
 //-----------------------------------------------------------------------------
 // Dispatch per technology, return how many parsers matched
@@ -309,5 +349,9 @@ int transit_felica_selftest(void);
 
 int transit_calypso_parse(const transit_calypso_card_t *card);
 int transit_calypso_selftest(void);
+
+// China CPU cards, no reader command yet
+int transit_china_parse(const transit_china_card_t *card);
+int transit_china_selftest(void);
 
 #endif

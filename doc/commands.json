@@ -2617,6 +2617,51 @@
             ],
             "usage": "hf calypso probecmdcompat [-hv] [--aid <hex>]"
         },
+        "hf cepas help": {
+            "command": "hf cepas help",
+            "description": "help This help view Display content from dump file --------------------------------------------------------------------------------------- hf cepas dump available offline: no Read all purses and their logs of a CEPAS card to a json file. If no <name> given, UID will be used as filename",
+            "notes": [
+                "hf cepas dump",
+                "hf cepas dump --ns"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file",
+                "--ns no save to file",
+                "-a, --apdu Show APDU requests and responses"
+            ],
+            "usage": "hf cepas dump [-ha] [-f <fn>] [--ns]"
+        },
+        "hf cepas info": {
+            "command": "hf cepas info",
+            "description": "Read purse 3 and its log of a CEPAS card (EZ-Link, NETS FlashPay) and decode them",
+            "notes": [
+                "hf cepas info",
+                "hf cepas info -a -> show APDUs"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-a, --apdu Show APDU requests and responses"
+            ],
+            "usage": "hf cepas info [-ha]"
+        },
+        "hf cepas view": {
+            "command": "hf cepas view",
+            "description": "Print a CEPAS dump file and decode purse 3",
+            "notes": [
+                "hf cepas view -f hf-cepas-01020304-dump.json",
+                "hf cepas view --selftest"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file",
+                "--selftest run the EZ-Link parser selftest"
+            ],
+            "usage": "hf cepas view [-h] [-f <fn>] [--selftest]"
+        },
         "hf cipurse aread": {
             "command": "hf cipurse aread",
             "description": "Read file attributes by file ID with key ID and key. If no key is supplied, default key of 737373...7373 will be used",
@@ -4554,7 +4599,7 @@
         },
         "hf gp help": {
             "command": "hf gp help",
-            "description": "----------- ----------------------- General ----------------------- help This help --------------------------------------------------------------------------------------- hf gp aids available offline: no Find applet AIDs without keys. Selects by partial AID over all registered RIDs (A0 00 00 0x xx) and the prefixes in aidlist.json, then extends every hit one byte at a time to the full AID. Proprietary AIDs outside these prefixes are only found with --prefix.",
+            "description": "----------- ----------------------- General ----------------------- help This help transit { China transit CPU cards... } --------------------------------------------------------------------------------------- hf gp aids available offline: no Find applet AIDs without keys. Selects by partial AID over all registered RIDs (A0 00 00 0x xx) and the prefixes in aidlist.json, then extends every hit one byte at a time to the full AID. Proprietary AIDs outside these prefixes are only found with --prefix.",
             "notes": [
                 "hf gp aids",
                 "hf gp aids --quick -> only prefixes from aidlist.json",
@@ -4587,6 +4632,54 @@
                 "-v, --verbose Verbose output"
             ],
             "usage": "hf gp info [-hwav]"
+        },
+        "hf gp transit help": {
+            "command": "hf gp transit help",
+            "description": "help This help view Decode a json dump file --------------------------------------------------------------------------------------- hf gp transit dump available offline: no Read a China transit CPU card, decode it and save it to a json file. If no <name> given, UID will be used as filename",
+            "notes": [
+                "hf gp transit dump",
+                "hf gp transit dump --ns"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file",
+                "--ns no save to file",
+                "-a, --apdu Show APDU requests and responses",
+                "-v, --verbose Verbose output"
+            ],
+            "usage": "hf gp transit dump [-hav] [-f <fn>] [--ns]"
+        },
+        "hf gp transit info": {
+            "command": "hf gp transit info",
+            "description": "Read a China transit CPU card and decode it. T-Union, City Union, Beijing Yikatong, Wuhan Tong and Shenzhen Tong. Plain SELECT, GET BALANCE and READ BINARY / RECORD, no keys needed.",
+            "notes": [
+                "hf gp transit info",
+                "hf gp transit info -v"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-a, --apdu Show APDU requests and responses",
+                "-v, --verbose Verbose output"
+            ],
+            "usage": "hf gp transit info [-hav]"
+        },
+        "hf gp transit view": {
+            "command": "hf gp transit view",
+            "description": "Decode a China transit dump file",
+            "notes": [
+                "hf gp transit view -f hf-gp-transit-01020304-dump.json",
+                "hf gp transit view --selftest"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file",
+                "-v, --verbose Verbose output",
+                "--selftest Run the China transit parsers self tests and exit"
+            ],
+            "usage": "hf gp transit view [-hv] [-f <fn>] [--selftest]"
         },
         "hf gst help": {
             "command": "hf gst help",
@@ -4664,7 +4757,7 @@
         },
         "hf help": {
             "command": "hf help",
-            "description": "-------- ----------------------- High Frequency ----------------------- 14a { ISO14443A RFIDs... } 14b { ISO14443B RFIDs... } 15 { ISO15693 RFIDs... } aliro { ALIRO digital access credentials... } calypso { Calypso transport cards... } cipurse { Cipurse transport Cards... } epa { German Identification Card... } emrtd { Machine Readable Travel Document... } felica { ISO18092 / FeliCa RFIDs... } fido { FIDO and FIDO2 authenticators... } fmcos { FMCOS CPU cards... } fudan { Fudan RFIDs... } gallagher { Gallagher DESFire RFIDs... } goodisplay { Goodisplay NFC ePaper... } gp { GlobalPlatform secure elements... } gst { Google Smart Tap passes... } secc { iClass SE Config Card Emulator... } iclass { ICLASS RFIDs... } ict { ICT MFC/DESfire RFIDs... } ictel { NTT IC telephone cards... } jooki { Jooki RFIDs... } ksx6924 { KS X 6924 (T-Money, Snapper+) RFIDs } legic { LEGIC RFIDs... } lto { LTO Cartridge Memory RFIDs... } mf { MIFARE RFIDs... } mfp { MIFARE Plus RFIDs... } mfu { MIFARE Ultralight RFIDs... } mfdes { MIFARE Desfire RFIDs... } ntag424 { NXP NTAG 4242 DNA RFIDs... } saflok { Saflok MFC RFIDs... } seos { SEOS RFIDs... } st25ta { ST25TA RFIDs... } tesla { TESLA Cards... } texkom { Texkom RFIDs... } thinfilm { Thinfilm RFIDs... } topaz { TOPAZ (NFC Type 1) RFIDs... } vas { Apple Value Added Service... } waveshare { Waveshare NFC ePaper... } xerox { Fuji/Xerox cartridge RFIDs... } ----------- --------------------- General --------------------- help This help list List protocol data in trace buffer search Search for known HF tags --------------------------------------------------------------------------------------- hf list available offline: yes Alias of `trace list -t raw` with selected protocol data to annotate trace buffer You can load a trace from file (see `trace load -h`) or it be downloaded from device by default It accepts all other arguments of `trace list`. Note that some might not be relevant for this specific protocol",
+            "description": "-------- ----------------------- High Frequency ----------------------- 14a { ISO14443A RFIDs... } 14b { ISO14443B RFIDs... } 15 { ISO15693 RFIDs... } aliro { ALIRO digital access credentials... } calypso { Calypso transport cards... } cepas { CEPAS e-purse cards (EZ-Link)... } cipurse { Cipurse transport Cards... } epa { German Identification Card... } emrtd { Machine Readable Travel Document... } felica { ISO18092 / FeliCa RFIDs... } fido { FIDO and FIDO2 authenticators... } fmcos { FMCOS CPU cards... } fudan { Fudan RFIDs... } gallagher { Gallagher DESFire RFIDs... } goodisplay { Goodisplay NFC ePaper... } gp { GlobalPlatform secure elements... } gst { Google Smart Tap passes... } secc { iClass SE Config Card Emulator... } iclass { ICLASS RFIDs... } ict { ICT MFC/DESfire RFIDs... } ictel { NTT IC telephone cards... } jooki { Jooki RFIDs... } ksx6924 { KS X 6924 (T-Money, Snapper+) RFIDs } legic { LEGIC RFIDs... } lto { LTO Cartridge Memory RFIDs... } mf { MIFARE RFIDs... } mfp { MIFARE Plus RFIDs... } mfu { MIFARE Ultralight RFIDs... } mfdes { MIFARE Desfire RFIDs... } ntag424 { NXP NTAG 4242 DNA RFIDs... } saflok { Saflok MFC RFIDs... } seos { SEOS RFIDs... } st25ta { ST25TA RFIDs... } tesla { TESLA Cards... } texkom { Texkom RFIDs... } thinfilm { Thinfilm RFIDs... } topaz { TOPAZ (NFC Type 1) RFIDs... } vas { Apple Value Added Service... } waveshare { Waveshare NFC ePaper... } xerox { Fuji/Xerox cartridge RFIDs... } ----------- --------------------- General --------------------- help This help list List protocol data in trace buffer search Search for known HF tags --------------------------------------------------------------------------------------- hf list available offline: yes Alias of `trace list -t raw` with selected protocol data to annotate trace buffer You can load a trace from file (see `trace load -h`) or it be downloaded from device by default It accepts all other arguments of `trace list`. Note that some might not be relevant for this specific protocol",
             "notes": [
                 "hf list --frame -> show frame delay times",
                 "hf list -1 -> use trace buffer"
@@ -5580,7 +5673,7 @@
         },
         "hf ksx6924 help": {
             "command": "hf ksx6924 help",
-            "description": "help This help --------------------------------------------------------------------------------------- hf ksx6924 select available offline: no Selects KS X 6924 application, and leaves field up",
+            "description": "help This help info Tag information --------------------------------------------------------------------------------------- hf ksx6924 select available offline: no Selects KS X 6924 application, and leaves field up",
             "notes": [
                 "hf ksx6924 select"
             ],
@@ -5595,15 +5688,17 @@
             "command": "hf ksx6924 info",
             "description": "Get info about a KS X 6924 transit card. This application is used by T-Money (South Korea) and Snapper+ (Wellington, New Zealand).",
             "notes": [
-                "hf ksx6924 info"
+                "hf ksx6924 info",
+                "hf ksx6924 info --selftest"
             ],
-            "offline": false,
+            "offline": true,
             "options": [
                 "-h, --help This help",
                 "-k, --keep keep field ON for next command",
-                "-a, --apdu Show APDU requests and responses"
+                "-a, --apdu Show APDU requests and responses",
+                "--selftest run the trip log parser selftest"
             ],
-            "usage": "hf ksx6924 info [-hka]"
+            "usage": "hf ksx6924 info [-hka] [--selftest]"
         },
         "hf ksx6924 init": {
             "command": "hf ksx6924 init",
@@ -7030,7 +7125,7 @@
         },
         "hf mf keygen": {
             "command": "hf mf keygen",
-            "description": "Generate key table for some known KDFs Available KDFs: 0 - Saflok / Maid 1 - MIZIP 2 - Disney Infinity 3 - Skylanders 4 - Bambu Lab Filament Spool 5 - Snapmaker Filament Spool 6 - Vanderbilt ACT",
+            "description": "Generate key table for some known KDFs Available KDFs: 0 - Saflok / Maid 1 - MIZIP 2 - Disney Infinity 3 - Skylanders 4 - Bambu Lab Filament Spool 5 - Snapmaker Filament Spool 6 - Vanderbilt ACT 7 - HI! card 8 - Microel",
             "notes": [
                 "hf mf keygen -r -k 0",
                 "hf mf keygen -r -d -k 0",
@@ -17049,6 +17144,18 @@
             ],
             "usage": "pm5 bwm idle [-h] [-t <sec>] [--off]"
         },
+        "pm5 bwm info": {
+            "command": "pm5 bwm info",
+            "description": "Show BWM (ESP32) chip, power save, heap use, forwarding counters, uptime, last reset reason, command UART errors and the unused stack of each task. PM5 only.",
+            "notes": [
+                "pm5 bwm info"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "pm5 bwm info [-h]"
+        },
         "pm5 bwm name": {
             "command": "pm5 bwm name",
             "description": "Get or set the BWM BLE advertising name (stored on the BWM, in NVS). With no --set, prints the current name. Setting a name stores it and reboots the BWM to apply it - this briefly drops a BLE/WiFi connection; reconnect after a few seconds. Over USB the reboot is not noticeable.",
@@ -18353,8 +18460,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 1025,
+        "commands_extracted": 1032,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-15T09:29:21+00:00"
+        "extracted_on": "2026-12-18T09:10:42+00:00"
     }
 }

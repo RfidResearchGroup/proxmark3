@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // Podorozhnik / Plantain (Saint Petersburg) parser for MIFARE Classic dumps
+// Metro station names from resources/stations/podorozhnik.json, Metrodroid
+// data/podorozhnik (GPLv3).
 //-----------------------------------------------------------------------------
 
 #include "parseplantain.h"
@@ -127,20 +129,15 @@ static void plantain_serial_str(char *out, size_t outlen, const uint8_t *blk0) {
     snprintf(d, sizeof(d), "96433078%017" PRIu64, v);
 
     // Luhn over the 25 digits, doubling from the rightmost
-    int sum = 0;
-    size_t n = strlen(d);
-    for (size_t i = 0; i < n; i++) {
-        int x = d[n - 1 - i] - '0';
-        if ((i & 1) == 0) {
-            x *= 2;
-            if (x > 9) {
-                x -= 9;
-            }
-        }
-        sum += x;
-    }
-    int luhn = (10 - (sum % 10)) % 10;
+    int luhn = transit_luhn(d);
     snprintf(out, outlen, "%.4s %.4s %.4s %.4s %.4s %.4s %.1s%d", d, d + 4, d + 8, d + 12, d + 16, d + 20, d + 24, luhn);
+}
+
+// Metrodroid key: transport << 16 | validator, metro validators without the 6 bit gate
+static const char *plantain_station_name(uint32_t transport, uint32_t validator) {
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", (transport << 16) | validator);
+    return transit_station_field("podorozhnik", sid, "name");
 }
 
 static const char *plantain_transport_str(uint8_t transport, uint16_t validator) {
@@ -180,7 +177,8 @@ int plantain_parser_parse(const uint8_t *dump, size_t dumplen) {
         plantain_time_str(buf, sizeof(buf), p.trip_time);
         transit_money_str(fare, sizeof(fare), p.trip_fare, 2, "RUB");
         if (p.trip_transport == PLANTAIN_TRANSPORT_METRO && p.trip_validator != 0) {
-            transit_print_kv("Last trip", "%s  metro, station %u gate %u, fare %s", buf,
+            const char *st = plantain_station_name(PLANTAIN_TRANSPORT_METRO, p.trip_validator & ~0x3Fu);
+            transit_print_kv("Last trip", "%s  metro, %s%sstation %u gate %u, fare %s", buf, st ? st : "", st ? ", " : "",
                              p.trip_validator >> 6, p.trip_validator & 0x3F, fare);
         } else {
             transit_print_kv("Last trip", "%s  %s, validator %u, fare %s", buf,
@@ -195,7 +193,10 @@ int plantain_parser_parse(const uint8_t *dump, size_t dumplen) {
         char amount[24];
         plantain_time_str(buf, sizeof(buf), p.topup_time);
         transit_money_str(amount, sizeof(amount), p.topup_amount, 2, "RUB");
-        transit_print_kv("Last top-up", "%s  %s, agency %u, machine %u", buf, amount, p.topup_agency, p.topup_machine);
+        // metro machines are station * 10 + n
+        const char *st = (p.topup_agency == PLANTAIN_TRANSPORT_METRO) ? plantain_station_name(PLANTAIN_TRANSPORT_METRO, (p.topup_machine / 10u) << 6) : NULL;
+        transit_print_kv("Last top-up", "%s  %s, agency %u, machine %u%s%s", buf, amount, p.topup_agency, p.topup_machine,
+                         st ? ", " : "", st ? st : "");
     }
     PrintAndLogEx(INFO, "Times are Moscow local time");
     return PM3_SUCCESS;
@@ -241,6 +242,7 @@ int plantain_selftest(void) {
     ok &= transit_check("trip validator", p.trip_validator, 0x0105);
     ok &= transit_check("trip fare", p.trip_fare, 5000);
     ok &= transit_check("metro trips", p.subway_trips, 3);
+    ok &= transit_check_str("metro station", plantain_station_name(PLANTAIN_TRANSPORT_METRO, 0x36C0), "Ozerki");
     ok &= transit_check("ground trips", p.ground_trips, 2);
     ok &= transit_check("detached trips", p.extra_count, 1);
 

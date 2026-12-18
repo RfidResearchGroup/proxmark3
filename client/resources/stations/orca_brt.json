@@ -1,0 +1,822 @@
+[
+    {
+        "id": "00001FA5",
+        "name": "Bellevue Transit Center"
+    },
+    {
+        "id": "00001FA6",
+        "name": "NE 8th & 124th NE EB"
+    },
+    {
+        "id": "00001FA7",
+        "name": "NE 8th & 140th NE EB"
+    },
+    {
+        "id": "00001FA8",
+        "name": "156th NE & NE 10th NB"
+    },
+    {
+        "id": "00001FA9",
+        "name": "156th NE & NE 15th NB"
+    },
+    {
+        "id": "00001FAA",
+        "name": "NE 24th & Bel-Red WB"
+    },
+    {
+        "id": "00001FAB",
+        "name": "156th NE at OTC NB"
+    },
+    {
+        "id": "00001FAC",
+        "name": "148th NE & NE 51st NB"
+    },
+    {
+        "id": "00001FAD",
+        "name": "Redmond Transit Center"
+    },
+    {
+        "id": "00001FAE",
+        "name": "148th NE & NE 87th SB"
+    },
+    {
+        "id": "00001FAF",
+        "name": "148th NE & NE Old Redmond Rd SB"
+    },
+    {
+        "id": "00001FB0",
+        "name": "148th NE & NE 51st SB"
+    },
+    {
+        "id": "00001FB1",
+        "name": "156th NE at OTC SB"
+    },
+    {
+        "id": "00001FB2",
+        "name": "156th NE & NE 24th SB"
+    },
+    {
+        "id": "00001FB3",
+        "name": "156th NE & NE 15th SB"
+    },
+    {
+        "id": "00001FB4",
+        "name": "156th NE & NE 10th SB"
+    },
+    {
+        "id": "00001FB5",
+        "name": "NE 8th & 140th NE WB"
+    },
+    {
+        "id": "00001FB6",
+        "name": "NE 8th & 124th NE WB"
+    },
+    {
+        "id": "00001FC2",
+        "name": "SW Avalon & SW Bradford SB"
+    },
+    {
+        "id": "00001FC3",
+        "name": "SW Avalon & SW Yancy NB"
+    },
+    {
+        "id": "00001FC4",
+        "name": "35th SW & SW Avalon SB"
+    },
+    {
+        "id": "00001FC5",
+        "name": "35th SW & SW Avalon NB"
+    },
+    {
+        "id": "00001FC6",
+        "name": "SW Alaska & Fauntleroy SW WB"
+    },
+    {
+        "id": "00001FC7",
+        "name": "SW Alaska & Fauntleroy SW EB"
+    },
+    {
+        "id": "00001FC8",
+        "name": "SW Alaska & California Ave WB"
+    },
+    {
+        "id": "00001FC9",
+        "name": "SW Alaska & California Ave EB"
+    },
+    {
+        "id": "00001FCA",
+        "name": "California SW & SW Findlay SB"
+    },
+    {
+        "id": "00001FCB",
+        "name": "California SW & SW Findlay NB"
+    },
+    {
+        "id": "00001FCC",
+        "name": "Fauntleroy SW & California SW WB"
+    },
+    {
+        "id": "00001FCD",
+        "name": "California SW & Fauntleroy SW NB"
+    },
+    {
+        "id": "00001FCE",
+        "name": "Fauntleroy Ferry SB"
+    },
+    {
+        "id": "00001FCF",
+        "name": "Fauntleroy Ferry NB"
+    },
+    {
+        "id": "00001FD0",
+        "name": "SW Barton & 35th Ave SW WB"
+    },
+    {
+        "id": "00001FD1",
+        "name": "SW Barton & 26th Ave SW EB"
+    },
+    {
+        "id": "00001FD2",
+        "name": "3rd & Pike SB"
+    },
+    {
+        "id": "00001FD3",
+        "name": "3rd & Pike NB"
+    },
+    {
+        "id": "00001FD4",
+        "name": "3rd & Seneca SB"
+    },
+    {
+        "id": "00001FD5",
+        "name": "3rd & Seneca NB"
+    },
+    {
+        "id": "00001FD6",
+        "name": "Seneca & 2nd EB"
+    },
+    {
+        "id": "00001FD7",
+        "name": "3rd & Cherry SB"
+    },
+    {
+        "id": "00001FD8",
+        "name": "3rd & Columbia NB"
+    },
+    {
+        "id": "00001FD9",
+        "name": "3rd & Marian SB"
+    },
+    {
+        "id": "00001FDA",
+        "name": "Prefontaine & Yesler NB"
+    },
+    {
+        "id": "00001FE0",
+        "name": "15th NW & NW 85 NB"
+    },
+    {
+        "id": "00001FE1",
+        "name": "15th NW & NW 85 SB"
+    },
+    {
+        "id": "00001FE2",
+        "name": "15th NW & NW 70 SB"
+    },
+    {
+        "id": "00001FE3",
+        "name": "15th NW & NW 65 NB"
+    },
+    {
+        "id": "00001FE4",
+        "name": "15th NW & NW 65 SB"
+    },
+    {
+        "id": "00001FE5",
+        "name": "15th NW & NW 60 SB"
+    },
+    {
+        "id": "00001FE6",
+        "name": "15th NW & NW Market NB"
+    },
+    {
+        "id": "00001FE7",
+        "name": "15th NW & NW Market SB"
+    },
+    {
+        "id": "00001FE8",
+        "name": "15th NW & NW Leary NB"
+    },
+    {
+        "id": "00001FE9",
+        "name": "15th NW & NW Leary SB"
+    },
+    {
+        "id": "00001FEA",
+        "name": "15th W & W Dravus NB"
+    },
+    {
+        "id": "00001FEB",
+        "name": "15th W & W Dravus SB"
+    },
+    {
+        "id": "00001FEC",
+        "name": "Elliot W & W Prospect NB"
+    },
+    {
+        "id": "00001FED",
+        "name": "3rd Ave & Vine NB"
+    },
+    {
+        "id": "00001FEE",
+        "name": "3rd Ave & Cedar SB"
+    },
+    {
+        "id": "00001FEF",
+        "name": "3rd Ave & Bell NB"
+    },
+    {
+        "id": "00001FF0",
+        "name": "3rd Ave & Bell SB"
+    },
+    {
+        "id": "00001FF1",
+        "name": "3rd Ave & Virginia NB"
+    },
+    {
+        "id": "00001FF2",
+        "name": "3rd Ave & Virginia SB"
+    },
+    {
+        "id": "00001FF3",
+        "name": "W Mercer & 3rd W EB"
+    },
+    {
+        "id": "00001FF4",
+        "name": "Mercer & Queen Anne WB"
+    },
+    {
+        "id": "00001FF5",
+        "name": "Queen Anne & Mercer SB"
+    },
+    {
+        "id": "00001FF6",
+        "name": "1st N & Republican NB"
+    },
+    {
+        "id": "00001FF7",
+        "name": "Queen Anne & W John SB"
+    },
+    {
+        "id": "00001FF8",
+        "name": "1st N & Denny NB"
+    },
+    {
+        "id": "00001FF9",
+        "name": "15 NW & NW 80 SB"
+    },
+    {
+        "id": "00001FFA",
+        "name": "15 NW & NW 75 SB"
+    },
+    {
+        "id": "00001FFB",
+        "name": "15 W & W Emerson SB"
+    },
+    {
+        "id": "00001FFC",
+        "name": "15 W & W Armory SB"
+    },
+    {
+        "id": "00001FFD",
+        "name": "W Mercer & 3rd WB"
+    },
+    {
+        "id": "00001FFE",
+        "name": "Burien TC Bay 6 SB"
+    },
+    {
+        "id": "00001FFF",
+        "name": "Tukwila International Blvd Station"
+    },
+    {
+        "id": "00002000",
+        "name": "Southcenter & 62nd Ave S EB"
+    },
+    {
+        "id": "00002001",
+        "name": "Andover & Baker SB"
+    },
+    {
+        "id": "00002002",
+        "name": "Tukwila Sounder Station"
+    },
+    {
+        "id": "00002003",
+        "name": "Rainier & S 7th NB"
+    },
+    {
+        "id": "00002004",
+        "name": "Renton TC Bay 2"
+    },
+    {
+        "id": "00002005",
+        "name": "Park Ave N & Garden Ave N WB"
+    },
+    {
+        "id": "00002006",
+        "name": "Renton TC Bay 3"
+    },
+    {
+        "id": "00002007",
+        "name": "S 7th & Rainier WB"
+    },
+    {
+        "id": "00002008",
+        "name": "Tukwila Sounder Station"
+    },
+    {
+        "id": "00002009",
+        "name": "Andover & Baker NB"
+    },
+    {
+        "id": "0000201C",
+        "name": "Aurora Village TC"
+    },
+    {
+        "id": "0000201D",
+        "name": "Aurora N & N 192 SB"
+    },
+    {
+        "id": "0000201E",
+        "name": "Aurora N & N 185 SB"
+    },
+    {
+        "id": "0000201F",
+        "name": "Aurora N & N 175 SB"
+    },
+    {
+        "id": "00002020",
+        "name": "Aurora N & N 160 SB"
+    },
+    {
+        "id": "00002021",
+        "name": "Aurora N & N 145 SB"
+    },
+    {
+        "id": "00002022",
+        "name": "Aurora N & N 135 SB"
+    },
+    {
+        "id": "00002023",
+        "name": "Aurora N & N 130 SB"
+    },
+    {
+        "id": "00002024",
+        "name": "Aurora N & N 125 SB"
+    },
+    {
+        "id": "00002025",
+        "name": "Aurora N & N 115 SB"
+    },
+    {
+        "id": "00002026",
+        "name": "Aurora N & N 105 SB"
+    },
+    {
+        "id": "00002027",
+        "name": "Aurora N & N 100 SB"
+    },
+    {
+        "id": "00002028",
+        "name": "Aurora N & N 95 SB"
+    },
+    {
+        "id": "00002029",
+        "name": "Aurora N & N 90 SB"
+    },
+    {
+        "id": "0000202A",
+        "name": "Aurora N & N 85 SB"
+    },
+    {
+        "id": "0000202B",
+        "name": "Aurora N & N 76 SB"
+    },
+    {
+        "id": "0000202C",
+        "name": "Aurora N & N 65 SB"
+    },
+    {
+        "id": "0000202D",
+        "name": "Aurora N & N 46 SB"
+    },
+    {
+        "id": "0000202F",
+        "name": "Wall St & 5th Ave WB"
+    },
+    {
+        "id": "00002030",
+        "name": "Aurora N & Denny NB"
+    },
+    {
+        "id": "00002032",
+        "name": "Aurora N & N 46 NB"
+    },
+    {
+        "id": "00002033",
+        "name": "Aurora N & N 85 NB"
+    },
+    {
+        "id": "00002034",
+        "name": "Aurora N & N 91 NB"
+    },
+    {
+        "id": "00002035",
+        "name": "Aurora N & N 100 NB"
+    },
+    {
+        "id": "00002036",
+        "name": "Aurora N & N Northgate Way NB"
+    },
+    {
+        "id": "00002037",
+        "name": "Aurora N & N 130 NB"
+    },
+    {
+        "id": "00002038",
+        "name": "Aurora N & N 135 NB"
+    },
+    {
+        "id": "00002039",
+        "name": "Aurora N & N 145 NB"
+    },
+    {
+        "id": "0000203A",
+        "name": "Aurora N & N 160 NB"
+    },
+    {
+        "id": "0000203B",
+        "name": "Aurora N & N 185 NB"
+    },
+    {
+        "id": "0000206D",
+        "name": "Blanchard & 6th EB"
+    },
+    {
+        "id": "0000206E",
+        "name": "Westlake & 9th NB"
+    },
+    {
+        "id": "0000206F",
+        "name": "Valley & Fairview SB"
+    },
+    {
+        "id": "00002070",
+        "name": "Westlake & Mercer SB"
+    },
+    {
+        "id": "00002071",
+        "name": "Westlake & Harrison SB"
+    },
+    {
+        "id": "00002072",
+        "name": "Westlake & 9th SB"
+    },
+    {
+        "id": "00003369",
+        "name": "238th St NB"
+    },
+    {
+        "id": "0000336A",
+        "name": "238th St SB"
+    },
+    {
+        "id": "0000336B",
+        "name": "Gateway at 216th NB"
+    },
+    {
+        "id": "0000336C",
+        "name": "216th St SB"
+    },
+    {
+        "id": "0000336D",
+        "name": "Heron at 200th NB"
+    },
+    {
+        "id": "0000336E",
+        "name": "Crossroads at 196 SB"
+    },
+    {
+        "id": "0000336F",
+        "name": "Cherry Hill & 176 NB"
+    },
+    {
+        "id": "00003370",
+        "name": "International 174 SB"
+    },
+    {
+        "id": "00003371",
+        "name": "148th St NB"
+    },
+    {
+        "id": "00003372",
+        "name": "148th St SB"
+    },
+    {
+        "id": "00003373",
+        "name": "Lincoln Way NB"
+    },
+    {
+        "id": "00003374",
+        "name": "Lincoln Way SB"
+    },
+    {
+        "id": "00003375",
+        "name": "Airport Rd NB"
+    },
+    {
+        "id": "00003376",
+        "name": "Airport Rd SB"
+    },
+    {
+        "id": "00003377",
+        "name": "4th Ave NB"
+    },
+    {
+        "id": "00003378",
+        "name": "4th Ave SB"
+    },
+    {
+        "id": "00003379",
+        "name": "Casino Rd NB"
+    },
+    {
+        "id": "0000337A",
+        "name": "Casino Rd SB"
+    },
+    {
+        "id": "0000337B",
+        "name": "50th St NB"
+    },
+    {
+        "id": "0000337C",
+        "name": "50th St SB"
+    },
+    {
+        "id": "0000337D",
+        "name": "40th St NB"
+    },
+    {
+        "id": "0000337E",
+        "name": "41st St SB"
+    },
+    {
+        "id": "0000337F",
+        "name": "Colby Ave EB"
+    },
+    {
+        "id": "00003380",
+        "name": "Wetmore Ave WB"
+    },
+    {
+        "id": "00003381",
+        "name": "Aurora Village TC"
+    },
+    {
+        "id": "00003382",
+        "name": "Everett Station Bay 1"
+    },
+    {
+        "id": "00003383",
+        "name": "Peck Drive SB"
+    },
+    {
+        "id": "00003384",
+        "name": "Merrill Creek Test & Training Station"
+    },
+    {
+        "id": "00003385",
+        "name": "Madison St NB"
+    },
+    {
+        "id": "00003386",
+        "name": "112th SB"
+    },
+    {
+        "id": "00003387",
+        "name": "112th NB"
+    },
+    {
+        "id": "00003396",
+        "name": "Tukwila Light Rail Station Bay 1"
+    },
+    {
+        "id": "00003397",
+        "name": "S 176th St SB"
+    },
+    {
+        "id": "00003398",
+        "name": "S 176th St NB"
+    },
+    {
+        "id": "00003399",
+        "name": "S 182nd St SB"
+    },
+    {
+        "id": "0000339A",
+        "name": "S 180nd St NB"
+    },
+    {
+        "id": "0000339B",
+        "name": "S 188th St SB"
+    },
+    {
+        "id": "0000339C",
+        "name": "S 188th St NB"
+    },
+    {
+        "id": "0000339D",
+        "name": "S 200th St SB"
+    },
+    {
+        "id": "0000339E",
+        "name": "S 200th St NB"
+    },
+    {
+        "id": "0000339F",
+        "name": "S 208th ST SB"
+    },
+    {
+        "id": "000033A0",
+        "name": "S 208th St NB"
+    },
+    {
+        "id": "000033A1",
+        "name": "S 216th St SB"
+    },
+    {
+        "id": "000033A2",
+        "name": "S 216th St NB"
+    },
+    {
+        "id": "000033A3",
+        "name": "Kent Des Moines SB"
+    },
+    {
+        "id": "000033A4",
+        "name": "Kent Des Moines NB"
+    },
+    {
+        "id": "000033A5",
+        "name": "S 240th St SB"
+    },
+    {
+        "id": "000033A6",
+        "name": "S 240th St NB"
+    },
+    {
+        "id": "000033A7",
+        "name": "S 260th St SB"
+    },
+    {
+        "id": "000033A8",
+        "name": "S 260th St NB"
+    },
+    {
+        "id": "000033A9",
+        "name": "S 272 ST SB"
+    },
+    {
+        "id": "000033AA",
+        "name": "S 272nd St NB"
+    },
+    {
+        "id": "000033AB",
+        "name": "S 288th St SB"
+    },
+    {
+        "id": "000033AC",
+        "name": "S 288th St NB"
+    },
+    {
+        "id": "000033AD",
+        "name": "S 312th St SB"
+    },
+    {
+        "id": "000033AE",
+        "name": "S 312th St NB"
+    },
+    {
+        "id": "000033F4",
+        "name": "Canyon Park P&R"
+    },
+    {
+        "id": "000033F5",
+        "name": "220th St NB"
+    },
+    {
+        "id": "000033F6",
+        "name": "208th St NB"
+    },
+    {
+        "id": "000033F7",
+        "name": "208th St SB"
+    },
+    {
+        "id": "000033F8",
+        "name": "196th St NB"
+    },
+    {
+        "id": "000033F9",
+        "name": "196th St SB"
+    },
+    {
+        "id": "000033FA",
+        "name": "180th St NB"
+    },
+    {
+        "id": "000033FC",
+        "name": "164th St NB"
+    },
+    {
+        "id": "000033FD",
+        "name": "164th St SB"
+    },
+    {
+        "id": "000033FE",
+        "name": "153rd St SE NB"
+    },
+    {
+        "id": "000033FF",
+        "name": "153rd St SE SB"
+    },
+    {
+        "id": "00003402",
+        "name": "16th Ave NB"
+    },
+    {
+        "id": "00003403",
+        "name": "16th Ave SB"
+    },
+    {
+        "id": "00003405",
+        "name": "Dumas Rd SB"
+    },
+    {
+        "id": "00003406",
+        "name": "3rd Ave E NB"
+    },
+    {
+        "id": "00003407",
+        "name": "3rd Ave E SB"
+    },
+    {
+        "id": "00003408",
+        "name": "4th Ave W NB"
+    },
+    {
+        "id": "00003409",
+        "name": "4th Ave W SB"
+    },
+    {
+        "id": "0000340A",
+        "name": "Gibson Road NB"
+    },
+    {
+        "id": "0000340C",
+        "name": "Hwy 99 NB"
+    },
+    {
+        "id": "0000340D",
+        "name": "Hwy 99 SB"
+    },
+    {
+        "id": "0000340E",
+        "name": "112th Street NB"
+    },
+    {
+        "id": "0000340F",
+        "name": "112th Street SB"
+    },
+    {
+        "id": "00003412",
+        "name": "Kasch Park NB"
+    },
+    {
+        "id": "00003413",
+        "name": "Kasch Park SB"
+    },
+    {
+        "id": "00003414",
+        "name": "Seaway Transit Center"
+    },
+    {
+        "id": "00003415",
+        "name": "Seaway Transit Center"
+    },
+    {
+        "id": "0000360E",
+        "name": "Federal Way TC Bay 7"
+    }
+]

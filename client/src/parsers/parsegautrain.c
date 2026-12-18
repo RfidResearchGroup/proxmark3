@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // Gautrain (Gauteng, South Africa) parser for MIFARE Classic 4K dumps
+// Station names from resources/stations/gautrain.json, Metrodroid
+// data/gautrain (GPLv3); most are marked guess or unconfirmed there.
 //-----------------------------------------------------------------------------
 
 #include "parsegautrain.h"
@@ -99,6 +101,11 @@ static const char *gau_trip_kind(const en1545_parsed_t *t) {
     return "other";
 }
 
+// Metrodroid key: provider << 16 | station
+static void gau_station_id(char *out, size_t outlen, uint64_t provider, uint64_t station) {
+    snprintf(out, outlen, "%08X", (uint32_t)((provider << 16) | station));
+}
+
 static void gau_print_trip(uint8_t n, const uint8_t *data) {
     en1545_parsed_t t;
     (void)en1545_parse(data, OVC_TRIP_LEN, 0, &ovc_trip_rev, &t);
@@ -116,7 +123,15 @@ static void gau_print_trip(uint8_t n, const uint8_t *data) {
 
     uint64_t v;
     if (en1545_get(&t, "EventLocationId", 0, &v)) {
-        transit_print_kv("  Station", "%" PRIu64, v);
+        char sid[12];
+        gau_station_id(sid, sizeof(sid), en1545_get_or(&t, "EventServiceProvider", 0, 0), v);
+        const char *name = transit_station_field("gautrain", sid, "name");
+        const char *note = transit_station_field("gautrain", sid, "comment");
+        if (name != NULL) {
+            transit_print_kv("  Station", "%s%s%s ( %" PRIu64 " )", name, note ? ", " : "", note ? note : "", v);
+        } else {
+            transit_print_kv("  Station", "%" PRIu64, v);
+        }
     }
     if (en1545_get(&t, "EventPriceAmount", 0, &v)) {
         transit_money_str(buf, sizeof(buf), (int64_t)v, 1, "ZAR");
@@ -262,6 +277,9 @@ int gautrain_selftest(void) {
     ok &= transit_check_str("trip time", buf, "2024-01-15 07:45");
     ok &= transit_check_str("trip kind", gau_trip_kind(&t), "tap on");
     ok &= transit_check("trip station", en1545_get_or(&t, "EventLocationId", 0, 0), 12);
+    char sid[12];
+    gau_station_id(sid, sizeof(sid), 1, 10);
+    ok &= transit_check_str("station name", transit_station_field("gautrain", sid, "name"), "OR Tambo");
     ok &= transit_check("trip price", en1545_get_or(&t, "EventPriceAmount", 0, 0), 456);
 
     if (ok) {

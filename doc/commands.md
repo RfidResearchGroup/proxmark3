@@ -308,6 +308,18 @@ Check column "offline" for their availability.
 |`hf calypso list        `|Y       |`List Calypso history`
 
 
+### hf cepas
+
+ { CEPAS e-purse cards (EZ-Link)...    }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`hf cepas help          `|Y       |`This help`
+|`hf cepas dump          `|N       |`Dump all purses and logs to file`
+|`hf cepas info          `|N       |`Read and decode purse 3`
+|`hf cepas view          `|Y       |`Display content from dump file`
+
+
 ### hf cipurse
 
  { Cipurse transport Cards...          }
@@ -504,6 +516,18 @@ Check column "offline" for their availability.
 |`hf gp crs              `|N       |`List contactless applets via the CRS registry`
 
 
+### hf gp transit
+
+ { China transit CPU cards... }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`hf gp transit help     `|Y       |`This help`
+|`hf gp transit dump     `|N       |`Read, decode and save to json file`
+|`hf gp transit info     `|N       |`Read and decode`
+|`hf gp transit view     `|Y       |`Decode a json dump file`
+
+
 ### hf gst
 
  { Google Smart Tap passes...          }
@@ -618,7 +642,7 @@ Check column "offline" for their availability.
 |-------                  |------- |-----------
 |`hf ksx6924 help        `|Y       |`This help`
 |`hf ksx6924 select      `|N       |`Select application, and leave field up`
-|`hf ksx6924 info        `|N       |`Tag information`
+|`hf ksx6924 info        `|Y       |`Tag information`
 |`hf ksx6924 balance     `|N       |`Get current purse balance`
 |`hf ksx6924 init        `|N       |`Perform transaction initialization with Mpda`
 |`hf ksx6924 prec        `|N       |`Send proprietary get record command (CLA=90, INS=4C)`
@@ -1964,6 +1988,7 @@ Check column "offline" for their availability.
 |`pm5 bwm help           `|Y       |`This help`
 |`pm5 bwm charge         `|N       |`Enable/disable battery charging (one-shot)`
 |`pm5 bwm idle           `|N       |`Show/set power-off after idle on battery`
+|`pm5 bwm info           `|N       |`Show BWM chip, heap, forwarding and runtime stats`
 |`pm5 bwm name           `|N       |`Get/set the BWM BLE advertising name`
 |`pm5 bwm powersave      `|N       |`Show/set the BWM power-save switch (DFS, light sleep, slow adv)`
 |`pm5 bwm setcap         `|N       |`Set fuel-gauge design capacity (run once after battery change)`

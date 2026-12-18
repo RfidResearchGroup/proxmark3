@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // Lisboa Viva (Lisbon, Portugal) Calypso parser
+// Station names from resources/stations/lisboaviva.json, Metrodroid
+// data/lisboa_viva (GPLv3, Opendatasoft data under ODbL).
 //-----------------------------------------------------------------------------
 
 #include "parselisboaviva.h"
@@ -32,6 +34,7 @@
 #define LV_PERIOD_MONTHS        0x10A
 
 #define LV_AGENCY_CARRIS        1
+#define LV_AGENCY_METRO         2
 #define LV_AGENCY_CP            3
 #define LV_AGENCY_MTS           16
 #define LV_AGENCY_INTERAGENCY   31
@@ -206,6 +209,14 @@ static void lv_route_str(char *out, size_t outlen, uint64_t agency, uint64_t rou
     snprintf(out, outlen, "%u", munged);
 }
 
+// Metrodroid key: agency << 24 | munged route << 8 | station, metro station >> 2
+static const char *lv_station_name(uint64_t agency, uint64_t route, uint64_t station) {
+    uint32_t st = (uint32_t)((agency == LV_AGENCY_METRO) ? (station >> 2) : station);
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", (uint32_t)(agency << 24) | (lv_munge_route(agency, route) << 8) | st);
+    return transit_station_field("lisboaviva", sid, "name");
+}
+
 static const char *lv_transition_str(uint64_t t) {
     switch (t) {
         case 1:
@@ -351,7 +362,12 @@ static void lv_print_event(const transit_calypso_card_t *card, uint8_t n) {
     }
     uint64_t v = en1545_get_or(&e, "EventLocationId", 0, 0);
     if (v != 0) {
-        transit_print_kv("  Station", "%" PRIu64, v);
+        const char *name = lv_station_name(agency, route, v);
+        if (name != NULL) {
+            transit_print_kv("  Station", "%s ( %" PRIu64 " )", name, v);
+        } else {
+            transit_print_kv("  Station", "%" PRIu64, v);
+        }
     }
     transit_print_kv("  Vehicle", "%" PRIu64 ", device %" PRIu64,
                      en1545_get_or(&e, "EventVehicleId", 0, 0), en1545_get_or(&e, "EventDeviceId", 0, 0));
@@ -530,6 +546,8 @@ int lisboaviva_selftest(void) {
     ok &= transit_check("event vehicle", en1545_get_or(&ep, "EventVehicleId", 0, 0), 4711);
     ok &= transit_check("event device", en1545_get_or(&ep, "EventDeviceId", 0, 0), 321);
     ok &= transit_check("event station", en1545_get_or(&ep, "EventLocationId", 0, 0), 52);
+    ok &= transit_check_str("station name", lv_station_name(2, 4097, 52), "MARQU\xC3\x8A" "S DE POMBAL");
+    ok &= transit_check_str("CP station", lv_station_name(LV_AGENCY_CP, 1, 0x28), "Amadora");
     lv_route_str(buf, sizeof(buf), 2, en1545_get_or(&ep, "EventRouteNumber", 0, 0));
     ok &= transit_check_str("event route", buf, "Blue ( 4097 )");
     lv_route_str(buf, sizeof(buf), LV_AGENCY_CP, 1234);

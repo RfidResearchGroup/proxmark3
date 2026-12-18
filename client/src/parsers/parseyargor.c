@@ -14,6 +14,7 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // YarGorTrans (Yaroslavl) parser for MIFARE Classic dumps
+// Route names from resources/stations/yargor_lines.json, Metrodroid data/yargor (GPLv3).
 //-----------------------------------------------------------------------------
 
 #include "parseyargor.h"
@@ -166,8 +167,17 @@ static void yargor_print(const uint8_t *dump, size_t dumplen) {
     if (yargor_bcd_time_str(buf, sizeof(buf), trip + 9) == false) {
         snprintf(buf, sizeof(buf), "%s", sprint_hex_inrow(trip + 9, 6));
     }
-    transit_print_kv("Last trip", _YELLOW_("%s") "  %s %u, vehicle %u, track %u, A %02X B %04X", buf,
-                     yargor_mode_str(route), route % 100, trip[0] | (trip[1] << 8), (unsigned)transit_bits_be(trip + 7, 2, 0, 16),
+    // route name from the table, else the last two digits
+    char sid[12], line[16];
+    snprintf(sid, sizeof(sid), "%08X", route);
+    const char *name = transit_station_field("yargor_lines", sid, "name");
+    if (name != NULL) {
+        snprintf(line, sizeof(line), "%s", name);
+    } else {
+        snprintf(line, sizeof(line), "%u", route % 100);
+    }
+    transit_print_kv("Last trip", _YELLOW_("%s") "  %s %s, vehicle %u, track %u, A %02X B %04X", buf,
+                     yargor_mode_str(route), line, trip[0] | (trip[1] << 8), (unsigned)transit_bits_be(trip + 7, 2, 0, 16),
                      trip[2], trip[5] | (trip[6] << 8));
 }
 
@@ -214,6 +224,7 @@ int yargor_selftest(void) {
     char buf[32];
     ok &= transit_check("trip time decoded", yargor_bcd_time_str(buf, sizeof(buf), trip + 9), 1);
     ok &= transit_check_str("trip time", buf, "2024-02-03 08:15:59");
+    ok &= transit_check_str("route name", transit_station_field("yargor_lines", "0000005B", "name"), "9");
     yargor_transports_str(buf, sizeof(buf), sub0[14]);
     ok &= transit_check_str("transports", buf, "bus, trolleybus");
     ok &= transit_check_str("mode", yargor_mode_str(209), "trolleybus");

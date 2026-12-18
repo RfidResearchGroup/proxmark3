@@ -96,7 +96,7 @@ int edy_parser_parse(const transit_felica_card_t *card) {
             continue;
         }
         char label[16], when[32];
-        snprintf(label, sizeof(label), "Txn %u", i + 1);
+        snprintf(label, sizeof(label), "Txn %u", (unsigned)i + 1U);
         edy_time_str(when, sizeof(when), (uint32_t)transit_bits_be(b + 4, 4, 0, 32));
         uint32_t amount = (uint32_t)transit_bits_be(b + 8, 4, 0, 32);
         transit_print_kv(label, _YELLOW_("%s") "  %s, %s%u JPY, balance %u JPY, seq %u", when, edy_mode_str(b[0]),

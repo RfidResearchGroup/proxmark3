@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // HSL (Helsinki) and Waltti (Finland) parser for MIFARE DESFire dumps
+// Waltti region names from resources/stations/waltti_regions.json, Metrodroid
+// data/waltti (GPLv3).
 //-----------------------------------------------------------------------------
 
 #include "parsehsl.h"
@@ -29,6 +31,13 @@
 
 #define HSL_LOG_LEN             12
 #define HSL_MAX_TRIPS           16
+
+#define HSL_UL_PAGE_SIZE        4
+#define HSL_UL_MIN_LEN          (16 * HSL_UL_PAGE_SIZE)
+#define HSL_UL_ARVO_OFF         (4 * HSL_UL_PAGE_SIZE + 7)
+#define HSL_UL_ARVO_LEN         41
+#define HSL_UL_EMBED_BITS       264
+#define HSL_UL_CITY_TAMPERE     1
 
 typedef enum {
     HSL_V1,
@@ -259,7 +268,54 @@ static const en1545_field_t hsl_kausi_load_waltti_f[] = {
     EN1545_INT("LoadedPass", 1),
 };
 
+static const en1545_field_t hsl_arvo_v1_ul_f[] = {
+    EN1545_INT("ProductCode", 14),
+    EN1545_INT("Child", 1),
+    EN1545_INT("LanguageCode", 2),
+    EN1545_INT("ContractPeriodUnits", 2),
+    EN1545_INT("ContractPeriod", 8),
+    EN1545_INT("ContractAreaType", 1),
+    EN1545_INT("ContractArea", 4),
+    EN1545_INT("ContractSaleDate", 14),
+    EN1545_INT("ContractSaleHour", 5),
+    EN1545_INT("SaleDeviceType", 3),
+    EN1545_INT("ContractSaleDevice", 14),
+    EN1545_INT("ContractPriceAmount", 14),
+    EN1545_INT("ContractPassengerTotal", 5),
+    EN1545_INT("SaleStatus", 1),
+    EN1545_INT("Seal1", 48),
+    EN1545_INT("ContractStartDate", 14),
+    EN1545_INT("ContractStartTimeLocal", 11),
+    EN1545_INT("ContractEndDate", 14),
+    EN1545_INT("ContractEndTimeLocal", 11),
+    EN1545_INT("reservedA", 5),
+    EN1545_INT("ValidityStatus", 1),
+};
+
+static const en1545_field_t hsl_arvo_v2_ul_f[] = {
+    EN1545_INT("ProductCode", 10),
+    EN1545_INT("Child", 1),
+    EN1545_INT("LanguageCode", 2),
+    EN1545_INT("ContractPeriodUnits", 2),
+    EN1545_INT("ContractPeriod", 8),
+    EN1545_INT("ContractAreaType", 2),
+    EN1545_INT("ContractArea", 6),
+    EN1545_INT("ContractSaleDate", 14),
+    EN1545_INT("ContractSaleHour", 5),
+    EN1545_INT("SaleDeviceType", 3),
+    EN1545_INT("ContractSaleDevice", 14),
+    EN1545_INT("ContractPriceAmount", 15),
+    EN1545_INT("ContractPassengerTotal", 6),
+    EN1545_INT("Seal1", 48),
+    EN1545_INT("ContractStartDate", 14),
+    EN1545_INT("ContractStartTimeLocal", 11),
+    EN1545_INT("ContractEndDate", 14),
+    EN1545_INT("ContractEndTimeLocal", 11),
+};
+
 static const en1545_field_t hsl_log_v1 = EN1545_CONTAINER(hsl_log_v1_f);
+static const en1545_field_t hsl_arvo_v1_ul = EN1545_CONTAINER(hsl_arvo_v1_ul_f);
+static const en1545_field_t hsl_arvo_v2_ul = EN1545_CONTAINER(hsl_arvo_v2_ul_f);
 static const en1545_field_t hsl_log_v2 = EN1545_CONTAINER(hsl_log_v2_f);
 static const en1545_field_t hsl_refill = EN1545_CONTAINER(hsl_refill_f);
 static const en1545_field_t hsl_embed_v1 = EN1545_CONTAINER(hsl_embed_v1_f);
@@ -353,8 +409,13 @@ static bool hsl_waltti_area_str(char *out, size_t outlen, uint64_t region, uint6
     if (zone == 0) {
         return false;
     }
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", (unsigned)region);
+    const char *name = transit_station_field("waltti_regions", sid, "name");
+    char reg[48];
+    snprintf(reg, sizeof(reg), "region %u%s%s%s", (unsigned)region, name ? " ( " : "", name ? name : "", name ? " )" : "");
     if (validity == false && zone <= 10) {
-        snprintf(out, outlen, "region %u, zone %c", (unsigned)region, (char)('A' + zone - 1));
+        snprintf(out, outlen, "%s, zone %c", reg, (char)('A' + zone - 1));
         return true;
     }
     uint8_t start = 0, end = 0;
@@ -373,14 +434,16 @@ static bool hsl_waltti_area_str(char *out, size_t outlen, uint64_t region, uint6
         }
     }
     if (start == 0) {
-        snprintf(out, outlen, "region %u, zone %u", (unsigned)region, (unsigned)zone);
+        snprintf(out, outlen, "%s, zone %u", reg, (unsigned)zone);
     } else {
-        snprintf(out, outlen, "region %u, zones %c - %c", (unsigned)region, (char)('A' + start - 1), (char)('A' + end - 1));
+        snprintf(out, outlen, "%s, zones %c - %c", reg, (char)('A' + start - 1), (char)('A' + end - 1));
     }
     return true;
 }
 
-static bool hsl_parsed_area_str(char *out, size_t outlen, const en1545_parsed_t *p, const char *prefix, bool validity, uint64_t waltti_region) {
+// Tampere Ultralight packs a zone range in area type 0
+static bool hsl_parsed_area_str(char *out, size_t outlen, const en1545_parsed_t *p, const char *prefix, bool validity, uint64_t waltti_region,
+                                uint8_t ul_city) {
     char n_type[40], n_area[40], n_zone[40], n_region[40];
     snprintf(n_type, sizeof(n_type), "%sAreaType", prefix);
     snprintf(n_area, sizeof(n_area), "%sArea", prefix);
@@ -389,6 +452,16 @@ static bool hsl_parsed_area_str(char *out, size_t outlen, const en1545_parsed_t 
     uint64_t zone;
     if (en1545_get(p, n_area, 0, NULL) == false && en1545_get(p, n_zone, 0, &zone)) {
         return hsl_waltti_area_str(out, outlen, en1545_get_or(p, n_region, 0, waltti_region), zone, validity);
+    }
+    uint64_t type = en1545_get_or(p, n_type, 0, 0);
+    if (ul_city == HSL_UL_CITY_TAMPERE && type == 0) {
+        uint64_t value = en1545_get_or(p, n_area, 0, 0);
+        if (validity) {
+            hsl_zones_str(out, outlen, (uint8_t)(value % 6), (uint8_t)(value / 6));
+        } else {
+            snprintf(out, outlen, "Zone %c", (char)('A' + (value % 6)));
+        }
+        return true;
     }
     return hsl_area_str(out, outlen, en1545_get_or(p, n_type, 0, 0), en1545_get_or(p, n_area, 0, 0), validity);
 }
@@ -470,6 +543,7 @@ typedef struct {
     bool has_embed;
     en1545_parsed_t embed;
     uint64_t waltti_region;
+    uint8_t ul_city;
 } hsl_trip_t;
 
 static uint32_t hsl_when(const en1545_parsed_t *p) {
@@ -512,7 +586,7 @@ static void hsl_print_trip(const char *label, const hsl_trip_t *t) {
         } else {
             o += snprintf(line + o, sizeof(line) - o, "bus");
         }
-        if (hsl_parsed_area_str(buf, sizeof(buf), &t->embed, "EventBoarding", false, t->waltti_region)) {
+        if (hsl_parsed_area_str(buf, sizeof(buf), &t->embed, "EventBoarding", false, t->waltti_region, t->ul_city)) {
             o += snprintf(line + o, sizeof(line) - o, ", %s", buf);
         }
         o += snprintf(line + o, sizeof(line) - o, ", vehicle %u", (unsigned)en1545_get_or(&t->embed, "EventVehicleId", 0, 0));
@@ -533,9 +607,9 @@ static void hsl_print_trip(const char *label, const hsl_trip_t *t) {
     transit_print_kv(label, _YELLOW_("%s") "  %s", when, line);
 }
 
-static void hsl_print_arvo(const en1545_parsed_t *a, bool v1) {
+static void hsl_print_arvo(const en1545_parsed_t *a, bool v1, uint8_t ul_city) {
     char buf[64], buf2[32];
-    if (hsl_parsed_area_str(buf, sizeof(buf), a, "Contract", true, 0) == false) {
+    if (hsl_parsed_area_str(buf, sizeof(buf), a, "Contract", true, 0, ul_city) == false) {
         snprintf(buf, sizeof(buf), "%s", "no area");
     }
     transit_print_kv("eTicket", _YELLOW_("%s"), buf);
@@ -564,7 +638,7 @@ static void hsl_print_arvo(const en1545_parsed_t *a, bool v1) {
 
 static void hsl_print_kausi(const en1545_parsed_t *prod, const en1545_parsed_t *load) {
     char buf[64], buf2[32];
-    if (prod == NULL || hsl_parsed_area_str(buf, sizeof(buf), prod, "Contract", true, 0) == false) {
+    if (prod == NULL || hsl_parsed_area_str(buf, sizeof(buf), prod, "Contract", true, 0, 0) == false) {
         snprintf(buf, sizeof(buf), "%s", "no area");
     }
     transit_print_kv("PeriodPass", _YELLOW_("%s"), buf);
@@ -635,7 +709,7 @@ int hsl_parser_parse(const desfire_dump_t *dump) {
     if (arvo != NULL && transit_is_zero(arvo, len) == false) {
         transit_print_section("Value ticket");
         en1545_parse(arvo, len, 0, sys->arvo, &p[0]);
-        hsl_print_arvo(&p[0], sys->aid == HSL_AID_V1);
+        hsl_print_arvo(&p[0], sys->aid == HSL_AID_V1, 0);
         en1545_parse(arvo, len, sys->arvo_embed, sys->arvo_embed_f, &p[1]);
         hsl_add_embed(trips, &n, &p[1], en1545_get_or(&p[0], "ContractWalttiRegion", 0, 0));
     }
@@ -679,7 +753,7 @@ int hsl_parser_parse(const desfire_dump_t *dump) {
     }
     for (uint8_t i = 0; i < n; i++) {
         char label[16];
-        snprintf(label, sizeof(label), "Trip %u", i + 1);
+        snprintf(label, sizeof(label), "Trip %u", (unsigned)i + 1U);
         hsl_print_trip(label, &trips[i]);
     }
 
@@ -752,7 +826,7 @@ int hsl_selftest(void) {
     ok &= transit_check("refill amount", en1545_get_or(&p[0], "EventPriceAmount", 0, 0), 500);
 
     en1545_parse(f3, sizeof(f3), 0, &hsl_arvo_v2, &p[0]);
-    hsl_parsed_area_str(buf, sizeof(buf), &p[0], "Contract", true, 0);
+    hsl_parsed_area_str(buf, sizeof(buf), &p[0], "Contract", true, 0, 0);
     ok &= transit_check_str("eTicket area", buf, "zones ABC");
     en1545_datetime_str(buf, sizeof(buf), en1545_get_or(&p[0], "ContractEndDate", 0, 0), en1545_get_or(&p[0], "ContractEndTimeLocal", 0, 0));
     ok &= transit_check_str("eTicket end", buf, "2019-06-07 01:21");
@@ -761,11 +835,11 @@ int hsl_selftest(void) {
     en1545_parse(f3, sizeof(f3), 286, &hsl_embed_v2, &p[1]);
     ok &= transit_check("trip vehicle", en1545_get_or(&p[1], "EventVehicleId", 0, 0), 1074);
     ok &= transit_check_str("trip mode", hsl_mode_str(en1545_get_or(&p[1], "BoardingLocationNumber", 0, 0)), "train");
-    hsl_parsed_area_str(buf, sizeof(buf), &p[1], "EventBoarding", false, 0);
+    hsl_parsed_area_str(buf, sizeof(buf), &p[1], "EventBoarding", false, 0, 0);
     ok &= transit_check_str("trip zone", buf, "Zone C");
 
     en1545_parse(f1, 7, 0, &hsl_kausi_product_v2, &p[0]);
-    hsl_parsed_area_str(buf, sizeof(buf), &p[0], "Contract", true, 0);
+    hsl_parsed_area_str(buf, sizeof(buf), &p[0], "Contract", true, 0, 0);
     ok &= transit_check_str("PeriodPass area", buf, "zones BC");
     en1545_date_str(buf, sizeof(buf), en1545_get_or(&p[0], "ContractStartDate", 0, 0));
     ok &= transit_check_str("PeriodPass start", buf, "2019-06-09");
@@ -784,4 +858,148 @@ int hsl_selftest(void) {
     free(p);
 
     return transit_selftest_result("HSL", ok);
+}
+
+//-----------------------------------------------------------------------------
+// Ultralight tickets, layout from Metrodroid HSLUltralightTransitData
+//-----------------------------------------------------------------------------
+
+bool is_valid_hsl_ul_card(const uint8_t *data, size_t datalen) {
+    if (data == NULL || datalen < HSL_UL_MIN_LEN) {
+        return false;
+    }
+    const uint8_t *p4 = data + (4 * HSL_UL_PAGE_SIZE);
+    uint8_t version = p4[0] >> 4;
+    return (version == 1 || version == 2) && p4[1] == 0x92 && p4[2] == 0x46 && p4[3] == 0x21;
+}
+
+// pages 4..5 hex, 7 digits from the UID, one more field, grouped 6 4 4
+static void hsl_ul_serial_str(char *out, size_t outlen, const uint8_t *data) {
+    const uint8_t *uid = data;
+    uint32_t a = (uid[1] << 16) | (uid[2] << 8) | data[4];
+    uint32_t b = (data[5] << 16) | (data[6] << 8) | data[7];
+    uint32_t num = (a ^ b) & 0x7FFFFF;
+    const uint8_t *p4 = data + (4 * HSL_UL_PAGE_SIZE);
+    char s[32];
+    snprintf(s, sizeof(s), "%02X%02X%02X%02X%02X%07u%u", p4[1], p4[2], p4[3], p4[4], p4[5], (unsigned)num,
+             (unsigned)(p4[6] >> 4));
+    snprintf(out, outlen, "%.6s %.4s %.4s %s", s, s + 6, s + 10, s + 14);
+}
+
+int hsl_ul_parser_parse(const uint8_t *data, size_t datalen) {
+    if (is_valid_hsl_ul_card(data, datalen) == false) {
+        return PM3_EINVARG;
+    }
+
+    const uint8_t *p4 = data + (4 * HSL_UL_PAGE_SIZE);
+    const uint8_t *p5 = data + (5 * HSL_UL_PAGE_SIZE);
+    uint8_t version = p4[0] >> 4;
+    uint8_t city = p5[0];
+    char buf[48];
+
+    transit_print_header((city == HSL_UL_CITY_TAMPERE) ? "Tampere Ultralight" : "HSL Ultralight");
+    hsl_ul_serial_str(buf, sizeof(buf), data);
+    transit_print_kv("Serial", _YELLOW_("%s"), buf);
+    transit_print_kv("Application", "version %u, key version %u, platform %u, security level %u, city %u", version, p4[0] & 0x0F,
+                     (unsigned)transit_bits_be(p5, 4, 20, 3), (unsigned)transit_bits_be(p5, 4, 23, 1), city);
+
+    const uint8_t *arvo = data + HSL_UL_ARVO_OFF;
+    if (transit_is_zero(arvo, HSL_UL_ARVO_LEN)) {
+        transit_print_kv("eTicket", "%s", "none");
+        return PM3_SUCCESS;
+    }
+
+    hsl_trip_t *t = calloc(1, sizeof(hsl_trip_t));
+    en1545_parsed_t *a = calloc(1, sizeof(en1545_parsed_t));
+    if (t == NULL || a == NULL) {
+        free(t);
+        free(a);
+        return PM3_EMALLOC;
+    }
+
+    transit_print_section("Value ticket");
+    en1545_parse(arvo, HSL_UL_ARVO_LEN, 0, (version == 2) ? &hsl_arvo_v2_ul : &hsl_arvo_v1_ul, a);
+    hsl_print_arvo(a, true, city);
+
+    en1545_parse(arvo, HSL_UL_ARVO_LEN, HSL_UL_EMBED_BITS, (version == 2) ? &hsl_embed_v2 : &hsl_embed_v1, &t->embed);
+    if (en1545_get_or(&t->embed, "EventDate", 0, 0) != 0) {
+        t->has_embed = true;
+        t->when = hsl_when(&t->embed);
+        t->ul_city = city;
+        transit_print_section("Trips");
+        hsl_print_trip("Trip 1", t);
+    }
+
+    free(t);
+    free(a);
+    return PM3_SUCCESS;
+}
+
+int hsl_ul_selftest(void) {
+    PrintAndLogEx(INFO, "");
+    PrintAndLogEx(INFO, "Testing HSL Ultralight decode");
+
+    // Tampere v1 ticket, zones A..C, bought 2020-02-10 hour 9, trip 09:12 in zone A
+    uint8_t data[20 * HSL_UL_PAGE_SIZE] = {
+        0x04, 0x11, 0x22, 0x00, 0x33, 0x44, 0x55, 0x66,
+    };
+    data[16] = 0x13;
+    data[17] = 0x92;
+    data[18] = 0x46;
+    data[19] = 0x21;
+    data[20] = HSL_UL_CITY_TAMPERE;
+    data[21] = 0x02;
+    data[22] = 0x50;
+
+    uint8_t *r = data + HSL_UL_ARVO_OFF;
+    uint16_t day = (uint16_t)(transit_days_from_civil(2020, 2, 10) - TRANSIT_DAYS_TO_1997);
+    transit_set_bits_be(r, HSL_UL_ARVO_LEN, 17, 2, 0);              // period in minutes
+    transit_set_bits_be(r, HSL_UL_ARVO_LEN, 19, 8, 80);
+    transit_set_bits_be(r, HSL_UL_ARVO_LEN, 27, 1, 0);
+    transit_set_bits_be(r, HSL_UL_ARVO_LEN, 28, 4, 12);             // A..C
+    transit_set_bits_be(r, HSL_UL_ARVO_LEN, 32, 14, day);
+    transit_set_bits_be(r, HSL_UL_ARVO_LEN, 46, 5, 9);
+    transit_set_bits_be(r, HSL_UL_ARVO_LEN, 68, 14, 360);
+    transit_set_bits_be(r, HSL_UL_ARVO_LEN, 82, 5, 1);
+    transit_set_bits_be(r, HSL_UL_ARVO_LEN, 136, 14, day);
+    transit_set_bits_be(r, HSL_UL_ARVO_LEN, 150, 11, (9 * 60) + 12);
+    transit_set_bits_be(r, HSL_UL_ARVO_LEN, 161, 14, day);
+    transit_set_bits_be(r, HSL_UL_ARVO_LEN, 175, 11, (10 * 60) + 32);
+    transit_set_bits_be(r, HSL_UL_ARVO_LEN, HSL_UL_EMBED_BITS, 14, day);
+    transit_set_bits_be(r, HSL_UL_ARVO_LEN, HSL_UL_EMBED_BITS + 14, 11, (9 * 60) + 12);
+    transit_set_bits_be(r, HSL_UL_ARVO_LEN, HSL_UL_EMBED_BITS + 25, 14, 1234);
+
+    bool ok = transit_check("detected", is_valid_hsl_ul_card(data, sizeof(data)), true);
+    ok &= transit_mfu_check_identify("identify", data, sizeof(data), "HSL Ultralight", TRANSIT_ID_POSSIBLE);
+
+    en1545_parsed_t *a = calloc(1, sizeof(en1545_parsed_t));
+    if (a == NULL) {
+        return PM3_EMALLOC;
+    }
+    char buf[48];
+    en1545_parse(r, HSL_UL_ARVO_LEN, 0, &hsl_arvo_v1_ul, a);
+    ok &= transit_check("period", en1545_get_or(a, "ContractPeriod", 0, 0), 80);
+    ok &= transit_check("price", en1545_get_or(a, "ContractPriceAmount", 0, 0), 360);
+    hsl_parsed_area_str(buf, sizeof(buf), a, "Contract", true, 0, HSL_UL_CITY_TAMPERE);
+    ok &= transit_check_str("Tampere zones", buf, "zones ABC");
+    hsl_waltti_area_str(buf, sizeof(buf), 245, 1, false);
+    ok &= transit_check_str("Waltti region", buf, "region 245 ( Tampere ), zone A");
+    en1545_datetime_str(buf, sizeof(buf), en1545_get_or(a, "ContractEndDate", 0, 0), en1545_get_or(a, "ContractEndTimeLocal", 0, 0));
+    ok &= transit_check_str("valid until", buf, "2020-02-10 10:32");
+    en1545_parse(r, HSL_UL_ARVO_LEN, HSL_UL_EMBED_BITS, &hsl_embed_v1, a);
+    ok &= transit_check("trip vehicle", en1545_get_or(a, "EventVehicleId", 0, 0), 1234);
+    free(a);
+
+    hsl_ul_serial_str(buf, sizeof(buf), data);
+    // UID bytes 112233 ^ 445566 = 5601109
+    ok &= transit_check_str("serial", buf, "924621 0102 5601 1095");
+    if (ok) {
+        ok &= (hsl_ul_parser_parse(data, sizeof(data)) == PM3_SUCCESS);
+    }
+
+    data[18] = 0x47;
+    ok &= transit_check("other header rejected", is_valid_hsl_ul_card(data, sizeof(data)), false);
+    ok &= transit_mfu_check_identify("not identified", data, sizeof(data), "HSL Ultralight", TRANSIT_ID_NONE);
+
+    return transit_selftest_result("HSL Ultralight", ok);
 }

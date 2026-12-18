@@ -1668,6 +1668,35 @@ typedef struct {
     cep_logic_entry_t entries[CEP_LOGIC_FETCH_MAX];
 } PACKED cep_logic_fetch_resp_t;
 
+// PM5, BWM (ESP32) chip, heap, forwarding and runtime stats. req: none. resp: bwm_info_t
+// followed by rt_len bytes of the ESP's raw APP_CMD_GET_SYS_RUNTIME_STATS reply (see BWM DEV.md).
+#define CMD_PM5_BWM_INFO 0x018D
+#define BWM_INFO_ESP   0x01     // ESP answered
+#define BWM_INFO_CHIP  0x02
+#define BWM_INFO_PS    0x04
+typedef struct {
+    uint8_t  flags;             // BWM_INFO_*
+    uint8_t  chip_model;        // esp_chip_model_t, 12 = ESP32-C2
+    uint8_t  chip_pkg;
+    uint16_t chip_rev;          // MXX, 102 = v1.2
+    uint32_t flash_id;          // JEDEC: manufacturer << 16 | type << 8 | capacity
+    uint32_t flash_size;
+    uint8_t  power_save;
+    uint8_t  heap_n;            // heap words filled: 3, 1 on older ESP fw, 0 if no answer
+    uint32_t heap[3];           // free, lowest since boot, largest free block
+    uint8_t  client_tracked;    // PM5's copy of the ESP LINK_STATE broadcasts
+    uint8_t  fwd_tagged;        // forwarding per host
+    uint32_t fc_frames;
+    uint32_t fc_acks;
+    uint32_t fc_errors;
+    uint32_t fc_timeouts;
+    uint32_t fc_forgotten;
+    uint32_t fc_bytes_max;
+    uint8_t  fc_in_flight_frames;
+    uint32_t fc_in_flight_bytes;
+    uint16_t rt_len;            // 0 if the ESP fw lacks runtime stats
+} PACKED bwm_info_t;
+
 #define BWM_OTA_ACTION_BEGIN 0x00
 #define BWM_OTA_ACTION_WRITE 0x01
 #define BWM_OTA_ACTION_END   0x02
