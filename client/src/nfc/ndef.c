@@ -524,7 +524,131 @@ static int ndefDecodePayloadDeviceInfo(uint8_t *payload, size_t len) {
     return PM3_SUCCESS;
 }
 
-static int ndefDecodePayloadHandoverRequest(uint8_t *payload, size_t len) {
+static bool ndef_type_is(const NDEFHeader_t *ndef, const char *type) {
+    size_t n = strlen(type);
+    return (ndef->TypeLen == n) && (memcmp(ndef->Type, type, n) == 0);
+}
+
+// fallback for types without a decoder
+static void ndefPrintPayloadRaw(const NDEFHeader_t *ndef) {
+    PrintAndLogEx(INFO, "Type............ " _YELLOW_("%.*s"), (int)ndef->TypeLen, ndef->Type);
+    PrintAndLogEx(INFO, "Payload [%zu]...", ndef->PayloadLen);
+    print_buffer(ndef->Payload, ndef->PayloadLen, 1);
+}
+
+// records nested in a Handover Request / Select payload
+static void ndefDecodeNested(uint8_t *data, size_t len, bool verbose) {
+    size_t i = 0;
+    while (i < len) {
+        NDEFHeader_t h = {0};
+        if (ndefDecodeHeader(data + i, len - i, &h) != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "decode nested record failed");
+            return;
+        }
+
+        if (h.TypeLen && h.PayloadLen) {
+            ndefDecodePayload(&h, verbose);
+        }
+
+        i += h.RecLen;
+        if (h.MessageEnd) {
+            break;
+        }
+    }
+}
+
+static const char *ac_cps_s[] = {
+    "inactive",
+    "active",
+    "activating",
+    "unknown"
+};
+
+static int ndefDecodePayloadAlternativeCarrier(const uint8_t *payload, size_t len) {
+    PrintAndLogEx(INFO, _CYAN_("Alternative carrier"));
+    if (len < 3 || 2 + payload[1] >= len) {
+        PrintAndLogEx(FAILED, "payload too short");
+        return PM3_ESOFT;
+    }
+
+    PrintAndLogEx(INFO, "Power state... " _YELLOW_("%s"), ac_cps_s[payload[0] & 0x03]);
+
+    size_t i = 1;
+    uint8_t n = payload[i++];
+    PrintAndLogEx(INFO, "Data ref...... " _YELLOW_("%.*s"), n, payload + i);
+    i += n;
+
+    uint8_t aux = payload[i++];
+    for (uint8_t a = 0; a < aux && i < len; a++) {
+        n = payload[i++];
+        if (i + n > len) {
+            break;
+        }
+        PrintAndLogEx(INFO, "Aux ref....... " _YELLOW_("%.*s"), n, payload + i);
+        i += n;
+    }
+    return PM3_SUCCESS;
+}
+
+static int ndefDecodePayloadHandoverCarrier(const uint8_t *payload, size_t len) {
+    PrintAndLogEx(INFO, _CYAN_("Handover carrier"));
+    if (len < 2 || 2 + payload[1] > len) {
+        PrintAndLogEx(FAILED, "payload too short");
+        return PM3_ESOFT;
+    }
+
+    uint8_t tlen = payload[1];
+    PrintAndLogEx(INFO, "Carrier TNF.... " _YELLOW_("%s"), TypeNameFormat_s[payload[0] & 0x07]);
+    PrintAndLogEx(INFO, "Carrier type... " _YELLOW_("%.*s"), tlen, payload + 2);
+    if (len > 2 + tlen) {
+        PrintAndLogEx(INFO, "Carrier data... %s", sprint_hex_inrow(payload + 2 + tlen, len - 2 - tlen));
+    }
+    return PM3_SUCCESS;
+}
+
+static int ndefDecodePayloadCollisionResolution(const uint8_t *payload, size_t len) {
+    if (len < 2) {
+        PrintAndLogEx(FAILED, "payload too short");
+        return PM3_ESOFT;
+    }
+    PrintAndLogEx(INFO, "Collision Resolution... " _YELLOW_("%u"), MemBeToUint2byte(payload));
+    return PM3_SUCCESS;
+}
+
+static int ndefDecodePayloadHandoverError(const uint8_t *payload, size_t len) {
+    PrintAndLogEx(INFO, _CYAN_("Handover error"));
+    if (len < 1) {
+        PrintAndLogEx(FAILED, "payload too short");
+        return PM3_ESOFT;
+    }
+
+    switch (payload[0]) {
+        case 0x01:
+            PrintAndLogEx(INFO, "Reason.......... " _YELLOW_("temporary memory constraints"));
+            if (len >= 2) {
+                PrintAndLogEx(INFO, "Retry after..... %u ms", payload[1]);
+            }
+            break;
+        case 0x02:
+            PrintAndLogEx(INFO, "Reason.......... " _YELLOW_("permanent memory constraints"));
+            if (len >= 5) {
+                PrintAndLogEx(INFO, "Max NDEF size... %u", MemBeToUint4byte(payload + 1));
+            }
+            break;
+        case 0x03:
+            PrintAndLogEx(INFO, "Reason.......... " _YELLOW_("carrier specific constraints"));
+            if (len >= 2) {
+                PrintAndLogEx(INFO, "Retry after..... %u ms", payload[1]);
+            }
+            break;
+        default:
+            PrintAndLogEx(INFO, "Reason.......... [ %02x ]", payload[0]);
+            break;
+    }
+    return PM3_SUCCESS;
+}
+
+static int ndefDecodePayloadHandoverRequest(uint8_t *payload, size_t len, bool verbose) {
     if (payload == NULL)
         return PM3_EINVARG;
     if (len < 1)
@@ -540,16 +664,14 @@ static int ndefDecodePayloadHandoverRequest(uint8_t *payload, size_t len) {
     if (major != 1 && minor != 2) {
         PrintAndLogEx(FAILED, "Wrong version numbers");
     }
-
-    uint16_t collision = MemBeToUint2byte(p);
-    p += 2;
-    PrintAndLogEx(INFO, "Collision Resolution... " _YELLOW_("%u"), collision);
     PrintAndLogEx(NORMAL, "");
 
+    // cr, ac records
+    ndefDecodeNested(p, len - 1, verbose);
     return PM3_SUCCESS;
 }
 
-static int ndefDecodePayloadHandoverSelect(uint8_t *payload, size_t len) {
+static int ndefDecodePayloadHandoverSelect(uint8_t *payload, size_t len, bool verbose) {
     if (payload == NULL)
         return PM3_EINVARG;
     if (len < 1)
@@ -566,6 +688,9 @@ static int ndefDecodePayloadHandoverSelect(uint8_t *payload, size_t len) {
         PrintAndLogEx(FAILED, "Wrong version numbers");
     }
     PrintAndLogEx(NORMAL, "");
+
+    // ac, err records
+    ndefDecodeNested(p, len - 1, verbose);
     return PM3_SUCCESS;
 }
 
@@ -1064,6 +1189,144 @@ static int ndefDecodeMime_json(NDEFHeader_t *ndef) {
     return PM3_SUCCESS;
 }
 
+static void ndef_print_bt_uuids(const uint8_t *d, int len, int size) {
+    for (int i = 0; i + size <= len; i += size) {
+        uint8_t u[16] = {0};
+        reverse_array_copy(d + i, size, u);
+
+        char s[40] = {0};
+        int o = 0;
+        for (int j = 0; j < size; j++) {
+            o += snprintf(s + o, sizeof(s) - o, "%02X%s", u[j], (size == 16 && (j == 3 || j == 5 || j == 7 || j == 9)) ? "-" : "");
+        }
+        PrintAndLogEx(INFO, "UUID............ " _YELLOW_("%s"), s);
+    }
+}
+
+static void ndef_print_bt_raw(uint8_t type, const uint8_t *d, int len) {
+    PrintAndLogEx(INFO, "Optional Data... [ %02x ] %s", type, sprint_hex_inrow(d, len));
+}
+
+static const char *bt_le_role_s[] = {
+    "peripheral only",
+    "central only",
+    "peripheral and central, peripheral preferred",
+    "peripheral and central, central preferred"
+};
+
+// Bluetooth EIR / AD structures: [len][type][data], len covers type + data
+static void ndefDecodeBtEir(const uint8_t *d, size_t len) {
+    size_t i = 0;
+    while (i + 1 < len) {
+        uint8_t eir_len = d[i];
+        if (eir_len == 0 || i + 1 + eir_len > len) {
+            break;
+        }
+
+        uint8_t eir_type = d[i + 1];
+        const uint8_t *eir = d + i + 2;
+        int eir_dlen = eir_len - 1;
+
+        // Tells us a bit about the UUID's. If 0x07 then it tells us a service UUID is 128bit
+        switch (eir_type) {
+            case 0x01:
+                PrintAndLogEx(INFO, "Flags........... %s", sprint_hex_inrow(eir, eir_dlen));
+                break;
+            case 0x02:
+                PrintAndLogEx(INFO, "Optional Data... incomplete list 16-bit UUID's");
+                ndef_print_bt_uuids(eir, eir_dlen, 2);
+                break;
+            case 0x03:
+                PrintAndLogEx(INFO, "Optional Data... complete list 16-bit UUID's");
+                ndef_print_bt_uuids(eir, eir_dlen, 2);
+                break;
+            case 0x04:
+                PrintAndLogEx(INFO, "Optional Data... incomplete list 32-bit UUID's");
+                ndef_print_bt_uuids(eir, eir_dlen, 4);
+                break;
+            case 0x05:
+                PrintAndLogEx(INFO, "Optional Data... complete list 32-bit UUID's");
+                ndef_print_bt_uuids(eir, eir_dlen, 4);
+                break;
+            case 0x06:
+                PrintAndLogEx(INFO, "Optional Data... incomplete list 128-bit UUID's");
+                ndef_print_bt_uuids(eir, eir_dlen, 16);
+                break;
+            case 0x07:
+                PrintAndLogEx(INFO, "Optional Data... complete list 128-bit UUID's");
+                ndef_print_bt_uuids(eir, eir_dlen, 16);
+                break;
+            // 0x08 SHORT_NAME, 0x09 COMPLETE_NAME
+            case 0x08:
+                PrintAndLogEx(INFO, "Short name...... " _YELLOW_("%.*s"), eir_dlen, eir);
+                break;
+            case 0x09:
+                PrintAndLogEx(INFO, "Complete name... " _YELLOW_("%.*s"), eir_dlen, eir);
+                break;
+            case 0x0D:
+                if (eir_dlen != 3) {
+                    ndef_print_bt_raw(eir_type, eir, eir_dlen);
+                    break;
+                }
+                PrintAndLogEx(INFO, "Class of dev.... " _YELLOW_("%06X"), MemLeToUint3byte(eir));
+                break;
+            case 0x0E:
+                PrintAndLogEx(INFO, "Hash C-192...... %s", sprint_hex_inrow(eir, eir_dlen));
+                break;
+            case 0x0F:
+                PrintAndLogEx(INFO, "Rand R-192...... %s", sprint_hex_inrow(eir, eir_dlen));
+                break;
+            case 0x10:
+                PrintAndLogEx(INFO, "TK value........ %s", sprint_hex_inrow(eir, eir_dlen));
+                break;
+            case 0x11:
+                PrintAndLogEx(INFO, "SM OOB flags.... %s", sprint_hex_inrow(eir, eir_dlen));
+                break;
+            case 0x19:
+                if (eir_dlen != 2) {
+                    ndef_print_bt_raw(eir_type, eir, eir_dlen);
+                    break;
+                }
+                PrintAndLogEx(INFO, "Appearance...... " _YELLOW_("0x%04X"), MemLeToUint2byte(eir));
+                break;
+            case 0x1B:
+                // 6 byte address LSB first, then address type
+                if (eir_dlen != 7) {
+                    ndef_print_bt_raw(eir_type, eir, eir_dlen);
+                    break;
+                }
+                PrintAndLogEx(INFO, "LE address...... " _YELLOW_("%02X:%02X:%02X:%02X:%02X:%02X") " ( %s )"
+                              , eir[5], eir[4], eir[3], eir[2], eir[1], eir[0]
+                              , (eir[6] & 0x01) ? "random" : "public"
+                             );
+                break;
+            case 0x1C:
+                if (eir_dlen != 1 || eir[0] >= ARRAYLEN(bt_le_role_s)) {
+                    ndef_print_bt_raw(eir_type, eir, eir_dlen);
+                    break;
+                }
+                PrintAndLogEx(INFO, "LE role......... " _YELLOW_("%s"), bt_le_role_s[eir[0]]);
+                break;
+            case 0x1D:
+                PrintAndLogEx(INFO, "Hash C-256...... %s", sprint_hex_inrow(eir, eir_dlen));
+                break;
+            case 0x1E:
+                PrintAndLogEx(INFO, "Rand R-256...... %s", sprint_hex_inrow(eir, eir_dlen));
+                break;
+            case 0x22:
+                PrintAndLogEx(INFO, "SC confirm...... %s", sprint_hex_inrow(eir, eir_dlen));
+                break;
+            case 0x23:
+                PrintAndLogEx(INFO, "SC random....... %s", sprint_hex_inrow(eir, eir_dlen));
+                break;
+            default:
+                ndef_print_bt_raw(eir_type, eir, eir_dlen);
+                break;
+        }
+        i += 1 + eir_len;
+    }
+}
+
 static int ndefDecodeMime_bt_secure_le_oob(NDEFHeader_t *ndef) {
     if (ndef->PayloadLen == 0) {
         PrintAndLogEx(INFO, "no payload");
@@ -1080,7 +1343,8 @@ static int ndefDecodeMime_bt_le_oob(NDEFHeader_t *ndef) {
         return PM3_SUCCESS;
     }
     PrintAndLogEx(INFO, "Type............ " _YELLOW_("%.*s"), (int)ndef->TypeLen, ndef->Type);
-    PrintAndLogEx(INFO, "To be implemented. Feel free to contribute!");
+    ndefDecodeBtEir(ndef->Payload, ndef->PayloadLen);
+    PrintAndLogEx(NORMAL, "");
     return PM3_SUCCESS;
 }
 
@@ -1090,45 +1354,28 @@ static int ndefDecodeMime_bt(NDEFHeader_t *ndef) {
         return PM3_SUCCESS;
     }
     PrintAndLogEx(INFO, "Type............ " _YELLOW_("%.*s"), (int)ndef->TypeLen, ndef->Type);
-    uint16_t ooblen =  MemBeToUint2byte(ndef->Payload);
+
+    // 2 byte OOB length + 6 byte MAC
+    if (ndef->PayloadLen < 8) {
+        PrintAndLogEx(INFO, "payload too short");
+        return PM3_SUCCESS;
+    }
+
+    uint16_t ooblen = MemLeToUint2byte(ndef->Payload);
     PrintAndLogEx(INFO, "OOB data len.... %u", ooblen);
 
     uint8_t rev[6] = {0};
     reverse_array_copy(ndef->Payload + 2, 6, rev);
-    PrintAndLogEx(INFO, "BT MAC.......... " _YELLOW_("%s"), sprint_hex(rev, sizeof(rev)));
+    PrintAndLogEx(INFO, "BT MAC.......... " _YELLOW_("%02X:%02X:%02X:%02X:%02X:%02X")
+                  , rev[0], rev[1], rev[2], rev[3], rev[4], rev[5]
+                 );
 
-    // Let's check payload[8]. Tells us a bit about the UUID's. If 0x07 then it tells us a service UUID is 128bit
-    switch (ndef->Payload[8]) {
-        case 0x02:
-            PrintAndLogEx(INFO, "Optional Data... incomplete list 16-bit UUID's");
-            break;
-        case 0x03:
-            PrintAndLogEx(INFO, "Optional Data... complete list 16-bit UUID's");
-            break;
-        case 0x04:
-            PrintAndLogEx(INFO, "Optional Data... incomplete list 32-bit UUID's");
-            break;
-        case 0x05:
-            PrintAndLogEx(INFO, "Optional Data... complete list 32-bit UUID's");
-            break;
-        case 0x06:
-            PrintAndLogEx(INFO, "Optional Data... incomplete list 128-bit UUID's");
-            break;
-        case 0x07:
-            PrintAndLogEx(INFO, "Optional Data... complete list 128-bit UUID's");
-            break;
-        default:
-            PrintAndLogEx(INFO, "Optional Data... [ %02x ]", ndef->Payload[8]);
-            break;
+    // EIR data follows the MAC
+    size_t limit = ndef->PayloadLen;
+    if (ooblen >= 8 && ooblen < limit) {
+        limit = ooblen;
     }
-    // Let's check payload[9]. If 0x08 then SHORT_NAME or if 0x09 then COMPLETE_NAME
-    if (ndef->Payload[9] == 0x08) {
-        PrintAndLogEx(INFO, "Short name...... " _YELLOW_("%.*s"), (int)(ndef->PayloadLen - 10), ndef->Payload + 10);
-    } else if (ndef->Payload[9] == 0x09) {
-        PrintAndLogEx(INFO, "Complete name... " _YELLOW_("%.*s"), (int)(ndef->PayloadLen - 10), ndef->Payload + 10);
-    } else {
-        PrintAndLogEx(INFO, "[ %02x ]", ndef->Payload[9]);
-    }
+    ndefDecodeBtEir(ndef->Payload + 8, limit - 8);
     PrintAndLogEx(NORMAL, "");
     return PM3_SUCCESS;
 }
@@ -1215,7 +1462,7 @@ static int ndefDecodePayload(NDEFHeader_t *ndef, bool verbose) {
         }
         case tnfWellKnownRecord: {
 
-            if (!strncmp((char *)ndef->Type, "T", ndef->TypeLen)) {
+            if (ndef_type_is(ndef, "T")) {
                 PrintAndLogEx(INFO, _CYAN_("Text"));
                 uint8_t utf8 = (ndef->Payload[0] >> 7);
                 uint8_t lc_len = ndef->Payload[0] & 0x3F;
@@ -1227,9 +1474,7 @@ static int ndefDecodePayload(NDEFHeader_t *ndef, bool verbose) {
                               (int)ndef->PayloadLen - 1 - lc_len,
                               ndef->Payload + 1 + lc_len
                              );
-            }
-
-            if (!strncmp((char *)ndef->Type, "U", ndef->TypeLen)) {
+            } else if (ndef_type_is(ndef, "U")) {
                 PrintAndLogEx(INFO, _CYAN_("URL"));
                 PrintAndLogEx(INFO
                               , "    uri... " _GREEN_("%s%.*s")
@@ -1237,37 +1482,28 @@ static int ndefDecodePayload(NDEFHeader_t *ndef, bool verbose) {
                               , (int)(ndef->PayloadLen - 1)
                               , &ndef->Payload[1]
                              );
-            }
-
-            if (!strncmp((char *)ndef->Type, "Sig", ndef->TypeLen)) {
+            } else if (ndef_type_is(ndef, "Sig")) {
                 PrintAndLogEx(INFO, _CYAN_("Signature"));
                 ndefDecodeSig(ndef->Payload, ndef->PayloadLen);
-            }
-
-            if (!strncmp((char *)ndef->Type, "Sp", ndef->TypeLen)) {
+            } else if (ndef_type_is(ndef, "Sp")) {
                 ndefDecodePayloadSmartPoster(ndef->Payload, ndef->PayloadLen, true, verbose);
-            }
-
-            if (!strncmp((char *)ndef->Type, "Di", ndef->TypeLen)) {
+            } else if (ndef_type_is(ndef, "Di")) {
                 ndefDecodePayloadDeviceInfo(ndef->Payload, ndef->PayloadLen);
-            }
-
-            if (!strncmp((char *)ndef->Type, "Hc", ndef->TypeLen)) {
-                PrintAndLogEx(INFO, _CYAN_("Handover carrier"));
-                PrintAndLogEx(INFO, "- decoder to be impl -");
-            }
-
-            if (!strncmp((char *)ndef->Type, "Hr", ndef->TypeLen)) {
-                ndefDecodePayloadHandoverRequest(ndef->Payload, ndef->PayloadLen);
-            }
-
-            if (!strncmp((char *)ndef->Type, "Hs", ndef->TypeLen)) {
-                ndefDecodePayloadHandoverSelect(ndef->Payload, ndef->PayloadLen);
-            }
-
-            if (!strncmp((char *)ndef->Type, "ac", ndef->TypeLen)) {
-                PrintAndLogEx(INFO, _CYAN_("Alternative carrier"));
-                PrintAndLogEx(INFO, "- decoder to be impl -");
+            } else if (ndef_type_is(ndef, "Hc")) {
+                ndefDecodePayloadHandoverCarrier(ndef->Payload, ndef->PayloadLen);
+            } else if (ndef_type_is(ndef, "Hr")) {
+                ndefDecodePayloadHandoverRequest(ndef->Payload, ndef->PayloadLen, verbose);
+            } else if (ndef_type_is(ndef, "Hs")) {
+                ndefDecodePayloadHandoverSelect(ndef->Payload, ndef->PayloadLen, verbose);
+            } else if (ndef_type_is(ndef, "ac")) {
+                ndefDecodePayloadAlternativeCarrier(ndef->Payload, ndef->PayloadLen);
+            } else if (ndef_type_is(ndef, "cr")) {
+                ndefDecodePayloadCollisionResolution(ndef->Payload, ndef->PayloadLen);
+            } else if (ndef_type_is(ndef, "err")) {
+                ndefDecodePayloadHandoverError(ndef->Payload, ndef->PayloadLen);
+            } else {
+                PrintAndLogEx(INFO, _CYAN_("Unknown well known type"));
+                ndefPrintPayloadRaw(ndef);
             }
             break;
         }
@@ -1288,42 +1524,26 @@ static int ndefDecodePayload(NDEFHeader_t *ndef, bool verbose) {
 
             if (str_startswith(begin, NDEF_WIFIAPPL_WSC)) {
                 ndefDecodeMime_wifi_wsc(ndef);
-            }
-
-            if (str_startswith(begin, NDEF_WIFIAPPL_P2P)) {
+            } else if (str_startswith(begin, NDEF_WIFIAPPL_P2P)) {
                 ndefDecodeMime_wifi_p2p(ndef);
-            }
-
-            if (str_startswith(begin, NDEF_VCARDTEXT) || str_startswith(begin, NDEF_XVCARDTEXT)) {
+            } else if (str_startswith(begin, NDEF_VCARDTEXT) || str_startswith(begin, NDEF_XVCARDTEXT)) {
                 ndefDecodeMime_vcard(ndef);
-            }
-
-            if (str_startswith(begin, NDEF_BLUEAPPL_EP)) {
+            } else if (str_startswith(begin, NDEF_BLUEAPPL_EP)) {
                 ndefDecodeMime_bt(ndef);
-            }
-
-            if (str_startswith(begin, NDEF_BLUEAPPL_SECURE_LE)) {
+            } else if (str_startswith(begin, NDEF_BLUEAPPL_SECURE_LE)) {
                 ndefDecodeMime_bt_secure_le_oob(ndef);
-            }
-
-            if (str_startswith(begin, NDEF_BLUEAPPL_LE)) {
+            } else if (str_startswith(begin, NDEF_BLUEAPPL_LE)) {
                 ndefDecodeMime_bt_le_oob(ndef);
-            }
-
-            if (str_startswith(begin, NDEF_JSONAPPL)) {
+            } else if (str_startswith(begin, NDEF_JSONAPPL)) {
                 ndefDecodeMime_json(ndef);
-            }
-
-            if (str_startswith(begin, NDEF_ANDROID_PROVISION)) {
+            } else if (str_startswith(begin, NDEF_ANDROID_PROVISION)) {
                 ndefDecodeMime_android_provision(ndef);
-            }
-
-            if (str_startswith(begin, NDEF_IMAGE)) {
+            } else if (str_startswith(begin, NDEF_IMAGE)) {
                 ndefDecodeMime_image(ndef);
-            }
-
-            if (str_startswith(begin, NDEF_OPENPRINT_TAG)) {
+            } else if (str_startswith(begin, NDEF_OPENPRINT_TAG)) {
                 ndefDecodeMime_openprint_tag(ndef);
+            } else {
+                ndefPrintPayloadRaw(ndef);
             }
             free(begin);
             begin = NULL;

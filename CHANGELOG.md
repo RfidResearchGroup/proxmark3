@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed NDEF Bluetooth OOB length, MAC format and EIR parsing (@iceman1001)
+- Added NDEF decoding of BLE OOB, handover carrier/alt carrier records and unknown types (@iceman1001)
 - Added station names for Podorozhnik, Troika, Cadiz, SmartRider, EasyCard, Touch 'n Go, LAX TAP, Go card and Leap (@iceman1001)
 - Added station, route and operator names for Rav-Kav, Tisseo, TransGironde, OuRA!, Pass Pass, metroCARD, Hafilat, ORCA and Waltti (@iceman1001)
 - Added Japan IC (Suica) rail and bus station names (@iceman1001)
