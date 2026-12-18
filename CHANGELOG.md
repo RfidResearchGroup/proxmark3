@@ -16,6 +16,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `fm11rf08s_full.py` - Bambu spool width shown in mm (@iceman1001)
 - Changed `hf mf autopwn` - also tries the Bambu, Snapmaker and Vanderbilt KDF keys (@iceman1001)
 - Changed `hf mf info` - identifies Microel cards by their UID key (@iceman1001)
+- Added BMW key data parser to `lf hitag pro view` / `dump` - VIN, mileage, service items, Check Control history, I-steps (@mae1sho)
 - Changed `hf gp transit` into `info`, `dump` and `view` - China transit cards to/from json (@iceman1001)
 - Added NDEF decoding of Bluetooth secure LE OOB records (@iceman1001)
 - Fixed NDEF Bluetooth OOB length, MAC format and EIR parsing (@iceman1001)
