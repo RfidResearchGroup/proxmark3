@@ -2849,7 +2849,7 @@ script run hf_15_magic -u E004013344556677
 
 ^[Top](#top)
 
-## UMC
+## UMC (gen4)
 
 ^[Top](#top)
 
@@ -3347,6 +3347,7 @@ hf 14a raw -s -c -t 1000 CF<passwd>32<1b param>
   * `01`: restore mode
     * WARNING: new UMC (06a0) cards return garbage data when using 01
   * `02`: disabled
+    * WARNING: 06a0 v2 cards restore in this mode
   * `03`: disabled, high speed R/W mode for Ultralight?
   * `04`: split mode, work with new UMC. With old UMC is untested.
 
