@@ -349,7 +349,7 @@ int transit_selftest_result(const char *name, bool ok) {
 // Lookup tables in resources, loaded once per file
 //-----------------------------------------------------------------------------
 
-#define TRANSIT_TABLES              16
+#define TRANSIT_TABLES              64
 
 static struct {
     char path[32];

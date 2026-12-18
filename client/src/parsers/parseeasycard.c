@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // EasyCard (Taipei, Taiwan) parser for MIFARE Classic dumps
+// Metro station names from resources/stations/easycard.json, Metrodroid
+// data/easycard (GPLv3).
 //-----------------------------------------------------------------------------
 
 #include "parseeasycard.h"
@@ -70,6 +72,12 @@ transit_id_t easycard_identify(const transit_mfc_info_t *info) {
     return (info->block1 != NULL && memcmp(info->block1, easycard_magic, sizeof(easycard_magic)) == 0) ? TRANSIT_ID_MATCH : TRANSIT_ID_NONE;
 }
 
+static const char *easycard_station_name(uint8_t location) {
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", location);
+    return transit_station_field("easycard", sid, "name");
+}
+
 int easycard_parser_parse(const uint8_t *dump, size_t dumplen) {
     if (is_valid_easycard_card(dump, dumplen) == false) {
         return PM3_EINVARG;
@@ -83,7 +91,9 @@ int easycard_parser_parse(const uint8_t *dump, size_t dumplen) {
     easycard_parse_rec(transit_mfc_block(dump, dumplen, 2, 2), &r);
     if (r.time != 0) {
         easycard_time_str(buf, sizeof(buf), r.time);
-        transit_print_kv("Top up", _YELLOW_("%s") "  %u TWD, station %u, machine %08X", buf, r.amount, r.location, r.machine);
+        const char *st = easycard_station_name(r.location);
+        transit_print_kv("Top up", _YELLOW_("%s") "  %u TWD, station %u%s%s%s, machine %08X", buf, r.amount, r.location,
+                         st ? " ( " : "", st ? st : "", st ? " )" : "", r.machine);
     }
 
     // a tap is often logged twice, same time
@@ -106,7 +116,7 @@ int easycard_parser_parse(const uint8_t *dump, size_t dumplen) {
         seen[nseen++] = r.time;
 
         char label[16];
-        char where[24];
+        char where[80];
         snprintf(label, sizeof(label), "Txn %u", n++);
         easycard_time_str(buf, sizeof(buf), r.time);
         if (r.location == EASYCARD_LOC_BUS) {
@@ -114,7 +124,8 @@ int easycard_parser_parse(const uint8_t *dump, size_t dumplen) {
         } else if (r.location == EASYCARD_LOC_POS) {
             snprintf(where, sizeof(where), "shop");
         } else {
-            snprintf(where, sizeof(where), "metro station %u", r.location);
+            const char *st = easycard_station_name(r.location);
+            snprintf(where, sizeof(where), "metro station %u%s%s%s", r.location, st ? " ( " : "", st ? st : "", st ? " )" : "");
         }
         transit_print_kv(label, _YELLOW_("%s") "  %s %s, %u TWD, machine %08X", buf, where,
                          r.end_tap ? "exit" : "entry", r.amount, r.machine);
@@ -153,6 +164,7 @@ int easycard_selftest(void) {
     ok &= transit_check_str("txn time", buf, "2024-01-02 09:30:00");
     ok &= transit_check("end tap", r.end_tap, true);
     ok &= transit_check("amount", r.amount, 20);
+    ok &= transit_check_str("station name", easycard_station_name(7), "Songshan Airport");
 
     if (ok) {
         ok &= (easycard_parser_parse(dump, sizeof(dump)) == PM3_SUCCESS);

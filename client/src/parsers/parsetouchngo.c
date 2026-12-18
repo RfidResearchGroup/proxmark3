@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // Touch 'n Go and KomuterLink (Malaysia) parsers for MIFARE Classic dumps
+// Station and operator names from resources/stations/touchngo*.json, Metrodroid
+// data/touchngo (GPLv3).
 //-----------------------------------------------------------------------------
 
 #include "parsetouchngo.h"
@@ -120,8 +122,11 @@ static void tng_print_header_txn(const char *label, const uint8_t *h, bool topup
     int32_t amt = (int32_t)transit_bits_be(h + 10, 2, 0, 16);
     transit_money_str(amount, sizeof(amount), topup ? amt : -amt, 2, "MYR");
     transit_money_str(bal, sizeof(bal), (int32_t)MemLeToUint4byte(h + 6), 2, "MYR");
-    transit_print_kv(label, _YELLOW_("%s") "  %s, %s, balance %s, txn %u%s", when, agency, amount, bal,
-                     (unsigned)transit_bits_be(h, 2, 0, 16), extra);
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", (unsigned)transit_bits_be(h + 2, 4, 0, 32));
+    const char *op = transit_station_field("touchngo_operators", sid, "name");
+    transit_print_kv(label, _YELLOW_("%s") "  %s%s%s%s, %s, balance %s, txn %u%s", when, agency, op ? " ( " : "", op ? op : "", op ? " )" : "",
+                     amount, bal, (unsigned)transit_bits_be(h, 2, 0, 16), extra);
 }
 
 // trip in progress when sector 6 block 1 holds an entry time
@@ -130,7 +135,12 @@ static bool tng_in_progress(const uint8_t *b1) {
 }
 
 static void tng_station_str(char *out, size_t outlen, const uint8_t *b) {
-    snprintf(out, outlen, "station %u machine %u", (unsigned)transit_bits_be(b, 2, 0, 16), (unsigned)transit_bits_be(b + 2, 2, 0, 16));
+    uint16_t station = (uint16_t)transit_bits_be(b, 2, 0, 16);
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", station);
+    const char *st = transit_station_field("touchngo", sid, "name");
+    snprintf(out, outlen, "station %u%s%s%s machine %u", station, st ? " ( " : "", st ? st : "", st ? " )" : "",
+             (unsigned)transit_bits_be(b + 2, 2, 0, 16));
 }
 
 bool is_valid_touchngo_card(const uint8_t *dump, size_t dumplen) {
@@ -176,7 +186,7 @@ int touchngo_parser_parse(const uint8_t *dump, size_t dumplen) {
     const uint8_t *s6 = transit_mfc_block(dump, dumplen, 6, 0);
     bool in_progress = tng_in_progress(s6 + 16);
     if (tng_block_empty(s6) == false) {
-        char from[40], to[40], extra[96];
+        char from[80], to[80], extra[192];
         tng_station_str(to, sizeof(to), s6 + 32 + 6);
         if (in_progress) {
             snprintf(extra, sizeof(extra), ", exit %s", to);
@@ -187,7 +197,7 @@ int touchngo_parser_parse(const uint8_t *dump, size_t dumplen) {
         tng_print_header_txn("Last trip", s6, false, extra);
     }
     if (in_progress) {
-        char when[32], agency[8], from[32];
+        char when[32], agency[8], from[80];
         tng_time_str(when, sizeof(when), s6 + 16 + 2, TNG_YEAR_BASE, true);
         tng_agency_str(agency, sizeof(agency), s6 + 16, 2);
         tng_station_str(from, sizeof(from), s6 + 16 + 6);
@@ -253,6 +263,10 @@ int touchngo_selftest(void) {
     ok &= transit_check_str("trip time", buf, "2023-05-06 14:30:15");
     tng_date_str(buf, sizeof(buf), s0b2 + 14);
     ok &= transit_check_str("expiry", buf, "2030-01-15");
+    static const uint8_t st[4] = {0x00, 0x65, 0x00, 0x07};
+    tng_station_str(buf, sizeof(buf), st);
+    ok &= transit_check_str("station", buf, "station 101 ( KJ1 Gombak ) machine 7");
+    ok &= transit_check_str("operator", transit_station_field("touchngo_operators", "32303031", "name"), "RapidKL");
     ok &= transit_check("not in progress", tng_in_progress(s6 + 16), 0);
 
     if (ok) {

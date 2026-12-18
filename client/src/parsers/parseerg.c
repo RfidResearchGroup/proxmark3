@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // ERG parser for MIFARE Classic dumps: Christchurch Metrocard, Manly Fast Ferry, others
+// Christchurch operator names from resources/stations/chc_operators.json, Metrodroid
+// data/chc_metrocard (GPLv3).
 //-----------------------------------------------------------------------------
 
 #include "parseerg.h"
@@ -256,7 +258,11 @@ int erg_parser_parse(const uint8_t *dump, size_t dumplen) {
         snprintf(label, sizeof(label), "Txn %u", i + 1);
         erg_time_str(when, sizeof(when), epoch, t->day, t->minute);
         erg_amount_str(buf, sizeof(buf), (int64_t)t->value, sys.currency);
-        transit_print_kv(label, _YELLOW_("%s") "  %s, %s, agency %04X", when, kinds[t->kind], buf, t->agency);
+        char sid[12];
+        snprintf(sid, sizeof(sid), "%08X", t->agency);
+        const char *op = (agency == ERG_AGENCY_CHC) ? transit_station_field("chc_operators", sid, "name") : NULL;
+        transit_print_kv(label, _YELLOW_("%s") "  %s, %s, agency %04X%s%s%s", when, kinds[t->kind], buf, t->agency,
+                         op ? " ( " : "", op ? op : "", op ? " )" : "");
     }
     return PM3_SUCCESS;
 }
@@ -327,6 +333,7 @@ int erg_selftest(void) {
 
     bool ok = true;
     ok &= transit_check("detect", is_valid_erg_card(dump, sizeof(dump)), true);
+    ok &= transit_check_str("CHC operator", transit_station_field("chc_operators", "00000006", "name"), "Metro");
     ok &= transit_mfc_check_identify("identify", dump, sizeof(dump), "ERG", TRANSIT_ID_MATCH);
 
     erg_index_t i1, i2;

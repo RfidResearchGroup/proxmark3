@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // SmartRider (Perth) and MyWay (Canberra) parser for MIFARE Classic dumps
+// SmartRider train station names from resources/stations/smartrider.json,
+// Metrodroid data/smartrider (GPLv3, Transperth GTFS), see its NOTICE.
 //-----------------------------------------------------------------------------
 
 #include "parsesmartrider.h"
@@ -101,6 +103,8 @@ typedef struct {
     int32_t balance;
     uint16_t total_fare;
     uint16_t journey;
+    uint32_t recent_ts[2];      // first and most recent tag on
+    uint16_t recent_stop[2];
 } sr_balance_t;
 
 static void sr_read_balance(const uint8_t *dump, uint8_t sector, sr_balance_t *b) {
@@ -113,6 +117,17 @@ static void sr_read_balance(const uint8_t *dump, uint8_t sector, sr_balance_t *b
     }
     b->total_fare = MemLeToUint2byte(d + 33);
     b->journey = MemLeToUint2byte(d + 43);
+    // two 14 byte tag on records at 5 and 19, stop id big endian at 10
+    for (uint8_t i = 0; i < 2; i++) {
+        b->recent_ts[i] = MemLeToUint4byte(d + 5 + (14 * i));
+        b->recent_stop[i] = MemBeToUint2byte(d + 15 + (14 * i));
+    }
+}
+
+static const char *sr_stop_name(uint16_t stop) {
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", stop);
+    return transit_station_field("smartrider", sid, "name");
 }
 
 static const char *sr_concession(sr_type_t type, uint8_t token) {
@@ -246,9 +261,18 @@ int smartrider_parser_parse(const uint8_t *dump, size_t dumplen) {
         char cost[32];
         sr_time_str(tags[i].ts, s, sizeof(s));
         transit_money_str(cost, sizeof(cost), tags[i].cost, 2, "AUD");
-        PrintAndLogEx(INFO, "  %s  %-3s  %-5s  route %-4s  %12s%s", s,
+        // the stop is only kept for the tag ons in the balance record, names for SmartRider trains
+        char stop[64] = "";
+        for (uint8_t j = 0; j < 2; j++) {
+            if (bal->recent_stop[j] != 0 && bal->recent_ts[j] == tags[i].ts) {
+                const char *st = (type == SR_SMARTRIDER && (tags[i].bitfield & 0x03) == 1) ? sr_stop_name(bal->recent_stop[j]) : NULL;
+                snprintf(stop, sizeof(stop), "  stop %u%s%s%s", bal->recent_stop[j], st ? " ( " : "", st ? st : "", st ? " )" : "");
+                break;
+            }
+        }
+        PrintAndLogEx(INFO, "  %s  %-3s  %-5s  route %-4s  %12s%s%s", s,
                       (tags[i].bitfield & 0x10) ? "on" : "off",
-                      sr_mode(type, tags[i].bitfield), tags[i].route, cost,
+                      sr_mode(type, tags[i].bitfield), tags[i].route, cost, stop,
                       (tags[i].bitfield & 0x08) ? "  transfer" : "");
     }
     return PM3_SUCCESS;
@@ -295,11 +319,18 @@ int smartrider_selftest(void) {
     b3[2] = 0x80;
     b3[3] = 0x08;
     b3[39] = 0xFA;
+    // most recent tag on, stop 0x2772
+    memcpy(b3 + 19, "\x27\x1F\x94\x1F", 4);
+    b3[29] = 0x27;
+    b3[30] = 0x72;
 
     sr_balance_t bb;
     sr_read_balance(d, 3, &bb);
     ok &= transit_check("txn number", bb.txn, 8);
     ok &= transit_check("balance negated", (uint64_t)(-bb.balance), 250);
+    ok &= transit_check("recent tag on", bb.recent_ts[1], 529800999);
+    ok &= transit_check("recent stop", bb.recent_stop[1], 0x2772);
+    ok &= transit_check_str("stop name", sr_stop_name(bb.recent_stop[1]), "North Fremantle");
 
     // tag on a train, route "MAN", $3.20
     uint8_t *tag = d + SR_BLK(10, 0);

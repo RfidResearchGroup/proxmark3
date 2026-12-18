@@ -14,6 +14,7 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // Troika (Moscow) parser for MIFARE Classic and Ultralight dumps
+// Validator names from resources/stations/troika.json, Metrodroid data/troika (GPLv3).
 //-----------------------------------------------------------------------------
 
 #include "parsetroika.h"
@@ -452,7 +453,11 @@ static void troika_print_block(const troika_block_t *t, const char *where) {
         troika_time_str(buf, sizeof(buf), lt);
         if (i == 0) {
             if (t->validator >= 0) {
-                transit_print_kv("Trip", "%s  %s, validator 0x%04X", buf, troika_transport_str(troika_transport(t, true)), (unsigned)t->validator);
+                char sid[12];
+                snprintf(sid, sizeof(sid), "%08X", (unsigned)t->validator);
+                const char *st = transit_station_field("troika", sid, "name");
+                transit_print_kv("Trip", "%s  %s, validator 0x%04X%s%s", buf, troika_transport_str(troika_transport(t, true)), (unsigned)t->validator,
+                                 st ? ", " : "", st ? st : "");
             } else {
                 transit_print_kv("Trip", "%s  %s", buf, troika_transport_str(troika_transport(t, true)));
             }
@@ -587,6 +592,7 @@ static bool troika_check_ul_vector(const uint8_t *b) {
     ok &= transit_check_str("serial", buf, "0305 419 896");
     ok &= transit_check("layout", t.layout, 0xD);
     ok &= transit_check("ticket type", t.ticket_type, 0x5D9A);
+    ok &= transit_check_str("validator name", transit_station_field("troika", "00002F4E", "name"), "Salaryevo");
     ok &= transit_check("valid from (days)", (uint64_t)(t.validity_start.secs / 86400), 17694);
     ok &= transit_check("valid to (days)", (uint64_t)(t.validity_end.secs / 86400), 17763);
     ok &= transit_check("trips left", (uint64_t)t.remaining_trips, 0);

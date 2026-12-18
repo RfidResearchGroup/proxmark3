@@ -14,6 +14,7 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // Bonobus (Cadiz) parser for MIFARE Classic dumps
+// Stop names from resources/stations/cadiz.json, Metrodroid data/cadiz (GPLv3).
 //-----------------------------------------------------------------------------
 
 #include "parsebonobus.h"
@@ -136,8 +137,12 @@ int bonobus_parser_parse(const uint8_t *dump, size_t dumplen) {
         } else {
             snprintf(what, sizeof(what), "mode %u, line %u", t->mode, t->line);
         }
-        transit_print_kv(label, _YELLOW_("%s") "  %s, station %u, vehicle %04u, %s, A %03X T %u", when, what,
-                         t->station, t->vehicle, fare, t->a, t->t);
+        // stations 0 and 1 are no stop
+        char sid[12];
+        snprintf(sid, sizeof(sid), "%08X", t->station);
+        const char *st = (t->station > 1) ? transit_station_field("cadiz", sid, "name") : NULL;
+        transit_print_kv(label, _YELLOW_("%s") "  %s, station %u%s%s%s, vehicle %04u, %s, A %03X T %u", when, what,
+                         t->station, st ? " ( " : "", st ? st : "", st ? " )" : "", t->vehicle, fare, t->a, t->t);
     }
     if (n == 0) {
         transit_print_kv("Trips", "none");
@@ -181,6 +186,7 @@ int bonobus_selftest(void) {
     ok &= transit_check_str("trip time", buf, "2023-02-14 07:42:30");
     ok &= transit_check("mode", t.mode, BONOBUS_MODE_BUS);
     ok &= transit_check("vehicle", t.vehicle, 512);
+    ok &= transit_check_str("stop name", transit_station_field("cadiz", "0000044E", "name"), "Avda. del Puerto");
     bonobus_date_str(buf, sizeof(buf), (uint16_t)transit_bits_be(s0b2 + 12, 2, 0, 16));
     ok &= transit_check_str("expiry", buf, "2026-06-01");
 
