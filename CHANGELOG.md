@@ -7,6 +7,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `hf mf view` - HI! card checks and prints the UID derived keys (@iceman1001)
 - Changed `hf mf info` - also tries the Microel UID key (@iceman1001)
 - Added HI! and Microel KDFs to `hf mf keygen` (@iceman1001)
+- Fixed macOS client build: bundled headers now win over system ones (libcbor's `cbor.h`), sed calls work with both BSD and GNU sed, and `make install` path injection works on macOS. Updated MacPorts instructions (@linuxgemini)
 - Added RENFE Regular parser to `hf mf view` (@iceman1001)
 - Added T-money and Snapper trip history to `hf ksx6924 info` (@iceman1001)
 - Added a hint before macOS asks for Bluetooth access, as it aborts the client when the launching app cannot ask (@tioan)

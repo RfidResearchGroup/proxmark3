@@ -880,8 +880,9 @@ foreach (target IN LISTS PM3_LIBRARY_TARGETS)
             ${PM3_ROOT}/include
             ${PM3_ROOT}/client/src
             ${PM3_ROOT}/client/include
-            ${ADDITIONAL_DIRS}
     )
+    # SYSTEM: searched after bundled deps, so e.g. libcbor's cbor.h can't shadow tinycbor's
+    target_include_directories(${target} SYSTEM PRIVATE ${ADDITIONAL_DIRS})
 endforeach()
 
 if (UNIX AND NOT APPLE)

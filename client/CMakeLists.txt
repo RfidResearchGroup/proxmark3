@@ -1063,8 +1063,9 @@ target_include_directories(proxmark3 PRIVATE
         ${PM3_ROOT}/include
         ${PM3_ROOT}/client/src
         ${PM3_ROOT}/client/include
-        ${ADDITIONAL_DIRS}
 )
+# SYSTEM: searched after bundled deps, so e.g. libcbor's cbor.h can't shadow tinycbor's
+target_include_directories(proxmark3 SYSTEM PRIVATE ${ADDITIONAL_DIRS})
 
 if (NOT APPLE)
     # required for Raspberry Pi, but breaks with clang (OSX). Need to be at the end of the linker line.
