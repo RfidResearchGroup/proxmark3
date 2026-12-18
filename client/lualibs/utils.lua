@@ -53,6 +53,28 @@ local Utils =
         return hex
     end,
 
+    -- Reads resources/<name>.json, next to the client binary, else via the pm3 search paths
+    ReadResourceJson = function(name)
+        local f = io.open(core.ewd()..'resources/'..name..'.json', 'r')
+        if f == nil then
+            local path, err = core.search_file('resources/'..name, '.json')
+            if path == nil then
+                return nil, err
+            end
+            f = io.open(path, 'r')
+            if f == nil then
+                return nil, string.format("Could not read file %s", path)
+            end
+        end
+        local t = f:read("*all")
+        f:close()
+        local obj, _, err = require('dkjson').decode(t, 1, nil)
+        if obj == nil then
+            return nil, err
+        end
+        return obj
+    end,
+
     ------------ FILE WRITING (EML)
     --- Writes an eml-file.
     -- @param uid - the uid of the tag. Used in filename
