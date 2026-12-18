@@ -2733,6 +2733,10 @@ static void PacketReceived(PacketCommandNG *packet) {
             ReaderIso14443a(packet);
             break;
         }
+        case CMD_HF_ISO14443A_ENUM: {
+            EnumerateIso14443a((packet->length >= 1) && packet->data.asBytes[0]);
+            break;
+        }
 #ifdef WITH_SMARTCARD
         case CMD_HF_ISO14443A_EMV_SIMULATE: {
             if (packet->length != sizeof(hf14a_emv_sim_t)) {

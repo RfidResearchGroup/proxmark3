@@ -76,6 +76,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `hf 14b dump` - dumps and saves ASK CTS tags, replaces `hf 14b ctdump` (@iceman1001)
 - Added `14b ct` JSON dump format and ASK CTS support in `hf 14b view` (@iceman1001)
 - Fixed client dropping reply frames when a TCP link stalls mid frame (@0xMattijs)
+- Added `hf 14a enum` - enumerate all 14a tags in field (@0xMattijs)
 - Changed Windows documentation from the archived ProxSpace to ProxSpace2 (@antiklesys)
 - Added `hf felica seacauth2` - SEAC Authentication2 (@iceman1001)
 - Added `hf felica seacraw` - sends raw SEAC frames in one field (@iceman1001)
