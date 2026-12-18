@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed macOS builds to find Lua and OpenSSL through pkg-config, so `USE_MACPORTS=1` is no longer required for MacPorts builds. It is still supported and useful at times, e.g. when another pkg-config comes first in `PATH` (@linuxgemini)
+- Removed the OpenSSL 1.1 paths from the MacPorts fallback of `mfd_aes_brute` and `mfulc_des_brute`, so `openssl11` no longer needs to be installed, and updated `configure_environment.sh` MacPorts package names (@linuxgemini)
 - Changed `hf gp transit` into `info`, `dump` and `view` - China transit cards to/from json (@iceman1001)
 - Added NDEF decoding of Bluetooth secure LE OOB records (@iceman1001)
 - Fixed NDEF Bluetooth OOB length, MAC format and EIR parsing (@iceman1001)
