@@ -352,10 +352,13 @@ int clone_t55xx_tag(uint32_t *blockdata, uint8_t numblocks) {
         }
     }
 
-    if (res == 0)
+    if (res == 0) {
         PrintAndLogEx(SUCCESS, "Data written and verified");
+        return PM3_SUCCESS;
+    }
 
-    return (res == 0) ? PM3_SUCCESS : PM3_ESOFT;
+    PrintAndLogEx(FAILED, "Cloning ( " _RED_("fail") " )");
+    return PM3_ESOFT;
 }
 
 static bool t55xxProtect(bool lock, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t new_password) {
