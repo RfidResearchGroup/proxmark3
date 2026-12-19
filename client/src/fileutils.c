@@ -5288,6 +5288,376 @@ int insert_line_if_not_exists(const char *preferredName, const char *keystr) {
     return PM3_SUCCESS;
 }
 
+// NXP TagInfo XML export, no XML library.
+// 4.x: <scan> root, memory as hex in <data> elements.
+// 1.x: <InfoDump> root, memory in <Data unit="page"> / <Page> elements.
+// <content> and <Value> hold prose (UID, ATQA as text) and are never harvested.
+static const char *taginfo_xml_roots[] = { "scan", "InfoDump" };
+
+static bool xml_ieq(const char *a, const char *b, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        if (tolower((unsigned char)a[i]) != tolower((unsigned char)b[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// whole name compared, so <date> does not match <data>
+static bool xml_is_element(const char *s, const char *name) {
+    size_t l = 0;
+    while (s[l] && s[l] != '>' && s[l] != '/' && isspace((unsigned char)s[l]) == 0) {
+        l++;
+    }
+    return (l == strlen(name) && xml_ieq(s, name, l));
+}
+
+// pointer at the name of the next start tag `name`, or NULL
+static const char *xml_next_element(const char *from, const char *name) {
+    for (const char *p = from; (p = strchr(p, '<')) != NULL;) {
+        p++;
+        if (xml_is_element(p, name)) {
+            return p;
+        }
+    }
+    return NULL;
+}
+
+// any non hex char separates bytes, a separator inside a byte is an error
+static int xml_append_hex(const char *s, const char *end, uint8_t *dest, size_t destlen, size_t *dstidx) {
+    int hi = -1;
+    for (const char *p = s; p < end; p++) {
+        int v = hexchar_to_dec(*p);
+        if (v < 0) {
+            if (hi >= 0) {
+                return PM3_ESOFT;
+            }
+            continue;
+        }
+
+        if (hi < 0) {
+            hi = v;
+            continue;
+        }
+
+        if (*dstidx >= destlen) {
+            return PM3_EOVFLOW;
+        }
+        dest[(*dstidx)++] = (uint8_t)((hi << 4) | v);
+        hi = -1;
+    }
+    return (hi >= 0) ? PM3_ESOFT : PM3_SUCCESS;
+}
+
+// hex from every text node in the span, tags skipped
+static int xml_harvest_span(const char *s, const char *end, uint8_t *dest, size_t destlen, size_t *dstidx) {
+    const char *p = s;
+    while (p < end) {
+        if (*p == '<') {
+            const char *gt = memchr(p, '>', (size_t)(end - p));
+            if (gt == NULL) {
+                return PM3_ESOFT;
+            }
+            p = gt + 1;
+            continue;
+        }
+
+        const char *next = memchr(p, '<', (size_t)(end - p));
+        if (next == NULL) {
+            next = end;
+        }
+
+        int res = xml_append_hex(p, next, dest, destlen, dstidx);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+        p = next;
+    }
+    return PM3_SUCCESS;
+}
+
+static int xml_taginfo_parse(const char *doc, uint8_t **pout, size_t *poutlen) {
+
+    *pout = NULL;
+    *poutlen = 0;
+
+    size_t doclen = strlen(doc);
+
+    // two hex digits per byte
+    size_t cap = (doclen / 2) + 1;
+    uint8_t *out = calloc(cap, sizeof(uint8_t));
+    if (out == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        return PM3_EMALLOC;
+    }
+
+    size_t n = 0;
+    for (const char *p = doc; (p = xml_next_element(p, "data")) != NULL;) {
+
+        const char *gt = strchr(p, '>');
+        if (gt == NULL) {
+            PrintAndLogEx(FAILED, "malformed XML, unterminated " _YELLOW_("<data>") " element");
+            free(out);
+            return PM3_ESOFT;
+        }
+
+        // <data/>
+        if (gt[-1] == '/') {
+            p = gt + 1;
+            continue;
+        }
+
+        const char *end = doc + doclen;
+        for (const char *q = gt + 1; (q = strchr(q, '<')) != NULL; q++) {
+            if (q[1] == '/' && xml_is_element(q + 2, "data")) {
+                end = q;
+                break;
+            }
+        }
+
+        int res = xml_harvest_span(gt + 1, end, out, cap, &n);
+        if (res != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "failed to decode hex in " _YELLOW_("<data>") " element");
+            free(out);
+            return res;
+        }
+        p = end;
+    }
+
+    if (n == 0) {
+        PrintAndLogEx(FAILED, "export carries no tag memory");
+        PrintAndLogEx(HINT, "Hint: TagInfo leaves out memory it could not read, ie MIFARE Classic without keys");
+        free(out);
+        return PM3_ESOFT;
+    }
+
+    *pout = out;
+    *poutlen = n;
+    return PM3_SUCCESS;
+}
+
+int loadFileXML_safe(const char *preferredName, const char *suffix, void **pdata, size_t *datalen) {
+
+    if (pdata == NULL || datalen == NULL) {
+        return PM3_EINVARG;
+    }
+
+    *pdata = NULL;
+    *datalen = 0;
+
+    uint8_t *raw = NULL;
+    size_t rawlen = 0;
+    int res = loadFile_safeEx(preferredName, suffix, (void **)&raw, &rawlen, false);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    // NUL terminated for the string scan
+    char *doc = realloc(raw, rawlen + 1);
+    if (doc == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        free(raw);
+        return PM3_EMALLOC;
+    }
+    doc[rawlen] = '\0';
+
+    bool found = false;
+    for (size_t i = 0; i < ARRAYLEN(taginfo_xml_roots); i++) {
+        if (xml_next_element(doc, taginfo_xml_roots[i]) != NULL) {
+            found = true;
+            break;
+        }
+    }
+
+    if (found == false) {
+        PrintAndLogEx(FAILED, "unrecognised XML format, only NXP TagInfo exports are supported");
+        free(doc);
+        return PM3_ESOFT;
+    }
+
+    PrintAndLogEx(INFO, _YELLOW_("NXP TagInfo") " XML file detected");
+
+    uint8_t *dump = NULL;
+    size_t dumplen = 0;
+    res = xml_taginfo_parse(doc, &dump, &dumplen);
+    free(doc);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    *pdata = dump;
+    *datalen = dumplen;
+    PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%zu") " bytes from XML file `" _YELLOW_("%s") "`", dumplen, preferredName);
+    return PM3_SUCCESS;
+}
+
+// NXP TagInfo text report, the app's share format.  Memory lines look like
+//   [00] *  04:FE:CA B8 (UID0-UID2, BCC0)
+//   [04] +r A5 00 00 00 |....|
+//   [85] +P XX XX XX XX (PWD0-PWD3)
+// [nn] page index in hex, access flags, bytes, then ASCII or annotation.
+// XX (password protected) and -- (write only) are unreadable, stored as 00
+#define TAGINFO_TXT_BANNER "** TagInfo scan"
+
+static bool taginfo_txt_detect(const uint8_t *d, size_t len) {
+    size_t bl = strlen(TAGINFO_TXT_BANNER);
+    for (size_t i = 0; i + bl <= len; i++) {
+        if (memcmp(d + i, TAGINFO_TXT_BANNER, bl) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool txt_is_separator(char c) {
+    return (c == ' ' || c == ':' || c == '\t' || c == '\r');
+}
+
+// bytes of one memory line into slots[], 0 when it is not a memory line
+static size_t taginfo_txt_line(const char *line, const char *eol, size_t *idx, uint8_t *slots, size_t maxslots, size_t *unreadable) {
+
+    if ((eol - line) < 4 || line[0] != '[' || line[3] != ']') {
+        return 0;
+    }
+
+    int hi = hexchar_to_dec(line[1]);
+    int lo = hexchar_to_dec(line[2]);
+    if (hi < 0 || lo < 0) {
+        return 0;
+    }
+    *idx = (size_t)((hi << 4) | lo);
+
+    size_t n = 0;
+    const char *p = line + 4;
+    while (p < eol && n < maxslots) {
+
+        // ASCII column or annotation ends the bytes
+        if (*p == '|' || *p == '(') {
+            break;
+        }
+
+        if (txt_is_separator(*p)) {
+            p++;
+            continue;
+        }
+
+        const char *t = p;
+        while (p < eol && txt_is_separator(*p) == false && *p != '|' && *p != '(') {
+            p++;
+        }
+        size_t tlen = (size_t)(p - t);
+
+        if (tlen == 2 && ((tolower((unsigned char)t[0]) == 'x' && tolower((unsigned char)t[1]) == 'x') || (t[0] == '-' && t[1] == '-'))) {
+            slots[n++] = 0x00;
+            (*unreadable)++;
+            continue;
+        }
+
+        // even run of hex digits.  access flags (*, +r, *r, +P) never are
+        if (tlen >= 2 && (tlen % 2) == 0) {
+            size_t k = 0;
+            while (k < tlen && hexchar_to_dec(t[k]) >= 0) {
+                k++;
+            }
+
+            if (k == tlen) {
+                for (size_t i = 0; (i + 1) < tlen && n < maxslots; i += 2) {
+                    slots[n++] = (uint8_t)((hexchar_to_dec(t[i]) << 4) | hexchar_to_dec(t[i + 1]));
+                }
+            }
+        }
+    }
+    return n;
+}
+
+static int taginfo_txt_parse(const char *doc, size_t doclen, uint8_t **pout, size_t *poutlen) {
+
+    *pout = NULL;
+    *poutlen = 0;
+
+    uint8_t slots[64];
+    uint8_t *out = NULL;
+    size_t cap = 0;
+    size_t width = 0;
+    size_t used = 0;
+    size_t unreadable = 0;
+    const char *docend = doc + doclen;
+
+    for (const char *line = doc; line < docend;) {
+
+        const char *eol = memchr(line, '\n', (size_t)(docend - line));
+        if (eol == NULL) {
+            eol = docend;
+        }
+
+        size_t idx = 0;
+        size_t n = taginfo_txt_line(line, eol, &idx, slots, ARRAYLEN(slots), &unreadable);
+        if (n > 0) {
+
+            // first memory line sets the page size, index is max 0xFF
+            if (out == NULL) {
+                width = n;
+                cap = 0x100 * width;
+                out = calloc(cap, sizeof(uint8_t));
+                if (out == NULL) {
+                    PrintAndLogEx(WARNING, "Failed to allocate memory");
+                    return PM3_EMALLOC;
+                }
+            }
+
+            // placed by index, a missing page can not shift the rest
+            size_t at = idx * width;
+            if ((at + n) > cap) {
+                PrintAndLogEx(FAILED, "inconsistent line width at page " _YELLOW_("0x%02zX"), idx);
+                free(out);
+                return PM3_ESOFT;
+            }
+
+            memcpy(out + at, slots, n);
+            if ((at + n) > used) {
+                used = at + n;
+            }
+        }
+        line = eol + 1;
+    }
+
+    if (used == 0) {
+        PrintAndLogEx(FAILED, "report carries no tag memory");
+        PrintAndLogEx(HINT, "Hint: TagInfo only prints memory of tags it could read");
+        free(out);
+        return PM3_ESOFT;
+    }
+
+    if (unreadable) {
+        PrintAndLogEx(WARNING, "%zu unreadable byte%s (" _YELLOW_("XX") " or " _YELLOW_("--") ") stored as 00", unreadable, (unreadable == 1) ? "" : "s");
+    }
+
+    *pout = out;
+    *poutlen = used;
+    return PM3_SUCCESS;
+}
+
+// replaces a loaded TagInfo text report with the memory it lists
+static int taginfo_txt_convert(const char *fn, void **pdump, size_t *dumplen) {
+
+    PrintAndLogEx(INFO, _YELLOW_("NXP TagInfo") " text report detected");
+
+    uint8_t *dump = NULL;
+    size_t len = 0;
+    int res = taginfo_txt_parse((const char *)*pdump, *dumplen, &dump, &len);
+    free(*pdump);
+    *pdump = NULL;
+    *dumplen = 0;
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    *pdump = dump;
+    *dumplen = len;
+    PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%zu") " bytes from text report `" _YELLOW_("%s") "`", len, fn);
+    return PM3_SUCCESS;
+}
+
 static int load_dump_check_len(const char *fn, void **pdump, size_t *dumplen, size_t maxdumplen) {
     if (*dumplen <= maxdumplen) {
         return PM3_SUCCESS;
@@ -5312,10 +5682,21 @@ int pm3_load_dump(const char *fn, void **pdump, size_t *dumplen, size_t maxdumpl
     DumpFileType_t dt = get_filetype(fn);
     switch (dt) {
         case BIN: {
-            res = loadFile_safe(fn, ".bin", pdump, dumplen);
-            if (res == PM3_SUCCESS) {
-                res = load_dump_check_len(fn, pdump, dumplen, maxdumplen);
+            res = loadFile_safeEx(fn, ".bin", pdump, dumplen, false);
+            if (res != PM3_SUCCESS) {
+                break;
             }
+
+            // TagInfo text report, whatever its extension
+            if (taginfo_txt_detect(*pdump, *dumplen)) {
+                res = taginfo_txt_convert(fn, pdump, dumplen);
+                if (res != PM3_SUCCESS) {
+                    break;
+                }
+            } else {
+                PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%zu") " bytes from binary file `" _YELLOW_("%s") "`", *dumplen, fn);
+            }
+            res = load_dump_check_len(fn, pdump, dumplen, maxdumplen);
             break;
         }
         case EML: {
@@ -5391,7 +5772,10 @@ int pm3_load_dump(const char *fn, void **pdump, size_t *dumplen, size_t maxdumpl
             break;
         }
         case TAGINFO: {
-            //res = loadFileXML_safe(fn, ".xml", pdump, dumplen);
+            res = loadFileXML_safe(fn, ".xml", pdump, dumplen);
+            if (res == PM3_SUCCESS) {
+                res = load_dump_check_len(fn, pdump, dumplen, maxdumplen);
+            }
             break;
         }
     }
