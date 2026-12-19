@@ -770,7 +770,7 @@ def dumpBambu(data):
 
         Block10_0to3 = data[10][6:17]
         SpoolWidth_mm = int(data[10][21:23] + data[10][18:20], 16) / 100
-        Block10_6to15 = data[10][24:50]
+        Block10_6to15 = data[10][24:53]
 
         ProductionDateTime_s = bytes.fromhex(data[12][6:53]).decode('ascii').rstrip('\x00')
 
