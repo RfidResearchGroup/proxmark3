@@ -308,6 +308,11 @@ static int CmdPacClone(const char *Cmd) {
     } else {
         res = clone_t55xx_tag(blocks, ARRAYLEN(blocks));
     }
+
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "Cloning ( " _RED_("fail") " )");
+    }
+
     PrintAndLogEx(SUCCESS, "Done!");
     PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`lf pac reader`") " to verify");
     return res;

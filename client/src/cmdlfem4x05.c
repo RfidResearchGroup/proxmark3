@@ -447,7 +447,7 @@ int em4x05_clone_tag(uint32_t *blockdata, uint8_t numblocks, uint32_t pwd, bool 
 
     res = 0;
     for (int8_t i = 0; i < numblocks; i++) {
-        if (em4x05_verify_write(4 + i, use_pwd, pwd, blockdata[i]) == false) {
+        if (em4x05_verify_write(4 + i, pwd, use_pwd, blockdata[i]) == false) {
             res++;
         }
     }
@@ -455,7 +455,7 @@ int em4x05_clone_tag(uint32_t *blockdata, uint8_t numblocks, uint32_t pwd, bool 
     if (res == 0)
         PrintAndLogEx(SUCCESS, "Data written and verified");
 
-    return PM3_SUCCESS;
+    return (res == 0) ? PM3_SUCCESS : PM3_ESOFT;
 }
 
 static int em4x05_login_ext(uint32_t pwd) {
