@@ -776,9 +776,9 @@ def dumpBambu(data):
 
         ShortProductionDateTime_s = bytes.fromhex(data[13][6:53]).decode('ascii').rstrip('\x00')
 
-        # Block14_0to3 = data[14][6:17]
+        Block14_0to3 = data[14][6:17]
         FilamentLength_m = int(data[14][21:23] + data[14][18:20], 16)
-        # Block14_6to15 = data[14][24:51]
+        Block14_6to15 = data[14][24:53]
 
         # (16blocks * 16bytes = 256) * 8bits = 2048 bits
         hblk = [42,
@@ -828,9 +828,9 @@ def dumpBambu(data):
         lprint("  Block 13:")
         lprint(f"    [ 0:16] ShortProductionDateTime_s = \"{ShortProductionDateTime_s}\"")
         lprint("  Block 14:")
-        lprint(f"    [ 0: 4] Block10_0to3 = {{{Block10_0to3}}}")
+        lprint(f"    [ 0: 4] Block14_0to3 = {{{Block14_0to3}}}")
         lprint(f"    [ 4: 2] FilamentLength_m = {FilamentLength_m}m")
-        lprint(f"    [ 6:10] Block10_6to15 = {{{Block10_6to15}}}")
+        lprint(f"    [ 6:10] Block14_6to15 = {{{Block14_6to15}}}")
         lprint(f"\n  Blocks {hblk}:")
         for i in range(0, len(hblk)):
             lprint(f"    [ 0:16] HashBlock[{i:2d}] =  {{{Hash[i]}}}   // #{hblk[i]:2d}")
