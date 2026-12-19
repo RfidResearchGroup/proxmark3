@@ -47,7 +47,7 @@ These instructions will show how to setup the environment on OSX to the point wh
       export PATH="$MACPORTS_PREFIX/libexec/gnubin:$MACPORTS_PREFIX/bin:$MACPORTS_PREFIX/sbin:$PATH"
       ```
 
-      MacPorts' `pkg-config` already searches `$MACPORTS_PREFIX/lib/pkgconfig`, which is how the build finds its libraries, so no compiler flags are needed. For the same reason `USE_MACPORTS=1` is no longer required, as long as MacPorts' `pkg-config` comes first in `PATH`. It is still supported and useful at times, e.g. when another `pkg-config` comes first in `PATH`.
+      MacPorts' `pkg-config` already searches `$MACPORTS_PREFIX/lib/pkgconfig`, which is how the build finds its libraries, so no compiler flags are needed. `USE_MACPORTS=1` is optional while MacPorts' `pkg-config` is first in `PATH`; set it if another `pkg-config` comes first.
 
       If Homebrew is also installed, also set `USE_BREW=0`: the build enables Homebrew automatically whenever it finds it, and would mix its headers and libraries in.
 

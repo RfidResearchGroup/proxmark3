@@ -295,6 +295,7 @@ ifndef IS_DARWIN
 endif
 
 ## BZIP2
+# bzip2, lz4, readline: without USE_MACPORTS, their -I/-L come from zlib's / jansson's pkg-config flags
 LDLIBS += -lbz2
 
 ## LZ4
