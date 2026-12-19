@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added NDEF decoding of Smart Poster action/size/type and Wi-Fi P2P records (@iceman1001)
 - Added loading of NXP TagInfo XML exports and text reports as dumps (@iceman1001)
 - Fixed `fm11rf08s_full.py` - Bambu block 10 dropped its last byte (@iceman1001)
 - Fixed `fm11rf08s_full.py` - Bambu block 14 printed block 10 values (@iceman1001)
