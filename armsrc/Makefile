@@ -53,6 +53,10 @@ ifeq ($(PLATFORM),PM5)
     SRC_USB_CDC    = ../common_arm/usb/usb_cdc_at32.c
     SRC_FLASH_DATA = ../common_arm/flash_data/flashmem_hw_at32.c
     SRC_SC_HW      = ../common_arm/smartcard/smartcard_hw_pm5.c
+    # the card is in a USB CCID reader on the CEP port instead
+    ifneq (,$(findstring WITH_CCID,$(APP_CFLAGS)))
+        SRC_SC_HW  = ../common_arm/smartcard/smartcard_hw_ccid.c
+    endif
     APP_CFLAGS     += -mcpu=cortex-m4
     CROSS_LDFLAGS  += -mcpu=cortex-m4
     LD_SCRIPT      = ldscript.osimage.at32
@@ -150,6 +154,11 @@ endif
 # CC controller of the side port, read for the CEP link and the USB host
 ifneq (,$(SRC_CEP))
     SRC_CEP += pm5_cep_cc.c
+endif
+
+# USB CCID reader, a device driver of the CEP USB host
+ifneq (,$(findstring WITH_CCID,$(APP_CFLAGS)))
+    SRC_CEP += ccid_reader.c
 endif
 
 # BWM charger (AW32001) + fuel gauge (BQ27427), incl. the optional low-batt beep

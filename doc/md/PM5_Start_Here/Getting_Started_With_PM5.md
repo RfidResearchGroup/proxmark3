@@ -178,6 +178,7 @@ Standalone modes are disabled for now, to ease debugging.
 
 - [Fun things to try with your PM5](./Fun_Things_to_Try.md)
 - [PM5 <--> Flipper Usage](./PM5-FLIPPER-USAGE.md)
+- [PM5 HID SAM in a USB Reader](./PM5-CCID-SAM-USAGE.md)
 - [Flash the PM5 Over Wifi or BLE](./PM5-Wireless-Flashing.md)
 - [BWM Usage Document](./PM5-BWM-USAGE.md)
 - [PM5 ANT Controller](./PM5_Controllers/PM5_ANT_Controller_RM.md)
