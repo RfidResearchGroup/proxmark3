@@ -564,6 +564,23 @@ int loadFileDICTIONARY_safe_ex(const char *preferredName, const char *suffix, vo
 */
 int loadFileXML_safe(const char *preferredName, const char *suffix, void **pdata, size_t *datalen);
 
+// one scan of a NXP TagInfo XML export or text report
+typedef struct {
+    char date[24];
+    char ic[80];
+    char uid[48];
+    uint8_t *data;       // memory by block address, NULL when the scan has none
+    size_t datalen;
+    size_t blocksize;
+    size_t unreadable;   // XX / -- bytes, stored as 00
+    size_t missing;      // blocks not in the scan, stored as 00
+} taginfo_scan_t;
+
+// every scan of a TagInfo file, free with taginfo_free_scans
+int taginfo_load_scans(const char *fn, taginfo_scan_t **scans, size_t *count);
+void taginfo_free_scans(taginfo_scan_t *scans, size_t count);
+void taginfo_print_gaps(const taginfo_scan_t *sc);
+
 int loadFileBinaryKey(const char *preferredName, const char *suffix, void **keya, void **keyb, size_t *alen, size_t *blen, bool verbose);
 
 /**

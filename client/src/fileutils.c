@@ -5304,6 +5304,12 @@ typedef struct {
     size_t unreadable;
 } taginfo_mem_t;
 
+typedef enum {
+    TAGINFO_XML,
+    TAGINFO_XML_V1,
+    TAGINFO_TXT,
+} taginfo_fmt_t;
+
 static void taginfo_add(taginfo_mem_t *m, uint32_t addr, const uint8_t *d, size_t len) {
     if (len == 0 || len > sizeof(m->blk[0].data) || addr > 0xFFFF) {
         return;
@@ -5334,7 +5340,7 @@ static void taginfo_drop_files(taginfo_mem_t *m) {
 }
 
 // lays the blocks out by address, block size is the widest block
-static int taginfo_layout(const taginfo_mem_t *m, uint8_t **pout, size_t *poutlen) {
+static int taginfo_layout(const taginfo_mem_t *m, taginfo_scan_t *sc) {
 
     size_t width = 0;
     uint32_t maxaddr = 0;
@@ -5358,32 +5364,75 @@ static int taginfo_layout(const taginfo_mem_t *m, uint8_t **pout, size_t *poutle
         seen[m->blk[i].addr] = true;
     }
 
-    size_t missing = 0;
+    sc->missing = 0;
     for (size_t i = 0; i < nblk; i++) {
         if (seen[i] == false) {
-            missing++;
+            sc->missing++;
         }
     }
     free(seen);
 
-    if (m->unreadable) {
-        PrintAndLogEx(WARNING, "%zu unreadable byte%s (" _YELLOW_("XX") " or " _YELLOW_("--") ") stored as 00", m->unreadable, (m->unreadable == 1) ? "" : "s");
-    }
-
-    if (missing) {
-        PrintAndLogEx(WARNING, "%zu block%s not in the scan, stored as 00", missing, (missing == 1) ? "" : "s");
-    }
-
-    *pout = out;
-    *poutlen = nblk * width;
+    sc->data = out;
+    sc->datalen = nblk * width;
+    sc->blocksize = width;
+    sc->unreadable = m->unreadable;
     return PM3_SUCCESS;
 }
 
-static void taginfo_print_scan(size_t used, size_t total, const char *uid, int uidlen) {
-    if (total < 2) {
-        return;
+void taginfo_print_gaps(const taginfo_scan_t *sc) {
+    if (sc->unreadable) {
+        PrintAndLogEx(WARNING, "%zu unreadable byte%s (" _YELLOW_("XX") " or " _YELLOW_("--") ") stored as 00", sc->unreadable, (sc->unreadable == 1) ? "" : "s");
     }
-    PrintAndLogEx(INFO, "%zu scans in file, using scan " _YELLOW_("%zu") " UID " _YELLOW_("%.*s"), total, used, uidlen, uid);
+
+    if (sc->missing) {
+        PrintAndLogEx(WARNING, "%zu block%s not in the scan, stored as 00", sc->missing, (sc->missing == 1) ? "" : "s");
+    }
+}
+
+// first line of [s, e), trimmed
+static void taginfo_copy(char *dst, size_t dstlen, const char *s, const char *e) {
+    while (s < e && isspace((unsigned char)*s)) {
+        s++;
+    }
+
+    const char *eol = s;
+    while (eol < e && *eol != '\r' && *eol != '\n') {
+        eol++;
+    }
+
+    while (eol > s && isspace((unsigned char)eol[-1])) {
+        eol--;
+    }
+    snprintf(dst, dstlen, "%.*s", (int)(eol - s), s);
+}
+
+// appends a scan, its memory laid out when it has any
+static int taginfo_push(taginfo_scan_t **scans, size_t *count, taginfo_scan_t *sc, const taginfo_mem_t *m) {
+    if (m->cnt) {
+        int res = taginfo_layout(m, sc);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+    }
+
+    taginfo_scan_t *n = realloc(*scans, (*count + 1) * sizeof(taginfo_scan_t));
+    if (n == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        free(sc->data);
+        return PM3_EMALLOC;
+    }
+
+    n[*count] = *sc;
+    *scans = n;
+    (*count)++;
+    return PM3_SUCCESS;
+}
+
+void taginfo_free_scans(taginfo_scan_t *scans, size_t count) {
+    for (size_t i = 0; scans && i < count; i++) {
+        free(scans[i].data);
+    }
+    free(scans);
 }
 
 // 4.x and later: <scan> root, memory as <block><address>n</address><data>hex</data>.
@@ -5396,6 +5445,17 @@ static bool xml_ieq(const char *a, const char *b, size_t n) {
         }
     }
     return true;
+}
+
+// case insensitive search for `n` in d[0..len), NULL when absent
+static const char *taginfo_txt_find(const char *d, size_t len, const char *n) {
+    size_t nl = strlen(n);
+    for (size_t i = 0; i + nl <= len; i++) {
+        if (xml_ieq(d + i, n, nl)) {
+            return d + i;
+        }
+    }
+    return NULL;
 }
 
 // whole name compared, so <date> does not match <data>
@@ -5544,62 +5604,72 @@ static void xml_taginfo_scan(const char *s, const char *se, taginfo_mem_t *m) {
     taginfo_drop_files(m);
 }
 
-static int xml_taginfo4_parse(const char *doc, uint8_t **pout, size_t *poutlen) {
-
-    const char *docend = doc + strlen(doc);
-    size_t total = 0;
-    size_t used = 0;
-    const char *uid = "";
-    int uidlen = 0;
-    taginfo_mem_t mem = {0};
+static int xml_taginfo4_parse(const char *doc, const char *docend, taginfo_scan_t **scans, size_t *count) {
 
     for (const char *s = doc; (s = xml_find(s, docend, "scan", false)) != NULL;) {
 
-        total++;
         const char *se = xml_find(s + 1, docend, "scan", true);
         if (se == NULL) {
             se = docend;
         }
 
-        if (used == 0) {
-            xml_taginfo_scan(s, se, &mem);
-            if (mem.cnt) {
-                used = total;
-                const char *ts, *te;
-                if (xml_text(s, se, "uid", &ts, &te)) {
-                    uid = ts;
-                    uidlen = (int)(te - ts);
-                }
-            }
+        taginfo_scan_t sc = {0};
+        const char *ts, *te;
+        if (xml_text(s, se, "date", &ts, &te)) {
+            taginfo_copy(sc.date, sizeof(sc.date), ts, te);
         }
-        s = se;
-        if (s == docend) {
+
+        if (xml_text(s, se, "uid", &ts, &te)) {
+            taginfo_copy(sc.uid, sizeof(sc.uid), ts, te);
+        }
+
+        // <subsection title="IC type"><block><content>, else the scan title
+        const char *ic = taginfo_txt_find(s, (size_t)(se - s), "title=\"IC type\"");
+        if (ic && xml_text(ic, se, "content", &ts, &te)) {
+            taginfo_copy(sc.ic, sizeof(sc.ic), ts, te);
+        } else if (xml_text(s, se, "title", &ts, &te)) {
+            taginfo_copy(sc.ic, sizeof(sc.ic), ts, te);
+        }
+
+        taginfo_mem_t mem = {0};
+        xml_taginfo_scan(s, se, &mem);
+        int res = taginfo_push(scans, count, &sc, &mem);
+        free(mem.blk);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+
+        if (se == docend) {
             break;
         }
-        s++;
+        s = se + 1;
     }
-
-    if (used == 0) {
-        free(mem.blk);
-        PrintAndLogEx(FAILED, "export carries no tag memory");
-        PrintAndLogEx(HINT, "Hint: TagInfo leaves out memory it could not read, ie MIFARE Classic without keys");
-        return PM3_ESOFT;
-    }
-
-    taginfo_print_scan(used, total, uid, uidlen);
-    int res = taginfo_layout(&mem, pout, poutlen);
-    free(mem.blk);
-    return res;
+    return PM3_SUCCESS;
 }
 
-static int xml_taginfo1_parse(const char *doc, uint8_t **pout, size_t *poutlen) {
+// text of the 1.x <Value> carrying `attr`, ie name="uid"
+static void xml_value(const char *doc, const char *docend, const char *attr, char *dst, size_t dstlen) {
+    const char *p = taginfo_txt_find(doc, (size_t)(docend - doc), attr);
+    if (p == NULL) {
+        return;
+    }
 
-    const char *docend = doc + strlen(doc);
+    const char *gt = memchr(p, '>', (size_t)(docend - p));
+    if (gt == NULL || gt[-1] == '/') {
+        return;
+    }
+
+    const char *lt = memchr(gt, '<', (size_t)(docend - gt));
+    taginfo_copy(dst, dstlen, gt + 1, (lt) ? lt : docend);
+}
+
+static int xml_taginfo1_parse(const char *doc, const char *docend, taginfo_scan_t **scans, size_t *count) {
+
     taginfo_mem_t mem = {0};
 
     for (const char *p = doc; (p = xml_find(p, docend, "Page", false)) != NULL; p++) {
 
-        const char *gt = strchr(p, '>');
+        const char *gt = memchr(p, '>', (size_t)(docend - p));
         if (gt == NULL) {
             break;
         }
@@ -5624,65 +5694,13 @@ static int xml_taginfo1_parse(const char *doc, uint8_t **pout, size_t *poutlen) 
         }
     }
 
-    if (mem.cnt == 0) {
-        PrintAndLogEx(FAILED, "export carries no tag memory");
-        return PM3_ESOFT;
-    }
+    taginfo_scan_t sc = {0};
+    xml_value(doc, docend, "name=\"uid\"", sc.uid, sizeof(sc.uid));
+    xml_value(doc, docend, "name=\"tagType\"", sc.ic, sizeof(sc.ic));
 
-    int res = taginfo_layout(&mem, pout, poutlen);
+    int res = taginfo_push(scans, count, &sc, &mem);
     free(mem.blk);
     return res;
-}
-
-int loadFileXML_safe(const char *preferredName, const char *suffix, void **pdata, size_t *datalen) {
-
-    if (pdata == NULL || datalen == NULL) {
-        return PM3_EINVARG;
-    }
-
-    *pdata = NULL;
-    *datalen = 0;
-
-    uint8_t *raw = NULL;
-    size_t rawlen = 0;
-    int res = loadFile_safeEx(preferredName, suffix, (void **)&raw, &rawlen, false);
-    if (res != PM3_SUCCESS) {
-        return res;
-    }
-
-    // NUL terminated for the string scan
-    char *doc = realloc(raw, rawlen + 1);
-    if (doc == NULL) {
-        PrintAndLogEx(WARNING, "Failed to allocate memory");
-        free(raw);
-        return PM3_EMALLOC;
-    }
-    doc[rawlen] = '\0';
-
-    const char *docend = doc + rawlen;
-    uint8_t *dump = NULL;
-    size_t dumplen = 0;
-
-    if (xml_find(doc, docend, "scan", false)) {
-        PrintAndLogEx(INFO, _YELLOW_("NXP TagInfo") " XML file detected");
-        res = xml_taginfo4_parse(doc, &dump, &dumplen);
-    } else if (xml_find(doc, docend, "InfoDump", false)) {
-        PrintAndLogEx(INFO, _YELLOW_("NXP TagInfo") " v1 XML file detected");
-        res = xml_taginfo1_parse(doc, &dump, &dumplen);
-    } else {
-        PrintAndLogEx(FAILED, "unrecognised XML format, only NXP TagInfo exports are supported");
-        res = PM3_ESOFT;
-    }
-
-    free(doc);
-    if (res != PM3_SUCCESS) {
-        return res;
-    }
-
-    *pdata = dump;
-    *datalen = dumplen;
-    PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%zu") " bytes from XML file `" _YELLOW_("%s") "`", dumplen, preferredName);
-    return PM3_SUCCESS;
 }
 
 // Text report, the app's share format.  Memory lines under "# Memory content:"
@@ -5693,17 +5711,6 @@ int loadFileXML_safe(const char *preferredName, const char *suffix, void **pdata
 // [nn] block index in hex, access flags, bytes, then ASCII or annotation.
 // XX (password protected) and -- (write only) are unreadable, stored as 00
 #define TAGINFO_TXT_BANNER "** TagInfo scan"
-
-// case insensitive search for `n` in d[0..len), NULL when absent
-static const char *taginfo_txt_find(const char *d, size_t len, const char *n) {
-    size_t nl = strlen(n);
-    for (size_t i = 0; i + nl <= len; i++) {
-        if (xml_ieq(d + i, n, nl)) {
-            return d + i;
-        }
-    }
-    return NULL;
-}
 
 static bool taginfo_txt_detect(const uint8_t *d, size_t len) {
     return (taginfo_txt_find((const char *)d, len, TAGINFO_TXT_BANNER) != NULL);
@@ -5811,72 +5818,208 @@ static void taginfo_txt_scan(const char *s, const char *se, taginfo_mem_t *m) {
     taginfo_drop_files(m);
 }
 
-static int taginfo_txt_parse(const char *doc, size_t doclen, uint8_t **pout, size_t *poutlen) {
+// banner "** TagInfo scan (version 4.24.7) 2021-02-27 13:16:46 **", IC type and ID lines
+static void taginfo_txt_meta(const char *s, const char *se, taginfo_scan_t *sc) {
+
+    const char *eol = memchr(s, '\n', (size_t)(se - s));
+    if (eol == NULL) {
+        eol = se;
+    }
+
+    const char *p = memchr(s, ')', (size_t)(eol - s));
+    if (p) {
+        const char *e = eol;
+        while (e > p && (isspace((unsigned char)e[-1]) || e[-1] == '*')) {
+            e--;
+        }
+        taginfo_copy(sc->date, sizeof(sc->date), p + 1, e);
+    }
+
+    const char *ic = taginfo_txt_find(s, (size_t)(se - s), "\n# IC type:");
+    if (ic) {
+        ic = memchr(ic + 1, '\n', (size_t)(se - ic - 1));
+        if (ic) {
+            taginfo_copy(sc->ic, sizeof(sc->ic), ic + 1, se);
+        }
+    }
+
+    const char *id = taginfo_txt_find(s, (size_t)(se - s), "\nID: ");
+    if (id) {
+        taginfo_copy(sc->uid, sizeof(sc->uid), id + 5, se);
+    }
+}
+
+static int taginfo_txt_parse(const char *doc, size_t doclen, taginfo_scan_t **scans, size_t *count) {
 
     const char *docend = doc + doclen;
-    size_t total = 0;
-    size_t used = 0;
-    const char *uid = "";
-    int uidlen = 0;
-    taginfo_mem_t mem = {0};
-
     const char *s = taginfo_txt_find(doc, doclen, TAGINFO_TXT_BANNER);
     while (s) {
 
-        total++;
         const char *next = taginfo_txt_find(s + 1, (size_t)(docend - s - 1), TAGINFO_TXT_BANNER);
         const char *se = (next) ? next : docend;
 
-        if (used == 0) {
-            taginfo_txt_scan(s, se, &mem);
-            if (mem.cnt) {
-                used = total;
-                const char *id = taginfo_txt_find(s, (size_t)(se - s), "\nID: ");
-                if (id) {
-                    uid = id + 5;
-                    const char *e = uid;
-                    while (e < se && *e != '\r' && *e != '\n') {
-                        e++;
-                    }
-                    uidlen = (int)(e - uid);
-                }
-            }
+        taginfo_scan_t sc = {0};
+        taginfo_txt_meta(s, se, &sc);
+
+        taginfo_mem_t mem = {0};
+        taginfo_txt_scan(s, se, &mem);
+        int res = taginfo_push(scans, count, &sc, &mem);
+        free(mem.blk);
+        if (res != PM3_SUCCESS) {
+            return res;
         }
         s = next;
     }
+    return PM3_SUCCESS;
+}
 
-    if (used == 0) {
-        free(mem.blk);
-        PrintAndLogEx(FAILED, "report carries no tag memory");
-        PrintAndLogEx(HINT, "Hint: TagInfo only prints memory of tags it could read, DESFire files are not memory");
+// every scan of a NUL terminated export or report
+static int taginfo_parse_doc(const char *doc, size_t doclen, taginfo_fmt_t *fmt, taginfo_scan_t **scans, size_t *count) {
+
+    *scans = NULL;
+    *count = 0;
+
+    const char *docend = doc + doclen;
+    const char *p = doc;
+
+    // UTF-8 BOM
+    if (doclen >= 3 && memcmp(p, "\xEF\xBB\xBF", 3) == 0) {
+        p += 3;
+    }
+
+    while (p < docend && isspace((unsigned char)*p)) {
+        p++;
+    }
+
+    bool xml = (p < docend && *p == '<');
+    int res;
+    if (xml && xml_find(p, docend, "scan", false)) {
+        PrintAndLogEx(INFO, _YELLOW_("NXP TagInfo") " XML file detected");
+        *fmt = TAGINFO_XML;
+        res = xml_taginfo4_parse(p, docend, scans, count);
+    } else if (xml && xml_find(p, docend, "InfoDump", false)) {
+        PrintAndLogEx(INFO, _YELLOW_("NXP TagInfo") " v1 XML file detected");
+        *fmt = TAGINFO_XML_V1;
+        res = xml_taginfo1_parse(p, docend, scans, count);
+    } else if (taginfo_txt_detect((const uint8_t *)doc, doclen)) {
+        PrintAndLogEx(INFO, _YELLOW_("NXP TagInfo") " text report detected");
+        *fmt = TAGINFO_TXT;
+        res = taginfo_txt_parse(doc, doclen, scans, count);
+    } else {
+        PrintAndLogEx(FAILED, "unrecognised format, only NXP TagInfo XML exports and text reports are supported");
         return PM3_ESOFT;
     }
 
-    taginfo_print_scan(used, total, uid, uidlen);
-    int res = taginfo_layout(&mem, pout, poutlen);
-    free(mem.blk);
+    if (res != PM3_SUCCESS) {
+        taginfo_free_scans(*scans, *count);
+        *scans = NULL;
+        *count = 0;
+    }
     return res;
 }
 
-// replaces a loaded TagInfo text report with the memory it lists
-static int taginfo_txt_convert(const char *fn, void **pdump, size_t *dumplen) {
+// loaded file, raw[rawlen] gets a NUL, raw is freed
+static int taginfo_parse_raw(void *raw, size_t rawlen, taginfo_fmt_t *fmt, taginfo_scan_t **scans, size_t *count) {
 
-    PrintAndLogEx(INFO, _YELLOW_("NXP TagInfo") " text report detected");
+    char *doc = realloc(raw, rawlen + 1);
+    if (doc == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        free(raw);
+        return PM3_EMALLOC;
+    }
+    doc[rawlen] = '\0';
 
-    uint8_t *dump = NULL;
-    size_t len = 0;
-    int res = taginfo_txt_parse((const char *)*pdump, *dumplen, &dump, &len);
-    free(*pdump);
+    int res = taginfo_parse_doc(doc, rawlen, fmt, scans, count);
+    free(doc);
+    return res;
+}
+
+int taginfo_load_scans(const char *fn, taginfo_scan_t **scans, size_t *count) {
+
+    if (scans == NULL || count == NULL) {
+        return PM3_EINVARG;
+    }
+
+    *scans = NULL;
+    *count = 0;
+
+    void *raw = NULL;
+    size_t rawlen = 0;
+    int res = loadFile_safeEx(fn, "", &raw, &rawlen, false);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    taginfo_fmt_t fmt = TAGINFO_TXT;
+    return taginfo_parse_raw(raw, rawlen, &fmt, scans, count);
+}
+
+// replaces a loaded TagInfo file with the memory of its first scan that has any
+static int taginfo_convert(const char *fn, void **pdump, size_t *dumplen) {
+
+    taginfo_fmt_t fmt = TAGINFO_TXT;
+    taginfo_scan_t *scans = NULL;
+    size_t count = 0;
+    int res = taginfo_parse_raw(*pdump, *dumplen, &fmt, &scans, &count);
     *pdump = NULL;
     *dumplen = 0;
     if (res != PM3_SUCCESS) {
         return res;
     }
 
-    *pdump = dump;
-    *dumplen = len;
-    PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%zu") " bytes from text report `" _YELLOW_("%s") "`", len, fn);
+    size_t used = 0;
+    while (used < count && scans[used].data == NULL) {
+        used++;
+    }
+
+    if (used == count) {
+        taginfo_free_scans(scans, count);
+        PrintAndLogEx(FAILED, "%s carries no tag memory", (fmt == TAGINFO_TXT) ? "report" : "export");
+        if (fmt == TAGINFO_XML) {
+            PrintAndLogEx(HINT, "Hint: TagInfo leaves out memory it could not read, ie MIFARE Classic without keys");
+        } else if (fmt == TAGINFO_TXT) {
+            PrintAndLogEx(HINT, "Hint: TagInfo only prints memory of tags it could read, DESFire files are not memory");
+        }
+        return PM3_ESOFT;
+    }
+
+    if (count > 1) {
+        PrintAndLogEx(INFO, "%zu scans in file, using scan " _YELLOW_("%zu") " UID " _YELLOW_("%s"), count, used + 1, scans[used].uid);
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("analyse taginfo -f %s") "` to list or extract them all", fn);
+    }
+    taginfo_print_gaps(&scans[used]);
+
+    *pdump = scans[used].data;
+    *dumplen = scans[used].datalen;
+    scans[used].data = NULL;
+    taginfo_free_scans(scans, count);
+
+    PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%zu") " bytes from %s `" _YELLOW_("%s") "`", *dumplen, (fmt == TAGINFO_TXT) ? "text report" : "XML file", fn);
     return PM3_SUCCESS;
+}
+
+int loadFileXML_safe(const char *preferredName, const char *suffix, void **pdata, size_t *datalen) {
+
+    if (pdata == NULL || datalen == NULL) {
+        return PM3_EINVARG;
+    }
+
+    *pdata = NULL;
+    *datalen = 0;
+
+    void *raw = NULL;
+    size_t rawlen = 0;
+    int res = loadFile_safeEx(preferredName, suffix, &raw, &rawlen, false);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    res = taginfo_convert(preferredName, &raw, &rawlen);
+    if (res == PM3_SUCCESS) {
+        *pdata = raw;
+        *datalen = rawlen;
+    }
+    return res;
 }
 
 static int load_dump_check_len(const char *fn, void **pdump, size_t *dumplen, size_t maxdumplen) {
@@ -5910,7 +6053,7 @@ int pm3_load_dump(const char *fn, void **pdump, size_t *dumplen, size_t maxdumpl
 
             // TagInfo text report, whatever its extension
             if (taginfo_txt_detect(*pdump, *dumplen)) {
-                res = taginfo_txt_convert(fn, pdump, dumplen);
+                res = taginfo_convert(fn, pdump, dumplen);
                 if (res != PM3_SUCCESS) {
                     break;
                 }
