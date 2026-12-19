@@ -1108,7 +1108,16 @@ static int CmdHF14AInfo(const char *Cmd) {
 
     CLIParserFree(ctx);
 
-    infoHF14A(verbose, do_nack_test, do_aid_search, true);
+    int res = infoHF14A(verbose, do_nack_test, do_aid_search, true);
+    if (res == 0) {
+        PrintAndLogEx(FAILED, "No tag detected or card select failed");
+        PrintAndLogEx(HINT, "Hint: Try some distance or position of the card");
+        return PM3_ECARDEXCHANGE;
+    }
+    if (res < 0) {
+        PrintAndLogEx(FAILED, "Card info stopped early ( %d )", res);
+        return res;
+    }
     return PM3_SUCCESS;
 }
 
