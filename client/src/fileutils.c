@@ -5197,6 +5197,23 @@ int searchFile(char **foundpath, const char *pm3dir, const char *searchname, con
         res = searchFinalFile(foundpath, pm3dir, filename, silent);
     }
 
+    // no extension and none found with ours, take the name as typed, ie `-f dump` for `dump`
+    if ((res == PM3_EFILE) && (asis == NULL) && (strlen(suffix) > 0) && (path_has_extension(searchname) == false)) {
+
+        asis = filenamemcopy(searchname, "");
+        if (asis == NULL) {
+            free(filename);
+            return PM3_EMALLOC;
+        }
+
+        res = searchFinalFile(foundpath, pm3dir, asis, silent);
+        if ((res == PM3_SUCCESS) && path_is_directory(*foundpath)) {
+            free(*foundpath);
+            *foundpath = NULL;
+            res = PM3_EFILE;
+        }
+    }
+
     if (res != PM3_SUCCESS) {
         if ((res == PM3_EFILE) && (!silent)) {
             if (asis != NULL) {
