@@ -21,6 +21,7 @@
 #endif
 #include "cmdemv.h"
 #include <string.h>
+#include <time.h>
 #include "comms.h"          // DropField
 #include "cmdsmartcard.h"   // smart_select
 #include "cmdtrace.h"
@@ -45,16 +46,41 @@
 static int CmdHelp(const char *Cmd);
 
 #define TLV_ADD(tag, value)( tlvdb_change_or_add_node(tlvRoot, tag, sizeof(value) - 1, (const unsigned char *)value) )
+static void emv_store_date(struct tlvdb *tlv, struct tm date) {
+    // Book 3 v4.4, Annex A: YYMMDD in packed decimal.
+    const int parts[] = {(date.tm_year % 100 + 100) % 100, date.tm_mon + 1, date.tm_mday};
+    uint8_t encoded[ARRAYLEN(parts)];
+    for (size_t i = 0; i < ARRAYLEN(parts); i++)
+        encoded[i] = ((parts[i] / 10) << 4) | (parts[i] % 10);
+    tlvdb_change_or_add_node(tlv, 0x9a, sizeof(encoded), encoded);
+}
+
+static void emv_set_transaction_date(struct tlvdb *tlv) {
+    time_t now = time(NULL);
+    if (now == (time_t) -1)
+        return;
+
+    struct tm date;
+#if defined(_WIN32)
+    if (localtime_s(&date, &now) != 0)
+        return;
+#else
+    if (localtime_r(&now, &date) == NULL)
+        return;
+#endif
+
+    emv_store_date(tlv, date);
+}
+
 static void ParamLoadDefaults(struct tlvdb *tlvRoot) {
     // 9F02:(Amount, authorized (Numeric)) len:6
     TLV_ADD(0x9F02, "\x00\x00\x00\x00\x01\x00");
-    // 9F1A:(Terminal Country Code) len:2
-    TLV_ADD(0x9F1A, "ru");
-    // 5F2A:(Transaction Currency Code) len:2
-    // USD 840, EUR 978, RUR 810, RUB 643, RUR 810(old), UAH 980, AZN 031, n/a 999
-    TLV_ADD(0x5F2A, "\x090\x78");
+    // 9F1A:(Terminal Country Code) len:2, Russia (643)
+    TLV_ADD(0x9F1A, "\x06\x43");
+    // 5F2A:(Transaction Currency Code) len:2, UAH (980)
+    TLV_ADD(0x5F2A, "\x09\x80");
     // 9A:(Transaction Date) len:3
-    TLV_ADD(0x9A,   "\x00\x00\x00");
+    emv_set_transaction_date(tlvRoot);
     // 9C:(Transaction Type) len:1
     //     | 00 => Goods and Service
     //     | 01 => Cash
@@ -131,7 +157,7 @@ static int emv_calc_cvv(const uint8_t *pan, size_t panlen, const uint8_t *expiry
 */
 
 
-static int emv_parse_log(struct tlvdb *ttdb, const uint8_t *d, size_t n) {
+static void emv_print_log_record(const struct tlvdb *record) {
     /*
         The Log Format (9F4F) is a list in tag and length format (i.e., "TL" instead of TLV) See description in Table 33 on page 141.
 
@@ -148,43 +174,23 @@ static int emv_parse_log(struct tlvdb *ttdb, const uint8_t *d, size_t n) {
         9F7C 14 (Visa Customer Exclusive Data)
 
     */
-    int pos = 0;
-    struct tlvdb *tp = ttdb;
-    while (tp) {
-        const struct tlv *tpitem = tlvdb_get_tlv(tp);
+    for (; record; record = tlvdb_elm_get_next(record)) {
+        const struct tlv *field = tlvdb_get_tlv(record);
+        const uint8_t *value = field->value;
+        const char *name = emv_get_tag_name(field);
 
-        const char *s = emv_get_tag_name(tpitem);
-
-        switch (tpitem->tag) {
-            case 0x5F2A:
-                if (tpitem->len == 2) {
-
-                    char tmp[5] = {0};
-                    snprintf(tmp, sizeof(tmp), "%x%02x", d[pos], d[pos + 1]);
-                    const char *cn = getCurrencyInfo(tmp);
-                    PrintAndLogEx(INFO, "%-30s... " _YELLOW_("%s") " ( %x%02x )", s, cn, d[pos], d[pos + 1]);
-                }
-                break;
-            case 0x9A:
-                if (tpitem->len == 3) {
-                    PrintAndLogEx(INFO, "%-30s... " _YELLOW_("20%02x-%02x-%02x"), s, d[pos], d[pos + 1], d[pos + 2]);
-                }
-                break;
-            case 0x9F21:
-                if (tpitem->len == 3) {
-                    PrintAndLogEx(INFO, "%-30s... " _YELLOW_("%02x:%02x:%02x"), s, d[pos], d[pos + 1], d[pos + 2]);
-                }
-                break;
-            default:
-                PrintAndLogEx(INFO, "%-30s... " _YELLOW_("%s"), s, sprint_hex_inrow(d + pos, tpitem->len));
-                break;
+        if (field->tag == 0x5f2a && field->len == 2) {
+            char code[5];
+            snprintf(code, sizeof(code), "%03X", MemBeToUint2byte(value));
+            PrintAndLogEx(INFO, "%-30s... " _YELLOW_("%s") " (%s)", name, getCurrencyInfo(code), code);
+        } else if (field->tag == 0x9a && field->len == 3) {
+            PrintAndLogEx(INFO, "%-30s... " _YELLOW_("20%02X-%02X-%02X"), name, value[0], value[1], value[2]);
+        } else if (field->tag == 0x9f21 && field->len == 3) {
+            PrintAndLogEx(INFO, "%-30s... " _YELLOW_("%02X:%02X:%02X"), name, value[0], value[1], value[2]);
+        } else {
+            PrintAndLogEx(INFO, "%-30s... " _YELLOW_("%s"), name, sprint_hex_inrow(value, field->len));
         }
-
-        pos += tpitem->len;
-
-        tp = tlvdb_elm_get_next(tp);
     }
-    return PM3_SUCCESS;
 }
 
 static int emv_extract_log_info(uint8_t *response, size_t reslen, uint8_t *lid,  uint8_t *lrecs) {
@@ -2528,6 +2534,113 @@ static int CmdEMVList(const char *Cmd) {
     return CmdTraceListAlias(Cmd, "emv", "7816");
 }
 
+static int emv_test_tlv(void) {
+    static const uint8_t fields[] = {0xdf, 0x81, 0x01, 1, 7, 0x50, 1, 'A'};
+    struct tlvdb *db = tlvdb_parse_multi(fields, sizeof(fields));
+    if (!db)
+        return PM3_EWRONGANSWER;
+
+    size_t len = 0;
+    const struct tlv *tag = tlvdb_get_tlv(db);
+    unsigned char *encoded = tlv_encode(tag, &len);
+    bool valid = tag->tag == 0xdf8101 && encoded && len == 5 && !memcmp(encoded, fields, len);
+    free(encoded);
+
+    static const uint8_t replacement[] = {1, 2};
+    tlvdb_change_or_add_node(db, 0xdf8101, sizeof(replacement), replacement);
+    const struct tlv *label = tlvdb_get(db, 0x50, NULL);
+    valid = valid && tag->len == sizeof(replacement) && !memcmp(tag->value, replacement, tag->len) &&
+            label && label->len == 1 && label->value[0] == 'A';
+    tlvdb_free(db);
+
+    static const uint8_t padded[] = {0x70, 7, 0x50, 1, 'A', 0, 0x51, 1, 'B'};
+    db = tlvdb_parse_emv(padded, sizeof(padded));
+    const struct tlv *second = tlvdb_get(db, 0x51, NULL);
+    valid = valid && second && second->len == 1 && second->value[0] == 'B';
+    tlvdb_free(db);
+    db = tlvdb_parse(padded, sizeof(padded));
+    valid = valid && !db;
+    tlvdb_free(db);
+    PrintAndLogEx(valid ? SUCCESS : FAILED, "EMV tag encoding and replacement %s", valid ? "passed" : "failed");
+    return valid ? PM3_SUCCESS : PM3_EWRONGANSWER;
+}
+
+static int emv_test_dol(void) {
+    // A 128-byte field must not consume the next tag as a BER length.
+    static const uint8_t fields[] = {0x9f, 0x4e, 0x80, 0x9f, 0x02, 3, 0x5a, 4};
+    static const uint8_t amount[] = {0, 0, 0, 0, 1, 0};
+    static const uint8_t digits[] = {0x12, 0x3f};
+    static const uint8_t expected[] = {0, 1, 0, 0x12, 0x3f, 0xff, 0xff};
+    const struct tlv dol = {EMV_PDOL, sizeof(fields), fields};
+    struct tlvdb *values = tlvdb_fixed(0x9f02, sizeof(amount), amount);
+    if (!values)
+        return PM3_EMALLOC;
+    tlvdb_change_or_add_node(values, 0x5a, sizeof(digits), digits);
+
+    struct tlv *data = dol_process(&dol, values, 0x83);
+    tlvdb_free(values);
+    bool valid = data && data->len == 128 + sizeof(expected) &&
+                 !memcmp(data->value + 128, expected, sizeof(expected));
+    free(data);
+    PrintAndLogEx(valid ? SUCCESS : FAILED, "EMV DOL lengths and padding %s", valid ? "passed" : "failed");
+    return valid ? PM3_SUCCESS : PM3_EWRONGANSWER;
+}
+
+static int emv_test_log_record(void) {
+    static const uint8_t fields[] = {0x9a, 3, 0x9f, 0x02, 6};
+    static const uint8_t data[] = {0x26, 0x01, 0x02, 0, 0, 0, 0, 5, 0};
+    const struct tlv format = {0x9f4f, sizeof(fields), fields};
+    struct tlvdb *record = dol_parse_ex(&format, data, sizeof(data), false);
+    const struct tlv *amount = tlvdb_get(record, 0x9f02, NULL);
+    bool valid = amount && amount->len == 6 && !memcmp(amount->value, data + 3, 6);
+    tlvdb_free(record);
+
+    record = dol_parse_ex(&format, data, sizeof(data) - 1, false);
+    valid = valid && !record;
+    tlvdb_free(record);
+
+    static const uint8_t variable_fields[] = {0x9a, 3, 0x50, 0};
+    static const uint8_t sample[] = {0x24, 0x02, 0x29, 'A', 'B'};
+    const struct tlv variable = {0x9f4f, sizeof(variable_fields), variable_fields};
+    for (int exact = 0; exact <= 1; exact++) {
+        record = dol_parse_ex(&variable, sample, sizeof(sample), exact);
+        const struct tlv *last = tlvdb_get(record, 0x50, NULL);
+        valid = valid && last && last->len == 2 && !memcmp(last->value, "AB", 2);
+        tlvdb_free(record);
+
+        record = dol_parse_ex(&variable, sample, 2, exact);
+        valid = valid && !record;
+        tlvdb_free(record);
+    }
+    PrintAndLogEx(valid ? SUCCESS : FAILED, "EMV transaction log record %s", valid ? "passed" : "failed");
+    return valid ? PM3_SUCCESS : PM3_EWRONGANSWER;
+}
+
+static int emv_test_terminal_defaults(void) {
+    static const uint8_t pdol_data[] = {0x9f, 0x1a, 2, 0x5f, 0x2a, 2, 0x9a, 3};
+    static const uint8_t country_currency[] = {0x06, 0x43, 0x09, 0x80};
+    const struct tlv pdol = {EMV_PDOL, sizeof(pdol_data), pdol_data};
+    struct tlvdb *terminal = tlvdb_fixed(1, 0, NULL);
+    if (!terminal)
+        return PM3_EMALLOC;
+
+    ParamLoadDefaults(terminal);
+    struct tlv *data = dol_process(&pdol, terminal, 0x83);
+    emv_store_date(terminal, (struct tm) {.tm_year = 124, .tm_mon = 1, .tm_mday = 29});
+    const struct tlv *leap = tlvdb_get(terminal, 0x9a, NULL);
+    bool leap_ok = leap && leap->len == 3 && !memcmp(leap->value, (const uint8_t[]) {0x24, 0x02, 0x29}, 3);
+    tlvdb_free(terminal);
+
+    bool valid = false;
+    if (data && data->len == sizeof(country_currency) + 3) {
+        const struct tlv date = {0x9a, 3, data->value + sizeof(country_currency)};
+        valid = leap_ok && !memcmp(data->value, country_currency, sizeof(country_currency)) && EMVDateValid(&date);
+    }
+    free(data);
+    PrintAndLogEx(valid ? SUCCESS : FAILED, "EMV terminal defaults %s", valid ? "passed" : "failed");
+    return valid ? PM3_SUCCESS : PM3_EWRONGANSWER;
+}
+
 static int CmdEMVTest(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "emv test",
@@ -2548,6 +2661,18 @@ static int CmdEMVTest(const char *Cmd) {
     bool runSlowTests = arg_get_lit(ctx, 2);
     CLIParserFree(ctx);
 
+    int res = emv_test_tlv();
+    if (res != PM3_SUCCESS)
+        return res;
+    res = emv_test_dol();
+    if (res != PM3_SUCCESS)
+        return res;
+    res = emv_test_log_record();
+    if (res != PM3_SUCCESS)
+        return res;
+    res = emv_test_terminal_defaults();
+    if (res != PM3_SUCCESS)
+        return res;
     return ExecuteCryptoTests(true, ignoreTimeTest, runSlowTests);
 }
 
@@ -2945,11 +3070,10 @@ static int CmdEMVReader(const char *Cmd) {
         // transaction log information
         uint8_t log_file_id = 0x0B;
         uint8_t log_file_records = 31;
-        struct tlvdb *tlogDB = NULL;
+        const struct tlv *log_format = NULL;
 
         // try getting the LOG TEMPLATE.
         bool log_found = false;
-        bool log_template_found = false;
         if (emv_extract_log_info(buf, len, &log_file_id, &log_file_records) == PM3_SUCCESS) {
             log_found = true;
         }
@@ -2962,9 +3086,7 @@ static int CmdEMVReader(const char *Cmd) {
             // Log template tag
             if (extra_data[i] == 0x9F4F)  {
                 struct tlvdb *ttdb = tlvdb_find_full(tlvRoot, extra_data[i]);
-                const struct tlv *ttag = tlvdb_get_tlv(ttdb);
-                tlogDB = dol_parse_ex(ttag, buf, len, false);
-                log_template_found = true;
+                log_format = tlvdb_get_tlv(ttdb);
             }
         }
 
@@ -3030,7 +3152,7 @@ static int CmdEMVReader(const char *Cmd) {
         }
 
         // only check for logs file if we found 0x9F4D
-        if (verbose && log_found  && log_template_found) {
+        if (verbose && log_found && log_format) {
 
             for (int i = 1; i <= log_file_records; i++) {
                 res = EMVReadRecord(channel, true, log_file_id, i, buf, sizeof(buf), &len, &sw, tlvRoot);
@@ -3042,13 +3164,19 @@ static int CmdEMVReader(const char *Cmd) {
                     break;
                 }
 
+                struct tlvdb *record = dol_parse_ex(log_format, buf, len, false);
+                if (!record) {
+                    PrintAndLogEx(WARNING, "Invalid transaction log record %d", i);
+                    continue;
+                }
+
                 PrintAndLogEx(INFO, "");
                 PrintAndLogEx(INFO, "Transaction log # " _YELLOW_("%u"), i);
                 PrintAndLogEx(INFO, "---------------------");
-                emv_parse_log(tlogDB, buf, len);
+                emv_print_log_record(record);
+                tlvdb_free(record);
                 PrintAndLogEx(INFO, "");
             }
-            tlvdb_free(tlogDB);
         }
 
         // free tlv object
@@ -3066,7 +3194,7 @@ static command_t CommandTable[] =  {
     {"-----------", CmdHelp,                        AlwaysAvailable, "----------------------- " _CYAN_("General") " -----------------------"},
     {"help",        CmdHelp,                        AlwaysAvailable, "This help"},
     {"list",        CmdEMVList,                     AlwaysAvailable, "List ISO7816 history"},
-    {"test",        CmdEMVTest,                     AlwaysAvailable, "Perform crypto logic self tests"},
+    {"test",        CmdEMVTest,                     AlwaysAvailable, "Perform EMV self tests"},
     {"-----------", CmdHelp,                        IfPm3Iso14443a,  "---------------------- " _CYAN_("Operations") " ---------------------"},
     {"challenge",   CmdEMVGenerateChallenge,        IfPm3Iso14443,   "Generate challenge"},
     {"exec",        CmdEMVExec,                     IfPm3Iso14443,   "Executes EMV contactless transaction"},

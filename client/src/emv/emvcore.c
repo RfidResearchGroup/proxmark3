@@ -720,6 +720,29 @@ int EMVReadRecord(Iso7816CommandChannel channel, bool LeaveFieldON, uint8_t SFI,
     return res;
 }
 
+// Book 3 v4.4, Annex A: YYMMDD, packed numeric.
+bool EMVDateValid(const struct tlv *date) {
+    if (date->len != 3)
+        return false;
+
+    unsigned int decimal[3];
+    for (size_t i = 0; i < ARRAYLEN(decimal); i++) {
+        uint8_t tens = date->value[i] >> 4;
+        uint8_t units = date->value[i] & 0x0f;
+        if (tens > 9 || units > 9)
+            return false;
+        decimal[i] = 10 * tens + units;
+    }
+
+    static const uint8_t days_in_month[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    unsigned int month = decimal[1];
+    if (!month || month > ARRAYLEN(days_in_month))
+        return false;
+
+    unsigned int days = days_in_month[month - 1] + (month == 2 && decimal[0] % 4 == 0);
+    return decimal[2] && decimal[2] <= days;
+}
+
 int EMVGetData(Iso7816CommandChannel channel, bool LeaveFieldON, uint16_t foo, uint8_t *Result, size_t MaxResultLen, size_t *ResultLen, uint16_t *sw, struct tlvdb *tlv) {
     return EMVExchangeEx(channel, false, LeaveFieldON, (sAPDU_t) {0x80, 0xCA, ((foo >> 8) & 0xFF), (foo & 0xFF), 0, NULL}, true, Result, MaxResultLen, ResultLen, sw, tlv);
 }

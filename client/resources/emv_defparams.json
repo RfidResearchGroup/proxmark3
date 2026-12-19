@@ -1,12 +1,5 @@
 [
   {
-    "name": "Transaction Date",
-    "tag": "9A",
-    "value": "00 00 00",
-    "length": 3,
-    "hint": "format: YYMMDD"
-  },
-  {
     "name": "Transaction Type",
     "tag": "9C",
     "value": "00",
@@ -30,9 +23,9 @@
   {
     "name": "Terminal Country Code",
     "tag": "9F 1A",
-    "value": "72 75",
+    "value": "06 43",
     "length": 2,
-    "hint": "ISO3166: de, en (65 6e), uk(75 6b), ru (72 75), us, ua"
+    "hint": "ISO 3166-1 numeric in packed decimal: RU 643, GB 826, US 840"
   },
   {
     "name": "Terminal Transaction Qualifiers (TTQ)",

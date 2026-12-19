@@ -37,33 +37,33 @@
 
 #define TLV_LEN_LONG        0x80
 #define TLV_LEN_MASK        0x7F
-#define TLV_LEN_INVALID     (~0)
+#define TLV_LEN_INVALID     SIZE_MAX
 
 // http://radek.io/2012/11/10/magical-container_of-macro/
 //#define container_of(ptr, type, member) ({
 //  const typeof( ((type *)0)->member ) *__mptr = (ptr);
 //        (type *)( (char *)__mptr - offsetof(type,member) );})
 
-static tlv_tag_t tlv_parse_tag(const unsigned char **buf, size_t *len) {
-    tlv_tag_t tag;
-
+tlv_tag_t tlv_parse_tag(const unsigned char **buf, size_t *len) {
     if (*len == 0)
         return TLV_TAG_INVALID;
-    tag = **buf;
+
+    tlv_tag_t tag = *(*buf)++;
     --*len;
-    ++*buf;
     if ((tag & TLV_TAG_VALUE_MASK) != TLV_TAG_VALUE_CONT)
         return tag;
 
-    if (*len == 0)
-        return TLV_TAG_INVALID;
-
-    tag <<= 8;
-    tag |= **buf;
-    --*len;
-    ++*buf;
-
-    return tag;
+    // EMV and PIV use tags of up to three bytes.
+    for (size_t i = 1; i < 3 && *len; i++) {
+        uint8_t next = *(*buf)++;
+        --*len;
+        if (i == 1 && (next & 0x7f) == 0)
+            break;
+        tag = (tag << 8) | next;
+        if ((next & 0x80) == 0)
+            return tag;
+    }
+    return TLV_TAG_INVALID;
 }
 
 static size_t tlv_parse_len(const unsigned char **buf, size_t *len) {
@@ -79,15 +79,15 @@ static size_t tlv_parse_len(const unsigned char **buf, size_t *len) {
     if (!(l & TLV_LEN_LONG))
         return l;
 
-    size_t ll = l & ~ TLV_LEN_LONG;
-    if (ll > 5)
+    size_t ll = l & TLV_LEN_MASK;
+    if (ll == 0 || ll > sizeof(l))
         return TLV_LEN_INVALID;
     // Long-form lengths must have all declared length bytes available.
     if (*len < ll)
         return TLV_LEN_INVALID;
 
     l = 0;
-    for (int i = 1; i <= ll; i++) {
+    for (size_t i = 0; i < ll; i++) {
         l = (l << 8) + **buf;
         --*len;
         ++*buf;
@@ -113,110 +113,84 @@ bool tlv_parse_tl(const unsigned char **buf, size_t *len, struct tlv *tlv) {
     return true;
 }
 
-static struct tlvdb *tlvdb_parse_children(struct tlvdb *parent);
+static bool tlvdb_parse_children(struct tlvdb *parent, bool padded);
 
-static bool tlvdb_parse_one(struct tlvdb *tlvdb,
-                            struct tlvdb *parent,
-                            const unsigned char **tmp,
-                            size_t *left) {
-    if (tlvdb == NULL) {
-        return false;
+// EMV Book 3 v4.4, Annex B.1 allows 00 between objects.
+static void tlvdb_skip_padding(const unsigned char **buf, size_t *len) {
+    while (*len && **buf == 0) {
+        ++*buf;
+        --*len;
     }
-    tlvdb->next = tlvdb->children = NULL;
-    tlvdb->parent = parent;
-
-    tlvdb->tag.tag = tlv_parse_tag(tmp, left);
-    if (tlvdb->tag.tag == TLV_TAG_INVALID)
-        goto err;
-
-    tlvdb->tag.len = tlv_parse_len(tmp, left);
-    if (tlvdb->tag.len == TLV_LEN_INVALID)
-        goto err;
-
-    if (tlvdb->tag.len > *left)
-        goto err;
-
-    tlvdb->tag.value = *tmp;
-
-    *tmp += tlvdb->tag.len;
-    *left -= tlvdb->tag.len;
-
-    if (tlv_is_constructed(&tlvdb->tag) && (tlvdb->tag.len != 0)) {
-        tlvdb->children = tlvdb_parse_children(tlvdb);
-        if (!tlvdb->children)
-            goto err;
-    } else {
-        tlvdb->children = NULL;
-    }
-
-    return true;
-
-err:
-    return false;
 }
 
-static struct tlvdb *tlvdb_parse_children(struct tlvdb *parent) {
-    if (parent == NULL) {
-        return NULL;
-    }
-    const unsigned char *tmp = parent->tag.value;
+static bool tlvdb_parse_one(struct tlvdb *db, struct tlvdb *parent,
+                            const unsigned char **buf, size_t *left, bool padded) {
+    db->next = db->children = NULL;
+    db->parent = parent;
+    if (!tlv_parse_tl(buf, left, &db->tag) || db->tag.len > *left)
+        return false;
+
+    db->tag.value = *buf;
+    *buf += db->tag.len;
+    *left -= db->tag.len;
+
+    return !tlv_is_constructed(&db->tag) || tlvdb_parse_children(db, padded);
+}
+
+static bool tlvdb_parse_children(struct tlvdb *parent, bool padded) {
+    const unsigned char *buf = parent->tag.value;
     size_t left = parent->tag.len;
-    struct tlvdb *tlvdb, *first = NULL, *prev = NULL;
+    struct tlvdb **next = &parent->children;
 
-    while (left != 0) {
-        tlvdb = calloc(1, sizeof(*tlvdb));
-        if (tlvdb == NULL) {
-            goto err;
+    if (padded)
+        tlvdb_skip_padding(&buf, &left);
+
+    while (left) {
+        *next = calloc(1, sizeof(**next));
+        if (!*next || !tlvdb_parse_one(*next, parent, &buf, &left, padded)) {
+            tlvdb_free(parent->children);
+            parent->children = NULL;
+            return false;
         }
-        if (prev)
-            prev->next = tlvdb;
-        else
-            first = tlvdb;
-        prev = tlvdb;
-
-        if (!tlvdb_parse_one(tlvdb, parent, &tmp, &left))
-            goto err;
-
-        tlvdb->parent = parent;
+        next = &(*next)->next;
+        if (padded)
+            tlvdb_skip_padding(&buf, &left);
     }
+    return true;
+}
 
-    return first;
+static struct tlvdb *tlvdb_parse_single(const unsigned char *buf, size_t len, bool padded) {
+    struct tlvdb_root *root;
+    if (!len || !buf || len > SIZE_MAX - sizeof(*root))
+        return NULL;
 
-err:
-    tlvdb_free(first);
+    root = calloc(1, sizeof(*root) + len);
+    if (!root)
+        return NULL;
 
+    root->len = len;
+    memcpy(root->buf, buf, len);
+    const unsigned char *value = root->buf;
+    size_t left = len;
+    if (padded)
+        tlvdb_skip_padding(&value, &left);
+
+    bool parsed = tlvdb_parse_one(&root->db, NULL, &value, &left, padded);
+    if (padded)
+        tlvdb_skip_padding(&value, &left);
+    if (parsed && left == 0)
+        return &root->db;
+
+    tlvdb_root_free(root);
     return NULL;
 }
 
 struct tlvdb *tlvdb_parse(const unsigned char *buf, size_t len) {
-    struct tlvdb_root *root;
-    const unsigned char *tmp;
-    size_t left;
+    return tlvdb_parse_single(buf, len, false);
+}
 
-    if (!len || !buf)
-        return NULL;
-
-    root = calloc(1, sizeof(*root) + len);
-    if (root == NULL) {
-        return NULL;
-    }
-    root->len = len;
-    memcpy(root->buf, buf, len);
-
-    tmp = root->buf;
-    left = len;
-
-    if (!tlvdb_parse_one(&root->db, NULL, &tmp, &left))
-        goto err;
-
-    if (left)
-        goto err;
-
-    return &root->db;
-
-err:
-    tlvdb_root_free(root);
-    return NULL;
+struct tlvdb *tlvdb_parse_emv(const unsigned char *buf, size_t len) {
+    return tlvdb_parse_single(buf, len, true);
 }
 
 struct tlvdb *tlvdb_parse_multi(const unsigned char *buf, size_t len) {
@@ -224,7 +198,7 @@ struct tlvdb *tlvdb_parse_multi(const unsigned char *buf, size_t len) {
     const unsigned char *tmp;
     size_t left;
 
-    if (len == 0 || buf == NULL) {
+    if (len == 0 || buf == NULL || len > SIZE_MAX - sizeof(*root)) {
         return NULL;
     }
 
@@ -239,7 +213,7 @@ struct tlvdb *tlvdb_parse_multi(const unsigned char *buf, size_t len) {
     tmp = root->buf;
     left = len;
 
-    if (tlvdb_parse_one(&root->db, NULL, &tmp, &left) == false) {
+    if (tlvdb_parse_one(&root->db, NULL, &tmp, &left, false) == false) {
         goto err;
     }
 
@@ -249,7 +223,7 @@ struct tlvdb *tlvdb_parse_multi(const unsigned char *buf, size_t len) {
             goto err;
         }
 
-        if (tlvdb_parse_one(db, NULL, &tmp, &left) == false) {
+        if (tlvdb_parse_one(db, NULL, &tmp, &left, false) == false) {
             free(db);
             goto err;
         }
@@ -274,7 +248,7 @@ bool tlvdb_parse_root(struct tlvdb_root *root) {
 
     tmp = root->buf;
     left = root->len;
-    if (tlvdb_parse_one(&root->db, NULL, &tmp, &left) == true) {
+    if (tlvdb_parse_one(&root->db, NULL, &tmp, &left, false) == true) {
         if (left == 0) {
             return true;
         }
@@ -292,13 +266,13 @@ bool tlvdb_parse_root_multi(struct tlvdb_root *root) {
 
     tmp = root->buf;
     left = root->len;
-    if (tlvdb_parse_one(&root->db, NULL, &tmp, &left) == true) {
+    if (tlvdb_parse_one(&root->db, NULL, &tmp, &left, false) == true) {
         while (left > 0) {
             struct tlvdb *db = calloc(1, sizeof(*db));
             if (db == NULL) {
                 return false;
             }
-            if (tlvdb_parse_one(db, NULL, &tmp, &left) == true) {
+            if (tlvdb_parse_one(db, NULL, &tmp, &left, false) == true) {
                 tlvdb_add(&root->db, db);
             } else {
                 free(db);
@@ -311,13 +285,17 @@ bool tlvdb_parse_root_multi(struct tlvdb_root *root) {
 }
 
 struct tlvdb *tlvdb_fixed(tlv_tag_t tag, size_t len, const unsigned char *value) {
+    if ((len && !value) || len > SIZE_MAX - sizeof(struct tlvdb_root))
+        return NULL;
+
     struct tlvdb_root *root = calloc(1, sizeof(*root) + len);
     if (root == NULL) {
         return NULL;
     }
 
     root->len = len;
-    memcpy(root->buf, value, len);
+    if (len)
+        memcpy(root->buf, value, len);
 
     root->db.parent = root->db.next = root->db.children = NULL;
     root->db.tag.tag = tag;
@@ -353,23 +331,14 @@ void tlvdb_free(struct tlvdb *tlvdb) {
     for (; tlvdb; tlvdb = next) {
         next = tlvdb->next;
         tlvdb_free(tlvdb->children);
+        free(tlvdb->replacement_value);
         free(tlvdb);
     }
 }
 
 void tlvdb_root_free(struct tlvdb_root *root) {
-    if (root == NULL) {
-        return;
-    }
-    if (root->db.children) {
-        tlvdb_free(root->db.children);
-        root->db.children = NULL;
-    }
-    if (root->db.next) {
-        tlvdb_free(root->db.next);
-        root->db.next = NULL;
-    }
-    free(root);
+    if (root)
+        tlvdb_free(&root->db);
 }
 
 struct tlvdb *tlvdb_find_next(struct tlvdb *tlvdb, tlv_tag_t tag) {
@@ -431,7 +400,7 @@ struct tlvdb *tlvdb_find_path(struct tlvdb *tlvdb, tlv_tag_t tag[]) {
 }
 
 void tlvdb_add(struct tlvdb *tlvdb, struct tlvdb *other) {
-    if (tlvdb == other) {
+    if (!tlvdb || !other || tlvdb == other) {
         return;
     }
 
@@ -447,68 +416,34 @@ void tlvdb_add(struct tlvdb *tlvdb, struct tlvdb *other) {
 }
 
 void tlvdb_change_or_add_node_ex(struct tlvdb *tlvdb, tlv_tag_t tag, size_t len, const unsigned char *value, struct tlvdb **tlvdb_elm) {
+    if (tlvdb_elm)
+        *tlvdb_elm = NULL;
+    if (!tlvdb || (len && !value))
+        return;
 
-    struct tlvdb *telm = tlvdb_find_full(tlvdb, tag);
-    if (telm == NULL) {
-        // new tlv element
-        struct tlvdb *elm = tlvdb_fixed(tag, len, value);
+    struct tlvdb *elm = tlvdb_find_full(tlvdb, tag);
+    if (!elm) {
+        elm = tlvdb_fixed(tag, len, value);
         tlvdb_add(tlvdb, elm);
-        if (tlvdb_elm) {
-            *tlvdb_elm = elm;
+    } else if (elm->tag.len != len || (len && memcmp(elm->tag.value, value, len))) {
+        unsigned char *replacement = NULL;
+        if (len) {
+            replacement = malloc(len);
+            if (!replacement)
+                return;
+            memcpy(replacement, value, len);
         }
 
-    } else {
-        // the same tlv structure
-        if (telm->tag.tag == tag && telm->tag.len == len && !memcmp(telm->tag.value, value, len)) {
-            return;
-        }
-
-        // replace tlv element
-        struct tlvdb *tnewelm = tlvdb_fixed(tag, len, value);
-        bool tnewelm_linked = false;
-        tnewelm->next = telm->next;
-        tnewelm->parent = telm->parent;
-
-        // if telm stayed first in children chain
-        if (telm->parent && telm->parent->children == telm) {
-            telm->parent->children = tnewelm;
-            tnewelm_linked = true;
-        }
-
-        // if telm have previous element
-        if (telm != tlvdb) {
-            // elm in root
-            struct tlvdb *celm = tlvdb;
-            // elm in child list of node
-            if (telm->parent && telm->parent->children) {
-                celm = telm->parent->children;
-            }
-
-            // find previous element
-            for (; celm; celm = celm->next) {
-                if (celm->next == telm) {
-                    celm->next = tnewelm;
-                    tnewelm_linked = true;
-                    break;
-                }
-            }
-        }
-
-        // free old element with childrens
-        telm->next = NULL;
-        tlvdb_free(telm);
-
-        if (tlvdb_elm) {
-            *tlvdb_elm = tnewelm;
-            tnewelm_linked = true;
-        }
-
-        if (!tnewelm_linked) {
-            tlvdb_free(tnewelm);
-        }
+        // Other nodes can still refer to this node's original backing buffer.
+        free(elm->replacement_value);
+        tlvdb_free(elm->children);
+        elm->children = NULL;
+        elm->replacement_value = replacement;
+        elm->tag.value = replacement;
+        elm->tag.len = len;
     }
-
-    return;
+    if (tlvdb_elm)
+        *tlvdb_elm = elm;
 }
 
 void tlvdb_change_or_add_node(struct tlvdb *tlvdb, tlv_tag_t tag, size_t len, const unsigned char *value) {
@@ -576,49 +511,49 @@ const struct tlv *tlvdb_get_tlv(const struct tlvdb *tlvdb) {
 }
 
 unsigned char *tlv_encode(const struct tlv *tlv, size_t *len) {
-    size_t size = tlv->len;
-    unsigned char *data;
-    size_t pos;
-
-    if (tlv->tag > 0x100)
-        size += 2;
-    else
-        size += 1;
-
-    if (tlv->len > 0x7f)
-        size += 2;
-    else
-        size += 1;
-
-    data = calloc(1, size);
-    if (!data) {
-        *len = 0;
+    *len = 0;
+    if (!tlv || tlv->tag == TLV_TAG_INVALID || tlv->tag > 0xffffff ||
+            (tlv->len && !tlv->value))
         return NULL;
+
+    size_t tag_len = tlv->tag > 0xffff ? 3 : (tlv->tag > 0xff ? 2 : 1);
+    size_t long_len = 0;
+    if (tlv->len > TLV_LEN_MASK) {
+        for (size_t left = tlv->len; left; left >>= 8)
+            long_len++;
     }
 
-    pos = 0;
+    size_t header_len = tag_len + 1 + long_len;
+    if (tlv->len > SIZE_MAX - header_len)
+        return NULL;
 
-    if (tlv->tag > 0x100) {
-        data[pos++] = tlv->tag >> 8;
-        data[pos++] = tlv->tag & 0xff;
-    } else
-        data[pos++] = tlv->tag;
+    unsigned char *data = malloc(header_len + tlv->len);
+    if (!data)
+        return NULL;
 
-    if (tlv->len > 0x7f) {
-        data[pos++] = 0x81;
+    size_t pos = 0;
+    for (size_t i = tag_len; i > 0; i--)
+        data[pos++] = tlv->tag >> ((i - 1) * 8);
+
+    if (long_len) {
+        data[pos++] = TLV_LEN_LONG | long_len;
+        for (size_t i = long_len; i > 0; i--)
+            data[pos++] = tlv->len >> ((i - 1) * 8);
+    } else {
         data[pos++] = tlv->len;
-    } else
-        data[pos++] = tlv->len;
+    }
 
-    memcpy(data + pos, tlv->value, tlv->len);
-    pos += tlv->len;
-
-    *len = pos;
+    if (tlv->len)
+        memcpy(data + pos, tlv->value, tlv->len);
+    *len = header_len + tlv->len;
     return data;
 }
 
 bool tlv_is_constructed(const struct tlv *tlv) {
-    return (((tlv->tag < 0x100 ? tlv->tag : tlv->tag >> 8) & TLV_TAG_COMPLEX) == TLV_TAG_COMPLEX);
+    tlv_tag_t first = tlv->tag;
+    while (first > 0xff)
+        first >>= 8;
+    return (first & TLV_TAG_COMPLEX) != 0;
 }
 
 bool tlv_equal(const struct tlv *a, const struct tlv *b) {
@@ -630,7 +565,8 @@ bool tlv_equal(const struct tlv *a, const struct tlv *b) {
         return false;
     }
 
-    return a->tag == b->tag && a->len == b->len && !memcmp(a->value, b->value, a->len);
+    return a->tag == b->tag && a->len == b->len &&
+           (a->len == 0 || !memcmp(a->value, b->value, a->len));
 }
 
 struct tlvdb *tlvdb_elm_get_next(const struct tlvdb *tlvdb) {
