@@ -40,6 +40,8 @@
 #define ATT_OP_MTU_RSP          0x03
 #define ATT_OP_FIND_INFO_REQ    0x04
 #define ATT_OP_FIND_INFO_RSP    0x05
+#define ATT_OP_READ_REQ         0x0A
+#define ATT_OP_READ_RSP         0x0B
 #define ATT_OP_READ_BY_TYPE_REQ 0x08
 #define ATT_OP_READ_BY_TYPE_RSP 0x09
 #define ATT_OP_WRITE_REQ        0x12
@@ -47,8 +49,11 @@
 #define ATT_OP_WRITE_CMD        0x52
 #define ATT_OP_HANDLE_NOTIFY    0x1B
 #define ATT_OP_HANDLE_INDICATE  0x1D
+#define ATT_OP_HANDLE_CONFIRM   0x1E
 
+#define ATT_ECODE_INSUFF_AUTHN  0x05
 #define ATT_ECODE_REQ_NOT_SUPP  0x06
+#define ATT_ECODE_INSUFF_ENCR   0x0F
 
 // GATT attribute type UUIDs
 #define GATT_CHARACTERISTIC     0x2803
@@ -61,10 +66,22 @@
 static inline void put16(uint8_t *p, uint16_t v) { p[0] = v & 0xFF; p[1] = (v >> 8) & 0xFF; }
 static inline uint16_t get16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
 
+static long ble_now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+}
+
 // Blocking send of one ATT PDU (one L2CAP SDU).
 static int att_write_pdu(int fd, const uint8_t *pdu, size_t len) {
     ssize_t n = send(fd, pdu, len, 0);
-    return (n == (ssize_t)len) ? 0 : -1;
+    if (n == (ssize_t)len) {
+        return 0;
+    }
+    if (n >= 0) {
+        errno = EIO;   // short write on a SEQPACKET socket, errno not set by send()
+    }
+    return -1;         // errno left for the caller to report
 }
 
 // Wait up to timeout_ms for one PDU; returns length (>0), 0 on timeout or when
@@ -108,6 +125,13 @@ static bool att_handle_server_pdu(int fd, const uint8_t *pdu, int n) {
         att_write_pdu(fd, rsp, sizeof(rsp));
         return true;
     }
+    // An unconfirmed indication stalls the bearer, so confirm every one, even on
+    // handles we ignore. Returns false: ble_recv() still wants the payload.
+    if (op == ATT_OP_HANDLE_INDICATE) {
+        uint8_t cfm[1] = { ATT_OP_HANDLE_CONFIRM };
+        att_write_pdu(fd, cfm, sizeof(cfm));
+        return false;
+    }
     // Any other request (odd opcodes are responses, bit 6 marks commands).
     bool is_rsp = (op & 0x01) || (op == ATT_OP_ERROR);
     bool is_cmd = (op & 0x40) != 0;
@@ -123,19 +147,42 @@ static bool att_handle_server_pdu(int fd, const uint8_t *pdu, int n) {
     return false;
 }
 
+static int ble_queue_bytes(ble_conn_t *conn, const uint8_t *data, size_t len) {
+    if (len == 0) return 0;
+    if (len > SIZE_MAX - conn->leftover_len) return -1;
+    size_t needed = conn->leftover_len + len;
+    uint8_t *pending = realloc(conn->leftover, needed);
+    if (pending == NULL) return -1;
+    memcpy(pending + conn->leftover_len, data, len);
+    conn->leftover = pending;
+    conn->leftover_len = needed;
+    return 0;
+}
+
 // Send a request PDU and read PDUs until we get one starting with want_op (or an
-// ATT error). Notifications that arrive early are ignored here (discovery runs
-// before we subscribe, so none are expected). Returns rsp length or -1.
+// ATT error). Queue notifications during subscription and CCCD verification.
+// Returns rsp length, -1 unanswered (*out_ecode gets any ATT error), -2 unsent,
+// -3 when a notification could not be queued.
+// Retry only -2: ATT allows one outstanding request per bearer.
 static int att_txn(int fd, const uint8_t *req, size_t reqlen, uint8_t want_op,
-                   uint8_t *rsp, size_t rspmax) {
-    if (att_write_pdu(fd, req, reqlen) != 0) return -1;
+                   uint8_t *rsp, size_t rspmax, uint8_t *out_ecode, ble_conn_t *conn) {
+    if (att_write_pdu(fd, req, reqlen) != 0) return -2;
     for (int tries = 0; tries < 8; tries++) {
         int n = att_read_pdu(fd, rsp, rspmax, 3000);
         if (n <= 0) return -1;
         if (rsp[0] == want_op) return n;
-        if (rsp[0] == ATT_OP_ERROR) return -1;   // caller decides meaning
+        if (rsp[0] == ATT_OP_ERROR) {           // caller decides meaning
+            if ((out_ecode != NULL) && (n >= 5)) *out_ecode = rsp[4];
+            return -1;
+        }
         att_handle_server_pdu(fd, rsp, n);
-        // ignore anything unexpected and keep reading
+        if (conn != NULL && n >= 3 &&
+                (rsp[0] == ATT_OP_HANDLE_NOTIFY || rsp[0] == ATT_OP_HANDLE_INDICATE) &&
+                get16(&rsp[1]) == conn->val_handle &&
+                ble_queue_bytes(conn, &rsp[3], (size_t)n - 3) != 0) {
+            PrintAndLogEx(ERR, "BLE: cannot buffer a notification received during setup");
+            return -3;
+        }
     }
     return -1;
 }
@@ -144,7 +191,7 @@ static int att_exchange_mtu(int fd, uint16_t *out_mtu) {
     uint8_t req[3] = { ATT_OP_MTU_REQ, 0, 0 };
     put16(&req[1], ATT_PREFERRED_MTU);
     uint8_t rsp[64];
-    int n = att_txn(fd, req, sizeof(req), ATT_OP_MTU_RSP, rsp, sizeof(rsp));
+    int n = att_txn(fd, req, sizeof(req), ATT_OP_MTU_RSP, rsp, sizeof(rsp), NULL, NULL);
     if (n < 3) {
         *out_mtu = ATT_DEFAULT_MTU;   // peer may not support the request; that's fine
         return 0;
@@ -158,7 +205,7 @@ static int att_exchange_mtu(int fd, uint16_t *out_mtu) {
 
 // Discover the value handle of the characteristic whose 16-bit UUID == uuid16,
 // via Read-By-Type on the Characteristic declaration (0x2803).
-static int att_find_char(int fd, uint16_t uuid16, uint16_t *out_val_handle) {
+static int att_find_char(int fd, uint16_t uuid16, uint16_t *out_val_handle, uint8_t *out_props) {
     uint16_t start = 0x0001;
     while (start != 0x0000) {
         uint8_t req[7] = { ATT_OP_READ_BY_TYPE_REQ };
@@ -184,6 +231,9 @@ static int att_find_char(int fd, uint16_t uuid16, uint16_t *out_val_handle) {
                 uint16_t cuuid = get16(&e[5]);
                 if (cuuid == uuid16) {
                     *out_val_handle = val_handle;
+                    if (out_props != NULL) {
+                        *out_props = e[2];                // characteristic properties
+                    }
                     return 0;
                 }
             }
@@ -222,14 +272,113 @@ static int att_find_cccd(int fd, uint16_t val_handle, uint16_t *out_cccd) {
     return -1;
 }
 
-static int att_subscribe(int fd, uint16_t cccd_handle) {
+static int att_subscribe(ble_conn_t *conn, uint16_t cccd_handle, uint8_t *out_ecode) {
     uint8_t req[5] = { ATT_OP_WRITE_REQ };
     put16(&req[1], cccd_handle);
     req[3] = 0x01;   // notifications
     req[4] = 0x00;
-    uint8_t rsp[16];
-    int n = att_txn(fd, req, sizeof(req), ATT_OP_WRITE_RSP, rsp, sizeof(rsp));
-    return (n >= 1) ? 0 : -1;
+    uint8_t rsp[3 + ATT_PREFERRED_MTU];
+    int n = att_txn(conn->fd, req, sizeof(req), ATT_OP_WRITE_RSP, rsp, sizeof(rsp), out_ecode, conn);
+    if (n >= 1) {
+        return 0;
+    }
+    return (n == -2 || n == -3) ? n : -1;
+}
+
+// An ACKed CCCD write can still be undone (a server may restore a bonded peer's
+// stored CCCD on encryption change) and the only symptom is silence. Read it back.
+static int att_verify_cccd(ble_conn_t *conn, uint16_t cccd_handle) {
+    uint8_t req[3] = { ATT_OP_READ_REQ };
+    put16(&req[1], cccd_handle);
+    uint8_t rsp[3 + ATT_PREFERRED_MTU];
+    uint8_t ecode = 0;
+    int n = att_txn(conn->fd, req, sizeof(req), ATT_OP_READ_RSP, rsp, sizeof(rsp), &ecode, conn);
+    if (n == -3) return -1;
+    if (n < 3) {
+        PrintAndLogEx(DEBUG, "BLE: could not read the CCCD back (ATT error 0x%02X)", ecode);
+        return 0;
+    }
+    uint16_t val = get16(&rsp[1]);
+    if ((val & 0x0001) == 0) {
+        PrintAndLogEx(WARNING, "BLE: CCCD reads back as " _YELLOW_("0x%04X") ", notifications are NOT enabled", val);
+    }
+    return 0;
+}
+
+// Retried while encryption settles; wall clock, not a try count, since one try
+// that reaches the peer costs att_read_pdu()'s 3 s. 688 ms measured on a BWM.
+#define BLE_SEC_BUDGET_MS       3000
+#define BLE_SEC_BACKOFF_MS      150
+
+// Enable notifications, raising link security if the peer answers 0x05 or 0x0F.
+// No SMP agent here, so the bond must already exist; this only applies its key.
+static int att_subscribe_secure(ble_conn_t *conn, uint16_t cccd_handle, const char *mac) {
+
+    int fd = conn->fd;
+    uint8_t ecode = 0;
+    int r = att_subscribe(conn, cccd_handle, &ecode);
+    if (r == 0) return 0;
+
+    if (r == -3) return -1;
+    if (r == -2) {
+        PrintAndLogEx(ERR, "BLE: cannot send the CCCD write (%s)", strerror(errno));
+        return -1;
+    }
+
+    if ((ecode != ATT_ECODE_INSUFF_AUTHN) && (ecode != ATT_ECODE_INSUFF_ENCR)) {
+        if (ecode != 0) {
+            PrintAndLogEx(ERR, "BLE: failed to enable notifications (ATT error " _YELLOW_("0x%02X") ")", ecode);
+        } else {
+            PrintAndLogEx(ERR, "BLE: no answer to the CCCD write");
+        }
+        return -1;
+    }
+
+    bool need_authn = (ecode == ATT_ECODE_INSUFF_AUTHN);
+    PrintAndLogEx(INFO, "BLE: peer requires %s, raising link security ...",
+                  need_authn ? "an authenticated bond" : "an encrypted link");
+
+    struct bt_security btsec = {
+        .level = need_authn ? BT_SECURITY_HIGH : BT_SECURITY_MEDIUM,
+        .key_size = 0
+    };
+    if (setsockopt(fd, SOL_BLUETOOTH, BT_SECURITY, &btsec, sizeof(btsec)) < 0) {
+        PrintAndLogEx(ERR, "BLE: cannot raise link security (%s)", strerror(errno));
+        return -1;
+    }
+
+    long deadline = ble_now_ms() + BLE_SEC_BUDGET_MS;
+    for (;;) {
+        usleep(BLE_SEC_BACKOFF_MS * 1000);
+        ecode = 0;
+        r = att_subscribe(conn, cccd_handle, &ecode);
+        if (r == -3) return -1;
+        if (r == 0) {
+            struct bt_security got = {0};
+            socklen_t gotlen = sizeof(got);
+            if (getsockopt(fd, SOL_BLUETOOTH, BT_SECURITY, &got, &gotlen) == 0) {
+                PrintAndLogEx(SUCCESS, "BLE: link secured, security level " _GREEN_("%u"), got.level);
+            }
+            return 0;
+        }
+        // -2 is the kernel refusing the send while encryption settles, so wait.
+        // -1 with no ecode went out unanswered; re-sending would stack a second.
+        if ((r == -1) && (ecode == 0)) {
+            PrintAndLogEx(ERR, "BLE: no answer to the CCCD write");
+            return -1;
+        }
+        if ((ecode != 0) &&
+                (ecode != ATT_ECODE_INSUFF_AUTHN) &&
+                (ecode != ATT_ECODE_INSUFF_ENCR)) break;
+        if (ble_now_ms() >= deadline) break;
+    }
+
+    PrintAndLogEx(ERR, "BLE: notifications refused, no usable bond for " _YELLOW_("%s"), mac);
+    PrintAndLogEx(INFO, "     This transport cannot do passkey entry itself. Bond once with");
+    PrintAndLogEx(INFO, "     " _YELLOW_("bluetoothctl pair %s"), mac);
+    PrintAndLogEx(INFO, "     using the passkey from " _YELLOW_("pm5 bwm ble status") ", then reconnect.");
+    PrintAndLogEx(INFO, "     The bond needs " _YELLOW_("bluetoothd") " running, so the kernel holds the key.");
+    return -1;
 }
 
 // ---- name -> address resolution (LE discovery via the BlueZ mgmt API) ----
@@ -237,12 +386,6 @@ static int att_subscribe(int fd, uint16_t cccd_handle) {
 // AD types carrying the device name (Core Spec, Supplement, Part A).
 #define BLE_ADV_NAME_SHORT   0x08
 #define BLE_ADV_NAME_FULL    0x09
-
-static long ble_now_ms(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
-}
 
 // Walk the AD structures of one advertising/scan-response report, looking for a
 // Local Name (complete or shortened) that equals `want` (case-insensitive).
@@ -502,7 +645,8 @@ int ble_connect(const char *mac, uint16_t chr_uuid16, ble_conn_t *conn) {
         goto fail;
     }
 
-    if (att_find_char(fd, chr_uuid16, &conn->val_handle) != 0) {
+    uint8_t props = 0;
+    if (att_find_char(fd, chr_uuid16, &conn->val_handle, &props) != 0) {
         PrintAndLogEx(ERR, "BLE: SPP characteristic " _YELLOW_("0x%04X") " not found", chr_uuid16);
         goto fail;
     }
@@ -512,18 +656,31 @@ int ble_connect(const char *mac, uint16_t chr_uuid16, ble_conn_t *conn) {
         PrintAndLogEx(ERR, "BLE: notification descriptor (CCCD) not found");
         goto fail;
     }
-    if (att_subscribe(fd, cccd) != 0) {
-        PrintAndLogEx(ERR, "BLE: failed to enable notifications");
+    if (att_subscribe_secure(conn, cccd, mac) != 0) {
         goto fail;
     }
 
-    PrintAndLogEx(SUCCESS, "BLE connected, MTU " _GREEN_("%u") ", char handle " _GREEN_("0x%04X"),
-                  conn->mtu, conn->val_handle);
+    if (att_verify_cccd(conn, cccd) != 0) goto fail;
+
+    PrintAndLogEx(SUCCESS, "BLE connected, MTU " _GREEN_("%u") ", char handle " _GREEN_("0x%04X")
+                  " (props " _GREEN_("0x%02X") ")", conn->mtu, conn->val_handle, props);
+
+    // 0x04 Write Without Response (what ble_send() uses), 0x10 Notify. Missing
+    // either is fatal but silent - a Write Command cannot draw an ATT error.
+    if ((props & 0x04) == 0) {
+        PrintAndLogEx(WARNING, "BLE: characteristic has no Write-Without-Response, sends will be dropped silently");
+    }
+    if ((props & 0x10) == 0) {
+        PrintAndLogEx(WARNING, "BLE: characteristic cannot notify, nothing will ever be received");
+    }
     return 0;
 
 fail:
     close(fd);
     conn->fd = -1;
+    free(conn->leftover);
+    conn->leftover = NULL;
+    conn->leftover_len = 0;
     return -1;
 }
 
@@ -537,6 +694,8 @@ int ble_send(ble_conn_t *conn, const uint8_t *data, size_t len) {
         put16(&pdu[1], conn->val_handle);
         memcpy(&pdu[3], data + off, clen);
         if (att_write_pdu(conn->fd, pdu, 3 + clen) != 0) {
+            // comms.c only reports a generic failure, so the reason dies here.
+            PrintAndLogEx(ERR, "BLE: send of %zu byte(s) failed (%s)", clen, strerror(errno));
             return -1;
         }
     }
@@ -582,10 +741,11 @@ int ble_recv(ble_conn_t *conn, uint8_t *buf, size_t maxlen, size_t *out_len, int
         memcpy(buf + got, val, take);
         got += take;
         if (take < vlen) {                                  // stash the remainder
-            size_t rem = vlen - take;
-            if (rem > BLE_LEFTOVER_MAX) rem = BLE_LEFTOVER_MAX;
-            memcpy(conn->leftover, val + take, rem);
-            conn->leftover_len = rem;
+            if (ble_queue_bytes(conn, val + take, vlen - take) != 0) {
+                PrintAndLogEx(ERR, "BLE: cannot buffer the rest of a notification");
+                *out_len = got;
+                return -1;
+            }
         }
         if (got == maxlen) break;
     }
@@ -598,6 +758,11 @@ void ble_close(ble_conn_t *conn) {
     if (conn && conn->fd >= 0) {
         close(conn->fd);
         conn->fd = -1;
+    }
+    if (conn) {
+        free(conn->leftover);
+        conn->leftover = NULL;
+        conn->leftover_len = 0;
     }
 }
 

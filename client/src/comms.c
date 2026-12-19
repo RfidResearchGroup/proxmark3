@@ -1183,7 +1183,13 @@ int TestProxmark(pm3_device_t *dev) {
     }
 
     SendCommandNG(CMD_CAPABILITIES, NULL, 0);
-    if (WaitForResponseTimeoutW(CMD_CAPABILITIES, &resp, 1000, false) == false) {
+    uint32_t capabilities_timeout = 1000;
+#ifdef HAVE_BLUEZ
+    if (is_ble_conn) {
+        capabilities_timeout = 10000;
+    }
+#endif
+    if (WaitForResponseTimeoutW(CMD_CAPABILITIES, &resp, capabilities_timeout, false) == false) {
         if (is_ble_conn && !IsCommunicationThreadDead()) {
             PrintAndLogEx(WARNING, "BLE: PM3 did not answer the capabilities request");
         }

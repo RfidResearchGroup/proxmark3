@@ -29,13 +29,11 @@
 // BWM SPP data characteristic (16-bit UUID; write to TX, notify for RX).
 #define BLE_SPP_CHR_UUID16   0xAE88
 
-#define BLE_LEFTOVER_MAX     1024
-
 typedef struct {
     int      fd;                 // connected L2CAP/ATT socket
     uint16_t val_handle;         // SPP characteristic value handle
     uint16_t mtu;                // negotiated ATT_MTU
-    uint8_t  leftover[BLE_LEFTOVER_MAX];  // RX bytes not yet consumed
+    uint8_t  *leftover;          // RX bytes received before the caller can take them
     size_t   leftover_len;
 } ble_conn_t;
 
