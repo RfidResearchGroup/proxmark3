@@ -709,6 +709,9 @@ static int CmdFdxBReader(const char *Cmd) {
 
     } while (cm && (kbd_enter_pressed() == false));
 
+    if (ret != PM3_SUCCESS && cm == false) {
+        PrintAndLogEx(FAILED, "No FDX-B tag found");
+    }
 
     if (old_div != config.divisor) {
         config.divisor = old_div;

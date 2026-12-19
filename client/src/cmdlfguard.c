@@ -250,7 +250,9 @@ static int CmdGuardReader(const char *Cmd) {
 
     do {
         lf_read(false, 10000);
-        demodGuard(!cm);
+        if (demodGuard(!cm) != PM3_SUCCESS && cm == false) {
+            PrintAndLogEx(FAILED, "No G-Prox-II tag found");
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
     return PM3_SUCCESS;

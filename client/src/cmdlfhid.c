@@ -273,7 +273,9 @@ static int CmdHIDReader(const char *Cmd) {
 
     do {
         lf_read(false, 16000);
-        demodHID(!cm);
+        if (demodHID(!cm) != PM3_SUCCESS && cm == false) {
+            PrintAndLogEx(FAILED, "No HID Prox tag found");
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
     return PM3_SUCCESS;

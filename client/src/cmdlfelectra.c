@@ -253,7 +253,9 @@ static int CmdElectraReader(const char *Cmd) {
     do {
         // two 128 bit frames at RF/64, plus margin
         lf_read(false, 20000);
-        demodElectra(!cm);
+        if (demodElectra(!cm) != PM3_SUCCESS && cm == false) {
+            PrintAndLogEx(FAILED, "No Electra tag found");
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
     return PM3_SUCCESS;

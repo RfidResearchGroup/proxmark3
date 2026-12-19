@@ -400,7 +400,9 @@ static int CmdAWIDReader(const char *Cmd) {
 
     do {
         lf_read(false, 12000);
-        demodAWID(!cm);
+        if (demodAWID(!cm) != PM3_SUCCESS && cm == false) {
+            PrintAndLogEx(FAILED, "No AWID tag found");
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
     return PM3_SUCCESS;

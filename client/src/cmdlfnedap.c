@@ -318,6 +318,9 @@ static int CmdLFNedapReader(const char *Cmd) {
         ret = lf_read(false, 20000);
         if (ret == PM3_SUCCESS) {
             ret = demodNedap(!cm);
+            if (ret != PM3_SUCCESS && cm == false) {
+                PrintAndLogEx(FAILED, "No valid NEDAP tag found");
+            }
         }
     } while (cm && (kbd_enter_pressed() == false));
 

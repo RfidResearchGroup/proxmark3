@@ -307,7 +307,9 @@ static int CmdIdteckReader(const char *Cmd) {
         // detectIdteck() needs two preambles 64 bits apart. 10000 samples (about 312 bits at RF/32)
         // holds two preambles wherever the first frame starts.
         lf_read(false, 10000);
-        demodIdteck(NULL, !cm);
+        if (demodIdteck(NULL, !cm) != PM3_SUCCESS && cm == false) {
+            PrintAndLogEx(FAILED, "No IDTECK tag found");
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
     return PM3_SUCCESS;

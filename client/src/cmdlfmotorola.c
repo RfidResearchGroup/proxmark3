@@ -38,6 +38,9 @@ int demodMotorola(bool verbose) {
     //PSK1
     if (PSKDemod(32, 1, 100, verbose) != PM3_SUCCESS) {
         PrintAndLogEx(DEBUG, "DEBUG: Error - Motorola: PSK Demod failed");
+        if (verbose) {
+            PrintAndLogEx(FAILED, "No Motorola tag found");
+        }
         return PM3_ESOFT;
     }
 

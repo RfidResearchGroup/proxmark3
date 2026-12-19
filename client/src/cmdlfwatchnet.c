@@ -265,7 +265,9 @@ static int CmdWatchnetReader(const char *Cmd) {
 
     do {
         lf_read(false, 12000);
-        demodWatchnet(!cm);
+        if (demodWatchnet(!cm) != PM3_SUCCESS && cm == false) {
+            PrintAndLogEx(FAILED, "No WatchNET tag found");
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
     return PM3_SUCCESS;

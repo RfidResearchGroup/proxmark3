@@ -184,7 +184,9 @@ static int CmdVisa2kReader(const char *Cmd) {
 
     do {
         lf_read(false, 20000);
-        demodVisa2k(!cm);
+        if (demodVisa2k(!cm) != PM3_SUCCESS && cm == false) {
+            PrintAndLogEx(FAILED, "No Visa2000 tag found");
+        }
     } while (cm && (kbd_enter_pressed() == false));
     return PM3_SUCCESS;
 }

@@ -159,7 +159,9 @@ static int CmdPrescoReader(const char *Cmd) {
 
     do {
         lf_read(false, 12000);
-        demodPresco(!cm);
+        if (demodPresco(!cm) != PM3_SUCCESS && cm == false) {
+            PrintAndLogEx(FAILED, "No Presco tag found");
+        }
     } while (cm && (kbd_enter_pressed() == false));
     return PM3_SUCCESS;
 }

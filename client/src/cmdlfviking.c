@@ -101,7 +101,9 @@ static int CmdVikingReader(const char *Cmd) {
 
     do {
         lf_read(false, 10000);
-        demodViking(true);
+        if (demodViking(true) != PM3_SUCCESS && cm == false) {
+            PrintAndLogEx(FAILED, "No Viking tag found");
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
     return PM3_SUCCESS;

@@ -129,7 +129,9 @@ static int CmdDestronReader(const char *Cmd) {
 
     do {
         lf_read(false, 16000);
-        demodDestron(!cm);
+        if (demodDestron(!cm) != PM3_SUCCESS && cm == false) {
+            PrintAndLogEx(FAILED, "No FDX-A Destron tag found");
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
     return PM3_SUCCESS;

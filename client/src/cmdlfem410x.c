@@ -446,7 +446,10 @@ static int CmdEM410xReader(const char *Cmd) {
         uint32_t hi = 0;
         uint64_t lo = 0;
         lf_read(false, 12288);
-        AskEm410xDemod(clk, invert, max_err, max_len, amplify, &hi, &lo, verbose);
+        int res = AskEm410xDemod(clk, invert, max_err, max_len, amplify, &hi, &lo, verbose);
+        if (res != PM3_SUCCESS && cm == false) {
+            PrintAndLogEx(FAILED, "No EM410x tag found");
+        }
 
         if (break_first && gs_em410xid != 0) {
             break;

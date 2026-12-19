@@ -291,7 +291,9 @@ static int CmdPyramidReader(const char *Cmd) {
 
     do {
         lf_read(false, 15000);
-        demodPyramid(true);
+        if (demodPyramid(true) != PM3_SUCCESS && cm == false) {
+            PrintAndLogEx(FAILED, "No Pyramid tag found");
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
     return PM3_SUCCESS;

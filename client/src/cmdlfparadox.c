@@ -284,7 +284,9 @@ static int CmdParadoxReader(const char *Cmd) {
 
     do {
         lf_read(false, 10000);
-        demodParadox(!cm, old);
+        if (demodParadox(!cm, old) != PM3_SUCCESS && cm == false) {
+            PrintAndLogEx(FAILED, "No Paradox tag found");
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
     return PM3_SUCCESS;

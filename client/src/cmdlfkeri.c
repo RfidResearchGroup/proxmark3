@@ -373,7 +373,9 @@ static int CmdKeriReader(const char *Cmd) {
 
     do {
         lf_read(false, 16000);
-        demodKeri(!cm);
+        if (demodKeri(!cm) != PM3_SUCCESS && cm == false) {
+            PrintAndLogEx(FAILED, "No KERI tag found");
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
     return PM3_SUCCESS;
