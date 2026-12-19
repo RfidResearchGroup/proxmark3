@@ -16,7 +16,8 @@
 // Skylanders figure parser for MIFARE Classic dumps
 //
 // Block 1 layout from hf_mf_tnp3_dump.lua and the Flipper Zero skylanders plugin (GPLv3),
-// names from default_toys.lua and the Flipper skylanders.nfc asset
+// variants from Dolphin Skylander.cpp fd7d53a7f7 (GPL-2.0-or-later) and Cemu
+// nsyshid/Skylander.cpp 5b8d513383 (MPL-2.0), figure names from the Flipper skylanders.nfc asset
 //-----------------------------------------------------------------------------
 
 #include "parseskylanders.h"
@@ -95,6 +96,7 @@ int skylanders_parser_parse(const uint8_t *dump, size_t dumplen) {
     const char *name = skylanders_field(e, "name");
     const char *element = skylanders_field(e, "element");
     const char *group = skylanders_field(e, "group");
+    const char *game = skylanders_field(e, "game");
 
     transit_print_header("Skylanders");
     transit_print_kv("UID", "%s", sprint_hex_inrow(dump, transit_mfc_uid_len(dump, dumplen)));
@@ -104,6 +106,10 @@ int skylanders_parser_parse(const uint8_t *dump, size_t dumplen) {
     }
     if (group != NULL) {
         transit_print_kv("Group", "%s", group);
+    }
+
+    if (game != NULL) {
+        transit_print_kv("Game", "%s", game);
     }
     transit_print_kv("Figure ID", "%04X ( %u )", figure, figure);
     transit_print_kv("Variant", "%04X", variant);
@@ -121,7 +127,7 @@ int skylanders_selftest(void) {
         0x11, 0x22, 0x33, 0x44, 0x44, 0x81, 0x01, 0x0F,
         0xC4, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x12
     };
-    // figure 01CE variant 3402 is Dark Snap Shot
+    // figure 01CE variant 3402 is Snap Shot (Dark)
     const uint8_t b1[] = {
         0xCE, 0x01, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04,
         0x05, 0x06, 0x07, 0x08, 0x02, 0x34, 0xDE, 0xCA
@@ -133,8 +139,9 @@ int skylanders_selftest(void) {
     bool ok = transit_check("detected", is_valid_skylanders_card(dump, sizeof(dump)), 1);
     ok &= transit_mfc_check_identify("identify", dump, sizeof(dump), "Skylanders", TRANSIT_ID_MATCH);
     ok &= transit_check("checksum", skylanders_crc_ok(dump), 1);
-    ok &= transit_check_str("figure and variant", skylanders_field(skylanders_lookup(0x01CE, 0x3402), "name"), "Dark Snap Shot");
+    ok &= transit_check_str("figure and variant", skylanders_field(skylanders_lookup(0x01CE, 0x3402), "name"), "Snap Shot (Dark)");
     ok &= transit_check_str("element", skylanders_field(skylanders_lookup(0x01CE, 0x3402), "element"), "water");
+    ok &= transit_check_str("game", skylanders_field(skylanders_lookup(0x01CE, 0x3402), "game"), "trap team");
     ok &= transit_check_str("figure only", skylanders_field(skylanders_lookup(0x00D2, 0x1234), "name"), "Trap - Magic");
 
     dump[16] ^= 0x01;

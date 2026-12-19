@@ -236,6 +236,8 @@ typedef struct {
     bool found[TRANSIT_MFC_MAX_SECTORS][2];
     uint64_t key[TRANSIT_MFC_MAX_SECTORS][2];
     const uint8_t *block1;      // sector 0 block 1, NULL when not read
+    const uint8_t *uid;         // NULL when not known
+    uint8_t uidlen;
 } transit_mfc_info_t;
 
 // Identifying key of a sector

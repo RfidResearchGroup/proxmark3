@@ -45,6 +45,7 @@
 #include "parseeasycard.h"
 #include "parseerg.h"
 #include "parsegautrain.h"
+#include "parseholo.h"
 #include "parseintercode.h"
 #include "parseintercodemfdes.h"
 #include "parseintertic.h"
@@ -646,6 +647,7 @@ const uint8_t *transit_mfdes_file_data(const desfire_dump_t *dump, uint32_t aid,
 
 #define TRANSIT_HINT_MFC        "hf mf autopwn"
 #define TRANSIT_HINT_MFDES      "hf mfdes dump --no-auth"
+#define TRANSIT_HINT_MFDES_INFO "hf mfdes info"
 #define TRANSIT_HINT_MFU        "hf mfu dump"
 #define TRANSIT_HINT_ST25TB     "hf 14b dump"
 #define TRANSIT_HINT_FELICA     "hf felica dump"
@@ -742,7 +744,7 @@ static const transit_mfc_parser_t mfc_parsers[] = {
     {"Kyiv Metro", "Kyiv, Ukraine", is_valid_kyiv_card, kyiv_parser_parse, kyiv_selftest, &kyiv_keyset, NULL},
     {"Metromoney", "Tbilisi, Georgia", is_valid_metromoney_card, metromoney_parser_parse, metromoney_selftest, &metromoney_keyset, NULL},
     {"Metro Q", "Houston, USA", is_valid_metroq_card, metroq_parser_parse, metroq_selftest, NULL, metroq_identify},
-    {"Microel", "vending, Italy", is_valid_microel_card, microel_parser_parse, microel_selftest, NULL, NULL},
+    {"Microel", "vending, Italy", is_valid_microel_card, microel_parser_parse, microel_selftest, NULL, microel_identify},
     {"MiZIP", "vending / laundry", is_valid_mizip_card, mizip_parser_parse, mizip_selftest, NULL, NULL},
     {"Moscow Social card", "Moscow, Russia", is_valid_socialmoscow_card, socialmoscow_parser_parse, socialmoscow_selftest, &socialmoscow_keyset, NULL},
     {"Nextfare", "Cubic, Brisbane / Los Angeles / Minneapolis", is_valid_nextfare_card, nextfare_parser_parse, nextfare_selftest, NULL, nextfare_identify},
@@ -776,6 +778,7 @@ static const transit_mfdes_file_t clipper_summary[] = {
     {CLIPPER_AID_CARD, CLIPPER_FID_IDENTITY}, {CLIPPER_AID_CARD, CLIPPER_FID_ECASH},
     {CLIPPER_AID_MOBILE, CLIPPER_FID_IDENTITY}, {CLIPPER_AID_MOBILE, CLIPPER_FID_ECASH},
 };
+static const transit_mfdes_file_t holo_summary[] = { {HOLO_AID, HOLO_FID_ID}, {HOLO_AID, HOLO_FID_TIME} };
 static const transit_mfdes_file_t itso_summary[] = { {ITSO_AID, ITSO_FID_SHELL} };
 static const transit_mfdes_file_t myki_summary[] = { {MYKI_AID_1, MYKI_FID_SERIAL} };
 static const transit_mfdes_file_t nol_summary[] = { {NOL_AID_SERIAL, NOL_FID_SERIAL} };
@@ -792,6 +795,8 @@ static const transit_mfdes_file_t intercard_summary[] = { {INTERCARD_AID, INTERC
 static const transit_mfdes_parser_t mfdes_parsers[] = {
     {"Clipper", "San Francisco Bay Area", TRANSIT_HINT_MFDES, is_valid_clipper_card, clipper_parser_parse, clipper_selftest, clipper_identify, clipper_summary, ARRAYLEN(clipper_summary)},
     {"Hafilat", "Abu Dhabi, UAE", TRANSIT_HINT_MFDES, is_valid_hafilat_card, hafilat_parser_parse, hafilat_selftest, hafilat_identify, NULL, 0},
+    // everything decoded is in file 00, which info already reads
+    {"HOLO", "Honolulu, Hawaii", TRANSIT_HINT_MFDES_INFO, is_valid_holo_card, holo_parser_parse, holo_selftest, holo_identify, holo_summary, ARRAYLEN(holo_summary)},
     {"HSL", "Helsinki / Waltti, Finland", TRANSIT_HINT_MFDES, is_valid_hsl_card, hsl_parser_parse, hsl_selftest, hsl_identify, hsl_summary, ARRAYLEN(hsl_summary)},
     {"Intercard", "Germany / Switzerland", TRANSIT_HINT_MFDES, is_valid_intercard_card, intercard_parser_parse, intercard_selftest, intercard_identify, intercard_summary, ARRAYLEN(intercard_summary)},
     {"ITSO", "United Kingdom", TRANSIT_HINT_MFDES, is_valid_itso_card, itso_parser_parse, itso_selftest, itso_identify, itso_summary, ARRAYLEN(itso_summary)},
@@ -1019,6 +1024,8 @@ static uint32_t transit_mfc_info_probe_dump(const uint8_t *dump, size_t dumplen,
     transit_mfc_dump_ctx_t ctx = { dump, dumplen, 0 };
     transit_mfc_probe(info, TRANSIT_MFC_MAX_SECTORS, transit_mfc_dump_check, &ctx);
     info->block1 = transit_mfc_block(dump, dumplen, 0, 1);
+    info->uidlen = transit_mfc_uid_len(dump, dumplen);
+    info->uid = (info->uidlen > 0) ? dump : NULL;
     return ctx.calls;
 }
 

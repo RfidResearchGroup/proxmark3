@@ -28,5 +28,7 @@
 bool is_valid_microel_card(const uint8_t *dump, size_t dumplen);
 int microel_parser_parse(const uint8_t *dump, size_t dumplen);
 int microel_selftest(void);
+// sector 0 or 1 key A found is the UID key
+transit_id_t microel_identify(const transit_mfc_info_t *info);
 
 #endif

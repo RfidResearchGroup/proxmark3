@@ -1115,6 +1115,128 @@ static int ndefDecodeMime_wifi_wsc(NDEFHeader_t *ndef) {
     PrintAndLogEx(INFO, "Type............ " _YELLOW_("%.*s"), (int)ndef->TypeLen, ndef->Type);
     return ndefDecodeMime_wifi_wsc_attributes(ndef->Payload, ndef->PayloadLen, 0);
 }
+static const char *p2p_role_s[] = {
+    "not in a group",
+    "client in a group",
+    "group owner"
+};
+
+static void ndef_p2p_print_mac(const char *label, const uint8_t *d) {
+    PrintAndLogEx(INFO, "%s " _YELLOW_("%02X:%02X:%02X:%02X:%02X:%02X"), label, d[0], d[1], d[2], d[3], d[4], d[5]);
+}
+
+// country string (3), operating class, channel
+static void ndef_p2p_print_channel(const char *label, const uint8_t *v) {
+    PrintAndLogEx(INFO, "%s %c%c, op class %u, channel " _YELLOW_("%u")
+                  , label
+                  , (v[0] >= 0x20 && v[0] < 0x7F) ? v[0] : '.'
+                  , (v[1] >= 0x20 && v[1] < 0x7F) ? v[1] : '.'
+                  , v[3]
+                  , v[4]
+                 );
+}
+
+// Wi-Fi P2P attributes: [id][2 byte length, little endian][value]
+static int ndef_p2p_attributes(const uint8_t *p, size_t len) {
+    size_t pos = 0;
+    while (pos < len) {
+        if (len - pos < 3) {
+            PrintAndLogEx(WARNING, "Malformed P2P attribute header at offset %zu", pos);
+            return PM3_ESOFT;
+        }
+
+        uint8_t id = p[pos];
+        uint16_t alen = MemLeToUint2byte(p + pos + 1);
+        pos += 3;
+
+        if (alen > len - pos) {
+            PrintAndLogEx(WARNING, "P2P attribute %u exceeds the payload", id);
+            return PM3_ESOFT;
+        }
+
+        const uint8_t *v = p + pos;
+        bool raw = false;
+        switch (id) {
+            case 2:
+                if (alen != 2) {
+                    raw = true;
+                    break;
+                }
+                PrintAndLogEx(INFO, "Device capab.... 0x%02X", v[0]);
+                PrintAndLogEx(INFO, "Group capab..... 0x%02X%s", v[1], (v[1] & 0x01) ? " ( " _YELLOW_("group owner") " )" : "");
+                break;
+            case 3:
+                if (alen != 6) {
+                    raw = true;
+                    break;
+                }
+                ndef_p2p_print_mac("Device ID.......", v);
+                break;
+            case 6:
+                if (alen != 5) {
+                    raw = true;
+                    break;
+                }
+                ndef_p2p_print_channel("Listen channel..", v);
+                break;
+            case 13: {
+                // address, config methods, primary type, secondary types, WSC device name
+                if (alen < 17 || 17 + (v[16] * 8) + 4 > alen) {
+                    raw = true;
+                    break;
+                }
+                ndef_p2p_print_mac("Device address..", v);
+                PrintAndLogEx(INFO, "Config methods.. 0x%04X", MemBeToUint2byte(v + 6));
+                PrintAndLogEx(INFO, "Primary Dev Type %s", sprint_hex(v + 8, 8));
+                ndef_wifi_print_device_type(v + 8);
+                if (v[16]) {
+                    PrintAndLogEx(INFO, "Secondary Types. %u", v[16]);
+                }
+
+                size_t off = 17 + (v[16] * 8);
+                uint16_t ntype = MemBeToUint2byte(v + off);
+                uint16_t nlen = MemBeToUint2byte(v + off + 2);
+                if (ntype == 0x1011 && off + 4 + nlen <= alen) {
+                    ndef_wifi_print_string("Device Name.....", v + off + 4, nlen);
+                }
+                break;
+            }
+            case 15:
+                if (alen < 6) {
+                    raw = true;
+                    break;
+                }
+                ndef_p2p_print_mac("Group owner.....", v);
+                ndef_wifi_print_string("Group SSID......", v + 6, alen - 6);
+                break;
+            case 17:
+                if (alen != 5) {
+                    raw = true;
+                    break;
+                }
+                ndef_p2p_print_channel("Oper channel....", v);
+                break;
+            case 19:
+                if (alen != 6) {
+                    raw = true;
+                    break;
+                }
+                ndef_p2p_print_channel("OOB GO channel..", v);
+                PrintAndLogEx(INFO, "Role............ " _YELLOW_("%s"), (v[5] < ARRAYLEN(p2p_role_s)) ? p2p_role_s[v[5]] : "unknown");
+                break;
+            default:
+                raw = true;
+                break;
+        }
+
+        if (raw) {
+            PrintAndLogEx(INFO, "P2P attr %3u.... %s", id, sprint_hex(v, alen));
+        }
+        pos += alen;
+    }
+    return PM3_SUCCESS;
+}
+
 static int ndefDecodeMime_wifi_p2p(NDEFHeader_t *ndef) {
     if (ndef->PayloadLen == 0) {
         PrintAndLogEx(INFO, "no payload");
@@ -1123,7 +1245,31 @@ static int ndefDecodeMime_wifi_p2p(NDEFHeader_t *ndef) {
 
     PrintAndLogEx(INFO, _CYAN_("NDEF Wifi Peer To Peer Record"));
     PrintAndLogEx(INFO, "Type............ " _YELLOW_("%.*s"), (int)ndef->TypeLen, ndef->Type);
-    return PM3_SUCCESS;
+
+    // [2 byte WSC len][WSC attributes][2 byte P2P len][P2P attributes], both big endian
+    const uint8_t *p = ndef->Payload;
+    size_t len = ndef->PayloadLen;
+    if (len < 2) {
+        PrintAndLogEx(WARNING, "payload too short");
+        return PM3_ESOFT;
+    }
+
+    size_t wsc_len = MemBeToUint2byte(p);
+    if (2 + wsc_len + 2 > len) {
+        PrintAndLogEx(WARNING, "WSC data exceeds the payload");
+        return PM3_ESOFT;
+    }
+
+    if (wsc_len && ndefDecodeMime_wifi_wsc_attributes(p + 2, wsc_len, 0) != PM3_SUCCESS) {
+        return PM3_ESOFT;
+    }
+
+    size_t p2p_len = MemBeToUint2byte(p + 2 + wsc_len);
+    if (2 + wsc_len + 2 + p2p_len > len) {
+        PrintAndLogEx(WARNING, "P2P data exceeds the payload");
+        return PM3_ESOFT;
+    }
+    return ndef_p2p_attributes(p + 2 + wsc_len + 2, p2p_len);
 }
 
 static int ndefDecodeMime_openprint_tag(NDEFHeader_t *ndef) {
@@ -1471,6 +1617,34 @@ static int ndefDecodeExternal_record(NDEFHeader_t *ndef) {
     return PM3_SUCCESS;
 }
 
+static const char *sp_action_s[] = {
+    "do the action",
+    "save for later",
+    "open for editing"
+};
+
+// Smart Poster action, size and type records
+static void ndefDecodePayloadSmartPosterParts(const NDEFHeader_t *ndef) {
+    if (ndef_type_is(ndef, "act")) {
+        PrintAndLogEx(INFO, _CYAN_("Action"));
+        if (ndef->PayloadLen != 1) {
+            PrintAndLogEx(FAILED, "wrong payload length");
+            return;
+        }
+        PrintAndLogEx(INFO, "    action... " _GREEN_("%s") " ( 0x%02X )", (ndef->Payload[0] < ARRAYLEN(sp_action_s)) ? sp_action_s[ndef->Payload[0]] : "RFU", ndef->Payload[0]);
+    } else if (ndef_type_is(ndef, "s")) {
+        PrintAndLogEx(INFO, _CYAN_("Size"));
+        if (ndef->PayloadLen != 4) {
+            PrintAndLogEx(FAILED, "wrong payload length");
+            return;
+        }
+        PrintAndLogEx(INFO, "    size... " _GREEN_("%u") " bytes", MemBeToUint4byte(ndef->Payload));
+    } else {
+        PrintAndLogEx(INFO, _CYAN_("Type"));
+        PrintAndLogEx(INFO, "    type... " _GREEN_("%.*s"), (int)ndef->PayloadLen, ndef->Payload);
+    }
+}
+
 static int ndefDecodePayload(NDEFHeader_t *ndef, bool verbose) {
 
     PrintAndLogEx(INFO, "");
@@ -1510,6 +1684,8 @@ static int ndefDecodePayload(NDEFHeader_t *ndef, bool verbose) {
                 ndefDecodeSig(ndef->Payload, ndef->PayloadLen);
             } else if (ndef_type_is(ndef, "Sp")) {
                 ndefDecodePayloadSmartPoster(ndef->Payload, ndef->PayloadLen, true, verbose);
+            } else if (ndef_type_is(ndef, "act") || ndef_type_is(ndef, "s") || ndef_type_is(ndef, "t")) {
+                ndefDecodePayloadSmartPosterParts(ndef);
             } else if (ndef_type_is(ndef, "Di")) {
                 ndefDecodePayloadDeviceInfo(ndef->Payload, ndef->PayloadLen);
             } else if (ndef_type_is(ndef, "Hc")) {

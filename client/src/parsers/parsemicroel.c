@@ -44,6 +44,19 @@ bool is_valid_microel_card(const uint8_t *dump, size_t dumplen) {
     return transit_mfc_key(dump, dumplen, MICROEL_KEY_SECTOR, false) == microel_key(dump, 0);
 }
 
+transit_id_t microel_identify(const transit_mfc_info_t *info) {
+    if (info->uid == NULL || info->uidlen != 4) {
+        return TRANSIT_ID_NONE;
+    }
+    uint64_t key = microel_key(info->uid, 0);
+    for (uint8_t s = 0; s <= MICROEL_KEY_SECTOR; s++) {
+        if (info->found[s][TRANSIT_MFC_KEY_A] && info->key[s][TRANSIT_MFC_KEY_A] == key) {
+            return TRANSIT_ID_MATCH;
+        }
+    }
+    return TRANSIT_ID_NONE;
+}
+
 static uint16_t microel_credit(const uint8_t *block) {
     return (uint16_t)((block[6] << 8) | block[5]);
 }
@@ -81,6 +94,20 @@ int microel_selftest(void) {
     ok &= transit_check("key B", microel_key(dump, 1), 0x1487B2603EEC);
     ok &= transit_check("detected", is_valid_microel_card(dump, sizeof(dump)), 1);
     ok &= transit_check("credit", microel_credit(dump + (4 * 16)), 1000);
+
+    // as hf mf info sees it, sector 0 key A found
+    transit_mfc_info_t info;
+    memset(&info, 0, sizeof(info));
+    info.uid = dump;
+    info.uidlen = 4;
+    info.found[0][TRANSIT_MFC_KEY_A] = true;
+    info.key[0][TRANSIT_MFC_KEY_A] = 0xEB784D9FC113;
+    transit_idents_t ids;
+    transit_mfc_identify(&info, &ids);
+    ok &= transit_check_ident("identify", &ids, "Microel", TRANSIT_ID_MATCH);
+    info.key[0][TRANSIT_MFC_KEY_A] = 0xFFFFFFFFFFFF;
+    transit_mfc_identify(&info, &ids);
+    ok &= transit_check_ident("other key", &ids, "Microel", TRANSIT_ID_NONE);
 
     dump[4] = 0x00;
     ok &= transit_check("7 byte UID rejected", is_valid_microel_card(dump, sizeof(dump)), 0);
