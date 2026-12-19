@@ -35,8 +35,9 @@
 #include "util.h"       // kbd_enter_pressed
 #include "commonutil.h" // bytes_to_num
 #include "wiegand_formats.h"
-#include "iclass_cmd.h" // PICOPASS_BLOCK_SIZE
-#include "fileutils.h"  // loadFile_safe
+#include "cmdhficlass.h" // iclass_write_block
+#include "fileutils.h"   // pm3_save_dump, loadFile_safe
+#include "pm3line.h"     // pm3line_read
 #include "util_posix.h" // msclock
 #include "rtttl.h"
 #include "cmdbwm.h"
@@ -212,6 +213,28 @@ static void pm5_icsd_dump_bits(uint64_t bits, int n, bool verbose) {
     HIDDumpPACSBits(pacs, (uint8_t)(pacs_len + 1), verbose);
 }
 
+// The bits of a block 7 under its start sentinel and their Wiegand formats, then the y/n of the user.
+// Returns 1 on y, 0 on another answer, -1 when the input ends, PM5_ICSD_NO_BLK7 without a sentinel.
+static int pm5_icsd_confirm_blk7(const uint8_t *blk7) {
+    uint64_t v = bytes_to_num(blk7, PICOPASS_BLOCK_SIZE);
+    int n = 63;
+    while (n > 0 && ((v >> n) & 1) == 0) {
+        n--;
+    }
+    if (n == 0) {
+        return PM5_ICSD_NO_BLK7;
+    }
+    PrintAndLogEx(SUCCESS, "Block 7 to write: " _GREEN_("%d") " bits", n);
+    pm5_icsd_dump_bits(v & ((1ULL << n) - 1), n, false);
+    char *answer = pm3line_read("Is this the data of your card? y(es)/n(o) : ");
+    if (answer == NULL) {
+        return -1;
+    }
+    bool yes = (answer[0] == 'y' || answer[0] == 'Y');
+    pm3line_free(answer);
+    return yes ? 1 : 0;
+}
+
 // Wiegand formats and clone commands of each record in a decoder reply, as `hf seos sam -v` prints them.
 static void pm5_icsd_print_wiegand(const uint8_t *rec, size_t len) {
     static const char start[] = "$A_CARD_START$";
@@ -245,6 +268,15 @@ static void pm5_icsd_print_wiegand(const uint8_t *rec, size_t len) {
         }
         PrintAndLogEx(NORMAL, "");
         pm5_icsd_dump_bits(blk7 & ((1ULL << n) - 1), n, true);
+
+        // only for a record that `pm5 icsd clone` takes from the decoder: 26 to 36 bits
+        if (n >= 26 && n <= 36) {
+            uint8_t b7[PICOPASS_BLOCK_SIZE] = {0};
+            num_to_bytes(blk7, sizeof(b7), b7);
+            PrintAndLogEx(INFO, "Clone to " _YELLOW_("iCS card") ", as the iCopy-X");
+            PrintAndLogEx(SUCCESS, "    pm5 icsd clone --blk7 %s", sprint_hex_inrow(b7, sizeof(b7)));
+            PrintAndLogEx(NORMAL, "");
+        }
     }
 }
 
@@ -437,6 +469,335 @@ static int CmdPm5IcsdRd(const char *Cmd) {
     return res;
 }
 
+// Listens to the decoder until a card record comes. Returns its length, 0 on <Enter>, a PM3 error below 0.
+// As `rd -@`, a decoder that does not respond is told once and listened to again.
+static int pm5_icsd_wait_record(uint8_t *rec, size_t max_len) {
+    bool missing = false;
+    do {
+        clearCommandBuffer();
+        SendCommandNG(CMD_PM5_ICSD_RD, NULL, 0);
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_PM5_ICSD_RD, &resp, PM5_ICSD_TIMEOUT_MS) == false) {
+            PrintAndLogEx(WARNING, "timeout waiting for the ICSD device (is one attached as USB host?)");
+            return PM3_ETIMEOUT;
+        }
+        if (pm5_icsd_not_built(&resp)) {
+            return PM3_ENOTIMPL;
+        }
+        if (resp.status != PM3_SUCCESS) {
+            if (missing == false) {
+                PrintAndLogEx(FAILED, "ICSD device did not respond");
+            }
+            missing = true;
+            continue;
+        }
+        missing = false;
+        size_t len = MIN(resp.length, max_len);
+        if (pm5_icsd_has_record(resp.data.asBytes, len)) {
+            pm5_icsd_print(&resp);
+            memcpy(rec, resp.data.asBytes, len);
+            return (int)len;
+        }
+    } while (kbd_enter_pressed() == false);
+    return 0;
+}
+
+// 1 while the CEP USB host has a device on the port, 0 when it has none, a PM3 error below 0.
+static int pm5_icsd_port_in_use(void) {
+    clearCommandBuffer();
+    SendCommandNG(CMD_PM5_ICSD_STATUS, NULL, 0);
+    PacketResponseNG resp;
+    bool answered = WaitForResponseTimeout(CMD_PM5_ICSD_STATUS, &resp, PM5_ICSD_TIMEOUT_MS);
+    if (answered && pm5_icsd_not_built(&resp)) {
+        return PM3_ENOTIMPL;
+    }
+    if (answered == false || resp.status != PM3_SUCCESS || resp.length < 11) {
+        PrintAndLogEx(WARNING, "timeout waiting for the PM5");
+        return PM3_ETIMEOUT;
+    }
+    // connected, conn_sts
+    return (resp.data.asBytes[1] || resp.data.asBytes[5]) ? 1 : 0;
+}
+
+// Key of an iCS card and the key the iCopy-X leaves on it, see iclass_default_keys.dic
+static uint8_t s_ics_key[PICOPASS_BLOCK_SIZE] = {0x66, 0x66, 0x20, 0x20, 0x66, 0x66, 0x88, 0x88};
+static uint8_t s_std_key[PICOPASS_BLOCK_SIZE] = {0xAF, 0xA7, 0x85, 0xA7, 0xDA, 0xB3, 0x33, 0x78};
+
+// Blocks kept in the backup of an iCS card: 0 to 18, the configuration and its application area
+#define PM5_ICSD_CARD_BLOCKS 19
+// The iCopy-X writes blocks 6 to 9
+#define PM5_ICSD_CARD_FIRST  6
+#define PM5_ICSD_CARD_COUNT  4
+
+// A block whose answer is lost is tried again: the same read or write changes nothing on the card
+#define PM5_ICSD_CARD_TRIES 3
+
+static int pm5_icsd_card_read(uint8_t *key, uint8_t blockno, uint8_t *out) {
+    int res = PM3_ESOFT;
+    for (uint8_t i = 0; i < PM5_ICSD_CARD_TRIES && res != PM3_SUCCESS; i++) {
+        res = iclass_read_block_ex(key, blockno, ICLASS_DEBIT_KEYTYPE, false, false, false, false, true, false, out, false, false);
+    }
+    return res;
+}
+
+static int pm5_icsd_card_write(uint8_t *key, uint8_t blockno, uint8_t *data) {
+    // block 3 takes the XOR of the keys: a second write would undo the first.
+    // The firmware still sends it again when the answer is lost, so the new key is verified after.
+    uint8_t tries = (blockno == 3) ? 1 : PM5_ICSD_CARD_TRIES;
+    int res = PM3_ESOFT;
+    for (uint8_t i = 0; i < tries && res != PM3_SUCCESS; i++) {
+        res = iclass_write_block(blockno, data, NULL, key, false, false, false, false, false, true, false);
+    }
+    return res;
+}
+
+// Block 3 takes one diversified key XOR the other, in both directions.
+static int pm5_icsd_card_swap_key(uint8_t *csn, uint8_t *key_now) {
+    uint8_t ics_div[PICOPASS_BLOCK_SIZE] = {0};
+    uint8_t std_div[PICOPASS_BLOCK_SIZE] = {0};
+    HFiClassCalcDivKey(csn, s_ics_key, ics_div, false);
+    HFiClassCalcDivKey(csn, s_std_key, std_div, false);
+    for (uint8_t i = 0; i < PICOPASS_BLOCK_SIZE; i++) {
+        ics_div[i] ^= std_div[i];
+    }
+    return pm5_icsd_card_write(key_now, 3, ics_div);
+}
+
+// Brings an iCS card back to its backup: its own key when it has the standard one, then blocks 6 to 9.
+static int pm5_icsd_card_restore(uint8_t *dump) {
+    uint8_t csn[PICOPASS_BLOCK_SIZE] = {0};
+    bool std = (pm5_icsd_card_read(s_std_key, 0, csn) == PM3_SUCCESS);
+    if (std == false && pm5_icsd_card_read(s_ics_key, 0, csn) != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "no card on the antenna with the iCS key or the standard key");
+        return PM3_ESOFT;
+    }
+    if (memcmp(csn, dump, PICOPASS_BLOCK_SIZE) != 0) {
+        PrintAndLogEx(FAILED, "the backup is of another card, this one has CSN " _YELLOW_("%s"), sprint_hex_inrow(csn, sizeof(csn)));
+        return PM3_ESOFT;
+    }
+    if (std && pm5_icsd_card_swap_key(csn, s_std_key) != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "Restore of the iCS key ( " _RED_("fail") " )");
+        return PM3_ESOFT;
+    }
+    for (uint8_t i = PM5_ICSD_CARD_FIRST; i < PM5_ICSD_CARD_FIRST + PM5_ICSD_CARD_COUNT; i++) {
+        uint8_t data[PICOPASS_BLOCK_SIZE] = {0};
+        uint8_t *want = dump + (i * PICOPASS_BLOCK_SIZE);
+        if (pm5_icsd_card_write(s_ics_key, i, want) != PM3_SUCCESS ||
+                pm5_icsd_card_read(s_ics_key, i, data) != PM3_SUCCESS ||
+                memcmp(data, want, PICOPASS_BLOCK_SIZE) != 0) {
+            PrintAndLogEx(FAILED, "Restore block %d/0x%02x ( " _RED_("fail") " )", i, i);
+            return PM3_ESOFT;
+        }
+    }
+    PrintAndLogEx(SUCCESS, "Card restored to its backup ( " _GREEN_("ok") " )");
+    return PM3_SUCCESS;
+}
+
+static int CmdPm5IcsdClone(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 icsd clone",
+                  "Read a card of 26 to 36 bits with the iCS Decoder and write it to an iCS card, as the iCopy-X does.",
+                  "pm5 icsd clone\n"
+                  "pm5 icsd clone --blk7 00000000063E02A3   -> no read with the decoder, block 7 as `pm5 icsd rd -v` gives it");
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0(NULL, "blk7", "<hex>", "block 7 to write, 8 hex bytes, in place of the read with the iCS Decoder"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    int blk7_len = 0;
+    uint8_t blk7_arg[PICOPASS_BLOCK_SIZE] = {0};
+    CLIGetHexWithReturn(ctx, 1, blk7_arg, &blk7_len);
+    CLIParserFree(ctx);
+
+    if (blk7_len != 0 && blk7_len != PICOPASS_BLOCK_SIZE) {
+        PrintAndLogEx(FAILED, "--blk7 takes 8 hex bytes");
+        return PM3_EINVARG;
+    }
+
+    if (IfPm3Iclass() == false) {
+        PrintAndLogEx(FAILED, "this firmware has no iCLASS support");
+        return PM3_ENOTIMPL;
+    }
+
+    // blocks 6 to 9 as the iCopy-X writes them: credential not encrypted, block 7 from the decoder
+    uint8_t blocks[PM5_ICSD_CARD_COUNT][PICOPASS_BLOCK_SIZE] = {
+        {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xE0, 0x14},
+    };
+
+    if (blk7_len) {
+        memcpy(blocks[1], blk7_arg, PICOPASS_BLOCK_SIZE);
+        // --blk7 is not a read: it is confirmed first
+        int ok = pm5_icsd_confirm_blk7(blocks[1]);
+        if (ok == PM5_ICSD_NO_BLK7) {
+            PrintAndLogEx(FAILED, "--blk7 has no start sentinel above the bits of a credential, nothing written");
+            return PM3_EINVARG;
+        }
+        if (ok != 1) {
+            PrintAndLogEx(INFO, "nothing written");
+            return PM3_EOPABORTED;
+        }
+    } else {
+        PrintAndLogEx(INFO, "Present the card to the iCS Decoder, " _GREEN_("<Enter>") " to exit");
+    }
+    uint8_t rec[PM3_CMD_DATA_SIZE];
+    while (blk7_len == 0) {
+        int len = pm5_icsd_wait_record(rec, sizeof(rec));
+        if (len < 0) {
+            return len;
+        }
+        if (len == 0) {
+            return PM3_EOPABORTED;
+        }
+        // the iCopy-X takes a record with its seven fields and 26 to 37 bits; at 37 the tested decoder
+        // sends Blk7# without its sentinel, so 26 to 36
+        size_t rlen = (size_t)len;
+        char wiedata[128] = {0};
+        char bits[8] = {0};
+        char fc[16] = {0};
+        char id[16] = {0};
+        char hexval[32] = {0};
+        char blk7[(PICOPASS_BLOCK_SIZE * 2) + 1] = {0};
+        char allbits[128] = {0};
+        bool whole = pm5_icsd_field(rec, rlen, "Blk7#:", PM5_ICSD_HEX, blk7, sizeof(blk7)) == PICOPASS_BLOCK_SIZE * 2;
+        whole = whole && pm5_icsd_field(rec, rlen, "wiedata#:", "01", wiedata, sizeof(wiedata)) > 0;
+        whole = whole && pm5_icsd_field(rec, rlen, "Bit#:", PM5_ICSD_DEC, bits, sizeof(bits)) > 0;
+        whole = whole && pm5_icsd_field(rec, rlen, "FC#:", PM5_ICSD_DEC, fc, sizeof(fc)) > 0;
+        whole = whole && pm5_icsd_field(rec, rlen, "ID#:", PM5_ICSD_DEC, id, sizeof(id)) > 0;
+        whole = whole && pm5_icsd_field(rec, rlen, "Hex#:", PM5_ICSD_HEX, hexval, sizeof(hexval)) > 0;
+        whole = whole && pm5_icsd_field(rec, rlen, "Bits#:", "01", allbits, sizeof(allbits)) > 0;
+        int n = atoi(bits);
+        uint64_t blk7_rec = 0;
+        if (whole == false || n < 26 || n > 36 || pm5_icsd_record_blk7(rec, rlen, &blk7_rec) != n ||
+                hex_to_bytes(blk7, blocks[1], PICOPASS_BLOCK_SIZE) != PICOPASS_BLOCK_SIZE) {
+            PrintAndLogEx(WARNING, "record not usable ( it takes the seven fields, 26 to 36 bits, a Blk7# that is the block 7 of a Bit#-bit credential and the same bits in Hex#, Bits# and wiedata# ), present the card again");
+            continue;
+        }
+        int ok = pm5_icsd_confirm_blk7(blocks[1]);
+        if (ok < 0) {
+            return PM3_EOPABORTED;
+        }
+        if (ok == 1) {
+            break;
+        }
+        PrintAndLogEx(INFO, "Present the card to the iCS Decoder again, " _GREEN_("<Enter>") " to exit");
+    }
+
+    // the iCopy-X has the decoder unplugged before it writes, with --blk7 too
+    int in_use = pm5_icsd_port_in_use();
+    if (in_use < 0) {
+        return in_use;
+    }
+    if (in_use) {
+        PrintAndLogEx(INFO, "%sUnplug the iCS Decoder from the PM5, " _GREEN_("<Enter>") " to exit", blk7_len ? "" : "Card read. ");
+    }
+    // a decoder that restarts is away for a moment: five checks in a row
+    uint8_t gone = 0;
+    while (gone < 5) {
+        int used = pm5_icsd_port_in_use();
+        if (used < 0) {
+            return used;
+        }
+        if (kbd_enter_pressed()) {
+            return PM3_EOPABORTED;
+        }
+        gone = used ? 0 : gone + 1;
+        msleep(200);
+    }
+
+    PrintAndLogEx(INFO, "Now the new card that gets the copy: a blank " _YELLOW_("iCS") " card, sold with the iCS Decoder ( `iCS` on its label )");
+    PrintAndLogEx(INFO, "Put it on the PM5 antenna, then " _GREEN_("<Enter>") " to write");
+    for (;;) {
+        int key = kbd_enter_pressed();
+        if (key < 0) {
+            return PM3_EOPABORTED;
+        }
+        if (key) {
+            break;
+        }
+        msleep(100);
+    }
+
+    // nothing is written to a card that is not saved first
+    uint8_t dump[PM5_ICSD_CARD_BLOCKS * PICOPASS_BLOCK_SIZE];
+    memset(dump, 0xFF, sizeof(dump));
+    for (uint8_t i = 0; i < PM5_ICSD_CARD_BLOCKS; i++) {
+        // blocks 3 and 4 are the keys, the card does not give them
+        if (i == 3 || i == 4) {
+            continue;
+        }
+        if (pm5_icsd_card_read(s_ics_key, i, dump + (i * PICOPASS_BLOCK_SIZE)) != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "Read block %d/0x%02x ( " _RED_("fail") " ), nothing written", i, i);
+            PrintAndLogEx(HINT, "Hint: the card on the antenna must be an iCS one");
+            return PM3_ESOFT;
+        }
+    }
+    // as in a `hf iclass dump`: the diversified key in block 3, FF in block 4
+    HFiClassCalcDivKey(dump, s_ics_key, dump + (3 * PICOPASS_BLOCK_SIZE), false);
+    char filename[FILE_PATH_SIZE] = {0};
+    char *fptr = filename;
+    fptr += snprintf(fptr, sizeof(filename), "hf-iclass-");
+    FillFileNameByUID(fptr, dump, "-dump", PICOPASS_BLOCK_SIZE);
+    if (pm3_save_dump(filename, dump, sizeof(dump), jsfIclass) != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "the dump of the iCS card was not saved, nothing written");
+        return PM3_EFILE;
+    }
+
+    int res = PM3_SUCCESS;
+    uint8_t data[PICOPASS_BLOCK_SIZE] = {0};
+    for (uint8_t i = 0; i < PM5_ICSD_CARD_COUNT && res == PM3_SUCCESS; i++) {
+        uint8_t blockno = PM5_ICSD_CARD_FIRST + i;
+        res = pm5_icsd_card_write(s_ics_key, blockno, blocks[i]);
+        // each block is read back before the next one is written
+        if (res == PM3_SUCCESS) {
+            res = pm5_icsd_card_read(s_ics_key, blockno, data);
+        }
+        if (res == PM3_SUCCESS && memcmp(data, blocks[i], PICOPASS_BLOCK_SIZE) != 0) {
+            res = PM3_ESOFT;
+        }
+        if (res == PM3_SUCCESS) {
+            PrintAndLogEx(SUCCESS, "Write block %d/0x%02x, read back ( " _GREEN_("ok") " )  --> " _YELLOW_("%s"), blockno, blockno, sprint_hex_inrow(blocks[i], PICOPASS_BLOCK_SIZE));
+        } else {
+            PrintAndLogEx(FAILED, "Write block %d/0x%02x, read back ( " _RED_("fail") " )", blockno, blockno);
+        }
+    }
+    if (res == PM3_SUCCESS) {
+        res = pm5_icsd_card_swap_key(dump, s_ics_key);
+        if (res == PM3_SUCCESS) {
+            PrintAndLogEx(SUCCESS, "Key change ( " _GREEN_("ok") " )  --> " _YELLOW_("%s"), sprint_hex_inrow(s_std_key, PICOPASS_BLOCK_SIZE));
+        } else {
+            PrintAndLogEx(FAILED, "Key change ( " _RED_("fail") " )");
+        }
+    }
+    if (res == PM3_SUCCESS) {
+        res = pm5_icsd_card_read(s_std_key, 1, data);
+        if (res != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "Verify of the new key ( " _RED_("fail") " )");
+        }
+    }
+    for (uint8_t i = 0; i < PM5_ICSD_CARD_COUNT && res == PM3_SUCCESS; i++) {
+        uint8_t blockno = PM5_ICSD_CARD_FIRST + i;
+        res = pm5_icsd_card_read(s_std_key, blockno, data);
+        if (res == PM3_SUCCESS && memcmp(data, blocks[i], PICOPASS_BLOCK_SIZE) != 0) {
+            res = PM3_ESOFT;
+        }
+        if (res == PM3_SUCCESS) {
+            PrintAndLogEx(SUCCESS, "Verify block %d/0x%02x ( " _GREEN_("ok") " )", blockno, blockno);
+        } else {
+            PrintAndLogEx(FAILED, "Verify block %d/0x%02x ( " _RED_("fail") " )", blockno, blockno);
+        }
+    }
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(INFO, "Bringing the iCS card back to its dump...");
+        if (pm5_icsd_card_restore(dump) != PM3_SUCCESS) {
+            PrintAndLogEx(WARNING, "the iCS card is not back to its dump, the dump file saved above has its content");
+        }
+        return PM3_ESOFT;
+    }
+    PrintAndLogEx(SUCCESS, "Write and verify ( " _GREEN_("ok") " )");
+    return PM3_SUCCESS;
+}
+
 static int CmdPm5IcsdDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "pm5 icsd dump",
@@ -556,6 +917,7 @@ static command_t IcsdCommandTable[] = {
     {"bits",    CmdPm5IcsdBits,    IfPm5,           "Query bit config (sends \"BITS\")"},
     {"brute",   CmdPm5IcsdBrute,   IfPm5,           "Start brute force (sends \"BRUTE\")"},
     {"clear",   CmdPm5IcsdClear,   IfPm5,           "Clear device state (sends \"CLEAR\")"},
+    {"clone",   CmdPm5IcsdClone,   IfPm5,           "Read a card and write it to an iCS card, as the iCopy-X"},
     {"dump",    CmdPm5IcsdDump,    IfPm5,           "Dump a slot (sends \"DUMP <slot>\")"},
     {"init",    CmdPm5IcsdInit,    IfPm5,           "Start the CEP USB host again after an error"},
     {"mode",    CmdPm5IcsdMode,    IfPm5,           "Set mode (sends \"MODE <bridge|sniff>\")"},
