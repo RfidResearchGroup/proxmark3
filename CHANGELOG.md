@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed NRZ clock detection - largest bit rate fitting the level runs, replaces shortest run (@iceman1001)
 - Fixed LF clone commands - a block that did not read back was reported as a success, now `Cloning ( fail )` and an error (@matrix)
 - Fixed `lf t55xx detect` - a Q5/T5555 in inverted biphase, or in NRZ with no isolated bit in block 0, is now detected (@matrix)
 - Fixed loading files without extension, `-f dump` falls back to `dump` when `dump.bin` is missing (@iceman1001)
