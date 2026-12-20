@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed LF clone commands with `--q5` - twelve tag types wrote a Q5/T5555 block 0 that `lf search` could not read back (@matrix)
+- Fixed `lf em 410x`, `lf hid`, `lf paxton` and `lf viking` clone `--q5` - `lf t55xx detect` did not recognise the Q5/T5555 (@matrix)
 - Fixed LF clone commands - a block that did not read back was reported as a success, now `Cloning ( fail )` and an error (@matrix)
 - Fixed `lf t55xx detect` - a Q5/T5555 in inverted biphase, or in NRZ with no isolated bit in block 0, is now detected (@matrix)
 - Fixed loading files without extension, `-f dump` falls back to `dump` when `dump.bin` is missing (@iceman1001)
