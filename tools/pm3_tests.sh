@@ -595,6 +595,9 @@ while true; do
       if ! CheckExecute "lf hitag2 test"             "$CLIENTBIN -c 'lf hitag test'" "Tests \( ok"; then break; fi
       if ! CheckExecute "lf hitag ta help"           "$CLIENTBIN -c 'lf hitag ta -h'" "Test recorded authentications"; then break; fi
       if ! CheckExecute "lf hitag pro selftest"      "$CLIENTBIN -c 'lf hitag pro selftest'" "Tests \( ok"; then break; fi
+      if ! CheckExecute "lf hitag pro bmw selftest"  "$CLIENTBIN -c 'lf hitag pro view --selftest'" "BMW key selftest \( ok"; then break; fi
+      if ! CheckExecute "lf hitag pro view bmw a"    "$CLIENTBIN -c 'lf hitag pro view -f traces/lf_htpro_bmw_a.bin'" "VIN\.+ WBATEST0000000001"; then break; fi
+      if ! CheckExecute "lf hitag pro view bmw b"    "$CLIENTBIN -c 'lf hitag pro view -f traces/lf_htpro_bmw_b.bin'" "BMW key data \(segment 6 block 1\)"; then break; fi
       if ! CheckExecute "lf hitag aes selftest"      "$CLIENTBIN -c 'lf hitag aes selftest'" "Tests \( ok"; then break; fi
       if ! CheckExecute "lf hitag ht3 selftest"      "$CLIENTBIN -c 'lf hitag ht3 selftest'" "Tests \( ok"; then break; fi
       if ! CheckExecute "lf paxton net2 decode"      "$CLIENTBIN -c 'lf paxton decode -d 3904211CAC3F0006'" "Paxton Net2.... 74222750 \( iso card"; then break; fi
