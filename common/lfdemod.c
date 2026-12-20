@@ -1719,6 +1719,11 @@ static uint16_t cleanAskRawDemod(uint8_t *bits, size_t *size, int clk, int inver
     uint8_t cl_2 = clk / 2;
     bool waveHigh = true;
 
+    // a high in the first sample alone is a stray sample, not a wave
+    if (*size > 1 && bits[0] >= high && bits[1] < high) {
+        pos = 1;
+    }
+
     getNextHigh(bits, *size, high, &pos);
 //    getNextLow(bits, *size, low, &pos);
 

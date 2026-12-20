@@ -3,6 +3,13 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf t55xx write --verify` - a write the tag ignored passed when the new value was a rotation of the old one (@matrix)
+- Fixed LF clone commands - the client could spin forever verifying block 0 when the demodulation gave fewer than 32 bits (@matrix)
+- Fixed `lf t55xx` - block reads came back shifted in ASK after a stray first sample and in FSK with a sequence terminator (@matrix)
+- Fixed `lf t55xx` - a PSK read of a block of zeros could return `F0000000` (@matrix)
+- Fixed `lf t55xx` - extended mode decoded past the bit rate table, `config --rate` wrote the basic rate and accepted 0 (@matrix)
+- Fixed `lf t55xx detect` and `lf t55xx config --q5` - a Q5/T5555 block 0 was read and built with the T55x7 bit layout (@matrix)
+- Fixed `lf t55xx config` - `--FSK1`, `--FSK1A` and `-c` with an FSK1 or FSK1a block 0 set the wrong inversion (@matrix)
 - Fixed LF clone commands - a block that did not read back was reported as a success, now `Cloning ( fail )` and an error (@matrix)
 - Fixed `lf t55xx detect` - a Q5/T5555 in inverted biphase, or in NRZ with no isolated bit in block 0, is now detected (@matrix)
 - Fixed loading files without extension, `-f dump` falls back to `dump` when `dump.bin` is missing (@iceman1001)

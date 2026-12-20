@@ -163,6 +163,23 @@ static bool t55xx_demod_offset(uint8_t *idx) {
         }
     }
 
+    // psk has not settled in the first T55XX_PSK_SETTLE_TRIM samples, which detect trims for that reason.
+    // A copy that starts there can read wrong, so an addressed block read takes the next one
+    const bool psk = (config.modulation == DEMOD_PSK1) || (config.modulation == DEMOD_PSK2) || (config.modulation == DEMOD_PSK3);
+
+    if (psk && s_block_read_capture && g_DemodClock > 0) {
+        while ((bit + 64) <= (int32_t)g_DemodBufferLen) {
+
+            const int32_t first_sample = g_DemodStartIdx + (bit * g_DemodClock);
+
+            if (first_sample >= T55XX_PSK_SETTLE_TRIM) {
+                break;
+            }
+
+            bit += 32;
+        }
+    }
+
     if (bit < 0 || bit + 32 > (int32_t)g_DemodBufferLen) {
         PrintAndLogEx(WARNING, "The configured offset %d is too big. Possible offset: %zu)", bit, g_DemodBufferLen - 32);
         return false;
@@ -209,6 +226,37 @@ static bool t55xx_stream_holds(uint32_t data) {
         return true;
     }
     return false;
+}
+
+// extended mode: master key 6 or 9 and the X bit. Not on a Q5, where that bit is part of the bit rate
+static bool t55xx_conf_xmode(const t55xx_conf_block_t *c) {
+    const uint8_t master = (c->block0 >> 28) & 0x0F;
+    return (c->Q5 == false) && ((c->block0 & T55x7_X_MODE) != 0) && (master == 0x6 || master == 0x9);
+}
+
+// bit period in field clocks, 0 if the bit rate is not one the tag can have.
+// extended mode keeps n in the bit rate field, for RF/(2n+2)
+static uint8_t t55xx_conf_clock(const t55xx_conf_block_t *c) {
+
+    const bool xmode = t55xx_conf_xmode(c);
+
+    if (xmode) {
+        return EM4x05_GET_BITRATE(c->bitrate);
+    }
+
+    static const uint8_t basic[] = {8, 16, 32, 40, 50, 64, 100, 128};
+    const size_t idx = (size_t)c->bitrate;
+
+    // a Q5 rate outside the basic table, from config -c, is only in block 0
+    if (c->Q5 && idx >= ARRAYLEN(basic)) {
+        return T5555_GET_BITRATE(c->block0);
+    }
+
+    if (idx >= ARRAYLEN(basic)) {
+        return 0;
+    }
+
+    return basic[idx];
 }
 
 t55xx_conf_block_t Get_t55xx_Config(void) {
@@ -446,7 +494,8 @@ bool t55xxAcquireAndCompareBlock0(bool usepwd, uint32_t password, uint32_t known
             continue;
         }
 
-        for (size_t i = 0; i < g_DemodBufferLen - 32; i++) {
+        // a decode under 32 bits would wrap a size_t bound of g_DemodBufferLen - 32
+        for (size_t i = 0; i + 32 <= g_DemodBufferLen; i++) {
             uint32_t tmp = PackBits(i, 32, g_DemodBuffer);
             if (tmp == known_block0) {
                 t55xx_anchor(&config, (uint8_t)i);
@@ -492,12 +541,11 @@ static bool t55xx_verify_write_ex(uint8_t block, bool page1, bool usepwd, uint8_
     int res = T55xxReadBlockEx(block, page1, usepwd, override, password, downlink_mode, false);
     if (res == PM3_SUCCESS) {
 
-        // the value being anywhere in the stream is the proof, not the value at
-        // one cached offset.  a correct write read back on a different bit
-        // boundary used to report as a validation failure
-        ok = t55xx_stream_holds(data);
+        // at the anchored boundary only: the stream repeats the word the tag
+        // holds, so it carries every rotation of it
+        const bool got = GetT55xxBlockData(&read_data);
 
-        if (ok == false && GetT55xxBlockData(&read_data)) {
+        if (got) {
             ok = (read_data == data);
         }
     }
@@ -571,6 +619,111 @@ void printT5xxHeader(uint8_t page) {
     PrintAndLogEx(SUCCESS, "----+----------+----------------------------------+-------");
 }
 
+// Q5 block 0 fields, Q5B Figure 3 and Table 1. A bit rate outside the basic table gives an index past its end
+static void t55xx_q5_block0_fields(uint32_t block0, uint32_t *dbr, uint32_t *datamod, bool *inv) {
+
+    static const uint8_t basic[] = {8, 16, 32, 40, 50, 64, 100, 128};
+    const uint32_t rf = T5555_GET_BITRATE(block0);
+    *dbr = ARRAYLEN(basic);
+
+    for (uint32_t i = 0; i < ARRAYLEN(basic); i++) {
+        if (basic[i] == rf) {
+            *dbr = i;
+        }
+    }
+
+    const bool inverse = ((block0 & T5555_INVERT_OUTPUT) != 0);
+    *inv = inverse;
+
+    switch (block0 & 0x70) {
+        case T5555_MODULATION_MANCHESTER:
+            *datamod = DEMOD_ASK;
+            break;
+        case T5555_MODULATION_PSK1:
+            *datamod = DEMOD_PSK1;
+            break;
+        case T5555_MODULATION_PSK2:
+            *datamod = DEMOD_PSK2;
+            break;
+        case T5555_MODULATION_PSK3:
+            *datamod = DEMOD_PSK3;
+            break;
+        // the inverse bit picks FSK1, FSK2 or biphase a
+        case T5555_MODULATION_FSK1:
+            *datamod = (inverse) ? DEMOD_FSK1 : DEMOD_FSK1a;
+            *inv = false;
+            break;
+        case T5555_MODULATION_FSK2:
+            *datamod = (inverse) ? DEMOD_FSK2 : DEMOD_FSK2a;
+            *inv = false;
+            break;
+        case T5555_MODULATION_BIPHASE:
+            *datamod = (inverse) ? DEMOD_BIa : DEMOD_BI;
+            *inv = false;
+            break;
+        default:
+            *datamod = DEMOD_NRZ;
+            break;
+    }
+}
+
+// Q5 block 0 with the modulation and inverse output bits set, Q5B Figure 3 and Table 1. Plain FSK keeps the block as is
+static uint32_t t55xx_q5_block0_mod(uint32_t block0, uint8_t modulation, bool inverted) {
+
+    uint32_t bits = 0;
+    bool inv = inverted;
+
+    switch (modulation) {
+        case DEMOD_ASK:
+            bits = T5555_MODULATION_MANCHESTER;
+            break;
+        case DEMOD_PSK1:
+            bits = T5555_MODULATION_PSK1;
+            break;
+        case DEMOD_PSK2:
+            bits = T5555_MODULATION_PSK2;
+            break;
+        case DEMOD_PSK3:
+            bits = T5555_MODULATION_PSK3;
+            break;
+        case DEMOD_NRZ:
+            bits = T5555_MODULATION_DIRECT;
+            break;
+        case DEMOD_FSK1a:
+            bits = T5555_MODULATION_FSK1;
+            inv = false;
+            break;
+        case DEMOD_FSK1:
+            bits = T5555_MODULATION_FSK1;
+            inv = true;
+            break;
+        case DEMOD_FSK2a:
+            bits = T5555_MODULATION_FSK2;
+            inv = false;
+            break;
+        case DEMOD_FSK2:
+            bits = T5555_MODULATION_FSK2;
+            inv = true;
+            break;
+        case DEMOD_BI:
+            bits = T5555_MODULATION_BIPHASE;
+            inv = false;
+            break;
+        case DEMOD_BIa:
+            bits = T5555_MODULATION_BIPHASE;
+            inv = true;
+            break;
+        default:
+            return block0;
+    }
+
+    if (inv) {
+        bits |= T5555_INVERT_OUTPUT;
+    }
+
+    return ((block0 & ~(0xF0)) | bits);
+}
+
 void SetConfigWithBlock0(uint32_t block0) {
     SetConfigWithBlock0Ex(block0, 0, false);
 }
@@ -588,11 +741,17 @@ void SetConfigWithBlock0Ex(uint32_t block0, uint8_t offset, bool Q5) {
     bool sst = (bool)((block0 >> (32 - 29)) & 0x01);
     bool inv = (bool)((block0 >> (32 - 31)) & 0x01);
 
+    if (Q5) {
+        t55xx_q5_block0_fields(block0, &dbr, &datamod, &inv);
+        pwd = ((block0 & T5555_USE_PWD) != 0);
+        sst = ((block0 & T5555_ST_TERMINATOR) != 0);
+    }
+
     config.modulation = datamod;
     config.bitrate = dbr;
 
-    // FSK1a, FSK2a
-    if (datamod == DEMOD_FSK1a || datamod == DEMOD_FSK2a || datamod ==  DEMOD_BIa)
+    // FSK1, FSK2a: 0 is the higher frequency, which the fsk demod reads as 1
+    if (datamod == DEMOD_FSK1 || datamod == DEMOD_FSK2a || datamod ==  DEMOD_BIa)
         config.inverted = 1;
     else
         config.inverted = inv;
@@ -701,19 +860,39 @@ static int CmdT55xxSetConfig(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    // validate user specific T5555 / Q5 - use the flag to toggle between T5577 and Q5
+    config.Q5 ^= use_q5;
+
     // validate user specified bitrate
 
     if (bitrate != -1) {
-        uint8_t rates[9] = {8, 16, 32, 40, 50, 64, 100, 128, 0};
+        uint8_t rates[] = {8, 16, 32, 40, 50, 64, 100, 128};
         uint8_t i = 0;
         for (; i < ARRAYLEN(rates); i++) {
             if (rates[i] == bitrate) {
+
+                // Q5: n in bits 12-17, for RF/(2n+2)
+                if (config.Q5) {
+                    config.bitrate = i;
+                    config.block0 = ((config.block0 & ~(0x3F000)) | (uint32_t)T5555_SET_BITRATE(bitrate));
+                    break;
+                }
+
+                // extended mode: n in bits 18-23, for RF/(2n+2)
+                const bool xmode = t55xx_conf_xmode(&config);
+
+                if (xmode) {
+                    config.bitrate = (bitrate - 2) / 2;
+                    config.block0 = ((config.block0 & ~(0xFC0000)) | ((uint32_t)config.bitrate << 18));
+                    break;
+                }
+
                 config.bitrate = i;
                 config.block0 = ((config.block0 & ~(0x1c0000)) | (i << 18));
                 break;
             }
         }
-        if (i == 9) {
+        if (i == ARRAYLEN(rates)) {
             PrintAndLogEx(FAILED, "Error select a valid bitrate");
             return PM3_EINVARG;
         }
@@ -725,14 +904,17 @@ static int CmdT55xxSetConfig(const char *Cmd) {
         config.anchor_valid = false;
     }
 
-    // validate user specific T5555 / Q5 - use the flag to toggle between T5577 and Q5
-    config.Q5 ^= use_q5;
-
     // validate user specific sequence terminator
     // if use_st flag was supplied, then toggle and update the config block0; if not supplied skip the config block0 update.
     if (use_st) {
         config.ST ^= use_st;
-        config.block0 = ((config.block0 & ~(0x8)) | (config.ST << 3));
+
+        // Q5: ST in bit 0
+        if (config.Q5) {
+            config.block0 = ((config.block0 & ~(T5555_ST_TERMINATOR)) | config.ST);
+        } else {
+            config.block0 = ((config.block0 & ~(0x8)) | (config.ST << 3));
+        }
     }
 
     // validate user specific invert
@@ -759,10 +941,10 @@ static int CmdT55xxSetConfig(const char *Cmd) {
         config.modulation = DEMOD_FSK;
     } else if (mods[1]) {
         config.modulation = DEMOD_FSK1;
-        config.inverted = 0;
+        config.inverted = 1;
     } else if (mods[2]) {
         config.modulation = DEMOD_FSK1a;
-        config.inverted = 1;
+        config.inverted = 0;
     } else if (mods[3]) {
         config.modulation = DEMOD_FSK2;
         config.inverted = 0;
@@ -787,7 +969,11 @@ static int CmdT55xxSetConfig(const char *Cmd) {
         config.inverted = 1;
     }
 
-    config.block0 = ((config.block0 & ~(0x1f000)) | (config.modulation << 12));
+    if (config.Q5) {
+        config.block0 = t55xx_q5_block0_mod(config.block0, config.modulation, config.inverted);
+    } else {
+        config.block0 = ((config.block0 & ~(0x1f000)) | (config.modulation << 12));
+    }
 
     config.block0Status = USERSET;
     if (gotconf) {
@@ -943,47 +1129,253 @@ static int CmdT55xxReadBlock(const char *Cmd) {
     return T55xxReadBlock(block, page1, usepwd, override, password, downlink_mode);
 }
 
+// samples where the signal has climbed `swing` above its last valley: the start of a wave,
+// whatever level it rides on. Returns how many were stored
+static size_t t55xx_fsk_wave_starts(const uint8_t *samples, size_t from, size_t to, int swing, size_t *out, size_t max) {
+
+    size_t n = 0;
+    int lo = samples[from];
+    int hi = samples[from];
+    bool rising = false;
+
+    for (size_t i = from + 1; i < to && n < max; i++) {
+
+        const int v = samples[i];
+
+        if (rising) {
+
+            if (v > hi) {
+                hi = v;
+            } else if (v <= hi - swing) {
+                rising = false;
+                lo = v;
+            }
+
+            continue;
+        }
+
+        if (v < lo) {
+            lo = v;
+        } else if (v >= lo + swing) {
+            rising = true;
+            hi = v;
+            out[n++] = i;
+        }
+    }
+
+    return n;
+}
+
+// the 32 bits that start at sample `first`, clk samples each. 1 is the shorter wave, as fskdemod has it
+static bool t55xx_fsk_word_at(const uint8_t *samples, size_t first, uint8_t clk, uint8_t invert, uint8_t fchigh, uint8_t fclow, int swing, uint8_t *word) {
+
+    const size_t span = 32 * (size_t)clk;
+    const size_t max = (span / 2) + 2;
+
+    size_t *starts = calloc(max, sizeof(size_t));
+
+    if (starts == NULL) {
+        return false;
+    }
+
+    const size_t n = t55xx_fsk_wave_starts(samples, first, first + span, swing, starts, max);
+
+    for (uint8_t k = 0; k < 32; k++) {
+
+        const size_t from = first + ((size_t)k * clk);
+        const size_t to = from + clk;
+        uint32_t total = 0, waves = 0;
+
+        for (size_t j = 0; j + 1 < n; j++) {
+
+            const size_t len = starts[j + 1] - starts[j];
+            const bool inside = (starts[j] >= from) && (starts[j + 1] < to);
+            const bool wave = (len + 1 >= fclow) && (len <= (size_t)fchigh + 1);
+
+            if (inside && wave) {
+                total += len;
+                waves++;
+            }
+        }
+
+        if (waves == 0) {
+            free(starts);
+            return false;
+        }
+
+        const bool shorter = (2 * total) < (waves * (uint32_t)(fchigh + fclow));
+        word[k] = (uint8_t)shorter ^ invert;
+    }
+
+    free(starts);
+    return true;
+}
+
+// The basic mode sequence terminator in front of a block read in FSK: four bit periods, modulation off in the
+// second and the fourth (ATA5577C 4.11.3, Q5B 4.6), then the first bit. Loads the block as the demod buffer
+static bool t55xx_fsk_st_sync(uint8_t clk, uint8_t invert, uint8_t fchigh, uint8_t fclow) {
+
+    if (g_GraphTraceLen < 1024) {
+        return false;
+    }
+
+    uint8_t *samples = calloc(g_GraphTraceLen, sizeof(uint8_t));
+
+    if (samples == NULL) {
+        return false;
+    }
+
+    const size_t size = getFromGraphBuffer(samples);
+    const int mean = getSignalProperties()->mean;
+    const int swing = getSignalProperties()->amplitude / 4;
+
+    // as FSKrawDemod does for DEMOD_FSK
+    if (fchigh == 0 || fclow == 0) {
+        const uint16_t fcs = countFC(samples, size, true);
+
+        if (fcs == 0) {
+            fchigh = 10;
+            fclow = 8;
+        } else {
+            fchigh = (fcs >> 8) & 0x00FF;
+            fclow = fcs & 0x00FF;
+        }
+    }
+
+    // modulation off keeps the signal under the mean for a bit period, a wave never for half of one.
+    // The block starts a bit period into the second of two such runs that begin two bit periods apart
+    size_t block = 0, prev = 0, run = 0;
+    bool have_prev = false;
+
+    for (size_t i = 0; i < size; i++) {
+
+        if (samples[i] < mean) {
+            run++;
+            continue;
+        }
+
+        if (run > (size_t)(clk / 2)) {
+
+            const size_t start = i - run;
+            const size_t apart = start - prev;
+            const bool second = have_prev && (apart + fchigh >= 2 * (size_t)clk) && (apart <= (2 * (size_t)clk) + fchigh);
+
+            if (second) {
+
+                block = start + clk;
+
+                // a run longer than a bit period took in the last low half wave before it
+                if (i > block) {
+                    block = i;
+                }
+
+            } else if (block != 0) {
+                break;
+            }
+
+            prev = start;
+            have_prev = true;
+        }
+
+        run = 0;
+    }
+
+    // the copy after the next terminator has to say the same
+    const size_t again = block + (36 * (size_t)clk);
+    const bool fits = (block != 0) && (swing > 0) && (again + (32 * (size_t)clk) <= size);
+
+    uint8_t word[32] = {0};
+    uint8_t check[32] = {0};
+    bool ok = false;
+
+    if (fits) {
+        const bool got_word = t55xx_fsk_word_at(samples, block, clk, invert, fchigh, fclow, swing, word);
+        const bool got_check = t55xx_fsk_word_at(samples, again, clk, invert, fchigh, fclow, swing, check);
+        const bool same = (memcmp(word, check, sizeof(word)) == 0);
+        ok = got_word && got_check && same;
+    }
+
+    free(samples);
+
+    if (ok) {
+        setDemodBuff(word, sizeof(word), 0);
+        setClockGrid(clk, (int)block);
+        PrintAndLogEx(DEBUG, "DEBUG: (t55xx) fsk sequence terminator, block at sample %zu", block);
+    }
+
+    return ok;
+}
+
 bool DecodeT55xxBlock(void) {
 
     int ans = 0;
     bool ST = config.ST;
-    uint8_t bitRate[8] = {8, 16, 32, 40, 50, 64, 100, 128};
+    bool fsk = false;
+    uint8_t fchigh = 0, fclow = 0;
     g_DemodBufferLen = 0x00;
+
+    const uint8_t clk = t55xx_conf_clock(&config);
+
+    if (clk == 0) {
+        return false;
+    }
 
     switch (config.modulation) {
         case DEMOD_FSK:
-            ans = FSKrawDemod(bitRate[config.bitrate], config.inverted, 0, 0, false);
+            fsk = true;
+            ans = FSKrawDemod(clk, config.inverted, 0, 0, false);
             break;
         case DEMOD_FSK1:
         case DEMOD_FSK1a:
-            ans = FSKrawDemod(bitRate[config.bitrate], config.inverted, 8, 5, false);
+            fsk = true;
+            fchigh = 8;
+            fclow = 5;
+            ans = FSKrawDemod(clk, config.inverted, fchigh, fclow, false);
             break;
         case DEMOD_FSK2:
         case DEMOD_FSK2a:
-            ans = FSKrawDemod(bitRate[config.bitrate], config.inverted, 10, 8, false);
+            fsk = true;
+            fchigh = 10;
+            fclow = 8;
+            ans = FSKrawDemod(clk, config.inverted, fchigh, fclow, false);
             break;
         case DEMOD_ASK:
-            ans = ASKDemod_ext(bitRate[config.bitrate], config.inverted, 1, 0, false, false, false, 1, &ST);
+            ans = ASKDemod_ext(clk, config.inverted, 1, 0, false, false, false, 1, &ST);
             break;
         case DEMOD_PSK1:
-            ans = PSKDemod(bitRate[config.bitrate], config.inverted, 6, false);
+            ans = PSKDemod(clk, config.inverted, 6, false);
             break;
         case DEMOD_PSK2: //inverted won't affect this
         case DEMOD_PSK3: //not fully implemented
-            ans = PSKDemod(bitRate[config.bitrate], 0, 6, false);
+            ans = PSKDemod(clk, 0, 6, false);
             psk1TOpsk2(g_DemodBuffer, g_DemodBufferLen);
             break;
         case DEMOD_NRZ:
-            ans = NRZrawDemod(bitRate[config.bitrate], config.inverted, 1, false);
+            ans = NRZrawDemod(clk, config.inverted, 1, false);
             break;
         case DEMOD_BI:
         case DEMOD_BIa:
-            ans = ASKbiphaseDemod(0, bitRate[config.bitrate], config.inverted, 1, false);
+            ans = ASKbiphaseDemod(0, clk, config.inverted, 1, false);
             break;
         default:
             return false;
     }
-    return (ans == PM3_SUCCESS);
+
+    if (ans != PM3_SUCCESS) {
+        return false;
+    }
+
+    if (fsk && config.ST && s_block_read_capture) {
+
+        // the terminator marks the word boundary, so it replaces the anchor detect took
+        const bool synced = t55xx_fsk_st_sync(clk, config.inverted, fchigh, fclow);
+
+        if (synced) {
+            t55xx_anchor(&config, 0);
+        }
+    }
+
+    return true;
 }
 
 static bool DecodeT5555TraceBlock(void) {
@@ -1437,7 +1829,7 @@ static int block0_st_copy(uint8_t offset, int dir) {
     return 0;
 }
 
-// Like block0_stride_not_disproved, but a T5577 word with its ST bit set may also repeat 33 to 36 bits on.
+// Like block0_stride_not_disproved, but a word with its ST bit set may also repeat 33 to 36 bits on.
 // A terminator adds up to four bit periods between copies of block 0, and fsk demodulates it to about two bits.
 // Only the strict fsk pass calls this.
 static bool block0_stride_not_disproved_st(uint8_t offset, bool q5) {
@@ -1446,13 +1838,10 @@ static bool block0_stride_not_disproved_st(uint8_t offset, bool q5) {
         return true;
     }
 
-    // A Q5 word keeps the 32 bit check. Its ST bit is T5555_ST_TERMINATOR, and no Q5 was measured at the wider stride.
-    if (q5) {
-        return false;
-    }
-
+    // a Q5 keeps its ST bit in bit 32
     const uint32_t word = PackBits(offset, 32, g_DemodBuffer);
-    if ((word & T55x7_ST_TERMINATOR) == 0) {
+    const uint32_t st_bit = (q5) ? T5555_ST_TERMINATOR : T55x7_ST_TERMINATOR;
+    if ((word & st_bit) == 0) {
         return false;
     }
 
@@ -1461,15 +1850,12 @@ static bool block0_stride_not_disproved_st(uint8_t offset, bool q5) {
 }
 
 // fsk has no DetectST. Reports ST if the word has its ST bit set and a copy sits 33 to 36 bits before or after it.
-// test() often picks the second copy, so both sides count. If neither side has room, the ST bit decides. Not on a Q5.
+// test() often picks the second copy, so both sides count. If neither side has room, the ST bit decides.
 static bool block0_fsk_st_seen(uint8_t offset, bool q5) {
 
-    if (q5) {
-        return false;
-    }
-
     const uint32_t word = PackBits(offset, 32, g_DemodBuffer);
-    if ((word & T55x7_ST_TERMINATOR) == 0) {
+    const uint32_t st_bit = (q5) ? T5555_ST_TERMINATOR : T55x7_ST_TERMINATOR;
+    if ((word & st_bit) == 0) {
         return false;
     }
 
@@ -2346,8 +2732,7 @@ static bool t55xx_config_psk3_ambiguous(void) {
         return false;
     }
 
-    static const uint8_t basic[] = {8, 16, 32, 40, 50, 64, 100, 128};
-    const uint8_t clk = basic[config.bitrate & 0x07];
+    const uint8_t clk = t55xx_conf_clock(&config);
 
     uint32_t cand[T55XX_PSK3_MAX_CAND];
     return (t55xx_psk3_block0_candidates(config.block0, clk, config.psk_carrier, cand, ARRAYLEN(cand)) > 0);
@@ -2527,10 +2912,10 @@ static uint8_t t55xx_measure_broadcast_blocks(bool usepwd, uint32_t password, ui
 // words block 0 could be, with *only set when that is exactly one
 static size_t t55xx_psk3_resolve(uint8_t nblk, uint32_t *only) {
 
-    static const uint8_t basic[] = {8, 16, 32, 40, 50, 64, 100, 128};
+    const uint8_t clk = t55xx_conf_clock(&config);
 
     uint32_t cand[T55XX_PSK3_MAX_CAND];
-    size_t n = t55xx_psk3_block0_candidates(config.block0, basic[config.bitrate & 0x07],
+    size_t n = t55xx_psk3_block0_candidates(config.block0, clk,
                                             config.psk_carrier, cand, ARRAYLEN(cand));
     if (n == 0) {
         return 0;
@@ -2863,8 +3248,7 @@ static size_t t55xx_block0_rotations(uint32_t block0, uint8_t mode, uint8_t clk,
 
 // the clock the detected bit rate names, for the rotation helpers above
 static uint8_t t55xx_config_clock(void) {
-    static const uint8_t basic[] = {8, 16, 32, 40, 50, 64, 100, 128};
-    return basic[config.bitrate & 0x07];
+    return t55xx_conf_clock(&config);
 }
 
 // more than one rotation of the detected block 0 reads as a configuration
@@ -2999,6 +3383,27 @@ bool test(uint8_t mode, uint8_t *offset, int *fndBitRate, uint8_t clk, bool *Q5)
 
     for (uint8_t r = 0; r < 2; r++) {
         if (test_scan(mode, offset, fndBitRate, clk, start, limit, &w, need, stride_pass[r])) {
+
+            // basic mode keeps bits 24, 30 and 31 at 0 (ATA5577C Figure 4-2). A reading that sets one
+            // is a rotation of a Q5 block 0 when one fits the same stream
+            const uint32_t word = PackBits(*offset, 32, g_DemodBuffer);
+            const uint8_t key = (word >> 28) & 0x0F;
+            const bool xmode = ((word & T55x7_X_MODE) != 0) && (key == 0x6 || key == 0x9);
+            const bool fixed_zeros_set = (xmode == false) && ((word & 0x00000106) != 0);
+
+            if (fixed_zeros_set) {
+                uint8_t q5_offset = 0;
+                int q5_rate = 0;
+                const bool q5 = testQ5(mode, &q5_offset, &q5_rate, clk);
+
+                if (q5) {
+                    *offset = q5_offset;
+                    *fndBitRate = q5_rate;
+                    *Q5 = true;
+                    return true;
+                }
+            }
+
             *Q5 = false;
             return true;
         }
@@ -3179,8 +3584,7 @@ int printConfiguration(t55xx_conf_block_t b) {
 
     if ((b.modulation == DEMOD_PSK2 || b.modulation == DEMOD_PSK3) && b.Q5 == false) {
 
-        static const uint8_t basic[] = {8, 16, 32, 40, 50, 64, 100, 128};
-        const uint8_t clk = basic[b.bitrate & 0x07];
+        const uint8_t clk = t55xx_conf_clock(&b);
 
         ncand = t55xx_psk3_block0_candidates(b.block0, clk, b.psk_carrier, cand, ARRAYLEN(cand));
 
@@ -3233,7 +3637,13 @@ int printConfiguration(t55xx_conf_block_t b) {
         PrintAndLogEx(INFO, " Modulation........ " _GREEN_("%s"), GetSelectedModulationStr(b.modulation));
     }
 
-    PrintAndLogEx(INFO, " Bit rate.......... %s", GetBitRateStr(b.bitrate, (b.block0 & T55x7_X_MODE && (b.block0 >> 28 == 6 || b.block0 >> 28 == 9))));
+    // a Q5 rate outside the basic table has no index, so print n as extended mode does
+    if (b.Q5 && b.bitrate >= 8) {
+        PrintAndLogEx(INFO, " Bit rate.......... %u - RF/%u", (b.block0 >> T5555_BITRATE_SHIFT) & 0x3F, t55xx_conf_clock(&b));
+    } else {
+        PrintAndLogEx(INFO, " Bit rate.......... %s", GetBitRateStr(b.bitrate, t55xx_conf_xmode(&b)));
+    }
+
     PrintAndLogEx(INFO, " Inverted.......... %s", (b.inverted) ? _GREEN_("Yes") : "No");
     PrintAndLogEx(INFO, " Offset............ %d", b.offset);
     PrintAndLogEx(INFO, " Seq. terminator... %s", (b.ST) ? _GREEN_("Yes") : "No");
