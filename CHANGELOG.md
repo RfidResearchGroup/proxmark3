@@ -6,6 +6,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed commands aborting on a piped stdin - <Enter> checks ate the next commands, now only an empty line counts (@iceman1001)
 - Fixed lua `core.SendCommandNG` - errors on bad hex or too long data instead of cutting it at 512 bytes (@iceman1001)
 - Fixed `hf sniff` on PM5 - read 8-bit frames so samples are not garbled, and `--sp` skips sample pairs instead of loop iterations (@0xMattijs)
+- Fixed `lf hid/em 410x/awid/io reader` - a failed read no longer demodulates the previous samples and prints the last tag again, a single read returns the read error, and <Enter> stops `lf read` / `reader -@` while they wait for the `lf config -t` trigger (@antiklesys)
 - Changed `lf hitag pro view` / `dump` - Added BMW key data parser; VIN, mileage, service items, Check Control history, I-steps (@mae1sho)
 - Fixed `lf search` - WatchNET and ICT tags were reported as Paradox (@matrix)
 - Changed `lf t55xx detect` - fails up to 3x faster, skips the fallback on a repeated answer, fits once (@iceman1001)
