@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed `hf mf info` / `hf 14a info` - detects OTP 2.0 magic tags by nonce timing (@mishamyte)
+- Changed `magic_cards_notes.md` - how Iron Logic readers filter OTP / FUID, OTP 2.0 and MF-3 tags, identifying a personalized OTP 2.0 (@mishamyte)
 - Fixed LF clone commands with `--q5` - twelve tag types wrote a Q5/T5555 block 0 that `lf search` could not read back (@matrix)
 - Fixed `lf em 410x`, `lf hid`, `lf paxton` and `lf viking` clone `--q5` - `lf t55xx detect` did not recognise the Q5/T5555 (@matrix)
 - Fixed Wiegand N10002 - trailing parity is even, valid cards no longer show parity fail (@gcs-dev-stack)
