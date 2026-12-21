@@ -362,7 +362,7 @@ static int CmdICTClone(const char *Cmd) {
     blocks[0] = T55X7_ICT_CONFIG_BLOCK;
     char cardtype[16] = {"T55x7"};
     if (q5) {
-        blocks[0] = T5555_FIXED | T5555_MODULATION_FSK2 | T5555_INVERT_OUTPUT | T5555_SET_BITRATE(50) | 7 << T5555_MAXBLOCK_SHIFT;
+        blocks[0] = T5555_FIXED | T5555_MODULATION_FSK2 | T5555_SET_BITRATE(50) | 7 << T5555_MAXBLOCK_SHIFT;
         snprintf(cardtype, sizeof(cardtype), "Q5/T5555");
     }
     if (em) {
