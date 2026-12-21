@@ -658,18 +658,28 @@ hf mf info
 Similar to Gen1A, but after first block 0 edit, tag no longer replies to 0x40 command.
 Were manufactured by iKey LLC as a replacement for [OTP](#fuid)
 
+Iron Logic readers got the `OTP 2` filter against this tag. The reader times the tag nonce (`nT`) after its first `AUTH`.
+OTP 2.0 answers in the earliest slot ISO14443-3 allows (`+0`, a slot is 128/fc, ~9.4 us), while other measured tags need more time: original MIFARE Classic and Fudan `+3`, Gen1A `+5` or `+6`, CUID and FUID mostly `+6`, MIFARE Classic EV1 `+28`.
+
+What the reader does with a tag which answers at `+0`:
+
+* `OTP 2` alone: spoils its answer (`{aR}`) in the first `AUTH` on purpose, so the tag never authenticates, then tries block 1 the same way.
+* `OTP 2` with `OTP 2+`: reads the tag, then authenticates to sector 2, **writes a new value to block 8** and rejects the tag.
+
 ### Characteristics
 
 * Initial UID is 00000000
 * BCC: unknown
 * SAK/ATQA: fixed
 * All bytes are 00 from factory wherever possible.
+* PRNG: hard
+* `nT` slot: `+0`
 
 ### Identify
 
 ^[Top](#top)
 
-Only possible before personalization.
+Before personalization:
 
 ```
 hf mf info
@@ -680,6 +690,20 @@ hf mf info
 [=] --- PRNG Information
 [+] Prng................. hard
 ```
+
+After personalization the Gen1 wakeup is gone, but the nonce timing and the hard PRNG stay:
+
+```
+hf mf info
+...
+[=] --- Magic Tag Information
+[+] Magic capabilities... OTP 2.0
+
+[=] --- PRNG Information
+[+] Prng................. hard
+```
+
+No key is needed for this check and nothing is written to the tag. An emulator which answers that early looks the same.
 
 ### Magic commands
 
@@ -781,10 +805,24 @@ Here is how the IC can be configured:
 
 * Other names:
   * MF-8 (RU)
-  * MF-3 (RU) - not susceptible to "field reset bug", a way to detect [OTP](#fuid) chips.
+  * MF-3 (RU) - not susceptible to "field reset bug", a way to detect [OTP](#fuid) chips. Caught by the `MF3` filter, see below.
   * MF-3.2 (RU) - static nonce `01200145`, potentially fixed chip which can bypass Iron Logic's filters.
   * M+ (CopyKEY) - chips presented as a universal alternative to more advanced Chinese ICs; only real difference is presence of rewritable sectors 16+17 and block 255 (readable after any auth)
 `
+
+Iron Logic readers got the `MF3` filter against MF-3. It was only seen on tags with SAK `08`: the reader sends `RATS` (`E080`) right after the first SAK, selects the tag again and times its answers. The tag is rejected when all of these match:
+
+* `RATS` is answered with a NAK (`4` on the measured tags)
+* `nT` comes in slot `+6` (`+0` is the earliest slot ISO14443-3 allows, a slot is 128/fc, ~9.4 us)
+* `READ` data comes in slot `+1`
+
+MF-3, common CUID, GDCUID and older FUID tags share this timing, so MF-3 can't be told apart from them. Tags which differ in at least one sign pass:
+
+* MF-8: `READ` in slot `+0`
+* MF-3.2 (static nonce): `READ` in slot `+0`, NAK `5` to `RATS`
+* [MF4](#mifare-classic-mf4): silent on `RATS`
+* CUID made to bypass the filter: silent on `RATS`, `nT` in slot `+3`, `READ` in slot `+0`
+
 ### Identify
 
 ^[Top](#top)
