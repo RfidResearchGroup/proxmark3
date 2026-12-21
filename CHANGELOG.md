@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed Wiegand N10002 - trailing parity is even, valid cards no longer show parity fail (@gcs-dev-stack)
 - Fixed loading files without extension, `-f dump` falls back to `dump` when `dump.bin` is missing (@iceman1001)
 - Added `analyse taginfo` - list, print and extract scans of NXP TagInfo collections (@iceman1001)
 - Added NDEF decoding of Smart Poster action/size/type and Wi-Fi P2P records (@iceman1001)
