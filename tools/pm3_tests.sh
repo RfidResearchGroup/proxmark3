@@ -579,8 +579,8 @@ while true; do
       if ! CheckExecute "wiegand Verkada40 decode test 2" "$CLIENTBIN -c 'wiegand decode --raw 86400007D9'" "Verkada40.*FC: 50  CN: 1004  parity \( ok \)"; then break; fi
       if ! CheckExecute "wiegand Verkada40 encode test 3" "$CLIENTBIN -c 'wiegand encode -w Verkada40 --fc 81 --cn 5008'" "8A20002721"; then break; fi
       if ! CheckExecute "wiegand Verkada40 decode test 3" "$CLIENTBIN -c 'wiegand decode --raw 8A20002721'" "Verkada40.*FC: 81  CN: 5008  parity \( ok \)"; then break; fi
-      if ! CheckExecute "wiegand N10002 encode"          "$CLIENTBIN -c 'wiegand encode -w N10002 --fc 150 --cn 37345 --pre'" "24012D23C3"; then break; fi
-      if ! CheckExecute "wiegand N10002 decode"          "$CLIENTBIN -c 'wiegand decode --raw 24012D23C3'" "\[N10002 +\].*FC: 150  CN: 37345  parity \( ok \)"; then break; fi
+      if ! CheckExecute "wiegand N10002 encode"          "$CLIENTBIN -c 'wiegand encode -w N10002 --fc 123 --cn 4567 --pre'" "2400F623AE"; then break; fi
+      if ! CheckExecute "wiegand N10002 decode"          "$CLIENTBIN -c 'wiegand decode --raw 2400F623AE'" "\[N10002 +\].*FC: 123  CN: 4567  parity \( ok \)"; then break; fi
       if ! CheckExecute "wiegand IR56 encode roundtrip"   "$CLIENTBIN -c 'wiegand encode -w IR56 --fc 123 --cn 123 --pre'" "9E000000100007B0000007B"; then break; fi
       if ! CheckExecute "wiegand IR56 decode roundtrip"   "$CLIENTBIN -c 'wiegand decode --raw 9E000000100007B0000007B'" "IR56.*FC: 123  CN: 123"; then break; fi
       if ! CheckExecute "wiegand C37 encode"             "$CLIENTBIN -c 'wiegand encode -w C37 --fc 123 --cn 45678 --new'" "New PACS\\.{9} 0x 03A807BB26E0"; then break; fi

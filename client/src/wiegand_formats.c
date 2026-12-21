@@ -547,7 +547,7 @@ static bool Unpack_H10306(wiegand_message_t *packed, wiegand_card_t *card) {
 }
 
 // Trailing parity bit is even, not odd as in H10306.
-// Confirmed on factory programmed HID 1326 cards, FC 150.
+// Confirmed on factory programmed HID 1326 cards.
 static bool Pack_N10002(int format_idx, wiegand_card_t *card, wiegand_message_t *packed, bool preamble) {
     memset(packed, 0, sizeof(wiegand_message_t));
 
