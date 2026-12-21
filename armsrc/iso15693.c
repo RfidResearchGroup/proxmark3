@@ -126,18 +126,24 @@
 // Borrowed from BigBuf for one command, see iso15_recvbuf_get().
 static uint8_t *s_iso15_recvbuf = NULL;
 
+// ToSend and DMA come from BigBuf during the command too, and their users don't check for NULL
+static bool iso15_reader_bufs_alloc(void) {
+    s_iso15_recvbuf = BigBuf_calloc(ISO15693_MAX_RESPONSE_LENGTH);
+    return (s_iso15_recvbuf != NULL) && (get_tosend()->buf != NULL) && (get_dma16()->buf != NULL);
+}
+
 // The FPGA loader frees BigBuf when it switches image, so switch before borrowing
 static void iso15_recvbuf_get(void) {
     if (FpgaGetCurrent() != FPGA_BITSTREAM_HF_15) {
         FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF_15);
     }
     BigBuf_free_keep_EM();
-    s_iso15_recvbuf = BigBuf_calloc(ISO15693_MAX_RESPONSE_LENGTH);
-    if (s_iso15_recvbuf == NULL) {
+    if (iso15_reader_bufs_alloc() == false) {
         // only a trace filling BigBuf leaves no room
-        if (g_dbglevel >= DBG_ERROR) DbpString("Trace full, cleared it to make room for the response buffer");
+        if (g_dbglevel >= DBG_ERROR) DbpString("Trace full, cleared it to make room for the reader buffers");
+        BigBuf_free_keep_EM();
         clear_trace();
-        s_iso15_recvbuf = BigBuf_calloc(ISO15693_MAX_RESPONSE_LENGTH);
+        iso15_reader_bufs_alloc();
     }
 }
 
