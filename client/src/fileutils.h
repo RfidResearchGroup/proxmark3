@@ -553,16 +553,33 @@ int loadFileDICTIONARY_safe(const char *preferredName, void **pdata, uint8_t key
 int loadFileDICTIONARY_safe_ex(const char *preferredName, const char *suffix, void **pdata, uint8_t keylen, uint32_t *keycnt, bool verbose);
 
 /**
- * @brief  Utility function to load data from a XML textfile. This method takes a preferred name.
+ * @brief  Utility function to load tag memory from a NXP TagInfo XML export. This method takes a preferred name.
  * E.g. dumpdata-15.xml
  *
  * @param preferredName
- * @param data The data array to store the loaded bytes from file
- * @param maxdatalen maximum size of data array in bytes
+ * @param suffix the file suffix. Including the "."
+ * @param pdata A pointer to a pointer (for referencing the loaded dump data)
  * @param datalen the number of bytes loaded from file
- * @return 0 for ok, 1 for failz
+ * @return PM3_SUCCESS for ok, PM3_E* for failz
 */
 int loadFileXML_safe(const char *preferredName, const char *suffix, void **pdata, size_t *datalen);
+
+// one scan of a NXP TagInfo XML export or text report
+typedef struct {
+    char date[24];
+    char ic[80];
+    char uid[48];
+    uint8_t *data;       // memory by block address, NULL when the scan has none
+    size_t datalen;
+    size_t blocksize;
+    size_t unreadable;   // XX / -- bytes, stored as 00
+    size_t missing;      // blocks not in the scan, stored as 00
+} taginfo_scan_t;
+
+// every scan of a TagInfo file, free with taginfo_free_scans
+int taginfo_load_scans(const char *fn, taginfo_scan_t **scans, size_t *count);
+void taginfo_free_scans(taginfo_scan_t *scans, size_t count);
+void taginfo_print_gaps(const taginfo_scan_t *sc);
 
 int loadFileBinaryKey(const char *preferredName, const char *suffix, void **keya, void **keyb, size_t *alen, size_t *blen, bool verbose);
 

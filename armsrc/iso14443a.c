@@ -4936,6 +4936,231 @@ static void reply_iso14a_raw(iso14a_raw_resp_t *response, uint8_t *respbuf, uint
     reply_ng(CMD_HF_ISO14443A_READER, PM3_SUCCESS, respbuf, ISO14A_RESP_LEN(len));
 }
 
+// Enumerate every ISO14443-A tag in the field (multi-tag anticollision).
+
+#define ISO14A_ENUM_MAX_CHOICES 6   // collision choice bits: 48, covers the 40 UID+BCC bits
+#define ISO14A_ENUM_MAX_WALKS   128 // enum_walk calls per pass
+static bool enum_verbose;
+static bool enum_abort;
+static uint16_t enum_walks;
+
+// WUPA re-wakes all tags, then fully select each resolved prior level so the
+// next SELECT_ALL targets cascade `level`. WUPA (not a field drop) keeps the
+// weaker-coupling tag powered.
+static bool enum_reset_to_level(uint8_t level, uint8_t casc[][3]) {
+    uint8_t resp[16] = {0};
+
+    if (GetATQA(resp, sizeof(resp), parity_array, &WUPA_POLLING_PARAMETERS) == 0) {
+        return false;
+    }
+
+    for (uint8_t l = 0; l < level; l++) {
+        uint8_t sel[9] = { (uint8_t)(ISO14443A_CMD_ANTICOLL_OR_SELECT + l * 2), 0x70,
+                           MIFARE_SELECT_CT, casc[l][0], casc[l][1], casc[l][2], 0, 0, 0
+                         };
+        sel[6] = sel[2] ^ sel[3] ^ sel[4] ^ sel[5]; // BCC
+        AddCrc14A(sel, 7);
+        ReaderTransmit(sel, sizeof(sel), NULL);
+        if (ReaderReceive(resp, sizeof(resp), parity_array) == 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool enum_seen(const iso14a_enum_t *out, const uint8_t *uid, uint8_t uidlen) {
+    for (uint8_t i = 0; i < out->count; i++) {
+        if (out->cards[i].uidlen == uidlen && memcmp(out->cards[i].uid, uid, uidlen) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Enumerate every tag at cascade `level` by driving the proven in-activation
+// anticollision walk (as in iso14443a_select_cardEx) with a forced decision at
+// each collision. `choices`/`n_choices` replay the path back to a subtree after
+// a field reset; the first collision past the replay forks into both branches.
+static void enum_walk(uint8_t level, uint8_t casc[][3], const uint8_t choices[ISO14A_ENUM_MAX_CHOICES], uint16_t n_choices, iso14a_enum_t *out) {
+
+    if (out->count >= ISO14A_ENUM_MAXTAGS) return;
+    if (level > 2) return;
+    if (enum_abort) return;
+
+    if (BUTTON_PRESS() || data_available()) {
+        enum_abort = true;
+        return;
+    }
+    if (++enum_walks > ISO14A_ENUM_MAX_WALKS) {
+        out->flags |= ISO14A_ENUM_TRUNCATED;
+        enum_abort = true;
+        return;
+    }
+
+    if (enum_reset_to_level(level, casc) == false) return;
+
+    uint8_t resp[16] = {0};
+    uint8_t sel_all[2] = { (uint8_t)(ISO14443A_CMD_ANTICOLL_OR_SELECT + level * 2), 0x20 };
+    uint8_t sel_uid[9] = { (uint8_t)(ISO14443A_CMD_ANTICOLL_OR_SELECT + level * 2), 0x70, 0, 0, 0, 0, 0, 0, 0 };
+    uint8_t uid_resp[5] = {0};
+
+    ReaderTransmit(sel_all, sizeof(sel_all), NULL);
+    if (ReaderReceive(resp, sizeof(resp), parity_array) == 0) return;
+
+    if (Demod.collisionPos) {
+        uint16_t uid_resp_bits = 0;
+        uint16_t collision_answer_offset = 0;
+        uint16_t choice_idx = 0;
+
+        while (Demod.collisionPos) {
+            // agreed UID bits before the collision point (UID+BCC is 40 bits)
+            for (uint16_t i = collision_answer_offset; i < Demod.collisionPos && uid_resp_bits < 40; i++, uid_resp_bits++) {
+                uint16_t UIDbit = (resp[i / 8] >> (i % 8)) & 0x01;
+                uid_resp[uid_resp_bits / 8] |= UIDbit << (uid_resp_bits % 8);
+            }
+            if (uid_resp_bits >= 40) return;
+
+            if (choice_idx >= n_choices) {
+                // first collision past the replayed path: fork both ways
+                // a real fork splits the tags in two, so a path has at most MAXTAGS-1
+                if (n_choices >= ISO14A_ENUM_MAXTAGS - 1) {
+                    out->flags |= ISO14A_ENUM_UNSTABLE;
+                    return;
+                }
+                uint8_t child[ISO14A_ENUM_MAX_CHOICES];
+                memcpy(child, choices, sizeof(child));
+                child[n_choices / 8] &= ~(1 << (n_choices % 8));
+                enum_walk(level, casc, child, n_choices + 1, out);
+                child[n_choices / 8] |= (1 << (n_choices % 8));
+                enum_walk(level, casc, child, n_choices + 1, out);
+                return;
+            }
+
+            uint8_t decision = (choices[choice_idx / 8] >> (choice_idx % 8)) & 0x01;
+            uid_resp[uid_resp_bits / 8] |= decision << (uid_resp_bits % 8);
+            uid_resp_bits++;
+            choice_idx++;
+            if (uid_resp_bits >= 40) return;   // uid_resp holds 40 bits
+
+            sel_uid[1] = ((2 + uid_resp_bits / 8) << 4) | (uid_resp_bits & 0x07);
+            for (uint16_t i = 0; i <= uid_resp_bits / 8; i++) {
+                sel_uid[2 + i] = uid_resp[i];
+            }
+            collision_answer_offset = uid_resp_bits % 8;
+            ReaderTransmitBits(sel_uid, 16 + uid_resp_bits, NULL);
+            if (ReaderReceiveOffset(resp, sizeof(resp), collision_answer_offset, parity_array) == 0) return;
+        }
+
+        // last bits + BCC after the final collision resolves
+        for (uint32_t i = collision_answer_offset; i < (uint32_t)(Demod.len * 8) && uid_resp_bits < 40; i++, uid_resp_bits++) {
+            uint16_t UIDbit = (resp[i / 8] >> (i % 8)) & 0x01;
+            uid_resp[uid_resp_bits / 8] |= UIDbit << (uid_resp_bits % 8);
+        }
+    } else {
+        if (Demod.len < 5) return;  // not a full UID + BCC frame
+        memcpy(uid_resp, resp, 5); // UID + BCC
+    }
+
+    // Reject a garbled or merged frame (and a bad-BCC card, as a standard reader
+    // would): the BCC must check, otherwise this is not one real tag's UID.
+    if ((uid_resp[0] ^ uid_resp[1] ^ uid_resp[2] ^ uid_resp[3]) != uid_resp[4]) return;
+
+    // SELECT this exact UID to read its SAK
+    uint8_t selu[9] = { (uint8_t)(ISO14443A_CMD_ANTICOLL_OR_SELECT + level * 2), 0x70,
+                        uid_resp[0], uid_resp[1], uid_resp[2], uid_resp[3], uid_resp[4], 0, 0
+                      };
+    AddCrc14A(selu, 7);
+    ReaderTransmit(selu, sizeof(selu), NULL);
+    if (ReaderReceive(resp, sizeof(resp), parity_array) == 0) return;
+    uint8_t sak = resp[0];
+
+    if (sak & 0x04) {
+        // longer UID: keep this level's 3 bytes (drop CT) and descend
+        if (level >= 2) return;
+        if (uid_resp[0] != MIFARE_SELECT_CT) return;
+        casc[level][0] = uid_resp[1];
+        casc[level][1] = uid_resp[2];
+        casc[level][2] = uid_resp[3];
+        uint8_t none[ISO14A_ENUM_MAX_CHOICES] = {0};
+        enum_walk(level + 1, casc, none, 0, out);
+        return;
+    }
+
+    // leaf: assemble the complete UID across all cascade levels
+    uint8_t uid[10] = {0};
+    uint8_t ulen = 0;
+    for (uint8_t l = 0; l < level; l++) {
+        uid[ulen++] = casc[l][0];
+        uid[ulen++] = casc[l][1];
+        uid[ulen++] = casc[l][2];
+    }
+    uid[ulen++] = uid_resp[0];
+    uid[ulen++] = uid_resp[1];
+    uid[ulen++] = uid_resp[2];
+    uid[ulen++] = uid_resp[3];
+
+    if (enum_seen(out, uid, ulen)) return;
+    if (out->count >= ISO14A_ENUM_MAXTAGS) return;
+
+    iso14a_enum_card_t *slot = &out->cards[out->count];
+    memcpy(slot->uid, uid, ulen);
+    slot->uidlen = ulen;
+    slot->sak = sak;
+    out->count++;
+
+    if (enum_verbose || g_dbglevel >= DBG_INFO) {
+        Dbprintf("enum: tag %u uidlen %u SAK %02x", out->count, ulen, sak);
+    }
+}
+
+void EnumerateIso14443a(bool verbose) {
+
+    enum_verbose = verbose;
+    enum_abort = false;
+
+    iso14a_enum_t result;
+    memset(&result, 0, sizeof(result));
+
+    iso14443a_setup(FPGA_HF_ISO14443A_READER_LISTEN);
+    set_tracing(true);
+    iso14_pcb_blocknum = 0;
+
+    // Passes unioned by UID (enum_walk dedups into result). Run a minimum few
+    // (absorbs intermittent coupling), then stop once a pass adds nothing new
+    // (converged). A randomized-UID tag keeps minting new UIDs so it never
+    // converges and exhausts the budget -> flag unstable.
+    const uint8_t min_passes = 3, max_passes = 6;
+    bool converged = false;
+    for (uint8_t pass = 0; pass < max_passes && result.count < ISO14A_ENUM_MAXTAGS; pass++) {
+        uint8_t before = result.count;
+        uint8_t casc[3][3] = {{0}};
+        uint8_t choices[ISO14A_ENUM_MAX_CHOICES] = {0};
+        uint32_t t0 = GetTickCount();
+        enum_walks = 0;
+        enum_walk(0, casc, choices, 0, &result);
+        if (enum_verbose || g_dbglevel >= DBG_INFO) {
+            Dbprintf("enum: pass %u, %u ms, %u tag(s)", pass + 1, GetTickCountDelta(t0), result.count);
+        }
+        if (enum_abort) break;
+        if (pass + 1 >= min_passes && result.count == before) {
+            converged = true;
+            break;
+        }
+    }
+
+    if (result.count >= ISO14A_ENUM_MAXTAGS) result.flags |= ISO14A_ENUM_TRUNCATED;
+    if (converged == false && (result.flags & ISO14A_ENUM_TRUNCATED) == 0) {
+        result.flags |= ISO14A_ENUM_UNSTABLE;
+    }
+
+    FpgaDisableTracing();
+    hf_field_off();
+
+    int status = (enum_abort && (result.flags & ISO14A_ENUM_TRUNCATED) == 0) ? PM3_EOPABORTED : PM3_SUCCESS;
+    reply_ng(CMD_HF_ISO14443A_ENUM, status, (uint8_t *)&result,
+             2 + (result.count * sizeof(iso14a_enum_card_t)));
+}
+
 //-----------------------------------------------------------------------------
 // Read an ISO 14443a tag. Send out commands and store answers.
 //-----------------------------------------------------------------------------

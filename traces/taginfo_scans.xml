@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- synthetic NXP TagInfo scan collection for analyse taginfo tests -->
+<scans><scan>
+	<version>4.25.5</version>
+	<date>2026-10-04 12:00:00</date>
+	<title>NXP Semiconductors MIFARE Classic EV1 (MF1S50) tag</title>
+	<uid nxp="true">11:22:33:44</uid>
+	<hasndef>false</hasndef>
+	<section>
+		<subsection title="IC type">
+			<block type="text">
+	<content>MIFARE Classic EV1 (MF1S50)</content>
+</block>
+		</subsection>
+	</section>
+	<section>
+		<subsection title="Memory content">
+			<block type="MifareData">
+	<address>0</address>
+	<data access="rwi">11 22 33 44 44 08 04 00 62 63 64 65 66 67 68 69</data>
+</block>
+<block type="MifareData">
+	<address>1</address>
+	<data access="rwi">00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00</data>
+</block>
+<block type="MifareData">
+	<address>2</address>
+	<data access="rwi">00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00</data>
+</block>
+<block type="MifareTrailer">
+	<address>3</address>
+	<data access="rwi">00 00 00 00 00 00 FF 07 80 69 FF FF FF FF FF FF</data>
+	<keyA name="Factory default key">FF FF FF FF FF FF</keyA>
+	<keyB name="Factory default key">FF FF FF FF FF FF</keyB>
+</block>
+<block type="MifareData">
+	<address>4</address>
+	<data access="rwi">50 72 6F 78 6D 61 72 6B 33 20 54 61 67 49 6E 66</data>
+</block>
+<block type="MifareData">
+	<address>5</address>
+	<data access="rwi">00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00</data>
+</block>
+<block type="MifareData">
+	<address>6</address>
+	<data access="???"/>
+</block>
+<block type="MifareTrailer">
+	<address>7</address>
+	<data access="rwi">00 00 00 00 00 00 FF 07 80 69 00 00 00 00 00 00</data>
+	<keyA name="MAD key">A0 A1 A2 A3 A4 A5</keyA>
+	<keyB>B0 B1 B2 B3 B4 B5</keyB>
+</block>
+		</subsection>
+	</section>
+</scan><scan>
+	<version>4.25.5</version>
+	<date>2026-10-04 12:01:00</date>
+	<title>NXP Semiconductors MIFARE DESFire EV1 (MF3ICD41) tag</title>
+	<uid nxp="true">04:01:02:03:04:05:06</uid>
+	<hasndef>false</hasndef>
+	<section>
+		<subsection title="IC type">
+			<block type="text">
+	<content>MIFARE DESFire EV1 (MF3ICD41)</content>
+</block>
+		</subsection>
+	</section>
+</scan><scan>
+	<version>4.25.5</version>
+	<date>2026-10-04 12:02:00</date>
+	<title>NXP Semiconductors NTAG213 tag</title>
+	<uid nxp="true">04:11:22:33:44:55:66</uid>
+	<hasndef>false</hasndef>
+	<section>
+		<subsection title="IC type">
+			<block type="text">
+	<content>NTAG213</content>
+</block>
+		</subsection>
+	</section>
+	<section>
+		<subsection title="Memory content">
+			<block type="data">
+	<address>0</address>
+	<data access="r--">04 11 22 A7</data>
+</block>
+<block type="data">
+	<address>1</address>
+	<data access="r--">33 44 55 66</data>
+</block>
+<block type="data">
+	<address>2</address>
+	<data access="r--">44 48 00 00</data>
+</block>
+<block type="data">
+	<address>3</address>
+	<data access="r--">E1 10 12 00</data>
+</block>
+		</subsection>
+	</section>
+</scan></scans>

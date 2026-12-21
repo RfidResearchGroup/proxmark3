@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // Opus (Montreal / Quebec) Calypso parser
+// Route names from resources/stations/opus.json, Metrodroid data/opus (GPLv3).
+// Opus events carry no station.
 //-----------------------------------------------------------------------------
 
 #include "parseopus.h"
@@ -122,6 +124,33 @@ static const char *opus_tariff_str(uint64_t tariff) {
 // Printing
 //-----------------------------------------------------------------------------
 
+// Agencies from Metrodroid data/opus/operators.xml
+static const char *opus_provider_str(uint64_t provider) {
+    switch (provider) {
+        case 2:
+            return "STM";
+        case 3:
+            return "RTL";
+        case 4:
+            return "RTM";
+        case 5:
+            return "RTC";
+        case 6:
+            return "STL";
+        case 16:
+            return "STL\xC3\xA9vis";
+        default:
+            return "unknown";
+    }
+}
+
+// Metrodroid key: provider << 16 | route
+static const char *opus_route_name(uint64_t provider, uint64_t route) {
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", (uint32_t)((provider << 16) | route));
+    return transit_station_field("opus", sid, "name");
+}
+
 static void opus_print_contract(const transit_calypso_card_t *card, uint8_t recno) {
     en1545_parsed_t c;
     const transit_calypso_record_t *rec = &card->contracts[recno - 1];
@@ -134,8 +163,9 @@ static void opus_print_contract(const transit_calypso_card_t *card, uint8_t recn
 
     uint64_t tariff = en1545_get_or(&c, "ContractTariff", 0, 0);
     snprintf(label, sizeof(label), "Contract %u", recno);
-    transit_print_kv(label, "tariff " _YELLOW_("%03" PRIX64) " ( %s ), provider %" PRIu64, tariff,
-                     opus_tariff_str(tariff), en1545_get_or(&c, "ContractProvider", 0, 0));
+    uint64_t provider = en1545_get_or(&c, "ContractProvider", 0, 0);
+    transit_print_kv(label, "tariff " _YELLOW_("%03" PRIX64) " ( %s ), provider %" PRIu64 " ( %s )", tariff,
+                     opus_tariff_str(tariff), provider, opus_provider_str(provider));
 
     bool has_end = en1545_get(&c, "ContractEndDate", 0, &v);
     if (en1545_get(&c, "ContractStartDate", 0, &v) || has_end) {
@@ -170,9 +200,17 @@ static void opus_print_event(const transit_calypso_card_t *card, uint8_t n) {
     char label[16];
     en1545_datetime_str(when, sizeof(when), en1545_get_or(&e, "EventDate", 0, 0), en1545_get_or(&e, "EventTime", 0, 0));
     snprintf(label, sizeof(label), "Event %u", n + 1);
-    transit_print_kv(label, _YELLOW_("%s") "  provider %" PRIu64 ", route %" PRIu64 ", contract %" PRIu64, when,
-                     en1545_get_or(&e, "EventServiceProvider", 0, 0), en1545_get_or(&e, "EventRouteNumber", 0, 0),
-                     en1545_get_or(&e, "EventContractPointer", 0, 0));
+    uint64_t provider = en1545_get_or(&e, "EventServiceProvider", 0, 0);
+    uint64_t route = en1545_get_or(&e, "EventRouteNumber", 0, 0);
+    const char *rname = (route != 0) ? opus_route_name(provider, route) : NULL;
+    char rbuf[64];
+    if (rname != NULL) {
+        snprintf(rbuf, sizeof(rbuf), "%" PRIu64 " ( %s )", route, rname);
+    } else {
+        snprintf(rbuf, sizeof(rbuf), "%" PRIu64, route);
+    }
+    transit_print_kv(label, _YELLOW_("%s") "  provider %" PRIu64 " ( %s ), route %s, contract %" PRIu64, when,
+                     provider, opus_provider_str(provider), rbuf, en1545_get_or(&e, "EventContractPointer", 0, 0));
 
     uint64_t v;
     if (en1545_get(&e, "EventFirstStampDate", 0, &v)) {
@@ -332,6 +370,8 @@ int opus_selftest(void) {
     en1545_datetime_str(buf, sizeof(buf), en1545_get_or(&ep, "EventDate", 0, 0), en1545_get_or(&ep, "EventTime", 0, 0));
     ok &= transit_check_str("event time", buf, "2023-11-15 17:45");
     ok &= transit_check("event route", en1545_get_or(&ep, "EventRouteNumber", 0, 0), 747);
+    ok &= transit_check_str("metro line", opus_route_name(2, 1), "METRO Green line");
+    ok &= transit_check_str("bus line", opus_route_name(2, 13), "18");
     ok &= transit_check("event contract ptr", en1545_get_or(&ep, "EventContractPointer", 0, 0), 1);
 
     // no ICC record, the FCI serial is used instead

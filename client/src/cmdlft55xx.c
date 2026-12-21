@@ -83,6 +83,23 @@ static t55xx_memory_item_t cardmem[T55x7_BLOCK_COUNT] = {{0}};
 // Regular read mode cycles several blocks and a buffer loaded from a file could be either
 static bool s_block_read_capture = false;
 
+// the last capture the fallback chain failed on, kept while lf t55xx detect loops over downlink modes and wake
+static struct {
+    bool active;
+    double *sig;
+    size_t len;
+} s_fallback_memo = { false, NULL, 0 };
+
+// normalised cross correlation of two captures of the same answer, measured >= 0.998, different ones <= 0.65
+#define T55XX_SAME_CAPTURE 0.95
+
+static void t55xx_fallback_memo_reset(bool active) {
+    free(s_fallback_memo.sig);
+    s_fallback_memo.sig = NULL;
+    s_fallback_memo.len = 0;
+    s_fallback_memo.active = active;
+}
+
 // samples dropped from the head of a capture before psk demodulation
 #define T55XX_PSK_SETTLE_TRIM 160
 
@@ -352,10 +369,13 @@ int clone_t55xx_tag(uint32_t *blockdata, uint8_t numblocks) {
         }
     }
 
-    if (res == 0)
+    if (res == 0) {
         PrintAndLogEx(SUCCESS, "Data written and verified");
+        return PM3_SUCCESS;
+    }
 
-    return PM3_SUCCESS;
+    PrintAndLogEx(FAILED, "Cloning ( " _RED_("fail") " )");
+    return PM3_ESOFT;
 }
 
 static bool t55xxProtect(bool lock, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t new_password) {
@@ -1191,6 +1211,10 @@ static int CmdT55xxDetect(const char *Cmd) {
 
         bool usewake = false;
         bool try_with_pwd = false;
+
+        // the downlink modes and wake mostly capture the same answer
+        t55xx_fallback_memo_reset(true);
+
         // do ... while not found and not yet tried with wake (for AOR or Init Delay)
         do {
             // do ... while to check without password then loop back if password supplied
@@ -1245,6 +1269,8 @@ static int CmdT55xxDetect(const char *Cmd) {
             // Toggle so we loop back and try with wakeup.
             usewake = !usewake;
         } while (found == false && usewake);
+
+        t55xx_fallback_memo_reset(false);
     } else {
         found = t55xxTryDetectModulation(downlink_mode, T55XX_DontPrintConfig);
     }
@@ -1921,6 +1947,10 @@ static void t55xx_detect_fallback(t55xx_conf_block_t *tests, uint8_t *hits, uint
 
     const int first_mask = opts.mod_mask;
 
+    // the unmasked rounds fit the same hypotheses, so fit them once
+    pm3_fit_t whole = {0};
+    bool whole_tried = false, whole_ok = false;
+
     for (int round = 0; round < 3; round++) {
 
         if (round == 1) {
@@ -1934,7 +1964,17 @@ static void t55xx_detect_fallback(t55xx_conf_block_t *tests, uint8_t *hits, uint
         }
 
         pm3_fit_t fit;
-        if (pm3_fit_run(sig, count, &opts, &fit) != PM3_SUCCESS) {
+        if (opts.mod_mask == 0) {
+            if (whole_tried == false) {
+                whole_tried = true;
+                whole_ok = (pm3_fit_run(sig, count, &opts, &whole) == PM3_SUCCESS);
+            }
+            if (whole_ok == false) {
+                continue;
+            }
+            // shallow copy, freed after the rounds
+            fit = whole;
+        } else if (pm3_fit_run(sig, count, &opts, &fit) != PM3_SUCCESS) {
             continue;
         }
 
@@ -1979,11 +2019,17 @@ static void t55xx_detect_fallback(t55xx_conf_block_t *tests, uint8_t *hits, uint
             }
         }
 
-        pm3_fit_free(&fit);
+        if (opts.mod_mask != 0) {
+            pm3_fit_free(&fit);
+        }
 
         if (done) {
             break;
         }
+    }
+
+    if (whole_ok) {
+        pm3_fit_free(&whole);
     }
 
     free(sig);
@@ -2018,6 +2064,22 @@ static void t55xx_ask_sweep(t55xx_conf_block_t *tests, uint8_t *hits, uint8_t do
 
     for (size_t r = 0; r < ARRAYLEN(rates) && *hits == before; r++) {
         t55xx_ask_coherent(rates[r], rates[r], tests, hits, downlink_mode);
+    }
+}
+
+// the nrz clock needs at least 8 level runs, 90 % of them fitting one rate, so try each rate and let the block 0 check decide
+static void t55xx_nrz_sweep(t55xx_conf_block_t *tests, uint8_t *hits, uint8_t downlink_mode) {
+
+    if (s_block_read_capture == false) {
+        return;
+    }
+
+    static const uint8_t rates[] = { 16, 32, 40, 50, 64, 100, 128 };
+
+    for (size_t r = 0; r < ARRAYLEN(rates); r++) {
+        if (t55xx_fallback_try(PM3_MOD_NRZ, PM3_ENC_RAW, 0, 0, rates[r], tests, hits, downlink_mode, false)) {
+            return;
+        }
     }
 }
 
@@ -2182,23 +2244,50 @@ bool t55xxTryDetectModulationEx(uint8_t downlink_mode, bool print_config, uint32
         }
     }
 
+    // the chain below fails again on an answer it already failed on
+    double *capture = NULL;
+    size_t capture_len = 0;
+    bool repeat = false;
+
+    if (hits == 0 && s_fallback_memo.active) {
+        capture_len = MIN(g_GraphTraceLen, 16384);
+        capture = pm3_extract(g_GraphBuffer, g_GraphTraceLen, 0, capture_len);
+        if (capture != NULL && s_fallback_memo.sig != NULL) {
+            // shifts up to one block at RF/128
+            const size_t n = MIN(capture_len, s_fallback_memo.len);
+            repeat = (pm3_xcorr_peak(capture, s_fallback_memo.sig, n, 32 * 128) >= T55XX_SAME_CAPTURE);
+        }
+    }
+
     // The tag only has two legal fsk pair
     // An fsk1 tag at RF/32 counts field clocks as 5 and 6 here
-    if (hits == 0 && s_block_read_capture) {
+    if (hits == 0 && repeat == false && s_block_read_capture) {
         t55xx_fallback_try(PM3_MOD_FSK, 0, 0, 0, 0, tests, &hits, downlink_mode, false);
     }
 
-    if (hits == 0) {
+    if (hits == 0 && repeat == false) {
         t55xx_psk_sweep(tests, &hits, downlink_mode);
     }
 
-    if (hits == 0) {
+    if (hits == 0 && repeat == false) {
         t55xx_ask_sweep(tests, &hits, downlink_mode);
     }
 
-    if (hits == 0) {
+    if (hits == 0 && repeat == false) {
         t55xx_detect_fallback(tests, &hits, downlink_mode);
     }
+
+    if (hits == 0 && repeat == false) {
+        t55xx_nrz_sweep(tests, &hits, downlink_mode);
+    }
+
+    if (hits == 0 && repeat == false && capture != NULL) {
+        free(s_fallback_memo.sig);
+        s_fallback_memo.sig = capture;
+        s_fallback_memo.len = capture_len;
+        capture = NULL;
+    }
+    free(capture);
 
     if (hits == 1) {
         config.modulation = tests[0].modulation;
@@ -2618,6 +2707,7 @@ static bool testQ5Modulation(uint8_t mode, uint8_t modread) {
             if (modread == 7) return true;
             break;
         case DEMOD_BI:
+        case DEMOD_BIa:
             if (modread == 6) return true;
             break;
         default:

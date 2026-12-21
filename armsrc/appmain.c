@@ -853,54 +853,9 @@ static void SendStatus(uint32_t wait) {
                 }
             }
             Dbprintf("  Firmware............ %s", line);
-
-            if (g_dbglevel >= DBG_DEBUG) {
-                if (have_ci) {
-                    Dbprintf("  BWM chip............ " _YELLOW_("%s v%u.%u") " pkg %u, flash " _YELLOW_("%s") " %06X (%u MB)",
-                             (ci.model == 12) ? "ESP32-C2" : "ESP32 model ?",
-                             ci.revision / 100, ci.revision % 100, ci.pkg,
-                             bwm_flash_vendor(ci.flash_id >> 16), ci.flash_id & 0xFFFFFF, ci.flash_size >> 20);
-                }
-
-                p = line;
-                uint8_t ps = 0;
-                if (bwm_esp_get_power_save(&ps, 300) == PM3_SUCCESS) {
-                    p += sprintf(p, "power save " _YELLOW_("%s"), ps ? "on" : "off");
-                }
-
-                uint32_t heap[3] = {0};
-                uint8_t hn = 0;
-                if (bwm_esp_get_free_heap(heap, &hn, 300) == PM3_SUCCESS) {
-                    p += sprintf(p, "%s" _YELLOW_("%u") " B free", (p == line) ? "" : ", ", (unsigned int)heap[0]);
-                    if (hn == 3) {
-                        p += sprintf(p, " (lowest %u, largest block %u)", (unsigned int)heap[1], (unsigned int)heap[2]);
-                    }
-                }
-
-                if (p != line) {
-                    Dbprintf("  BWM state........... %s", line);
-                }
-
-                // Our cached copy of the ESP's LINK_STATE broadcasts (BLE or WiFi), which holds
-                // off the idle power-off. Debug only: it should agree with the live line above.
-                Dbprintf("  BWM tracked client.. " _YELLOW_("%s"), bwm_fwd_link_connected() ? "connected (BLE or WiFi)" : "none");
-            }
         } else {
             Dbprintf("  Firmware............ " _YELLOW_("unknown") ", link " _YELLOW_("%s"), baud);
         }
-    }
-    if (g_dbglevel >= DBG_DEBUG) {
-        // Flow-control diagnostics (since boot). Read before this reply is queued.
-        bwm_fc_stats_t fc;
-        bwm_fwd_fc_stats(&fc);
-        Dbprintf("  BWM fwd frames...... " _YELLOW_("%u") " sent, " _YELLOW_("%u") " acked, " _YELLOW_("%u") " errored",
-                 fc.frames, fc.acks, fc.errors);
-        Dbprintf("  BWM fwd gate........ " _YELLOW_("%u") " timeouts, " _YELLOW_("%u") " forgotten, peak in flight " _YELLOW_("%u") " B",
-                 fc.timeouts, fc.forgotten, fc.bytes_max);
-        Dbprintf("  BWM fwd now......... " _YELLOW_("%u") " frames / " _YELLOW_("%u") " B in flight",
-                 fc.in_flight_frames, fc.in_flight_bytes);
-        Dbprintf("  BWM fwd routing..... " _YELLOW_("%s"), bwm_fwd_tagged() ? "per host" : "every host");
-        bwm_esp_print_runtime_stats();
     }
 #endif
 #ifdef PM5
@@ -2776,6 +2731,10 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_HF_ISO14443A_READER: {
             ReaderIso14443a(packet);
+            break;
+        }
+        case CMD_HF_ISO14443A_ENUM: {
+            EnumerateIso14443a((packet->length >= 1) && packet->data.asBytes[0]);
             break;
         }
 #ifdef WITH_SMARTCARD
@@ -4977,6 +4936,64 @@ static void PacketReceived(PacketCommandNG *packet) {
             reply_ng(CMD_PM5_BWM_POWERSAVE, res, &state, (res == PM3_SUCCESS) ? 1 : 0);
 #else
             reply_ng(CMD_PM5_BWM_POWERSAVE, PM3_ENOTIMPL, NULL, 0);
+#endif
+            break;
+        }
+        case CMD_PM5_BWM_INFO: {
+#ifdef WITH_BWM_FORWARD
+            // 512: room for the runtime stats reply, the ESP sends at most ~413 B
+            static uint8_t resp[sizeof(bwm_info_t) + 512];
+            bwm_info_t *info = (bwm_info_t *)resp;
+            memset(resp, 0, sizeof(bwm_info_t));
+
+            bwm_fc_stats_t fc;
+            bwm_fwd_fc_stats(&fc);
+            info->fc_frames = fc.frames;
+            info->fc_acks = fc.acks;
+            info->fc_errors = fc.errors;
+            info->fc_timeouts = fc.timeouts;
+            info->fc_forgotten = fc.forgotten;
+            info->fc_bytes_max = fc.bytes_max;
+            info->fc_in_flight_frames = fc.in_flight_frames;
+            info->fc_in_flight_bytes = fc.in_flight_bytes;
+            info->client_tracked = bwm_fwd_link_connected() ? 1 : 0;
+            info->fwd_tagged = bwm_fwd_tagged() ? 1 : 0;
+
+            // as hw status: one retry, a slow light-sleep wake eats the first frame
+            uint32_t heap[3] = {0};
+            uint8_t heap_n = 0;
+            int res = bwm_esp_get_free_heap(heap, &heap_n, 800);
+            if (res == PM3_ETIMEOUT) {
+                res = bwm_esp_get_free_heap(heap, &heap_n, 800);
+            }
+            uint16_t rlen = 0;
+            if (res == PM3_SUCCESS) {
+                info->flags |= BWM_INFO_ESP;
+                info->heap_n = heap_n;
+                memcpy(info->heap, heap, sizeof(heap));
+                bwm_chip_info_t ci;
+                if (bwm_esp_get_chip_info(&ci, 300) == PM3_SUCCESS) {
+                    info->flags |= BWM_INFO_CHIP;
+                    info->chip_model = ci.model;
+                    info->chip_pkg = ci.pkg;
+                    info->chip_rev = ci.revision;
+                    info->flash_id = ci.flash_id;
+                    info->flash_size = ci.flash_size;
+                }
+                uint8_t ps = 0;
+                if (bwm_esp_get_power_save(&ps, 300) == PM3_SUCCESS) {
+                    info->flags |= BWM_INFO_PS;
+                    info->power_save = ps;
+                }
+                rlen = sizeof(resp) - sizeof(bwm_info_t);
+                if (bwm_esp_get_runtime_stats(resp + sizeof(bwm_info_t), &rlen, 300) != PM3_SUCCESS) {
+                    rlen = 0;
+                }
+            }
+            info->rt_len = rlen;
+            reply_ng(CMD_PM5_BWM_INFO, PM3_SUCCESS, resp, sizeof(bwm_info_t) + rlen);
+#else
+            reply_ng(CMD_PM5_BWM_INFO, PM3_ENOTIMPL, NULL, 0);
 #endif
             break;
         }

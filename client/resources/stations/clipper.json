@@ -1,0 +1,506 @@
+[
+    {
+        "id": "00040001",
+        "name": "Colma"
+    },
+    {
+        "id": "00040002",
+        "name": "Daly City"
+    },
+    {
+        "id": "00040003",
+        "name": "Balboa Park"
+    },
+    {
+        "id": "00040004",
+        "name": "Glen Park"
+    },
+    {
+        "id": "00040005",
+        "name": "24th St Mission"
+    },
+    {
+        "id": "00040006",
+        "name": "16th St Mission"
+    },
+    {
+        "id": "00040007",
+        "name": "Civic Center/UN Plaza"
+    },
+    {
+        "id": "00040008",
+        "name": "Powell St"
+    },
+    {
+        "id": "00040009",
+        "name": "Montgomery St"
+    },
+    {
+        "id": "0004000A",
+        "name": "Embarcadero"
+    },
+    {
+        "id": "0004000B",
+        "name": "West Oakland"
+    },
+    {
+        "id": "0004000C",
+        "name": "12th St/Oakland City Center"
+    },
+    {
+        "id": "0004000D",
+        "name": "19th St/Oakland"
+    },
+    {
+        "id": "0004000E",
+        "name": "MacArthur"
+    },
+    {
+        "id": "0004000F",
+        "name": "Rockridge"
+    },
+    {
+        "id": "00040010",
+        "name": "Orinda"
+    },
+    {
+        "id": "00040011",
+        "name": "Lafayette"
+    },
+    {
+        "id": "00040012",
+        "name": "Walnut Creek"
+    },
+    {
+        "id": "00040013",
+        "name": "Pleasant Hill/Contra Costa Centre"
+    },
+    {
+        "id": "00040014",
+        "name": "Concord"
+    },
+    {
+        "id": "00040015",
+        "name": "North Concord/Martinez"
+    },
+    {
+        "id": "00040016",
+        "name": "Pittsburg/Bay Point"
+    },
+    {
+        "id": "00040017",
+        "name": "Ashby"
+    },
+    {
+        "id": "00040018",
+        "name": "Downtown Berkeley"
+    },
+    {
+        "id": "00040019",
+        "name": "North Berkeley"
+    },
+    {
+        "id": "0004001A",
+        "name": "El Cerrito Plaza"
+    },
+    {
+        "id": "0004001B",
+        "name": "El Cerrito Del Norte"
+    },
+    {
+        "id": "0004001C",
+        "name": "Richmond"
+    },
+    {
+        "id": "0004001D",
+        "name": "Lake Merritt"
+    },
+    {
+        "id": "0004001E",
+        "name": "Fruitvale"
+    },
+    {
+        "id": "0004001F",
+        "name": "Coliseum"
+    },
+    {
+        "id": "00040020",
+        "name": "San Leandro"
+    },
+    {
+        "id": "00040021",
+        "name": "Bay Fair"
+    },
+    {
+        "id": "00040022",
+        "name": "Hayward"
+    },
+    {
+        "id": "00040023",
+        "name": "South Hayward"
+    },
+    {
+        "id": "00040024",
+        "name": "Union City"
+    },
+    {
+        "id": "00040025",
+        "name": "Fremont"
+    },
+    {
+        "id": "00040026",
+        "name": "Castro Valley"
+    },
+    {
+        "id": "00040027",
+        "name": "Dublin/Pleasanton"
+    },
+    {
+        "id": "00040028",
+        "name": "South San Francisco"
+    },
+    {
+        "id": "00040029",
+        "name": "San Bruno"
+    },
+    {
+        "id": "0004002A",
+        "name": "SFO Airport"
+    },
+    {
+        "id": "0004002B",
+        "name": "Millbrae"
+    },
+    {
+        "id": "0004002C",
+        "name": "West Dublin/Pleasanton"
+    },
+    {
+        "id": "0004002D",
+        "name": "OAK Airport"
+    },
+    {
+        "id": "0004002E",
+        "name": "Warm Springs/South Fremont"
+    },
+    {
+        "id": "0004002F",
+        "name": "Milpitas"
+    },
+    {
+        "id": "00040030",
+        "name": "Berryessa/North San Jose"
+    },
+    {
+        "id": "00040031",
+        "name": "Pittsburg Center"
+    },
+    {
+        "id": "00040032",
+        "name": "Antioch"
+    },
+    {
+        "id": "00110005",
+        "name": "Alum Rock"
+    },
+    {
+        "id": "00110006",
+        "name": "Bascom"
+    },
+    {
+        "id": "00110007",
+        "name": "Berryessa"
+    },
+    {
+        "id": "00110008",
+        "name": "Blossom Hill"
+    },
+    {
+        "id": "00110009",
+        "name": "Bonaventura"
+    },
+    {
+        "id": "0011000A",
+        "name": "Borregas"
+    },
+    {
+        "id": "0011000B",
+        "name": "Baypointe"
+    },
+    {
+        "id": "0011000C",
+        "name": "Branham"
+    },
+    {
+        "id": "0011000D",
+        "name": "Bayshore Nasa"
+    },
+    {
+        "id": "0011000E",
+        "name": "Campbell"
+    },
+    {
+        "id": "0011000F",
+        "name": "Capitol"
+    },
+    {
+        "id": "00110010",
+        "name": "Children's Discovery Museum"
+    },
+    {
+        "id": "00110011",
+        "name": "Champion"
+    },
+    {
+        "id": "00110012",
+        "name": "Cisco"
+    },
+    {
+        "id": "00110013",
+        "name": "Civic Center"
+    },
+    {
+        "id": "00110014",
+        "name": "Component"
+    },
+    {
+        "id": "00110015",
+        "name": "Cottle"
+    },
+    {
+        "id": "00110016",
+        "name": "Cropley"
+    },
+    {
+        "id": "00110017",
+        "name": "Crossman"
+    },
+    {
+        "id": "00110018",
+        "name": "Curtner"
+    },
+    {
+        "id": "00110019",
+        "name": "Convention Center"
+    },
+    {
+        "id": "0011001A",
+        "name": "Diridon"
+    },
+    {
+        "id": "0011001B",
+        "name": "Evelyn (closed)"
+    },
+    {
+        "id": "0011001C",
+        "name": "Fair Oaks"
+    },
+    {
+        "id": "0011001D",
+        "name": "Fruitdale"
+    },
+    {
+        "id": "0011001E",
+        "name": "Gish"
+    },
+    {
+        "id": "0011001F",
+        "name": "Great Mall"
+    },
+    {
+        "id": "00110020",
+        "name": "Great America"
+    },
+    {
+        "id": "00110021",
+        "name": "Hamilton"
+    },
+    {
+        "id": "00110022",
+        "name": "Hostetter"
+    },
+    {
+        "id": "00110023",
+        "name": "Japantown/Ayer"
+    },
+    {
+        "id": "00110024",
+        "name": "Karina"
+    },
+    {
+        "id": "00110025",
+        "name": "Lick Mill"
+    },
+    {
+        "id": "00110026",
+        "name": "Lockheed Martin"
+    },
+    {
+        "id": "00110027",
+        "name": "Mckee"
+    },
+    {
+        "id": "00110028",
+        "name": "Metro/Airport"
+    },
+    {
+        "id": "00110029",
+        "name": "Middlefield"
+    },
+    {
+        "id": "0011002A",
+        "name": "Alder"
+    },
+    {
+        "id": "0011002B",
+        "name": "Moffett Park"
+    },
+    {
+        "id": "0011002C",
+        "name": "Milpitas"
+    },
+    {
+        "id": "0011002D",
+        "name": "Mountain View"
+    },
+    {
+        "id": "0011002F",
+        "name": "Ohlone-Chynoweth"
+    },
+    {
+        "id": "00110030",
+        "name": "Old Ironsides"
+    },
+    {
+        "id": "00110031",
+        "name": "Orchard"
+    },
+    {
+        "id": "00110032",
+        "name": "Penitencia Creek"
+    },
+    {
+        "id": "00110033",
+        "name": "Race"
+    },
+    {
+        "id": "00110034",
+        "name": "Reamwood"
+    },
+    {
+        "id": "00110035",
+        "name": "River Oaks"
+    },
+    {
+        "id": "00110036",
+        "name": "San Fernando"
+    },
+    {
+        "id": "00110037",
+        "name": "San Antonio"
+    },
+    {
+        "id": "00110038",
+        "name": "San Antonio"
+    },
+    {
+        "id": "00110039",
+        "name": "Santa Clara"
+    },
+    {
+        "id": "0011003A",
+        "name": "Santa Clara"
+    },
+    {
+        "id": "0011003B",
+        "name": "Saint James"
+    },
+    {
+        "id": "0011003C",
+        "name": "Saint James"
+    },
+    {
+        "id": "0011003D",
+        "name": "Santa Teresa"
+    },
+    {
+        "id": "0011003E",
+        "name": "Snell"
+    },
+    {
+        "id": "0011003F",
+        "name": "Tamien"
+    },
+    {
+        "id": "00110040",
+        "name": "Tasman"
+    },
+    {
+        "id": "00110041",
+        "name": "Vienna"
+    },
+    {
+        "id": "00110042",
+        "name": "Virginia"
+    },
+    {
+        "id": "00110043",
+        "name": "Whisman"
+    },
+    {
+        "id": "00110044",
+        "name": "Winchester"
+    },
+    {
+        "id": "00120005",
+        "name": "Metro Embarcadero"
+    },
+    {
+        "id": "00120006",
+        "name": "Metro Montgomery Station/Outbound"
+    },
+    {
+        "id": "00120007",
+        "name": "Metro Powell Station/Downtown"
+    },
+    {
+        "id": "00120008",
+        "name": "Metro Civic Center Station/Downtn"
+    },
+    {
+        "id": "00120009",
+        "name": "Metro Van Ness"
+    },
+    {
+        "id": "0012000A",
+        "name": "Metro Church Station/Downtown"
+    },
+    {
+        "id": "0012000B",
+        "name": "Metro Castro Station/Downtown"
+    },
+    {
+        "id": "0012000C",
+        "name": "Metro Forest Hill Station/Downtown"
+    },
+    {
+        "id": "0012000D",
+        "name": "West Portal"
+    },
+    {
+        "id": "00190001",
+        "name": "San Francisco Ferry Terminal"
+    },
+    {
+        "id": "00190002",
+        "name": "Sausalito Ferry Landing"
+    },
+    {
+        "id": "00190003",
+        "name": "Larkspur Ferry Terminal"
+    },
+    {
+        "id": "00190004",
+        "name": "San Francisco Ferry Terminal"
+    }
+]

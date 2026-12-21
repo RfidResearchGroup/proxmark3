@@ -1,0 +1,382 @@
+[
+    {
+        "id": "00011940",
+        "name": "Prospekt veteranov",
+        "local_name": "Проспект Ветеранов"
+    },
+    {
+        "id": "00011980",
+        "name": "Prospekt veteranov",
+        "local_name": "Проспект Ветеранов"
+    },
+    {
+        "id": "000119C0",
+        "name": "Leninskiy prospekt",
+        "local_name": "Ленинский проспект"
+    },
+    {
+        "id": "00011A00",
+        "name": "Leninskiy prospekt",
+        "local_name": "Ленинский проспект"
+    },
+    {
+        "id": "00011A40",
+        "name": "Avtovo",
+        "local_name": "Автово"
+    },
+    {
+        "id": "00011A80",
+        "name": "Kirovskiy zavod",
+        "local_name": "Кировский завод"
+    },
+    {
+        "id": "00011AC0",
+        "name": "Narvskaya",
+        "local_name": "Нарвская"
+    },
+    {
+        "id": "00011B00",
+        "name": "Baltiyskaya",
+        "local_name": "Балтийская"
+    },
+    {
+        "id": "00011B40",
+        "name": "Pushkinskaya",
+        "local_name": "Пушкинская"
+    },
+    {
+        "id": "00011B80",
+        "name": "Vladimirskaya",
+        "local_name": "Владимирская"
+    },
+    {
+        "id": "00011BC0",
+        "name": "Ploschad' Vosstaniya",
+        "local_name": "Площадь Восстания"
+    },
+    {
+        "id": "00011C00",
+        "name": "Ploschad' Vosstaniya",
+        "local_name": "Площадь Восстания"
+    },
+    {
+        "id": "00011C40",
+        "name": "Chernyshevskaya",
+        "local_name": "Чернышевская"
+    },
+    {
+        "id": "00011C80",
+        "name": "Ploshad' Lenina",
+        "local_name": "Площадь Ленина"
+    },
+    {
+        "id": "00011CC0",
+        "name": "Ploshad' Lenina",
+        "local_name": "Площадь Ленина"
+    },
+    {
+        "id": "00011D00",
+        "name": "Vyborgskaya",
+        "local_name": "Выборгская"
+    },
+    {
+        "id": "00011D40",
+        "name": "Lesnaya",
+        "local_name": "Лесная"
+    },
+    {
+        "id": "00011D80",
+        "name": "Ploschad' Muzhestva",
+        "local_name": "Площадь Мужества"
+    },
+    {
+        "id": "00011DC0",
+        "name": "Politekhnicheskaya",
+        "local_name": "Политехническая"
+    },
+    {
+        "id": "00011E00",
+        "name": "Akademicheskaya",
+        "local_name": "Академическая"
+    },
+    {
+        "id": "00011E40",
+        "name": "Grazhdanskiy prospekt",
+        "local_name": "Гражданский проспект"
+    },
+    {
+        "id": "00011E80",
+        "name": "Devyatkino",
+        "local_name": "Девяткино"
+    },
+    {
+        "id": "00013240",
+        "name": "Kupchino",
+        "local_name": "Купчино"
+    },
+    {
+        "id": "00013280",
+        "name": "Zvyozdnaya",
+        "local_name": "Звёздная"
+    },
+    {
+        "id": "000132C0",
+        "name": "Moskovskaya",
+        "local_name": "Московская"
+    },
+    {
+        "id": "00013300",
+        "name": "Moskovskaya",
+        "local_name": "Московская"
+    },
+    {
+        "id": "00013340",
+        "name": "Park Pobedy",
+        "local_name": "Парк Победы"
+    },
+    {
+        "id": "00013380",
+        "name": "Elektrosila",
+        "local_name": "Электросила"
+    },
+    {
+        "id": "000133C0",
+        "name": "Moskovskye Vorota",
+        "local_name": "Московские ворота"
+    },
+    {
+        "id": "00013400",
+        "name": "Frunzenskaya",
+        "local_name": "Фрунзенская"
+    },
+    {
+        "id": "00013440",
+        "name": "Tekhnologicheskiy Institut",
+        "local_name": "Технологический Институт"
+    },
+    {
+        "id": "00013480",
+        "name": "Sennaya Ploshchad'",
+        "local_name": "Сенная площадь"
+    },
+    {
+        "id": "000134C0",
+        "name": "Sennaya Ploshchad",
+        "local_name": "Сенная площадь"
+    },
+    {
+        "id": "00013500",
+        "name": "Nevskiy prospekt",
+        "local_name": "Невский проспект"
+    },
+    {
+        "id": "00013540",
+        "name": "Nevskiy prospekt",
+        "local_name": "Невский проспект"
+    },
+    {
+        "id": "00013580",
+        "name": "Gor'kovskaya",
+        "local_name": "Горьковская"
+    },
+    {
+        "id": "000135C0",
+        "name": "Petrogradskaya",
+        "local_name": "Петроградская"
+    },
+    {
+        "id": "00013600",
+        "name": "Chornaya rechka",
+        "local_name": "Чёрная речка"
+    },
+    {
+        "id": "00013640",
+        "name": "Pionerskaya",
+        "local_name": "Пионерская"
+    },
+    {
+        "id": "00013680",
+        "name": "Udelnaya",
+        "local_name": "Удельная"
+    },
+    {
+        "id": "000136C0",
+        "name": "Ozerki",
+        "local_name": "Озерки"
+    },
+    {
+        "id": "00013700",
+        "name": "Prospekt Prosvescheniya",
+        "local_name": "Проспект Просвещения"
+    },
+    {
+        "id": "00013740",
+        "name": "Parnas",
+        "local_name": "Парнас"
+    },
+    {
+        "id": "00014B40",
+        "name": "Primorskaya",
+        "local_name": "Приморская"
+    },
+    {
+        "id": "00014B80",
+        "name": "Vasileostrovskaya",
+        "local_name": "Василеостровская"
+    },
+    {
+        "id": "00014BC0",
+        "name": "Gostiny dvor",
+        "local_name": "Гостиный двор"
+    },
+    {
+        "id": "00014C00",
+        "name": "Mayakovskaya",
+        "local_name": "Маяковская"
+    },
+    {
+        "id": "00014C40",
+        "name": "Ploschad' Aleksandra Nevskogo-1",
+        "local_name": "Площадь Александра Невского-1"
+    },
+    {
+        "id": "00014C80",
+        "name": "Yelizarovskaya",
+        "local_name": "Елизаровская"
+    },
+    {
+        "id": "00014CC0",
+        "name": "Lomonosovskaya",
+        "local_name": "Ломоносовская"
+    },
+    {
+        "id": "00014D00",
+        "name": "Proletarskaya",
+        "local_name": "Пролетарская"
+    },
+    {
+        "id": "00014D40",
+        "name": "Obukhovo",
+        "local_name": "Обухово"
+    },
+    {
+        "id": "00014D80",
+        "name": "Rybatskoye",
+        "local_name": "Рыбацкое"
+    },
+    {
+        "id": "00014DC0",
+        "name": "Zenit (Novokrestovskaya)",
+        "local_name": "Зенит (Новокрестовская)"
+    },
+    {
+        "id": "00014E40",
+        "name": "Begovaya",
+        "local_name": "Беговая"
+    },
+    {
+        "id": "00016440",
+        "name": "Ulitsa Dybenko",
+        "local_name": "Улица Дыбенко"
+    },
+    {
+        "id": "00016480",
+        "name": "Ulitsa Dybenko",
+        "local_name": "Улица Дыбенко"
+    },
+    {
+        "id": "000164C0",
+        "name": "Prospekt bol'shevikov",
+        "local_name": "Проспект Большевиков"
+    },
+    {
+        "id": "00016500",
+        "name": "Ladozhskaya",
+        "local_name": "Ладожская"
+    },
+    {
+        "id": "00016540",
+        "name": "Novocherkasskaya",
+        "local_name": "Новочеркасская"
+    },
+    {
+        "id": "00016580",
+        "name": "Ploschad' Aleksandra Nevskogo-2",
+        "local_name": "Площадь Александра Невского-2"
+    },
+    {
+        "id": "000165C0",
+        "name": "Ligovskiy prospekt",
+        "local_name": "Лиговский проспект"
+    },
+    {
+        "id": "00016600",
+        "name": "Dostoyevskaya",
+        "local_name": "Достоевская"
+    },
+    {
+        "id": "00016640",
+        "name": "Spasskaya",
+        "local_name": "Спасская"
+    },
+    {
+        "id": "00017E40",
+        "name": "Mezhdunarodnaya",
+        "local_name": "Международная"
+    },
+    {
+        "id": "00017E80",
+        "name": "Bukharestskaya",
+        "local_name": "Бухарестская"
+    },
+    {
+        "id": "00017EC0",
+        "name": "Volkovskaya",
+        "local_name": "Волковская"
+    },
+    {
+        "id": "00017F00",
+        "name": "Obvodny kanal",
+        "local_name": "Обводный канал"
+    },
+    {
+        "id": "00017F40",
+        "name": "Zvenigorodskaya",
+        "local_name": "Звенигородская"
+    },
+    {
+        "id": "00017F80",
+        "name": "Sadovaya",
+        "local_name": "Садовая"
+    },
+    {
+        "id": "00017FC0",
+        "name": "Admiralteyskaya",
+        "local_name": "Адмиралтейская"
+    },
+    {
+        "id": "00018000",
+        "name": "Sportivnaya",
+        "local_name": "Спортивная"
+    },
+    {
+        "id": "00018040",
+        "name": "Chkalovskaya",
+        "local_name": "Чкаловская"
+    },
+    {
+        "id": "00018080",
+        "name": "Krestovsky ostrov",
+        "local_name": "Крестовский остров"
+    },
+    {
+        "id": "000180C0",
+        "name": "Staraya derevnya",
+        "local_name": "Старая Деревня"
+    },
+    {
+        "id": "00018100",
+        "name": "Komendantskiy prospekt",
+        "local_name": "Комендантский проспект"
+    }
+]

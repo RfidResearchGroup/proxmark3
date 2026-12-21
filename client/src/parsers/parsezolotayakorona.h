@@ -17,7 +17,8 @@
 //
 // Regional Russian cards (Krasnodar, Samara, Orenburg, Yaroslavl, ...).
 // Layout ported from Metrodroid (GPLv3) transit/zolotayakorona, the info
-// sector signature from the Flipper Zero zolotaya_korona plugin (GPLv3).
+// sector signature from the Flipper Zero zolotaya_korona plugin (GPLv3),
+// the Online card from the zolotaya_korona_online plugin (GPLv3).
 //-----------------------------------------------------------------------------
 
 #ifndef PARSEZOLOTAYAKORONA_H__
@@ -33,5 +34,10 @@ bool is_valid_zolotayakorona_card(const uint8_t *dump, size_t dumplen);
 transit_id_t zolotayakorona_identify(const transit_mfc_info_t *info);
 int zolotayakorona_parser_parse(const uint8_t *dump, size_t dumplen);
 int zolotayakorona_selftest(void);
+
+// Online card, number prefix 9643 in sector 15
+bool is_valid_zkonline_card(const uint8_t *dump, size_t dumplen);
+int zkonline_parser_parse(const uint8_t *dump, size_t dumplen);
+int zkonline_selftest(void);
 
 #endif

@@ -3194,8 +3194,8 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
     int in_keys_len = 0;
-    // 100 user keys, then the 8 keys added once the card is known
-    uint8_t in_keys[(100 + 8) * MIFARE_KEY_SIZE] = {0};
+    // 100 user keys, then the 12 keys added once the card is known
+    uint8_t in_keys[(100 + 12) * MIFARE_KEY_SIZE] = {0};
 
     // 16 byte keys are AES keys for the AES only sectors of a MIFARE Plus
     int aes_in_len = 0;
@@ -3492,7 +3492,7 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
     uint16_t key1_offset = in_keys_len - (in_keys_len % MIFARE_KEY_SIZE);
     uint64_t key1 = 0;
 
-    // iceman: todo, need to add all generated keys
+    // sector 0 key A of the KDFs; ving/yale are stubs, TREA needs the operator byte
     uint8_t keyn = 0;
 
     mfc_algo_mizip_one(card.uid, 0, MF_KEY_A, &key1);
@@ -3511,6 +3511,17 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
     mfc_algo_touch_one(card.uid, 0, MF_KEY_A, &key1);
     num_to_bytes(key1, MIFARE_KEY_SIZE, in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE));
 
+    mfc_algo_microel_one(card.uid, 0, MF_KEY_A, &key1);
+    num_to_bytes(key1, MIFARE_KEY_SIZE, in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE));
+
+    mfc_algo_bambu_one(card.uid, 0, MF_KEY_A, &key1);
+    num_to_bytes(key1, MIFARE_KEY_SIZE, in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE));
+
+    mfc_algo_snapmaker_one(card.uid, 0, MF_KEY_A, &key1);
+    num_to_bytes(key1, MIFARE_KEY_SIZE, in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE));
+
+    mfc_algo_vanderbilt_one(card.uid, 0, MF_KEY_A, &key1);
+    num_to_bytes(key1, MIFARE_KEY_SIZE, in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE));
 
     memcpy(in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE), g_mifare_default_key, MIFARE_KEY_SIZE);
     memcpy(in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE), g_mifare_mad_key, MIFARE_KEY_SIZE);
@@ -12353,10 +12364,13 @@ static bool mf_info_transit_check(void *ctx, uint8_t sector, uint8_t keytype, co
 }
 
 // Transit fingerprint, reuses the keys info found, then the two stage signature probe
-static void mf_info_transit(const sector_t *e_sector, uint8_t sectors, uint8_t keytype, const uint8_t *key, transit_idents_t *ids) {
+static void mf_info_transit(const sector_t *e_sector, uint8_t sectors, uint8_t keytype, const uint8_t *key,
+                            const uint8_t *uid, uint8_t uidlen, transit_idents_t *ids) {
 
     transit_mfc_info_t info;
     memset(&info, 0, sizeof(info));
+    info.uid = uid;
+    info.uidlen = uidlen;
     for (uint8_t s = 0; e_sector != NULL && s < sectors && s < TRANSIT_MFC_MAX_SECTORS; s++) {
         for (uint8_t t = 0; t < 2; t++) {
             info.found[s][t] = e_sector[s].foundKey[t];
@@ -12572,11 +12586,13 @@ static int CmdHF14AMfInfo(const char *Cmd) {
     uint64_t tmpkey = 0;
     mfc_algo_saflok_one(card.uid, 0, MF_KEY_A, &tmpkey);
     num_to_bytes(tmpkey, MIFARE_KEY_SIZE, key + MIFARE_KEY_SIZE);
+    mfc_algo_microel_one(card.uid, 0, MF_KEY_A, &tmpkey);
+    num_to_bytes(tmpkey, MIFARE_KEY_SIZE, key + (2 * MIFARE_KEY_SIZE));
 
     int sectorsCnt = 2;
     uint8_t *keyBlock = NULL;
     uint32_t keycnt = 0;
-    res = mf_load_keys(&keyBlock, &keycnt, key, MIFARE_KEY_SIZE * 2, NULL, 0, true);
+    res = mf_load_keys(&keyBlock, &keycnt, key, MIFARE_KEY_SIZE * 3, NULL, 0, true);
     if (res != PM3_SUCCESS) {
         return res;
     }
@@ -12667,7 +12683,7 @@ static int CmdHF14AMfInfo(const char *Cmd) {
     }
 
     transit_idents_t transit_ids;
-    mf_info_transit(e_sector, sectorsCnt, fKeyType, fkey, &transit_ids);
+    mf_info_transit(e_sector, sectorsCnt, fKeyType, fkey, card.uid, card.uidlen, &transit_ids);
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Fingerprint"));
@@ -13152,7 +13168,7 @@ static int CmdHF14AMfISEN(const char *Cmd) {
 static int CmdHF14AMfKeyGen(const char *Cmd) {
     CLIParserContext *ctx;
 
-    char kdf_list[256] = {0};
+    char kdf_list[512] = {0};
     snprintf(kdf_list, sizeof(kdf_list), "Available KDFs:");
 
     const kdf_t *kdf_table = get_kdf_table();
@@ -13164,7 +13180,7 @@ static int CmdHF14AMfKeyGen(const char *Cmd) {
         strncat(kdf_list, tmp, sizeof(kdf_list) - strlen(kdf_list) - 1);
     }
 
-    char help_text[512] = {0};
+    char help_text[768] = {0};
     snprintf(help_text, sizeof(help_text),
              "Generate key table for some known KDFs\n%s", kdf_list);
 

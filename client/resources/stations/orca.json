@@ -1,0 +1,173 @@
+[
+    {
+        "id": "070001",
+        "name": "Everett Station",
+        "line": "Sounder N Line"
+    },
+    {
+        "id": "070002",
+        "name": "Edmonds Station",
+        "line": "Sounder N Line"
+    },
+    {
+        "id": "070003",
+        "name": "King Street",
+        "line": "Sounder N Line"
+    },
+    {
+        "id": "070004",
+        "name": "Tukwila Station",
+        "line": "Sounder S Line"
+    },
+    {
+        "id": "070005",
+        "name": "Kent",
+        "line": "Sounder S Line"
+    },
+    {
+        "id": "070006",
+        "name": "Auburn Station",
+        "line": "Sounder S Line"
+    },
+    {
+        "id": "070007",
+        "name": "Sumner Station",
+        "line": "Sounder S Line"
+    },
+    {
+        "id": "070008",
+        "name": "Puyallup Station",
+        "line": "Sounder S Line"
+    },
+    {
+        "id": "070009",
+        "name": "Tacoma Dome Station",
+        "line": "Sounder S Line"
+    },
+    {
+        "id": "071E01",
+        "name": "Mukilteo Station",
+        "line": "Sounder N Line"
+    },
+    {
+        "id": "071E02",
+        "name": "Lakewood Station",
+        "line": "Sounder S Line"
+    },
+    {
+        "id": "07286F",
+        "name": "University of Washington",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "072870",
+        "name": "Capitol Hill",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "072871",
+        "name": "Angle Lake",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "073389",
+        "name": "Westlake",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "07338A",
+        "name": "University Street",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "07338B",
+        "name": "Pioneer Square",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "07338C",
+        "name": "International District/Chinatown",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "07338D",
+        "name": "Stadium",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "07338E",
+        "name": "SODO",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "07338F",
+        "name": "Beacon Hill",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "073390",
+        "name": "Mount Baker",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "073391",
+        "name": "Columbia City",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "073392",
+        "name": "Othello",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "073393",
+        "name": "Rainier Beach",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "073394",
+        "name": "Tukwila International Blvd",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "073395",
+        "name": "SeaTac/Airport",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "0737E5",
+        "name": "South Tacoma Station",
+        "line": "Sounder S Line"
+    },
+    {
+        "id": "073AA8",
+        "name": "Northgate",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "073AA9",
+        "name": "Roosevelt",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "073AAA",
+        "name": "U District",
+        "line": "Link 1 Line"
+    },
+    {
+        "id": "082775",
+        "name": "Seattle Terminal"
+    },
+    {
+        "id": "082777",
+        "name": "Bainbridge Island Terminal"
+    },
+    {
+        "id": "082778",
+        "name": "Fauntleroy Terminal"
+    },
+    {
+        "id": "082783",
+        "name": "Anacortes Terminal"
+    }
+]

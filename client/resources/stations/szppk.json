@@ -1,0 +1,594 @@
+[
+    {
+        "id": "24C2",
+        "name": "OBUKHOVO"
+    },
+    {
+        "id": "9421",
+        "name": "MOSKOV.VOKZ."
+    },
+    {
+        "id": "9423",
+        "name": "VITEBS.VOKZ"
+    },
+    {
+        "id": "9424",
+        "name": "FINLND.VOKZ"
+    },
+    {
+        "id": "9425",
+        "name": "BALT.VOKZ"
+    },
+    {
+        "id": "9426",
+        "name": "LADOZH.VOKZ."
+    },
+    {
+        "id": "948B",
+        "name": "IM.MOROZOVA"
+    },
+    {
+        "id": "94B4",
+        "name": "TOSNO"
+    },
+    {
+        "id": "94B5",
+        "name": "SABLINO"
+    },
+    {
+        "id": "94BE",
+        "name": "GORY"
+    },
+    {
+        "id": "94C0",
+        "name": "IZHORY"
+    },
+    {
+        "id": "94C1",
+        "name": "RYBATSKOE"
+    },
+    {
+        "id": "94C3",
+        "name": "SLAVYANKA"
+    },
+    {
+        "id": "94C4",
+        "name": "KOLPINO"
+    },
+    {
+        "id": "94C9",
+        "name": "MSHINSKAYA"
+    },
+    {
+        "id": "94CC",
+        "name": "STROGANOVO"
+    },
+    {
+        "id": "94CD",
+        "name": "SUI'DA"
+    },
+    {
+        "id": "94CE",
+        "name": "GATCHINA BLT."
+    },
+    {
+        "id": "94D4",
+        "name": "VYRITSA"
+    },
+    {
+        "id": "94D5",
+        "name": "PAVLOVSK"
+    },
+    {
+        "id": "94D6",
+        "name": "TSARSKOE SELO"
+    },
+    {
+        "id": "94E2",
+        "name": "KALISHCHE"
+    },
+    {
+        "id": "94E3",
+        "name": "LEBYAZHYE"
+    },
+    {
+        "id": "94E4",
+        "name": "BOLSH.IZHORA"
+    },
+    {
+        "id": "9507",
+        "name": "BELOOSTROV"
+    },
+    {
+        "id": "9508",
+        "name": "ZELENOGORSK"
+    },
+    {
+        "id": "9511",
+        "name": "RUCH'I"
+    },
+    {
+        "id": "9512",
+        "name": "TOKSOVO"
+    },
+    {
+        "id": "9513",
+        "name": "OSEL'KI"
+    },
+    {
+        "id": "9514",
+        "name": "PERI"
+    },
+    {
+        "id": "9515",
+        "name": "GRUZINO"
+    },
+    {
+        "id": "9516",
+        "name": "VASKELOVO"
+    },
+    {
+        "id": "9517",
+        "name": "OREKHOVO"
+    },
+    {
+        "id": "9518",
+        "name": "PETYAJARVI"
+    },
+    {
+        "id": "9519",
+        "name": "LOSEVO"
+    },
+    {
+        "id": "951A",
+        "name": "GROMOVO"
+    },
+    {
+        "id": "951F",
+        "name": "KUZNECHNOE"
+    },
+    {
+        "id": "95C3",
+        "name": "KAPITOLOVO"
+    },
+    {
+        "id": "969A",
+        "name": "MGA"
+    },
+    {
+        "id": "969C",
+        "name": "LUGA"
+    },
+    {
+        "id": "969D",
+        "name": "TOLMACHEVO"
+    },
+    {
+        "id": "969E",
+        "name": "SIVERSKAYA"
+    },
+    {
+        "id": "969F",
+        "name": "GATCHINA VRSH."
+    },
+    {
+        "id": "96A1",
+        "name": "OREDEZH"
+    },
+    {
+        "id": "96A3",
+        "name": "SLANTSY"
+    },
+    {
+        "id": "96A5",
+        "name": "ORANIENBAUM 1"
+    },
+    {
+        "id": "96A8",
+        "name": "VOLOSOVO"
+    },
+    {
+        "id": "96BD",
+        "name": "TIKHVIN"
+    },
+    {
+        "id": "96C0",
+        "name": "VOLKHOVSTROY 1"
+    },
+    {
+        "id": "96C1",
+        "name": "VOLKHOVSTROY 2"
+    },
+    {
+        "id": "96CA",
+        "name": "VYBORG"
+    },
+    {
+        "id": "96CB",
+        "name": "SOSNOVO"
+    },
+    {
+        "id": "96CC",
+        "name": "PRIOZYORSK"
+    },
+    {
+        "id": "970A",
+        "name": "BOLOTISTOE"
+    },
+    {
+        "id": "971D",
+        "name": "STAR.DEREVNYA"
+    },
+    {
+        "id": "9721",
+        "name": "54 KM"
+    },
+    {
+        "id": "9723",
+        "name": "KOLOSKOVO(79KM)"
+    },
+    {
+        "id": "972C",
+        "name": "PARAVOZNY MUZEI"
+    },
+    {
+        "id": "9741",
+        "name": "BOROVAYA"
+    },
+    {
+        "id": "97BB",
+        "name": "DETSKOSELSKAYA"
+    },
+    {
+        "id": "9809",
+        "name": "KUPCHINO"
+    },
+    {
+        "id": "9810",
+        "name": "PETROKREPOST'"
+    },
+    {
+        "id": "9811",
+        "name": "ALEKSANDROVSK.F"
+    },
+    {
+        "id": "9817",
+        "name": "BERNGARDOVKA"
+    },
+    {
+        "id": "981C",
+        "name": "PROSPEKT SLAVY"
+    },
+    {
+        "id": "9826",
+        "name": "SOSNOVAYA POL."
+    },
+    {
+        "id": "9829",
+        "name": "PUDOST'"
+    },
+    {
+        "id": "982B",
+        "name": "LENINSKI' PR."
+    },
+    {
+        "id": "982D",
+        "name": "PAVLOVO-NA-NEVE"
+    },
+    {
+        "id": "9835",
+        "name": "LANSKAYA"
+    },
+    {
+        "id": "9838",
+        "name": "KANNELYARVI"
+    },
+    {
+        "id": "983A",
+        "name": "MELN.RUCHEI"
+    },
+    {
+        "id": "983F",
+        "name": "PISKARYOVKA"
+    },
+    {
+        "id": "9849",
+        "name": "UDEL'NAYA"
+    },
+    {
+        "id": "9852",
+        "name": "BRONKA"
+    },
+    {
+        "id": "9853",
+        "name": "VSEVOLOZHSK."
+    },
+    {
+        "id": "985D",
+        "name": "FARFOROVSKAYA"
+    },
+    {
+        "id": "9867",
+        "name": "RZHEVKA"
+    },
+    {
+        "id": "9868",
+        "name": "KOBRALOVO"
+    },
+    {
+        "id": "986B",
+        "name": "AEROPORT"
+    },
+    {
+        "id": "9871",
+        "name": "BRONEVAYA"
+    },
+    {
+        "id": "987B",
+        "name": "SESTRORETSK"
+    },
+    {
+        "id": "9880",
+        "name": "TATIANINO"
+    },
+    {
+        "id": "988A",
+        "name": "KUSHELEVKA"
+    },
+    {
+        "id": "9890",
+        "name": "RAKH'YA"
+    },
+    {
+        "id": "9894",
+        "name": "UL'YANKA"
+    },
+    {
+        "id": "9899",
+        "name": "PESOCHNAYA"
+    },
+    {
+        "id": "989A",
+        "name": "NAVALOCHNAYA"
+    },
+    {
+        "id": "989E",
+        "name": "STREL'NA"
+    },
+    {
+        "id": "98A3",
+        "name": "ST.PETERGOF"
+    },
+    {
+        "id": "98A5",
+        "name": "KOLTUSHI"
+    },
+    {
+        "id": "98A8",
+        "name": "KUZ'MOLOVO"
+    },
+    {
+        "id": "98AD",
+        "name": "KRASN. SELO"
+    },
+    {
+        "id": "98AE",
+        "name": "SHUSHARY"
+    },
+    {
+        "id": "98B7",
+        "name": "SERGIEVO"
+    },
+    {
+        "id": "98BC",
+        "name": "GORELOVO"
+    },
+    {
+        "id": "98C1",
+        "name": "ROSHCHINO"
+    },
+    {
+        "id": "98CB",
+        "name": "LISII' NOS"
+    },
+    {
+        "id": "98D5",
+        "name": "DACHNOYE"
+    },
+    {
+        "id": "98D6",
+        "name": "PREDPORTOVAYA"
+    },
+    {
+        "id": "98E4",
+        "name": "NOVAYA OKHTA"
+    },
+    {
+        "id": "98E9",
+        "name": "REPINO"
+    },
+    {
+        "id": "98F3",
+        "name": "LEVASHOVO"
+    },
+    {
+        "id": "98FD",
+        "name": "NOV.DEREVNYA"
+    },
+    {
+        "id": "98FE",
+        "name": "IZHORSK.ZAVOD"
+    },
+    {
+        "id": "9908",
+        "name": "VAGANOVO"
+    },
+    {
+        "id": "990C",
+        "name": "SHUVALOVO"
+    },
+    {
+        "id": "9911",
+        "name": "DUNAI'"
+    },
+    {
+        "id": "9916",
+        "name": "IRINOVKA"
+    },
+    {
+        "id": "991C",
+        "name": "TARKHOVKA"
+    },
+    {
+        "id": "9923",
+        "name": "PUPYSHEVO"
+    },
+    {
+        "id": "9925",
+        "name": "TAI'TSY"
+    },
+    {
+        "id": "9926",
+        "name": "LAVRIKI"
+    },
+    {
+        "id": "992A",
+        "name": "LADOZHSK.OZ."
+    },
+    {
+        "id": "992D",
+        "name": "ROMANOVKA"
+    },
+    {
+        "id": "9936",
+        "name": "RAZLIV"
+    },
+    {
+        "id": "9938",
+        "name": "KIRILLOVSKOE"
+    },
+    {
+        "id": "9939",
+        "name": "OL'GINO"
+    },
+    {
+        "id": "993D",
+        "name": "METALLOSTROY"
+    },
+    {
+        "id": "993E",
+        "name": "KAVGOLOVO"
+    },
+    {
+        "id": "9943",
+        "name": "VOZD.PARK"
+    },
+    {
+        "id": "9944",
+        "name": "POST KOVALEVO"
+    },
+    {
+        "id": "9949",
+        "name": "LAPPELOVO"
+    },
+    {
+        "id": "994D",
+        "name": "KORNEVO"
+    },
+    {
+        "id": "9952",
+        "name": "SOLNECHNOYE"
+    },
+    {
+        "id": "9956",
+        "name": "MYAGLOVO"
+    },
+    {
+        "id": "9957",
+        "name": "LAKHTA"
+    },
+    {
+        "id": "995B",
+        "name": "OZERKI"
+    },
+    {
+        "id": "995C",
+        "name": "KOMAROVO"
+    },
+    {
+        "id": "9969",
+        "name": "PROBA"
+    },
+    {
+        "id": "996A",
+        "name": "KIRPICH.ZAVOD"
+    },
+    {
+        "id": "9970",
+        "name": "KURORT"
+    },
+    {
+        "id": "9975",
+        "name": "67 KM"
+    },
+    {
+        "id": "9976",
+        "name": "USHKOVO"
+    },
+    {
+        "id": "9981",
+        "name": "DUDERGOF"
+    },
+    {
+        "id": "9989",
+        "name": "UNIVERSITETSK."
+    },
+    {
+        "id": "9992",
+        "name": "YAKHTENNAYA"
+    },
+    {
+        "id": "9996",
+        "name": "KOVALEVO"
+    },
+    {
+        "id": "9997",
+        "name": "DIBUNY"
+    },
+    {
+        "id": "99AF",
+        "name": "MANUSHKINO"
+    },
+    {
+        "id": "99CF",
+        "name": "PARGOLOVO"
+    },
+    {
+        "id": "99D4",
+        "name": "LIGOVO"
+    },
+    {
+        "id": "9C09",
+        "name": "DEVYATKINO"
+    },
+    {
+        "id": "9C58",
+        "name": "NEV.DUBROVKA"
+    },
+    {
+        "id": "9C5A",
+        "name": "ALEKSANDROVSK."
+    },
+    {
+        "id": "9C5B",
+        "name": "GORSKAYA"
+    },
+    {
+        "id": "9D1C",
+        "name": "NOV.PETERGOF"
+    },
+    {
+        "id": "9FDC",
+        "name": "BORISOVA GRIVA"
+    }
+]

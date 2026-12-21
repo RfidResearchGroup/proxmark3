@@ -33,27 +33,6 @@
 // All ISRNs carry the ITSO issuer identification number
 #define ITSO_IIN                "633597"
 
-static const desfire_dump_app_t *itso_find_app(const desfire_dump_t *dump) {
-    if (dump == NULL) {
-        return NULL;
-    }
-    for (uint8_t i = 0; i < dump->appcount && i < DESFIRE_MAX_APP_COUNT; i++) {
-        if (dump->app[i].aid == ITSO_AID) {
-            return &dump->app[i];
-        }
-    }
-    return NULL;
-}
-
-static const desfire_dump_file_t *itso_find_file(const desfire_dump_app_t *app, uint8_t fid) {
-    for (uint8_t i = 0; i < app->filecount && i < DESFIRE_MAX_FILE_COUNT; i++) {
-        if (app->files[i].num == fid) {
-            return &app->files[i];
-        }
-    }
-    return NULL;
-}
-
 // ISRN is BCD from the fifth nibble on, false when it is not ITSO's
 static bool itso_isrn_str(const uint8_t *d, char *out, size_t outlen) {
     char digits[ITSO_ISRN_DIGITS + 1];
@@ -85,7 +64,7 @@ bool is_valid_itso_card(const desfire_dump_t *dump) {
 
 int itso_parser_parse(const desfire_dump_t *dump) {
 
-    const desfire_dump_app_t *app = itso_find_app(dump);
+    const desfire_dump_app_t *app = transit_mfdes_app(dump, ITSO_AID);
     if (app == NULL) {
         return PM3_EINVARG;
     }
@@ -93,7 +72,7 @@ int itso_parser_parse(const desfire_dump_t *dump) {
     transit_print_header("ITSO");
     transit_print_kv("Scheme", "ITSO smartcard, United Kingdom");
 
-    const desfire_dump_file_t *f = itso_find_file(app, ITSO_FID_SHELL);
+    const desfire_dump_file_t *f = transit_mfdes_file(app, ITSO_FID_SHELL);
     if (f == NULL || f->read_ok == false || f->data == NULL || f->datalen < ITSO_SHELL_MIN_LEN) {
         PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("hf mfdes dump --no-auth") "`");
         return PM3_SUCCESS;

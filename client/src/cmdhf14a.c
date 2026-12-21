@@ -864,6 +864,73 @@ static int hf14a_timeslot_select(bool disconnect_after, bool verbose, bool print
     return res;
 }
 
+static int CmdHF14AEnum(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf 14a enum",
+                  "Enumerate every ISO14443-A tag in the field at once (multi-tag anticollision).\n"
+                  "Place two or more tags on the antenna and each UID is listed.",
+                  "hf 14a enum\n"
+                  "hf 14a enum -v    -> also print each pass and tag found");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_lit0("v", "verbose", "verbose output"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    uint8_t verbose = arg_get_lit(ctx, 1) ? 1 : 0;
+    CLIParserFree(ctx);
+
+    clearCommandBuffer();
+    SendCommandNG(CMD_HF_ISO14443A_ENUM, &verbose, sizeof(verbose));
+
+    PacketResponseNG resp;
+    if (WaitForResponseTimeout(CMD_HF_ISO14443A_ENUM, &resp, 20000) == false) {
+        PrintAndLogEx(WARNING, "timeout while waiting for reply");
+        return PM3_ETIMEOUT;
+    }
+
+    if (resp.status == PM3_EOPABORTED) {
+        PrintAndLogEx(WARNING, "aborted");
+        return resp.status;
+    }
+    if (resp.status != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "enumerate failed");
+        return resp.status;
+    }
+
+    iso14a_enum_t *r = (iso14a_enum_t *)resp.data.asBytes;
+    if (resp.length < 2 || r->count > ISO14A_ENUM_MAXTAGS ||
+            resp.length != 2 + r->count * sizeof(iso14a_enum_card_t)) {
+        PrintAndLogEx(FAILED, "invalid reply length %u", resp.length);
+        return PM3_ESOFT;
+    }
+
+    if (r->flags & ISO14A_ENUM_UNSTABLE) {
+        PrintAndLogEx(WARNING, "UID set did not stabilize - a randomized-UID or colliding tag may be present; UIDs below are unreliable");
+    }
+
+    if (r->count == 0) {
+        PrintAndLogEx(INFO, "no tags found");
+        if (r->flags & ISO14A_ENUM_TRUNCATED) {
+            PrintAndLogEx(WARNING, "enumeration stopped at its walk limit");
+        }
+        return PM3_SUCCESS;
+    }
+
+    PrintAndLogEx(SUCCESS, "found " _GREEN_("%u") " tag(s) in the field", r->count);
+    for (uint8_t i = 0; i < r->count; i++) {
+        iso14a_enum_card_t *c = &r->cards[i];
+        PrintAndLogEx(SUCCESS, "  %u | UID " _GREEN_("%s") " | SAK " _GREEN_("%02X"),
+                      i + 1, sprint_hex(c->uid, c->uidlen), c->sak);
+    }
+
+    if (r->flags & ISO14A_ENUM_TRUNCATED) {
+        PrintAndLogEx(WARNING, "enumeration stopped early (%u tag cap or walk limit) - more may be present", ISO14A_ENUM_MAXTAGS);
+    }
+    return PM3_SUCCESS;
+}
+
 static int CmdHF14AReader(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14a reader",
@@ -4809,6 +4876,7 @@ static command_t CommandTable[] = {
     {"antifuzz",    CmdHF14AAntiFuzz,     IfPm3Iso14443a,  "Fuzzing the anticollision phase.  Warning! Readers may react strange"},
     {"config",      CmdHf14AConfig,       IfPm3Iso14443a,  "Configure 14a settings (use with caution)"},
     {"cuids",       CmdHF14ACUIDs,        IfPm3Iso14443a,  "Collect n>0 ISO14443-a UIDs in one go"},
+    {"enum",        CmdHF14AEnum,         IfPm3Iso14443a,  "Enumerate all ISO14443-a tags in the field"},
     {"info",        CmdHF14AInfo,         IfPm3Iso14443a,  "Tag information"},
     {"sim",         CmdHF14ASim,          IfPm3Iso14443a,  "Simulate ISO 14443-a tag"},
     {"simaid",      CmdHF14AAIDSim,       IfPm3Iso14443a,  "Simulate ISO 14443-a AID Selection"},

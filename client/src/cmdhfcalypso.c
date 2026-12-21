@@ -2171,6 +2171,12 @@ static void calypso_run_transit_parsers(const calypso_select_result_t *selected,
         }
         card.event_count++;
     }
+    for (uint8_t i = 0; i < TRANSIT_CALYPSO_MAX_EVENTS; i++) {
+        if (calypso_read_transit_record(0x1D, i + 1, &card.special_events[i]) == false) {
+            break;
+        }
+        card.special_event_count++;
+    }
 
     // last, selecting these leaves the application DF
     calypso_read_mf_records(CALYPSO_HOLDER_EXT_FILE_ID, card.holder_ext, ARRAYLEN(card.holder_ext));

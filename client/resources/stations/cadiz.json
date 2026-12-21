@@ -1,0 +1,490 @@
+[
+    {
+        "id": "0000044D",
+        "name": "Plaza España"
+    },
+    {
+        "id": "0000044E",
+        "name": "Avda. del Puerto"
+    },
+    {
+        "id": "0000044F",
+        "name": "Puertas de Tierra"
+    },
+    {
+        "id": "00000450",
+        "name": "Avda. Andalucía"
+    },
+    {
+        "id": "00000451",
+        "name": "Comisaría"
+    },
+    {
+        "id": "00000452",
+        "name": "Cuarteles"
+    },
+    {
+        "id": "00000453",
+        "name": "San Felipe"
+    },
+    {
+        "id": "00000454",
+        "name": "San José"
+    },
+    {
+        "id": "00000455",
+        "name": "Residencia"
+    },
+    {
+        "id": "00000456",
+        "name": "Balneario"
+    },
+    {
+        "id": "00000457",
+        "name": "Estadio"
+    },
+    {
+        "id": "00000458",
+        "name": "Telegrafía"
+    },
+    {
+        "id": "00000459",
+        "name": "Cortadura"
+    },
+    {
+        "id": "0000045A",
+        "name": "Cortadura"
+    },
+    {
+        "id": "0000045B",
+        "name": "Telegrafía"
+    },
+    {
+        "id": "0000045C",
+        "name": "Estadio"
+    },
+    {
+        "id": "0000045D",
+        "name": "Balneario"
+    },
+    {
+        "id": "0000045E",
+        "name": "Residencia"
+    },
+    {
+        "id": "0000045F",
+        "name": "San José"
+    },
+    {
+        "id": "00000460",
+        "name": "San Felipe"
+    },
+    {
+        "id": "00000461",
+        "name": "Cuarteles"
+    },
+    {
+        "id": "00000462",
+        "name": "Comisaría"
+    },
+    {
+        "id": "00000463",
+        "name": "Avda. Andalucía"
+    },
+    {
+        "id": "00000464",
+        "name": "Puertas de Tierra"
+    },
+    {
+        "id": "00000465",
+        "name": "Renfe"
+    },
+    {
+        "id": "00000466",
+        "name": "Avda. del Puerto"
+    },
+    {
+        "id": "000004B1",
+        "name": "Plaza España"
+    },
+    {
+        "id": "000004B7",
+        "name": "Hospital Mora"
+    },
+    {
+        "id": "000004B8",
+        "name": "San Félix"
+    },
+    {
+        "id": "000004B9",
+        "name": "Sagasta"
+    },
+    {
+        "id": "000004BA",
+        "name": "Mercado"
+    },
+    {
+        "id": "000004BB",
+        "name": "Mirandilla"
+    },
+    {
+        "id": "000004BC",
+        "name": "Puertas de Tierra"
+    },
+    {
+        "id": "000004BD",
+        "name": "Acacias"
+    },
+    {
+        "id": "000004BE",
+        "name": "Brunete"
+    },
+    {
+        "id": "000004BF",
+        "name": "Ciudad de Santander"
+    },
+    {
+        "id": "000004C0",
+        "name": "Vicente Aleixandre"
+    },
+    {
+        "id": "000004C1",
+        "name": "Guillén Moreno"
+    },
+    {
+        "id": "000004C2",
+        "name": "Avda. Portugal"
+    },
+    {
+        "id": "000004C3",
+        "name": "Trille"
+    },
+    {
+        "id": "000004C4",
+        "name": "Santo Tomás"
+    },
+    {
+        "id": "000004C5",
+        "name": "Avda. Marconi"
+    },
+    {
+        "id": "000004C6",
+        "name": "Puntales"
+    },
+    {
+        "id": "000004C7",
+        "name": "Bda. Loreto"
+    },
+    {
+        "id": "000004C8",
+        "name": "Puntales"
+    },
+    {
+        "id": "000004C9",
+        "name": "Avda. Lacave"
+    },
+    {
+        "id": "000004CA",
+        "name": "Alcalde Blázquez"
+    },
+    {
+        "id": "000004CB",
+        "name": "Trille"
+    },
+    {
+        "id": "000004CC",
+        "name": "Avda. Portugal"
+    },
+    {
+        "id": "000004CD",
+        "name": "Guillén Moreno"
+    },
+    {
+        "id": "000004CE",
+        "name": "Cibeles"
+    },
+    {
+        "id": "000004CF",
+        "name": "Tolosa Latour 1"
+    },
+    {
+        "id": "000004D0",
+        "name": "Tolosa Latour 2"
+    },
+    {
+        "id": "000004D1",
+        "name": "Juan Ramón Jiménez"
+    },
+    {
+        "id": "000004D2",
+        "name": "Puertas de Tierra"
+    },
+    {
+        "id": "000004D3",
+        "name": "Mirandilla"
+    },
+    {
+        "id": "000004D4",
+        "name": "Catedral"
+    },
+    {
+        "id": "000004D5",
+        "name": "Mercado"
+    },
+    {
+        "id": "000004D6",
+        "name": "Sagasta"
+    },
+    {
+        "id": "000004D7",
+        "name": "San Félix"
+    },
+    {
+        "id": "000004D8",
+        "name": "Hospital Mora"
+    },
+    {
+        "id": "000004D9",
+        "name": "Hotel Atlántico"
+    },
+    {
+        "id": "000004DA",
+        "name": "Parque Genovés"
+    },
+    {
+        "id": "000004DB",
+        "name": "Alameda Marqués de Comillas"
+    },
+    {
+        "id": "000004DC",
+        "name": "Alameda Apodaca"
+    },
+    {
+        "id": "000004DD",
+        "name": "República Argentina"
+    },
+    {
+        "id": "000004DE",
+        "name": "Plaza España"
+    },
+    {
+        "id": "00000515",
+        "name": "Plaza España"
+    },
+    {
+        "id": "00000516",
+        "name": "San Severiano"
+    },
+    {
+        "id": "00000517",
+        "name": "Santo Domingo"
+    },
+    {
+        "id": "00000518",
+        "name": "Brigadier Tofiño"
+    },
+    {
+        "id": "00000519",
+        "name": "Federico Joly"
+    },
+    {
+        "id": "0000051A",
+        "name": "Sotillo"
+    },
+    {
+        "id": "0000051B",
+        "name": "Avda. Guadalete"
+    },
+    {
+        "id": "0000051C",
+        "name": "Avda. Lacave"
+    },
+    {
+        "id": "0000051D",
+        "name": "Avda. Marconi"
+    },
+    {
+        "id": "0000051E",
+        "name": "Puntales"
+    },
+    {
+        "id": "0000051F",
+        "name": "Avda. Marconi"
+    },
+    {
+        "id": "00000520",
+        "name": "Avda. Guadalete"
+    },
+    {
+        "id": "00000521",
+        "name": "Sotillo"
+    },
+    {
+        "id": "00000522",
+        "name": "Federico Joly"
+    },
+    {
+        "id": "00000523",
+        "name": "Brigadier Tofiño"
+    },
+    {
+        "id": "00000524",
+        "name": "Santo Domingo"
+    },
+    {
+        "id": "00000525",
+        "name": "San Severiano"
+    },
+    {
+        "id": "000005DD",
+        "name": "Plaza España"
+    },
+    {
+        "id": "000005DE",
+        "name": "Avda. del Puerto"
+    },
+    {
+        "id": "000005DF",
+        "name": "Plaza Sevilla"
+    },
+    {
+        "id": "000005E0",
+        "name": "Dique"
+    },
+    {
+        "id": "000005E1",
+        "name": "Avda. Las Cortes"
+    },
+    {
+        "id": "000005E2",
+        "name": "Centro comercial"
+    },
+    {
+        "id": "000005E3",
+        "name": "Avda. de Huelva"
+    },
+    {
+        "id": "000005E4",
+        "name": "La Laguna 1"
+    },
+    {
+        "id": "000005E5",
+        "name": "La Laguna 2"
+    },
+    {
+        "id": "000005E6",
+        "name": "Estadio"
+    },
+    {
+        "id": "000005E7",
+        "name": "Jimena de la Fra."
+    },
+    {
+        "id": "000005E8",
+        "name": "R. de Vigilancia 1"
+    },
+    {
+        "id": "000005E9",
+        "name": "R. de Vigilancia 2"
+    },
+    {
+        "id": "000005EA",
+        "name": "C.D. Elcano"
+    },
+    {
+        "id": "000005EB",
+        "name": "Avda. Sánchez Cossío"
+    },
+    {
+        "id": "000005EC",
+        "name": "Zona Franca"
+    },
+    {
+        "id": "000005ED",
+        "name": "Avda. Sánchez Cossío"
+    },
+    {
+        "id": "000005EE",
+        "name": "Algeciras"
+    },
+    {
+        "id": "000005EF",
+        "name": "Glorieta Zona Franca"
+    },
+    {
+        "id": "000005F0",
+        "name": "Bda. Loreto"
+    },
+    {
+        "id": "000005F1",
+        "name": "Cerro del Moro"
+    },
+    {
+        "id": "000005F2",
+        "name": "Avda. de Huelva"
+    },
+    {
+        "id": "000005F3",
+        "name": "Centro comercial"
+    },
+    {
+        "id": "000005F4",
+        "name": "Avda. Las Cortes"
+    },
+    {
+        "id": "000005F5",
+        "name": "Dique"
+    },
+    {
+        "id": "000005F6",
+        "name": "Casa del Mar"
+    },
+    {
+        "id": "000006A5",
+        "name": "Ingeniero La Cierva"
+    },
+    {
+        "id": "000006A6",
+        "name": "Isecotel"
+    },
+    {
+        "id": "000006A7",
+        "name": "San Felipe"
+    },
+    {
+        "id": "000006A8",
+        "name": "Plaza Asdrúbal"
+    },
+    {
+        "id": "000006A9",
+        "name": "Comisaría"
+    },
+    {
+        "id": "000006AA",
+        "name": "C/ Barcelona"
+    },
+    {
+        "id": "000006AB",
+        "name": "Simón Bolivar"
+    },
+    {
+        "id": "000006AC",
+        "name": "C/ Barcelona"
+    },
+    {
+        "id": "000006AD",
+        "name": "Comisaría"
+    },
+    {
+        "id": "000006AE",
+        "name": "Plaza Asdrúbal"
+    },
+    {
+        "id": "000006AF",
+        "name": "San Felipe"
+    },
+    {
+        "id": "000006B0",
+        "name": "Isecotel"
+    }
+]
