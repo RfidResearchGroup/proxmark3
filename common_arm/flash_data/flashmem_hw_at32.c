@@ -165,6 +165,11 @@ bool Flash_ReadStat2(uint8_t *status) {
 
 #ifndef AS_BOOTROM
 
+// Read state register 3
+bool Flash_ReadStat3(uint8_t *status) {
+    return Flash_ReadStatReg(READSTAT3, status);
+}
+
 // Write data and wait finish, no dma.
 static bool write_wait_tx_done(uint8_t *in, uint32_t length) {
     // send data via qspi
@@ -216,6 +221,11 @@ static bool Flash_QE_Enable(void) {
     // and a 0 when the cycle is finished and ready to accept other instructions again. After the Write Status
     // Register cycle has finished, the Write Enable Latch (WEL) bit in the Status Register will be cleared to 0.
     return !Flash_CheckBusy(BUSY_TIMEOUT); // Waiting for write done.
+}
+
+// write status register 1, and 2 if len is 2, needs Flash_WriteEnable() first
+bool Flash_WriteStat(uint8_t *status, uint8_t len) {
+    return Flash_WriteStatReg(WRITESTAT, status, len);
 }
 
 #endif

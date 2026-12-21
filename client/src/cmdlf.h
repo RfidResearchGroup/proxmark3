@@ -40,13 +40,17 @@ int CmdVchDemod(const char *Cmd);
 int CmdLFfind(const char *Cmd);
 int CmdLFRelay(const char *Cmd);
 
+bool lf_use_realtime(bool verbose, uint64_t samples);
 int lf_read(bool verbose, uint64_t samples);
+// <Enter> aborts a trigger wait (PM3_EOPABORTED), hint says so first
+int lf_read_ex(bool verbose, uint64_t samples, bool hint);
 int lf_read_cotag(bool realtime, bool verbose, uint64_t samples);
 int lf_sniff(bool realtime, bool verbose, uint64_t samples);
 int lf_setconfig(sample_config *config);
 int lf_getconfig(sample_config *config);
 int lf_resetconfig(sample_config *config);
-int lfsim_upload_gb(void);
+int lfsim_upload_gb(uint16_t *samples);
 int lfsim_wait_check(uint32_t cmd);
+int lfsim_break_ping(void);
 
 #endif

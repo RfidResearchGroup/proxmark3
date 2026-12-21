@@ -33,14 +33,8 @@ begin
 end
 
 // sample at 13,56MHz / 8. The highest signal frequency (subcarrier) is 848,5kHz, i.e. in this case we oversample by a factor of 2
-reg [2:0] sample_clock;
-always @(negedge ck_1356megb)
-begin
-    if (sample_clock == 3'd7)
-        sample_clock <= 3'd0;
-    else
-        sample_clock <= sample_clock + 1'b1;
-end
+// a free running /8 is the low bits of clock_cnt
+wire [2:0] sample_clock = clock_cnt[2:0];
 
 
 reg [11:0] addr;
@@ -116,6 +110,38 @@ reg [7:0] D_out1, D_out2;
 reg [7:0] ram1 [2047:0]; // 2048  u8
 reg [7:0] ram2 [1023:0]; // 1024  u8
 
+`ifdef PM5
+// Gowin BSRAM can't invert its clock, a negedge RAM gets a LUT clock with skew.
+// Register its inputs on negedge, run it on posedge; same data, half a cycle later.
+reg [10:0] ram_addr;
+reg [7:0] ram_din;
+reg ram_we1, ram_we2;
+always @(negedge ck_1356megb)
+begin
+    ram_addr <= addr[10:0];
+    ram_din <= adc_d;
+    ram_we1 <= write_enable1;
+    ram_we2 <= write_enable2;
+end
+
+always @(posedge ck_1356megb)
+begin
+    if (ram_we1)
+    begin
+        ram1[ram_addr] <= ram_din;
+        D_out1 <= ram_din;
+    end
+    else
+        D_out1 <= ram1[ram_addr];
+    if (ram_we2)
+    begin
+        ram2[ram_addr[9:0]] <= ram_din;
+        D_out2 <= ram_din;
+    end
+    else
+        D_out2 <= ram2[ram_addr[9:0]];
+end
+`else
 always @(negedge ck_1356megb)
 begin
     if (write_enable1)
@@ -133,6 +159,7 @@ begin
     else
         D_out2 <= ram2[addr[9:0]];
 end
+`endif
 
 reg [7:0] shift_out;
 

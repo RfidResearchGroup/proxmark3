@@ -26,6 +26,10 @@ ARMLIB_EXPORT_DEFS += -DFLASH_MODULE_ENABLED -DCRC_MODULE_ENABLED -DWDT_MODULE_E
 ARMLIB_EXPORT_DEFS += -DWWDT_MODULE_ENABLED -DCAN_MODULE_ENABLED -DDAC_MODULE_ENABLED
 ARMLIB_EXPORT_DEFS += -DDEBUG_MODULE_ENABLED -DDVP_MODULE_ENABLED -DEDMA_MODULE_ENABLED
 ARMLIB_EXPORT_DEFS += -DSDIO_MODULE_ENABLED -DACC_MODULE_ENABLED
+# usb_conf.h turns the host mode on for the USB host of the CEP port
+ifneq (,$(findstring WITH_USB_HOST,$(PLATFORM_DEFS)))
+ARMLIB_EXPORT_DEFS += -DWITH_USB_HOST
+endif
 
 ARMLIB_EXPORT_INCLUDES = -I.
 ARMLIB_EXPORT_INCLUDES += -isystem ../armlib/at32_sys -isystem ../armlib/at32_sys/cmsis/cm4/core_support
@@ -34,6 +38,9 @@ ARMLIB_EXPORT_INCLUDES += -isystem ../armlib/at32_usb -isystem ../armlib/at32_us
 ARMLIB_EXPORT_INCLUDES += -isystem ../armlib/at32_i2c
 
 ARMLIB_EXPORT_CFLAGS = $(ARMLIB_EXPORT_DEFS) $(ARMLIB_EXPORT_INCLUDES)
+
+# -MMD leaves -isystem headers out of the .d files
+ARMLIB_EXPORT_HEADERS = $(foreach d,$(filter-out -I. -isystem,$(ARMLIB_EXPORT_INCLUDES)),$(wildcard $(d)/*.h))
 
 ARMLIB_EXPORT_LIBNAME = libarmlib.a
 

@@ -263,7 +263,6 @@ static int CmdIdteckSim(const char *Cmd) {
     }
 
     PrintAndLogEx(SUCCESS, "Simulating Idteck - raw " _YELLOW_("%s"), sprint_hex_inrow(raw, raw_len));
-    PrintAndLogEx(SUCCESS, "Press " _GREEN_("pm3 button") " to abort simulation or run another command");
     PrintAndLogEx(NORMAL, "");
 
     lf_psksim_t *payload = calloc(1, sizeof(lf_psksim_t) + sizeof(bs));
@@ -281,14 +280,7 @@ static int CmdIdteckSim(const char *Cmd) {
     SendCommandNG(CMD_LF_PSK_SIMULATE, (uint8_t *)payload,  sizeof(lf_psksim_t) + sizeof(bs));
     free(payload);
 
-    PacketResponseNG resp;
-    WaitForResponse(CMD_LF_PSK_SIMULATE, &resp);
-
-    PrintAndLogEx(INFO, "Done!");
-    if (resp.status != PM3_EOPABORTED) {
-        return resp.status;
-    }
-    return PM3_SUCCESS;
+    return lfsim_wait_check(CMD_LF_PSK_SIMULATE);
 }
 
 static int CmdIdteckReader(const char *Cmd) {

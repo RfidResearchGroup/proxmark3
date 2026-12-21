@@ -1,0 +1,486 @@
+[
+    {
+        "id": "9468",
+        "name": "KULISHKI"
+    },
+    {
+        "id": "9469",
+        "name": "KRASNOE"
+    },
+    {
+        "id": "968C",
+        "name": "UGLICH"
+    },
+    {
+        "id": "97A7",
+        "name": "40 KM"
+    },
+    {
+        "id": "9C61",
+        "name": "29 KM"
+    },
+    {
+        "id": "AB91",
+        "name": "YAROSLAVL-GL."
+    },
+    {
+        "id": "AB92",
+        "name": "YAROSLAVL-PASS"
+    },
+    {
+        "id": "AB93",
+        "name": "PRIVOLZHYE"
+    },
+    {
+        "id": "AB94",
+        "name": "FILINO"
+    },
+    {
+        "id": "ABD5",
+        "name": "300 KM"
+    },
+    {
+        "id": "ABFF",
+        "name": "4 KM"
+    },
+    {
+        "id": "AC4D",
+        "name": "SKALINO"
+    },
+    {
+        "id": "AC4F",
+        "name": "MARFINO"
+    },
+    {
+        "id": "AC50",
+        "name": "PRECHISTOE"
+    },
+    {
+        "id": "AC51",
+        "name": "MAKAROVO"
+    },
+    {
+        "id": "AC53",
+        "name": "PURSHEVO"
+    },
+    {
+        "id": "AC54",
+        "name": "RODIONOVO"
+    },
+    {
+        "id": "AC55",
+        "name": "MASLOVO"
+    },
+    {
+        "id": "AC56",
+        "name": "NEKOUZ"
+    },
+    {
+        "id": "AC57",
+        "name": "SHESTIKHINO"
+    },
+    {
+        "id": "AC59",
+        "name": "VOLGA"
+    },
+    {
+        "id": "AC5A",
+        "name": "KOBOSTOVO"
+    },
+    {
+        "id": "AC5B",
+        "name": "TIKHMENEVO"
+    },
+    {
+        "id": "AC5C",
+        "name": "LOM"
+    },
+    {
+        "id": "AC5D",
+        "name": "VAULOVO"
+    },
+    {
+        "id": "AC5E",
+        "name": "CHEBAKOVO"
+    },
+    {
+        "id": "AC64",
+        "name": "LYUTOVO"
+    },
+    {
+        "id": "AC65",
+        "name": "TOSCHIKHA"
+    },
+    {
+        "id": "AC66",
+        "name": "BURMAKINO"
+    },
+    {
+        "id": "AC68",
+        "name": "PANTELEEVO"
+    },
+    {
+        "id": "AC69",
+        "name": "PUTYATINO"
+    },
+    {
+        "id": "AC6A",
+        "name": "PUCHKOVSKIY"
+    },
+    {
+        "id": "AC6B",
+        "name": "UTKINO"
+    },
+    {
+        "id": "AC6F",
+        "name": "KOZMODEMNSK"
+    },
+    {
+        "id": "AC70",
+        "name": "KOROMYSLOVO"
+    },
+    {
+        "id": "AC71",
+        "name": "SEMIBRATOVO"
+    },
+    {
+        "id": "AC72",
+        "name": "ROSTOV-YARSLV."
+    },
+    {
+        "id": "AC73",
+        "name": "PETROVSK"
+    },
+    {
+        "id": "AC74",
+        "name": "SIL'NITSY"
+    },
+    {
+        "id": "AC75",
+        "name": "ITLAR'"
+    },
+    {
+        "id": "AC77",
+        "name": "BEKLEMISHEVO"
+    },
+    {
+        "id": "AC78",
+        "name": "RYAZANTSEVO"
+    },
+    {
+        "id": "AC79",
+        "name": "SHUSHKOVO"
+    },
+    {
+        "id": "AC7A",
+        "name": "BERENDEEVO"
+    },
+    {
+        "id": "AC8A",
+        "name": "RYBINSK-PASS."
+    },
+    {
+        "id": "ACA6",
+        "name": "SEKSHA"
+    },
+    {
+        "id": "ACA7",
+        "name": "LYUBIM"
+    },
+    {
+        "id": "ACA9",
+        "name": "ZHAROK"
+    },
+    {
+        "id": "ACAA",
+        "name": "SOT'"
+    },
+    {
+        "id": "ACAB",
+        "name": "LUNKA"
+    },
+    {
+        "id": "ACD4",
+        "name": "DANOLOV"
+    },
+    {
+        "id": "ACE9",
+        "name": "DUNAIKA"
+    },
+    {
+        "id": "ACEA",
+        "name": "LIPOVAYA GORA"
+    },
+    {
+        "id": "AD03",
+        "name": "155 KM"
+    },
+    {
+        "id": "AD04",
+        "name": "147 KM"
+    },
+    {
+        "id": "AD06",
+        "name": "187 KM"
+    },
+    {
+        "id": "AD07",
+        "name": "231 KM"
+    },
+    {
+        "id": "AD08",
+        "name": "259 KM"
+    },
+    {
+        "id": "AD09",
+        "name": "268 KM"
+    },
+    {
+        "id": "AD0A",
+        "name": "274 KM"
+    },
+    {
+        "id": "AD0B",
+        "name": "DEPO"
+    },
+    {
+        "id": "AD0C",
+        "name": "310 KM"
+    },
+    {
+        "id": "AD0D",
+        "name": "322 KM"
+    },
+    {
+        "id": "AD0E",
+        "name": "331 KM"
+    },
+    {
+        "id": "AD0F",
+        "name": "343 KM"
+    },
+    {
+        "id": "AD10",
+        "name": "351 KM"
+    },
+    {
+        "id": "AD45",
+        "name": "361 KM"
+    },
+    {
+        "id": "AD46",
+        "name": "370 KM"
+    },
+    {
+        "id": "AD47",
+        "name": "378 KM"
+    },
+    {
+        "id": "AD48",
+        "name": "388 KM"
+    },
+    {
+        "id": "AD4A",
+        "name": "399 KM"
+    },
+    {
+        "id": "AD4B",
+        "name": "409 KM"
+    },
+    {
+        "id": "AD4C",
+        "name": "419 KM"
+    },
+    {
+        "id": "AEB1",
+        "name": "KOCHENYATINO"
+    },
+    {
+        "id": "AEB3",
+        "name": "BAGRIMOVO"
+    },
+    {
+        "id": "AEB4",
+        "name": "REKA"
+    },
+    {
+        "id": "AEB5",
+        "name": "SOSNOVTSY"
+    },
+    {
+        "id": "AEB9",
+        "name": "DOGADTSEVO"
+    },
+    {
+        "id": "AEBD",
+        "name": "KUDRYAVTSEVO"
+    },
+    {
+        "id": "AEBF",
+        "name": "PROSVET"
+    },
+    {
+        "id": "AEC1",
+        "name": "GAVROLOV YAM"
+    },
+    {
+        "id": "AEC3",
+        "name": "LEVTSOVO"
+    },
+    {
+        "id": "AEC7",
+        "name": "HOZHAEVO"
+    },
+    {
+        "id": "AECA",
+        "name": "TSYBRINO"
+    },
+    {
+        "id": "AECB",
+        "name": "ROKSHA"
+    },
+    {
+        "id": "AEF4",
+        "name": "69 KM"
+    },
+    {
+        "id": "AEF5",
+        "name": "56 KM"
+    },
+    {
+        "id": "AEF6",
+        "name": "323 KM"
+    },
+    {
+        "id": "AEFA",
+        "name": "287 KM"
+    },
+    {
+        "id": "AEFB",
+        "name": "296 KM"
+    },
+    {
+        "id": "AEFC",
+        "name": "305 KM"
+    },
+    {
+        "id": "AEFD",
+        "name": "310 KM"
+    },
+    {
+        "id": "AEFE",
+        "name": "318 KM"
+    },
+    {
+        "id": "AF0E",
+        "name": "265 KM"
+    },
+    {
+        "id": "AF0F",
+        "name": "285 KM"
+    },
+    {
+        "id": "B057",
+        "name": "MAKAROVSKAYA"
+    },
+    {
+        "id": "B05A",
+        "name": "USHAKOVO"
+    },
+    {
+        "id": "B05F",
+        "name": "VAREGOVO"
+    },
+    {
+        "id": "B07A",
+        "name": "306 KM"
+    },
+    {
+        "id": "B07B",
+        "name": "296 KM"
+    },
+    {
+        "id": "B07C",
+        "name": "YURINSKIY"
+    },
+    {
+        "id": "B07D",
+        "name": "TOROPOVO"
+    },
+    {
+        "id": "B07E",
+        "name": "PINYAGI"
+    },
+    {
+        "id": "B07F",
+        "name": "CHIZHOVO"
+    },
+    {
+        "id": "B080",
+        "name": "KLINTSEVO"
+    },
+    {
+        "id": "B081",
+        "name": "TENINO"
+    },
+    {
+        "id": "B082",
+        "name": "MOLOT"
+    },
+    {
+        "id": "B083",
+        "name": "TELISCHEVO"
+    },
+    {
+        "id": "B084",
+        "name": "SUHAREZH"
+    },
+    {
+        "id": "B086",
+        "name": "324 KM"
+    },
+    {
+        "id": "B087",
+        "name": "POLYANKI"
+    },
+    {
+        "id": "B08A",
+        "name": "DEBOLOVSKAYA"
+    },
+    {
+        "id": "B08B",
+        "name": "2 KM"
+    },
+    {
+        "id": "B090",
+        "name": "RUSHA"
+    },
+    {
+        "id": "B0AC",
+        "name": "KOTOROSL'"
+    },
+    {
+        "id": "B0D1",
+        "name": "403 KM"
+    },
+    {
+        "id": "B0D2",
+        "name": "SHOLOSOVO"
+    },
+    {
+        "id": "B0D3",
+        "name": "MURINSKOE"
+    },
+    {
+        "id": "B0D4",
+        "name": "ONAN'JINO"
+    },
+    {
+        "id": "B0D5",
+        "name": "L'NOZAVOD"
+    },
+    {
+        "id": "B0F3",
+        "name": "359 KM"
+    }
+]

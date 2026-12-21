@@ -35,11 +35,11 @@
 #include "usart_defs.h"
 #include "ui.h"
 #include "fpga.h"
+#include "cmdfpga.h"   // pm5_fpga_image_usercode
 #include "cmdhw.h"
-#include "cmdbwm.h"
-#include "cmdfpga.h"
 #include "cmddata.h"
 #include "commonutil.h"
+#include "fileutils.h"      // searchFile, loadFile_safeEx
 #include "preferences.h"
 #include "pm3_cmd.h"
 #include "pmflash.h"     // rdv40validation_t
@@ -813,11 +813,7 @@ static int CmdSetHFThreshold(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    struct {
-        uint8_t threshold;
-        uint8_t threshold_high;
-        uint8_t legic_threshold;
-    } PACKED params;
+    hf14a_thresholds_t params;
 
     params.threshold = arg_get_int_def(ctx, 1, 7);
     params.threshold_high = arg_get_int_def(ctx, 2, 20);
@@ -901,11 +897,8 @@ static int CmdStandalone(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    struct p {
-        uint8_t arg;
-        uint8_t mlen;
-        uint8_t mode[10];
-    } PACKED packet;
+    // zero initialised: mlen stays 0 when no mode name is given
+    standalone_t packet = {0};
 
     packet.arg = arg_get_u32_def(ctx, 1, 1);
     int mlen = 0;
@@ -915,7 +908,7 @@ static int CmdStandalone(const char *Cmd) {
     }
     CLIParserFree(ctx);
     clearCommandBuffer();
-    SendCommandNG(CMD_STANDALONE, (uint8_t *)&packet, sizeof(struct p));
+    SendCommandNG(CMD_STANDALONE, (uint8_t *)&packet, sizeof(packet));
     return PM3_SUCCESS;
 }
 
@@ -1110,21 +1103,15 @@ static int CmdTune(const char *Cmd) {
         return PM3_ESOFT;
     }
 
+    if (resp.length != sizeof(antenna_tuning_t)) {
+        PrintAndLogEx(WARNING, "Antenna tuning, wrong reply length %u", resp.length);
+        return PM3_ESOFT;
+    }
+
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "-------- " _CYAN_("LF Antenna") " ----------");
     // in mVolt
-    struct p {
-        uint32_t v_lf134;
-        uint32_t v_lf125;
-        uint32_t v_lfconf;
-        uint32_t v_hf;
-        uint32_t peak_v;
-        uint32_t peak_f;
-        int divisor;
-        uint8_t results[256];
-    } PACKED;
-
-    struct p *package = (struct p *)resp.data.asBytes;
+    const antenna_tuning_t *package = (const antenna_tuning_t *)resp.data.asBytes;
 
     if (package->v_lf125 > NON_VOLTAGE)
         PrintAndLogEx(SUCCESS, "%.2f kHz ........... " _YELLOW_("%5.2f") " V", LF_DIV2FREQ(LF_DIVISOR_125), (package->v_lf125 * ANTENNA_ERROR) / 1000.0);
@@ -1613,17 +1600,28 @@ static int CmdPing(const char *Cmd) {
     SendCommandNG(CMD_PING, data, len);
     if (WaitForResponseTimeout(CMD_PING, &resp, 1000)) {
         tms = msclock() - tms;
+        if (resp.status != PM3_SUCCESS) {
+            PrintAndLogEx(ERR, "Ping failed (status %d)", resp.status);
+            return resp.status;
+        }
+        if (resp.length != len) {
+            PrintAndLogEx(ERR, "Ping response length %u, expected %u", resp.length, len);
+            return PM3_EIO;
+        }
         if (len) {
             bool error = (memcmp(data, resp.data.asBytes, len) != 0);
             PrintAndLogEx((error) ? ERR : SUCCESS, "Ping response " _GREEN_("received")
                           " in " _YELLOW_("%" PRIu64) " ms and content ( %s )",
                           tms, error ? _RED_("fail") : _GREEN_("ok"));
+            return error ? PM3_EIO : PM3_SUCCESS;
         } else {
             PrintAndLogEx(SUCCESS, "Ping response " _GREEN_("received")
                           " in " _YELLOW_("%" PRIu64) " ms", tms);
         }
-    } else
+    } else {
         PrintAndLogEx(WARNING, "Ping response " _RED_("timeout"));
+        return PM3_ETIMEOUT;
+    }
     return PM3_SUCCESS;
 }
 
@@ -1736,347 +1734,6 @@ int set_fpga_mode(uint8_t mode) {
     return resp.status;
 }
 
-static int CmdPM5Ant(const char *Cmd) {
-
-    CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw ant_pm5",
-                  "Control the antennal of pm5",
-                  "hw ant_pm5 --set <u8_data>         -> Write the data of IO data register\n"
-                  "hw ant_pm5 -m --set <u8_data>      -> Write the data of IO map register\n"
-                 );
-
-    void *argtable[] = {
-        arg_param_begin,
-        arg_lit0("m", "map", "Write the IO map register"),
-        arg_u64_0("s", "set", "<u8_data>", "Set PM5 antenna"),
-        arg_param_end
-    };
-    CLIExecWithReturn(ctx, Cmd, argtable, true);
-    bool rw_map = arg_get_lit(ctx, 1);
-    uint64_t io = arg_get_u64_def(ctx, 2, -1);
-    CLIParserFree(ctx);
-
-    PacketResponseNG resp;
-
-    // Read the current value of the register before writing
-    struct {
-        uint8_t reg_type; // 0 is io reg, 1 is map reg.
-    } PACKED payload_read = {
-        .reg_type = rw_map ? 1 : 0,
-    };
-    clearCommandBuffer();
-    SendCommandNG(CMD_ANT_CONTROL_READ, (uint8_t *)&payload_read, sizeof(payload_read));
-    if (WaitForResponseTimeout(CMD_ANT_CONTROL_READ, &resp, 1000) == false) {
-        PrintAndLogEx(WARNING, "command execution time out");
-        return PM3_ETIMEOUT;
-    }
-    if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "failed to read PM5 antenna register");
-        return resp.status;
-    }
-    PrintAndLogEx(INFO, "PM5 antenna register read: 0x%02X", resp.data.asBytes[0]);
-
-    // Write the new value to the register(If need)
-    if (io != (uint64_t) -1) {
-        struct {
-            uint8_t data;
-            uint8_t reg_type; // 0 is io reg, 1 is map reg.
-        } PACKED payload_write = {
-            .reg_type = rw_map ? 1 : 0,
-            .data = io & 0xFF,
-        };
-        clearCommandBuffer();
-        SendCommandNG(CMD_ANT_CONTROL_WRITE, (uint8_t *)&payload_write, sizeof(payload_write));
-        if (WaitForResponseTimeout(CMD_ANT_CONTROL_WRITE, &resp, 1000) == false) {
-            PrintAndLogEx(WARNING, "command execution time out");
-            return PM3_ETIMEOUT;
-        }
-        if (resp.status != PM3_SUCCESS) {
-            PrintAndLogEx(ERR, "failed to write PM5 antenna register");
-            return resp.status;
-        }
-        PrintAndLogEx(INFO, "PM5 antenna register written: 0x%02X", payload_write.data);
-    }
-
-    return PM3_SUCCESS;
-}
-
-static int CmdDeviceFactoryData(const char *Cmd) {
-    CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw factorydata",
-                  "Get/Set the factory data for Device",
-                  "hw factorydata --load <file>           -> Write the factory data to device from file\n"
-                  "hw factorydata                         -> Read and parse the factory data from device\n"
-                 );
-
-    void *argtable[] = {
-        arg_param_begin,
-        arg_str0(NULL, "load", "<fn>", "Load factory data from file to device"),
-        arg_param_end
-    };
-
-    CLIExecWithReturn(ctx, Cmd, argtable, true);
-
-    int fnlen = 0;
-    char filename[FILE_PATH_SIZE] = {0};
-    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
-
-    CLIParserFree(ctx);
-
-    // Read the factory data from device
-    clearCommandBuffer();
-    SendCommandNG(CMD_EEPROM_FACTORY_INFO_READ, NULL, 0);
-    PacketResponseNG resp;
-    if (WaitForResponseTimeout(CMD_EEPROM_FACTORY_INFO_READ, &resp, 1000) == false) {
-        PrintAndLogEx(WARNING, "command execution time out");
-        return PM3_ETIMEOUT;
-    }
-    if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "failed to read factory data, maybe eeprom unavailable.");
-        return resp.status;
-    }
-    // Parse the factory data
-    if (resp.length) {
-        proxmark5_factory_info_v1_t *factory = (proxmark5_factory_info_v1_t *)resp.data.asBytes;
-        PrintAndLogEx(INFO, "Factory data read from device:");
-        PrintAndLogEx(INFO, " - Data raw(hex)     : 0x%s", sprint_hex_inrow(resp.data.asBytes, resp.length));
-        PrintAndLogEx(INFO, " - Version           : %d", factory->factory_info_version);
-        PrintAndLogEx(INFO, " - Signature         : %s",
-                      sprint_hex_inrow(factory->ecdsa_secp256k1_signature, sizeof(factory->ecdsa_secp256k1_signature)));
-        PrintAndLogEx(INFO, " - Timestamp         : %" PRIu64, factory->info.unix_timestamp);
-        PrintAndLogEx(INFO, " - Chip Unique ID    : %s",
-                      sprint_hex_inrow(factory->info.chip_unique_id, sizeof(factory->info.chip_unique_id)));
-        PrintAndLogEx(INFO, " - Production ID     : %" PRIu32, factory->info.production_id);
-        PrintAndLogEx(INFO, " - Hardware Version  : %" PRIu32, factory->info.hardware_version);
-        PrintAndLogEx(INFO, " - AES key           : %s",
-                      sprint_hex_inrow(factory->info.aes_key, sizeof(factory->info.aes_key)));
-    }
-
-    // If data is provided, it needs to be written
-    if (fnlen) {
-        // Load the file content into data buffer
-        uint8_t *data = NULL;
-        size_t datalen = 0;
-        int res = loadFile_safe(filename, ".bin", (void **)&data, &datalen);
-        if (res != PM3_SUCCESS) {
-            free(data);
-            return PM3_EFILE;
-        }
-
-        if (datalen != resp.length) {
-            PrintAndLogEx(WARNING, _RED_("The length of the data to write (%zu) does not match the length "
-                                         "of the factory data read from device (%u)."), datalen, (unsigned int)resp.length);
-            free(data);
-            return PM3_EINVARG;
-        }
-        // Write the data to the device
-        clearCommandBuffer();
-        SendCommandNG(CMD_EEPROM_FACTORY_INFO_WRITE, data, datalen);
-        PacketResponseNG resp_write;
-        if (WaitForResponseTimeout(CMD_EEPROM_FACTORY_INFO_WRITE, &resp_write, 1000) == false) {
-            PrintAndLogEx(WARNING, "command execution time out");
-            free(data);
-            return PM3_ETIMEOUT;
-        }
-        if (resp_write.status != PM3_SUCCESS) {
-            PrintAndLogEx(ERR, "failed to write factory data, maybe eeprom unavailable.");
-            free(data);
-            return resp_write.status;
-        }
-        // Verify the data write
-        clearCommandBuffer();
-        SendCommandNG(CMD_EEPROM_FACTORY_INFO_READ, NULL, 0);
-        if (WaitForResponseTimeout(CMD_EEPROM_FACTORY_INFO_READ, &resp, 1000) == false) {
-            PrintAndLogEx(WARNING, "command execution time out");
-            free(data);
-            return PM3_ETIMEOUT;
-        }
-        if (resp.status != PM3_SUCCESS) {
-            PrintAndLogEx(ERR, "failed to read factory data after write, maybe eeprom unavailable.");
-            free(data);
-            return resp.status;
-        }
-        bool verify_result = false;
-        if (resp.length == datalen) {
-            verify_result = memcmp(resp.data.asBytes, data, datalen) == 0;
-        }
-        if (verify_result) {
-            PrintAndLogEx(SUCCESS, "Factory data written and verified successfully.");
-        } else {
-            PrintAndLogEx(ERR, "Factory data verification failed after write.");
-            free(data);
-            return PM3_EFAILED;
-        }
-        free(data);
-    }
-
-    return PM3_SUCCESS;
-}
-
-static int CmdPM5QCTest(const char *Cmd) {
-
-    CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hw qc_pm5", "QC Test for the PM5",
-                  "hw qc_pm5                  -> run hardware QC test with default 20 second timeout\n"
-                  "hw qc_pm5 -t 3             -> run hardware QC test with a 3 second timeout\n"
-                  "hw qc_pm5 --iolow <index> --pwd <hex>   -> drive PM5 test IO <index> low\n"
-                  "hw qc_pm5 --iohigh <index> --pwd <hex>  -> drive PM5 test IO <index> high\n"
-                  "hw qc_pm5 --ioreset <index> --pwd <hex> -> reset PM5 test IO <index> to default");
-
-    void *argtable[] = {
-        arg_param_begin,
-        arg_u64_0("t", "timeout", "<s>", "test sequence timeout in seconds (default 20)"),
-        arg_u64_0(NULL, "iolow", "<index>", "drive PM5 test IO <index> low"),
-        arg_u64_0(NULL, "iohigh", "<index>", "drive PM5 test IO <index> high"),
-        arg_u64_0(NULL, "ioreset", "<index>", "reset PM5 test IO <index> to default"),
-        arg_str0(NULL, "pwd", "<hex>", "QC test password in hex (required for IO tests)"),
-        arg_param_end
-    };
-    CLIExecWithReturn(ctx, Cmd, argtable, true);
-
-    uint32_t timeout_ms = arg_get_u32_def(ctx, 1, 20);
-    timeout_ms *= 1000;
-
-    bool io_low = arg_get_u64_count(ctx, 2) > 0;
-    bool io_high = arg_get_u64_count(ctx, 3) > 0;
-    bool io_reset = arg_get_u64_count(ctx, 4) > 0;
-    int io_count = (io_low ? 1 : 0) + (io_high ? 1 : 0) + (io_reset ? 1 : 0);
-
-    uint16_t io_index = 0;
-    uint8_t io_status = 0;
-    if (io_low) {
-        io_index = (uint16_t)arg_get_u32(ctx, 2);
-        io_status = 0;
-    } else if (io_high) {
-        io_index = (uint16_t)arg_get_u32(ctx, 3);
-        io_status = 1;
-    } else if (io_reset) {
-        io_index = (uint16_t)arg_get_u32(ctx, 4);
-        io_status = 2;
-    }
-
-    uint8_t pwd[4];
-    int dlen = 0;
-    int res = CLIParamHexToBuf(arg_get_str(ctx, 5),  pwd, sizeof(pwd), &dlen);
-    CLIParserFree(ctx);
-
-    if (io_count > 1) {
-        PrintAndLogEx(ERR, "only one of --iolow, --iohigh, --ioreset may be specified");
-        return PM3_EINVARG;
-    }
-
-    if (io_count == 1) {
-        if (res || dlen != sizeof(pwd)) {
-            PrintAndLogEx(ERR, "invalid password format, must be hex(8 chars)");
-            return PM3_EINVARG;
-        }
-
-        PrintAndLogEx(WARNING, _RED_("!!! WARNING: PM5 IO QC test drives the test IO pins directly !!!"));
-        PrintAndLogEx(WARNING, _RED_("!!! This can damage the device if used incorrectly !!!"));
-        PrintAndLogEx(WARNING, _RED_("!!! Only proceed if you know exactly what you are doing !!!"));
-        PrintAndLogEx(INFO, "PM5 IO QC test password: 0x%02X%02X%02X%02X", pwd[0], pwd[1], pwd[2], pwd[3]);
-
-        struct {
-            uint32_t pwd;   // QC password, verified by the device
-            uint16_t index; // index of the IO to test
-            uint8_t status; // 0 = low, 1 = high, 2 = float or RESET TO DEFAULT
-        } PACKED payload = {
-            .pwd = BYTES2UINT32_BE(pwd),
-            .index = io_index,
-            .status = io_status,
-        };
-
-        PrintAndLogEx(INFO, "Performing PM5 IO QC test (index %u, status %u)...", io_index, io_status);
-
-        clearCommandBuffer();
-        SendCommandNG(CMD_PM5_QC_TEST_IO, (uint8_t *)&payload, sizeof(payload));
-
-        PacketResponseNG resp;
-        if (WaitForResponseTimeout(CMD_PM5_QC_TEST_IO, &resp, 1000) == false) {
-            SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-            PrintAndLogEx(WARNING, "command execution time out");
-            return PM3_ETIMEOUT;
-        }
-
-        if (resp.status != PM3_SUCCESS) {
-            PrintAndLogEx(ERR, "failed to perform IO QC test on PM5 (wrong password?)");
-            return resp.status;
-        }
-        PrintAndLogEx(INFO, "PM5 IO QC test successful.");
-        return PM3_SUCCESS;
-    }
-
-    if (timeout_ms == 0) {
-        PrintAndLogEx(ERR, "timeout must be greater than zero");
-        return PM3_EINVARG;
-    }
-
-    PrintAndLogEx(INFO, "Performing QC test for the PM5...");
-
-    clearCommandBuffer();
-    SendCommandNG(CMD_PM5_QC_TEST_HW, (uint8_t *)&timeout_ms, sizeof(timeout_ms));
-
-    PacketResponseNG resp;
-    // wait a bit longer than the device side sequence timeout, with headroom for RTC drift
-    if (WaitForResponseTimeout(CMD_PM5_QC_TEST_HW, &resp, timeout_ms + (timeout_ms / 5) + 1000) == false) {
-        SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-        PrintAndLogEx(WARNING, "command execution time out");
-        return PM3_ETIMEOUT;
-    }
-
-    if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "failed to perform QC test on PM5, failed item: %d", resp.data.asBytes[0]);
-        return resp.status;
-    }
-    PrintAndLogEx(INFO, "PM5 QC test successful.");
-    return PM3_SUCCESS;
-}
-
-
-static int CmdPowerSave(const char *Cmd) {
-    // Positional sub-action (no dashes): hw powersave on | off
-    char verb[16] = {0};
-    sscanf(Cmd, "%15s", verb);
-    bool on  = (strcmp(verb, "on")  == 0);
-    bool off = (strcmp(verb, "off") == 0);
-
-    if (!on && !off) {
-        CLIParserContext *ctx;
-        CLIParserInit(&ctx, "hw powersave",
-                      "Toggle the PM5 power-save idle. Default is " _GREEN_("on") ": between commands the\n"
-                      "core drops from 288 to 48 MHz with the PLL off, the FPGA clock stopped and the\n"
-                      "CPU halted (WFI) until the next interrupt or the 1 ms wake tick. Commands run\n"
-                      "at full speed; turn it off to keep the core at 288 MHz and spinning.\n"
-                      _YELLOW_("Runtime only:") " resets to on at each boot. See `hw status` for the idle stats.",
-                      "hw powersave off   --> stay at 288 MHz, no idle sleep\n"
-                      "hw powersave on    --> re-enable the power-save idle");
-        void *argtable[] = {
-            arg_param_begin,
-            arg_param_end
-        };
-        CLIExecWithReturn(ctx, Cmd, argtable, true);
-        CLIParserFree(ctx);
-        PrintAndLogEx(WARNING, "specify " _YELLOW_("on") " or " _YELLOW_("off"));
-        return PM3_EINVARG;
-    }
-
-    uint8_t payload = off ? 0 : 1;
-
-    clearCommandBuffer();
-    SendCommandNG(CMD_PM5_POWERSAVE, &payload, sizeof(payload));
-    PacketResponseNG resp;
-    if (WaitForResponseTimeout(CMD_PM5_POWERSAVE, &resp, 2500) == false) {
-        PrintAndLogEx(WARNING, "command timeout (is this a PM5?)");
-        return PM3_ETIMEOUT;
-    }
-    if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "failed to set power-save idle");
-        return resp.status;
-    }
-    PrintAndLogEx(SUCCESS, "Power-save idle %s.", payload ? _GREEN_("enabled") : _YELLOW_("disabled"));
-    return PM3_SUCCESS;
-}
-
 static command_t CommandTable[] = {
     {"help", CmdHelp, AlwaysAvailable, "This help"},
     {"-------------", CmdHelp, AlwaysAvailable, "----------------------- " _CYAN_("Operation") " -----------------------"},
@@ -2090,15 +1747,10 @@ static command_t CommandTable[] = {
     {"bootloader", CmdBootloader, IfPm3Present, "Reboot into bootloader mode"},
     {"connect", CmdConnect, AlwaysAvailable, "Connect to the device via serial port"},
     {"dbg", CmdDbg, IfPm3Present, "Set device side debug level"},
-    {"fpga", CmdFPGA, IfPm3Present, "Fpga commands"},
     {"fpgaoff", CmdFPGAOff, IfPm3Present, "Turn off FPGA on device"},
-    {"ant_pm5", CmdPM5Ant, IfPm5StdAnt, "Control the antennal of pm5"},
-    {"qc_pm5", CmdPM5QCTest, IfPm5, "Perform QC test (hardware or IO) for the PM5"},
-    {"factorydata", CmdDeviceFactoryData, IfI2cEeprom, "Get/Set the factory data for Device"},
     {"lcd", CmdLCD, IfPm3Lcd, "Send command/data to LCD"},
     {"lcdreset", CmdLCDReset, IfPm3Lcd, "Hardware reset LCD"},
     {"ping", CmdPing, IfPm3Present, "Test if the Proxmark3 is responsive"},
-    {"powersave", CmdPowerSave, IfPm5, "Enable/disable the PM5 power-save idle"},
     {"readmem", CmdReadmem, IfPm3Present, "Read from MCU flash"},
     {"reset", CmdReset, IfPm3Present, "Reset the device"},
     {"setlfdivisor", CmdSetDivisor, IfPm3Lf, "Drive LF antenna at 12MHz / (divisor + 1)"},
@@ -2106,7 +1758,6 @@ static command_t CommandTable[] = {
     {"setmux", CmdSetMux, IfPm3Present, "Set the ADC mux to a specific value"},
     {"standalone", CmdStandalone, IfPm3Present, "Start installed standalone mode on device"},
     {"tia", CmdTia, IfPm3Present, "Trigger a Timing Interval Acquisition to re-adjust the RealTimeCounter divider"},
-    {"bwm", CmdBwm, IfBwm, "{ BWM (battery/wireless module) commands... }"},
     {"tune", CmdTune, IfPm3Lf, "Measure tuning of device antenna"},
     {"decay", CmdDecay, IfPm3Present, "Measure HF antenna decay after field-off"},
     {NULL, NULL, NULL, NULL}
@@ -2290,6 +1941,15 @@ void pm3_version_short(void) {
     PrintAndLogEx(NORMAL, "");
 }
 
+static const char *fpga_pm5_usercode_tag(const char *running) {
+    uint32_t image = 0;
+    unsigned int uc = 0;
+    if ((pm5_fpga_image_usercode(&image) == false) || (sscanf(running, "0x%08X", &uc) != 1)) {
+        return " ( " _CYAN_("n/a") " )";
+    }
+    return (uc == image) ? " ( " _GREEN_("ok") " )" : " ( " _RED_("outdated") " )";
+}
+
 void pm3_version(bool verbose, bool oneliner) {
 
     char temp[PM3_CMD_DATA_SIZE - 12]; // same limit as for ARM image
@@ -2325,6 +1985,8 @@ void pm3_version(bool verbose, bool oneliner) {
 #endif
 #ifdef HAVE_BLUEZ
     PrintAndLogEx(NORMAL, "  Native BT support......... " _GREEN_("present"));
+#elif defined(HAVE_COREBLUETOOTH)
+    PrintAndLogEx(NORMAL, "  Native BT support......... " _GREEN_("present") " (CoreBluetooth BLE)");
 #else
     PrintAndLogEx(NORMAL, "  Native BT support......... " _YELLOW_("absent"));
 #endif
@@ -2421,7 +2083,15 @@ void pm3_version(bool verbose, bool oneliner) {
                     }
                 }
             }
-            PrintAndLogEx(NORMAL, "%s", payload->versionstr);
+            // PM5: tag the FPGA usercode against the image in client/resources
+            char *uc = IfPm5() ? strstr(payload->versionstr, "Usercode... ") : NULL;
+            if (uc != NULL) {
+                char *eol = strchr(uc, '\n');
+                int head = (int)((eol != NULL ? eol : uc + strlen(uc)) - payload->versionstr);
+                PrintAndLogEx(NORMAL, "%.*s%s%s", head, payload->versionstr, fpga_pm5_usercode_tag(uc + 12), (eol != NULL) ? eol : "");
+            } else {
+                PrintAndLogEx(NORMAL, "%s", payload->versionstr);
+            }
             // PM5 doesn't report a built-in FPGA version (Gowin bitstream is loaded
             // externally), so skip the Xilinx FPGA_TYPE match check for it.
             if (!IfPm5() && strstr(payload->versionstr, FPGA_TYPE) == NULL) {

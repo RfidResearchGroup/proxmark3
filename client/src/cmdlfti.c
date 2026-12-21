@@ -357,11 +357,7 @@ static int CmdTIWrite(const char *Cmd) {
     CLIGetHexWithReturn(ctx, 2, crc, &crc_len);
     CLIParserFree(ctx);
 
-    struct {
-        uint32_t high;
-        uint32_t low;
-        uint16_t crc;
-    } PACKED payload;
+    lf_ti_write_t payload;
 
     payload.high = bytes_to_num(raw, 4);
     payload.low = bytes_to_num(raw + 4, 4);

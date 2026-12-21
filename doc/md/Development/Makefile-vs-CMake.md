@@ -90,8 +90,8 @@ At the moment both are maintained because they don't perfectly overlap yet.
 | deb | no | partial? | |
 | tarbin | yes, unused? | no | |
 | Android cross- | **no** | yes | |
-| SWIG Lua+Python embedded | **no** | *ongoing* | cf libpm3_experiments branch |
-| libpm3 with SWIG Lua+Python| **no** | *ongoing* | cf libpm3_experiments branch |
+| SWIG Lua+Python embedded | yes | yes | if the committed wrappers are present, cf [libpm3](/doc/md/Development/libpm3.md) |
+| libpm3 with SWIG Lua+Python| **no** | yes | `client/experimental_lib`, cf [libpm3](/doc/md/Development/libpm3.md) |
 
 ## Tools
 ^[Top](#top)

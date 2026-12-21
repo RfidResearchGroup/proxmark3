@@ -26,7 +26,6 @@
 #include "proxmark3.h"
 #include "comms.h"              // getfromdevice
 #include "emv/emvcore.h"        // decodeTVL
-#include "crypto/libpcrypto.h"  // sha512hash
 #include "ui.h"
 #include "util.h"
 #include "fileutils.h"
@@ -653,7 +652,6 @@ static int CmdSmartUpgrade(const char *Cmd) {
     }
 
     PrintAndLogEx(INFO, "firmware file       " _YELLOW_("%s"), filename);
-    PrintAndLogEx(INFO, "Checking integrity  " _YELLOW_("%s"), sha512filename);
 
     // load firmware file
     size_t firmware_size = 0;
@@ -663,47 +661,11 @@ static int CmdSmartUpgrade(const char *Cmd) {
         return PM3_EFILE;
     }
 
-    // load sha512 file
-    size_t sha512_size = 0;
-    char *hashstring = NULL;
-    if (loadFile_safe(sha512filename, "", (void **)&hashstring, &sha512_size) != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "SHA-512 file not found or locked.");
+    int res = checkFileSHA512(sha512filename, firmware, firmware_size);
+    if (res != PM3_SUCCESS) {
         free(firmware);
-        return PM3_EFILE;
+        return res;
     }
-
-    if (sha512_size < 128) {
-        PrintAndLogEx(FAILED, "SHA-512 file wrong size");
-        free(hashstring);
-        free(firmware);
-        return PM3_ESOFT;
-    }
-    hashstring[128] = '\0';
-
-    int hash1n = 0;
-    uint8_t hash_1[64];
-    if (param_gethex_ex(hashstring, 0, hash_1, &hash1n) && hash1n != 128) {
-        PrintAndLogEx(FAILED, "Couldn't read SHA-512 file. expect 128 hex bytes, got ( "_RED_("%d") " )", hash1n);
-        free(hashstring);
-        free(firmware);
-        return PM3_ESOFT;
-    }
-
-    uint8_t hash_2[64];
-    if (sha512hash(firmware, firmware_size, hash_2)) {
-        PrintAndLogEx(FAILED, "Couldn't calculate SHA-512 of firmware");
-        free(hashstring);
-        free(firmware);
-        return PM3_ESOFT;
-    }
-
-    if (memcmp(hash_1, hash_2, 64)) {
-        PrintAndLogEx(FAILED, "Couldn't verify integrity of firmware file " _RED_("(wrong SHA-512 hash)"));
-        free(hashstring);
-        free(firmware);
-        return PM3_ESOFT;
-    }
-    free(hashstring);
 
     PrintAndLogEx(INFO, _GREEN_("Don\'t turn off your PM3!"));
     PrintAndLogEx(SUCCESS, "Sim module firmware uploading to PM3...");
@@ -717,12 +679,7 @@ static int CmdSmartUpgrade(const char *Cmd) {
 
     while (bytes_remaining > 0) {
 
-        struct {
-            uint32_t idx;
-            uint32_t bytes_in_packet;
-            uint16_t crc;
-            uint8_t data[400];
-        } PACKED upload;
+        smart_card_upload_t upload;
 
         uint32_t bytes_in_packet = MIN(sizeof(upload.data), bytes_remaining);
 
@@ -756,10 +713,7 @@ static int CmdSmartUpgrade(const char *Cmd) {
 
     // trigger the firmware upgrade
     clearCommandBuffer();
-    struct {
-        uint16_t fw_size;
-        uint16_t crc;
-    } PACKED payload;
+    smart_card_upgrade_t payload;
     payload.fw_size = firmware_size;
 
     uint8_t a = 0, b = 0;
@@ -1049,9 +1003,7 @@ static int CmdSmartSetClock(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    struct {
-        uint32_t new_clk;
-    } PACKED payload;
+    smart_card_setclock_t payload;
 
     if (c16)
         payload.new_clk = 0;
@@ -1408,6 +1360,26 @@ static int CmdSmartBruteforceSFI(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// 2 byte length + up to 0xFFFF payload
+#define VPCD_FRAME_SIZE (2 + 0xFFFF)
+
+// read exactly len bytes from the vpcd socket
+static int vpcd_recv(mbedtls_net_context *ctx, uint8_t *buf, int len) {
+    int got = 0;
+    while (got < len) {
+        int res = mbedtls_net_recv_timeout(ctx, buf + got, len - got, 1000);
+        if (res == MBEDTLS_ERR_SSL_WANT_READ) {
+            continue;
+        }
+
+        if (res <= 0) {
+            return res;
+        }
+        got += res;
+    }
+    return got;
+}
+
 static int CmdPCSC(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "smart pcsc",
@@ -1458,7 +1430,15 @@ static int CmdPCSC(const char *Cmd) {
     PrintAndLogEx(INFO, "Relaying PM3 to host OS pcsc daemon");
     PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
 
-    uint8_t cmdbuf[512] = {0};
+    uint8_t *cmdbuf = calloc(VPCD_FRAME_SIZE, sizeof(uint8_t));
+    uint8_t *resbuf = calloc(VPCD_FRAME_SIZE, sizeof(uint8_t));
+    if (cmdbuf == NULL || resbuf == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        free(cmdbuf);
+        free(resbuf);
+        return PM3_EMALLOC;
+    }
+
     iso14a_card_select_t card14a;
     iso14b_card_select_t card14b;
     smart_card_atr_t card;
@@ -1472,7 +1452,7 @@ static int CmdPCSC(const char *Cmd) {
     do {
 
         if (have_card) {
-            int bytes_read = mbedtls_net_recv_timeout(&netCtx, cmdbuf, sizeof(cmdbuf), 100);
+            int bytes_read = mbedtls_net_recv_timeout(&netCtx, cmdbuf, 1, 100);
 
             if (bytes_read == MBEDTLS_ERR_SSL_TIMEOUT || bytes_read == MBEDTLS_ERR_SSL_WANT_READ) {
                 continue;
@@ -1480,7 +1460,18 @@ static int CmdPCSC(const char *Cmd) {
 
             if (bytes_read > 0) {
 
-                if (cmdbuf[1] == 0x01 && cmdbuf[2] == 0x04) { // vpcd GET ATR
+                // rest of the length, then the payload
+                bool len_ok = (vpcd_recv(&netCtx, cmdbuf + 1, 1) == 1);
+                int frame_len = (cmdbuf[0] << 8) + cmdbuf[1];
+
+                if (len_ok == false || vpcd_recv(&netCtx, cmdbuf + 2, frame_len) != frame_len) {
+                    PrintAndLogEx(WARNING, "vpcd frame incomplete, reconnecting");
+                    have_card = false;
+                    mbedtls_net_close(&netCtx);
+                    continue;
+                }
+
+                if (frame_len == 1 && cmdbuf[2] == 0x04) { // vpcd GET ATR
                     uint8_t atr[256] = {0};
                     int atrLen = 0;
 
@@ -1515,19 +1506,32 @@ static int CmdPCSC(const char *Cmd) {
                     memcpy(res + 2, atr, atrLen);
                     mbedtls_net_send(&netCtx, res, 2 + atrLen);
 
-                } else if (cmdbuf[1] != 0x01) { // vpcd APDU
-                    int apduLen = (cmdbuf[0] << 8) + cmdbuf[1];
+                } else if (frame_len > 1) { // vpcd APDU
 
-                    uint8_t apduRes[APDU_RES_LEN] = {0};
+                    uint8_t *apduRes = resbuf + 2;
                     int apduResLen = 0;
 
                     if (verbose) {
-                        PrintAndLogEx(INFO, ">> %s", sprint_hex(cmdbuf + 2, apduLen));
+                        PrintAndLogEx(INFO, ">> %s", sprint_hex(cmdbuf + 2, frame_len));
                     }
 
                     switch (card_type) {
                         case CC_CONTACT: {
-                            if (ExchangeAPDUSC(false, cmdbuf + 2, apduLen, !field_activated, true, apduRes, sizeof(apduRes), &apduResLen) != PM3_SUCCESS) {
+                            // T=0 carries short APDUs only, 67 00 lets the host fall back to chaining
+                            APDU_t apdu;
+                            if ((GetSmartcardProtocolT1() == false) &&
+                                    ((APDUDecode(cmdbuf + 2, frame_len, &apdu) != 0) || apdu.extended_apdu)) {
+
+                                if (verbose) {
+                                    PrintAndLogEx(INFO, "<< 67 00 ( not a short APDU )");
+                                }
+
+                                uint8_t wrong_len[] = {0x00, 0x02, 0x67, 0x00};
+                                mbedtls_net_send(&netCtx, wrong_len, sizeof(wrong_len));
+                                continue;
+                            }
+
+                            if (ExchangeAPDUSC(false, cmdbuf + 2, frame_len, !field_activated, true, apduRes, VPCD_FRAME_SIZE - 2, &apduResLen) != PM3_SUCCESS) {
                                 have_card = false;
                                 mbedtls_net_close(&netCtx);
                                 continue;
@@ -1537,7 +1541,7 @@ static int CmdPCSC(const char *Cmd) {
                         case CC_CONTACTLESS: {
 
                             if (cl_proto == ISODEP_NFCA) {
-                                if (ExchangeAPDU14a(cmdbuf + 2, apduLen, !field_activated, true, apduRes, sizeof(apduRes), &apduResLen) != PM3_SUCCESS) {
+                                if (ExchangeAPDU14a(cmdbuf + 2, frame_len, !field_activated, true, apduRes, VPCD_FRAME_SIZE - 2, &apduResLen) != PM3_SUCCESS) {
                                     have_card = false;
                                     mbedtls_net_close(&netCtx);
                                     continue;
@@ -1545,7 +1549,7 @@ static int CmdPCSC(const char *Cmd) {
                             }
                             if (cl_proto == ISODEP_NFCB) {
 
-                                if (exchange_14b_apdu(cmdbuf + 2, apduLen, !field_activated, true, apduRes, sizeof(apduRes), &apduResLen, 0))   {
+                                if (exchange_14b_apdu(cmdbuf + 2, frame_len, !field_activated, true, apduRes, VPCD_FRAME_SIZE - 2, &apduResLen, 0))   {
                                     have_card = false;
                                     mbedtls_net_close(&netCtx);
                                     continue;
@@ -1568,12 +1572,15 @@ static int CmdPCSC(const char *Cmd) {
                         PrintAndLogEx(INFO, "<< %s", sprint_hex(apduRes, apduResLen));
                     }
 
-                    uint8_t res[APDU_RES_LEN + 2] = {0};
-                    res[0] = (apduResLen >> 8) & 0xFF;
-                    res[1] = apduResLen & 0xFF;
-                    memcpy(res + 2, apduRes, apduResLen);
-                    mbedtls_net_send(&netCtx, res, 2 + apduResLen);
+                    resbuf[0] = (apduResLen >> 8) & 0xFF;
+                    resbuf[1] = apduResLen & 0xFF;
+                    mbedtls_net_send(&netCtx, resbuf, 2 + apduResLen);
                 }
+            } else {
+                // 0 = vpcd closed the socket, < 0 = socket error
+                PrintAndLogEx(WARNING, "vpcd connection lost, reconnecting");
+                have_card = false;
+                mbedtls_net_close(&netCtx);
             }
         } else {
 
@@ -1603,6 +1610,8 @@ static int CmdPCSC(const char *Cmd) {
                     mbedtls_net_close(&netCtx);
                     mbedtls_net_free(&netCtx);
                     DropField();
+                    free(cmdbuf);
+                    free(resbuf);
                     return PM3_EINVARG;
                 }
             }
@@ -1614,6 +1623,8 @@ static int CmdPCSC(const char *Cmd) {
     mbedtls_net_close(&netCtx);
     mbedtls_net_free(&netCtx);
     DropField();
+    free(cmdbuf);
+    free(resbuf);
 
     return PM3_SUCCESS;
 }
@@ -1629,7 +1640,7 @@ static command_t CommandTable[] = {
     {"pps",        CmdSmartPPS,           IfPm3Smartcard,  "Run an ISO 7816-3 PPS exchange"},
     {"reader",     CmdSmartReader,        IfPm3Smartcard,  "Act like an IS07816 reader"},
     {"raw",        CmdSmartRaw,           IfPm3Smartcard,  "Send raw hex data to tag"},
-    {"upgrade",    CmdSmartUpgrade,       AlwaysAvailable, "Upgrade sim module firmware"},
+    {"upgrade",    CmdSmartUpgrade,       IfPm3,           "Upgrade sim module firmware"},
     {"setclock",   CmdSmartSetClock,      IfPm3Smartcard,  "Set clock speed"},
     {NULL, NULL, NULL, NULL}
 };

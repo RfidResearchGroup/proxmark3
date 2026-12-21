@@ -878,10 +878,7 @@ static int CmdLegicSim(const char *Cmd) {
         free(dump);
     }
 
-    struct {
-        uint8_t tagtype;
-        bool send_reply;
-    } PACKED payload;
+    legic_sim_t payload;
 
     payload.send_reply = true;
     if (m1)
@@ -899,13 +896,13 @@ static int CmdLegicSim(const char *Cmd) {
     bool abort_by_keyboard = false;
     for (;;) {
         if (abort_by_keyboard == false && kbd_enter_pressed()) {
-            PrintAndLogEx(INFO, "Key pressed, please wait about a minute for the pm3 to stop...");
+            PrintAndLogEx(INFO, "Key pressed, waiting for the pm3 to stop...");
             SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
             PrintAndLogEx(DEBUG, "Aborted via keyboard!");
             abort_by_keyboard = true;
         }
 
-        if (WaitForResponseTimeout(CMD_HF_LEGIC_SIMULATE, &resp, 1500)) {
+        if (WaitForResponseTimeout(CMD_HF_LEGIC_SIMULATE, &resp, 200)) {
             break;
         }
     }
@@ -1148,7 +1145,7 @@ int legic_get_type(legic_card_select_t *card) {
         return PM3_ETIMEOUT;
     }
 
-    if (resp.status != PM3_SUCCESS) {
+    if (resp.status != PM3_SUCCESS || resp.length != sizeof(legic_card_select_t)) {
         return PM3_ESOFT;
     }
 
@@ -1684,6 +1681,7 @@ static int CmdLegicESave(const char *Cmd) {
     }
 
     pm3_save_dump(filename, data, numofbytes, jsfLegic_v2);
+    free(data);
     return PM3_SUCCESS;
 }
 

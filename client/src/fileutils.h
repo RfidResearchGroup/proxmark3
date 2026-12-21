@@ -170,9 +170,13 @@ typedef enum {
     jsfHitag2,
     jsfHitagS,
     jsfHitagU,
+    jsfHitag3,
+    jsfHitagAes,
+    jsfHitagPro,
     jsfIclass,
     jsf14b,
     jsf14b_v2,
+    jsf14b_ct,
     jsf15,
     jsf15_v2,
     jsf15_v3,
@@ -323,6 +327,30 @@ int saveFileEx(const char *preferredName, const char *suffix, const void *data, 
  */
 int saveFileTXT(const char *preferredName, const char *suffix, const void *data, size_t datalen, savePaths_t e_save_path);
 
+// One 8-bit sample on one named signal of a VCD waveform.
+typedef struct {
+    uint64_t ns;   // timestamp, nanoseconds, non-decreasing across the array
+    uint8_t chan;  // index into chan_names[] passed to saveFileVCD()
+    uint8_t value; // 8-bit vector value
+} vcd_sample_t;
+
+/**
+ * @brief Utility function to save a set of timestamped 8-bit samples as a VCD
+ * file (PulseView, GTKWave, ...). This method takes a preferred name, but if
+ * that file already exists, it tries with another name until it finds
+ * something suitable. E.g. dumpdata-15.vcd
+ *
+ * @param preferredName
+ * @param scope the VCD $scope module name, e.g. "cep"
+ * @param chan_names signal names, one per channel index used in samples[].chan
+ * @param n_chan number of entries in chan_names (max 26)
+ * @param samples the samples, in non-decreasing timestamp order
+ * @param n number of entries in samples
+ * @return 0 for ok, 1 for failz
+ */
+int saveFileVCD(const char *preferredName, const char *scope, const char **chan_names, uint8_t n_chan,
+                const vcd_sample_t *samples, uint32_t n);
+
 /** STUB
  * @brief Utility function to save JSON data to a file. This method takes a preferred name, but if that
  * file already exists, it tries with another name until it finds something suitable.
@@ -388,6 +416,24 @@ int loadFile_safe(const char *preferredName, const char *suffix, void **pdata, s
 int loadFile_safeEx(const char *preferredName, const char *suffix, void **pdata, size_t *datalen, bool verbose);
 
 /**
+ * @brief Check data against the hash in a sha512sum style file, prints the integrity status
+ * @param sha512filename the .sha512.txt file
+ * @param data the data to check
+ * @param datalen length of the data
+ * @return PM3_SUCCESS if the hash matches
+ */
+int checkFileSHA512(const char *sha512filename, uint8_t *data, size_t datalen);
+
+/**
+ * @brief Path of the <name>.sha512.txt next to a .bin image, searched like loadFile_safe(filename, ".bin")
+ * @param filename the image, suffix optional
+ * @param sha512filename buffer for the path
+ * @param len size of the buffer
+ * @return true if the image was found
+ */
+bool getFileSHA512Path(const char *filename, char *sha512filename, size_t len);
+
+/**
  * @brief Utility function to load a text file. This method takes a preferred name.
  * E.g. dumpdata-15.json,  tries to search for it,  and allocated memory.
  *
@@ -447,6 +493,8 @@ int loadFileNFC_safe(const char *preferredName, void *data, size_t maxdatalen, s
 int loadFileJSON(const char *preferredName, void *data, size_t maxdatalen, size_t *datalen, void (*callback)(json_t *));
 int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, size_t *datalen, bool verbose, void (*callback)(json_t *));
 int loadFileJSONroot(const char *preferredName, void **proot, bool verbose);
+// as loadFileJSONroot, from the resources dir, root must be an array
+int loadFileJSONrootArray(const char *preferredName, void **proot, bool verbose);
 
 /**
  * @brief  Utility function to load data from a DICTIONARY textfile. This method takes a preferred name.
@@ -505,16 +553,33 @@ int loadFileDICTIONARY_safe(const char *preferredName, void **pdata, uint8_t key
 int loadFileDICTIONARY_safe_ex(const char *preferredName, const char *suffix, void **pdata, uint8_t keylen, uint32_t *keycnt, bool verbose);
 
 /**
- * @brief  Utility function to load data from a XML textfile. This method takes a preferred name.
+ * @brief  Utility function to load tag memory from a NXP TagInfo XML export. This method takes a preferred name.
  * E.g. dumpdata-15.xml
  *
  * @param preferredName
- * @param data The data array to store the loaded bytes from file
- * @param maxdatalen maximum size of data array in bytes
+ * @param suffix the file suffix. Including the "."
+ * @param pdata A pointer to a pointer (for referencing the loaded dump data)
  * @param datalen the number of bytes loaded from file
- * @return 0 for ok, 1 for failz
+ * @return PM3_SUCCESS for ok, PM3_E* for failz
 */
 int loadFileXML_safe(const char *preferredName, const char *suffix, void **pdata, size_t *datalen);
+
+// one scan of a NXP TagInfo XML export or text report
+typedef struct {
+    char date[24];
+    char ic[80];
+    char uid[48];
+    uint8_t *data;       // memory by block address, NULL when the scan has none
+    size_t datalen;
+    size_t blocksize;
+    size_t unreadable;   // XX / -- bytes, stored as 00
+    size_t missing;      // blocks not in the scan, stored as 00
+} taginfo_scan_t;
+
+// every scan of a TagInfo file, free with taginfo_free_scans
+int taginfo_load_scans(const char *fn, taginfo_scan_t **scans, size_t *count);
+void taginfo_free_scans(taginfo_scan_t *scans, size_t count);
+void taginfo_print_gaps(const taginfo_scan_t *sc);
 
 int loadFileBinaryKey(const char *preferredName, const char *suffix, void **keya, void **keyb, size_t *alen, size_t *blen, bool verbose);
 
@@ -538,6 +603,17 @@ int convert_mfu_dump_format(uint8_t **dump, size_t *dumplen, bool verbose);
  * @return PM3_SUCCESS for ok, PM3_ESOFT for an unrecognised length
 */
 int convert_15_dump_format(uint8_t **dump, size_t *dumplen, bool verbose);
+
+/**
+ * @brief Convert a Topaz dump to a topaz_tag_t followed by its dynamic memory, as the json loader fills it.
+ * A .bin or an .eml holds the memory alone, or a topaz_tag_t saved as it is.
+ * @param dump pointer to loaded dump, replaced on conversion
+ * @param dumplen the number of bytes loaded, updated on conversion
+ * @param has_hr set to whether the dump held HR0 HR1, may be NULL
+ * @param verbose - extra debug output
+ * @return PM3_SUCCESS for ok, PM3_ESOFT for an unrecognised length
+*/
+int convert_topaz_dump_format(uint8_t **dump, size_t *dumplen, bool *has_hr, bool verbose);
 mfu_df_e detect_mfu_dump_format(uint8_t **dump, bool verbose);
 int detect_nfc_dump_format(const char *preferredName, nfc_df_e *dump_type, bool verbose);
 
@@ -579,6 +655,14 @@ int pm3_load_dump(const char *fn, void **pdump, size_t *dumplen, size_t maxdumpl
 int pm3_save_dump(const char *fn, uint8_t *d, size_t n, JSONFileType jsft);
 // as pm3_save_dump, but lets the caller add fields the raw dump cannot carry,
 // such as the Hitag u UID and ICR which arrive separately from the pages
+// HITAG3 / HITAG AES dump json callback helper: Card.Key (null without a key), unread words to null.
+// unread is [HITAG3_SEGMENTS][HITAG3_GROUPS][HITAG3_GROUP_WORDS], non-zero = not read
+void hitag3_json_extra(json_t *root, const uint8_t *key, size_t keylen, const uint8_t *unread, int groups);
+// reverse of hitag3_json_extra: FileType, Card.Key (keylen 0 if null), words not stored set in unread
+void hitag3_json_meta(json_t *root, char *ftype, size_t ftypelen, uint8_t *key, size_t keymax, size_t *keylen, uint8_t *unread);
+// HITAG PRO, same pair.  unread is [HITAGPRO_SEGMENTS][HITAGPRO_BLOCKS], non-zero = block not read
+void hitagpro_json_extra(json_t *root, const uint8_t *key, size_t keylen, const uint8_t *unread);
+void hitagpro_json_meta(json_t *root, char *ftype, size_t ftypelen, uint8_t *key, size_t keymax, size_t *keylen, uint8_t *unread);
 int pm3_save_dump_cb(const char *fn, uint8_t *d, size_t n, JSONFileType jsft, void (*callback)(json_t *));
 int pm3_save_dump_json(const char *fn, uint8_t *d, size_t n, JSONFileType jsft);
 

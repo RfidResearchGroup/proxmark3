@@ -64,6 +64,9 @@ static bool gs_14a4_apdu_open = false;
 // last annotateIso14443a() frame was a response APDU ending in SW1 SW2
 static bool gs_14a4_last_sw = false;
 
+// last Type A timeslot reader command, names the tag answer to it
+static uint8_t gs_14a_ts_cmd = 0;
+
 bool annotateIso14443aLastHasSW(void) {
     return gs_14a4_last_sw;
 }
@@ -392,7 +395,8 @@ int applyIso14443a(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool 
                 break;
             */
             case ISO14443A_CMD_OPTS:
-                snprintf(exp, size, "OPTIONAL TIMESLOT");
+                snprintf(exp, size, "REQA_t");
+                gs_14a_ts_cmd = ISO14443A_CMD_OPTS;
                 break;
             case MIFARE_CMD_INC:
                 annotateCmdOperand(exp, size, "INC", true, cmd, cmdsize);
@@ -417,7 +421,12 @@ int applyIso14443a(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool 
 
                 break;
             case MIFARE_CMD_TRANSFER:
-                annotateCmdOperand(exp, size, "TRANSFER", true, cmd, cmdsize);
+                // FM11NT082C REQ_AUTH shares 0xB0, without a block operand
+                if (cmdsize == 3) {
+                    snprintf(exp, size, "FM11 REQ AUTH");
+                } else {
+                    annotateCmdOperand(exp, size, "TRANSFER", true, cmd, cmdsize);
+                }
                 break;
             case MIFARE_AUTH_KEYA: {
                 if (cmdsize > 3) {
@@ -524,6 +533,27 @@ int applyIso14443a(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool 
                 break;
             case MIFARE_ULEV1_VCSL:
                 snprintf(exp, size, "VCSL");
+                break;
+            case FUDAN_NT082C_READ_REG:
+                if (cmdsize == 4) {
+                    snprintf(exp, size, "FM11 READ REG(" _MAGENTA_("%02X") ")", cmd[1]);
+                } else {
+                    return PM3_ESOFT;
+                }
+                break;
+            case FUDAN_NT082C_AUTH:
+                if (cmdsize == 9) {
+                    snprintf(exp, size, "FM11 AUTH");
+                } else {
+                    return PM3_ESOFT;
+                }
+                break;
+            case FUDAN_NT082C_ACT_AUTH:
+                if (cmdsize == 7) {
+                    snprintf(exp, size, "FM11 ACT AUTH");
+                } else {
+                    return PM3_ESOFT;
+                }
                 break;
             case MIFARE_ULNANO_WRITESIG:
                 snprintf(exp, size, "WRITE SIG");
@@ -709,6 +739,58 @@ static size_t iso14a4_apdu_frame(uint8_t *cmd, uint16_t cmdsize, bool is_respons
     return hdr;
 }
 
+// ISO14443-3 Annex C, Type A timeslot: no parity, CRC-B
+void annotateIso14443aTimeslot(char *exp, size_t size, const uint8_t *cmd, uint16_t cmdsize, bool is_response) {
+
+    gs_14a4_last_sw = false;
+
+    if (is_response) {
+        switch (gs_14a_ts_cmd) {
+            case ISO14443A_CMD_OPTS:
+                snprintf(exp, size, "ATQA_t");
+                break;
+            case ISO14443A_CMD_REQ_ID:
+                snprintf(exp, size, "ATQ-ID");
+                break;
+            case ISO14443A_CMD_SEL_T:
+                // ProxIC 13.8.1: an ATR in place of SAK_t
+                snprintf(exp, size, (cmd[0] == 0x3B && cmdsize > 3) ? "ATR" : "SAK_t");
+                break;
+            case ISO14443A_CMD_HLTA_T:
+                snprintf(exp, size, "HLTA_t ACK");
+                break;
+            case ICTEL_CMD_READ:
+                if (cmdsize == 3) {
+                    snprintf(exp, size, (cmd[0] == 0x12) ? "read refused" : "parameter error");
+                }
+                break;
+            default:
+                break;
+        }
+        gs_14a_ts_cmd = 0;
+        return;
+    }
+
+    gs_14a_ts_cmd = 0;
+
+    // CID_t 8-15 sets b6 of SEL_t and HLTA_t
+    uint8_t cid = (cmd[0] & 0x07) | ((cmd[0] & 0x20) >> 2);
+
+    if (cmd[0] == ISO14443A_CMD_REQ_ID && cmdsize == 5) {
+        snprintf(exp, size, "REQ-ID");
+        gs_14a_ts_cmd = ISO14443A_CMD_REQ_ID;
+    } else if ((cmd[0] & 0xD8) == ISO14443A_CMD_SEL_T && cmdsize == 11) {
+        snprintf(exp, size, "SEL_t CID %u", cid);
+        gs_14a_ts_cmd = ISO14443A_CMD_SEL_T;
+    } else if ((cmd[0] & 0xD8) == ISO14443A_CMD_HLTA_T && cmdsize == 3) {
+        snprintf(exp, size, "HLTA_t CID %u", cid);
+        gs_14a_ts_cmd = ISO14443A_CMD_HLTA_T;
+    } else if ((cmd[0] & 0xF8) == ICTEL_CMD_READ && cmdsize == 5) {
+        snprintf(exp, size, "READ BLOCK(%u) CID %u", cmd[1] >> 3, cmd[0] & 0x07);
+        gs_14a_ts_cmd = ICTEL_CMD_READ;
+    }
+}
+
 void annotateIso14443a(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool is_response) {
 
     gs_14a4_last_sw = false;
@@ -811,6 +893,7 @@ void annotateIclass(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool
                 break;
             case ICLASS_CMD_READ4:
                 annotateCmdOperand(exp, size, "READ4", false, cmd, cmdsize);
+                curr_state = PICO_NONE;
                 break;
             case ICLASS_CMD_READ_OR_IDENTIFY: {
 
@@ -819,6 +902,7 @@ void annotateIclass(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool
                 } else {
                     snprintf(exp, size, "IDENTIFY");
                 }
+                curr_state = PICO_NONE;
                 break;
             }
             case ICLASS_CMD_PAGESEL:
@@ -860,7 +944,10 @@ void annotateIclass(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool
                 memcpy(epurse, cmd, 8);
             }
         } else if (curr_state == PICO_AUTH_MACS) {
-            snprintf(exp, size, _GREEN_("CHECK SUCCESS"));
+            // the card answers a good CHECK with its 4-byte MAC
+            if (cmdsize == 4) {
+                snprintf(exp, size, _GREEN_("CHECK SUCCESS"));
+            }
             curr_state = PICO_NONE;
         }
     }
@@ -2293,6 +2380,52 @@ void annotateMfPlus(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize) {
 0F = Completion
 0A 11 22 33 44 55 66 = Authenticate (11 22 33 44 55 66 = data to authenticate)
 **/
+// ASK CTS / C-ticket reader commands, opcode + CRC or opcode + 2 bytes + CRC
+static bool annotateAskCts(char *exp, size_t size, const uint8_t *cmd, uint16_t cmdsize) {
+
+    if ((cmdsize != 3 && cmdsize != 5) || check_crc(CRC_14443_B, cmd, cmdsize) == false) {
+        return false;
+    }
+
+    uint8_t op = cmd[0] & ~ASK_BLOCK_ADDRESS_MASK;
+    uint8_t addr = cmd[0] & ASK_BLOCK_ADDRESS_MASK;
+
+    if (cmdsize == 3) {
+        if (cmd[0] == ASK_REQT) {
+            snprintf(exp, size, "CTS REQT");
+        } else if (cmd[0] == ASK_DESACTIVATE) {
+            snprintf(exp, size, "CTS DESACTIVATE");
+        } else if (cmd[0] == (ASK_READ | 0x02)) {
+            // same frame as an ISO 14443-4 S(DESELECT)
+            snprintf(exp, size, "CTS READ(2) / S(DESELECT)");
+        } else if (op == ASK_READ) {
+            snprintf(exp, size, "CTS READ(%u)", addr);
+        } else if (op == ASK_MULTREAD) {
+            snprintf(exp, size, "CTS MULTIREAD(%u-%u)", addr, (addr + 3) & ASK_BLOCK_ADDRESS_MASK);
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    if (cmd[0] == ASK_IDENTIFY) {
+        snprintf(exp, size, "CTS IDENTIFY(%02X%02X)", cmd[1], cmd[2]);
+    } else if (cmd[0] == ASK_SELECT) {
+        if (cmd[1] == 0xFF && cmd[2] == 0xFF) {
+            snprintf(exp, size, "CTS SELECT ALL");
+        } else {
+            snprintf(exp, size, "CTS SELECT(%02X%02X)", cmd[1], cmd[2]);
+        }
+    } else if (op == ASK_WRITE) {
+        snprintf(exp, size, "CTS WRITE(%u)", addr);
+    } else if (op == ASK_UPDATE) {
+        snprintf(exp, size, "CTS UPDATE(%u)", addr);
+    } else {
+        return false;
+    }
+    return true;
+}
+
 void annotateIso14443b(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool is_response) {
 
     if (cmdsize == 0) {
@@ -2304,6 +2437,10 @@ void annotateIso14443b(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, b
     }
 
     if (is_response) {
+        return;
+    }
+
+    if (annotateAskCts(exp, size, cmd, cmdsize)) {
         return;
     }
 
@@ -2734,37 +2871,99 @@ void annotateLegic(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize) {
     }
 }
 
-static bool annotateFelicaSeac(char *exp, size_t size, const uint8_t *cmd, uint16_t cmdsize, bool is_response) {
-    if (cmdsize < 7 || cmd[4] != 0x01 || cmd[5] != 0x01 ||
-            (cmd[6] != 0x01 && cmd[6] < 0x0F)) {
-        return false;
-    }
+// SEAC read/write opcodes collide with FeliCa ones (0x03 = Request Service RES,
+// 0x04 = Request Response), so the most recent poll decides which protocol is live.
+static bool gs_felica_seac_session = false;
 
+void annotateFelica_init(void) {
+    gs_felica_seac_session = false;
+}
+
+// Request Service RES: LEN | 03 | IDm[8] | n | KeyVersion[2n]
+static bool felica_is_request_service_res(const uint8_t *cmd, uint16_t cmdsize) {
+    return cmdsize > 12 && cmd[2] == 11 + (2 * cmd[12]);
+}
+
+static bool annotateFelicaSeacBody(char *exp, size_t size, const uint8_t *cmd, uint16_t cmdsize, bool is_response) {
     const char *operation = NULL;
+    uint8_t len = cmd[2];
     switch (cmd[3]) {
-        case FELICA_SEAC_POLLING_CMD:
-            operation = "POLLING";
-            break;
-        case FELICA_SEAC_AUTHENTICATION1_CMD:
-            operation = "AUTHENTICATION1";
-            break;
-        case FELICA_SEAC_AUTHENTICATION2_CMD:
-            operation = "AUTHENTICATION2";
-            break;
         case FELICA_SEAC_WRITE_CMD:
+            if (is_response && gs_felica_seac_session == false && felica_is_request_service_res(cmd, cmdsize)) {
+                return false;
+            }
             operation = "WRITE";
             break;
         case FELICA_SEAC_READ_CMD:
+            if (is_response == false && gs_felica_seac_session == false && len == 10) {
+                return false;
+            }
             operation = "READ";
             break;
         case FELICA_SEAC_EXTENDED_CMD:
-            operation = "EXTENDED";
+            if (gs_felica_seac_session == false && cmdsize > 4 && cmd[4] == (FELICA_GET_FILESYSTEM_DATA_RES & 0xFF)) {
+                return false;
+            }
+            operation = "EXTENDED RD/WR/FMT";
             break;
         default:
             return false;
     }
 
-    snprintf(exp, size, "SEAC %s %s (SELECTOR %02X)", operation, is_response ? "RES" : "REQ", cmd[6]);
+    snprintf(exp, size, "SEAC %s %s (%u B)", operation, is_response ? "RES" : "REQ", len >= 2 ? len - 2U : 0U);
+    return true;
+}
+
+static bool annotateFelicaSeac(char *exp, size_t size, const uint8_t *cmd, uint16_t cmdsize, bool is_response) {
+    if (annotateFelicaSeacBody(exp, size, cmd, cmdsize, is_response)) {
+        return true;
+    }
+
+    if (cmdsize < 7 || cmd[4] != 0x01 || cmd[5] != 0x01 ||
+            (cmd[6] != 0x01 && cmd[6] < 0x0F)) {
+        return false;
+    }
+
+    // only polling/auth1/auth2 carry the 01 01 prefix, LEN must match their layout
+    uint8_t len = cmd[2];
+    const char *dir = is_response ? "RES" : "REQ";
+    switch (cmd[3]) {
+        case FELICA_SEAC_POLLING_CMD:
+            if (is_response ? (len != 15) : (len != 5 && len != 6)) {
+                return false;
+            }
+            if (is_response && cmdsize >= 17) {
+                // CTX is the key version the reader hands its SAM for Auth1
+                snprintf(exp, size, "SEAC POLLING RES (SELECTOR %02X, KEYVER %02X%02X)", cmd[6], cmd[15], cmd[16]);
+            } else {
+                snprintf(exp, size, "SEAC POLLING %s (SELECTOR %02X)", dir, cmd[6]);
+            }
+            break;
+        case FELICA_SEAC_AUTHENTICATION1_CMD: {
+            if (len != (is_response ? 22 : 21)) {
+                return false;
+            }
+            // A SAM never issues an all-zero Challenge1a; the reader's presence
+            // re-check sends exactly that and ignores the answer.
+            static const uint8_t zero_challenge[8] = {0};
+            if (is_response == false && cmdsize >= 23 && memcmp(cmd + 15, zero_challenge, sizeof(zero_challenge)) == 0) {
+                snprintf(exp, size, "SEAC AUTHENTICATION1 REQ (SELECTOR %02X, PRESENCE PROBE)", cmd[6]);
+            } else {
+                snprintf(exp, size, "SEAC AUTHENTICATION1 %s (SELECTOR %02X)", dir, cmd[6]);
+            }
+            break;
+        }
+        case FELICA_SEAC_AUTHENTICATION2_CMD:
+            if (len != 13) {
+                return false;
+            }
+            snprintf(exp, size, "SEAC AUTHENTICATION2 %s (SELECTOR %02X)", dir, cmd[6]);
+            break;
+        default:
+            return false;
+    }
+
+    gs_felica_seac_session = true;
     return true;
 }
 
@@ -2786,6 +2985,7 @@ void annotateFelica(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool
 
     switch (cmd_code) {
         case FELICA_POLLING_REQ: {
+            gs_felica_seac_session = false;
             // Polling request code is byte 6 of the trace frame.
             if (cmdsize > 6) {
                 if (cmd[6] == 0x01) {

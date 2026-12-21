@@ -70,6 +70,10 @@ void SendIso14aReaderEx(uint32_t flags, const uint8_t *data, uint16_t datalen, u
                         uint16_t lenbits, uint32_t timeout, uint32_t wait_us);
 void SendIso14aReader(uint32_t flags, const uint8_t *data, uint16_t len);
 bool WaitForIso14aReply(PacketResponseNG *resp, uint32_t timeout_ms, uint16_t *len, uint8_t *sel);
+// Type A timeslot frame, CRC-B added and checked. request: the 7 bit REQA_t
+int hf14a_timeslot_exchange(const uint8_t *data, uint16_t len, bool request, PacketResponseNG *resp, uint16_t *rlen);
+// Type A timeslot select with CID_t 0, field left on. uid 8 bytes, sak 33 bytes: SAK_t or ATR
+int hf14a_timeslot_connect(uint8_t *uid, uint8_t *atqa, uint8_t *sak, uint16_t *sak_len);
 
 int CmdHF14A(const char *Cmd);
 int CmdHF14ASniff(const char *Cmd);         // used by hf topaz sniff
@@ -82,12 +86,14 @@ int CmdHF14ANdefWrite(const char *Cmd);     // used by cmdnfc.c
 
 int detect_nxp_card(uint8_t sak, uint16_t atqa, uint64_t select_status,
                     uint8_t ats_hist_len, uint8_t *ats_hist,
+                    uint8_t ats_len, const uint8_t *ats,
                     bool version_hw_available, version_hw_t *version_hw);
 
 int hf14a_getconfig(hf14a_config_t *config);
 int hf14a_setconfig(hf14a_config_t *config, bool verbose);
-int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search);
+int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hints);
 int infoHF14A4Applications(bool verbose);
+int hf14a_last_info_types(void);
 int hf14a_aid_search(bool verbose, bool *emv_found);
 const char *getTagInfo(uint8_t uid);
 int Hf14443_4aGetCardData(iso14a_card_select_t *card);

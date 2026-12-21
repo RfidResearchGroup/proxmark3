@@ -198,7 +198,7 @@ static int pm3_sign_write(uint8_t *signature, uint8_t slen) {
     return PM3_SUCCESS;
 }
 
-static void pm3_print_flash_memory_info(spi_flash_t *spi, rdv40_validation_t *mem, uint8_t *sha_hash, signature_e *type) {
+static void pm3_print_flash_memory_info(spi_flash_t *spi, rdv40_validation_t *mem, uint8_t *sha_hash, signature_e *type, bool show_sig) {
 
     // print header
     PrintAndLogEx(NORMAL, "");
@@ -216,6 +216,11 @@ static void pm3_print_flash_memory_info(spi_flash_t *spi, rdv40_validation_t *me
 
     char size[SPRINT_BYTES_LEN];
     PrintAndLogEx(INFO, "Memory size............. " _YELLOW_("%s") " ( %d * 64 KB )", sprint_bytes(size, spi->pages64k * 64 * 1024), spi->pages64k);
+
+    if (show_sig == false) {
+        return;
+    }
+
     PrintAndLogEx(NORMAL, "");
 
     // Print Signature Header
@@ -786,13 +791,20 @@ static int CmdFlashMemInfo(const char *Cmd) {
     uint8_t sha_hash[PM3_RSA_SHA1_LEN] = {0};
     mbedtls_sha1(mem.flashid, sizeof(mem.flashid), sha_hash);
 
-    pm3_print_flash_memory_info(&spi, &mem, sha_hash, &type);
+    // PM5 keeps its signature in the factory data, not in SPI flash
+    bool pm5_unsigned = IfPm5() && (type == SIGN_UNK);
 
-    PrintAndLogEx(
-        (res == PM3_SUCCESS) ? SUCCESS : FAILED,
-        "Signature............... ( %s )",
-        (res == PM3_SUCCESS) ?  _GREEN_("ok") : _RED_("fail")
-    );
+    pm3_print_flash_memory_info(&spi, &mem, sha_hash, &type, pm5_unsigned == false);
+
+    if (pm5_unsigned) {
+        PrintAndLogEx(INFO, "Signature............... " _YELLOW_("n/a"));
+    } else {
+        PrintAndLogEx(
+            (res == PM3_SUCCESS) ? SUCCESS : FAILED,
+            "Signature............... ( %s )",
+            (res == PM3_SUCCESS) ?  _GREEN_("ok") : _RED_("fail")
+        );
+    }
     PrintAndLogEx(NORMAL, "");
 
     // Print the hardcoded RSA public keys
@@ -802,8 +814,12 @@ static int CmdFlashMemInfo(const char *Cmd) {
 
     if (type != SIGN_UNK) {
         PrintAndLogEx(SUCCESS, "Genuine Proxmark3 " _CYAN_("%s") " signature detected :white_check_mark:", rsa_keypairs[type].desc);
-    } else {
+    } else if (pm5_unsigned == false) {
         PrintAndLogEx(FAILED, "No genuine Proxmark3 signature detected :x:");
+    }
+
+    if (IfPm5()) {
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("pm5 factory") "` for the PM5 signature");
     }
 
     // end here if we not going to create a signature

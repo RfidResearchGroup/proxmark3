@@ -39,29 +39,11 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include "pm3_cmd.h"
+#include "bitstream.h"
 
-typedef struct {
-    uint8_t *buffer;
-    uint32_t numbits;
-    uint32_t position;
-} BitstreamIn_t;
-
-typedef struct {
-    uint8_t *buffer;
-    uint32_t numbits;
-    uint32_t position;
-} BitstreamOut_t;
-
-bool headBit(BitstreamIn_t *stream);
-bool tailBit(BitstreamIn_t *stream);
-void pushBit(BitstreamOut_t *stream, bool bit);
-int bitsLeft(BitstreamIn_t *stream);
 #ifndef ON_DEVICE
 int testCipherUtils(void);
 #endif
-void push6bits(BitstreamOut_t *stream, uint8_t bits);
-void x_num_to_bytes(uint64_t n, size_t len, uint8_t *dest);
-uint64_t x_bytes_to_num(uint8_t *src, size_t len);
 void printarr(const char *name, uint8_t *arr, int len);
 void printarr_human_readable(const char *title, uint8_t *arr, int len);
 #endif // CIPHERUTILS_H

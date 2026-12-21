@@ -546,6 +546,8 @@ static bool Unpack_H10306(wiegand_message_t *packed, wiegand_card_t *card) {
     return true;
 }
 
+// Trailing parity bit is even, not odd as in H10306.
+// Confirmed on factory programmed HID 1326 cards.
 static bool Pack_N10002(int format_idx, wiegand_card_t *card, wiegand_message_t *packed, bool preamble) {
     memset(packed, 0, sizeof(wiegand_message_t));
 
@@ -559,7 +561,7 @@ static bool Pack_N10002(int format_idx, wiegand_card_t *card, wiegand_message_t 
                         evenparity32(get_linear_field(packed, 1, 16))
                         , 0);
     set_bit_by_position(packed,
-                        oddparity32(get_linear_field(packed, 17, 16))
+                        evenparity32(get_linear_field(packed, 17, 16))
                         , 33);
 
     if (preamble)
@@ -578,7 +580,7 @@ static bool Unpack_N10002(wiegand_message_t *packed, wiegand_card_t *card) {
 
     card->ParityValid =
         (get_bit_by_position(packed, 0) == evenparity32(get_linear_field(packed, 1, 16))) &&
-        (get_bit_by_position(packed, 33) == oddparity32(get_linear_field(packed, 17, 16)));
+        (get_bit_by_position(packed, 33) == evenparity32(get_linear_field(packed, 17, 16)));
 
     return true;
 }
@@ -1619,6 +1621,7 @@ static void hid_print_card(wiegand_card_t *card, const cardformat_t format) {
 static const cardformat_t FormatTable[] = {                                              // bits  CN FC IL OEM Parity  MaxFC (32u), MaxCN (64u),         MaxIL (32u)  MaxOEM (32u)
     {"H10301",    Pack_H10301,      Unpack_H10301,      "HID H10301 26-bit",                 26,  {1, 1, 0,  0,     1, 0x000000FFu, 0x000000000000FFFFu, 0x00000000u, 0x00000000u}}, // imported from old pack/unpack
     {"ind26",     Pack_ind26,       Unpack_ind26,       "Indala 26-bit",                     26,  {1, 1, 0,  0,     1, 0x00000FFFu, 0x0000000000000FFFu, 0x00000000u, 0x00000000u}}, // from cardinfo.barkweb.com.au
+    {"Tecom26",   Pack_H10301,      Unpack_H10301,      "Tecom 26-bit",                      26,  {1, 1, 0,  0,     1, 0x000000FFu, 0x000000000000FFFFu, 0x00000000u, 0x00000000u}}, // H10301 layout, seen on TECOM Hitag 2 cards
     {"ind27",     Pack_ind27,       Unpack_ind27,       "Indala 27-bit",                     27,  {1, 1, 0,  0,     0, 0x00001FFFu, 0x0000000000003FFFu, 0x00000000u, 0x00000000u}}, // from cardinfo.barkweb.com.au
     {"indasc27",  Pack_indasc27,    Unpack_indasc27,    "Indala ASC 27-bit",                 27,  {1, 1, 0,  0,     0, 0x00001FFFu, 0x0000000000003FFFu, 0x00000000u, 0x00000000u}}, // from cardinfo.barkweb.com.au
     {"Tecom27",   Pack_Tecom27,     Unpack_Tecom27,     "Tecom 27-bit",                      27,  {1, 1, 0,  0,     0, 0x000007FFu, 0x000000000000FFFFu, 0x00000000u, 0x00000000u}}, // from cardinfo.barkweb.com.au
@@ -1931,7 +1934,7 @@ int HIDDumpPACSBits(const uint8_t *const data, const uint8_t length, bool verbos
 
         // HID Prox II
         PrintAndLogEx(INFO, "Downgrade to " _YELLOW_("HID Prox II"));
-        PrintAndLogEx(SUCCESS, "    lf hid clone -w H10301 --bin %s", binstr);
+        PrintAndLogEx(SUCCESS, "    lf hid clone --bin %s", binstr);
         PrintAndLogEx(NORMAL, "");
 
         // MIFARE DESFire

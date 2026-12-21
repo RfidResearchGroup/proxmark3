@@ -14,10 +14,10 @@ Build the fpga/fpga_pm5.bin binary
 make -C fpga pm5
 ```
 
-Build the fpga/fpga_pm5.bin binary and copy it to client/resources This is where `script run upgrade_fpga` looks to for an image to flash.
+Build the fpga/fpga_pm5.bin binary and copy it to client/resources This is where `./pm3-flash-fullimage` and `pm5 fpga upgrade` look for an image to flash.
 ```
 make -C fpga fpga_pm5_release
 ```
 
-The build is reproducible: the same sources and toolchain give the same bytes as the CI artifact. To try an image without touching the FPGA flash, load it into SRAM with `hw fpga config -s -f fpga/fpga_pm5.bin`. A power cycle returns to the image in flash.
+The build is reproducible: the same sources and toolchain give the same bytes as the CI artifact. To try an image without touching the FPGA flash, load it into SRAM with `pm5 fpga upgrade -s -f fpga/fpga_pm5.bin`. A power cycle returns to the image in flash.
 

@@ -18,6 +18,12 @@
  *-----------------------------------------------------------------------------
  */
 
+/* Log text is only laid out here, at addresses no chip uses: see common/logtext.h */
+MEMORY
+{
+    logtext    : ORIGIN = 0x70000000, LENGTH = 1M
+}
+
 SECTIONS
 {
     .start : {
@@ -36,6 +42,11 @@ SECTIONS
         *(.rodata)
         *(.rodata.*)
         *(fpga_all_bit.data)
+        /* compressed .logtext, linked in on the second pass */
+        . = ALIGN(4);
+        __logblob_start = .;
+        KEEP(*(.logblob))
+        __logblob_end = .;
         . = ALIGN(8);
     } >osimage :text
 
@@ -62,4 +73,11 @@ SECTIONS
     .commonarea (NOLOAD) : {
         *(.commonarea)
     } >commonarea :NONE
+
+    /* log strings: numbered by their offset here, stripped from fullimage.elf */
+    .logtext (INFO) : {
+        __logtext_start = .;
+        *(.logtext)
+        *(.logtext.*)
+    } >logtext :NONE
 }

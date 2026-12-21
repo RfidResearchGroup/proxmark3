@@ -27,22 +27,50 @@
 #include "appmain.h"
 #include "cmd.h"
 
-static void RAMFUNC optimizedSniff(uint16_t *dest, uint16_t dsize) {
+#ifdef PM5
+// the AT32 TI-mode SPI resyncs on every 8-bit frame pulse, so read bytes
+static void RAMFUNC optimizedSniff(uint8_t *dest, uint32_t dsize) {
+    while (dsize > 0) {
+        if (FPGA_SSC_RX_Ready()) {
+            *dest++ = (uint8_t)FPGA_SSC_RX_Value();
+            dsize--;
+        }
+    }
+}
+#else
+static void RAMFUNC optimizedSniff(uint16_t *dest, uint32_t dsize) {
     while (dsize > 0) {
         if (FPGA_SSC_RX_Ready()) {
             *dest = (uint16_t)(FPGA_SSC_RX_Value());
             dest++;
-            dsize -= sizeof(dsize);
+            dsize -= sizeof(*dest);
         }
     }
 }
+#endif
 
-static void RAMFUNC skipSniff(uint8_t *dest, uint16_t dsize, uint8_t skipMode, uint8_t skipRatio) {
+static void RAMFUNC skipSniff(uint8_t *dest, uint32_t dsize, uint8_t skipMode, uint8_t skipRatio) {
     uint32_t accum = (skipMode == HF_SNOOP_SKIP_MIN) ? 0xffffffff : 0;
     uint8_t ratioindx = 0;
+#ifdef PM5
+    uint8_t lo = 0;
+    bool have_lo = false;
+#endif
     while (dsize > 0) {
         if (FPGA_SSC_RX_Ready()) {
+#ifdef PM5
+            // pair up two 8-bit frames
+            uint8_t b = (uint8_t)FPGA_SSC_RX_Value();
+            if (have_lo == false) {
+                lo = b;
+                have_lo = true;
+                continue;
+            }
+            have_lo = false;
+            volatile uint16_t val = lo | (b << 8);
+#else
             volatile uint16_t val = (uint16_t)(FPGA_SSC_RX_Value());
+#endif
             switch (skipMode) {
                 case HF_SNOOP_SKIP_MAX:
                     if (accum < (val & 0xff))
@@ -57,7 +85,7 @@ static void RAMFUNC skipSniff(uint8_t *dest, uint16_t dsize, uint8_t skipMode, u
                         accum = val >> 8;
                     break;
                 case HF_SNOOP_SKIP_AVG:
-                    accum += (val & 0xff) + (val & 0xff);
+                    accum += (val & 0xff) + (val >> 8);
                     break;
                 default: { // HF_SNOOP_SKIP_DROP and the rest
                     if (ratioindx == 0)
@@ -86,7 +114,7 @@ static void RAMFUNC skipSniff(uint8_t *dest, uint16_t dsize, uint8_t skipMode, u
     }
 }
 
-int HfSniff(uint32_t samplesToSkip, uint32_t triggersToSkip, uint16_t *len, uint8_t skipMode, uint8_t skipRatio) {
+int HfSniff(uint32_t samplesToSkip, uint32_t triggersToSkip, uint32_t *len, uint8_t skipMode, uint8_t skipRatio) {
     BigBuf_free();
     BigBuf_Clear_ext(false);
 
@@ -102,7 +130,11 @@ int HfSniff(uint32_t samplesToSkip, uint32_t triggersToSkip, uint16_t *len, uint
     FpgaSetupSsc(FPGA_MAJOR_MODE_HF_SNIFF);
 
     // Setting Frame Mode For better performance on high speed data transfer.
+#ifdef PM5
+    FpgaUpdateFrameMode(8, false, false);
+#else
     FpgaUpdateFrameMode(16, false, false);
+#endif
 
     FpgaWriteConfWord(FPGA_MAJOR_MODE_HF_SNIFF);
     SpinDelay(100);
@@ -122,14 +154,16 @@ int HfSniff(uint32_t samplesToSkip, uint32_t triggersToSkip, uint16_t *len, uint
     uint32_t trigger_cnt = 0;
     uint16_t r = 0, interval = 0;
 
-    bool pressed = false;
-    while (pressed == false) {
+    bool aborted = false;
+    while (aborted == false) {
         WDT_HIT();
 
         // cancel w usb command.
         if (interval == 2000) {
-            if (data_available())
+            if (data_available()) {
+                aborted = true;
                 break;
+            }
 
             interval = 0;
         } else {
@@ -151,21 +185,26 @@ int HfSniff(uint32_t samplesToSkip, uint32_t triggersToSkip, uint16_t *len, uint
             }
         }
 
-        pressed = BUTTON_PRESS();
+        aborted = BUTTON_PRESS();
     }
 
-    if (pressed == false) {
+    if (aborted == false) {
 
+#ifdef PM5
+        // one sample per frame
+        samplesToSkip *= 2;
+#endif
         // skip samples loop
         while (samplesToSkip != 0) {
 
             if (FPGA_SSC_RX_Ready()) {
+                (void)FPGA_SSC_RX_Value();
                 samplesToSkip--;
             }
         }
 
         if (skipMode == 0)
-            optimizedSniff((uint16_t *)mem, *len);
+            optimizedSniff((void *)mem, *len);
         else
             skipSniff(mem, *len, skipMode, skipRatio);
 
@@ -180,7 +219,10 @@ int HfSniff(uint32_t samplesToSkip, uint32_t triggersToSkip, uint16_t *len, uint
     LED_D_OFF();
     FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
     BigBuf_free();
-    return (pressed) ? PM3_EOPABORTED : PM3_SUCCESS;
+    if (aborted) {
+        *len = 0;
+    }
+    return (aborted) ? PM3_EOPABORTED : PM3_SUCCESS;
 }
 
 void HfPlotDownload(void) {
@@ -224,7 +266,17 @@ void HfPlotDownload(void) {
         download_chunk_t *this_chunk = chunk[idx];
         idx ^= 1;
 
-        while (!FPGA_SSC_DMA_RX_Done()) {};
+        // the whole trace takes ~30 ms, an unconfigured FPGA never sends it
+        uint32_t t0 = GetTickCount();
+        while (FPGA_SSC_DMA_RX_Done() == false) {
+            if (GetTickCountDelta(t0) > 1000) {
+                FPGA_SSC_DMA_RX_Disable();
+                FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
+                reply_ng(CMD_FPGAMEM_DOWNLOAD, PM3_ETIMEOUT, NULL, 0);
+                LED_B_OFF();
+                return;
+            }
+        }
 
         // The main buf has stopped receiving, so arm the other one first
         size_t next = i + dl_chunk;

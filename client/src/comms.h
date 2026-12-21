@@ -93,6 +93,7 @@ void *uart_reconnect(void *targ);
 
 void *uart_receiver(void *targ);
 void SendCommandBL(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, void *data, size_t len);
+void SendCommandBLPadded(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, void *data, size_t len);
 void SendCommandOLD(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, const void *data, size_t len);
 void SendCommandNG(uint16_t cmd, uint8_t *data, size_t len);
 void clearCommandBuffer(void);
@@ -103,7 +104,15 @@ bool IsReconnectedOk(void);
 bool IsCommunicationThreadDead(void);
 bool SetCommunicationReceiveMode(bool isRawMode);
 void SetCommunicationRawReceiveBuffer(uint8_t *buffer, size_t len);
+// Bytes received, including stream data discarded after an error.
 size_t GetCommunicationRawReceiveNum(void);
+
+// Arm raw reception before starting the device's stream.
+int StartRawDataStream(size_t capacity);
+// Queued bytes precede persistent errors; 0 on timeout. A zero timeout never waits.
+int ReadRawDataStream(uint8_t *buffer, size_t len, uint32_t ms_timeout);
+// Caller stops the device and drains the stream first; waits for RX before freeing.
+void StopRawDataStream(void);
 
 bool OpenProxmarkSilent(pm3_device_t **dev, const char *port, uint32_t speed);
 bool OpenProxmark(pm3_device_t **dev, const char *port, bool wait_for_port, int timeout, bool flash_mode, uint32_t speed);
@@ -111,13 +120,16 @@ int TestProxmark(pm3_device_t *dev);
 void CloseProxmark(pm3_device_t *dev);
 void StartReconnectProxmark(void);
 
-size_t WaitForRawDataTimeout(uint8_t *buffer, size_t len, size_t ms_timeout, bool show_process, bool keep_raw_mode);
+size_t WaitForRawDataTimeout(uint8_t *buffer, size_t len, size_t ms_timeout, bool show_process, bool wait_for_first_data);
 bool WaitForResponseTimeoutW(uint32_t cmd, PacketResponseNG *response, size_t ms_timeout, bool show_warning);
 bool WaitForResponseTimeout(uint32_t cmd, PacketResponseNG *response, size_t ms_timeout);
 bool WaitForTxIdle(uint32_t ms_timeout);
 bool WaitForResponse(uint32_t cmd, PacketResponseNG *response);
+bool WaitForResponseTimeoutNoExtend(uint32_t cmd, PacketResponseNG *response, size_t ms_timeout);
 void PrintEmulatorAllocError(int status);
 int WaitForEmulatorWrite(uint32_t cmd);
+int StopSimulation(uint32_t cmd, PacketResponseNG *response);
+int WaitForSimulation(uint32_t cmd, PacketResponseNG *response);
 
 int SetHfFieldTimeout(uint32_t timeout_sec, bool quiet);
 

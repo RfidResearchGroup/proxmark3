@@ -35,6 +35,7 @@
 #include "iso14443a.h"
 #include "dbprint.h"
 #include "BigBuf.h"
+#include "cmac_calc.h"    // cmac_subkeys
 
 #ifndef AddCrc14A
 # define AddCrc14A(data, len) compute_crc(CRC_14443_A, (data), (len), (data)+(len), (data)+(len)+1)
@@ -293,7 +294,6 @@ void Desfire_session_key_new(const uint8_t rnda[], const uint8_t rndb[], desfire
 
 void cmac_generate_subkeys(desfirekey_t key) {
     int kbs = key_block_size(key);
-    const uint8_t R = (kbs == 8) ? 0x1B : 0x87;
 
     uint8_t l[kbs];
     memset(l, 0, kbs);
@@ -303,29 +303,8 @@ void cmac_generate_subkeys(desfirekey_t key) {
 
     mifare_cypher_blocks_chained(NULL, key, ivect, l, kbs, MCD_RECEIVE, MCO_ENCYPHER);
 
-    bool txor = false;
-
-    // Used to compute CMAC on complete blocks
-    memcpy(key->cmac_sk1, l, kbs);
-
-    txor = (l[0] & 0x80);
-
-    lsl(key->cmac_sk1, kbs);
-
-    if (txor) {
-        key->cmac_sk1[kbs - 1] ^= R;
-    }
-
-    // Used to compute CMAC on the last block if non-complete
-    memcpy(key->cmac_sk2, key->cmac_sk1, kbs);
-
-    txor = (key->cmac_sk1[0] & 0x80);
-
-    lsl(key->cmac_sk2, kbs);
-
-    if (txor) {
-        key->cmac_sk2[kbs - 1] ^= R;
-    }
+    // sk1 is used to compute CMAC on complete blocks, sk2 on the last block if non-complete
+    cmac_subkeys(l, kbs, key->cmac_sk1, key->cmac_sk2);
 }
 
 void cmac(const desfirekey_t key, uint8_t *ivect, const uint8_t *data, size_t len, uint8_t *cmac) {

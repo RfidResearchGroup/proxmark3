@@ -289,7 +289,6 @@ static int ExecuteMode(int mode, int slot) {
                                  , LF_CLOCK
                                  , (uint32_t)(em4100rswb_low[slot] >> 32)
                                  , (uint32_t)(em4100rswb_low[slot] & 0xffffffff)
-                                 , false
                                  , true
                                 );
             return LF_RWSB_UNKNOWN_RESULT;

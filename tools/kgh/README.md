@@ -24,16 +24,16 @@ Commands:
 
 Notes:
 
-- Windows ProxSpace examples use `COM13`.
+- Windows ProxSpace2 examples use `COM13`.
 - The stamp is 4 bytes and specific to your site.
   It can be specified as a `.bin` file or as `--stamp-hex` (for example, `003EF417`).
 - You can retrieve the stamp from a supported KGH card with `read_info` or `read_stamp`.
 - Linux examples usually use `/dev/ttyACM0` or similar.
 - `--verbose` can be useful for `read_badge_number` and `write_card`, if they fail for mysterious reasons.
 
-## Building in ProxSpace (for Windows)
+## Building in ProxSpace2 (for Windows)
 
-Do this in ProxSpace:
+Do this in [ProxSpace2](/doc/md/Installation_Instructions/Windows-Installation-Instructions.md#installing-dev-environment-with-proxspace2):
 
 ```bash
 cd ~/proxmark3/tools/kgh
@@ -43,7 +43,8 @@ cmake -G "MSYS Makefiles" -S . -B build-lite \
   -DSKIPREADLINE=1 \
   -DSKIPJANSSONSYSTEM=1 \
   -DSKIPWHEREAMISYSTEM=1 \
-  -DSKIPBT=1
+  -DSKIPBT=1 \
+  -DSKIPGD=1
 cmake --build build-lite --target legic_kgh_tool -j
 objdump -p build-lite/legic_kgh_tool.exe | grep -i "DLL Name"
 ```
@@ -66,6 +67,7 @@ ldd build-linux/legic_kgh_tool
 ## Static Link Notes
 
 - `legic_kgh_tool` is linked against `pm3rrg_rdv4_static`.
-- On MinGW, CMake adds `-static -static-libgcc` for the target.
-- Linux builds are not the same as the ProxSpace single-EXE deployment.
-- If CMakeCache paths change between ProxSpace and a native shell, delete the build dir and reconfigure.
+- On MinGW, CMake adds `-static -static-libgcc` for the target. ProxSpace2 v2026.12.14.12 or later ships the static libraries this needs; rerun its installer to update.
+- `-DSKIPGD=1` keeps libgd out: a static libgd would also need static copies of all its image libraries.
+- Linux builds are not the same as the ProxSpace2 single-EXE deployment.
+- If CMakeCache paths change between ProxSpace2 and a native shell, delete the build dir and reconfigure.

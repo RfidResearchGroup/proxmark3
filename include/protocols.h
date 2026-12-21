@@ -170,6 +170,12 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 #define ISO14443A_CMD_READBLOCK     0x30
 #define ISO14443A_CMD_WUPA          0x52
 #define ISO14443A_CMD_OPTS          0x35
+// Type A timeslot, ISO14443-3 Annex C. SEL_t / HLTA_t carry CID_t in b6 b3-b1
+#define ISO14443A_CMD_REQ_ID        0x08
+#define ISO14443A_CMD_SEL_T         0x40
+#define ISO14443A_CMD_HLTA_T        0x18
+// NTT IC telephone card: READ | CID_t, block * 8, 00
+#define ICTEL_CMD_READ              0x20
 #define ISO14443A_CMD_ANTICOLL_OR_SELECT     0x93
 #define ISO14443A_CMD_ANTICOLL_OR_SELECT_2   0x95
 #define ISO14443A_CMD_ANTICOLL_OR_SELECT_3   0x97
@@ -240,6 +246,12 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 
 //NTAG 213TT (tamper) command
 #define NTAGTT_CMD_READ_TT          0xA4
+
+// Fudan FM11NT082C, READ_REG verified as 0x3F (datasheet table says 0x1C)
+#define FUDAN_NT082C_READ_REG       0x3F
+#define FUDAN_NT082C_REQ_AUTH       0xB0
+#define FUDAN_NT082C_AUTH           0xB1
+#define FUDAN_NT082C_ACT_AUTH       0xB2
 
 // mifare 4bit card answers
 #define CARD_ACK      0x0A  // 1010 - ACK
@@ -906,24 +918,29 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 //           Higher set bits may delay the response beyond the reader timeout.
 //           Observed: omitted~=38%, 00/01=100%, 0F=97%, 4F=50%, 64/65~=10%, FF=0%.
 // Response: CMD | 01 01 | Selector | IDm[8] | CTX[2]
+//           CTX is the key version the reader passes to its SAM for Auth1.
+// Unlike FeliCa (response code = CMD + 1), every SEAC response echoes CMD.
 #define FELICA_SEAC_POLLING_CMD                         0x00
 
 // Request:  CMD | 01 01 | Selector | IDm[8] | Challenge1a[8]
 // Response: CMD | 01 01 | Selector | Challenge1b[8] | Challenge2a[8] | Trailer[1]
+//           An all-zero Challenge1a is the reader's presence re-check, not an authentication.
 #define FELICA_SEAC_AUTHENTICATION1_CMD                 0x01
 
 // Request:  CMD | 01 01 | Selector | Challenge2b[8]
 // Response: CMD | 01 01 | Selector | ProtectedIDi[8]
 #define FELICA_SEAC_AUTHENTICATION2_CMD                 0x02
 
-// Request/response: CMD | ProtectedBody[N]
+// Request/response: CMD | ProtectedBody[N], N <= 64
 #define FELICA_SEAC_WRITE_CMD                           0x03
 
-// Request/response: CMD | ProtectedBody[N]
+// Request/response: CMD | ProtectedBody[N], N <= 64
 #define FELICA_SEAC_READ_CMD                            0x04
 
 // Request/response: CMD | ProtectedBody[N]
+//           Read or write with N > 64, and every format.
 #define FELICA_SEAC_EXTENDED_CMD                        0xFF
+#define FELICA_SEAC_SHORT_BODY_MAX_LEN                  64U
 
 
 // FeliCa protocol

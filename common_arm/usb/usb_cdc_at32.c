@@ -367,7 +367,7 @@ static const usb_read_ng_config_t g_usb_read_ng_config = {
     .clear_ready = usb_read_ng_clear,
     .buffer = usb_read_ng_buffer,
     .buffer_size = sizeof(usb_read_ng_buffer),
-    .timeout = 0x1FFF
+    .idle_timeout_ms = 30
 };
 #endif
 
@@ -464,6 +464,10 @@ bool usb_poll_validate_length(void) {
     return false;
 }
 
+// A command can span several USB frames, so the read ends on idle time, not on a loop count
+#define USB_READ_IDLE_TIMEOUT_US 10000
+#define USB_READ_IDLE_STEP_US    10
+
 /**
  * Read available data from Endpoint 1 OUT (host to device, blocking read.)
  * @param data the data buffer read into.
@@ -474,7 +478,7 @@ uint32_t usb_read(uint8_t *data, size_t len) {
     if (len == 0) return 0; // invalid length
 
     uint16_t nbBytesRcv = 0;
-    uint16_t time_out = 0;
+    uint16_t idle_us = 0;
     uint16_t packetSize = 0;
 
     while (len) {
@@ -494,12 +498,15 @@ uint32_t usb_read(uint8_t *data, size_t len) {
         if (packetSize != 0) {
             len -= packetSize;
             nbBytesRcv += packetSize;
+            idle_us = 0;
+            continue;
         }
 
-        // simple timeout.
-        if (time_out++ == 0x1FFF) {
+        if (idle_us >= USB_READ_IDLE_TIMEOUT_US) {
             break;
         }
+        SpinDelayUs(USB_READ_IDLE_STEP_US);
+        idle_us += USB_READ_IDLE_STEP_US;
     }
 
     return nbBytesRcv;
@@ -572,7 +579,7 @@ static uint8_t async_write_index = 0;
  * @return
  */
 static uint8_t is_write_completed(otg_eptin_type *ept_in) {
-    if (ept_in->dieptsiz_bit.xfersize != 0) {
+    if (ept_in->dieptsiz_bit.xfersize != 0 || ept_in->dieptsiz_bit.pktcnt != 0) {
         return FALSE;
     }
     return TRUE;
@@ -661,7 +668,7 @@ bool async_usb_write_requestWrite(void) {
         USBD_CDC_BULK_IN_EPT & 0x7F,
         async_write_index
     );
-    async_write_buf_select = ~async_write_buf_select; // after data write, we can change buffer, 0 or 1
+    async_write_buf_select ^= 1; // after data write, we can change buffer, 0 or 1
     async_write_index = 0; // don't forget reset write index, next write will write to other buffer and from 0 start.
 
     return TRUE;
@@ -675,6 +682,7 @@ bool async_usb_write_requestWrite(void) {
  */
 void async_usb_write_discard(void) {
     usbd_ept_in_check_fifo(udev, USBD_CDC_BULK_IN_EPT & 0x7F);
+    USB_INEPT(udev->usb_reg, (USBD_CDC_BULK_IN_EPT & 0x7F))->dieptsiz = 0;
     async_write_buf_select = 0;
     async_write_index = 0;
 }

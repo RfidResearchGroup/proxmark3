@@ -21,6 +21,7 @@
 #include "dbprint.h"
 #include "pm3_cmd.h"
 #include "util.h" // nbytes
+#include "commonutil.h"  // sprint_bytes
 
 #define BIGBUF_ALIGN_BYTES (4)
 #define BIGBUF_ALIGN_MASK  (~(uint32_t)(BIGBUF_ALIGN_BYTES - 1))
@@ -107,6 +108,23 @@ uint8_t *BigBuf_get_EM_addr(void) {
         s_emulator_memory = BigBuf_calloc(CARD_MEMORY_SIZE);
     }
     return s_emulator_memory;
+}
+
+// For command handlers, between commands only. Drops the buffers earlier commands
+// left cached and keeps the emulator memory at the top of BigBuf, contents kept,
+// so the free space below it stays in one piece. Allocates it if not yet done.
+void BigBuf_EM_to_top(void) {
+    BigBuf_free_keep_EM();
+    if (s_emulator_memory == NULL) {
+        BigBuf_get_EM_addr();
+        return;
+    }
+    uint32_t top = s_bigbuf_size - CARD_MEMORY_SIZE;
+    if (s_emulator_memory != BigBuf + top) {
+        memmove(BigBuf + top, s_emulator_memory, CARD_MEMORY_SIZE);
+        s_emulator_memory = BigBuf + top;
+    }
+    s_bigbuf_hi = top;
 }
 
 uint32_t BigBuf_get_hi(void) {
@@ -207,11 +225,12 @@ void BigBuf_free_keep_EM(void) {
 }
 
 void BigBuf_print_status(void) {
+    char b[SPRINT_BYTES_LEN];
     DbpString(_CYAN_("Memory"));
-    Dbprintf("  BigBuf_size............. %d", s_bigbuf_size);
-    Dbprintf("  Available memory........ %d", s_bigbuf_hi);
-    Dbprintf("  Emulator memory......... %d ( %s )"
-             , CARD_MEMORY_SIZE
+    Dbprintf("  BigBuf_size............. %s", sprint_bytes(b, s_bigbuf_size));
+    Dbprintf("  Available memory........ %s", sprint_bytes(b, s_bigbuf_hi));
+    Dbprintf("  Emulator memory......... %s ( %s )"
+             , sprint_bytes(b, CARD_MEMORY_SIZE)
              , (s_emulator_memory != NULL) ? "in use" : "not allocated"
             );
     DbpString(_CYAN_("Tracing"));
@@ -376,12 +395,13 @@ int emlSet(const uint8_t *data, uint32_t offset, uint32_t length) {
         return PM3_EMALLOC;
     }
 
-    if (offset + length <= CARD_MEMORY_SIZE) {
+    // offset + length could wrap at 32 bits
+    if (offset <= CARD_MEMORY_SIZE && length <= CARD_MEMORY_SIZE - offset) {
         memcpy(mem + offset, data, length);
         return PM3_SUCCESS;
     }
 
-    Dbprintf("Error, trying to set memory outside of bounds! " _RED_("%d") " > %d", (offset + length), CARD_MEMORY_SIZE);
+    Dbprintf("Error, trying to set memory outside of bounds! offset " _RED_("%u") " length " _RED_("%u") " > %d", offset, length, CARD_MEMORY_SIZE);
     return PM3_EOUTOFBOUND;
 }
 
@@ -391,12 +411,13 @@ int emlGet(uint8_t *out, uint32_t offset, uint32_t length) {
         return PM3_EMALLOC;
     }
 
-    if (offset + length <= CARD_MEMORY_SIZE) {
+    // offset + length could wrap at 32 bits
+    if (offset <= CARD_MEMORY_SIZE && length <= CARD_MEMORY_SIZE - offset) {
         memcpy(out, mem + offset, length);
         return PM3_SUCCESS;
     }
 
-    Dbprintf("Error, trying to read memory outside of bounds! " _RED_("%d") " > %d", (offset + length), CARD_MEMORY_SIZE);
+    Dbprintf("Error, trying to read memory outside of bounds! offset " _RED_("%u") " length " _RED_("%u") " > %d", offset, length, CARD_MEMORY_SIZE);
     return PM3_EOUTOFBOUND;
 }
 

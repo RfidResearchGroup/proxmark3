@@ -29,6 +29,7 @@
 #include "appmain.h"
 #include "BigBuf.h"
 #include "cmd.h"
+#include "usb_read_ng.h"
 #include "fpga_loader.h"
 #include "commonutil.h"
 #include "dbprint.h"
@@ -128,6 +129,9 @@
 # define FWT_TIMEOUT_14B (16384)
 #endif
 
+// first answer of a select: due within the activation FWT, not the card's FWT
+#define ISO14B_ACTIVATION_TIMEOUT   MIN(s_iso14b_timeout, FWT_TIMEOUT_14B)
+
 // ETU 14 * 9.4395 µS = 132 µS == 0.132ms
 // TR2,  counting from start of PICC EOF 14 ETU.
 #define DELAY_ISO14443B_PICC_TO_PCD_READER  HF14_ETU_TO_SSP(14)
@@ -189,8 +193,9 @@
 
 #define CTS512B_POWER_ON_DELAY_US 500
 
-// 4sample
-#define SEND4STUFFBIT(x) tosend_stuffbit(!(x));tosend_stuffbit(!(x));tosend_stuffbit(!(x));tosend_stuffbit(!(x));
+// 4sample: one ETU, logic 1 sent as 0000 and logic 0 as 1111, written as a
+// nibble: coded bit by bit, an answer made on the fly left 0.5 ms late
+#define SEND4STUFFBIT(x) tosend_etu14b(ts, (x))
 
 static void iso14b_set_timeout(uint32_t timeout_etu);
 static void iso14b_set_maxframesize(uint16_t size);
@@ -380,6 +385,22 @@ hf14b_config_t *getHf14bConfig(void) {
 // a response.
 //=============================================================================
 
+// one ETU is a nibble of the send buffer
+static void tosend_etu14b(tosend_t *ts, int one) {
+    if (ts->bit >= 8) {
+        if (ts->max >= TOSEND_BUFFER_SIZE - 1) {
+            return;
+        }
+        ts->max++;
+        ts->buf[ts->max] = 0;
+        ts->bit = 0;
+    }
+    if (one == 0) {
+        ts->buf[ts->max] |= (0xF0 >> ts->bit);
+    }
+    ts->bit += 4;
+}
+
 //-----------------------------------------------------------------------------
 // Code up a string of octets at layer 2 (including CRC, we don't generate
 // that here) so that they can be transmitted to the reader. Doesn't transmit
@@ -388,6 +409,7 @@ hf14b_config_t *getHf14bConfig(void) {
 static void CodeIso14443bAsTag(const uint8_t *cmd, int len) {
 
     tosend_reset();
+    tosend_t *ts = get_tosend();
 
     // Transmit a burst of ones, as the initial thing that lets the
     // reader get phase sync.
@@ -396,11 +418,15 @@ static void CodeIso14443bAsTag(const uint8_t *cmd, int len) {
     // TR1 maximum 200/fs
     // 80/fs < TR1 < 200/fs
     // 10 ETU < TR1 < 24 ETU
+    // 11 ETU: the subcarrier comes on about 0.3 ETU into the first one (the
+    // FPGA takes the mode word only then) and the transmitter holds it off
+    // another 0.4 ETU, so about 10.3 ETU (82/fs) are on air. The PN532 of the
+    // ACR122U takes fewer frames the longer TR1 is
 
     int i;
     // Send TR1.
-    // 10-11 ETU * 4times samples ONES
-    for (i = 0; i < 10; i++) {
+    // 11 ETU * 4times samples ONES
+    for (i = 0; i < 11; i++) {
         SEND4STUFFBIT(1);
     }
 
@@ -442,12 +468,12 @@ static void CodeIso14443bAsTag(const uint8_t *cmd, int len) {
         SEND4STUFFBIT(0);
     }
 
-    // why this? push out transfers between arm and fpga?
-    //for (i = 0; i < 2; i++) {
-    //    SEND4STUFFBIT(1);
-    //}
+    // 2 ETU of padding, the subcarrier goes off in them: the EOF ends in
+    // logic 0, the PN532 drops a frame whose EOF is followed by logic 1
+    for (i = 0; i < 2; i++) {
+        SEND4STUFFBIT(0);
+    }
 
-    tosend_t *ts = get_tosend();
     // Convert from last byte pos to length
     ts->max++;
 }
@@ -544,6 +570,8 @@ static struct {
     uint16_t len;
     int      sumI;
     int      sumQ;
+    int      firstI;    // first half of the current bit
+    int      firstQ;
     bool     saw_sof;
 } Demod;
 
@@ -703,13 +731,15 @@ static RAMFUNC int Handle14443bSampleFromReader(uint8_t bit) {
 //-----------------------------------------------------------------------------
 // Receive a command (from the reader to us, where we are the simulated tag),
 // and store it in the given buffer, up to the given maximum length. Keeps
-// spinning, waiting for a well-framed command, until either we get one
-// (returns true) or someone presses the pushbutton on the board (false).
+// spinning, waiting for a well-framed command, until we get one (returns
+// true), someone presses the pushbutton on the board, the client sends a
+// command such as CMD_BREAK_LOOP, or the reader field has been gone for more
+// than 4 ms (all return false, the last one with *field_lost set).
 //
 // Assume that we're called with the SSC (to the FPGA) and ADC path set
 // correctly.
 //-----------------------------------------------------------------------------
-static bool GetIso14443bCommandFromReader(uint8_t *received, uint16_t *len) {
+static bool GetIso14443bCommandFromReader(uint8_t *received, uint16_t *len, bool *field_lost) {
     // Set FPGA mode to "simulated ISO 14443B tag", no modulation (listen
     // only, since we are receiving, not transmitting).
     // Signal field is off with the appropriate LED
@@ -719,8 +749,45 @@ static bool GetIso14443bCommandFromReader(uint8_t *received, uint16_t *len) {
     // Now run a `software UART' on the stream of incoming samples.
     Uart14bInit(received);
 
+    *field_lost = false;
+    AdcSetupRssiChannel(ADC_RSSI_CH_HF);
+    uint32_t analog_sum = 0;
+    uint8_t analog_cnt = 0;
+    uint32_t nofield_since = 0;
+
+    // kept across calls, a reader that never pauses would reset it with every frame
+    static uint16_t counter = 0;
+
     while (BUTTON_PRESS() == false) {
         WDT_HIT();
+
+        // otherwise a reader sending no 14443-B frame keeps us here for ever
+        if (++counter >= 2000 && Uart.state == STATE_14B_UNSYNCD) {
+            counter = 0;
+            if (data_available()) {
+                return false;
+            }
+        }
+
+        // the field is sampled without stopping the decoder, as EmGetCmd() does
+        if (AdcRssiDataReady(ADC_RSSI_CH_HF)) {
+            analog_sum += AdcRssiDataRead(ADC_RSSI_CH_HF);
+            AdcRssiConversionStart();
+            if (++analog_cnt >= 32) {
+                if (AdcRssiDataToMilliVolt(analog_sum / analog_cnt, ADC_RSSI_CH_HF) < MF_MINFIELDV) {
+                    if (nofield_since == 0) {
+                        nofield_since = GetTickCount();
+                    } else if (GetTickCountDelta(nofield_since) > 4) {
+                        *field_lost = true;
+                        return false;
+                    }
+                } else {
+                    nofield_since = 0;
+                }
+                analog_sum = 0;
+                analog_cnt = 0;
+            }
+        }
 
         if (FPGA_SSC_RX_Ready()) {
             uint8_t b = (uint8_t)FPGA_SSC_RX_Value();
@@ -735,36 +802,198 @@ static bool GetIso14443bCommandFromReader(uint8_t *received, uint16_t *len) {
     return false;
 }
 
-static void TransmitFor14443b_AsTag(const uint8_t *response, uint16_t len) {
+// TR0 in SSP clock ticks (32 carrier periods, 2.36 us each) from the end of
+// the reader's frame as the decoder saw it: min 1024 cycles = 75.52 us, max
+// 4096 = 302.08 us. The EOF is seen up to 14 us before its end, so 38 ticks
+// (90 us) keep the minimum. The time an answer takes to be coded counts in it
+#define SIM14B_TR0_TICKS 38
+
+// returns the SSP clock count when the subcarrier comes on, the answer's start;
+// <ref> is the SSP clock count the TR0 is counted from (the reader's EOF)
+static uint32_t TransmitFor14443b_AsTag(const uint8_t *response, uint16_t len, uint32_t ref) {
 
     // Signal field is off with the appropriate LED
     LED_D_OFF();
 
-    // TR0: min - 1024 cycles = 75.52 us - max 4096 cycles = 302.08 us
-    SpinDelayUs(76);
+    // TR0, what is left of it
+    while (GetCountSspClk() - ref < SIM14B_TR0_TICKS) {};
+
+    // first TR1 byte loaded before BPSK is on; no SSC reset, it would drop this byte
+    while (FPGA_SSC_TX_Ready() == false) {};
+    FPGA_SSC_TX_Value(response[0]);
+    while (FPGA_SSC_TX_Ready() == false) {};
+
+    // the first TR1 ETU is already shifting out: 0.4 ETU more of it go without
+    // subcarrier, see CodeIso14443bAsTag() for the TR1 on air
+    SpinDelayUs(4);
 
     // Modulate BPSK
     FpgaWriteConfWord(FPGA_MAJOR_MODE_HF_SIMULATOR | FPGA_HF_SIMULATOR_MODULATE_BPSK);
+    uint32_t start = GetCountSspClk();
 
-    // Transmit the response.
-    for (uint16_t i = 0; i < len;) {
+    // Transmit the rest of the response.
+    for (uint16_t i = 1; i < len;) {
 
         // Put byte into tx holding register as soon as it is ready
         if (FPGA_SSC_TX_Ready()) {
             FPGA_SSC_TX_Value(response[i++]);
+        }
+    }
 
-            // Start-up SSC once first byte is in SSC_THR
-            if (i == 1) {
-                FpgaSetupSsc(FPGA_MAJOR_MODE_HF_SIMULATOR);
+    // The last byte is padding. Once it has moved to the shift register the
+    // ten ETU of EOF are on air: switch the subcarrier off now, during the
+    // padding, so the EOF is complete and ends in logic 0
+    while (FPGA_SSC_TX_Ready() == false) {};
+    FpgaWriteConfWord(FPGA_MAJOR_MODE_HF_SIMULATOR | FPGA_HF_SIMULATOR_NO_MODULATION);
+    return start;
+}
+// Trace helpers for the simulator, in carrier periods: an SSP clock tick is 32
+// of them in simulator mode. A reader frame has just been decoded, its start is
+// estimated from its length (10 ETU a byte, 22 ETU of SOF and EOF at least)
+// returns the SSP clock count of the frame's end, the TR0 of the answer counts from it
+static uint32_t sim14b_log_reader(const uint8_t *cmd, uint16_t len) {
+    uint32_t end = GetCountSspClk();
+    uint32_t start = (end << 5) - ((uint32_t)len * 10 + 22) * 128;
+    LogTrace(cmd, len, start, end << 5, NULL, true);
+    return end;
+}
+
+// an answer traced from the subcarrier's start, after TR0 from <ref>
+static void sim14b_send(const uint8_t *encoded, uint16_t encoded_len, const uint8_t *plain, uint16_t plain_len, uint32_t ref) {
+    uint32_t start = TransmitFor14443b_AsTag(encoded, encoded_len, ref) << 5;
+    LogTrace(plain, plain_len, start, GetCountSspClk() << 5, NULL, false);
+}
+
+// a block for this PICC: with no CID only when it has CID 0
+static bool sim14b_block_is_ours(const uint8_t *cmd, uint8_t cid) {
+    uint8_t frame_cid = (cmd[0] & 0x08) ? (cmd[1] & 0x0F) : 0;
+    return frame_cid == cid;
+}
+
+// time the client has per FWT of FWI 10 (309 ms), the rest is for an S(WTX)
+#define SIM14B_CLIENT_TIMEOUT_MS 250
+
+// S(WTX) multiplier: one more FWT a request
+#define SIM14B_WTXM 1
+
+// largest APDU answer, sent in chained blocks when it exceeds the reader's frame
+#define SIM14B_ANSWER_MAX 2048
+
+// the client's answer to a forwarded APDU, in one or more packets, into <ans>,
+// asking the reader for more time with S(WTX) while it waits. <buf> receives
+// reader frames, <ref> follows their end. Any other client packet, or a reader
+// frame other than the S(WTX) answer or an R-block, ends the simulation
+static int sim14b_client_answer(uint8_t *ans, uint16_t *ans_len, uint8_t *buf, bool with_cid, uint8_t cid, uint32_t *ref) {
+
+    const tosend_t *ts = get_tosend();
+    PacketCommandNG rx;
+
+    uint8_t wtx[5] = { (uint8_t)(0xF2 | (with_cid ? 0x08 : 0x00)), cid, 0x00, 0x00, 0x00 };
+    uint8_t n = with_cid ? 2 : 1;
+    wtx[n++] = SIM14B_WTXM;
+    AddCrc14B(wtx, n);
+    n += 2;
+
+    for (;;) {
+
+        uint32_t t0 = GetTickCount();
+        while (GetTickCountDelta(t0) < SIM14B_CLIENT_TIMEOUT_MS) {
+            WDT_HIT();
+
+            if (BUTTON_PRESS()) {
+                return PM3_EOPABORTED;
             }
+
+            if (data_available() == false) {
+                continue;
+            }
+
+            if (receive_ng(&rx) != PM3_SUCCESS
+                    || (rx.cmd != CMD_HF_ISO14443B_SIM_APDU && rx.cmd != CMD_HF_ISO14443B_SIM_APDU_PART)) {
+                return PM3_EOPABORTED;
+            }
+
+            if (*ans_len + rx.length > SIM14B_ANSWER_MAX) {
+                return PM3_EOVFLOW;
+            }
+
+            memcpy(ans + *ans_len, rx.data.asBytes, rx.length);
+            *ans_len += rx.length;
+
+            // CMD_HF_ISO14443B_SIM_APDU carries the last part
+            if (rx.cmd == CMD_HF_ISO14443B_SIM_APDU) {
+                return PM3_SUCCESS;
+            }
+        }
+
+        // S(WTX), sent again on an R-block, until the reader answers it
+        bool send = true;
+        uint32_t t_wtx = 0;
+        for (;;) {
+
+            if (send) {
+                CodeIso14443bAsTag(wtx, n);
+                sim14b_send(ts->buf, ts->max, wtx, n, *ref);
+                t_wtx = GetTickCount();
+                send = false;
+            }
+
+            uint16_t len = 0;
+            bool field_lost = false;
+            if (GetIso14443bCommandFromReader(buf, &len, &field_lost) == false) {
+                // a client answer waits for the reader's frame
+                if (field_lost || BUTTON_PRESS() || data_available() == false) {
+                    return PM3_EOPABORTED;
+                }
+
+                // these short calls miss a field loss: no reader frame for 1 s, it is gone
+                if (GetTickCountDelta(t_wtx) > 1000) {
+                    return PM3_EFAILED;
+                }
+                continue;
+            }
+
+            *ref = sim14b_log_reader(buf, len);
+
+            if (len < 3 || check_crc(CRC_14443_B, buf, len) == false || sim14b_block_is_ours(buf, cid) == false) {
+                continue;
+            }
+
+            // the S(WTX) answer: one more FWT
+            if ((buf[0] & 0xF7) == 0xF2 && len == n) {
+                break;
+            }
+
+            if ((buf[0] & 0xE6) == 0xA2 && len == n - 1) {
+                send = true;
+                continue;
+            }
+            return PM3_EFAILED;
         }
     }
 }
+
+// the next I-block of an APDU answer into <block>, chained while more of it follows;
+// returns its length with CRC
+static uint16_t sim14b_next_block(uint8_t *block, const uint8_t *ans, uint16_t ans_len, uint16_t *ans_off,
+                                  uint8_t blk, bool with_cid, uint8_t cid, uint16_t fsd) {
+    uint8_t cidlen = with_cid ? 1 : 0;
+    uint16_t n = MIN(ans_len - *ans_off, fsd - 1 - cidlen - 2);
+    bool more = (*ans_off + n) < ans_len;
+    block[0] = 0x02 | blk | (with_cid ? 0x08 : 0x00) | (more ? 0x10 : 0x00);
+    block[1] = cid;
+    memcpy(block + 1 + cidlen, ans + *ans_off, n);
+    *ans_off += n;
+    uint16_t len = 1 + cidlen + n + 2;
+    AddCrc14B(block, len - 2);
+    return len;
+}
+
 //-----------------------------------------------------------------------------
 // Main loop of simulated tag: receive commands from reader, decide what
 // response to send, and send it.
 //-----------------------------------------------------------------------------
-void SimulateIso14443bTag(const uint8_t *pupi) {
+void SimulateIso14443bTag(const uint8_t *pupi, uint8_t flags) {
 
     /*
         // the only commands we understand is WUPB, AFI=0, Select All, N=1:
@@ -786,6 +1015,10 @@ void SimulateIso14443bTag(const uint8_t *pupi) {
 
     // Set up the synchronous serial port
     FpgaSetupSsc(FPGA_MAJOR_MODE_HF_SIMULATOR);
+
+    // StartCountSspClk() syncs on ssp_frame, which the FPGA drives only in simulator mode
+    FpgaWriteConfWord(FPGA_MAJOR_MODE_HF_SIMULATOR | FPGA_HF_SIMULATOR_NO_MODULATION);
+    StartCountSspClk();
 
     // allocate command receive buffer
     BigBuf_free_keep_EM();
@@ -811,25 +1044,41 @@ void SimulateIso14443bTag(const uint8_t *pupi) {
         AddCrc14B(respATQB, 12);
     }
 
-    // response to HLTB and ATTRIB
+    // APDUs to the client: frames up to 256 bytes, FWI 10 (309 ms) per wait for its answer
+    bool apdu = (flags & ISO14B_SIM_FLAG_APDU) == ISO14B_SIM_FLAG_APDU;
+    if (apdu) {
+        respATQB[10] = 0x81;
+        respATQB[11] = 0xA5;
+        AddCrc14B(respATQB, 12);
+    }
+
+    // response to HLTB
     static const uint8_t respOK[] = {0x00, 0x78, 0xF0};
 
     uint16_t len, cmdsReceived = 0;
     int cardSTATE = SIM_POWER_OFF;
-    int vHf = 0; // in mV
 
     const tosend_t *ts = get_tosend();
 
     uint8_t *receivedCmd = BigBuf_calloc(MAX_FRAME_SIZE);
+
+    // the last block sent, for rule 11
+    uint8_t *last = BigBuf_calloc(MAX_FRAME_SIZE);
+
+    // the client's APDU answer, what of it is sent, and the CID flag of its blocks
+    uint8_t *ans = apdu ? BigBuf_calloc(SIM14B_ANSWER_MAX) : NULL;
+    uint16_t ans_len = 0, ans_off = 0;
+    bool ans_cid = false;
 
     // prepare "ATQB" tag answer (encoded):
     CodeIso14443bAsTag(respATQB, sizeof(respATQB));
     uint8_t *encodedATQB = BigBuf_calloc(ts->max);
     uint16_t encodedATQBLen = ts->max;
 
-    if (receivedCmd == NULL || encodedATQB == NULL) {
+    if (receivedCmd == NULL || last == NULL || encodedATQB == NULL || (apdu && ans == NULL)) {
         if (g_dbglevel >= DBG_ERROR) DbpString("14b sim: failed to allocate buffers");
         switch_off();
+        reply_ng(CMD_HF_ISO14443B_SIMULATE, PM3_EMALLOC, NULL, 0);
         return;
     }
 
@@ -844,10 +1093,21 @@ void SimulateIso14443bTag(const uint8_t *pupi) {
     if (encodedOK == NULL) {
         if (g_dbglevel >= DBG_ERROR) DbpString("14b sim: failed to allocate buffers");
         switch_off();
+        reply_ng(CMD_HF_ISO14443B_SIMULATE, PM3_EMALLOC, NULL, 0);
         return;
     }
 
     memcpy(encodedOK, ts->buf, ts->max);
+
+    // the CRC table is built now, not while a reader waits for the first ATQB
+    init_table(CRC_14443_B);
+
+    // the CID and FSD ATTRIB assigns, the PICC block number and the last block's length
+    uint8_t cid = 0;
+    uint16_t fsd = 32;
+    uint8_t blk = 1;
+    uint16_t last_len = 0;
+    int res = PM3_SUCCESS;
 
     // Simulation loop
     while (BUTTON_PRESS() == false) {
@@ -858,107 +1118,145 @@ void SimulateIso14443bTag(const uint8_t *pupi) {
             break;
         }
 
-        // find reader field
-        vHf = AdcRssiAvgToMilliVolt(ADC_RSSI_CH_HF);
-        if (vHf > MF_MINFIELDV) {
-            if (cardSTATE == SIM_POWER_OFF) {
-                cardSTATE = SIM_IDLE;
-                LED_A_ON();
+        // Get reader command, the receiver watches the field while it listens
+        bool field_lost = false;
+        if (GetIso14443bCommandFromReader(receivedCmd, &len, &field_lost) == false) {
+            if (field_lost) {
+                // the PICC lost its power, a halted one included
+                cardSTATE = SIM_POWER_OFF;
+                LED_A_OFF();
+                continue;
             }
-        } else {
-            cardSTATE = SIM_POWER_OFF;
-            LED_A_OFF();
-        }
-
-        if (cardSTATE == SIM_POWER_OFF) {
-            continue;
-        }
-
-        // Get reader command
-        if (GetIso14443bCommandFromReader(receivedCmd, &len) == false) {
-            Dbprintf("button pressed, received %d commands", cmdsReceived);
+            Dbprintf("aborted, received %d commands", cmdsReceived);
             break;
         }
 
-        LogTrace(receivedCmd, len, 0, 0, NULL, true);
+        // a reader frame means a field
+        if (cardSTATE == SIM_POWER_OFF) {
+            cardSTATE = SIM_IDLE;
+            LED_A_ON();
+        }
+
+        uint32_t cmd_end = sim14b_log_reader(receivedCmd, len);
+
+        // a frame that did not survive the air is not a command: a PICC stays silent.
+        // Every Type B frame carries a CRC
+        if (len < 3 || check_crc(CRC_14443_B, receivedCmd, len) == false) {
+            continue;
+        }
 
         if ((len == 5) && (receivedCmd[0] == ISO14443B_REQB) && (receivedCmd[2] & 0x08)) {
-            // WUPB
+            // WUPB, an ACTIVE PICC only listens to ISO/IEC 14443-4 blocks
             switch (cardSTATE) {
                 case SIM_IDLE:
                 case SIM_READY:
                 case SIM_HALT: {
-                    TransmitFor14443b_AsTag(encodedATQB, encodedATQBLen);
-                    LogTrace(respATQB, sizeof(respATQB), 0, 0, NULL, false);
+                    sim14b_send(encodedATQB, encodedATQBLen, respATQB, sizeof(respATQB), cmd_end);
                     cardSTATE = SIM_READY;
                     break;
                 }
                 case SIM_ACTIVE:
                 default: {
-                    TransmitFor14443b_AsTag(encodedATQB, encodedATQBLen);
-                    LogTrace(respATQB, sizeof(respATQB), 0, 0, NULL, false);
                     break;
                 }
             }
         } else if ((len == 5) && (receivedCmd[0] == ISO14443B_REQB) && !(receivedCmd[2] & 0x08)) {
-            // REQB
+            // REQB, ignored by an ACTIVE or halted PICC
             switch (cardSTATE) {
                 case SIM_IDLE:
                 case SIM_READY: {
-                    TransmitFor14443b_AsTag(encodedATQB, encodedATQBLen);
-                    LogTrace(respATQB, sizeof(respATQB), 0, 0, NULL, false);
+                    sim14b_send(encodedATQB, encodedATQBLen, respATQB, sizeof(respATQB), cmd_end);
                     cardSTATE = SIM_READY;
                     break;
                 }
-                case SIM_ACTIVE: {
-                    TransmitFor14443b_AsTag(encodedATQB, encodedATQBLen);
-                    LogTrace(respATQB, sizeof(respATQB), 0, 0, NULL, false);
-                    break;
-                }
+                case SIM_ACTIVE:
                 case SIM_HALT:
                 default: {
                     break;
                 }
             }
-        } else if ((len == 7) && (receivedCmd[0] == ISO14443B_HALT)) {
-            // HLTB
-            switch (cardSTATE) {
-                case SIM_READY: {
-                    TransmitFor14443b_AsTag(encodedOK, encodedOKLen);
-                    LogTrace(respOK, sizeof(respOK), 0, 0, NULL, false);
-                    cardSTATE = SIM_HALT;
-                    break;
-                }
-                case SIM_IDLE:
-                case SIM_ACTIVE: {
-                    TransmitFor14443b_AsTag(encodedOK, encodedOKLen);
-                    LogTrace(respOK, sizeof(respOK), 0, 0, NULL, false);
-                    break;
-                }
-                case SIM_HALT:
-                default: {
-                    break;
-                }
+        } else if ((len == 7) && (receivedCmd[0] == ISO14443B_HALT) && (memcmp(receivedCmd + 1, respATQB + 1, 4) == 0)) {
+            // HLTB for this PUPI, from READY only: after ATTRIB the PICC is in
+            // PROTOCOL, which ignores it (ISO/IEC 14443-3 7.4.7, Figure 19)
+            if (cardSTATE == SIM_READY) {
+                sim14b_send(encodedOK, encodedOKLen, respOK, sizeof(respOK), cmd_end);
+                cardSTATE = SIM_HALT;
             }
-        } else if (len == 11 && receivedCmd[0] == ISO14443B_ATTRIB) {
-            // ATTRIB
-            switch (cardSTATE) {
-                case SIM_READY: {
-                    TransmitFor14443b_AsTag(encodedOK, encodedOKLen);
-                    LogTrace(respOK, sizeof(respOK), 0, 0, NULL, false);
-                    cardSTATE = SIM_ACTIVE;
+        } else if (len == 11 && receivedCmd[0] == ISO14443B_ATTRIB && memcmp(receivedCmd + 1, respATQB + 1, 4) == 0) {
+            // ATTRIB for this PUPI, from READY, answered with the CID the reader assigns (MBLI 0)
+            if (cardSTATE == SIM_READY) {
+                static const uint16_t fsdtbl[] = { 16, 24, 32, 40, 48, 64, 96, 128, 256 };
+                uint8_t fsdi = receivedCmd[6] & 0x0F;
+                fsd = (fsdi < ARRAYLEN(fsdtbl)) ? fsdtbl[fsdi] : 256;
+                cid = receivedCmd[8] & 0x0F;
+                blk = 1;
+                last_len = 0;
+                ans_len = 0;
+                ans_off = 0;
+                uint8_t resp[3] = { cid, 0x00, 0x00 };
+                AddCrc14B(resp, 1);
+                CodeIso14443bAsTag(resp, sizeof(resp));
+                sim14b_send(ts->buf, ts->max, resp, sizeof(resp), cmd_end);
+                cardSTATE = SIM_ACTIVE;
+            }
+        } else if (cardSTATE == SIM_ACTIVE && (receivedCmd[0] & 0xF7) == 0xC2
+                   && len == ((receivedCmd[0] & 0x08) ? 4 : 3) && sim14b_block_is_ours(receivedCmd, cid)) {
+            // S(DESELECT), answered with the same block, then HALT
+            uint8_t resp[4] = { receivedCmd[0], receivedCmd[1], 0x00, 0x00 };
+            AddCrc14B(resp, len - 2);
+            CodeIso14443bAsTag(resp, len);
+            sim14b_send(ts->buf, ts->max, resp, len, cmd_end);
+            cardSTATE = SIM_HALT;
+        } else if (cardSTATE == SIM_ACTIVE && (receivedCmd[0] & 0xE6) == 0xA2
+                   && len == ((receivedCmd[0] & 0x08) ? 4 : 3) && sim14b_block_is_ours(receivedCmd, cid)) {
+            // ISO/IEC 14443-4 R-block. One with the PICC's block number gets the last
+            // block again (rule 11), an R(NAK) with the reader's number an R(ACK), the
+            // presence check (rule 12), or, before any block, an R(ACK) all the same
+            // (note to rule 6). An R(ACK) with the reader's number gets the next
+            // block of a chained answer (rule 13)
+            bool own = (receivedCmd[0] & 0x01) == blk;
+            if (own && last_len) {
+                CodeIso14443bAsTag(last, last_len);
+                sim14b_send(ts->buf, ts->max, last, last_len, cmd_end);
+            } else if (receivedCmd[0] & 0x10) {
+                last[0] = 0xA2 | blk | (receivedCmd[0] & 0x08);
+                last[1] = receivedCmd[1];
+                last_len = len;
+                AddCrc14B(last, last_len - 2);
+                CodeIso14443bAsTag(last, last_len);
+                sim14b_send(ts->buf, ts->max, last, last_len, cmd_end);
+            } else if (ans_off < ans_len) {
+                blk ^= 1;
+                last_len = sim14b_next_block(last, ans, ans_len, &ans_off, blk, ans_cid, cid, fsd);
+                CodeIso14443bAsTag(last, last_len);
+                sim14b_send(ts->buf, ts->max, last, last_len, cmd_end);
+            }
+        } else if (apdu && cardSTATE == SIM_ACTIVE && (receivedCmd[0] & 0xF2) == 0x02
+                   && sim14b_block_is_ours(receivedCmd, cid)) {
+            // I-block, no chaining from the reader: the APDU goes to the client, its
+            // answer back, in chained blocks when it exceeds the reader's frame
+            bool with_cid = (receivedCmd[0] & 0x08) == 0x08;
+            uint8_t cidlen = with_cid ? 1 : 0;
+            uint8_t hdr = 1 + cidlen + ((receivedCmd[0] & 0x04) ? 1 : 0);
+            if (len >= hdr + 2) {
+                // rule D, the PICC block number is now the reader's
+                blk ^= 1;
+                reply_ng(CMD_HF_ISO14443B_SIM_APDU, PM3_SUCCESS, receivedCmd + hdr, len - hdr - 2);
+
+                // receivedCmd holds reader frames from here
+                ans_len = 0;
+                ans_off = 0;
+                res = sim14b_client_answer(ans, &ans_len, receivedCmd, with_cid, cid, &cmd_end);
+                if (res != PM3_SUCCESS) {
+                    if (res == PM3_EFAILED && g_dbglevel >= DBG_ERROR) DbpString("14b sim: reader did not answer S(WTX)");
+                    if (res == PM3_EOVFLOW && g_dbglevel >= DBG_ERROR) Dbprintf("14b sim: APDU answer exceeds %u bytes", SIM14B_ANSWER_MAX);
                     break;
                 }
-                case SIM_IDLE:
-                case SIM_ACTIVE: {
-                    TransmitFor14443b_AsTag(encodedOK, encodedOKLen);
-                    LogTrace(respOK, sizeof(respOK), 0, 0, NULL, false);
-                    break;
-                }
-                case SIM_HALT:
-                default: {
-                    break;
-                }
+
+                ans_cid = with_cid;
+                last_len = sim14b_next_block(last, ans, ans_len, &ans_off, blk, with_cid, cid, fsd);
+                CodeIso14443bAsTag(last, last_len);
+                sim14b_send(ts->buf, ts->max, last, last_len, cmd_end);
             }
         }
 
@@ -969,207 +1267,10 @@ void SimulateIso14443bTag(const uint8_t *pupi) {
     if (g_dbglevel >= DBG_DEBUG) {
         Dbprintf("Emulator stopped. Trace length: %d ", BigBuf_get_traceLen());
     }
+
+    // lets a client wait for the end of the simulation
+    reply_ng(CMD_HF_ISO14443B_SIMULATE, res, NULL, 0);
 }
-
-/*
-void Simulate_iso14443b_srx_tag(uint8_t *uid) {
-
-    LED_A_ON();
-    / SRI512
-
-    > initiate  06 00       ISO14443B_INITIATE
-    < xx crc crc
-    > select 0e xx          ISO14443B_SELECT
-    < xx nn nn
-
-    > readblock 08 blck_no  ISO14443B_READ_BLK
-    < d0 d1 d2 d3 2byte crc
-
-    > get uid               ISO14443B_GET_UID
-    < 81  93  99  20  92  11  02  (8byte UID in MSB  D002 199220 999381)
-
-#define ISO14443B_REQB         0x05
-#define ISO14443B_ATTRIB       0x1D
-#define ISO14443B_HALT         0x50
-#define ISO14443B_INITIATE     0x06
-#define ISO14443B_SELECT       0x0E
-#define ISO14443B_GET_UID      0x0B
-#define ISO14443B_READ_BLK     0x08
-#define ISO14443B_WRITE_BLK    0x09
-#define ISO14443B_RESET        0x0C
-#define ISO14443B_COMPLETION   0x0F
-#define ISO14443B_AUTHENTICATE 0x0A
-#define ISO14443B_PING         0xBA
-#define ISO14443B_PONG         0xAB
-
-
-    static const uint8_t resp_init_srx[] = { 0x73, 0x64, 0xb1 };
-    uint8_t resp_select_srx[] = { 0x73, 0x64, 0xb1 };
-
-    // a default uid, or user supplied
-    uint8_t resp_getuid_srx[10] = {
-        0x81, 0x93, 0x99, 0x20, 0x92, 0x11, 0x02, 0xD0, 0x00, 0x00
-    };
-
-    // ...UID supplied from user. Adjust ATQB response accordingly
-    if (memcmp("\x00\x00\x00\x00\x00\x00\x00\x00", uid, 8) != 0) {
-        memcpy(resp_getuid_srx, uid, 8);
-        AddCrc14B(resp_getuid_srx, 8);
-    }
-
-    // response to HLTB and ATTRIB
-    static const uint8_t respOK[] = {0x00, 0x78, 0xF0};
-
-    // setup device.
-    FpgaDownloadAndGo(FPGA_BITSTREAM_HF);
-
-    // connect Demodulated Signal to ADC:
-    SetAdcMuxFor(ADC_MUXSEL_HIPKD);
-
-    // Set up the synchronous serial port
-    FpgaSetupSsc(FPGA_MAJOR_MODE_HF_SIMULATOR);
-
-    // allocate command receive buffer
-    BigBuf_free();
-    BigBuf_Clear_ext(false);
-    set_tracing(true);
-
-    uint16_t len, cmdsReceived = 0;
-    int cardSTATE = SIM_NOFIELD;
-    int vHf = 0; // in mV
-
-    tosend_t *ts = get_tosend();
-
-    uint8_t *receivedCmd = BigBuf_calloc(MAX_FRAME_SIZE);
-
-    // prepare "ATQB" tag answer (encoded):
-    CodeIso14443bAsTag(respATQB, sizeof(respATQB));
-    uint8_t *encodedATQB = BigBuf_calloc(ts->max);
-    uint16_t encodedATQBLen = ts->max;
-    memcpy(encodedATQB, ts->buf, ts->max);
-
-
-    // prepare "OK" tag answer (encoded):
-    CodeIso14443bAsTag(respOK, sizeof(respOK));
-    uint8_t *encodedOK = BigBuf_calloc(ts->max);
-    uint16_t encodedOKLen = ts->max;
-    memcpy(encodedOK, ts->buf, ts->max);
-
-    // Simulation loop
-    while (BUTTON_PRESS() == false) {
-        WDT_HIT();
-
-        //iceman: limit with 2000 times..
-        if (data_available()) {
-            break;
-        }
-
-        // find reader field
-        if (cardSTATE == SIM_NOFIELD) {
-
-            vHf = AdcRssiAvgToMilliVolt(ADC_RSSI_CH_HF);
-            if (vHf > MF_MINFIELDV) {
-                cardSTATE = SIM_IDLE;
-                LED_A_ON();
-            }
-        }
-        if (cardSTATE == SIM_NOFIELD) continue;
-
-        // Get reader command
-        if (GetIso14443bCommandFromReader(receivedCmd, &len) == false) {
-            Dbprintf("button pressed, received %d commands", cmdsReceived);
-            break;
-        }
-
-        // ISO14443-B protocol states:
-        // REQ or WUP request in ANY state
-        // WUP in HALTED state
-        if (len == 5) {
-            if ((receivedCmd[0] == ISO14443B_REQB && (receivedCmd[2] & 0x8) == 0x8 && cardSTATE == SIM_HALTED) ||
-                    receivedCmd[0] == ISO14443B_REQB) {
-                LogTrace(receivedCmd, len, 0, 0, NULL, true);
-                cardSTATE = SIM_SELECTING;
-            }
-        }
-
-        /
-        * How should this flow go?
-        *  REQB or WUPB
-        *   send response  ( waiting for Attrib)
-        *  ATTRIB
-        *   send response  ( waiting for commands 7816)
-        *  HALT
-            send halt response ( waiting for wupb )
-        /
-
-        switch (cardSTATE) {
-            //case SIM_NOFIELD:
-            case SIM_HALTED:
-            case SIM_IDLE: {
-                LogTrace(receivedCmd, len, 0, 0, NULL, true);
-                break;
-            }
-            case SIM_SELECTING: {
-                TransmitFor14443b_AsTag(encodedATQB, encodedATQBLen);
-                LogTrace(respATQB, sizeof(respATQB), 0, 0, NULL, false);
-                cardSTATE = SIM_WORK;
-                break;
-            }
-            case SIM_HALTING: {
-                TransmitFor14443b_AsTag(encodedOK, encodedOKLen);
-                LogTrace(respOK, sizeof(respOK), 0, 0, NULL, false);
-                cardSTATE = SIM_HALTED;
-                break;
-            }
-            case SIM_ACKNOWLEDGE: {
-                TransmitFor14443b_AsTag(encodedOK, encodedOKLen);
-                LogTrace(respOK, sizeof(respOK), 0, 0, NULL, false);
-                cardSTATE = SIM_IDLE;
-                break;
-            }
-            case SIM_WORK: {
-                if (len == 7 && receivedCmd[0] == ISO14443B_HALT) {
-                    cardSTATE = SIM_HALTED;
-                } else if (len == 11 && receivedCmd[0] == ISO14443B_ATTRIB) {
-                    cardSTATE = SIM_ACKNOWLEDGE;
-                } else {
-                    // Todo:
-                    // - SLOT MARKER
-                    // - ISO7816
-                    // - emulate with a memory dump
-                    if (g_dbglevel >= DBG_DEBUG)
-                        Dbprintf("new cmd from reader: len=%d, cmdsRecvd=%d", len, cmdsReceived);
-
-                    // CRC Check
-                    if (len >= 3) { // if crc exists
-
-                        if (check_crc(CRC_14443_B, receivedCmd, len) == false) {
-                            if (g_dbglevel >= DBG_DEBUG) {
-                                DbpString("CRC fail");
-                            }
-                        }
-                    } else {
-                        if (g_dbglevel >= DBG_DEBUG) {
-                            DbpString("CRC ok");
-                        }
-                    }
-                    cardSTATE = SIM_IDLE;
-                }
-                break;
-            }
-            default:
-                break;
-        }
-
-        ++cmdsReceived;
-    }
-
-    if (g_dbglevel >= DBG_DEBUG)
-        Dbprintf("Emulator stopped. Trace length: %d ", BigBuf_get_traceLen());
-
-    switch_off(); //simulate
-}
-*/
 
 //=============================================================================
 // An ISO 14443 Type B reader. We take layer two commands, code them
@@ -1184,6 +1285,15 @@ void Simulate_iso14443b_srx_tag(uint8_t *uid) {
 // 14b' framing looks like:
 // xxxxxxxxxxxxxxxx111111111111111111111-0........1-0........1-0........1-1-0........1-0........1-000000000000xxxxxxx
 //                 SOF?                  start-stop  ^^^^^^^^byte         ^ occasional stuff bit  EOF
+
+// Once a byte the reference follows the subcarrier phase, which drifts tens of
+// degrees in a long frame. The stop bit is a logic '1', both its samples count:
+// one may straddle the next start bit. Returns false, "no EOF yet"
+static RAMFUNC int Demod14bFollowPhase(int ci, int cq) {
+    Demod.sumI += Demod.firstI + ci - Demod.sumI / 8;
+    Demod.sumQ += Demod.firstQ + cq - Demod.sumQ / 8;
+    return false;
+}
 
 /*
  * Handles reception of a bit from the tag
@@ -1235,33 +1345,27 @@ static RAMFUNC int Handle14443bSamplesFromTag(int ci, int cq) {
         }
         case DEMOD_PHASE_REF_TRAINING: {
             // While we get a constant signal
-            if (AMPLITUDE(ci, cq) > SUBCARRIER_DETECT_THRESHOLD) {
-                if (((ABS(Demod.sumI) > ABS(Demod.sumQ)) && (((ci > 0) && (Demod.sumI > 0)) || ((ci < 0) && (Demod.sumI < 0)))) ||  // signal closer to horizontal, polarity check based on on I
-                        ((ABS(Demod.sumI) <= ABS(Demod.sumQ)) && (((cq > 0) && (Demod.sumQ > 0)) || ((cq < 0) && (Demod.sumQ < 0))))) { // signal closer to vertical, polarity check based on on Q
+            if ((AMPLITUDE(ci, cq) > SUBCARRIER_DETECT_THRESHOLD) &&
+                    (((ABS(Demod.sumI) > ABS(Demod.sumQ)) && (((ci > 0) && (Demod.sumI > 0)) || ((ci < 0) && (Demod.sumI < 0)))) ||  // signal closer to horizontal, polarity check based on on I
+                     ((ABS(Demod.sumI) <= ABS(Demod.sumQ)) && (((cq > 0) && (Demod.sumQ > 0)) || ((cq < 0) && (Demod.sumQ < 0)))))) { // signal closer to vertical, polarity check based on on Q
 
-                    if (Demod.posCount < 10) {  // refine signal approximation during first 10 samples
-                        Demod.sumI += ci;
-                        Demod.sumQ += cq;
-                    }
-                    Demod.posCount += 1;
-                } else {
-                    // transition
-                    if (Demod.posCount < 10) {
-                        // subcarrier lost
-                        Demod.state = DEMOD_UNSYNCD;
-                        break;
-                    } else {
-                        // at this point it can be start of 14b' data or start of 14b SOF
-                        MAKE_SOFT_DECISION();
-                        Demod.posCount = 1;             // this was the first half
-                        Demod.thisBit = v;
-                        Demod.shiftReg = 0;
-                        Demod.state = DEMOD_RECEIVING_DATA;
-                    }
+                if (Demod.posCount < 10) {  // refine signal approximation during first 10 samples
+                    Demod.sumI += ci;
+                    Demod.sumQ += cq;
                 }
-            } else {
+                Demod.posCount += 1;
+            } else if (Demod.posCount < 10) {
                 // subcarrier lost
                 Demod.state = DEMOD_UNSYNCD;
+            } else {
+                // transition. A sample right on the phase flip has almost no amplitude,
+                // taken as subcarrier lost the SOF would train an inverted reference
+                // at this point it can be start of 14b' data or start of 14b SOF
+                MAKE_SOFT_DECISION();
+                Demod.posCount = 1;             // this was the first half
+                Demod.thisBit = v;
+                Demod.shiftReg = 0;
+                Demod.state = DEMOD_RECEIVING_DATA;
             }
             break;
         }
@@ -1321,6 +1425,8 @@ static RAMFUNC int Handle14443bSamplesFromTag(int ci, int cq) {
 
             if (Demod.posCount == 0) {          // first half of bit
                 Demod.thisBit = v;
+                Demod.firstI = ci;
+                Demod.firstQ = cq;
                 Demod.posCount = 1;
             } else {                            // second half of bit
                 Demod.thisBit += v;
@@ -1336,10 +1442,19 @@ static RAMFUNC int Handle14443bSamplesFromTag(int ci, int cq) {
                     uint16_t s = Demod.shiftReg;
 
                     if ((s & 0x200) && !(s & 0x001)) { // stop bit == '1', start bit == '0'
+                        // buffer full: stop, the caller sees len > max_len and reports PM3_EOVFLOW
+                        if (Demod.len >= Demod.max_len) {
+                            Demod.len++;
+                            LED_C_OFF();
+                            return true;
+                        }
                         Demod.output[Demod.len] = (s >> 1);
                         Demod.len++;
                         Demod.bitCount = 0;
                         Demod.state = DEMOD_AWAITING_START_BIT;
+                        Demod.posCount = 0;
+                        // out of line as a tail call, the AT91 has no per-sample cycles to spare
+                        return Demod14bFollowPhase(ci, cq);
                     } else {
                         if (s == 0x000) {
                             if (Demod.len > 0) {
@@ -1478,7 +1593,8 @@ static int Get14443bAnswerFromTag(uint8_t *response, uint16_t max_len, uint32_t 
             break;
         }
 
-        if (((GetCountSspClkDelta(dma_start_time)) > timeout) && Demod.state < DEMOD_PHASE_REF_TRAINING) {
+        // state first: inside a frame the clock read would cost the per-sample budget
+        if (Demod.state < DEMOD_PHASE_REF_TRAINING && GetCountSspClkDelta(dma_start_time) > timeout) {
             ret = PM3_ETIMEOUT;
             break;
         }
@@ -1498,7 +1614,8 @@ static int Get14443bAnswerFromTag(uint8_t *response, uint16_t max_len, uint32_t 
         //                         bytes            SOF      EOF
         uint32_t deduct = (Demod.len * (8 + 2)) + (10 + 2) + 10;
         uint32_t sof_time = *eof_time - HF14_ETU_TO_SSP(deduct);
-        LogTrace(Demod.output, Demod.len, sof_time, *eof_time, NULL, false);
+        // trace in carrier periods, the reader's SSP clock is fc/4
+        LogTrace(Demod.output, Demod.len, sof_time * 4, *eof_time * 4, NULL, false);
     }
 
     if (retlen) {
@@ -1677,7 +1794,8 @@ void CodeAndTransmit14443bAsReader(const uint8_t *cmd, int len, uint32_t *start_
 
     *eof_time = *start_time + HF14_ETU_TO_SSP(ToSendBitCount(ts));
 
-    LogTrace(cmd, len, *start_time, *eof_time, NULL, true);
+    // trace in carrier periods, the reader's SSP clock is fc/4
+    LogTrace(cmd, len, *start_time * 4, *eof_time * 4, NULL, true);
 }
 
 /* Sends an APDU to the tag
@@ -1730,8 +1848,9 @@ int iso14443b_apdu(uint8_t const *msg, size_t msg_len, bool send_chaining, void 
     uint8_t *data_bytes = (uint8_t *) rxdata;
 
     if (len) {
-        // S-Block WTX
-        while (len && ((data_bytes[0] & 0xF2) == 0xF2)) {
+        // S-Block WTX, no CID. A broken frame starting with Fx is none, its
+        // WTXM could stretch the wait past the client's timeout
+        while (len == 4 && data_bytes[0] == 0xF2 && check_crc(CRC_14443_B, data_bytes, len)) {
 
             uint32_t save_iso14b_timeout_spp = s_iso14b_timeout;
 
@@ -1768,6 +1887,16 @@ int iso14443b_apdu(uint8_t const *msg, size_t msg_len, bool send_chaining, void 
             s_iso14b_timeout = save_iso14b_timeout_spp;
         }
 
+        // if we received I-block with chaining we need to send ACK and receive another block of data
+        if (response_byte) {
+            *response_byte = data_bytes[0];
+        }
+
+        // crc check
+        if (len >= 3 && (check_crc(CRC_14443_B, data_bytes, len) == false)) {
+            return PM3_ECRC;
+        }
+
         // if we received an I- or R(ACK)-Block with a block number equal to the
         // current block number, toggle the current block number
 
@@ -1777,16 +1906,6 @@ int iso14443b_apdu(uint8_t const *msg, size_t msg_len, bool send_chaining, void 
 
             s_iso14b_pcb_blocknum ^= 1;
 
-        }
-
-        // if we received I-block with chaining we need to send ACK and receive another block of data
-        if (response_byte) {
-            *response_byte = data_bytes[0];
-        }
-
-        // crc check
-        if (len >= 3 && (check_crc(CRC_14443_B, data_bytes, len) == false)) {
-            return PM3_ECRC;
         }
     }
 
@@ -1827,7 +1946,7 @@ static int iso14443b_select_cts_card(iso14b_cts_card_select_t *card) {
 
     eof_time += DELAY_ISO14443B_PCD_TO_PICC_READER;
     uint16_t retlen = 0;
-    if (Get14443bAnswerFromTag(r, sizeof(r), s_iso14b_timeout, &eof_time, &retlen) != PM3_SUCCESS) {
+    if (Get14443bAnswerFromTag(r, sizeof(r), ISO14B_ACTIVATION_TIMEOUT, &eof_time, &retlen) != PM3_SUCCESS) {
         return PM3_ECARDEXCHANGE;
     }
 
@@ -1900,7 +2019,7 @@ int iso14443b_select_srx_card(iso14b_card_select_t *card) {
 
     eof_time += DELAY_ISO14443B_PCD_TO_PICC_READER;
     uint16_t retlen = 0;
-    if (Get14443bAnswerFromTag(r_init, sizeof(r_init), s_iso14b_timeout, &eof_time, &retlen) != PM3_SUCCESS) {
+    if (Get14443bAnswerFromTag(r_init, sizeof(r_init), ISO14B_ACTIVATION_TIMEOUT, &eof_time, &retlen) != PM3_SUCCESS) {
         return PM3_ECARDEXCHANGE;
     }
 
@@ -2262,7 +2381,7 @@ int iso14443b_select_card(iso14b_card_select_t *card) {
 
     eof_time += DELAY_ISO14443B_PCD_TO_PICC_READER;
     uint16_t retlen = 0;
-    if (Get14443bAnswerFromTag(r_pupid, sizeof(r_pupid), s_iso14b_timeout, &eof_time, &retlen) != PM3_SUCCESS) {
+    if (Get14443bAnswerFromTag(r_pupid, sizeof(r_pupid), ISO14B_ACTIVATION_TIMEOUT, &eof_time, &retlen) != PM3_SUCCESS) {
         return PM3_ECARDEXCHANGE;
     }
 
@@ -2360,7 +2479,7 @@ static int iso14443b_select_picopass_card(picopass_hdr_t *hdr) {
     eof_time += DELAY_ISO14443B_PCD_TO_PICC_READER;
 
     // expect a 10-byte response here, 8 byte anticollision-CSN and 2 byte CRC
-    if (Get14443bAnswerFromTag(resp, sizeof(resp), s_iso14b_timeout, &eof_time, &retlen) != PM3_SUCCESS) {
+    if (Get14443bAnswerFromTag(resp, sizeof(resp), ISO14B_ACTIVATION_TIMEOUT, &eof_time, &retlen) != PM3_SUCCESS) {
         return PM3_ECARDEXCHANGE;
     }
     if (retlen != 10) {
@@ -2498,7 +2617,8 @@ int iso14443b_setup(void) {
     FpgaWriteConfWord(FPGA_MAJOR_MODE_HF_READER | FPGA_HF_READER_MODE_SEND_SHALLOW_MOD);
 #endif
 
-    SpinDelay(100);
+    // ISO 14443-3: a PICC accepts a command 5 ms after the field is on
+    SpinDelay(20);
 
     // Start the timer
     StartCountSspClk();
@@ -2689,7 +2809,10 @@ void SniffIso14443b(void) {
                 FPGA_SSC_DMA_RX_Refresh_Repeat(dma->buf, DMA_BUFFER_SIZE);
 
                 WDT_HIT();
-                if (BUTTON_PRESS()) {
+                // USB only while neither side is mid-frame
+                if (BUTTON_PRESS() ||
+                        ((Uart.state == STATE_14B_UNSYNCD) && (Demod.state == DEMOD_UNSYNCD) &&
+                         (usb_read_ng_has_buffered_data() || data_available_fast()) && data_available())) {
                     DbpString("Sniff stopped");
                     break;
                 }
@@ -2744,7 +2867,7 @@ void SniffIso14443b(void) {
                                     - (32 * 16)             // time for SOF transfer
                                     - 0;                    // time for EOF transfer
 
-                LogTrace(Demod.output, Demod.len, (sof_time * 4), (eof_time * 4), NULL, false);
+                LogTrace(Demod.output, MIN(Demod.len, Demod.max_len), (sof_time * 4), (eof_time * 4), NULL, false);
                 // And ready to receive another response.
                 Uart14bReset();
                 Demod14bReset();

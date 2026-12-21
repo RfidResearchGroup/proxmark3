@@ -5,6 +5,8 @@
 #include "gpio_apis.h"
 #include "dbprint.h"
 #include "pm3_cmd.h"
+#include "fpga_loader.h"
+#include "ant_apis.h"
 
 uint16_t g_ssc_dma_rx_count;
 uint8_t g_ssc_data_byte_width;
@@ -109,6 +111,21 @@ static void spi_ssc_gpio_setup(void) {
     gpio_pin_mux_config(AT32_GPIO_SSC_DIN, AT32_GPIO_SSC_DIN_SOURCE, AT32_GPIO_SSC_DIN_MUX);
 }
 
+// Enabled close to a frame pulse, SPI_SSC can start one bit off and stays so.
+// hi_reader sends a pulse every 4.7us; hi_flite sends one every 37.8us (212k).
+#define SSC_FRAME_WAIT_READER   250  /* loops, about two 4.7us frame periods */
+#define SSC_FRAME_WAIT_ISO18092 8000 /* loops, covers >2 37.8us frame periods */
+static uint16_t s_ssc_wait_loops = 0;
+
+static void ssc_enable(void) {
+    if (s_ssc_wait_loops) {
+        uint32_t n = s_ssc_wait_loops;
+        while (n && Gpio_SSC_FRAME_Read() == false) n--;
+        while (n && Gpio_SSC_FRAME_Read()) n--;
+    }
+    SPI_SSC->ctrl1_bit.spien = TRUE;
+}
+
 void FpgaSetupSsc(uint16_t fpga_mode) {
     spi_init_type spi_init_struct;
 
@@ -138,7 +155,7 @@ void FpgaSetupSsc(uint16_t fpga_mode) {
     spi_init(SPI_SSC, &spi_init_struct);
     spi_ti_mode_enable(SPI_SSC, TRUE); // enable ti mode(Somewhat similar to SSC of AT91)
     spi_i2s_dma_receiver_enable(SPI_SSC, TRUE); // RX DMA enabled.
-    spi_enable(SPI_SSC, TRUE);
+    ssc_enable();
 }
 
 void FpgaUpdateFrameMode(uint8_t bits, bool rx_msb, bool tx_msb) {
@@ -238,7 +255,13 @@ static void spi_cmd_gpio_setup(void) {
     gpio_bits_set(AT32_GPIO_SPI_CS, AT32_GPIO_SPI_CS_PIN); // default CS set to high for deselect
 }
 
+// SPI3 pins are also the FPGA JTAG pins: set up again only after the JTAG had them
+static bool s_spi_cmd_ready = false;
+
 static void spi_cmd_setup(void) {
+    if (s_spi_cmd_ready) {
+        return;
+    }
     spi_init_type spi_init_struct;
 
     // master spi initialization
@@ -257,6 +280,7 @@ static void spi_cmd_setup(void) {
     spi_init_struct.cs_mode_selection = SPI_CS_SOFTWARE_MODE;
     spi_init(SPI_CMD, &spi_init_struct);
     spi_enable(SPI_CMD, TRUE);
+    s_spi_cmd_ready = true;
 }
 
 void FpgaSendCommand(uint16_t cmd, uint16_t v) {
@@ -274,8 +298,28 @@ void FpgaSendCommand(uint16_t cmd, uint16_t v) {
     while (spi_i2s_flag_get(SPI_CMD, SPI_I2S_BF_FLAG) != RESET) {} // Waiting for SPI transmit finish.
     gpio_bits_set(AT32_GPIO_SPI_CS, AT32_GPIO_SPI_CS_PIN); // CS HIGH
 
+    if (cmd == FPGA_CMD_SET_CONFREG) {
+        if (FpgaGetCurrent() == FPGA_BITSTREAM_LF) {
+            s_ssc_wait_loops = 0;
+        } else {
+            uint16_t major = v & FPGA_MAJOR_MODE_MASK;
+            if (major == FPGA_MAJOR_MODE_HF_READER) {
+                s_ssc_wait_loops = SSC_FRAME_WAIT_READER;
+            } else if (major == FPGA_MAJOR_MODE_HF_ISO18092) {
+                s_ssc_wait_loops = SSC_FRAME_WAIT_ISO18092;
+            } else {
+                s_ssc_wait_loops = 0;
+            }
+        }
+    }
+
     // Re-enable SPI_SSC after sending the command
-    SPI_SSC->ctrl1_bit.spien = TRUE;
+    ssc_enable();
+
+    // TRACE_ENABLE shares this code, v < 19 or HF is never a divisor
+    if ((cmd == FPGA_CMD_SET_DIVISOR) && (FpgaGetCurrent() == FPGA_BITSTREAM_LF)) {
+        ant_lf_divisor(v & 0xFF);
+    }
 }
 
 // Gowin USERCODE of the running image, read while the JTAG link is up
@@ -321,6 +365,7 @@ int FpgaStartConfig(bool configSram, uint32_t fileLength) {
     }
 
     // Init jtag hardware link.
+    s_spi_cmd_ready = false;
     gpio_fpga_download_setup();
 
     // Reset for restart a new transfer
@@ -354,14 +399,16 @@ int FpgaConfigWrite(uint8_t *data, uint32_t data_length) {
 int FpgaStopConfig(void) {
     gowin_jtag_stop_config(&gci);
     if (gci.status != GOWIN_JTAG_OK) {
+        // a failed SRAM load falls back to the flash image
+        if (gci.is_cfg_sram) {
+            fpga_read_usercode();
+        } else {
+            fpga_usercode_valid = false;
+        }
         return PM3_EFAILED;
     }
-    // A flash image only runs after the next power cycle
-    if (gci.is_cfg_sram) {
-        fpga_read_usercode();
-    } else {
-        fpga_usercode_valid = false;
-    }
+    // both paths end with the new image running, the status check proved it
+    fpga_read_usercode();
     return PM3_SUCCESS;
 }
 
@@ -372,6 +419,7 @@ uint32_t FpgaConfigPlatformStatus(void) {
 void FpgaResetComInterface(void) {
     spi_i2s_reset(SPI_SSC); // full reset spi
     spi_i2s_reset(SPI_CMD); // full reset spi
+    s_spi_cmd_ready = false;
     crm_periph_clock_enable(SPI_CRM_CLOCK_SSC, FALSE);
     crm_periph_clock_enable(SPI_CRM_CLOCK_CMD, FALSE);
     // Do not reset GPIO, or disable GPIO clock, as other functions may depend on GPIO.

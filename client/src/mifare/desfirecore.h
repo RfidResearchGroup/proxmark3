@@ -47,6 +47,7 @@
 #define DESFIRE_AUTH_SETKEY_DEC2      10    // mbedtls_aes_setkey_dec failed
 #define DESFIRE_AUTH_RNDA_MISMATCH    11    // session key can't be verified
 #define DESFIRE_AUTH_CMAC_FAIL        12    // CMAC can't be verified
+#define DESFIRE_AUTH_RESP_LEN         13    // answer length doesn't match the auth step
 // the application holds no key of this type
 #define DESFIRE_AUTH_NO_AES           50    // PICC didn't answer AES
 #define DESFIRE_AUTH_NO_LRP           51    // PICC didn't answer LRP
@@ -160,6 +161,17 @@ typedef struct {
     bool authLRP;
 } AuthCommandsChk_t;
 
+// The cipher of a key, as named by the authenticate commands a card answers.
+// Several ciphers share a command, so the answers do not always name one;
+// see DesfireAuthCipherFromCommands()
+typedef enum {
+    DESFIRE_AUTHCIPHER_UNKNOWN = 0,
+    DESFIRE_AUTHCIPHER_DES_2TDEA,
+    DESFIRE_AUTHCIPHER_3TDEA,
+    DESFIRE_AUTHCIPHER_AES,
+    DESFIRE_AUTHCIPHER_LRP,
+} DesfireAuthCipher_t;
+
 typedef struct {
     uint32_t appNum;
     uint16_t appISONum;
@@ -247,6 +259,8 @@ int DesfireAuthenticate(DesfireContext_t *dctx, DesfireSecureChannel secureChann
 bool DesfireCheckAuthCmd(DesfireISOSelectWay way, uint32_t appID, uint8_t keyNum, uint8_t authcmd, bool checklrp);
 void DesfireCheckAuthCommands(DesfireISOSelectWay way, uint32_t appID, char *dfname, uint8_t keyNum,  AuthCommandsChk_t *authCmdCheck);
 void DesfireCheckAuthCommandsPrint(AuthCommandsChk_t *authCmdCheck);
+DesfireAuthCipher_t DesfireAuthCipherFromCommands(const AuthCommandsChk_t *authCmdCheck);
+const char *DesfireAuthCipherToStr(DesfireAuthCipher_t cipher);
 
 int DesfireFormatPICC(DesfireContext_t *dctx);
 int DesfireGetVersion(DesfireContext_t *dctx, uint8_t *resp, size_t *resplen);

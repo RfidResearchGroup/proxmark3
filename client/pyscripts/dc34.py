@@ -664,8 +664,8 @@ if True:  # Proxmark3 abstraction layer
             lines = result.stdout.splitlines()
 
             for line in lines:
-                if ":" in line:  # Expected format: "1: /dev/ttyACM0" or "1: bt:xx:xx:xx:xx:xx"
-                    device = line.split(": ", 1)[1].strip()
+                if ":" in line:  # Expected format: "1: /dev/ttyACM0 (Proxmark3)" or "1: bt:xx:xx:xx:xx:xx (Proxmark3)"
+                    device = line.split(": ", 1)[1].split()[0]
                     LOG_PM_DEVICE.info(f"✅ Using Proxmark device: {device}")
                     return device
         except Exception:

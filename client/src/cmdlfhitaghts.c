@@ -182,9 +182,36 @@ static bool hts_get_uid(uint32_t *uid) {
     return true;
 }
 
+// The UID reply has no CRC: a tag streaming its data, e.g. an EM4100 tag on
+// another carrier, can pass for one. A real tag answers SELECT.
+static bool hts_select_answered(void) {
+    lf_hitag_data_t packet;
+    memset(&packet, 0, sizeof(packet));
+    packet.cmd = HTSF_PLAIN;
+    packet.mode = HITAGS_UID_REQ_ADV1;
+    packet.page = 0;
+    packet.page_count = 1;
+
+    clearCommandBuffer();
+    SendCommandNG(CMD_LF_HITAGS_READ, (uint8_t *)&packet, sizeof(packet));
+    PacketResponseNG resp;
+    if (WaitForResponseTimeout(CMD_LF_HITAGS_READ, &resp, 2000) == false) {
+        SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+        return true;
+    }
+
+    // -3 = select failed; auth mode (-6) and page read errors come after a select
+    return (resp.status == PM3_SUCCESS) || (resp.reason != -3);
+}
+
 int read_hts_uid(void) {
     uint32_t uid = 0;
     if (hts_get_uid(&uid) == false) {
+        return PM3_ESOFT;
+    }
+
+    if (hts_select_answered() == false) {
+        PrintAndLogEx(DEBUG, "DEBUG: UID %08X but no answer to SELECT, not Hitag S", uid);
         return PM3_ESOFT;
     }
 
@@ -448,6 +475,11 @@ static int CmdLFHitagSRead(const char *Cmd) {
         return PM3_ESOFT;
     }
 
+    if (resp.length != sizeof(lf_hts_read_response_t)) {
+        PrintAndLogEx(WARNING, "wrong reply length %u", resp.length);
+        return PM3_ESOFT;
+    }
+
     lf_hts_read_response_t *card = (lf_hts_read_response_t *)resp.data.asBytes;
 
     hitags_config_t config = card->config_page.s;
@@ -633,6 +665,11 @@ static int CmdLFHitagSDump(const char *Cmd) {
         return PM3_ESOFT;
     }
 
+    if (resp.length != sizeof(lf_hts_read_response_t)) {
+        PrintAndLogEx(WARNING, "wrong reply length %u", resp.length);
+        return PM3_ESOFT;
+    }
+
     lf_hts_read_response_t *card = (lf_hts_read_response_t *)resp.data.asBytes;
 
     const int hts_mem_sizes[] = {1, 8, 64, 64};
@@ -734,6 +771,12 @@ static int CmdLFHitagSRestore(const char *Cmd) {
 
     if (resp.status != PM3_SUCCESS) {
         print_error(resp.reason);
+        free(dump);
+        return PM3_ESOFT;
+    }
+
+    if (resp.length != sizeof(lf_hts_read_response_t)) {
+        PrintAndLogEx(WARNING, "wrong reply length %u", resp.length);
         free(dump);
         return PM3_ESOFT;
     }

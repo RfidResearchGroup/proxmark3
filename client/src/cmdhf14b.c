@@ -31,12 +31,14 @@
 #include "cliparser.h"
 #include "crc16.h"
 #include "cmdhf14a.h"
+#include "cmdhfst.h"            // get_st_chip_model
 #include "protocols.h"          // definitions of ISO14B/7816 protocol
 #include "iso7816/apduinfo.h"   // GetAPDUCodeDescription
 #include "nfc/ndef.h"           // NDEFRecordsDecodeAndPrint
 #include "aidsearch.h"
 #include "fileutils.h"          // saveFile
 #include "iclass_cmd.h"         // picopass defines
+#include "cmdhficlass.h"        // print_iclass_info
 #include "cmdhf.h"              // handle HF plot
 #include "atrs.h"               // atqbToEmulatedAtr
 #include "pla.h"                // ECP parsing
@@ -56,6 +58,7 @@
 #define CTS_BLOCK_SIZE 2
 #define CTS256_BLOCK_COUNT 16
 #define CTS512_BLOCK_COUNT 32
+#define CTS_MULTREAD_BLOCKS 4
 
 
 // SR memory sizes
@@ -510,28 +513,6 @@ static int print_atqb_resp(uint8_t *data, uint8_t cid) {
     return PM3_SUCCESS;
 }
 
-// get SRx chip model (from UID) // from ST Microelectronics
-static const char *get_st_chip_model(uint8_t id) {
-    switch (id) {
-        case 0x0:
-            return "SRIX4K (Special)";
-        case 0x2:
-            return "SR176";
-        case 0x3:
-            return "SRIX4K";
-        case 0x4:
-            return "SRIX512";
-        case 0x6:
-            return "SRI512";
-        case 0x7:
-            return "SRI4K";
-        case 0xC:
-            return "SRT512";
-        default :
-            return "";
-    }
-}
-
 /*
 static const char *get_st25_chip_model(uint8_t id) {
     switch (id) {
@@ -792,8 +773,21 @@ static const cts_product_info_t *get_cts_product_info(uint8_t product_code) {
     return &cts_unknown_product;
 }
 
-// print UID info from ASK CT chips
-static void print_ct_general_info(void *vcard) {
+// a CTS dump starts with a known product code and has that product's size
+static bool is_ct_dump(const uint8_t *data, size_t len) {
+    if (len < CTS_BLOCK_SIZE) {
+        return false;
+    }
+
+    const cts_product_info_t *product_info = get_cts_product_info(data[0]);
+    if (product_info == &cts_unknown_product) {
+        return false;
+    }
+    return (len == ((size_t)product_info->block_count * CTS_BLOCK_SIZE));
+}
+
+// print UID info from ASK CT chips, blk2 is optional
+static void print_ct_general_info(void *vcard, const uint8_t *blk2) {
     iso14b_cts_card_select_t card;
     memcpy(&card, (iso14b_cts_card_select_t *)vcard, sizeof(iso14b_cts_card_select_t));
 
@@ -804,6 +798,11 @@ static void print_ct_general_info(void *vcard) {
     PrintAndLogEx(SUCCESS, " UID          : " _GREEN_("%s") " ( " _YELLOW_("%010u") " )", sprint_hex(card.uid, sizeof(card.uid)), uid32);
     PrintAndLogEx(SUCCESS, " Product Code : %02X ( " _YELLOW_("%s") " )", card.pc, product_info->name);
     PrintAndLogEx(SUCCESS, " Fab Code     : %02X", card.fc);
+    if (blk2) {
+        // serial as printed on the card: 00, product code, block 2, UID
+        uint64_t serial = ((uint64_t)card.pc << 48) | ((uint64_t)MemLeToUint2byte(blk2) << 32) | uid32;
+        PrintAndLogEx(SUCCESS, " Serial       : " _GREEN_("%016" PRIX64), serial);
+    }
     PrintAndLogEx(NORMAL, "");
 }
 
@@ -1011,14 +1010,19 @@ static int hf14b_setconfig(hf14b_config_t *config, bool verbose) {
         SendCommandNG(CMD_HF_ISO14443B_PRINT_CONFIG, NULL, 0);
     }
 
+    // the reply comes after the device lines
+    if (config == NULL || verbose) {
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_HF_ISO14443B_PRINT_CONFIG, &resp, 2000) == false) {
+            PrintAndLogEx(WARNING, "command execution time out");
+            return PM3_ETIMEOUT;
+        }
+    }
+
     return PM3_SUCCESS;
 }
 
 static int CmdHf14BConfig(const char *Cmd) {
-    if (g_session.pm3_present == false) {
-        return PM3_ENOTTY;
-    }
-
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14b config",
                   "Configure 14b settings (use with caution)\n",
@@ -1143,10 +1147,31 @@ static int CmdHF14BSim(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    if (n != sizeof(pupi)) {
+        PrintAndLogEx(FAILED, "PUPI must be 4 hex bytes, got %d", n);
+        return PM3_EINVARG;
+    }
+
+    if (memcmp(pupi, "\x00\x00\x00\x00", sizeof(pupi)) == 0) {
+        PrintAndLogEx(FAILED, "PUPI 00000000 not supported, the device would simulate its default 820DE174");
+        return PM3_EINVARG;
+    }
+
     PrintAndLogEx(INFO, "Simulate with PUPI : " _GREEN_("%s"), sprint_hex_inrow(pupi, sizeof(pupi)));
-    PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " to abort simulation");
+    PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort simulation");
     clearCommandBuffer();
     SendCommandNG(CMD_HF_ISO14443B_SIMULATE, pupi, sizeof(pupi));
+
+    // stay until the device ends the simulation, any other command would end it
+    PacketResponseNG resp;
+    res = WaitForSimulation(CMD_HF_ISO14443B_SIMULATE, &resp);
+    if (res != PM3_SUCCESS && res != PM3_EOPABORTED) {
+        PrintAndLogEx(FAILED, "Simulation failed ( %d )", res);
+        return res;
+    }
+
+    PrintAndLogEx(INFO, "Done!");
+    PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 14b list") "` to view captured tracelog");
     return PM3_SUCCESS;
 }
 
@@ -1166,12 +1191,12 @@ static int CmdHF14BSniff(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
     CLIParserFree(ctx);
 
-    PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " to abort sniffing");
+    PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort sniffing");
 
     PacketResponseNG resp;
     clearCommandBuffer();
     SendCommandNG(CMD_HF_ISO14443B_SNIFF, NULL, 0);
-    WaitForResponse(CMD_HF_ISO14443B_SNIFF, &resp);
+    WaitForSimulation(CMD_HF_ISO14443B_SNIFF, &resp);
     PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 14b list") "` to view captured tracelog");
     PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("trace save -h") "` to save tracelog for later analysing");
     return PM3_SUCCESS;
@@ -1477,17 +1502,43 @@ static bool HF14B_ST_Info(bool verbose, bool do_aid_search) {
     return true;
 }
 
-int select_card_14443b_prime(bool disconnect, iso14b_prime_card_select_t *card, bool verbose) {
+// dual tech Picopass, same header as hf iclass info
+static bool HF14B_picopass_info(bool verbose) {
 
     iso14b_raw_cmd_t packet = {
-        .flags = (ISO14B_CONNECT | ISO14B_SELECT_PRIME | ISO14B_CLEARTRACE),
+        .flags = (ISO14B_CONNECT | ISO14B_SELECT_PICOPASS | ISO14B_DISCONNECT),
         .timeout = 0,
         .rawlen = 0,
     };
 
-    if (disconnect) {
-        packet.flags |= ISO14B_DISCONNECT;
+    clearCommandBuffer();
+    PacketResponseNG resp;
+    SendCommandNG(CMD_HF_ISO14443B_COMMAND, (uint8_t *)&packet, sizeof(iso14b_raw_cmd_t));
+    if (WaitForResponseTimeout(CMD_HF_ISO14443B_COMMAND, &resp, TIMEOUT) == false) {
+        if (verbose) {
+            PrintAndLogEx(WARNING, "timeout while waiting for reply");
+        }
+        return false;
     }
+
+    if (resp.status != PM3_SUCCESS) {
+        return false;
+    }
+
+    picopass_hdr_t hdr;
+    memcpy(&hdr, resp.data.asBytes, sizeof(picopass_hdr_t));
+    print_iclass_info(&hdr, FLAG_ICLASS_CSN | FLAG_ICLASS_CONF | FLAG_ICLASS_CC | FLAG_ICLASS_AIA);
+    PrintAndLogEx(NORMAL, "");
+    return true;
+}
+
+static int select_card_14443b_prime_ex(uint32_t field, iso14b_prime_card_select_t *card, bool verbose) {
+
+    iso14b_raw_cmd_t packet = {
+        .flags = (field | ISO14B_SELECT_PRIME | ISO14B_CLEARTRACE),
+        .timeout = 0,
+        .rawlen = 0,
+    };
 
     clearCommandBuffer();
     PacketResponseNG resp;
@@ -1519,7 +1570,7 @@ int select_card_14443b_prime(bool disconnect, iso14b_prime_card_select_t *card, 
 
             prime_vt_addr = selected.vt_addr;
             prime_frame_seq = ISO14443B_PRIME_SEQUENCE_START;
-            SetISODEPState(disconnect ? ISODEP_INACTIVE : ISODEP_NFCB_PRIME);
+            SetISODEPState((field & ISO14B_DISCONNECT) ? ISODEP_INACTIVE : ISODEP_NFCB_PRIME);
             if (card) {
                 *card = selected;
             }
@@ -1540,6 +1591,10 @@ int select_card_14443b_prime(bool disconnect, iso14b_prime_card_select_t *card, 
     }
 
     return resp.status;
+}
+
+int select_card_14443b_prime(bool disconnect, iso14b_prime_card_select_t *card, bool verbose) {
+    return select_card_14443b_prime_ex(ISO14B_CONNECT | (disconnect ? ISO14B_DISCONNECT : 0), card, verbose);
 }
 
 // menu command to get and print all info known about any known 14b tag
@@ -1607,7 +1662,8 @@ static int select_cts_card_14443b(bool disconnect, iso14b_cts_card_select_t *car
     return PM3_SUCCESS;
 }
 
-static int read_cts_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
+// one byte CTS read command, expects datalen bytes + CRC back
+static int cts_read_cmd(uint8_t cmd, uint8_t *out, uint8_t datalen) {
     uint8_t psize = sizeof(iso14b_raw_cmd_t) + 1;
     iso14b_raw_cmd_t *packet = (iso14b_raw_cmd_t *)calloc(1, psize);
     if (packet == NULL) {
@@ -1617,7 +1673,7 @@ static int read_cts_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
     packet->flags = (ISO14B_APPEND_CRC | ISO14B_RAW);
     packet->timeout = 0;
     packet->rawlen = 1;
-    packet->raw[0] = ASK_READ | (blockno & ASK_BLOCK_ADDRESS_MASK);
+    packet->raw[0] = cmd;
 
     clearCommandBuffer();
     PacketResponseNG resp;
@@ -1631,7 +1687,7 @@ static int read_cts_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
         return resp.status;
     }
 
-    if (resp.length != CTS_BLOCK_SIZE + 2) {
+    if (resp.length != datalen + 2) {
         return PM3_ELENGTH;
     }
 
@@ -1640,9 +1696,23 @@ static int read_cts_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
     }
 
     if (out) {
-        memcpy(out, resp.data.asBytes, MIN(out_len, CTS_BLOCK_SIZE));
+        memcpy(out, resp.data.asBytes, datalen);
     }
     return PM3_SUCCESS;
+}
+
+static int read_cts_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
+    uint8_t d[CTS_BLOCK_SIZE] = {0};
+    int res = cts_read_cmd(ASK_READ | (blockno & ASK_BLOCK_ADDRESS_MASK), d, sizeof(d));
+    if (res == PM3_SUCCESS && out) {
+        memcpy(out, d, MIN(out_len, CTS_BLOCK_SIZE));
+    }
+    return res;
+}
+
+// MULTIREAD returns 4 blocks from blockno, wrapping after block 31
+static int read_cts_multi(uint8_t blockno, uint8_t *out) {
+    return cts_read_cmd(ASK_MULTREAD | (blockno & ASK_BLOCK_ADDRESS_MASK), out, CTS_MULTREAD_BLOCKS * CTS_BLOCK_SIZE);
 }
 
 static int read_sr_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
@@ -1696,10 +1766,10 @@ static int write_sr_block(uint8_t blockno, uint8_t datalen, uint8_t *data) {
     return PM3_SUCCESS;
 }
 
-static bool HF14B_st_reader(bool verbose) {
+static bool HF14B_st_reader(bool verbose, uint32_t field) {
 
     iso14b_raw_cmd_t packet = {
-        .flags = (ISO14B_CONNECT | ISO14B_SELECT_SR | ISO14B_DISCONNECT),
+        .flags = (field | ISO14B_SELECT_SR),
         .timeout = 0,
         .rawlen = 0,
     };
@@ -1743,9 +1813,9 @@ static bool HF14B_st_reader(bool verbose) {
     return false;
 }
 
-static bool HF14B_std_reader(bool verbose) {
+static bool HF14B_std_reader(bool verbose, uint32_t field) {
     iso14b_raw_cmd_t packet = {
-        .flags = (ISO14B_CONNECT | ISO14B_SELECT_STD | ISO14B_DISCONNECT),
+        .flags = (field | ISO14B_SELECT_STD),
         .timeout = 0,
         .rawlen = 0,
     };
@@ -1793,10 +1863,10 @@ static bool HF14B_std_reader(bool verbose) {
     return false;
 }
 
-static bool HF14B_ask_ct_reader(bool verbose) {
+static bool HF14B_ask_ct_reader(bool verbose, uint32_t field) {
 
     iso14b_raw_cmd_t packet = {
-        .flags = (ISO14B_CONNECT | ISO14B_SELECT_CTS | ISO14B_DISCONNECT),
+        .flags = (field | ISO14B_SELECT_CTS),
         .timeout = 0,
         .rawlen = 0,
     };
@@ -1812,8 +1882,8 @@ static bool HF14B_ask_ct_reader(bool verbose) {
 
     switch (resp.status) {
         case PM3_SUCCESS: {
-            print_ct_general_info(resp.data.asBytes);
-            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 14b ct") "`");
+            print_ct_general_info(resp.data.asBytes, NULL);
+            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 14b dump") "`");
             return true;
         }
         case PM3_ELENGTH: {
@@ -1832,10 +1902,10 @@ static bool HF14B_ask_ct_reader(bool verbose) {
     return false;
 }
 
-static bool HF14B_picopass_reader(bool verbose) {
+static bool HF14B_picopass_reader(bool verbose, uint32_t field) {
 
     iso14b_raw_cmd_t packet = {
-        .flags = (ISO14B_CONNECT | ISO14B_SELECT_PICOPASS | ISO14B_DISCONNECT),
+        .flags = (field | ISO14B_SELECT_PICOPASS),
         .timeout = 0,
         .rawlen = 0,
     };
@@ -1879,10 +1949,10 @@ static bool HF14B_picopass_reader(bool verbose) {
     return false;
 }
 
-static bool HF14B_prime_reader(bool verbose) {
+static bool HF14B_prime_reader(bool verbose, uint32_t field) {
 
     iso14b_prime_card_select_t card = {0};
-    if (select_card_14443b_prime(true, &card, verbose) != PM3_SUCCESS) {
+    if (select_card_14443b_prime_ex(field, &card, verbose) != PM3_SUCCESS) {
         return false;
     }
     print_prime_general_info(&card);
@@ -1891,14 +1961,14 @@ static bool HF14B_prime_reader(bool verbose) {
 }
 
 // test for other 14b type tags (mimic another reader - don't have tags to identify)
-static bool HF14B_other_reader(bool verbose) {
+static bool HF14B_other_reader(bool verbose, uint32_t field) {
 
     iso14b_raw_cmd_t *packet = (iso14b_raw_cmd_t *)calloc(1, sizeof(iso14b_raw_cmd_t) + 4);
     if (packet == NULL) {
         PrintAndLogEx(WARNING, "Failed to allocate memory");
         return false;
     }
-    packet->flags = (ISO14B_CONNECT | ISO14B_SELECT_STD | ISO14B_RAW | ISO14B_APPEND_CRC);
+    packet->flags = (field | ISO14B_SELECT_STD | ISO14B_RAW | ISO14B_APPEND_CRC);
     packet->timeout = 0;
     packet->rawlen = 4;
     memcpy(packet->raw, "\x00\x0b\x3f\x80", 4);
@@ -1912,7 +1982,6 @@ static bool HF14B_other_reader(bool verbose) {
     if (wait_14b_response(false, NULL, NULL)) {
         PrintAndLogEx(SUCCESS, "\n14443-3b tag found:");
         PrintAndLogEx(SUCCESS, "unknown tag type answered to a " _YELLOW_("0x000b3f80") " command");
-        switch_off_field_14b();
         free(packet);
         return true;
     }
@@ -1925,7 +1994,6 @@ static bool HF14B_other_reader(bool verbose) {
     if (wait_14b_response(false, NULL, NULL)) {
         PrintAndLogEx(SUCCESS, "\n14443-3b tag found:");
         PrintAndLogEx(SUCCESS, "Unknown tag type answered to a " _YELLOW_("0x0A") " command");
-        switch_off_field_14b();
         free(packet);
         return true;
     }
@@ -1937,11 +2005,9 @@ static bool HF14B_other_reader(bool verbose) {
     if (wait_14b_response(false, NULL, NULL)) {
         PrintAndLogEx(SUCCESS, "\n14443-3b tag found:");
         PrintAndLogEx(SUCCESS, "Unknown tag type answered to a " _YELLOW_("0x0C") " command");
-        switch_off_field_14b();
         return true;
     }
 
-    switch_off_field_14b();
     return false;
 }
 
@@ -1976,49 +2042,49 @@ static int CmdHF14BReader(const char *Cmd) {
     return readHF14B(cm, verbose, read_plot);
 }
 
-static int CmdHF14BCtsDump(const char *Cmd) {
-    CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hf 14b ctdump",
-                  "Read and print ASK CTS / C-ticket memory blocks",
-                  "hf 14b ctdump\n"
-                  "hf 14b ctdump -v"
-                 );
+// data must hold CTS512_BLOCK_COUNT * CTS_BLOCK_SIZE bytes
+static int read_ct_dump(iso14b_cts_card_select_t *card, uint8_t *data, uint16_t *datalen) {
 
-    void *argtable[] = {
-        arg_param_begin,
-        arg_lit0("v", "verbose", "verbose output"),
-        arg_param_end
-    };
-    CLIExecWithReturn(ctx, Cmd, argtable, true);
-    bool verbose = arg_get_lit(ctx, 1);
-    CLIParserFree(ctx);
-
-    iso14b_cts_card_select_t card = {0};
-    int status = select_cts_card_14443b(false, &card, verbose);
+    int status = select_cts_card_14443b(false, card, false);
     if (status != PM3_SUCCESS) {
         switch_off_field_14b();
         PrintAndLogEx(WARNING, "no ASK CTS / C-ticket tag found");
         return status;
     }
 
-    print_ct_general_info(&card);
-
-    const cts_product_info_t *product_info = get_cts_product_info(card.pc);
+    const cts_product_info_t *product_info = get_cts_product_info(card->pc);
     uint8_t block_count = product_info->block_count;
-    uint8_t data[CTS512_BLOCK_COUNT * CTS_BLOCK_SIZE] = {0};
 
     PrintAndLogEx(INFO, "Reading %u blocks", block_count);
 
+    // MULTIREAD is only documented for CTS512B, fall back to READ if it fails
+    bool use_multi = true;
     for (uint8_t blockno = 0; blockno < block_count; blockno++) {
+
+        if (use_multi && (blockno % CTS_MULTREAD_BLOCKS) == 0) {
+            status = PM3_ESOFT;
+            for (uint8_t retry = 0; retry < 3; retry++) {
+                status = read_cts_multi(blockno, data + (blockno * CTS_BLOCK_SIZE));
+                if (status == PM3_SUCCESS) {
+                    break;
+                }
+                PrintAndLogEx(DEBUG, "multiread %u failed, status %d, retry %u", blockno, status, retry + 1);
+            }
+
+            if (status == PM3_SUCCESS) {
+                blockno += (CTS_MULTREAD_BLOCKS - 1);
+                continue;
+            }
+            use_multi = false;
+        }
+
         status = PM3_ESOFT;
         for (uint8_t retry = 0; retry < 3; retry++) {
             status = read_cts_block(blockno, data + (blockno * CTS_BLOCK_SIZE), CTS_BLOCK_SIZE);
             if (status == PM3_SUCCESS) {
                 break;
             }
-            if (verbose) {
-                PrintAndLogEx(DEBUG, "block %u read failed, status %d, retry %u", blockno, status, retry + 1);
-            }
+            PrintAndLogEx(DEBUG, "block %u read failed, status %d, retry %u", blockno, status, retry + 1);
         }
 
         if (status != PM3_SUCCESS) {
@@ -2029,28 +2095,12 @@ static int CmdHF14BCtsDump(const char *Cmd) {
     }
 
     switch_off_field_14b();
-    print_ct_blocks(data, block_count * CTS_BLOCK_SIZE);
+    *datalen = block_count * CTS_BLOCK_SIZE;
     return PM3_SUCCESS;
 }
 
-static int CmdHF14BCtRdBl(const char *Cmd) {
-    CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hf 14b ctrdbl",
-                  "Read an ASK CTS / C-ticket block",
-                  "hf 14b ctrdbl -b 6\n"
-                  "hf 14b ctrdbl --block 15 -v"
-                 );
-
-    void *argtable[] = {
-        arg_param_begin,
-        arg_int1("b", "block", "<dec>", "block number"),
-        arg_lit0("v", "verbose", "verbose output"),
-        arg_param_end
-    };
-    CLIExecWithReturn(ctx, Cmd, argtable, false);
-    int blockno = arg_get_int_def(ctx, 1, -1);
-    bool verbose = arg_get_lit(ctx, 2);
-    CLIParserFree(ctx);
+// read and print one ASK CTS / C-ticket block
+static int read_ct_block_print(int blockno, bool verbose) {
 
     if (blockno < 0 || blockno > ASK_BLOCK_ADDRESS_MASK) {
         PrintAndLogEx(FAILED, "block number out of range, max %u (0x%02X), got " _RED_("%d"),
@@ -2062,7 +2112,7 @@ static int CmdHF14BCtRdBl(const char *Cmd) {
     int status = select_cts_card_14443b(false, &card, verbose);
     if (status != PM3_SUCCESS) {
         switch_off_field_14b();
-        PrintAndLogEx(WARNING, "no ASK CTS / C-ticket tag found");
+        PrintAndLogEx(WARNING, "no SRx or ASK CTS / C-ticket tag found");
         return status;
     }
 
@@ -2075,7 +2125,7 @@ static int CmdHF14BCtRdBl(const char *Cmd) {
     }
 
     if (verbose) {
-        print_ct_general_info(&card);
+        print_ct_general_info(&card, NULL);
     }
 
     uint8_t out[CTS_BLOCK_SIZE] = {0};
@@ -2090,21 +2140,24 @@ static int CmdHF14BCtRdBl(const char *Cmd) {
 }
 
 // Read SRI512|SRIX4K block
-static int CmdHF14BSriRdBl(const char *Cmd) {
+static int CmdHF14BRdBl(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14b rdbl",
-                  "Read SRI512 | SRIX4K block",
+                  "Read SRI512 | SRIX4K | ASK CTS block",
                   "hf 14b rdbl -b 06\n"
+                  "hf 14b rdbl -b 15 -v\n"
                  );
 
     void *argtable[] = {
         arg_param_begin,
         arg_int0("b", "block",   "<dec>", "block number"),
+        arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
     int blockno = arg_get_int_def(ctx, 1, -1);
+    bool verbose = arg_get_lit(ctx, 2);
     CLIParserFree(ctx);
 
     /*
@@ -2130,8 +2183,11 @@ static int CmdHF14BSriRdBl(const char *Cmd) {
     int status = read_sr_block(blockno, out, sizeof(out));
     if (status == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "block %02u... " _GREEN_("%s") " | " _GREEN_("%s"), blockno, sprint_hex(out, sizeof(out)), sprint_ascii(out, sizeof(out)));
+        return status;
     }
-    return status;
+
+    // no SRx tag, try ASK CTS
+    return read_ct_block_print(blockno, verbose);
 }
 
 // New command to write a SRI512/SRIX4K tag.
@@ -2287,17 +2343,31 @@ static int CmdHF14BDump(const char *Cmd) {
     }
 
     if (select_cardtype == ISO14B_CT) {
-        iso14b_cts_card_select_t ct_card;
-        memcpy(&ct_card, (iso14b_cts_card_select_t *)&select, sizeof(iso14b_cts_card_select_t));
+        iso14b_cts_card_select_t ct_card = {0};
+        uint8_t data[CTS512_BLOCK_COUNT * CTS_BLOCK_SIZE] = {0};
+        uint16_t datalen = 0;
+        int res = read_ct_dump(&ct_card, data, &datalen);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
 
-        uint32_t uid32 = MemLeToUint4byte(ct_card.uid);
-        PrintAndLogEx(SUCCESS, "UID: " _GREEN_("%s") " ( " _YELLOW_("%010u") " )", sprint_hex(ct_card.uid, 4), uid32);
+        print_ct_general_info(&ct_card, data + (2 * CTS_BLOCK_SIZE));
+        print_ct_blocks(data, datalen);
 
-        // Have to figure out how large one of these are..
-        PrintAndLogEx(FAILED, "Dumping CT tags is not implemented yet.");
+        if (nosave) {
+            PrintAndLogEx(INFO, "Called with no save option");
+            PrintAndLogEx(NORMAL, "");
+            return PM3_SUCCESS;
+        }
 
-        // print_ct_blocks(data, cardsize);
-        return switch_off_field_14b();
+        if (fnlen < 1) {
+            PrintAndLogEx(INFO, "using UID as filename");
+            char *fptr = filename + snprintf(filename, sizeof(filename), "hf-14b-");
+            FillFileNameByUID(fptr, ct_card.uid, "-dump", sizeof(ct_card.uid));
+        }
+
+        pm3_save_dump(filename, data, datalen, jsf14b_ct);
+        return PM3_SUCCESS;
     }
 
     if (select_cardtype == ISO14B_STANDARD) {
@@ -2474,6 +2544,7 @@ static int CmdHF14BDump(const char *Cmd) {
         uint8_t data[cardsize];
         memset(data, 0, sizeof(data));
         uint16_t blocknum = 0;
+        bool success = false;
 
         for (int retry = 0; retry < 3; retry++) {
 
@@ -2503,6 +2574,7 @@ static int CmdHF14BDump(const char *Cmd) {
                 if (blocknum == 0xFF) {
                     // we reserved space for this block after 0x0F and 0x7F,  ie 0x10, 0x80
                     memcpy(data + ((lastblock + 1) * ST25TB_SR_BLOCK_SIZE), recv, ST25TB_SR_BLOCK_SIZE);
+                    success = true;
                     break;
                 }
                 memcpy(data + (blocknum * ST25TB_SR_BLOCK_SIZE), recv, ST25TB_SR_BLOCK_SIZE);
@@ -2524,7 +2596,7 @@ static int CmdHF14BDump(const char *Cmd) {
         PrintAndLogEx(NORMAL, "");
         switch_off_field_14b();
 
-        if (blocknum != 0xFF) {
+        if (success == false) {
             PrintAndLogEx(FAILED, "dump failed");
             return PM3_ESOFT;
         }
@@ -2546,6 +2618,7 @@ static int CmdHF14BDump(const char *Cmd) {
 
         size_t datalen = (lastblock + 2) * ST25TB_SR_BLOCK_SIZE;
         pm3_save_dump(filename, data, datalen, jsf14b_v2);
+        return PM3_SUCCESS;
     }
 
     return PM3_ESOFT;
@@ -3148,6 +3221,13 @@ static int CmdHF14BAPDU(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// adapts exchange_14b_apdu() to the NDEF Type 4 reader
+static int ndef_exchange_14b(const uint8_t *apdu, int apdu_len, bool activate_field, bool keep_field_on, uint8_t *resp, int resp_max, int *resp_len) {
+    uint8_t buf[apdu_len];
+    memcpy(buf, apdu, apdu_len);
+    return exchange_14b_apdu(buf, apdu_len, activate_field, keep_field_on, resp, resp_max, resp_len, -1);
+}
+
 int CmdHF14BNdefRead(const char *Cmd) {
 
     CLIParserContext *ctx;
@@ -3170,190 +3250,54 @@ int CmdHF14BNdefRead(const char *Cmd) {
     bool verbose = arg_get_lit(ctx, 2);
     CLIParserFree(ctx);
 
-    bool activate_field = true;
-    bool keep_field_on = true;
-    uint8_t response[PM3_CMD_DATA_SIZE];
-    int resplen = 0;
-
     // ---------------  Select NDEF Tag application ----------------
-    uint8_t aSELECT_AID[80];
-    int aSELECT_AID_n = 0;
     // It's likely safe to ignore the backwards compatibility select that's present in the 14443A part of this code.
     // Full-fledged 14443B is rare, after all. And if not.. your eMRTD passport doesn't have NDEF for a fact.
-    param_gethex_to_eol("00a4040007d276000085010100", 0, aSELECT_AID, sizeof(aSELECT_AID), &aSELECT_AID_n); // Select NDEF application D2760000850101
-    int res = exchange_14b_apdu(aSELECT_AID, aSELECT_AID_n, activate_field, keep_field_on, response, sizeof(response), &resplen, -1);
-    if (res) {
-        switch_off_field_14b();
-        return res;
-    }
-
-    if (resplen < 2) {
-        res = PM3_ESOFT;
-        switch_off_field_14b();
-        return res;
-    }
-
-    uint16_t sw = get_sw(response, resplen);
-    if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting NDEF AID failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-        res = PM3_ESOFT;
-        switch_off_field_14b();
-        return res;
-    }
-
-    activate_field = false;
-    keep_field_on = true;
-
-    // ---------------  CC file reading ----------------
-    uint8_t aSELECT_FILE_CC[30];
-    int aSELECT_FILE_CC_n = 0;
-    param_gethex_to_eol("00a4000c02e103", 0, aSELECT_FILE_CC, sizeof(aSELECT_FILE_CC), &aSELECT_FILE_CC_n); // Select E103 file with payload information
-    res = exchange_14b_apdu(aSELECT_FILE_CC, aSELECT_FILE_CC_n, activate_field, keep_field_on, response, sizeof(response), &resplen, -1);
-    if (res) {
-        switch_off_field_14b();
-        return res;
-    }
-
-    sw = get_sw(response, resplen);
-    if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting CC file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-        res = PM3_ESOFT;
-        switch_off_field_14b();
-        return res;
-    }
-
-    // ---------------  Read binary ----------------
-    uint8_t aREAD_CC[30];
-    int aREAD_CC_n = 0;
-    param_gethex_to_eol("00b000000f", 0, aREAD_CC, sizeof(aREAD_CC), &aREAD_CC_n);
-    res = exchange_14b_apdu(aREAD_CC, aREAD_CC_n, activate_field, keep_field_on, response, sizeof(response), &resplen, -1);
-    if (res) {
-        switch_off_field_14b();
-        return res;
-    }
-
-    sw = get_sw(response, resplen);
-    if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "reading CC file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-        res = PM3_ESOFT;
-        switch_off_field_14b();
-        return res;
-    }
-
-    // Parse CC data
-    uint8_t cc_data[resplen - 2];
-    memcpy(cc_data, response, sizeof(cc_data));
-    uint8_t file_id[2] = {cc_data[9], cc_data[10]};
-
-
-    uint16_t max_rapdu_size = (cc_data[3] << 8 | cc_data[4]) - 2;
-
-    max_rapdu_size = max_rapdu_size < sizeof(response) - 2 ? max_rapdu_size : sizeof(response) - 2;
-    // ---------------  NDEF file reading ----------------
-    uint8_t aSELECT_FILE_NDEF[30];
-    int aSELECT_FILE_NDEF_n = 0;
-    param_gethex_to_eol("00a4000c02", 0, aSELECT_FILE_NDEF, sizeof(aSELECT_FILE_NDEF), &aSELECT_FILE_NDEF_n);
-    memcpy(aSELECT_FILE_NDEF + aSELECT_FILE_NDEF_n, file_id, sizeof(file_id));
-    res = exchange_14b_apdu(aSELECT_FILE_NDEF, aSELECT_FILE_NDEF_n + sizeof(file_id), activate_field, keep_field_on, response, sizeof(response), &resplen, -1);
+    bool is_v1 = false;
+    int res = NDEFType4SelectApp(ndef_exchange_14b, false, &is_v1);
     if (res != PM3_SUCCESS) {
         switch_off_field_14b();
         return res;
     }
-    sw = get_sw(response, resplen);
-    if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting NDEF file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-        switch_off_field_14b();
-        return PM3_ESOFT;
-    }
-    // ---------------  Read binary size ----------------
-    uint8_t aREAD_NDEF[30];
-    int aREAD_NDEF_n = 0;
-    aREAD_NDEF_n = 0;
-    param_gethex_to_eol("00b0000002", 0, aREAD_NDEF, sizeof(aREAD_NDEF), &aREAD_NDEF_n);
-    res = exchange_14b_apdu(aREAD_NDEF, aREAD_NDEF_n, activate_field, keep_field_on, response, sizeof(response), &resplen, -1);
-    if (res) {
+
+    // ---------------  CC file reading ----------------
+    uint8_t cc_data[NDEF_TYPE4_CC_LEN];
+    res = NDEFType4ReadCC(ndef_exchange_14b, is_v1, cc_data);
+    if (res != PM3_SUCCESS) {
         switch_off_field_14b();
         return res;
     }
 
-    sw = get_sw(response, resplen);
-    if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "reading NDEF file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-        res = PM3_ESOFT;
+    // MLe - 2, 0 if MLe is too small
+    uint16_t mle = (cc_data[3] << 8) | cc_data[4];
+    size_t max_rapdu_size = (mle > 2) ? mle - 2 : 0;
+
+    // ---------------  NDEF file reading ----------------
+    res = NDEFType4SelectFile(ndef_exchange_14b, is_v1, cc_data + 9);
+    if (res != PM3_SUCCESS) {
         switch_off_field_14b();
         return res;
     }
 
-    uint16_t ndef_size = (response[0] << 8) + response[1];
-    uint8_t offset = 2;
-
-    uint8_t *ndef_file = calloc(ndef_size, sizeof(uint8_t));
-    if (ndef_file == NULL) {
-        PrintAndLogEx(WARNING, "Failed to allocate memory");
+    uint8_t *ndef_file = NULL;
+    uint16_t ndef_size = 0;
+    res = NDEFType4ReadFile(ndef_exchange_14b, max_rapdu_size, &ndef_file, &ndef_size);
+    if (res != PM3_SUCCESS) {
         switch_off_field_14b();
-        return PM3_EMALLOC;
+        return res;
     }
 
-    if (ndef_size + offset > 0xFFFF) {
-        PrintAndLogEx(ERR, "NDEF size abnormally large in CmdHF14BNdefRead(). Aborting...\n");
-        free(ndef_file);
+    if (ndef_size == 0) {
         switch_off_field_14b();
-        return PM3_EOVFLOW;
-    }
-    for (size_t i = offset; i < ndef_size + offset; i += max_rapdu_size) {
-        size_t segment_size = max_rapdu_size < ndef_size + offset - i ? max_rapdu_size : ndef_size + offset - i;
-
-        keep_field_on = i < ndef_size + offset - max_rapdu_size;
-        aREAD_NDEF_n = 0;
-        param_gethex_to_eol("00b00000", 0, aREAD_NDEF, sizeof(aREAD_NDEF), &aREAD_NDEF_n);
-        aREAD_NDEF[2] = i >> 8;
-        aREAD_NDEF[3] = i & 0xFF;
-
-        // Segment_size is stuffed into a single-byte field below ... so error out if overflows
-        if (segment_size > 0xFFu) {
-            PrintAndLogEx(ERR, "Segment size too large (0x%zx > 0xFF)", segment_size);
-            switch_off_field_14b();
-            free(ndef_file);
-            return PM3_EOVFLOW;
-        }
-        aREAD_NDEF[4] = segment_size;
-
-        res = exchange_14b_apdu(aREAD_NDEF, aREAD_NDEF_n + 1, activate_field, keep_field_on, response, sizeof(response), &resplen, -1);
-        if (res != PM3_SUCCESS) {
-            switch_off_field_14b();
-            free(ndef_file);
-            return res;
-        }
-
-        sw = get_sw(response, resplen);
-        if (sw != ISO7816_OK) {
-            PrintAndLogEx(ERR, "reading NDEF file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-            switch_off_field_14b();
-            free(ndef_file);
-            return PM3_ESOFT;
-        }
-
-        if (resplen != segment_size + 2) {
-            PrintAndLogEx(ERR, "reading NDEF file failed, expected %zu bytes, got %i bytes.", segment_size, resplen - 2);
-            switch_off_field_14b();
-            free(ndef_file);
-            return PM3_ESOFT;
-        }
-
-        memcpy(ndef_file + (i - offset), response, segment_size);
+        PrintAndLogEx(INFO, "No NDEF message");
+        return PM3_SUCCESS;
     }
 
     if (verbose == false) {
         PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 14b ndefread -v") "` for more details"); // So far this prints absolutely nothing
     }
 
-
-    // get total NDEF length before save. If fails, we save it all
-    size_t n = 0;
-    if (NDEFGetTotalLength(response + 2, resplen - 4, &n) != PM3_SUCCESS)
-        n = resplen - 4;
-
-    pm3_save_dump(filename, response + 2, n, jsfNDEF);
+    pm3_save_dump(filename, ndef_file, ndef_size, jsfNDEF);
 
     NDEFRecordsDecodeAndPrint(ndef_file, ndef_size, verbose);
     free(ndef_file);
@@ -3369,7 +3313,8 @@ static int CmdHF14BView(const char *Cmd) {
                   "Print a ISO14443-B dump file (bin/eml/json)\n"
                   "note:\n"
                   "  - command expects the filename to contain a UID\n"
-                  "    which is needed to determine card memory type",
+                  "    which is needed to determine card memory type\n"
+                  "  - ASK CTS dumps are detected from their content",
                   "hf 14b view -f hf-14b-01020304-dump.bin\n"
                   "hf 14b view --selftest"
                  );
@@ -3415,6 +3360,19 @@ static int CmdHF14BView(const char *Cmd) {
 
     if (verbose) {
         PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d (0x%x)", bytes_read, block_cnt, block_cnt);
+    }
+
+    if (is_ct_dump(dump, bytes_read)) {
+        // block 0 = product code, fab code. blocks 3-4 = UID
+        iso14b_cts_card_select_t ct_card = {
+            .pc = dump[0],
+            .fc = dump[1],
+        };
+        memcpy(ct_card.uid, dump + (3 * CTS_BLOCK_SIZE), sizeof(ct_card.uid));
+        print_ct_general_info(&ct_card, dump + (2 * CTS_BLOCK_SIZE));
+        print_ct_blocks(dump, bytes_read);
+        free(dump);
+        return PM3_SUCCESS;
     }
 
     // figure out a way to identify the different dump files.
@@ -3646,7 +3604,7 @@ static command_t CommandTable[] = {
     {"info",      CmdHF14Binfo,        IfPm3Iso14443b,  "Tag information"},
     {"ndefread",  CmdHF14BNdefRead,    IfPm3Iso14443b,  "Read NDEF file on tag"},
     {"raw",       CmdHF14BRaw,         IfPm3Iso14443b,  "Send raw hex data to tag"},
-    {"rdbl",      CmdHF14BSriRdBl,     IfPm3Iso14443b,  "Read SRI512/SRIX4 block"},
+    {"rdbl",      CmdHF14BRdBl,        IfPm3Iso14443b,  "Read SRI512/SRIX4/ASK CTS block"},
     {"reader",    CmdHF14BReader,      IfPm3Iso14443b,  "Act as a ISO-14443-B reader to identify a tag"},
     {"restore",   CmdHF14BRestore,     IfPm3Iso14443b,  "Restore from file to all memory pages of an ISO-14443-B tag"},
     {"sim",       CmdHF14BSim,         IfPm3Iso14443b,  "Fake ISO ISO-14443-B tag"},
@@ -3654,9 +3612,6 @@ static command_t CommandTable[] = {
     {"wrbl",      CmdHF14BSriWrbl,     IfPm3Iso14443b,  "Write data to a SRI512/SRIX4 tag"},
     {"tearoff",   CmdHF14BSriTearoff,  IfPm3Iso14443b,  "Tear-off attack on ST25TB/SRx counter blocks"},
     {"view",      CmdHF14BView,        AlwaysAvailable, "Display content from tag dump file"},
-    {"---------", CmdHelp,             IfPm3Iso14443b,  "------------------ " _CYAN_("ASK CTS / C-ticket") " ------------------"},
-    {"ctdump",    CmdHF14BCtsDump,     IfPm3Iso14443b,  "Dump ASK CTS/C-ticket"},
-    {"ctrdbl",    CmdHF14BCtRdBl,      IfPm3Iso14443b,  "Read ASK CTS/C-ticket block"},
     {"---------", CmdHelp,             IfPm3Iso14443b,  "------------------------- " _CYAN_("Magic") " -----------------------"},
     {"setuid",    CmdHF14BSetUID,      IfPm3Iso14443b,   "Set UID for magic card"},
     {NULL, NULL, NULL, NULL}
@@ -3674,6 +3629,23 @@ int CmdHF14B(const char *Cmd) {
 }
 
 // get and print all info known about any known 14b tag
+// ASK CTS info, block 2 is read for the serial
+static bool HF14B_ask_ct_info(bool verbose) {
+    iso14b_cts_card_select_t card = {0};
+    if (select_cts_card_14443b(false, &card, verbose) != PM3_SUCCESS) {
+        switch_off_field_14b();
+        return false;
+    }
+
+    uint8_t blk2[CTS_BLOCK_SIZE] = {0};
+    int res = read_cts_block(2, blk2, sizeof(blk2));
+    switch_off_field_14b();
+
+    print_ct_general_info(&card, (res == PM3_SUCCESS) ? blk2 : NULL);
+    PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 14b dump") "`");
+    return true;
+}
+
 int infoHF14B(bool verbose, bool do_aid_search) {
 
     clear_trace_14b();
@@ -3686,12 +3658,16 @@ int infoHF14B(bool verbose, bool do_aid_search) {
     if (HF14B_ST_Info(verbose, do_aid_search))
         return PM3_SUCCESS;
 
+    // try Picopass 14b
+    if (HF14B_picopass_info(verbose))
+        return PM3_SUCCESS;
+
     // try ASK CT 14b
-    if (HF14B_ask_ct_reader(verbose))
+    if (HF14B_ask_ct_info(verbose))
         return PM3_SUCCESS;
 
     // try Type B' / Innovatron APGEN
-    if (HF14B_prime_reader(verbose))
+    if (HF14B_prime_reader(verbose, ISO14B_CONNECT | ISO14B_DISCONNECT))
         return PM3_SUCCESS;
 
     // try unknown 14b read commands (to be identified later)
@@ -3709,37 +3685,40 @@ int readHF14B(bool loop, bool verbose, bool read_plot) {
     do {
         found = false;
 
+        // all probes share one field: the first connects, it is dropped below
         // try std 14b (atqb)
-        found |= HF14B_std_reader(verbose);
+        found |= HF14B_std_reader(verbose, ISO14B_CONNECT);
         if (found)
             goto plot;
 
         // try ST Microelectronics 14b
-        found |= HF14B_st_reader(verbose);
+        found |= HF14B_st_reader(verbose, 0);
         if (found)
             goto plot;
 
         // Picopass
-        found |= HF14B_picopass_reader(verbose);
+        found |= HF14B_picopass_reader(verbose, 0);
         if (found)
             goto plot;
 
         // try ASK CT 14b
-        found |= HF14B_ask_ct_reader(verbose);
+        found |= HF14B_ask_ct_reader(verbose, 0);
         if (found)
             goto plot;
 
         // try Type B' / Innovatron APGEN
-        found |= HF14B_prime_reader(verbose);
+        found |= HF14B_prime_reader(verbose, 0);
         if (found)
             goto plot;
 
         // try unknown 14b read commands (to be identified later)
         // could be read of calypso, CEPAS, moneo, or pico pass.
-        found |= HF14B_other_reader(verbose);
+        found |= HF14B_other_reader(verbose, 0);
         if (found)
             goto plot;
 plot:
+        switch_off_field_14b();
+
         if (read_plot) {
             res = handle_hf_plot(verbose);
             if (res != PM3_SUCCESS) {

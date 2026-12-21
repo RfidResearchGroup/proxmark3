@@ -36,17 +36,6 @@
 
 static int CmdHelp(const char *Cmd);
 
-static int sendPing(void) {
-    SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-    SendCommandNG(CMD_PING, NULL, 0);
-    clearCommandBuffer();
-    PacketResponseNG resp;
-    if (WaitForResponseTimeout(CMD_PING, &resp, 1000) == false) {
-        return PM3_ETIMEOUT;
-    }
-    return PM3_SUCCESS;
-}
-
 static int sendTry(uint8_t fmtlen, uint32_t fc, uint32_t cn, uint32_t delay, uint8_t *bits, size_t bs_len, bool verbose) {
 
     if (verbose) {
@@ -74,7 +63,7 @@ static int sendTry(uint8_t fmtlen, uint32_t fc, uint32_t cn, uint32_t delay, uin
     free(payload);
 
     msleep(delay);
-    return sendPing();
+    return lfsim_break_ping();
 }
 
 static void verify_values(uint8_t *fmtlen, uint32_t *fc, uint32_t *cn) {
@@ -409,12 +398,19 @@ static int CmdAWIDReader(const char *Cmd) {
         PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
     }
 
+    int res;
     do {
-        lf_read(false, 12000);
-        demodAWID(!cm);
+        res = lf_read_ex(false, 12000, !cm);
+        if (res == PM3_EOPABORTED) {
+            return PM3_SUCCESS;
+        }
+        // a failed read leaves the previous samples in the graph buffer
+        if (res == PM3_SUCCESS) {
+            demodAWID(!cm);
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
-    return PM3_SUCCESS;
+    return cm ? PM3_SUCCESS : res;
 }
 
 static int CmdAWIDClone(const char *Cmd) {
@@ -638,7 +634,7 @@ static int CmdAWIDBrute(const char *Cmd) {
         }
         if (kbd_enter_pressed()) {
             PrintAndLogEx(WARNING, "aborted via keyboard!");
-            return sendPing();
+            return lfsim_break_ping();
         }
 
         // Do one up

@@ -1,0 +1,606 @@
+[
+    {
+        "id": "02100101",
+        "name": "REBOLEIRA"
+    },
+    {
+        "id": "02100102",
+        "name": "AMADORA ESTE"
+    },
+    {
+        "id": "02100103",
+        "name": "ALFORNELOS"
+    },
+    {
+        "id": "02100104",
+        "name": "PONTINHA"
+    },
+    {
+        "id": "02100105",
+        "name": "CARNIDE"
+    },
+    {
+        "id": "02100106",
+        "name": "COLÉGIO MILITAR-LUZ"
+    },
+    {
+        "id": "02100107",
+        "name": "ALTO DOS MOINHOS"
+    },
+    {
+        "id": "02100108",
+        "name": "LARANJEIRAS"
+    },
+    {
+        "id": "02100109",
+        "name": "JARDIM ZOOLÓGICO"
+    },
+    {
+        "id": "0210010A",
+        "name": "PRAÇA DE ESPANHA"
+    },
+    {
+        "id": "0210010B",
+        "name": "SÃO SEBASTIÃO"
+    },
+    {
+        "id": "0210010C",
+        "name": "PARQUE"
+    },
+    {
+        "id": "0210010D",
+        "name": "MARQUÊS DE POMBAL"
+    },
+    {
+        "id": "0210010E",
+        "name": "AVENIDA"
+    },
+    {
+        "id": "0210010F",
+        "name": "RESTAURADORES"
+    },
+    {
+        "id": "02100110",
+        "name": "TERREIRO DO PAÇO"
+    },
+    {
+        "id": "02100111",
+        "name": "SANTA APOLÓNIA"
+    },
+    {
+        "id": "02200201",
+        "name": "RATO"
+    },
+    {
+        "id": "02200202",
+        "name": "MARQUÊS DE POMBAL"
+    },
+    {
+        "id": "02200203",
+        "name": "PICOAS"
+    },
+    {
+        "id": "02200204",
+        "name": "SALDANHA"
+    },
+    {
+        "id": "02200205",
+        "name": "CAMPO PEQUENO"
+    },
+    {
+        "id": "02200206",
+        "name": "ENTRECAMPOS"
+    },
+    {
+        "id": "02200207",
+        "name": "CIDADE UNIVERSITÁRIA"
+    },
+    {
+        "id": "02200208",
+        "name": "CAMPO GRANDE"
+    },
+    {
+        "id": "02200209",
+        "name": "QUINTA DAS CONCHAS"
+    },
+    {
+        "id": "0220020A",
+        "name": "LUMIAR"
+    },
+    {
+        "id": "0220020B",
+        "name": "AMEIXOEIRA"
+    },
+    {
+        "id": "0220020C",
+        "name": "SR. ROUBADO"
+    },
+    {
+        "id": "0220020D",
+        "name": "ODIVELAS"
+    },
+    {
+        "id": "02300301",
+        "name": "CAIS DO SODRE"
+    },
+    {
+        "id": "02300302",
+        "name": "BAIXA-CHIADO"
+    },
+    {
+        "id": "02300303",
+        "name": "ROSSIO"
+    },
+    {
+        "id": "02300304",
+        "name": "MARTIM MONIZ"
+    },
+    {
+        "id": "02300305",
+        "name": "INTENDENTE"
+    },
+    {
+        "id": "02300306",
+        "name": "ANJOS"
+    },
+    {
+        "id": "02300307",
+        "name": "Arroios"
+    },
+    {
+        "id": "02300308",
+        "name": "ALAMEDA"
+    },
+    {
+        "id": "02300309",
+        "name": "AREEIRO"
+    },
+    {
+        "id": "0230030A",
+        "name": "ROMA"
+    },
+    {
+        "id": "0230030B",
+        "name": "ALVALADE"
+    },
+    {
+        "id": "0230030C",
+        "name": "CAMPO GRANDE"
+    },
+    {
+        "id": "0230030D",
+        "name": "TELHEIRAS"
+    },
+    {
+        "id": "02400401",
+        "name": "SÃO SEBASTIÃO"
+    },
+    {
+        "id": "02400402",
+        "name": "SALDANHA"
+    },
+    {
+        "id": "02400403",
+        "name": "ALAMEDA"
+    },
+    {
+        "id": "02400404",
+        "name": "OLAIAS"
+    },
+    {
+        "id": "02400405",
+        "name": "BELA VISTA"
+    },
+    {
+        "id": "02400406",
+        "name": "CHELAS"
+    },
+    {
+        "id": "02400407",
+        "name": "OLIVAIS"
+    },
+    {
+        "id": "02400408",
+        "name": "CABO RUIVO"
+    },
+    {
+        "id": "02400409",
+        "name": "ORIENTE"
+    },
+    {
+        "id": "0240040A",
+        "name": "MOSCAVIDE"
+    },
+    {
+        "id": "0240040B",
+        "name": "ENCARNAÇÃO"
+    },
+    {
+        "id": "0240040C",
+        "name": "AEROPORTO"
+    },
+    {
+        "id": "03100016",
+        "name": "Rio de Mouro"
+    },
+    {
+        "id": "0310001C",
+        "name": "Agualva-Cacém"
+    },
+    {
+        "id": "0310001F",
+        "name": "Massamá-Barcarena"
+    },
+    {
+        "id": "03100022",
+        "name": "Monte Abraão"
+    },
+    {
+        "id": "03100025",
+        "name": "Queluz-Belas"
+    },
+    {
+        "id": "03100028",
+        "name": "Amadora"
+    },
+    {
+        "id": "0310002B",
+        "name": "Reboleira"
+    },
+    {
+        "id": "03100031",
+        "name": "Benfica"
+    },
+    {
+        "id": "03100034",
+        "name": "Sete Rios/Entrecampos/Rossio/Alcântara-Terra/Campolide"
+    },
+    {
+        "id": "03100037",
+        "name": "Roma-Areeiro"
+    },
+    {
+        "id": "03100040",
+        "name": "Braço de Prata/Santa Apolónia"
+    },
+    {
+        "id": "03100046",
+        "name": "Oriente"
+    },
+    {
+        "id": "03100058",
+        "name": "Alverca"
+    },
+    {
+        "id": "03100070",
+        "name": "Azambuja"
+    },
+    {
+        "id": "03A00026",
+        "name": "Cais do Sodré"
+    },
+    {
+        "id": "03A00027",
+        "name": "Santos"
+    },
+    {
+        "id": "03A00028",
+        "name": "Alcântara-Mar"
+    },
+    {
+        "id": "03A00029",
+        "name": "Belém"
+    },
+    {
+        "id": "03A0002A",
+        "name": "Algés"
+    },
+    {
+        "id": "03A0002B",
+        "name": "Cruz Quebrada"
+    },
+    {
+        "id": "03A0002C",
+        "name": "Caxias"
+    },
+    {
+        "id": "03A0002D",
+        "name": "Paço de Arcos"
+    },
+    {
+        "id": "03A0002E",
+        "name": "Santo Amaro de Oeiras"
+    },
+    {
+        "id": "03A0002F",
+        "name": "Oeiras"
+    },
+    {
+        "id": "03A00030",
+        "name": "Carcavelos"
+    },
+    {
+        "id": "03A00031",
+        "name": "Parede"
+    },
+    {
+        "id": "03A00032",
+        "name": "São Pedro do Estoril"
+    },
+    {
+        "id": "03A00033",
+        "name": "São João do Estoril"
+    },
+    {
+        "id": "03A00034",
+        "name": "Estoril"
+    },
+    {
+        "id": "03A00035",
+        "name": "Monte Estoril"
+    },
+    {
+        "id": "03A00036",
+        "name": "Cascais"
+    },
+    {
+        "id": "03A00037",
+        "name": "Barreiro"
+    },
+    {
+        "id": "03A00038",
+        "name": "Barreiro A"
+    },
+    {
+        "id": "03A00039",
+        "name": "Lavradio"
+    },
+    {
+        "id": "03A0003A",
+        "name": "Baixa da Banheira"
+    },
+    {
+        "id": "03A0003B",
+        "name": "Alhos Vedros"
+    },
+    {
+        "id": "03A0003C",
+        "name": "Moita"
+    },
+    {
+        "id": "03A0003D",
+        "name": "Penteado"
+    },
+    {
+        "id": "03A0003E",
+        "name": "Pinhal Novo"
+    },
+    {
+        "id": "03A0003F",
+        "name": "Venda do Alcaide"
+    },
+    {
+        "id": "03A00040",
+        "name": "Palmela"
+    },
+    {
+        "id": "03A00041",
+        "name": "Setúbal"
+    },
+    {
+        "id": "03A00042",
+        "name": "Praça do Quebedo"
+    },
+    {
+        "id": "03A00043",
+        "name": "Praias do Sado A"
+    },
+    {
+        "id": "04200005",
+        "name": "Cais do Sodré"
+    },
+    {
+        "id": "04200006",
+        "name": "Cacilhas"
+    },
+    {
+        "id": "07000010",
+        "name": "Barreiro"
+    },
+    {
+        "id": "0F000001",
+        "name": "Fogueteiro"
+    },
+    {
+        "id": "0F000002",
+        "name": "Foros de Amora"
+    },
+    {
+        "id": "0F000003",
+        "name": "Corroios"
+    },
+    {
+        "id": "0F000004",
+        "name": "Pragal"
+    },
+    {
+        "id": "0F000005",
+        "name": "Campolide"
+    },
+    {
+        "id": "0F000006",
+        "name": "Sete Rios"
+    },
+    {
+        "id": "0F000007",
+        "name": "Entrecampos"
+    },
+    {
+        "id": "0F000008",
+        "name": "Roma-Areeiro"
+    },
+    {
+        "id": "0F000009",
+        "name": "Coina"
+    },
+    {
+        "id": "0F00000A",
+        "name": "unknown/reserved"
+    },
+    {
+        "id": "0F00000B",
+        "name": "Penalva"
+    },
+    {
+        "id": "0F00000C",
+        "name": "Pinhal Novo"
+    },
+    {
+        "id": "0F00000D",
+        "name": "Venda do Alcaide"
+    },
+    {
+        "id": "0F00000E",
+        "name": "Palmela"
+    },
+    {
+        "id": "0F00000F",
+        "name": "Setúbal"
+    },
+    {
+        "id": "10000101",
+        "name": "Cacilhas"
+    },
+    {
+        "id": "10000102",
+        "name": "25 de Abril"
+    },
+    {
+        "id": "10000103",
+        "name": "Gil Vicente"
+    },
+    {
+        "id": "10000104",
+        "name": "São João Baptista"
+    },
+    {
+        "id": "10000105",
+        "name": "Almada"
+    },
+    {
+        "id": "10000106",
+        "name": "Bento Gonçalves"
+    },
+    {
+        "id": "10000107",
+        "name": "Cova da Piedade"
+    },
+    {
+        "id": "10000108",
+        "name": "Parque da Paz"
+    },
+    {
+        "id": "10000109",
+        "name": "António Gedeão"
+    },
+    {
+        "id": "1000010A",
+        "name": "Laranjeiro"
+    },
+    {
+        "id": "1000010B",
+        "name": "Santo Amaro"
+    },
+    {
+        "id": "1000010C",
+        "name": "Casa do Povo"
+    },
+    {
+        "id": "1000010D",
+        "name": "Corroios"
+    },
+    {
+        "id": "10000207",
+        "name": "Cova da Piedade"
+    },
+    {
+        "id": "10000208",
+        "name": "Parque da Paz"
+    },
+    {
+        "id": "10000209",
+        "name": "António Gedeão"
+    },
+    {
+        "id": "1000020A",
+        "name": "Laranjeiro"
+    },
+    {
+        "id": "1000020B",
+        "name": "Santo Amaro"
+    },
+    {
+        "id": "1000020C",
+        "name": "Casa do Povo"
+    },
+    {
+        "id": "1000020D",
+        "name": "Corroios"
+    },
+    {
+        "id": "1000020F",
+        "name": "Ramalha"
+    },
+    {
+        "id": "10000210",
+        "name": "Pragal"
+    },
+    {
+        "id": "10000301",
+        "name": "Cacilhas"
+    },
+    {
+        "id": "10000302",
+        "name": "25 de Abril"
+    },
+    {
+        "id": "10000303",
+        "name": "Gil Vicente"
+    },
+    {
+        "id": "10000304",
+        "name": "São João Baptista"
+    },
+    {
+        "id": "10000305",
+        "name": "Almada"
+    },
+    {
+        "id": "10000306",
+        "name": "Bento Gonçalves"
+    },
+    {
+        "id": "1000030F",
+        "name": "Ramalha"
+    },
+    {
+        "id": "10000310",
+        "name": "Pragal"
+    },
+    {
+        "id": "10000311",
+        "name": "Boa Esperança"
+    },
+    {
+        "id": "10000312",
+        "name": "Fomega"
+    },
+    {
+        "id": "10000313",
+        "name": "Monte de Caparica"
+    },
+    {
+        "id": "10000314",
+        "name": "Universidade"
+    }
+]

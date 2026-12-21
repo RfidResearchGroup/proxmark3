@@ -38,7 +38,7 @@
 #include "ticks_apis.h"
 #include "iso15693.h"
 #include "iclass_cmd.h"              // iclass_card_select_t struct
-#include "i2c.h"                     // i2c defines (SIM module access)
+#include "iclass_legrec.h"           // generate_single_key_block_inverted_opt
 #include "sam_common.h"
 #include "printf.h"
 
@@ -167,6 +167,9 @@ void iclass_simulate(uint8_t sim_type, uint8_t num_csns, bool send_reply, bool t
         // Use the CSN from commandline
         memcpy(emulator, datain, 8);
         do_iclass_simulation(ICLASS_SIM_MODE_CSN, NULL);
+        if (send_reply) {
+            reply_iclass_sim(0, NULL, 0);
+        }
 
     } else if (sim_type == ICLASS_SIM_MODE_CSN_DEFAULT) {
         //Default CSN
@@ -174,6 +177,9 @@ void iclass_simulate(uint8_t sim_type, uint8_t num_csns, bool send_reply, bool t
         // Use the CSN from commandline
         memcpy(emulator, csn, 8);
         do_iclass_simulation(ICLASS_SIM_MODE_CSN, NULL);
+        if (send_reply) {
+            reply_iclass_sim(0, NULL, 0);
+        }
 
     } else if (sim_type == ICLASS_SIM_MODE_READER_ATTACK) {
 
@@ -192,7 +198,7 @@ void iclass_simulate(uint8_t sim_type, uint8_t num_csns, bool send_reply, bool t
                 if (dataoutlen)
                     *dataoutlen = i * EPURSE_MAC_SIZE;
 
-                // Button pressed
+                // stopped by the button or the client
                 if (send_reply)
                     reply_iclass_sim(i, mac_responses, i * EPURSE_MAC_SIZE);
                 goto out;
@@ -248,7 +254,7 @@ void iclass_simulate(uint8_t sim_type, uint8_t num_csns, bool send_reply, bool t
                 if (send_reply)
                     reply_iclass_sim(i * 2, mac_responses, i * EPURSE_MAC_SIZE * 2);
 
-                // Button pressed
+                // stopped by the button or the client
                 goto out;
             }
 
@@ -261,7 +267,7 @@ void iclass_simulate(uint8_t sim_type, uint8_t num_csns, bool send_reply, bool t
                 if (send_reply)
                     reply_iclass_sim(i * 2, mac_responses, i * EPURSE_MAC_SIZE * 2);
 
-                // Button pressed
+                // stopped by the button or the client
                 goto out;
             }
         }
@@ -290,6 +296,73 @@ out:
     BigBuf_free_keep_EM();
 }
 
+// PicoPass 2KS datasheet 3.1.1 (RA, Crypt), 3.1.3 (Key Access) and Fig. 37: may a READ give this block,
+// auth_key is the key block (3 Kd, 4 Kc) of the last good CHECK, 0 for none
+static bool iclass_sim_read_allowed(const picopass_hdr_t *hdr, uint8_t auth_key, uint8_t block) {
+    uint8_t pagemap = get_pagemap(hdr);
+    if (pagemap == PICOPASS_NON_SECURE_PAGEMODE) {
+        return true;
+    }
+    if (block == 3 || block == 4) {
+        return false;
+    }
+    if (hdr->conf.fuses & FUSE_RA) {
+        return true;
+    }
+    if (pagemap == PICOPASS_SECURE_PAGEMODE_AUTH_DISABLED) {
+        return block < 2;
+    }
+    // personalization mode: the AIA and the application areas after a Kd authentication
+    if (hdr->conf.fuses & FUSE_FPERS) {
+        return block < 5 || auth_key == 3;
+    }
+    if (block < 6) {
+        return true;
+    }
+    if (auth_key == 0) {
+        return false;
+    }
+    // Key Access 0: Kd or Kc, 1: Kd up to the application limit, Kc after it
+    if ((hdr->conf.mem_config & 0x01) == 0) {
+        return true;
+    }
+    return auth_key == ((block <= hdr->conf.app_limit) ? 3 : 4);
+}
+
+// PicoPass 2KS datasheet Fig. 37 and 3.1.3 (Key Access): may an UPDATE write this block,
+// auth_key as above
+static bool iclass_sim_write_allowed(const picopass_hdr_t *hdr, uint8_t auth_key, uint8_t block) {
+    uint8_t pagemap = get_pagemap(hdr);
+    if (pagemap == PICOPASS_NON_SECURE_PAGEMODE) {
+        return true;
+    }
+    if (pagemap == PICOPASS_SECURE_PAGEMODE_AUTH_DISABLED || auth_key == 0 || block == 0) {
+        return false;
+    }
+    // personalization mode: after a Kd authentication
+    if (hdr->conf.fuses & FUSE_FPERS) {
+        return auth_key == 3;
+    }
+    switch (block) {
+        case 1:
+        case 2:
+            return true;
+        // a key changes with itself, if the page allows it
+        case 3:
+        case 4:
+            return pagemap == PICOPASS_SECURE_PAGEMODE_KEYS_MODIFIABLE && auth_key == block;
+        // AIA
+        case 5:
+            return false;
+        default:
+            // Key Access 0: Kc, 1: Kd up to the application limit, Kc after it
+            if ((hdr->conf.mem_config & 0x01) == 0) {
+                return auth_key == 4;
+            }
+            return auth_key == ((block <= hdr->conf.app_limit) ? 3 : 4);
+    }
+}
+
 /**
  * Simulation assumes a SECURE PAGE simulation with authentication and application areas.
  *
@@ -297,18 +370,15 @@ out:
  * @brief Does the actual simulation
  * @param csn - csn to use
  * @param breakAfterMacReceived if true, returns after reader MAC has been received.
+ * @return true when the button, the client or a failed allocation ended the simulation
  */
 int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
 
     // FULL_LIVE = FULL + inline EML_MEMSET handling so the client can push live
-    // emul updates (see hf iclass tagsim). All full sim modes still need USB
-    // polling so commands like hw break or eview can stop the ARM-side loop.
+    // emul updates (see hf iclass tagsim). Every sim mode needs USB polling
+    // so commands like hw break or eview can stop the ARM-side loop.
     const bool handle_live_updates = (simulationMode == ICLASS_SIM_MODE_FULL_LIVE);
-    const bool allow_usb_interrupt =
-        simulationMode == ICLASS_SIM_MODE_FULL ||
-        simulationMode == ICLASS_SIM_MODE_FULL_GLITCH ||
-        simulationMode == ICLASS_SIM_MODE_FULL_GLITCH_KEY ||
-        handle_live_updates;
+    const bool allow_usb_interrupt = true;
     if (simulationMode == ICLASS_SIM_MODE_FULL_LIVE) {
         simulationMode = ICLASS_SIM_MODE_FULL;
     }
@@ -517,10 +587,22 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
     enum { IDLE, ACTIVATED, SELECTED, HALTED } chip_state = IDLE;
 
     bool button_pressed = false;
+    bool stopped_by_host = false;
     uint8_t cmd, options, block;
     int len, kc_attempt = 0;
     bool exit_loop = false;
     bool using_kc = false;
+    // key block (3 Kd, 4 Kc) of the last good CHECK, 0 for none
+    uint8_t auth_key = 0;
+    // READCHECK answers since the last CHECK, all part of it (datasheet 7.3); with the e-purse only,
+    // the state computed from it is used
+    uint8_t rc_data[8 * 16];
+    uint8_t rc_count = 0;
+    bool rc_epurse_only = true;
+    bool rc_pending = false;
+    State_t rc_state;
+    uint8_t rc_state_count = 0;
+    bool rc_state_kc = false;
 
     while (exit_loop == false) {
         WDT_HIT();
@@ -536,6 +618,7 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
         len = GetIso15693CommandFromReader(receivedCmd, MAX_FRAME_SIZE, &reader_eof_time, allow_usb_interrupt);
         if (len == -2) {
             if (handle_live_updates == false) {
+                stopped_by_host = true;
                 exit_loop = true;
                 continue;
             }
@@ -546,16 +629,15 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
             while (data_available()) {
                 if (receive_ng(&rx) != PM3_SUCCESS) break;
                 if (rx.cmd == CMD_HF_ICLASS_EML_MEMSET) {
-                    struct p {
-                        uint16_t offset;
-                        uint16_t plen;
-                        uint8_t  data[];
-                    } PACKED;
-                    struct p *payload = (struct p *) rx.data.asBytes;
-                    emlSet(payload->data, payload->offset, payload->plen);
+                    const iclass_eml_memset_t *payload = (const iclass_eml_memset_t *) rx.data.asBytes;
+                    // only the data the packet holds
+                    if ((rx.length >= sizeof(iclass_eml_memset_t)) && (payload->len <= rx.length - sizeof(iclass_eml_memset_t))) {
+                        emlSet(payload->data, payload->offset, payload->len);
+                    }
                 } else {
                     // LIVE mode owns this packet; non-EML traffic (break or stray
                     // commands) is treated as an abort and is not redispatched.
+                    stopped_by_host = true;
                     exit_loop = true;
                     break;
                 }
@@ -617,6 +699,11 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
             modulated_response = resp_sof;
             modulated_response_size = resp_sof_len;
             chip_state = ACTIVATED;
+            // a new session starts without rights
+            auth_key = 0;
+            rc_count = 0;
+            rc_state_count = 0;
+            rc_epurse_only = true;
             goto send;
 
         } else if (cmd == ICLASS_CMD_READ_OR_IDENTIFY && len == 1) { // 0x0C
@@ -659,6 +746,14 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
 
             if (chip_state != SELECTED) {
                 goto send;
+            }
+            // the CRC covers the block number: a damaged READ gets no answer
+            if (check_crc(CRC_ICLASS, receivedCmd + 1, 3) == false) {
+                goto send;
+            }
+            // a 2K page ignores the 3 MSB of the address (datasheet 4.2.3)
+            if (page_size == 32 * 8) {
+                block &= 0x1F;
             }
             if (simulationMode == ICLASS_SIM_MODE_EXIT_AFTER_MAC) {
                 // provide defaults for blocks 0 ... 5
@@ -707,7 +802,9 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
                     }
                 } // switch
             } else if (simulationMode == ICLASS_SIM_MODE_FULL || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH_KEY) {
-                if (block == 3 || block == 4) { // Kd, Kc, always respond with 0xff bytes
+                const picopass_hdr_t *hdr = (const picopass_hdr_t *)(emulator + (current_page * page_size));
+                // Kd, Kc, always respond with 0xff bytes, as a block not readable now (datasheet 4.2.3)
+                if (block == 3 || block == 4 || iclass_sim_read_allowed(hdr, auth_key, block) == false) {
                     modulated_response = resp_ff;
                     modulated_response_size = resp_ff_len;
                     trace_data = ff_data;
@@ -739,9 +836,9 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
                 goto send;
             }
 
-        } else if (cmd == ICLASS_CMD_READCHECK && block == 0x02 && len == 2) {  // 0x88
-            // Read e-purse KD (88 02)  KC  (18 02)
-            if (chip_state != SELECTED) {
+        } else if (cmd == ICLASS_CMD_READCHECK && len == 2 && (block == 0x02 || simulationMode == ICLASS_SIM_MODE_FULL || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH_KEY)) {  // 0x88
+            // Read e-purse KD (88 02)  KC  (18 02); in a full simulation any block of the page
+            if (chip_state != SELECTED || block >= (page_size / 8)) {
                 goto send;
             }
 
@@ -756,10 +853,30 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
                 using_kc = true;
             }
 
-            modulated_response = resp_cc;
-            modulated_response_size = resp_cc_len;
-            trace_data = card_challenge_data;
-            trace_data_size = sizeof(card_challenge_data);
+            if (block == 0x02) {
+                modulated_response = resp_cc;
+                modulated_response_size = resp_cc_len;
+                trace_data = card_challenge_data;
+                trace_data_size = sizeof(card_challenge_data);
+            } else {
+                const picopass_hdr_t *hdr = (const picopass_hdr_t *)(emulator + (current_page * page_size));
+                if (block == 3 || block == 4 || iclass_sim_read_allowed(hdr, auth_key, block) == false) {
+                    memcpy(data_generic_trace, ff_data, 8);
+                } else {
+                    memcpy(data_generic_trace, emulator + (current_page * page_size) + (8 * block), 8);
+                }
+                CodeIso15693AsTag(data_generic_trace, 8);
+                memcpy(data_response, ts->buf, ts->max);
+                modulated_response = data_response;
+                modulated_response_size = ts->max;
+                trace_data = data_generic_trace;
+                trace_data_size = 8;
+                rc_epurse_only = false;
+            }
+            if (rc_count < 16) {
+                memcpy(rc_data + (rc_count * 8), trace_data, 8);
+            }
+            rc_pending = true;
             goto send;
 
         } else if (cmd == ICLASS_CMD_CHECK && len == 9) { // 0x05
@@ -768,6 +885,10 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
             if (chip_state != SELECTED) {
                 goto send;
             }
+            // the next READCHECK starts a new calculation
+            rc_count = 0;
+            rc_state_count = 0;
+            rc_epurse_only = true;
 
             if (simulationMode == ICLASS_SIM_MODE_FULL || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH_KEY) {
 
@@ -776,25 +897,31 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
                 }
 
                 // NR, from reader, is in receivedCmd +1
-                opt_doTagMAC_2(*cipher_state, receivedCmd + 1, data_generic_trace, diversified_key);
-
-                /*
+                // both MACs in the time of the tag MAC alone, or the answer comes late
                 uint8_t _mac[4] = {0};
-                opt_doReaderMAC_2(*cipher_state, receivedCmd + 1, _mac,  diversified_key);
+                opt_doBothMAC_2(*cipher_state, receivedCmd + 1, _mac, data_generic_trace, diversified_key);
 
-                if (_mac[0] != receivedCmd[5] || _mac[1] != receivedCmd[6] || _mac[2] != receivedCmd[7] || _mac[3] != receivedCmd[8]) {
-                    Dbprintf("reader auth " _RED_("failed"));
-                    Dbprintf("hf iclass lookup --csn %02x%02x%02x%02x%02x%02x%02x%02x --epurse %02x%02x%02x%02x%02x%02x%02x%02x --macs %02x%02x%02x%02x%02x%02x%02x%02x f iclass_default_keys.dic",
-                             csn_data[0], csn_data[1], csn_data[2], csn_data[3], csn_data[4], csn_data[5], csn_data[6], csn_data[7],
-                             card_challenge_data[0], card_challenge_data[1], card_challenge_data[2], card_challenge_data[3],
-                             card_challenge_data[4], card_challenge_data[5], card_challenge_data[6], card_challenge_data[7],
-                             receivedCmd[1], receivedCmd[2], receivedCmd[3], receivedCmd[4],
-                             receivedCmd[5], receivedCmd[6], receivedCmd[7], receivedCmd[8]
-                            );
-
-                    goto send;
+                // only a good reader MAC is answered (datasheet 7.2); a dump without this key (all FF) is answered as before
+                if (memcmp(diversified_key, ff_data, 8) != 0) {
+                    if (_mac[0] != receivedCmd[5] || _mac[1] != receivedCmd[6] || _mac[2] != receivedCmd[7] || _mac[3] != receivedCmd[8]) {
+                        if (g_dbglevel >= DBG_INFO) {
+                            Dbprintf("reader auth " _RED_("failed"));
+                            Dbprintf("hf iclass lookup --csn %02x%02x%02x%02x%02x%02x%02x%02x --epurse %02x%02x%02x%02x%02x%02x%02x%02x --macs %02x%02x%02x%02x%02x%02x%02x%02x -f iclass_default_keys.dic",
+                                     csn_data[0], csn_data[1], csn_data[2], csn_data[3], csn_data[4], csn_data[5], csn_data[6], csn_data[7],
+                                     card_challenge_data[0], card_challenge_data[1], card_challenge_data[2], card_challenge_data[3],
+                                     card_challenge_data[4], card_challenge_data[5], card_challenge_data[6], card_challenge_data[7],
+                                     receivedCmd[1], receivedCmd[2], receivedCmd[3], receivedCmd[4],
+                                     receivedCmd[5], receivedCmd[6], receivedCmd[7], receivedCmd[8]
+                                    );
+                        }
+                        // a failed Kc CHECK drops the rights, a failed Kd one keeps them (datasheet 4.2.3)
+                        if (using_kc) {
+                            auth_key = 0;
+                        }
+                        goto send;
+                    }
                 }
-                */
+                auth_key = using_kc ? 4 : 3;
 
                 trace_data = data_generic_trace;
                 trace_data_size = 4;
@@ -846,8 +973,22 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
             if (chip_state != SELECTED) {
                 goto send;
             }
+            // the CRC covers the block number: a damaged READ4 gets no answer
+            if (check_crc(CRC_ICLASS, receivedCmd + 1, 3) == false) {
+                goto send;
+            }
             //Read block
-            memcpy(data_generic_trace, emulator + (current_page * page_size) + (block * 8), 32);
+            // Kd, Kc and the blocks not readable now are 0xff; a 2K page ignores the 3 MSB and after the
+            // last block of the page READ4 goes on from block 0 (datasheet 4.2.3)
+            const picopass_hdr_t *hdr = (const picopass_hdr_t *)(emulator + (current_page * page_size));
+            for (uint8_t i = 0; i < 4; i++) {
+                uint8_t b = (block + i) % (page_size / 8);
+                if (iclass_sim_read_allowed(hdr, auth_key, b) && b != 3 && b != 4) {
+                    memcpy(data_generic_trace + (i * 8), emulator + (current_page * page_size) + (b * 8), 8);
+                } else {
+                    memset(data_generic_trace + (i * 8), 0xFF, 8);
+                }
+            }
             AddCrc(data_generic_trace, 32);
             trace_data = data_generic_trace;
             trace_data_size = 34;
@@ -864,6 +1005,10 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
             if (chip_state != SELECTED) {
                 goto send;
             }
+            // without a signature the CRC covers block number and data: a damaged UPDATE gets no answer
+            if (len == 12 && check_crc(CRC_ICLASS, receivedCmd + 1, 11) == false) {
+                goto send;
+            }
             // is chip in ReadOnly (RO)
             if ((block_wr_lock & 0x80) == 0) goto send;
 
@@ -875,8 +1020,32 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
             if (block ==  7 && (block_wr_lock & 0x02) == 0) goto send;
             if (block ==  6 && (block_wr_lock & 0x01) == 0) goto send;
 
+            if (simulationMode == ICLASS_SIM_MODE_FULL || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH_KEY) {
+                const picopass_hdr_t *hdr = (const picopass_hdr_t *)(emulator + (current_page * page_size));
+                if (iclass_sim_write_allowed(hdr, auth_key, block) == false) {
+                    goto send;
+                }
+                // a secured page takes an UPDATE signed with the key of the last CHECK (datasheet Fig. 11 note 3);
+                // a dump without this key (all FF) is answered as before
+                if (get_pagemap(hdr) != PICOPASS_NON_SECURE_PAGEMODE) {
+                    uint8_t *key = (auth_key == 4) ? diversified_kc : diversified_kd;
+                    uint8_t mac[4] = {0};
+                    doMAC_N(receivedCmd + 1, 9, key, mac);
+                    if (len != 14 || (memcmp(key, ff_data, 8) != 0 && memcmp(mac, receivedCmd + 10, 4) != 0)) {
+                        // a wrong e-purse signature asks for a new authentication (datasheet 8.3.3)
+                        if (block == 2) {
+                            auth_key = 0;
+                        }
+                        goto send;
+                    }
+                }
+            }
+
             if (block == 2) { // update e-purse
-                memcpy(card_challenge_data, receivedCmd + 2, 8);
+                // the value of the current stage goes to the other one, the current one is erased (datasheet 8.3.1)
+                bool stage1 = (memcmp(card_challenge_data, ff_data, 4) != 0);
+                memset(card_challenge_data, 0xFF, 8);
+                memcpy(card_challenge_data + (stage1 ? 4 : 0), receivedCmd + 2 + (stage1 ? 0 : 4), 4);
                 CodeIso15693AsTag(card_challenge_data, sizeof(card_challenge_data));
                 memcpy(resp_cc, ts->buf, ts->max);
                 resp_cc_len = ts->max;
@@ -934,7 +1103,14 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
                 }
             }
 
-            memcpy(data_generic_trace, receivedCmd + 2, 8);
+            // a key block is not readable: its UPDATE answers FF (datasheet 4.2.3)
+            if (block == 3 || block == 4) {
+                memcpy(data_generic_trace, ff_data, 8);
+            } else if (block == 2) {
+                memcpy(data_generic_trace, card_challenge_data, 8);
+            } else {
+                memcpy(data_generic_trace, receivedCmd + 2, 8);
+            }
             AddCrc(data_generic_trace, 8);
             trace_data = data_generic_trace;
             trace_data_size = 10;
@@ -952,6 +1128,10 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
             if (chip_state != SELECTED) {
                 goto send;
             }
+            // the CRC covers the page number: a damaged PAGESEL gets no answer
+            if (check_crc(CRC_ICLASS, receivedCmd + 1, 3) == false) {
+                goto send;
+            }
 
             if ((simulationMode == ICLASS_SIM_MODE_FULL || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH || simulationMode == ICLASS_SIM_MODE_FULL_GLITCH_KEY) && max_page > 0) {
 
@@ -962,6 +1142,11 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
                 }
 
                 current_page = page;
+                // PAGESEL resets the page's cryptographic rights (datasheet 4.2.3)
+                auth_key = 0;
+                rc_count = 0;
+                rc_state_count = 0;
+                rc_epurse_only = true;
 
                 memcpy(data_generic_trace, emulator + (current_page * page_size) + (8 * 1), 8);
                 memcpy(diversified_kd, emulator + (current_page * page_size) + (8 * 3), 8);
@@ -1007,6 +1192,27 @@ send:
             LogTrace_ISO15693(trace_data, trace_data_size, response_time * 32, (response_time * 32) + (modulated_response_size * 32 * 64), NULL, false);
         }
 
+        // a READCHECK answer goes into the state after it is sent, for the key of that READCHECK;
+        // from the first answer when the key changed or a block other than the e-purse came in
+        if (rc_pending) {
+            rc_pending = false;
+            if (rc_count < 16) {
+                rc_count++;
+            }
+            if (rc_epurse_only == false) {
+                if (rc_state_count == 0 || rc_state_kc != using_kc) {
+                    rc_state = opt_doTagMAC_1(rc_data, diversified_key);
+                    rc_state_count = 1;
+                }
+                while (rc_state_count < rc_count) {
+                    opt_doTagMAC_1_add(&rc_state, rc_data + (rc_state_count * 8), diversified_key);
+                    rc_state_count++;
+                }
+                rc_state_kc = using_kc;
+                cipher_state = &rc_state;
+            }
+        }
+
         if (chip_state == HALTED) {
             uint32_t wait_time = GetCountSspClk() + ICLASS_READER_TIMEOUT_ACTALL;
             while (GetCountSspClk() < wait_time) {};
@@ -1029,7 +1235,7 @@ send:
     }
 
 
-    return button_pressed;
+    return button_pressed || stopped_by_host;
 }
 
 int do_iclass_simulation_nonsec(void) {
@@ -1247,6 +1453,10 @@ int do_iclass_simulation_nonsec(void) {
             if (chip_state != SELECTED) {
                 goto send;
             }
+            // the CRC covers the block number: a damaged READ gets no answer
+            if (check_crc(CRC_ICLASS, receivedCmd + 1, 3) == false) {
+                goto send;
+            }
 
             switch (block) {
                 case 0: { // csn (0c 00)
@@ -1305,6 +1515,10 @@ int do_iclass_simulation_nonsec(void) {
             if (chip_state != SELECTED) {
                 goto send;
             }
+            // the CRC covers the block number: a damaged READ4 gets no answer
+            if (check_crc(CRC_ICLASS, receivedCmd + 1, 3) == false) {
+                goto send;
+            }
             //Read block
             memcpy(data_generic_trace, emulator + (current_page * page_size) + (block * 8), 8 * 4);
             AddCrc(data_generic_trace, 8 * 4);
@@ -1321,6 +1535,10 @@ int do_iclass_simulation_nonsec(void) {
             // We're expected to respond with the data+crc, exactly what's already in the receivedCmd
             // receivedCmd is now UPDATE 1b | ADDRESS 1b | DATA 8b | Signature 4b or CRC 2b
             if (chip_state != SELECTED) {
+                goto send;
+            }
+            // without a signature the CRC covers block number and data: a damaged UPDATE gets no answer
+            if (len == 12 && check_crc(CRC_ICLASS, receivedCmd + 1, 11) == false) {
                 goto send;
             }
 
@@ -1345,10 +1563,20 @@ int do_iclass_simulation_nonsec(void) {
             if (chip_state != SELECTED) {
                 goto send;
             }
+            // the CRC covers the page number: a damaged PAGESEL gets no answer
+            if (check_crc(CRC_ICLASS, receivedCmd + 1, 3) == false) {
+                goto send;
+            }
 
             if (max_page > 0) {
 
-                current_page = receivedCmd[1];
+                // if on 2k,  always ignore 3msb,  & 0x1F)
+                uint8_t page = receivedCmd[1] & 0x1F;
+                if (page > max_page) {
+                    goto send;
+                }
+
+                current_page = page;
 
                 memcpy(data_generic_trace, emulator + (current_page * page_size) + (8 * 1), 8);
                 AddCrc(data_generic_trace, 8);
@@ -1633,6 +1861,8 @@ void ReaderIClass(uint8_t *msg) {
 
 out:
     switch_off();
+    // drop the cached ToSend / DMA buffers, like iClass_Dump
+    BigBuf_free_keep_EM();
 }
 
 // Raw iCLASS reader exchange that leaves the field ON
@@ -1770,7 +2000,7 @@ void iClass_Authentication_fast(iclass_chk_t *p) {
     Iso15693InitReader();
 
     bool isOK = false;
-    uint8_t i = 0;
+    uint16_t i = 0;
     uint32_t start_time = 0;
     uint32_t eof_time = 0;
 
@@ -1804,8 +2034,8 @@ void iClass_Authentication_fast(iclass_chk_t *p) {
         check[7] = keys[i].mac[2];
         check[8] = keys[i].mac[3];
 
-        // expect 4bytes, 3 retries times..
-        isOK = iclass_send_cmd_with_retries(check, sizeof(check), resp, sizeof(resp), 4, 2, &start_time, ICLASS_READER_TIMEOUT_OTHERS, &eof_time, shallow_mod);
+        // expect 4bytes, one try: a CHECK needs a READCHECK before it
+        isOK = iclass_send_cmd_with_retries(check, sizeof(check), resp, sizeof(resp), 4, 1, &start_time, ICLASS_READER_TIMEOUT_OTHERS, &eof_time, shallow_mod);
         if (isOK) {
             goto out;
         }
@@ -1813,7 +2043,9 @@ void iClass_Authentication_fast(iclass_chk_t *p) {
         start_time = eof_time + DELAY_ICLASS_VICC_TO_VCD_READER;
         // Auth Sequence MUST begin with reading e-purse. (block2)
         // Card selected, now read e-purse (cc) (block2) (only 8 bytes no CRC)
-        iclass_send_as_reader(readcheck_cc, sizeof(readcheck_cc), &start_time, &eof_time, shallow_mod);
+        iclass_send_cmd_with_retries(readcheck_cc, sizeof(readcheck_cc), resp, sizeof(resp), 8, 2, &start_time, ICLASS_READER_TIMEOUT_OTHERS, &eof_time, shallow_mod);
+        // the tag listens again 300 us after its answer, PicoPass 2KS datasheet 10.1.2
+        start_time = eof_time + DELAY_ICLASS_VICC_TO_VCD_READER;
         LED_B_OFF();
     }
 
@@ -1821,6 +2053,8 @@ out:
     // send keyindex.
     reply_ng(CMD_HF_ICLASS_CHKKEYS, (isOK) ? PM3_SUCCESS : PM3_ESOFT, (uint8_t *)&i, sizeof(i));
     switch_off();
+    // drop the cached ToSend / DMA buffers, like iClass_Dump
+    BigBuf_free_keep_EM();
 }
 
 // Tries to read block.
@@ -1899,6 +2133,8 @@ void iClass_ReadBlock(uint8_t *msg) {
 
 out:
     switch_off();
+    // drop the cached ToSend / DMA buffers, like iClass_Dump
+    BigBuf_free_keep_EM();
 }
 
 // Dump command seems to dump a block related portion of card memory.
@@ -1956,8 +2192,6 @@ void iClass_Dump(uint8_t *msg) {
         }
     }
 
-    start_time = eof_time + DELAY_ICLASS_VICC_TO_VCD_READER;
-
     bool dumpsuccess = true;
 
     // main read loop
@@ -1968,6 +2202,8 @@ void iClass_Dump(uint8_t *msg) {
         uint8_t c[] = {ICLASS_CMD_READ_OR_IDENTIFY, i, 0x00, 0x00};
         AddCrc(c + 1, 1);
 
+        // the tag listens again 300 us after its answer, PicoPass 2KS datasheet 10.1.2
+        start_time = eof_time + DELAY_ICLASS_VICC_TO_VCD_READER;
         res = iclass_send_cmd_with_retries(c, sizeof(c), resp, sizeof(resp), 10, 3, &start_time, ICLASS_READER_TIMEOUT_OTHERS, &eof_time, shallow_mod);
         if (res) {
             memcpy(dataout + (8 * i), resp, 8);
@@ -1988,11 +2224,7 @@ void iClass_Dump(uint8_t *msg) {
     }
 
     if (req->send_reply) {
-        struct p {
-            bool isOK;
-            uint16_t block_cnt;
-            uint32_t bb_offset;
-        } PACKED response;
+        iclass_dump_resp_t response;
 
         response.isOK = dumpsuccess;
         response.block_cnt = i - cmd->start_block;
@@ -2431,8 +2663,8 @@ static void iclass_cmp_print(uint8_t *b1, uint8_t *b2, const char *header1, cons
             sprintf(line2 + l2, "%1X", low2);
         }
     }
-    DbpString(line1);
-    DbpString(line2);
+    DbpStringEx(FLAG_LOG, line1, strlen(line1));
+    DbpStringEx(FLAG_LOG, line2, strlen(line2));
 }
 
 void iClass_TearBlock(iclass_tearblock_req_t *msg) {
@@ -2900,44 +3132,6 @@ out:
     if (msg->req.send_reply) {
         int isOK = (written == msg->item_cnt) ? PM3_SUCCESS : PM3_ESOFT;
         reply_ng(CMD_HF_ICLASS_RESTORE, isOK, NULL, 0);
-    }
-}
-
-static void generate_single_key_block_inverted_opt(const uint8_t *startingKey, uint32_t index, uint8_t *keyBlock) {
-
-    uint8_t bits_index = index / 16383;
-    uint8_t ending_bits[] = { // all possible 70 combinations of 4x0 and 4x1 as key ending bits
-        0x0F, 0x17, 0x1B, 0x1D, 0x1E, 0x27, 0x2B, 0x2D, 0x2E, 0x33,
-        0x35, 0x36, 0x39, 0x3A, 0x3C, 0x47, 0x4B, 0x4D, 0x4E, 0x53,
-        0x55, 0x56, 0x59, 0x5A, 0x5C, 0x63, 0x65, 0x66, 0x69, 0x6A,
-        0x6C, 0x71, 0x72, 0x74, 0x78, 0x87, 0x8B, 0x8D, 0x8E, 0x93,
-        0x95, 0x96, 0x99, 0x9A, 0x9C, 0xA3, 0xA5, 0xA6, 0xA9, 0xAA,
-        0xAC, 0xB1, 0xB2, 0xB4, 0xB8, 0xC3, 0xC5, 0xC6, 0xC9, 0xCA,
-        0xCC, 0xD1, 0xD2, 0xD4, 0xD8, 0xE1, 0xE2, 0xE4, 0xE8, 0xF0
-    };
-
-    uint8_t binary_endings[8]; // Array to store binary values for each ending bit
-    // Extract each bit from the ending_bits[k] and store it in binary_endings
-    uint8_t ending = ending_bits[bits_index];
-    for (int i = 7; i >= 0; i--) {
-        binary_endings[i] = ending & 1;
-        ending >>= 1;
-    }
-
-    uint8_t binary_mids[8];    // Array to store the 2-bit chunks of index
-    // Iterate over the 16-bit integer and store 2 bits at a time in the result array
-    for (int i = 0; i < 8; i++) {
-        // Shift and mask to get 2 bits and store them as an 8-bit value
-        binary_mids[7 - i] = (index >> (i * 2)) & 0x03; // 0x03 is a mask for 2 bits (binary 11)
-    }
-    memcpy(keyBlock, startingKey, PICOPASS_BLOCK_SIZE);
-
-    // Start from the second byte, index 1 as we're never gonna touch the first byte
-    for (int i = 1; i < PICOPASS_BLOCK_SIZE; i++) {
-        // Clear the last three bits of the current byte (AND with 0xF8)
-        keyBlock[i] &= 0xF8;
-        // Set the last bit to the corresponding value from binary_endings (OR with binary_endings[i])
-        keyBlock[i] |= ((binary_mids[i] & 0x03) << 1) | (binary_endings[i] & 0x01);
     }
 }
 

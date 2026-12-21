@@ -37,6 +37,16 @@ if (PM5 AND NOT TARGET pm5_at32_armlib)
         ${CMAKE_CURRENT_LIST_DIR}/at32_i2c/at32f435_437_i2c_app.c
     )
 
+    # the host drivers, for the USB host of the CEP port. usb_conf.h turns the host mode on.
+    if ("${PLATFORM_DEFS}" MATCHES "WITH_USB_HOST")
+        target_sources(pm5_at32_armlib PRIVATE
+            ${CMAKE_CURRENT_LIST_DIR}/at32_usb/usb_drivers/src/usbh_core.c
+            ${CMAKE_CURRENT_LIST_DIR}/at32_usb/usb_drivers/src/usbh_ctrl.c
+            ${CMAKE_CURRENT_LIST_DIR}/at32_usb/usb_drivers/src/usbh_int.c
+        )
+        target_compile_definitions(pm5_at32_armlib PUBLIC WITH_USB_HOST)
+    endif ()
+
     target_compile_options(pm5_at32_armlib
         PRIVATE ${CROSS_CFLAGS}
         PUBLIC -mcpu=cortex-m4 -Wno-missing-prototypes -Wno-missing-declarations

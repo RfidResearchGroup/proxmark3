@@ -23,4 +23,11 @@
 
 int CmdBwm(const char *Cmd);
 
+// Flash a BWM image over the BWM link. *reset (may be NULL) is set when it reset the PM5
+int pm5_bwm_upgrade(const char *fn, uint32_t write_delay_ms, bool *reset);
+// Upgrade to the image in client/resources when the running BWM fw is an older release
+int pm5_bwm_upgrade_if_outdated(bool *reset);
+// After that reset: is the running BWM fw the image in client/resources?
+int pm5_bwm_verify_bundled(void);
+
 #endif

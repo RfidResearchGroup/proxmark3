@@ -447,22 +447,23 @@ int em4x05_clone_tag(uint32_t *blockdata, uint8_t numblocks, uint32_t pwd, bool 
 
     res = 0;
     for (int8_t i = 0; i < numblocks; i++) {
-        if (em4x05_verify_write(4 + i, use_pwd, pwd, blockdata[i]) == false) {
+        if (em4x05_verify_write(4 + i, pwd, use_pwd, blockdata[i]) == false) {
             res++;
         }
     }
 
-    if (res == 0)
+    if (res == 0) {
         PrintAndLogEx(SUCCESS, "Data written and verified");
+        return PM3_SUCCESS;
+    }
 
-    return PM3_SUCCESS;
+    PrintAndLogEx(FAILED, "Cloning ( " _RED_("fail") " )");
+    return PM3_ESOFT;
 }
 
 static int em4x05_login_ext(uint32_t pwd) {
 
-    struct {
-        uint32_t password;
-    } PACKED payload;
+    em4x05_login_t payload;
 
     payload.password = pwd;
 
@@ -483,11 +484,7 @@ static int em4x05_login_ext(uint32_t pwd) {
 
 int em4x05_read_word_ext(uint8_t addr, uint32_t pwd, bool use_pwd, uint32_t *word) {
 
-    struct {
-        uint32_t password;
-        uint8_t address;
-        uint8_t usepwd;
-    } PACKED payload;
+    em4x05_read_t payload;
 
     payload.password = pwd;
     payload.address = addr;
@@ -508,12 +505,7 @@ int em4x05_read_word_ext(uint8_t addr, uint32_t pwd, bool use_pwd, uint32_t *wor
 }
 
 int em4x05_write_word_ext(uint8_t addr, uint32_t pwd, bool use_pwd, uint32_t data) {
-    struct {
-        uint32_t password;
-        uint32_t data;
-        uint8_t address;
-        uint8_t usepwd;
-    } PACKED payload;
+    em4x05_write_t payload;
 
     payload.password = pwd;
     payload.data = data;
@@ -531,11 +523,7 @@ int em4x05_write_word_ext(uint8_t addr, uint32_t pwd, bool use_pwd, uint32_t dat
 }
 
 static int em4x05_protect(uint32_t pwd, bool use_pwd, uint32_t data) {
-    struct {
-        uint32_t password;
-        uint32_t data;
-        uint8_t usepwd;
-    } PACKED payload;
+    em4x05_protect_t payload;
 
     payload.password = pwd;
     payload.data = data;
@@ -1773,7 +1761,7 @@ int CmdEM4x05Chk(const char *Cmd) {
     free(keyBlock);
 
     t1 = msclock() - t1;
-    PrintAndLogEx(SUCCESS, "\ntime in check pwd " _YELLOW_("%.0f") " seconds\n", (float)t1 / 1000.0);
+    PrintAndLogEx(SUCCESS, "\ntime in check pwd " _YELLOW_("%s") "\n", sprint_duration(t1));
     return PM3_SUCCESS;
 }
 
@@ -1808,10 +1796,7 @@ int CmdEM4x05Brute(const char *Cmd) {
 
     PrintAndLogEx(NORMAL, "");
 
-    struct {
-        uint32_t start_pwd;
-        uint32_t n;
-    } PACKED payload;
+    em4x05_bf_t payload;
 
     payload.start_pwd = start_pwd;
     payload.n = n;
@@ -1829,11 +1814,7 @@ int CmdEM4x05Brute(const char *Cmd) {
 
 static int unlock_write_protect(bool use_pwd, uint32_t pwd, uint32_t data, bool verbose) {
 
-    struct {
-        uint32_t password;
-        uint32_t data;
-        uint8_t usepwd;
-    } PACKED payload;
+    em4x05_protect_t payload;
 
     payload.password = pwd;
     payload.data = data;
@@ -2215,7 +2196,7 @@ int CmdEM4x05Unlock(const char *Cmd) {
 
     PrintAndLogEx(INFO, "----------------------------- " _CYAN_("exit") " ----------------------------------\n");
     t1 = msclock() - t1;
-    PrintAndLogEx(SUCCESS, "\ntime in unlock " _YELLOW_("%.0f") " seconds\n", (float)t1 / 1000.0);
+    PrintAndLogEx(SUCCESS, "\ntime in unlock " _YELLOW_("%s") "\n", sprint_duration(t1));
     if (success) {
         uint32_t bitflips = search_value ^ word14b;
         PrintAndLogEx(INFO, "Old protection word => " _YELLOW_("%08X"), search_value);

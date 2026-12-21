@@ -121,4 +121,10 @@ typedef struct {
     uint8_t random_underflow;   // a draw wanted more than was queued, sticky
 } PACKED desfire_sim_test_state_t;
 
+// wire sizes, firmware and client must agree
+PM3_STATIC_ASSERT(sizeof(desfire_sim_probe_cmd_t) == 33, desfire_sim_probe_cmd_t);
+PM3_STATIC_ASSERT(sizeof(desfire_sim_probe_result_t) == 69, desfire_sim_probe_result_t);
+PM3_STATIC_ASSERT(sizeof(desfire_sim_test_cmd_t) == 3, desfire_sim_test_cmd_t);
+PM3_STATIC_ASSERT(sizeof(desfire_sim_test_state_t) == 8, desfire_sim_test_state_t);
+
 #endif

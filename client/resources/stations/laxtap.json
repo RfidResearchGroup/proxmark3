@@ -1,0 +1,250 @@
+[
+    {
+        "id": "00000007",
+        "name": "Union"
+    },
+    {
+        "id": "0000000B",
+        "name": "Civic Center / Grand Park"
+    },
+    {
+        "id": "0000000C",
+        "name": "Hollywood / Highland"
+    },
+    {
+        "id": "0000000D",
+        "name": "Hollywood / Vine"
+    },
+    {
+        "id": "0000000E",
+        "name": "Hollywood / Western"
+    },
+    {
+        "id": "0000000F",
+        "name": "North Hollywood"
+    },
+    {
+        "id": "00000010",
+        "name": "Pershing Square"
+    },
+    {
+        "id": "00000012",
+        "name": "Universal / Studio City"
+    },
+    {
+        "id": "00000013",
+        "name": "Vermont / Beverly"
+    },
+    {
+        "id": "00000014",
+        "name": "Vermont / Santa Monica"
+    },
+    {
+        "id": "00000015",
+        "name": "Vermont / Sunset"
+    },
+    {
+        "id": "00000016",
+        "name": "Westlake / MacArthur Park"
+    },
+    {
+        "id": "00000017",
+        "name": "Wilshire / Normandie"
+    },
+    {
+        "id": "00000018",
+        "name": "Wilshire / Vermont"
+    },
+    {
+        "id": "00000019",
+        "name": "Wilshire / Western"
+    },
+    {
+        "id": "0000003D",
+        "name": "Union"
+    },
+    {
+        "id": "0000003E",
+        "name": "Chinatown"
+    },
+    {
+        "id": "0000003F",
+        "name": "Lincoln Heights / Cypress Park"
+    },
+    {
+        "id": "00000040",
+        "name": "Heritage Square / Arroyo"
+    },
+    {
+        "id": "00000041",
+        "name": "Southwest Museum"
+    },
+    {
+        "id": "00000042",
+        "name": "Highland Park"
+    },
+    {
+        "id": "00000043",
+        "name": "South Pasadena"
+    },
+    {
+        "id": "00000044",
+        "name": "Fillmore"
+    },
+    {
+        "id": "00000045",
+        "name": "Del Mar"
+    },
+    {
+        "id": "00000046",
+        "name": "Memorial Park"
+    },
+    {
+        "id": "00000047",
+        "name": "Lake"
+    },
+    {
+        "id": "00000048",
+        "name": "Allen"
+    },
+    {
+        "id": "00000049",
+        "name": "Sierra Madre Villa"
+    },
+    {
+        "id": "000001A0",
+        "name": "APU / Citrus College"
+    },
+    {
+        "id": "000001DC",
+        "name": "Irwindale"
+    },
+    {
+        "id": "000001E3",
+        "name": "Azusa Downtown"
+    },
+    {
+        "id": "00000271",
+        "name": "Duarte / City of Hope"
+    },
+    {
+        "id": "00000338",
+        "name": "Arcadia"
+    },
+    {
+        "id": "0000035A",
+        "name": "Monrovia"
+    },
+    {
+        "id": "00000377",
+        "name": "Little Tokyo / Arts District"
+    },
+    {
+        "id": "00000378",
+        "name": "Pico / Aliso"
+    },
+    {
+        "id": "00000379",
+        "name": "Mariachi Plaza / Boyle Heights"
+    },
+    {
+        "id": "0000037A",
+        "name": "Soto"
+    },
+    {
+        "id": "0000037B",
+        "name": "Indiana"
+    },
+    {
+        "id": "0000037C",
+        "name": "Maravilla"
+    },
+    {
+        "id": "0000037D",
+        "name": "East LA Civic Center"
+    },
+    {
+        "id": "0000037E",
+        "name": "Atlantic"
+    },
+    {
+        "id": "0000038A",
+        "name": "7th Street / Metro Center"
+    },
+    {
+        "id": "0000038B",
+        "name": "LATTC / Ortho Institute"
+    },
+    {
+        "id": "0000038C",
+        "name": "Jefferson / USC"
+    },
+    {
+        "id": "0000038D",
+        "name": "Expo Park / USC"
+    },
+    {
+        "id": "0000038E",
+        "name": "Expo / Vermont"
+    },
+    {
+        "id": "0000038F",
+        "name": "Expo / Western"
+    },
+    {
+        "id": "00000390",
+        "name": "Expo / Crenshaw"
+    },
+    {
+        "id": "00000391",
+        "name": "Farmdale"
+    },
+    {
+        "id": "00000392",
+        "name": "Expo / La Brea / Ethel Bradley"
+    },
+    {
+        "id": "00000393",
+        "name": "La Cienega / Jefferson"
+    },
+    {
+        "id": "00000394",
+        "name": "Pico"
+    },
+    {
+        "id": "00000399",
+        "name": "Culver City"
+    },
+    {
+        "id": "0000039C",
+        "name": "7th Street / Metro Center"
+    },
+    {
+        "id": "000003A3",
+        "name": "Palms"
+    },
+    {
+        "id": "000003A4",
+        "name": "Westwood / Rancho Park"
+    },
+    {
+        "id": "000003A5",
+        "name": "Expo / Sepulveda"
+    },
+    {
+        "id": "000003A6",
+        "name": "Expo / Bundy"
+    },
+    {
+        "id": "000003A7",
+        "name": "26th Street / Bergamot"
+    },
+    {
+        "id": "000003A8",
+        "name": "Downtown Santa Monica"
+    },
+    {
+        "id": "000003A9",
+        "name": "17th Street / SMC"
+    }
+]

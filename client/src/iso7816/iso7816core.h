@@ -45,6 +45,8 @@ bool GetAPDULogging(void);
 void SetISODEPState(isodep_state_t state);
 isodep_state_t GetISODEPState(void);
 
+void Iso7816PrintChannel(Iso7816CommandChannel channel);
+
 // connect
 int Iso7816Connect(Iso7816CommandChannel channel);
 
@@ -54,6 +56,13 @@ int Iso7816Exchange(Iso7816CommandChannel channel, bool leave_field_on, sAPDU_t 
 
 int Iso7816ExchangeEx(Iso7816CommandChannel channel, bool activate_field, bool leave_field_on, sAPDU_t apdu, bool include_le,
                       uint16_t le, uint8_t *result,  size_t max_result_len, size_t *result_len, uint16_t *sw);
+
+// Iso7816ExchangeEx, then GET RESPONSE while the card answers 61xx
+int Iso7816ExchangeChained(Iso7816CommandChannel channel, bool activate_field, bool leave_field_on,
+                           uint8_t cla, uint8_t ins, uint8_t p1, uint8_t p2,
+                           const uint8_t *data, size_t data_len,
+                           uint8_t *result, size_t max_result_len,
+                           size_t *result_len, uint16_t *sw);
 
 // search application
 int Iso7816Select(Iso7816CommandChannel channel, bool activate_field, bool leave_field_on, uint8_t *aid, size_t aid_len,

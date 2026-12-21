@@ -29,7 +29,9 @@
 #include "fileutils.h"
 #include "util_posix.h"     // msleep
 #include "cliparser.h"
+#ifdef HAVE_GD
 #include "imgutils.h"
+#endif
 
 #define EPD_1IN54B     0
 #define EPD_1IN54C     1
@@ -82,6 +84,7 @@ static model_t models[] = {
 
 static int CmdHelp(const char *Cmd);
 
+#ifdef HAVE_GD
 static void read_black(uint32_t i, uint8_t *l, uint8_t model_nr, const uint8_t *black) {
     for (uint8_t j = 0; j < models[model_nr].len; j++) {
         l[3 + j] = black[i * models[model_nr].len + j];
@@ -536,6 +539,7 @@ static int start_drawing(uint8_t model_nr, uint8_t *black, uint8_t *red) {
     DropField();
     return PM3_SUCCESS;
 }
+#endif // HAVE_GD
 
 static int CmdHF14AWSLoad(const char *Cmd) {
 
@@ -597,6 +601,10 @@ static int CmdHF14AWSLoad(const char *Cmd) {
         return PM3_ENOTTY;
     }
 
+#ifndef HAVE_GD
+    PrintAndLogEx(WARNING, "Client not compiled to support images ( libgd )");
+    return PM3_ENOTIMPL;
+#else
     bool model_has_red = model_nr == M1in54B || model_nr == M2in13B;
 
     int pal_len = 2;
@@ -643,6 +651,7 @@ static int CmdHF14AWSLoad(const char *Cmd) {
     free(black_plane);
     free(red_plane);
     return res;
+#endif
 }
 
 static command_t CommandTable[] = {

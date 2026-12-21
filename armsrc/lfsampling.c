@@ -58,7 +58,7 @@ static sample_config config = { 1, 8, 1, LF_DIVISOR_125, 0, 0, true} ;
 static BitstreamOut_t data = {0, 0, 0};
 
 // internal struct to keep track of samples gathered
-static sampling_t samples = {0, 0, 0, 0};
+static sampling_t samples = {0, 0, 0, 0, 0};
 
 void printLFConfig(void) {
     uint32_t d = config.divisor;
@@ -76,7 +76,7 @@ void printSamples(void) {
     DbpString(_CYAN_("LF Sampling memory usage"));
 //    Dbprintf("  decimation counter...%d", samples.dec_counter);
 //    Dbprintf("  sum..................%u", samples.sum);
-    Dbprintf("  counter.............. " _YELLOW_("%u"), samples.counter);
+    Dbprintf("  total seen........... " _YELLOW_("%u"), samples.total_seen);
     Dbprintf("  total saved.......... " _YELLOW_("%u"), samples.total_saved);
     print_stack_usage();
 }
@@ -175,7 +175,8 @@ void initSampleBufferEx(uint32_t *sample_size, bool use_malloc) {
     // reset samples
     samples.dec_counter = 0;
     samples.sum = 0;
-    samples.counter = *sample_size;
+    samples.capacity_bits = *sample_size << 3;
+    samples.total_seen = 0;
     samples.total_saved = 0;
 }
 
@@ -193,10 +194,7 @@ void logSample(uint8_t sample, uint8_t decimation, uint8_t bits_per_sample, bool
         return;
     }
 
-    // keep track of total gather samples regardless how many was discarded.
-    if (samples.counter-- == 0) {
-        return;
-    }
+    samples.total_seen++;
 
     if (bits_per_sample == 0) {
         bits_per_sample = 1;
@@ -206,11 +204,15 @@ void logSample(uint8_t sample, uint8_t decimation, uint8_t bits_per_sample, bool
         bits_per_sample = 8;
     }
 
+    if (data.numbits + bits_per_sample > samples.capacity_bits) {
+        return;
+    }
+
     if (decimation == 0) {
         decimation = 1;
     }
 
-    if (avg) {
+    if (avg && decimation > 1) {
         samples.sum += sample;
     }
 
@@ -231,32 +233,27 @@ void logSample(uint8_t sample, uint8_t decimation, uint8_t bits_per_sample, bool
         samples.sum = 0;
     }
 
-    // store the sample
-    samples.total_saved++;
-
     if (bits_per_sample == 8) {
-
-        data.buffer[samples.total_saved - 1] = sample;
-
-        // add number of bits.
-        data.numbits = samples.total_saved << 3;
-
+        data.buffer[data.numbits >> 3] = sample;
     } else {
         // truncate trailing data
         sample >>= 8 - bits_per_sample;
         sample <<= 8 - bits_per_sample;
 
+        uint32_t index = data.numbits >> 3;
         uint8_t bits_offset = data.numbits & 0x7;
-        uint8_t bits_cap = 8 - bits_offset;
 
-        // write the current byte
-        data.buffer[data.numbits >> 3] |= sample >> bits_offset;
-        uint32_t numbits = data.numbits + bits_cap;
-
-        // write the remaining bits to the next byte
-        data.buffer[numbits >> 3] |= sample << (bits_cap);
-        data.numbits += bits_per_sample;
+        if (bits_offset == 0) {
+            data.buffer[index] = sample;
+        } else {
+            data.buffer[index] |= sample >> bits_offset;
+            if (bits_per_sample > 8 - bits_offset) {
+                data.buffer[index + 1] = sample << (8 - bits_offset);
+            }
+        }
     }
+    data.numbits += bits_per_sample;
+    samples.total_saved++;
 }
 
 /**
@@ -382,7 +379,7 @@ uint32_t DoAcquisition(uint8_t decimation, uint8_t bits_per_sample, bool avg, in
             Dbprintf("lf sampling cancelled after %u", cancel_counter);
         }
 
-        Dbprintf("Done, saved " _YELLOW_("%d")" out of " _YELLOW_("%d")" seen samples at " _YELLOW_("%d")" bits/sample", samples.total_saved, samples.counter, bits_per_sample);
+        Dbprintf("Done, saved " _YELLOW_("%u")" out of " _YELLOW_("%u")" seen samples at " _YELLOW_("%d")" bits/sample", samples.total_saved, samples.total_seen, bits_per_sample);
     }
 
     // Ensure that DC offset removal and noise check is performed for any device-side processing
@@ -472,9 +469,6 @@ int ReadLF_realtime(bool reader_field, bool cotag, uint32_t sample_limit) {
     int32_t samples_to_skip = config.samples_to_skip;
     const uint8_t decimation = config.decimation;
 
-    const int8_t size_threshold_table[9] = {0, 64, 64, 60, 64, 60, 60, 56, 64};
-    const int8_t size_threshold = size_threshold_table[bits_per_sample];
-
     // DoAcquisition() start
     uint8_t last_byte = 0;
     uint8_t curr_byte = 0;
@@ -484,12 +478,12 @@ int ReadLF_realtime(bool reader_field, bool cotag, uint32_t sample_limit) {
 
     uint32_t usb_buffer_len = 0, sample_buffer_len;
     usb_get_ep_size(NULL, &usb_buffer_len, NULL);
+    const uint32_t size_threshold = usb_buffer_len;
     sample_buffer_len = usb_buffer_len; // If sample_buffer_len is not specified, a buffer of random length may be requested.
     initSampleBuffer(&sample_buffer_len);
     if (sample_buffer_len != usb_buffer_len) {
         return PM3_EFAILED;
     }
-
     bool trigger_hit = false;
     int16_t checked = 0;
 
@@ -542,13 +536,15 @@ int ReadLF_realtime(bool reader_field, bool cotag, uint32_t sample_limit) {
                 continue;
             }
 
+            uint32_t previous_saved = samples.total_saved;
             logSample(sample, decimation, bits_per_sample, false);
+            total_logged += samples.total_saved - previous_saved;
 
             // Write to USB FIFO if byte changed
             curr_byte = data.numbits >> 3;
             if (curr_byte > last_byte) {
                 async_usb_write_pushByte(data.buffer[last_byte]);
-                total_logged++;
+                data.buffer[last_byte] = 0;
             }
             last_byte = curr_byte;
 
@@ -571,9 +567,11 @@ int ReadLF_realtime(bool reader_field, bool cotag, uint32_t sample_limit) {
                 }
 
                 // Reset sample
+                if (data.numbits & 7) {
+                    data.buffer[curr_byte] = 0;
+                }
                 last_byte = 0;
                 data.numbits = 0;
-                samples.counter = size_threshold;
                 samples.total_saved = 0;
 
             } else if (samples.total_saved == 1) {
@@ -590,6 +588,9 @@ int ReadLF_realtime(bool reader_field, bool cotag, uint32_t sample_limit) {
     }
 
 out:
+    if ((data.numbits & 7) != 0) {
+        async_usb_write_pushByte(data.buffer[data.numbits >> 3]);
+    }
     // Always close the async write down, error paths included. Leaving it open
     // strands the IN endpoint with a half filled FIFO, and every later usb_write() fails
     {

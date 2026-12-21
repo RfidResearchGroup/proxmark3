@@ -46,6 +46,7 @@
 #include "cmdsmartcard.h"           // smart select fct
 #include "proxendian.h"
 #include "iclass_cmd.h"
+#include "iclass_legrec.h"          // generate_single_key_block_inverted_opt
 #include "crypto/asn1utils.h"       // ASN1 decoder
 #include "crypto/libpcrypto.h"      // aes_encode, aes_decode (for SAM SC)
 #include "preferences.h"
@@ -288,13 +289,7 @@ static inline uint32_t leadingzeros(uint64_t a) {
 #endif
 }
 
-static void iclass_upload_emul(uint8_t *d, uint16_t n, uint16_t offset, uint16_t *bytes_sent) {
-
-    struct p {
-        uint16_t offset;
-        uint16_t len;
-        uint8_t data[];
-    } PACKED;
+static int iclass_upload_emul(uint8_t *d, uint16_t n, uint16_t offset, uint16_t *bytes_sent) {
 
     // fast push mode
     g_conn.block_after_ACK = true;
@@ -313,10 +308,11 @@ static void iclass_upload_emul(uint8_t *d, uint16_t n, uint16_t offset, uint16_t
             g_conn.block_after_ACK = false;
         }
 
-        struct p *payload = calloc(4 + bytes_in_packet, sizeof(uint8_t));
+        iclass_eml_memset_t *payload = calloc(4 + bytes_in_packet, sizeof(uint8_t));
         if (payload == NULL) {
             PrintAndLogEx(WARNING, "Failed to allocate memory");
-            break;
+            g_conn.block_after_ACK = false;
+            return PM3_EMALLOC;
         }
 
         payload->offset = offset + *bytes_sent;
@@ -327,6 +323,13 @@ static void iclass_upload_emul(uint8_t *d, uint16_t n, uint16_t offset, uint16_t
         SendCommandNG(CMD_HF_ICLASS_EML_MEMSET, (uint8_t *)payload, 4 + bytes_in_packet);
         free(payload);
 
+        int res = WaitForEmulatorWrite(CMD_HF_ICLASS_EML_MEMSET);
+        if (res != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "Can't set emulator memory at offset: %u", offset + *bytes_sent);
+            g_conn.block_after_ACK = false;
+            return res;
+        }
+
         bytes_remaining -= bytes_in_packet;
         *bytes_sent += bytes_in_packet;
 
@@ -334,6 +337,7 @@ static void iclass_upload_emul(uint8_t *d, uint16_t n, uint16_t offset, uint16_t
         fflush(stdout);
     }
     PrintAndLogEx(NORMAL, "");
+    return PM3_SUCCESS;
 }
 
 static const char *card_types[] = {
@@ -463,29 +467,23 @@ static void iclass_encrypt_block_data(uint8_t *blk_data, uint8_t *key) {
 
 // Write a single 8-byte block to emulator memory without any console output.
 static void iclass_emul_write_block_silent(uint8_t blk, const uint8_t *data8) {
-    struct {
-        uint16_t offset;
-        uint16_t len;
-        uint8_t  data[PICOPASS_BLOCK_SIZE];
-    } PACKED p;
-    p.offset = blk * PICOPASS_BLOCK_SIZE;
-    p.len    = PICOPASS_BLOCK_SIZE;
-    memcpy(p.data, data8, PICOPASS_BLOCK_SIZE);
-    SendCommandNG(CMD_HF_ICLASS_EML_MEMSET, (uint8_t *)&p, sizeof(p));
+    uint8_t buf[sizeof(iclass_eml_memset_t) + PICOPASS_BLOCK_SIZE];
+    iclass_eml_memset_t *p = (iclass_eml_memset_t *)buf;
+    p->offset = blk * PICOPASS_BLOCK_SIZE;
+    p->len = PICOPASS_BLOCK_SIZE;
+    memcpy(p->data, data8, PICOPASS_BLOCK_SIZE);
+    SendCommandNG(CMD_HF_ICLASS_EML_MEMSET, buf, sizeof(buf));
 }
 
 // Write the reload flag to emulator offset 32*8 = 256 (one byte past tag data).
 // The ARM simulation loop consumes this flag on the next ACTALL command.
 static void iclass_emul_set_reload_flag(void) {
-    struct {
-        uint16_t offset;
-        uint16_t len;
-        uint8_t  data[1];
-    } PACKED p;
-    p.offset  = 32 * PICOPASS_BLOCK_SIZE;
-    p.len     = 1;
-    p.data[0] = 1;
-    SendCommandNG(CMD_HF_ICLASS_EML_MEMSET, (uint8_t *)&p, sizeof(p));
+    uint8_t buf[sizeof(iclass_eml_memset_t) + 1];
+    iclass_eml_memset_t *p = (iclass_eml_memset_t *)buf;
+    p->offset = 32 * PICOPASS_BLOCK_SIZE;
+    p->len = 1;
+    p->data[0] = 1;
+    SendCommandNG(CMD_HF_ICLASS_EML_MEMSET, buf, sizeof(buf));
 }
 
 // Key codes returned by tagsim_poll_key()
@@ -586,7 +584,7 @@ static int generate_config_card(const iclass_config_card_item_t *o,  uint8_t *ke
 
     // get header from card
     PrintAndLogEx(INFO, "trying to read a card..");
-    int res = read_iclass_csn(false, false, false);
+    int res = read_iclass_csn(false, false, false, true);
     if (res == PM3_SUCCESS) {
         cc = &iclass_last_known_card;
         // calc diversified key for selected card
@@ -783,8 +781,11 @@ static int generate_config_card(const iclass_config_card_item_t *o,  uint8_t *ke
     //Send to device
     PrintAndLogEx(INFO, "Uploading to device... ");
     uint16_t bytes_sent = 0;
-    iclass_upload_emul(data, tot_bytes, 0, &bytes_sent);
+    res = iclass_upload_emul(data, tot_bytes, 0, &bytes_sent);
     free(data);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(SUCCESS, "sent " _YELLOW_("%u") " bytes of data to device emulator memory", bytes_sent);
@@ -1030,22 +1031,19 @@ static int CmdHFiClassSniff(const char *Cmd) {
         PrintAndLogEx(INFO, "Sniff with jam of iCLASS e-purse updates...");
     }
 
-    struct {
-        uint8_t jam_search_len;
-        uint8_t jam_search_string[2];
-    } PACKED payload;
-
-    memset(&payload, 0, sizeof(payload));
+    // header + room for the 2 byte e-purse update sequence
+    uint8_t payload[sizeof(iclass_sniff_t) + 2] = {0};
+    iclass_sniff_t *sniff = (iclass_sniff_t *)payload;
 
     if (jam_epurse_update) {
         const uint8_t update_epurse_sequence[2] = {0x87, 0x02};
-        payload.jam_search_len = sizeof(update_epurse_sequence);
-        memcpy(payload.jam_search_string, update_epurse_sequence, sizeof(payload.jam_search_string));
+        sniff->jam_search_len = sizeof(update_epurse_sequence);
+        memcpy(sniff->jam_search_string, update_epurse_sequence, sizeof(update_epurse_sequence));
     }
 
     PacketResponseNG resp;
     clearCommandBuffer();
-    SendCommandNG(CMD_HF_ICLASS_SNIFF, (uint8_t *)&payload, sizeof(payload));
+    SendCommandNG(CMD_HF_ICLASS_SNIFF, payload, sizeof(payload));
 
     WaitForResponse(CMD_HF_ICLASS_SNIFF, &resp);
 
@@ -1148,14 +1146,21 @@ static int CmdHFiClassSim(const char *Cmd) {
             memcpy(spayload->csns, csns, NUM_CSNS * PICOPASS_BLOCK_SIZE);
             SendCommandNG(CMD_HF_ICLASS_SIMULATE, sbuf, sizeof(sbuf));
 
-            while (WaitForResponseTimeout(CMD_HF_ICLASS_SIMULATE, &resp, 2000) == false) {
+            while (WaitForResponseTimeoutNoExtend(CMD_HF_ICLASS_SIMULATE, &resp, 2000) == false) {
+                // the link to the device is gone: no reply will come
+                if (IsCommunicationThreadDead()) {
+                    return PM3_EIO;
+                }
                 tries++;
                 if (kbd_enter_pressed()) {
                     PrintAndLogEx(WARNING, "\naborted via keyboard.");
-                    return PM3_EOPABORTED;
+                    int res = StopSimulation(CMD_HF_ICLASS_SIMULATE, NULL);
+                    return (res == PM3_SUCCESS) ? PM3_EOPABORTED : res;
                 }
                 if (tries > 20) {
+                    // the device is still simulating: stop it, as Enter does
                     PrintAndLogEx(WARNING, "\ntimeout while waiting for reply");
+                    StopSimulation(CMD_HF_ICLASS_SIMULATE, NULL);
                     return PM3_ETIMEOUT;
                 }
             }
@@ -1206,14 +1211,21 @@ static int CmdHFiClassSim(const char *Cmd) {
             memcpy(spayload->csns, csns, NUM_CSNS * PICOPASS_BLOCK_SIZE);
             SendCommandNG(CMD_HF_ICLASS_SIMULATE, sbuf, sizeof(sbuf));
 
-            while (WaitForResponseTimeout(CMD_HF_ICLASS_SIMULATE, &resp, 2000) == false) {
+            while (WaitForResponseTimeoutNoExtend(CMD_HF_ICLASS_SIMULATE, &resp, 2000) == false) {
+                // the link to the device is gone: no reply will come
+                if (IsCommunicationThreadDead()) {
+                    return PM3_EIO;
+                }
                 tries++;
                 if (kbd_enter_pressed()) {
                     PrintAndLogEx(WARNING, "\naborted via keyboard.");
-                    return PM3_EOPABORTED;
+                    int res = StopSimulation(CMD_HF_ICLASS_SIMULATE, NULL);
+                    return (res == PM3_SUCCESS) ? PM3_EOPABORTED : res;
                 }
                 if (tries > 20) {
+                    // the device is still simulating: stop it, as Enter does
                     PrintAndLogEx(WARNING, "\ntimeout while waiting for reply");
+                    StopSimulation(CMD_HF_ICLASS_SIMULATE, NULL);
                     return PM3_ETIMEOUT;
                 }
             }
@@ -1271,17 +1283,27 @@ static int CmdHFiClassSim(const char *Cmd) {
         case ICLASS_SIM_MODE_FULL_GLITCH_KEY:
         default: {
             PrintAndLogEx(INFO, "Starting iCLASS simulation");
-            PrintAndLogEx(INFO, "Press " _GREEN_("`pm3 button`") " to abort");
+            PrintAndLogEx(INFO, "Press " _GREEN_("`pm3 button`") " or " _GREEN_("<Enter>") " to abort");
             uint8_t numberOfCSNs = 0;
             clearCommandBuffer();
             uint8_t sbuf[sizeof(iclass_sim_t) + 8] = {0};
             iclass_sim_t *spayload = (iclass_sim_t *)sbuf;
             spayload->sim_type = sim_type;
             spayload->num_csns = numberOfCSNs;
-            spayload->send_reply = 0;
+            spayload->send_reply = 1;
             memcpy(spayload->csns, csn, 8);
             SendCommandNG(CMD_HF_ICLASS_SIMULATE, sbuf, sizeof(sbuf));
 
+            // stay until the device ends the simulation, any other command would end it
+            PacketResponseNG resp;
+            int res = WaitForSimulation(CMD_HF_ICLASS_SIMULATE, &resp);
+            if (res != PM3_SUCCESS) {
+                PrintAndLogEx(FAILED, "Simulation failed ( %d )", res);
+                return res;
+            }
+
+            PrintAndLogEx(INFO, "Done!");
+            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf iclass list") "` to view captured tracelog");
             if (sim_type == ICLASS_SIM_MODE_FULL || sim_type ==  ICLASS_SIM_MODE_FULL_GLITCH || sim_type ==  ICLASS_SIM_MODE_FULL_GLITCH_KEY)
                 PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf iclass esave -h") "` to save the emulator memory to file");
             break;
@@ -1612,7 +1634,10 @@ static int CmdHFiClassTagSim(const char *Cmd) {
     }
 
     uint16_t bytes_sent = 0;
-    iclass_upload_emul(dump, sizeof(dump), 0, &bytes_sent);
+    int res = iclass_upload_emul(dump, sizeof(dump), 0, &bytes_sent);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
     PrintAndLogEx(SUCCESS, "Uploaded " _YELLOW_("%u") " bytes to emulator memory", bytes_sent);
 
     // --- start simulation
@@ -1649,7 +1674,7 @@ static int CmdHFiClassTagSim(const char *Cmd) {
 
         while (running) {
             // A non-zero-timeout poll lets us detect when the ARM ends the sim
-            if (WaitForResponseTimeout(CMD_HF_ICLASS_SIMULATE, &resp, 100)) {
+            if (WaitForResponseTimeoutNoExtend(CMD_HF_ICLASS_SIMULATE, &resp, 100)) {
                 arm_ended = true;
                 running = false;
                 break;
@@ -1760,7 +1785,7 @@ static int CmdHFiClassTagSim(const char *Cmd) {
         tagsim_rawmode_enter();
 
         while (running) {
-            if (WaitForResponseTimeout(CMD_HF_ICLASS_SIMULATE, &resp, 100)) {
+            if (WaitForResponseTimeoutNoExtend(CMD_HF_ICLASS_SIMULATE, &resp, 100)) {
                 arm_ended = true;
                 running = false;
                 break;
@@ -1778,8 +1803,10 @@ static int CmdHFiClassTagSim(const char *Cmd) {
         // Client exited the loop (Enter/Esc) but the ARM is still simulating.
         // Tell it to stop and consume the resulting reply so the ARM is
         // cleanly back in the main loop before we return.
-        SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-        WaitForResponseTimeout(CMD_HF_ICLASS_SIMULATE, &resp, 2000);
+        res = StopSimulation(CMD_HF_ICLASS_SIMULATE, &resp);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
     }
 
     PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf iclass esave -h") "` to save the emulator memory to file");
@@ -1803,12 +1830,17 @@ static int CmdHFiClassInfo(const char *Cmd) {
     return info_iclass(shallow_mod);
 }
 
-int read_iclass_csn(bool loop, bool verbose, bool shallow_mod) {
+// init: false reuses a reader field left on by the caller
+int read_iclass_csn(bool loop, bool verbose, bool shallow_mod, bool init) {
 
     iclass_card_select_t payload = {
-        .flags = (FLAG_ICLASS_READER_INIT | FLAG_ICLASS_READER_CLEARTRACE),
+        .flags = FLAG_ICLASS_READER_CLEARTRACE,
         .page = 0 // no page selection support for reader mode yet
     };
+
+    if (init) {
+        payload.flags |= FLAG_ICLASS_READER_INIT;
+    }
 
     if (shallow_mod) {
         payload.flags |= FLAG_ICLASS_READER_SHALLOW_MOD;
@@ -1893,7 +1925,7 @@ static int CmdHFiClassReader(const char *Cmd) {
         PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
     }
 
-    return read_iclass_csn(cm, false, shallow_mod);
+    return read_iclass_csn(cm, false, shallow_mod, true);
 }
 
 static int CmdHFiClassELoad(const char *Cmd) {
@@ -1987,8 +2019,11 @@ static int CmdHFiClassELoad(const char *Cmd) {
 
     //Send to device
     uint16_t bytes_sent = 0;
-    iclass_upload_emul(dump, bytes_read, 0, &bytes_sent);
+    res = iclass_upload_emul(dump, bytes_read, 0, &bytes_sent);
     free(dump);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
     PrintAndLogEx(SUCCESS, "uploaded " _YELLOW_("%d") " bytes to emulator memory", bytes_sent);
     PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("hf iclass sim -h") "`");
     PrintAndLogEx(INFO, "Done!");
@@ -2155,9 +2190,7 @@ static int CmdHFiClassESetBlk(const char *Cmd) {
     }
 
     uint16_t bytes_sent = 0;
-    iclass_upload_emul(data, sizeof(data), blk * PICOPASS_BLOCK_SIZE, &bytes_sent);
-
-    return PM3_SUCCESS;
+    return iclass_upload_emul(data, sizeof(data), blk * PICOPASS_BLOCK_SIZE, &bytes_sent);
 }
 
 static bool iclass_detect_new_pacs(uint8_t *d) {
@@ -2780,12 +2813,11 @@ static int iclass_dump_non_secure(bool shallow_mod, uint8_t *tag_data, uint16_t 
         return resp.status;
     }
 
-    struct p_resp {
-        bool     isOK;
-        uint16_t block_cnt;
-        uint32_t bb_offset;
-    } PACKED;
-    struct p_resp *packet = (struct p_resp *)resp.data.asBytes;
+    if (resp.length != sizeof(iclass_dump_resp_t)) {
+        PrintAndLogEx(ERR, "wrong dump reply length %u", resp.length);
+        return PM3_ESOFT;
+    }
+    const iclass_dump_resp_t *packet = (const iclass_dump_resp_t *)resp.data.asBytes;
 
     if (packet->isOK == false) {
         PrintAndLogEx(WARNING, "read blocks failed");
@@ -3056,12 +3088,11 @@ static int CmdHFiClassDump(const char *Cmd) {
         return resp.status;
     }
 
-    struct p_resp {
-        bool isOK;
-        uint16_t block_cnt;
-        uint32_t bb_offset;
-    } PACKED;
-    struct p_resp *packet = (struct p_resp *)resp.data.asBytes;
+    if (resp.length != sizeof(iclass_dump_resp_t)) {
+        PrintAndLogEx(ERR, "wrong dump reply length %u", resp.length);
+        return PM3_ESOFT;
+    }
+    const iclass_dump_resp_t *packet = (const iclass_dump_resp_t *)resp.data.asBytes;
 
     if (packet->isOK == false) {
         PrintAndLogEx(WARNING, "read AA1 blocks failed");
@@ -3124,7 +3155,11 @@ static int CmdHFiClassDump(const char *Cmd) {
             goto write_dump;
         }
 
-        packet = (struct p_resp *)resp.data.asBytes;
+        if (resp.length != sizeof(iclass_dump_resp_t)) {
+            PrintAndLogEx(ERR, "wrong dump reply length %u", resp.length);
+            goto write_dump;
+        }
+        packet = (const iclass_dump_resp_t *)resp.data.asBytes;
         if (packet->isOK == false) {
             PrintAndLogEx(WARNING, "failed read block using credit key");
             goto write_dump;
@@ -3563,6 +3598,11 @@ static int CmdHFiClassRestore(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    if (endblock > 255) {
+        PrintAndLogEx(WARNING, "block number must be between 0 and 255. Got " _RED_("%i"), endblock);
+        return PM3_EINVARG;
+    }
+
     uint32_t payload_size = sizeof(iclass_restore_req_t) + (sizeof(iclass_restore_item_t) * (endblock - startblock + 1));
 
     if (payload_size > g_conn.max_cmd_data_size) {
@@ -3822,6 +3862,10 @@ static int CmdHFiClass_ReadBlock(const char *Cmd) {
 
         res = iclass_read_block(key, blockno, keyType, elite, rawkey, use_replay, verbose, auth, shallow_mod, data, cm);
         if (!cm && res != PM3_SUCCESS) {
+            // the reason is printed with --verbose only
+            if (verbose == false) {
+                PrintAndLogEx(FAILED, "Reading block %d ( %s )", blockno, _RED_("fail"));
+            }
             return res;
         }
 
@@ -6079,7 +6123,7 @@ static int CmdHFiClassCheckKeys(const char *Cmd) {
 
     // keep track of position of found key
     uint32_t chunk_offset = 0;
-    uint8_t found_offset = 0;
+    uint16_t found_offset = 0;
     bool found_key = false;
 
     // We have
@@ -6141,13 +6185,18 @@ static int CmdHFiClassCheckKeys(const char *Cmd) {
             PrintAndLogEx(NORMAL, "");
 
         if (resp.status == PM3_SUCCESS) {
-            found_offset = resp.data.asBytes[0];
+            found_offset = MemLeToUint2byte(resp.data.asBytes);
             found_key = true;
             PrintAndLogEx(NORMAL, "");
             PrintAndLogEx(SUCCESS,
                           "Found valid key " _GREEN_("%s")
                           , sprint_hex(keyBlock + (chunk_offset + found_offset) * 8, 8)
                          );
+            break;
+        } else if (resp.status != PM3_ESOFT) {
+            // the device rejected the chunk, its keys were not checked
+            PrintAndLogEx(NORMAL, "");
+            PrintAndLogEx(ERR, "Key check failed on the device ( %d ), aborting", resp.status);
             break;
         } else {
             PrintAndLogEx(INPLACE, "Chunk [%03d/%d]", chunk_offset, keycount);
@@ -6159,7 +6208,7 @@ out:
     t1 = msclock() - t1;
 
     PrintAndLogEx(NORMAL, "");
-    PrintAndLogEx(SUCCESS, "time in iclass chk " _YELLOW_("%.1f") " seconds", (float)t1 / 1000.0);
+    PrintAndLogEx(SUCCESS, "time in iclass chk " _YELLOW_("%s"), sprint_duration(t1));
     DropField();
 
     if (found_key) {
@@ -6686,46 +6735,6 @@ static int CmdHFiClassLegBrute(const char *Cmd) {
     return CmdHFiClassLegBrute_MT(epurse, macs, macs2, startingKey, index, threads, debug);
 }
 
-static void generate_single_key_block_inverted_opt(const uint8_t *startingKey, uint32_t index, uint8_t *keyBlock) {
-
-    uint8_t bits_index = index / 16383;
-    uint8_t ending_bits[] = { //all possible 70 combinations of 4x0 and 4x1 as key ending bits
-        0x0F, 0x17, 0x1B, 0x1D, 0x1E, 0x27, 0x2B, 0x2D, 0x2E, 0x33,
-        0x35, 0x36, 0x39, 0x3A, 0x3C, 0x47, 0x4B, 0x4D, 0x4E, 0x53,
-        0x55, 0x56, 0x59, 0x5A, 0x5C, 0x63, 0x65, 0x66, 0x69, 0x6A,
-        0x6C, 0x71, 0x72, 0x74, 0x78, 0x87, 0x8B, 0x8D, 0x8E, 0x93,
-        0x95, 0x96, 0x99, 0x9A, 0x9C, 0xA3, 0xA5, 0xA6, 0xA9, 0xAA,
-        0xAC, 0xB1, 0xB2, 0xB4, 0xB8, 0xC3, 0xC5, 0xC6, 0xC9, 0xCA,
-        0xCC, 0xD1, 0xD2, 0xD4, 0xD8, 0xE1, 0xE2, 0xE4, 0xE8, 0xF0
-    };
-
-    uint8_t binary_endings[8]; // Array to store binary values for each ending bit
-    // Extract each bit from the ending_bits[k] and store it in binary_endings
-    uint8_t ending = ending_bits[bits_index];
-    for (int i = 7; i >= 0; i--) {
-        binary_endings[i] = ending & 1;
-        ending >>= 1;
-    }
-
-    uint8_t binary_mids[8];    // Array to store the 2-bit chunks of index
-    // Iterate over the 16-bit integer and store 2 bits at a time in the result array
-    for (int i = 0; i < 8; i++) {
-        // Shift and mask to get 2 bits and store them as an 8-bit value
-        binary_mids[7 - i] = (index >> (i * 2)) & 0x03; // 0x03 is a mask for 2 bits (binary 11)
-    }
-
-    memcpy(keyBlock, startingKey, PICOPASS_BLOCK_SIZE);
-
-    // Start from the second byte, index 1 as we're never gonna touch the first byte
-    for (int i = 1; i < PICOPASS_BLOCK_SIZE; i++) {
-        // Clear the last bit of the current byte (AND with 0xFE)
-        keyBlock[i] &= 0xF8;
-        // Set the last bit to the corresponding value from binary_endings (OR with binary_endings[i])
-        keyBlock[i] |= ((binary_mids[i] & 0x03) << 1) | (binary_endings[i] & 0x01);
-    }
-
-}
-
 static int CmdHFiClassLegacyRecSim(void) {
 
     PrintAndLogEx(NORMAL, "");
@@ -6753,9 +6762,7 @@ static int CmdHFiClassLegacyRecSim(void) {
     int bits_found = -1;
     uint32_t index = 0;
 
-#define MAX_UPDATES 16777216
-
-    while (bits_found == -1 && index < MAX_UPDATES) {
+    while (bits_found == -1 && index < ICLASS_LEGREC_KEY_SPACE) {
 
         uint8_t genkeyblock[PICOPASS_BLOCK_SIZE] = {0};
 
@@ -6791,6 +6798,10 @@ static int CmdHFiClassLegacyRecSim(void) {
         index++;
     } // end while
 
+    if (index >= ICLASS_LEGREC_KEY_SPACE) {
+        PrintAndLogEx(FAILED, "No weak key found in the key space");
+    }
+
     PrintAndLogEx(NORMAL, "");
     return PM3_SUCCESS;
 
@@ -6825,7 +6836,7 @@ static int CmdHFiClassLegacyRecover(const char *Cmd) {
     int macs_len = 0;
     uint8_t macs[PICOPASS_BLOCK_SIZE] = {0};
     CLIGetHexWithReturn(ctx, 1, macs, &macs_len);
-    uint32_t index = arg_get_int_def(ctx, 2, 0);
+    int index_arg = arg_get_int_def(ctx, 2, 0);
     uint32_t loop = arg_get_int_def(ctx, 3, 100);
     uint8_t no_first_auth[PICOPASS_BLOCK_SIZE] = {0};
     bool debug = arg_get_lit(ctx, 4);
@@ -6847,6 +6858,13 @@ static int CmdHFiClassLegacyRecover(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    if (index_arg < 0 || index_arg >= ICLASS_LEGREC_KEY_SPACE) {
+        PrintAndLogEx(ERR, "Index out of range, valid range is 0 - %d", ICLASS_LEGREC_KEY_SPACE - 1);
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+    uint32_t index = index_arg;
+
     if (no_test) {
         test = false;
     }
@@ -6863,6 +6881,14 @@ static int CmdHFiClassLegacyRecover(const char *Cmd) {
             loop = 10;
         }
         fast = false;
+    }
+
+    // allnight runs the loop 10 times
+    uint32_t span = loop * (allnight ? 10 : 1);
+    if (index + span > ICLASS_LEGREC_KEY_SPACE) {
+        PrintAndLogEx(ERR, "Index + loops past the key space, max index for %u loops is %u", span, ICLASS_LEGREC_KEY_SPACE - span);
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
     }
 
     uint8_t csn[PICOPASS_BLOCK_SIZE] = {0};
@@ -7052,14 +7078,21 @@ static int CmdHFiClassLookUp(const char *Cmd) {
         SendCommandNG(CMD_HF_ICLASS_SIMULATE, sbuf, sizeof(sbuf));
 
         uint8_t tries = 0;
-        while (WaitForResponseTimeout(CMD_HF_ICLASS_SIMULATE, &resp, 2000) == false) {
+        while (WaitForResponseTimeoutNoExtend(CMD_HF_ICLASS_SIMULATE, &resp, 2000) == false) {
+            // the link to the device is gone: no reply will come
+            if (IsCommunicationThreadDead()) {
+                return PM3_EIO;
+            }
             tries++;
             if (kbd_enter_pressed()) {
                 PrintAndLogEx(WARNING, "\naborted via keyboard.");
-                return PM3_EOPABORTED;
+                int res = StopSimulation(CMD_HF_ICLASS_SIMULATE, NULL);
+                return (res == PM3_SUCCESS) ? PM3_EOPABORTED : res;
             }
             if (tries > 20) {
+                // the device is still simulating: stop it, as Enter does
                 PrintAndLogEx(WARNING, "\ntimeout while waiting for reader");
+                StopSimulation(CMD_HF_ICLASS_SIMULATE, NULL);
                 return PM3_ETIMEOUT;
             }
         }
@@ -7714,8 +7747,21 @@ static int CmdHFiClassEncode(const char *Cmd) {
         PrintAndLogEx(WARNING, "Transport mode marker is none; --enckey will be ignored.");
     }
 
-    if (bin_len > 64) {
+    // block 7 holds the sentinel bit and 63 more
+    if (bin_len > 63) {
         PrintAndLogEx(ERR, "Binary wiegand string must be less than 64 bits");
+        return PM3_EINVARG;
+    }
+
+    for (int i = 0; i < bin_len; i++) {
+        if (bin[i] != '0' && bin[i] != '1') {
+            PrintAndLogEx(ERR, "Binary wiegand string must hold only 0 and 1 (got '%c')", bin[i]);
+            return PM3_EINVARG;
+        }
+    }
+
+    if (bin_len > 0 && (format_len > 0 || card.FacilityCode != 0 || card.CardNumber != 0 || card.IssueLevel != 0)) {
+        PrintAndLogEx(ERR, "Use either --bin or --wiegand/--fc/--cn/--issue");
         return PM3_EINVARG;
     }
 
@@ -7767,14 +7813,7 @@ static int CmdHFiClassEncode(const char *Cmd) {
 
     // convert binary string to hex bytes
     for (int i = 0; i < bin_len; i++) {
-        char c = bin[i];
-        if (c == '1')
-            pushBit(&bout, 1);
-        else if (c == '0')
-            pushBit(&bout, 0);
-        else {
-            PrintAndLogEx(WARNING, "Ignoring '%c'", c);
-        }
+        pushBit(&bout, bin[i] == '1');
     }
 
     if (bin_len) {
@@ -7839,9 +7878,11 @@ static int CmdHFiClassEncode(const char *Cmd) {
     // write
     if (use_emulator_memory) {
         uint16_t byte_sent = 0;
-        iclass_upload_emul(credential, sizeof(credential), 6 * PICOPASS_BLOCK_SIZE, &byte_sent);
-        PrintAndLogEx(SUCCESS, "uploaded " _YELLOW_("%d") " bytes to emulator memory", byte_sent);
-        PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("hf iclass sim -h") "`");
+        isok = iclass_upload_emul(credential, sizeof(credential), 6 * PICOPASS_BLOCK_SIZE, &byte_sent);
+        if (isok == PM3_SUCCESS) {
+            PrintAndLogEx(SUCCESS, "uploaded " _YELLOW_("%d") " bytes to emulator memory", byte_sent);
+            PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("hf iclass sim -h") "`");
+        }
     } else {
         for (uint8_t i = 0; i < 4; i++) {
             isok = iclass_write_block(6 + i, credential + (i * 8), NULL, key, use_credit_key, elite, rawkey, false, false, auth, shallow_mod);
@@ -7851,7 +7892,7 @@ static int CmdHFiClassEncode(const char *Cmd) {
                     break;
                 default:
                     PrintAndLogEx(INFO, "Write block %d/0x0%x ( " _RED_("fail") " )", 6 + i, 6 + i);
-                    break;
+                    return isok;
             }
         }
     }
@@ -8114,8 +8155,11 @@ static int CmdHFiClassSAMExtract(const char *Cmd) {
         PrintAndLogEx(INFO, "Loaded %zu bytes from " _YELLOW_("%s"), bytes_read, filename);
 
         uint16_t bytes_sent = 0;
-        iclass_upload_emul(dump, bytes_read, 0, &bytes_sent);
+        res = iclass_upload_emul(dump, bytes_read, 0, &bytes_sent);
         free(dump);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
         PrintAndLogEx(SUCCESS, "Uploaded " _YELLOW_("%u") " bytes to emulator memory", bytes_sent);
     }
 
@@ -8390,7 +8434,7 @@ static int CmdHFiClassLiberate(const char *Cmd) {
             uint8_t key[PICOPASS_BLOCK_SIZE];
             memcpy(key, iClass_Key_Table[0], PICOPASS_BLOCK_SIZE);
 
-            int res = iclass_write_block(MKF_KNOWN_BLOCK, zeros, NULL, key, false, false, false, false, verbose, false, shallow_mod);
+            int res = iclass_write_block(MKF_KNOWN_BLOCK, zeros, NULL, key, false, false, false, false, verbose, true, shallow_mod);
             if (res == PM3_SUCCESS) {
                 PrintAndLogEx(SUCCESS, "MFK block %u write ( %s )", MKF_KNOWN_BLOCK, _GREEN_("ok"));
             } else {
@@ -8431,7 +8475,7 @@ static int CmdHFiClassLiberate(const char *Cmd) {
             uint8_t auth_key[PICOPASS_BLOCK_SIZE];
             memcpy(auth_key, drm_key, PICOPASS_BLOCK_SIZE);
 
-            int res = iclass_write_block(3, xor_div_key, NULL, auth_key, false, false, false, false, verbose, false, shallow_mod);
+            int res = iclass_write_block(3, xor_div_key, NULL, auth_key, false, false, false, false, verbose, true, shallow_mod);
             if (res == PM3_SUCCESS) {
                 PrintAndLogEx(SUCCESS, "Change to default key ( %s )", _GREEN_("ok"));
             } else {
@@ -8540,46 +8584,19 @@ int CmdHFiClass(const char *Cmd) {
 // DESFIRE|                       |                                   |
 //}
 
-int info_iclass(bool shallow_mod) {
+// prints the Tag Information and Fingerprint sections, returns true for a legacy credential
+bool print_iclass_info(picopass_hdr_t *hdr, uint8_t status) {
 
-    iclass_card_select_t payload = {
-        .flags = (FLAG_ICLASS_READER_INIT | FLAG_ICLASS_READER_CLEARTRACE),
-        .page = 0 // no page selection support for info yet
-    };
-
-    if (shallow_mod) {
-        payload.flags |= FLAG_ICLASS_READER_SHALLOW_MOD;
-    }
-
-    clearCommandBuffer();
-    PacketResponseNG resp;
-    SendCommandNG(CMD_HF_ICLASS_READER, (uint8_t *)&payload, sizeof(iclass_card_select_t));
-
-    if (WaitForResponseTimeout(CMD_HF_ICLASS_READER, &resp, 2000) == false) {
-        DropField();
-        return PM3_ETIMEOUT;
-    }
-    DropField();
-
-    iclass_card_select_resp_t *r = (iclass_card_select_resp_t *)resp.data.asBytes;
-
-    uint8_t *p_response = (uint8_t *)&r->header.hdr;
-    // no tag found or button pressed
-    if (r->status == FLAG_ICLASS_NULL || resp.status == PM3_ERFTRANS) {
-        return PM3_EOPABORTED;
-    }
-
-    picopass_hdr_t *hdr = &r->header.hdr;
-    picopass_ns_hdr_t *ns_hdr = &r->header.ns_hdr;
+    picopass_ns_hdr_t *ns_hdr = (picopass_ns_hdr_t *)hdr;
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Tag Information") " -------------------------------------");
 
-    if ((r->status & FLAG_ICLASS_CSN) == FLAG_ICLASS_CSN) {
+    if ((status & FLAG_ICLASS_CSN) == FLAG_ICLASS_CSN) {
         PrintAndLogEx(SUCCESS, "    CSN: " _GREEN_("%s") " uid", sprint_hex(hdr->csn, sizeof(hdr->csn)));
     }
 
-    if ((r->status & FLAG_ICLASS_CONF) == FLAG_ICLASS_CONF) {
+    if ((status & FLAG_ICLASS_CONF) == FLAG_ICLASS_CONF) {
         PrintAndLogEx(SUCCESS, " Config: %s card configuration", sprint_hex((uint8_t *)&hdr->conf, sizeof(hdr->conf)));
     }
 
@@ -8590,7 +8607,7 @@ int info_iclass(bool shallow_mod) {
         PrintAndLogEx(SUCCESS, "    AIA: %s application issuer area", sprint_hex(ns_hdr->app_issuer_area, sizeof(ns_hdr->app_issuer_area)));
     } else {
 
-        if ((r->status & FLAG_ICLASS_CC) == FLAG_ICLASS_CC) {
+        if ((status & FLAG_ICLASS_CC) == FLAG_ICLASS_CC) {
             PrintAndLogEx(SUCCESS, "E-purse: %s card challenge, CC", sprint_hex(hdr->epurse, sizeof(hdr->epurse)));
         }
 
@@ -8607,12 +8624,12 @@ int info_iclass(bool shallow_mod) {
         }
 
 
-        if ((r->status & FLAG_ICLASS_AIA) == FLAG_ICLASS_AIA) {
+        if ((status & FLAG_ICLASS_AIA) == FLAG_ICLASS_AIA) {
             PrintAndLogEx(SUCCESS, "    AIA: %s application issuer area", sprint_hex(hdr->app_issuer_area, sizeof(hdr->app_issuer_area)));
         }
     }
 
-    if ((r->status & FLAG_ICLASS_CONF) == FLAG_ICLASS_CONF) {
+    if ((status & FLAG_ICLASS_CONF) == FLAG_ICLASS_CONF) {
         print_picopass_info(hdr);
     }
 
@@ -8653,6 +8670,41 @@ int info_iclass(bool shallow_mod) {
     } else {
         PrintAndLogEx(SUCCESS, "    Card chip.... " _YELLOW_("Old silicon (14b support)"));
     }
+    return legacy;
+}
+
+int info_iclass(bool shallow_mod) {
+
+    iclass_card_select_t payload = {
+        .flags = (FLAG_ICLASS_READER_INIT | FLAG_ICLASS_READER_CLEARTRACE),
+        .page = 0 // no page selection support for info yet
+    };
+
+    if (shallow_mod) {
+        payload.flags |= FLAG_ICLASS_READER_SHALLOW_MOD;
+    }
+
+    clearCommandBuffer();
+    PacketResponseNG resp;
+    SendCommandNG(CMD_HF_ICLASS_READER, (uint8_t *)&payload, sizeof(iclass_card_select_t));
+
+    if (WaitForResponseTimeout(CMD_HF_ICLASS_READER, &resp, 2000) == false) {
+        DropField();
+        return PM3_ETIMEOUT;
+    }
+    DropField();
+
+    iclass_card_select_resp_t *r = (iclass_card_select_resp_t *)resp.data.asBytes;
+
+    uint8_t *p_response = (uint8_t *)&r->header.hdr;
+    // no tag found or button pressed
+    if (r->status == FLAG_ICLASS_NULL || resp.status == PM3_ERFTRANS) {
+        return PM3_EOPABORTED;
+    }
+
+    picopass_hdr_t *hdr = &r->header.hdr;
+    bool legacy = print_iclass_info(hdr, r->status);
+
     if (legacy) {
 
         int res = PM3_ESOFT;

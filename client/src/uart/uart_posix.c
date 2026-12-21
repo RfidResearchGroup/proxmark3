@@ -22,6 +22,7 @@
 
 #include "uart.h"
 #include "ringbuffer.h"
+#include "uart_ws.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -43,6 +44,8 @@
 #include <bluetooth/bluetooth.h>
 #include <bluetooth/rfcomm.h>
 #include "ble_posix.h"
+#elif defined(HAVE_COREBLUETOOTH)
+#include "ble_macos.h"
 #endif
 
 #include "comms.h"
@@ -63,7 +66,8 @@ typedef struct {
     term_info tiOld;  // Terminal info before using the port
     term_info tiNew;  // Terminal info during the transaction
     RingBuffer *udpBuffer;
-    void *ble;        // ble_conn_t* when connected via ble: (HAVE_BLUEZ), else NULL
+    void *ble;        // platform BLE connection for ble: ports
+    ws_link_t *ws;    // WebSocket link for ws:// ports
 } serial_port_unix_t_t;
 
 // see pm3_cmd.h
@@ -71,6 +75,9 @@ struct timeval timeout = {
     .tv_sec  = 0, // 0 second
     .tv_usec = UART_FPC_CLIENT_RX_TIMEOUT_MS * 1000
 };
+
+// select() on write only waits while the OS buffer is full
+#define UART_TX_TIMEOUT_MS 1000
 
 static uint32_t newtimeout_value = 0;
 static bool newtimeout_pending = false;
@@ -160,15 +167,18 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
     bool isBluetooth = false;
     bool isBLE = false;
     bool isUnixSocket = false;
+    bool isWS = false;
+    if (strlen(prefix) > 5) {
+        isWS = (memcmp(prefix, "ws://", 5) == 0);
+    }
     if (strlen(prefix) > 4) {
-        isTCP = (memcmp(prefix, "tcp:", 4) == 0);
+        // ws:// runs over a TCP socket
+        isTCP = (memcmp(prefix, "tcp:", 4) == 0) || isWS;
         isUDP = (memcmp(prefix, "udp:", 4) == 0);
+        isBLE = (memcmp(prefix, "ble:", 4) == 0);
     }
     if (strlen(prefix) > 3) {
         isBluetooth = (memcmp(prefix, "bt:", 3) == 0);
-    }
-    if (strlen(prefix) > 4) {
-        isBLE = (memcmp(prefix, "ble:", 4) == 0);
     }
     if (strlen(prefix) > 7) {
         isUnixSocket = (memcmp(prefix, "socket:", 7) == 0);
@@ -180,7 +190,7 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
 
         struct addrinfo *addr = NULL, *rp;
 
-        char *addrPortStr = str_dup(pcPortName + 4);
+        char *addrPortStr = str_dup(pcPortName + (isWS ? 5 : 4));
         if (addrPortStr == NULL) {
             PrintAndLogEx(ERR, "error: string duplication");
             free(sp);
@@ -220,6 +230,12 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
             }
         }
 
+        // ws://host[:port][/path], the path goes to ws_link_open()
+        char *pathStr = isWS ? strchr(addrPortStr, '/') : NULL;
+        if (pathStr != NULL) {
+            *pathStr = '\0';
+        }
+
         const char *addrStr = NULL;
         const char *portStr = NULL;
         bool isIPv6 = false;
@@ -237,7 +253,9 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
         }
 
         g_conn.send_via_ip = isIPv6 ? (isTCP ? PM3_TCPv6 : PM3_UDPv6) : (isTCP ? PM3_TCPv4 : PM3_UDPv4);
-        portStr = (portStr == NULL) ? "18888" : portStr;
+        if (portStr == NULL) {
+            portStr = isWS ? UART_WS_DEFAULT_PORT : "18888";
+        }
 
         struct addrinfo info;
 
@@ -363,6 +381,15 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
             sp->udpBuffer = RingBuf_create(MAX(sizeof(PacketResponseNGRaw), sizeof(PacketResponseOLD)) * 30);
         }
 
+        if (isWS) {
+            sp->ws = ws_link_open(&sp->fd, pcPortName, slient);
+            if (sp->ws == NULL) {
+                close(sp->fd);
+                free(sp);
+                return INVALID_SERIAL_PORT;
+            }
+        }
+
         return sp;
     }
 
@@ -423,11 +450,9 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
     }
 
     if (isBLE) {
-#ifdef HAVE_BLUEZ
         free(prefix);
-        // we must use max timeout for the BLE link
-        timeout.tv_usec = UART_NET_CLIENT_RX_TIMEOUT_MS * 1000;
 
+#if defined(HAVE_BLUEZ)
         ble_conn_t *bc = calloc(1, sizeof(ble_conn_t));
         if (bc == NULL) {
             free(sp);
@@ -455,13 +480,17 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
         }
         sp->ble = bc;
         sp->fd = bc->fd;      // real fd; receive/send branch on sp->ble
-        g_conn.send_via_ip = PM3_NONE;
-        return sp;
+#elif defined(HAVE_COREBLUETOOTH)
+        sp->ble = ble_macos_open(pcPortName + 4, &sp->fd, slient);
 #else
-        PrintAndLogEx(ERR, "Sorry, this client was built without BLE (bluez) support");
-        free(sp);
-        return INVALID_SERIAL_PORT;
-#endif // HAVE_BLUEZ
+        PrintAndLogEx(ERR, "This client was built without native BLE support");
+#endif
+        if (sp->ble == NULL) {
+            free(sp);
+            return INVALID_SERIAL_PORT;
+        }
+        timeout.tv_usec = UART_NET_CLIENT_RX_TIMEOUT_MS * 1000;
+        return sp;
     }
     // The socket for abstract namespace implement.
     // Is local socket buffer, not a TCP or any net connection!
@@ -601,11 +630,14 @@ serial_port uart_open(const char *pcPortName, uint32_t speed, bool slient) {
 
 void uart_close(const serial_port sp) {
     serial_port_unix_t_t *spu = (serial_port_unix_t_t *)sp;
-#ifdef HAVE_BLUEZ
+#if defined(HAVE_BLUEZ) || defined(HAVE_COREBLUETOOTH)
     if (spu->ble) {
-        ble_close((ble_conn_t *)spu->ble);
+#ifdef HAVE_BLUEZ
+        ble_close(spu->ble);
         free(spu->ble);
-        spu->ble = NULL;
+#else
+        ble_macos_close(spu->ble);
+#endif
         free(sp);
         return;
     }
@@ -626,6 +658,7 @@ void uart_close(const serial_port sp) {
         //PrintAndLogEx(ERR, "UART error while closing port");
     }
     RingBuf_destroy(spu->udpBuffer);
+    ws_link_close(spu->ws);
     close(spu->fd);
     free(sp);
 }
@@ -637,7 +670,8 @@ int uart_receive(const serial_port sp, uint8_t *pbtRx, uint32_t pszMaxRxLen, uin
     const serial_port_unix_t_t *spu = (serial_port_unix_t_t *)sp;
 
     if (newtimeout_pending) {
-        timeout.tv_usec = ((suseconds_t)newtimeout_value) * 1000;
+        timeout.tv_sec = newtimeout_value / 1000;
+        timeout.tv_usec = (newtimeout_value % 1000) * 1000;
         newtimeout_pending = false;
     }
     // Reset the output count
@@ -672,6 +706,18 @@ int uart_receive(const serial_port sp, uint8_t *pbtRx, uint32_t pszMaxRxLen, uin
 
             if (*pszRxLen == pszMaxRxLen) {
                 // We have all the data we wanted.
+                return PM3_SUCCESS;
+            }
+        }
+
+        if (spu->ws != NULL) {
+            uint32_t got = 0;
+            if (ws_link_read(spu->ws, pbtRx + (*pszRxLen), pszMaxRxLen - (*pszRxLen), &got) != PM3_SUCCESS) {
+                return (*pszRxLen > 0) ? PM3_SUCCESS : PM3_ENOTTY;
+            }
+            *pszRxLen += got;
+
+            if (*pszRxLen == pszMaxRxLen) {
                 return PM3_SUCCESS;
             }
         }
@@ -733,6 +779,11 @@ int uart_receive(const serial_port sp, uint8_t *pbtRx, uint32_t pszMaxRxLen, uin
             // This happens when USB-CDC connection is lost
             return PM3_ENOTTY;
         } else if (byteCount == 0) {
+#ifdef HAVE_COREBLUETOOTH
+            if (spu->ble) {
+                return PM3_ENOTTY;  // CoreBluetooth closed its socket when the link dropped.
+            }
+#endif
             // select() > 0 && byteCount > 0 ===> data available
             // select() > 0 && byteCount always equals to 0 ===> maybe disconnected
             // This happens when TCP connection is lost
@@ -742,6 +793,14 @@ int uart_receive(const serial_port sp, uint8_t *pbtRx, uint32_t pszMaxRxLen, uin
             }
         } else {
             rx_empty_counter = 0;
+        }
+
+        // For WebSocket, unwrap the frames in the next round
+        if (spu->ws != NULL) {
+            if (ws_link_fill(spu->ws) < 0) {
+                return PM3_ENOTTY;
+            }
+            continue;
         }
 
         // For UDP connection, put the incoming data into the buffer and handle them in the next round
@@ -802,11 +861,17 @@ int uart_send(const serial_port sp, const uint8_t *pbtTx, const uint32_t len) {
     }
 #endif
 
+    if (spu->ws != NULL) {
+        return ws_link_send(spu->ws, pbtTx, len);
+    }
+
     while (pos < len) {
         // Reset file descriptor
         FD_ZERO(&rfds);
         FD_SET(spu->fd, &rfds);
-        tv = timeout;
+        // Not the RX timeout (20 ms on USB): a write that times out drops the command
+        tv.tv_sec = UART_TX_TIMEOUT_MS / 1000;
+        tv.tv_usec = (UART_TX_TIMEOUT_MS % 1000) * 1000;
         int res = select(spu->fd + 1, NULL, &rfds, NULL, &tv);
 
         // Write error
@@ -821,8 +886,12 @@ int uart_send(const serial_port sp, const uint8_t *pbtTx, const uint32_t len) {
             return PM3_ETIMEOUT;
         }
 
-        // Send away the bytes
-        res = write(spu->fd, pbtTx + pos, len - pos);
+        // Send away the bytes, UDP in datagrams that need no IP fragmentation
+        uint32_t chunk = len - pos;
+        if ((spu->udpBuffer != NULL) && (chunk > UART_UDP_MAX_DATAGRAM)) {
+            chunk = UART_UDP_MAX_DATAGRAM;
+        }
+        res = write(spu->fd, pbtTx + pos, chunk);
 
         // Stop if the OS has some troubles sending the data
         if (res <= 0)
@@ -835,12 +904,10 @@ int uart_send(const serial_port sp, const uint8_t *pbtTx, const uint32_t len) {
 
 bool uart_set_speed(serial_port sp, const uint32_t uiPortSpeed) {
     const serial_port_unix_t_t *spu = (serial_port_unix_t_t *)sp;
-#ifdef HAVE_BLUEZ
     if (spu->ble) {
         // no termios baud on a BLE socket; accept silently
         return true;
     }
-#endif
     speed_t stPortSpeed;
     switch (uiPortSpeed) {
         case 0:
@@ -948,13 +1015,11 @@ uint32_t uart_get_speed(const serial_port sp) {
     uint32_t uiPortSpeed;
     const serial_port_unix_t_t *spu = (serial_port_unix_t_t *)sp;
 
-#ifdef HAVE_BLUEZ
     if (spu->ble) {
         // BLE has no termios baud; report the BWM link rate so the client's
         // timeout math (12000000 / uart_speed) never divides by zero.
         return 460800;
     }
-#endif
 
     if (tcgetattr(spu->fd, &ti) == -1)
         return 0;

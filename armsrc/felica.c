@@ -64,6 +64,9 @@ static bool felica_probe_mode = false;
 
 felica_frame_t FelicaFrame;
 
+// last slot start + 2 ms, in received bytes at 212 kbps (8 * 64 / fc = 37.8 us per byte)
+#define FELICA_POLL_TIMEOUT(tsn) ((2417 + (1208 * (tsn)) + 2000) * 10 / 378)
+
 static void iso18092_set_timeout(uint32_t timeout) {
     felica_timeout = timeout + (DELAY_AIR2ARM_AS_READER + DELAY_ARM2AIR_AS_READER) / (FELICA_212K_CARRIER_PERIODS_PER_BIT * FELICA_BITS_PER_BYTE) + 2;
 }
@@ -272,11 +275,15 @@ static uint8_t felica_select_card(felica_card_select_t *card, uint16_t system_co
 
     bool got_reply = false;
 
+    // a polling answer is due 2.417 ms + 1.208 ms per slot, <= 12.1 ms for 8 slots
+    uint32_t saved_timeout = iso18092_get_timeout();
+
     // We try 24 times, or stop early once an answer was received.
     int len = 24;
     do {
         poll[7] = timeslots[(unsigned int)len % ARRAYLEN(timeslots)];
         AddCrc(poll + 2, 6);
+        iso18092_set_timeout(FELICA_POLL_TIMEOUT(poll[7]));
 
         // end-of-reception response packet data, wait approx. 501µs
         // end-of-transmission command packet data, wait approx. 197µs
@@ -294,6 +301,8 @@ static uint8_t felica_select_card(felica_card_select_t *card, uint16_t system_co
         WDT_HIT();
 
     } while (--len);
+
+    iso18092_set_timeout(saved_timeout);
 
     // 1. timed-out.  Never inspect FelicaFrame past this point without a reply,
     //    it still holds whatever a previous exchange left in it.
@@ -467,6 +476,13 @@ void TransmitFor18092_AsReaderEx(const uint8_t *frame, uint16_t len, const uint3
 
     while (!FPGA_SSC_TX_Ready()) {};
     FPGA_SSC_TX_Value(0x00); //spin
+
+#ifdef PM5
+    // Wait until the first trailing 0x00 has shifted out and the second is loaded,
+    // so hi_flite's 1-bit dlay pipeline finishes modulating the final CRC bit
+    // before WaitForFelicaReply() sets NOMOD (critical on fast 288 MHz AT32/PM5).
+    while (!FPGA_SSC_TX_Ready()) {};
+#endif
     /**/
 
     const uint32_t frame_start = felica_lasttime_prox2air_start + (FELICA_PREAMBLE_BYTES * FELICA_BITS_PER_BYTE);
@@ -533,6 +549,17 @@ bool WaitForFelicaReply(uint16_t maxbytes) {
             felica_frame_t *received = NULL;
 
             if (FelicaFrame.state == STATE_FULL) {
+
+                // log every frame, bad CRC and oversized included
+                LogTrace(
+                    FelicaFrame.framebytes,
+                    FelicaFrame.len,
+                    felica_timer_to_carrier_periods(FelicaFrame.startTime, false) - DELAY_AIR2ARM_AS_READER,
+                    felica_timer_to_carrier_periods(FelicaFrame.endTime, false) - DELAY_AIR2ARM_AS_READER,
+                    NULL,
+                    false
+                );
+
                 if (FelicaFrame.crc_ok) {
                     received = &FelicaFrame;
                 } else {
@@ -562,14 +589,6 @@ bool WaitForFelicaReply(uint16_t maxbytes) {
                                               felica_nexttransfertime,
                                               received->endTime - FELICA_212K_CARRIER_TO_TIMER_TICKS(DELAY_AIR2ARM_AS_READER + DELAY_ARM2AIR_AS_READER) + FELICA_FRAME_DELAY_TIME);
 
-                LogTrace(
-                    received->framebytes,
-                    received->len,
-                    felica_timer_to_carrier_periods(received->startTime, false) - DELAY_AIR2ARM_AS_READER,
-                    felica_timer_to_carrier_periods(received->endTime, false) - DELAY_AIR2ARM_AS_READER,
-                    NULL,
-                    false
-                );
                 return true;
 
             } else if (
@@ -641,7 +660,7 @@ bool iso18092_setup_ex(uint8_t fpga_minor_mode, uint32_t preserve_low_bytes) {
     FpgaWriteConfWord(FPGA_MAJOR_MODE_HF_ISO18092 | fpga_minor_mode);
 
     //20.4 ms generate field,  start sending polling command afterwars.
-    SpinDelay(100);
+    SpinDelay(21);
 
     if (g_dbglevel >= DBG_EXTENDED) {
         Dbprintf("FeliCa field: HF antenna %u mV", AdcRssiAvgToMilliVolt(ADC_RSSI_CH_HF));
@@ -830,7 +849,7 @@ void felica_sendraw(const PacketCommandNG *c) {
     return;
 }
 
-void felica_sniff(uint32_t samplesToSkip, uint32_t triggersToSkip) {
+void felica_sniff(uint32_t samplesToSkip) {
 
     clear_trace();
     set_tracing(true);
@@ -841,7 +860,6 @@ void felica_sniff(uint32_t samplesToSkip, uint32_t triggersToSkip) {
     int retval = PM3_SUCCESS;
     // 0 == no limit, keep sniffing until the user aborts
     int remFrames = (samplesToSkip) ? (int)samplesToSkip : -1;
-    int trigger_cnt = 0;
     bool isReaderFrame;
 
     uint8_t flip = 0;
@@ -876,19 +894,9 @@ void felica_sniff(uint32_t samplesToSkip, uint32_t triggersToSkip) {
             uint8_t dist = (uint8_t)FPGA_SSC_RX_Value();
             Process18092Byte(&FelicaFrame, dist, felica_get_rx_byte_start_time());
 
-            if ((dist >= 178) && (++trigger_cnt > triggersToSkip)) {
-                Dbprintf("triggers To skip kicked %d", dist);
-                break;
-            }
             if (FelicaFrame.state == STATE_FULL) {
 
-                // A frame that failed CRC is demodulator noise, not traffic.
-                // Logging it only pollutes the trace and eats the frame budget.
-                if (FelicaFrame.crc_ok == false) {
-                    FelicaFrameReset(&FelicaFrame);
-                    continue;
-                }
-
+                // bad CRC frames are logged too, the client flags them
                 if ((FelicaFrame.framebytes[3] % 2) == 0) {
                     isReaderFrame = true; // All Reader Frames are even and all Tag frames are odd
                 } else {
@@ -918,149 +926,6 @@ void felica_sniff(uint32_t samplesToSkip, uint32_t triggersToSkip) {
     Dbprintf("Felica sniffing done, tracelen: %i", BigBuf_get_traceLen());
     reply_ng(CMD_HF_FELICA_SNIFF, retval, NULL, 0);
     LED_D_OFF();
-}
-
-#define R_POLL0_LEN    0x16
-#define R_POLL1_LEN    0x18
-#define R_READBLK_LEN  0x21
-//simulate NFC Tag3 card - for now only poll response works
-// second half (4 bytes)  of NDEF2 goes into nfcid2_0, first into nfcid2_1
-void felica_sim_lite(const uint8_t *uid) {
-
-    // prepare our 3 responses...
-    uint8_t resp_poll0[R_POLL0_LEN] = { 0xb2, 0x4d, 0x12, FELICA_POLLING_RES, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf1, 0x00, 0x00, 0x00, 0x01, 0x43, 0x00, 0xb3, 0x7f};
-    uint8_t resp_poll1[R_POLL1_LEN] = { 0xb2, 0x4d, 0x14, FELICA_POLLING_RES, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf1, 0x00, 0x00, 0x00, 0x01, 0x43, 0x00, 0x88, 0xb4, 0xb3, 0x7f};
-    uint8_t resp_readblk[R_READBLK_LEN] = { 0xb2, 0x4d, 0x1d, FELICA_READ_WITHOUT_ENCRYPTION_RES, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x10, 0x04, 0x01, 0x00, 0x0d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x23, 0xcb, 0x6e};
-
-    // NFC tag 3/ ISo technically. Many overlapping standards
-    DbpString("Felica Lite-S simulation start");
-    Dbprintf("NDEF2 UID: %02x %02x %02x %02x %02x %02x %02x %02x",
-             uid[0], uid[1], uid[2], uid[3], uid[4], uid[5], uid[6], uid[7]
-            );
-
-    // fill in blanks
-    for (uint8_t i = 0; i < 8; i++) {
-        resp_poll0[i + 4] = uid[i];
-        resp_poll1[i + 4] = uid[i];
-        resp_readblk[i + 4] = uid[i];
-    }
-
-    // calculate and set CRC
-    AddCrc(&resp_poll0[2], resp_poll0[2]);
-    AddCrc(&resp_poll1[2], resp_poll1[2]);
-    AddCrc(&resp_readblk[2], resp_readblk[2]);
-
-    clear_trace();
-    iso18092_setup(FPGA_HF_ISO18092_FLAG_NOMOD);
-
-    int retval = PM3_SUCCESS;
-    int curlen = 0;
-    const uint8_t *curresp = NULL;
-    bool listenmode = true;
-    // uint32_t frtm = GetCountSspClk();
-
-    uint8_t flip = 0;
-    uint16_t checker = 0;
-    for (;;) {
-
-        WDT_HIT();
-
-        // since simulation is a tight time critical loop,
-        // we only check for user request to end at iteration 3000, 9000.
-        if (flip == 3) {
-            if (data_available()) {
-                retval = PM3_EOPABORTED;
-                break;
-            }
-            flip = 0;
-        }
-
-        if (checker >= 3000) {
-
-            if (BUTTON_PRESS())  {
-                retval = PM3_EOPABORTED;
-                break;
-            }
-            flip++;
-            checker = 0;
-        }
-        ++checker;
-
-        WDT_HIT();
-
-        if (listenmode) {
-            // waiting for request...
-            if (FPGA_SSC_RX_Ready()) {
-
-                uint8_t dist = (uint8_t)(FPGA_SSC_RX_Value());
-                // frtm = GetCountSspClk();
-                Process18092Byte(&FelicaFrame, dist, felica_get_rx_byte_start_time());
-
-                if (FelicaFrame.state == STATE_FULL) {
-
-                    if (FelicaFrame.crc_ok) {
-
-                        if (FelicaFrame.framebytes[2] == 6 && FelicaFrame.framebytes[3] == 0) {
-                            static uint8_t timeslot = 0;
-
-                            // polling... there are two types of polling we answer to
-                            if (FelicaFrame.framebytes[6] == 0) {
-                                curresp = resp_poll0;
-                                curlen = R_POLL0_LEN;
-                                listenmode = false;
-                            }
-                            if (FelicaFrame.framebytes[6] == 1) {
-                                curresp = resp_poll1;
-                                curlen = R_POLL1_LEN;
-                                listenmode = false;
-                            }
-                            if (timeslot > FelicaFrame.framebytes[7]) {
-                                // framebytes[7] contains the maximum time slot in which we are allowed to respond (#0..#15)
-                                timeslot = 0;
-                            }
-                            // first time slot (#0) starts after 512 * 64 / fc, slot length equals 256 * 64 / fc
-                            felica_nexttransfertime = GetCountSspClk() - FELICA_212K_CARRIER_TO_TIMER_TICKS(DELAY_AIR2ARM_AS_READER + DELAY_ARM2AIR_AS_READER) + (512 + timeslot * 256) + 1;
-                            timeslot++; // we should use a random time slot, but responding in incremental slots should do just fine for now
-                        }
-
-                        if (FelicaFrame.framebytes[2] > 5 && FelicaFrame.framebytes[3] == 0x06) {
-                            // we should rebuild it depending on page size, but...
-                            // Let's see first
-                            curresp = resp_readblk;
-                            curlen = R_READBLK_LEN;
-                            listenmode = false;
-                        }
-                        // clear frame
-                        FelicaFrameReset(&FelicaFrame);
-                    } else {
-                        // frame invalid, clear it out to allow for the next one
-                        FelicaFrameReset(&FelicaFrame);
-                    }
-                }
-            }
-        }
-
-
-        if (listenmode == false) {
-            // trying to answer... here to  start answering immediately.
-            // this one is a bit finicky. Seems that being a bit late is better than earlier
-            // TransmitFor18092_AsReader(curresp, curlen, frtm+512, 0, 0);
-            TransmitFor18092_AsReader(curresp, curlen, NULL, 0, 0);
-
-            // switch back
-            FpgaWriteConfWord(FPGA_MAJOR_MODE_HF_ISO18092 | FPGA_HF_ISO18092_FLAG_NOMOD);
-
-            FelicaFrameReset(&FelicaFrame);
-            listenmode = true;
-            curlen = 0;
-            curresp = NULL;
-        }
-    }
-
-    felica_reset_frame_mode();
-
-    Dbprintf("FeliCa Lite-S emulator stopped. Trace length: %d ", BigBuf_get_traceLen());
-    reply_ng(CMD_HF_FELICALITE_SIMULATE, retval, NULL, 0);
 }
 
 #define RES_SVC_LEN 11 + 3

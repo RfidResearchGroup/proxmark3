@@ -141,18 +141,6 @@ static void decodeKeyscan40010(const uint8_t *bits) {
     PrintAndLogEx(SUCCESS, "  Keyscan 40010. FC: %u CN: %u", fc, cn);
 }
 
-// sending three times.  Didn't seem to break the previous sim?
-static int sendPing(void) {
-    SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-    SendCommandNG(CMD_PING, NULL, 0);
-    clearCommandBuffer();
-    PacketResponseNG resp;
-    if (WaitForResponseTimeout(CMD_PING, &resp, 1000) == false) {
-        return PM3_ETIMEOUT;
-    }
-    return PM3_SUCCESS;
-}
-
 static int sendTry(uint8_t fc, uint16_t cn, uint32_t delay, indala_fmt_t fmt, bool verbose) {
 
     // convert to fc / cn to binarray
@@ -209,7 +197,7 @@ static int sendTry(uint8_t fc, uint16_t cn, uint32_t delay, indala_fmt_t fmt, bo
     free(payload);
 
     msleep(delay);
-    return sendPing();
+    return lfsim_break_ping();
 }
 
 
@@ -388,7 +376,7 @@ static int CmdIndalaDemod(const char *Cmd) {
                   "lf indala demod --raw a0000000f4cbdd01 -> decode raw 64-bit or 224-bit Indala hex\n"
                   "lf indala demod --clock 32      -> demod a Indala tag from the GraphBuffer using a clock of RF/32\n"
                   "lf indala demod --clock 32 -i    -> demod a Indala tag from the GraphBuffer using a clock of RF/32 and inverting data\n"
-                  "lf indala demod --clock 64 -i --maxerror 0  -> demod a Indala tag from the GraphBuffer using a clock of RF/64, inverting data and allowing 0 demod errors"
+                  "lf indala demod --clock 64 -i --maxerr 0  -> demod a Indala tag from the GraphBuffer using a clock of RF/64, inverting data and allowing 0 demod errors"
                  );
 
     void *argtable[] = {
@@ -841,9 +829,6 @@ static int CmdIndalaSim(const char *Cmd) {
     // It has to send either 64bits (8bytes) or 224bits (28bytes).  Zero padding needed if not.
     // lf simpsk -1 -c 32 --fc 2 -d 0102030405060708
 
-
-    PrintAndLogEx(SUCCESS, "Press " _GREEN_("pm3 button") " to abort simulation or run another command");
-
     // indala PSK,  clock 32, carrier 0
     lf_psksim_t *payload = calloc(1, sizeof(lf_psksim_t) + sizeof(bs));
     if (payload == NULL) {
@@ -859,14 +844,7 @@ static int CmdIndalaSim(const char *Cmd) {
     SendCommandNG(CMD_LF_PSK_SIMULATE, (uint8_t *)payload,  sizeof(lf_psksim_t) + counter);
     free(payload);
 
-    PacketResponseNG resp;
-    WaitForResponse(CMD_LF_PSK_SIMULATE, &resp);
-
-    PrintAndLogEx(INFO, "Done!");
-    if (resp.status != PM3_EOPABORTED) {
-        return resp.status;
-    }
-    return PM3_SUCCESS;
+    return lfsim_wait_check(CMD_LF_PSK_SIMULATE);
 }
 
 static int CmdIndalaClone(const char *Cmd) {
@@ -1176,7 +1154,7 @@ static int CmdIndalaBrute(const char *Cmd) {
 
         if (kbd_enter_pressed()) {
             PrintAndLogEx(WARNING, "aborted via keyboard!");
-            return sendPing();
+            return lfsim_break_ping();
         }
 
         // do one up

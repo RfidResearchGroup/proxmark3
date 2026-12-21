@@ -43,11 +43,14 @@ set(INC_DIRS
         ../common_arm
         ../common_arm/rssi
         ../common_arm/rgb
+        ../common_arm/ant
         ../common_arm/ticks
         ../common_arm/usb
         ../common_arm/flash_data
         ../common_arm/flash_code
         ../common_arm/gpio
+        ../common_arm/i2c
+        ../common_arm/smartcard
         ../common_arm/sys
         ../common_arm/fpga
         ../common_arm/wdt
@@ -64,10 +67,12 @@ if (PM5)
     set(SRC_WDT ../common_arm/wdt/wdt_hw_at32.c)
     set(SRC_RSSI ../common_arm/rssi/rssi_hw_at32.c)
     set(SRC_RGB ../common_arm/rgb/rgb_hw_at32.c)
+    set(SRC_ANT ../common_arm/ant/ant_hw_at32.c)
     set(SRC_SYS ../common_arm/sys/sys_hw_at32.c)
     set(SRC_FLASH_DATA ../common_arm/flash_data/flashmem_hw_at32.c)
     set(SRC_USB_CDC ../common_arm/usb/usb_cdc_at32.c)
     set(SRC_FPGA ../common_arm/fpga/fpga_hw_at32.c ../common_arm/fpga/fpga_gw_jtag.c)
+    set(SRC_SC_HW ../common_arm/smartcard/smartcard_hw_pm5.c)
     set(LDSCRIPT ${CMAKE_CURRENT_LIST_DIR}/ldscript.osimage.at32)
 else ()
     set(SRC_TICKS ../common_arm/ticks/ticks_hw_at91.c)
@@ -75,10 +80,12 @@ else ()
     set(SRC_WDT ../common_arm/wdt/wdt_hw_at91.c)
     set(SRC_RSSI ../common_arm/rssi/rssi_hw_at91.c)
     set(SRC_RGB "")
+    set(SRC_ANT "")
     set(SRC_SYS ../common_arm/sys/sys_hw_at91.c)
     set(SRC_FLASH_DATA ../common_arm/flash_data/flashmem_hw_at91.c)
     set(SRC_USB_CDC ../common_arm/usb/usb_cdc_at91.c)
     set(SRC_FPGA ../common_arm/fpga/fpga_hw_at91.c)
+    set(SRC_SC_HW ../common_arm/smartcard/smartcard_hw_rdv4.c)
     set(LDSCRIPT ${CMAKE_CURRENT_LIST_DIR}/ldscript.osimage.at91)
 endif ()
 
@@ -87,7 +94,9 @@ set(SRC_LF
         lfsampling.c
         pcf7931.c
         ../common/lfdemod.c
+        ../common/lfnedap.c
         lfadc.c
+        nedap.c
 )
 
 set(SRC_HF hfops.c)
@@ -103,6 +112,7 @@ set(SRC_ISO14443a
         mifarecmd.c
         epa.c
         mifaresim.c
+        topazsim.c
         sam_common.c
         sam_mfc.c
         sam_seos.c
@@ -135,15 +145,17 @@ set(SRC_CRC
 
 set(SRC_ICLASS
         iclass.c
-        optimized_cipherutils.c
-        optimized_ikeys.c
-        optimized_elite.c
+        ../common/iclass_legrec.c
+        ../common/bitstream.c
+        ../common/iclass_ikeys.c
+        ../common/iclass_elite.c
         optimized_cipher.c
         sam_picopass.c
 )
 
 set(SRC_SEOS
         seos.c
+        sha1_process.c
         ../common/mbedtls/sha1.c
         ../common/mbedtls/sha256.c)
 
@@ -176,7 +188,7 @@ else ()
 endif ()
 
 if ("${APP_CFLAGS}" MATCHES "WITH_SMARTCARD")
-    set(SRC_SMARTCARD i2c.c i2c_direct.c emvsim.c)
+    set(SRC_SMARTCARD smartcard.c emvsim.c ${SRC_SC_HW} ../common_arm/smartcard/smartcard_rate.c ../common_arm/smartcard/smartcard_atr.c)
 else ()
     set(SRC_SMARTCARD)
 endif ()
@@ -195,8 +207,28 @@ endif ()
 
 if ("${APP_CFLAGS}" MATCHES "WITH_CEP")
     set(SRC_CEP pm5_cep.c)
+    if ("${APP_CFLAGS}" MATCHES "WITH_CEP_LOGIC")
+        list(APPEND SRC_CEP pm5_cep_logic.c)
+    endif ()
 else ()
     set(SRC_CEP)
+endif ()
+
+# USB host on the side port, it does not need the CEP code
+if ("${APP_CFLAGS}" MATCHES "WITH_USB_HOST")
+    list(APPEND SRC_CEP pm5_cep_usb_host.c)
+endif ()
+
+# CC controller of the side port, read for the CEP link and the USB host
+if (SRC_CEP)
+    list(APPEND SRC_CEP pm5_cep_cc.c)
+endif ()
+
+# PM5 iCS Decoder, a device driver of the CEP USB host
+if (PM5 AND "${APP_CFLAGS}" MATCHES "WITH_ICSD")
+    set(SRC_PM5_USB_HOST_CDC pm5_usb_host_cdc.c)
+else ()
+    set(SRC_PM5_USB_HOST_CDC)
 endif ()
 
 # BWM charger (AW32001) + fuel gauge (BQ27427), incl. the optional low-batt beep
@@ -220,6 +252,7 @@ if ("${APP_CFLAGS}" MATCHES "WITH_HITAG")
             hitag2.c
             hitagS.c
             hitagu.c
+            hitagpro.c
             hitag2_crack.c
     )
     list(APPEND INC_DIRS ../common/hitag2)
@@ -267,6 +300,9 @@ list(APPEND APP_CFLAGS ${LZ4_CFLAGS})
 # lz4 includes:
 list(APPEND INC_DIRS ../common/lz4)
 
+# SEOS hashing: a loop for the SHA-1 block (sha1_process.c) and mbedtls's small SHA-256, about 6 KB less flash
+list(APPEND APP_CFLAGS -DMBEDTLS_SHA1_PROCESS_ALT -DMBEDTLS_SHA256_SMALLER)
+
 # stdint.h provided locally until GCC 4.5 becomes C99 compliant,
 # stack-protect , no-pie reduces size on Gentoo Hardened 8.2 gcc
 list(APPEND APP_CFLAGS -I. -fno-stack-protector -fno-pie)
@@ -285,6 +321,7 @@ set(THUMBSRC
         ${SRC_FPC}
         ${SRC_BWM}
         ${SRC_CEP}
+        ${SRC_PM5_USB_HOST_CDC}
         ${SRC_HITAG}
         ${SRC_EM4x50}
         ${SRC_EM4x70}
@@ -305,28 +342,30 @@ set(THUMBSRC
         appmain.c
         printf.c
         dbprint.c
+        ../common/logtext.c
         ../common/commonutil.c
         util.c
         string.c
         BigBuf.c
         ${SRC_RSSI}
         ${SRC_RGB}
+        ${SRC_ANT}
         ${SRC_TICKS}
         ${SRC_GPIO}
         ${SRC_WDT}
         ${SRC_SYS}
+        ../common_arm/i2c/i2c_core.c
         ../common_arm/rssi/rssi_core.c
         ../common_arm/ticks/ticks_core.c
         hfsnoop.c
         ../common/generator.c
         cmac_calc.c
-        cmac_3des.c
 )
 
 if (PM5)
     list(APPEND THUMBSRC startup_at32f435_437.s)
-    list(APPEND THUMBSRC i2c.c)
     list(APPEND THUMBSRC buzzer.c) # generic mainboard buzzer (QC self-test + BWM low-batt)
+    list(APPEND THUMBSRC ../common/rtttl.c) # rtttl parser
     list(APPEND THUMBSRC pm5_power.c) # low-power idle (core clock scaling + WFI)
     list(APPEND THUMBSRC at32_unit_test.c) # TODO DXL: AT32单元测试代码
 endif ()
@@ -423,6 +462,10 @@ get_filename_component(FPGA_BIT_Z_NAME ${FPGA_BIT_Z} NAME)
 get_filename_component(FPGA_ALL_O ${OBJDIR}/fpga_all.o ABSOLUTE)
 get_filename_component(VERSION_PM3_C ${CMAKE_CURRENT_LIST_DIR}/version_pm3.c ABSOLUTE)
 get_filename_component(STAGE1_ELF ${OBJDIR}/fullimage.stage1.elf ABSOLUTE)
+get_filename_component(LOGTEXT_BIN ${OBJDIR}/fullimage.logtext.bin ABSOLUTE)
+get_filename_component(LOGTEXT_CHECK_BIN ${OBJDIR}/fullimage.logtext.check.bin ABSOLUTE)
+get_filename_component(LOGBLOB_BIN ${OBJDIR}/fullimage.logblob.bin ABSOLUTE)
+get_filename_component(LOGBLOB_O ${OBJDIR}/fullimage.logblob.o ABSOLUTE)
 get_filename_component(DATA_BIN ${OBJDIR}/fullimage.data.bin ABSOLUTE)
 get_filename_component(DATA_BIN_Z ${OBJDIR}/fullimage.data.bin.z ABSOLUTE)
 get_filename_component(FINAL_ELF ${OBJDIR}/fullimage.elf ABSOLUTE)
@@ -499,21 +542,71 @@ add_custom_command(
 # ---------------- 5. Build fulliamge elf but stage1, not '.data' section compressed ----------------
 set(ALL_SRCS ${THUMBSRC} ${ARMSRC} ${ASMSRC} ${VERSIONSRC})
 
-add_executable(fullimage.stage1.elf ${ALL_SRCS})
+# Log strings are linked twice: stage0 lays out .logtext, which numbers them,
+# stage1 adds .logblob, the same strings compressed (common/logtext.h)
+add_library(fullimage_objs OBJECT ${ALL_SRCS})
+target_compile_options(fullimage_objs PRIVATE ${CROSS_CFLAGS}) # !!!! WARN !!!! No -mthumb on here
+set_source_files_properties(${THUMBSRC} PROPERTIES COMPILE_OPTIONS "-mthumb") # THUMBSRC is '-mthumb' flag required.
+target_include_directories(fullimage_objs PRIVATE ${INC_DIRS})
+target_link_libraries(fullimage_objs PRIVATE ${LIBS}) # include paths of pm5_at32_armlib
+# Link-time optimisation, as in armsrc/Makefile: ARM mode, version and string.c objects kept out
+target_compile_options(fullimage_objs PRIVATE -flto=auto)
+set_property(SOURCE ${ARMSRC} ${VERSIONSRC} string.c APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
+
+add_executable(fullimage.stage0.elf $<TARGET_OBJECTS:fullimage_objs>)
+set_target_properties(fullimage.stage0.elf PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${OBJDIR}"
+        OUTPUT_NAME "fullimage.stage0"
+        SUFFIX ".elf"
+)
+
+add_custom_command(
+        OUTPUT ${LOGTEXT_BIN}
+        COMMAND ${CMAKE_OBJCOPY} -O binary --only-section .logtext --set-section-flags .logtext=alloc,load,contents $<TARGET_FILE:fullimage.stage0.elf> ${LOGTEXT_BIN}
+        DEPENDS fullimage.stage0.elf
+        COMMENT "Pull the log strings from 'fullimage.stage0.elf'"
+        VERBATIM
+)
+add_custom_command(
+        OUTPUT ${LOGBLOB_BIN}
+        COMMAND ${FPGA_COMPRESS_EXE} -l ${LOGTEXT_BIN} ${LOGBLOB_BIN}
+        DEPENDS ${LOGTEXT_BIN} ${FPGA_COMPRESS_EXE}
+        COMMENT "Call the 'fpga_compress' to compress the log strings"
+        VERBATIM
+)
+add_custom_command(
+        OUTPUT ${LOGBLOB_O}
+        COMMAND ${CMAKE_OBJCOPY} -O elf32-littlearm -I binary -B arm --rename-section .data=.logblob ${LOGBLOB_BIN} ${LOGBLOB_O}
+        DEPENDS ${LOGBLOB_BIN}
+        COMMENT "Call the objcopy to convert the compressed log strings to an elf file"
+        VERBATIM
+)
+set_source_files_properties(${LOGBLOB_O} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+
+add_executable(fullimage.stage1.elf $<TARGET_OBJECTS:fullimage_objs> ${LOGBLOB_O})
 set_target_properties(fullimage.stage1.elf PROPERTIES # The 'fullimage.stage1.elf' output to ${OBJDIR}
         RUNTIME_OUTPUT_DIRECTORY "${OBJDIR}"
         OUTPUT_NAME "fullimage.stage1"
         SUFFIX ".elf" # OK, OBJDIR + OUTPUT_NAME + SUFFIX = /xxx/obj/fullimage.stage1.elf
 )
 target_link_options(fullimage.stage1.elf PRIVATE -Wl,-Map=${PROJECT_BINARY_DIR}/${PROJECT_NAME}.map) # output map file
-target_link_options(fullimage.stage1.elf PRIVATE -L ${CMAKE_CURRENT_LIST_DIR} -T ${LDSCRIPT} ${CROSS_LDFLAGS})
-target_compile_options(fullimage.stage1.elf PRIVATE ${CROSS_CFLAGS}) # !!!! WARN !!!! No -mthumb on here
-set_source_files_properties(${THUMBSRC} PROPERTIES COMPILE_OPTIONS "-mthumb") # THUMBSRC is '-mthumb' flag required.
-target_include_directories(fullimage.stage1.elf PRIVATE ${INC_DIRS})
-target_link_libraries(fullimage.stage1.elf ${LIBS})
-if (NOT SKIP_FPGA_EMBED) # Link fpga data(not compressed)
-    set_property(TARGET fullimage.stage1.elf APPEND PROPERTY LINK_LIBRARIES ${FPGA_ALL_O})
-endif ()
+
+foreach (stage fullimage.stage0.elf fullimage.stage1.elf)
+    target_link_options(${stage} PRIVATE -L ${CMAKE_CURRENT_LIST_DIR} -T ${LDSCRIPT} ${CROSS_LDFLAGS})
+    target_link_options(${stage} PRIVATE -flto=auto -Os -mthumb -mthumb-interwork -fno-builtin -fno-common -ffunction-sections -fdata-sections)
+    target_link_libraries(${stage} ${LIBS})
+    if (NOT SKIP_FPGA_EMBED) # Link fpga data(not compressed)
+        set_property(TARGET ${stage} APPEND PROPERTY LINK_LIBRARIES ${FPGA_ALL_O})
+    endif ()
+endforeach ()
+
+# the blob only holds for the .logtext layout it was made from
+add_custom_command(TARGET fullimage.stage1.elf POST_BUILD
+        COMMAND ${CMAKE_OBJCOPY} -O binary --only-section .logtext --set-section-flags .logtext=alloc,load,contents $<TARGET_FILE:fullimage.stage1.elf> ${LOGTEXT_CHECK_BIN}
+        COMMAND ${CMAKE_COMMAND} -E compare_files ${LOGTEXT_BIN} ${LOGTEXT_CHECK_BIN}
+        COMMENT "Check .logtext did not move between the two links"
+        VERBATIM
+)
 
 # Generate HEX and BIN files for stage 1 for easy downloading to device and debugging device.
 add_custom_command(TARGET ${PROJECT_NAME}.stage1.elf POST_BUILD
@@ -540,7 +633,7 @@ add_custom_command(
 add_custom_command(
         OUTPUT ${DATA_BIN_Z}
         # COMMAND ${CMAKE_COMMAND} -E echo "[=] GEN(7) fullimage.data.bin.z"
-        COMMAND ${FPGA_COMPRESS_EXE} ${DATA_BIN} ${DATA_BIN_Z}
+        COMMAND ${FPGA_COMPRESS_EXE} -s ${DATA_BIN} ${DATA_BIN_Z}
         DEPENDS ${DATA_BIN}
         DEPENDS ${FPGA_COMPRESS_EXE} # Ensure host tool is built before running it.
         COMMENT "Call the 'fpga_compress' to compress '.data' section from 'fullimage.stage1.elf'"
@@ -552,7 +645,7 @@ if ("${APP_CFLAGS}" MATCHES "WITH_COMPRESSION|WITH_COMPRESSION=1")
     add_custom_command(
             OUTPUT ${FINAL_ELF}
             # COMMAND ${CMAKE_COMMAND} -E echo "[=] LD(8) fullimage.elf (with compression)"
-            COMMAND ${CMAKE_OBJCOPY} -O elf32-littlearm --strip-all --update-section .data=${DATA_BIN_Z} ${STAGE1_ELF} ${FINAL_ELF}
+            COMMAND ${CMAKE_OBJCOPY} -O elf32-littlearm --strip-all --remove-section .logtext --update-section .data=${DATA_BIN_Z} ${STAGE1_ELF} ${FINAL_ELF}
             DEPENDS ${STAGE1_ELF} ${DATA_BIN_Z}
             COMMENT "Put the compressed '.data' section to 'fullimage.stage1.elf' for build 'fullimage.elf'"
             VERBATIM
@@ -561,7 +654,7 @@ else ()
     add_custom_command(
             OUTPUT ${FINAL_ELF}
             # COMMAND ${CMAKE_COMMAND} -E echo "[=] MIN(8) fullimage.elf (without compression) "
-            COMMAND ${CMAKE_OBJCOPY} -O elf32-littlearm --strip-all ${STAGE1_ELF} ${FINAL_ELF}
+            COMMAND ${CMAKE_OBJCOPY} -O elf32-littlearm --strip-all --remove-section .logtext ${STAGE1_ELF} ${FINAL_ELF}
             DEPENDS ${STAGE1_ELF}
             COMMENT "Copy 'fullimage.stage1.elf' to 'fullimage.elf' if no compress required"
             VERBATIM

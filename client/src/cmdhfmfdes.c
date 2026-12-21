@@ -698,9 +698,6 @@ static int DesfirePCRun(DesfireContext_t *dctx, const uint8_t proximity_key[MFDE
         if (prepare_extension_present) {
             PrintAndLogEx(INFO, "Prepare extension      : %02X", prepare_extension);
         }
-    }
-
-    if (verbose) {
         PrintAndLogEx(INFO, "Random challenge       : %s", sprint_hex(random_challenge, sizeof(random_challenge)));
     }
 
@@ -1606,9 +1603,57 @@ static int AuthCheckDesfire(DesfireContext_t *dctx,
     size_t datalen = 0;
 
     res = DesfireGetKeySettings(dctx, data, &datalen);
-    if (res == PM3_SUCCESS && datalen >= 2) {
-
+    bool settings_ok = (res == PM3_SUCCESS && datalen >= 2);
+    if (settings_ok) {
         numkeys = data[1] & 0x0F;
+    }
+
+    // The key type bits of the second key settings byte name an application's
+    // cipher.  At PICC level they can't be trusted:  a PICC whose master key is
+    // AES (HOLO cards, for one) still answers 0x01, which reads as DES, and
+    // checking DES keys there only collects refusals.
+    // Probe the PICC or an application without readable settings.  Use the
+    // answers only when they name one cipher.
+    AuthCommandsChk_t authCmdCheck = {0};
+    bool probed = false;
+
+    if (settings_ok == false || curaid == 0x000000) {
+
+        DesfireCheckAuthCommands(ISW6bAID, curaid, NULL, 0, &authCmdCheck);
+        probed = true;
+
+        if (authCmdCheck.checked == false && settings_ok == false) {
+            PrintAndLogEx(ERR, "AID 0x%06X, could not tell the key type, keys " _YELLOW_("not checked"), curaid);
+            gaps->skippedaid++;
+            DropField();
+            return PM3_ESOFT;
+        }
+    }
+
+    DesfireAuthCipher_t cipher = DesfireAuthCipherFromCommands(&authCmdCheck);
+
+    if (cipher != DESFIRE_AUTHCIPHER_UNKNOWN) {
+
+        switch (cipher) {
+            case DESFIRE_AUTHCIPHER_DES_2TDEA:
+                des = true;
+                tdes = true;
+                break;
+            case DESFIRE_AUTHCIPHER_3TDEA:
+                k3kdes = true;
+                break;
+            case DESFIRE_AUTHCIPHER_AES:
+                aes = true;
+                break;
+            case DESFIRE_AUTHCIPHER_LRP:
+                aes = true;
+                uselrp = true;
+                break;
+            case DESFIRE_AUTHCIPHER_UNKNOWN:
+                break;
+        }
+
+    } else if (settings_ok) {
 
         switch (data[1] >> 6) {
             case 0:
@@ -1627,25 +1672,16 @@ static int AuthCheckDesfire(DesfireContext_t *dctx,
 
     } else {
 
-        // key settings are not readable.  Ask the card which AUTH commands it
-        // answers instead, the same way `hf mfdes detect` does
-        AuthCommandsChk_t authCmdCheck = {0};
-        DesfireCheckAuthCommands(ISW6bAID, curaid, NULL, 0, &authCmdCheck);
-
-        if (authCmdCheck.checked == false) {
-            PrintAndLogEx(ERR, "AID 0x%06X, could not get key settings, keys " _YELLOW_("not checked"), curaid);
-            gaps->skippedaid++;
-            DropField();
-            return PM3_ESOFT;
-        }
-
+        // the settings byte is unreadable and the answers name no single cipher,
+        // so fall back to every cipher the card did answer for.  That is the old
+        // behaviour, and it keeps the keys checked rather than skipped.  0x1A
+        // covers DES, 2TDEA and 3TDEA alike, so it cannot tell them apart, but it
+        // is the only command a 3TDEA application answers at all
         if (authCmdCheck.auth) {
             des = true;
             tdes = true;
         }
 
-        // 0x1A covers DES, 2TDEA and 3TDEA alike, so it cannot tell them apart
-        // but it is the only command a 3TDEA application answers at all.
         if (authCmdCheck.authISO) {
             k3kdes = true;
         }
@@ -1658,12 +1694,15 @@ static int AuthCheckDesfire(DesfireContext_t *dctx,
             aes = true;
             uselrp = true;
         }
+    }
 
-        if (des == false && tdes == false && aes == false && k3kdes == false) {
-            PrintAndLogEx(ERR, "AID 0x%06X, card answers no known auth command", curaid);
-            DropField();
-            return PM3_ESOFT;
-        }
+    if (probed && des == false && tdes == false && aes == false && k3kdes == false) {
+        PrintAndLogEx(ERR, "AID 0x%06X, card answers no known auth command", curaid);
+        DropField();
+        return PM3_ESOFT;
+    }
+
+    if (probed) {
 
         // the probe dropped the field behind us
         res = DesChkSelectAID(dctx, curaid);
@@ -2217,7 +2256,10 @@ static int CmdHF14aDesChk(const char *Cmd) {
             memcpy(&dump->card_info, (iso14a_card_select_t *)resp.data.asBytes, sizeof(iso14a_card_select_t));
         }
 
-        saveFileJSON((char *)jsonname, jsfMfDesfireKeys_v2, (uint8_t *)dump, sizeof(desfire_keys_dump_t), NULL);
+        if (saveFileJSON((char *)jsonname, jsfMfDesfireKeys_v2, (uint8_t *)dump, sizeof(desfire_keys_dump_t), NULL) == PM3_SUCCESS) {
+            // the saved name may carry a -NNN suffix, it is printed above
+            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf mfdes dump --keys <fn>") "` with the saved file");
+        }
     }
 
     free(dump);
@@ -4338,7 +4380,7 @@ static int CmdHF14ADesChangeKey(const char *Cmd) {
     PrintAndLogEx(INFO, "old key: %s [%d] %s", CLIGetOptionListStr(DesfireAlgoOpts, oldkeytype), desfire_get_key_length(oldkeytype), sprint_hex(oldkey, desfire_get_key_length(oldkeytype)));
     PrintAndLogEx(INFO, "new key: %s [%d] %s", CLIGetOptionListStr(DesfireAlgoOpts, newkeytype), desfire_get_key_length(newkeytype), sprint_hex(newkey, desfire_get_key_length(newkeytype)));
     if (newkeyver < 0x100 || newkeytype == T_AES)
-        PrintAndLogEx(INFO, "new key version: 0x%02x", newkeyver & 0x00);
+        PrintAndLogEx(INFO, "new key version: 0x%02x", newkeyver & 0xff);
 
     res = DesfireSelectAndAuthenticateAppW(&dctx, securechann, selectway, id, false, verbose);
     if (res != PM3_SUCCESS) {
@@ -5265,9 +5307,9 @@ static int CmdHF14ADesFormatPICC(const char *Cmd) {
 
 static int CmdHF14ADesGetFreeMem(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hf mfdes getfreemem",
+    CLIParserInit(&ctx, "hf mfdes freemem",
                   "Get card's free memory. Can be done with or without authentication. Master key may be provided.",
-                  "hf mfdes getfreemem    -> execute with default factory setup");
+                  "hf mfdes freemem    -> execute with default factory setup");
 
     void *argtable[] = {
         arg_param_begin,
@@ -5402,10 +5444,11 @@ static int CmdHF14ADesGetKeyVersions(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfdes getkeyversions",
                   "Get key versions for card level or application level.",
-                  "--keynum parameter: App level: key number. PICC level: 00..0d - keys count, 21..23 vc keys, default 0x00.\n"\
+                  "--keynum parameter: App level: key number. PICC level: 00 - master key, 21..23 vc keys, default 0x00.\n"\
                   "hf mfdes getkeyversions --keynum 00    -> get picc master key version with default key/channel setup\n"\
-                  "hf mfdes getkeyversions --aid 123456 --keynum 0d    -> get app 123456 all key versions with default key/channel setup\n"
+                  "hf mfdes getkeyversions --aid 123456 --keynum 0d    -> get app 123456 key 0d version with default key/channel setup\n"
                   "hf mfdes getkeyversions --aid 123456 --keynum 0d --no-auth    -> get key version without authentication\n"\
+                  "hf mfdes getkeyversions --aid 123456 --keynum 00 --keyset 80 --no-auth -> get all app 123456 keyset versions\n"\
                   "hf mfdes getkeyversions --dfname D2760000850100 --keynum 00 -> select DF by name and get key versions");
 
     void *argtable[] = {
@@ -5423,8 +5466,8 @@ static int CmdHF14ADesGetKeyVersions(const char *Cmd) {
         arg_str0(NULL, "aid",     "<hex>", "Application ID (3 hex bytes, big endian)"),
         arg_str0(NULL, "isoid",   "<hex>", "Application ISO ID (ISO DF ID) (2 hex bytes, big endian)."),
         arg_str0(NULL, "dfname",  "<hex>", "Application ISO DF Name (5-16 hex bytes, big endian)"),
-        arg_str0(NULL, "keynum",  "<hex>", "Key number/count (1 hex byte). (def: 0x00)"),
-        arg_str0(NULL, "keyset",  "<hex>", "Keyset number (1 hex byte)"),
+        arg_str0(NULL, "keynum",  "<hex>", "Key number (1 hex byte). (def: 0x00)"),
+        arg_str0(NULL, "keyset",  "<hex>", "Keyset number (1 hex byte), 80 for all keyset versions with --keynum 00"),
         arg_lit0(NULL, "no-auth", "Execute without authentication"),
 
         arg_param_end
@@ -5492,12 +5535,24 @@ static int CmdHF14ADesGetKeyVersions(const char *Cmd) {
     if (verbose)
         PrintAndLogEx(INFO, "GetKeyVersion[%zu]: %s", buflen, sprint_hex(buf, buflen));
 
-    if (buflen > 0) {
-        PrintAndLogEx(INFO, "----------------------- " _CYAN_("Key Versions") " -----------------------");
-        for (int i = 0; i < buflen; i++)
-            PrintAndLogEx(INFO, "Key 0x%02x version 0x%02x", i, buf[i]);
-    } else {
+    bool all_keysets = keysetpresent && keynum32 == 0x00 && keysetnum32 == 0x80;
+    if (buflen == 0) {
         PrintAndLogEx(INFO, "No key versions returned.");
+    } else if (all_keysets) {
+        PrintAndLogEx(INFO, "---------------------- " _CYAN_("Keyset Versions") " ----------------------");
+        // Show response order without assuming a mapping to keyset numbers.
+        PrintAndLogEx(INFO, "Keyset versions: %s", sprint_hex(buf, buflen));
+    } else {
+        PrintAndLogEx(INFO, "----------------------- " _CYAN_("Key Versions") " -----------------------");
+        if (buflen == 1) {
+            if (keysetpresent) {
+                PrintAndLogEx(INFO, "Keyset 0x%02x, key 0x%02x version 0x%02x", (uint8_t)keysetnum32, (uint8_t)keynum32, buf[0]);
+            } else {
+                PrintAndLogEx(INFO, "Key 0x%02x version 0x%02x", (uint8_t)keynum32, buf[0]);
+            }
+        } else {
+            PrintAndLogEx(WARNING, "Unexpected multi-byte key version response: %s", sprint_hex(buf, buflen));
+        }
     }
 
     DropField();
@@ -6112,10 +6167,6 @@ static int CmdHF14ADesChFileSettings(const char *Cmd) {
     uint8_t sdata[250] = {0};
     int sdatalen = sizeof(sdata);
     CLIGetHexWithReturn(ctx, 14, sdata, &sdatalen);
-    if (res) {
-        CLIParserFree(ctx);
-        return PM3_EINVARG;
-    }
 
     if (sdatalen > 18) {
         PrintAndLogEx(ERR, "File settings length must be less than 18 instead of %d.", sdatalen);
@@ -7411,9 +7462,8 @@ static int CmdHF14ADesCreateMFCMapping(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfdes createmfcmapping",
                   "Create a Mifare Classic mapping on a DESFire EV3C. The MFC License MAC key (AES only) must have been set previously as PICC key number 50.",
-                  "hf mfdes createmfcmapping --aid 123456 --fid 01 --mfc-keys FFFFFFFFFFFF111111111111222222222222 --mfc-blocks 4,5,6,8\n"
-                  "                    -> Map blocks 4, 5, 6, 8 where sector 1 key A is FFFFFFFFFFFF with key B readable,\n"
-                  "                    -> sector 2 keys are 111111111111 and 222222222222 with key B used for authentication\n");
+                  "hf mfdes createmfcmapping --aid 123456 --fid 01 -b 4,5,6,8\n"
+                  "                    -> Map blocks 4, 5, 6, 8 to file 01 of application 123456\n");
 
     void *argtable[] = {
         arg_param_begin,
@@ -7540,7 +7590,7 @@ static int CmdHF14ADesCreateMFCMapping(const char *Cmd) {
         PrintAndLogEx(ERR, "--restore-transfer not allowed on trailer blocks");
         goto createmfcmapping_parsing_error;
     } else if (!trailer && (key_a || key_b || ac)) {
-        PrintAndLogEx(ERR, "--key-a, --key-b, --access-conditions not allowed on data/value blocks");
+        PrintAndLogEx(ERR, "--ka, --kb, --access-conditions not allowed on data/value blocks");
         goto createmfcmapping_parsing_error;
     }
 
@@ -9005,7 +9055,7 @@ static int CmdHF14ADesDump(const char *Cmd) {
         arg_lit0(NULL, "ns",      "No save to file"),
         arg_param_end
     };
-    CLIExecWithReturn(ctx, Cmd, argtable, false);
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
 
     bool APDULogging = arg_get_lit(ctx, 1);
     bool verbose = arg_get_lit(ctx, 2);
@@ -9224,6 +9274,10 @@ static int CmdHF14ADesDump(const char *Cmd) {
         }
 
         dump->appcount = appcount;
+
+        if (appcount == 0) {
+            PrintAndLogEx(INFO, "No applications on the card, only PICC level data to dump");
+        }
 
         // the key we authenticated the PICC with is the fallback for every
         // application, so keep a copy -- picking a key out of the key file for
@@ -10126,7 +10180,7 @@ static int CmdHF14ADesView(const char *Cmd) {
             PrintAndLogEx(SUCCESS, "                  %s", mifare_prime_get_version_str(dump->versionhw[1], dump->versionhw[3], dump->versionhw[4]));
         }
         if (dump->versionhwlen >= 6) {
-            PrintAndLogEx(SUCCESS, "  Storage size... %s", mifare_prime_get_card_size_str(dump->versionhw[5]));
+            PrintAndLogEx(SUCCESS, "Storage size..... %s", mifare_prime_get_card_size_str(dump->versionhw[5]));
         }
     }
 

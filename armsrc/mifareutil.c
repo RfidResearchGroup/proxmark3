@@ -686,8 +686,8 @@ static int mifare_ultra_readblockEx(uint8_t blockNo, uint8_t *blockData) {
         if (bt[0] != receivedAnswer[16] || bt[1] != receivedAnswer[17]) {
             if (g_dbglevel >= DBG_ERROR) {
                 Dbprintf("Cmd CRC response error.");
-                return PM3_ECRC;
             }
+            return PM3_ECRC;
         }
     }
 
@@ -1124,16 +1124,6 @@ int mifare_desfire_des_auth2(uint32_t uid, uint8_t *key, uint8_t *blockData) {
         return PM3_SUCCESS;
     }
     return PM3_EFAILED;
-}
-
-bool validate_prng_nonce(uint32_t nonce) {
-    uint16_t x = nonce >> 16;
-    x = (x & 0xff) << 8 | x >> 8;
-    for (uint8_t i = 0; i < 16; i++) {
-        x = x >> 1 | (x ^ x >> 2 ^ x >> 3 ^ x >> 5) << 15;
-    }
-    x = (x & 0xff) << 8 | x >> 8;
-    return x == (nonce & 0xFFFF);
 }
 
 bool validate_parity_nonce(uint32_t ntenc, uint8_t ntparenc, uint32_t nt) {

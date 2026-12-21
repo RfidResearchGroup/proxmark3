@@ -11,6 +11,7 @@ and is compiled in by default when building for PM5.
 
 - [Build](#build)
 - [Physical hookup](#physical-hookup)
+- [Installing the app](#installing-the-app)
 - [What works today](#what-works-today)
 - [What doesn't (yet)](#what-doesnt-yet)
 - [Status / debugging](#status--debugging)
@@ -22,6 +23,9 @@ and is compiled in by default when building for PM5.
 
 Build as usual, CEP is available by default. (`SKIP_CEP=1` to remove CEP support)
 
+To confirm it's in, check that the build banner's `Included options:` line
+lists `CEP`.
+
 ---
 
 ## Physical hookup
@@ -30,32 +34,54 @@ Build as usual, CEP is available by default. (`SKIP_CEP=1` to remove CEP support
 - Attach a Flipper Zero fitted with the Flipper transfer module/cable, running
   the Proxmark5_FlipperZero_FAP app.
 - The Flipper supplies 5V to the PM5 via USB OTG when the app launches.
+- Use a **fully wired** USB-C cable. The link carries UART and SPI over the
+  connector rather than USB, so it needs conductors a charge-oriented cable does
+  not have. Wattage is not the thing to look at, and neither is thickness: plenty
+  of 100W cables are thick from their power copper alone and are USB 2.0 only,
+  omitting both the SuperSpeed pairs and the SBU lines. Go by the speed marking —
+  5 Gbps or faster is wired for this, 480 Mbps or `USB 2.0` is not. A link that
+  never comes up with a known-good Flipper and app is usually the cable.
+
+---
+
+## Installing the app
+
+The app is not in the Flipper app catalog yet. Build and install it from the
+[FAP repo](https://github.com/RfidResearchGroup/Proxmark5_FlipperZero_FAP)
+with [uFBT](https://pypi.org/project/ufbt/): connect the Flipper over USB and
+run `ufbt launch` in the repo. It then appears under Apps → RFID → Proxmark5.
+
+RF functions need the PM5 FPGA image loaded first (see
+[Getting Started](./Getting_Started_With_PM5.md#Flash-The-FPGA)).
 
 ---
 
 ## What works today
 
-- The FAP handshake completing (app leaves "connecting").
-- Standard commands — `hw version`, `hw status`, memory/flash operations,
-  `CMD_CEP_STATUS` (compact binary snapshot: CEP link state, BWM battery,
-  firmware version — feeds the FAP's Hardware Status dashboard).
-- `hf`/`lf` reads in general, same as over USB, once the device's one-time
-  FPGA bitstream step is done (see `Getting_Started_With_PM5.md`) — CEP
-  itself doesn't block RF.
-- The link survives idle periods cleanly — the FAP's idle dummy-poll bytes
-  (`0xFFFF` length header, no data pending) no longer trigger a false SPI
-  resync.
+The app's menus, described in full in the
+[FAP README](https://github.com/RfidResearchGroup/Proxmark5_FlipperZero_FAP#readme):
+
+- **Read**: HF 14a, Hitag2 and EM4100 UIDs, T5577 configuration. Reads can be
+  saved and reopened.
+- **Capture**: LF and HF waveforms, saved as `.pm3` files the client can load.
+- **Hardware**: link, battery, Wi-Fi and BLE status, antenna check, the
+  `hw status` report, and BWM power settings.
+
+| | |
+| :-: | :-: |
+| ![Main menu, connected](../../img/pm5/fap-main-menu.png) | ![LF antenna sweep](../../img/pm5/fap-lf-sweep.png) |
+| ![Hardware Status, power](../../img/pm5/fap-hw-status-power.png) | ![BWM power settings](../../img/pm5/fap-bwm-power.png) |
+
+On the PM5 side, any standard command works over CEP as over USB, including
+`hf`/`lf` once the FPGA image is loaded. `CMD_CEP_STATUS` returns a compact
+binary snapshot (CEP link state, BWM battery, firmware version) for the
+app's Hardware Status page.
 
 ## What doesn't (yet)
 
-- The FAP's "Read Hitag2" menu item specifically. Every attempt over CEP
-  replies `PM3_EFAILED` with stale cached UID data, even though the same
-  reader succeeds moments later over plain USB against the same tag.
-  Firmware-side, root cause open, out of scope for the CEP transport itself.
-- `CMD_MAIN_CHIP_UNIQUEID` intermittently times out on its first attempt
-  (Hardware Status page, occasionally slow/incomplete on first load),
-  always recovers on the FAP's retry. PM5 handler and FAP cache both
-  confirmed clean — likely a transport/timing-layer race, root cause open.
+- `CMD_MAIN_CHIP_UNIQUEID` sometimes times out on its first attempt, so
+  Hardware Status can be slow to load. The app's retry always recovers.
+  Root cause open.
 
 ---
 
@@ -80,3 +106,5 @@ Build as usual, CEP is available by default. (`SKIP_CEP=1` to remove CEP support
 - FAP-side: a short fast-poll window after sending a command, and blocking
   deep-sleep for the life of the RX thread (fixes unreliable reads on
   battery), both merged in the FAP's own repo.
+- The FAP's idle poll bytes (`0xFFFF` length header, no data pending) are
+  ignored and don't trigger an SPI resync.

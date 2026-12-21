@@ -28,7 +28,7 @@
 
 #include "cmdparser.h"      // command_t
 #include "comms.h"
-#include "util.h"           // set_rgb
+#include "util.h"           // set_rgb, tune_rgb_update
 #include "commonutil.h"     // ARRAYLEN
 #include "lfdemod.h"        // device/client demods of LF signals
 #include "ui.h"             // for show graph controls
@@ -45,7 +45,10 @@
 #include "cmdlfem4x70.h"    // for em4x70
 #include "cmdlfhid.h"       // for hid menu
 #include "cmdlfhitag.h"     // for hitag menu
+#include "cmdlfhitag3.h"    // for HITAG3 sub commands
+#include "cmdlfhitagaes.h"  // for HITAG AES sub commands
 #include "cmdlfhitaghts.h"  // for hitag S sub commands
+#include "cmdlfhitagpro.h"  // for Hitag PRO sub commands
 #include "cmdlfhitagu.h"    // for hitag µ sub commands
 #include "cmdlfict.h"       // for ICT menu
 #include "cmdlfidteck.h"    // for idteck menu
@@ -53,6 +56,7 @@
 #include "cmdlfcotag.h"     // for COTAG menu
 #include "pm3_dsp.h"        // pm3_extract, pm3_is_switched_carrier
 #include "cmdlfdestron.h"   // for FDX-A FECAVA Destron menu
+#include "cmdlfelectra.h"   // for Electra menu
 #include "cmdlffdxb.h"      // for FDX-B menu
 #include "cmdlfgallagher.h" // for GALLAGHER menu
 #include "cmdlfguard.h"     // for gproxii menu
@@ -65,6 +69,7 @@
 #include "cmdlfnoralsy.h"   // for NORALSY menu
 #include "cmdlfpac.h"       // for pac menu
 #include "cmdlfparadox.h"   // for paradox menu
+#include "cmdlfpaxton.h"    // for paxton menu
 #include "cmdlfpcf7931.h"   // for pcf7931 menu
 #include "cmdlfpresco.h"    // for presco menu
 #include "cmdlfpyramid.h"   // for pyramid menu
@@ -91,39 +96,25 @@ int lfsim_wait_check(uint32_t cmd) {
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort simulation");
 
-    for (;;) {
-        if (kbd_enter_pressed()) {
-            SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
-            PrintAndLogEx(DEBUG, "\naborted via keyboard!");
-            break;
-        }
-
-        PacketResponseNG resp;
-        if (WaitForResponseTimeout(cmd, &resp, 1000)) {
-            if (resp.status == PM3_EOPABORTED) {
-                PrintAndLogEx(DEBUG, "Button pressed, user aborted");
-                break;
-            }
-        }
-    }
+    PacketResponseNG resp;
+    int res = WaitForSimulation(cmd, &resp);
     PrintAndLogEx(INFO, "Done!");
+    if (res != PM3_EOPABORTED) {
+        return res;
+    }
     return PM3_SUCCESS;
 }
 
-// Mirror an antenna tuning level on the PM5 antenna RGB LED. `volt` is scaled
-// relative to the running peak (`v_max`), so the colour tracks the on-screen bar:
-// blue = low, green = mid, red = high.
-static void tune_rgb_update(uint32_t volt, uint32_t v_max) {
-    uint32_t t = (v_max > 0) ? (volt * 510 / v_max) : 0;
-    if (t > 510) {
-        t = 510;
+// sending three times.  Didn't seem to break the previous sim?
+int lfsim_break_ping(void) {
+    SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+    SendCommandNG(CMD_PING, NULL, 0);
+    clearCommandBuffer();
+    PacketResponseNG resp;
+    if (WaitForResponseTimeout(CMD_PING, &resp, 1000) == false) {
+        return PM3_ETIMEOUT;
     }
-    if (t < 255) {          // blue -> green
-        set_rgb(0, (uint8_t)t, (uint8_t)(255 - t));
-    } else {                // green -> red
-        t -= 255;
-        set_rgb((uint8_t)t, (uint8_t)(255 - t), 0);
-    }
+    return PM3_SUCCESS;
 }
 
 static int CmdLFTune(const char *Cmd) {
@@ -283,7 +274,7 @@ static int CmdLFTune(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
-#define PAYLOAD_HEADER_SIZE (12 + (3 * LF_CMDREAD_MAX_EXTRA_SYMBOLS))
+#define PAYLOAD_HEADER_SIZE offsetof(lf_cmdread_t, data)
 
 /* send a LF command before reading */
 int CmdLFCommandRead(const char *Cmd) {
@@ -341,17 +332,7 @@ int CmdLFCommandRead(const char *Cmd) {
         return PM3_ENOTTY;
     }
 
-    struct p {
-        uint32_t delay;
-        uint16_t period_0;
-        uint16_t period_1;
-        uint8_t  symbol_extra[LF_CMDREAD_MAX_EXTRA_SYMBOLS];
-        uint16_t period_extra[LF_CMDREAD_MAX_EXTRA_SYMBOLS];
-        uint32_t samples : 30;
-        bool     keep_field_on : 1;
-        bool     verbose : 1;
-        uint8_t data[PM3_CMD_DATA_SIZE - PAYLOAD_HEADER_SIZE];
-    } PACKED payload;
+    lf_cmdread_t payload;
     payload.delay = delay;
     payload.period_1 = period_1;
     payload.period_0 = period_0;
@@ -654,6 +635,15 @@ int lf_setconfig(sample_config *config) {
     else
         SendCommandNG(CMD_LF_SAMPLING_PRINT_CONFIG, NULL, 0);
 
+    // the reply comes after the device lines
+    if (config == NULL) {
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_LF_SAMPLING_PRINT_CONFIG, &resp, 2000) == false) {
+            PrintAndLogEx(WARNING, "command execution time out");
+            return PM3_ETIMEOUT;
+        }
+    }
+
     return PM3_SUCCESS;
 }
 
@@ -721,7 +711,7 @@ int CmdLFConfig(const char *Cmd) {
         .divisor = -1,
         .trigger_threshold = -1,
         .samples_to_skip = -1,
-        .verbose = true
+        .verbose = false
     };
 
     if (use_125)
@@ -779,10 +769,35 @@ int CmdLFConfig(const char *Cmd) {
         config.trigger_threshold = 0;
     }
 
-    return lf_setconfig(&config);
+    int res = lf_setconfig(&config);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    // print the new config
+    return lf_setconfig(NULL);
 }
 
-static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool cotag) {
+// 2.5 s margin plus the capture time, 0 samples fills the whole BigBuf
+static uint32_t lf_capture_timeout_ms(const sample_config *config, uint32_t samples) {
+    uint64_t bytes = samples;
+    if (bytes == 0 || bytes > g_pm3_capabilities.bigbuf_size) {
+        bytes = g_pm3_capabilities.bigbuf_size;
+    }
+
+    uint8_t bps = (config->bits_per_sample > 0) ? config->bits_per_sample : 8;
+    uint8_t decimation = (config->decimation > 0) ? config->decimation : 1;
+    uint64_t adc_samples = (bytes * 8 / bps) * decimation;
+    if (config->samples_to_skip > 0) {
+        adc_samples += config->samples_to_skip;
+    }
+
+    // ADC runs at 12000 / (divisor + 1) kHz
+    return 2500 + (uint32_t)((adc_samples * (config->divisor + 1)) / 12000);
+}
+
+// abortable: <Enter> stops a trigger wait, hint: say so before waiting
+static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool cotag, bool abortable, bool hint) {
     if (!g_session.pm3_present) return PM3_ENOTTY;
 
     lf_sample_payload_t payload = {0};
@@ -822,18 +837,8 @@ static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool 
         }
 
         SendCommandNG(CMD_LF_ACQ_RAW_ADC, (uint8_t *)&payload, sizeof(payload));
-        if (is_trigger_threshold_set) {
-            size_t first_receive_len = 32;
-            // Wait until a bunch of data arrives. Keep raw mode on across both
-            // calls so the comm thread doesn't briefly fall back to parsing
-            // framed packets out of the still-arriving sample stream.
-            first_receive_len = WaitForRawDataTimeout(realtimeBuf, first_receive_len, -1, false, true);
-            sample_bytes = WaitForRawDataTimeout(realtimeBuf + first_receive_len, sample_bytes - first_receive_len, 1000, true, false);
-            sample_bytes += first_receive_len;
-        } else {
-            sample_bytes = WaitForRawDataTimeout(realtimeBuf, sample_bytes, 1000, true, false);
-        }
-        samples = sample_bytes * 8 / bits_per_sample;
+        sample_bytes = WaitForRawDataTimeout(realtimeBuf, sample_bytes, 1000, true, is_trigger_threshold_set);
+        samples = MIN(samples, sample_bytes * 8 / bits_per_sample);
         // the inline "Received x / y bytes" counter already says the transfer is
         // done, so only repeat it in samples when asked
         if (verbose) {
@@ -857,29 +862,60 @@ static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool 
         SendCommandNG(CMD_LF_ACQ_RAW_ADC, (uint8_t *)&payload, sizeof(payload));
         PacketResponseNG resp;
 
-        if (is_trigger_threshold_set) {
+        if (is_trigger_threshold_set && abortable) {
+            // no timeout while waiting for the trigger, but <Enter> stops it
+            if (hint) {
+                PrintAndLogEx(INFO, "Waiting for the trigger, press " _GREEN_("<Enter>") " or the " _GREEN_("pm3 button") " to abort");
+            }
+            while (WaitForResponseTimeoutW(CMD_LF_ACQ_RAW_ADC, &resp, 100, false) == false) {
+                if (kbd_enter_pressed()) {
+                    // any USB data ends the device's wait for the trigger, it still replies
+                    SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+                    WaitForResponseTimeoutW(CMD_LF_ACQ_RAW_ADC, &resp, 1000, false);
+                    return PM3_EOPABORTED;
+                }
+            }
+        } else if (is_trigger_threshold_set) {
             WaitForResponse(CMD_LF_ACQ_RAW_ADC, &resp);
         } else {
 
-            if (WaitForResponseTimeout(CMD_LF_ACQ_RAW_ADC, &resp, 2500) == false) {
+            if (WaitForResponseTimeout(CMD_LF_ACQ_RAW_ADC, &resp, lf_capture_timeout_ms(&current_config, payload.samples)) == false) {
                 PrintAndLogEx(WARNING, "(lf_read) command execution time out");
                 return PM3_ETIMEOUT;
             }
         }
         // response is number of bits read
         uint32_t size = (resp.data.asDwords[0] / bits_per_sample);
-        getSamples(size, verbose);
+        return getSamples(size, verbose);
     }
 
     return PM3_SUCCESS;
 }
 
+// Real-time sampling streams over USB only; elsewhere read one device buffer.
+bool lf_use_realtime(bool verbose, uint64_t samples) {
+    if (samples < g_pm3_capabilities.bigbuf_size) {
+        return false;
+    }
+    if (g_conn.send_via_fpc_usart) {
+        if (verbose) {
+            PrintAndLogEx(INFO, "Real-time sampling needs USB, reading one device buffer instead");
+        }
+        return false;
+    }
+    return true;
+}
+
 int lf_read(bool verbose, uint64_t samples) {
-    return lf_read_internal(false, verbose, samples, false);
+    return lf_read_internal(false, verbose, samples, false, false, false);
+}
+
+int lf_read_ex(bool verbose, uint64_t samples, bool hint) {
+    return lf_read_internal(false, verbose, samples, false, true, hint);
 }
 
 int lf_read_cotag(bool realtime, bool verbose, uint64_t samples) {
-    return lf_read_internal(realtime, verbose, samples, true);
+    return lf_read_internal(realtime, verbose, samples, true, false, false);
 }
 
 int CmdLFRead(const char *Cmd) {
@@ -916,7 +952,7 @@ int CmdLFRead(const char *Cmd) {
 
     // it should be the result of BigBuf_max_traceLen(),
     // but IDK how to get it.
-    bool realtime = samples >= g_pm3_capabilities.bigbuf_size;
+    bool realtime = lf_use_realtime(true, samples);
 
     if (g_session.pm3_present == false)
         return PM3_ENOTTY;
@@ -926,7 +962,11 @@ int CmdLFRead(const char *Cmd) {
     }
     int ret = PM3_SUCCESS;
     do {
-        ret = lf_read_internal(realtime, verbose, samples, false);
+        ret = lf_read_internal(realtime, verbose, samples, false, true, !cm);
+        if (ret == PM3_EOPABORTED) {
+            PrintAndLogEx(INFO, "aborted via keyboard");
+            break;
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
     // a truncated transfer still leaves usable samples in the graph buffer,
@@ -937,6 +977,10 @@ int CmdLFRead(const char *Cmd) {
         if (getSignalProperties()->isnoise) {
             PrintAndLogEx(INFO, "signal looks like noise");
         }
+    }
+    // <Enter> is the normal way to end -@
+    if (cm && ret == PM3_EOPABORTED) {
+        return PM3_SUCCESS;
     }
     return ret;
 }
@@ -980,18 +1024,8 @@ int lf_sniff(bool realtime, bool verbose, uint64_t samples) {
         }
 
         SendCommandNG(CMD_LF_SNIFF_RAW_ADC, (uint8_t *)&payload, sizeof(payload));
-        if (is_trigger_threshold_set) {
-            size_t first_receive_len = 32;
-            // Wait until a bunch of data arrives. Keep raw mode on across both
-            // calls so the comm thread doesn't briefly fall back to parsing
-            // framed packets out of the still-arriving sample stream.
-            first_receive_len = WaitForRawDataTimeout(realtimeBuf, first_receive_len, -1, false, true);
-            sample_bytes = WaitForRawDataTimeout(realtimeBuf + first_receive_len, sample_bytes - first_receive_len, 1000, true, false);
-            sample_bytes += first_receive_len;
-        } else {
-            sample_bytes = WaitForRawDataTimeout(realtimeBuf, sample_bytes, 1000, true, false);
-        }
-        samples = sample_bytes * 8 / bits_per_sample;
+        sample_bytes = WaitForRawDataTimeout(realtimeBuf, sample_bytes, 1000, true, is_trigger_threshold_set);
+        samples = MIN(samples, sample_bytes * 8 / bits_per_sample);
         // the inline "Received x / y bytes" counter already says the transfer is
         // done, so only repeat it in samples when asked
         if (verbose) {
@@ -1017,8 +1051,8 @@ int lf_sniff(bool realtime, bool verbose, uint64_t samples) {
         if (is_trigger_threshold_set) {
             WaitForResponse(CMD_LF_SNIFF_RAW_ADC, &resp);
         } else {
-            if (WaitForResponseTimeout(CMD_LF_SNIFF_RAW_ADC, &resp, 2500) == false) {
-                PrintAndLogEx(WARNING, "(lf_read) command execution time out");
+            if (WaitForResponseTimeout(CMD_LF_SNIFF_RAW_ADC, &resp, lf_capture_timeout_ms(&current_config, payload.samples)) == false) {
+                PrintAndLogEx(WARNING, "(lf_sniff) command execution time out");
                 return PM3_ETIMEOUT;
             }
         }
@@ -1067,7 +1101,7 @@ int CmdLFSniff(const char *Cmd) {
 
     // it should be the result of BigBuf_max_traceLen(),
     // but IDK how to get it.
-    bool realtime = samples >= g_pm3_capabilities.bigbuf_size;
+    bool realtime = lf_use_realtime(true, samples);
 
     if (g_session.pm3_present == false)
         return PM3_ENOTTY;
@@ -1094,14 +1128,11 @@ static void lf_chk_bitstream(void) {
 }
 
 // Uploads g_GraphBuffer to device, in order to be used for LF SIM.
-int lfsim_upload_gb(void) {
+// Capped to device memory, *samples gets the uploaded count.
+int lfsim_upload_gb(uint16_t *samples) {
     PrintAndLogEx(DEBUG, "DEBUG: Uploading %zu bytes", g_GraphTraceLen);
 
-    struct pupload {
-        uint8_t flag;
-        uint16_t offset;
-        uint8_t data[PM3_CMD_DATA_SIZE - 3];
-    } PACKED payload_up;
+    lf_upload_sim_t payload_up;
 
     // flag =
     //    b0  0
@@ -1114,13 +1145,25 @@ int lfsim_upload_gb(void) {
     // leaked by a previous run.
     g_conn.block_after_ACK = false;
 
+    size_t n = g_GraphTraceLen;
+    size_t max_samples = MIN((size_t)UINT16_MAX, (size_t)g_pm3_capabilities.bigbuf_size);
+    if (n > max_samples) {
+        PrintAndLogEx(WARNING, "Graphbuffer too long, simulating first " _YELLOW_("%zu") " of %zu samples", max_samples, n);
+        n = max_samples;
+    }
+
+    if (g_conn.max_cmd_data_size <= 3) {
+        PrintAndLogEx(ERR, "Device frame size too small for LF samples");
+        return PM3_EINVARG;
+    }
+
     PacketResponseNG resp;
 
     //can send only 512 bits at a time (1 byte sent per bit...)
     PrintAndLogEx(INFO, "." NOLF);
-    for (size_t i = 0; i < g_GraphTraceLen; i += g_conn.max_cmd_data_size - 3) {
+    for (size_t i = 0; i < n; i += g_conn.max_cmd_data_size - 3) {
 
-        size_t len = MIN((g_GraphTraceLen - i), (size_t)(g_conn.max_cmd_data_size - 3));
+        size_t len = MIN((n - i), (size_t)(g_conn.max_cmd_data_size - 3));
         clearCommandBuffer();
         payload_up.offset = i;
 
@@ -1128,10 +1171,15 @@ int lfsim_upload_gb(void) {
             payload_up.data[j] = g_GraphBuffer[i + j];
 
         SendCommandNG(CMD_LF_UPLOAD_SIM_SAMPLES, (uint8_t *)&payload_up, 3 + len);  // header (flag+offset) + actual samples, not the padded struct
-        WaitForResponse(CMD_LF_UPLOAD_SIM_SAMPLES, &resp);
+        if (WaitForResponse(CMD_LF_UPLOAD_SIM_SAMPLES, &resp) == false) {
+            PrintAndLogEx(NORMAL, "");
+            PrintAndLogEx(WARNING, "No response while uploading LF samples");
+            return PM3_EIO;
+        }
         if (resp.status != PM3_SUCCESS) {
-            PrintAndLogEx(INFO, "Bigbuf is full");
-            break;
+            PrintAndLogEx(NORMAL, "");
+            PrintAndLogEx(ERR, "LF sample upload failed (status %d)", resp.status);
+            return resp.status;
         }
         PrintAndLogEx(NORMAL, "." NOLF);
         fflush(stdout);
@@ -1141,6 +1189,7 @@ int lfsim_upload_gb(void) {
 
     // Disable fast mode before last command
     g_conn.block_after_ACK = false;
+    *samples = (uint16_t)n;
     return PM3_SUCCESS;
 }
 
@@ -1178,13 +1227,14 @@ int CmdLFSim(const char *Cmd) {
     // convert to bitstream if necessary
     lf_chk_bitstream();
 
-    lfsim_upload_gb();
+    uint16_t samples = 0;
+    int res = lfsim_upload_gb(&samples);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
 
-    struct p {
-        uint16_t len;
-        uint16_t gap;
-    } PACKED payload;
-    payload.len = g_GraphTraceLen;
+    lf_simulate_t payload;
+    payload.len = samples;
     payload.gap = gap;
 
     clearCommandBuffer();
@@ -1247,6 +1297,11 @@ int CmdLFfskSim(const char *Cmd) {
 
     uint8_t bs[256] = {0x00};
     int bs_len = hextobinarray((char *)bs, raw);
+    if (raw_len > 0 && bs_len == 0) {
+        PrintAndLogEx(ERR, "Parameter error: Invalid HEX value");
+        return PM3_EINVARG;
+    }
+
     if (bs_len == 0) {
         // Using data from g_DemodBuffer
         // might be able to autodetect FC and clock from Graphbuffer if using g_DemodBuffer
@@ -1369,6 +1424,11 @@ int CmdLFaskSim(const char *Cmd) {
 
     uint8_t bs[256] = {0x00};
     int bs_len = hextobinarray((char *)bs, raw);
+    if (raw_len > 0 && bs_len == 0) {
+        PrintAndLogEx(ERR, "Parameter error: Invalid HEX value");
+        return PM3_EINVARG;
+    }
+
     if (bs_len == 0) {
         // Using data from g_DemodBuffer
         // might be able to autodetect FC and clock from Graphbuffer if using g_DemodBuffer
@@ -1493,6 +1553,10 @@ int CmdLFpskSim(const char *Cmd) {
 
     uint8_t bs[256] = {0x00};
     int bs_len = hextobinarray((char *)bs, raw);
+    if (raw_len > 0 && bs_len == 0) {
+        PrintAndLogEx(ERR, "Parameter error: Invalid HEX value");
+        return PM3_EINVARG;
+    }
 
     if (bs_len == 0) {
         // Using data from g_DemodBuffer
@@ -1705,6 +1769,34 @@ static bool check_chiptype(bool getDeviceData) {
             retval = true;
             goto out;
         }
+
+        // Hitag PRO
+        if (read_htpro_uid() == PM3_SUCCESS) {
+            PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("Hitag PRO"));
+            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag pro") "` commands");
+            retval = true;
+            goto out;
+        }
+
+        // HITAG AES / HITAG3: no CRC on GET_UID, so probe both; a tag answering both stays unnamed
+        uint8_t aes_uid[4] = {0}, ht3_uid[4] = {0};
+        const bool is_aes = (read_htaes_uid(aes_uid) == PM3_SUCCESS);
+        const bool is_ht3 = (read_ht3_uid(ht3_uid) == PM3_SUCCESS);
+        if (is_aes || is_ht3) {
+            PrintAndLogEx(SUCCESS, "UID....... " _GREEN_("%s"), sprint_hex_inrow(is_aes ? aes_uid : ht3_uid, sizeof(aes_uid)));
+            if (is_aes && is_ht3) {
+                PrintAndLogEx(SUCCESS, "Chipset... " _YELLOW_("HITAG AES or HITAG3") " (answers both UID requests)");
+                PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag aes") "` or `" _YELLOW_("lf hitag ht3") "` commands");
+            } else if (is_aes) {
+                PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("HITAG AES (ID51)"));
+                PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag aes") "` commands");
+            } else {
+                PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("HITAG3 (ID52)"));
+                PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag ht3") "` commands");
+            }
+            retval = true;
+            goto out;
+        }
     }
 
 
@@ -1796,7 +1888,7 @@ static int lf_relay_tag(uint64_t samples, uint16_t port) {
             break;
         }
 
-        lf_read_internal(false, false, samples, false);
+        lf_read_internal(false, false, samples, false, false, false);
 
         if ((g_GraphTraceLen > 1000) && (getSignalProperties()->isnoise == false)) {
 
@@ -1871,13 +1963,15 @@ static int lf_relay_rdr(const char *ip, uint16_t port) {
 
         g_GraphTraceLen = incoming_len;
         lf_chk_bitstream();
-        lfsim_upload_gb();
+        uint16_t samples = 0;
+        int res = lfsim_upload_gb(&samples);
+        if (res != PM3_SUCCESS) {
+            relay_close(sock);
+            return res;
+        }
 
-        struct {
-            uint16_t len;
-            uint16_t gap;
-        } PACKED payload;
-        payload.len = (g_GraphTraceLen > UINT16_MAX) ? UINT16_MAX : (uint16_t)g_GraphTraceLen;
+        lf_simulate_t payload;
+        payload.len = samples;
         payload.gap = 0;
 
         clearCommandBuffer();
@@ -1953,11 +2047,162 @@ int CmdLFRelay(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// PM5: carriers `lf search` tries when nothing was found at the configured one
+static const struct {
+    uint8_t divisor;
+    const char *khz;
+    const char *config;
+} lf_search_carriers[] = {
+    { LF_DIVISOR_125,   "125", "lf config --125" },
+    { LF_DIVISOR_134,   "134", "lf config --134" },
+    { LF_FREQ2DIV(250), "250", "lf config -f 250" },
+    { LF_FREQ2DIV(375), "375", "lf config -f 375" },
+    { LF_FREQ2DIV(500), "500", "lf config -f 500" },
+};
+
+// Probe capture length, and the share of the loudest carrier a candidate needs.
+// A tag swings the ADC hardest at its own carrier, decoding the weaker ones
+// gives false positives.
+#define LF_SEARCH_PROBE_SAMPLES 10000
+#define LF_SEARCH_KEEP_PCT      75
+// Saturated probes all read full amplitude, the tag's own carrier clips more samples
+#define LF_SEARCH_SAT_AMP       125
+
+typedef struct {
+    bool online;
+    bool checked;           // gate evaluated
+    bool probed;            // probe captures replaced the graph buffer
+    size_t order[ARRAYLEN(lf_search_carriers)];   // candidates, best first
+    size_t count;
+    size_t next;            // index into order
+    size_t cur;             // carrier of the current capture
+    uint8_t divisor;        // divisor of the current capture, 0 = configured one
+    sample_config orig;
+} lf_sweep_t;
+
+static bool lf_search_ant_present(void) {
+    // reg_type 1 is map reg
+    ant_control_read_t payload = { .reg_type = 1 };
+
+    PacketResponseNG resp;
+    clearCommandBuffer();
+    SendCommandNG(CMD_ANT_CONTROL_READ, (uint8_t *)&payload, sizeof(payload));
+    if (WaitForResponseTimeout(CMD_ANT_CONTROL_READ, &resp, 1000) == false) {
+        return false;
+    }
+    return (resp.status == PM3_SUCCESS);
+}
+
+static void lf_search_restore(lf_sweep_t *sw) {
+    if (sw->divisor != 0) {
+        lf_setconfig(&sw->orig);
+        sw->divisor = 0;
+    }
+}
+
+static bool lf_search_capture(lf_sweep_t *sw, size_t idx, uint32_t samples) {
+    sample_config config = sw->orig;
+    config.divisor = lf_search_carriers[idx].divisor;
+    if (lf_setconfig(&config) != PM3_SUCCESS) {
+        return false;
+    }
+    sw->divisor = config.divisor;
+    return (lf_read(false, samples) == PM3_SUCCESS);
+}
+
+// per mille of graph samples at the rails
+static int lf_search_clipped(void) {
+    if (g_GraphTraceLen == 0) {
+        return 0;
+    }
+    size_t n = 0;
+    for (size_t i = 0; i < g_GraphTraceLen; i++) {
+        if (abs(g_GraphBuffer[i]) >= LF_SEARCH_SAT_AMP) {
+            n++;
+        }
+    }
+    return (int)((n * 1000) / g_GraphTraceLen);
+}
+
+// Probe every carrier, keep the loud ones, loudest first (ties: higher carrier).
+// 125 kHz goes first when it qualifies, the stronger tanks clip more on any tag.
+static void lf_search_probe(lf_sweep_t *sw) {
+    int amp[ARRAYLEN(lf_search_carriers)] = {0};
+    int rank[ARRAYLEN(lf_search_carriers)] = {0};
+    int best = 0;
+
+    char list[32] = {0};
+    for (size_t i = 0; i < ARRAYLEN(lf_search_carriers); i++) {
+        if (lf_search_carriers[i].divisor != sw->orig.divisor) {
+            size_t len = strlen(list);
+            snprintf(list + len, sizeof(list) - len, "%s%s", (len ? " / " : ""), lf_search_carriers[i].khz);
+        }
+    }
+    PrintAndLogEx(INFO, "Probing %s kHz...", list);
+
+    for (size_t i = 0; i < ARRAYLEN(lf_search_carriers); i++) {
+        if (lf_search_carriers[i].divisor == sw->orig.divisor) {
+            continue;
+        }
+
+        if (lf_search_capture(sw, i, LF_SEARCH_PROBE_SAMPLES) == false) {
+            return;
+        }
+
+        if (getSignalProperties()->isnoise == false) {
+            amp[i] = getSignalProperties()->amplitude;
+            best = MAX(best, amp[i]);
+            rank[i] = (amp[i] >= LF_SEARCH_SAT_AMP) ? (LF_SEARCH_SAT_AMP * 1000 + lf_search_clipped()) : (amp[i] * 1000);
+            if (lf_search_carriers[i].divisor == LF_DIVISOR_125) {
+                rank[i] = INT_MAX;
+            }
+            PrintAndLogEx(DEBUG, "probe %s kHz: amplitude %d, rank %d", lf_search_carriers[i].khz, amp[i], rank[i]);
+        }
+    }
+
+    for (size_t i = ARRAYLEN(lf_search_carriers); i-- > 0;) {
+        if ((amp[i] == 0) || ((amp[i] * 100) < (best * LF_SEARCH_KEEP_PCT))) {
+            continue;
+        }
+        size_t j = sw->count++;
+        while ((j > 0) && (rank[sw->order[j - 1]] < rank[i])) {
+            sw->order[j] = sw->order[j - 1];
+            j--;
+        }
+        sw->order[j] = i;
+    }
+}
+
+// Capture at the next candidate carrier. False when done, config restored.
+static bool lf_search_next_carrier(lf_sweep_t *sw) {
+    if (sw->checked == false) {
+        sw->checked = true;
+        if (sw->online && IfPm5StdAnt() && lf_search_ant_present() &&
+                (lf_getconfig(&sw->orig) == PM3_SUCCESS)) {
+            sw->orig.verbose = false;
+            sw->probed = true;
+            lf_search_probe(sw);
+        }
+    }
+
+    if (sw->next < sw->count) {
+        sw->cur = sw->order[sw->next++];
+        PrintAndLogEx(INFO, "Searching at " _YELLOW_("%s") " kHz...", lf_search_carriers[sw->cur].khz);
+        if (lf_search_capture(sw, sw->cur, 30000)) {
+            return true;
+        }
+    }
+
+    lf_search_restore(sw);
+    return false;
+}
+
 int CmdLFfind(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf search",
-                  "Read and search for valid known tag. For offline mode, you can `data load` first then search.",
+                  "Read and search for valid known tag. For offline mode, you can `data load` first then search.\n"
+                  "On PM5, when nothing is found at all, also tries the other carriers (125 / 134 / 250 / 375 / 500 kHz).",
                   "lf search       -> try reading data from tag & search for known tag\n"
                   "lf search -u    -> try reading data from tag & search for known and unknown tag\n"
                   "lf search -1    -> use data from the GraphBuffer & search for known tag\n"
@@ -1978,8 +2223,14 @@ int CmdLFfind(const char *Cmd) {
     CLIParserFree(ctx);
     int found = 0;
     bool is_online = (g_session.pm3_present && (use_gb == false));
+    lf_sweep_t sweep = { .online = is_online };
+    bool chip_checked = false;
+    bool chip_found = false;
     if (is_online) {
-        lf_read(false, 30000);
+        int res = lf_read(false, 30000);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
     }
 
     size_t min_length = 2000;
@@ -2004,7 +2255,7 @@ int CmdLFfind(const char *Cmd) {
     if (is_online) {
 
         if (IfPm3Hitag()) {
-            if (ht2_read_paxton() == PM3_SUCCESS) {
+            if (readPaxton(false) == PM3_SUCCESS) {
                 PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("Paxton ID") " found!");
                 if (search_cont) {
                     found++;
@@ -2031,34 +2282,44 @@ int CmdLFfind(const char *Cmd) {
         // The improved noise detection will find Cotag.
         if (getSignalProperties()->isnoise) {
 
-            PrintAndLogEx(INPLACE, "Searching for MOTOROLA tag...");
-            if (readMotorolaUid()) {
-                PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("Motorola FlexPass ID") " found!");
-                if (search_cont) {
-                    found++;
-                } else {
-                    return PM3_SUCCESS;
-                }
-            }
-
-            PrintAndLogEx(INPLACE, "Searching for COTAG tag...");
-            if (readCOTAGUid()) {
-                PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("COTAG ID") " found!");
-                if (search_cont) {
-                    found++;
-                } else {
-                    return PM3_SUCCESS;
-                }
-            }
-
-            PrintAndLogEx(NORMAL, "");
-
-            // identify chipset
+            // identify chipset first, the Motorola and COTAG reads are slow
             bool lf_special_search = check_chiptype(is_online);
+            chip_checked = true;
             if (lf_special_search) {
+                chip_found = true;
                 found++;
             } else {
                 PrintAndLogEx(DEBUG, "Automatic chip type detection " _RED_("failed"));
+            }
+
+            if ((lf_special_search == false) || search_cont) {
+
+                PrintAndLogEx(INPLACE, "Searching for MOTOROLA tag...");
+                if (readMotorolaUid()) {
+                    PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("Motorola FlexPass ID") " found!");
+                    if (search_cont) {
+                        found++;
+                    } else {
+                        return PM3_SUCCESS;
+                    }
+                }
+
+                PrintAndLogEx(INPLACE, "Searching for COTAG tag...");
+                if (readCOTAGUid()) {
+                    PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("COTAG ID") " found!");
+                    if (search_cont) {
+                        found++;
+                    } else {
+                        return PM3_SUCCESS;
+                    }
+                }
+
+                PrintAndLogEx(NORMAL, "");
+            }
+
+            // every check at the configured carrier came up empty
+            if ((found == 0) && (search_cont == false) && lf_search_next_carrier(&sweep)) {
+                goto search_graph;
             }
 
             if (found == 0) {
@@ -2072,7 +2333,16 @@ int CmdLFfind(const char *Cmd) {
         }
     }
 
+search_graph:
     // ask / man
+    if (demodElectra(true) == PM3_SUCCESS) { // to do before EM410x
+        PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("Electra ID") " found!");
+        if (search_cont) {
+            found++;
+        } else {
+            goto out;
+        }
+    }
     if (demodEM410x(true) == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("EM410x ID") " found!");
         if (search_cont) {
@@ -2215,14 +2485,6 @@ int CmdLFfind(const char *Cmd) {
             goto out;
         }
     }
-    if (demodParadox(true, false) == PM3_SUCCESS) {
-        PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("Paradox ID") " found!");
-        if (search_cont) {
-            found++;
-        } else {
-            goto out;
-        }
-    }
     if (demodWatchnet(true) == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("WatchNET ID") " found!");
         if (search_cont) {
@@ -2233,6 +2495,15 @@ int CmdLFfind(const char *Cmd) {
     }
     if (demodLFICT(true) == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("ICT ID") " found!");
+        if (search_cont) {
+            found++;
+        } else {
+            goto out;
+        }
+    }
+    // paradox only checks its preamble, a CRC error still decodes
+    if (demodParadox(true, false) == PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("Paradox ID") " found!");
         if (search_cont) {
             found++;
         } else {
@@ -2320,11 +2591,12 @@ int CmdLFfind(const char *Cmd) {
         }
     }
 
-    if (found == 0) {
+    if ((found == 0) && (sweep.divisor == 0)) {
         PrintAndLogEx(FAILED, _RED_("No known 125/134 kHz tags found!"));
     }
 
-    if (search_unk) {
+    // unknown tag checks run on the configured carrier only
+    if (search_unk && (sweep.divisor == 0)) {
 
         // test unknown tag formats (raw mode)
         PrintAndLogEx(INFO, _CYAN_("Checking for unknown tags...") "\n");
@@ -2424,9 +2696,32 @@ int CmdLFfind(const char *Cmd) {
     }
 
 out:
-    // identify chipset
-    if (check_chiptype(is_online) == false) {
-        PrintAndLogEx(DEBUG, "Automatic chip type detection " _RED_("failed"));
+    // a match jumps here without counting it, a miss has set retval
+    if (sweep.divisor != 0) {
+        if (retval == PM3_SUCCESS) {
+            PrintAndLogEx(HINT, "Hint: found at %s kHz, use `" _YELLOW_("%s") "` for other commands",
+                          lf_search_carriers[sweep.cur].khz, lf_search_carriers[sweep.cur].config);
+            lf_search_restore(&sweep);
+            return retval;
+        }
+    } else if (chip_checked == false) {
+        // identify chipset
+        chip_checked = true;
+        chip_found = check_chiptype(is_online);
+        if (chip_found == false) {
+            PrintAndLogEx(DEBUG, "Automatic chip type detection " _RED_("failed"));
+        }
+    }
+
+    // PM5: nothing at the configured carrier, chip check included, try the others
+    if ((retval != PM3_SUCCESS) && (chip_found == false) && lf_search_next_carrier(&sweep)) {
+        retval = PM3_SUCCESS;
+        goto search_graph;
+    }
+
+    if ((retval != PM3_SUCCESS) && (chip_found == false) && sweep.probed) {
+        PrintAndLogEx(FAILED, _RED_("No known LF tags found!"));
+        PrintAndLogEx(HINT, "Hint: try `" _YELLOW_("hf search") "` - since tag might not be LF");
     }
     return retval;
 }
@@ -2437,6 +2732,7 @@ static command_t CommandTable[] = {
     {"awid",        CmdLFAWID,          AlwaysAvailable, "{ AWID RFIDs...              }"},
     {"cotag",       CmdLFCOTAG,         AlwaysAvailable, "{ COTAG CHIPs...             }"},
     {"destron",     CmdLFDestron,       AlwaysAvailable, "{ FDX-A Destron RFIDs...     }"},
+    {"electra",     CmdLFElectra,       AlwaysAvailable, "{ Electra RFIDs...           }"},
     {"em",          CmdLFEM,            AlwaysAvailable, "{ EM CHIPs & RFIDs...        }"},
     {"fdxb",        CmdLFFdxB,          AlwaysAvailable, "{ FDX-B RFIDs...             }"},
     {"gallagher",   CmdLFGallagher,     AlwaysAvailable, "{ GALLAGHER RFIDs...         }"},
@@ -2455,6 +2751,7 @@ static command_t CommandTable[] = {
     {"noralsy",     CmdLFNoralsy,       AlwaysAvailable, "{ Noralsy RFIDs...           }"},
     {"pac",         CmdLFPac,           AlwaysAvailable, "{ PAC/Stanley RFIDs...       }"},
     {"paradox",     CmdLFParadox,       AlwaysAvailable, "{ Paradox RFIDs...           }"},
+    {"paxton",      CmdLFPaxton,        AlwaysAvailable, "{ Paxton RFIDs...            }"},
     {"pcf7931",     CmdLFPCF7931,       AlwaysAvailable, "{ PCF7931 CHIPs...           }"},
     {"presco",      CmdLFPresco,        AlwaysAvailable, "{ Presco RFIDs...            }"},
     {"pyramid",     CmdLFPyramid,       AlwaysAvailable, "{ Farpointe/Pyramid RFIDs... }"},

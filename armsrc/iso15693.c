@@ -123,7 +123,36 @@
 // of the 8.4 kB stack into a single call chain. Every user fills it with one SendDataTag call
 // and consumes the result before returning, and no user reads it across a nested call, so one
 // buffer serves all of them. Not used by SimTagIso15693, which keeps its own.
-static uint8_t s_iso15_recvbuf[ISO15693_MAX_RESPONSE_LENGTH];
+// Borrowed from BigBuf for one command, see iso15_recvbuf_get().
+static uint8_t *s_iso15_recvbuf = NULL;
+
+// ToSend and DMA come from BigBuf during the command too, and their users don't check for NULL
+static bool iso15_reader_bufs_alloc(void) {
+    s_iso15_recvbuf = BigBuf_calloc(ISO15693_MAX_RESPONSE_LENGTH);
+    return (s_iso15_recvbuf != NULL) && (get_tosend()->buf != NULL) && (get_dma16()->buf != NULL);
+}
+
+// The FPGA loader frees BigBuf when it switches image, so switch before borrowing
+static void iso15_recvbuf_get(void) {
+    if (FpgaGetCurrent() != FPGA_BITSTREAM_HF_15) {
+        FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF_15);
+    }
+    BigBuf_free_keep_EM();
+    if (iso15_reader_bufs_alloc() == false) {
+        // only a trace filling BigBuf leaves no room
+        if (g_dbglevel >= DBG_ERROR) DbpString("Trace full, cleared it to make room for the reader buffers");
+        BigBuf_free_keep_EM();
+        clear_trace();
+        iso15_reader_bufs_alloc();
+    }
+}
+
+static void iso15_recvbuf_put(void) {
+    if (s_iso15_recvbuf != NULL) {
+        s_iso15_recvbuf = NULL;
+        BigBuf_free_keep_EM();
+    }
+}
 
 // 32 + 2 crc + 1
 #define ISO15_MAX_FRAME     35
@@ -195,11 +224,7 @@ static void CodeIso15693AsReaderEOF(void) {
 
 static int get_uid_slix(uint32_t start_time, uint32_t *eof_time, uint8_t *uid) {
 
-    uint8_t *answer = BigBuf_calloc(ISO15693_MAX_RESPONSE_LENGTH);
-    if (answer == NULL) {
-        if (g_dbglevel >= DBG_ERROR) DbpString("Failed to allocate response buffer. Exiting");
-        return PM3_EMALLOC;
-    }
+    uint8_t *answer = s_iso15_recvbuf;
 
     start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
 
@@ -209,7 +234,6 @@ static int get_uid_slix(uint32_t start_time, uint32_t *eof_time, uint8_t *uid) {
     SendDataTag(cmd, sizeof(cmd), false, true, answer, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT, eof_time, &recvlen);
 
     if (recvlen != 12) {
-        BigBuf_free_keep_EM();
         return PM3_ETIMEOUT;
     }
 
@@ -222,7 +246,6 @@ static int get_uid_slix(uint32_t start_time, uint32_t *eof_time, uint8_t *uid) {
     uid[6] = answer[8];
     uid[7] = answer[9];
 
-    BigBuf_free_keep_EM();
     return PM3_SUCCESS;
 }
 
@@ -414,6 +437,11 @@ void TransmitTo15693Reader(const uint8_t *cmd, size_t len, uint32_t *start_time,
             }
         }
     }
+#if defined PM5
+    // the SPI port keeps sending after an answer: end on a zero byte and wait until it is taken
+    FPGA_SSC_TX_Clear();
+    while (!FPGA_SSC_TX_Ready()) {};
+#endif
     LED_C_OFF();
 }
 
@@ -1358,7 +1386,7 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                         reader->posCount = -20;
                     } else if (reader->posCount < 18) { // unexpected falling edge
                         DecodeReaderReset(reader);
-                        if (reader->byteCount >= 0) {
+                        if (reader->byteCount >= 0 && reader->byteCount + 3 <= reader->byteCountMax) {
                             reader->output[reader->byteCount++] = reader->posCount;
                             reader->output[reader->byteCount++] = reader->bitCount;
                             reader->output[reader->byteCount++] = 0x42;
@@ -1371,7 +1399,7 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                         reader->posCount = -12;
                     } else if (reader->posCount < 26) { // unexpected falling edge
                         DecodeReaderReset(reader);
-                        if (reader->byteCount >= 0) {
+                        if (reader->byteCount >= 0 && reader->byteCount + 3 <= reader->byteCountMax) {
                             reader->output[reader->byteCount++] = reader->posCount;
                             reader->output[reader->byteCount++] = reader->bitCount;
                             reader->output[reader->byteCount++] = 0x43;
@@ -1385,11 +1413,12 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                     }
 
                     if (reader->bitCount == 8) {
-                        reader->output[reader->byteCount++] = reader->shiftReg;
-                        if (reader->byteCount > reader->byteCountMax) {
+                        if (reader->byteCount >= reader->byteCountMax) {
                             // buffer overflow, give up
                             LED_B_OFF();
                             DecodeReaderReset(reader);
+                        } else {
+                            reader->output[reader->byteCount++] = reader->shiftReg;
                         }
 
                         reader->bitCount = 0;
@@ -1404,7 +1433,7 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                     }
                 } else if (reader->sum1 > 6) { // too long low bit
                     DecodeReaderReset(reader);
-                    if (reader->byteCount >= 0) {
+                    if (reader->byteCount >= 0 && reader->byteCount + 3 <= reader->byteCountMax) {
                         reader->output[reader->byteCount++] = reader->posCount;
                         reader->output[reader->byteCount++] = reader->bitCount;
                         reader->output[reader->byteCount++] = 0x44;
@@ -1415,7 +1444,7 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                 reader->posCount++;
                 if (reader->posCount > 30) {
                     reader->state = STATE_READER_AWAIT_1ST_FALLING_EDGE_OF_SOF;
-                    if (reader->byteCount >= 0) {
+                    if (reader->byteCount >= 0 && reader->byteCount + 3 <= reader->byteCountMax) {
                         reader->output[reader->byteCount++] = reader->posCount;
                         reader->output[reader->byteCount++] = reader->bitCount;
                         reader->output[reader->byteCount++] = 0x45;
@@ -1424,7 +1453,7 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                 }
                 if (reader->sum1 == 1) {
                     reader->state = STATE_READER_AWAIT_1ST_FALLING_EDGE_OF_SOF;
-                    if (reader->byteCount >= 0) {
+                    if (reader->byteCount >= 0 && reader->byteCount + 3 <= reader->byteCountMax) {
                         reader->output[reader->byteCount++] = reader->posCount;
                         reader->output[reader->byteCount++] = reader->bitCount;
                         reader->output[reader->byteCount++] = 0x46;
@@ -1467,11 +1496,12 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                 }
 
                 if (reader->bitCount == 255) { // we have a full byte
-                    reader->output[reader->byteCount++] = reader->shiftReg;
-                    if (reader->byteCount > reader->byteCountMax) {
+                    if (reader->byteCount >= reader->byteCountMax) {
                         // buffer overflow, give up
                         LED_B_OFF();
                         DecodeReaderReset(reader);
+                    } else {
+                        reader->output[reader->byteCount++] = reader->shiftReg;
                     }
 
                     if (reader->byteCount == reader->jam_search_len) {
@@ -1497,8 +1527,14 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                     LED_D_OFF();
                 } else if (reader->posCount == 8 * 16) {
                     reader->posCount = 0;
-                    reader->output[reader->byteCount++] = 0x00;
-                    reader->state = STATE_READER_RECEIVE_DATA_1_OUT_OF_4;
+                    if (reader->byteCount >= reader->byteCountMax) {
+                        // buffer overflow, give up
+                        LED_B_OFF();
+                        DecodeReaderReset(reader);
+                    } else {
+                        reader->output[reader->byteCount++] = 0x00;
+                        reader->state = STATE_READER_RECEIVE_DATA_1_OUT_OF_4;
+                    }
                 }
             } else {
                 if (reader->posCount == 7 * 256) { // 7 bits jammend
@@ -1506,8 +1542,14 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                     LED_D_OFF();
                 } else if (reader->posCount == 8 * 256) {
                     reader->posCount = 0;
-                    reader->output[reader->byteCount++] = 0x00;
-                    reader->state = STATE_READER_RECEIVE_DATA_1_OUT_OF_256;
+                    if (reader->byteCount >= reader->byteCountMax) {
+                        // buffer overflow, give up
+                        LED_B_OFF();
+                        DecodeReaderReset(reader);
+                    } else {
+                        reader->output[reader->byteCount++] = 0x00;
+                        reader->state = STATE_READER_RECEIVE_DATA_1_OUT_OF_256;
+                    }
                 }
             }
             break;
@@ -1526,12 +1568,15 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
 // and store it in the given buffer, up to the given maximum length. Keeps
 // spinning, waiting for a well-framed command, until either we get one
 // (returns len) or someone presses the pushbutton on the board (returns -1).
+// -2 on host data (allow_usb_interrupt), -4 when the DMA cannot start.
 //
 // Assume that we're called with the SSC (to the FPGA) and ADC path set
 // correctly.
+//
+// RAMFUNC: from flash it needs ~24 us per DMA byte, the FPGA sends one every 18.9 us
 //-----------------------------------------------------------------------------
 
-int GetIso15693CommandFromReader(uint8_t *received, size_t max_len, uint32_t *eof_time, bool allow_usb_interrupt) {
+int RAMFUNC GetIso15693CommandFromReader(uint8_t *received, size_t max_len, uint32_t *eof_time, bool allow_usb_interrupt) {
     int samples = 0;
     bool gotFrame = false;
 
@@ -1563,10 +1608,26 @@ int GetIso15693CommandFromReader(uint8_t *received, size_t max_len, uint32_t *eo
     uint16_t poll_countdown = 0;
     uint32_t dma_start_time = GetCountSspClk() & 0xfffffff8;
 
-    // This loop has to consume one DMA byte per ~0.66 us
-    // ~31 CPU cycles at 48 MHz
+    // This loop has to consume one DMA byte per 18.9 us (8 samples at 423.75 kHz)
     // or the 512 byte circular buffer overruns
     for (;;) {
+        // both buffers ran out, the stream has a hole: start over. The primary
+        // counter alone reads zero for an instant while the PDC reloads it, and
+        // the reload then clears the next counter (AT91SAM7S 22.3.3): the next
+        // counter is read first, or that instant would look like a hole
+        if (FPGA_SSC_DMA_RX_Secondary_Done() && FPGA_SSC_DMA_RX_Primary_Done()) {
+            FPGA_SSC_DMA_RX_Refresh_Both(dma->buf, DMA_BUFFER_SIZE);
+            upTo = dma->buf;
+            samples = 0;
+            DecodeReaderReset(dr);
+            continue;
+        }
+
+        // re-arm the next buffer or the PDC stops at the end of this one
+        if (FPGA_SSC_DMA_RX_Secondary_Done()) {
+            FPGA_SSC_DMA_RX_Refresh_Secondary(dma->buf, DMA_BUFFER_SIZE);
+        }
+
         volatile uint16_t behindBy = ((uint8_t *)FPGA_SSC_DMA_RX_Current_Address() - upTo) & (DMA_BUFFER_SIZE - 1);
         if (behindBy == 0) {
             continue;
@@ -1581,22 +1642,36 @@ int GetIso15693CommandFromReader(uint8_t *received, size_t max_len, uint32_t *eo
         if (upTo >= dma->buf + DMA_BUFFER_SIZE) {               // we have read all of the DMA buffer content.
             upTo = dma->buf;                                    // start reading the circular buffer from the beginning
             if (behindBy > (9 * DMA_BUFFER_SIZE / 10)) {
-                Dbprintf("About to blow circular buffer - aborted! behindBy %d", behindBy);
+                // debug only: the caller retries, so this can repeat on every call
+                if (g_dbglevel >= DBG_DEBUG) {
+                    Dbprintf("About to blow circular buffer - aborted! behindBy %d", behindBy);
+                }
                 break;
             }
         }
 
-        if (FPGA_SSC_DMA_RX_Done()) {       // DMA Counter Register had reached 0, already rotated.
-            FPGA_SSC_DMA_RX_Refresh_Single(dma->buf, DMA_BUFFER_SIZE);
-        }
-
-        for (int i = 7; i >= 0; i--) {
-            if (Handle15693SampleFromReader((b >> i) & 0x01, dr)) {
-                *eof_time = dma_start_time + samples - DELAY_READER_TO_ARM; // end of EOF
-                gotFrame = true;
-                break;
+        if (b == 0xFF && dr->state <= STATE_READER_AWAIT_1ST_FALLING_EDGE_OF_SOF) {
+            // unmodulated carrier while waiting for a SOF, the usual byte: eight
+            // samples of 1 only move UNSYNCD to AWAIT_1ST_FALLING_EDGE_OF_SOF
+            dr->state = STATE_READER_AWAIT_1ST_FALLING_EDGE_OF_SOF;
+            samples += 8;
+        } else if (b == 0x00 && dr->state <= STATE_READER_AWAIT_1ST_FALLING_EDGE_OF_SOF) {
+            // no carrier: eight samples of 0 end in UNSYNCD from both states
+            dr->state = STATE_READER_UNSYNCD;
+            samples += 8;
+        } else if (b == 0xFF && dr->state == STATE_READER_RECEIVE_DATA_1_OUT_OF_4 && dr->sum1 == 0 && dr->posCount <= 22) {
+            // idle samples between 1-of-4 pauses only move posCount; from <= 22 it cannot pass 30
+            dr->posCount += 8;
+            samples += 8;
+        } else {
+            for (int i = 7; i >= 0; i--) {
+                if (Handle15693SampleFromReader((b >> i) & 0x01, dr)) {
+                    *eof_time = dma_start_time + samples - DELAY_READER_TO_ARM; // end of EOF
+                    gotFrame = true;
+                    break;
+                }
+                samples++;
             }
-            samples++;
         }
 
         if (gotFrame) {
@@ -1997,6 +2072,13 @@ static void BuildIdentifyRequest(uint8_t *cmd) {
 int SendDataTag(const uint8_t *send, int sendlen, bool init, bool speed_fast, uint8_t *recv,
                 uint16_t max_recv_len, uint32_t start_time, uint16_t timeout, uint32_t *eof_time, uint16_t *resp_len) {
 
+    // SOF, EOF and 4 (1 out of 4) or 64 (1 out of 256) bytes per byte must fit the ToSend buffer
+    if (sendlen > ((TOSEND_BUFFER_SIZE - 2) / (speed_fast ? 4 : 64))) {
+        if (g_dbglevel >= DBG_ERROR) Dbprintf("ISO15693 frame too long ( %d bytes )", sendlen);
+        *resp_len = 0;
+        return PM3_EOVFLOW;
+    }
+
     if (init) {
         Iso15693InitReader();
         start_time = GetCountSspClk();
@@ -2235,7 +2317,7 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
         if (g_dbglevel >= DBG_DEBUG) {
             Dbprintf("Failed to allocate memory");
         }
-        reply_ng(CMD_HF_ISO15693_SIMULATE, PM3_EFAILED, NULL, 0);
+        reply_ng(CMD_HF_ISO15693_SIMULATE, PM3_EMALLOC, NULL, 0);
         return;
     }
 
@@ -2274,7 +2356,7 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
             (tag->pagesCount == 0) ||
             (tag->bytesPerPage == 0)) {
         Dbprintf("Tag size error: pagesCount = %d, bytesPerPage=%d", tag->pagesCount, tag->bytesPerPage);
-        reply_ng(CMD_HF_ISO15693_SIMULATE, PM3_EOPABORTED, NULL, 0);
+        reply_ng(CMD_HF_ISO15693_SIMULATE, PM3_EINVARG, NULL, 0);
         return;
     }
 
@@ -2312,6 +2394,10 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
     uint8_t nbPages = 0;
     uint8_t pwdId = 0;
 
+    // the first CRC of a type builds its table, which takes longer than the
+    // reader waits for an answer: build it now rather than on the first command
+    init_table(CRC_15693);
+
     while (exit_loop == false) {
 
         button_pressed = BUTTON_PRESS();
@@ -2335,9 +2421,10 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
 
         // Listen to reader
         uint32_t reader_eof_time = 0;
-        int cmd_len = GetIso15693CommandFromReader(cmd, sizeof(cmd), &reader_eof_time, false);
+        int cmd_len = GetIso15693CommandFromReader(cmd, sizeof(cmd), &reader_eof_time, true);
         if (cmd_len < 0) {
-            button_pressed = true;
+            // -2: host command while waiting for the reader
+            button_pressed = (cmd_len != -2);
             break;
         }
 
@@ -2359,16 +2446,19 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
             Dbhexdump(cmd_len, cmd, false);
         }
 
-        if (cmd_len < 3) {
+        // flags, command and CRC
+        if (cmd_len < 4) {
             continue;
         }
 
         // Check CRC and drop received cmd with bad CRC
         // Iceman: we should already removed bad received commands with 0x00 in the check above
-        uint16_t crc = CalculateCrc15(cmd, cmd_len - 2);
-        if (((crc & 0xff) != cmd[cmd_len - 2]) || ((crc >> 8) != cmd[cmd_len - 1])) {
+        // over the whole frame: Crc16ex() gives 0 for the two bytes of a request without parameters
+        if (CheckCrc15(cmd, cmd_len) == false) {
             if (g_dbglevel >= DBG_DEBUG) {
-                Dbprintf("CrcFail!, expected CRC=%02X%02X", crc & 0xff, crc >> 8);
+                uint8_t crc[2] = {0};
+                compute_crc(CRC_15693, cmd, cmd_len - 2, &crc[0], &crc[1]);
+                Dbprintf("CrcFail!, expected CRC=%02X%02X", crc[0], crc[1]);
             }
             continue;
         }
@@ -2737,7 +2827,7 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
                     } else {
                         recv[0] = ISO15_NOERROR;
                         recvLen = 1;
-                        for (uint8_t i = 0 ; i < nbPages + 1 ; i++) {
+                        for (uint16_t i = 0 ; i < nbPages + 1 ; i++) {
                             recv[recvLen++] = tag->locks[pageNum + i];
                         }
                     }
@@ -2848,6 +2938,7 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
 // Since there is no standardized way of reading the AFI out of a tag, we will brute force it
 // (some manufactures offer a way to read the AFI, though)
 void BruteforceIso15693Afi(uint32_t flags) {
+    iso15_recvbuf_get();
 
     clear_trace();
 
@@ -2858,7 +2949,7 @@ void BruteforceIso15693Afi(uint32_t flags) {
     // first without AFI
     // Tags should respond without AFI and with AFI=0 even when AFI is active
     uint8_t data[7] = {0};
-    memset(s_iso15_recvbuf, 0, sizeof(s_iso15_recvbuf));
+    memset(s_iso15_recvbuf, 0, ISO15693_MAX_RESPONSE_LENGTH);
 
     data[0] = (ISO15_REQ_SUBCARRIER_SINGLE | ISO15_REQ_DATARATE_HIGH | ISO15_REQ_INVENTORY | ISO15_REQINV_SLOT1);
     data[1] = ISO15693_INVENTORY;
@@ -2868,11 +2959,12 @@ void BruteforceIso15693Afi(uint32_t flags) {
     int datalen = 5;
     uint32_t eof_time = 0;
     uint16_t recvlen = 0;
-    int res = SendDataTag(data, datalen, true, speed, s_iso15_recvbuf, sizeof(s_iso15_recvbuf), 0, ISO15693_READER_TIMEOUT, &eof_time, &recvlen);
+    int res = SendDataTag(data, datalen, true, speed, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, 0, ISO15693_READER_TIMEOUT, &eof_time, &recvlen);
     if (res != PM3_SUCCESS) {
         DbpString("Failed to select card");
         reply_ng(CMD_HF_ISO15693_FINDAFI, res, NULL, 0);
         switch_off();
+        iso15_recvbuf_put();
         return;
     }
 
@@ -2898,7 +2990,7 @@ void BruteforceIso15693Afi(uint32_t flags) {
         AddCrc15(data, 4);
 
         recvlen = 0;
-        res = SendDataTag(data, datalen, false, speed, s_iso15_recvbuf, sizeof(s_iso15_recvbuf), start_time, ISO15693_READER_TIMEOUT, &eof_time, &recvlen);
+        res = SendDataTag(data, datalen, false, speed, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT, &eof_time, &recvlen);
         start_time = eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
 
         WDT_HIT();
@@ -2921,6 +3013,7 @@ void BruteforceIso15693Afi(uint32_t flags) {
     } else {
         reply_ng(CMD_HF_ISO15693_FINDAFI, PM3_SUCCESS, NULL, 0);
     }
+    iso15_recvbuf_put();
 }
 
 // Allows to directly send commands to the tag via the client
@@ -2944,6 +3037,14 @@ void SendRawCommand15693(iso15_raw_cmd_t *packet) {
     bool keep_field_on = ((packet->flags & ISO15_NO_DISCONNECT) == ISO15_NO_DISCONNECT);
     bool read_respone = ((packet->flags & ISO15_READ_RESPONSE) == ISO15_READ_RESPONSE);
     bool init = ((packet->flags & ISO15_CONNECT) == ISO15_CONNECT);
+
+    // without ISO15_CONNECT the reader must be up already, kept by ISO15_NO_DISCONNECT
+    if (init == false && FpgaGetCurrent() != FPGA_BITSTREAM_HF_15) {
+        if (g_dbglevel >= DBG_ERROR) DbpString("ISO15693 reader is not active");
+        reply_ng(CMD_HF_ISO15693_COMMAND, PM3_EINIT, NULL, 0);
+        LED_A_OFF();
+        return;
+    }
 
     // Detect 16-slot inventory mode from protocol flags
     bool is_inventory = (packet->raw[0] & ISO15_REQ_INVENTORY) != 0;
@@ -3063,9 +3164,9 @@ void SendRawCommand15693(iso15_raw_cmd_t *packet) {
         uint32_t start_time = 0;
         uint16_t recvlen = 0;
 
-        memset(s_iso15_recvbuf, 0, sizeof(s_iso15_recvbuf));
+        iso15_recvbuf_get();
 
-        int res = SendDataTag(packet->raw, packet->rawlen, init, speed, (read_respone ? s_iso15_recvbuf : NULL), sizeof(s_iso15_recvbuf), start_time, timeout, &eof_time, &recvlen);
+        int res = SendDataTag(packet->raw, packet->rawlen, init, speed, (read_respone ? s_iso15_recvbuf : NULL), ISO15693_MAX_RESPONSE_LENGTH, start_time, timeout, &eof_time, &recvlen);
 
         if (res == PM3_ETEAROFF) { // tearoff occurred
             reply_ng(CMD_HF_ISO15693_COMMAND, res, NULL, 0);
@@ -3087,7 +3188,7 @@ void SendRawCommand15693(iso15_raw_cmd_t *packet) {
 
                 // send a single EOF to get the tag response
                 start_time = eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
-                res = SendDataTagEOF((read_respone ? s_iso15_recvbuf : NULL), sizeof(s_iso15_recvbuf), start_time, ISO15693_READER_TIMEOUT, &eof_time, fsk, recv_speed, &recvlen);
+                res = SendDataTagEOF((read_respone ? s_iso15_recvbuf : NULL), ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT, &eof_time, fsk, recv_speed, &recvlen);
 
                 if (read_respone) {
                     recvlen = MIN(recvlen, ISO15693_MAX_RESPONSE_LENGTH);
@@ -3100,6 +3201,7 @@ void SendRawCommand15693(iso15_raw_cmd_t *packet) {
     }
 
 out:
+    iso15_recvbuf_put();
     if (keep_field_on == false) {
         switch_off(); // disconnect raw
         SpinDelay(20);
@@ -3250,7 +3352,7 @@ static int magic_15_read_blk(uint8_t blockno, uint8_t **data, uint8_t *len, uint
     AddCrc15(cmd, 3);
 
     uint16_t recvlen = 0;
-    int res = SendDataTag(cmd, sizeof(cmd), false, true, s_iso15_recvbuf, sizeof(s_iso15_recvbuf),
+    int res = SendDataTag(cmd, sizeof(cmd), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH,
                           *start_time, ISO15693_READER_TIMEOUT, eof_time, &recvlen);
 
     *start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
@@ -3287,7 +3389,7 @@ static int magic_15_write_blk(uint8_t blockno, const uint8_t *data, uint32_t *st
     AddCrc15(cmd, 7);
 
     uint16_t recvlen = 0;
-    int res = SendDataTag(cmd, sizeof(cmd), false, true, s_iso15_recvbuf, sizeof(s_iso15_recvbuf),
+    int res = SendDataTag(cmd, sizeof(cmd), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH,
                           *start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
 
     *start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
@@ -3359,9 +3461,10 @@ static void magic_gen1_rollback(uint32_t *start_time, uint32_t *eof_time) {
 
 // Set the UID on Magic ISO15693 tag (based on Iceman's LUA-script).
 void SetTag15693Uid(const uint8_t *uid) {
+    iso15_recvbuf_get();
 
     LED_A_ON();
-    memset(s_iso15_recvbuf, 0, sizeof(s_iso15_recvbuf));
+    memset(s_iso15_recvbuf, 0, ISO15693_MAX_RESPONSE_LENGTH);
 
     Iso15693InitReader();
     StartCountSspClk();
@@ -3371,6 +3474,7 @@ void SetTag15693Uid(const uint8_t *uid) {
     if (get_uid_slix(start_time, &eof_time, origuid) != PM3_SUCCESS) {
         reply_ng(CMD_HF_ISO15693_CSETUID, PM3_ETIMEOUT, NULL, 0);
         switch_off();
+        iso15_recvbuf_put();
         return;
     }
     start_time = eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
@@ -3378,6 +3482,7 @@ void SetTag15693Uid(const uint8_t *uid) {
     if (magic_gen1_is_backdoor(&start_time, &eof_time) == false) {
         reply_ng(CMD_HF_ISO15693_CSETUID, PM3_EWRONGANSWER, NULL, 0);
         switch_off();
+        iso15_recvbuf_put();
         return;
     }
 
@@ -3402,6 +3507,7 @@ void SetTag15693Uid(const uint8_t *uid) {
     if (res == PM3_SUCCESS && res_uid == PM3_SUCCESS && memcmp(revuid, uid, sizeof(revuid)) == 0) {
         reply_ng(CMD_HF_ISO15693_CSETUID, PM3_SUCCESS, NULL, 0);
         switch_off();
+        iso15_recvbuf_put();
         return;
     }
 
@@ -3413,6 +3519,7 @@ void SetTag15693Uid(const uint8_t *uid) {
 
     reply_ng(CMD_HF_ISO15693_CSETUID, PM3_ESOFT, NULL, 0);
     switch_off();
+    iso15_recvbuf_put();
 }
 
 // Magic "V3" tags answer with a signature in 0x14/0x15 while the UID is still changeable
@@ -3454,9 +3561,10 @@ static int magic_v3_read_config(bool *in_config, uint32_t *start_time, uint32_t 
 
 // Set the UID on a magic "V3" tag, repeatable until the tag is finalized
 void SetTag15693Uid_v3(const uint8_t *uid) {
+    iso15_recvbuf_get();
 
     LED_A_ON();
-    memset(s_iso15_recvbuf, 0, sizeof(s_iso15_recvbuf));
+    memset(s_iso15_recvbuf, 0, ISO15693_MAX_RESPONSE_LENGTH);
 
     Iso15693InitReader();
     StartCountSspClk();
@@ -3466,6 +3574,7 @@ void SetTag15693Uid_v3(const uint8_t *uid) {
     if (get_uid_slix(start_time, &eof_time, curuid) != PM3_SUCCESS) {
         reply_ng(CMD_HF_ISO15693_CSETUID_V3, PM3_ETIMEOUT, NULL, 0);
         switch_off();
+        iso15_recvbuf_put();
         return;
     }
     start_time = eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
@@ -3474,6 +3583,7 @@ void SetTag15693Uid_v3(const uint8_t *uid) {
     if (magic_v3_read_config(&in_config, &start_time, &eof_time) != PM3_SUCCESS || in_config == false) {
         reply_ng(CMD_HF_ISO15693_CSETUID_V3, PM3_EWRONGANSWER, NULL, 0);
         switch_off();
+        iso15_recvbuf_put();
         return;
     }
 
@@ -3498,13 +3608,15 @@ void SetTag15693Uid_v3(const uint8_t *uid) {
 
     reply_ng(CMD_HF_ISO15693_CSETUID_V3, (res == PM3_SUCCESS) ? PM3_SUCCESS : PM3_ESOFT, NULL, 0);
     switch_off();
+    iso15_recvbuf_put();
 }
 
 // Lock the UID of a magic "V3" tag, irreversible
 void FinalizeTag15693_v3(void) {
+    iso15_recvbuf_get();
 
     LED_A_ON();
-    memset(s_iso15_recvbuf, 0, sizeof(s_iso15_recvbuf));
+    memset(s_iso15_recvbuf, 0, ISO15693_MAX_RESPONSE_LENGTH);
 
     Iso15693InitReader();
     StartCountSspClk();
@@ -3514,6 +3626,7 @@ void FinalizeTag15693_v3(void) {
     if (get_uid_slix(start_time, &eof_time, curuid) != PM3_SUCCESS) {
         reply_ng(CMD_HF_ISO15693_CFINALIZE_V3, PM3_ETIMEOUT, NULL, 0);
         switch_off();
+        iso15_recvbuf_put();
         return;
     }
     start_time = eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
@@ -3522,6 +3635,7 @@ void FinalizeTag15693_v3(void) {
     if (magic_v3_read_config(&in_config, &start_time, &eof_time) != PM3_SUCCESS || in_config == false) {
         reply_ng(CMD_HF_ISO15693_CFINALIZE_V3, PM3_EWRONGANSWER, NULL, 0);
         switch_off();
+        iso15_recvbuf_put();
         return;
     }
 
@@ -3540,12 +3654,14 @@ void FinalizeTag15693_v3(void) {
 
     reply_ng(CMD_HF_ISO15693_CFINALIZE_V3, (res == PM3_SUCCESS) ? PM3_SUCCESS : PM3_ESOFT, NULL, 0);
     switch_off();
+    iso15_recvbuf_put();
 }
 
 // Set the UID on Magic ISO15693 tag ( Gen2 ?)
 // E0 00 09   - seem to be command
 // 0x41, 0x40 - seem to be block referens
 void SetTag15693Uid_v2(const uint8_t *uid) {
+    iso15_recvbuf_get();
 
     LED_A_ON();
     uint8_t cmd[4][10] = {
@@ -3557,7 +3673,7 @@ void SetTag15693Uid_v2(const uint8_t *uid) {
         {ISO15_REQ_DATARATE_HIGH, ISO15693_MAGIC_WRITE, 0x09, 0x41, uid[3], uid[2], uid[1], uid[0], 0x00, 0x00}
     };
 
-    memset(s_iso15_recvbuf, 0, sizeof(s_iso15_recvbuf));
+    memset(s_iso15_recvbuf, 0, ISO15693_MAX_RESPONSE_LENGTH);
 
     uint32_t start_time = 0;
     uint32_t eof_time = 0;
@@ -3574,7 +3690,7 @@ void SetTag15693Uid_v2(const uint8_t *uid) {
                   (i == 0) ? true : false,
                   true,
                   s_iso15_recvbuf,
-                  sizeof(s_iso15_recvbuf),
+                  ISO15693_MAX_RESPONSE_LENGTH,
                   start_time,
                   ISO15693_READER_TIMEOUT_WRITE,
                   &eof_time,
@@ -3586,6 +3702,7 @@ void SetTag15693Uid_v2(const uint8_t *uid) {
 
     reply_ng(CMD_HF_ISO15693_CSETUID_V2, res, NULL, 0);
     switch_off();
+    iso15_recvbuf_put();
 }
 
 
@@ -3605,7 +3722,7 @@ static bool get_rnd_15693_Slix(uint32_t start_time, uint32_t *eof_time, uint8_t 
     AddCrc15(c, 3);
 
     uint16_t recvlen = 0;
-    int res = SendDataTag(c, sizeof(c), true, true, s_iso15_recvbuf, sizeof(s_iso15_recvbuf), start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
+    int res = SendDataTag(c, sizeof(c), true, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
     if (res != PM3_SUCCESS && recvlen != 5) {
         return false;
     }
@@ -3630,7 +3747,7 @@ static uint32_t disable_privacy_15693_Slix(uint32_t start_time, uint32_t *eof_ti
 
     start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
     uint16_t recvlen = 0;
-    int res = SendDataTag(c, sizeof(c), false, true, s_iso15_recvbuf, sizeof(s_iso15_recvbuf), start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
+    int res = SendDataTag(c, sizeof(c), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
     if (res != PM3_SUCCESS && recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
@@ -3649,7 +3766,7 @@ static uint32_t set_pass_15693_SlixRnd(uint32_t start_time, uint32_t *eof_time, 
     start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
     uint16_t recvlen = 0;
 
-    int res = SendDataTag(c, sizeof(c), false, true, s_iso15_recvbuf, sizeof(s_iso15_recvbuf), start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
+    int res = SendDataTag(c, sizeof(c), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
     if (res != PM3_SUCCESS && recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
@@ -3681,7 +3798,7 @@ static uint32_t set_privacy_15693_Slix(uint32_t start_time, uint32_t *eof_time, 
 
     start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
     uint16_t recvlen = 0;
-    int res = SendDataTag(c, sizeof(c), false, true, s_iso15_recvbuf, sizeof(s_iso15_recvbuf), start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
+    int res = SendDataTag(c, sizeof(c), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
     if (res != PM3_SUCCESS && recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
@@ -3713,7 +3830,7 @@ static uint32_t disable_eas_15693_Slix(uint32_t start_time, uint32_t *eof_time, 
 
     start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
     uint16_t recvlen = 0;
-    int res = SendDataTag(c, sizeof(c), false, true, s_iso15_recvbuf, sizeof(s_iso15_recvbuf), start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
+    int res = SendDataTag(c, sizeof(c), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
     if (res != PM3_SUCCESS && recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
@@ -3744,7 +3861,7 @@ static uint32_t enable_eas_15693_Slix(uint32_t start_time, uint32_t *eof_time, c
 
     start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
     uint16_t recvlen = 0;
-    int res = SendDataTag(c, sizeof(c), false, true, s_iso15_recvbuf, sizeof(s_iso15_recvbuf), start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
+    int res = SendDataTag(c, sizeof(c), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
     if (res != PM3_SUCCESS && recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
@@ -3763,7 +3880,7 @@ static uint32_t write_password_15693_Slix(uint32_t start_time, uint32_t *eof_tim
     start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
     uint16_t recvlen = 0;
 
-    int res_wrp = SendDataTag(new_pwd_cmd, sizeof(new_pwd_cmd), false, true, s_iso15_recvbuf, sizeof(s_iso15_recvbuf), start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
+    int res_wrp = SendDataTag(new_pwd_cmd, sizeof(new_pwd_cmd), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
     if (res_wrp != PM3_SUCCESS && recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
@@ -3782,7 +3899,7 @@ static uint32_t protect_page_15693_Slix(uint32_t start_time, uint32_t *eof_time,
     start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
     uint16_t recvlen = 0;
 
-    int res_wrp = SendDataTag(protect_cmd, sizeof(protect_cmd), false, true, s_iso15_recvbuf, sizeof(s_iso15_recvbuf), start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
+    int res_wrp = SendDataTag(protect_cmd, sizeof(protect_cmd), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
     if (res_wrp != PM3_SUCCESS && recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
@@ -3821,7 +3938,7 @@ static uint32_t pass_protect_EASAFI_15693_Slix(uint32_t start_time, uint32_t *eo
     start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
     uint16_t recvlen = 0;
 
-    int res = SendDataTag(new_pass_protect_cmd, sizeof(new_pass_protect_cmd), false, true, s_iso15_recvbuf, sizeof(s_iso15_recvbuf), start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
+    int res = SendDataTag(new_pass_protect_cmd, sizeof(new_pass_protect_cmd), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
     if (res != PM3_SUCCESS && recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
@@ -3856,7 +3973,7 @@ static uint32_t write_afi_15693(uint32_t start_time, uint32_t *eof_time, const u
     start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
     uint16_t recvlen = 0;
 
-    int res = SendDataTag(cmd, sizeof(cmd), false, true, s_iso15_recvbuf, sizeof(s_iso15_recvbuf), start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
+    int res = SendDataTag(cmd, sizeof(cmd), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
     if (res != PM3_SUCCESS || recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
@@ -3865,6 +3982,7 @@ static uint32_t write_afi_15693(uint32_t start_time, uint32_t *eof_time, const u
 }
 
 void WritePasswordSlixIso15693(const uint8_t *old_password, const uint8_t *new_password, uint8_t pwd_id) {
+    iso15_recvbuf_get();
     LED_D_ON();
     Iso15693InitReader();
     StartCountSspClk();
@@ -3878,6 +3996,7 @@ void WritePasswordSlixIso15693(const uint8_t *old_password, const uint8_t *new_p
     if (res != PM3_SUCCESS) {
         reply_ng(CMD_HF_ISO15693_SLIX_WRITE_PWD, res, NULL, 0);
         switch_off();
+        iso15_recvbuf_put();
         return;
     }
 
@@ -3886,10 +4005,11 @@ void WritePasswordSlixIso15693(const uint8_t *old_password, const uint8_t *new_p
     reply_ng(CMD_HF_ISO15693_SLIX_WRITE_PWD, res, NULL, 0);
 
     switch_off();
-
+    iso15_recvbuf_put();
 }
 
 void ProtectPageSlixIso15693(const uint8_t *read_password, const uint8_t *write_password, uint8_t divide_ptr, uint8_t prot_status) {
+    iso15_recvbuf_get();
     LED_D_ON();
     Iso15693InitReader();
     StartCountSspClk();
@@ -3902,6 +4022,7 @@ void ProtectPageSlixIso15693(const uint8_t *read_password, const uint8_t *write_
     if (get_rnd_15693_Slix(start_time, &eof_time, rnd) == false) {
         reply_ng(CMD_HF_ISO15693_SLIX_PROTECT_PAGE, PM3_ETIMEOUT, NULL, 0);
         switch_off();
+        iso15_recvbuf_put();
         return;
     }
 
@@ -3920,10 +4041,11 @@ void ProtectPageSlixIso15693(const uint8_t *read_password, const uint8_t *write_
     reply_ng(CMD_HF_ISO15693_SLIX_PROTECT_PAGE, res, NULL, 0);
 
     switch_off();
-
+    iso15_recvbuf_put();
 }
 
 void DisablePrivacySlixIso15693(const uint8_t *password) {
+    iso15_recvbuf_get();
     LED_D_ON();
     Iso15693InitReader();
     StartCountSspClk();
@@ -3936,9 +4058,11 @@ void DisablePrivacySlixIso15693(const uint8_t *password) {
     int res = disable_privacy_15693_Slix(start_time, &eof_time, 0x04, password);
     reply_ng(CMD_HF_ISO15693_SLIX_DISABLE_PRIVACY, res, NULL, 0);
     switch_off();
+    iso15_recvbuf_put();
 }
 
 void EnablePrivacySlixIso15693(const uint8_t *password) {
+    iso15_recvbuf_get();
     LED_D_ON();
     Iso15693InitReader();
     StartCountSspClk();
@@ -3951,10 +4075,12 @@ void EnablePrivacySlixIso15693(const uint8_t *password) {
     int res = set_privacy_15693_Slix(start_time, &eof_time, password);
     reply_ng(CMD_HF_ISO15693_SLIX_ENABLE_PRIVACY, res, NULL, 0);
     switch_off();
+    iso15_recvbuf_put();
 }
 
 
 void DisableEAS_AFISlixIso15693(const uint8_t *password, bool usepwd) {
+    iso15_recvbuf_get();
     LED_D_ON();
     Iso15693InitReader();
     StartCountSspClk();
@@ -3970,9 +4096,11 @@ void DisableEAS_AFISlixIso15693(const uint8_t *password, bool usepwd) {
 
     reply_ng(CMD_HF_ISO15693_SLIX_DISABLE_EAS, res, NULL, 0);
     switch_off();
+    iso15_recvbuf_put();
 }
 
 void EnableEAS_AFISlixIso15693(const uint8_t *password, bool usepwd) {
+    iso15_recvbuf_get();
     LED_D_ON();
     Iso15693InitReader();
     StartCountSspClk();
@@ -3985,9 +4113,11 @@ void EnableEAS_AFISlixIso15693(const uint8_t *password, bool usepwd) {
     int res = enable_eas_15693_Slix(start_time, &eof_time, password, usepwd);
     reply_ng(CMD_HF_ISO15693_SLIX_ENABLE_EAS, res, NULL, 0);
     switch_off();
+    iso15_recvbuf_put();
 }
 
 void PassProtextEASSlixIso15693(const uint8_t *password) {
+    iso15_recvbuf_get();
     LED_D_ON();
     Iso15693InitReader();
     StartCountSspClk();
@@ -3995,8 +4125,10 @@ void PassProtextEASSlixIso15693(const uint8_t *password) {
     int res = pass_protect_EASAFI_15693_Slix(start_time, &eof_time, false, password);
     reply_ng(CMD_HF_ISO15693_SLIX_PASS_PROTECT_EAS, res, NULL, 0);
     switch_off();
+    iso15_recvbuf_put();
 }
 void PassProtectAFISlixIso15693(const uint8_t *password) {
+    iso15_recvbuf_get();
     LED_D_ON();
     Iso15693InitReader();
     StartCountSspClk();
@@ -4004,9 +4136,11 @@ void PassProtectAFISlixIso15693(const uint8_t *password) {
     int res = pass_protect_EASAFI_15693_Slix(start_time, &eof_time, true, password);
     reply_ng(CMD_HF_ISO15693_SLIX_PASS_PROTECT_AFI, res, NULL, 0);
     switch_off();
+    iso15_recvbuf_put();
 }
 
 void WriteAFIIso15693(const uint8_t *password, bool use_pwd, uint8_t *uid, bool use_uid, uint8_t afi) {
+    iso15_recvbuf_get();
     LED_D_ON();
     Iso15693InitReader();
     StartCountSspClk();
@@ -4014,4 +4148,5 @@ void WriteAFIIso15693(const uint8_t *password, bool use_pwd, uint8_t *uid, bool 
     int res = write_afi_15693(start_time, &eof_time, password, use_pwd, uid, use_uid, afi);
     reply_ng(CMD_HF_ISO15693_WRITE_AFI, res, NULL, 0);
     switch_off();
+    iso15_recvbuf_put();
 }

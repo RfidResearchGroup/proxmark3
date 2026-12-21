@@ -8,7 +8,6 @@
 #include "ticks_apis.h"      // GetTickCount / GetTickCountDelta
 #include "dbprint.h"
 #include "string.h"
-#include "commonutil.h"   // ARRAYLEN
 
 // app_com CRC-16/CCITT-FALSE (same as bwm_forward)
 static uint16_t wifi_crc16(const uint8_t *d, size_t n, uint16_t crc) {
@@ -24,14 +23,24 @@ static uint16_t wifi_crc16(const uint8_t *d, size_t n, uint16_t crc) {
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
 #endif
 
-int bwm_cmd(uint16_t cmd, const uint8_t *req, uint16_t req_len,
-            uint8_t *resp, uint16_t *resp_len, uint32_t timeout_ms) {
+#define BWM_CMD_PAYLOAD_MAX BWM_OTA_CHUNK_MAX   // frame is built on the stack
+#define BWM_READY_PROBE_MS 50
+// Limit link acquisition even when the command has a long timeout.
+#define BWM_READY_MAX_MS 300
 
-    // ---- build HOST_CMD frame ----
-    uint8_t frame[8 + 256];
-    if (req_len > sizeof(frame) - 8) {
-        return PM3_EOVFLOW;
-    }
+static bool s_link_confirmed;
+static uint32_t s_confirmed_request_tick;
+static uint32_t s_confirmed_baud;
+
+static void bwm_confirm_reply(uint32_t sent_at) {
+    s_link_confirmed = true;
+    s_confirmed_request_tick = sent_at;
+    s_confirmed_baud = bwm_uart_get_baud();
+}
+
+static uint32_t bwm_send_command(uint16_t cmd, const uint8_t *req, uint16_t req_len,
+                                 uint8_t *resp, uint16_t capacity) {
+    uint8_t frame[8 + BWM_CMD_PAYLOAD_MAX];
     size_t idx = 0;
     frame[idx++] = BWM_HDR_HOST_CMD_1;
     frame[idx++] = BWM_HDR_HOST_CMD_2;
@@ -52,24 +61,27 @@ int bwm_cmd(uint16_t cmd, const uint8_t *req, uint16_t req_len,
     // already queued before arming, so a late reply to a timed-out command is
     // not taken as this one's.
     bwm_fwd_pump();
-    bool want = (resp != NULL) && (resp_len != NULL);
-    bwm_frame_expect(cmd, want ? resp : NULL, want ? *resp_len : 0);
+    bwm_frame_expect(cmd, resp, capacity);
+    uint32_t sent_at = GetTickCount();
     bwm_uart_write(frame, idx);
+    return sent_at;
+}
 
+static int bwm_wait_reply(uint16_t cmd, uint16_t *resp_len, uint32_t t0, uint32_t timeout_ms) {
     int res = PM3_ETIMEOUT;
-    uint32_t t0 = GetTickCount();
-    while (GetTickCountDelta(t0) <= timeout_ms) {
+    while (GetTickCountDelta(t0) < timeout_ms) {
         bwm_fwd_pump();
         uint16_t rlen = 0;
         int32_t esp_err = 0;
         int8_t st = bwm_frame_expect_poll(&rlen, &esp_err);
         if (st > 0) {
-            if (want) {
+            if (resp_len) {
                 *resp_len = rlen;
             }
             res = PM3_SUCCESS;
             break;
         }
+
         if (st < 0) {
             // Expected in places (e.g. a status query while WiFi is
             // off): only worth seeing when debugging the link.
@@ -79,12 +91,79 @@ int bwm_cmd(uint16_t cmd, const uint8_t *req, uint16_t req_len,
             res = PM3_EFAILED;
             break;
         }
+
         if (bwm_uart_rx_available() == 0) {
             SpinDelay(1);
         }
     }
     bwm_frame_expect_end();
     return res;
+}
+
+static bool bwm_wait_ready(uint32_t start, uint32_t timeout_ms) {
+    const uint32_t budget = MIN(BWM_READY_MAX_MS, timeout_ms / 2);
+    uint32_t now = start;
+    while (now - start < budget && budget - (now - start) > BWM_UART_WAKE_SETTLE_MS) {
+        uint32_t window = MIN(BWM_READY_PROBE_MS, budget - (now - start));
+        uint8_t ready[2];
+        uint16_t len = sizeof(ready);
+        bwm_uart_wake_next();
+        uint32_t sent_at = bwm_send_command(BWM_CMD_GET_SYS_READY_STATUS, NULL, 0, ready, len);
+        if (bwm_wait_reply(BWM_CMD_GET_SYS_READY_STATUS, &len, now, window) == PM3_SUCCESS &&
+                len == 1 && ready[0] == 1) {
+            bwm_confirm_reply(sent_at);
+            return true;
+        }
+        while (GetTickCountDelta(now) < window) {
+            bwm_fwd_pump();
+            SpinDelay(1);
+        }
+        now = GetTickCount();
+    }
+    s_link_confirmed = false;
+    return false;
+}
+
+static int bwm_command(uint16_t cmd, const uint8_t *req, uint16_t req_len,
+                       uint8_t *resp, uint16_t *resp_len, uint32_t timeout_ms, bool *sent) {
+    if (sent) {
+        *sent = false;
+    }
+
+    if (req_len > BWM_CMD_PAYLOAD_MAX) {
+        return PM3_EOVFLOW;
+    }
+
+    uint32_t start = 0;
+    bool need_ready = (s_link_confirmed == false) || (s_confirmed_baud != bwm_uart_get_baud()) ||
+                      (GetTickCountDelta(s_confirmed_request_tick) >= BWM_UART_IDLE_WAKE_MS);
+    if (need_ready) {
+        // UART wake can consume a whole frame. Send only READY until the ESP answers.
+        start = GetTickCount();
+        if (bwm_wait_ready(start, timeout_ms) == false) {
+            return PM3_ETIMEOUT;
+        }
+    }
+
+    bool want = resp && resp_len;
+    uint32_t sent_at = bwm_send_command(cmd, req, req_len, want ? resp : NULL, want ? *resp_len : 0);
+    if (sent) {
+        *sent = true;
+    }
+    int result = bwm_wait_reply(cmd, want ? resp_len : NULL, need_ready ? start : GetTickCount(),
+                                timeout_ms);
+    if ((result == PM3_ETIMEOUT) || (cmd == BWM_CMD_REBOOT)) {
+        s_link_confirmed = false;
+    } else {
+        // A reply proves activity since this request, even if we drained it late.
+        bwm_confirm_reply(sent_at);
+    }
+    return result;
+}
+
+int bwm_cmd(uint16_t cmd, const uint8_t *req, uint16_t req_len,
+            uint8_t *resp, uint16_t *resp_len, uint32_t timeout_ms) {
+    return bwm_command(cmd, req, req_len, resp, resp_len, timeout_ms, NULL);
 }
 
 // ---------------------------------------------------------------------------
@@ -116,7 +195,7 @@ static const char *bwm_wifi_reason_str(uint8_t reason) {
 }
 
 int bwm_wifi_forward_up(const char *ssid, const char *password,
-                        const char *hostname, uint16_t tcp_port, uint32_t *ip_out) {
+                        const char *hostname, uint16_t port, bool udp, uint32_t *ip_out) {
     int r;
     uint8_t b;
     const uint32_t TO = 2000;   // per-config-step timeout (ms)
@@ -129,17 +208,17 @@ int bwm_wifi_forward_up(const char *ssid, const char *password,
     //    disable handler always acks, so ignore its result.
     (void)bwm_cmd(BWM_CMD_SET_TO_WIFI_DISABLE_MODE, NULL, 0, NULL, NULL, TO);
 
-    // 1) forwarding target = TCP server
-    b = BWM_WIFI_FORWARD_TCP_SERVER;
+    // 1) forwarding target = TCP or UDP server
+    b = udp ? BWM_WIFI_FORWARD_UDP_SERVER : BWM_WIFI_FORWARD_TCP_SERVER;
     if ((r = step(BWM_CMD_SET_TO_WIFI_FORWARD_MODE, &b, 1, NULL, NULL, TO, "set forward mode")) != PM3_SUCCESS) return r;
 
     // 2) STA credentials
     if ((r = step(BWM_CMD_SET_WIFI_CONNECT_CFG_SSID, (const uint8_t *)ssid, (uint16_t)strlen(ssid), NULL, NULL, TO, "set ssid")) != PM3_SUCCESS) return r;
     if ((r = step(BWM_CMD_SET_WIFI_CONNECT_CFG_PWD, (const uint8_t *)password, (uint16_t)strlen(password), NULL, NULL, TO, "set password")) != PM3_SUCCESS) return r;
 
-    // 3) TCP listen port (LE)
-    uint8_t p2[2] = { (uint8_t)(tcp_port & 0xFF), (uint8_t)(tcp_port >> 8) };
-    if ((r = step(BWM_CMD_SET_TCP_SERVER_PORT, p2, 2, NULL, NULL, TO, "set tcp port")) != PM3_SUCCESS) return r;
+    // 3) listen port (LE)
+    uint8_t p2[2] = { (uint8_t)(port & 0xFF), (uint8_t)(port >> 8) };
+    if ((r = step(udp ? BWM_CMD_SET_UDP_SERVER_PORT : BWM_CMD_SET_TCP_SERVER_PORT, p2, 2, NULL, NULL, TO, "set port")) != PM3_SUCCESS) return r;
 
     // 3b) DHCP hostname - must be set before the join so it rides the DHCP request
     if ((r = step(BWM_CMD_SET_WIFI_CFG_HOST_NAME, (const uint8_t *)hostname, (uint16_t)strlen(hostname), NULL, NULL, TO, "set hostname")) != PM3_SUCCESS) return r;
@@ -185,8 +264,8 @@ int bwm_wifi_forward_up(const char *ssid, const char *password,
         return PM3_ENODATA;
     }
 
-    // 6) start the TCP server (binds the STA interface now that it has an IP)
-    if ((r = step(BWM_CMD_START_TCP_SERVER, NULL, 0, NULL, NULL, TO, "start tcp server")) != PM3_SUCCESS) return r;
+    // 6) start the TCP / UDP server (binds the STA interface now that it has an IP)
+    if ((r = step(udp ? BWM_CMD_START_UDP_SERVER : BWM_CMD_START_TCP_SERVER, NULL, 0, NULL, NULL, TO, "start server")) != PM3_SUCCESS) return r;
 
     *ip_out = ip;
     return PM3_SUCCESS;
@@ -220,6 +299,13 @@ int bwm_wifi_forward_status(uint8_t *state, uint32_t *ip_out) {
         }
     }
     return PM3_SUCCESS;
+}
+
+bool bwm_wifi_forward_is_udp(void) {
+    // the module has no getter for the forward type; its UDP server exists only in UDP mode
+    uint8_t st = 0;
+    uint16_t sl = sizeof(st);
+    return (bwm_cmd(BWM_CMD_GET_UDP_SERVER_STATUS, NULL, 0, &st, &sl, 2000) == PM3_SUCCESS) && (sl >= 1);
 }
 
 int bwm_wifi_forward_down(void) {
@@ -292,93 +378,8 @@ int bwm_esp_get_free_heap(uint32_t heap[3], uint8_t *count, uint32_t timeout_ms)
     return PM3_SUCCESS;
 }
 
-// makers seen on Espressif modules; 0x20 is XMC there, not Micron/ST
-const char *bwm_flash_vendor(uint8_t mfr) {
-    switch (mfr) {
-        case 0x0B:
-            return "XTX";
-        case 0x20:
-            return "XMC";
-        case 0x5E:
-            return "Zbit";
-        case 0x68:
-            return "Boya";
-        case 0x85:
-            return "Puya";
-        case 0x9D:
-            return "ISSI";
-        case 0xA1:
-            return "Fudan";
-        case 0xC2:
-            return "MXIC";
-        case 0xC8:
-            return "GD";
-        case 0xEF:
-            return "Winbond";
-        default:
-            return "?";
-    }
-}
-
-static const char *esp_reset_str(uint8_t r) {
-    // esp_reset_reason_t
-    static const char *const names[] = {
-        "unknown", "power-on", "external", "software", "panic", "int watchdog", "task watchdog",
-        "watchdog", "deep sleep", "brownout", "sdio", "usb", "jtag", "efuse", "power glitch", "cpu lockup"
-    };
-    return (r < ARRAYLEN(names)) ? names[r] : "?";
-}
-
-void bwm_esp_print_runtime_stats(void) {
-    uint8_t resp[512];
-    uint16_t rlen = sizeof(resp);
-    if ((bwm_cmd(BWM_CMD_GET_SYS_RUNTIME_STATS, NULL, 0, resp, &rlen, 300) != PM3_SUCCESS) || (rlen < 14)) {
-        return;
-    }
-    uint32_t up = (uint32_t)resp[0] | ((uint32_t)resp[1] << 8) | ((uint32_t)resp[2] << 16) | ((uint32_t)resp[3] << 24);
-    // ESP32-C2: a software restart reads as watchdog, the uptime is what tells
-    Dbprintf("  BWM uptime.......... " _YELLOW_("%u") " s, last reset: %s", up, esp_reset_str(resp[4]));
-    uint16_t err[4];
-    for (int e = 0; e < 4; e++) {
-        err[e] = (uint16_t)(resp[5 + 2 * e] | (resp[6 + 2 * e] << 8));
-    }
-    Dbprintf("  BWM uart rx errors.. fifo overflow " _YELLOW_("%u") ", ring full " _YELLOW_("%u") ", crc " _YELLOW_("%u") ", timeout " _YELLOW_("%u"),
-             err[0], err[1], err[2], err[3]);
-
-    // three tasks per line
-    char name[3][17];
-    uint16_t free_b[3];
-    uint8_t k = 0;
-    bool first = true;
-    uint8_t count = resp[13];
-    uint16_t i = 14;
-    for (uint8_t t = 0; t < count; t++) {
-        if (i >= rlen) {
-            break;
-        }
-        uint8_t len = resp[i++];
-        if ((i + len + 2) > rlen) {
-            break;
-        }
-        memset(name[k], 0, sizeof(name[k]));
-        memcpy(name[k], &resp[i], MIN(len, (uint8_t)16));
-        i += len;
-        free_b[k] = (uint16_t)(resp[i] | (resp[i + 1] << 8));
-        i += 2;
-        k++;
-        if ((k == 3) || (t + 1 == count)) {
-            const char *lead = first ? "BWM stack free......" : "                    ";
-            if (k == 3) {
-                Dbprintf("  %s %s " _YELLOW_("%u") ", %s " _YELLOW_("%u") ", %s " _YELLOW_("%u"), lead, name[0], free_b[0], name[1], free_b[1], name[2], free_b[2]);
-            } else if (k == 2) {
-                Dbprintf("  %s %s " _YELLOW_("%u") ", %s " _YELLOW_("%u"), lead, name[0], free_b[0], name[1], free_b[1]);
-            } else {
-                Dbprintf("  %s %s " _YELLOW_("%u"), lead, name[0], free_b[0]);
-            }
-            first = false;
-            k = 0;
-        }
-    }
+int bwm_esp_get_runtime_stats(uint8_t *buf, uint16_t *len, uint32_t timeout_ms) {
+    return bwm_cmd(BWM_CMD_GET_SYS_RUNTIME_STATS, NULL, 0, buf, len, timeout_ms);
 }
 
 int bwm_esp_set_forward_tagged(bool on, uint8_t *applied) {
@@ -506,6 +507,18 @@ int bwm_esp_set_power_save(bool on, uint8_t *state) {
     return bwm_esp_u8_cmd(BWM_CMD_SET_SYS_POWER_SAVE, &v, 1, state, 3000);
 }
 
+int bwm_esp_full_speed_hold(bool hold, uint32_t timeout_ms) {
+    uint8_t v = hold ? 1 : 0;
+    uint8_t applied = 0;
+    return bwm_esp_u8_cmd(BWM_CMD_SET_SYS_FULL_SPEED_HOLD, &v, 1, &applied, timeout_ms);
+}
+
+int bwm_esp_ble_adv_fast(bool hold, uint32_t timeout_ms) {
+    uint8_t v = hold ? 1 : 0;
+    uint8_t applied = 0;
+    return bwm_esp_u8_cmd(BWM_CMD_SET_BLE_ADV_FAST, &v, 1, &applied, timeout_ms);
+}
+
 int bwm_esp_get_wifi_ps(uint8_t *mode) {
     return bwm_esp_u8_cmd(BWM_CMD_GET_WIFI_CFG_PS_MODE, NULL, 0, mode, 3000);
 }
@@ -524,7 +537,9 @@ int bwm_esp_set_ble_name(const uint8_t *name, uint16_t len) {
     return bwm_cmd(BWM_CMD_SET_BLE_DEVICE_NAME, name, len, NULL, NULL, 3000);
 }
 
-int bwm_esp_ota_begin(uint32_t total_size) {
+static bool s_ota_restart_ble;
+
+int bwm_esp_ota_begin(uint32_t total_size, bool stop_ble) {
     // SILENCE ESP log forwarding for the OTA. With it on, the ESP's background
     // log broadcasts (WiFi/coex/BLE) interleave with the per-chunk acks across
     // the thousands of round-trips; one landing in an ack window drops that
@@ -533,10 +548,11 @@ int bwm_esp_ota_begin(uint32_t total_size) {
     uint8_t off = 0;
     (void)bwm_cmd(BWM_CMD_LOG_FORWARD_ENABLE, &off, 1, NULL, NULL, 500);
 
-    // Stop BLE so NimBLE is not hitting flash (NVS / auto-suspend) while we
-    // erase and program the OTA slot. WiFi stays as-is: tearing it down here
-    // is slow and the USB OTA path does not need it off.
-    (void)bwm_cmd(BWM_CMD_STOP_BLE_SPP, NULL, 0, NULL, NULL, 2000);
+    // Stop background BLE during the flash erase only on a known non-BLE link.
+    if (stop_ble) {
+        s_ota_restart_ble = true;
+        (void)bwm_cmd(BWM_CMD_STOP_BLE_SPP, NULL, 0, NULL, NULL, 2000);
+    }
 
     // Do NOT retune the UART here. Version already proved the current baud
     // works; dropping 921600 -> 460800/460000 can leave the ESP on one rate
@@ -558,20 +574,25 @@ int bwm_esp_ota_write(const uint8_t *data, uint16_t len) {
     return bwm_cmd(BWM_CMD_OTA_WRITE, data, len, NULL, NULL, BWM_OTA_WRITE_TIMEOUT_MS);
 }
 
-int bwm_esp_ota_end(void) {
-    int r = bwm_cmd(BWM_CMD_OTA_END, NULL, 0, NULL, NULL, 20000);
+static void bwm_esp_ota_restore(void) {
     uint8_t on = 1;
     (void)bwm_cmd(BWM_CMD_LOG_FORWARD_ENABLE, &on, 1, NULL, NULL, 500);
-    (void)bwm_cmd(BWM_CMD_START_BLE_SPP, NULL, 0, NULL, NULL, 2000);
+    if (s_ota_restart_ble &&
+            bwm_cmd(BWM_CMD_START_BLE_SPP, NULL, 0, NULL, NULL, 2000) == PM3_SUCCESS) {
+        s_ota_restart_ble = false;
+    }
+}
+
+int bwm_esp_ota_end(void) {
+    int r = bwm_cmd(BWM_CMD_OTA_END, NULL, 0, NULL, NULL, 20000);
+    bwm_esp_ota_restore();
     return r;
 }
 
 int bwm_esp_ota_abort(void) {
     // Restore logs + BLE. Leave the UART baud alone (see begin). The ESP's
     // incomplete OTA state is discarded by the next BEGIN.
-    uint8_t on = 1;
-    (void)bwm_cmd(BWM_CMD_LOG_FORWARD_ENABLE, &on, 1, NULL, NULL, 500);
-    (void)bwm_cmd(BWM_CMD_START_BLE_SPP, NULL, 0, NULL, NULL, 2000);
+    bwm_esp_ota_restore();
     return PM3_SUCCESS;
 }
 
@@ -579,6 +600,7 @@ int bwm_esp_reboot(void) {
     // The ESP acks then calls esp_restart() - the ack itself may or may not
     // make it back before the UART goes away, so treat a timeout here as a
     // benign race, not a failure: the reboot was still requested.
-    int r = bwm_cmd(BWM_CMD_REBOOT, NULL, 0, NULL, NULL, 3000);
-    return (r == PM3_ETIMEOUT) ? PM3_SUCCESS : r;
+    bool sent;
+    int r = bwm_command(BWM_CMD_REBOOT, NULL, 0, NULL, NULL, 3000, &sent);
+    return (sent && r == PM3_ETIMEOUT) ? PM3_SUCCESS : r;
 }
