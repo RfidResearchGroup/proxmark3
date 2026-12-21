@@ -91,6 +91,7 @@ Check column "offline" for their availability.
 |`analyse foo            `|Y       |`muxer`
 |`analyse regex          `|Y       |`Regex utility (subset: ^ $ . * with \\ escape)`
 |`analyse units          `|Y       |`convert ETU <> US <> SSP_CLK (3.39MHz)`
+|`analyse taginfo        `|Y       |`List, print or extract scans of a NXP TagInfo export`
 
 
 ### data
@@ -203,6 +204,7 @@ Check column "offline" for their availability.
 |`hf 14a antifuzz        `|N       |`Fuzzing the anticollision phase.  Warning! Readers may react strange`
 |`hf 14a config          `|N       |`Configure 14a settings (use with caution)`
 |`hf 14a cuids           `|N       |`Collect n>0 ISO14443-a UIDs in one go`
+|`hf 14a enum            `|N       |`Enumerate all ISO14443-a tags in the field`
 |`hf 14a info            `|N       |`Tag information`
 |`hf 14a sim             `|N       |`Simulate ISO 14443-a tag`
 |`hf 14a simaid          `|N       |`Simulate ISO 14443-a AID Selection`
