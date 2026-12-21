@@ -1256,7 +1256,7 @@ The idea of the filter is that old version's chip had an issue in the protocol i
 The reader could interrupt radiofield for 2-3 microseconds (standard pause in the bit period of ISO14443-2).
 After the response to first `26 (7)` command, but before the following `93 70` command. In that case original M1 card will stop the flow, but OTP will continue it.
 
-How the filter (`OTP`, or `OTP 1` since `OTP 2` was added) works:
+This check is the `OTP` filter of Iron Logic readers (`OTP 1` since `OTP 2` was added). How it works:
 
 * The reader selects the tag, then sends `26 (7)` until it gets an ATQA.
 * It makes one short pause in the field, without any frame around it.
@@ -1264,8 +1264,8 @@ How the filter (`OTP`, or `OTP 1` since `OTP 2` was added) works:
 * Original tag goes back to idle because of the pause and stays silent. The reader selects it again and continues as usual.
 * Tag with the issue misses the pause and answers with SAK. The reader then sends a wrong answer (`{aR}`) in `AUTH`, so the tag never authenticates and is rejected.
 
-Not all FUIDs are caught by this filter, it depends on the chip revision: only the ones which miss the pause are. The filter checks this issue, not the FUID itself, so other tags with it are caught too, i.e. MF-8 (CUID).
-FUIDs which pass it can still be caught by the `MF3` filter, if they share the timing described in [CUID](#mifare-classic-directwrite-aka-gen2-aka-cuid) section.
+Not all FUIDs are caught by the Iron Logic `OTP 1` filter, it depends on the chip revision: only the ones which miss the pause are. The filter checks this issue, not the FUID itself, so other tags with it are caught too, i.e. MF-8 (CUID).
+FUIDs which pass it can still be caught by another Iron Logic filter, `MF3`, if they share the timing described in [CUID](#mifare-classic-directwrite-aka-gen2-aka-cuid) section.
 
 That issue led to the development of the filters against that card and discontinuation of the production.
 As a successor, [OTP 2.0](#mifare-classic-otp-20) was created for that market.
