@@ -2171,6 +2171,11 @@ static bool lf_search_next_carrier(lf_sweep_t *sw) {
     return false;
 }
 
+// true when `lf search` tries the other carriers itself
+bool lf_search_sweeps_carriers(void) {
+    return (g_session.pm3_present && IfPm5StdAnt() && lf_search_ant_present());
+}
+
 int CmdLFfind(const char *Cmd) {
 
     CLIParserContext *ctx;

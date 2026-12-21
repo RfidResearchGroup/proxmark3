@@ -78,6 +78,12 @@ static void AppendDate(char *s, size_t slen, const char *fmt) {
 
 static int lf_search_plus(const char *Cmd) {
 
+    // each pass would run the whole PM5 carrier sweep again
+    if (lf_search_sweeps_carriers()) {
+        PrintAndLogEx(INFO, "Skipped, `" _YELLOW_("lf search") "` already tried every carrier");
+        return PM3_ESOFT;
+    }
+
     sample_config oldconfig;
     memset(&oldconfig, 0, sizeof(sample_config));
 

@@ -38,6 +38,7 @@ int CmdLFpskSim(const char *Cmd);
 int CmdLFSniff(const char *Cmd);
 int CmdVchDemod(const char *Cmd);
 int CmdLFfind(const char *Cmd);
+bool lf_search_sweeps_carriers(void);
 int CmdLFRelay(const char *Cmd);
 
 bool lf_use_realtime(bool verbose, uint64_t samples);
