@@ -892,7 +892,7 @@ static int CmdStandalone(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_u64_0("a", "arg", "<dec>", "argument byte"),
-        arg_str0("b", NULL, "<str>", "UniSniff arg: 14a, 14b, 15, iclass"),
+        arg_str0("b", NULL, "<str>", "UniSniff arg: 14a, 14b, 15, iclass, felica"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
