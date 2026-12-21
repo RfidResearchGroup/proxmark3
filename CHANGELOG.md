@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `lf_t55xx_defaultnrz.lua` test script - DIRECT/NRZ bit rate sweep (@iceman1001)
 - Changed `data detectclock` - faster fit, flat symbols correlated without FFT, same results (@iceman1001)
 - Changed NRZ clock detection - largest bit rate fitting the level runs, replaces shortest run (@iceman1001)
 - Fixed LF clone commands - a block that did not read back was reported as a success, now `Cloning ( fail )` and an error (@matrix)
