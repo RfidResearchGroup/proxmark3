@@ -4,6 +4,9 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed Wiegand N10002 - trailing parity is even, valid cards no longer show parity fail (@gcs-dev-stack)
+- Fixed `lf hid/em 410x/awid/io reader` - no stale demod after a failed read, <Enter> stops a trigger wait (@antiklesys)
+- Fixed commands aborting on a piped stdin - <Enter> checks ate the next commands, now only an empty line counts (@iceman1001)
+- Fixed lua `core.SendCommandNG` - errors on bad hex or too long data instead of cutting it at 512 bytes (@iceman1001)
 - Fixed `hf sniff` on PM5 - read 8-bit frames so samples are not garbled, and `--sp` skips sample pairs instead of loop iterations (@0xMattijs)
 - Changed `lf hitag pro view` / `dump` - Added BMW key data parser; VIN, mileage, service items, Check Control history, I-steps (@mae1sho)
 - Fixed `lf search` - WatchNET and ICT tags were reported as Paradox (@matrix)
@@ -11,6 +14,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Added `lf_t55xx_defaultnrz.lua` test script - DIRECT/NRZ bit rate sweep (@iceman1001)
 - Changed `data detectclock` - faster fit, flat symbols correlated without FFT, same results (@iceman1001)
 - Changed NRZ clock detection - largest bit rate fitting the level runs, replaces shortest run (@iceman1001)
+- Changed ISO15693 reader commands - the 2 KB response buffer is borrowed from BigBuf per command instead of being static, so BigBuf is 2 KB larger on all platforms (@antiklesys)
 - Fixed LF clone commands - a block that did not read back was reported as a success, now `Cloning ( fail )` and an error (@matrix)
 - Fixed `lf t55xx detect` - a Q5/T5555 in inverted biphase, or in NRZ with no isolated bit in block 0, is now detected (@matrix)
 - Fixed loading files without extension, `-f dump` falls back to `dump` when `dump.bin` is missing (@iceman1001)
