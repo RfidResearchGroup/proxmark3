@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf hid/em 410x/awid/io reader` - no stale demod after a failed read, <Enter> stops a trigger wait (@antiklesys)
 - Fixed commands aborting on a piped stdin - <Enter> checks ate the next commands, now only an empty line counts (@iceman1001)
 - Fixed lua `core.SendCommandNG` - errors on bad hex or too long data instead of cutting it at 512 bytes (@iceman1001)
 - Fixed `hf sniff` on PM5 - read 8-bit frames so samples are not garbled, and `--sp` skips sample pairs instead of loop iterations (@0xMattijs)
