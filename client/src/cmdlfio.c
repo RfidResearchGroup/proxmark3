@@ -245,10 +245,8 @@ static int CmdIOProxReader(const char *Cmd) {
     CLIParserFree(ctx);
 
     int res;
-    bool first = true;
     do {
-        res = lf_read_ex(false, 12000, first);
-        first = false;
+        res = lf_read_ex(false, 12000, !cm);
         if (res == PM3_EOPABORTED) {
             return PM3_SUCCESS;
         }

@@ -443,12 +443,10 @@ static int CmdEM410xReader(const char *Cmd) {
     }
 
     int res;
-    bool first = true;
     do {
         uint32_t hi = 0;
         uint64_t lo = 0;
-        res = lf_read_ex(false, 12288, first);
-        first = false;
+        res = lf_read_ex(false, 12288, !cm);
         if (res == PM3_EOPABORTED) {
             return PM3_SUCCESS;
         }

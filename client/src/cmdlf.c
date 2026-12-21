@@ -872,7 +872,6 @@ static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool 
                     // any USB data ends the device's wait for the trigger, it still replies
                     SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
                     WaitForResponseTimeoutW(CMD_LF_ACQ_RAW_ADC, &resp, 1000, false);
-                    PrintAndLogEx(INFO, "aborted via keyboard");
                     return PM3_EOPABORTED;
                 }
             }
@@ -962,11 +961,10 @@ int CmdLFRead(const char *Cmd) {
         PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
     }
     int ret = PM3_SUCCESS;
-    bool first = true;
     do {
-        ret = lf_read_internal(realtime, verbose, samples, false, true, first);
-        first = false;
+        ret = lf_read_internal(realtime, verbose, samples, false, true, !cm);
         if (ret == PM3_EOPABORTED) {
+            PrintAndLogEx(INFO, "aborted via keyboard");
             break;
         }
     } while (cm && (kbd_enter_pressed() == false));
@@ -979,6 +977,10 @@ int CmdLFRead(const char *Cmd) {
         if (getSignalProperties()->isnoise) {
             PrintAndLogEx(INFO, "signal looks like noise");
         }
+    }
+    // <Enter> is the normal way to end -@
+    if (cm && ret == PM3_EOPABORTED) {
+        return PM3_SUCCESS;
     }
     return ret;
 }
