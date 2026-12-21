@@ -354,7 +354,7 @@ static int CmdWatchnetClone(const char *Cmd) {
     blocks[0] = T55X7_WATCHNET_CONFIG_BLOCK;
     char cardtype[16] = {"T55x7"};
     if (q5) {
-        blocks[0] = T5555_FIXED | T5555_MODULATION_FSK2 | T5555_SET_BITRATE(50) | 3 << T5555_MAXBLOCK_SHIFT;
+        blocks[0] = T5555_FIXED | T5555_MODULATION_FSK2a | T5555_SET_BITRATE(50) | 3 << T5555_MAXBLOCK_SHIFT;
         snprintf(cardtype, sizeof(cardtype), "Q5/T5555");
     }
     if (em) {
