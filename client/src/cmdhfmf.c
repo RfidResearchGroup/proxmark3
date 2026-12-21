@@ -9289,7 +9289,7 @@ static int parse_gtu_cfg(uint8_t *d, size_t n) {
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "---------- " _CYAN_("GTU Gen4 Configuration") " -------------------------------------");
-    if (n != 30 && n != 32) {
+    if (n != 30 && n != 32 && n != 31) {
         PrintAndLogEx(INFO, "%s", sprint_hex_inrow(d, n));
         PrintAndLogEx(INFO, "%zu bytes", n);
         PrintAndLogEx(WARNING, "Unknown config format");
