@@ -2459,14 +2459,6 @@ search_graph:
             goto out;
         }
     }
-    if (demodParadox(true, false) == PM3_SUCCESS) {
-        PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("Paradox ID") " found!");
-        if (search_cont) {
-            found++;
-        } else {
-            goto out;
-        }
-    }
     if (demodWatchnet(true) == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("WatchNET ID") " found!");
         if (search_cont) {
@@ -2477,6 +2469,15 @@ search_graph:
     }
     if (demodLFICT(true) == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("ICT ID") " found!");
+        if (search_cont) {
+            found++;
+        } else {
+            goto out;
+        }
+    }
+    // paradox only checks its preamble, a CRC error still decodes
+    if (demodParadox(true, false) == PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("Paradox ID") " found!");
         if (search_cont) {
             found++;
         } else {
