@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed lua `core.SendCommandNG` - errors on bad hex or too long data instead of cutting it at 512 bytes (@iceman1001)
 - Fixed `hf sniff` on PM5 - read 8-bit frames so samples are not garbled, and `--sp` skips sample pairs instead of loop iterations (@0xMattijs)
 - Changed `lf hitag pro view` / `dump` - Added BMW key data parser; VIN, mileage, service items, Check Control history, I-steps (@mae1sho)
 - Fixed `lf search` - WatchNET and ICT tags were reported as Paradox (@matrix)
