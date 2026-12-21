@@ -272,8 +272,10 @@ static int CmdHIDReader(const char *Cmd) {
     }
 
     int res;
+    bool first = true;
     do {
-        res = lf_read(false, 16000);
+        res = lf_read_ex(false, 16000, first);
+        first = false;
         if (res == PM3_EOPABORTED) {
             return PM3_SUCCESS;
         }

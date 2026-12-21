@@ -399,8 +399,10 @@ static int CmdAWIDReader(const char *Cmd) {
     }
 
     int res;
+    bool first = true;
     do {
-        res = lf_read(false, 12000);
+        res = lf_read_ex(false, 12000, first);
+        first = false;
         if (res == PM3_EOPABORTED) {
             return PM3_SUCCESS;
         }

@@ -796,7 +796,8 @@ static uint32_t lf_capture_timeout_ms(const sample_config *config, uint32_t samp
     return 2500 + (uint32_t)((adc_samples * (config->divisor + 1)) / 12000);
 }
 
-static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool cotag) {
+// abortable: <Enter> stops a trigger wait, hint: say so before waiting
+static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool cotag, bool abortable, bool hint) {
     if (!g_session.pm3_present) return PM3_ENOTTY;
 
     lf_sample_payload_t payload = {0};
@@ -861,9 +862,11 @@ static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool 
         SendCommandNG(CMD_LF_ACQ_RAW_ADC, (uint8_t *)&payload, sizeof(payload));
         PacketResponseNG resp;
 
-        if (is_trigger_threshold_set) {
+        if (is_trigger_threshold_set && abortable) {
             // no timeout while waiting for the trigger, but <Enter> stops it
-            PrintAndLogEx(INFO, "Waiting for the trigger, press " _GREEN_("<Enter>") " or the " _GREEN_("pm3 button") " to abort");
+            if (hint) {
+                PrintAndLogEx(INFO, "Waiting for the trigger, press " _GREEN_("<Enter>") " or the " _GREEN_("pm3 button") " to abort");
+            }
             while (WaitForResponseTimeoutW(CMD_LF_ACQ_RAW_ADC, &resp, 100, false) == false) {
                 if (kbd_enter_pressed()) {
                     // any USB data ends the device's wait for the trigger, it still replies
@@ -873,6 +876,8 @@ static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool 
                     return PM3_EOPABORTED;
                 }
             }
+        } else if (is_trigger_threshold_set) {
+            WaitForResponse(CMD_LF_ACQ_RAW_ADC, &resp);
         } else {
 
             if (WaitForResponseTimeout(CMD_LF_ACQ_RAW_ADC, &resp, lf_capture_timeout_ms(&current_config, payload.samples)) == false) {
@@ -903,11 +908,15 @@ bool lf_use_realtime(bool verbose, uint64_t samples) {
 }
 
 int lf_read(bool verbose, uint64_t samples) {
-    return lf_read_internal(false, verbose, samples, false);
+    return lf_read_internal(false, verbose, samples, false, false, false);
+}
+
+int lf_read_ex(bool verbose, uint64_t samples, bool hint) {
+    return lf_read_internal(false, verbose, samples, false, true, hint);
 }
 
 int lf_read_cotag(bool realtime, bool verbose, uint64_t samples) {
-    return lf_read_internal(realtime, verbose, samples, true);
+    return lf_read_internal(realtime, verbose, samples, true, false, false);
 }
 
 int CmdLFRead(const char *Cmd) {
@@ -953,8 +962,13 @@ int CmdLFRead(const char *Cmd) {
         PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
     }
     int ret = PM3_SUCCESS;
+    bool first = true;
     do {
-        ret = lf_read_internal(realtime, verbose, samples, false);
+        ret = lf_read_internal(realtime, verbose, samples, false, true, first);
+        first = false;
+        if (ret == PM3_EOPABORTED) {
+            break;
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
     // a truncated transfer still leaves usable samples in the graph buffer,
@@ -1872,7 +1886,7 @@ static int lf_relay_tag(uint64_t samples, uint16_t port) {
             break;
         }
 
-        lf_read_internal(false, false, samples, false);
+        lf_read_internal(false, false, samples, false, false, false);
 
         if ((g_GraphTraceLen > 1000) && (getSignalProperties()->isnoise == false)) {
 
