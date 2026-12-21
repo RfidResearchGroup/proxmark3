@@ -4446,6 +4446,7 @@ static void PacketReceived(PacketCommandNG *packet) {
                 bb[0] = payload->arg;
             } else {
                 memcpy(bb, payload->mode, payload->mlen);
+                bb[payload->mlen] = '\0';
             }
 
             RunMod();
