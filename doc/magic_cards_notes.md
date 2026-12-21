@@ -659,7 +659,7 @@ Similar to Gen1A, but after first block 0 edit, tag no longer replies to 0x40 co
 Were manufactured by iKey LLC as a replacement for [OTP](#fuid)
 
 Iron Logic readers got the `OTP 2` filter against this tag. The reader times the tag nonce (`nT`) after its first `AUTH`.
-OTP 2.0 answers in the earliest slot ISO14443-3 allows (`+0`, a slot is 128/fc, ~9.4 us), while other measured tags need more time: original MIFARE Classic and Fudan `+3`, Gen1A `+5` or `+6`, CUID and FUID mostly `+6`, MIFARE Classic EV1 `+28`.
+OTP 2.0 answers in the earliest slot ISO14443-3 allows (`+0`, a slot is 128/fc, ~9.4 us).
 
 What the reader does with a tag which answers at `+0`:
 
@@ -1255,6 +1255,17 @@ The idea of the filter is that old version's chip had an issue in the protocol i
 
 The reader could interrupt radiofield for 2-3 microseconds (standard pause in the bit period of ISO14443-2).
 After the response to first `26 (7)` command, but before the following `93 70` command. In that case original M1 card will stop the flow, but OTP will continue it.
+
+How the filter (`OTP`, or `OTP 1` since `OTP 2` was added) works:
+
+* The reader selects the tag, then sends `26 (7)` until it gets an ATQA.
+* It makes one short pause in the field, without any frame around it.
+* It sends `93 70` with the known UID, skipping the anticollision (`93 20`).
+* Original tag goes back to idle because of the pause and stays silent. The reader selects it again and continues as usual.
+* Tag with the issue misses the pause and answers with SAK. The reader then sends a wrong answer (`{aR}`) in `AUTH`, so the tag never authenticates and is rejected.
+
+Not all FUIDs are caught by this filter, it depends on the chip revision: only the ones which miss the pause are. The filter checks this issue, not the FUID itself, so other tags with it are caught too, i.e. MF-8 (CUID).
+FUIDs which pass it can still be caught by the `MF3` filter, if they share the timing described in [CUID](#mifare-classic-directwrite-aka-gen2-aka-cuid) section.
 
 That issue led to the development of the filters against that card and discontinuation of the production.
 As a successor, [OTP 2.0](#mifare-classic-otp-20) was created for that market.
