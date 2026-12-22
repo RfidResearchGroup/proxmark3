@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `auto` - the saved LF trace file name uses `-` not `:` in the time, so it is a valid Windows file name (@gcs-dev-stack)
 - Added `lf t55xx chk --score` - ranks passwords on the raw capture, no decode needed, finds X-mode rates (@iceman1001)
 - Fixed PM5 on battery not powering off from a standalone mode, a 3 s hold now powers off (@iceman1001)
 - Changed `lf read`, `lf sniff` - over a TCP/UDP connection the capture reply gets 3 s more before timing out, for WiFi links (@0xMattijs)
