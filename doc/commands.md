@@ -1221,6 +1221,7 @@ Check column "offline" for their availability.
 |`lf em 4x05 dump        `|N       |`Dump EM4x05/EM4x69 tag`
 |`lf em 4x05 info        `|N       |`Tag information`
 |`lf em 4x05 read        `|N       |`Read word data from EM4x05/EM4x69`
+|`lf em 4x05 restore     `|N       |`Restore EM4x05/EM4x69 dump file to tag`
 |`lf em 4x05 sniff       `|Y       |`Attempt to recover em4x05 commands from sample buffer`
 |`lf em 4x05 unlock      `|N       |`Execute tear off against EM4x05/EM4x69`
 |`lf em 4x05 view        `|Y       |`Display content from tag dump file`
