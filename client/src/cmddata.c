@@ -1250,7 +1250,8 @@ static int CmdDetectClockRate(const char *Cmd) {
         GetFskClock("", true);
     }
 
-    if (n && detectclock_print(1 << PM3_MOD_NRZ, true) == 0) {
+    // same clock the nrz demod uses
+    if (n) {
         GetNrzClock("", true);
     }
 

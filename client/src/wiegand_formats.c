@@ -546,6 +546,8 @@ static bool Unpack_H10306(wiegand_message_t *packed, wiegand_card_t *card) {
     return true;
 }
 
+// Trailing parity bit is even, not odd as in H10306.
+// Confirmed on factory programmed HID 1326 cards.
 static bool Pack_N10002(int format_idx, wiegand_card_t *card, wiegand_message_t *packed, bool preamble) {
     memset(packed, 0, sizeof(wiegand_message_t));
 
@@ -559,7 +561,7 @@ static bool Pack_N10002(int format_idx, wiegand_card_t *card, wiegand_message_t 
                         evenparity32(get_linear_field(packed, 1, 16))
                         , 0);
     set_bit_by_position(packed,
-                        oddparity32(get_linear_field(packed, 17, 16))
+                        evenparity32(get_linear_field(packed, 17, 16))
                         , 33);
 
     if (preamble)
@@ -578,7 +580,7 @@ static bool Unpack_N10002(wiegand_message_t *packed, wiegand_card_t *card) {
 
     card->ParityValid =
         (get_bit_by_position(packed, 0) == evenparity32(get_linear_field(packed, 1, 16))) &&
-        (get_bit_by_position(packed, 33) == oddparity32(get_linear_field(packed, 17, 16)));
+        (get_bit_by_position(packed, 33) == evenparity32(get_linear_field(packed, 17, 16)));
 
     return true;
 }

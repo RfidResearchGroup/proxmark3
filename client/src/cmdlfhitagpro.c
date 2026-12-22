@@ -34,6 +34,8 @@
 #include "fileutils.h"
 #include "hitag.h"
 #include "hitagpro_core.h"
+#include "parsers/parsebmwkey.h"
+#include "parsers/parsetransit.h"      // transit_print_header
 #include "pm3_cmd.h"
 #include "ui.h"
 #include "util.h"
@@ -386,6 +388,63 @@ static void htpro_print_config(const uint8_t cfg[HTPRO_CFG_PAGES][HTPRO_PAGE_LEN
     }
     PrintAndLogEx(INFO, " total %d bytes", total);
     PrintAndLogEx(INFO, " PWS / PWM = bit 7 of the size / access byte, treated as a lock by the vendor tool");
+}
+
+// BMW key service data record, on a block boundary in any segment.  The record
+// is at segment 7 block 0 or segment 6 block 1 on the keys seen so far, so search
+// every block rather than assume a position.
+static const uint8_t *htpro_find_bmw(const uint8_t cfg[HTPRO_CFG_PAGES][HTPRO_PAGE_LEN], const uint8_t *segs, size_t len, int *seg, int *blk, size_t *reclen) {
+    const size_t blklen = HTPRO_BLOCK_PAGES * HTPRO_PAGE_LEN;
+    size_t off = 0;
+    for (int s = 0; s < HTPRO_SEGMENTS; s++) {
+        const size_t seglen = (cfg[s / 4][s % 4] & 0x1F) * blklen;
+        if (off + seglen > len) {
+            return NULL;
+        }
+        for (size_t b = 0; b < seglen; b += blklen) {
+            if (is_valid_bmw_key(segs + off + b, seglen - b)) {
+                *seg = s;
+                *blk = (int)(b / blklen);
+                *reclen = seglen - b;
+                return segs + off + b;
+            }
+        }
+        off += seglen;
+    }
+    return NULL;
+}
+
+// Find and decode the BMW key record, if present and fully read.  unread is
+// non-zero for a block that was not read (denied, ciphered without a key, or
+// failed); decoding zeros would print a bogus record.
+static void htpro_print_bmw(const uint8_t cfg[HTPRO_CFG_PAGES][HTPRO_PAGE_LEN], const uint8_t *segs, size_t len, const uint8_t unread[HITAGPRO_SEGMENTS][HITAGPRO_BLOCKS]) {
+    int seg = -1, blk = -1;
+    size_t reclen = 0;
+    const uint8_t *rec = htpro_find_bmw(cfg, segs, len, &seg, &blk, &reclen);
+    if (rec == NULL) {
+        return;
+    }
+
+    // blocks the record spans
+    const size_t blklen = HTPRO_BLOCK_PAGES * HTPRO_PAGE_LEN;
+    const size_t used = (reclen < BMW_KEY_REC_LEN) ? reclen : BMW_KEY_REC_LEN;
+    const int need = (int)((used + blklen - 1) / blklen);
+    const int nblk = cfg[seg / 4][seg % 4] & 0x1F;
+    int missing = 0;
+    for (int i = 0; i < need && (blk + i) < nblk; i++) {
+        missing += (unread[seg][blk + i] != 0);
+    }
+
+    if (missing > 0) {
+        PrintAndLogEx(NORMAL, "");
+        PrintAndLogEx(INFO, "BMW key data at segment %d block %d incomplete, %d block(s) not read", seg, blk, missing);
+        return;
+    }
+
+    char title[48];
+    snprintf(title, sizeof(title), "BMW key data (segment %d block %d)", seg, blk);
+    transit_print_header(title);
+    bmw_key_parser_parse(rec, reclen);
 }
 
 static int htpro_read_config(htpro_ctx_t *hp, uint8_t cfg[HTPRO_CFG_PAGES][HTPRO_PAGE_LEN]) {
@@ -855,6 +914,8 @@ static int CmdLFHitagProDump(const char *Cmd) {
 
     PrintAndLogEx(INFO, "blocks read %d, skipped %d (denied or no key), failed %d", nread, nskip, nfail);
 
+    htpro_print_bmw((const uint8_t (*)[HTPRO_PAGE_LEN])cfg, dump + 4 + sizeof(cfg), total, s_htpro_unread);
+
     if (fnlen < 1) {
         char *fptr = fn;
         fptr += snprintf(fptr, sizeof(fn), "lf-htpro-");
@@ -870,18 +931,31 @@ static int CmdLFHitagProView(const char *Cmd) {
     CLIParserInit(&ctx, "lf hitag pro view",
                   "Print a Hitag PRO dump file (.bin or .json), as saved by `lf hitag pro dump`.\n"
                   "Blocks not read are shown as --------.  A .bin does not record them, there only\n"
-                  "READ = Denied segments are known, and ciphered ones read without a key are zero.",
-                  "lf hitag pro view -f lf-htpro-01020304-dump.json");
+                  "READ = Denied segments are known, and ciphered ones read without a key are zero.\n"
+                  "A BMW/MINI key record in the dump is decoded; --selftest checks that decoder.",
+                  "lf hitag pro view -f lf-htpro-01020304-dump.json\n"
+                  "lf hitag pro view --selftest");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1("f", "file", "<fn>", "Specify a filename for dump file"),
+        arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
+        arg_lit0(NULL, "selftest", "Run the BMW key parser self test and exit"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
     char fn[FILE_PATH_SIZE] = {0};
     int fnlen = 0;
     CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)fn, FILE_PATH_SIZE, &fnlen);
+    bool selftest = arg_get_lit(ctx, 2);
     CLIParserFree(ctx);
+
+    if (selftest) {
+        return bmw_key_selftest();
+    }
+
+    if (fnlen == 0) {
+        PrintAndLogEx(ERR, "Specify a filename with `-f` or run `--selftest`");
+        return PM3_EINVARG;
+    }
 
     const size_t hdr = HTPRO_UID_LEN + HTPRO_CFG_PAGES * HTPRO_PAGE_LEN;
     // size byte holds up to 31 blocks per segment
@@ -977,6 +1051,8 @@ static int CmdLFHitagProView(const char *Cmd) {
             PrintAndLogEx(INFO, " %2d |  %2d |%s", s, b, line);
         }
     }
+
+    htpro_print_bmw((const uint8_t (*)[HTPRO_PAGE_LEN])cfg, dump + hdr, total, unread);
 
     PrintAndLogEx(NORMAL, "");
     free(dump);
