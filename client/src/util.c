@@ -82,10 +82,29 @@ int kbd_enter_pressed(void) {
     }
     int c;
     int ret = 0;
-    do { //get all available chars
+    if (g_session.stdinOnTTY) {
+        do { //get all available chars
+            c = getchar();
+            ret |= c == '\n';
+        } while (c != EOF);
+    } else {
+        // piped stdin holds the next commands, only an empty line counts as <Enter>
         c = getchar();
-        ret |= c == '\n';
-    } while (c != EOF);
+        if (c == '\n') {
+            ret = 1;
+        } else if (c == '\r') {
+            // CR LF line ending
+            ret = 1;
+            c = getchar();
+            if ((c != '\n') && (c != EOF)) {
+                ungetc(c, stdin);
+            }
+        } else if (c != EOF) {
+            ungetc(c, stdin);
+        }
+        // nothing waiting sets the error flag, don't leave it for the next fgets
+        clearerr(stdin);
+    }
 
     //blocking
     flags &= ~O_NONBLOCK;

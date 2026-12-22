@@ -188,6 +188,13 @@ typedef struct {
 
 int pm3_signal_stats(const double *sig, size_t len, pm3_sigstat_t *out);
 double pm3_autocorr_period(const double *sig, size_t len, double *strength);
+double pm3_xcorr_peak(const double *a, const double *b, size_t len, size_t maxlag);
+
+// a signal transformed once, for pm3_xcorr_peak_ref against many others
+typedef struct pm3_xcorr_ref pm3_xcorr_ref_t;
+pm3_xcorr_ref_t *pm3_xcorr_prepare(const double *sig, size_t len);
+void pm3_xcorr_ref_free(pm3_xcorr_ref_t *ref);
+double pm3_xcorr_peak_ref(const pm3_xcorr_ref_t *a, const pm3_xcorr_ref_t *b, size_t maxlag);
 int pm3_psk_demod(const double *sig, size_t len, int fc, double clk,
                   uint8_t *bits, size_t *nbits, double *clk_out, int *phase_out,
                   double *score_out, uint8_t *abs_bits, double *mag_out);

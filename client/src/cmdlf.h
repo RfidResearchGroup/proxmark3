@@ -42,6 +42,8 @@ int CmdLFRelay(const char *Cmd);
 
 bool lf_use_realtime(bool verbose, uint64_t samples);
 int lf_read(bool verbose, uint64_t samples);
+// <Enter> aborts a trigger wait (PM3_EOPABORTED), hint says so first
+int lf_read_ex(bool verbose, uint64_t samples, bool hint);
 int lf_read_cotag(bool realtime, bool verbose, uint64_t samples);
 int lf_sniff(bool realtime, bool verbose, uint64_t samples);
 int lf_setconfig(sample_config *config);

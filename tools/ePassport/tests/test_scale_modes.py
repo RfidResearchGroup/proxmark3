@@ -118,7 +118,9 @@ def test_the_toolbar_toggles_are_labelled_the_same_way() -> None:
     """
     from pathlib import Path
 
-    kv = (Path(__file__).parent.parent / "epassport" / "ui" / "app.kv").read_text()
+    kv = (Path(__file__).parent.parent / "epassport" / "ui" / "app.kv").read_text(
+        encoding="utf-8"
+    )
 
     # chrome: shows "Dark chrome" while NOT dark -> names the action
     assert 'text: "Dark chrome" if not app.dark else "Light chrome"' in kv
