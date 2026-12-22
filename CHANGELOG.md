@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `lf em 4x05 restore` - write a EM4x05/EM4x69 dump back to a tag, user blocks then password then config (@Antiklesys)
 - Changed `hf iclass dump` - when AA1 (debit) authentication fails and a credit key is given, AA2 is still dumped; unread AA1 blocks are saved as FF (@Antiklesys)
 - Changed `hf iclass liberate` - also detects and liberates iCopy-X iCE cards (iCL DRM key, elite diversification) (@Antiklesys)
 - Fixed `hf iclass dump` - with only a credit key given it now falls back to the default debit key, so AA1 and AA2 both dump instead of AA1 failing (@gcs-dev-stack)
