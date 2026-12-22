@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf iclass liberate` - also detects and liberates iCopy-X iCE cards (iCL DRM key, elite diversification) (@Antiklesys)
 - Fixed `hf iclass dump` - with only a credit key given it now falls back to the default debit key, so AA1 and AA2 both dump instead of AA1 failing (@gcs-dev-stack)
 - Fixed cardhelper replies - an error status word or a reply too short for the bytes read is no longer used as data (@Antiklesys)
 - Fixed ePassport tests, `emojis_scrap_github.py` - read / write UTF-8 explicitly, for Windows (@iceman1001)
