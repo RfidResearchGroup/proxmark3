@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hw status` debug output - dma8 / dma16 / toSend offsets were 16 bit and wrapped on PM5, where BigBuf is ~416 KB (@Antiklesys)
 - Changed `kbd_enter_pressed` - one select() per call on a TTY, no more stdin flag toggling (@iceman1001)
 - Changed `hf iclass dump` - when AA1 (debit) authentication fails and a credit key is given, AA2 is still dumped; unread AA1 blocks are saved as FF (@Antiklesys)
 - Changed client - `-c`/`-s`/`-l`/`-y` without `-i` no longer start Qt, ~3x faster startup (@iceman1001)
