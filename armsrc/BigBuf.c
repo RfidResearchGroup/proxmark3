@@ -240,17 +240,18 @@ void BigBuf_print_status(void) {
     if (g_dbglevel >= DBG_DEBUG) {
         DbpString(_CYAN_("Sending buffers"));
 
-        uint16_t d8 = 0;
+        // offsets into BigBuf, past 64 KB on PM5
+        uint32_t d8 = 0;
         if (s_dma_8.buf)
-            d8 = s_dma_8.buf - BigBuf_get_addr();
+            d8 = s_dma_8.buf - BigBuf;
 
-        uint16_t d16 = 0;
+        uint32_t d16 = 0;
         if (s_dma_16.buf)
-            d16 = (uint8_t *)s_dma_16.buf - BigBuf_get_addr();
+            d16 = (uint8_t *)s_dma_16.buf - BigBuf;
 
-        uint16_t ts = 0;
+        uint32_t ts = 0;
         if (s_toSend.buf)
-            ts = s_toSend.buf - BigBuf_get_addr();
+            ts = s_toSend.buf - BigBuf;
 
         Dbprintf("  dma8 memory............. %u", d8);
         Dbprintf("  dma16 memory............ %u", d16);
