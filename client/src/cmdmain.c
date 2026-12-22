@@ -194,7 +194,8 @@ static int CmdAuto(const char *Cmd) {
         return PM3_EMALLOC;
     }
 
-    AppendDate(fname, 100, "-f lf_unknown_%Y-%m-%d_%H:%M");
+    // no ":" in file names, Windows reads it as a stream name
+    AppendDate(fname, 100, "-f lf_unknown_%Y-%m-%d_%H-%M");
     CmdSave(fname);
     free(fname);
     return PM3_SUCCESS;
