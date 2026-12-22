@@ -513,7 +513,11 @@ static int seos_get_data(uint8_t *rndICC, uint8_t *rndIFD, uint8_t *diversified_
             offset += 1;
         }
 
-        // Get length byte
+        // Get length byte, preceded by 81 from 128 on
+        if (decrypted[offset] == 0x81) {
+            offset += 1;
+        }
+
         uint8_t length_byte = decrypted[offset];
         offset += 1;
 
@@ -2221,8 +2225,8 @@ static int CmdHfSeosSim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("t", "tag", "<hex>", "<0-100> hex bytes for tag to simulate (Default: FF00)"),
-        arg_str0("o", "oid", "<hex>", "<0-100> hex bytes for OID (Default: 2B0601040181E438010102011801010202)"),
+        arg_str0("t", "tag", "<hex>", "<0-8> hex bytes for tag to simulate (Default: FF00)"),
+        arg_str0("o", "oid", "<hex>", "<0-32> hex bytes for OID (Default: 2B0601040181E438010102011801010202)"),
         arg_str0(NULL, "privacy-key", "<idx>", "Privacy key slot index. The selected slot provides both privacy encryption and MAC subkeys"),
         arg_str0(NULL, "auth-key", "<idx>", "Auth key slot index. The selected slot provides the auth key"),
         arg_str0(NULL, "div", "<hex>", "<0-16> hex bytes for diversifier (Equivalent of UID)"),
@@ -2234,11 +2238,11 @@ static int CmdHfSeosSim(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
     int data_tag_len = 0;
-    uint8_t data_tag[16] = {0xff, 0x00};
+    uint8_t data_tag[8] = {0xff, 0x00};
     CLIGetHexWithReturn(ctx, 1, data_tag, &data_tag_len);
 
     int oid_len = 0;
-    uint8_t oid[256] = {0x2B, 0x06, 0x01, 0x04, 0x01, 0x81, 0xE4, 0x38, 0x01, 0x01, 0x02, 0x01, 0x18, 0x01, 0x01, 0x02, 0x02};
+    uint8_t oid[MAX_OID_LEN] = {0x2B, 0x06, 0x01, 0x04, 0x01, 0x81, 0xE4, 0x38, 0x01, 0x01, 0x02, 0x01, 0x18, 0x01, 0x01, 0x02, 0x02};
     CLIGetHexWithReturn(ctx, 2, oid, &oid_len);
 
     int privacy_key_index = 2;
@@ -2261,11 +2265,11 @@ static int CmdHfSeosSim(const char *Cmd) {
     }
 
     int diversifier_len = 0;
-    uint8_t diversifier[256] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07};
+    uint8_t diversifier[MAX_DIVERSIFIER_LEN] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07};
     CLIGetHexWithReturn(ctx, 5, diversifier, &diversifier_len);
 
     int data_len = 0;
-    uint8_t data[256] = {};
+    uint8_t data[128] = {};
     CLIGetHexWithReturn(ctx, 6, data, &data_len);
 
     int uid_len = 0;
@@ -2298,6 +2302,12 @@ static int CmdHfSeosSim(const char *Cmd) {
     if (data_len == 0) {
         PrintAndLogEx(ERR, "Data to simulate must be supplied");
         return PM3_ESOFT;
+    }
+
+    // SELECT ADF returns both in 48 bytes, each with its tag and length
+    if (oid_len + diversifier_len > 44) {
+        PrintAndLogEx(ERR, "OID and diversifier too long, max 44 bytes together, got %d", oid_len + diversifier_len);
+        return PM3_EINVARG;
     }
 
     seos_emulate_req_t request = {

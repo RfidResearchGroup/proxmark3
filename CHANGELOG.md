@@ -3,6 +3,11 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf seos sim` - data over 77 bytes (85 with `--legacy`) never reached the reader, now up to 128 bytes do (@matrix)
+- Fixed `hf seos sim` - options longer than their field overwrote the next ones or crashed the client, now refused (@matrix)
+- Fixed `hf seos sim` - an OID and a diversifier over 44 bytes together broke the authentication, now refused (@matrix)
+- Fixed `hf seos sim` - every AES read wrote 8 bytes past a buffer of the firmware (@matrix)
+- Fixed `hf seos pacs`, `hf seos adf` - data of 128 bytes or more came out as 129 bytes, the length first (@matrix)
 - Fixed `hw ping` - payload capped at what the device / link takes, not the client's PM3_CMD_DATA_SIZE, and round trip timed in fractional ms (@Antiklesys)
 - Fixed JSON loading - printed `loaded` before parsing the file (@iceman1001)
 - Changed `lf em 4x05 info` and `lf hitag info` - say when no tag was found (@iceman1001)

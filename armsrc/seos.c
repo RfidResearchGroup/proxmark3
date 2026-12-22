@@ -63,6 +63,18 @@ static uint8_t round_to_next(uint8_t value, uint8_t step) {
     }
 }
 
+// Writes a BER-TLV length, 81 xx from 128 on. Returns its size
+static uint8_t write_tlv_length(uint8_t *out, uint8_t len) {
+    uint8_t n = 0;
+
+    if (len > 0x7F) {
+        out[n++] = 0x81;
+    }
+
+    out[n++] = len;
+    return n;
+}
+
 static uint8_t cryptogram_iv[16] = {0x00};
 
 static bool generate_cryptogram(const uint8_t *key, bool use_iv, const uint8_t *input, size_t length, uint8_t *output, uint8_t algorithm) {
@@ -182,10 +194,10 @@ void SimulateSeos(seos_emulate_req_t *msg) {
     // free eventually allocated BigBuf memory but keep Emulator Memory
     BigBuf_free_keep_EM();
 
-    // Allocate 1024 bytes for the dynamic modulation, created when the reader queries for it
+    // Allocate 3 + 9 * frame length bytes for the dynamic modulation, created when the reader queries for it
     // Such a response is less time critical, so we can prepare them on the fly
 #define DYNAMIC_RESPONSE_BUFFER_SIZE 192
-#define DYNAMIC_MODULATION_BUFFER_SIZE 1024
+#define DYNAMIC_MODULATION_BUFFER_SIZE (3 + 9 * DYNAMIC_RESPONSE_BUFFER_SIZE)
 
     uint8_t *dynamic_response_buffer = BigBuf_calloc(DYNAMIC_RESPONSE_BUFFER_SIZE);
     if (dynamic_response_buffer == NULL) {
@@ -209,7 +221,7 @@ void SimulateSeos(seos_emulate_req_t *msg) {
     };
 
     // General-purpose shared buffers
-#define WORK_BUFFER_SIZE 0x80
+#define WORK_BUFFER_SIZE 0xC0
     uint8_t *work_buffer_a = BigBuf_calloc(WORK_BUFFER_SIZE);
     if (work_buffer_a == NULL) {
         BigBuf_free_keep_EM();
@@ -416,10 +428,12 @@ void SimulateSeos(seos_emulate_req_t *msg) {
                             if (selected_oid) {
                                 // Synthesized IV: half a block of random data followed by half of the CMAC of that data
                                 memset(cryptogram_iv, 0, half_bs); // TODO: Maybe actually use random data?
-                                if (!generate_cmac(msg->privmac, cryptogram_iv, half_bs, cryptogram_iv + half_bs, msg->encr_alg)) {
+                                uint8_t *iv_cmac = work_buffer_a;
+                                if (!generate_cmac(msg->privmac, cryptogram_iv, half_bs, iv_cmac, msg->encr_alg)) {
                                     Dbprintf(_RED_("Select ADF failed") ": Failed to create IV CMAC.");
                                     break;
                                 }
+                                memcpy(cryptogram_iv + half_bs, iv_cmac, half_bs);
 
                                 // Always exactly 0x30 bytes in length
                                 const uint8_t reply_len = 0x30;
@@ -758,9 +772,8 @@ void SimulateSeos(seos_emulate_req_t *msg) {
                                         break;
                                     }
 
-                                    uint8_t reply_len = msg->data_tag_len + 1 + msg->data_len;
-                                    reply_len = round_to_next(reply_len, bs);
-                                    if (reply_len > WORK_BUFFER_SIZE) {
+                                    // up to 2 bytes of length and a block of padding
+                                    if (msg->data_tag_len + 2 + msg->data_len + bs > WORK_BUFFER_SIZE) {
                                         Dbprintf(_RED_("Get Data failed") ": Unable to generate reply: too long.");
                                         break;
                                     }
@@ -770,9 +783,11 @@ void SimulateSeos(seos_emulate_req_t *msg) {
                                     uint8_t reply_idx = 0;
                                     memcpy(reply + reply_idx, msg->data_tag, msg->data_tag_len); // Tag
                                     reply_idx += msg->data_tag_len;
-                                    reply[reply_idx++] = msg->data_len; // Length
+                                    reply_idx += write_tlv_length(reply + reply_idx, msg->data_len); // Length
                                     memcpy(reply + reply_idx, msg->data, msg->data_len); // Value
                                     reply_idx += msg->data_len;
+
+                                    uint8_t reply_len = round_to_next(reply_idx, bs);
 
                                     if (reply_idx != reply_len) {
                                         memset(reply + reply_idx, 0, reply_len - reply_idx);
@@ -786,15 +801,15 @@ void SimulateSeos(seos_emulate_req_t *msg) {
                                         break;
                                     }
 
-                                    // Pre-flight: 2 (cryptogram tag+len) + reply_len + 4 (status) + 2 (CMAC tag+len) + recvd_cmac_length
-                                    if (tlv_base + 2 + reply_len + 4 + 2 + recvd_cmac_length > DYNAMIC_RESPONSE_BUFFER_SIZE) {
+                                    // Pre-flight: 3 (cryptogram tag+len) + reply_len + 4 (status) + 2 (CMAC tag+len) + recvd_cmac_length
+                                    if (tlv_base + 3 + reply_len + 4 + 2 + recvd_cmac_length > DYNAMIC_RESPONSE_BUFFER_SIZE) {
                                         Dbprintf(_RED_("Get Data failed") ": Response too large for buffer.");
                                         break;
                                     }
 
                                     // Only include a cryptogram for GET DATA
                                     dynamic_response_info.response[tlv_idx++] = 0x85; // Tag: cryptogram
-                                    dynamic_response_info.response[tlv_idx++] = reply_len; // Length
+                                    tlv_idx += write_tlv_length(dynamic_response_info.response + tlv_idx, reply_len); // Length
                                     memcpy(dynamic_response_info.response + tlv_idx, reply_cryptogram, reply_len);
                                     tlv_idx += reply_len;
                                 }
