@@ -4,7 +4,10 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed `include/iso18.h` renamed to `include/iso18092.h` - it only holds ISO 18092 / FeliCa, the old name read as ISO 18000 (@Antiklesys)
+- Changed `kbd_enter_pressed` - one select() per call on a TTY, no more stdin flag toggling (@iceman1001)
 - Changed `hf iclass dump` - when AA1 (debit) authentication fails and a credit key is given, AA2 is still dumped; unread AA1 blocks are saved as FF (@Antiklesys)
+- Changed client - `-c`/`-s`/`-l`/`-y` without `-i` no longer start Qt, ~3x faster startup (@iceman1001)
+- Changed crapto1 - dropped the 17 MB parity table, client and tools start ~40 ms faster (@iceman1001)
 - Changed `hf iclass liberate` - also detects and liberates iCopy-X iCE cards (iCL DRM key, elite diversification) (@Antiklesys)
 - Fixed `hf iclass dump` - with only a credit key given it now falls back to the default debit key, so AA1 and AA2 both dump instead of AA1 failing (@gcs-dev-stack)
 - Fixed cardhelper replies - an error status word or a reply too short for the bytes read is no longer used as data (@Antiklesys)

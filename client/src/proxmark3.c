@@ -1318,6 +1318,7 @@ void pm3_init(void) {
     g_session.pm3_present = false;
     g_session.help_dump_mode = false;
     g_session.incognito = false;
+    g_session.gui_skipped = false;
     g_session.supports_colors = false;
     g_session.emoji_mode = EMO_ALTTEXT;
     g_session.stdinOnTTY = false;
@@ -1844,13 +1845,20 @@ int main(int argc, char *argv[]) {
 
 #ifdef HAVE_GUI
 
+    // a single command or script quits before a plot window is of any use
+    g_session.gui_skipped = (script_cmd || script_cmds_file) && (stayInCommandLoop == false);
+
 #  if defined(_WIN32) || (defined(__MACH__) && defined(__APPLE__))
-    InitGraphics(argc, argv, script_cmds_file, script_cmd, stayInCommandLoop);
-    MainGraphics();
+    if (g_session.gui_skipped) {
+        main_loop(script_cmds_file, script_cmd, stayInCommandLoop);
+    } else {
+        InitGraphics(argc, argv, script_cmds_file, script_cmd, stayInCommandLoop);
+        MainGraphics();
+    }
 #  else
     // for *nix distro's,  check environment variable to verify a display
     const char *display = getenv("DISPLAY");
-    if (display && strlen(display) > 1) {
+    if (display && strlen(display) > 1 && (g_session.gui_skipped == false)) {
         InitGraphics(argc, argv, script_cmds_file, script_cmd, stayInCommandLoop);
         MainGraphics();
     } else {
