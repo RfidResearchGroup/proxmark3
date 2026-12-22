@@ -3,6 +3,18 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `pm5_rtc_tick_test.py` / `dfc_converter_test.py` - read source and JSON as UTF-8 so non-ASCII content does not crash the tests on Windows (@gcs-dev-stack)
+- Fixed `hf mf autopwn` on FM11RF08S - the initial-key search also tries keys found earlier, a bad `-f` fails before card work (@iceman1001)
+- Fixed `hf mf autopwn` on FM11RF08S - a large `-f` dictionary loads fast, an empty one is refused (@iceman1001)
+- Fixed `hf mf autopwn` on FM11RF08S static encrypted nonce cards - it now runs the default-key dictionary check against the nonce evidence and honors a user `-f` dictionary, where before it did neither (@gcs-dev-stack)
+- Fixed `auto` - the saved LF trace file name uses `-` not `:` in the time, so it is a valid Windows file name (@gcs-dev-stack)
+- Fixed `hf mf ginfo -d` - a 31 byte config (UMC 06A0 v2) is decoded at its own length (@iceman1001)
+- Added `lf t55xx chk --score` - ranks passwords on the raw capture, no decode needed, finds X-mode rates (@iceman1001)
+- Fixed PM5 on battery not powering off from a standalone mode, a 3 s hold now powers off (@iceman1001)
+- Changed `lf read`, `lf sniff` - over a TCP/UDP connection the capture reply gets 3 s more before timing out, for WiFi links (@0xMattijs)
+- Fixed PM5 standalone modes started with the button running at the power-save idle clock (@0xMattijs)
+- Fixed LF clone commands with `--q5` - twelve tag types wrote a Q5/T5555 block 0 that `lf search` could not read back (@matrix)
+- Fixed `lf em 410x`, `lf hid`, `lf paxton` and `lf viking` clone `--q5` - `lf t55xx detect` did not recognise the Q5/T5555 (@matrix)
 - Fixed Wiegand N10002 - trailing parity is even, valid cards no longer show parity fail (@gcs-dev-stack)
 - Fixed `lf hid/em 410x/awid/io reader` - no stale demod after a failed read, <Enter> stops a trigger wait (@antiklesys)
 - Fixed commands aborting on a piped stdin - <Enter> checks ate the next commands, now only an empty line counts (@iceman1001)
@@ -104,6 +116,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Added ASK CTS command annotations to `hf 14b list` (@iceman1001)
 - Changed `hf 14b dump` - dumps and saves ASK CTS tags, replaces `hf 14b ctdump` (@iceman1001)
 - Added `14b ct` JSON dump format and ASK CTS support in `hf 14b view` (@iceman1001)
+- Fixed client on Linux not connecting over BLE to a PM5 BWM that requires pairing - it now encrypts the link with the stored bond (@0xMattijs)
 - Fixed client dropping reply frames when a TCP link stalls mid frame (@0xMattijs)
 - Added `hf 14a enum` - enumerate all 14a tags in field (@0xMattijs)
 - Changed Windows documentation from the archived ProxSpace to ProxSpace2 (@antiklesys)

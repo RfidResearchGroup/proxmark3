@@ -861,11 +861,15 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 #define T5555_MODULATION_PSK1           0x00000010
 #define T5555_MODULATION_PSK2           0x00000020
 #define T5555_MODULATION_PSK3           0x00000030
-#define T5555_MODULATION_FSK1           0x00000040
-#define T5555_MODULATION_FSK2           0x00000050
+#define T5555_MODULATION_FSK1a          0x00000040
+#define T5555_MODULATION_FSK2a          0x00000050
 #define T5555_MODULATION_BIPHASE        0x00000060
 #define T5555_MODULATION_DIRECT         0x00000070
 #define T5555_INVERT_OUTPUT             0x00000080
+// same names as T55x7: on a Q5 the inverse output bit selects FSK1, FSK2 and diphase (Q5B Table 1)
+#define T5555_MODULATION_FSK1           (T5555_MODULATION_FSK1a | T5555_INVERT_OUTPUT)
+#define T5555_MODULATION_FSK2           (T5555_MODULATION_FSK2a | T5555_INVERT_OUTPUT)
+#define T5555_MODULATION_DIPHASE        (T5555_MODULATION_BIPHASE | T5555_INVERT_OUTPUT)
 #define T5555_PSK_RF_2                  0
 #define T5555_PSK_RF_4                  0x00000100
 #define T5555_PSK_RF_8                  0x00000200
@@ -874,8 +878,8 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 #define T5555_SET_BITRATE(x)            (((x-2)/2)<<12)
 #define T5555_GET_BITRATE(x)            ((((x >> 12) & 0x3F)*2)+2)
 #define T5555_BITRATE_SHIFT             12 //(RF=2n+2)   ie 64=2*0x1F+2   or n = (RF-2)/2
-#define T5555_FAST_WRITE                0x00004000
-#define T5555_PAGE_SELECT               0x00008000
+#define T5555_FAST_WRITE                0x00040000
+#define T5555_PAGE_SELECT               0x00080000
 #define T5555_FIXED                     0x60000000
 
 #define T55XX_WRITE_TIMEOUT 1500
