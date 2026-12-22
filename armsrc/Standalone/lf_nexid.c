@@ -127,7 +127,7 @@ static uint32_t PSKDemod(uint8_t *dest, size_t *size, int *startIdx) {
 }
 
 static int demodNexWatch(void) {
-    uint8_t *dest = BigBuf_get_addr();
+    uint8_t *dest = getSampleBuffer();
     size_t size = MIN(16385, BigBuf_max_traceLen());
     int startIdx = 0;
 
