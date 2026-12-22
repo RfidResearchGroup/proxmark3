@@ -6558,7 +6558,7 @@ static int CmdHF14AMfCSetBlk(const char *Cmd) {
     uint8_t gdm = arg_get_lit(ctx, 4);
     CLIParserFree(ctx);
 
-    if (b < 0 ||  b >= MIFARE_1K_MAXBLOCK) {
+    if (b < 0 ||  b >= MIFARE_4K_MAXBLOCK) {
         PrintAndLogEx(FAILED, "target block number out-of-range, got %i", b);
         return PM3_EINVARG;
     }

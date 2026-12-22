@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf mf csetblk` - accepts blocks 64-255 for 2K/4K magic cards (@0x6r1an0y)
 - Fixed `hw ping` - payload capped at what the device / link takes, not the client's PM3_CMD_DATA_SIZE, and round trip timed in fractional ms (@Antiklesys)
 - Fixed `lf ti reader` - RDV4 hung, the sample unpack overran BigBuf into the stack; capture now times out (@iceman1001)
 - Fixed `lf t55xx write --verify` and LF clone commands - a write the tag ignored passed when the new value was a rotation of the old one (@matrix)
