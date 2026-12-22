@@ -26,7 +26,7 @@
 #include "ticks_apis.h"
 #include "fpga_apis.h"
 #include "rssi_apis.h"
-#include "iso18.h"
+#include "iso18092.h"
 
 #define AddCrc(data, len) compute_crc(CRC_FELICA, (data), (len), (data)+(len)+1, (data)+(len))
 static uint8_t felica_select_card(felica_card_select_t *card, uint16_t system_code, uint8_t request_code);

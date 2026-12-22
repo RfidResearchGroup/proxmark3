@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed `hw status` - the transfer speed test sends from a BigBuf_calloc buffer instead of the trace area (@Antiklesys)
+- Changed `include/iso18.h` -> `include/iso18092.h` (@Antiklesys)
 - Changed `kbd_enter_pressed` - one select() per call on a TTY, no more stdin flag toggling (@iceman1001)
 - Changed `hf iclass dump` - when AA1 (debit) authentication fails and a credit key is given, AA2 is still dumped; unread AA1 blocks are saved as FF (@Antiklesys)
 - Changed client - `-c`/`-s`/`-l`/`-y` without `-i` no longer start Qt, ~3x faster startup (@iceman1001)
