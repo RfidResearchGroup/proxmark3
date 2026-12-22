@@ -4,6 +4,12 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hw ping` - payload capped at what the device / link takes, not the client's PM3_CMD_DATA_SIZE, and round trip timed in fractional ms (@Antiklesys)
+- Fixed `lf t55xx chk/bruteforce/recoverpw` - password reads overwrote block 0 on a tag without the PWD bit, now refused (@iceman1001)
+- Fixed `lf t55xx write --verify` - needed a prior detect to verify (@iceman1001)
+- Fixed `lf t55xx read/dump` - page 1 with password read page 0 after the safety check fallback (@iceman1001)
+- Changed `lf t55xx read/dump` - warn when the tag ignored the read instead of printing stale data (@iceman1001)
+- Fixed `lf t55xx protect` - printed a failed safety check during a successful lock (@iceman1001)
+- Fixed `lf t55xx info` - X bit without master key 6 or 9 showed as extended mode (@iceman1001)
 - Fixed `lf ti reader` - RDV4 hung, the sample unpack overran BigBuf into the stack; capture now times out (@iceman1001)
 - Fixed `lf t55xx write --verify` and LF clone commands - a write the tag ignored passed when the new value was a rotation of the old one (@matrix)
 - Fixed LF clone commands - the client could spin forever verifying block 0 when the demodulation gave fewer than 32 bits (@matrix)
