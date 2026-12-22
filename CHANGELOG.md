@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hw status` - the transfer speed test sends from a BigBuf_calloc buffer instead of the trace area (@Antiklesys)
 - Changed `include/iso18.h` -> `include/iso18092.h` (@Antiklesys)
 - Changed `kbd_enter_pressed` - one select() per call on a TTY, no more stdin flag toggling (@iceman1001)
 - Changed `hf iclass dump` - when AA1 (debit) authentication fails and a credit key is given, AA2 is still dumped; unread AA1 blocks are saved as FF (@Antiklesys)
