@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `kbd_enter_pressed` - one select() per call on a TTY, no more stdin flag toggling (@iceman1001)
 - Changed `hf iclass dump` - when AA1 (debit) authentication fails and a credit key is given, AA2 is still dumped; unread AA1 blocks are saved as FF (@Antiklesys)
 - Changed client - `-c`/`-s`/`-l`/`-y` without `-i` no longer start Qt, ~3x faster startup (@iceman1001)
 - Changed crapto1 - dropped the 17 MB parity table, client and tools start ~40 ms faster (@iceman1001)
