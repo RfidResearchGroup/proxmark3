@@ -749,8 +749,13 @@ static void printConnSpeed(uint32_t wait) {
     DbpString(_CYAN_("Transfer Speed"));
     Dbprintf("  Sending packets to client...");
 
-    uint8_t *test_data = BigBuf_get_addr();
     const uint16_t payload_len = reply_ng_max_data_size();
+    uint8_t *test_data = BigBuf_calloc(payload_len);
+    if (test_data == NULL) {
+        DbpString("  Failed to allocate memory");
+        return;
+    }
+
     uint32_t start_time = GetTickCount();
     uint32_t delta_time = 0;
     uint32_t frames_sent = 0;
@@ -764,6 +769,9 @@ static void printConnSpeed(uint32_t wait) {
         delta_time = GetTickCountDelta(start_time);
     }
     LED_B_OFF();
+
+    // keep EM, a loaded card image must survive `hw status`
+    BigBuf_free_keep_EM();
 
     // What actually goes on the wire per reply: the payload plus NG framing. On USB
     // that is ceil(wire_len / 64) bulk packets, and the packet rate is what the link

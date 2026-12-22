@@ -5151,7 +5151,7 @@
         },
         "hf iclass liberate": {
             "command": "hf iclass liberate",
-            "description": "Detect and liberate MKF or iCopy-X cloned iCLASS cards. MKF cards: verifies block 18 signature, then zeroes it. iCopy-X cards: detects DRM key, then changes KD to default (ki 0).",
+            "description": "Detect and liberate MKF or iCopy-X cloned iCLASS cards. MKF cards: verifies block 18 signature, then zeroes it. iCopy-X cards (iCL, iCS, iCE): detects DRM key, then changes KD to default (ki 0).",
             "notes": [
                 "hf iclass liberate",
                 "hf iclass liberate --selftest"
@@ -6948,7 +6948,7 @@
                 "-h, --help This help",
                 "-v, --verbose verbose output",
                 "-p, --pwd <hex> password 4 bytes",
-                "-d, --data <hex> config bytes 32 bytes"
+                "-d, --data <hex> config bytes 31 or 32 bytes"
             ],
             "usage": "hf mf ginfo [-hv] [-p <hex>] [-d <hex>]"
         },
@@ -12356,6 +12356,21 @@
             ],
             "usage": "lf em 4x05 read [-h] -a <dec> [-p <hex>]"
         },
+        "lf em 4x05 restore": {
+            "command": "lf em 4x05 restore",
+            "description": "Restore a EM4205/4305/4369/4469 dump file onto a tag. Tag must be on antenna. Writes the user blocks, then password, then config. Info, UID/Serial and protection words are not written.",
+            "notes": [
+                "lf em 4x05 restore -f lf-4x05-01020304-dump.json",
+                "lf em 4x05 restore -f lf-4x05-01020304-dump.bin -p 11223344 -> tag currently has password 11223344"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file",
+                "-p, --pwd <hex> current tag password (4 hex bytes)"
+            ],
+            "usage": "lf em 4x05 restore [-h] -f <fn> [-p <hex>]"
+        },
         "lf em 4x05 sniff": {
             "command": "lf em 4x05 sniff",
             "description": "Sniff EM4x05 commands sent from a programmer",
@@ -13961,16 +13976,18 @@
         },
         "lf hitag pro view": {
             "command": "lf hitag pro view",
-            "description": "Print a Hitag PRO dump file (.bin or .json), as saved by `lf hitag pro dump`. Blocks not read are shown as --------. A .bin does not record them, there only READ = Denied segments are known, and ciphered ones read without a key are zero.",
+            "description": "Print a Hitag PRO dump file (.bin or .json), as saved by `lf hitag pro dump`. Blocks not read are shown as --------. A .bin does not record them, there only READ = Denied segments are known, and ciphered ones read without a key are zero. A BMW/MINI key record in the dump is decoded; --selftest checks that decoder.",
             "notes": [
-                "lf hitag pro view -f lf-htpro-01020304-dump.json"
+                "lf hitag pro view -f lf-htpro-01020304-dump.json",
+                "lf hitag pro view --selftest"
             ],
             "offline": true,
             "options": [
                 "-h, --help This help",
-                "-f, --file <fn> Specify a filename for dump file"
+                "-f, --file <fn> Specify a filename for dump file",
+                "--selftest Run the BMW key parser self test and exit"
             ],
-            "usage": "lf hitag pro view [-h] -f <fn>"
+            "usage": "lf hitag pro view [-h] [-f <fn>] [--selftest]"
         },
         "lf hitag pro wrpg": {
             "command": "lf hitag pro wrpg",
@@ -15525,7 +15542,8 @@
             "notes": [
                 "lf t55xx chk -m -> use dictionary from flash memory (RDV4)",
                 "lf t55xx chk -f my_dictionary_pwds -> loads a default keys dictionary file",
-                "lf t55xx chk --em aa11223344 -> try known pwdgen algo from some cloners based on EM4100 ID"
+                "lf t55xx chk --em aa11223344 -> try known pwdgen algo from some cloners based on EM4100 ID",
+                "lf t55xx chk --score --top 10 -> rank passwords on the raw capture, no demod needed"
             ],
             "offline": false,
             "options": [
@@ -15533,13 +15551,16 @@
                 "-m, --fm use dictionary from flash memory (RDV4)",
                 "-f, --file <fn> file name",
                 "--em <hex> EM4100 ID (5 hex bytes)",
+                "--score rank passwords on the raw capture instead of a decode",
+                "--top <dec> number of ranked passwords to show (def 5)",
+                "--full with --score, read the whole dictionary, no early stop",
                 "--r0 downlink - fixed bit length",
                 "--r1 downlink - long leading reference",
                 "--r2 downlink - leading zero",
                 "--r3 downlink - 1 of 4 coding reference",
                 "--all try all downlink modes (def)"
             ],
-            "usage": "lf t55xx chk [-hm] [-f <fn>] [--em <hex>] [--r0] [--r1] [--r2] [--r3] [--all]"
+            "usage": "lf t55xx chk [-hm] [-f <fn>] [--em <hex>] [--score] [--top <dec>] [--full] [--r0] [--r1] [--r2] [--r3] [--all]"
         },
         "lf t55xx config": {
             "command": "lf t55xx config",
@@ -18492,8 +18513,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 1034,
+        "commands_extracted": 1035,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-21T08:03:46+00:00"
+        "extracted_on": "2026-12-22T12:02:02+00:00"
     }
 }
