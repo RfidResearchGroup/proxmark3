@@ -1407,7 +1407,6 @@ int lf_hid_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol) {
     // Configure to go in 125kHz listen mode
     LFSetupFPGAForADC(LF_DIVISOR_125, true);
 
-    uint8_t *dest = BigBuf_get_addr();
     BigBuf_Clear_keep_EM();
     clear_trace();
     set_tracing(false);
@@ -1426,6 +1425,7 @@ int lf_hid_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol) {
         }
 
         DoAcquisition_default(-1, false, ledcontrol);
+        uint8_t *dest = getSampleBuffer();
 
         // FSK demodulator
         // 50 * 128 * 2 - big enough to catch 2 sequences of largest format
@@ -1510,7 +1510,6 @@ int lf_awid_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol) {
     size_t size;
     int dummyIdx = 0;
 
-    uint8_t *dest = BigBuf_get_addr();
     BigBuf_Clear_keep_EM();
     clear_trace();
     set_tracing(false);
@@ -1528,6 +1527,7 @@ int lf_awid_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol) {
         }
 
         DoAcquisition_default(-1, false, ledcontrol);
+        uint8_t *dest = getSampleBuffer();
         // FSK demodulator
 
         size = MIN(12800, BigBuf_max_traceLen());
@@ -1608,7 +1608,6 @@ int lf_em410x_watch(int findone, uint32_t *high, uint64_t *low, bool ledcontrol)
     uint32_t hi = 0;
     uint64_t lo = 0;
 
-    uint8_t *dest = BigBuf_get_addr();
     clear_trace();
     set_tracing(false);
     BigBuf_Clear_keep_EM();
@@ -1625,6 +1624,7 @@ int lf_em410x_watch(int findone, uint32_t *high, uint64_t *low, bool ledcontrol)
         }
 
         DoAcquisition_default(-1, false, ledcontrol);
+        uint8_t *dest = getSampleBuffer();
 
         size = MIN(16385, BigBuf_max_traceLen());
 
@@ -1699,7 +1699,6 @@ int lf_io_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol) {
     uint8_t version = 0, facilitycode = 0;
     uint16_t number = 0;
 
-    uint8_t *dest = BigBuf_get_addr();
     BigBuf_Clear_keep_EM();
     clear_trace();
     set_tracing(false);
@@ -1718,6 +1717,7 @@ int lf_io_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol) {
         }
 
         DoAcquisition_default(-1, false, ledcontrol);
+        uint8_t *dest = getSampleBuffer();
 
         size_t size = MIN(12000, BigBuf_max_traceLen());
 
