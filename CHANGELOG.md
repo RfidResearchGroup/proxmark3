@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `pm5_rtc_tick_test.py` / `dfc_converter_test.py` - read source and JSON as UTF-8 so non-ASCII content does not crash the tests on Windows (@gcs-dev-stack)
 - Fixed `hf mf autopwn` on FM11RF08S static encrypted nonce cards - it now runs the default-key dictionary check against the nonce evidence and honors a user `-f` dictionary, where before it did neither (@gcs-dev-stack)
 - Fixed `auto` - the saved LF trace file name uses `-` not `:` in the time, so it is a valid Windows file name (@gcs-dev-stack)
 - Fixed `hf mf ginfo -d` - a 31 byte config (UMC 06A0 v2) is decoded at its own length (@iceman1001)
