@@ -3,6 +3,9 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf 14a sim -t 12` - a Seos reader did not recognise it, the SELECT of the Seos application got `6A 82` (@matrix)
+- Fixed `hf 14a sim -t 10` and `-t 15` - commands that the real card refuses got `90 00`, they now get its error (@matrix)
+- Fixed `hf 14a sim -t 10, 12, 15`, `hf st25ta sim`, `hf seos sim` - the ATS was a generic one, not that of the card (@matrix)
 - Fixed `hw ping` - payload capped at what the device / link takes, not the client's PM3_CMD_DATA_SIZE, and round trip timed in fractional ms (@Antiklesys)
 - Fixed `lf ti reader` - RDV4 hung, the sample unpack overran BigBuf into the stack; capture now times out (@iceman1001)
 - Fixed `lf t55xx write --verify` and LF clone commands - a write the tag ignored passed when the new value was a rotation of the old one (@matrix)

@@ -1512,6 +1512,9 @@ bool SimulateIso14443aInit(uint8_t tagType, uint16_t flags, uint8_t *data,
             rATQA[0] = 0x42;
             rATQA[1] = 0x00;
             sak = 0x20;
+            // DS12365 Rev 2, Table 57: no historical bytes
+            memcpy(rATS, "\x05\x75\x80\x60\x02\x00\x00", 7);
+            rATS_len = 7; // including CRC
             break;
         }
         case 11: { // ISO/IEC 14443-4 - javacard (JCOP) / EMV
@@ -1524,7 +1527,9 @@ bool SimulateIso14443aInit(uint8_t tagType, uint16_t flags, uint8_t *data,
         }
         case 12: { // HID Seos 4K card
             rATQA[0] = 0x01;
-            rATS[1] = 0x78; // FSC=256 required
+            // ATS of an HID Seos card, FSC=256 required
+            memcpy(rATS, "\x05\x78\x77\x80\x02\x00\x00", 7);
+            rATS_len = 7; // including CRC
             sak = 0x20;
             break;
         }
@@ -1589,6 +1594,9 @@ bool SimulateIso14443aInit(uint8_t tagType, uint16_t flags, uint8_t *data,
         case 15: { // MIFARE Plus
             rATQA[0] = 0x44;
             sak = 0x20;
+            // ATS of a MIFARE Plus X, historical bytes in AN10833
+            memcpy(rATS, "\x0C\x75\x77\x80\x02\xC1\x05\x2F\x2F\x01\xBC\xD6\x00\x00", 14);
+            rATS_len = 14; // including CRC
             break;
         }
         default: {
@@ -1893,23 +1901,75 @@ tag_response_info_t *iso14a_sim_rblock(iso14a_sim_dep_t *dep, const uint8_t *cmd
     return dep->last_ok ? answer : NULL;
 }
 
+// The status word of the ST25TA for a command it has no other answer to: 90 00 for
+// those of DS12365 Rev 2, Table 13, for any other the error of Table 23
+static uint16_t st25ta_sim_status(uint8_t cla, uint8_t ins) {
+    switch ((cla << 8) | ins) {
+        case 0x00A4:
+        case 0x00B0:
+        case 0x00D6:
+        case 0x0020:
+        case 0x0024:
+        case 0x0026:
+        case 0x0028:
+        case 0xA228:
+        case 0xA2B0:
+        case 0xA2D6:
+            return ISO7816_OK;
+        default:
+            break;
+    }
+
+    if (cla == 0x00 || cla == 0xA2) {
+        return ISO7816_INS_NOT_SUPPORTED;
+    }
+
+    return ISO7816_CLA_NOT_SUPPORTED;
+}
+
 // The answer of the ISO/IEC 14443-4 types to an APDU, in out, and its length.
-// They hold no application, type 10 only its NDEF Tag Application: a SELECT by
-// DF name (ISO/IEC 7816-4, CLA 00 INS A4 P1 04) of any other gets the file not
-// found of a real card. Any other APDU keeps 90 00
+// A SELECT by DF name (ISO/IEC 7816-4, CLA 00 INS A4 P1 04) gets file not found,
+// except for the application of types 10 (NDEF) and 12 (Seos). Any other APDU
+// gets 90 00, except on types 10 and 12. Type 15 has its own status byte
 static uint8_t iso14a_sim_generic_answer(uint8_t tagType, const uint8_t *apdu, int len, uint8_t *out) {
+    // a MIFARE Plus answers with one status byte. The two commands of its
+    // personalization keep 90 00
+    bool is_perso = (len > 0) && (apdu[0] == MFP_WRITEPERSO || apdu[0] == MFP_COMMITPERSO);
+
+    if (tagType == 15 && is_perso == false) {
+        out[0] = MFP_STATUS_NOT_AVAILABLE;
+        return 1;
+    }
+
     uint16_t sw = ISO7816_OK;
+    uint8_t n = 0;
+
     if (len >= 5 && apdu[0] == 0x00 && apdu[1] == ISO7816_SELECT_FILE && apdu[2] == 0x04) {
         // ST25TA02KB (DS12365 Rev 2, 6.7.1): the NFC Forum Type 4 Tag AID, of
         // version 2.0 or 1.0, the tag aligns to the reader's (Table 4 note 1)
         static const uint8_t ndef_aid[] = {0xD2, 0x76, 0x00, 0x00, 0x85, 0x01};
-        if (tagType != 10 || len < 12 || apdu[4] != 7 || memcmp(apdu + 5, ndef_aid, sizeof(ndef_aid)) != 0 || apdu[11] > 0x01) {
+        bool is_ndef = (tagType == 10) && (len >= 12) && (apdu[4] == 7) && (memcmp(apdu + 5, ndef_aid, sizeof(ndef_aid)) == 0) && (apdu[11] <= 0x01);
+
+        // FCI of the Seos application, 6F [ 84 AID ], as in hf seos sim
+        static const uint8_t seos_fci[] = {0x6F, 0x0C, 0x84, 0x0A, 0xA0, 0x00, 0x00, 0x04, 0x40, 0x00, 0x01, 0x01, 0x00, 0x01};
+        bool is_seos = (tagType == 12) && (len >= 15) && (apdu[4] == 10) && (memcmp(apdu + 5, seos_fci + 4, 10) == 0);
+
+        if (is_seos) {
+            memcpy(out, seos_fci, sizeof(seos_fci));
+            n = sizeof(seos_fci);
+        } else if (is_ndef == false) {
             sw = ISO7816_FILE_NOT_FOUND;
         }
+    } else if (tagType == 10 && len >= 4) {
+        sw = st25ta_sim_status(apdu[0], apdu[1]);
+    } else if (tagType == 12) {
+        // as hf seos sim answers anything it does not know
+        sw = ISO7816_FILE_NOT_FOUND;
     }
-    out[0] = sw >> 8;
-    out[1] = sw & 0xFF;
-    return 2;
+
+    out[n++] = sw >> 8;
+    out[n++] = sw & 0xFF;
+    return n;
 }
 
 // ST25TA512B (DS12365 Rev 2, 3.1.2)
