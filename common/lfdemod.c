@@ -1986,7 +1986,9 @@ static size_t aggregate_bits(uint8_t *dest, size_t size, uint8_t clk, uint8_t in
     uint8_t lastval = dest[0];
     size_t i = 0;
     size_t numBits = 0;
-    uint32_t n = 1;
+    // waves in the current run.  The loop counts dest[i - 1] when it reaches dest[i], so n starts at 0.
+    // One wave too many rounds a two wave lead-in up to a whole bit.
+    uint32_t n = 0;
     uint8_t hclk = clk / 2;
 
     for (i = 1; i < size; i++) {
