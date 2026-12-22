@@ -2241,7 +2241,6 @@ void T55xx_ChkPwds(uint8_t flags, bool ledcontrol) {
 #endif
 
     // First get baseline and setup LF mode.
-    uint8_t *buf = BigBuf_get_addr();
     uint8_t downlink_mode = (flags >> 3) & 0x03;
     uint64_t b1, baseline_faulty = 0;
 
@@ -2252,6 +2251,7 @@ void T55xx_ChkPwds(uint8_t flags, bool ledcontrol) {
     while (x--) {
         b1 = 0;
         T55xxReadBlock(0, 0, true, 0, 0, downlink_mode, ledcontrol);
+        const uint8_t *buf = getSampleBuffer();
         for (uint16_t j = 0; j < CHK_SAMPLES_SIGNAL; ++j) {
             b1 += (buf[j] * buf[j]);
         }
@@ -2317,6 +2317,7 @@ void T55xx_ChkPwds(uint8_t flags, bool ledcontrol) {
         uint32_t pwd = bytes_to_num(pwds + (i * 4), 4);
 
         T55xxReadBlock(0, true, true, 0, pwd, downlink_mode, ledcontrol);
+        const uint8_t *buf = getSampleBuffer();
 
         uint64_t sum = 0;
         for (uint16_t j = 0; j < CHK_SAMPLES_SIGNAL; ++j) {
@@ -2785,7 +2786,7 @@ void EM4xBruteforce(uint32_t start_pwd, uint32_t n, bool ledcontrol) {
         WaitUS(400);
         DoPartialAcquisition(0, false, 350, 1000, ledcontrol);
 
-        uint8_t *mem = BigBuf_get_addr();
+        const uint8_t *mem = getSampleBuffer();
 
         if (mem[334] < 128) {
             candidates_found++;
