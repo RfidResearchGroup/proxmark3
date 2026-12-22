@@ -4208,9 +4208,6 @@ all_found:
 
     // Show the results to the user
     printKeyTableAes(sector_cnt, e_sector, aes_sectors);
-    if (is_ql88 && sector_cnt > 16 && !e_sector[16].foundKey[MF_KEY_A] && !e_sector[16].foundKey[MF_KEY_B]) {
-        PrintAndLogEx(WARNING, "QL88 sector 16 keys unknown; its contents cannot be determined");
-    }
 
     if (no_save == false) {
 
