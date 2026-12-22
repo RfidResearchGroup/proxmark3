@@ -13,10 +13,10 @@
 //
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
-// ISO 18002 / FeliCa type prototyping
+// ISO 18092 / FeliCa type prototyping
 //-----------------------------------------------------------------------------
-#ifndef _ISO18_H_
-#define _ISO18_H_
+#ifndef _ISO18092_H_
+#define _ISO18092_H_
 
 #include "common.h"
 
@@ -378,4 +378,4 @@ typedef struct {
     uint8_t session_key[16];
 } PACKED felica_auth_context_t;
 
-#endif // _ISO18_H_
+#endif // _ISO18092_H_
