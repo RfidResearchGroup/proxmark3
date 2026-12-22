@@ -385,11 +385,11 @@ pkg_for() {
             readline)     echo "readline" ;;
             bzip2)        echo "bzip2" ;;
             lz4)          echo "lz4" ;;
-            openssl)      echo "openssl11" ;;
+            openssl)      echo "openssl3" ;;
             zlib)         echo "zlib" ;;
-            qt)           echo "qt6 qt6-qtbase" ;;
+            qt)           echo "qt6-qtbase" ;;
             gd)           echo "gd2" ;;
-            python3)      echo "python312" ;;
+            python3)      echo "python314" ;;
             astyle)       echo "astyle" ;;
             recode)       echo "recode" ;;
         esac ;;
@@ -833,12 +833,17 @@ check_lib zlib  "zlib - compressed Google Smart Tap payloads" opt zlib zlib.h -l
 check_lib bluez "bluez - native Bluetooth support"            opt bluez "" || \
     res_hint "not available on every distro, the BT add-on also works over a serial port"
 
-if pc_exists python3-embed; then
-    res_ok "libpython3 - $(pc_ver python3-embed) (embedded Python scripting)"
-elif pc_exists python3; then
-    res_ok "libpython3 - $(pc_ver python3) (embedded Python scripting)"
+# same lookup as the client build, which also honours PYTHON3_PKGCONFIG
+PY_PC="${PYTHON3_PKGCONFIG:-python3}"
+if pc_exists "$PY_PC-embed"; then
+    res_ok "libpython3 - $(pc_ver "$PY_PC-embed") (embedded Python scripting)"
+elif pc_exists "$PY_PC"; then
+    res_ok "libpython3 - $(pc_ver "$PY_PC") (embedded Python scripting)"
 else
     miss_opt pythondev "libpython3 - not found, Python scripts disabled in the client"
+    if [ "$PKG_MGR" = "port" ]; then
+        res_hint "MacPorts has no python3.pc, set e.g. PYTHON3_PKGCONFIG=python-3.14 here and for make"
+    fi
 fi
 
 if pc_exists Qt6Core Qt6Widgets Qt6Gui; then

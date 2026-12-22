@@ -354,9 +354,8 @@ int GetNrzClock(const char *str, bool verbose) {
         return -1;
     }
 
-    size_t clkStartIdx = 0;
-    clock1 = DetectNRZClock(bits, size, 0, &clkStartIdx);
-    setClockGrid(clock1, clkStartIdx);
+    clock1 = DetectNRZClock(bits, size, 0);
+    setClockGrid(clock1, 0);
     // Only print this message if we're not looping something
     if (verbose) {
         PrintAndLogEx(SUCCESS, "Auto-detected clock rate: %d", clock1);

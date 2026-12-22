@@ -401,9 +401,9 @@ static int CmdLFNedapClone(const char *Cmd) {
     // Q5
     if (q5) {
         if (is_long) {
-            blocks[0] = T5555_FIXED | T5555_MODULATION_BIPHASE | T5555_INVERT_OUTPUT | T5555_SET_BITRATE(64) | 4 << T5555_MAXBLOCK_SHIFT;
+            blocks[0] = T5555_FIXED | T5555_MODULATION_DIPHASE | T5555_SET_BITRATE(64) | 4 << T5555_MAXBLOCK_SHIFT;
         } else {
-            blocks[0] = T5555_FIXED | T5555_MODULATION_BIPHASE | T5555_INVERT_OUTPUT | T5555_SET_BITRATE(64) | 2 << T5555_MAXBLOCK_SHIFT;
+            blocks[0] = T5555_FIXED | T5555_MODULATION_DIPHASE | T5555_SET_BITRATE(64) | 2 << T5555_MAXBLOCK_SHIFT;
         }
     }
 
