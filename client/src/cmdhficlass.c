@@ -2897,6 +2897,7 @@ static int CmdHFiClassDump(const char *Cmd) {
     CLIParserFree(ctx);
 
     bool auth = false;
+    bool have_debit_key = false;
     bool have_credit_key = false;
 
     // Sanity checks
@@ -2908,6 +2909,7 @@ static int CmdHFiClassDump(const char *Cmd) {
 
     if (key_len > 0) {
         auth = true;
+        have_debit_key = true;
         if (key_len != 8) {
             PrintAndLogEx(ERR, "Debit key is incorrect length");
             return PM3_EINVARG;
@@ -2917,6 +2919,7 @@ static int CmdHFiClassDump(const char *Cmd) {
     if (deb_key_nr >= 0) {
         if (deb_key_nr < ICLASS_KEYS_MAX) {
             auth = true;
+            have_debit_key = true;
             memcpy(key, iClass_Key_Table[deb_key_nr], 8);
             PrintAndLogEx(SUCCESS, "Using AA1 (debit) key[%d] " _GREEN_("%s"), deb_key_nr, sprint_hex(iClass_Key_Table[deb_key_nr], 8));
         } else {
@@ -3031,7 +3034,8 @@ static int CmdHFiClassDump(const char *Cmd) {
         }
     } else {
 
-        if (auth == false) {
+        // a credit key only opens AA2, AA1 still needs the default debit key
+        if (have_debit_key == false) {
             auth = true;
             memcpy(key, iClass_Key_Table[0], 8);
             PrintAndLogEx(SUCCESS, "Default to AA1 (debit) " _GREEN_("%s"), sprint_hex(key, sizeof(key)));
