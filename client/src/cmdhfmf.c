@@ -75,7 +75,7 @@ typedef struct {
 static int CmdHelp(const char *Cmd);
 
 // dict_checked, true when the autopwn dictionary stage has already run on this card
-// dictfile, the user -f dictionary to also try, or NULL (unused when dict_checked is true)
+// dictfile, the user -f dictionary to also try, or NULL
 static int HFMFAutoPwnSEN(sector_t *e_sector, size_t sector_cnt, const char *suffix, bool no_save, bool dict_checked, const char *dictfile) {
     DropField();
     return HFMFSENRecover(false, false, false, false, 0, 0x1, dict_checked, e_sector, sector_cnt, suffix, no_save, dictfile);
