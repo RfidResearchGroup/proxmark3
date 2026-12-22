@@ -4448,7 +4448,9 @@ static void PacketReceived(PacketCommandNG *packet) {
                 memcpy(bb, payload->mode, payload->mlen);
             }
 
+            standalone_set_active(true);
             RunMod();
+            standalone_set_active(false);
             break;
         }
         case CMD_CAPABILITIES: {
@@ -5404,7 +5406,9 @@ void __attribute__((noreturn)) AppMain(void) {
 #ifdef PM5
             pm5_power_boost();   // standalone timing assumes the full 288 MHz clock, like commands
 #endif
+            standalone_set_active(true);
             RunMod();
+            standalone_set_active(false);
 #ifdef PM5
             pm5_power_unboost();
 #endif

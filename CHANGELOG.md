@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed PM5 on battery not powering off from a standalone mode, a 3 s hold now powers off (@iceman1001)
 - Changed `lf read`, `lf sniff` - over a TCP/UDP connection the capture reply gets 3 s more before timing out, for WiFi links (@0xMattijs)
 - Fixed PM5 standalone modes started with the button running at the power-save idle clock (@0xMattijs)
 - Fixed LF clone commands with `--q5` - twelve tag types wrote a Q5/T5555 block 0 that `lf search` could not read back (@matrix)
