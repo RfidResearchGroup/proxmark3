@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hf iclass dump` - with only a credit key given it now falls back to the default debit key, so AA1 and AA2 both dump instead of AA1 failing (@gcs-dev-stack)
+- Fixed `auto` - the saved LF trace file name uses `-` not `:` in the time, so it is a valid Windows file name (@gcs-dev-stack)
 - Fixed `hf mf ginfo -d` - a 31 byte config (UMC 06A0 v2) is decoded at its own length (@iceman1001)
 - Added `lf t55xx chk --score` - ranks passwords on the raw capture, no decode needed, finds X-mode rates (@iceman1001)
 - Fixed PM5 on battery not powering off from a standalone mode, a 3 s hold now powers off (@iceman1001)
