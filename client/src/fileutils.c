@@ -4250,6 +4250,8 @@ int loadFileDICTIONARY_safe_ex(const char *preferredName, const char *suffix, vo
     FILE *f = fopen(path, "r");
     if (f == NULL) {
         PrintAndLogEx(WARNING, "file not found or locked `" _YELLOW_("%s") "`", path);
+        free(*pdata);
+        *pdata = NULL;
         retval = PM3_EFILE;
         goto out;
     }

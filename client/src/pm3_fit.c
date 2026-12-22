@@ -90,14 +90,20 @@ size_t pm3_fit_clocks(const int **clocks) {
 }
 
 // Apply a single pole antenna response to a template, in place.
+// pole of the one pole shaping for this Q, 0 when it leaves the template alone
+static double q_pole(int q) {
+    const double tau = (double)q / M_PI;
+    return (tau < 1.0) ? 0.0 : 1.0 - (1.0 / tau);
+}
+
 static void shape_for_q(double *tpl, size_t len, int q) {
 
-    const double tau = (double)q / M_PI;
-    if (tau < 1.0) {
+    const double r = q_pole(q);
+    if (r == 0.0) {
         return;
     }
 
-    const double a = 1.0 / tau;
+    const double a = 1.0 - r;
     double y = 0.0;
 
     for (size_t i = 0; i < len; i++) {
@@ -174,6 +180,33 @@ static bool build_template(const pm3_hyp_t *hyp, double *tpl, size_t len, int va
     }
 
     return normalise_energy(tpl, len);
+}
+
+// Correlate against a shaped flat symbol without the FFT.  The template is
+// A + B * r^i, so each output is a box sum plus an exponential sum, both
+// slid along the trace in O(1) per sample.
+static void correlate_flat(const double *sig, size_t len, const double *tpl, size_t tpl_len,
+                           double r, double *out) {
+
+    const size_t valid = len - tpl_len;
+    const double b = (r > 0.0) ? (tpl[0] - tpl[1]) / (1.0 - r) : 0.0;
+    const double a = tpl[0] - b;
+    const double r_len = pow(r, (double)tpl_len);
+
+    double box = 0.0, ex = 0.0, rp = 1.0;
+    for (size_t i = 0; i < tpl_len; i++) {
+        box += sig[valid - 1 + i];
+        ex += rp * sig[valid - 1 + i];
+        rp *= r;
+    }
+
+    for (size_t k = valid; k-- > 0;) {
+        if (k < valid - 1) {
+            box += sig[k] - sig[k + tpl_len];
+            ex = sig[k] + (r * ex) - (r_len * sig[k + tpl_len]);
+        }
+        out[k] = (a * box) + (b * ex);
+    }
 }
 
 // Correlate the whole trace against a single symbol.
@@ -713,7 +746,12 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
             if (build_template(h, tpl, tlen, 0) == false) {
                 continue;
             }
-            correlate(plan, sig_fft, tpl, tlen, scratch, corr);
+
+            if (h->tpl == PM3_TPL_FLAT) {
+                correlate_flat(sig, len, tpl, tlen, q_pole(h->q), corr);
+            } else {
+                correlate(plan, sig_fft, tpl, tlen, scratch, corr);
+            }
 
             for (size_t k = 0; k < valid; k++) {
                 stat[k] = fabs(corr[k]);

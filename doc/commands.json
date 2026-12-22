@@ -97,7 +97,7 @@
         },
         "analyse help": {
             "command": "analyse help",
-            "description": "help This help lrc Generate final byte for XOR LRC crc Stub method for CRC evaluations chksum Checksum with adding, masking and one's complement dates Look for datestamps in a given array of bytes lfsr LFSR tests a num bits test nuid create NUID from 7byte UID demodbuff Load binary string to DemodBuffer freq Calc wave lengths foo muxer regex Regex utility (subset: ^ $ . * with \\\\ escape) units convert ETU <> US <> SSP_CLK (3.39MHz) --------------------------------------------------------------------------------------- analyse lrc available offline: yes Specifying the bytes of a UID with a known LRC will find the last byte value needed to generate that LRC with a rolling XOR. All bytes should be specified in HEX.",
+            "description": "help This help lrc Generate final byte for XOR LRC crc Stub method for CRC evaluations chksum Checksum with adding, masking and one's complement dates Look for datestamps in a given array of bytes lfsr LFSR tests a num bits test nuid create NUID from 7byte UID demodbuff Load binary string to DemodBuffer freq Calc wave lengths foo muxer regex Regex utility (subset: ^ $ . * with \\\\ escape) units convert ETU <> US <> SSP_CLK (3.39MHz) taginfo List, print or extract scans of a NXP TagInfo export --------------------------------------------------------------------------------------- analyse lrc available offline: yes Specifying the bytes of a UID with a known LRC will find the last byte value needed to generate that LRC with a rolling XOR. All bytes should be specified in HEX.",
             "notes": [
                 "analyse lrc -d 04008064BA -> Target (BA) requires final LRC XOR byte value: 5A"
             ],
@@ -153,6 +153,24 @@
                 "-t, --test run self tests"
             ],
             "usage": "analyse regex [-hit] [-p <str>] [-d <str>]"
+        },
+        "analyse taginfo": {
+            "command": "analyse taginfo",
+            "description": "List the scans in a NXP TagInfo XML export or text report, print the memory of one, or save them as dump files. MIFARE Classic and Ultralight / NTAG are saved as `hf mf` / `hf mfu` dumps, others as raw memory",
+            "notes": [
+                "analyse taginfo -f scans.xml -> list scans",
+                "analyse taginfo -f scans.txt --scan 2 -> print memory of scan 2",
+                "analyse taginfo -f scans.xml --extract -> save all scans with memory",
+                "analyse taginfo -f scans.xml --scan 2 --extract"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> TagInfo XML export or text report",
+                "--scan <dec> scan number, as listed",
+                "--extract save memory as dump files"
+            ],
+            "usage": "analyse taginfo [-h] -f <fn> [--scan <dec>] [--extract]"
         },
         "analyse units": {
             "command": "analyse units",
@@ -1459,6 +1477,20 @@
                 "-n, --num <dec> Number of UIDs to collect"
             ],
             "usage": "hf 14a cuids [-h] [-n <dec>]"
+        },
+        "hf 14a enum": {
+            "command": "hf 14a enum",
+            "description": "Enumerate every ISO14443-A tag in the field at once (multi-tag anticollision). Place two or more tags on the antenna and each UID is listed.",
+            "notes": [
+                "hf 14a enum",
+                "hf 14a enum -v -> also print each pass and tag found"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-v, --verbose verbose output"
+            ],
+            "usage": "hf 14a enum [-hv]"
         },
         "hf 14a help": {
             "command": "hf 14a help",
@@ -18460,8 +18492,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 1032,
+        "commands_extracted": 1034,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-18T09:10:42+00:00"
+        "extracted_on": "2026-12-21T08:03:46+00:00"
     }
 }

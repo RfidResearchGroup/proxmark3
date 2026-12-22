@@ -113,7 +113,12 @@
 #else
 #define BUTTON_PRESS()    (!Gpio_Button_Read())
 #endif
+#if defined(PM5) && !defined(AS_BOOTROM)
+void button_wait_released(void);
+#define WAIT_BUTTON_RELEASED() button_wait_released()
+#else
 #define WAIT_BUTTON_RELEASED() { while ( BUTTON_PRESS() )  { WDT_HIT(); }; }
+#endif
 
 #define RELAY_ON()        Gpio_Relay_High()
 #define RELAY_OFF()       Gpio_Relay_Low()

@@ -1521,6 +1521,141 @@ double pm3_autocorr_period(const double *sig, size_t len, double *strength) {
     return period;
 }
 
+// best normalised cross correlation over shifts up to +-maxlag, each shift scored on
+// the samples both cover, so 1.0 is the same signal shifted
+double pm3_xcorr_peak(const double *a, const double *b, size_t len, size_t maxlag) {
+
+    if (a == NULL || b == NULL) {
+        return 0.0;
+    }
+
+    pm3_xcorr_ref_t *ra = pm3_xcorr_prepare(a, len);
+    pm3_xcorr_ref_t *rb = pm3_xcorr_prepare(b, len);
+    const double best = pm3_xcorr_peak_ref(ra, rb, maxlag);
+    pm3_xcorr_ref_free(ra);
+    pm3_xcorr_ref_free(rb);
+    return best;
+}
+
+struct pm3_xcorr_ref {
+    size_t len;
+    pm3_fft_plan_t *plan;
+    pm3_cplx_t *spec;   // spectrum of the mean removed signal
+    double *energy;     // running energy, len + 1
+};
+
+void pm3_xcorr_ref_free(pm3_xcorr_ref_t *ref) {
+    if (ref == NULL) {
+        return;
+    }
+    pm3_fft_plan_destroy(ref->plan);
+    free(ref->spec);
+    free(ref->energy);
+    free(ref);
+}
+
+pm3_xcorr_ref_t *pm3_xcorr_prepare(const double *sig, size_t len) {
+
+    if (sig == NULL || len < 64) {
+        return NULL;
+    }
+
+    const size_t n = pm3_next_pow2(len * 2);
+    if (n > PM3_DSP_MAX_FFT) {
+        return NULL;
+    }
+
+    pm3_xcorr_ref_t *ref = calloc(1, sizeof(pm3_xcorr_ref_t));
+    if (ref == NULL) {
+        return NULL;
+    }
+
+    ref->len = len;
+    ref->plan = pm3_fft_plan_create(n);
+    ref->spec = calloc(n, sizeof(pm3_cplx_t));
+    ref->energy = calloc(len + 1, sizeof(double));
+    if (ref->plan == NULL || ref->spec == NULL || ref->energy == NULL) {
+        pm3_xcorr_ref_free(ref);
+        return NULL;
+    }
+
+    double m = 0.0;
+    for (size_t i = 0; i < len; i++) {
+        m += sig[i];
+    }
+    m /= (double)len;
+
+    // running energies, one normalisation per shift
+    for (size_t i = 0; i < len; i++) {
+        ref->spec[i].re = sig[i] - m;
+        ref->energy[i + 1] = ref->energy[i] + (ref->spec[i].re * ref->spec[i].re);
+    }
+
+    pm3_fft(ref->plan, ref->spec, false);
+    return ref;
+}
+
+// pm3_xcorr_peak on prepared signals, one inverse transform per call
+double pm3_xcorr_peak_ref(const pm3_xcorr_ref_t *a, const pm3_xcorr_ref_t *b, size_t maxlag) {
+
+    if (a == NULL || b == NULL || a->len != b->len) {
+        return 0.0;
+    }
+
+    const size_t len = a->len;
+    const size_t n = a->plan->n;
+
+    // at least half of the samples overlap
+    if (maxlag > len / 2) {
+        maxlag = len / 2;
+    }
+
+    pm3_cplx_t *x = calloc(n, sizeof(pm3_cplx_t));
+    if (x == NULL) {
+        return 0.0;
+    }
+
+    // a times conj b, so bin k of the inverse is the sum of a[i + k] * b[i]
+    for (size_t i = 0; i < n; i++) {
+        x[i].re = (a->spec[i].re * b->spec[i].re) + (a->spec[i].im * b->spec[i].im);
+        x[i].im = (a->spec[i].im * b->spec[i].re) - (a->spec[i].re * b->spec[i].im);
+    }
+
+    pm3_fft(a->plan, x, true);
+
+    const double *ea = a->energy;
+    const double *eb = b->energy;
+    double best = 0.0;
+
+    for (size_t lag = 0; lag <= maxlag; lag++) {
+
+        // a shifted ahead of b
+        const double e1 = (ea[len] - ea[lag]) * eb[len - lag];
+        if (e1 > 0.0) {
+            const double r = x[lag].re / sqrt(e1);
+            if (r > best) {
+                best = r;
+            }
+        }
+
+        if (lag == 0) {
+            continue;
+        }
+
+        // b shifted ahead of a
+        const double e2 = ea[len - lag] * (eb[len] - eb[lag]);
+        if (e2 > 0.0) {
+            const double r = x[n - lag].re / sqrt(e2);
+            if (r > best) {
+                best = r;
+            }
+        }
+    }
+
+    free(x);
+    return best;
+}
+
 double *pm3_resample(const double *in, size_t len, double ratio, size_t *out_len) {
 
     if (in == NULL || out_len == NULL || len < 2 || ratio <= 0.0) {
