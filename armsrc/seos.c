@@ -319,6 +319,7 @@ void SimulateSeos(seos_emulate_req_t *msg) {
         } else if (receivedCmd[0] == ISO14443A_CMD_RATS && len == 4) {    // Received a RATS request
             p_response = &responses[RESP_INDEX_ATS];
             iso14a_sim_dep_init(&dep);
+            dep.fsd = iso14a_sim_fsd(receivedCmd[1]);
             iso4 = true;
         } else if (rblock) {
             // the dynamic answer may still hold the last block
@@ -899,6 +900,8 @@ void SimulateSeos(seos_emulate_req_t *msg) {
                 if (offset > 0) {
                     dynamic_response_info.response[1] = receivedCmd[1];
                 }
+
+                iso14a_sim_dep_chain(&dep, &dynamic_response_info);
 
                 // Add CRC bytes, always used in ISO 14443A-4 compliant cards
                 AddCrc14A(dynamic_response_info.response, dynamic_response_info.response_n);
