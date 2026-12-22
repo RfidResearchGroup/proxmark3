@@ -13,10 +13,11 @@
 //
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
-// RENFE Cercanias Suma 10 parser for MIFARE Classic dumps
+// RENFE Cercanias Suma 10 and RENFE Regular parsers for MIFARE Classic dumps
 //
-// Layout from the Metroflip renfe_sum10 plugin, GPLv3. Only the parts it
-// states plainly are decoded, the event timestamp format is not known.
+// Layouts from the Metroflip renfe_sum10 and renfe_regular plugins, GPLv3.
+// Only the parts they state plainly are decoded, the event timestamp format
+// is not known. The Regular layout is unconfirmed, no real dump was seen.
 //-----------------------------------------------------------------------------
 
 #ifndef PARSERENFE_H__
@@ -36,5 +37,15 @@ int renfe_parser_parse(const uint8_t *dump, size_t dumplen);
 
 // Decode a synthetic card built from the layout
 int renfe_selftest(void);
+
+// Sector 0 or 1 key A of RENFE Regular
+extern const transit_mfc_keyset_t renfe_regular_keyset;
+
+bool is_valid_renfe_regular_card(const uint8_t *dump, size_t dumplen);
+
+// Card dates, price, last sale and top up
+int renfe_regular_parser_parse(const uint8_t *dump, size_t dumplen);
+
+int renfe_regular_selftest(void);
 
 #endif

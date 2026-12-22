@@ -296,6 +296,51 @@ static void pm5_autooff_sprint(char *dst) {
 }
 #endif // WITH_PM5_AUTOOFF
 
+#ifdef WITH_BWM_FORWARD
+// On USB power the ESP advertises fast: idle current does not matter there, and
+// low-duty adverts are easy for a short host scan to miss.
+#define BWM_ADV_FAST_REFRESH_MS   60000   // ESP drops the hold after 180 s
+#define BWM_ADV_FAST_RETRY_MS     5000    // the ESP may still be booting
+#define BWM_ADV_FAST_TRIES        6
+
+static void bwm_usb_adv_poll(void) {
+    static bool setup = false;
+    static bool usb_prev = false;     // a battery boot sends nothing: the ESP starts released
+    static bool done = false;         // released, or ESP fw without the command
+    static uint8_t tries = 0;         // failed sends since the last change or success
+    static uint32_t last_tick = 0;
+    static uint32_t wait_ms = 0;      // until the next send
+
+    if (setup == false) {
+        gpio_vusb_setup();
+        setup = true;
+    }
+
+    bool usb = Gpio_VUSB_Read();
+    if (usb != usb_prev) {
+        usb_prev = usb;
+        done = false;
+        tries = 0;
+        wait_ms = 0;
+    }
+    if (done || (tries >= BWM_ADV_FAST_TRIES) || (GetTickCountDelta(last_tick) < wait_ms)) {
+        return;
+    }
+
+    int r = bwm_esp_ble_adv_fast(usb, 300);
+    last_tick = GetTickCount();
+    if ((r == PM3_SUCCESS) && usb) {
+        tries = 0;
+        wait_ms = BWM_ADV_FAST_REFRESH_MS;
+    } else if ((r == PM3_SUCCESS) || (r == PM3_EFAILED)) {
+        done = true;
+    } else {
+        tries++;
+        wait_ms = BWM_ADV_FAST_RETRY_MS;
+    }
+}
+#endif // WITH_BWM_FORWARD
+
 #ifdef WITH_LCD
 #include "LCD_disabled.h"
 #endif
@@ -808,54 +853,9 @@ static void SendStatus(uint32_t wait) {
                 }
             }
             Dbprintf("  Firmware............ %s", line);
-
-            if (g_dbglevel >= DBG_DEBUG) {
-                if (have_ci) {
-                    Dbprintf("  BWM chip............ " _YELLOW_("%s v%u.%u") " pkg %u, flash " _YELLOW_("%s") " %06X (%u MB)",
-                             (ci.model == 12) ? "ESP32-C2" : "ESP32 model ?",
-                             ci.revision / 100, ci.revision % 100, ci.pkg,
-                             bwm_flash_vendor(ci.flash_id >> 16), ci.flash_id & 0xFFFFFF, ci.flash_size >> 20);
-                }
-
-                p = line;
-                uint8_t ps = 0;
-                if (bwm_esp_get_power_save(&ps, 300) == PM3_SUCCESS) {
-                    p += sprintf(p, "power save " _YELLOW_("%s"), ps ? "on" : "off");
-                }
-
-                uint32_t heap[3] = {0};
-                uint8_t hn = 0;
-                if (bwm_esp_get_free_heap(heap, &hn, 300) == PM3_SUCCESS) {
-                    p += sprintf(p, "%s" _YELLOW_("%u") " B free", (p == line) ? "" : ", ", (unsigned int)heap[0]);
-                    if (hn == 3) {
-                        p += sprintf(p, " (lowest %u, largest block %u)", (unsigned int)heap[1], (unsigned int)heap[2]);
-                    }
-                }
-
-                if (p != line) {
-                    Dbprintf("  BWM state........... %s", line);
-                }
-
-                // Our cached copy of the ESP's LINK_STATE broadcasts (BLE or WiFi), which holds
-                // off the idle power-off. Debug only: it should agree with the live line above.
-                Dbprintf("  BWM tracked client.. " _YELLOW_("%s"), bwm_fwd_link_connected() ? "connected (BLE or WiFi)" : "none");
-            }
         } else {
             Dbprintf("  Firmware............ " _YELLOW_("unknown") ", link " _YELLOW_("%s"), baud);
         }
-    }
-    if (g_dbglevel >= DBG_DEBUG) {
-        // Flow-control diagnostics (since boot). Read before this reply is queued.
-        bwm_fc_stats_t fc;
-        bwm_fwd_fc_stats(&fc);
-        Dbprintf("  BWM fwd frames...... " _YELLOW_("%u") " sent, " _YELLOW_("%u") " acked, " _YELLOW_("%u") " errored",
-                 fc.frames, fc.acks, fc.errors);
-        Dbprintf("  BWM fwd gate........ " _YELLOW_("%u") " timeouts, " _YELLOW_("%u") " forgotten, peak in flight " _YELLOW_("%u") " B",
-                 fc.timeouts, fc.forgotten, fc.bytes_max);
-        Dbprintf("  BWM fwd now......... " _YELLOW_("%u") " frames / " _YELLOW_("%u") " B in flight",
-                 fc.in_flight_frames, fc.in_flight_bytes);
-        Dbprintf("  BWM fwd routing..... " _YELLOW_("%s"), bwm_fwd_tagged() ? "per host" : "every host");
-        bwm_esp_print_runtime_stats();
     }
 #endif
 #ifdef PM5
@@ -1648,8 +1648,9 @@ static void PacketReceived(PacketCommandNG *packet) {
             if (mode >= FPGA_BITSTREAM_MIN && mode <= FPGA_BITSTREAM_MAX) {
                 FpgaDownloadAndGo(mode);
                 reply_ng(CMD_SET_FPGAMODE, PM3_SUCCESS, NULL, 0);
+            } else {
+                reply_ng(CMD_SET_FPGAMODE, PM3_EINVARG, NULL, 0);
             }
-            reply_ng(CMD_SET_FPGAMODE, PM3_EINVARG, NULL, 0);
             break;
         }
         // emulator
@@ -2730,6 +2731,10 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_HF_ISO14443A_READER: {
             ReaderIso14443a(packet);
+            break;
+        }
+        case CMD_HF_ISO14443A_ENUM: {
+            EnumerateIso14443a((packet->length >= 1) && packet->data.asBytes[0]);
             break;
         }
 #ifdef WITH_SMARTCARD
@@ -4537,7 +4542,12 @@ static void PacketReceived(PacketCommandNG *packet) {
 #ifdef WITH_BWM_FORWARD
             bwm_fwd_prepare_reset();
             if (s_bwm_ota_reboot_pending) {
-                (void)bwm_esp_reboot();
+                // not sent = the ESP stays on the old image until a power cycle
+                for (int i = 0; i < 5; i++) {
+                    if (bwm_esp_reboot() == PM3_SUCCESS) {
+                        break;
+                    }
+                }
             }
 #endif
             usb_disable();
@@ -4780,9 +4790,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             } else if (action == BWM_WIFI_ACTION_STATUS) {
                 uint8_t state = 0;
                 res = bwm_wifi_forward_status(&state, &ip);
-                uint8_t st[5] = { state,
+                uint8_t udp = ((res == PM3_SUCCESS) && (state != BWM_WIFI_STATE_OFF) && bwm_wifi_forward_is_udp()) ? 1 : 0;
+                uint8_t st[6] = { state,
                                   (uint8_t)(ip & 0xFF), (uint8_t)((ip >> 8) & 0xFF),
-                                  (uint8_t)((ip >> 16) & 0xFF), (uint8_t)((ip >> 24) & 0xFF)
+                                  (uint8_t)((ip >> 16) & 0xFF), (uint8_t)((ip >> 24) & 0xFF),
+                                  udp
                                 };
                 reply_ng(CMD_PM5_BWM_WIFI, res, st, sizeof(st));
             } else {
@@ -4790,7 +4802,7 @@ static void PacketReceived(PacketCommandNG *packet) {
                 char *ssid = (char *)&packet->data.asBytes[3];
                 char *pwd  = ssid + strlen(ssid) + 1;
                 char *host = pwd + strlen(pwd) + 1;
-                res = bwm_wifi_forward_up(ssid, pwd, host, port, &ip);
+                res = bwm_wifi_forward_up(ssid, pwd, host, port, (action == BWM_WIFI_ACTION_START_UDP), &ip);
                 reply_ng(CMD_PM5_BWM_WIFI, res, (uint8_t *)&ip, sizeof(ip));
             }
 #else
@@ -4924,6 +4936,64 @@ static void PacketReceived(PacketCommandNG *packet) {
             reply_ng(CMD_PM5_BWM_POWERSAVE, res, &state, (res == PM3_SUCCESS) ? 1 : 0);
 #else
             reply_ng(CMD_PM5_BWM_POWERSAVE, PM3_ENOTIMPL, NULL, 0);
+#endif
+            break;
+        }
+        case CMD_PM5_BWM_INFO: {
+#ifdef WITH_BWM_FORWARD
+            // 512: room for the runtime stats reply, the ESP sends at most ~413 B
+            static uint8_t resp[sizeof(bwm_info_t) + 512];
+            bwm_info_t *info = (bwm_info_t *)resp;
+            memset(resp, 0, sizeof(bwm_info_t));
+
+            bwm_fc_stats_t fc;
+            bwm_fwd_fc_stats(&fc);
+            info->fc_frames = fc.frames;
+            info->fc_acks = fc.acks;
+            info->fc_errors = fc.errors;
+            info->fc_timeouts = fc.timeouts;
+            info->fc_forgotten = fc.forgotten;
+            info->fc_bytes_max = fc.bytes_max;
+            info->fc_in_flight_frames = fc.in_flight_frames;
+            info->fc_in_flight_bytes = fc.in_flight_bytes;
+            info->client_tracked = bwm_fwd_link_connected() ? 1 : 0;
+            info->fwd_tagged = bwm_fwd_tagged() ? 1 : 0;
+
+            // as hw status: one retry, a slow light-sleep wake eats the first frame
+            uint32_t heap[3] = {0};
+            uint8_t heap_n = 0;
+            int res = bwm_esp_get_free_heap(heap, &heap_n, 800);
+            if (res == PM3_ETIMEOUT) {
+                res = bwm_esp_get_free_heap(heap, &heap_n, 800);
+            }
+            uint16_t rlen = 0;
+            if (res == PM3_SUCCESS) {
+                info->flags |= BWM_INFO_ESP;
+                info->heap_n = heap_n;
+                memcpy(info->heap, heap, sizeof(heap));
+                bwm_chip_info_t ci;
+                if (bwm_esp_get_chip_info(&ci, 300) == PM3_SUCCESS) {
+                    info->flags |= BWM_INFO_CHIP;
+                    info->chip_model = ci.model;
+                    info->chip_pkg = ci.pkg;
+                    info->chip_rev = ci.revision;
+                    info->flash_id = ci.flash_id;
+                    info->flash_size = ci.flash_size;
+                }
+                uint8_t ps = 0;
+                if (bwm_esp_get_power_save(&ps, 300) == PM3_SUCCESS) {
+                    info->flags |= BWM_INFO_PS;
+                    info->power_save = ps;
+                }
+                rlen = sizeof(resp) - sizeof(bwm_info_t);
+                if (bwm_esp_get_runtime_stats(resp + sizeof(bwm_info_t), &rlen, 300) != PM3_SUCCESS) {
+                    rlen = 0;
+                }
+            }
+            info->rt_len = rlen;
+            reply_ng(CMD_PM5_BWM_INFO, PM3_SUCCESS, resp, sizeof(bwm_info_t) + rlen);
+#else
+            reply_ng(CMD_PM5_BWM_INFO, PM3_ENOTIMPL, NULL, 0);
 #endif
             break;
         }
@@ -5268,6 +5338,7 @@ void __attribute__((noreturn)) AppMain(void) {
 #endif
 #ifdef WITH_BWM_FORWARD
         bwm_fwd_tag_poll();
+        bwm_usb_adv_poll();
 #endif
 
         if (*_stack_start != 0xdeadbeef) {
@@ -5313,7 +5384,12 @@ void __attribute__((noreturn)) AppMain(void) {
         }
 
         // Press button for one second to enter a possible standalone mode
+#ifdef PM5
+        // CLICKED also reports double-click
+        button_status = BUTTON_CLICKED(1000);
+#else
         button_status = BUTTON_HELD(1000);
+#endif
 #ifdef WITH_PM5_AUTOOFF
         if (button_status != BUTTON_NO_CLICK) {
             pm5_autooff_touch();   // any press is an interaction
@@ -5324,11 +5400,18 @@ void __attribute__((noreturn)) AppMain(void) {
             * So this is the trigger to execute a standalone mod.  Generic entrypoint by following the standalone/standalone.h headerfile
             * All standalone mod "main loop" should be the RunMod() function.
             */
-#ifndef PM5
             allow_send_wtx = false;
+#ifdef PM5
+            pm5_power_boost();   // standalone timing assumes the full 288 MHz clock, like commands
+#endif
             RunMod();
+#ifdef PM5
+            pm5_power_unboost();
+#endif
             allow_send_wtx = true;
-#else // TODO DXL Test long press to device shutdown, temporarily blocking standalone mod
+        }
+#ifdef PM5
+        else if (button_status == BUTTON_DOUBLE_CLICK) { // TODO DXL Test long press to device shutdown
 
             /*
             StartTicks();
@@ -5384,9 +5467,8 @@ void __attribute__((noreturn)) AppMain(void) {
                 Gpio_ARM_Power_ON_Low();
                 while (1); // Wait for system power off.
             }
-
-#endif
         }
+#endif
 
 #ifdef PM5
         // WFI sleep adds ~40-50ms of latency before the main loop notices a

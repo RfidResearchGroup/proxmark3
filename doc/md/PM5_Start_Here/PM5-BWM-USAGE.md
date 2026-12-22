@@ -54,7 +54,7 @@ These run over any active connection — USB, BLE, or WiFi.
 [#]   Charge.............. 83 %  4.07 V  34.7 C  charge done
 [#]   Capacity............ 392 / 473 mAh, health 94 %
 [#] BWM
-[#]   Firmware............ V7 on ESP32-C2, link 1.5 Mbps, BLE off
+[#]   Firmware............ V10 on ESP32-C2, link 1.5 Mbps, BLE off
 [#] Power
 [#]   Power save.......... on, auto-off on USB unplug
 [#]   Flipper............. not attached
@@ -129,27 +129,41 @@ voltage actually applied (e.g. `4100` → `4.095 V`; `4110` would be the next st
 > the next power cycle (which re-applies it), so you don't need to re-run it per
 > charge.
 
-### `pm5 bwm autooff` — auto power-off on USB unplug
+### Auto power-off: `pm5 bwm unplug` and `pm5 bwm idle`
 
-Toggles automatic power-off when the PM5 is unplugged from USB. **Default is `on`:**
-the board powers down after USB is removed so a BWM-equipped PM5 doesn't silently
-drain the battery. Button power-on is unaffected.
+The PM5 powers itself off for two reasons, each with its own command. Button
+power-on is unaffected. Both print the same status block.
 
-| Sub-action | Description             |
-| ---------- | ----------------------- |
-| `on`       | Enable auto power-off   |
-| `off`      | Disable auto power-off  |
+#### `pm5 bwm unplug` — power-off when USB is pulled
+
+USB was present and the cable is pulled: off at once, so a BWM-equipped PM5 doesn't
+silently drain the battery. **Default `on`.**
+
+| Option  | Description                                             |
+| ------- | ------------------------------------------------------- |
+| (none)  | Show the current state                                  |
+| `--on`  | Power off when the USB cable is pulled (default)        |
+| `--off` | Keep running; pulling USB only restarts the idle clock  |
+
+#### `pm5 bwm idle` — power-off after idle on battery
+
+On battery with no command, button press or BLE/WiFi client for the timeout: off.
+**Default off.**
+
+| Option          | Description                                   |
+| --------------- | --------------------------------------------- |
+| (none)          | Show the current state                        |
+| `-t <sec>`      | Idle timeout on battery in seconds            |
+| `--off`         | No idle power-off (default)                   |
 
 ```
-pm5 bwm autooff --off   # disable auto power-off
-pm5 bwm autooff --on    # re-enable auto power-off
+pm5 bwm unplug --off    # move from USB to battery without powering off
+pm5 bwm idle -t 300     # ... and still go off after 5 min idle
 ```
 
 > [!NOTE]
-> **Runtime only** — resets to `on` at each boot. Disable it for an uninterrupted
-> move from USB to standalone / BLE / WiFi use on battery. For regular standalone /
-> BLE / WiFi use on battery, one can just turn it on when needed, no need to touch
-> that setting.
+> Both settings are stored on the BWM and reloaded at boot. Without a module the
+> defaults hold: unplug on, idle off.
 
 ---
 
@@ -163,7 +177,7 @@ The BWM advertises as:
 | Address   | `58:2A:BD:34:F1:82` (LE Public, Espressif OUI) |
 | Service   | `0xAE86` (16-bit)                              |
 | Data char | `0xAE88` (`WRITE` / `WRITE_NO_RSP` / `NOTIFY`) |
-| Security  | none (plaintext GATT, no bonding)              |
+| Security  | off by default; optional pairing, see [`pm5 bwm ble`](#pm5-bwm-ble--ble-onoff-pairing-bonded-devices) |
 
 > [!NOTE]
 > `58:2A:BD:34:F1:82` is just an example — each module has its own address. Find
@@ -198,6 +212,28 @@ connected to the PM5 while only the BWM's ESP restarts.
 > If a device is connected over BLE when you change the name, the running
 > advertisement can't change mid-connection; the new name shows up on the next
 > scan after the reboot.
+
+### `pm5 bwm ble` — BLE on/off, pairing, bonded devices
+
+The module ships with BLE on and pairing **off**: anyone in range can connect and
+run commands. `pm5 bwm ble status` shows the current settings (on/off, name,
+address, pairing and passkey, bonded devices, TX power) and warns while access is open.
+
+```
+pm5 bwm ble status                    # show BLE settings
+pm5 bwm ble pairing --on              # require pairing
+pm5 bwm ble pairing --on -k 482913    # require pairing with this passkey
+pm5 bwm ble pairing -k 482913         # change the passkey only
+pm5 bwm ble pairing --off             # open access again
+pm5 bwm ble forget --all              # remove all bonded devices (or -i <n>)
+```
+
+With pairing on, a client must pair once with the 6-digit passkey (LE Secure
+Connections, MITM protection) and the data characteristic only works over the
+encrypted link; bonded devices reconnect without the key until you forget them.
+The factory passkey is `123456`, so set your own. The settings persist on the
+module. Turning pairing on or off restarts the BLE stack, which drops a connected
+client; reconnect (and pair) afterwards.
 
 ### 2.1 Native BLE transport
 
@@ -343,7 +379,8 @@ Or, as we're using the default port, just
 ./client/proxmark3 tcp:localhost
 ```
 
-No pairing is needed (the BWM has no BLE security). The same app also does classic
+No pairing is needed unless it was turned on with
+[`pm5 bwm ble pairing --on`](#pm5-bwm-ble--ble-onoff-pairing-bonded-devices). The same app also does classic
 Bluetooth, so one setup covers a Blueshark-equipped Proxmark3 too.
 
 > [!NOTE]
@@ -363,15 +400,16 @@ existing connection without touching the config.
 ### 3.1 Bring up WiFi
 
 ```
-pm5 bwm wifi on --ssid <ssid> [--pwd <password>] [--port <n>] [--hostname <name>]
+pm5 bwm wifi on --ssid <ssid> [--pwd <password>] [--port <n>] [--hostname <name>] [--udp]
 ```
 
 | Argument            | Description                              |
 | ------------------- | ---------------------------------------- |
 | `--ssid <ssid>`     | WiFi network to join **(required)**      |
 | `--pwd <password>`  | WiFi password (omit for an open network) |
-| `--port <dec>`      | TCP server listen port (default `18888`) |
+| `--port <dec>`      | TCP / UDP server listen port (default `18888`) |
 | `--hostname <name>` | DHCP hostname (default `Proxmark5`)      |
+| `--udp`             | UDP server instead of TCP, for a `udp:` connection |
 
 `pm5 bwm wifi status`, `pm5 bwm wifi off` and `pm5 bwm wifi sleep` are separate
 subcommands (see 3.3, 3.4 and 3.5).
@@ -380,6 +418,7 @@ subcommands (see 3.3, 3.4 and 3.5).
 pm5 bwm wifi on --ssid Home --pwd secret
 pm5 bwm wifi on --ssid Home --pwd secret --port 9000 --hostname pm5-lab
 pm5 bwm wifi on --ssid OpenGuestWiFi                       # open network
+pm5 bwm wifi on --ssid Home --pwd secret --udp             # UDP server
 ```
 
 The join can take ~15 s. On success it prints the assigned IP and the connect
@@ -400,6 +439,8 @@ Or, as we're using the default port, just
 ```
 ./pm3 -p tcp:192.168.1.77
 ```
+With `--udp`, connect with `udp:` instead, e.g. `./pm3 -p udp:192.168.1.77:18888`.
+UDP has no retransmission, so prefer TCP unless you need UDP.
 
 > [!NOTE]
 > Connecting **by hostname** works only if your router registers DHCP client names
@@ -461,7 +502,8 @@ pm5 bwm wifi sleep -m max    # sleeps for the whole listen interval
 Reflashes the BWM (ESP32-C2) firmware **over the existing BWM link** — no 5-pin
 header, no soldering, no `esptool`. Run it over whatever link you already have
 (USB or BLE). It updates a BWM that still responds; it **cannot** recover a fully
-bricked one — that still needs the production 5-pin header + `esptool`.
+bricked one — that still needs the production 5-pin header + `esptool`, see
+[4.1](#41-recover-a-bricked-bwm--5-pin-header--esptool).
 
 ```
 pm5 bwm upgrade -f <bwm_esp32.bin> [--delay <ms>]
@@ -495,6 +537,29 @@ the running BWM version.
 > If the final reply is missing or times out, the command reports that the
 > result is unknown. The BWM may already have finalized the upload. Check the
 > running version after reconnecting before trying the upgrade again.
+
+### 4.1 Recover a bricked BWM — 5-pin header + `esptool`
+
+When the BWM no longer boots or answers, `pm5 bwm upgrade` can't reach it. Write the
+full flash image instead, with a 3.3 V USB-UART adapter on the BWM's 5-pin header
+(BOOT/RXD/TXD/3V3/GND) and the module held in download mode, see
+[BWM-ESP-BUILDING.md](https://github.com/RfidResearchGroup/Proxmark5_BWM_esp32/blob/master/BWM-ESP-BUILDING.md).
+
+1. Download `proxmark5_bwm_allinone.bin` from the
+   [BWM releases](https://github.com/RfidResearchGroup/Proxmark5_BWM_esp32/releases),
+   the same version as the bundled `proxmark5_ble_wifi_module.bin`.
+2. Write it at offset 0:
+   ```
+   esptool.py --chip esp32c2 -p <port> write_flash 0x0 proxmark5_bwm_allinone.bin
+   ```
+
+It holds the ESP bootloader, the partition table and the app, so it rebuilds the
+module from scratch. It also erases the BWM settings (WiFi, BLE name, pairing and
+bonded devices); set them up again afterwards.
+
+> [!NOTE]
+> `proxmark5_ble_wifi_module.bin` is the app alone, for `pm5 bwm upgrade` (it refuses
+> the all-in-one image). `proxmark5_bwm_allinone.bin` is only for the header.
 
 ---
 

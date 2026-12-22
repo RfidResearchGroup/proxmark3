@@ -9,7 +9,7 @@
     - [Definition](#definition)
     - [Styled header](#styled-header)
     - [non styled header](#non-styled-header)
-  - [Proxspace](#proxspace)
+  - [ProxSpace2](#proxspace2)
   - [Help texts](#help-texts)
 
 The client should autodetect color support when starting.
@@ -17,7 +17,7 @@ The client should autodetect color support when starting.
 You can also use the command  `pref show` to see and set your personal setting.  
 
 Why use colors in the Proxmark3 client? When everything is white it is hard to extract the important information fast. You also need new-lines for extra space to be easier to read.
-We have gradually been introducing this color scheme into the client since we got decent color support on all systems: OSX, Linux, WSL, Proxspace.
+We have gradually been introducing this color scheme into the client since we got decent color support on all systems: OSX, Linux, WSL, ProxSpace2.
 
 
 ## style/color
@@ -53,10 +53,10 @@ For the command help texts using _YELLOW_ for the example makes it very easy to 
 Most commands doesn't use a header yet. We added it to make it standout (ie: yellow,  green) of the informative tidbits in the output of a command. 
 
 
-## Proxspace
+## ProxSpace2
 ^[Top](#top)
 
-Proxspace has support for colors.
+ProxSpace2 has support for colors.
 
 
 ## Help texts

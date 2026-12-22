@@ -1,0 +1,215 @@
+//-----------------------------------------------------------------------------
+// Copyright (C) Proxmark3 contributors. See AUTHORS.md for details.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// See LICENSE.txt for the text of the license.
+//-----------------------------------------------------------------------------
+// KS X 6924 trip log parser: T-money (Seoul) and Snapper (Wellington)
+//
+// Layout from Metrodroid (GPLv3) transit/tmoney and transit/snapper.
+//-----------------------------------------------------------------------------
+
+#include "parseksx6924.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "commonutil.h"         // MemBeToUint4byte
+#include "parsetransit.h"
+#include "ui.h"                 // PrintAndLogEx
+
+#define KSX6924_TYPE_TOPUP          2
+#define KSX6924_TMONEY_REC_LEN      33  // up to the end of the time field
+#define KSX6924_SNAPPER_BAL_LEN     46
+#define KSX6924_SNAPPER_TRIP_LEN    52
+
+// BCD yyyymmddhhmmss, local time; false when unset (all FF) or not BCD
+static bool ksx6924_time_str(char *out, size_t outlen, const uint8_t *t) {
+    int v[7];
+    for (uint8_t i = 0; i < 7; i++) {
+        v[i] = transit_bcd(t[i]);
+        if (v[i] < 0) {
+            snprintf(out, outlen, "%s", TRANSIT_NA);
+            return false;
+        }
+    }
+    snprintf(out, outlen, "%02d%02d-%02d-%02d %02d:%02d:%02d", v[0], v[1], v[2], v[3], v[4], v[5], v[6]);
+    return true;
+}
+
+// type 2 is a top up, its amount is credited
+static int64_t ksx6924_amount(const uint8_t *bal) {
+    int64_t cost = (int64_t)MemBeToUint4byte(bal + 10);
+    return (bal[0] == KSX6924_TYPE_TOPUP) ? -cost : cost;
+}
+
+static bool ksx6924_tmoney_used(const uint8_t *r) {
+    char when[32];
+    return MemBeToUint4byte(r + 10) != 0 || ksx6924_time_str(when, sizeof(when), r + 26);
+}
+
+bool ksx6924_is_snapper(const ksx6924_records_t *balances) {
+    if (balances == NULL || balances->count == 0) {
+        return false;
+    }
+
+    for (uint8_t i = 0; i < balances->count; i++) {
+        if (balances->len[i] != KSX6924_SNAPPER_BAL_LEN) {
+            return false;
+        }
+        for (uint8_t j = 26; j < KSX6924_SNAPPER_BAL_LEN; j++) {
+            if (balances->data[i][j] != 0xFF) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+static void ksx6924_print_tmoney(const ksx6924_records_t *balances) {
+    transit_print_header("T-money");
+    transit_print_section("History");
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < balances->count; i++) {
+        const uint8_t *r = balances->data[i];
+        if (balances->len[i] < KSX6924_TMONEY_REC_LEN || ksx6924_tmoney_used(r) == false) {
+            continue;
+        }
+        char label[16], when[32], amount[24], bal[24];
+        snprintf(label, sizeof(label), "Trip %u", (unsigned)++n);
+        ksx6924_time_str(when, sizeof(when), r + 26);
+        transit_money_str(amount, sizeof(amount), ksx6924_amount(r), 0, "KRW");
+        transit_money_str(bal, sizeof(bal), (int64_t)MemBeToUint4byte(r + 2), 0, "KRW");
+        transit_print_kv(label, _YELLOW_("%s") "  type %u%s, %s, balance %s", when, r[0],
+                         (r[0] == KSX6924_TYPE_TOPUP) ? " ( top up )" : "", amount, bal);
+    }
+    if (n == 0) {
+        transit_print_kv("Trips", "none");
+    }
+}
+
+// trip record (SFI 3) pairs with the balance record (SFI 4) of the same index
+static void ksx6924_print_snapper(const ksx6924_records_t *trips, const ksx6924_records_t *balances) {
+    transit_print_header("Snapper");
+    transit_print_section("History");
+    uint8_t n = 0;
+    uint8_t count = (trips != NULL) ? MIN(trips->count, balances->count) : 0;
+    for (uint8_t i = 0; i < count; i++) {
+        const uint8_t *t = trips->data[i];
+        const uint8_t *b = balances->data[i];
+        if (trips->len[i] < KSX6924_SNAPPER_TRIP_LEN) {
+            continue;
+        }
+        char label[16], when[32], amount[24], bal[24];
+        snprintf(label, sizeof(label), "Trip %u", (unsigned)++n);
+        ksx6924_time_str(when, sizeof(when), t + 13);
+        transit_money_str(amount, sizeof(amount), ksx6924_amount(b), 2, "NZD");
+        transit_money_str(bal, sizeof(bal), (int64_t)MemBeToUint4byte(b + 2), 2, "NZD");
+        // operator is the first 9 hex digits of bytes 14..18
+        transit_print_kv(label, _YELLOW_("%s") "  %s, journey %u / %u, %s, balance %s, operator %02X%02X%02X%02X%X",
+                         when, (t[51] & 0x10) ? "tap on" : "tap off", t[5], t[4], amount, bal,
+                         b[14], b[15], b[16], b[17], b[18] >> 4);
+    }
+    if (n == 0) {
+        transit_print_kv("Trips", "none");
+    }
+}
+
+int ksx6924_print_history(const ksx6924_records_t *trips, const ksx6924_records_t *balances) {
+    if (balances == NULL) {
+        return PM3_EINVARG;
+    }
+
+    if (ksx6924_is_snapper(balances)) {
+        ksx6924_print_snapper(trips, balances);
+    } else {
+        ksx6924_print_tmoney(balances);
+    }
+    return PM3_SUCCESS;
+}
+
+//-----------------------------------------------------------------------------
+// Self test
+//-----------------------------------------------------------------------------
+
+static void ksx6924_add(ksx6924_records_t *r, const uint8_t *data, size_t len) {
+    memcpy(r->data[r->count], data, len);
+    r->len[r->count++] = len;
+}
+
+int ksx6924_selftest(void) {
+    PrintAndLogEx(INFO, "");
+    PrintAndLogEx(INFO, "Testing KS X 6924 decode");
+
+    // Metrodroid oldtmoney test card, SFI 4 records 1, 5 and 6
+    static const uint8_t trip[46] = {
+        0x01, 0x2C, 0x00, 0x00, 0x44, 0xF2, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x34, 0xBC, 0x07, 0x20,
+        0x09, 0x00, 0x20, 0x01, 0x91, 0x37, 0x00, 0x03, 0xB5, 0x42, 0x20, 0x16, 0x12, 0x11, 0x11, 0x26,
+        0x27, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    };
+    static const uint8_t topup[46] = {
+        0x02, 0x2C, 0x00, 0x00, 0xB3, 0xB0, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0xB3, 0xB0, 0x07, 0x20,
+        0x09, 0x00, 0x30, 0x01, 0x88, 0x05, 0x00, 0x00, 0x3E, 0xFE, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
+    };
+    static const uint8_t unused[46] = {
+        0x01, 0x2C, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x07, 0x20,
+        0x01, 0x00, 0x20, 0x00, 0x10, 0x08, 0x00, 0x40, 0x54, 0x7E, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
+    };
+
+    static ksx6924_records_t bal;
+    memset(&bal, 0, sizeof(bal));
+    ksx6924_add(&bal, trip, sizeof(trip));
+    ksx6924_add(&bal, topup, sizeof(topup));
+    ksx6924_add(&bal, unused, sizeof(unused));
+
+    char when[32];
+    bool ok = transit_check("T-money is not Snapper", ksx6924_is_snapper(&bal), false);
+    ok &= transit_check("trip time valid", ksx6924_time_str(when, sizeof(when), trip + 26), true);
+    ok &= transit_check_str("trip time", when, "2016-12-11 11:26:27");
+    ok &= transit_check("trip fare", (uint64_t)ksx6924_amount(trip), 13500);
+    ok &= transit_check("trip balance", MemBeToUint4byte(trip + 2), 17650);
+    ok &= transit_check("top up amount", (uint64_t)(-ksx6924_amount(topup)), 46000);
+    ok &= transit_check("top up has no time", ksx6924_time_str(when, sizeof(when), topup + 26), false);
+    ok &= transit_check("top up shown", ksx6924_tmoney_used(topup), true);
+    ok &= transit_check("unused record skipped", ksx6924_tmoney_used(unused), false);
+    ok &= transit_check("parse", ksx6924_print_history(NULL, &bal), PM3_SUCCESS);
+
+    // synthetic Snapper card: tap on, journey 7 leg 1, 2.50 NZD fare
+    static uint8_t strip[KSX6924_SNAPPER_TRIP_LEN];
+    static uint8_t sbal[KSX6924_SNAPPER_BAL_LEN];
+    memset(strip, 0, sizeof(strip));
+    memset(sbal, 0xFF, sizeof(sbal));
+    memset(sbal, 0, 26);
+    strip[4] = 1;
+    strip[5] = 7;
+    memcpy(strip + 13, "\x20\x19\x03\x04\x08\x15\x30", 7);
+    strip[51] = 0x10;
+    sbal[0] = 1;
+    memcpy(sbal + 2, "\x00\x00\x03\xE8", 4);
+    memcpy(sbal + 10, "\x00\x00\x00\xFA", 4);
+
+    static ksx6924_records_t st, sb;
+    memset(&st, 0, sizeof(st));
+    memset(&sb, 0, sizeof(sb));
+    ksx6924_add(&st, strip, sizeof(strip));
+    ksx6924_add(&sb, sbal, sizeof(sbal));
+
+    ok &= transit_check("Snapper detected", ksx6924_is_snapper(&sb), true);
+    ksx6924_time_str(when, sizeof(when), strip + 13);
+    ok &= transit_check_str("Snapper time", when, "2019-03-04 08:15:30");
+    ok &= transit_check("Snapper fare", (uint64_t)ksx6924_amount(sbal), 250);
+    ok &= transit_check("parse Snapper", ksx6924_print_history(&st, &sb), PM3_SUCCESS);
+
+    return transit_selftest_result("KS X 6924", ok);
+}

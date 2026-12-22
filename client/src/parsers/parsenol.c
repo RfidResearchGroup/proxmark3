@@ -29,27 +29,6 @@
 // serial bits 61..92, card type at byte 12
 #define NOL_SERIAL_MIN_LEN      14
 
-static const desfire_dump_app_t *nol_find_app(const desfire_dump_t *dump, uint32_t aid) {
-    if (dump == NULL) {
-        return NULL;
-    }
-    for (uint8_t i = 0; i < dump->appcount && i < DESFIRE_MAX_APP_COUNT; i++) {
-        if (dump->app[i].aid == aid) {
-            return &dump->app[i];
-        }
-    }
-    return NULL;
-}
-
-static const desfire_dump_file_t *nol_find_file(const desfire_dump_app_t *app, uint8_t fid) {
-    for (uint8_t i = 0; i < app->filecount && i < DESFIRE_MAX_FILE_COUNT; i++) {
-        if (app->files[i].num == fid) {
-            return &app->files[i];
-        }
-    }
-    return NULL;
-}
-
 static const char *nol_type_str(uint16_t type) {
     switch (type) {
         case 0x4d5:
@@ -85,7 +64,7 @@ int nol_parser_parse(const desfire_dump_t *dump) {
     transit_print_header("nol");
     transit_print_kv("Issuer", "Roads and Transport Authority, Dubai");
 
-    const desfire_dump_file_t *f = nol_find_file(nol_find_app(dump, NOL_AID_SERIAL), NOL_FID_SERIAL);
+    const desfire_dump_file_t *f = transit_mfdes_file(transit_mfdes_app(dump, NOL_AID_SERIAL), NOL_FID_SERIAL);
     if (f == NULL || f->read_ok == false || f->data == NULL || f->datalen < NOL_SERIAL_MIN_LEN) {
         PrintAndLogEx(HINT, "Hint: Use `" _YELLOW_("hf mfdes dump --no-auth") "`");
         return PM3_SUCCESS;

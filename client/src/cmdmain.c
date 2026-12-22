@@ -51,6 +51,7 @@
 #include "preferences.h"
 #include "cliparser.h"
 #include "cmdmqtt.h"
+#include "cmdws.h"
 #include "graph.h"               // MAX_GRAPH_TRACE_LEN
 
 static int CmdHelp(const char *Cmd);
@@ -374,6 +375,7 @@ static command_t CommandTable[] = {
     {"hints",        CmdHints,     AlwaysAvailable,         "Turn hints on / off"},
     {"msleep",       CmdMsleep,    AlwaysAvailable,         "Add a pause in milliseconds"},
     {"rem",          CmdRem,       AlwaysAvailable,         "Add a text line in log file"},
+    {"ws",           CmdWs,        AlwaysAvailable,         "Serve this client to a web browser over a WebSocket"},
     {"quit",         CmdQuit,      AlwaysAvailable,         ""},
     {"exit",         CmdQuit,      AlwaysAvailable,         "Exit program"},
     {NULL, NULL, NULL, NULL}

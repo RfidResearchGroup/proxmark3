@@ -8,7 +8,6 @@
 #include "ticks_apis.h"      // GetTickCount / GetTickCountDelta
 #include "dbprint.h"
 #include "string.h"
-#include "commonutil.h"   // ARRAYLEN
 
 // app_com CRC-16/CCITT-FALSE (same as bwm_forward)
 static uint16_t wifi_crc16(const uint8_t *d, size_t n, uint16_t crc) {
@@ -196,7 +195,7 @@ static const char *bwm_wifi_reason_str(uint8_t reason) {
 }
 
 int bwm_wifi_forward_up(const char *ssid, const char *password,
-                        const char *hostname, uint16_t tcp_port, uint32_t *ip_out) {
+                        const char *hostname, uint16_t port, bool udp, uint32_t *ip_out) {
     int r;
     uint8_t b;
     const uint32_t TO = 2000;   // per-config-step timeout (ms)
@@ -209,17 +208,17 @@ int bwm_wifi_forward_up(const char *ssid, const char *password,
     //    disable handler always acks, so ignore its result.
     (void)bwm_cmd(BWM_CMD_SET_TO_WIFI_DISABLE_MODE, NULL, 0, NULL, NULL, TO);
 
-    // 1) forwarding target = TCP server
-    b = BWM_WIFI_FORWARD_TCP_SERVER;
+    // 1) forwarding target = TCP or UDP server
+    b = udp ? BWM_WIFI_FORWARD_UDP_SERVER : BWM_WIFI_FORWARD_TCP_SERVER;
     if ((r = step(BWM_CMD_SET_TO_WIFI_FORWARD_MODE, &b, 1, NULL, NULL, TO, "set forward mode")) != PM3_SUCCESS) return r;
 
     // 2) STA credentials
     if ((r = step(BWM_CMD_SET_WIFI_CONNECT_CFG_SSID, (const uint8_t *)ssid, (uint16_t)strlen(ssid), NULL, NULL, TO, "set ssid")) != PM3_SUCCESS) return r;
     if ((r = step(BWM_CMD_SET_WIFI_CONNECT_CFG_PWD, (const uint8_t *)password, (uint16_t)strlen(password), NULL, NULL, TO, "set password")) != PM3_SUCCESS) return r;
 
-    // 3) TCP listen port (LE)
-    uint8_t p2[2] = { (uint8_t)(tcp_port & 0xFF), (uint8_t)(tcp_port >> 8) };
-    if ((r = step(BWM_CMD_SET_TCP_SERVER_PORT, p2, 2, NULL, NULL, TO, "set tcp port")) != PM3_SUCCESS) return r;
+    // 3) listen port (LE)
+    uint8_t p2[2] = { (uint8_t)(port & 0xFF), (uint8_t)(port >> 8) };
+    if ((r = step(udp ? BWM_CMD_SET_UDP_SERVER_PORT : BWM_CMD_SET_TCP_SERVER_PORT, p2, 2, NULL, NULL, TO, "set port")) != PM3_SUCCESS) return r;
 
     // 3b) DHCP hostname - must be set before the join so it rides the DHCP request
     if ((r = step(BWM_CMD_SET_WIFI_CFG_HOST_NAME, (const uint8_t *)hostname, (uint16_t)strlen(hostname), NULL, NULL, TO, "set hostname")) != PM3_SUCCESS) return r;
@@ -265,8 +264,8 @@ int bwm_wifi_forward_up(const char *ssid, const char *password,
         return PM3_ENODATA;
     }
 
-    // 6) start the TCP server (binds the STA interface now that it has an IP)
-    if ((r = step(BWM_CMD_START_TCP_SERVER, NULL, 0, NULL, NULL, TO, "start tcp server")) != PM3_SUCCESS) return r;
+    // 6) start the TCP / UDP server (binds the STA interface now that it has an IP)
+    if ((r = step(udp ? BWM_CMD_START_UDP_SERVER : BWM_CMD_START_TCP_SERVER, NULL, 0, NULL, NULL, TO, "start server")) != PM3_SUCCESS) return r;
 
     *ip_out = ip;
     return PM3_SUCCESS;
@@ -300,6 +299,13 @@ int bwm_wifi_forward_status(uint8_t *state, uint32_t *ip_out) {
         }
     }
     return PM3_SUCCESS;
+}
+
+bool bwm_wifi_forward_is_udp(void) {
+    // the module has no getter for the forward type; its UDP server exists only in UDP mode
+    uint8_t st = 0;
+    uint16_t sl = sizeof(st);
+    return (bwm_cmd(BWM_CMD_GET_UDP_SERVER_STATUS, NULL, 0, &st, &sl, 2000) == PM3_SUCCESS) && (sl >= 1);
 }
 
 int bwm_wifi_forward_down(void) {
@@ -372,93 +378,8 @@ int bwm_esp_get_free_heap(uint32_t heap[3], uint8_t *count, uint32_t timeout_ms)
     return PM3_SUCCESS;
 }
 
-// makers seen on Espressif modules; 0x20 is XMC there, not Micron/ST
-const char *bwm_flash_vendor(uint8_t mfr) {
-    switch (mfr) {
-        case 0x0B:
-            return "XTX";
-        case 0x20:
-            return "XMC";
-        case 0x5E:
-            return "Zbit";
-        case 0x68:
-            return "Boya";
-        case 0x85:
-            return "Puya";
-        case 0x9D:
-            return "ISSI";
-        case 0xA1:
-            return "Fudan";
-        case 0xC2:
-            return "MXIC";
-        case 0xC8:
-            return "GD";
-        case 0xEF:
-            return "Winbond";
-        default:
-            return "?";
-    }
-}
-
-static const char *esp_reset_str(uint8_t r) {
-    // esp_reset_reason_t
-    static const char *const names[] = {
-        "unknown", "power-on", "external", "software", "panic", "int watchdog", "task watchdog",
-        "watchdog", "deep sleep", "brownout", "sdio", "usb", "jtag", "efuse", "power glitch", "cpu lockup"
-    };
-    return (r < ARRAYLEN(names)) ? names[r] : "?";
-}
-
-void bwm_esp_print_runtime_stats(void) {
-    uint8_t resp[512];
-    uint16_t rlen = sizeof(resp);
-    if ((bwm_cmd(BWM_CMD_GET_SYS_RUNTIME_STATS, NULL, 0, resp, &rlen, 300) != PM3_SUCCESS) || (rlen < 14)) {
-        return;
-    }
-    uint32_t up = (uint32_t)resp[0] | ((uint32_t)resp[1] << 8) | ((uint32_t)resp[2] << 16) | ((uint32_t)resp[3] << 24);
-    // ESP32-C2: a software restart reads as watchdog, the uptime is what tells
-    Dbprintf("  BWM uptime.......... " _YELLOW_("%u") " s, last reset: %s", up, esp_reset_str(resp[4]));
-    uint16_t err[4];
-    for (int e = 0; e < 4; e++) {
-        err[e] = (uint16_t)(resp[5 + 2 * e] | (resp[6 + 2 * e] << 8));
-    }
-    Dbprintf("  BWM uart rx errors.. fifo overflow " _YELLOW_("%u") ", ring full " _YELLOW_("%u") ", crc " _YELLOW_("%u") ", timeout " _YELLOW_("%u"),
-             err[0], err[1], err[2], err[3]);
-
-    // three tasks per line
-    char name[3][17];
-    uint16_t free_b[3];
-    uint8_t k = 0;
-    bool first = true;
-    uint8_t count = resp[13];
-    uint16_t i = 14;
-    for (uint8_t t = 0; t < count; t++) {
-        if (i >= rlen) {
-            break;
-        }
-        uint8_t len = resp[i++];
-        if ((i + len + 2) > rlen) {
-            break;
-        }
-        memset(name[k], 0, sizeof(name[k]));
-        memcpy(name[k], &resp[i], MIN(len, (uint8_t)16));
-        i += len;
-        free_b[k] = (uint16_t)(resp[i] | (resp[i + 1] << 8));
-        i += 2;
-        k++;
-        if ((k == 3) || (t + 1 == count)) {
-            const char *lead = first ? "BWM stack free......" : "                    ";
-            if (k == 3) {
-                Dbprintf("  %s %s " _YELLOW_("%u") ", %s " _YELLOW_("%u") ", %s " _YELLOW_("%u"), lead, name[0], free_b[0], name[1], free_b[1], name[2], free_b[2]);
-            } else if (k == 2) {
-                Dbprintf("  %s %s " _YELLOW_("%u") ", %s " _YELLOW_("%u"), lead, name[0], free_b[0], name[1], free_b[1]);
-            } else {
-                Dbprintf("  %s %s " _YELLOW_("%u"), lead, name[0], free_b[0]);
-            }
-            first = false;
-            k = 0;
-        }
-    }
+int bwm_esp_get_runtime_stats(uint8_t *buf, uint16_t *len, uint32_t timeout_ms) {
+    return bwm_cmd(BWM_CMD_GET_SYS_RUNTIME_STATS, NULL, 0, buf, len, timeout_ms);
 }
 
 int bwm_esp_set_forward_tagged(bool on, uint8_t *applied) {
@@ -590,6 +511,12 @@ int bwm_esp_full_speed_hold(bool hold, uint32_t timeout_ms) {
     uint8_t v = hold ? 1 : 0;
     uint8_t applied = 0;
     return bwm_esp_u8_cmd(BWM_CMD_SET_SYS_FULL_SPEED_HOLD, &v, 1, &applied, timeout_ms);
+}
+
+int bwm_esp_ble_adv_fast(bool hold, uint32_t timeout_ms) {
+    uint8_t v = hold ? 1 : 0;
+    uint8_t applied = 0;
+    return bwm_esp_u8_cmd(BWM_CMD_SET_BLE_ADV_FAST, &v, 1, &applied, timeout_ms);
 }
 
 int bwm_esp_get_wifi_ps(uint8_t *mode) {

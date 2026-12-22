@@ -18,6 +18,13 @@
 #define __LFNEDAP_H
 
 #include "common.h"
+#include "pm3_cmd.h"
+
+typedef struct {
+    const uint8_t *id;
+    uint8_t id_len;
+    const uint8_t *keys;
+} lf_nedap_profile_t;
 
 // XS RF profile: 125 kHz, one ADC sample per carrier cycle.
 // Durations are carrier cycles unless noted otherwise.
@@ -49,6 +56,9 @@ uint16_t nedap_identity_unpack(const uint8_t data[8], uint8_t payload[5]);
 uint16_t nedap_identity_unpack_ext(const uint8_t data[8], uint8_t payload[5]);
 bool nedap_identity_ext_zeros(const uint8_t data[8]);
 bool nedap_xs_identity_valid(const uint8_t *data, unsigned len);
+// The decoded pointers borrow data; keep it alive while using the profile.
+bool nedap_profile_decode(const uint8_t *data, size_t len, lf_nedap_profile_t *profile);
+void nedap_profile_to_sim(const lf_nedap_profile_t *profile, lf_nedap_sim_t *request);
 bool nedap_xs_marker(unsigned before, unsigned a, unsigned b, unsigned after);
 nedap_xs_response_t nedap_xs_frame_at(const uint8_t *samples, unsigned count, unsigned start);
 bool nedap_xs_decode_challenge(const uint8_t *capture, unsigned count, unsigned *start, uint8_t rx[9]);

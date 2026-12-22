@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // Rav-Kav (Israel) Calypso parser
+// Station and operator names from resources/stations/ravkav*.json, Metrodroid
+// data/ravkav (GPLv3, from Cardpeek), see its NOTICE.
 //-----------------------------------------------------------------------------
 
 #include "parseravkav.h"
@@ -33,7 +35,7 @@
 // Layouts
 //-----------------------------------------------------------------------------
 
-// Holder birth date and id number follow, left out on purpose
+// Birth date is BCD
 static const en1545_field_t rk_env_fields[] = {
     EN1545_INT("EnvVersionNumber", 3),
     EN1545_INT("EnvNetworkId", 20),
@@ -117,7 +119,7 @@ static const en1545_field_t ravkav_event = EN1545_CONTAINER(rk_e_fields);
 
 static void ravkav_secs_str(char *out, size_t outlen, uint64_t secs) {
     if (secs == 0) {
-        snprintf(out, outlen, "-");
+        snprintf(out, outlen, TRANSIT_NA);
         return;
     }
     transit_datetime_str(out, outlen, (int64_t)secs + RAVKAV_SECS_TO_1997);
@@ -126,6 +128,13 @@ static void ravkav_secs_str(char *out, size_t outlen, uint64_t secs) {
 // Tariff bits 6..8 say what the contract counter holds
 static uint8_t ravkav_counter_use(uint64_t tariff) {
     return (uint8_t)((tariff >> 6) & 0x7);
+}
+
+// Name from resources/stations/<table>.json, NULL if none
+static const char *ravkav_name(const char *table, uint64_t id) {
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", (uint32_t)id);
+    return transit_station_field(table, sid, "name");
 }
 
 static void ravkav_print_contract(const transit_calypso_card_t *card, uint8_t recno) {
@@ -139,9 +148,11 @@ static void ravkav_print_contract(const transit_calypso_card_t *card, uint8_t re
     uint64_t v;
 
     uint64_t tariff = en1545_get_or(&c, "ContractTariff", 0, 0);
+    uint64_t provider = en1545_get_or(&c, "ContractProvider", 0, 0);
+    const char *op = ravkav_name("ravkav_operators", provider);
     snprintf(label, sizeof(label), "Contract %u", recno);
-    transit_print_kv(label, "tariff " _YELLOW_("%" PRIu64) "%s, provider %" PRIu64, tariff,
-                     (tariff == 641) ? " ( generic trips )" : "", en1545_get_or(&c, "ContractProvider", 0, 0));
+    transit_print_kv(label, "tariff " _YELLOW_("%" PRIu64) "%s, provider %" PRIu64 "%s%s%s", tariff,
+                     (tariff == 641) ? " ( generic trips )" : "", provider, op ? " ( " : "", op ? op : "", op ? " )" : "");
 
     en1545_date_str(buf, sizeof(buf), en1545_get_or(&c, "ContractStartDate", 0, 0));
     if (en1545_get(&c, "ContractEndDate", 0, &v)) {
@@ -180,9 +191,11 @@ static void ravkav_print_event(const transit_calypso_card_t *card, uint8_t n) {
     char when[32];
     char label[16];
     ravkav_secs_str(when, sizeof(when), en1545_get_or(&e, "EventDateTime", 0, 0));
+    uint64_t provider = en1545_get_or(&e, "EventServiceProvider", 0, 0);
+    const char *op = ravkav_name("ravkav_operators", provider);
     snprintf(label, sizeof(label), "Event %u", n + 1);
-    transit_print_kv(label, _YELLOW_("%s") " UTC  %s, provider %" PRIu64 ", contract %" PRIu64, when,
-                     calypso_event_action_str(code & 0x0F), en1545_get_or(&e, "EventServiceProvider", 0, 0),
+    transit_print_kv(label, _YELLOW_("%s") " UTC  %s, provider %" PRIu64 "%s%s%s, contract %" PRIu64, when,
+                     calypso_event_action_str(code & 0x0F), provider, op ? " ( " : "", op ? op : "", op ? " )" : "",
                      en1545_get_or(&e, "EventContractPointer", 0, 0));
 
     uint64_t v;
@@ -190,7 +203,8 @@ static void ravkav_print_event(const transit_calypso_card_t *card, uint8_t n) {
         transit_print_kv("  Route", "%" PRIu64, v);
     }
     if (en1545_get(&e, "EventLocationId", 0, &v)) {
-        transit_print_kv("  Location", "%" PRIu64, v);
+        const char *st = ravkav_name("ravkav", v);
+        transit_print_kv("  Location", "%" PRIu64 "%s%s%s", v, st ? " ( " : "", st ? st : "", st ? " )" : "");
     }
     if (en1545_get(&e, "EventPriceAmount", 0, &v)) {
         char buf[32];
@@ -225,7 +239,16 @@ int ravkav_parser_parse(const transit_calypso_card_t *card) {
     transit_print_kv("Issued", "%s", buf);
     en1545_date_str(buf, sizeof(buf), en1545_get_or(&env, "EnvApplicationValidityEndDate", 0, 0));
     transit_print_kv("Valid until", _YELLOW_("%s"), buf);
-    transit_print_kv("Card type", "%s", (en1545_get_or(&env, "HolderIdNumber", 0, 0) != 0) ? "personal" : "anonymous");
+    uint64_t holder_id = en1545_get_or(&env, "HolderIdNumber", 0, 0);
+    transit_print_kv("Card type", "%s", (holder_id != 0) ? "personal" : "anonymous");
+    if (holder_id != 0) {
+        transit_print_kv("Holder id", _YELLOW_("%09" PRIu64), holder_id);
+    }
+    uint64_t birth = en1545_get_or(&env, "HolderBirthDate", 0, 0);
+    if (birth != 0) {
+        calypso_bcd_date_str(buf, sizeof(buf), (uint32_t)birth);
+        transit_print_kv("Birth date", _YELLOW_("%s"), buf);
+    }
 
     for (uint8_t i = 0; i < card->contract_count && i < TRANSIT_CALYPSO_MAX_CONTRACTS; i++) {
         if (calypso_record_empty(&card->contracts[i]) == false) {
@@ -257,6 +280,9 @@ int ravkav_selftest(void) {
     transit_set_bits_be(card.env.data, card.env.len, 3, 20, 0x37602);
     transit_set_bits_be(card.env.data, card.env.len, 49, 14, 8400);
     transit_set_bits_be(card.env.data, card.env.len, 63, 14, 10592);
+    // holder: born 1985-07-14, id 012345674
+    transit_set_bits_be(card.env.data, card.env.len, 80, 32, 0x19850714);
+    transit_set_bits_be(card.env.data, card.env.len, 156, 30, 12345674);
 
     // contract: stored value, tariff counter use 3
     transit_calypso_record_t *c = &card.contracts[0];
@@ -300,11 +326,16 @@ int ravkav_selftest(void) {
     char buf[32];
     en1545_date_str(buf, sizeof(buf), en1545_get_or(&env, "EnvApplicationValidityEndDate", 0, 0));
     ok &= transit_check_str("env validity end", buf, "2026-01-01");
+    calypso_bcd_date_str(buf, sizeof(buf), (uint32_t)en1545_get_or(&env, "HolderBirthDate", 0, 0));
+    ok &= transit_check_str("holder birth date", buf, "1985-07-14");
+    ok &= transit_check("holder id", en1545_get_or(&env, "HolderIdNumber", 0, 0), 12345674);
 
     en1545_parsed_t cp;
     (void)en1545_parse(c->data, c->len, 0, &ravkav_contract, &cp);
     ok &= transit_check("counter use", ravkav_counter_use(en1545_get_or(&cp, "ContractTariff", 0, 0)), 3);
     ok &= transit_check("contract provider", en1545_get_or(&cp, "ContractProvider", 0, 0), 3);
+    ok &= transit_check_str("provider name", ravkav_name("ravkav_operators", 3), "Egged");
+    ok &= transit_check_str("station name", ravkav_name("ravkav", 7001), "Tel Aviv - Savidor Center");
 
     en1545_parsed_t ep;
     (void)en1545_parse(e->data, e->len, 0, &ravkav_event, &ep);

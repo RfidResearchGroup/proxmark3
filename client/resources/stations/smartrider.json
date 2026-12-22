@@ -1,0 +1,286 @@
+[
+    {
+        "id": "00001448",
+        "name": "Greenwood"
+    },
+    {
+        "id": "00001450",
+        "name": "Clarkson"
+    },
+    {
+        "id": "00001452",
+        "name": "Butler"
+    },
+    {
+        "id": "00002603",
+        "name": "Thornlie"
+    },
+    {
+        "id": "00002759",
+        "name": "Daglish"
+    },
+    {
+        "id": "00002760",
+        "name": "Shenton Park"
+    },
+    {
+        "id": "00002761",
+        "name": "Karrakatta"
+    },
+    {
+        "id": "00002762",
+        "name": "Loch Street"
+    },
+    {
+        "id": "00002763",
+        "name": "Whitfords"
+    },
+    {
+        "id": "00002764",
+        "name": "Subiaco"
+    },
+    {
+        "id": "00002765",
+        "name": "Showgrounds"
+    },
+    {
+        "id": "00002766",
+        "name": "Claremont"
+    },
+    {
+        "id": "00002767",
+        "name": "Swanbourne"
+    },
+    {
+        "id": "00002768",
+        "name": "Grant Street"
+    },
+    {
+        "id": "00002769",
+        "name": "Cottesloe"
+    },
+    {
+        "id": "00002770",
+        "name": "Mosman Park"
+    },
+    {
+        "id": "00002771",
+        "name": "Victoria Street"
+    },
+    {
+        "id": "00002772",
+        "name": "North Fremantle"
+    },
+    {
+        "id": "00002773",
+        "name": "Fremantle"
+    },
+    {
+        "id": "00002774",
+        "name": "West Leederville"
+    },
+    {
+        "id": "00002775",
+        "name": "City West"
+    },
+    {
+        "id": "00002776",
+        "name": "Perth"
+    },
+    {
+        "id": "00002777",
+        "name": "Mciver"
+    },
+    {
+        "id": "00002778",
+        "name": "Claisebrook"
+    },
+    {
+        "id": "00002779",
+        "name": "Perth Stadium"
+    },
+    {
+        "id": "00002780",
+        "name": "Burswood"
+    },
+    {
+        "id": "00002781",
+        "name": "Victoria Park"
+    },
+    {
+        "id": "00002782",
+        "name": "Carlisle"
+    },
+    {
+        "id": "00002783",
+        "name": "Oats Street"
+    },
+    {
+        "id": "00002785",
+        "name": "Welshpool"
+    },
+    {
+        "id": "00002786",
+        "name": "Queens Park"
+    },
+    {
+        "id": "00002787",
+        "name": "Cannington"
+    },
+    {
+        "id": "00002788",
+        "name": "Beckenham"
+    },
+    {
+        "id": "00002789",
+        "name": "Kenwick"
+    },
+    {
+        "id": "00002790",
+        "name": "Maddington"
+    },
+    {
+        "id": "00002791",
+        "name": "Gosnells"
+    },
+    {
+        "id": "00002792",
+        "name": "Seaforth"
+    },
+    {
+        "id": "00002793",
+        "name": "Kelmscott"
+    },
+    {
+        "id": "00002794",
+        "name": "Challis"
+    },
+    {
+        "id": "00002795",
+        "name": "Sherwood"
+    },
+    {
+        "id": "00002796",
+        "name": "Armadale"
+    },
+    {
+        "id": "00002797",
+        "name": "Currambine"
+    },
+    {
+        "id": "00002798",
+        "name": "Joondalup"
+    },
+    {
+        "id": "00002799",
+        "name": "Edgewater"
+    },
+    {
+        "id": "00002800",
+        "name": "Warwick"
+    },
+    {
+        "id": "00002801",
+        "name": "Stirling"
+    },
+    {
+        "id": "00002802",
+        "name": "Glendalough"
+    },
+    {
+        "id": "00002803",
+        "name": "Leederville"
+    },
+    {
+        "id": "00002804",
+        "name": "East Perth"
+    },
+    {
+        "id": "00002805",
+        "name": "Mt Lawley"
+    },
+    {
+        "id": "00002806",
+        "name": "Maylands"
+    },
+    {
+        "id": "00002807",
+        "name": "Meltham"
+    },
+    {
+        "id": "00002808",
+        "name": "Bayswater"
+    },
+    {
+        "id": "00002809",
+        "name": "Ashfield"
+    },
+    {
+        "id": "00002810",
+        "name": "Bassendean"
+    },
+    {
+        "id": "00002811",
+        "name": "Success Hill"
+    },
+    {
+        "id": "00002812",
+        "name": "Guildford"
+    },
+    {
+        "id": "00002813",
+        "name": "East Guildford"
+    },
+    {
+        "id": "00002814",
+        "name": "Woodbridge"
+    },
+    {
+        "id": "00002815",
+        "name": "Midland"
+    },
+    {
+        "id": "00003009",
+        "name": "Elizabeth Quay"
+    },
+    {
+        "id": "00003018",
+        "name": "Canning Bridge"
+    },
+    {
+        "id": "00003027",
+        "name": "Bull Creek"
+    },
+    {
+        "id": "00003036",
+        "name": "Murdoch"
+    },
+    {
+        "id": "00003045",
+        "name": "Cockburn Central"
+    },
+    {
+        "id": "00003050",
+        "name": "Aubin Grove"
+    },
+    {
+        "id": "00003054",
+        "name": "Kwinana"
+    },
+    {
+        "id": "00003063",
+        "name": "Wellard"
+    },
+    {
+        "id": "00003072",
+        "name": "Rockingham"
+    },
+    {
+        "id": "00003081",
+        "name": "Warnbro"
+    },
+    {
+        "id": "00003090",
+        "name": "Mandurah"
+    }
+]

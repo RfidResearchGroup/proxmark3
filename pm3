@@ -48,6 +48,7 @@ if [ "$EVALENV" != "" ]; then
 fi
 PM3LIST=()
 SHOWLIST=false
+WINPRODUCTS=""
 
 function get_pm3_list_Linux {
     N=$1
@@ -154,12 +155,72 @@ function add_pm3_list_ble {
     done
 }
 
+# Win32_serialport output: COMn, or COMn=product for --list
+function get_pm3_ps_select {
+    if $SHOWLIST; then
+        echo "ForEach-Object { \$_.DeviceID + '=' + (Get-PnpDeviceProperty -InstanceId \$_.PNPDeviceID -KeyName DEVPKEY_Device_BusReportedDeviceDesc).Data }"
+    else
+        echo "Select -expandproperty DeviceID"
+    fi
+}
+
+# Split a COMn=product entry into DEV and WINPRODUCTS
+function split_pm3_ps_entry {
+    local entry=${1%$'\r'}
+    DEV=${entry%%=*}
+    if [ "$entry" != "$DEV" ]; then
+        WINPRODUCTS+="$DEV ${entry#*=}"$'\n'
+    fi
+}
+
+# Echo Proxmark3 or Proxmark5 for a --list entry, nothing if unknown. Never opens the port.
+function get_pm3_model {
+    local dev=$1
+    local product=""
+    case "$dev" in
+        ble:*)
+            echo "Proxmark5"
+            return
+            ;;
+        bt:*|/dev/rfcomm*|/dev/ttyUSB*)
+            # RDV4 Bluetooth add-on
+            echo "Proxmark3"
+            return
+            ;;
+    esac
+    case "$GETPM3LIST" in
+        get_pm3_list_Linux)
+            product=$(cat "/sys/class/tty/${dev#/dev/}/../../../product" 2>/dev/null)
+            if [ -z "$product" ] && command -v udevadm >/dev/null; then
+                product=$(udevadm info -q property -n "$dev" 2>/dev/null | sed -n 's/^ID_MODEL=//p')
+            fi
+            ;;
+        get_pm3_list_macOS)
+            product=$(ioreg -r -c "IOUSBHostDevice" -l | awk -F '"' -v dev="$dev" '
+                $2=="USB Product Name"{p=$4}
+                $2=="IODialinDevice" && $4==dev{print p; exit}')
+            ;;
+        get_pm3_list_Windows)
+            product=$(echo "$WINPRODUCTS" | awk -v com="$dev" '$1==com{print $2}')
+            ;;
+        get_pm3_list_WSL)
+            product=$(echo "$WINPRODUCTS" | awk -v com="COM${dev#/dev/ttyS}" '$1==com{print $2}')
+            ;;
+    esac
+    # firmware older than the PM5 product string reports proxmark3 on both
+    case "$product" in
+        proxmark3) echo "Proxmark3" ;;
+        proxmark5) echo "Proxmark5" ;;
+    esac
+}
+
 function get_pm3_list_Windows {
     N=$1
     PM3LIST=()
 
     # Normal SERIAL PORTS (COM)
-    for DEV in $($PSHEXE -NoProfile -command "Get-CimInstance -ClassName Win32_serialport | Where-Object {\$_.PNPDeviceID -like '*VID_9AC4&PID_4B8F*' -or \$_.PNPDeviceID -like '*VID_2D2D&PID_504D*'} | Select -expandproperty DeviceID" 2>/dev/null); do
+    for ENTRY in $($PSHEXE -NoProfile -command "Get-CimInstance -ClassName Win32_serialport | Where-Object {\$_.PNPDeviceID -like '*VID_9AC4&PID_4B8F*' -or \$_.PNPDeviceID -like '*VID_2D2D&PID_504D*'} | $(get_pm3_ps_select)" 2>/dev/null); do
+        split_pm3_ps_entry "$ENTRY"
 
         _comport=$DEV
 
@@ -207,8 +268,8 @@ function get_pm3_list_WSL {
     PM3LIST=()
 
     # Normal SERIAL PORTS (COM)
-    for DEV in $($PSHEXE -NoProfile -command "Get-CimInstance -ClassName Win32_serialport | Where-Object {\$_.PNPDeviceID -like '*VID_9AC4&PID_4B8F*' -or \$_.PNPDeviceID -like '*VID_2D2D&PID_504D*'} | Select -expandproperty DeviceID" 2>/dev/null); do
-        DEV=$(echo $DEV | tr -dc '[:print:]')
+    for ENTRY in $($PSHEXE -NoProfile -command "Get-CimInstance -ClassName Win32_serialport | Where-Object {\$_.PNPDeviceID -like '*VID_9AC4&PID_4B8F*' -or \$_.PNPDeviceID -like '*VID_2D2D&PID_504D*'} | $(get_pm3_ps_select)" 2>/dev/null); do
+        split_pm3_ps_entry "$(echo $ENTRY | tr -dc '[:print:]')"
         _comport=$DEV
         DEV=$(echo $DEV | sed -nr 's#^COM([0-9]+)\b#/dev/ttyS\1#p')
         # ttyS counterpart takes some more time to appear
@@ -284,7 +345,11 @@ Description:
      * the correct port name will be automatically guessed;
      * the script will wait for a Proxmark3 to be connected (same as option -w of the client).
     You can also specify a first option -n N to access the Nth Proxmark3 connected.
-    To see a list of available ports, use --list.
+    Wifi Connections are now possible by one of the following:
+    ${SCRIPT} -p tcp:<ip>:18888
+    ${SCRIPT} -p udp:<ip>:18888
+    ${SCRIPT} -p ble:<Bluetooth Hardare Address>
+    To see a list of available USB ports, use --list.
 
 Usage:
     $SCRIPT [-n <N>] [<any other proxmark3 client option>]
@@ -295,15 +360,16 @@ Usage:
 Arguments:
     -h/--help        this help
     -hh/--helpclient proxmark3 client help (the script will forward these options)
-    --list           list all detected com ports, and PM5 BLE ports on macOS
+    --list           list all detected com ports with their model, and PM5 BLE ports on macOS
     -n <N>           connect device referred to the N:th number on the --list output
     -o/--offline     shortcut to use directly the proxmark3 client without guessing ports
 
 Samples:
-    ./$SCRIPT                       -- Auto detect/ select com port in the following order BT, USB/CDC, BT DONGLE
-    ./$SCRIPT -p /dev/ttyACM0       -- connect to port /dev/ttyACM0
-    ./$SCRIPT -n 2                  -- use second item from the --list output
-    ./$SCRIPT -c 'lf search' -i     -- run command and stay in client once completed
+    ./$SCRIPT                           -- Auto detect/ select com port in the following order BT, USB/CDC, BT DONGLE
+    ./$SCRIPT -p /dev/ttyACM0           -- connect to port /dev/ttyACM0
+    ./$SCRIPT -p tcp:10.1.10.50:18888   -- connect to the Proxmark5 on IP 10.1.10.50 on port 18888 using tcp
+    ./$SCRIPT -n 2                      -- use second item from the --list output
+    ./$SCRIPT -c 'lf search' -i         -- run command and stay in client once completed
 
 
 EOF
@@ -322,6 +388,8 @@ elif [ "$SCRIPT" = "pm3-flash" ]; then
               ARGS+=("--force")
           elif [ "$1" == "--no-fpga" ]; then
               ARGS+=("--no-fpga")
+          elif [ "$1" == "--no-bwm" ]; then
+              ARGS+=("--no-bwm")
           else
               ARGS+=("--image" "$1")
           fi
@@ -337,15 +405,20 @@ Description:
     The usage is similar to the old proxmark3-flasher binary, except that the correct port name will be automatically guessed.
     You can also specify a first option -n N to access the Nth Proxmark3 connected on USB.
     If this doesn't work, you'll have to use manually the proxmark3 client, see "$CLIENT -h".
-    To see a list of available ports, use --list.
+    Wifi Flashing is possible by one of the following:
+    ${SCRIPT} -p tcp:<ip>:18888
+    ${SCRIPT} -p udp:<ip>:18888
+    ${SCRIPT} -p ble:<Bluetooth Hardare Address>
+    To see a list of available USB ports, use --list.
 
 Usage:
-    $SCRIPT [-n <N>] [-b] [--no-fpga] image.elf [image.elf...]
+    $SCRIPT [-n <N>] [-b] [--no-fpga] [--no-bwm] image.elf [image.elf...]
     $SCRIPT --list
 
 Options:
     -b         Enable flashing of bootloader area (DANGEROUS)
     --no-fpga  PM5: don't upgrade the FPGA after the OS flash
+    --no-bwm   PM5: don't upgrade the BWM after the OS flash
 
 Example:
      $SCRIPT -b bootrom.elf fullimage.elf
@@ -365,6 +438,8 @@ elif [ "$SCRIPT" = "pm3-flash-all" ]; then
               ARGS+=("--force")
           elif [ "$1" == "--no-fpga" ]; then
               ARGS+=("--no-fpga")
+          elif [ "$1" == "--no-bwm" ]; then
+              ARGS+=("--no-bwm")
           fi
           shift;
       done
@@ -376,13 +451,18 @@ Quick helper script for flashing a Proxmark3 device via USB
 
 Description:
     The correct port name will be automatically guessed and the stock bootloader and firmware image will be flashed.
-    On a PM5 the FPGA is upgraded afterwards when it differs from fpga_pm5.bin, unless --no-fpga.
+    On a PM5 the FPGA is upgraded afterwards when it differs from fpga_pm5.bin, unless --no-fpga,
+    and the BWM when it is older than proxmark5_ble_wifi_module.bin, unless --no-bwm.
     You can also specify a first option -n N to access the Nth Proxmark3 connected on USB.
     If this doesn't work, you'll have to use manually the proxmark3 client, see "$CLIENT -h".
-    To see a list of available ports, use --list.
+    Wifi Flashing is possible by one of the following:
+    ${SCRIPT} -p tcp:<ip>:18888
+    ${SCRIPT} -p udp:<ip>:18888
+    ${SCRIPT} -p ble:<Bluetooth Hardare Address>
+    To see a list of available USB ports, use --list.
 
 Usage:
-    $SCRIPT [-n <N>] [--no-fpga]
+    $SCRIPT [-n <N>] [--no-fpga] [--no-bwm]
     $SCRIPT --list
 EOF
   }
@@ -398,6 +478,8 @@ elif [ "$SCRIPT" = "pm3-flash-fullimage" ]; then
               ARGS+=("--force")
           elif [ "$1" == "--no-fpga" ]; then
               ARGS+=("--no-fpga")
+          elif [ "$1" == "--no-bwm" ]; then
+              ARGS+=("--no-bwm")
           fi
           shift;
       done
@@ -409,13 +491,18 @@ Quick helper script for flashing a Proxmark3 device via USB
 
 Description:
     The correct port name will be automatically guessed and the stock firmware image will be flashed.
-    On a PM5 the FPGA is upgraded afterwards when it differs from fpga_pm5.bin, unless --no-fpga.
+    On a PM5 the FPGA is upgraded afterwards when it differs from fpga_pm5.bin, unless --no-fpga,
+    and the BWM when it is older than proxmark5_ble_wifi_module.bin, unless --no-bwm.
     You can also specify a first option -n N to access the Nth Proxmark3 connected on USB.
     If this doesn't work, you'll have to use manually the proxmark3 client, see "$CLIENT -h".
-    To see a list of available ports, use --list.
+    Wifi Flashing is possible by one of the following:
+    ${SCRIPT} -p tcp:<ip>:18888
+    ${SCRIPT} -p udp:<ip>:18888
+    ${SCRIPT} -p ble:<Bluetooth Hardare Address>
+    To see a list of available USB ports, use --list.
 
 Usage:
-    $SCRIPT [-n <N>] [--no-fpga]
+    $SCRIPT [-n <N>] [--no-fpga] [--no-bwm]
     $SCRIPT --list
 EOF
   }
@@ -431,6 +518,8 @@ elif [ "$SCRIPT" = "pm3-flash-bootrom" ]; then
               ARGS+=("--force")
           elif [ "$1" == "--no-fpga" ]; then
               ARGS+=("--no-fpga")
+          elif [ "$1" == "--no-bwm" ]; then
+              ARGS+=("--no-bwm")
           fi
           shift;
       done
@@ -444,7 +533,11 @@ Description:
     The correct port name will be automatically guessed and the stock bootloader will be flashed.
     You can also specify a first option -n N to access the Nth Proxmark3 connected on USB.
     If this doesn't work, you'll have to use manually the proxmark3 client, see "$CLIENT -h".
-    To see a list of available ports, use --list.
+    Wifi Flashing is possible by one of the following:
+    ${SCRIPT} -p tcp:<ip>:18888
+    ${SCRIPT} -p udp:<ip>:18888
+    ${SCRIPT} -p ble:<Bluetooth Hardare Address>
+    To see a list of available USB ports, use --list.
 
 Usage:
     $SCRIPT [-n <N>]
@@ -574,7 +667,12 @@ if $SHOWLIST; then
     n=1
     for DEV in "${PM3LIST[@]}"
         do
-            echo "$n: $DEV"
+            MODEL=$(get_pm3_model "$DEV")
+            if [ -n "$MODEL" ]; then
+                echo "$n: $DEV ($MODEL)"
+            else
+                echo "$n: $DEV"
+            fi
             n=$((n+1))
         done
     exit 0
@@ -636,7 +734,7 @@ if [ ${#PM3LIST} -lt "$N" ]; then
       cat << EOF
 [!!] No port found, abort
 
-[?] Hint: try '$SCRIPT --list' to see list of available ports,  and use the -n command like below
+[?] Hint: try '$SCRIPT --list' to see list of available USB ports,  and use the -n command like below
 [?]    $SCRIPT [-n <N>]
 
 EOF

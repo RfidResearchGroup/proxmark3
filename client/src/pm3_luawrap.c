@@ -2666,8 +2666,9 @@ SWIG_Lua_dostring(lua_State *L, const char *str) {
 /* -------- TYPES TABLE (BEGIN) -------- */
 
 #define SWIGTYPE_p_pm3 swig_types[0]
-static swig_type_info *swig_types[2];
-static swig_module_info swig_module = {swig_types, 1, 0, 0, 0, 0};
+#define SWIGTYPE_p_pm3_output_cb_t swig_types[1]
+static swig_type_info *swig_types[3];
+static swig_module_info swig_module = {swig_types, 2, 0, 0, 0, 0};
 #define SWIG_TypeQuery(name) SWIG_TypeQueryModule(&swig_module, &swig_module, name)
 #define SWIG_MangledTypeQuery(name) SWIG_MangledTypeQueryModule(&swig_module, &swig_module, name)
 
@@ -2686,6 +2687,23 @@ static swig_module_info swig_module = {swig_types, 1, 0, 0, 0, 0};
 
 #define SWIG_exception(a,b)\
 { lua_pushfstring(L,"%s:%s",#a,b);SWIG_fail; }
+
+
+typedef struct {
+    lua_State *L;
+    int idx;
+} pm3_lua_output_t;
+
+static void pm3_lua_output_cb(const char *text, void *ctx) {
+    pm3_lua_output_t *o = (pm3_lua_output_t *)ctx;
+    // the function stays on the caller's stack for the whole call
+    lua_pushvalue(o->L, o->idx);
+    lua_pushstring(o->L, text);
+    if (lua_pcall(o->L, 1, 0, 0) != LUA_OK) {
+        fprintf(stderr, "console_stream callback: %s\n", lua_tostring(o->L, -1));
+        lua_pop(o->L, 1);
+    }
+}
 
 SWIGINTERN pm3 *new_pm3__SWIG_0(void) {
 //            printf("SWIG pm3 constructor, get current pm3\n");
@@ -2836,6 +2854,48 @@ fail:
 }
 
 
+static int _wrap_pm3_console_stream(lua_State *L) {
+    int SWIG_arg = 0;
+    pm3 *arg1 = (pm3 *) 0 ;
+    char *arg2 = (char *) 0 ;
+    pm3_output_cb_t arg3 ;
+    void *arg4 = (void *) 0 ;
+    bool arg5 = (bool) true ;
+    pm3_lua_output_t luaout3 ;
+    int result;
+
+    SWIG_check_num_args("pm3::console_stream", 3, 4)
+    if (!SWIG_isptrtype(L, 1)) SWIG_fail_arg("pm3::console_stream", 1, "pm3 *");
+    if (!SWIG_lua_isnilstring(L, 2)) SWIG_fail_arg("pm3::console_stream", 2, "char const *");
+    if (lua_gettop(L) >= 4 && !lua_isboolean(L, 4)) SWIG_fail_arg("pm3::console_stream", 4, "bool");
+
+    if (!SWIG_IsOK(SWIG_ConvertPtr(L, 1, (void **)&arg1, SWIGTYPE_p_pm3, 0))) {
+        SWIG_fail_ptr("pm3_console_stream", 1, SWIGTYPE_p_pm3);
+    }
+
+    arg2 = (char *)lua_tostring(L, 2);
+    {
+        luaL_checktype(L, 3, LUA_TFUNCTION);
+        luaout3.L = L;
+        luaout3.idx = 3;
+        arg3 = pm3_lua_output_cb;
+        arg4 = &luaout3;
+    }
+    if (lua_gettop(L) >= 4) {
+        arg5 = (lua_toboolean(L, 4) != 0);
+    }
+    result = (int)pm3_console_stream(arg1, (char const *)arg2, arg3, arg4, arg5);
+    lua_pushnumber(L, (lua_Number) result);
+    SWIG_arg++;
+    return SWIG_arg;
+
+fail:
+    SWIGUNUSED;
+    lua_error(L);
+    return 0;
+}
+
+
 static int _wrap_pm3_name_get(lua_State *L) {
     int SWIG_arg = 0;
     pm3 *arg1 = (pm3 *) 0 ;
@@ -2903,6 +2963,7 @@ static swig_lua_attribute swig_pm3_attributes[] = {
 };
 static swig_lua_method swig_pm3_methods[] = {
     { "console", _wrap_pm3_console},
+    { "console_stream", _wrap_pm3_console_stream},
     {0, 0}
 };
 static swig_lua_method swig_pm3_meta[] = {
@@ -2966,15 +3027,19 @@ static swig_lua_namespace swig_SwigModule = {
 /* -------- TYPE CONVERSION AND EQUIVALENCE RULES (BEGIN) -------- */
 
 static swig_type_info _swigt__p_pm3 = {"_p_pm3", "pm3 *", 0, 0, (void *) &_wrap_class_pm3, 0};
+static swig_type_info _swigt__p_pm3_output_cb_t = {"_p_pm3_output_cb_t", "pm3_output_cb_t *", 0, 0, (void *)0, 0};
 
 static swig_type_info *swig_type_initial[] = {
     &_swigt__p_pm3,
+    &_swigt__p_pm3_output_cb_t,
 };
 
 static swig_cast_info _swigc__p_pm3[] = {  {&_swigt__p_pm3, 0, 0, 0}, {0, 0, 0, 0}};
+static swig_cast_info _swigc__p_pm3_output_cb_t[] = {  {&_swigt__p_pm3_output_cb_t, 0, 0, 0}, {0, 0, 0, 0}};
 
 static swig_cast_info *swig_cast_initial[] = {
     _swigc__p_pm3,
+    _swigc__p_pm3_output_cb_t,
 };
 
 
