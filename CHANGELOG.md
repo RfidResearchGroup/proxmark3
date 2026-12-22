@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf mf gdmsetcfg` - `--force` is now required to disable magic access, enable a UID personality, or write raw data when the config cannot be read; invalid on/off values are rejected (@0x6r1an0y)
 - Fixed Wiegand N10002 - trailing parity is even, valid cards no longer show parity fail (@gcs-dev-stack)
 - Fixed `lf hid/em 410x/awid/io reader` - no stale demod after a failed read, <Enter> stops a trigger wait (@antiklesys)
 - Fixed commands aborting on a piped stdin - <Enter> checks ate the next commands, now only an empty line counts (@iceman1001)
