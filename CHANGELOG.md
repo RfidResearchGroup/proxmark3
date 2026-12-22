@@ -6,6 +6,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Added `lf em 4x05 restore` - write a EM4x05/EM4x69 dump back to a tag, user blocks then password then config (@Antiklesys)
 - Fixed `hw status` debug output - dma8 / dma16 / toSend offsets were 16 bit and wrapped on PM5, where BigBuf is ~416 KB (@Antiklesys)
 - Changed `hw status` - the transfer speed test sends from a BigBuf_calloc buffer instead of the trace area (@Antiklesys)
+- Changed client history - loads only the last 1000 commands, `history.txt` is append only and keeps all (@iceman1001)
 - Changed `include/iso18.h` -> `include/iso18092.h` (@Antiklesys)
 - Changed `kbd_enter_pressed` - one select() per call on a TTY, no more stdin flag toggling (@iceman1001)
 - Changed `hf iclass dump` - when AA1 (debit) authentication fails and a credit key is given, AA2 is still dumped; unread AA1 blocks are saved as FF (@Antiklesys)
