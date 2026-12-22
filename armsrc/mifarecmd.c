@@ -661,7 +661,7 @@ void MifareUReadCard(mful_readblock_t *packet) {
 
     mful_readblock_resp_t payload = {
         .bytelen = countblocks,
-        .startidx = dataout - BigBuf_get_addr()
+        .startidx = BigBuf_offset(dataout)
     };
 
     reply_ng(CMD_HF_MIFAREU_READCARD, PM3_SUCCESS, (uint8_t *)&payload, sizeof(payload));

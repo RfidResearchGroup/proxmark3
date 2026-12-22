@@ -88,7 +88,7 @@ static void append(uint8_t *entry, size_t entry_len) {
 
 static uint32_t IceEM410xdemod(void) {
 
-    uint8_t *dest = BigBuf_get_addr();
+    uint8_t *dest = getSampleBuffer();
     size_t idx = 0;
     int clk = 0, invert = 0, maxErr = 20;
     uint32_t hi = 0;
@@ -141,7 +141,7 @@ static uint32_t IceEM410xdemod(void) {
 
 static uint32_t IceAWIDdemod(void) {
 
-    uint8_t *dest = BigBuf_get_addr();
+    uint8_t *dest = getSampleBuffer();
     size_t size = MIN(12800, BigBuf_max_traceLen());
     int dummyIdx = 0;
 
@@ -201,7 +201,7 @@ static uint32_t IceIOdemod(void) {
     size_t size = MIN(12000, BigBuf_max_traceLen());
 
 //    uint8_t *dest = BigBuf_calloc(size);
-    uint8_t *dest = BigBuf_get_addr();
+    uint8_t *dest = getSampleBuffer();
 
     //fskdemod and get start index
     int idx = detectIOProx(dest, &size, &dummyIdx);
@@ -245,7 +245,7 @@ static uint32_t IceHIDDemod(void) {
 //    size_t size = 50 * 128 * 2;  // 12800 bytes
     size_t size = MIN(12800, BigBuf_max_traceLen());
     //uint8_t *dest = BigBuf_calloc(size);
-    uint8_t *dest = BigBuf_get_addr();
+    uint8_t *dest = getSampleBuffer();
 
     // FSK demodulator
     int idx = HIDdemodFSK(dest, &size, &hi2, &hi, &lo, &dummyIdx);

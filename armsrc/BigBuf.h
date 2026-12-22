@@ -59,6 +59,7 @@
 
 uint8_t *BigBuf_get_addr(void);
 uint32_t BigBuf_get_size(void);
+uint32_t BigBuf_offset(const uint8_t *p);
 uint8_t *BigBuf_get_EM_addr(void);
 void BigBuf_EM_to_top(void);
 uint32_t BigBuf_get_EM_size(void);

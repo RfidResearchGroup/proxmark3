@@ -23,6 +23,7 @@
 #include <signal.h>
 #ifndef _WIN32
 #include <unistd.h>                      // write, isatty, STDOUT_FILENO
+#include <fcntl.h>                       // open
 #endif
 #if defined(HAVE_READLINE)
 #include <readline/readline.h>
@@ -37,6 +38,9 @@
 #include "frame_data2.h"                 // fx_terminal_restore
 
 static void pm3line_claim_signals(void);
+
+// commands kept in memory, history.txt itself keeps all
+#define PM3LINE_HISTORY_MAX 1000
 
 #if defined(HAVE_READLINE)
 
@@ -331,6 +335,7 @@ void pm3line_init(void) {
 #if defined(HAVE_READLINE)
     /* initialize history */
     using_history();
+    stifle_history(PM3LINE_HISTORY_MAX);
     rl_readline_name = "PM3";
     rl_attempted_completion_function = rl_command_completion;
 
@@ -344,6 +349,8 @@ void pm3line_init(void) {
     rl_extend_line_buffer(1024);
 #endif // RL_STATE_READCMD
 #elif defined(HAVE_LINENOISE)
+    // +1, linenoise keeps the line being edited in the history too
+    linenoiseHistorySetMaxLen(PM3LINE_HISTORY_MAX + 1);
     linenoiseInstallWindowChangeHandler();
     linenoiseSetCompletionCallback(ln_command_completion);
 #endif // HAVE_READLINE
@@ -426,19 +433,117 @@ void pm3line_update_prompt(const char *prompt) {
 #endif
 }
 
-int pm3line_load_history(const char *path) {
+#if defined(HAVE_READLINE) || defined(HAVE_LINENOISE)
+// returns 1 if added, 0 if identical to latest recorded line
+static int history_add_mem(const char *line) {
 #if defined(HAVE_READLINE)
-    if (read_history(path) == 0) {
-        return PM3_SUCCESS;
-    } else {
-        return PM3_ESOFT;
+    // stifled history moves history_base as old entries drop out
+    HIST_ENTRY *entry = history_get(history_base + history_length - 1);
+    if ((entry != NULL) && (strcmp(entry->line, line) == 0)) {
+        return 0;
     }
-#elif defined(HAVE_LINENOISE)
-    if (linenoiseHistoryLoad(path) == 0) {
-        return PM3_SUCCESS;
-    } else {
-        return PM3_ESOFT;
+    add_history(line);
+    return 1;
+#else
+    // linenoiseHistoryAdd takes already care of duplicate entries
+    return linenoiseHistoryAdd(line);
+#endif
+}
+
+// history.txt is only ever appended to, it keeps every command
+static void history_append_file(const char *path, const char *line) {
+#if defined(_WIN32)
+    FILE *f = fopen(path, "a");
+#else
+    // it may hold keys, keep it private
+    int fd = open(path, O_WRONLY | O_CREAT | O_APPEND, 0600);
+    FILE *f = (fd < 0) ? NULL : fdopen(fd, "a");
+    if ((f == NULL) && (fd >= 0)) {
+        close(fd);
     }
+#endif
+    if (f == NULL) {
+        return;
+    }
+    fprintf(f, "%s\n", line);
+    fclose(f);
+}
+#endif
+
+// loads the last PM3LINE_HISTORY_MAX lines only
+int pm3line_load_history(const char *path) {
+#if defined(HAVE_READLINE) || defined(HAVE_LINENOISE)
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) {
+        return PM3_EFILE;
+    }
+
+    long size = -1;
+    if (fseek(f, 0, SEEK_END) == 0) {
+        size = ftell(f);
+    }
+
+    if (size <= 0) {
+        fclose(f);
+        return (size == 0) ? PM3_SUCCESS : PM3_EFILE;
+    }
+
+    // read a growing tail until it holds enough lines
+    char *buf = NULL;
+    char *start = NULL;
+    long want = 64 * 1024;
+    while (start == NULL) {
+        long len = (want < size) ? want : size;
+        free(buf);
+        buf = calloc(len + 1, sizeof(char));
+        if (buf == NULL) {
+            fclose(f);
+            return PM3_EMALLOC;
+        }
+
+        if ((fseek(f, size - len, SEEK_SET) != 0) || (fread(buf, 1, (size_t)len, f) != (size_t)len)) {
+            free(buf);
+            fclose(f);
+            return PM3_EFILE;
+        }
+
+        // skip the last char, the final line's own newline
+        int lines = 0;
+        for (long i = len - 2; i >= 0; i--) {
+            if ((buf[i] == '\n') && (++lines == PM3LINE_HISTORY_MAX)) {
+                start = &buf[i + 1];
+                break;
+            }
+        }
+
+        // whole file read, fewer lines than the max
+        if ((start == NULL) && (len == size)) {
+            start = buf;
+        }
+        want *= 2;
+    }
+    fclose(f);
+
+    char *line = start;
+    while (*line) {
+        char *next = NULL;
+        char *eol = strpbrk(line, "\r\n");
+        if (eol) {
+            *eol = '\0';
+            next = eol + 1;
+        }
+
+        if (*line) {
+            history_add_mem(line);
+        }
+
+        if (next == NULL) {
+            break;
+        }
+        line = next;
+    }
+    free(buf);
+    return PM3_SUCCESS;
 #else
     (void) path;
     return PM3_ENOTIMPL;
@@ -446,24 +551,15 @@ int pm3line_load_history(const char *path) {
 }
 
 void pm3line_add_history(const char *line) {
-#if defined(HAVE_READLINE)
-    HIST_ENTRY *entry = history_get(history_length);
+#if defined(HAVE_READLINE) || defined(HAVE_LINENOISE)
     // add if not identical to latest recorded line
-    if ((!entry) || (strcmp(entry->line, line) != 0)) {
-        add_history(line);
-        // keep the file in sync, so a crash or a kill -9 does not take the
-        // history with it. append_history fails when the file is not there yet
-        if (g_session.history_path) {
-            if (append_history(1, g_session.history_path) != 0) {
-                write_history(g_session.history_path);
-            }
-        }
+    if (history_add_mem(line) == 0) {
+        return;
     }
-#elif defined(HAVE_LINENOISE)
-    // linenoiseHistoryAdd takes already care of duplicate entries
-    linenoiseHistoryAdd(line);
+    // keep the file in sync, so a crash or a kill -9 does not take the
+    // history with it
     if (g_session.history_path) {
-        linenoiseHistorySave(g_session.history_path);
+        history_append_file(g_session.history_path, line);
     }
 #else
     (void) line;
@@ -471,12 +567,8 @@ void pm3line_add_history(const char *line) {
 }
 
 void pm3line_flush_history(void) {
+    // nothing to write, each line went to the file when it was added
     if (g_session.history_path) {
-#if defined(HAVE_READLINE)
-        write_history(g_session.history_path);
-#elif defined(HAVE_LINENOISE)
-        linenoiseHistorySave(g_session.history_path);
-#endif // HAVE_READLINE
         free(g_session.history_path);
         g_session.history_path = NULL;
     }

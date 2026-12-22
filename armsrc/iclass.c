@@ -2228,7 +2228,7 @@ void iClass_Dump(uint8_t *msg) {
 
         response.isOK = dumpsuccess;
         response.block_cnt = i - cmd->start_block;
-        response.bb_offset = dataout - BigBuf_get_addr();
+        response.bb_offset = BigBuf_offset(dataout);
         reply_ng(CMD_HF_ICLASS_DUMP, PM3_SUCCESS, (uint8_t *)&response, sizeof(response));
     }
 
