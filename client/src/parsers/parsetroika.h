@@ -33,6 +33,9 @@ bool is_valid_troika_card(const uint8_t *dump, size_t dumplen);
 int troika_parser_parse(const uint8_t *dump, size_t dumplen);
 int troika_selftest(void);
 
+// Prints a 32 byte Troika block, false when it has no Troika header
+bool troika_print_transport_block(const uint8_t *b, const char *where);
+
 // MIFARE Ultralight, the Troika block starts at page 4
 bool is_valid_troika_ul_card(const uint8_t *data, size_t datalen);
 int troika_ul_parser_parse(const uint8_t *data, size_t datalen);

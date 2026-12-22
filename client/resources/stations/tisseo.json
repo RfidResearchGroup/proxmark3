@@ -1,0 +1,178 @@
+[
+    {
+        "id": "00010017",
+        "name": "Arènes"
+    },
+    {
+        "id": "00010018",
+        "name": "Argoulets"
+    },
+    {
+        "id": "00010019",
+        "name": "Bagatelle"
+    },
+    {
+        "id": "0001001A",
+        "name": "Bellefontaine"
+    },
+    {
+        "id": "0001001B",
+        "name": "Balma Gramont"
+    },
+    {
+        "id": "0001001D",
+        "name": "Capitole"
+    },
+    {
+        "id": "0001001E",
+        "name": "Esquirol"
+    },
+    {
+        "id": "0001001F",
+        "name": "Esquirol"
+    },
+    {
+        "id": "00010020",
+        "name": "Fontaine Lestang"
+    },
+    {
+        "id": "00010021",
+        "name": "Jean Jaures"
+    },
+    {
+        "id": "00010023",
+        "name": "Jolimont"
+    },
+    {
+        "id": "00010024",
+        "name": "Marengo SNCF"
+    },
+    {
+        "id": "00010025",
+        "name": "Basso Cambo"
+    },
+    {
+        "id": "00010028",
+        "name": "Patte d'Oie"
+    },
+    {
+        "id": "0001002A",
+        "name": "Roseraie"
+    },
+    {
+        "id": "0001002B",
+        "name": "Saint-Cyprien République"
+    },
+    {
+        "id": "0001002C",
+        "name": "Borderouge"
+    },
+    {
+        "id": "0001002D",
+        "name": "Barrière de Paris"
+    },
+    {
+        "id": "0001002E",
+        "name": "Canal du Midi"
+    },
+    {
+        "id": "0001002F",
+        "name": "Carmes"
+    },
+    {
+        "id": "00010030",
+        "name": "Compans Caffarelli"
+    },
+    {
+        "id": "00010031",
+        "name": "Empalot"
+    },
+    {
+        "id": "00010032",
+        "name": "Jean Jaures"
+    },
+    {
+        "id": "00010033",
+        "name": "Jeanne d'Arc"
+    },
+    {
+        "id": "00010034",
+        "name": "Jean Jaures"
+    },
+    {
+        "id": "00010035",
+        "name": "Jean Jaures (transit ligne A vers B)"
+    },
+    {
+        "id": "00010036",
+        "name": "Francois Verdier"
+    },
+    {
+        "id": "00010037",
+        "name": "La Vache"
+    },
+    {
+        "id": "00010038",
+        "name": "Minimes Claude Nougaro"
+    },
+    {
+        "id": "00010039",
+        "name": "Palais de Justice"
+    },
+    {
+        "id": "0001003A",
+        "name": "Faculté de Pharmacie"
+    },
+    {
+        "id": "0001003B",
+        "name": "Ramonville (entrée ouest)"
+    },
+    {
+        "id": "0001003C",
+        "name": "Ramonville (entrée est)"
+    },
+    {
+        "id": "0001003D",
+        "name": "Rangueil"
+    },
+    {
+        "id": "0001003E",
+        "name": "Saint-Agne SNCF"
+    },
+    {
+        "id": "00010040",
+        "name": "Saint-Michel Marcel Langer"
+    },
+    {
+        "id": "00010041",
+        "name": "Trois Cocus"
+    },
+    {
+        "id": "00010042",
+        "name": "Université Paul Sabatier"
+    },
+    {
+        "id": "0001004B",
+        "name": "Basso Cambo"
+    },
+    {
+        "id": "00010051",
+        "name": "Jean Jaures (transit ligne B vers A)"
+    },
+    {
+        "id": "00010052",
+        "name": "Hôpital Rangueil – Louis Lareng (vers Université Paul Sabatier)"
+    },
+    {
+        "id": "00010053",
+        "name": "Université Paul Sabatier"
+    },
+    {
+        "id": "00010054",
+        "name": "Oncopole – Lise Enjalbert"
+    },
+    {
+        "id": "00010056",
+        "name": "Hôpital Rangueil – Louis Lareng (vers Oncopole)"
+    }
+]

@@ -1,0 +1,142 @@
+[
+    {
+        "id": "00140041",
+        "name": "UCD"
+    },
+    {
+        "id": "00140042",
+        "name": "UCD Belfield"
+    },
+    {
+        "id": "0015006C",
+        "name": "Howth"
+    },
+    {
+        "id": "0015006E",
+        "name": "Grand Canal Dock"
+    },
+    {
+        "id": "0015007C",
+        "name": "Tara Street"
+    },
+    {
+        "id": "0015007D",
+        "name": "Lansdowne Road"
+    },
+    {
+        "id": "0015007F",
+        "name": "Booterstown"
+    },
+    {
+        "id": "00150080",
+        "name": "Blackrock"
+    },
+    {
+        "id": "00150084",
+        "name": "Sandycove and Glasthule"
+    },
+    {
+        "id": "0015008C",
+        "name": "Bray (Daly)"
+    },
+    {
+        "id": "0015008D",
+        "name": "Greystones"
+    },
+    {
+        "id": "00150096",
+        "name": "Dublin Pearse"
+    },
+    {
+        "id": "00170015",
+        "name": "Abbey Street"
+    },
+    {
+        "id": "0017001A",
+        "name": "Charlemont"
+    },
+    {
+        "id": "0017001B",
+        "name": "Ranelagh"
+    },
+    {
+        "id": "0017001C",
+        "name": "Beechwood"
+    },
+    {
+        "id": "0017001D",
+        "name": "Cowper"
+    },
+    {
+        "id": "0017001E",
+        "name": "Milltown"
+    },
+    {
+        "id": "0017001F",
+        "name": "Windy Arbour"
+    },
+    {
+        "id": "00170020",
+        "name": "Dundrum"
+    },
+    {
+        "id": "00170021",
+        "name": "Balally"
+    },
+    {
+        "id": "00170022",
+        "name": "Kilmacud"
+    },
+    {
+        "id": "00170023",
+        "name": "Stillorgan"
+    },
+    {
+        "id": "00170024",
+        "name": "Sandyford"
+    },
+    {
+        "id": "00170035",
+        "name": "Central Park"
+    },
+    {
+        "id": "00170036",
+        "name": "Glencairn"
+    },
+    {
+        "id": "00170037",
+        "name": "The Gallops"
+    },
+    {
+        "id": "00170038",
+        "name": "Leopardstown Valley"
+    },
+    {
+        "id": "00170039",
+        "name": "Ballyogan Wood"
+    },
+    {
+        "id": "0017003B",
+        "name": "Carrickmines"
+    },
+    {
+        "id": "00170046",
+        "name": "The Point"
+    },
+    {
+        "id": "0017004F",
+        "name": "Westmoreland"
+    },
+    {
+        "id": "00170050",
+        "name": "O'Connell - GPO"
+    },
+    {
+        "id": "00170052",
+        "name": "Trinity College"
+    },
+    {
+        "id": "00170053",
+        "name": "Marlborough"
+    }
+]

@@ -1,0 +1,330 @@
+[
+    {
+        "id": "7E95",
+        "name": "OVECHKA"
+    },
+    {
+        "id": "7E96",
+        "name": "BOGLOVSKAIA"
+    },
+    {
+        "id": "7E9A",
+        "name": "ZELENCHUK"
+    },
+    {
+        "id": "7E9B",
+        "name": "KIAN"
+    },
+    {
+        "id": "7E9D",
+        "name": "KURSAVKA"
+    },
+    {
+        "id": "7E9F",
+        "name": "NAGUTSKAIA"
+    },
+    {
+        "id": "7EA2",
+        "name": "KUMAGORSK"
+    },
+    {
+        "id": "7EA4",
+        "name": "VINOGRADNAIA"
+    },
+    {
+        "id": "7EA5",
+        "name": "ZOLSKII"
+    },
+    {
+        "id": "7EA6",
+        "name": "APOLLONSKAIA"
+    },
+    {
+        "id": "7EB2",
+        "name": "KISLOVODSK"
+    },
+    {
+        "id": "7EBC",
+        "name": "PIATIGORSK"
+    },
+    {
+        "id": "7ED0",
+        "name": "ESSENTUKI"
+    },
+    {
+        "id": "7EFD",
+        "name": "RASSHEVATKA"
+    },
+    {
+        "id": "7F17",
+        "name": "BESHTAU"
+    },
+    {
+        "id": "7F1B",
+        "name": "ZHELEZNOVODSK"
+    },
+    {
+        "id": "7F2A",
+        "name": "MIN.VODY"
+    },
+    {
+        "id": "7F2B",
+        "name": "INOZEMTSEVO"
+    },
+    {
+        "id": "7F5C",
+        "name": "NEVINNOMYSSK."
+    },
+    {
+        "id": "7F64",
+        "name": "KRASNOKUBANSK."
+    },
+    {
+        "id": "7F65",
+        "name": "GRIGOROPOLISSK."
+    },
+    {
+        "id": "7F68",
+        "name": "PEREDOVAIA"
+    },
+    {
+        "id": "7F69",
+        "name": "RYZDVIANAIA"
+    },
+    {
+        "id": "7F6A",
+        "name": "PALAGIADA"
+    },
+    {
+        "id": "7F93",
+        "name": "IZOBILNAIA"
+    },
+    {
+        "id": "7F97",
+        "name": "CHUKOTSKII"
+    },
+    {
+        "id": "7F9B",
+        "name": "BEDENNOVSK"
+    },
+    {
+        "id": "7FA1",
+        "name": "MAIAK"
+    },
+    {
+        "id": "7FA4",
+        "name": "YAGODKA"
+    },
+    {
+        "id": "7FA5",
+        "name": "BERMEDSKII"
+    },
+    {
+        "id": "7FA6",
+        "name": "VIAZNIKI"
+    },
+    {
+        "id": "7FB6",
+        "name": "GEORGIEVSK"
+    },
+    {
+        "id": "7FB7",
+        "name": "KUMA"
+    },
+    {
+        "id": "7FB8",
+        "name": "ZELENOKUMSK"
+    },
+    {
+        "id": "7FB9",
+        "name": "MASLOV KUT"
+    },
+    {
+        "id": "7FBA",
+        "name": "PLAKSEIKA"
+    },
+    {
+        "id": "7FEF",
+        "name": "MINUTKA"
+    },
+    {
+        "id": "7FF0",
+        "name": "PODKUMOK"
+    },
+    {
+        "id": "7FF1",
+        "name": "BELYI UGOL'"
+    },
+    {
+        "id": "7FF2",
+        "name": "ZOLOTUSHKA"
+    },
+    {
+        "id": "7FF3",
+        "name": "SKACHKI"
+    },
+    {
+        "id": "7FF4",
+        "name": "NOVOPIATIGORSK"
+    },
+    {
+        "id": "7FF5",
+        "name": "LERMONTOVSKII"
+    },
+    {
+        "id": "7FF6",
+        "name": "MASHUK"
+    },
+    {
+        "id": "7FF8",
+        "name": "ZMEIKA"
+    },
+    {
+        "id": "807E",
+        "name": "MIHAILOVSKAIA"
+    },
+    {
+        "id": "8084",
+        "name": "KRASN.DEREVNIA"
+    },
+    {
+        "id": "8104",
+        "name": "KARMALINOVSKII"
+    },
+    {
+        "id": "813C",
+        "name": "STAVROPOL"
+    },
+    {
+        "id": "8157",
+        "name": "NINY"
+    },
+    {
+        "id": "8158",
+        "name": "OBIL'NYI"
+    },
+    {
+        "id": "815B",
+        "name": "CHISTAIA"
+    },
+    {
+        "id": "815D",
+        "name": "ETOKA"
+    },
+    {
+        "id": "815F",
+        "name": "DZHEMUHA"
+    },
+    {
+        "id": "8160",
+        "name": "OP 1814 KM"
+    },
+    {
+        "id": "8161",
+        "name": "ORBEL'YANOVO"
+    },
+    {
+        "id": "8162",
+        "name": "KURSHAVA"
+    },
+    {
+        "id": "8164",
+        "name": "PIONER"
+    },
+    {
+        "id": "8165",
+        "name": "DVORTSOVYI"
+    },
+    {
+        "id": "8175",
+        "name": "TEPLAYA RECHKA"
+    },
+    {
+        "id": "8176",
+        "name": "KRASNAYA"
+    },
+    {
+        "id": "8177",
+        "name": "TERSKII"
+    },
+    {
+        "id": "817D",
+        "name": "OP 1823 KM"
+    },
+    {
+        "id": "817E",
+        "name": "SURKUL"
+    },
+    {
+        "id": "8182",
+        "name": "KOCHUBEEVSKII"
+    },
+    {
+        "id": "8183",
+        "name": "OP 1741 KM"
+    },
+    {
+        "id": "8185",
+        "name": "NIVA"
+    },
+    {
+        "id": "8188",
+        "name": "NESKUCHNYI"
+    },
+    {
+        "id": "8288",
+        "name": "SUVOROVSKAYA"
+    },
+    {
+        "id": "8306",
+        "name": "DEGTIAREVSKI"
+    },
+    {
+        "id": "8343",
+        "name": "OP 129 KM"
+    },
+    {
+        "id": "8344",
+        "name": "OP 44 KM"
+    },
+    {
+        "id": "8347",
+        "name": "OP 1806 KM"
+    },
+    {
+        "id": "8348",
+        "name": "OP 1832 KM"
+    },
+    {
+        "id": "8349",
+        "name": "OP 1842 KM"
+    },
+    {
+        "id": "834A",
+        "name": "OP 1856 KM"
+    },
+    {
+        "id": "834B",
+        "name": "OP 1861 KM"
+    },
+    {
+        "id": "834D",
+        "name": "KANGLY"
+    },
+    {
+        "id": "834F",
+        "name": "SELHOZTECHNIKA"
+    },
+    {
+        "id": "8350",
+        "name": "STEKOL'NYI"
+    },
+    {
+        "id": "8377",
+        "name": "OP 1725 KM"
+    },
+    {
+        "id": "83AE",
+        "name": "DEBRI"
+    }
+]

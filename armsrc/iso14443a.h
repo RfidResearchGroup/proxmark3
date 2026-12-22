@@ -182,6 +182,7 @@ bool GetIso14443aCommandFromReader(uint8_t *received, uint16_t received_maxlen, 
 void iso14443a_antifuzz(uint32_t flags, uint8_t mode);
 int GetATQA(uint8_t *resp, uint16_t resp_len, uint8_t *resp_par, const iso14a_polling_parameters_t *polling_parameters);
 void ReaderIso14443a(PacketCommandNG *c);
+void EnumerateIso14443a(bool verbose);
 void ReaderTransmit(const uint8_t *frame, uint16_t len, uint32_t *timing);
 void ReaderTransmitBitsPar(const uint8_t *frame, uint16_t bits, uint8_t *par, uint32_t *timing);
 void ReaderTransmitPar(const uint8_t *frame, uint16_t len, uint8_t *par, uint32_t *timing);

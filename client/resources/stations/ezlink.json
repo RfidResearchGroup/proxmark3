@@ -1,0 +1,1175 @@
+[
+    {
+        "id": "ADM",
+        "codes": [
+            "NS10"
+        ],
+        "name": "Admiralty"
+    },
+    {
+        "id": "ALJ",
+        "codes": [
+            "EW9"
+        ],
+        "name": "Aljunied"
+    },
+    {
+        "id": "AMK",
+        "codes": [
+            "NS16"
+        ],
+        "name": "Ang Mo Kio"
+    },
+    {
+        "id": "BBS",
+        "codes": [
+            "CC2"
+        ],
+        "name": "Bras Basah"
+    },
+    {
+        "id": "BBT",
+        "codes": [
+            "NS2"
+        ],
+        "name": "Bukit Batok"
+    },
+    {
+        "id": "BCL",
+        "codes": [
+            "DT21"
+        ],
+        "name": "Bencoolen"
+    },
+    {
+        "id": "BDK",
+        "codes": [
+            "EW5"
+        ],
+        "name": "Bedok"
+    },
+    {
+        "id": "BDL",
+        "codes": [
+            "NS18"
+        ],
+        "name": "Braddell"
+    },
+    {
+        "id": "BDM",
+        "codes": [
+            "DT23"
+        ],
+        "name": "Bendemeer"
+    },
+    {
+        "id": "BDN",
+        "codes": [
+            "DT29"
+        ],
+        "name": "Bedok North"
+    },
+    {
+        "id": "BDR",
+        "codes": [
+            "DT30"
+        ],
+        "name": "Bedok Reservoir"
+    },
+    {
+        "id": "BFD",
+        "codes": [
+            "DT16"
+        ],
+        "name": "Bayfront"
+    },
+    {
+        "id": "BFT",
+        "codes": [
+            "CE1"
+        ],
+        "name": "Bayfront"
+    },
+    {
+        "id": "BGB",
+        "codes": [
+            "NS3"
+        ],
+        "name": "Bukit Gombak"
+    },
+    {
+        "id": "BGD",
+        "codes": [
+            "DT14"
+        ],
+        "name": "Bugis"
+    },
+    {
+        "id": "BGK",
+        "codes": [
+            "NE15"
+        ],
+        "name": "Buangkok"
+    },
+    {
+        "id": "BGS",
+        "codes": [
+            "EW12"
+        ],
+        "name": "Bugis"
+    },
+    {
+        "id": "BHC",
+        "codes": [
+            "CC15"
+        ],
+        "name": "Bishan"
+    },
+    {
+        "id": "BLY",
+        "codes": [
+            "CC12"
+        ],
+        "name": "Bartley"
+    },
+    {
+        "id": "BNK",
+        "codes": [
+            "NE9"
+        ],
+        "name": "Boon Keng"
+    },
+    {
+        "id": "BNL",
+        "codes": [
+            "EW27"
+        ],
+        "name": "Boon Lay"
+    },
+    {
+        "id": "BNV",
+        "codes": [
+            "EW21"
+        ],
+        "name": "Buona Vista"
+    },
+    {
+        "id": "BP2",
+        "codes": [
+            "BP2"
+        ],
+        "name": "South View"
+    },
+    {
+        "id": "BP3",
+        "codes": [
+            "BP3"
+        ],
+        "name": "Keat Hong"
+    },
+    {
+        "id": "BP4",
+        "codes": [
+            "BP4"
+        ],
+        "name": "Teck Whye"
+    },
+    {
+        "id": "BP5",
+        "codes": [
+            "BP5"
+        ],
+        "name": "Phoenix"
+    },
+    {
+        "id": "BP6",
+        "codes": [
+            "BP6"
+        ],
+        "name": "Bukit Panjang"
+    },
+    {
+        "id": "BP7",
+        "codes": [
+            "BP7"
+        ],
+        "name": "Petir"
+    },
+    {
+        "id": "BP8",
+        "codes": [
+            "BP8"
+        ],
+        "name": "Pending"
+    },
+    {
+        "id": "BP9",
+        "codes": [
+            "BP9"
+        ],
+        "name": "Bangkit"
+    },
+    {
+        "id": "BPJ",
+        "codes": [
+            "DT1"
+        ],
+        "name": "Bukit Panjang"
+    },
+    {
+        "id": "BSC",
+        "codes": [
+            "CC15"
+        ],
+        "name": "Bishan"
+    },
+    {
+        "id": "BSH",
+        "codes": [
+            "CC15",
+            "NS17"
+        ],
+        "name": "Bishan"
+    },
+    {
+        "id": "BTN",
+        "codes": [
+            "CC19"
+        ],
+        "name": "Botanic Gardens"
+    },
+    {
+        "id": "BTW",
+        "codes": [
+            "DT5"
+        ],
+        "name": "Beauty World"
+    },
+    {
+        "id": "CCK",
+        "codes": [
+            "NS4"
+        ],
+        "name": "Choa Chu Kang"
+    },
+    {
+        "id": "CDT",
+        "codes": [
+            "CC17"
+        ],
+        "name": "Caldecott"
+    },
+    {
+        "id": "CGA",
+        "codes": [
+            "CG2"
+        ],
+        "name": "Changi Airport"
+    },
+    {
+        "id": "CLE",
+        "codes": [
+            "EW23"
+        ],
+        "name": "Clementi"
+    },
+    {
+        "id": "CND",
+        "codes": [
+            "DT19"
+        ],
+        "name": "Chinatown"
+    },
+    {
+        "id": "CNG",
+        "codes": [
+            "EW25"
+        ],
+        "name": "Chinese Garden"
+    },
+    {
+        "id": "CNT",
+        "codes": [
+            "NE4"
+        ],
+        "name": "Chinatown"
+    },
+    {
+        "id": "COM",
+        "codes": [
+            "EW20"
+        ],
+        "name": "Commonwealth"
+    },
+    {
+        "id": "CQY",
+        "codes": [
+            "NE5"
+        ],
+        "name": "Clarke Quay"
+    },
+    {
+        "id": "CSW",
+        "codes": [
+            "DT2"
+        ],
+        "name": "Cashew"
+    },
+    {
+        "id": "CTH",
+        "codes": [
+            "EW13"
+        ],
+        "name": "City Hall"
+    },
+    {
+        "id": "DBG",
+        "codes": [
+            "NE6"
+        ],
+        "name": "Dhoby Ghaut"
+    },
+    {
+        "id": "DBN",
+        "codes": [
+            "CC1"
+        ],
+        "name": "Dhoby Ghaut"
+    },
+    {
+        "id": "DKT",
+        "codes": [
+            "CC8"
+        ],
+        "name": "Dakota"
+    },
+    {
+        "id": "DTN",
+        "codes": [
+            "DT17"
+        ],
+        "name": "Downtown"
+    },
+    {
+        "id": "DVR",
+        "codes": [
+            "EW22"
+        ],
+        "name": "Dover"
+    },
+    {
+        "id": "EPN",
+        "codes": [
+            "CC3"
+        ],
+        "name": "Esplanade"
+    },
+    {
+        "id": "EUN",
+        "codes": [
+            "EW7"
+        ],
+        "name": "Eunos"
+    },
+    {
+        "id": "FCN",
+        "codes": [
+            "DT20"
+        ],
+        "name": "Fort Canning"
+    },
+    {
+        "id": "FRP",
+        "codes": [
+            "NE8"
+        ],
+        "name": "Farrer Park"
+    },
+    {
+        "id": "FRR",
+        "codes": [
+            "CC20"
+        ],
+        "name": "Farrer Road"
+    },
+    {
+        "id": "GCL",
+        "codes": [
+            "EW30"
+        ],
+        "name": "Gul Circle"
+    },
+    {
+        "id": "GLB",
+        "codes": [
+            "DT24"
+        ],
+        "name": "Geylang Bahru"
+    },
+    {
+        "id": "GTM",
+        "codes": [],
+        "name": "Manual top-up"
+    },
+    {
+        "id": "HBC",
+        "codes": [
+            "CC29"
+        ],
+        "name": "HarbourFront"
+    },
+    {
+        "id": "HBF",
+        "codes": [
+            "NE1"
+        ],
+        "name": "HarbourFront"
+    },
+    {
+        "id": "HGN",
+        "codes": [
+            "NE14"
+        ],
+        "name": "Hougang"
+    },
+    {
+        "id": "HLV",
+        "codes": [
+            "CC21"
+        ],
+        "name": "Holland Village"
+    },
+    {
+        "id": "HPV",
+        "codes": [
+            "CC25"
+        ],
+        "name": "Haw Par Villa"
+    },
+    {
+        "id": "HVW",
+        "codes": [
+            "DT3"
+        ],
+        "name": "Hillview"
+    },
+    {
+        "id": "JKN",
+        "codes": [
+            "EW29"
+        ],
+        "name": "Joo Koon"
+    },
+    {
+        "id": "JLB",
+        "codes": [
+            "DT22"
+        ],
+        "name": "Jalan Besar"
+    },
+    {
+        "id": "JUR",
+        "codes": [
+            "EW24"
+        ],
+        "name": "Jurong East"
+    },
+    {
+        "id": "KAL",
+        "codes": [
+            "EW10"
+        ],
+        "name": "Kallang"
+    },
+    {
+        "id": "KAP",
+        "codes": [
+            "DT6"
+        ],
+        "name": "King Albert Park"
+    },
+    {
+        "id": "KEM",
+        "codes": [
+            "EW6"
+        ],
+        "name": "Kembangan"
+    },
+    {
+        "id": "KKB",
+        "codes": [
+            "DT28"
+        ],
+        "name": "Kaki Bukit"
+    },
+    {
+        "id": "KRG",
+        "codes": [
+            "CC24"
+        ],
+        "name": "Kent Ridge"
+    },
+    {
+        "id": "KRJ",
+        "codes": [
+            "NS7"
+        ],
+        "name": "Kranji"
+    },
+    {
+        "id": "KTB",
+        "codes": [
+            "NS14"
+        ],
+        "name": "Khatib"
+    },
+    {
+        "id": "KVN",
+        "codes": [
+            "NE13"
+        ],
+        "name": "Kovan"
+    },
+    {
+        "id": "LBD",
+        "codes": [
+            "CC27"
+        ],
+        "name": "Labrador Park"
+    },
+    {
+        "id": "LKS",
+        "codes": [
+            "EW26"
+        ],
+        "name": "Lakeside"
+    },
+    {
+        "id": "LRC",
+        "codes": [
+            "CC14"
+        ],
+        "name": "Lorong Chuan"
+    },
+    {
+        "id": "LTI",
+        "codes": [
+            "NE7"
+        ],
+        "name": "Little India"
+    },
+    {
+        "id": "LVR",
+        "codes": [
+            "EW11"
+        ],
+        "name": "Lavender"
+    },
+    {
+        "id": "MBT",
+        "codes": [
+            "CC7"
+        ],
+        "name": "Mountbatten"
+    },
+    {
+        "id": "MPS",
+        "codes": [
+            "CC10"
+        ],
+        "name": "MacPherson"
+    },
+    {
+        "id": "MRB",
+        "codes": [
+            "NS27"
+        ],
+        "name": "Marina Bay"
+    },
+    {
+        "id": "MRM",
+        "codes": [
+            "CC16"
+        ],
+        "name": "Marymount"
+    },
+    {
+        "id": "MSL",
+        "codes": [
+            "NS8"
+        ],
+        "name": "Marsiling"
+    },
+    {
+        "id": "MSP",
+        "codes": [
+            "NS28"
+        ],
+        "name": "Marina South Pier"
+    },
+    {
+        "id": "MTR",
+        "codes": [
+            "DT25"
+        ],
+        "name": "Mattar"
+    },
+    {
+        "id": "NCH",
+        "codes": [
+            "CC5"
+        ],
+        "name": "Nicoll Highway"
+    },
+    {
+        "id": "NEW",
+        "codes": [
+            "NS21"
+        ],
+        "name": "Newton"
+    },
+    {
+        "id": "NOV",
+        "codes": [
+            "NS20"
+        ],
+        "name": "Novena"
+    },
+    {
+        "id": "NTD",
+        "codes": [
+            "DT11"
+        ],
+        "name": "Newton"
+    },
+    {
+        "id": "ONH",
+        "codes": [
+            "CC23"
+        ],
+        "name": "one-north"
+    },
+    {
+        "id": "ORC",
+        "codes": [
+            "NS22"
+        ],
+        "name": "Orchard"
+    },
+    {
+        "id": "OTN",
+        "codes": [
+            "EW16"
+        ],
+        "name": "Outram Park"
+    },
+    {
+        "id": "OTP",
+        "codes": [
+            "NE3"
+        ],
+        "name": "Outram Park"
+    },
+    {
+        "id": "PE1",
+        "codes": [
+            "PE1"
+        ],
+        "name": "Cove"
+    },
+    {
+        "id": "PE2",
+        "codes": [
+            "PE2"
+        ],
+        "name": "Meridian"
+    },
+    {
+        "id": "PE3",
+        "codes": [
+            "PE3"
+        ],
+        "name": "Coral Edge"
+    },
+    {
+        "id": "PE4",
+        "codes": [
+            "PE4"
+        ],
+        "name": "Riviera"
+    },
+    {
+        "id": "PE5",
+        "codes": [
+            "PE5"
+        ],
+        "name": "Kadaloor"
+    },
+    {
+        "id": "PE6",
+        "codes": [
+            "PE6"
+        ],
+        "name": "Oasis"
+    },
+    {
+        "id": "PE7",
+        "codes": [
+            "PE7"
+        ],
+        "name": "Damai"
+    },
+    {
+        "id": "PGL",
+        "codes": [
+            "NE17"
+        ],
+        "name": "Punggol"
+    },
+    {
+        "id": "PMD",
+        "codes": [
+            "DT15"
+        ],
+        "name": "Promenade"
+    },
+    {
+        "id": "PMN",
+        "codes": [
+            "CC4"
+        ],
+        "name": "Promenade"
+    },
+    {
+        "id": "PNR",
+        "codes": [
+            "EW28"
+        ],
+        "name": "Pioneer"
+    },
+    {
+        "id": "PPJ",
+        "codes": [
+            "CC26"
+        ],
+        "name": "Pasir Panjang"
+    },
+    {
+        "id": "PSC",
+        "codes": [],
+        "name": "Passenger Service Centre Top-up"
+    },
+    {
+        "id": "PSR",
+        "codes": [
+            "EW1"
+        ],
+        "name": "Pasir Ris"
+    },
+    {
+        "id": "PTP",
+        "codes": [
+            "NE10"
+        ],
+        "name": "Potong Pasir"
+    },
+    {
+        "id": "PW1",
+        "codes": [
+            "PW1"
+        ],
+        "name": "Sam Kee"
+    },
+    {
+        "id": "PW2",
+        "codes": [
+            "PW2"
+        ],
+        "name": "Teck Lee"
+    },
+    {
+        "id": "PW3",
+        "codes": [
+            "PW3"
+        ],
+        "name": "Punggol Point"
+    },
+    {
+        "id": "PW4",
+        "codes": [
+            "PW4"
+        ],
+        "name": "Samudera"
+    },
+    {
+        "id": "PW5",
+        "codes": [
+            "PW5"
+        ],
+        "name": "Nibong"
+    },
+    {
+        "id": "PW6",
+        "codes": [
+            "PW6"
+        ],
+        "name": "Sumang"
+    },
+    {
+        "id": "PW7",
+        "codes": [
+            "PW7"
+        ],
+        "name": "Soo Teck"
+    },
+    {
+        "id": "PYL",
+        "codes": [
+            "CC9"
+        ],
+        "name": "Paya Lebar"
+    },
+    {
+        "id": "QUE",
+        "codes": [
+            "EW19"
+        ],
+        "name": "Queenstown"
+    },
+    {
+        "id": "RCR",
+        "codes": [
+            "DT13"
+        ],
+        "name": "Rochor"
+    },
+    {
+        "id": "RDH",
+        "codes": [
+            "EW18"
+        ],
+        "name": "Redhill"
+    },
+    {
+        "id": "RFP",
+        "codes": [
+            "EW14"
+        ],
+        "name": "Raffles Place"
+    },
+    {
+        "id": "SAV",
+        "codes": [
+            "DT7"
+        ],
+        "name": "Sixth Avenue"
+    },
+    {
+        "id": "SBW",
+        "codes": [
+            "NS11"
+        ],
+        "name": "Sembawang"
+    },
+    {
+        "id": "SDM",
+        "codes": [
+            "CC6"
+        ],
+        "name": "Stadium"
+    },
+    {
+        "id": "SE1",
+        "codes": [
+            "SE1"
+        ],
+        "name": "Compassvale"
+    },
+    {
+        "id": "SE2",
+        "codes": [
+            "SE2"
+        ],
+        "name": "Rumbia"
+    },
+    {
+        "id": "SE3",
+        "codes": [
+            "SE3"
+        ],
+        "name": "Bakau"
+    },
+    {
+        "id": "SE4",
+        "codes": [
+            "SE4"
+        ],
+        "name": "Kangkar"
+    },
+    {
+        "id": "SE5",
+        "codes": [
+            "SE5"
+        ],
+        "name": "Ranggung"
+    },
+    {
+        "id": "SER",
+        "codes": [
+            "NE12"
+        ],
+        "name": "Serangoon"
+    },
+    {
+        "id": "SIM",
+        "codes": [
+            "EW3"
+        ],
+        "name": "Simei"
+    },
+    {
+        "id": "SKG",
+        "codes": [
+            "NE16"
+        ],
+        "name": "Sengkang"
+    },
+    {
+        "id": "SOM",
+        "codes": [
+            "NS23"
+        ],
+        "name": "Somerset"
+    },
+    {
+        "id": "SRC",
+        "codes": [
+            "CC13"
+        ],
+        "name": "Serangoon"
+    },
+    {
+        "id": "STV",
+        "codes": [
+            "DT10"
+        ],
+        "name": "Stevens"
+    },
+    {
+        "id": "SW1",
+        "codes": [
+            "SW1"
+        ],
+        "name": "Cheng Lim"
+    },
+    {
+        "id": "SW2",
+        "codes": [
+            "SW2"
+        ],
+        "name": "Farmway"
+    },
+    {
+        "id": "SW3",
+        "codes": [
+            "SW3"
+        ],
+        "name": "Kupang"
+    },
+    {
+        "id": "SW4",
+        "codes": [
+            "SW4"
+        ],
+        "name": "Thanggam"
+    },
+    {
+        "id": "SW5",
+        "codes": [
+            "SW5"
+        ],
+        "name": "Fernvale"
+    },
+    {
+        "id": "SW6",
+        "codes": [
+            "SW6"
+        ],
+        "name": "Layar"
+    },
+    {
+        "id": "SW7",
+        "codes": [
+            "SW7"
+        ],
+        "name": "Tongkang"
+    },
+    {
+        "id": "SW8",
+        "codes": [
+            "SW8"
+        ],
+        "name": "Renjong"
+    },
+    {
+        "id": "TAM",
+        "codes": [
+            "EW2"
+        ],
+        "name": "Tampines"
+    },
+    {
+        "id": "TAP",
+        "codes": [
+            "NS19"
+        ],
+        "name": "Toa Payoh"
+    },
+    {
+        "id": "TAS",
+        "codes": [
+            "CC11"
+        ],
+        "name": "Tai Seng"
+    },
+    {
+        "id": "TCR",
+        "codes": [
+            "EW31"
+        ],
+        "name": "Tuas Crescent"
+    },
+    {
+        "id": "TIB",
+        "codes": [
+            "EW17"
+        ],
+        "name": "Tiong Bahru"
+    },
+    {
+        "id": "TKK",
+        "codes": [
+            "DT8"
+        ],
+        "name": "Tan Kah Kee"
+    },
+    {
+        "id": "TLA",
+        "codes": [
+            "DT18"
+        ],
+        "name": "Telok Ayer"
+    },
+    {
+        "id": "TLB",
+        "codes": [
+            "CC28"
+        ],
+        "name": "Telok Blangah"
+    },
+    {
+        "id": "TLK",
+        "codes": [
+            "EW33"
+        ],
+        "name": "Tuas Link"
+    },
+    {
+        "id": "TNM",
+        "codes": [
+            "EW4"
+        ],
+        "name": "Tanah Merah"
+    },
+    {
+        "id": "TPE",
+        "codes": [
+            "DT33"
+        ],
+        "name": "Tampines East"
+    },
+    {
+        "id": "TPG",
+        "codes": [
+            "EW15"
+        ],
+        "name": "Tanjong Pagar"
+    },
+    {
+        "id": "TPW",
+        "codes": [
+            "DT31"
+        ],
+        "name": "Tampines West"
+    },
+    {
+        "id": "TSG",
+        "codes": [
+            "CC11"
+        ],
+        "name": "Tai Seng"
+    },
+    {
+        "id": "TWR",
+        "codes": [
+            "EW32"
+        ],
+        "name": "Tuas West Road"
+    },
+    {
+        "id": "UBI",
+        "codes": [
+            "DT27"
+        ],
+        "name": "Ubi"
+    },
+    {
+        "id": "UPC",
+        "codes": [
+            "DT34"
+        ],
+        "name": "Upper Changi"
+    },
+    {
+        "id": "WDL",
+        "codes": [
+            "NS9"
+        ],
+        "name": "Woodlands"
+    },
+    {
+        "id": "WLH",
+        "codes": [
+            "NE11"
+        ],
+        "name": "Woodleigh"
+    },
+    {
+        "id": "XPO",
+        "codes": [
+            "CG1"
+        ],
+        "name": "Expo"
+    },
+    {
+        "id": "YCK",
+        "codes": [
+            "NS15"
+        ],
+        "name": "Yio Chu Kang"
+    },
+    {
+        "id": "YIS",
+        "codes": [
+            "NS13"
+        ],
+        "name": "Yishun"
+    },
+    {
+        "id": "YWT",
+        "codes": [
+            "NS5"
+        ],
+        "name": "Yew Tee"
+    }
+]

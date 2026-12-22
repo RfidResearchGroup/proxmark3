@@ -19,7 +19,6 @@
 #include "parseventra.h"
 
 #include <stdio.h>
-#include <string.h>
 
 #include "commonutil.h"         // MemBeToUint4byte
 #include "ui.h"                 // PrintAndLogEx
@@ -61,29 +60,13 @@ bool is_valid_ventra_card(const uint8_t *data, size_t datalen) {
     return (p6[0] == 0 && p6[1] == 0 && p6[2] == 0);
 }
 
-static int ventra_luhn(const char *s) {
-    int sum = 0;
-    size_t n = strlen(s);
-    for (size_t i = 0; i < n; i++) {
-        int d = s[n - 1 - i] - '0';
-        if ((i & 1) == 0) {
-            d *= 2;
-            if (d > 9) {
-                d -= 9;
-            }
-        }
-        sum += d;
-    }
-    return (10 - (sum % 10)) % 10;
-}
-
 // UID based number as printed on the ticket, 20 digits in groups of four
 static void ventra_serial_str(const uint8_t *data, char *out, size_t outlen) {
     uint64_t num = (((uint64_t)((data[1] << 8) | data[2]) << 32) | MemBeToUint4byte(data + 4)) + 1000000000000000ULL;
     char digits[24];
     snprintf(digits, sizeof(digits), "%" PRIu64, num);
     char f[24];
-    snprintf(f, sizeof(f), "%019" PRIu64 "%d", num, ventra_luhn(digits));
+    snprintf(f, sizeof(f), "%019" PRIu64 "%d", num, transit_luhn(digits));
     snprintf(out, outlen, "%.4s %.4s %.4s %.4s %.4s", f, f + 4, f + 8, f + 12, f + 16);
 }
 
@@ -245,7 +228,7 @@ int ventra_selftest(void) {
     ok &= transit_check("rides left", (uint64_t)ventra_rides_left(data[12]), 2);
 
     // Luhn of 308425 1234 5678 from the myki vector is 0
-    ok &= transit_check("luhn", (uint64_t)ventra_luhn("30842512345678"), 0);
+    ok &= transit_check("luhn", (uint64_t)transit_luhn("30842512345678"), 0);
     ventra_serial_str(data, buf, sizeof(buf));
     // uid 123456789ABC + 10^15, Luhn digit 1
     ok &= transit_check_str("serial", buf, "0001 0200 1599 8343 8681");

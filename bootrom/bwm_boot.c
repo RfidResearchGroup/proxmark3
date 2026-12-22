@@ -116,13 +116,13 @@ static void uart_set_baud(uint32_t baud) {
 
     usart_enable(BWM_UART, FALSE);
     usart_init(BWM_UART, baud, USART_DATA_8BITS, USART_STOP_1_BIT);
-    usart_parity_selection_config(BWM_UART, USART_PARITY_NONE);
+    // No parity: the reset value, and what the OS leaves (UART4 survives system_simple_reset()).
     usart_transmitter_enable(BWM_UART, TRUE);
     usart_receiver_enable(BWM_UART, TRUE);
 
     crm_periph_clock_enable(CRM_DMA1_PERIPH_CLOCK, TRUE);
     s_rx_tail = 0;
-    dma_reset(BWM_DMA_CHANNEL);
+    dma_channel_enable(BWM_DMA_CHANNEL, FALSE);
     dma_init_type dma_init_struct;
     dma_default_para_init(&dma_init_struct);
     dma_init_struct.buffer_size           = BWM_RX_RING_SZ;
