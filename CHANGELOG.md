@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed ePassport tests, `emojis_scrap_github.py` - read / write UTF-8 explicitly, for Windows (@iceman1001)
 - Fixed `pm5_rtc_tick_test.py` / `dfc_converter_test.py` - read source and JSON as UTF-8 so non-ASCII content does not crash the tests on Windows (@gcs-dev-stack)
 - Fixed `hf mf autopwn` on FM11RF08S - the initial-key search also tries keys found earlier, a bad `-f` fails before card work (@iceman1001)
 - Fixed `hf mf autopwn` on FM11RF08S - a large `-f` dictionary loads fast, an empty one is refused (@iceman1001)
