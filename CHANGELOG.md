@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hw ping` - payload capped at what the device / link takes, not the client's PM3_CMD_DATA_SIZE, and round trip timed in fractional ms (@Antiklesys)
+- Fixed `lf ti reader` - RDV4 hung, the sample unpack overran BigBuf into the stack; capture now times out (@iceman1001)
 - Fixed `lf t55xx write --verify` and LF clone commands - a write the tag ignored passed when the new value was a rotation of the old one (@matrix)
 - Fixed LF clone commands - the client could spin forever verifying block 0 when the demodulation gave fewer than 32 bits (@matrix)
 - Fixed `lf t55xx` - block reads came back shifted in ASK after a stray first sample and in FSK with a sequence terminator (@matrix)
