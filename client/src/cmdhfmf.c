@@ -9300,7 +9300,7 @@ static int parse_gtu_cfg(uint8_t *d, size_t n) {
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "---------- " _CYAN_("GTU Gen4 Configuration") " -------------------------------------");
-    if (n != 30 && n != 32) {
+    if (n != 30 && n != 32 && n != 31) {
         PrintAndLogEx(INFO, "%s", sprint_hex_inrow(d, n));
         PrintAndLogEx(INFO, "%zu bytes", n);
         PrintAndLogEx(WARNING, "Unknown config format");
@@ -9446,7 +9446,7 @@ static int CmdHF14AGen4Info(const char *cmd) {
         arg_param_begin,
         arg_lit0("v", "verbose", "verbose output"),
         arg_str0("p", "pwd", "<hex>", "password 4 bytes"),
-        arg_str0("d", "data", "<hex>", "config bytes 32 bytes"),
+        arg_str0("d", "data", "<hex>", "config bytes 31 or 32 bytes"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, cmd, argtable, true);
@@ -9469,6 +9469,7 @@ static int CmdHF14AGen4Info(const char *cmd) {
     uint8_t resp[40] = {0};
     size_t resplen = 0;
     int res = 0;
+    char new_umc_version = '?'; // Try and account for future revisions of the 06a0 being flagged
 
     if (dlen == 0) {
         if (IfPm3Iso14443a()) {
@@ -9482,18 +9483,26 @@ static int CmdHF14AGen4Info(const char *cmd) {
                 }
                 return PM3_ESOFT;
             }
-
         } else {
             PrintAndLogEx(ERR, "Offline mode, please provide data");
             return PM3_ESOFT;
         }
 
-    } else if (dlen != 32) {
-        PrintAndLogEx(FAILED, "Data must be 32 bytes length, got " _YELLOW_("%u"), dlen);
+    } else if (dlen != 32 && dlen != 31) {
+        PrintAndLogEx(FAILED, "Data must be 32 or 31 bytes length, got " _YELLOW_("%u"), dlen);
         return PM3_EINVARG;
     } else {
         memcpy(resp, data, dlen);
-        resplen = 32;
+        resplen = dlen;
+    }
+
+    // Which version? This is for the 06a0
+    if (resplen == 32 && (unsigned char)resp[resplen - 2] + (unsigned char)resp[resplen - 1] == 0xFF) {
+        // The 06a0 v1 has a 32 byte config where the last two sum to 0xFF
+        new_umc_version = '1';
+    } else if (resplen == 31) {
+        // The 06a0 v2 has a 31 byte config
+        new_umc_version = '2';
     }
 
     parse_gtu_cfg(resp, resplen);
@@ -9522,7 +9531,8 @@ static int CmdHF14AGen4Info(const char *cmd) {
             PrintAndLogEx(INFO, "Card type... Old card version (%02X%02X)", resp[resplen - 2], resp[resplen - 1]);
 
         } else if (memcmp(resp + resplen - 2, "\x06\xA0", 2) == 0) {
-            PrintAndLogEx(INFO, "Card type... " _GREEN_("New card version (%02X%02X)"), resp[resplen - 2], resp[resplen - 1]);
+
+            PrintAndLogEx(INFO, "Card type... " _GREEN_("New card version (%02X%02X v%c)"), resp[resplen - 2], resp[resplen - 1], new_umc_version);
 
         } else {
             PrintAndLogEx(INFO, "Card type... " _RED_("unknown (%02X%02X)"), resp[resplen - 2], resp[resplen - 1]);
