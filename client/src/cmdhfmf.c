@@ -9446,7 +9446,7 @@ static int CmdHF14AGen4Info(const char *cmd) {
         arg_param_begin,
         arg_lit0("v", "verbose", "verbose output"),
         arg_str0("p", "pwd", "<hex>", "password 4 bytes"),
-        arg_str0("d", "data", "<hex>", "config bytes 32 bytes"),
+        arg_str0("d", "data", "<hex>", "config bytes 31 or 32 bytes"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, cmd, argtable, true);
@@ -9483,14 +9483,6 @@ static int CmdHF14AGen4Info(const char *cmd) {
                 }
                 return PM3_ESOFT;
             }
-            // Which version? This if for the 06a0
-            if (resplen == 32 && (unsigned char)resp[resplen - 2] + (unsigned char)resp[resplen - 1] == 0xFF) {
-                // The 06a0 v1 has a 32 byte config where the last two sum to 0xFF
-                new_umc_version = '1';
-            } else if (resplen == 31) {
-                // The 06a0 v2 has a 31 byte config
-                new_umc_version = '2';
-            }
         } else {
             PrintAndLogEx(ERR, "Offline mode, please provide data");
             return PM3_ESOFT;
@@ -9501,7 +9493,16 @@ static int CmdHF14AGen4Info(const char *cmd) {
         return PM3_EINVARG;
     } else {
         memcpy(resp, data, dlen);
-        resplen = 32;
+        resplen = dlen;
+    }
+
+    // Which version? This is for the 06a0
+    if (resplen == 32 && (unsigned char)resp[resplen - 2] + (unsigned char)resp[resplen - 1] == 0xFF) {
+        // The 06a0 v1 has a 32 byte config where the last two sum to 0xFF
+        new_umc_version = '1';
+    } else if (resplen == 31) {
+        // The 06a0 v2 has a 31 byte config
+        new_umc_version = '2';
     }
 
     parse_gtu_cfg(resp, resplen);

@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mf ginfo -d` - a 31 byte config (UMC 06A0 v2) is decoded at its own length (@iceman1001)
 - Added `lf t55xx chk --score` - ranks passwords on the raw capture, no decode needed, finds X-mode rates (@iceman1001)
 - Fixed PM5 on battery not powering off from a standalone mode, a 3 s hold now powers off (@iceman1001)
 - Changed `lf read`, `lf sniff` - over a TCP/UDP connection the capture reply gets 3 s more before timing out, for WiFi links (@0xMattijs)

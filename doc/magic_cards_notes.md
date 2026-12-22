@@ -66,7 +66,7 @@ Useful docs:
 * [ISO15693](#iso15693)
   * [ISO15693 magic](#iso15693-magic)
 * [Multi](#multi)
-  * [UMC](#umc)
+  * [UMC (gen4)](#umc-gen4)
 * [Other](#other)
   * [SID](#sid)
   * [NSCK-II](#nsck-ii)
@@ -2911,7 +2911,7 @@ There are two ways to program this card.
    ***OR***
 
    2.  Use the hf_mf_ultimatecard.lua script commands designated but the `script run hf_mf_ultimatecard` examples. This script is nof fully compartible with new version UMC.
-   
+
    **NOTE**: Using this script with the 06A0 v2 is not ideal due to config mismatches. Avoid existing tools that write the full config (F0/F1 commands). You can reset the v2 to defaults with: hf 14a raw -sc -t 1000 CF00000000F000000000000002090978009102BDAC19131011121314151604001800FF0001
 
 script run hf_mf_ultimatecard.lua -h
