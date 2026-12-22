@@ -3087,43 +3087,56 @@ static int CmdHFiClassDump(const char *Cmd) {
     }
 
     PrintAndLogEx(NORMAL, "");
-    if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "failed to communicate with card");
-        return resp.status;
+
+    // Kd unknown or wrong, AA2 can still be dumped with Kc
+    bool aa1_read = (resp.status == PM3_SUCCESS);
+    if (aa1_read == false) {
+        if (have_credit_key == false || pagemap == PICOPASS_NON_SECURE_PAGEMODE || app_limit2 == 0) {
+            PrintAndLogEx(ERR, "failed to communicate with card");
+            return resp.status;
+        }
+        PrintAndLogEx(WARNING, "AA1 (debit) authentication failed, dumping AA2 only");
     }
 
-    if (resp.length != sizeof(iclass_dump_resp_t)) {
-        PrintAndLogEx(ERR, "wrong dump reply length %u", resp.length);
-        return PM3_ESOFT;
-    }
-    const iclass_dump_resp_t *packet = (const iclass_dump_resp_t *)resp.data.asBytes;
-
-    if (packet->isOK == false) {
-        PrintAndLogEx(WARNING, "read AA1 blocks failed");
-        return PM3_ESOFT;
-    }
-
-    uint32_t startindex = packet->bb_offset;
-    uint32_t blocks_read = packet->block_cnt;
-
+    const iclass_dump_resp_t *packet = NULL;
+    uint32_t startindex = 0;
+    uint32_t blocks_read = 0;
     uint8_t tempbuf[0x100 * 8];
 
-    // response ok - now get bigbuf content of the dump
-    if (GetFromDevice(BIG_BUF, tempbuf, sizeof(tempbuf), startindex, NULL, 0, NULL, 2500, false) == false) {
-        PrintAndLogEx(WARNING, "command execution time out");
-        return PM3_ETIMEOUT;
+    if (aa1_read) {
+
+        if (resp.length != sizeof(iclass_dump_resp_t)) {
+            PrintAndLogEx(ERR, "wrong dump reply length %u", resp.length);
+            return PM3_ESOFT;
+        }
+        packet = (const iclass_dump_resp_t *)resp.data.asBytes;
+
+        if (packet->isOK == false) {
+            PrintAndLogEx(WARNING, "read AA1 blocks failed");
+            return PM3_ESOFT;
+        }
+
+        startindex = packet->bb_offset;
+        blocks_read = packet->block_cnt;
+
+        // response ok - now get bigbuf content of the dump
+        if (GetFromDevice(BIG_BUF, tempbuf, sizeof(tempbuf), startindex, NULL, 0, NULL, 2500, false) == false) {
+            PrintAndLogEx(WARNING, "command execution time out");
+            return PM3_ETIMEOUT;
+        }
+
+        if (pagemap != PICOPASS_NON_SECURE_PAGEMODE) {
+            // div key KD
+            memcpy(tag_data + (PICOPASS_BLOCK_SIZE * 3),
+                   tempbuf + (PICOPASS_BLOCK_SIZE * 3), PICOPASS_BLOCK_SIZE);
+        }
+        // all memory available
+        memcpy(tag_data + (PICOPASS_BLOCK_SIZE * payload.start_block),
+               tempbuf + (PICOPASS_BLOCK_SIZE * payload.start_block),
+               blocks_read * PICOPASS_BLOCK_SIZE);
     }
 
-    if (pagemap != PICOPASS_NON_SECURE_PAGEMODE) {
-        // div key KD
-        memcpy(tag_data + (PICOPASS_BLOCK_SIZE * 3),
-               tempbuf + (PICOPASS_BLOCK_SIZE * 3), PICOPASS_BLOCK_SIZE);
-    }
-    // all memory available
-    memcpy(tag_data + (PICOPASS_BLOCK_SIZE * payload.start_block),
-           tempbuf + (PICOPASS_BLOCK_SIZE * payload.start_block),
-           blocks_read * PICOPASS_BLOCK_SIZE);
-
+    // AA2 follows AA1 in the file, unread AA1 blocks stay FF
     uint16_t bytes_got = (app_limit1 + 1) * 8;
 
     // try AA2 Kc, Credit
@@ -3198,12 +3211,21 @@ static int CmdHFiClassDump(const char *Cmd) {
 
 write_dump:
 
+    if (aa1_read == false && aa2_success == false) {
+        PrintAndLogEx(FAILED, "Reading AA1 and AA2 failed");
+        return PM3_ESOFT;
+    }
+
     if (have_credit_key && pagemap != 0x01 && aa2_success == false) {
         PrintAndLogEx(INFO, "Reading AA2 failed. dumping AA1 data to file");
     }
 
-    // print the dump
-    printIclassDumpContents(tag_data, 1, (bytes_got / 8), bytes_got, dense_output);
+    // print the dump, without the unread AA1 blocks
+    printIclassDumpContents(tag_data, aa1_read ? 1 : app_limit1 + 1, (bytes_got / 8), bytes_got, dense_output);
+
+    if (aa1_read == false) {
+        PrintAndLogEx(WARNING, "Kd (block 3) and AA1 blocks 5 - %u not read, saved as " _YELLOW_("FF"), app_limit1);
+    }
 
     if (nosave) {
         PrintAndLogEx(INFO, "Called with no save option");
