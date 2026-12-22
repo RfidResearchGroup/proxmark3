@@ -24,8 +24,8 @@ class DfcConverterTest(unittest.TestCase):
                 dfc_converter.convert(first_json, second_dfc)
                 dfc_converter.convert(second_dfc, second_json)
                 self.assertEqual(
-                    json.loads(first_json.read_text()),
-                    json.loads(second_json.read_text()),
+                    json.loads(first_json.read_text(encoding="utf-8")),
+                    json.loads(second_json.read_text(encoding="utf-8")),
                 )
 
     def test_rejects_direction_without_known_extensions(self):

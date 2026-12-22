@@ -3,6 +3,12 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `pm5_rtc_tick_test.py` / `dfc_converter_test.py` - read source and JSON as UTF-8 so non-ASCII content does not crash the tests on Windows (@gcs-dev-stack)
+- Fixed `hf mf autopwn` on FM11RF08S - the initial-key search also tries keys found earlier, a bad `-f` fails before card work (@iceman1001)
+- Fixed `hf mf autopwn` on FM11RF08S - a large `-f` dictionary loads fast, an empty one is refused (@iceman1001)
+- Fixed `hf mf autopwn` on FM11RF08S static encrypted nonce cards - it now runs the default-key dictionary check against the nonce evidence and honors a user `-f` dictionary, where before it did neither (@gcs-dev-stack)
+- Fixed `auto` - the saved LF trace file name uses `-` not `:` in the time, so it is a valid Windows file name (@gcs-dev-stack)
+- Fixed `hf mf ginfo -d` - a 31 byte config (UMC 06A0 v2) is decoded at its own length (@iceman1001)
 - Added `lf t55xx chk --score` - ranks passwords on the raw capture, no decode needed, finds X-mode rates (@iceman1001)
 - Fixed PM5 on battery not powering off from a standalone mode, a 3 s hold now powers off (@iceman1001)
 - Changed `lf read`, `lf sniff` - over a TCP/UDP connection the capture reply gets 3 s more before timing out, for WiFi links (@0xMattijs)
