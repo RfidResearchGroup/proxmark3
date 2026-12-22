@@ -2253,7 +2253,7 @@ int Em410xDecode(uint8_t *bits, size_t *size, size_t *start_idx, uint32_t *hi, u
     size_t sidx = *start_idx + sizeof(preamble);
     // not 128 or 55..
     size_t fmt = period;
-    if (fix != -1) {
+    if (fix != -1 && period != 64) {
         fmt = 80;
     }
 
