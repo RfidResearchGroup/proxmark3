@@ -206,6 +206,72 @@ void SpinUp(uint32_t speed) {
     LED_D_OFF();
 }
 
+#ifdef PM5
+// On battery a standalone mode is left only by power-off: a 3 s hold
+#define PM5_STANDALONE_POWEROFF_MS  3000
+
+static bool s_standalone_active = false;
+static uint16_t s_standalone_hold_ms = 0;
+#endif
+
+void standalone_set_active(bool active) {
+#ifdef PM5
+    s_standalone_active = active;
+    s_standalone_hold_ms = 0;
+#else
+    (void)active;
+#endif
+}
+
+static void standalone_hold_reset(void) {
+#ifdef PM5
+    s_standalone_hold_ms = 0;
+#endif
+}
+
+// once per ms of a press seen by the button helpers
+static void standalone_hold_tick(void) {
+#ifdef PM5
+    if ((s_standalone_active == false) || Gpio_VUSB_Read()) {
+        return;
+    }
+
+    if (++s_standalone_hold_ms < PM5_STANDALONE_POWEROFF_MS) {
+        return;
+    }
+
+    // same LED run as the double-click power-off in AppMain
+    LEDsoff();
+    while (BUTTON_PRESS()) {
+        SpinDelay(50);
+        LED_A_INV();
+        SpinDelay(50);
+        LED_B_INV();
+        SpinDelay(50);
+        LED_C_INV();
+        SpinDelay(50);
+        LED_D_INV();
+        WDT_HIT();
+    }
+    LEDsoff();
+    Gpio_ARM_Power_ON_Low();
+    for (;;) {} // wait for the hardware power-off
+#endif
+}
+
+#ifdef PM5
+void button_wait_released(void) {
+    while (BUTTON_PRESS()) {
+        WDT_HIT();
+        if (s_standalone_active) {
+            SpinDelay(1);
+            standalone_hold_tick();
+        }
+    }
+    standalone_hold_reset();
+}
+#endif
+
 // Determine if a button is double clicked, single clicked,
 // not clicked, or held down (for ms || 1sec)
 // In general, don't use this function unless you expect a
@@ -213,8 +279,10 @@ void SpinUp(uint32_t speed) {
 // Note: StartTickCount required.
 int BUTTON_CLICKED(int ms) {
     // If we're not even pressed, forget about it!
-    if (BUTTON_PRESS() == false)
+    if (BUTTON_PRESS() == false) {
+        standalone_hold_reset();
         return BUTTON_NO_CLICK;
+    }
 
     ms = ms ? ms : 1000; // use ms param if valid.
 
@@ -231,16 +299,19 @@ int BUTTON_CLICKED(int ms) {
             // We just let it off!
             if (BUTTON_PRESS() == false) {
                 letoff = 1;
+                standalone_hold_reset();
 
                 // reset our timer for 500ms next press waiting
                 ms = 500;
             }
 
             // Still haven't let it off
-            else
+            else {
+                standalone_hold_tick();
                 // Have we held down a full second?
                 if (ms <= 0)
                     return BUTTON_HOLD;
+            }
         }
 
         // We already let off, did we click again?
@@ -266,6 +337,7 @@ int BUTTON_CLICKED(int ms) {
 int BUTTON_HELD(int ms) {
     // If we're not even pressed, forget about it!
     if (BUTTON_PRESS() == false) {
+        standalone_hold_reset();
         return BUTTON_NO_CLICK;
     }
 
@@ -275,6 +347,7 @@ int BUTTON_HELD(int ms) {
 
         // As soon as our button let go, we didn't hold long enough
         if (BUTTON_PRESS() == false) {
+            standalone_hold_reset();
             return BUTTON_SINGLE_CLICK;
         }
 
@@ -282,6 +355,7 @@ int BUTTON_HELD(int ms) {
         // as other timers may be stopped/reset
         SpinDelay(1);
         --ms;
+        standalone_hold_tick();
 
         // Have we waited the full second?
         if (ms <= 0) {

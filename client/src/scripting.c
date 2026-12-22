@@ -37,6 +37,7 @@
 #include "cmdlft55xx.h"   // read t55xx etc
 #include "nfc/ndef.h"     // ndef parsing
 #include "commonutil.h"
+#include "util.h"         // hex_to_bytes
 #include "ui.h"
 
 #include "crc16.h"
@@ -101,7 +102,7 @@ static int l_fast_push_mode(lua_State *L) {
  * @brief l_SendCommandNG
  * @param L - a lua string with the following two params.
  * @param cmd  must be hexstring, max u64
- * @param data  must be hexstring less than 1024 chars(512bytes)
+ * @param data  must be hexstring, at most as many bytes as the device accepts
  * @return
  */
 static int l_SendCommandNG(lua_State *L) {
@@ -120,15 +121,21 @@ static int l_SendCommandNG(lua_State *L) {
     // data
     const char *p_data = luaL_checklstring(L, 2, &size);
     if (size) {
-        if (size > 1024)
-            size = 1024;
-
-        uint32_t tmp;
-        for (int i = 0; i < size; i += 2) {
-            sscanf(&p_data[i], "%02x", &tmp);
-            data[i >> 1] = tmp & 0xFF;
-            len++;
+        int res = hex_to_bytes(p_data, data, sizeof(data));
+        if (res == -2) {
+            return returnToLuaWithError(L, "data too long, max %zu bytes", sizeof(data));
         }
+
+        if (res < 0) {
+            return returnToLuaWithError(L, "data must be a hex string of whole bytes");
+        }
+
+        len = res;
+    }
+
+    // SendCommandNG only warns and drops a payload the device can't take
+    if (g_session.pm3_present && len > g_conn.max_cmd_data_size) {
+        return returnToLuaWithError(L, "data too long, the device accepts max %u bytes", g_conn.max_cmd_data_size);
     }
 
     clearCommandBuffer();
