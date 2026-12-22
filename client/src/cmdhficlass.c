@@ -8292,7 +8292,21 @@ typedef enum {
     CARD_TYPE_MKF,
     CARD_TYPE_ICOPY_ICL,
     CARD_TYPE_ICOPY_ICS,
+    CARD_TYPE_ICOPY_ICE,
 } liberate_card_type_t;
+
+// tried in order, iCL key first
+static const struct {
+    const uint8_t *key;
+    bool elite;
+    liberate_card_type_t type;
+    const char *name;
+} icopy_drm[] = {
+    { icopy_key_icl, false, CARD_TYPE_ICOPY_ICL, "iCopy-X iCL" },
+    { icopy_key_ics, false, CARD_TYPE_ICOPY_ICS, "iCopy-X iCS" },
+    // iCE: iCL key with elite diversification
+    { icopy_key_icl, true, CARD_TYPE_ICOPY_ICE, "iCopy-X iCE" },
+};
 
 static int iclass_mfk_selftest(void) {
     PrintAndLogEx(NORMAL, "");
@@ -8336,7 +8350,7 @@ static int CmdHFiClassLiberate(const char *Cmd) {
     CLIParserInit(&ctx, "hf iclass liberate",
                   "Detect and liberate MKF or iCopy-X cloned iCLASS cards.\n"
                   "MKF cards: verifies block 18 signature, then zeroes it.\n"
-                  "iCopy-X cards: detects DRM key, then changes KD to default (ki 0).\n",
+                  "iCopy-X cards (iCL, iCS, iCE): detects DRM key, then changes KD to default (ki 0).\n",
                   "hf iclass liberate\n"
                   "hf iclass liberate --selftest\n"
                  );
@@ -8376,6 +8390,7 @@ static int CmdHFiClassLiberate(const char *Cmd) {
 
     liberate_card_type_t card_type = CARD_TYPE_UNKNOWN;
     uint8_t drm_key[PICOPASS_BLOCK_SIZE] = {0};
+    bool drm_elite = false;
 
     // Try MKF detection — read block 18 with default key (ki 0)
     PrintAndLogEx(INFO, "Checking for MKF signature...");
@@ -8424,26 +8439,22 @@ static int CmdHFiClassLiberate(const char *Cmd) {
     if (card_type == CARD_TYPE_UNKNOWN) {
         PrintAndLogEx(INFO, "Checking for iCopy-X DRM keys...");
 
-        // try iCL key first
-        uint8_t dummy[PICOPASS_BLOCK_SIZE] = {0};
-        uint8_t key_icl[PICOPASS_BLOCK_SIZE];
-        memcpy(key_icl, icopy_key_icl, PICOPASS_BLOCK_SIZE);
+        for (size_t i = 0; i < ARRAYLEN(icopy_drm); i++) {
+            uint8_t dummy[PICOPASS_BLOCK_SIZE] = {0};
+            uint8_t key[PICOPASS_BLOCK_SIZE];
+            memcpy(key, icopy_drm[i].key, PICOPASS_BLOCK_SIZE);
 
-        int res = iclass_read_block_ex(key_icl, 6, ICLASS_DEBIT_KEYTYPE, false, false, false, verbose, true, shallow_mod, dummy, false, false);
-        if (res == PM3_SUCCESS) {
-            PrintAndLogEx(SUCCESS, "Detected " _GREEN_("iCopy-X iCL") ", DRM key 2020666666668888");
-            card_type = CARD_TYPE_ICOPY_ICL;
-            memcpy(drm_key, icopy_key_icl, PICOPASS_BLOCK_SIZE);
-        } else {
-            // try iCS key
-            uint8_t key_ics[PICOPASS_BLOCK_SIZE];
-            memcpy(key_ics, icopy_key_ics, PICOPASS_BLOCK_SIZE);
-
-            res = iclass_read_block_ex(key_ics, 6, ICLASS_DEBIT_KEYTYPE, false, false, false, verbose, true, shallow_mod, dummy, false, false);
+            int res = iclass_read_block_ex(key, 6, ICLASS_DEBIT_KEYTYPE, icopy_drm[i].elite, false, false, verbose, true, shallow_mod, dummy, false, false);
             if (res == PM3_SUCCESS) {
-                PrintAndLogEx(SUCCESS, "Detected " _GREEN_("iCopy-X iCS") ", DRM key 6666202066668888");
-                card_type = CARD_TYPE_ICOPY_ICS;
-                memcpy(drm_key, icopy_key_ics, PICOPASS_BLOCK_SIZE);
+                PrintAndLogEx(SUCCESS, "Detected " _GREEN_("%s") ", DRM key %s%s"
+                              , icopy_drm[i].name
+                              , sprint_hex_inrow(icopy_drm[i].key, PICOPASS_BLOCK_SIZE)
+                              , (icopy_drm[i].elite) ? " (elite)" : ""
+                             );
+                card_type = icopy_drm[i].type;
+                memcpy(drm_key, icopy_drm[i].key, PICOPASS_BLOCK_SIZE);
+                drm_elite = icopy_drm[i].elite;
+                break;
             }
         }
     }
@@ -8485,13 +8496,14 @@ static int CmdHFiClassLiberate(const char *Cmd) {
         }
 
         case CARD_TYPE_ICOPY_ICL:
-        case CARD_TYPE_ICOPY_ICS: {
+        case CARD_TYPE_ICOPY_ICS:
+        case CARD_TYPE_ICOPY_ICE: {
             // change KD from DRM key to default key (ki 0)
             PrintAndLogEx(INFO, "Changing KD from iCopy-X DRM key to default");
 
             // calculate XOR div key
             uint8_t xor_div_key[PICOPASS_BLOCK_SIZE] = {0};
-            HFiClassCalcNewKey(csn, drm_key, iClass_Key_Table[0], xor_div_key, false, false, verbose);
+            HFiClassCalcNewKey(csn, drm_key, iClass_Key_Table[0], xor_div_key, false, drm_elite, verbose);
 
             if (verbose) {
                 PrintAndLogEx(INFO, "XOR div key... %s", sprint_hex_inrow(xor_div_key, PICOPASS_BLOCK_SIZE));
@@ -8501,7 +8513,7 @@ static int CmdHFiClassLiberate(const char *Cmd) {
             uint8_t auth_key[PICOPASS_BLOCK_SIZE];
             memcpy(auth_key, drm_key, PICOPASS_BLOCK_SIZE);
 
-            int res = iclass_write_block(3, xor_div_key, NULL, auth_key, false, false, false, false, verbose, true, shallow_mod);
+            int res = iclass_write_block(3, xor_div_key, NULL, auth_key, false, drm_elite, false, false, verbose, true, shallow_mod);
             if (res == PM3_SUCCESS) {
                 PrintAndLogEx(SUCCESS, "Change to default key ( %s )", _GREEN_("ok"));
             } else {
