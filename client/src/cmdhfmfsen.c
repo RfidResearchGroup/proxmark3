@@ -537,19 +537,52 @@ static int fm11_keylist_add_unique(fm11_keylist_t *list, uint64_t key) {
     return fm11_keylist_push(list, key, 0);
 }
 
-// load the hardcoded keys, the default dictionary, and the user -f dictionary if any
+// drop repeated keys, the first one is kept and the order is unchanged
+static int fm11_keylist_dedupe(fm11_keylist_t *list) {
+    if (list == NULL || list->count < 2) {
+        return PM3_SUCCESS;
+    }
+    uint32_t cap = 1;
+    while (cap < list->count * 2) {
+        cap <<= 1;
+    }
+    uint64_t *seen = calloc(cap, sizeof(uint64_t));     // key + 1, 0 is empty
+    if (seen == NULL) {
+        return PM3_EMALLOC;
+    }
+
+    uint32_t dst = 0;
+    for (uint32_t i = 0; i < list->count; i++) {
+        uint64_t k = list->data[i].key & 0xFFFFFFFFFFFFULL;
+        uint32_t h = (uint32_t)((k * 0x9E3779B97F4A7C15ULL) >> 32) & (cap - 1);
+        while (seen[h] != 0 && seen[h] != k + 1) {
+            h = (h + 1) & (cap - 1);
+        }
+        if (seen[h] != 0) {
+            continue;
+        }
+        seen[h] = k + 1;
+        list->data[dst++] = list->data[i];
+    }
+    list->count = dst;
+    free(seen);
+    return PM3_SUCCESS;
+}
+
+// append the keys of a dictionary file, PM3_EFILE when it is missing or has no keys
 static int fm11_load_dictionary(fm11_keylist_t *defaults, const char *name, const char *suffix) {
     uint8_t *dict_keys = NULL;
     uint32_t dict_count = 0;
     int res = loadFileDICTIONARY_safe_ex(name, suffix, (void **)&dict_keys,
                                          MIFARE_KEY_SIZE, &dict_count, false);
-    if (res != PM3_SUCCESS) {
-        return res;
+    if (res != PM3_SUCCESS || dict_count == 0) {
+        free(dict_keys);
+        return PM3_EFILE;
     }
 
     for (uint32_t i = 0; i < dict_count; i++) {
         uint64_t key = bytes_to_num(dict_keys + (i * MIFARE_KEY_SIZE), MIFARE_KEY_SIZE);
-        res = fm11_keylist_add_unique(defaults, key);
+        res = fm11_keylist_push(defaults, key, 0);
         if (res != PM3_SUCCESS) {
             free(dict_keys);
             return res;
@@ -559,6 +592,7 @@ static int fm11_load_dictionary(fm11_keylist_t *defaults, const char *name, cons
     return PM3_SUCCESS;
 }
 
+// load the hardcoded keys, the default dictionary, and the user -f dictionary if any
 static int fm11_load_default_keys(fm11_keylist_t *defaults, const char *extra_dict) {
     if (defaults == NULL) {
         return PM3_EINVARG;
@@ -578,10 +612,11 @@ static int fm11_load_default_keys(fm11_keylist_t *defaults, const char *extra_di
     if (extra_dict != NULL && extra_dict[0] != '\0') {
         int res = fm11_load_dictionary(defaults, extra_dict, ".dic");
         if (res != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "An error occurred while loading the dictionary!");
             return res;
         }
     }
-    return PM3_SUCCESS;
+    return fm11_keylist_dedupe(defaults);
 }
 
 static bool fm11_keylist_promote_existing(fm11_keylist_t *list, uint64_t key) {
