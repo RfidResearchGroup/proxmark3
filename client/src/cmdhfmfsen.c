@@ -537,24 +537,14 @@ static int fm11_keylist_add_unique(fm11_keylist_t *list, uint64_t key) {
     return fm11_keylist_push(list, key, 0);
 }
 
-static int fm11_load_default_keys(fm11_keylist_t *defaults) {
-    if (defaults == NULL) {
-        return PM3_EINVARG;
-    }
-
-    for (uint32_t d = 0; d < ARRAYLEN(g_mifare_default_keys); d++) {
-        int res = fm11_keylist_add_unique(defaults, g_mifare_default_keys[d]);
-        if (res != PM3_SUCCESS) {
-            return res;
-        }
-    }
-
+// load the hardcoded keys, the default dictionary, and the user -f dictionary if any
+static int fm11_load_dictionary(fm11_keylist_t *defaults, const char *name, const char *suffix) {
     uint8_t *dict_keys = NULL;
     uint32_t dict_count = 0;
-    int res = loadFileDICTIONARY_safe_ex(FM11RF08S_DEFAULT_DICT, ".dic", (void **)&dict_keys,
+    int res = loadFileDICTIONARY_safe_ex(name, suffix, (void **)&dict_keys,
                                          MIFARE_KEY_SIZE, &dict_count, false);
     if (res != PM3_SUCCESS) {
-        return PM3_SUCCESS;
+        return res;
     }
 
     for (uint32_t i = 0; i < dict_count; i++) {
@@ -566,6 +556,31 @@ static int fm11_load_default_keys(fm11_keylist_t *defaults) {
         }
     }
     free(dict_keys);
+    return PM3_SUCCESS;
+}
+
+static int fm11_load_default_keys(fm11_keylist_t *defaults, const char *extra_dict) {
+    if (defaults == NULL) {
+        return PM3_EINVARG;
+    }
+
+    for (uint32_t d = 0; d < ARRAYLEN(g_mifare_default_keys); d++) {
+        int res = fm11_keylist_add_unique(defaults, g_mifare_default_keys[d]);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+    }
+
+    // a missing built-in dictionary is not fatal, we still have the hardcoded keys
+    fm11_load_dictionary(defaults, FM11RF08S_DEFAULT_DICT, ".dic");
+
+    // user -f dictionary, added on top of the defaults like the normal autopwn path
+    if (extra_dict != NULL && extra_dict[0] != '\0') {
+        int res = fm11_load_dictionary(defaults, extra_dict, ".dic");
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+    }
     return PM3_SUCCESS;
 }
 
@@ -2924,7 +2939,7 @@ static int fm11_select_mifare_classic(iso14a_card_select_t *card_out) {
 int HFMFSENRecover(bool keep_nonces, bool no_oob, bool reader_mode, bool offline_only,
                    int max_online_candidates, uint8_t parity_mask, bool skip_default_key_check,
                    const sector_t *known_sectors, size_t known_sector_count, const char *suffix,
-                   bool no_save) {
+                   bool no_save, const char *extra_dict) {
 
     iso14a_card_select_t card = {0};
     iso14a_fm11rf08s_nonces_with_data_t nonces = {0};
@@ -2959,7 +2974,7 @@ int HFMFSENRecover(bool keep_nonces, bool no_oob, bool reader_mode, bool offline
         PrintAndLogEx(WARNING, "Unable to collect FM11RF08S nonce evidence with standard Fudan backdoor keys");
         PrintAndLogEx(INFO, "Trying default-key dictionary to find an initial normal sector key");
 
-        int retval = fm11_load_default_keys(&default_keys);
+        int retval = fm11_load_default_keys(&default_keys, extra_dict);
         if (retval != PM3_SUCCESS) {
             fm11_keylist_free(&default_keys);
             return retval;
@@ -3043,7 +3058,7 @@ int HFMFSENRecover(bool keep_nonces, bool no_oob, bool reader_mode, bool offline
     }
 
     if (default_keys.count == 0) {
-        retval = fm11_load_default_keys(&default_keys);
+        retval = fm11_load_default_keys(&default_keys, extra_dict);
         if (retval != PM3_SUCCESS) {
             goto out;
         }
@@ -3624,5 +3639,5 @@ int CmdHF14AMfSEN(const char *Cmd) {
     bool no_save = arg_get_lit(ctx, 9);
     CLIParserFree(ctx);
 
-    return HFMFSENRecover(keep_nonces, no_oob, reader_mode, offline_only, max_online_candidates, parity_mask, false, NULL, 0, suffix, no_save);
+    return HFMFSENRecover(keep_nonces, no_oob, reader_mode, offline_only, max_online_candidates, parity_mask, false, NULL, 0, suffix, no_save, NULL);
 }
