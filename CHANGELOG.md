@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed PM5 standalone modes started with the button running at the power-save idle clock (@0xMattijs)
 - Fixed LF clone commands with `--q5` - twelve tag types wrote a Q5/T5555 block 0 that `lf search` could not read back (@matrix)
 - Fixed `lf em 410x`, `lf hid`, `lf paxton` and `lf viking` clone `--q5` - `lf t55xx detect` did not recognise the Q5/T5555 (@matrix)
 - Fixed Wiegand N10002 - trailing parity is even, valid cards no longer show parity fail (@gcs-dev-stack)
