@@ -4,6 +4,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hf mf autopwn` on FM11RF08S static encrypted nonce cards - it now runs the default-key dictionary check against the nonce evidence and honors a user `-f` dictionary, where before it did neither (@gcs-dev-stack)
+- Fixed `auto` - the saved LF trace file name uses `-` not `:` in the time, so it is a valid Windows file name (@gcs-dev-stack)
+- Fixed `hf mf ginfo -d` - a 31 byte config (UMC 06A0 v2) is decoded at its own length (@iceman1001)
 - Added `lf t55xx chk --score` - ranks passwords on the raw capture, no decode needed, finds X-mode rates (@iceman1001)
 - Fixed PM5 on battery not powering off from a standalone mode, a 3 s hold now powers off (@iceman1001)
 - Changed `lf read`, `lf sniff` - over a TCP/UDP connection the capture reply gets 3 s more before timing out, for WiFi links (@0xMattijs)
