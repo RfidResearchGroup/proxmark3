@@ -1525,96 +1525,15 @@ double pm3_autocorr_period(const double *sig, size_t len, double *strength) {
 // the samples both cover, so 1.0 is the same signal shifted
 double pm3_xcorr_peak(const double *a, const double *b, size_t len, size_t maxlag) {
 
-    if (a == NULL || b == NULL || len < 64) {
+    if (a == NULL || b == NULL) {
         return 0.0;
     }
 
-    // at least half of the samples overlap
-    if (maxlag > len / 2) {
-        maxlag = len / 2;
-    }
-
-    const size_t n = pm3_next_pow2(len * 2);
-    if (n > PM3_DSP_MAX_FFT) {
-        return 0.0;
-    }
-
-    pm3_fft_plan_t *plan = pm3_fft_plan_create(n);
-    pm3_cplx_t *fa = calloc(n, sizeof(pm3_cplx_t));
-    pm3_cplx_t *fb = calloc(n, sizeof(pm3_cplx_t));
-    double *ea = calloc(len + 1, sizeof(double));
-    double *eb = calloc(len + 1, sizeof(double));
-
-    if (plan == NULL || fa == NULL || fb == NULL || ea == NULL || eb == NULL) {
-        pm3_fft_plan_destroy(plan);
-        free(fa);
-        free(fb);
-        free(ea);
-        free(eb);
-        return 0.0;
-    }
-
-    double ma = 0.0, mb = 0.0;
-    for (size_t i = 0; i < len; i++) {
-        ma += a[i];
-        mb += b[i];
-    }
-    ma /= (double)len;
-    mb /= (double)len;
-
-    // running energies, one normalisation per shift
-    for (size_t i = 0; i < len; i++) {
-        fa[i].re = a[i] - ma;
-        fb[i].re = b[i] - mb;
-        ea[i + 1] = ea[i] + (fa[i].re * fa[i].re);
-        eb[i + 1] = eb[i] + (fb[i].re * fb[i].re);
-    }
-
-    pm3_fft(plan, fa, false);
-    pm3_fft(plan, fb, false);
-
-    // a times conj b, so bin k of the inverse is the sum of a[i + k] * b[i]
-    for (size_t i = 0; i < n; i++) {
-        const double re = (fa[i].re * fb[i].re) + (fa[i].im * fb[i].im);
-        const double im = (fa[i].im * fb[i].re) - (fa[i].re * fb[i].im);
-        fa[i].re = re;
-        fa[i].im = im;
-    }
-
-    pm3_fft(plan, fa, true);
-    pm3_fft_plan_destroy(plan);
-
-    double best = 0.0;
-
-    for (size_t lag = 0; lag <= maxlag; lag++) {
-
-        // a shifted ahead of b
-        const double e1 = (ea[len] - ea[lag]) * eb[len - lag];
-        if (e1 > 0.0) {
-            const double r = fa[lag].re / sqrt(e1);
-            if (r > best) {
-                best = r;
-            }
-        }
-
-        if (lag == 0) {
-            continue;
-        }
-
-        // b shifted ahead of a
-        const double e2 = ea[len - lag] * (eb[len] - eb[lag]);
-        if (e2 > 0.0) {
-            const double r = fa[n - lag].re / sqrt(e2);
-            if (r > best) {
-                best = r;
-            }
-        }
-    }
-
-    free(fa);
-    free(fb);
-    free(ea);
-    free(eb);
+    pm3_xcorr_ref_t *ra = pm3_xcorr_prepare(a, len);
+    pm3_xcorr_ref_t *rb = pm3_xcorr_prepare(b, len);
+    const double best = pm3_xcorr_peak_ref(ra, rb, maxlag);
+    pm3_xcorr_ref_free(ra);
+    pm3_xcorr_ref_free(rb);
     return best;
 }
 
@@ -1666,6 +1585,7 @@ pm3_xcorr_ref_t *pm3_xcorr_prepare(const double *sig, size_t len) {
     }
     m /= (double)len;
 
+    // running energies, one normalisation per shift
     for (size_t i = 0; i < len; i++) {
         ref->spec[i].re = sig[i] - m;
         ref->energy[i + 1] = ref->energy[i] + (ref->spec[i].re * ref->spec[i].re);
@@ -1675,7 +1595,7 @@ pm3_xcorr_ref_t *pm3_xcorr_prepare(const double *sig, size_t len) {
     return ref;
 }
 
-// same result as pm3_xcorr_peak, one inverse transform per call
+// pm3_xcorr_peak on prepared signals, one inverse transform per call
 double pm3_xcorr_peak_ref(const pm3_xcorr_ref_t *a, const pm3_xcorr_ref_t *b, size_t maxlag) {
 
     if (a == NULL || b == NULL || a->len != b->len) {
