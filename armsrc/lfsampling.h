@@ -18,12 +18,7 @@
 
 #include "common.h"
 #include "pm3_cmd.h"
-
-typedef struct {
-    uint8_t *buffer;
-    uint32_t numbits;
-    uint32_t position;
-} BitstreamOut_t;
+#include "bitstream.h"  // BitstreamOut_t
 
 typedef struct {
     int dec_counter;
@@ -95,6 +90,7 @@ void initSampleBufferEx(uint32_t *sample_size, bool use_malloc);
 void logSampleSimple(uint8_t sample);
 void logSample(uint8_t sample, uint8_t decimation, uint8_t bits_per_sample, bool avg);
 uint32_t getSampleCounter(void);
+uint8_t *getSampleBuffer(void);
 
 /**
 * Setup the FPGA to listen for samples. This method downloads the FPGA bitstream

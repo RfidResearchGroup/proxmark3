@@ -1126,16 +1126,6 @@ int mifare_desfire_des_auth2(uint32_t uid, uint8_t *key, uint8_t *blockData) {
     return PM3_EFAILED;
 }
 
-bool validate_prng_nonce(uint32_t nonce) {
-    uint16_t x = nonce >> 16;
-    x = (x & 0xff) << 8 | x >> 8;
-    for (uint8_t i = 0; i < 16; i++) {
-        x = x >> 1 | (x ^ x >> 2 ^ x >> 3 ^ x >> 5) << 15;
-    }
-    x = (x & 0xff) << 8 | x >> 8;
-    return x == (nonce & 0xFFFF);
-}
-
 bool validate_parity_nonce(uint32_t ntenc, uint8_t ntparenc, uint32_t nt) {
     uint32_t ks = nt ^ ntenc;
     ntparenc >>= 4;

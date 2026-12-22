@@ -68,6 +68,11 @@ set(APP_CFLAGS -I. -ffunction-sections -fdata-sections -DAS_BOOTROM)
 # stack-protect , no-pie reduces size on Gentoo Hardened 8.2 gcc,  no-common makes sure uninitialized vars don't end up in COMMON area
 set(APP_CFLAGS ${APP_CFLAGS} -fno-stack-protector -fno-pie -fno-common)
 
+# GCC 15+ turns bitwise CRC loops into 512 B lookup tables; the bootrom is short on space
+if (CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
+    set(APP_CFLAGS ${APP_CFLAGS} -fno-optimize-crc)
+endif ()
+
 if ("${PLATFORM_DEFS}" MATCHES "WITH_FLASH")
     set(INC_DIRS ${INC_DIRS} ${CMAKE_CURRENT_LIST_DIR}/../common_arm/flash_data)
     if (PM5)

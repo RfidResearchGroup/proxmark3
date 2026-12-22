@@ -536,14 +536,16 @@ bool SmartCard_HwSend(smartcard_mode_t mode, const uint8_t *data, uint16_t len) 
 
     // A short APDU: CLA INS P1 P2 P3, then Lc data bytes; a case 4 command
     // appends Le after the data.
-    if (len < 5) {
+    if (len < 4) {
         return false;
     }
 
     uint8_t lc = 0;
     uint8_t le = 0;
     bool has_le = false;
-    if (len == 5) {
+    if (len == 4) {
+        // case 1: header only, P3 goes out as 00
+    } else if (len == 5) {
         le = data[4];
         has_le = true;
     } else {

@@ -59,6 +59,7 @@ static volatile uint32_t s_cur_baud = BWM_UART_BAUD;
 // leads with a disposable preamble; ESP fw without light sleep resyncs past it.
 static volatile uint32_t s_last_traffic_tick = 0;
 static volatile bool     s_tx_ever = false;      // nothing sent yet: the tick above means nothing
+static volatile uint32_t s_last_rx_tick = 0;     // last bwm_uart_read() that took bytes, for bwm_uart_rx_quiet()
 
 // Bytes the DMA controller has written so far, wrapped into the ring.
 // The channel's DTCNT counts DOWN from buffer_size and reloads to buffer_size
@@ -204,7 +205,17 @@ uint32_t bwm_uart_read(uint8_t *data, size_t len) {
         data[n++] = s_rx_ring[s_rx_tail];
         s_rx_tail = (uint16_t)((s_rx_tail + 1) & (BWM_RX_RING_SZ - 1));
     }
+    if (n > 0) {
+        s_last_rx_tick = GetTickCount();
+    }
     // RX does not refresh s_last_traffic_tick: the ring can be drained long after
     // the ESP sent the bytes, so it says nothing about the module's awake window.
     return n;
+}
+
+bool bwm_uart_rx_quiet(uint32_t ms) {
+    if (s_inited == false) {
+        return true;
+    }
+    return (bwm_uart_rx_available() == 0) && (GetTickCountDelta(s_last_rx_tick) >= ms);
 }

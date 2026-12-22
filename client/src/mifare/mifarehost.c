@@ -68,11 +68,7 @@ int mf_dark_side(uint8_t blockno, uint8_t key_type, uint64_t *key) {
             return PM3_EOPABORTED;
         }
 
-        struct {
-            uint8_t first_run;
-            uint8_t blockno;
-            uint8_t key_type;
-        } PACKED payload;
+        mf_darkside_t payload;
         payload.first_run = first_run;
         payload.blockno = blockno;
         payload.key_type = key_type;
@@ -97,17 +93,11 @@ int mf_dark_side(uint8_t blockno, uint8_t key_type, uint64_t *key) {
             PacketResponseNG resp;
             if (WaitForResponseTimeout(CMD_HF_MIFARE_READER, &resp, 2000)) {
 
-                struct p {
-                    int32_t isOK;
-                    uint8_t cuid[4];
-                    uint8_t nt[4];
-                    uint8_t par_list[8];
-                    uint8_t ks_list[8];
-                    uint8_t nr[4];
-                    uint8_t ar[4];
-                } PACKED;
+                if (resp.length != sizeof(mf_darkside_resp_t)) {
+                    return (resp.status != PM3_SUCCESS) ? resp.status : PM3_ESOFT;
+                }
 
-                struct p *package = (struct p *)resp.data.asBytes;
+                const mf_darkside_resp_t *package = (const mf_darkside_resp_t *)resp.data.asBytes;
 
                 if (resp.status != PM3_SUCCESS) {
                     PrintAndLogEx(NORMAL, "");
@@ -241,11 +231,10 @@ int mf_check_keys(uint8_t blockNo, uint8_t keyType, bool clear_trace, uint8_t ke
         return resp.status;
     }
 
-    struct kr {
-        uint8_t key[MIFARE_KEY_SIZE];
-        bool found;
-    } PACKED;
-    struct kr *keyresult = (struct kr *)&resp.data.asBytes;
+    if (resp.length != sizeof(mf_chkkeys_resp_t)) {
+        return PM3_ESOFT;
+    }
+    const mf_chkkeys_resp_t *keyresult = (const mf_chkkeys_resp_t *)resp.data.asBytes;
     if (keyresult->found == false) {
         return PM3_ESOFT;
     }
@@ -438,9 +427,7 @@ int mf_check_keys_file(uint8_t *destfn, uint64_t *key) {
         *key = -1;
     }
 
-    struct {
-        uint8_t filename[32];
-    } PACKED payload_file;
+    mf_chkkeys_file_t payload_file;
 
     memcpy(payload_file.filename, destfn, sizeof(payload_file.filename) - 1);
 
@@ -471,11 +458,10 @@ int mf_check_keys_file(uint8_t *destfn, uint64_t *key) {
         return resp.status;
     }
 
-    struct kr {
-        uint8_t key[MIFARE_KEY_SIZE];
-        bool found;
-    } PACKED;
-    struct kr *keyresult = (struct kr *)&resp.data.asBytes;
+    if (resp.length != sizeof(mf_chkkeys_resp_t)) {
+        return PM3_ESOFT;
+    }
+    const mf_chkkeys_resp_t *keyresult = (const mf_chkkeys_resp_t *)resp.data.asBytes;
 
     if (keyresult->found == false) {
         return PM3_ESOFT;
@@ -568,14 +554,7 @@ int mf_nested(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBlockNo
     uint32_t uid = 0;
     StateList_t statelists[2];
 
-    struct {
-        uint8_t block;
-        uint8_t keytype;
-        uint8_t target_block;
-        uint8_t target_keytype;
-        bool calibrate;
-        uint8_t key[6];
-    } PACKED payload;
+    mf_nested_t payload;
     payload.block = blockNo;
     payload.keytype = keyType;
     payload.target_block = trgBlockNo;
@@ -592,17 +571,10 @@ int mf_nested(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBlockNo
         return PM3_ETIMEOUT;
     }
 
-    struct p {
-        int16_t isOK;
-        uint8_t block;
-        uint8_t keytype;
-        uint8_t cuid[4];
-        uint8_t nt_a[4];
-        uint8_t ks_a[4];
-        uint8_t nt_b[4];
-        uint8_t ks_b[4];
-    } PACKED;
-    struct p *package = (struct p *)resp.data.asBytes;
+    if (resp.length != sizeof(mf_nested_resp_t)) {
+        return (resp.status != PM3_SUCCESS) ? resp.status : PM3_ESOFT;
+    }
+    const mf_nested_resp_t *package = (const mf_nested_resp_t *)resp.data.asBytes;
 
     // error during nested on device side
     if (package->isOK != PM3_SUCCESS) {
@@ -717,14 +689,7 @@ int mf_static_nested(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trg
     uint32_t uid = 0;
     StateList_t statelists[2];
 
-    struct {
-        uint8_t block;
-        uint8_t keytype;
-        uint8_t target_block;
-        uint8_t target_keytype;
-        uint8_t force_detect_dist;
-        uint8_t key[6];
-    } PACKED payload;
+    mf_static_nested_t payload;
     payload.block = blockNo;
     payload.keytype = keyType;
     payload.target_block = trgBlockNo;
@@ -742,16 +707,10 @@ int mf_static_nested(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trg
     if (resp.status != PM3_SUCCESS)
         return resp.status;
 
-    struct p {
-        uint8_t block;
-        uint8_t keytype;
-        uint8_t cuid[4];
-        uint8_t nt_a[4];
-        uint8_t ks_a[4];
-        uint8_t nt_b[4];
-        uint8_t ks_b[4];
-    } PACKED;
-    struct p *package = (struct p *)resp.data.asBytes;
+    if (resp.length != sizeof(mf_static_nested_resp_t))
+        return PM3_ESOFT;
+
+    const mf_static_nested_resp_t *package = (const mf_static_nested_resp_t *)resp.data.asBytes;
 
     memcpy(&uid, package->cuid, sizeof(package->cuid));
 
@@ -1015,11 +974,7 @@ int mf_eml_get_mem_xt(uint8_t *data, int blockNum, int blocksCount, int blockBtW
         return PM3_ESOFT;
     }
 
-    struct {
-        uint16_t blockno;
-        uint8_t blockcnt;
-        uint8_t blockwidth;
-    } PACKED payload;
+    mf_eml_memget_t payload;
 
     payload.blockno = blockNum;
     payload.blockcnt = blocksCount;
@@ -1047,21 +1002,13 @@ int mf_elm_set_mem(uint8_t *data, int blockNum, int blocksCount) {
 
 int mf_eml_set_mem_xt(uint8_t *data, int blockNum, int blocksCount, int blockBtWidth, uint8_t flags) {
 
-    struct p {
-        uint16_t blockno;
-        uint8_t blockcnt;
-        uint8_t blockwidth;
-        uint8_t flags;
-        uint8_t data[];
-    } PACKED;
-
     size_t size = ((size_t) blocksCount) * blockBtWidth;
-    if (size > (g_conn.max_cmd_data_size - sizeof(struct p))) {
+    if (size > (g_conn.max_cmd_data_size - sizeof(mf_eml_memset_t))) {
         return PM3_EINVARG;
     }
 
-    size_t paylen = sizeof(struct p) + size;
-    struct p *payload = calloc(1, paylen);
+    size_t paylen = sizeof(mf_eml_memset_t) + size;
+    mf_eml_memset_t *payload = calloc(1, paylen);
     if (payload == NULL) {
         PrintAndLogEx(WARNING, "Failed to allocate memory");
         return PM3_EMALLOC;
@@ -1312,11 +1259,7 @@ int mf_chinese_gen_3_freeze(void) {
 
 // GDM Gen4 write block
 int mf_chinese_gen_4_set_block(uint8_t blockNo, uint8_t *block, uint8_t *key) {
-    struct p {
-        uint8_t blockno;
-        uint8_t key[6];
-        uint8_t data[MFBLOCK_SIZE]; // data to be written
-    } PACKED payload;
+    mf_gdm_wrbl_t payload;
 
     payload.blockno = blockNo;
     memcpy(payload.key, key, sizeof(payload.key));
@@ -1565,20 +1508,20 @@ int detect_classic_static_encrypted_nonce_ex(uint8_t block_no, uint8_t key_type,
                                              , bool addread, bool addauth, bool incblk2
                                              , bool corruptnrar, bool corruptnrarparity, bool verbose) {
 
-    uint8_t cdata[1 + 1 + MIFARE_KEY_SIZE + 1 + 1 + MIFARE_KEY_SIZE + 1 + 1 + 1 + 1 + 1 + 1 + 1] = { 0 };
-    cdata[0] = block_no;
-    cdata[1] = key_type;
-    memcpy(&cdata[2], key, MIFARE_KEY_SIZE);
-    cdata[8] = block_no_nested;
-    cdata[9] = key_type_nested;
-    memcpy(&cdata[10], key_nested, MIFARE_KEY_SIZE);
-    cdata[16] = nr_nested;
-    cdata[17] = hardreset << 1 | reset;
-    cdata[18] = addread;
-    cdata[19] = addauth;
-    cdata[20] = incblk2;
-    cdata[21] = corruptnrar;
-    cdata[22] = corruptnrarparity;
+    mf_static_enc_nonce_t cdata = { 0 };
+    cdata.block_no = block_no;
+    cdata.key_type = key_type;
+    memcpy(cdata.key, key, MIFARE_KEY_SIZE);
+    cdata.block_no_nested = block_no_nested;
+    cdata.key_type_nested = key_type_nested;
+    memcpy(cdata.key_nested, key_nested, MIFARE_KEY_SIZE);
+    cdata.nr_nonces = nr_nested;
+    cdata.resets = hardreset << 1 | reset;
+    cdata.addread = addread;
+    cdata.addauth = addauth;
+    cdata.incblk2 = incblk2;
+    cdata.corruptnrar = corruptnrar;
+    cdata.corruptnrarparity = corruptnrarparity;
 
     uint8_t dbg_curr = DBG_NONE;
     if (getDeviceDebugLevel(&dbg_curr) != PM3_SUCCESS) {
@@ -1590,7 +1533,7 @@ int detect_classic_static_encrypted_nonce_ex(uint8_t block_no, uint8_t key_type,
     }
 
     clearCommandBuffer();
-    SendCommandNG(CMD_HF_MIFARE_STATIC_ENCRYPTED_NONCE, cdata, sizeof(cdata));
+    SendCommandNG(CMD_HF_MIFARE_STATIC_ENCRYPTED_NONCE, (uint8_t *)&cdata, sizeof(cdata));
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_HF_MIFARE_STATIC_ENCRYPTED_NONCE, &resp, 1500)) {
 

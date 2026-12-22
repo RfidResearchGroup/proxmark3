@@ -447,22 +447,23 @@ int em4x05_clone_tag(uint32_t *blockdata, uint8_t numblocks, uint32_t pwd, bool 
 
     res = 0;
     for (int8_t i = 0; i < numblocks; i++) {
-        if (em4x05_verify_write(4 + i, use_pwd, pwd, blockdata[i]) == false) {
+        if (em4x05_verify_write(4 + i, pwd, use_pwd, blockdata[i]) == false) {
             res++;
         }
     }
 
-    if (res == 0)
+    if (res == 0) {
         PrintAndLogEx(SUCCESS, "Data written and verified");
+        return PM3_SUCCESS;
+    }
 
-    return PM3_SUCCESS;
+    PrintAndLogEx(FAILED, "Cloning ( " _RED_("fail") " )");
+    return PM3_ESOFT;
 }
 
 static int em4x05_login_ext(uint32_t pwd) {
 
-    struct {
-        uint32_t password;
-    } PACKED payload;
+    em4x05_login_t payload;
 
     payload.password = pwd;
 
@@ -483,11 +484,7 @@ static int em4x05_login_ext(uint32_t pwd) {
 
 int em4x05_read_word_ext(uint8_t addr, uint32_t pwd, bool use_pwd, uint32_t *word) {
 
-    struct {
-        uint32_t password;
-        uint8_t address;
-        uint8_t usepwd;
-    } PACKED payload;
+    em4x05_read_t payload;
 
     payload.password = pwd;
     payload.address = addr;
@@ -508,12 +505,7 @@ int em4x05_read_word_ext(uint8_t addr, uint32_t pwd, bool use_pwd, uint32_t *wor
 }
 
 int em4x05_write_word_ext(uint8_t addr, uint32_t pwd, bool use_pwd, uint32_t data) {
-    struct {
-        uint32_t password;
-        uint32_t data;
-        uint8_t address;
-        uint8_t usepwd;
-    } PACKED payload;
+    em4x05_write_t payload;
 
     payload.password = pwd;
     payload.data = data;
@@ -531,11 +523,7 @@ int em4x05_write_word_ext(uint8_t addr, uint32_t pwd, bool use_pwd, uint32_t dat
 }
 
 static int em4x05_protect(uint32_t pwd, bool use_pwd, uint32_t data) {
-    struct {
-        uint32_t password;
-        uint32_t data;
-        uint8_t usepwd;
-    } PACKED payload;
+    em4x05_protect_t payload;
 
     payload.password = pwd;
     payload.data = data;
@@ -1570,6 +1558,146 @@ int CmdEM4x05Wipe(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// write a word and check the tag acknowledged it
+static int em4x05_write_word_ack(uint8_t addr, uint32_t pwd, bool use_pwd, uint32_t data) {
+    int res = em4x05_write_word_ext(addr, pwd, use_pwd, data);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if (em4x05_download_samples() == false) {
+        return PM3_ENODATA;
+    }
+
+    uint32_t dummy = 0;
+    return em4x05_demod_resp(&dummy, true);
+}
+
+static int CmdEM4x05Restore(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "lf em 4x05 restore",
+                  "Restore a EM4205/4305/4369/4469 dump file onto a tag. Tag must be on antenna.\n"
+                  "Writes the user blocks, then password, then config.\n"
+                  "Info, UID/Serial and protection words are not written.",
+                  "lf em 4x05 restore -f lf-4x05-01020304-dump.json\n"
+                  "lf em 4x05 restore -f lf-4x05-01020304-dump.bin -p 11223344   -> tag currently has password 11223344"
+                 );
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str1("f", "file", "<fn>", "Specify a filename for dump file"),
+        arg_str0("p", "pwd", "<hex>", "current tag password (4 hex bytes)"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+
+    int fnlen = 0;
+    char filename[FILE_PATH_SIZE] = {0};
+    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
+
+    uint32_t pwd = 0;
+    int res = arg_get_u32_hexstr_def_nlen(ctx, 2, 0, &pwd, 4, true);
+    CLIParserFree(ctx);
+
+    if (res == 0 || res == 2) {
+        PrintAndLogEx(WARNING, "Password must be 4 hex bytes");
+        return PM3_EINVARG;
+    }
+    bool use_pwd = (res == 1);
+
+    // read dump file
+    uint32_t data[16] = {0};
+    uint8_t *dump = NULL;
+    size_t bytes_read = 0;
+    res = pm3_load_dump(filename, (void **)&dump, &bytes_read, sizeof(data));
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if (bytes_read != sizeof(data)) {
+        PrintAndLogEx(FAILED, "Dump must be %zu bytes, got %zu", sizeof(data), bytes_read);
+        free(dump);
+        return PM3_EFILE;
+    }
+
+    // file words are MSB first
+    for (uint8_t i = 0; i < ARRAYLEN(data); i++) {
+        data[i] = bytes_to_num(dump + (i * EM4X05_BLOCK_SIZE), EM4X05_BLOCK_SIZE);
+    }
+    free(dump);
+
+    uint32_t block0 = 0;
+    if (em4x05_isblock0(&block0) == false) {
+        PrintAndLogEx(WARNING, "No EM4x05/EM4x69 tag found");
+        return PM3_ESOFT;
+    }
+
+    PrintAndLogEx(INFO, "Found a " _GREEN_("%s") " tag", em_get_card_str(block0));
+    PrintAndLogEx(INFO, "Dump is from a " _YELLOW_("%s") " tag", em_get_card_str(data[0]));
+
+    // EM4x05 and EM4x69 have different memory layouts
+    em_tech_type_t card_type = em_get_card_type(block0);
+    em_tech_type_t dump_type = em_get_card_type(data[0]);
+    bool card_4x69 = (card_type == EM_4369 || card_type == EM_4469);
+    bool dump_4x69 = (dump_type == EM_4369 || dump_type == EM_4469);
+    if (card_4x69 != dump_4x69) {
+        PrintAndLogEx(FAILED, "Dump and tag memory layouts differ, aborting");
+        return PM3_EINVARG;
+    }
+
+    if (use_pwd) {
+        res = em4x05_login_ext(pwd);
+        if (res == PM3_EFAILED) {
+            PrintAndLogEx(FAILED, "Password ( " _RED_("fail") " )");
+            return res;
+        } else if (res != PM3_SUCCESS) {
+            PrintAndLogEx(WARNING, "Login attempt: no answer from tag");
+            return res;
+        }
+        PrintAndLogEx(SUCCESS, "Password ( " _GREEN_("ok") " )");
+    }
+
+    // config last, it may turn on login
+    uint8_t blocks[16] = {0};
+    uint8_t n = 0;
+    if (card_4x69) {
+        for (uint8_t addr = 5; addr < 16; addr++) {
+            blocks[n++] = addr;
+        }
+    } else {
+        blocks[n++] = 3;
+        for (uint8_t addr = 5; addr < EM4305_PROT1_BLOCK; addr++) {
+            blocks[n++] = addr;
+        }
+    }
+    blocks[n++] = EM_PWD_BLOCK;
+    blocks[n++] = EM_CONFIG_BLOCK;
+
+    if (data[EM_PWD_BLOCK] == 0) {
+        PrintAndLogEx(INFO, "Password block is all zeros, might be filler data");
+    }
+
+    for (uint8_t i = 0; i < n; i++) {
+        uint8_t addr = blocks[i];
+        res = em4x05_write_word_ack(addr, pwd, use_pwd, data[addr]);
+        if (res != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "Block %02u... %08X ( " _RED_("fail") " )", addr, data[addr]);
+            return res;
+        }
+        PrintAndLogEx(SUCCESS, "Block %02u... %08X ( " _GREEN_("ok") " )", addr, data[addr]);
+
+        // later writes log in with the new password
+        if (addr == EM_PWD_BLOCK) {
+            pwd = data[addr];
+        }
+    }
+
+    PrintAndLogEx(SUCCESS, "Restore ( " _GREEN_("ok") " )");
+    PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf em 4x05 dump") "` to verify");
+    PrintAndLogEx(NORMAL, "");
+    return PM3_SUCCESS;
+}
+
 int CmdEM4x05Info(const char *Cmd) {
 
     CLIParserContext *ctx;
@@ -1808,10 +1936,7 @@ int CmdEM4x05Brute(const char *Cmd) {
 
     PrintAndLogEx(NORMAL, "");
 
-    struct {
-        uint32_t start_pwd;
-        uint32_t n;
-    } PACKED payload;
+    em4x05_bf_t payload;
 
     payload.start_pwd = start_pwd;
     payload.n = n;
@@ -1829,11 +1954,7 @@ int CmdEM4x05Brute(const char *Cmd) {
 
 static int unlock_write_protect(bool use_pwd, uint32_t pwd, uint32_t data, bool verbose) {
 
-    struct {
-        uint32_t password;
-        uint32_t data;
-        uint8_t usepwd;
-    } PACKED payload;
+    em4x05_protect_t payload;
 
     payload.password = pwd;
     payload.data = data;
@@ -2632,6 +2753,7 @@ static command_t CommandTable[] = {
     {"dump",        CmdEM4x05Dump,      IfPm3Lf,         "Dump EM4x05/EM4x69 tag"},
     {"info",        CmdEM4x05Info,      IfPm3Lf,         "Tag information"},
     {"read",        CmdEM4x05Read,      IfPm3Lf,         "Read word data from EM4x05/EM4x69"},
+    {"restore",     CmdEM4x05Restore,   IfPm3Lf,         "Restore EM4x05/EM4x69 dump file to tag"},
     {"sniff",       CmdEM4x05Sniff,     AlwaysAvailable, "Attempt to recover em4x05 commands from sample buffer"},
     {"unlock",      CmdEM4x05Unlock,    IfPm3Lf,         "Execute tear off against EM4x05/EM4x69"},
     {"view",        CmdEM4x05View,      AlwaysAvailable, "Display content from tag dump file"},

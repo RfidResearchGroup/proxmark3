@@ -111,6 +111,9 @@ static bool flash_sector_is_erased(uint32_t addr) {
     return true;
 }
 
+// SPIFFS_format() ignores the erase result, count failures for it
+static uint32_t g_erase_failures = 0;
+
 static s32_t rdv40_spiffs_llerase(u32_t addr, u32_t size) {
     (void)size;             // always one SPIFFS_CFG_LOG_BLOCK_SZ sector
 
@@ -163,6 +166,7 @@ static s32_t rdv40_spiffs_llerase(u32_t addr, u32_t size) {
 
     FlashStop();
     Dbprintf(_RED_("SPIFFS erase of sector 0x%05x failed, filesystem not written"), sector_addr);
+    g_erase_failures++;
     return SPIFFS_ERR_ERASE_FAIL;
 }
 
@@ -287,6 +291,33 @@ int rdv40_spiffs_check(void) {
     rdv40_spiffs_lazy_unmount();
     rdv40_spiffs_lazy_mount();
     return SPIFFS_gc(&fs, 8192) == SPIFFS_OK;
+}
+
+// erases the whole file system area, leaves the reserved trailing sectors alone
+int rdv40_spiffs_format(void) {
+    spiffs_close_cached();
+    // mounting sets the config SPIFFS_format() needs, even if the mount fails
+    rdv40_spiffs_lazy_mount();
+    rdv40_spiffs_lazy_unmount();
+
+    if (FlashInit() == false) {
+        return SPIFFS_ERR_ERASE_FAIL;
+    }
+    if (Flash_IsWriteProtected()) {
+        bool cleared = Flash_ClearWriteProtect();
+        Dbprintf("Flash write protection %s", cleared ? _GREEN_("cleared") : _RED_("could not be cleared"));
+    }
+    FlashStop();
+
+    g_erase_failures = 0;
+    int res = SPIFFS_format(&fs);
+    if (res == SPIFFS_OK && g_erase_failures) {
+        res = SPIFFS_ERR_ERASE_FAIL;
+    }
+    if (res != SPIFFS_OK) {
+        return res;
+    }
+    return rdv40_spiffs_mount();
 }
 ////////////////////////////////////////////////////////////////////////////////
 

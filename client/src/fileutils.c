@@ -1203,6 +1203,125 @@ void desfire_dump_free(desfire_dump_t *dump) {
     }
 }
 
+#define JSON_HITAG3_WORD_PATH   "$.segments.%d.groups.%d.words.%d"
+
+void hitag3_json_extra(json_t *root, const uint8_t *key, size_t keylen, const uint8_t *unread, int groups) {
+    if (key && keylen) {
+        JsonSaveBufAsHexCompact(root, "$.Card.Key", (uint8_t *)key, keylen);
+    } else {
+        JsonSaveJsonObject(root, "$.Card.Key", json_null());
+    }
+
+    char path[PATH_MAX_LENGTH] = {0};
+    for (int s = 0; s < HITAG3_SEGMENTS; s++) {
+        for (int g = 0; g < groups && g < HITAG3_GROUPS; g++) {
+            for (int w = 0; w < HITAG3_GROUP_WORDS; w++) {
+                if (unread[(s * HITAG3_GROUPS + g) * HITAG3_GROUP_WORDS + w]) {
+                    snprintf(path, sizeof(path), JSON_HITAG3_WORD_PATH, s, g, w);
+                    JsonSaveJsonObject(root, path, json_null());
+                }
+            }
+        }
+    }
+}
+
+void hitag3_json_meta(json_t *root, char *ftype, size_t ftypelen, uint8_t *key, size_t keymax, size_t *keylen, uint8_t *unread) {
+    *keylen = 0;
+    if (ftypelen) {
+        ftype[0] = '\0';
+    }
+
+    memset(unread, 0, HITAG3_SEGMENTS * HITAG3_GROUPS * HITAG3_GROUP_WORDS);
+    if (root == NULL) {
+        return;
+    }
+
+    const char *s = json_load_str(root, "$.FileType");
+    if (s && ftypelen) {
+        snprintf(ftype, ftypelen, "%s", s);
+    }
+
+    JsonLoadBufAsHex(root, "$.Card.Key", key, keymax, keylen);
+
+    char path[PATH_MAX_LENGTH] = {0};
+    for (int sg = 0; sg < HITAG3_SEGMENTS; sg++) {
+        for (int g = 0; g < HITAG3_GROUPS; g++) {
+            for (int w = 0; w < HITAG3_GROUP_WORDS; w++) {
+                snprintf(path, sizeof(path), JSON_HITAG3_WORD_PATH, sg, g, w);
+                if (json_is_string(json_path_get((const json_t *)root, path)) == false) {
+                    unread[(sg * HITAG3_GROUPS + g) * HITAG3_GROUP_WORDS + w] = 1;
+                }
+            }
+        }
+    }
+}
+
+#define JSON_HITAGPRO_PAGE_PATH "$.segments.%d.blocks.%d.pages.%d"
+
+// data bytes after the config, from the size bytes in config pages 0..1
+static size_t hitagpro_data_len(const uint8_t *cfg) {
+    size_t n = 0;
+    for (int s = 0; s < HITAGPRO_SEGMENTS; s++) {
+        n += (cfg[s] & 0x1F) * HITAGPRO_BLOCK_PAGES * HITAGPRO_PAGE_SIZE;
+    }
+    return n;
+}
+
+void hitagpro_json_extra(json_t *root, const uint8_t *key, size_t keylen, const uint8_t *unread) {
+    if (key && keylen) {
+        JsonSaveBufAsHexCompact(root, "$.Card.Key", (uint8_t *)key, keylen);
+    } else {
+        JsonSaveJsonObject(root, "$.Card.Key", json_null());
+    }
+
+    char path[PATH_MAX_LENGTH] = {0};
+    for (int s = 0; s < HITAGPRO_SEGMENTS; s++) {
+        for (int b = 0; b < HITAGPRO_BLOCKS; b++) {
+            if (unread[s * HITAGPRO_BLOCKS + b] == 0) {
+                continue;
+            }
+
+            for (int p = 0; p < HITAGPRO_BLOCK_PAGES; p++) {
+                snprintf(path, sizeof(path), JSON_HITAGPRO_PAGE_PATH, s, b, p);
+                JsonSaveJsonObject(root, path, json_null());
+            }
+        }
+    }
+}
+
+void hitagpro_json_meta(json_t *root, char *ftype, size_t ftypelen, uint8_t *key, size_t keymax, size_t *keylen, uint8_t *unread) {
+    *keylen = 0;
+    if (ftypelen) {
+        ftype[0] = '\0';
+    }
+
+    memset(unread, 0, HITAGPRO_SEGMENTS * HITAGPRO_BLOCKS);
+    if (root == NULL) {
+        return;
+    }
+
+    const char *s = json_load_str(root, "$.FileType");
+    if (s && ftypelen) {
+        snprintf(ftype, ftypelen, "%s", s);
+    }
+
+    JsonLoadBufAsHex(root, "$.Card.Key", key, keymax, keylen);
+
+    // a block with any page missing or null counts as not read
+    char path[PATH_MAX_LENGTH] = {0};
+    for (int sg = 0; sg < HITAGPRO_SEGMENTS; sg++) {
+        for (int b = 0; b < HITAGPRO_BLOCKS; b++) {
+            for (int p = 0; p < HITAGPRO_BLOCK_PAGES; p++) {
+                snprintf(path, sizeof(path), JSON_HITAGPRO_PAGE_PATH, sg, b, p);
+                if (json_is_string(json_path_get((const json_t *)root, path)) == false) {
+                    unread[sg * HITAGPRO_BLOCKS + b] = 1;
+                    break;
+                }
+            }
+        }
+    }
+}
+
 int prepareJSON(json_t *root, JSONFileType ftype, uint8_t *data, size_t datalen, bool verbose, void (*callback)(json_t *)) {
     if (ftype != jsfCustom) {
         if (data == NULL || datalen == 0) {
@@ -1402,6 +1521,61 @@ int prepareJSON(json_t *root, JSONFileType ftype, uint8_t *data, size_t datalen,
             }
             break;
         }
+        // HITAG3 / HITAG AES: UID, then per segment its groups of 8 words; the group count
+        // follows from the length.  The caller adds the key and nulls unread words, see hitag3_json_extra()
+        case jsfHitag3:
+        case jsfHitagAes: {
+            const size_t row = HITAG3_SEGMENTS * HITAG3_GROUP_WORDS * HITAG3_WORD_SIZE;
+            if ((datalen < HITAG3_UID_SIZE + row) || ((datalen - HITAG3_UID_SIZE) % row) ||
+                    ((datalen - HITAG3_UID_SIZE) / row > HITAG3_GROUPS)) {
+                return PM3_EINVARG;
+            }
+            const int groups = (int)((datalen - HITAG3_UID_SIZE) / row);
+
+            JsonSaveStr(root, "FileType", (ftype == jsfHitag3) ? "hitag3" : "hitagaes");
+            JsonSaveBufAsHexCompact(root, "$.Card.UID", data, HITAG3_UID_SIZE);
+            JsonSaveInt(root, "$.Card.Segments", HITAG3_SEGMENTS);
+            JsonSaveInt(root, "$.Card.GroupsRead", groups);
+
+            uint8_t *word = data + HITAG3_UID_SIZE;
+            for (int s = 0; s < HITAG3_SEGMENTS; s++) {
+                for (int g = 0; g < groups; g++) {
+                    for (int w = 0; w < HITAG3_GROUP_WORDS; w++, word += HITAG3_WORD_SIZE) {
+                        snprintf(path, sizeof(path), JSON_HITAG3_WORD_PATH, s, g, w);
+                        JsonSaveBufAsHexCompact(root, path, word, HITAG3_WORD_SIZE);
+                    }
+                }
+            }
+            break;
+        }
+        // HITAG PRO: UID, config pages 0..4, then each segment's blocks as its size byte says.
+        // The caller adds the key and nulls unread blocks, see hitagpro_json_extra()
+        case jsfHitagPro: {
+            const size_t hdr = HITAGPRO_UID_SIZE + HITAGPRO_CFG_PAGES * HITAGPRO_PAGE_SIZE;
+            if ((datalen < hdr) || (datalen != hdr + hitagpro_data_len(data + HITAGPRO_UID_SIZE))) {
+                return PM3_EINVARG;
+            }
+
+            JsonSaveStr(root, "FileType", "hitagpro");
+            JsonSaveBufAsHexCompact(root, "$.Card.UID", data, HITAGPRO_UID_SIZE);
+
+            const uint8_t *cfg = data + HITAGPRO_UID_SIZE;
+            for (int p = 0; p < HITAGPRO_CFG_PAGES; p++) {
+                snprintf(path, sizeof(path), "$.config.pages.%d", p);
+                JsonSaveBufAsHexCompact(root, path, (uint8_t *)cfg + p * HITAGPRO_PAGE_SIZE, HITAGPRO_PAGE_SIZE);
+            }
+
+            uint8_t *page = data + hdr;
+            for (int s = 0; s < HITAGPRO_SEGMENTS; s++) {
+                for (int b = 0; b < (cfg[s] & 0x1F); b++) {
+                    for (int p = 0; p < HITAGPRO_BLOCK_PAGES; p++, page += HITAGPRO_PAGE_SIZE) {
+                        snprintf(path, sizeof(path), JSON_HITAGPRO_PAGE_PATH, s, b, p);
+                        JsonSaveBufAsHexCompact(root, path, page, HITAGPRO_PAGE_SIZE);
+                    }
+                }
+            }
+            break;
+        }
         case jsfIclass: {
 
             picopass_hdr_t hdr;
@@ -1447,6 +1621,20 @@ int prepareJSON(json_t *root, JSONFileType ftype, uint8_t *data, size_t datalen,
             for (size_t i = 0; i < datalen / 4; i++) {
                 snprintf(path, sizeof(path), "$.blocks.%zu", i);
                 JsonSaveBufAsHexCompact(root, path, &data[i * 4], 4);
+            }
+            break;
+        }
+        case jsf14b_ct: {
+            JsonSaveStr(root, "FileType", "14b ct");
+            // block 0 = product code, fab code. blocks 3-4 = UID
+            if (datalen >= 10) {
+                JsonSaveBufAsHexCompact(root, "$.Card.UID", data + 6, 4);
+                JsonSaveBufAsHexCompact(root, "$.Card.ProductCode", data, 1);
+                JsonSaveBufAsHexCompact(root, "$.Card.FabCode", data + 1, 1);
+            }
+            for (size_t i = 0; i < datalen / 2; i++) {
+                snprintf(path, sizeof(path), "$.blocks.%zu", i);
+                JsonSaveBufAsHexCompact(root, path, &data[i * 2], 2);
             }
             break;
         }
@@ -2051,6 +2239,22 @@ int loadFile_safeEx(const char *preferredName, const char *suffix, void **pdata,
         PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%zu") " bytes from binary file `" _YELLOW_("%s") "`", bytes_read, preferredName);
     }
     return PM3_SUCCESS;
+}
+
+bool getFileSHA512Path(const char *filename, char *sha512filename, size_t len) {
+
+    char *path = NULL;
+    if (searchFile(&path, RESOURCES_SUBDIR, filename, ".bin", true) != PM3_SUCCESS) {
+        return false;
+    }
+
+    size_t baselen = strlen(path);
+    if (str_endswith(path, ".bin") || str_endswith(path, ".BIN")) {
+        baselen -= strlen(".bin");
+    }
+    snprintf(sha512filename, len, "%.*s.sha512.txt", (int)baselen, path);
+    free(path);
+    return true;
 }
 
 int checkFileSHA512(const char *sha512filename, uint8_t *data, size_t datalen) {
@@ -2906,6 +3110,104 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         goto out;
     }
 
+    // same layout as the .bin: UID, then per segment its groups.  Words stored as null load as 00
+    if (!strcmp(ctype, "hitag3") || !strcmp(ctype, "hitagaes")) {
+        const uint32_t groups = json_load_int(root, "$.Card.GroupsRead", 0);
+        if (groups < 1 || groups > HITAG3_GROUPS) {
+            PrintAndLogEx(ERR, "loadFileJSONex: invalid Card.GroupsRead");
+            retval = PM3_ESOFT;
+            goto out;
+        }
+
+        const size_t total = HITAG3_UID_SIZE + (HITAG3_SEGMENTS * groups * HITAG3_GROUP_WORDS * HITAG3_WORD_SIZE);
+        if (total > maxdatalen) {
+            PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu, file needs %zu", maxdatalen, total);
+            retval = PM3_EMALLOC;
+            goto out;
+        }
+
+        memset(udata.bytes, 0, total);
+        JsonLoadBufAsHex(root, "$.Card.UID", udata.bytes, HITAG3_UID_SIZE, &len);
+        if (len != HITAG3_UID_SIZE) {
+            PrintAndLogEx(ERR, "loadFileJSONex: invalid Card.UID");
+            retval = PM3_ESOFT;
+            goto out;
+        }
+
+        size_t sptr = HITAG3_UID_SIZE;
+        for (int s = 0; s < HITAG3_SEGMENTS; s++) {
+            for (int g = 0; g < (int)groups; g++) {
+                for (int w = 0; w < HITAG3_GROUP_WORDS; w++, sptr += HITAG3_WORD_SIZE) {
+                    snprintf(blocks, sizeof(blocks), JSON_HITAG3_WORD_PATH, s, g, w);
+                    // 1 = missing or null, a word not read
+                    if (JsonLoadBufAsHex(root, blocks, &udata.bytes[sptr], HITAG3_WORD_SIZE, &len) != 1 && len != HITAG3_WORD_SIZE) {
+                        PrintAndLogEx(ERR, "loadFileJSONex: invalid word, segment %d group %d word %d", s, g, w);
+                        retval = PM3_ESOFT;
+                        goto out;
+                    }
+                }
+            }
+        }
+
+        *datalen = sptr;
+        goto out;
+    }
+
+    // same layout as the .bin: UID, config, then the blocks the config's size bytes give.  Null pages load as 00
+    if (!strcmp(ctype, "hitagpro")) {
+        const size_t hdr = HITAGPRO_UID_SIZE + HITAGPRO_CFG_PAGES * HITAGPRO_PAGE_SIZE;
+        if (hdr > maxdatalen) {
+            PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu, file needs %zu", maxdatalen, hdr);
+            retval = PM3_EMALLOC;
+            goto out;
+        }
+
+        memset(udata.bytes, 0, hdr);
+        JsonLoadBufAsHex(root, "$.Card.UID", udata.bytes, HITAGPRO_UID_SIZE, &len);
+        if (len != HITAGPRO_UID_SIZE) {
+            PrintAndLogEx(ERR, "loadFileJSONex: invalid Card.UID");
+            retval = PM3_ESOFT;
+            goto out;
+        }
+
+        uint8_t *cfg = udata.bytes + HITAGPRO_UID_SIZE;
+        for (int p = 0; p < HITAGPRO_CFG_PAGES; p++) {
+            snprintf(blocks, sizeof(blocks), "$.config.pages.%d", p);
+            JsonLoadBufAsHex(root, blocks, cfg + p * HITAGPRO_PAGE_SIZE, HITAGPRO_PAGE_SIZE, &len);
+            if (len != HITAGPRO_PAGE_SIZE) {
+                PrintAndLogEx(ERR, "loadFileJSONex: invalid config page %d", p);
+                retval = PM3_ESOFT;
+                goto out;
+            }
+        }
+
+        const size_t total = hdr + hitagpro_data_len(cfg);
+        if (total > maxdatalen) {
+            PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu, file needs %zu", maxdatalen, total);
+            retval = PM3_EMALLOC;
+            goto out;
+        }
+
+        memset(udata.bytes + hdr, 0, total - hdr);
+        size_t sptr = hdr;
+        for (int s = 0; s < HITAGPRO_SEGMENTS; s++) {
+            for (int b = 0; b < (cfg[s] & 0x1F); b++) {
+                for (int p = 0; p < HITAGPRO_BLOCK_PAGES; p++, sptr += HITAGPRO_PAGE_SIZE) {
+                    snprintf(blocks, sizeof(blocks), JSON_HITAGPRO_PAGE_PATH, s, b, p);
+                    // 1 = missing or null, a page not read
+                    if (JsonLoadBufAsHex(root, blocks, &udata.bytes[sptr], HITAGPRO_PAGE_SIZE, &len) != 1 && len != HITAGPRO_PAGE_SIZE) {
+                        PrintAndLogEx(ERR, "loadFileJSONex: invalid page, segment %d block %d page %d", s, b, p);
+                        retval = PM3_ESOFT;
+                        goto out;
+                    }
+                }
+            }
+        }
+
+        *datalen = sptr;
+        goto out;
+    }
+
     if (!strcmp(ctype, "iclass")) {
         size_t sptr = 0;
         for (int i = 0; i < (maxdatalen / PICOPASS_BLOCK_SIZE); i++) {
@@ -3592,6 +3894,27 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         goto out;
     }
 
+    if (!strcmp(ctype, "14b ct")) {
+        size_t sptr = 0;
+        for (int i = 0; i < (maxdatalen / 2); i++) {
+            if (sptr + 2 > maxdatalen) {
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                retval = PM3_EMALLOC;
+                goto out;
+            }
+
+            snprintf(blocks, sizeof(blocks), "$.blocks.%d", i);
+            JsonLoadBufAsHex(root, blocks, &udata.bytes[sptr], 2, &len);
+            if (load_file_sanity(ctype, 2, i, len) == false) {
+                break;
+            }
+            sptr += len;
+        }
+
+        *datalen = sptr;
+        goto out;
+    }
+
     if (!strcmp(ctype, "lto")) {
         size_t sptr = 0;
         for (int i = 0; i < (maxdatalen / 32); i++) {
@@ -3713,6 +4036,44 @@ int loadFileJSONroot(const char *preferredName, void **proot, bool verbose) {
     else
         *proot = root;
 
+    return retval;
+}
+
+int loadFileJSONrootArray(const char *preferredName, void **proot, bool verbose) {
+    json_t **root = (json_t **)proot;
+    char *path;
+    int res = searchFile(&path, RESOURCES_SUBDIR, preferredName, ".json", true);
+    if (res != PM3_SUCCESS) {
+        return PM3_EFILE;
+    }
+
+    int retval = PM3_SUCCESS;
+    json_error_t error;
+
+    *root = json_load_file(path, 0, &error);
+    if (!*root) {
+        PrintAndLogEx(ERR, "json (%s) error on line %d: %s", path, error.line, error.text);
+        retval = PM3_ESOFT;
+        goto out;
+    }
+
+    if (!json_is_array(*root)) {
+        PrintAndLogEx(ERR, "Invalid json (%s) format. root must be an array.", path);
+        json_decref(*root);
+        *root = NULL;
+        retval = PM3_ESOFT;
+        goto out;
+    }
+
+    if (verbose) {
+        PrintAndLogEx(SUCCESS, "Loaded file `" _YELLOW_("%s") "` " _GREEN_("%zu") " records ( " _GREEN_("ok") " )"
+                      , path
+                      , json_array_size(*root)
+                     );
+    }
+
+out:
+    free(path);
     return retval;
 }
 
@@ -3889,6 +4250,8 @@ int loadFileDICTIONARY_safe_ex(const char *preferredName, const char *suffix, vo
     FILE *f = fopen(path, "r");
     if (f == NULL) {
         PrintAndLogEx(WARNING, "file not found or locked `" _YELLOW_("%s") "`", path);
+        free(*pdata);
+        *pdata = NULL;
         retval = PM3_EFILE;
         goto out;
     }
@@ -4215,6 +4578,7 @@ static int convert_plain_mfu_dump(uint8_t **dump, size_t *dumplen, bool verbose)
         PrintAndLogEx(SUCCESS, "Plain mfu dump format was converted to " _GREEN_("%d") " blocks", mfu->pages + 1);
     }
 
+    free(*dump);
     *dump = (uint8_t *)mfu;
     *dumplen += MFU_DUMP_PREFIX_LENGTH ;
     return PM3_SUCCESS;
@@ -4835,6 +5199,23 @@ int searchFile(char **foundpath, const char *pm3dir, const char *searchname, con
         res = searchFinalFile(foundpath, pm3dir, filename, silent);
     }
 
+    // no extension and none found with ours, take the name as typed, ie `-f dump` for `dump`
+    if ((res == PM3_EFILE) && (asis == NULL) && (strlen(suffix) > 0) && (path_has_extension(searchname) == false)) {
+
+        asis = filenamemcopy(searchname, "");
+        if (asis == NULL) {
+            free(filename);
+            return PM3_EMALLOC;
+        }
+
+        res = searchFinalFile(foundpath, pm3dir, asis, silent);
+        if ((res == PM3_SUCCESS) && path_is_directory(*foundpath)) {
+            free(*foundpath);
+            *foundpath = NULL;
+            res = PM3_EFILE;
+        }
+    }
+
     if (res != PM3_SUCCESS) {
         if ((res == PM3_EFILE) && (!silent)) {
             if (asis != NULL) {
@@ -4926,6 +5307,740 @@ int insert_line_if_not_exists(const char *preferredName, const char *keystr) {
     return PM3_SUCCESS;
 }
 
+// NXP TagInfo exports, XML and text report, no XML library.
+// A file can hold several scans, the first one with memory is loaded.
+// Blocks are placed by address, so a skipped sector can not shift the rest.
+typedef struct {
+    uint32_t addr;
+    uint8_t len;
+    uint8_t data[64];
+} taginfo_blk_t;
+
+typedef struct {
+    taginfo_blk_t *blk;
+    size_t cnt;
+    size_t cap;
+    size_t unreadable;
+} taginfo_mem_t;
+
+typedef enum {
+    TAGINFO_XML,
+    TAGINFO_XML_V1,
+    TAGINFO_TXT,
+} taginfo_fmt_t;
+
+static void taginfo_add(taginfo_mem_t *m, uint32_t addr, const uint8_t *d, size_t len) {
+    if (len == 0 || len > sizeof(m->blk[0].data) || addr > 0xFFFF) {
+        return;
+    }
+
+    if (m->cnt == m->cap) {
+        size_t ncap = (m->cap) ? m->cap * 2 : 64;
+        taginfo_blk_t *n = realloc(m->blk, ncap * sizeof(taginfo_blk_t));
+        if (n == NULL) {
+            return;
+        }
+        m->blk = n;
+        m->cap = ncap;
+    }
+
+    m->blk[m->cnt].addr = addr;
+    m->blk[m->cnt].len = (uint8_t)len;
+    memcpy(m->blk[m->cnt].data, d, len);
+    m->cnt++;
+}
+
+// DESFire / NTAG 424 files are listed by byte offset, [00] [10] .., not as blocks
+static void taginfo_drop_files(taginfo_mem_t *m) {
+    if (m->cnt > 1 && m->blk[0].len >= 16 && m->blk[1].addr == m->blk[0].addr + m->blk[0].len) {
+        m->cnt = 0;
+        m->unreadable = 0;
+    }
+}
+
+// lays the blocks out by address, block size is the widest block
+static int taginfo_layout(const taginfo_mem_t *m, taginfo_scan_t *sc) {
+
+    size_t width = 0;
+    uint32_t maxaddr = 0;
+    for (size_t i = 0; i < m->cnt; i++) {
+        width = MAX(width, m->blk[i].len);
+        maxaddr = MAX(maxaddr, m->blk[i].addr);
+    }
+
+    size_t nblk = (size_t)maxaddr + 1;
+    uint8_t *out = calloc(nblk * width, sizeof(uint8_t));
+    bool *seen = calloc(nblk, sizeof(bool));
+    if (out == NULL || seen == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        free(out);
+        free(seen);
+        return PM3_EMALLOC;
+    }
+
+    for (size_t i = 0; i < m->cnt; i++) {
+        memcpy(out + (m->blk[i].addr * width), m->blk[i].data, m->blk[i].len);
+        seen[m->blk[i].addr] = true;
+    }
+
+    sc->missing = 0;
+    for (size_t i = 0; i < nblk; i++) {
+        if (seen[i] == false) {
+            sc->missing++;
+        }
+    }
+    free(seen);
+
+    sc->data = out;
+    sc->datalen = nblk * width;
+    sc->blocksize = width;
+    sc->unreadable = m->unreadable;
+    return PM3_SUCCESS;
+}
+
+void taginfo_print_gaps(const taginfo_scan_t *sc) {
+    if (sc->unreadable) {
+        PrintAndLogEx(WARNING, "%zu unreadable byte%s (" _YELLOW_("XX") " or " _YELLOW_("--") ") stored as 00", sc->unreadable, (sc->unreadable == 1) ? "" : "s");
+    }
+
+    if (sc->missing) {
+        PrintAndLogEx(WARNING, "%zu block%s not in the scan, stored as 00", sc->missing, (sc->missing == 1) ? "" : "s");
+    }
+}
+
+// first line of [s, e), trimmed
+static void taginfo_copy(char *dst, size_t dstlen, const char *s, const char *e) {
+    while (s < e && isspace((unsigned char)*s)) {
+        s++;
+    }
+
+    const char *eol = s;
+    while (eol < e && *eol != '\r' && *eol != '\n') {
+        eol++;
+    }
+
+    while (eol > s && isspace((unsigned char)eol[-1])) {
+        eol--;
+    }
+    snprintf(dst, dstlen, "%.*s", (int)(eol - s), s);
+}
+
+// appends a scan, its memory laid out when it has any
+static int taginfo_push(taginfo_scan_t **scans, size_t *count, taginfo_scan_t *sc, const taginfo_mem_t *m) {
+    if (m->cnt) {
+        int res = taginfo_layout(m, sc);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+    }
+
+    taginfo_scan_t *n = realloc(*scans, (*count + 1) * sizeof(taginfo_scan_t));
+    if (n == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        free(sc->data);
+        return PM3_EMALLOC;
+    }
+
+    n[*count] = *sc;
+    *scans = n;
+    (*count)++;
+    return PM3_SUCCESS;
+}
+
+void taginfo_free_scans(taginfo_scan_t *scans, size_t count) {
+    for (size_t i = 0; scans && i < count; i++) {
+        free(scans[i].data);
+    }
+    free(scans);
+}
+
+// 4.x and later: <scan> root, memory as <block><address>n</address><data>hex</data>.
+// 1.x: <InfoDump> root, memory as <Data unit="page"><Page index=n>hex</Page>.
+// <content> and <Value> hold prose (UID, ATQA as text) and are never harvested
+static bool xml_ieq(const char *a, const char *b, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        if (tolower((unsigned char)a[i]) != tolower((unsigned char)b[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// case insensitive search for `n` in d[0..len), NULL when absent
+static const char *taginfo_txt_find(const char *d, size_t len, const char *n) {
+    size_t nl = strlen(n);
+    for (size_t i = 0; i + nl <= len; i++) {
+        if (xml_ieq(d + i, n, nl)) {
+            return d + i;
+        }
+    }
+    return NULL;
+}
+
+// whole name compared, so <date> does not match <data>
+static bool xml_is_element(const char *s, const char *name) {
+    size_t l = 0;
+    while (s[l] && s[l] != '>' && s[l] != '/' && isspace((unsigned char)s[l]) == 0) {
+        l++;
+    }
+    return (l == strlen(name) && xml_ieq(s, name, l));
+}
+
+// '<' of the next start tag, or close tag, `name` in [from, end), NULL when none
+static const char *xml_find(const char *from, const char *end, const char *name, bool close) {
+    for (const char *p = from; p < end && (p = memchr(p, '<', (size_t)(end - p))) != NULL; p++) {
+        const char *n = p + 1;
+        if (close) {
+            if (*n != '/') {
+                continue;
+            }
+            n++;
+        }
+
+        if (xml_is_element(n, name)) {
+            return p;
+        }
+    }
+    return NULL;
+}
+
+// text of the first `name` element in [from, end)
+static bool xml_text(const char *from, const char *end, const char *name, const char **ts, const char **te) {
+    const char *p = xml_find(from, end, name, false);
+    if (p == NULL) {
+        return false;
+    }
+
+    const char *gt = memchr(p, '>', (size_t)(end - p));
+    if (gt == NULL || gt[-1] == '/') {
+        return false;
+    }
+
+    const char *c = xml_find(gt + 1, end, name, true);
+    if (c == NULL) {
+        return false;
+    }
+
+    *ts = gt + 1;
+    *te = c;
+    return true;
+}
+
+// any non hex char separates bytes, a separator inside a byte is an error
+static int xml_append_hex(const char *s, const char *end, uint8_t *dest, size_t destlen, size_t *dstidx) {
+    int hi = -1;
+    for (const char *p = s; p < end; p++) {
+        int v = hexchar_to_dec(*p);
+        if (v < 0) {
+            if (hi >= 0) {
+                return PM3_ESOFT;
+            }
+            continue;
+        }
+
+        if (hi < 0) {
+            hi = v;
+            continue;
+        }
+
+        if (*dstidx >= destlen) {
+            return PM3_EOVFLOW;
+        }
+        dest[(*dstidx)++] = (uint8_t)((hi << 4) | v);
+        hi = -1;
+    }
+    return (hi >= 0) ? PM3_ESOFT : PM3_SUCCESS;
+}
+
+static bool xml_hex(const char *from, const char *end, const char *name, uint8_t *dest, size_t destlen, size_t *len) {
+    const char *ts, *te;
+    *len = 0;
+    if (xml_text(from, end, name, &ts, &te) == false) {
+        return false;
+    }
+    return (xml_append_hex(ts, te, dest, destlen, len) == PM3_SUCCESS && *len);
+}
+
+static bool xml_number(const char *from, const char *end, const char *name, long *v) {
+    const char *ts, *te;
+    if (xml_text(from, end, name, &ts, &te) == false) {
+        return false;
+    }
+
+    char buf[16] = {0};
+    size_t l = MIN((size_t)(te - ts), sizeof(buf) - 1);
+    memcpy(buf, ts, l);
+    char *ep = NULL;
+    *v = strtol(buf, &ep, 10);
+    return (ep != buf);
+}
+
+// memory blocks of one 4.x <scan>
+static void xml_taginfo_scan(const char *s, const char *se, taginfo_mem_t *m) {
+
+    for (const char *b = s; (b = xml_find(b, se, "block", false)) != NULL;) {
+
+        const char *be = xml_find(b + 1, se, "block", true);
+        if (be == NULL) {
+            be = se;
+        }
+
+        const char *gt = memchr(b, '>', (size_t)(be - b));
+
+        // NDEF and DESFire file views carry file offsets, not memory addresses
+        bool file = (gt == NULL);
+        for (const char *q = b; gt && q < gt; q++) {
+            if (xml_ieq(q, "type=\"File\"", 11) || xml_ieq(q, "type=\"DesFire\"", 14)) {
+                file = true;
+                break;
+            }
+        }
+
+        long addr = 0;
+        uint8_t d[64];
+        size_t dlen = 0;
+        if (file == false && xml_number(b, be, "address", &addr) && addr >= 0 && xml_hex(b, be, "data", d, sizeof(d), &dlen)) {
+
+            // MIFARE Classic trailer, keys TagInfo found but could not read back
+            uint8_t key[6];
+            size_t klen = 0;
+            if (dlen == 16 && xml_hex(b, be, "keyA", key, sizeof(key), &klen) && klen == 6) {
+                memcpy(d, key, 6);
+            }
+
+            if (dlen == 16 && xml_hex(b, be, "keyB", key, sizeof(key), &klen) && klen == 6) {
+                memcpy(d + 10, key, 6);
+            }
+
+            taginfo_add(m, (uint32_t)addr, d, dlen);
+        }
+
+        if (be == se) {
+            break;
+        }
+        b = be + 1;
+    }
+    taginfo_drop_files(m);
+}
+
+static int xml_taginfo4_parse(const char *doc, const char *docend, taginfo_scan_t **scans, size_t *count) {
+
+    for (const char *s = doc; (s = xml_find(s, docend, "scan", false)) != NULL;) {
+
+        const char *se = xml_find(s + 1, docend, "scan", true);
+        if (se == NULL) {
+            se = docend;
+        }
+
+        taginfo_scan_t sc = {0};
+        const char *ts, *te;
+        if (xml_text(s, se, "date", &ts, &te)) {
+            taginfo_copy(sc.date, sizeof(sc.date), ts, te);
+        }
+
+        if (xml_text(s, se, "uid", &ts, &te)) {
+            taginfo_copy(sc.uid, sizeof(sc.uid), ts, te);
+        }
+
+        // <subsection title="IC type"><block><content>, else the scan title
+        const char *ic = taginfo_txt_find(s, (size_t)(se - s), "title=\"IC type\"");
+        if (ic && xml_text(ic, se, "content", &ts, &te)) {
+            taginfo_copy(sc.ic, sizeof(sc.ic), ts, te);
+        } else if (xml_text(s, se, "title", &ts, &te)) {
+            taginfo_copy(sc.ic, sizeof(sc.ic), ts, te);
+        }
+
+        taginfo_mem_t mem = {0};
+        xml_taginfo_scan(s, se, &mem);
+        int res = taginfo_push(scans, count, &sc, &mem);
+        free(mem.blk);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+
+        if (se == docend) {
+            break;
+        }
+        s = se + 1;
+    }
+    return PM3_SUCCESS;
+}
+
+// text of the 1.x <Value> carrying `attr`, ie name="uid"
+static void xml_value(const char *doc, const char *docend, const char *attr, char *dst, size_t dstlen) {
+    const char *p = taginfo_txt_find(doc, (size_t)(docend - doc), attr);
+    if (p == NULL) {
+        return;
+    }
+
+    const char *gt = memchr(p, '>', (size_t)(docend - p));
+    if (gt == NULL || gt[-1] == '/') {
+        return;
+    }
+
+    const char *lt = memchr(gt, '<', (size_t)(docend - gt));
+    taginfo_copy(dst, dstlen, gt + 1, (lt) ? lt : docend);
+}
+
+static int xml_taginfo1_parse(const char *doc, const char *docend, taginfo_scan_t **scans, size_t *count) {
+
+    taginfo_mem_t mem = {0};
+
+    for (const char *p = doc; (p = xml_find(p, docend, "Page", false)) != NULL; p++) {
+
+        const char *gt = memchr(p, '>', (size_t)(docend - p));
+        if (gt == NULL) {
+            break;
+        }
+
+        // index="n"
+        long idx = -1;
+        for (const char *q = p; q + 7 < gt; q++) {
+            if (xml_ieq(q, "index=\"", 7)) {
+                char *ep = NULL;
+                idx = strtol(q + 7, &ep, 10);
+                if (ep == q + 7) {
+                    idx = -1;
+                }
+                break;
+            }
+        }
+
+        uint8_t d[64];
+        size_t dlen = 0;
+        if (idx >= 0 && xml_hex(p, docend, "Page", d, sizeof(d), &dlen)) {
+            taginfo_add(&mem, (uint32_t)idx, d, dlen);
+        }
+    }
+
+    taginfo_scan_t sc = {0};
+    xml_value(doc, docend, "name=\"uid\"", sc.uid, sizeof(sc.uid));
+    xml_value(doc, docend, "name=\"tagType\"", sc.ic, sizeof(sc.ic));
+
+    int res = taginfo_push(scans, count, &sc, &mem);
+    free(mem.blk);
+    return res;
+}
+
+// Text report, the app's share format.  Memory lines under "# Memory content:"
+//   [00] *  04:FE:CA B8 (UID0-UID2, BCC0)
+//   [04] +r A5 00 00 00 |....|
+//   [03] wxx  FF:FF:FF:FF:FF:FF FF:07:80 69 FF:FF:FF:FF:FF:FF
+//   [85] +P XX XX XX XX (PWD0-PWD3)
+// [nn] block index in hex, access flags, bytes, then ASCII or annotation.
+// XX (password protected) and -- (write only) are unreadable, stored as 00
+#define TAGINFO_TXT_BANNER "** TagInfo scan"
+
+static bool taginfo_txt_detect(const uint8_t *d, size_t len) {
+    return (taginfo_txt_find((const char *)d, len, TAGINFO_TXT_BANNER) != NULL);
+}
+
+static bool txt_is_separator(char c) {
+    return (c == ' ' || c == ':' || c == '\t' || c == '\r');
+}
+
+// bytes of one memory line into slots[], 0 when it is not a memory line
+static size_t taginfo_txt_line(const char *line, const char *eol, uint32_t *idx, uint8_t *slots, size_t maxslots, size_t *unreadable) {
+
+    if ((eol - line) < 4 || line[0] != '[') {
+        return 0;
+    }
+
+    // [nn], up to four hex digits
+    const char *p = line + 1;
+    uint32_t v = 0;
+    while (p < eol && (p - line) <= 4 && hexchar_to_dec(*p) >= 0) {
+        v = (v << 4) | (uint32_t)hexchar_to_dec(*p);
+        p++;
+    }
+
+    if ((p - line) < 3 || p >= eol || *p != ']') {
+        return 0;
+    }
+    *idx = v;
+    p++;
+
+    size_t n = 0;
+    while (p < eol && n < maxslots) {
+
+        // ASCII column or annotation ends the bytes
+        if (*p == '|' || *p == '(') {
+            break;
+        }
+
+        if (txt_is_separator(*p)) {
+            p++;
+            continue;
+        }
+
+        const char *t = p;
+        while (p < eol && txt_is_separator(*p) == false && *p != '|' && *p != '(') {
+            p++;
+        }
+        size_t tlen = (size_t)(p - t);
+
+        if (tlen == 2 && ((tolower((unsigned char)t[0]) == 'x' && tolower((unsigned char)t[1]) == 'x') || (t[0] == '-' && t[1] == '-'))) {
+            slots[n++] = 0x00;
+            (*unreadable)++;
+            continue;
+        }
+
+        // even run of hex digits.  access flags (*, +r, rwi, wxx) never are
+        if (tlen >= 2 && (tlen % 2) == 0) {
+            size_t k = 0;
+            while (k < tlen && hexchar_to_dec(t[k]) >= 0) {
+                k++;
+            }
+
+            if (k == tlen) {
+                for (size_t i = 0; (i + 1) < tlen && n < maxslots; i += 2) {
+                    slots[n++] = (uint8_t)((hexchar_to_dec(t[i]) << 4) | hexchar_to_dec(t[i + 1]));
+                }
+            }
+        }
+    }
+    return n;
+}
+
+// memory lines of one scan
+static void taginfo_txt_scan(const char *s, const char *se, taginfo_mem_t *m) {
+
+    bool in_mem = false;
+    bool files = false;
+    for (const char *line = s; line < se;) {
+
+        const char *eol = memchr(line, '\n', (size_t)(se - line));
+        if (eol == NULL) {
+            eol = se;
+        }
+
+        // "# Memory content:", "# MIFARE memory content:"
+        if (*line == '#') {
+            in_mem = (taginfo_txt_find(line, (size_t)(eol - line), "memory content") != NULL);
+        } else if (in_mem && taginfo_txt_find(line, (size_t)(eol - line), "File size")) {
+            files = true;
+        } else if (in_mem) {
+            uint32_t idx = 0;
+            uint8_t slots[64];
+            size_t n = taginfo_txt_line(line, eol, &idx, slots, ARRAYLEN(slots), &m->unreadable);
+            if (n) {
+                taginfo_add(m, idx, slots, n);
+            }
+        }
+        line = eol + 1;
+    }
+
+    if (files) {
+        m->cnt = 0;
+        m->unreadable = 0;
+    }
+    taginfo_drop_files(m);
+}
+
+// banner "** TagInfo scan (version 4.24.7) 2021-02-27 13:16:46 **", IC type and ID lines
+static void taginfo_txt_meta(const char *s, const char *se, taginfo_scan_t *sc) {
+
+    const char *eol = memchr(s, '\n', (size_t)(se - s));
+    if (eol == NULL) {
+        eol = se;
+    }
+
+    const char *p = memchr(s, ')', (size_t)(eol - s));
+    if (p) {
+        const char *e = eol;
+        while (e > p && (isspace((unsigned char)e[-1]) || e[-1] == '*')) {
+            e--;
+        }
+        taginfo_copy(sc->date, sizeof(sc->date), p + 1, e);
+    }
+
+    const char *ic = taginfo_txt_find(s, (size_t)(se - s), "\n# IC type:");
+    if (ic) {
+        ic = memchr(ic + 1, '\n', (size_t)(se - ic - 1));
+        if (ic) {
+            taginfo_copy(sc->ic, sizeof(sc->ic), ic + 1, se);
+        }
+    }
+
+    const char *id = taginfo_txt_find(s, (size_t)(se - s), "\nID: ");
+    if (id) {
+        taginfo_copy(sc->uid, sizeof(sc->uid), id + 5, se);
+    }
+}
+
+static int taginfo_txt_parse(const char *doc, size_t doclen, taginfo_scan_t **scans, size_t *count) {
+
+    const char *docend = doc + doclen;
+    const char *s = taginfo_txt_find(doc, doclen, TAGINFO_TXT_BANNER);
+    while (s) {
+
+        const char *next = taginfo_txt_find(s + 1, (size_t)(docend - s - 1), TAGINFO_TXT_BANNER);
+        const char *se = (next) ? next : docend;
+
+        taginfo_scan_t sc = {0};
+        taginfo_txt_meta(s, se, &sc);
+
+        taginfo_mem_t mem = {0};
+        taginfo_txt_scan(s, se, &mem);
+        int res = taginfo_push(scans, count, &sc, &mem);
+        free(mem.blk);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+        s = next;
+    }
+    return PM3_SUCCESS;
+}
+
+// every scan of a NUL terminated export or report
+static int taginfo_parse_doc(const char *doc, size_t doclen, taginfo_fmt_t *fmt, taginfo_scan_t **scans, size_t *count) {
+
+    *scans = NULL;
+    *count = 0;
+
+    const char *docend = doc + doclen;
+    const char *p = doc;
+
+    // UTF-8 BOM
+    if (doclen >= 3 && memcmp(p, "\xEF\xBB\xBF", 3) == 0) {
+        p += 3;
+    }
+
+    while (p < docend && isspace((unsigned char)*p)) {
+        p++;
+    }
+
+    bool xml = (p < docend && *p == '<');
+    int res;
+    if (xml && xml_find(p, docend, "scan", false)) {
+        PrintAndLogEx(INFO, _YELLOW_("NXP TagInfo") " XML file detected");
+        *fmt = TAGINFO_XML;
+        res = xml_taginfo4_parse(p, docend, scans, count);
+    } else if (xml && xml_find(p, docend, "InfoDump", false)) {
+        PrintAndLogEx(INFO, _YELLOW_("NXP TagInfo") " v1 XML file detected");
+        *fmt = TAGINFO_XML_V1;
+        res = xml_taginfo1_parse(p, docend, scans, count);
+    } else if (taginfo_txt_detect((const uint8_t *)doc, doclen)) {
+        PrintAndLogEx(INFO, _YELLOW_("NXP TagInfo") " text report detected");
+        *fmt = TAGINFO_TXT;
+        res = taginfo_txt_parse(doc, doclen, scans, count);
+    } else {
+        PrintAndLogEx(FAILED, "unrecognised format, only NXP TagInfo XML exports and text reports are supported");
+        return PM3_ESOFT;
+    }
+
+    if (res != PM3_SUCCESS) {
+        taginfo_free_scans(*scans, *count);
+        *scans = NULL;
+        *count = 0;
+    }
+    return res;
+}
+
+// loaded file, raw[rawlen] gets a NUL, raw is freed
+static int taginfo_parse_raw(void *raw, size_t rawlen, taginfo_fmt_t *fmt, taginfo_scan_t **scans, size_t *count) {
+
+    char *doc = realloc(raw, rawlen + 1);
+    if (doc == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        free(raw);
+        return PM3_EMALLOC;
+    }
+    doc[rawlen] = '\0';
+
+    int res = taginfo_parse_doc(doc, rawlen, fmt, scans, count);
+    free(doc);
+    return res;
+}
+
+int taginfo_load_scans(const char *fn, taginfo_scan_t **scans, size_t *count) {
+
+    if (scans == NULL || count == NULL) {
+        return PM3_EINVARG;
+    }
+
+    *scans = NULL;
+    *count = 0;
+
+    void *raw = NULL;
+    size_t rawlen = 0;
+    int res = loadFile_safeEx(fn, "", &raw, &rawlen, false);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    taginfo_fmt_t fmt = TAGINFO_TXT;
+    return taginfo_parse_raw(raw, rawlen, &fmt, scans, count);
+}
+
+// replaces a loaded TagInfo file with the memory of its first scan that has any
+static int taginfo_convert(const char *fn, void **pdump, size_t *dumplen) {
+
+    taginfo_fmt_t fmt = TAGINFO_TXT;
+    taginfo_scan_t *scans = NULL;
+    size_t count = 0;
+    int res = taginfo_parse_raw(*pdump, *dumplen, &fmt, &scans, &count);
+    *pdump = NULL;
+    *dumplen = 0;
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    size_t used = 0;
+    while (used < count && scans[used].data == NULL) {
+        used++;
+    }
+
+    if (used == count) {
+        taginfo_free_scans(scans, count);
+        PrintAndLogEx(FAILED, "%s carries no tag memory", (fmt == TAGINFO_TXT) ? "report" : "export");
+        if (fmt == TAGINFO_XML) {
+            PrintAndLogEx(HINT, "Hint: TagInfo leaves out memory it could not read, ie MIFARE Classic without keys");
+        } else if (fmt == TAGINFO_TXT) {
+            PrintAndLogEx(HINT, "Hint: TagInfo only prints memory of tags it could read, DESFire files are not memory");
+        }
+        return PM3_ESOFT;
+    }
+
+    if (count > 1) {
+        PrintAndLogEx(INFO, "%zu scans in file, using scan " _YELLOW_("%zu") " UID " _YELLOW_("%s"), count, used + 1, scans[used].uid);
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("analyse taginfo -f %s") "` to list or extract them all", fn);
+    }
+    taginfo_print_gaps(&scans[used]);
+
+    *pdump = scans[used].data;
+    *dumplen = scans[used].datalen;
+    scans[used].data = NULL;
+    taginfo_free_scans(scans, count);
+
+    PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%zu") " bytes from %s `" _YELLOW_("%s") "`", *dumplen, (fmt == TAGINFO_TXT) ? "text report" : "XML file", fn);
+    return PM3_SUCCESS;
+}
+
+int loadFileXML_safe(const char *preferredName, const char *suffix, void **pdata, size_t *datalen) {
+
+    if (pdata == NULL || datalen == NULL) {
+        return PM3_EINVARG;
+    }
+
+    *pdata = NULL;
+    *datalen = 0;
+
+    void *raw = NULL;
+    size_t rawlen = 0;
+    int res = loadFile_safeEx(preferredName, suffix, &raw, &rawlen, false);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    res = taginfo_convert(preferredName, &raw, &rawlen);
+    if (res == PM3_SUCCESS) {
+        *pdata = raw;
+        *datalen = rawlen;
+    }
+    return res;
+}
+
 static int load_dump_check_len(const char *fn, void **pdump, size_t *dumplen, size_t maxdumplen) {
     if (*dumplen <= maxdumplen) {
         return PM3_SUCCESS;
@@ -4950,10 +6065,21 @@ int pm3_load_dump(const char *fn, void **pdump, size_t *dumplen, size_t maxdumpl
     DumpFileType_t dt = get_filetype(fn);
     switch (dt) {
         case BIN: {
-            res = loadFile_safe(fn, ".bin", pdump, dumplen);
-            if (res == PM3_SUCCESS) {
-                res = load_dump_check_len(fn, pdump, dumplen, maxdumplen);
+            res = loadFile_safeEx(fn, ".bin", pdump, dumplen, false);
+            if (res != PM3_SUCCESS) {
+                break;
             }
+
+            // TagInfo text report, whatever its extension
+            if (taginfo_txt_detect(*pdump, *dumplen)) {
+                res = taginfo_convert(fn, pdump, dumplen);
+                if (res != PM3_SUCCESS) {
+                    break;
+                }
+            } else {
+                PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%zu") " bytes from binary file `" _YELLOW_("%s") "`", *dumplen, fn);
+            }
+            res = load_dump_check_len(fn, pdump, dumplen, maxdumplen);
             break;
         }
         case EML: {
@@ -5029,7 +6155,10 @@ int pm3_load_dump(const char *fn, void **pdump, size_t *dumplen, size_t maxdumpl
             break;
         }
         case TAGINFO: {
-            //res = loadFileXML_safe(fn, ".xml", pdump, dumplen);
+            res = loadFileXML_safe(fn, ".xml", pdump, dumplen);
+            if (res == PM3_SUCCESS) {
+                res = load_dump_check_len(fn, pdump, dumplen, maxdumplen);
+            }
             break;
         }
     }

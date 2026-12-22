@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 # Pack an ASCII Gowin bitstream (.fs from apycula's gowin_pack) into the binary
-# form the ARM JTAG loader shifts out for `hw fpga config`.
+# form the ARM JTAG loader shifts out for `pm5 fpga upgrade`.
 # Every byte in the .fs is 8 ASCII '0'/'1' characters, most significant bit
 # first; the inverse of apycula's bslib.bytearr(), which is reused here so the
 # two cannot drift apart.

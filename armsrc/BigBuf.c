@@ -101,6 +101,11 @@ uint32_t BigBuf_get_size(void) {
     return s_bigbuf_size;
 }
 
+// offset of a BigBuf allocation, as CMD_DOWNLOAD_BIGBUF start index
+uint32_t BigBuf_offset(const uint8_t *p) {
+    return (uint32_t)(p - BigBuf);
+}
+
 // get the address of the emulator memory. Allocate part of Bigbuf for it, if not yet done
 uint8_t *BigBuf_get_EM_addr(void) {
     // not yet allocated
@@ -108,6 +113,23 @@ uint8_t *BigBuf_get_EM_addr(void) {
         s_emulator_memory = BigBuf_calloc(CARD_MEMORY_SIZE);
     }
     return s_emulator_memory;
+}
+
+// For command handlers, between commands only. Drops the buffers earlier commands
+// left cached and keeps the emulator memory at the top of BigBuf, contents kept,
+// so the free space below it stays in one piece. Allocates it if not yet done.
+void BigBuf_EM_to_top(void) {
+    BigBuf_free_keep_EM();
+    if (s_emulator_memory == NULL) {
+        BigBuf_get_EM_addr();
+        return;
+    }
+    uint32_t top = s_bigbuf_size - CARD_MEMORY_SIZE;
+    if (s_emulator_memory != BigBuf + top) {
+        memmove(BigBuf + top, s_emulator_memory, CARD_MEMORY_SIZE);
+        s_emulator_memory = BigBuf + top;
+    }
+    s_bigbuf_hi = top;
 }
 
 uint32_t BigBuf_get_hi(void) {
@@ -223,17 +245,18 @@ void BigBuf_print_status(void) {
     if (g_dbglevel >= DBG_DEBUG) {
         DbpString(_CYAN_("Sending buffers"));
 
-        uint16_t d8 = 0;
+        // offsets into BigBuf, past 64 KB on PM5
+        uint32_t d8 = 0;
         if (s_dma_8.buf)
-            d8 = s_dma_8.buf - BigBuf_get_addr();
+            d8 = s_dma_8.buf - BigBuf;
 
-        uint16_t d16 = 0;
+        uint32_t d16 = 0;
         if (s_dma_16.buf)
-            d16 = (uint8_t *)s_dma_16.buf - BigBuf_get_addr();
+            d16 = (uint8_t *)s_dma_16.buf - BigBuf;
 
-        uint16_t ts = 0;
+        uint32_t ts = 0;
         if (s_toSend.buf)
-            ts = s_toSend.buf - BigBuf_get_addr();
+            ts = s_toSend.buf - BigBuf;
 
         Dbprintf("  dma8 memory............. %u", d8);
         Dbprintf("  dma16 memory............ %u", d16);

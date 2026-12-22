@@ -36,7 +36,6 @@
 #include <mbedtls/aes.h>
 #include <mbedtls/des.h>
 #include "cmac_calc.h"
-#include "cmac_3des.h"
 
 #include <mbedtls/sha1.h>
 #include <mbedtls/sha256.h>
@@ -191,14 +190,14 @@ void SimulateSeos(seos_emulate_req_t *msg) {
     uint8_t *dynamic_response_buffer = BigBuf_calloc(DYNAMIC_RESPONSE_BUFFER_SIZE);
     if (dynamic_response_buffer == NULL) {
         BigBuf_free_keep_EM();
-        reply_ng(CMD_HF_MIFARE_SIMULATE, PM3_EMALLOC, NULL, 0);
+        reply_ng(CMD_HF_SEOS_SIMULATE, PM3_EMALLOC, NULL, 0);
         return;
     }
 
     uint8_t *dynamic_modulation_buffer = BigBuf_calloc(DYNAMIC_MODULATION_BUFFER_SIZE);
     if (dynamic_modulation_buffer == NULL) {
         BigBuf_free_keep_EM();
-        reply_ng(CMD_HF_MIFARE_SIMULATE, PM3_EMALLOC, NULL, 0);
+        reply_ng(CMD_HF_SEOS_SIMULATE, PM3_EMALLOC, NULL, 0);
         return;
     }
 
@@ -214,14 +213,14 @@ void SimulateSeos(seos_emulate_req_t *msg) {
     uint8_t *work_buffer_a = BigBuf_calloc(WORK_BUFFER_SIZE);
     if (work_buffer_a == NULL) {
         BigBuf_free_keep_EM();
-        reply_ng(CMD_HF_MIFARE_SIMULATE, PM3_EMALLOC, NULL, 0);
+        reply_ng(CMD_HF_SEOS_SIMULATE, PM3_EMALLOC, NULL, 0);
         return;
     }
 
     uint8_t *work_buffer_b = BigBuf_calloc(WORK_BUFFER_SIZE);
     if (work_buffer_b == NULL) {
         BigBuf_free_keep_EM();
-        reply_ng(CMD_HF_MIFARE_SIMULATE, PM3_EMALLOC, NULL, 0);
+        reply_ng(CMD_HF_SEOS_SIMULATE, PM3_EMALLOC, NULL, 0);
         return;
     }
 
@@ -229,7 +228,7 @@ void SimulateSeos(seos_emulate_req_t *msg) {
     uint8_t *rndCounter = BigBuf_calloc(bs);
     if (rndCounter == NULL) {
         BigBuf_free_keep_EM();
-        reply_ng(CMD_HF_MIFARE_SIMULATE, PM3_EMALLOC, NULL, 0);
+        reply_ng(CMD_HF_SEOS_SIMULATE, PM3_EMALLOC, NULL, 0);
         return;
     }
 

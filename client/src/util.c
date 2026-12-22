@@ -54,11 +54,46 @@ int g_numCPUs = 0;
 
 #define MAX_BIN_BREAK_LENGTH   (3072 + 384 + 1)
 
+static bool (*s_kbd_hook)(void) = NULL;
+
+void kbd_set_hook(bool (*hook)(void)) {
+    s_kbd_hook = hook;
+}
+
 #ifndef _WIN32
 #include <unistd.h>
 #include <fcntl.h>
+#include <sys/select.h>
+
+// select(), not poll(): poll() on a TTY is unreliable on macOS
+static bool stdin_readable(void) {
+    fd_set rd;
+    FD_ZERO(&rd);
+    FD_SET(STDIN_FILENO, &rd);
+    struct timeval tv = {0, 0};
+    return select(STDIN_FILENO + 1, &rd, NULL, NULL, &tv) > 0;
+}
 
 int kbd_enter_pressed(void) {
+    if ((s_kbd_hook != NULL) && s_kbd_hook()) {
+        return 1;
+    }
+
+    // readline/linenoise read the TTY with read(), stdio holds nothing,
+    // so select() sees all input. One syscall when nothing is waiting
+    if (g_session.stdinOnTTY) {
+        int ret = 0;
+        while (stdin_readable()) {
+            char buf[64];
+            ssize_t n = read(STDIN_FILENO, buf, sizeof(buf));
+            if (n <= 0) {
+                break;
+            }
+            ret |= (memchr(buf, '\n', (size_t)n) != NULL);
+        }
+        return ret;
+    }
+
     int flags;
     if ((flags = fcntl(STDIN_FILENO, F_GETFL, 0)) < 0) {
         PrintAndLogEx(ERR, "fcntl failed in kbd_enter_pressed");
@@ -70,12 +105,23 @@ int kbd_enter_pressed(void) {
         PrintAndLogEx(ERR, "fcntl failed in kbd_enter_pressed");
         return -1;
     }
-    int c;
     int ret = 0;
-    do { //get all available chars
+    // piped stdin holds the next commands, only an empty line counts as <Enter>
+    int c = getchar();
+    if (c == '\n') {
+        ret = 1;
+    } else if (c == '\r') {
+        // CR LF line ending
+        ret = 1;
         c = getchar();
-        ret |= c == '\n';
-    } while (c != EOF);
+        if ((c != '\n') && (c != EOF)) {
+            ungetc(c, stdin);
+        }
+    } else if (c != EOF) {
+        ungetc(c, stdin);
+    }
+    // nothing waiting sets the error flag, don't leave it for the next fgets
+    clearerr(stdin);
 
     //blocking
     flags &= ~O_NONBLOCK;
@@ -90,6 +136,10 @@ int kbd_enter_pressed(void) {
 
 #include <conio.h>
 int kbd_enter_pressed(void) {
+    if ((s_kbd_hook != NULL) && s_kbd_hook()) {
+        return 1;
+    }
+
     int ret = 0;
     while (kbhit()) {
         ret |= getch() == '\r';
@@ -485,7 +535,7 @@ char *sprint_bytebits_bin_break(const uint8_t *data, const size_t len, const uin
     char *tmp = buf;
 
     // loop through the out_index to make sure we don't go too far
-    for (int i = 0; i < rowlen; i++) {
+    for (size_t i = 0; (i < rowlen) && ((size_t)(tmp - buf) + 2 < sizeof(buf)); i++) {
 
         char c = data[i];
         // manchester wrong bit marker
@@ -2108,11 +2158,7 @@ int str_copy_without_whitespace(const char *src, char *dst, size_t dst_size, siz
 }
 
 void set_rgb(uint8_t r, uint8_t g, uint8_t b) {
-    struct {
-        uint8_t r;
-        uint8_t g;
-        uint8_t b;
-    } PACKED payload = { r, g, b };
+    pm5_rgb_t payload = { r, g, b };
     clearCommandBuffer();
     SendCommandNG(CMD_PM5_RGB_SET, (uint8_t *)&payload, sizeof(payload));
     PacketResponseNG resp;

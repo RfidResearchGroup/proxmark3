@@ -14,6 +14,7 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // Japan IC transit card parser for FeliCa dumps
+// Station names from resources/stations/suica_*.json, Metrodroid data/suica (GPLv3).
 //-----------------------------------------------------------------------------
 
 #include "parsesuica.h"
@@ -276,6 +277,25 @@ static void suica_read_trip(const uint8_t *d, suica_trip_t *t) {
     t->region = d[15];
 }
 
+// Code plus name from the table, id 0 is none
+static void suica_station_str(char *out, size_t outlen, const char *table, uint16_t code, uint32_t id) {
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", id);
+    const char *name = (id == 0) ? NULL : transit_station_field(table, sid, "name");
+    snprintf(out, outlen, "%04X%s%s%s", code, name ? " ( " : "", name ? name : "", name ? " )" : "");
+}
+
+// Metrodroid keys: rail area (region bits 7..6) << 16 | line << 8 | station, bus line << 8 | stop, low bytes only
+static void suica_rail_str(char *out, size_t outlen, uint8_t region, uint16_t code) {
+    suica_station_str(out, outlen, "suica_rail", code, ((uint32_t)(region >> 6) << 16) | code);
+}
+
+static void suica_bus_str(char *out, size_t outlen, uint16_t line, uint16_t stop) {
+    char s[96];
+    suica_station_str(s, sizeof(s), "suica_bus", stop, ((uint32_t)(line & 0xFF) << 8) | (stop & 0xFF));
+    snprintf(out, outlen, "line %04X stop %s", line, s);
+}
+
 static void suica_print_trip(uint16_t idx, const suica_trip_t *t, const suica_trip_t *older) {
     char date[24];
     if (t->sale) {
@@ -285,11 +305,20 @@ static void suica_print_trip(uint16_t idx, const suica_trip_t *t, const suica_tr
     }
 
     // no stations for sales and refills, one for bus and ticket machines
-    char from[8] = "", to[8] = "";
+    char where[200] = "";
     if (t->sale == false && t->process != SUICA_PROCESS_CHARGE) {
-        snprintf(from, sizeof(from), "%04X", t->from);
-        if (t->console != SUICA_CONSOLE_BUS && suica_is_tvm(t->console) == false) {
-            snprintf(to, sizeof(to), "%04X", t->to);
+        if (t->console == SUICA_CONSOLE_BUS) {
+            suica_bus_str(where, sizeof(where), t->from, t->to);
+        } else {
+            char from[96];
+            suica_rail_str(from, sizeof(from), t->region, t->from);
+            if (suica_is_tvm(t->console)) {
+                snprintf(where, sizeof(where), "%s", from);
+            } else {
+                char to[96];
+                suica_rail_str(to, sizeof(to), t->region, t->to);
+                snprintf(where, sizeof(where), "%s -> %s", from, to);
+            }
         }
     }
 
@@ -300,9 +329,9 @@ static void suica_print_trip(uint16_t idx, const suica_trip_t *t, const suica_tr
     char bal[24];
     transit_money_str(bal, sizeof(bal), t->balance, 0, NULL);
 
-    PrintAndLogEx(INFO, " %2u | %-16s | %-17s | %-20s | %-4s | %-4s | %6s | %6s",
+    PrintAndLogEx(INFO, " %2u | %-16s | %-17s | %-20s | %6s | %7s | %s",
                   idx, date, suica_console_name(t->console), suica_process_name(t->process),
-                  from, to, fare, bal);
+                  fare, bal, where);
 }
 
 //-----------------------------------------------------------------------------
@@ -364,8 +393,8 @@ int suica_parser_parse(const transit_felica_card_t *card) {
 
     PrintAndLogEx(INFO, "");
     PrintAndLogEx(INFO, "History, newest first. Stations are line/station codes, region per record");
-    PrintAndLogEx(INFO, "  # | Date             | Terminal          | Process              | From | To   |   Fare | Balance");
-    PrintAndLogEx(INFO, "----+------------------+-------------------+----------------------+------+------+--------+--------");
+    PrintAndLogEx(INFO, "  # | Date             | Terminal          | Process              |   Fare | Balance | Stations");
+    PrintAndLogEx(INFO, "----+------------------+-------------------+----------------------+--------+---------+---------");
 
     uint16_t shown = 0;
     for (uint16_t i = 0; i < h->block_count; i++) {
@@ -461,6 +490,13 @@ int suica_selftest(void) {
     ok &= transit_check("day", t0.day, 3);
     ok &= transit_check("entry line/station", t0.from, 0xE329);
     ok &= transit_check("exit line/station", t0.to, 0xE33D);
+    char buf[200];
+    suica_rail_str(buf, sizeof(buf), t0.region, t0.to);
+    ok &= transit_check_str("exit station", buf, "E33D ( Omotesand\xC5\x8D )");
+    suica_rail_str(buf, sizeof(buf), 0x40, 0x8128);
+    ok &= transit_check_str("area 1 station", buf, "8128 ( Takahata )");
+    suica_bus_str(buf, sizeof(buf), 0x1204, 0x00C8);
+    ok &= transit_check_str("bus stop", buf, "line 1204 stop 00C8 ( Nakasuji-eki )");
     ok &= transit_check("balance", t0.balance, 1234);
     ok &= transit_check("fare from older record", t1.balance - t0.balance, 166);
     ok &= transit_check("empty record unused", t2.used, 0);

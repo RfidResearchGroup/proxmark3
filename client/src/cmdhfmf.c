@@ -40,7 +40,6 @@
 #include "wiegand_formatutils.h"
 #include "hidsio.h"
 #include "cmdhw.h"                 // set_fpga_mode
-#include "loclass/cipherutils.h"   // BitstreamOut_t
 #include "proxendian.h"
 #include "preferences.h"
 #include "mifare/gen4.h"
@@ -75,9 +74,11 @@ typedef struct {
 
 static int CmdHelp(const char *Cmd);
 
-static int HFMFAutoPwnSEN(sector_t *e_sector, size_t sector_cnt, const char *suffix, bool no_save) {
+// dict_checked, true when the autopwn dictionary stage has already run on this card
+// dictfile, the user -f dictionary to also try, or NULL
+static int HFMFAutoPwnSEN(sector_t *e_sector, size_t sector_cnt, const char *suffix, bool no_save, bool dict_checked, const char *dictfile) {
     DropField();
-    return HFMFSENRecover(false, false, false, false, 0, 0x1, true, e_sector, sector_cnt, suffix, no_save);
+    return HFMFSENRecover(false, false, false, false, 0, 0x1, dict_checked, e_sector, sector_cnt, suffix, no_save, dictfile);
 }
 
 // look for a known backdoor key which can read block 0
@@ -452,6 +453,8 @@ int mf_read_uid(uint8_t *uid, int *uidlen, int *nxptype) {
                                    , select_status
                                    , card.ats_len - ats_hist_pos
                                    , card.ats + ats_hist_pos
+                                   , card.ats_len
+                                   , card.ats
                                    , version_hw_available
                                    , &version_hw
                                   );
@@ -2869,6 +2872,58 @@ jumptoend:
     return eml_res;
 }
 
+// SIMD options are declared on every build, the help text must not depend on the compiler
+static int mf_set_simd(bool in, bool im, bool is, bool ia, bool i2, bool i5, bool ie) {
+#if !defined(COMPILER_HAS_SIMD_X86)
+    if (im || is || ia || i2) {
+        PrintAndLogEx(WARNING, "MMX / SSE2 / AVX / AVX2 not supported by this client build");
+        return PM3_ENOTIMPL;
+    }
+#endif
+
+#if !defined(COMPILER_HAS_SIMD_AVX512)
+    if (i5) {
+        PrintAndLogEx(WARNING, "AVX512 not supported by this client build");
+        return PM3_ENOTIMPL;
+    }
+#endif
+
+#if !defined(COMPILER_HAS_SIMD_NEON)
+    if (ie) {
+        PrintAndLogEx(WARNING, "NEON not supported by this client build");
+        return PM3_ENOTIMPL;
+    }
+#endif
+
+    SetSIMDInstr(SIMD_AUTO);
+
+#if defined(COMPILER_HAS_SIMD_AVX512)
+    if (i5)
+        SetSIMDInstr(SIMD_AVX512);
+#endif
+
+#if defined(COMPILER_HAS_SIMD_X86)
+    if (i2)
+        SetSIMDInstr(SIMD_AVX2);
+    if (ia)
+        SetSIMDInstr(SIMD_AVX);
+    if (is)
+        SetSIMDInstr(SIMD_SSE2);
+    if (im)
+        SetSIMDInstr(SIMD_MMX);
+#endif
+
+#if defined(COMPILER_HAS_SIMD_NEON)
+    if (ie)
+        SetSIMDInstr(SIMD_NEON);
+#endif
+
+    if (in) {
+        SetSIMDInstr(SIMD_NONE);
+    }
+    return PM3_SUCCESS;
+}
+
 static int CmdHF14AMfNestedHard(const char *Cmd) {
 
     CLIParserContext *ctx;
@@ -2910,18 +2965,12 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
         arg_lit0("w",  "wr",             "Acquire nonces and UID, and write them to file `hf-mf-<UID>-nonces.bin`"),
 
         arg_lit0(NULL, "in", "None (use CPU regular instruction set)"),
-#if defined(COMPILER_HAS_SIMD_X86)
         arg_lit0(NULL, "im", "MMX"),
         arg_lit0(NULL, "is", "SSE2"),
         arg_lit0(NULL, "ia", "AVX"),
         arg_lit0(NULL, "i2", "AVX2"),
-#endif
-#if defined(COMPILER_HAS_SIMD_AVX512)
         arg_lit0(NULL, "i5", "AVX512"),
-#endif
-#if defined(COMPILER_HAS_SIMD_NEON)
         arg_lit0(NULL, "ie", "NEON"),
-#endif
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -2970,46 +3019,17 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
     bool nonce_file_write = arg_get_lit(ctx, 14);
 
     bool in = arg_get_lit(ctx, 15);
-#if defined(COMPILER_HAS_SIMD_X86)
     bool im = arg_get_lit(ctx, 16);
     bool is = arg_get_lit(ctx, 17);
     bool ia = arg_get_lit(ctx, 18);
     bool i2 = arg_get_lit(ctx, 19);
-#endif
-#if defined(COMPILER_HAS_SIMD_AVX512)
     bool i5 = arg_get_lit(ctx, 20);
-#endif
-#if defined(COMPILER_HAS_SIMD_NEON)
-    bool ie = arg_get_lit(ctx, 16);
-#endif
+    bool ie = arg_get_lit(ctx, 21);
     CLIParserFree(ctx);
 
     // set SIM instructions
-    SetSIMDInstr(SIMD_AUTO);
-
-#if defined(COMPILER_HAS_SIMD_AVX512)
-    if (i5)
-        SetSIMDInstr(SIMD_AVX512);
-#endif
-
-#if defined(COMPILER_HAS_SIMD_X86)
-    if (i2)
-        SetSIMDInstr(SIMD_AVX2);
-    if (ia)
-        SetSIMDInstr(SIMD_AVX);
-    if (is)
-        SetSIMDInstr(SIMD_SSE2);
-    if (im)
-        SetSIMDInstr(SIMD_MMX);
-#endif
-
-#if defined(COMPILER_HAS_SIMD_NEON)
-    if (ie)
-        SetSIMDInstr(SIMD_NEON);
-#endif
-
-    if (in) {
-        SetSIMDInstr(SIMD_NONE);
+    if (mf_set_simd(in, im, is, ia, i2, i5, ie) != PM3_SUCCESS) {
+        return PM3_ENOTIMPL;
     }
 
     // santiy checks
@@ -3165,25 +3185,19 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
 
         arg_lit0(NULL, "in", "None (use CPU regular instruction set)"),
-#if defined(COMPILER_HAS_SIMD_X86)
         arg_lit0(NULL, "im", "MMX"),
         arg_lit0(NULL, "is", "SSE2"),
         arg_lit0(NULL, "ia", "AVX"),
         arg_lit0(NULL, "i2", "AVX2"),
-#endif
-#if defined(COMPILER_HAS_SIMD_AVX512)
         arg_lit0(NULL, "i5", "AVX512"),
-#endif
-#if defined(COMPILER_HAS_SIMD_NEON)
         arg_lit0(NULL, "ie", "NEON"),
-#endif
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
     int in_keys_len = 0;
-    // 100 user keys, then the 8 keys added once the card is known
-    uint8_t in_keys[(100 + 8) * MIFARE_KEY_SIZE] = {0};
+    // 100 user keys, then the 12 keys added once the card is known
+    uint8_t in_keys[(100 + 12) * MIFARE_KEY_SIZE] = {0};
 
     // 16 byte keys are AES keys for the AES only sectors of a MIFARE Plus
     int aes_in_len = 0;
@@ -3255,18 +3269,12 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
     bool m4 = arg_get_lit(ctx, 15);
 
     bool in = arg_get_lit(ctx, 16);
-#if defined(COMPILER_HAS_SIMD_X86)
     bool im = arg_get_lit(ctx, 17);
     bool is = arg_get_lit(ctx, 18);
     bool ia = arg_get_lit(ctx, 19);
     bool i2 = arg_get_lit(ctx, 20);
-#endif
-#if defined(COMPILER_HAS_SIMD_AVX512)
     bool i5 = arg_get_lit(ctx, 21);
-#endif
-#if defined(COMPILER_HAS_SIMD_NEON)
-    bool ie = arg_get_lit(ctx, 17);
-#endif
+    bool ie = arg_get_lit(ctx, 22);
 
     CLIParserFree(ctx);
 
@@ -3301,31 +3309,8 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
 
 
     // set SIM instructions
-    SetSIMDInstr(SIMD_AUTO);
-
-#if defined(COMPILER_HAS_SIMD_AVX512)
-    if (i5)
-        SetSIMDInstr(SIMD_AVX512);
-#endif
-
-#if defined(COMPILER_HAS_SIMD_X86)
-    if (i2)
-        SetSIMDInstr(SIMD_AVX2);
-    if (ia)
-        SetSIMDInstr(SIMD_AVX);
-    if (is)
-        SetSIMDInstr(SIMD_SSE2);
-    if (im)
-        SetSIMDInstr(SIMD_MMX);
-#endif
-
-#if defined(COMPILER_HAS_SIMD_NEON)
-    if (ie)
-        SetSIMDInstr(SIMD_NEON);
-#endif
-
-    if (in) {
-        SetSIMDInstr(SIMD_NONE);
+    if (mf_set_simd(in, im, is, ia, i2, i5, ie) != PM3_SUCCESS) {
+        return PM3_ENOTIMPL;
     }
 
     // Nested and Hardnested parameter
@@ -3425,6 +3410,8 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
                                   , select_status
                                   , card.ats_len - ats_hist_pos
                                   , card.ats + ats_hist_pos
+                                  , card.ats_len
+                                  , card.ats
                                   , version_hw_available
                                   , &version_hw
                                  );
@@ -3507,7 +3494,7 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
     uint16_t key1_offset = in_keys_len - (in_keys_len % MIFARE_KEY_SIZE);
     uint64_t key1 = 0;
 
-    // iceman: todo, need to add all generated keys
+    // sector 0 key A of the KDFs; ving/yale are stubs, TREA needs the operator byte
     uint8_t keyn = 0;
 
     mfc_algo_mizip_one(card.uid, 0, MF_KEY_A, &key1);
@@ -3526,6 +3513,17 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
     mfc_algo_touch_one(card.uid, 0, MF_KEY_A, &key1);
     num_to_bytes(key1, MIFARE_KEY_SIZE, in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE));
 
+    mfc_algo_microel_one(card.uid, 0, MF_KEY_A, &key1);
+    num_to_bytes(key1, MIFARE_KEY_SIZE, in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE));
+
+    mfc_algo_bambu_one(card.uid, 0, MF_KEY_A, &key1);
+    num_to_bytes(key1, MIFARE_KEY_SIZE, in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE));
+
+    mfc_algo_snapmaker_one(card.uid, 0, MF_KEY_A, &key1);
+    num_to_bytes(key1, MIFARE_KEY_SIZE, in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE));
+
+    mfc_algo_vanderbilt_one(card.uid, 0, MF_KEY_A, &key1);
+    num_to_bytes(key1, MIFARE_KEY_SIZE, in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE));
 
     memcpy(in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE), g_mifare_default_key, MIFARE_KEY_SIZE);
     memcpy(in_keys + key1_offset + (keyn++ * MIFARE_KEY_SIZE), g_mifare_mad_key, MIFARE_KEY_SIZE);
@@ -3620,7 +3618,8 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
     }
 
     if (has_staticnonce == NONCE_STATIC_ENC) {
-        int sen_res = HFMFAutoPwnSEN(e_sector, sector_cnt, outfnlen ? outfilename : NULL, no_save);
+        // no dictionary check done yet, let the SEN recovery do it, with the -f dictionary if any
+        int sen_res = HFMFAutoPwnSEN(e_sector, sector_cnt, outfnlen ? outfilename : NULL, no_save, false, fnlen ? filename : NULL);
         free(e_sector);
         free(fptr);
         return sen_res;
@@ -3797,7 +3796,7 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
     if (known_key && ((has_staticnonce == NONCE_NORMAL) || (has_staticnonce == NONCE_FAIL))) {
         has_staticnonce = detect_classic_static_encrypted_nonce(mfFirstBlockOfSector(sectorno), keytype, key);
         if (has_staticnonce == NONCE_STATIC_ENC) {
-            int sen_res = HFMFAutoPwnSEN(e_sector, sector_cnt, outfnlen ? outfilename : NULL, no_save);
+            int sen_res = HFMFAutoPwnSEN(e_sector, sector_cnt, outfnlen ? outfilename : NULL, no_save, true, NULL);
             free(keyBlock);
             free(e_sector);
             free(fptr);
@@ -3873,7 +3872,7 @@ noValidKeyFound:
     if (known_key && has_staticnonce == NONCE_NORMAL) {
         has_staticnonce = detect_classic_static_encrypted_nonce(mfFirstBlockOfSector(sectorno), keytype, key);
         if (has_staticnonce == NONCE_STATIC_ENC) {
-            int sen_res = HFMFAutoPwnSEN(e_sector, sector_cnt, outfnlen ? outfilename : NULL, no_save);
+            int sen_res = HFMFAutoPwnSEN(e_sector, sector_cnt, outfnlen ? outfilename : NULL, no_save, true, NULL);
             free(keyBlock);
             free(e_sector);
             free(fptr);
@@ -4057,7 +4056,7 @@ tryNested:
                             case PM3_ESTATIC_NONCE: {
                                 e_sector[current_sector_i].Key[current_key_type_i] = 0xffffffffffff;
                                 e_sector[current_sector_i].foundKey[current_key_type_i] = false;
-                                int sen_res = HFMFAutoPwnSEN(e_sector, sector_cnt, outfnlen ? outfilename : NULL, no_save);
+                                int sen_res = HFMFAutoPwnSEN(e_sector, sector_cnt, outfnlen ? outfilename : NULL, no_save, true, NULL);
                                 free(e_sector);
                                 free(fptr);
                                 return sen_res;
@@ -4105,7 +4104,7 @@ tryHardnested: // If the nested attack fails then we try the hardnested attack
                                 case PM3_ESTATIC_NONCE: {
                                     e_sector[current_sector_i].Key[current_key_type_i] = 0xffffffffffff;
                                     e_sector[current_sector_i].foundKey[current_key_type_i] = false;
-                                    int sen_res = HFMFAutoPwnSEN(e_sector, sector_cnt, outfnlen ? outfilename : NULL, no_save);
+                                    int sen_res = HFMFAutoPwnSEN(e_sector, sector_cnt, outfnlen ? outfilename : NULL, no_save, true, NULL);
                                     free(e_sector);
                                     free(fptr);
                                     return sen_res;
@@ -4417,6 +4416,46 @@ out:
     return autopwn_res;
 }
 
+// Writes the found keys into the sector trailers in emulator memory
+static int mf_keys_to_eml(const sector_t *e_sector, size_t sectors_cnt) {
+    int res = PM3_SUCCESS;
+
+    // fast push mode
+    g_conn.block_after_ACK = true;
+    uint8_t block[MFBLOCK_SIZE] = {0x00};
+    for (size_t i = 0; i < sectors_cnt; ++i) {
+        uint8_t b = mfFirstBlockOfSector(i) + mfNumBlocksPerSector(i) - 1;
+        res = mf_eml_get_mem(block, b, 1);
+        if (res != PM3_SUCCESS) {
+            g_conn.block_after_ACK = false;
+            break;
+        }
+
+        if (e_sector[i].foundKey[0])
+            num_to_bytes(e_sector[i].Key[0], MIFARE_KEY_SIZE, block);
+
+        if (e_sector[i].foundKey[1])
+            num_to_bytes(e_sector[i].Key[1], MIFARE_KEY_SIZE, block + 10);
+
+        if (i == sectors_cnt - 1) {
+            // Disable fast mode on last packet
+            g_conn.block_after_ACK = false;
+        }
+        res = mf_elm_set_mem(block, b, 1);
+        if (res != PM3_SUCCESS) {
+            g_conn.block_after_ACK = false;
+            break;
+        }
+    }
+
+    if (res == PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "Found keys have been transferred to the emulator memory");
+    } else {
+        PrintAndLogEx(FAILED, "Found keys have not been transferred to the emulator memory");
+    }
+    return res;
+}
+
 static int CmdHF14AMfChk_fast(const char *Cmd) {
     CLIParserContext *ctx;
     // the result of an emulator memory transfer the command was asked for
@@ -4644,41 +4683,9 @@ out:
         }
 
         if (transferToEml) {
-            // fast push mode
-            g_conn.block_after_ACK = true;
-            uint8_t block[MFBLOCK_SIZE] = {0x00};
-            for (i = 0; i < sectorsCnt; ++i) {
-                uint8_t b = mfFirstBlockOfSector(i) + mfNumBlocksPerSector(i) - 1;
-                eml_res = mf_eml_get_mem(block, b, 1);
-                if (eml_res != PM3_SUCCESS) {
-                    g_conn.block_after_ACK = false;
-                    break;
-                }
-
-                if (e_sector[i].foundKey[0])
-                    num_to_bytes(e_sector[i].Key[0], MIFARE_KEY_SIZE, block);
-
-                if (e_sector[i].foundKey[1])
-                    num_to_bytes(e_sector[i].Key[1], MIFARE_KEY_SIZE, block + 10);
-
-                if (i == sectorsCnt - 1) {
-                    // Disable fast mode on last packet
-                    g_conn.block_after_ACK = false;
-                }
-                eml_res = mf_elm_set_mem(block, b, 1);
-                if (eml_res != PM3_SUCCESS) {
-                    g_conn.block_after_ACK = false;
-                    break;
-                }
-            }
-            if (eml_res == PM3_SUCCESS) {
-                PrintAndLogEx(SUCCESS, "Found keys have been transferred to the emulator memory");
-
-                if (found_keys == (sectorsCnt << 1)) {
-                    eml_res = FastDumpWithEcFill(sectorsCnt, NULL);
-                }
-            } else {
-                PrintAndLogEx(FAILED, "Found keys have not been transferred to the emulator memory");
+            eml_res = mf_keys_to_eml(e_sector, sectorsCnt);
+            if ((eml_res == PM3_SUCCESS) && (found_keys == (sectorsCnt << 1))) {
+                eml_res = FastDumpWithEcFill(sectorsCnt, NULL);
             }
         }
 
@@ -4906,41 +4913,9 @@ out:
         printKeyTable(sectorsCnt, e_sector);
 
         if (transferToEml) {
-            // fast push mode
-            g_conn.block_after_ACK = true;
-            uint8_t block[MFBLOCK_SIZE] = {0x00};
-            for (i = 0; i < sectorsCnt; ++i) {
-                uint8_t b = mfFirstBlockOfSector(i) + mfNumBlocksPerSector(i) - 1;
-                eml_res = mf_eml_get_mem(block, b, 1);
-                if (eml_res != PM3_SUCCESS) {
-                    g_conn.block_after_ACK = false;
-                    break;
-                }
-
-                if (e_sector[i].foundKey[0])
-                    num_to_bytes(e_sector[i].Key[0], MIFARE_KEY_SIZE, block);
-
-                if (e_sector[i].foundKey[1])
-                    num_to_bytes(e_sector[i].Key[1], MIFARE_KEY_SIZE, block + 10);
-
-                if (i == sectorsCnt - 1) {
-                    // Disable fast mode on last packet
-                    g_conn.block_after_ACK = false;
-                }
-                eml_res = mf_elm_set_mem(block, b, 1);
-                if (eml_res != PM3_SUCCESS) {
-                    g_conn.block_after_ACK = false;
-                    break;
-                }
-            }
-            if (eml_res == PM3_SUCCESS) {
-                PrintAndLogEx(SUCCESS, "Found keys have been transferred to the emulator memory");
-
-                if (found_keys == (sectorsCnt << 1)) {
-                    eml_res = FastDumpWithEcFill(sectorsCnt, NULL);
-                }
-            } else {
-                PrintAndLogEx(FAILED, "Found keys have not been transferred to the emulator memory");
+            eml_res = mf_keys_to_eml(e_sector, sectorsCnt);
+            if ((eml_res == PM3_SUCCESS) && (found_keys == (sectorsCnt << 1))) {
+                eml_res = FastDumpWithEcFill(sectorsCnt, NULL);
             }
         }
 
@@ -5229,37 +5204,7 @@ out:
     if (transferToEml && found_keys == 0) {
         PrintAndLogEx(WARNING, "No keys found");
     } else if (transferToEml) {
-        // fast push mode
-        g_conn.block_after_ACK = true;
-        uint8_t block[MFBLOCK_SIZE] = {0x00};
-
-        for (int i = 0; i < sectors_cnt; ++i) {
-            uint8_t blockno = mfFirstBlockOfSector(i) + mfNumBlocksPerSector(i) - 1;
-            mf_eml_get_mem(block, blockno, 1);
-
-            if (e_sector[i].foundKey[0]) {
-                num_to_bytes(e_sector[i].Key[0], MIFARE_KEY_SIZE, block);
-            }
-
-            if (e_sector[i].foundKey[1]) {
-                num_to_bytes(e_sector[i].Key[1], MIFARE_KEY_SIZE, block + 10);
-            }
-
-            if (i == sectors_cnt - 1) {
-                // Disable fast mode on last packet
-                g_conn.block_after_ACK = false;
-            }
-            eml_res = mf_elm_set_mem(block, blockno, 1);
-            if (eml_res != PM3_SUCCESS) {
-                g_conn.block_after_ACK = false;
-                break;
-            }
-        }
-        if (eml_res == PM3_SUCCESS) {
-            PrintAndLogEx(SUCCESS, "Found keys have been transferred to the emulator memory");
-        } else {
-            PrintAndLogEx(FAILED, "Found keys have not been transferred to the emulator memory");
-        }
+        eml_res = mf_keys_to_eml(e_sector, sectors_cnt);
     }
 
     if (createDumpFile) {
@@ -5519,13 +5464,7 @@ static int CmdHF14AMfSim(const char *Cmd) {
                   , flags
                   , flags);
 
-    struct {
-        uint16_t flags;
-        uint8_t exitAfter;
-        uint8_t uid[10];
-        uint16_t atqa;
-        uint8_t sak;
-    } PACKED payload;
+    mf_sim_t payload;
 
     payload.flags = flags;
     payload.exitAfter = exitAfterNReads;
@@ -5559,6 +5498,11 @@ static int CmdHF14AMfSim(const char *Cmd) {
                 if (WaitForResponseTimeout(CMD_HF_MIFARE_SIMULATE, &resp, 1500) == false) {
                     keypress = kbd_enter_pressed();
                     continue;
+                }
+
+                // the simulation did not start
+                if (resp.status == PM3_EINIT) {
+                    return PM3_EINIT;
                 }
 
                 if (resp.status != PM3_SUCCESS) {
@@ -5976,7 +5920,7 @@ int CmdHF14AMfELoad(const char *Cmd) {
     }
 
     // ICEMAN:  bug.  if device has been using ICLASS commands,
-    // the device needs to load the HF fpga image. It takes 1.5 second.
+    // the device needs to load the HF fpga image. It takes about 130 ms on a RDV4.
     set_fpga_mode(FPGA_BITSTREAM_HF);
 
     // use RDV4 spiffs
@@ -6053,6 +5997,8 @@ int CmdHF14AMfELoad(const char *Cmd) {
 
     // 12 is the size of the struct the fct mf_eml_set_mem_xt uses to transfer to device
     uint16_t max_avail_blocks = ((g_conn.max_cmd_data_size - 12) / block_width) * block_width;
+    // blockcnt of mf_eml_set_mem_xt is a byte
+    max_avail_blocks = MIN(max_avail_blocks, UINT8_MAX * block_width);
 
     while (bytes_read && cnt < block_cnt) {
         if (bytes_read <= max_avail_blocks) {
@@ -7066,13 +7012,19 @@ static int CmdHF14AMfCSave(const char *Cmd) {
         // fast push mode
         g_conn.block_after_ACK = true;
         for (int i = 0; i < block_cnt; i += 5) {
-            if (i == block_cnt - 1) {
+            int cnt = MIN(5, block_cnt - i);
+            if (i + cnt == block_cnt) {
                 // Disable fast mode on last packet
                 g_conn.block_after_ACK = false;
             }
-            if (mf_elm_set_mem(dump + (i * MFBLOCK_SIZE), i, 5) != PM3_SUCCESS) {
+
+            // the first packet zeroes the emulator memory, as in hf mf eload
+            uint8_t memset_flags = (i == 0) ? MFEMUL_MEMSET_CLEAR : 0;
+
+            if (mf_eml_set_mem_xt(dump + (i * MFBLOCK_SIZE), i, cnt, MFBLOCK_SIZE, memset_flags) != PM3_SUCCESS) {
                 PrintAndLogEx(WARNING, "Can't set emul block: " _YELLOW_("%d"), i);
             }
+
             if (i % 64 == 0) {
                 PrintAndLogEx(NORMAL, "");
                 PrintAndLogEx(INFO, "" NOLF) ;
@@ -7303,17 +7255,17 @@ static int CmdHf14AMfSetMod(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    uint8_t data[7] = {0};
-    memcpy(data + 1, key, 6);
+    mf_setmod_t payload = {0};
+    memcpy(payload.key, key, sizeof(payload.key));
 
     if (m1) {
-        data[0] = 1;
+        payload.mod = 1;
     } else {
-        data[0] = 0;
+        payload.mod = 0;
     }
 
     clearCommandBuffer();
-    SendCommandNG(CMD_HF_MIFARE_SETMOD, data, sizeof(data));
+    SendCommandNG(CMD_HF_MIFARE_SETMOD, (uint8_t *)&payload, sizeof(payload));
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_HF_MIFARE_SETMOD, &resp, 1500) == false) {
         PrintAndLogEx(WARNING, "command execution time out");
@@ -8424,11 +8376,7 @@ static int CmdHFMFPersonalize(const char *Cmd) {
 
     CLIParserFree(ctx);
 
-    struct {
-        uint8_t keytype;
-        uint8_t pers_option;
-        uint8_t key[6];
-    } PACKED payload;
+    mf_personalize_uid_t payload;
     payload.keytype = keytype;
     payload.pers_option = pers_option;
     memcpy(payload.key, key, sizeof(payload.key));
@@ -9365,7 +9313,7 @@ static int parse_gtu_cfg(uint8_t *d, size_t n) {
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "---------- " _CYAN_("GTU Gen4 Configuration") " -------------------------------------");
-    if (n != 30 && n != 32) {
+    if (n != 30 && n != 32 && n != 31) {
         PrintAndLogEx(INFO, "%s", sprint_hex_inrow(d, n));
         PrintAndLogEx(INFO, "%zu bytes", n);
         PrintAndLogEx(WARNING, "Unknown config format");
@@ -9511,7 +9459,7 @@ static int CmdHF14AGen4Info(const char *cmd) {
         arg_param_begin,
         arg_lit0("v", "verbose", "verbose output"),
         arg_str0("p", "pwd", "<hex>", "password 4 bytes"),
-        arg_str0("d", "data", "<hex>", "config bytes 32 bytes"),
+        arg_str0("d", "data", "<hex>", "config bytes 31 or 32 bytes"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, cmd, argtable, true);
@@ -9534,6 +9482,7 @@ static int CmdHF14AGen4Info(const char *cmd) {
     uint8_t resp[40] = {0};
     size_t resplen = 0;
     int res = 0;
+    char new_umc_version = '?'; // Try and account for future revisions of the 06a0 being flagged
 
     if (dlen == 0) {
         if (IfPm3Iso14443a()) {
@@ -9547,18 +9496,26 @@ static int CmdHF14AGen4Info(const char *cmd) {
                 }
                 return PM3_ESOFT;
             }
-
         } else {
             PrintAndLogEx(ERR, "Offline mode, please provide data");
             return PM3_ESOFT;
         }
 
-    } else if (dlen != 32) {
-        PrintAndLogEx(FAILED, "Data must be 32 bytes length, got " _YELLOW_("%u"), dlen);
+    } else if (dlen != 32 && dlen != 31) {
+        PrintAndLogEx(FAILED, "Data must be 32 or 31 bytes length, got " _YELLOW_("%u"), dlen);
         return PM3_EINVARG;
     } else {
         memcpy(resp, data, dlen);
-        resplen = 32;
+        resplen = dlen;
+    }
+
+    // Which version? This is for the 06a0
+    if (resplen == 32 && (unsigned char)resp[resplen - 2] + (unsigned char)resp[resplen - 1] == 0xFF) {
+        // The 06a0 v1 has a 32 byte config where the last two sum to 0xFF
+        new_umc_version = '1';
+    } else if (resplen == 31) {
+        // The 06a0 v2 has a 31 byte config
+        new_umc_version = '2';
     }
 
     parse_gtu_cfg(resp, resplen);
@@ -9587,7 +9544,8 @@ static int CmdHF14AGen4Info(const char *cmd) {
             PrintAndLogEx(INFO, "Card type... Old card version (%02X%02X)", resp[resplen - 2], resp[resplen - 1]);
 
         } else if (memcmp(resp + resplen - 2, "\x06\xA0", 2) == 0) {
-            PrintAndLogEx(INFO, "Card type... " _GREEN_("New card version (%02X%02X)"), resp[resplen - 2], resp[resplen - 1]);
+
+            PrintAndLogEx(INFO, "Card type... " _GREEN_("New card version (%02X%02X v%c)"), resp[resplen - 2], resp[resplen - 1], new_umc_version);
 
         } else {
             PrintAndLogEx(INFO, "Card type... " _RED_("unknown (%02X%02X)"), resp[resplen - 2], resp[resplen - 1]);
@@ -10093,7 +10051,7 @@ static int CmdHF14AGen4Save(const char *Cmd) {
     CLIParserFree(ctx);
 
     // ICEMAN:  bug.  if device has been using ICLASS commands,
-    // the device needs to load the HF fpga image. It takes 1.5 second.
+    // the device needs to load the HF fpga image. It takes about 130 ms on a RDV4.
     set_fpga_mode(FPGA_BITSTREAM_HF);
 
     // validations
@@ -10218,7 +10176,10 @@ static int CmdHF14AGen4Save(const char *Cmd) {
             uint16_t chunk_size = MIN(max_avail_blocks, bytes_left);
             uint16_t blocks_to_send = chunk_size / MFBLOCK_SIZE;
 
-            if (mf_eml_set_mem_xt(dump + offset, cnt, blocks_to_send, MFBLOCK_SIZE, 0) != PM3_SUCCESS) {
+            // the first packet zeroes the emulator memory, as in hf mf eload
+            uint8_t flags = (cnt == 0) ? MFEMUL_MEMSET_CLEAR : 0;
+
+            if (mf_eml_set_mem_xt(dump + offset, cnt, blocks_to_send, MFBLOCK_SIZE, flags) != PM3_SUCCESS) {
                 PrintAndLogEx(FAILED, "Can't set emulator mem at block: %3d", cnt);
                 free(dump);
                 return PM3_ESOFT;
@@ -12426,10 +12387,13 @@ static bool mf_info_transit_check(void *ctx, uint8_t sector, uint8_t keytype, co
 }
 
 // Transit fingerprint, reuses the keys info found, then the two stage signature probe
-static void mf_info_transit(const sector_t *e_sector, uint8_t sectors, uint8_t keytype, const uint8_t *key, transit_idents_t *ids) {
+static void mf_info_transit(const sector_t *e_sector, uint8_t sectors, uint8_t keytype, const uint8_t *key,
+                            const uint8_t *uid, uint8_t uidlen, transit_idents_t *ids) {
 
     transit_mfc_info_t info;
     memset(&info, 0, sizeof(info));
+    info.uid = uid;
+    info.uidlen = uidlen;
     for (uint8_t s = 0; e_sector != NULL && s < sectors && s < TRANSIT_MFC_MAX_SECTORS; s++) {
         for (uint8_t t = 0; t < 2; t++) {
             info.found[s][t] = e_sector[s].foundKey[t];
@@ -12579,6 +12543,8 @@ static int CmdHF14AMfInfo(const char *Cmd) {
                                     , select_status
                                     , card.ats_len - ats_hist_pos
                                     , card.ats + ats_hist_pos
+                                    , card.ats_len
+                                    , card.ats
                                     , version_hw_available
                                     , &version_hw
                                    );
@@ -12609,6 +12575,14 @@ static int CmdHF14AMfInfo(const char *Cmd) {
         PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("emv info") "`");
     }
 
+    // SAK 20, no MIFARE Classic emulation
+    if ((card_type & HID_SEOS) == HID_SEOS) {
+        PrintAndLogEx(NORMAL, "");
+        PrintAndLogEx(INFO, "HID SEOS detected");
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf seos info") "`");
+        goto out;
+    }
+
     if ((card_type & MTFUDAN) == MTFUDAN) {
         PrintAndLogEx(NORMAL, "");
         PrintAndLogEx(INFO, "FUDAN FM11RF005 detected");
@@ -12635,11 +12609,13 @@ static int CmdHF14AMfInfo(const char *Cmd) {
     uint64_t tmpkey = 0;
     mfc_algo_saflok_one(card.uid, 0, MF_KEY_A, &tmpkey);
     num_to_bytes(tmpkey, MIFARE_KEY_SIZE, key + MIFARE_KEY_SIZE);
+    mfc_algo_microel_one(card.uid, 0, MF_KEY_A, &tmpkey);
+    num_to_bytes(tmpkey, MIFARE_KEY_SIZE, key + (2 * MIFARE_KEY_SIZE));
 
     int sectorsCnt = 2;
     uint8_t *keyBlock = NULL;
     uint32_t keycnt = 0;
-    res = mf_load_keys(&keyBlock, &keycnt, key, MIFARE_KEY_SIZE * 2, NULL, 0, true);
+    res = mf_load_keys(&keyBlock, &keycnt, key, MIFARE_KEY_SIZE * 3, NULL, 0, true);
     if (res != PM3_SUCCESS) {
         return res;
     }
@@ -12730,7 +12706,7 @@ static int CmdHF14AMfInfo(const char *Cmd) {
     }
 
     transit_idents_t transit_ids;
-    mf_info_transit(e_sector, sectorsCnt, fKeyType, fkey, &transit_ids);
+    mf_info_transit(e_sector, sectorsCnt, fKeyType, fkey, card.uid, card.uidlen, &transit_ids);
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Fingerprint"));
@@ -13215,7 +13191,7 @@ static int CmdHF14AMfISEN(const char *Cmd) {
 static int CmdHF14AMfKeyGen(const char *Cmd) {
     CLIParserContext *ctx;
 
-    char kdf_list[256] = {0};
+    char kdf_list[512] = {0};
     snprintf(kdf_list, sizeof(kdf_list), "Available KDFs:");
 
     const kdf_t *kdf_table = get_kdf_table();
@@ -13227,7 +13203,7 @@ static int CmdHF14AMfKeyGen(const char *Cmd) {
         strncat(kdf_list, tmp, sizeof(kdf_list) - strlen(kdf_list) - 1);
     }
 
-    char help_text[512] = {0};
+    char help_text[768] = {0};
     snprintf(help_text, sizeof(help_text),
              "Generate key table for some known KDFs\n%s", kdf_list);
 

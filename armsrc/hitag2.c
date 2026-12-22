@@ -96,9 +96,8 @@ static const uint8_t hitag2_demo_sectors[12][4] = {
     // up to index 15 reserved for HITAG 1/HITAG S public data
 };
 
-static hitag2_t tag = {
-    .state = TAG_STATE_RESET,
-};
+// zero filled, not initialised data: hitag2_init() sets the state before any use
+static hitag2_t tag;
 
 // see the START_AUTH case in hitag2_handle_reader_command(): a real transponder
 // answers every second START_AUTH and treats the one in between as a reset.

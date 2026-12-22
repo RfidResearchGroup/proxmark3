@@ -265,36 +265,6 @@ static const struct piv_tag *piv_get_tag(const struct tlv *tlv) {
     return tag != NULL ? tag : &piv_tags[0];
 }
 
-static unsigned long piv_value_numeric(const struct tlv *tlv, unsigned start, unsigned end) {
-    unsigned long ret = 0;
-    int i;
-
-    if (end > tlv->len * 2)
-        return ret;
-    if (start >= end)
-        return ret;
-
-    if (start & 1) {
-        ret += tlv->value[start / 2] & 0xf;
-        i = start + 1;
-    } else
-        i = start;
-
-    for (; i < end - 1; i += 2) {
-        ret *= 10;
-        ret += tlv->value[i / 2] >> 4;
-        ret *= 10;
-        ret += tlv->value[i / 2] & 0xf;
-    }
-
-    if (end & 1) {
-        ret *= 10;
-        ret += tlv->value[end / 2] >> 4;
-    }
-
-    return ret;
-}
-
 static void piv_tag_dump_yyyymmdd(const struct tlv *tlv, const struct piv_tag *tag, int level) {
     bool is_printable = true;
     for (size_t i = 0; i < tlv->len; i++) {
@@ -311,9 +281,9 @@ static void piv_tag_dump_yyyymmdd(const struct tlv *tlv, const struct piv_tag *t
                      );
     } else {
         PrintAndLogEx(NORMAL, " " _YELLOW_("%04lu.%02lu.%02lu"),
-                      piv_value_numeric(tlv, 0, 4),
-                      piv_value_numeric(tlv, 4, 6),
-                      piv_value_numeric(tlv, 6, 8)
+                      tlv_value_numeric(tlv, 0, 4),
+                      tlv_value_numeric(tlv, 4, 6),
+                      tlv_value_numeric(tlv, 6, 8)
                      );
     }
 }
@@ -480,7 +450,7 @@ static bool piv_tag_dump(const struct tlv *tlv, int level) {
             PrintAndLogEx(NORMAL, " '" _YELLOW_("%s")"'", sprint_hex_inrow(tlv->value, tlv->len));
             break;
         case PIV_TAG_NUMERIC:
-            PrintAndLogEx(NORMAL, " " _YELLOW_("%lu"), piv_value_numeric(tlv, 0, tlv->len * 2));
+            PrintAndLogEx(NORMAL, " " _YELLOW_("%lu"), tlv_value_numeric(tlv, 0, tlv->len * 2));
             break;
         case PIV_TAG_YYYYMMDD:
             piv_tag_dump_yyyymmdd(tlv, tag, level);
@@ -873,9 +843,9 @@ static int CmdPIVGetData(const char *Cmd) {
 
 static int CmdPIVAuthenticateSign(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "piv sign",
+    CLIParserInit(&ctx, "piv authsign",
                   "Send a nonce and ask the PIV card to sign it",
-                  "piv sign -sk   -> select card, select applet, sign a NULL nonce\n");
+                  "piv authsign -sk --nonce 01020304   -> select card, select applet, sign the nonce 01020304\n");
 
     void *argtable[] = {
         arg_param_begin,

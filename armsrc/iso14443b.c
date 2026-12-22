@@ -29,6 +29,7 @@
 #include "appmain.h"
 #include "BigBuf.h"
 #include "cmd.h"
+#include "usb_read_ng.h"
 #include "fpga_loader.h"
 #include "commonutil.h"
 #include "dbprint.h"
@@ -2808,7 +2809,10 @@ void SniffIso14443b(void) {
                 FPGA_SSC_DMA_RX_Refresh_Repeat(dma->buf, DMA_BUFFER_SIZE);
 
                 WDT_HIT();
-                if (BUTTON_PRESS()) {
+                // USB only while neither side is mid-frame
+                if (BUTTON_PRESS() ||
+                        ((Uart.state == STATE_14B_UNSYNCD) && (Demod.state == DEMOD_UNSYNCD) &&
+                         (usb_read_ng_has_buffered_data() || data_available_fast()) && data_available())) {
                     DbpString("Sniff stopped");
                     break;
                 }

@@ -29,6 +29,7 @@
 #include "cmdhf15.h"        // ISO15693
 #include "cmdhfaliro.h"     // ALIRO digital keys
 #include "cmdhfcalypso.h"   // Calypso transport cards
+#include "cmdhfcepas.h"     // CEPAS e-purse cards
 #include "cmdhfcipurse.h"   // CIPURSE transport cards
 #include "cmdhfcryptorf.h"  // CryptoRF
 #include "cmdhfepa.h"       // German Identification Card
@@ -43,6 +44,7 @@
 #include "cmdhfgst.h"       // Google Smart Tap
 #include "cmdhficlass.h"    // ICLASS
 #include "cmdhfict.h"       // ICT MFC / DESfire cards
+#include "cmdhfictel.h"     // NTT IC telephone card
 #include "cmdhfjooki.h"     // MFU based Jooki
 #include "cmdhfksx6924.h"   // KS X 6924
 #include "cmdhflegic.h"     // LEGIC
@@ -147,6 +149,11 @@ int CmdHFSearch(const char *Cmd) {
 
             if (sel_state == 1)
                 infoHF14A4Applications(verbose);
+
+            // ISO14443-A timeslot, the NTT IC telephone card
+            if (sel_state == 5 && info_ictel(false) == PM3_SUCCESS) {
+                PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf ictel") "` commands\n");
+            }
         }
     }
 
@@ -206,7 +213,7 @@ int CmdHFSearch(const char *Cmd) {
         }
     }
 
-    // OBS!  This triggers a swap to FPGA_BITSTREAM_HF_15 == 1.5sec delay
+    // OBS!  This triggers a swap to FPGA_BITSTREAM_HF_15, about 130 ms on a RDV4
 
     // ISO15693 keeps its field on for the iCLASS probe, saves a 250 ms tag power up
     bool hf15_field = false;
@@ -234,7 +241,7 @@ int CmdHFSearch(const char *Cmd) {
         DropField();
     }
 
-    // OBS!  This triggers a swap to FPGA_BITSTREAM_HF_FELICA == 1.5sec delay
+    // OBS!  This triggers a swap to FPGA_BITSTREAM_HF_FELICA, about 130 ms on a RDV4
 
     PROMPT_CLEARLINE;
     PrintAndLogEx(INPLACE, "Searching for FeliCa tag...");
@@ -552,12 +559,7 @@ int CmdHFSniff(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    struct {
-        uint32_t samplesToSkip;
-        uint32_t triggersToSkip;
-        uint8_t skipMode;
-        uint8_t skipRatio;
-    } PACKED params;
+    hf_sniff_t params;
 
     params.samplesToSkip = arg_get_u32_def(ctx, 1, 0);
     params.triggersToSkip = arg_get_u32_def(ctx, 2, 0);
@@ -715,6 +717,7 @@ static command_t CommandTable[] = {
     {"15",          CmdHF15,          AlwaysAvailable, "{ ISO15693 RFIDs...                   }"},
     {"aliro",       CmdHFAliro,       AlwaysAvailable, "{ ALIRO digital access credentials... }"},
     {"calypso",     CmdHFCalypso,     AlwaysAvailable, "{ Calypso transport cards...          }"},
+    {"cepas",       CmdHFCepas,       AlwaysAvailable, "{ CEPAS e-purse cards (EZ-Link)...    }"},
 //    {"cryptorf",    CmdHFCryptoRF,    AlwaysAvailable, "{ CryptoRF RFIDs...                   }"},
     {"cipurse",     CmdHFCipurse,     AlwaysAvailable, "{ Cipurse transport Cards...          }"},
     {"epa",         CmdHFEPA,         AlwaysAvailable, "{ German Identification Card...       }"},
@@ -724,14 +727,13 @@ static command_t CommandTable[] = {
     {"fmcos",       CmdHFFmcos,       AlwaysAvailable, "{ FMCOS CPU cards...                  }"},
     {"fudan",       CmdHFFudan,       AlwaysAvailable, "{ Fudan RFIDs...                      }"},
     {"gallagher",   CmdHFGallagher,   AlwaysAvailable, "{ Gallagher DESFire RFIDs...          }"},
-#ifdef HAVE_GD
     {"goodisplay",  CmdHFGoodisplay,  AlwaysAvailable, "{ Goodisplay NFC ePaper...            }"},
-#endif
     {"gp",          CmdHFGP,          AlwaysAvailable, "{ GlobalPlatform secure elements...   }"},
     {"gst",         CmdHFGST,         AlwaysAvailable, "{ Google Smart Tap passes...          }"},
     {"secc",        CmdHFHIDConfig,   AlwaysAvailable, "{ iClass SE Config Card Emulator...   }"},
     {"iclass",      CmdHFiClass,      AlwaysAvailable, "{ ICLASS RFIDs...                     }"},
     {"ict",         CmdHFICT,         AlwaysAvailable, "{ ICT MFC/DESfire RFIDs...            }"},
+    {"ictel",       CmdHFIctel,       AlwaysAvailable, "{ NTT IC telephone cards...           }"},
     {"jooki",       CmdHF_Jooki,      AlwaysAvailable, "{ Jooki RFIDs...                      }"},
     {"ksx6924",     CmdHFKSX6924,     AlwaysAvailable, "{ KS X 6924 (T-Money, Snapper+) RFIDs }"},
     {"legic",       CmdHFLegic,       AlwaysAvailable, "{ LEGIC RFIDs...                      }"},
@@ -749,9 +751,7 @@ static command_t CommandTable[] = {
     {"thinfilm",    CmdHFThinfilm,    AlwaysAvailable, "{ Thinfilm RFIDs...                   }"},
     {"topaz",       CmdHFTopaz,       AlwaysAvailable, "{ TOPAZ (NFC Type 1) RFIDs...         }"},
     {"vas",         CmdHFVAS,         AlwaysAvailable, "{ Apple Value Added Service...        }"},
-#ifdef HAVE_GD
     {"waveshare",   CmdHFWaveshare,   AlwaysAvailable, "{ Waveshare NFC ePaper...             }"},
-#endif
     {"xerox",       CmdHFXerox,       AlwaysAvailable, "{ Fuji/Xerox cartridge RFIDs...       }"},
     {"-----------", CmdHelp,          AlwaysAvailable, "--------------------- " _CYAN_("General") " ---------------------"},
     {"help",        CmdHelp,          AlwaysAvailable, "This help"},

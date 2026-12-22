@@ -33,7 +33,7 @@
 #include "comms.h"
 #include "lfdemod.h"             // for demod code
 #include "cmdlf.h"               // for lf_getconfig
-#include "loclass/cipherutils.h" // for decimating samples in getsamples
+#include "bitstream.h"           // for decimating samples in getsamples
 #include "cmdlfem410x.h"         // askem410xdecode
 #include "fileutils.h"           // searchFile
 #include "cliparser.h"
@@ -157,12 +157,33 @@ static int CmdSetDebugMode(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// one PrintAndLogEx per row, a single call is cut at MAX_PRINT_BUFFER
+// the empty line is the one PrintAndLogEx adds after a multi-line text
+static void print_bit_rows(logLevel_t level, const char *header, const uint8_t *bits, size_t len) {
+    if (header != NULL) {
+        PrintAndLogEx(level, "%s", header);
+    }
+
+    for (size_t i = 0; i < len; i += 32) {
+        PrintAndLogEx(level, "%s", sprint_bytebits_bin_break(bits + i, MIN(32, len - i), 0));
+    }
+
+    if ((header != NULL) || (len >= 32)) {
+        PrintAndLogEx(NORMAL, "");
+    }
+}
+
 // max output to MAX_DEMODULATION_BITS bits if we have more
 // doesn't take inconsideration where the demod offset or bitlen found.
-int printDemodBuff(uint8_t offset, bool strip_leading, bool invert, bool print_hex) {
+int printDemodBuff(size_t offset, bool strip_leading, bool invert, bool print_hex) {
     size_t len = g_DemodBufferLen;
     if (len == 0) {
         PrintAndLogEx(WARNING, "DemodBuffer is empty");
+        return PM3_EINVARG;
+    }
+
+    if (offset > len) {
+        PrintAndLogEx(WARNING, "The offset %zu is too big. DemodBuffer holds %zu bits", offset, len);
         return PM3_EINVARG;
     }
 
@@ -227,7 +248,7 @@ int printDemodBuff(uint8_t offset, bool strip_leading, bool invert, bool print_h
 
         PrintAndLogEx(SUCCESS, "DemodBuffer:\n%s", hex);
     } else {
-        PrintAndLogEx(SUCCESS, "DemodBuffer:\n%s", sprint_bytebits_bin_break(buf + offset, len, 32));
+        print_bit_rows(SUCCESS, "DemodBuffer:", buf + offset, len);
     }
 
     p = NULL;
@@ -259,9 +280,12 @@ int CmdPrintDemodBuff(const char *Cmd) {
     bool print_hex = arg_get_lit(ctx, 4);
     CLIParserFree(ctx);
 
-    uint8_t offset = (os & 0xFF);
+    if (os < 0) {
+        PrintAndLogEx(WARNING, "The offset %d is negative", os);
+        return PM3_EINVARG;
+    }
 
-    return printDemodBuff(offset, lstrip, invert, print_hex);
+    return printDemodBuff((size_t)os, lstrip, invert, print_hex);
 }
 
 // this function strictly converts >1 to 1 and <1 to 0 for each sample in the graphbuffer
@@ -544,22 +568,34 @@ static int Cmdmandecoderaw(const char *Cmd) {
     }
 
     PrintAndLogEx(INFO, "Manchester decoded %s", (invert) ? "( inverted )" : "");
-    PrintAndLogEx(INFO, "%s", sprint_bytebits_bin_break(bits, size, 32));
+    print_bit_rows(INFO, NULL, bits, size);
 
     // try decode EM410x
-    if (err_cnt == 0) {
+    if ((err_cnt == 0) && (size >= 64)) {
         uint64_t id = 0;
         uint32_t hi = 0;
         size_t idx = 0;
-        size_t tmpsize = 0;
-        int res = Em410xDecode(bits, &tmpsize, &idx, &hi, &id);
+        size_t tmpsize = size;
+
+        // on a copy, Em410xDecode removes the parity in place also when it fails
+        uint8_t *em = calloc(size, sizeof(uint8_t));
+        if (em == NULL) {
+            PrintAndLogEx(WARNING, "Failed to allocate memory");
+            free(bits);
+            return PM3_EMALLOC;
+        }
+        memcpy(em, bits, size);
+
+        int res = Em410xDecode(em, &tmpsize, &idx, &hi, &id);
         if (res > 0) {
             //need to adjust to set bitstream back to manchester encoded data
             //setDemodBuff(bits, size, idx);
             printEM410x(hi, id, false, res);
 
+            memcpy(bits, em, tmpsize);
             size = tmpsize;
         }
+        free(em);
     }
     setDemodBuff(bits, size, 0);
     setClockGrid(g_DemodClock * 2, g_DemodStartIdx);
@@ -633,7 +669,7 @@ static int CmdBiphaseDecodeRaw(const char *Cmd) {
     }
 
     PrintAndLogEx(INFO, "Biphase decoded using offset %d%s", offset, (invert) ? "( inverted )" : "");
-    PrintAndLogEx(INFO, "%s", sprint_bytebits_bin_break(bits, size, 32));
+    print_bit_rows(INFO, NULL, bits, size);
 
     setDemodBuff(bits, size, 0);
     setClockGrid(g_DemodClock * 2, g_DemodStartIdx + g_DemodClock * offset);
@@ -687,7 +723,7 @@ int ASKbiphaseDemod(int offset, int clk, int invert, int maxErr, bool verbose) {
     setClockGrid(clk, startIdx + clk * offset / 2);
     if (g_debugMode || verbose) {
         PrintAndLogEx(DEBUG, "Biphase Decoded using offset %d | clock %d | #errors %d | start index %d\ndata\n", offset, clk, errCnt, (startIdx + clk * offset / 2));
-        printDemodBuff(offset, false, false, false);
+        printDemodBuff(0, false, false, false);
     }
     free(bs);
     return PM3_SUCCESS;
@@ -1214,7 +1250,8 @@ static int CmdDetectClockRate(const char *Cmd) {
         GetFskClock("", true);
     }
 
-    if (n && detectclock_print(1 << PM3_MOD_NRZ, true) == 0) {
+    // same clock the nrz demod uses
+    if (n) {
         GetNrzClock("", true);
     }
 
@@ -2042,16 +2079,10 @@ int CmdHpf(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
-static bool _headBit(BitstreamOut_t *stream) {
-    int bytepos = stream->position >> 3; // divide by 8
-    int bitpos = (stream->position++) & 7; // mask out 00000111
-    return (*(stream->buffer + bytepos) >> (7 - bitpos)) & 1;
-}
-
-static uint8_t getByte(uint8_t bits_per_sample, BitstreamOut_t *b) {
+static uint8_t getByte(uint8_t bits_per_sample, BitstreamIn_t *b) {
     uint8_t val = 0;
     for (int i = 0 ; i < bits_per_sample; i++)
-        val |= (_headBit(b) << (7 - i));
+        val |= (headBit(b) << (7 - i));
 
     return val;
 }
@@ -2139,10 +2170,10 @@ int getSamplesFromBufEx(uint8_t *data, size_t sample_num, uint8_t bits_per_sampl
 
         if (verbose) PrintAndLogEx(INFO, "Unpacking...");
 
-        BitstreamOut_t bout = {data, bits_per_sample * sample_num,  0};
+        BitstreamIn_t bin = {data, bits_per_sample * sample_num,  0};
         size_t j = 0;
         for (j = 0; j < max_num; j++) {
-            uint8_t sample = getByte(bits_per_sample, &bout);
+            uint8_t sample = getByte(bits_per_sample, &bin);
             g_GraphBuffer[j] = ((int) sample) - 127;
         }
         g_GraphTraceLen = j;

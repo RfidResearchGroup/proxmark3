@@ -46,6 +46,7 @@
 #include "cmdsmartcard.h"           // smart select fct
 #include "proxendian.h"
 #include "iclass_cmd.h"
+#include "iclass_legrec.h"          // generate_single_key_block_inverted_opt
 #include "crypto/asn1utils.h"       // ASN1 decoder
 #include "crypto/libpcrypto.h"      // aes_encode, aes_decode (for SAM SC)
 #include "preferences.h"
@@ -290,12 +291,6 @@ static inline uint32_t leadingzeros(uint64_t a) {
 
 static int iclass_upload_emul(uint8_t *d, uint16_t n, uint16_t offset, uint16_t *bytes_sent) {
 
-    struct p {
-        uint16_t offset;
-        uint16_t len;
-        uint8_t data[];
-    } PACKED;
-
     // fast push mode
     g_conn.block_after_ACK = true;
 
@@ -313,7 +308,7 @@ static int iclass_upload_emul(uint8_t *d, uint16_t n, uint16_t offset, uint16_t 
             g_conn.block_after_ACK = false;
         }
 
-        struct p *payload = calloc(4 + bytes_in_packet, sizeof(uint8_t));
+        iclass_eml_memset_t *payload = calloc(4 + bytes_in_packet, sizeof(uint8_t));
         if (payload == NULL) {
             PrintAndLogEx(WARNING, "Failed to allocate memory");
             g_conn.block_after_ACK = false;
@@ -472,29 +467,23 @@ static void iclass_encrypt_block_data(uint8_t *blk_data, uint8_t *key) {
 
 // Write a single 8-byte block to emulator memory without any console output.
 static void iclass_emul_write_block_silent(uint8_t blk, const uint8_t *data8) {
-    struct {
-        uint16_t offset;
-        uint16_t len;
-        uint8_t  data[PICOPASS_BLOCK_SIZE];
-    } PACKED p;
-    p.offset = blk * PICOPASS_BLOCK_SIZE;
-    p.len    = PICOPASS_BLOCK_SIZE;
-    memcpy(p.data, data8, PICOPASS_BLOCK_SIZE);
-    SendCommandNG(CMD_HF_ICLASS_EML_MEMSET, (uint8_t *)&p, sizeof(p));
+    uint8_t buf[sizeof(iclass_eml_memset_t) + PICOPASS_BLOCK_SIZE];
+    iclass_eml_memset_t *p = (iclass_eml_memset_t *)buf;
+    p->offset = blk * PICOPASS_BLOCK_SIZE;
+    p->len = PICOPASS_BLOCK_SIZE;
+    memcpy(p->data, data8, PICOPASS_BLOCK_SIZE);
+    SendCommandNG(CMD_HF_ICLASS_EML_MEMSET, buf, sizeof(buf));
 }
 
 // Write the reload flag to emulator offset 32*8 = 256 (one byte past tag data).
 // The ARM simulation loop consumes this flag on the next ACTALL command.
 static void iclass_emul_set_reload_flag(void) {
-    struct {
-        uint16_t offset;
-        uint16_t len;
-        uint8_t  data[1];
-    } PACKED p;
-    p.offset  = 32 * PICOPASS_BLOCK_SIZE;
-    p.len     = 1;
-    p.data[0] = 1;
-    SendCommandNG(CMD_HF_ICLASS_EML_MEMSET, (uint8_t *)&p, sizeof(p));
+    uint8_t buf[sizeof(iclass_eml_memset_t) + 1];
+    iclass_eml_memset_t *p = (iclass_eml_memset_t *)buf;
+    p->offset = 32 * PICOPASS_BLOCK_SIZE;
+    p->len = 1;
+    p->data[0] = 1;
+    SendCommandNG(CMD_HF_ICLASS_EML_MEMSET, buf, sizeof(buf));
 }
 
 // Key codes returned by tagsim_poll_key()
@@ -1042,22 +1031,19 @@ static int CmdHFiClassSniff(const char *Cmd) {
         PrintAndLogEx(INFO, "Sniff with jam of iCLASS e-purse updates...");
     }
 
-    struct {
-        uint8_t jam_search_len;
-        uint8_t jam_search_string[2];
-    } PACKED payload;
-
-    memset(&payload, 0, sizeof(payload));
+    // header + room for the 2 byte e-purse update sequence
+    uint8_t payload[sizeof(iclass_sniff_t) + 2] = {0};
+    iclass_sniff_t *sniff = (iclass_sniff_t *)payload;
 
     if (jam_epurse_update) {
         const uint8_t update_epurse_sequence[2] = {0x87, 0x02};
-        payload.jam_search_len = sizeof(update_epurse_sequence);
-        memcpy(payload.jam_search_string, update_epurse_sequence, sizeof(payload.jam_search_string));
+        sniff->jam_search_len = sizeof(update_epurse_sequence);
+        memcpy(sniff->jam_search_string, update_epurse_sequence, sizeof(update_epurse_sequence));
     }
 
     PacketResponseNG resp;
     clearCommandBuffer();
-    SendCommandNG(CMD_HF_ICLASS_SNIFF, (uint8_t *)&payload, sizeof(payload));
+    SendCommandNG(CMD_HF_ICLASS_SNIFF, payload, sizeof(payload));
 
     WaitForResponse(CMD_HF_ICLASS_SNIFF, &resp);
 
@@ -1297,17 +1283,27 @@ static int CmdHFiClassSim(const char *Cmd) {
         case ICLASS_SIM_MODE_FULL_GLITCH_KEY:
         default: {
             PrintAndLogEx(INFO, "Starting iCLASS simulation");
-            PrintAndLogEx(INFO, "Press " _GREEN_("`pm3 button`") " to abort");
+            PrintAndLogEx(INFO, "Press " _GREEN_("`pm3 button`") " or " _GREEN_("<Enter>") " to abort");
             uint8_t numberOfCSNs = 0;
             clearCommandBuffer();
             uint8_t sbuf[sizeof(iclass_sim_t) + 8] = {0};
             iclass_sim_t *spayload = (iclass_sim_t *)sbuf;
             spayload->sim_type = sim_type;
             spayload->num_csns = numberOfCSNs;
-            spayload->send_reply = 0;
+            spayload->send_reply = 1;
             memcpy(spayload->csns, csn, 8);
             SendCommandNG(CMD_HF_ICLASS_SIMULATE, sbuf, sizeof(sbuf));
 
+            // stay until the device ends the simulation, any other command would end it
+            PacketResponseNG resp;
+            int res = WaitForSimulation(CMD_HF_ICLASS_SIMULATE, &resp);
+            if (res != PM3_SUCCESS) {
+                PrintAndLogEx(FAILED, "Simulation failed ( %d )", res);
+                return res;
+            }
+
+            PrintAndLogEx(INFO, "Done!");
+            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf iclass list") "` to view captured tracelog");
             if (sim_type == ICLASS_SIM_MODE_FULL || sim_type ==  ICLASS_SIM_MODE_FULL_GLITCH || sim_type ==  ICLASS_SIM_MODE_FULL_GLITCH_KEY)
                 PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf iclass esave -h") "` to save the emulator memory to file");
             break;
@@ -2817,12 +2813,11 @@ static int iclass_dump_non_secure(bool shallow_mod, uint8_t *tag_data, uint16_t 
         return resp.status;
     }
 
-    struct p_resp {
-        bool     isOK;
-        uint16_t block_cnt;
-        uint32_t bb_offset;
-    } PACKED;
-    struct p_resp *packet = (struct p_resp *)resp.data.asBytes;
+    if (resp.length != sizeof(iclass_dump_resp_t)) {
+        PrintAndLogEx(ERR, "wrong dump reply length %u", resp.length);
+        return PM3_ESOFT;
+    }
+    const iclass_dump_resp_t *packet = (const iclass_dump_resp_t *)resp.data.asBytes;
 
     if (packet->isOK == false) {
         PrintAndLogEx(WARNING, "read blocks failed");
@@ -2902,6 +2897,7 @@ static int CmdHFiClassDump(const char *Cmd) {
     CLIParserFree(ctx);
 
     bool auth = false;
+    bool have_debit_key = false;
     bool have_credit_key = false;
 
     // Sanity checks
@@ -2913,6 +2909,7 @@ static int CmdHFiClassDump(const char *Cmd) {
 
     if (key_len > 0) {
         auth = true;
+        have_debit_key = true;
         if (key_len != 8) {
             PrintAndLogEx(ERR, "Debit key is incorrect length");
             return PM3_EINVARG;
@@ -2922,6 +2919,7 @@ static int CmdHFiClassDump(const char *Cmd) {
     if (deb_key_nr >= 0) {
         if (deb_key_nr < ICLASS_KEYS_MAX) {
             auth = true;
+            have_debit_key = true;
             memcpy(key, iClass_Key_Table[deb_key_nr], 8);
             PrintAndLogEx(SUCCESS, "Using AA1 (debit) key[%d] " _GREEN_("%s"), deb_key_nr, sprint_hex(iClass_Key_Table[deb_key_nr], 8));
         } else {
@@ -3036,7 +3034,8 @@ static int CmdHFiClassDump(const char *Cmd) {
         }
     } else {
 
-        if (auth == false) {
+        // a credit key only opens AA2, AA1 still needs the default debit key
+        if (have_debit_key == false) {
             auth = true;
             memcpy(key, iClass_Key_Table[0], 8);
             PrintAndLogEx(SUCCESS, "Default to AA1 (debit) " _GREEN_("%s"), sprint_hex(key, sizeof(key)));
@@ -3088,44 +3087,56 @@ static int CmdHFiClassDump(const char *Cmd) {
     }
 
     PrintAndLogEx(NORMAL, "");
-    if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "failed to communicate with card");
-        return resp.status;
+
+    // Kd unknown or wrong, AA2 can still be dumped with Kc
+    bool aa1_read = (resp.status == PM3_SUCCESS);
+    if (aa1_read == false) {
+        if (have_credit_key == false || pagemap == PICOPASS_NON_SECURE_PAGEMODE || app_limit2 == 0) {
+            PrintAndLogEx(ERR, "failed to communicate with card");
+            return resp.status;
+        }
+        PrintAndLogEx(WARNING, "AA1 (debit) authentication failed, dumping AA2 only");
     }
 
-    struct p_resp {
-        bool isOK;
-        uint16_t block_cnt;
-        uint32_t bb_offset;
-    } PACKED;
-    struct p_resp *packet = (struct p_resp *)resp.data.asBytes;
-
-    if (packet->isOK == false) {
-        PrintAndLogEx(WARNING, "read AA1 blocks failed");
-        return PM3_ESOFT;
-    }
-
-    uint32_t startindex = packet->bb_offset;
-    uint32_t blocks_read = packet->block_cnt;
-
+    const iclass_dump_resp_t *packet = NULL;
+    uint32_t startindex = 0;
+    uint32_t blocks_read = 0;
     uint8_t tempbuf[0x100 * 8];
 
-    // response ok - now get bigbuf content of the dump
-    if (GetFromDevice(BIG_BUF, tempbuf, sizeof(tempbuf), startindex, NULL, 0, NULL, 2500, false) == false) {
-        PrintAndLogEx(WARNING, "command execution time out");
-        return PM3_ETIMEOUT;
+    if (aa1_read) {
+
+        if (resp.length != sizeof(iclass_dump_resp_t)) {
+            PrintAndLogEx(ERR, "wrong dump reply length %u", resp.length);
+            return PM3_ESOFT;
+        }
+        packet = (const iclass_dump_resp_t *)resp.data.asBytes;
+
+        if (packet->isOK == false) {
+            PrintAndLogEx(WARNING, "read AA1 blocks failed");
+            return PM3_ESOFT;
+        }
+
+        startindex = packet->bb_offset;
+        blocks_read = packet->block_cnt;
+
+        // response ok - now get bigbuf content of the dump
+        if (GetFromDevice(BIG_BUF, tempbuf, sizeof(tempbuf), startindex, NULL, 0, NULL, 2500, false) == false) {
+            PrintAndLogEx(WARNING, "command execution time out");
+            return PM3_ETIMEOUT;
+        }
+
+        if (pagemap != PICOPASS_NON_SECURE_PAGEMODE) {
+            // div key KD
+            memcpy(tag_data + (PICOPASS_BLOCK_SIZE * 3),
+                   tempbuf + (PICOPASS_BLOCK_SIZE * 3), PICOPASS_BLOCK_SIZE);
+        }
+        // all memory available
+        memcpy(tag_data + (PICOPASS_BLOCK_SIZE * payload.start_block),
+               tempbuf + (PICOPASS_BLOCK_SIZE * payload.start_block),
+               blocks_read * PICOPASS_BLOCK_SIZE);
     }
 
-    if (pagemap != PICOPASS_NON_SECURE_PAGEMODE) {
-        // div key KD
-        memcpy(tag_data + (PICOPASS_BLOCK_SIZE * 3),
-               tempbuf + (PICOPASS_BLOCK_SIZE * 3), PICOPASS_BLOCK_SIZE);
-    }
-    // all memory available
-    memcpy(tag_data + (PICOPASS_BLOCK_SIZE * payload.start_block),
-           tempbuf + (PICOPASS_BLOCK_SIZE * payload.start_block),
-           blocks_read * PICOPASS_BLOCK_SIZE);
-
+    // AA2 follows AA1 in the file, unread AA1 blocks stay FF
     uint16_t bytes_got = (app_limit1 + 1) * 8;
 
     // try AA2 Kc, Credit
@@ -3161,7 +3172,11 @@ static int CmdHFiClassDump(const char *Cmd) {
             goto write_dump;
         }
 
-        packet = (struct p_resp *)resp.data.asBytes;
+        if (resp.length != sizeof(iclass_dump_resp_t)) {
+            PrintAndLogEx(ERR, "wrong dump reply length %u", resp.length);
+            goto write_dump;
+        }
+        packet = (const iclass_dump_resp_t *)resp.data.asBytes;
         if (packet->isOK == false) {
             PrintAndLogEx(WARNING, "failed read block using credit key");
             goto write_dump;
@@ -3196,12 +3211,21 @@ static int CmdHFiClassDump(const char *Cmd) {
 
 write_dump:
 
+    if (aa1_read == false && aa2_success == false) {
+        PrintAndLogEx(FAILED, "Reading AA1 and AA2 failed");
+        return PM3_ESOFT;
+    }
+
     if (have_credit_key && pagemap != 0x01 && aa2_success == false) {
         PrintAndLogEx(INFO, "Reading AA2 failed. dumping AA1 data to file");
     }
 
-    // print the dump
-    printIclassDumpContents(tag_data, 1, (bytes_got / 8), bytes_got, dense_output);
+    // print the dump, without the unread AA1 blocks
+    printIclassDumpContents(tag_data, aa1_read ? 1 : app_limit1 + 1, (bytes_got / 8), bytes_got, dense_output);
+
+    if (aa1_read == false) {
+        PrintAndLogEx(WARNING, "Kd (block 3) and AA1 blocks 5 - %u not read, saved as " _YELLOW_("FF"), app_limit1);
+    }
 
     if (nosave) {
         PrintAndLogEx(INFO, "Called with no save option");
@@ -3597,6 +3621,11 @@ static int CmdHFiClassRestore(const char *Cmd) {
 
     if (startblock < 5) {
         PrintAndLogEx(WARNING, "you cannot write key blocks this way. yet... make your start block > 4");
+        return PM3_EINVARG;
+    }
+
+    if (endblock > 255) {
+        PrintAndLogEx(WARNING, "block number must be between 0 and 255. Got " _RED_("%i"), endblock);
         return PM3_EINVARG;
     }
 
@@ -6120,7 +6149,7 @@ static int CmdHFiClassCheckKeys(const char *Cmd) {
 
     // keep track of position of found key
     uint32_t chunk_offset = 0;
-    uint8_t found_offset = 0;
+    uint16_t found_offset = 0;
     bool found_key = false;
 
     // We have
@@ -6182,13 +6211,18 @@ static int CmdHFiClassCheckKeys(const char *Cmd) {
             PrintAndLogEx(NORMAL, "");
 
         if (resp.status == PM3_SUCCESS) {
-            found_offset = resp.data.asBytes[0];
+            found_offset = MemLeToUint2byte(resp.data.asBytes);
             found_key = true;
             PrintAndLogEx(NORMAL, "");
             PrintAndLogEx(SUCCESS,
                           "Found valid key " _GREEN_("%s")
                           , sprint_hex(keyBlock + (chunk_offset + found_offset) * 8, 8)
                          );
+            break;
+        } else if (resp.status != PM3_ESOFT) {
+            // the device rejected the chunk, its keys were not checked
+            PrintAndLogEx(NORMAL, "");
+            PrintAndLogEx(ERR, "Key check failed on the device ( %d ), aborting", resp.status);
             break;
         } else {
             PrintAndLogEx(INPLACE, "Chunk [%03d/%d]", chunk_offset, keycount);
@@ -6727,46 +6761,6 @@ static int CmdHFiClassLegBrute(const char *Cmd) {
     return CmdHFiClassLegBrute_MT(epurse, macs, macs2, startingKey, index, threads, debug);
 }
 
-static void generate_single_key_block_inverted_opt(const uint8_t *startingKey, uint32_t index, uint8_t *keyBlock) {
-
-    uint8_t bits_index = index / 16383;
-    uint8_t ending_bits[] = { //all possible 70 combinations of 4x0 and 4x1 as key ending bits
-        0x0F, 0x17, 0x1B, 0x1D, 0x1E, 0x27, 0x2B, 0x2D, 0x2E, 0x33,
-        0x35, 0x36, 0x39, 0x3A, 0x3C, 0x47, 0x4B, 0x4D, 0x4E, 0x53,
-        0x55, 0x56, 0x59, 0x5A, 0x5C, 0x63, 0x65, 0x66, 0x69, 0x6A,
-        0x6C, 0x71, 0x72, 0x74, 0x78, 0x87, 0x8B, 0x8D, 0x8E, 0x93,
-        0x95, 0x96, 0x99, 0x9A, 0x9C, 0xA3, 0xA5, 0xA6, 0xA9, 0xAA,
-        0xAC, 0xB1, 0xB2, 0xB4, 0xB8, 0xC3, 0xC5, 0xC6, 0xC9, 0xCA,
-        0xCC, 0xD1, 0xD2, 0xD4, 0xD8, 0xE1, 0xE2, 0xE4, 0xE8, 0xF0
-    };
-
-    uint8_t binary_endings[8]; // Array to store binary values for each ending bit
-    // Extract each bit from the ending_bits[k] and store it in binary_endings
-    uint8_t ending = ending_bits[bits_index];
-    for (int i = 7; i >= 0; i--) {
-        binary_endings[i] = ending & 1;
-        ending >>= 1;
-    }
-
-    uint8_t binary_mids[8];    // Array to store the 2-bit chunks of index
-    // Iterate over the 16-bit integer and store 2 bits at a time in the result array
-    for (int i = 0; i < 8; i++) {
-        // Shift and mask to get 2 bits and store them as an 8-bit value
-        binary_mids[7 - i] = (index >> (i * 2)) & 0x03; // 0x03 is a mask for 2 bits (binary 11)
-    }
-
-    memcpy(keyBlock, startingKey, PICOPASS_BLOCK_SIZE);
-
-    // Start from the second byte, index 1 as we're never gonna touch the first byte
-    for (int i = 1; i < PICOPASS_BLOCK_SIZE; i++) {
-        // Clear the last three bits of the current byte (AND with 0xF8)
-        keyBlock[i] &= 0xF8;
-        // Set the last bit to the corresponding value from binary_endings (OR with binary_endings[i])
-        keyBlock[i] |= ((binary_mids[i] & 0x03) << 1) | (binary_endings[i] & 0x01);
-    }
-
-}
-
 static int CmdHFiClassLegacyRecSim(void) {
 
     PrintAndLogEx(NORMAL, "");
@@ -6794,9 +6788,7 @@ static int CmdHFiClassLegacyRecSim(void) {
     int bits_found = -1;
     uint32_t index = 0;
 
-#define MAX_UPDATES 16777216
-
-    while (bits_found == -1 && index < MAX_UPDATES) {
+    while (bits_found == -1 && index < ICLASS_LEGREC_KEY_SPACE) {
 
         uint8_t genkeyblock[PICOPASS_BLOCK_SIZE] = {0};
 
@@ -6832,6 +6824,10 @@ static int CmdHFiClassLegacyRecSim(void) {
         index++;
     } // end while
 
+    if (index >= ICLASS_LEGREC_KEY_SPACE) {
+        PrintAndLogEx(FAILED, "No weak key found in the key space");
+    }
+
     PrintAndLogEx(NORMAL, "");
     return PM3_SUCCESS;
 
@@ -6866,7 +6862,7 @@ static int CmdHFiClassLegacyRecover(const char *Cmd) {
     int macs_len = 0;
     uint8_t macs[PICOPASS_BLOCK_SIZE] = {0};
     CLIGetHexWithReturn(ctx, 1, macs, &macs_len);
-    uint32_t index = arg_get_int_def(ctx, 2, 0);
+    int index_arg = arg_get_int_def(ctx, 2, 0);
     uint32_t loop = arg_get_int_def(ctx, 3, 100);
     uint8_t no_first_auth[PICOPASS_BLOCK_SIZE] = {0};
     bool debug = arg_get_lit(ctx, 4);
@@ -6888,6 +6884,13 @@ static int CmdHFiClassLegacyRecover(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    if (index_arg < 0 || index_arg >= ICLASS_LEGREC_KEY_SPACE) {
+        PrintAndLogEx(ERR, "Index out of range, valid range is 0 - %d", ICLASS_LEGREC_KEY_SPACE - 1);
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+    uint32_t index = index_arg;
+
     if (no_test) {
         test = false;
     }
@@ -6904,6 +6907,14 @@ static int CmdHFiClassLegacyRecover(const char *Cmd) {
             loop = 10;
         }
         fast = false;
+    }
+
+    // allnight runs the loop 10 times
+    uint32_t span = loop * (allnight ? 10 : 1);
+    if (index + span > ICLASS_LEGREC_KEY_SPACE) {
+        PrintAndLogEx(ERR, "Index + loops past the key space, max index for %u loops is %u", span, ICLASS_LEGREC_KEY_SPACE - span);
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
     }
 
     uint8_t csn[PICOPASS_BLOCK_SIZE] = {0};
@@ -8281,7 +8292,21 @@ typedef enum {
     CARD_TYPE_MKF,
     CARD_TYPE_ICOPY_ICL,
     CARD_TYPE_ICOPY_ICS,
+    CARD_TYPE_ICOPY_ICE,
 } liberate_card_type_t;
+
+// tried in order, iCL key first
+static const struct {
+    const uint8_t *key;
+    bool elite;
+    liberate_card_type_t type;
+    const char *name;
+} icopy_drm[] = {
+    { icopy_key_icl, false, CARD_TYPE_ICOPY_ICL, "iCopy-X iCL" },
+    { icopy_key_ics, false, CARD_TYPE_ICOPY_ICS, "iCopy-X iCS" },
+    // iCE: iCL key with elite diversification
+    { icopy_key_icl, true, CARD_TYPE_ICOPY_ICE, "iCopy-X iCE" },
+};
 
 static int iclass_mfk_selftest(void) {
     PrintAndLogEx(NORMAL, "");
@@ -8325,7 +8350,7 @@ static int CmdHFiClassLiberate(const char *Cmd) {
     CLIParserInit(&ctx, "hf iclass liberate",
                   "Detect and liberate MKF or iCopy-X cloned iCLASS cards.\n"
                   "MKF cards: verifies block 18 signature, then zeroes it.\n"
-                  "iCopy-X cards: detects DRM key, then changes KD to default (ki 0).\n",
+                  "iCopy-X cards (iCL, iCS, iCE): detects DRM key, then changes KD to default (ki 0).\n",
                   "hf iclass liberate\n"
                   "hf iclass liberate --selftest\n"
                  );
@@ -8365,6 +8390,7 @@ static int CmdHFiClassLiberate(const char *Cmd) {
 
     liberate_card_type_t card_type = CARD_TYPE_UNKNOWN;
     uint8_t drm_key[PICOPASS_BLOCK_SIZE] = {0};
+    bool drm_elite = false;
 
     // Try MKF detection — read block 18 with default key (ki 0)
     PrintAndLogEx(INFO, "Checking for MKF signature...");
@@ -8413,26 +8439,22 @@ static int CmdHFiClassLiberate(const char *Cmd) {
     if (card_type == CARD_TYPE_UNKNOWN) {
         PrintAndLogEx(INFO, "Checking for iCopy-X DRM keys...");
 
-        // try iCL key first
-        uint8_t dummy[PICOPASS_BLOCK_SIZE] = {0};
-        uint8_t key_icl[PICOPASS_BLOCK_SIZE];
-        memcpy(key_icl, icopy_key_icl, PICOPASS_BLOCK_SIZE);
+        for (size_t i = 0; i < ARRAYLEN(icopy_drm); i++) {
+            uint8_t dummy[PICOPASS_BLOCK_SIZE] = {0};
+            uint8_t key[PICOPASS_BLOCK_SIZE];
+            memcpy(key, icopy_drm[i].key, PICOPASS_BLOCK_SIZE);
 
-        int res = iclass_read_block_ex(key_icl, 6, ICLASS_DEBIT_KEYTYPE, false, false, false, verbose, true, shallow_mod, dummy, false, false);
-        if (res == PM3_SUCCESS) {
-            PrintAndLogEx(SUCCESS, "Detected " _GREEN_("iCopy-X iCL") ", DRM key 2020666666668888");
-            card_type = CARD_TYPE_ICOPY_ICL;
-            memcpy(drm_key, icopy_key_icl, PICOPASS_BLOCK_SIZE);
-        } else {
-            // try iCS key
-            uint8_t key_ics[PICOPASS_BLOCK_SIZE];
-            memcpy(key_ics, icopy_key_ics, PICOPASS_BLOCK_SIZE);
-
-            res = iclass_read_block_ex(key_ics, 6, ICLASS_DEBIT_KEYTYPE, false, false, false, verbose, true, shallow_mod, dummy, false, false);
+            int res = iclass_read_block_ex(key, 6, ICLASS_DEBIT_KEYTYPE, icopy_drm[i].elite, false, false, verbose, true, shallow_mod, dummy, false, false);
             if (res == PM3_SUCCESS) {
-                PrintAndLogEx(SUCCESS, "Detected " _GREEN_("iCopy-X iCS") ", DRM key 6666202066668888");
-                card_type = CARD_TYPE_ICOPY_ICS;
-                memcpy(drm_key, icopy_key_ics, PICOPASS_BLOCK_SIZE);
+                PrintAndLogEx(SUCCESS, "Detected " _GREEN_("%s") ", DRM key %s%s"
+                              , icopy_drm[i].name
+                              , sprint_hex_inrow(icopy_drm[i].key, PICOPASS_BLOCK_SIZE)
+                              , (icopy_drm[i].elite) ? " (elite)" : ""
+                             );
+                card_type = icopy_drm[i].type;
+                memcpy(drm_key, icopy_drm[i].key, PICOPASS_BLOCK_SIZE);
+                drm_elite = icopy_drm[i].elite;
+                break;
             }
         }
     }
@@ -8474,13 +8496,14 @@ static int CmdHFiClassLiberate(const char *Cmd) {
         }
 
         case CARD_TYPE_ICOPY_ICL:
-        case CARD_TYPE_ICOPY_ICS: {
+        case CARD_TYPE_ICOPY_ICS:
+        case CARD_TYPE_ICOPY_ICE: {
             // change KD from DRM key to default key (ki 0)
             PrintAndLogEx(INFO, "Changing KD from iCopy-X DRM key to default");
 
             // calculate XOR div key
             uint8_t xor_div_key[PICOPASS_BLOCK_SIZE] = {0};
-            HFiClassCalcNewKey(csn, drm_key, iClass_Key_Table[0], xor_div_key, false, false, verbose);
+            HFiClassCalcNewKey(csn, drm_key, iClass_Key_Table[0], xor_div_key, false, drm_elite, verbose);
 
             if (verbose) {
                 PrintAndLogEx(INFO, "XOR div key... %s", sprint_hex_inrow(xor_div_key, PICOPASS_BLOCK_SIZE));
@@ -8490,7 +8513,7 @@ static int CmdHFiClassLiberate(const char *Cmd) {
             uint8_t auth_key[PICOPASS_BLOCK_SIZE];
             memcpy(auth_key, drm_key, PICOPASS_BLOCK_SIZE);
 
-            int res = iclass_write_block(3, xor_div_key, NULL, auth_key, false, false, false, false, verbose, true, shallow_mod);
+            int res = iclass_write_block(3, xor_div_key, NULL, auth_key, false, drm_elite, false, false, verbose, true, shallow_mod);
             if (res == PM3_SUCCESS) {
                 PrintAndLogEx(SUCCESS, "Change to default key ( %s )", _GREEN_("ok"));
             } else {

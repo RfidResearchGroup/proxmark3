@@ -168,6 +168,8 @@ static int mfp_read_card_id(iso14a_card_select_t *card, int *nxptype) {
                                    , select_status
                                    , card->ats_len - ats_hist_pos
                                    , card->ats + ats_hist_pos
+                                   , card->ats_len
+                                   , card->ats
                                    , version_hw_available
                                    , &version_hw
                                   );
@@ -720,8 +722,7 @@ static int CmdHFMFPAcl(const char *Cmd) {
                   "  AB = both key A and B\n"
                   "  ACCESS = access bytes inside sector trailer block\n"
                   "  Increment, decrement, transfer, restore is for value blocks",
-                  "hf mf acl\n"
-                  "hf mf acl -d 0FFF0780\n");
+                  "hf mfp acl -d 0FFF0780\n");
 
     void *argtable[] = {
         arg_param_begin,

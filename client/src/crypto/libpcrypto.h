@@ -25,6 +25,7 @@
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/entropy.h>
 #include <mbedtls/pk.h>
+#include <mbedtls/ecp.h>
 
 #define CRYPTO_AES_BLOCK_SIZE 16
 #define CRYPTO_AES128_KEY_SIZE 16
@@ -39,6 +40,12 @@ int pcrypto_rng_init(pcrypto_rng_t *rng, const uint8_t *personalization, size_t 
 void pcrypto_rng_free(pcrypto_rng_t *rng);
 int pcrypto_rng_fill(pcrypto_rng_t *rng, uint8_t *out, size_t out_len);
 int pcrypto_rng_fill_oneshot(uint8_t *out, size_t out_len, const char *personalization);
+
+// secp256r1 keypair from a raw 32 byte private key, Q is derived and checked
+int pcrypto_p256_load_private_key(const uint8_t private_key_bytes[32], mbedtls_ecp_keypair *keypair, pcrypto_rng_t *rng);
+int pcrypto_p256_generate_keypair(mbedtls_ecp_keypair *keypair, pcrypto_rng_t *rng);
+// 65 byte uncompressed point 04 || X || Y
+int pcrypto_p256_export_pubkey(const mbedtls_ecp_keypair *keypair, uint8_t out[65]);
 
 void des_encrypt(void *out, const void *in, const void *key);
 void des_decrypt(void *out, const void *in, const void *key);

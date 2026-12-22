@@ -30,7 +30,6 @@
 #define CONSTRUCTOR
 static uint8_t filterlut[0x100000];
 static uint64_t filterbits[0x100000 / 64];
-static uint8_t uc_evenparity32_lut[0x10E100A];
 
 // GUNC
 #if defined __GNUC__
@@ -44,10 +43,6 @@ static void CONSTRUCTOR init_lut(void) {
         filterlut[i] = filter(i);
         filterbits[i >> 6] |= (uint64_t)filter(i) << (i & 63);
     }
-
-    for (uint32_t i = 0; i < 0x10E100A; i++) {
-        uc_evenparity32_lut[i] = evenparity32(i);
-    }
 }
 
 // MSVC
@@ -60,8 +55,9 @@ __declspec(allocate(".CRT$XCG")) PF f[] = { init_lut };
 #endif
 
 #define filter(x) (filterlut[(x) & 0xfffff])
-#define even32(x) (uc_evenparity32_lut[(x)])
 #endif
+
+#define even32(x) evenparity32(x)
 
 #if !defined LOWMEM
 // filter of the 64 states x << 6 | 0..63, as bits
@@ -1055,22 +1051,6 @@ int nonce_distance(uint32_t from, uint32_t to) {
         }
     }
     return (65535 + dist[to >> 16] - dist[from >> 16]) % 65535;
-}
-
-/** validate_prng_nonce
- * Determine if nonce is deterministic. ie: Suspectable to Darkside attack.
- * returns
- *   true = weak prng
- *   false = hardend prng
- */
-bool validate_prng_nonce(uint32_t nonce) {
-    uint16_t x = nonce >> 16;
-    x = (x & 0xff) << 8 | x >> 8;
-    for (uint8_t i = 0; i < 16; i++) {
-        x = x >> 1 | (x ^ x >> 2 ^ x >> 3 ^ x >> 5) << 15;
-    }
-    x = (x & 0xff) << 8 | x >> 8;
-    return x == (nonce & 0xFFFF);
 }
 
 static uint32_t fastfwd[2][8] = {

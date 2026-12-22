@@ -60,5 +60,7 @@ void bwm_uart_wake_next(void);
 uint16_t bwm_uart_rx_available(void);
 
 uint32_t bwm_uart_read(uint8_t *data, size_t len);
+// True once nothing is waiting and no byte has been read for ms (the forward pump reads every main loop pass).
+bool bwm_uart_rx_quiet(uint32_t ms);
 
 #endif

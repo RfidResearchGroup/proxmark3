@@ -66,10 +66,11 @@ C_FOOTER="""    {NULL, NULL}
 #endif
 """
 
-with open('src/emojis.h','w') as femoji:
+with open('src/emojis.h', 'w', encoding='utf-8') as femoji:
     with urlopen(EMOJI_JSON_URL) as conn:
         emojis_json = json.loads(conn.read().decode('utf-8'))
         femoji.write(C_HEADER)
-        for emoji_json in emojis_json:
-            femoji.write(string_emoji(emoji_json))
+        # sorted by alias, ui.c bsearch()es this table
+        for line in sorted(string_emoji(e) for e in emojis_json):
+            femoji.write(line)
         femoji.write(C_FOOTER)

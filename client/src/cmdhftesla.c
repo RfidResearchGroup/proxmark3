@@ -293,7 +293,7 @@ static int info_hf_tesla(bool parse_certs) {
 // menu command to get and print all info known about any known ST25TA tag
 static int CmdHFTeslaInfo(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hf telsa info",
+    CLIParserInit(&ctx, "hf tesla info",
                   "Get info about TESLA Key tag",
                   "hf tesla info"
                  );

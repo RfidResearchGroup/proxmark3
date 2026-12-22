@@ -873,10 +873,18 @@ int standard_read(int *now, uint32_t *words) {
     if ((res = find_double_listen_window(false)) == PM3_SUCCESS) {
 
         // read and save words until following double listen window is detected
-        res = get_word_from_bitstream(&words[*now]);
+        // decode into a local, the closing listen window writes too
+        uint32_t word = 0;
+        res = get_word_from_bitstream(&word);
         while (res == EM4X50_TAG_WORD) {
-            (*now)++;
-            res = get_word_from_bitstream(&words[*now]);
+
+            if (*now >= EM4X50_NO_WORDS) {
+                res = PM3_EOVFLOW;
+                break;
+            }
+
+            words[(*now)++] = word;
+            res = get_word_from_bitstream(&word);
         }
 
         // number of detected words

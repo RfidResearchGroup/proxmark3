@@ -385,11 +385,11 @@ pkg_for() {
             readline)     echo "readline" ;;
             bzip2)        echo "bzip2" ;;
             lz4)          echo "lz4" ;;
-            openssl)      echo "openssl11" ;;
+            openssl)      echo "openssl3" ;;
             zlib)         echo "zlib" ;;
-            qt)           echo "qt6 qt6-qtbase" ;;
+            qt)           echo "qt6-qtbase" ;;
             gd)           echo "gd2" ;;
-            python3)      echo "python312" ;;
+            python3)      echo "python314" ;;
             astyle)       echo "astyle" ;;
             recode)       echo "recode" ;;
         esac ;;
@@ -441,7 +441,7 @@ cc_probe() {
 
     local hdr="$1"
     shift
-    printf '#include <%s>\nint main(void) { return 0; }\n' "$hdr" > "$PROBE_DIR/probe.c"
+    printf '#include <stdio.h>\n#include <%s>\nint main(void) { return 0; }\n' "$hdr" > "$PROBE_DIR/probe.c"
     "$CC" "$PROBE_DIR/probe.c" -o "$PROBE_DIR/probe.out" "$@" >/dev/null 2>&1
 }
 
@@ -557,7 +557,7 @@ fi
 section "Device / platform"
 
 PLATFORM_KNOWN="PM3RDV4 PM3GENERIC PM3ICOPYX PM3ULTIMATE PM5"
-EXTRAS_KNOWN="SMARTCARD FLASH BTADDON FPC_USART_DEV BWM NO_LOWBATT_SHUTDOWN NO_LOWBATT_BEEP"
+EXTRAS_KNOWN="SMARTCARD FLASH BTADDON FPC_USART_DEV BWM NO_LOWBATT_SHUTDOWN NO_LOWBATT_BEEP ICSD"
 
 # mk_var FILE NAME - value of an uncommented NAME= assignment, last one wins
 mk_var() {
@@ -591,6 +591,7 @@ EXTRAS_VAL=""
 STANDALONE_VAL=""
 LED_ORDER_VAL=""
 SKIP_CEP_VAL=""
+SKIP_USB_HOST_VAL=""
 
 if [ -f "$PLATFORM_FILE" ]; then
     # a plain PLATFORM= in the file beats the environment, same as make sees it
@@ -599,6 +600,7 @@ if [ -f "$PLATFORM_FILE" ]; then
     STANDALONE_VAL="$(mk_var "$PLATFORM_FILE" STANDALONE)"
     LED_ORDER_VAL="$(mk_var "$PLATFORM_FILE" LED_ORDER)"
     SKIP_CEP_VAL="$(mk_var "$PLATFORM_FILE" SKIP_CEP)"
+    SKIP_USB_HOST_VAL="$(mk_var "$PLATFORM_FILE" SKIP_USB_HOST)"
     PLATFORM_SRC="Makefile.platform"
 fi
 
@@ -635,7 +637,7 @@ if [ -n "$EXTRAS_VAL" ]; then
         fi
 
         case "$tok" in
-            BWM|NO_LOWBATT_SHUTDOWN|NO_LOWBATT_BEEP)
+            BWM|NO_LOWBATT_SHUTDOWN|NO_LOWBATT_BEEP|ICSD)
                 if [ "$PLATFORM_VAL" != "PM5" ]; then
                     res_fail "PLATFORM_EXTRAS=$tok is PM5 only, but PLATFORM=$PLATFORM_VAL"
                     EXTRAS_BAD="yes"
@@ -666,6 +668,14 @@ if [ "$SKIP_CEP_VAL" = "1" ] && [ "$PLATFORM_VAL" != "PM5" ]; then
     res_fail "SKIP_CEP=1 is PM5 only, but PLATFORM=$PLATFORM_VAL"
 fi
 
+if [ "$SKIP_USB_HOST_VAL" = "1" ] && [ "$PLATFORM_VAL" != "PM5" ]; then
+    res_fail "SKIP_USB_HOST=1 is PM5 only, but PLATFORM=$PLATFORM_VAL"
+fi
+
+if [ "$SKIP_USB_HOST_VAL" = "1" ] && in_list "ICSD" "$EXTRAS_VAL"; then
+    res_fail "PLATFORM_EXTRAS=ICSD needs the USB host, but SKIP_USB_HOST=1"
+fi
+
 if [ "$PLATFORM_VAL" = "PM5" ]; then
     res_info "PM5 notes: doc/md/PM5_Start_Here/Getting_Started_With_PM5.md"
 fi
@@ -688,7 +698,7 @@ if [ ! -f "$PLATFORM_FILE" ]; then
         printf '           2) Proxmark3 RDV4 with the Blue Shark BT add-on\n'
         printf '           3) Proxmark3 RDV1 / RDV2 / Easy / generic clone\n'
         printf '           4) Proxmark5 Iceman Edition\n'
-        printf '           5) Proxmark5 with the Battery Wireless Mod\n'
+        printf '           5) Proxmark5 with the BWM (Battery Wireless Mod)\n'
         printf '           6) iCopy-X or Proxmark3 Max\n'
         printf '           7) Proxmark3 Ultimate\n'
         printf '           0) skip, I will write Makefile.platform myself\n'
@@ -823,12 +833,17 @@ check_lib zlib  "zlib - compressed Google Smart Tap payloads" opt zlib zlib.h -l
 check_lib bluez "bluez - native Bluetooth support"            opt bluez "" || \
     res_hint "not available on every distro, the BT add-on also works over a serial port"
 
-if pc_exists python3-embed; then
-    res_ok "libpython3 - $(pc_ver python3-embed) (embedded Python scripting)"
-elif pc_exists python3; then
-    res_ok "libpython3 - $(pc_ver python3) (embedded Python scripting)"
+# same lookup as the client build, which also honours PYTHON3_PKGCONFIG
+PY_PC="${PYTHON3_PKGCONFIG:-python3}"
+if pc_exists "$PY_PC-embed"; then
+    res_ok "libpython3 - $(pc_ver "$PY_PC-embed") (embedded Python scripting)"
+elif pc_exists "$PY_PC"; then
+    res_ok "libpython3 - $(pc_ver "$PY_PC") (embedded Python scripting)"
 else
     miss_opt pythondev "libpython3 - not found, Python scripts disabled in the client"
+    if [ "$PKG_MGR" = "port" ]; then
+        res_hint "MacPorts has no python3.pc, set e.g. PYTHON3_PKGCONFIG=python-3.14 here and for make"
+    fi
 fi
 
 if pc_exists Qt6Core Qt6Widgets Qt6Gui; then
@@ -1023,6 +1038,10 @@ for path in sys.argv[1:]:
                 continue
             except Exception:
                 print("SKIP", name)
+                continue
+
+            if not op or want is None:
+                print("OK", name, got)
                 continue
 
             have, need = aligned(as_tuple(got), as_tuple(want))

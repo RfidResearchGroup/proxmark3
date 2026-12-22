@@ -114,7 +114,14 @@ void StartTickCount(void) {
 
 // Get the current count.
 uint32_t RAMFUNC GetTickCount(void) {
-    return AT91C_BASE_RTTC->RTTC_RTVR;
+    uint32_t value;
+
+    // RTT updates asynchronously; require two matching reads.
+    do {
+        value = AT91C_BASE_RTTC->RTTC_RTVR;
+    } while (value != AT91C_BASE_RTTC->RTTC_RTVR);
+
+    return value;
 }
 
 //  -------------------------------------------------------------------------
@@ -423,9 +430,16 @@ void StartCountUS(void) {
 }
 
 uint32_t RAMFUNC GetCountUS(void) {
+    uint32_t hi, lo;
+
+    do {
+        hi = AT91C_BASE_TC1->TC_CV;
+        lo = AT91C_BASE_TC0->TC_CV;
+    } while (hi != AT91C_BASE_TC1->TC_CV);
+
     //return (AT91C_BASE_TC1->TC_CV * 0x8000) + ((AT91C_BASE_TC0->TC_CV / 15) * 10);
     //  By suggestion from PwPiwi, http://www.proxmark.org/forum/viewtopic.php?pid=17548#p17548
-    return ((uint32_t)AT91C_BASE_TC1->TC_CV) * 0x8000 + (((uint32_t)AT91C_BASE_TC0->TC_CV) * 2) / 3;
+    return hi * 0x8000 + (lo * 2) / 3;
 }
 
 // Maybe we can make it a static inline function, but to avoid possible compiler quirks,

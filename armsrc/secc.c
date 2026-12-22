@@ -512,7 +512,13 @@ void SimulateHIDConfigCard(const hid_sim_payload_t *payload) {
     uint8_t receivedCmd[MAX_FRAME_SIZE];
     uint8_t receivedCmdPar[MAX_PARITY_SIZE];
 
+    // the HF image before any allocation: its download frees and clears BigBuf
+    FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF);
+
     BigBuf_free_keep_EM();
+
+    // BigBuf_malloc() won't hand out memory the trace still occupies
+    clear_trace();
 
 #define HID_SIM_DYNAMIC_RESPONSE_SIZE 64
 #define HID_SIM_DYNAMIC_MODULATION_SIZE 512
@@ -552,7 +558,6 @@ void SimulateHIDConfigCard(const hid_sim_payload_t *payload) {
     iso14a_set_timeout(201400);
 
     int len = 0;
-    clear_trace();
     set_tracing(true);
     LED_A_ON();
 
@@ -584,8 +589,16 @@ void SimulateHIDConfigCard(const hid_sim_payload_t *payload) {
             p_response = &responses[RESP_INDEX_ATQA];
         } else if (receivedCmd[1] == 0x20 && receivedCmd[0] == ISO14443A_CMD_ANTICOLL_OR_SELECT && len == 2) {
             p_response = &responses[RESP_INDEX_UIDC1];
+        } else if (receivedCmd[1] == 0x20 && receivedCmd[0] == ISO14443A_CMD_ANTICOLL_OR_SELECT_2 && len == 2) {
+            p_response = &responses[RESP_INDEX_UIDC2];
+        } else if (receivedCmd[1] == 0x20 && receivedCmd[0] == ISO14443A_CMD_ANTICOLL_OR_SELECT_3 && len == 2) {
+            p_response = &responses[RESP_INDEX_UIDC3];
         } else if (receivedCmd[1] == 0x70 && receivedCmd[0] == ISO14443A_CMD_ANTICOLL_OR_SELECT && len == 9) {
             p_response = &responses[RESP_INDEX_SAKC1];
+        } else if (receivedCmd[1] == 0x70 && receivedCmd[0] == ISO14443A_CMD_ANTICOLL_OR_SELECT_2 && len == 9) {
+            p_response = &responses[RESP_INDEX_SAKC2];
+        } else if (receivedCmd[1] == 0x70 && receivedCmd[0] == ISO14443A_CMD_ANTICOLL_OR_SELECT_3 && len == 9) {
+            p_response = &responses[RESP_INDEX_SAKC3];
         } else if (receivedCmd[0] == ISO14443A_CMD_RATS && len == 4) {
             p_response = &responses[RESP_INDEX_ATS];
             iso14a_sim_dep_init(&dep);

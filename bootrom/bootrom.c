@@ -50,6 +50,13 @@ uint32_t start_addr, end_addr;
 bool bootrom_unlocked;
 // Buffer the firmware block data from USB, and write it to FLASH once when the minimum write unit is reached.
 flash_min_unit_data_t flash_min_unit_data;
+// The last unit of a CMD_FINISH_WRITE is left programming while USB goes on. Its ACK is already
+// sent, so a failure is kept here for the next CMD_FINISH_WRITE or CMD_START_FLASH to report.
+static uint32_t s_write_error;
+// Both banks may be programmed at the same time, asked by CMD_START_FLASH with START_FLASH_DUAL_PLANE.
+static bool s_dual_plane;
+// Our version magic, read from flash once so CMD_FINISH_WRITE doesn't read bank 0 while it programs.
+static uint32_t s_version_magic;
 
 // Define in link script(ld)
 extern uint32_t _bootrom_start[], _bootrom_end[], _flash_start[], _flash_end[], __bss_start__[], __bss_end__[];
@@ -58,10 +65,12 @@ extern uint32_t _osimage_entry[], _stack_start[], _stack_end[];
 #ifdef WITH_BWM_FORWARD
 static bool g_pkt_from_bwm;
 static uint32_t s_fw_addr;
+static uint32_t s_fw_have;   // packets of the unit at s_fw_addr received, one bit each
 #endif
 
 // Send an old frame response packet.
-static int reply_old(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, void *data, size_t len) {
+// 32-bit arguments: no value sent needs more, and 64-bit ones cost every caller extra code.
+static int reply_old(uint32_t cmd, uint32_t arg0, uint32_t arg1, uint32_t arg2, void *data, size_t len) {
     PacketResponseOLD txcmd;
 
     for (size_t i = 0; i < sizeof(PacketResponseOLD); i++)
@@ -70,7 +79,8 @@ static int reply_old(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, 
     // Compose the outgoing command frame
     txcmd.cmd = cmd;
     txcmd.arg[0] = arg0;
-    txcmd.arg[1] = arg1;
+    // NACKs put negative PM3_E* codes here, sent sign extended as before
+    txcmd.arg[1] = (int64_t)(int32_t)arg1;
     txcmd.arg[2] = arg2;
 
     // Add the (optional) content to the frame, with a maximum size of PM3_CMD_DATA_SIZE_OLD
@@ -83,7 +93,28 @@ static int reply_old(uint64_t cmd, uint64_t arg0, uint64_t arg1, uint64_t arg2, 
 
 #ifdef WITH_BWM_FORWARD
     if (g_pkt_from_bwm) {
-        return bwm_boot_write((uint8_t *)&txcmd, sizeof(PacketResponseOLD));
+        // A padded OLD frame is 544 B of BLE airtime for a few words. The client
+        // parses the MIX form the same way: NG header, the args, only real data.
+        size_t dlen = (data) ? len : 0;
+        // Full data chunks stay OLD: MIX would be longer and overflow the forward frame
+        if ((sizeof(PacketResponseNGPreamble) + sizeof(txcmd.arg) + dlen + sizeof(PacketResponseNGPostamble)) > sizeof(PacketResponseOLD)) {
+            return bwm_boot_write((uint8_t *)&txcmd, sizeof(PacketResponseOLD));
+        }
+        uint8_t mix[sizeof(PacketResponseOLD)];
+        PacketResponseNGPreamble *pre = (PacketResponseNGPreamble *)mix;
+        pre->magic = RESPONSENG_PREAMBLE_MAGIC;
+        pre->length = sizeof(txcmd.arg) + dlen;
+        pre->ng = false;
+        pre->status = PM3_SUCCESS;
+        pre->reason = 0;
+        pre->cmd = cmd;
+        size_t n = sizeof(PacketResponseNGPreamble);
+        for (size_t i = 0; i < sizeof(txcmd.arg) + dlen; i++) {
+            mix[n++] = ((uint8_t *)&txcmd.arg)[i];   // args, then d, are contiguous
+        }
+        mix[n++] = RESPONSENG_POSTAMBLE_MAGIC & 0xFF;
+        mix[n++] = RESPONSENG_POSTAMBLE_MAGIC >> 8;
+        return bwm_boot_write(mix, n);
     }
 #endif
     // Send frame and make sure all bytes are transmitted
@@ -112,6 +143,38 @@ static void DbpString(char *str) {
 }
 #endif
 
+// Wait for a unit left programming, before the next write, a flash read or a reset.
+static void flash_wait_idle(void) {
+    uint32_t status = 0;
+    if (FlashCodeWaitIdle(&status) == false) {
+        s_write_error = status;
+    }
+}
+
+// CRC32 as crc32_ex() in common/crc32.c: preset 0xFFFFFFFF, reflected 0xEDB88320, no final xor.
+// The byte table is built in RAM on first use, so it costs no flash.
+static uint32_t s_crc_table[256];
+
+static uint32_t flash_crc32(const uint8_t *d, uint32_t len) {
+    if (s_crc_table[1] == 0) {
+        for (uint32_t i = 0; i < 256; i++) {
+            uint32_t c = i;
+            for (int b = 0; b < 8; b++) {
+                c = (c & 1) ? ((c >> 1) ^ 0xEDB88320) : (c >> 1);
+            }
+            s_crc_table[i] = c;
+        }
+    }
+    uint32_t crc = 0xFFFFFFFF;
+    for (uint32_t i = 0; i < len; i++) {
+        crc = (crc >> 8) ^ s_crc_table[(crc ^ d[i]) & 0xFF];
+        if ((i & 0xFFF) == 0) {
+            WDT_HIT();
+        }
+    }
+    return crc;
+}
+
 #ifndef WITH_BWM_FORWARD
 static void Fatal(void) {
     for (;;) {};
@@ -136,9 +199,14 @@ static void UsbPacketReceived(uint8_t *packet) {
                    DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_INFO |
                    DEVICE_INFO_FLAG_UNDERSTANDS_VERSION |
                    DEVICE_INFO_FLAG_UNDERSTANDS_READ_MEM |
-                   DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_TYPE;
+                   DEVICE_INFO_FLAG_UNDERSTANDS_CHIP_TYPE |
+                   DEVICE_INFO_FLAG_UNDERSTANDS_WRITE_PIPELINE |
+                   DEVICE_INFO_FLAG_UNDERSTANDS_FLASH_CRC;
+#ifndef PM5
+            arg0 |= DEVICE_INFO_FLAG_UNDERSTANDS_DUAL_PLANE;
+#endif
 #ifdef WITH_BWM_FORWARD
-            arg0 |= DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM;
+            arg0 |= DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM | DEVICE_INFO_FLAG_UNDERSTANDS_BWM_PIPELINE;
 #endif
 
             if (g_common_area.flags.osimage_present) {
@@ -177,6 +245,7 @@ static void UsbPacketReceived(uint8_t *packet) {
         case CMD_READ_MEM_DOWNLOAD: {
             ack = false;
             LED_B_ON();
+            flash_wait_idle();
 
             size_t offset = (size_t) c->arg[0];
             size_t count = (size_t) c->arg[1];
@@ -229,6 +298,19 @@ static void UsbPacketReceived(uint8_t *packet) {
             break;
         }
 
+        case CMD_FLASH_CRC: {
+            ack = false;
+            flash_wait_idle();
+            uint32_t addr = (uint32_t)c->arg[0];
+            uint32_t len = (uint32_t)c->arg[1];
+            if ((addr < (uint32_t)_flash_start) || (addr > (uint32_t)_flash_end) || (len > ((uint32_t)_flash_end - addr))) {
+                reply_old(CMD_NACK, 0, PM3_EOUTOFBOUND, 0, 0, 0);
+                break;
+            }
+            reply_old(CMD_FLASH_CRC, flash_crc32((const uint8_t *)addr, len), len, 0, 0, 0);
+        }
+        break;
+
         case CMD_FINISH_WRITE: {
 
             // For this COMMAND Note
@@ -237,6 +319,19 @@ static void UsbPacketReceived(uint8_t *packet) {
             // These codes are used to transmit specific error information to the client in cases such as out-of-bounds access;
             // they are unrelated to the FLASH error status.
             // ---
+
+            // Finish the unit the previous packet left programming, and report it if it failed.
+            // In dual plane mode each write waits for its own bank instead.
+            if (s_dual_plane == false) {
+                flash_wait_idle();
+            }
+            if (s_write_error) {
+                ack = false;
+                flash_min_unit_data.count = 0;
+                reply_old(CMD_NACK, s_write_error, 0, 0, 0, 0);
+                s_write_error = 0;
+                break;
+            }
 
 #if defined ICOPYX // ICopyX needs special parameters to unlock boot write.
             if (c->arg[1] != 0xff || c->arg[2] != 0x1fd) {
@@ -248,7 +343,7 @@ static void UsbPacketReceived(uint8_t *packet) {
             }
 #endif
             // If a valid magic is passed in, we need to check if the magic is the same as the current firmware.
-            if (is_valid_magic((int)c->arg[1]) && g_version_information.magic != c->arg[1]) {
+            if (is_valid_magic((int)c->arg[1]) && s_version_magic != c->arg[1]) {
                 ack = false;
                 reply_old(CMD_NACK, 0, PM3_EINVARG, 0, 0, 0);
                 break;
@@ -268,22 +363,26 @@ static void UsbPacketReceived(uint8_t *packet) {
                 uint32_t off = (uint32_t)c->arg[2];
                 uint32_t idx = off / sizeof(uint32_t);
                 if ((off % sizeof(c->d)) ||
-                        ((idx + usb_payload_u32_len) > ARRAYLEN(flash_min_unit_data.data))) {
+                        ((idx + usb_payload_u32_len) > flash_ew_unit_u32)) {
                     ack = false;
                     flash_min_unit_data.count = 0;
                     reply_old(CMD_NACK, 0, PM3_EINVARG, 0, 0, 0);
                     break;
                 }
-                if (flash_min_unit_data.count && (s_fw_addr != arg0)) {
-                    flash_min_unit_data.count = 0;
+                if (s_fw_have && (s_fw_addr != arg0)) {
+                    s_fw_have = 0;
                 }
                 s_fw_addr = arg0;
                 for (int i = 0; i < usb_payload_u32_len; i++) {
                     flash_min_unit_data.data[idx + i] = c->d.asDwords[i];
                 }
-                uint32_t end = idx + usb_payload_u32_len;
-                if (end > flash_min_unit_data.count) {
-                    flash_min_unit_data.count = end;
+                s_fw_have |= 1u << (idx / usb_payload_u32_len);
+                // Write the unit only once all its packets are in: a lost one must not leave a hole.
+                const uint32_t all = (1u << (flash_ew_unit_u32 / usb_payload_u32_len)) - 1;
+                flash_min_unit_data.count = 0;
+                if ((s_fw_have & all) == all) {
+                    flash_min_unit_data.count = flash_ew_unit_u32;
+                    s_fw_have = 0;
                 }
             } else
 #endif
@@ -317,7 +416,16 @@ static void UsbPacketReceived(uint8_t *packet) {
                 uint32_t *flash_min_unit_addr = &flash_min_unit_data.data[idx_unit * flash_ew_unit_u32];
                 // Call the cross-platform flash api to write firmware to flash.
                 uint32_t status = 0x00;
-                bool isok = FlashCodeEWriteMinUnit(flash_address, flash_min_unit_addr, _flash_start, &status);
+                // The last unit is left programming while the ACK goes out and the next packet arrives.
+                // Dual plane: every unit is queued, its bank programs it as soon as it is free.
+                bool isok;
+                if (s_dual_plane) {
+                    isok = FlashCodeQueueUnit(flash_address, flash_min_unit_addr, _flash_start, &status);
+                } else if (idx_unit == (flash_unit_num_u32 - 1)) {
+                    isok = FlashCodeEWriteMinUnitStart(flash_address, flash_min_unit_addr, _flash_start, &status);
+                } else {
+                    isok = FlashCodeEWriteMinUnit(flash_address, flash_min_unit_addr, _flash_start, &status);
+                }
 #ifdef WITH_BWM_FORWARD
                 bwm_boot_pump();
 #endif
@@ -337,12 +445,25 @@ static void UsbPacketReceived(uint8_t *packet) {
         break;
 
         case CMD_HARDWARE_RESET: {
+            flash_wait_idle(); // a reset mid page would leave it half written
             usb_disable();
             ResetChip();
         }
         break;
 
         case CMD_START_FLASH: {
+            // Sent again after the last write, it reports a failure of the unit left programming.
+            flash_wait_idle();
+            if (s_write_error) {
+                ack = false;
+                reply_old(CMD_NACK, s_write_error, 0, 0, 0, 0);
+                s_write_error = 0;
+                break;
+            }
+
+            s_dual_plane = (c->arg[2] == START_FLASH_DUAL_PLANE);
+            FlashCodeAllowConcurrentBanks(s_dual_plane);
+
             if (c->arg[2] == START_FLASH_MAGIC)
                 bootrom_unlocked = true;
             else
@@ -350,6 +471,12 @@ static void UsbPacketReceived(uint8_t *packet) {
 
             uint32_t cmd_start = c->arg[0]; // code flash start address
             uint32_t cmd_end = c->arg[1];   // code flash end address
+
+            // New session: drop a unit half-sent by an interrupted flash, or the image lands shifted.
+            flash_min_unit_data.count = 0;
+#ifdef WITH_BWM_FORWARD
+            s_fw_have = 0;
+#endif
 
             /*
              * Only allow command if the bootrom is unlocked, or the parameters are outside of the protected
@@ -362,7 +489,6 @@ static void UsbPacketReceived(uint8_t *packet) {
                 end_addr = cmd_end;
             } else {
                 start_addr = end_addr = 0;
-                flash_min_unit_data.count = 0;
                 // In this command, flasher.c does not care what arg0 is;
                 // it considers the process to have failed as long as a NACK response is received.
                 ack = false;
@@ -386,13 +512,23 @@ static void UsbPacketReceived(uint8_t *packet) {
     }
 }
 
+// Empty usb_read() calls, ~10 ms each, before a partial USB command is dropped
+#define USB_PARTIAL_IDLE_READS 20
+
 static void flash_mode(void) {
     start_addr = 0;
     end_addr = 0;
     bootrom_unlocked = false;
     flash_min_unit_data.count = 0;
     uint8_t rx[sizeof(PacketCommandOLD)];
+    uint16_t rx_len = 0; // USB command bytes received so far
+    uint8_t rx_idle = 0;
+#ifdef WITH_BWM_FORWARD
+    uint8_t bwm_rx[sizeof(PacketCommandOLD)]; // rx may hold a partial USB command
+#endif
     g_common_area.command = COMMON_AREA_COMMAND_NONE;
+    s_version_magic = g_version_information.magic;
+    s_dual_plane = false;
     if (!g_common_area.flags.button_pressed && BUTTON_PRESS()) {
         g_common_area.flags.button_pressed = 1;
     }
@@ -409,7 +545,12 @@ static void flash_mode(void) {
     usb_enable();
 
     // wait for reset to be complete?
-    SpinDelayUs(300 * 1000); // Wait for 300ms
+    // Serve USB meanwhile: AT91 enumeration is polled, and a host request left
+    // unanswered here costs seconds of host retries before the port appears.
+    for (int i = 0; i < 300; i++) { // ~300ms
+        usb_poll();
+        SpinDelayUs(1000);
+    }
 
 #ifdef WITH_BWM_FORWARD
     bwm_boot_init();
@@ -418,14 +559,33 @@ static void flash_mode(void) {
     for (;;) {
         WDT_HIT();
 
+        // Dual plane: start queued units on banks that became free
+        if (s_dual_plane) {
+            uint32_t status = 0;
+            if (FlashCodeService(&status) == false) {
+                s_write_error = status;
+            }
+        }
+
 #ifdef WITH_BWM_FORWARD
-        // Before the USB poll, not only after it: UART4 holds a single byte.
+        // Before the USB poll, not only after it: keep the UART4 DMA ring drained.
         bwm_boot_pump();
 #endif
 
         // Check if there is a usb packet available
-        if (usb_poll_validate_length()) {
-            if (usb_read(rx, sizeof(rx))) {
+        // A command can arrive in pieces, keep it across passes until complete
+        if (rx_len || usb_poll_validate_length()) {
+            uint32_t n = usb_read(rx + rx_len, sizeof(rx) - rx_len);
+            if (n) {
+                rx_len += n;
+                rx_idle = 0;
+            } else if (++rx_idle >= USB_PARTIAL_IDLE_READS) {
+                rx_len = 0;
+                rx_idle = 0;
+            }
+
+            if (rx_len == sizeof(rx)) {
+                rx_len = 0;
 #ifdef WITH_BWM_FORWARD
                 g_pkt_from_bwm = false;
 #endif
@@ -434,25 +594,28 @@ static void flash_mode(void) {
         }
 
 #ifdef WITH_BWM_FORWARD
-        while (bwm_boot_poll(rx, sizeof(rx))) {
+        while (bwm_boot_poll(bwm_rx, sizeof(bwm_rx))) {
             g_pkt_from_bwm = true;
-            UsbPacketReceived(rx);
+            UsbPacketReceived(bwm_rx);
         }
 #endif
 
         bool button_state = BUTTON_PRESS();
 #ifdef WITH_BWM_FORWARD
-        // UART4 holds one byte and has no DMA. A 10 ms sleep on every loop
-        // would shred an inbound DATA_FORWARD, so only debounce on a press.
+        // UART4 RX is a DMA ring, but a 10 ms sleep on every loop
+        // would stall an inbound DATA_FORWARD, so only debounce on a press.
         if (button_state) {
             SpinDelayUs(10000);
             button_state = BUTTON_PRESS();
         }
 #else
-        SpinDelayUs(10000); // ~10ms, prevent jitter
-        if (button_state != BUTTON_PRESS()) {
-            // in jitter state, ignore
-            continue;
+        // Debounce only a reading that would change the button state, not every pass
+        if (button_state != (g_common_area.flags.button_pressed != 0)) {
+            SpinDelayUs(10000); // ~10ms, prevent jitter
+            if (button_state != BUTTON_PRESS()) {
+                // in jitter state, ignore
+                continue;
+            }
         }
 #endif
         if (g_common_area.flags.button_pressed && button_state == false) {
@@ -461,6 +624,7 @@ static void flash_mode(void) {
         if (!g_common_area.flags.button_pressed && button_state) {
             /* Perform a reset to leave flash mode */
             g_common_area.flags.button_pressed = 1;
+            flash_wait_idle();
             usb_disable();
             LED_B_ON();
             ResetChip();

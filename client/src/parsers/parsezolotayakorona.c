@@ -266,3 +266,92 @@ int zolotayakorona_selftest(void) {
 
     return transit_selftest_result("Zolotaya Korona", ok);
 }
+
+//-----------------------------------------------------------------------------
+// Zolotaya Korona Online
+//-----------------------------------------------------------------------------
+
+static const char *zkonline_tariff_str(uint16_t tariff) {
+    switch (tariff) {
+        case 0x0100:
+            return "Standard ( online )";
+        case 0x0101:
+        case 0x0121:
+            return "Standard ( airtag )";
+        case 0x0401:
+            return "Student ( 50% discount )";
+        case 0x0402:
+            return "Student ( travel )";
+        case 0x0002:
+            return "School ( 50% discount )";
+        case 0x0505:
+            return "Social ( large families )";
+        case 0x0528:
+            return "Social ( handicapped )";
+        default:
+            return "unknown";
+    }
+}
+
+static bool zkonline_bcd(const uint8_t *p, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        if (transit_bcd(p[i]) < 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool is_valid_zkonline_card(const uint8_t *dump, size_t dumplen) {
+    const uint8_t *b = transit_mfc_block(dump, dumplen, ZK_INFO_SECTOR, 0);
+    if (b == NULL || transit_mfc_block(dump, dumplen, ZK_TRIP_SECTOR, 0) == NULL) {
+        return false;
+    }
+    return b[3] == 0x96 && b[4] == 0x43 && zkonline_bcd(b + 5, 8);
+}
+
+// 9643, then 15 of the 16 BCD digits in bytes 5..12
+static void zkonline_number_str(const uint8_t *b, char *out, size_t outlen) {
+    char d[17];
+    for (uint8_t i = 0; i < 8; i++) {
+        snprintf(d + (i * 2), 3, "%02X", b[5 + i]);
+    }
+    snprintf(out, outlen, "9643%.15s", d);
+}
+
+int zkonline_parser_parse(const uint8_t *dump, size_t dumplen) {
+    if (is_valid_zkonline_card(dump, dumplen) == false) {
+        return PM3_EINVARG;
+    }
+
+    const uint8_t *b = transit_mfc_block(dump, dumplen, ZK_INFO_SECTOR, 0);
+    const uint8_t *trip = transit_mfc_block(dump, dumplen, ZK_TRIP_SECTOR, 0);
+    uint16_t tariff = (uint16_t)((b[1] << 8) | b[2]);
+    char buf[24];
+    zkonline_number_str(b, buf, sizeof(buf));
+    transit_print_header("Zolotaya Korona Online");
+    transit_print_kv("Card number", _YELLOW_("%s"), buf);
+    transit_print_kv("Tariff", "%02X.%02X  ( %s )", b[1], b[2], zkonline_tariff_str(tariff));
+    transit_print_kv("Region", "%u", trip[0]);
+    return PM3_SUCCESS;
+}
+
+int zkonline_selftest(void) {
+    PrintAndLogEx(INFO, "");
+    PrintAndLogEx(INFO, "Testing Zolotaya Korona Online decode");
+
+    uint8_t dump[1024] = {0};
+    const uint8_t info[] = { 0x00, 0x04, 0x01, 0x96, 0x43, 0x00, 0x01, 0x23, 0x45, 0x67, 0x89, 0x01, 0x25 };
+    memcpy(dump + (60 * 16), info, sizeof(info));
+    dump[16 * 16] = 63;
+
+    char buf[24];
+    bool ok = transit_check("detected", is_valid_zkonline_card(dump, sizeof(dump)), 1);
+    zkonline_number_str(dump + (60 * 16), buf, sizeof(buf));
+    ok &= transit_check_str("card number", buf, "9643000123456789012");
+    ok &= transit_check_str("tariff", zkonline_tariff_str(0x0401), "Student ( 50% discount )");
+
+    dump[(60 * 16) + 7] = 0x2A;
+    ok &= transit_check("not BCD rejected", is_valid_zkonline_card(dump, sizeof(dump)), 0);
+    return transit_selftest_result("Zolotaya Korona Online", ok);
+}

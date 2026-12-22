@@ -1,0 +1,5953 @@
+[
+    {
+        "id": "00000100",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00000200",
+        "name": "New garage",
+        "local_name": "志井車庫"
+    },
+    {
+        "id": "00000300",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00000400",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "000004C5",
+        "name": "Hiroshima basusentā",
+        "local_name": "広島バスセンター"
+    },
+    {
+        "id": "000004C8",
+        "name": "Nakasuji-eki",
+        "local_name": "中筋駅"
+    },
+    {
+        "id": "00000500",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00000600",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00000800",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00000900",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00000A00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00000A07",
+        "name": "Hanedakūkō",
+        "local_name": "羽田空港"
+    },
+    {
+        "id": "00000B00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00000C05",
+        "name": "Kōzan'eki kōnai",
+        "local_name": "岡山駅 構内"
+    },
+    {
+        "id": "00000C19",
+        "name": "Orību-en iriguchi",
+        "local_name": "オリーブ園入口"
+    },
+    {
+        "id": "00000C32",
+        "name": "Tenmaya",
+        "local_name": "天満屋"
+    },
+    {
+        "id": "00000C46",
+        "name": "Shibukawa (Setouchi marinhoteru)",
+        "local_name": "渋川（瀬戸内マリンホテル）"
+    },
+    {
+        "id": "00000C48",
+        "name": "Shibukawa",
+        "local_name": "渋川"
+    },
+    {
+        "id": "00000C55",
+        "name": "宇野駅前"
+    },
+    {
+        "id": "00000C5F",
+        "name": "Oku-eki",
+        "local_name": "邑久駅"
+    },
+    {
+        "id": "00000D00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00000D0D",
+        "name": "Kitakagaya4-chōmeeki",
+        "local_name": "北加賀屋4丁目"
+    },
+    {
+        "id": "00000E00",
+        "name": "Higashifukuyama-eki kuchi",
+        "local_name": "東福山駅口"
+    },
+    {
+        "id": "00000F05",
+        "name": "Kōzan'eki",
+        "local_name": "岡山駅"
+    },
+    {
+        "id": "00000F0F",
+        "name": "Kōzan'eki nishiguchi",
+        "local_name": "岡山駅西口"
+    },
+    {
+        "id": "00000F23",
+        "name": "Kōrakuenmae",
+        "local_name": "後楽園前"
+    },
+    {
+        "id": "00000F32",
+        "name": "Tenmaya BT",
+        "local_name": "天満屋BT"
+    },
+    {
+        "id": "00000F41",
+        "name": "Seikibashi",
+        "local_name": "清輝橋"
+    },
+    {
+        "id": "00001005",
+        "name": "Kurashiki ekimae",
+        "local_name": "倉敷駅前"
+    },
+    {
+        "id": "0000100F",
+        "name": "Obie Kameyama",
+        "local_name": "帯江亀山"
+    },
+    {
+        "id": "0000103C",
+        "name": "Chayamachi ekimae",
+        "local_name": "茶屋町駅前"
+    },
+    {
+        "id": "00001400",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00001401",
+        "name": "Hiroshima-eki",
+        "local_name": "広島駅"
+    },
+    {
+        "id": "00001402",
+        "name": "Kure Hondōri roku-chōme",
+        "local_name": "呉本通り六丁目"
+    },
+    {
+        "id": "00001403",
+        "name": "Gōdōchōsha",
+        "local_name": "合同庁舎"
+    },
+    {
+        "id": "00001404",
+        "name": "Hiroshima basusentā",
+        "local_name": "広島バスセンター"
+    },
+    {
+        "id": "00001405",
+        "name": "Hatchōbori",
+        "local_name": "八丁堀"
+    },
+    {
+        "id": "00001406",
+        "name": "Tatemachi",
+        "local_name": "立町"
+    },
+    {
+        "id": "00001407",
+        "name": "Kamiyachō",
+        "local_name": "紙屋町"
+    },
+    {
+        "id": "00001408",
+        "name": "Honkawachō",
+        "local_name": "本川町"
+    },
+    {
+        "id": "00001409",
+        "name": "Tōkaichi",
+        "local_name": "十日市"
+    },
+    {
+        "id": "0000140A",
+        "name": "Hirosemachi",
+        "local_name": "広瀬町"
+    },
+    {
+        "id": "0000140B",
+        "name": "横川 Ekimae",
+        "local_name": "横川駅前"
+    },
+    {
+        "id": "0000140C",
+        "name": "三篠町一丁目"
+    },
+    {
+        "id": "0000140D",
+        "name": "三篠町三丁目"
+    },
+    {
+        "id": "0000140E",
+        "name": "大宮"
+    },
+    {
+        "id": "0000140F",
+        "name": "Ōshibamachi",
+        "local_name": "大芝町"
+    },
+    {
+        "id": "00001410",
+        "name": "Gion'ōhashi kita",
+        "local_name": "祇園大橋北"
+    },
+    {
+        "id": "00001411",
+        "name": "Nishihara",
+        "local_name": "西原"
+    },
+    {
+        "id": "00001412",
+        "name": "NHK hōsō-sho mae",
+        "local_name": "NHK放送所前"
+    },
+    {
+        "id": "00001413",
+        "name": "Gion shutchōjo mae",
+        "local_name": "祇園出張所前"
+    },
+    {
+        "id": "00001414",
+        "name": "Kamiyasu-eki",
+        "local_name": "上安駅"
+    },
+    {
+        "id": "00001415",
+        "name": "Asaminami Keisatsushomae",
+        "local_name": "安佐南警察署前"
+    },
+    {
+        "id": "00001416",
+        "name": "Shimofuruichi",
+        "local_name": "下古市"
+    },
+    {
+        "id": "00001417",
+        "name": "Funairikawaguchichō",
+        "local_name": "舟入川口町"
+    },
+    {
+        "id": "00001418",
+        "name": "横川 Ekimae",
+        "local_name": "横川駅前"
+    },
+    {
+        "id": "00001419",
+        "name": "Shita Midorii",
+        "local_name": "下緑井"
+    },
+    {
+        "id": "0000141A",
+        "name": "Hiroshima intā iriguchi",
+        "local_name": "広島インター入口"
+    },
+    {
+        "id": "0000141B",
+        "name": "Chū Midorii",
+        "local_name": "中緑井"
+    },
+    {
+        "id": "0000141C",
+        "name": "Shichikendjaya",
+        "local_name": "七軒茶屋"
+    },
+    {
+        "id": "0000141D",
+        "name": "Ue Midorii",
+        "local_name": "上緑井"
+    },
+    {
+        "id": "0000141E",
+        "name": "Shimoyagi",
+        "local_name": "下八木"
+    },
+    {
+        "id": "0000141F",
+        "name": "Bairin shōgakkō mae",
+        "local_name": "梅林小学校前"
+    },
+    {
+        "id": "00001420",
+        "name": "Yagi bairin",
+        "local_name": "八木梅林"
+    },
+    {
+        "id": "00001421",
+        "name": "八木垰"
+    },
+    {
+        "id": "00001422",
+        "name": "八木小学校前"
+    },
+    {
+        "id": "00001423",
+        "name": "Kokutaiji j machi 2-chōme",
+        "local_name": "国泰寺j町2丁目"
+    },
+    {
+        "id": "00001424",
+        "name": "Ōtagawabashi",
+        "local_name": "太田川橋"
+    },
+    {
+        "id": "00001425",
+        "name": "Daigaku byōin minamimon",
+        "local_name": "大学病院南門"
+    },
+    {
+        "id": "00001426",
+        "name": "Nakajima-eki kuchi",
+        "local_name": "中島駅口"
+    },
+    {
+        "id": "00001427",
+        "name": "Tōunchō",
+        "local_name": "東雲町"
+    },
+    {
+        "id": "00001428",
+        "name": "Shimonohama",
+        "local_name": "下の浜"
+    },
+    {
+        "id": "00001429",
+        "name": "Kabe ekimae",
+        "local_name": "可部駅前"
+    },
+    {
+        "id": "0000142A",
+        "name": "Kabe Chūō",
+        "local_name": "可部中央"
+    },
+    {
+        "id": "0000142B",
+        "name": "Kabe Kamiichi",
+        "local_name": "可部上市"
+    },
+    {
+        "id": "00001433",
+        "name": "Nishi Hiroshima (Koi)",
+        "local_name": "西広島(己斐)"
+    },
+    {
+        "id": "00001434",
+        "name": "Koi-honchōnichōme",
+        "local_name": "己斐本町二丁目"
+    },
+    {
+        "id": "00001435",
+        "name": "Koihon-chō 3-chōme",
+        "local_name": "己斐本町3丁目"
+    },
+    {
+        "id": "00001437",
+        "name": "Takeyachō",
+        "local_name": "竹屋町"
+    },
+    {
+        "id": "0000143A",
+        "name": "Midorii Tenmaya mae",
+        "local_name": "緑井天満屋前"
+    },
+    {
+        "id": "0000143B",
+        "name": "Satō shutchōjo kuchi",
+        "local_name": "佐藤出張所口"
+    },
+    {
+        "id": "0000143C",
+        "name": "Jōnan chūgakkō mae",
+        "local_name": "城南中学校前"
+    },
+    {
+        "id": "0000143E",
+        "name": "別所団地"
+    },
+    {
+        "id": "00001452",
+        "name": "Tenmaya mae",
+        "local_name": "天満屋前"
+    },
+    {
+        "id": "00001453",
+        "name": "Shintenchi",
+        "local_name": "新天地"
+    },
+    {
+        "id": "00001454",
+        "name": "Fujimichō",
+        "local_name": "富士見町"
+    },
+    {
+        "id": "00001456",
+        "name": "Hokenjomae",
+        "local_name": "保健所前"
+    },
+    {
+        "id": "00001457",
+        "name": "Minamitakeyachō",
+        "local_name": "南竹屋町"
+    },
+    {
+        "id": "00001458",
+        "name": "Hiroden bōru mae",
+        "local_name": "広電ボール前"
+    },
+    {
+        "id": "00001459",
+        "name": "Miyukibashi",
+        "local_name": "御幸橋"
+    },
+    {
+        "id": "0000145A",
+        "name": "Minamimachirokuchōme",
+        "local_name": "皆実町六丁目"
+    },
+    {
+        "id": "0000145B",
+        "name": "Kōdai fuzoku Kōkōmae",
+        "local_name": "広大附属高校前"
+    },
+    {
+        "id": "0000145C",
+        "name": "Nishimidorimachi",
+        "local_name": "西翠町"
+    },
+    {
+        "id": "0000145D",
+        "name": "Ken Byōinmae",
+        "local_name": "県病院前"
+    },
+    {
+        "id": "0000145E",
+        "name": "Kenritsuhiroshimadaigaku mae",
+        "local_name": "県立広島大学前"
+    },
+    {
+        "id": "0000145F",
+        "name": "Chūgoku jidōsha gakkō",
+        "local_name": "中国自動車学校"
+    },
+    {
+        "id": "00001460",
+        "name": "Tan'na Machinishi",
+        "local_name": "丹那町西"
+    },
+    {
+        "id": "00001461",
+        "name": "Tan'nachō",
+        "local_name": "丹那町"
+    },
+    {
+        "id": "00001462",
+        "name": "Nihookimachi",
+        "local_name": "仁保沖町"
+    },
+    {
+        "id": "00001470",
+        "name": "Danbara Chūō",
+        "local_name": "段原中央"
+    },
+    {
+        "id": "00001474",
+        "name": "Hiroshima basusentā",
+        "local_name": "広島バスセンター"
+    },
+    {
+        "id": "0000147B",
+        "name": "Minamikan'on nana-chōme",
+        "local_name": "南観音七丁目"
+    },
+    {
+        "id": "00001481",
+        "name": "Kamiyachō",
+        "local_name": "紙屋町"
+    },
+    {
+        "id": "00001482",
+        "name": "Hatchōbori",
+        "local_name": "八丁堀"
+    },
+    {
+        "id": "00001483",
+        "name": "Kanayamachō",
+        "local_name": "銀山町"
+    },
+    {
+        "id": "00001484",
+        "name": "Inarimachi",
+        "local_name": "稲荷町"
+    },
+    {
+        "id": "00001485",
+        "name": "Hiroshima-eki",
+        "local_name": "広島駅"
+    },
+    {
+        "id": "000014A2",
+        "name": "五日市駅北口"
+    },
+    {
+        "id": "000014B0",
+        "name": "Hondōri",
+        "local_name": "本通り"
+    },
+    {
+        "id": "000014B1",
+        "name": "Fukuromachi",
+        "local_name": "袋町"
+    },
+    {
+        "id": "000014B2",
+        "name": "Chūdenmae",
+        "local_name": "中電前"
+    },
+    {
+        "id": "000014B3",
+        "name": "Shiyakushomae",
+        "local_name": "市役所前"
+    },
+    {
+        "id": "000014B4",
+        "name": "Ōtemachi yonchōme",
+        "local_name": "大手町四丁目"
+    },
+    {
+        "id": "000014B5",
+        "name": "Kako-chō",
+        "local_name": "加古町"
+    },
+    {
+        "id": "000014B6",
+        "name": "Funairihonmachi",
+        "local_name": "舟入本町"
+    },
+    {
+        "id": "000014B7",
+        "name": "Shinkan'onbashi azuma",
+        "local_name": "新観音橋東"
+    },
+    {
+        "id": "000014B8",
+        "name": "Shinkan'onbashi nishi",
+        "local_name": "新観音橋西"
+    },
+    {
+        "id": "000014B9",
+        "name": "Kan'nonhonmachi",
+        "local_name": "観音本町"
+    },
+    {
+        "id": "000014BA",
+        "name": "Asahibashi iriguchi",
+        "local_name": "旭橋入口"
+    },
+    {
+        "id": "000014BB",
+        "name": "Minamikan'on sanchōme",
+        "local_name": "南観音三丁目"
+    },
+    {
+        "id": "000014BC",
+        "name": "Minamikan'on shōgakkō mae",
+        "local_name": "南観音小学校前"
+    },
+    {
+        "id": "000014BD",
+        "name": "Nishizeimusho iriguchi",
+        "local_name": "西税務署入口"
+    },
+    {
+        "id": "000014BE",
+        "name": "Sōgō gurando iriguchi",
+        "local_name": "総合グランド入口"
+    },
+    {
+        "id": "000014BF",
+        "name": "Kan'nonshinmachi sanchōme",
+        "local_name": "観音新町三丁目"
+    },
+    {
+        "id": "000014C0",
+        "name": "Nishi hikōjō iriguchi",
+        "local_name": "西飛行場入口"
+    },
+    {
+        "id": "000014C1",
+        "name": "Nishi hikōjō",
+        "local_name": "西飛行場"
+    },
+    {
+        "id": "000014C4",
+        "name": "Kan'non marīna",
+        "local_name": "観音マリーナ"
+    },
+    {
+        "id": "000014CB",
+        "name": "Shiritsukōgyōkōkōmae",
+        "local_name": "市立工業高校前"
+    },
+    {
+        "id": "000014D6",
+        "name": "Niho shako mae",
+        "local_name": "仁保車庫前"
+    },
+    {
+        "id": "000014D7",
+        "name": "Chiyoda",
+        "local_name": "千代田"
+    },
+    {
+        "id": "000014DA",
+        "name": "Ōdzukaeki",
+        "local_name": "大塚駅"
+    },
+    {
+        "id": "000014DC",
+        "name": "Hiroshimakūkō",
+        "local_name": "広島空港"
+    },
+    {
+        "id": "000014F6",
+        "name": "Minami machiitchōme",
+        "local_name": "皆実町一丁目"
+    },
+    {
+        "id": "000014F7",
+        "name": "Deshiochō",
+        "local_name": "出汐町"
+    },
+    {
+        "id": "000014F9",
+        "name": "Daigakubyōinmae",
+        "local_name": "大学病院前"
+    },
+    {
+        "id": "000014FB",
+        "name": "University Hospital of South Gate",
+        "local_name": "大学病院南門"
+    },
+    {
+        "id": "00001500",
+        "name": "Yokokawaeki",
+        "local_name": "横川駅"
+    },
+    {
+        "id": "00001501",
+        "name": "Deshiochō",
+        "local_name": "出汐町"
+    },
+    {
+        "id": "00001502",
+        "name": "Minami machiitchōme",
+        "local_name": "皆実町一丁目"
+    },
+    {
+        "id": "00001504",
+        "name": "Shōwachō",
+        "local_name": "昭和町"
+    },
+    {
+        "id": "00001505",
+        "name": "宝町"
+    },
+    {
+        "id": "00001506",
+        "name": "Hokenjomae",
+        "local_name": "保健所前"
+    },
+    {
+        "id": "00001508",
+        "name": "Takeyachō",
+        "local_name": "竹屋町"
+    },
+    {
+        "id": "0000150A",
+        "name": "八丁堀天満屋前"
+    },
+    {
+        "id": "0000150B",
+        "name": "Shintenchi",
+        "local_name": "新天地"
+    },
+    {
+        "id": "0000150C",
+        "name": "Hatchōbori",
+        "local_name": "八丁堀"
+    },
+    {
+        "id": "0000150D",
+        "name": "Minamiyoshijima",
+        "local_name": "南吉島"
+    },
+    {
+        "id": "0000150E",
+        "name": "Kōgonaka yonchōme",
+        "local_name": "庚午中四丁目"
+    },
+    {
+        "id": "00001510",
+        "name": "Yoshijimanishi",
+        "local_name": "吉島西"
+    },
+    {
+        "id": "00001513",
+        "name": "Higashi Keisatsushomae",
+        "local_name": "東警察署前"
+    },
+    {
+        "id": "00001516",
+        "name": "Shūdōgakuen iriguchi",
+        "local_name": "修道学園入口"
+    },
+    {
+        "id": "00001517",
+        "name": "Kamiyachō",
+        "local_name": "紙屋町"
+    },
+    {
+        "id": "00001518",
+        "name": "Kamiyachō",
+        "local_name": "紙屋町"
+    },
+    {
+        "id": "00001519",
+        "name": "Kanayamachō",
+        "local_name": "銀山町"
+    },
+    {
+        "id": "0000151A",
+        "name": "Inarimachi",
+        "local_name": "稲荷町"
+    },
+    {
+        "id": "0000151B",
+        "name": "Hiroshima-eki",
+        "local_name": "広島駅"
+    },
+    {
+        "id": "00001521",
+        "name": "Deshio 2-chōme",
+        "local_name": "出汐2丁目"
+    },
+    {
+        "id": "00001523",
+        "name": "Arupāku",
+        "local_name": "アルパーク"
+    },
+    {
+        "id": "00001526",
+        "name": "Beishitī Ujina",
+        "local_name": "ベイシティー宇品"
+    },
+    {
+        "id": "0000152A",
+        "name": "Kōgonaka ichi-chōme",
+        "local_name": "庚午中一丁目"
+    },
+    {
+        "id": "0000152B",
+        "name": "Kōgokita yonchōme",
+        "local_name": "庚午北四丁目"
+    },
+    {
+        "id": "0000152C",
+        "name": "Kan'nonshinmachi nichōme",
+        "local_name": "観音新町二丁目"
+    },
+    {
+        "id": "0000152D",
+        "name": "Koi 本町三丁目",
+        "local_name": "己斐本町三丁目"
+    },
+    {
+        "id": "0000152E",
+        "name": "Koi-honchōnichōme",
+        "local_name": "己斐本町二丁目"
+    },
+    {
+        "id": "0000152F",
+        "name": "Koi",
+        "local_name": "己斐"
+    },
+    {
+        "id": "00001531",
+        "name": "Nishi kuyakusho mae",
+        "local_name": "西区役所前"
+    },
+    {
+        "id": "00001534",
+        "name": "Ujinanishi roku-chōme",
+        "local_name": "宇品西六丁目"
+    },
+    {
+        "id": "00001537",
+        "name": "Shiminkyūjōmae",
+        "local_name": "市民球場前"
+    },
+    {
+        "id": "0000153F",
+        "name": "Hiroshima minatosanbashi",
+        "local_name": "広島港桟橋"
+    },
+    {
+        "id": "0000154B",
+        "name": "Miyukibashi",
+        "local_name": "御幸橋"
+    },
+    {
+        "id": "00001550",
+        "name": "Kōjinchō",
+        "local_name": "荒神町"
+    },
+    {
+        "id": "00001551",
+        "name": "Nishikaniya",
+        "local_name": "西蟹屋"
+    },
+    {
+        "id": "00001552",
+        "name": "Matsudasutajiamu mae",
+        "local_name": "マツダスタジアム前"
+    },
+    {
+        "id": "00001553",
+        "name": "Genbaku dōmu mae",
+        "local_name": "原爆ドーム前"
+    },
+    {
+        "id": "00001557",
+        "name": "Matsuda honsha mae",
+        "local_name": "マツダ本社前"
+    },
+    {
+        "id": "00001565",
+        "name": "Purinsuhoteru",
+        "local_name": "プリンスホテル"
+    },
+    {
+        "id": "00001578",
+        "name": "Kōsei nenkin kaikan mae",
+        "local_name": "厚生年金会館前"
+    },
+    {
+        "id": "0000157A",
+        "name": "Hōsōkaikan mae",
+        "local_name": "放送会館前"
+    },
+    {
+        "id": "000015BC",
+        "name": "Hiroshima basusentā",
+        "local_name": "広島バスセンター"
+    },
+    {
+        "id": "000015DC",
+        "name": "Hiroshimakūkō",
+        "local_name": "広島空港"
+    },
+    {
+        "id": "000015F4",
+        "name": "Shimin Byōinmae",
+        "local_name": "市民病院前"
+    },
+    {
+        "id": "000015F5",
+        "name": "Kamiyachō kenchō mae",
+        "local_name": "紙屋町県庁前"
+    },
+    {
+        "id": "000015F6",
+        "name": "Hondōri",
+        "local_name": "本通り"
+    },
+    {
+        "id": "000015F8",
+        "name": "田中町"
+    },
+    {
+        "id": "000015FE",
+        "name": "Daigakubyōinmae",
+        "local_name": "大学病院前"
+    },
+    {
+        "id": "00001600",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00001601",
+        "name": "Hiroshima-eki",
+        "local_name": "広島駅"
+    },
+    {
+        "id": "00001602",
+        "name": "Jogakuin mae",
+        "local_name": "女学院前"
+    },
+    {
+        "id": "00001603",
+        "name": "Gōdōchōsha mae",
+        "local_name": "合同庁舎前"
+    },
+    {
+        "id": "00001604",
+        "name": "Hiroshima basusentā",
+        "local_name": "広島バスセンター"
+    },
+    {
+        "id": "00001605",
+        "name": "Hatchōbori",
+        "local_name": "八丁堀"
+    },
+    {
+        "id": "00001606",
+        "name": "Tatemachi",
+        "local_name": "立町"
+    },
+    {
+        "id": "00001607",
+        "name": "Kamiyachō",
+        "local_name": "紙屋町"
+    },
+    {
+        "id": "00001608",
+        "name": "Honkawachō",
+        "local_name": "本川町"
+    },
+    {
+        "id": "00001609",
+        "name": "Tōkaichi",
+        "local_name": "十日市"
+    },
+    {
+        "id": "0000160A",
+        "name": "Hirosemachi",
+        "local_name": "広瀬町"
+    },
+    {
+        "id": "0000160B",
+        "name": "横川 Ekimae",
+        "local_name": "横川駅前"
+    },
+    {
+        "id": "0000160C",
+        "name": "三篠町一丁目"
+    },
+    {
+        "id": "0000160D",
+        "name": "三篠町三丁目"
+    },
+    {
+        "id": "0000160E",
+        "name": "大宮"
+    },
+    {
+        "id": "0000160F",
+        "name": "Ōshibamachi",
+        "local_name": "大芝町"
+    },
+    {
+        "id": "00001610",
+        "name": "Gion'ōhashi kita",
+        "local_name": "祇園大橋北"
+    },
+    {
+        "id": "00001611",
+        "name": "Nishihara",
+        "local_name": "西原"
+    },
+    {
+        "id": "00001612",
+        "name": "NHK hōsō-sho mae",
+        "local_name": "NHK放送所前"
+    },
+    {
+        "id": "00001613",
+        "name": "Gion shutchōjo mae",
+        "local_name": "祇園出張所前"
+    },
+    {
+        "id": "00001614",
+        "name": "Imadzu",
+        "local_name": "今津"
+    },
+    {
+        "id": "00001615",
+        "name": "Asaminami Keisatsushomae",
+        "local_name": "安佐南警察署前"
+    },
+    {
+        "id": "00001616",
+        "name": "Shimofuruichi",
+        "local_name": "下古市"
+    },
+    {
+        "id": "00001617",
+        "name": "Furuichi shōgakkō mae",
+        "local_name": "古市小学校前"
+    },
+    {
+        "id": "00001618",
+        "name": "Nakasu",
+        "local_name": "中須"
+    },
+    {
+        "id": "00001619",
+        "name": "Shita Midorii",
+        "local_name": "下緑井"
+    },
+    {
+        "id": "0000161A",
+        "name": "Hiroshima intā iriguchi",
+        "local_name": "広島インター入口"
+    },
+    {
+        "id": "0000161B",
+        "name": "Chū Midorii",
+        "local_name": "中緑井"
+    },
+    {
+        "id": "0000161C",
+        "name": "Shichikendjaya",
+        "local_name": "七軒茶屋"
+    },
+    {
+        "id": "0000161D",
+        "name": "Ue Midorii",
+        "local_name": "上緑井"
+    },
+    {
+        "id": "0000161E",
+        "name": "Shimoyagi",
+        "local_name": "下八木"
+    },
+    {
+        "id": "0000161F",
+        "name": "Bairin shōgakkō mae",
+        "local_name": "梅林小学校前"
+    },
+    {
+        "id": "00001620",
+        "name": "Yagi bairin",
+        "local_name": "八木梅林"
+    },
+    {
+        "id": "00001621",
+        "name": "八木垰"
+    },
+    {
+        "id": "00001622",
+        "name": "八木小学校前"
+    },
+    {
+        "id": "00001623",
+        "name": "Chū hachiboku",
+        "local_name": "中八木"
+    },
+    {
+        "id": "00001624",
+        "name": "Ōtagawabashi",
+        "local_name": "太田川橋"
+    },
+    {
+        "id": "00001625",
+        "name": "Ōtagawabashi azuma",
+        "local_name": "太田川橋東"
+    },
+    {
+        "id": "00001626",
+        "name": "Nakajima-eki kuchi",
+        "local_name": "中島駅口"
+    },
+    {
+        "id": "00001627",
+        "name": "Hiroshimabunkyōjoshidai mae",
+        "local_name": "広島文教女子大前"
+    },
+    {
+        "id": "00001628",
+        "name": "Shimonohama",
+        "local_name": "下の浜"
+    },
+    {
+        "id": "00001629",
+        "name": "Kabe ekimae",
+        "local_name": "可部駅前"
+    },
+    {
+        "id": "0000162A",
+        "name": "Kabe Chūō",
+        "local_name": "可部中央"
+    },
+    {
+        "id": "0000162B",
+        "name": "Kabe Kamiichi",
+        "local_name": "可部上市"
+    },
+    {
+        "id": "0000162F",
+        "name": "Yorimasadzukamaeeki",
+        "local_name": "頼政塚前"
+    },
+    {
+        "id": "00001633",
+        "name": "Kameoka Station",
+        "local_name": "亀岡駅前"
+    },
+    {
+        "id": "00001634",
+        "name": "Honmachinishi",
+        "local_name": "本町西"
+    },
+    {
+        "id": "00001637",
+        "name": "Zushi",
+        "local_name": "辻子"
+    },
+    {
+        "id": "0000163A",
+        "name": "Midorii Tenmaya mae",
+        "local_name": "緑井天満屋前"
+    },
+    {
+        "id": "0000163B",
+        "name": "Satō shutchōjo kuchi",
+        "local_name": "佐藤出張所口"
+    },
+    {
+        "id": "0000163C",
+        "name": "Jōnan chūgakkō mae",
+        "local_name": "城南中学校前"
+    },
+    {
+        "id": "0000163E",
+        "name": "別所団地"
+    },
+    {
+        "id": "00001686",
+        "name": "Hakushimakitamachi",
+        "local_name": "白島北町"
+    },
+    {
+        "id": "0000169C",
+        "name": "Moroki",
+        "local_name": "諸木"
+    },
+    {
+        "id": "0000169E",
+        "name": "Nakafukawa kuchi",
+        "local_name": "中深川口"
+    },
+    {
+        "id": "0000169F",
+        "name": "高陽 Shutchōjo mae",
+        "local_name": "高陽出張所前"
+    },
+    {
+        "id": "000016A2",
+        "name": "Shimofukawa",
+        "local_name": "下深川"
+    },
+    {
+        "id": "000016D1",
+        "name": "高陽 Chūgakkō mae",
+        "local_name": "高陽中学校前"
+    },
+    {
+        "id": "000016EF",
+        "name": "Asakita Kōkōmae",
+        "local_name": "安佐北高校前"
+    },
+    {
+        "id": "000017ED",
+        "name": "Karuga",
+        "local_name": "狩留家"
+    },
+    {
+        "id": "00001800",
+        "name": "Hiroshima basusentā",
+        "local_name": "広島バスセンター"
+    },
+    {
+        "id": "00001815",
+        "name": "New Shizuoka",
+        "local_name": "新静岡"
+    },
+    {
+        "id": "0000181A",
+        "name": "Shizuoka Station",
+        "local_name": "静岡駅前"
+    },
+    {
+        "id": "0000181F",
+        "name": "Shizuoka Prefecture , Aoi Hall Station ward before",
+        "local_name": "県庁・静岡市役所葵区役所前"
+    },
+    {
+        "id": "00001826",
+        "name": "Twin Messe South Station post office",
+        "local_name": "南郵便局ツインメッセ"
+    },
+    {
+        "id": "00001829",
+        "name": "Yachiyo Town,",
+        "local_name": "八千代町"
+    },
+    {
+        "id": "00001846",
+        "name": "Hondōri",
+        "local_name": "本通り"
+    },
+    {
+        "id": "0000184F",
+        "name": "Tōunchō",
+        "local_name": "東雲町"
+    },
+    {
+        "id": "00001860",
+        "name": "Entrance IC Shizuoka",
+        "local_name": "静岡IC入口"
+    },
+    {
+        "id": "00001862",
+        "name": "Civic Cultural Hall Entrance",
+        "local_name": "市民文化会館入口"
+    },
+    {
+        "id": "00001866",
+        "name": "Okitsu Nakamachi",
+        "local_name": "興津中町"
+    },
+    {
+        "id": "0000186F",
+        "name": "Nakajima",
+        "local_name": "中島"
+    },
+    {
+        "id": "00001877",
+        "name": "Kawanishi Station Sena",
+        "local_name": "瀬名川西"
+    },
+    {
+        "id": "000018A3",
+        "name": "Shiro shieki",
+        "local_name": "白市駅"
+    },
+    {
+        "id": "000018BD",
+        "name": "Hiroshimakūkō",
+        "local_name": "広島空港"
+    },
+    {
+        "id": "000018DA",
+        "name": "Shoe -chome station valley",
+        "local_name": "沓ノ谷三丁目"
+    },
+    {
+        "id": "0000194E",
+        "name": "Shin'onomichieki",
+        "local_name": "新尾道駅"
+    },
+    {
+        "id": "00001A40",
+        "name": "Fukuyama ekimae",
+        "local_name": "福山駅前"
+    },
+    {
+        "id": "00001A49",
+        "name": "Araidani danchi",
+        "local_name": "洗谷団地"
+    },
+    {
+        "id": "00001A5F",
+        "name": "Tomokō",
+        "local_name": "鞆港"
+    },
+    {
+        "id": "00001AA1",
+        "name": "Yume taun mae",
+        "local_name": "ゆめタウン前"
+    },
+    {
+        "id": "00001BD5",
+        "name": "Kuji",
+        "local_name": "久地"
+    },
+    {
+        "id": "00001F00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00001F01",
+        "name": "Sanjajinja",
+        "local_name": "三社神社"
+    },
+    {
+        "id": "00001F02",
+        "name": "San-saki shōgakkō",
+        "local_name": "三先小学校"
+    },
+    {
+        "id": "00001F03",
+        "name": "Ikejima nichōme",
+        "local_name": "池島二丁目"
+    },
+    {
+        "id": "00001F04",
+        "name": "Hiroshima-eki",
+        "local_name": "広島駅"
+    },
+    {
+        "id": "00001F05",
+        "name": "Ikejima Minami jūtaku",
+        "local_name": "池島南住宅"
+    },
+    {
+        "id": "00001F06",
+        "name": "Irifune Minamikōen",
+        "local_name": "入舟南公園"
+    },
+    {
+        "id": "00001F07",
+        "name": "八幡屋南公園"
+    },
+    {
+        "id": "00001F08",
+        "name": "Kōheibashi",
+        "local_name": "工兵橋"
+    },
+    {
+        "id": "00001F09",
+        "name": "Kensō mae",
+        "local_name": "研創前"
+    },
+    {
+        "id": "00001F0A",
+        "name": "Irifune yūbinkyoku",
+        "local_name": "入舟郵便局"
+    },
+    {
+        "id": "00001F0B",
+        "name": "Yahataya nichōme",
+        "local_name": "八幡屋二丁目"
+    },
+    {
+        "id": "00001F0C",
+        "name": "Minato kinrin sentā",
+        "local_name": "港近隣センター"
+    },
+    {
+        "id": "00001F0D",
+        "name": "牛田大橋"
+    },
+    {
+        "id": "00001F0E",
+        "name": "Kensō iriguchi",
+        "local_name": "研創入口"
+    },
+    {
+        "id": "00001F0F",
+        "name": "Higashitanaka kōen",
+        "local_name": "東田中公園"
+    },
+    {
+        "id": "00001F10",
+        "name": "Benten sanchōme minami",
+        "local_name": "弁天三丁目南"
+    },
+    {
+        "id": "00001F11",
+        "name": "Jōtō supōtsusentā",
+        "local_name": "城東スポーツセンター"
+    },
+    {
+        "id": "00001F12",
+        "name": "Kandabashi",
+        "local_name": "神田橋"
+    },
+    {
+        "id": "00001F13",
+        "name": "Kamifukawa ekimae",
+        "local_name": "上深川駅前"
+    },
+    {
+        "id": "00001F14",
+        "name": "Ichioka sanchōme",
+        "local_name": "市岡三丁目"
+    },
+    {
+        "id": "00001F15",
+        "name": "Minamiichioka sanchōme",
+        "local_name": "南市岡三丁目"
+    },
+    {
+        "id": "00001F16",
+        "name": "Minamiichioka shōgakkō",
+        "local_name": "南市岡小学校"
+    },
+    {
+        "id": "00001F17",
+        "name": "Mitejima go-chōme minami",
+        "local_name": "御幣島五丁目南"
+    },
+    {
+        "id": "00001F18",
+        "name": "Kamishōbara",
+        "local_name": "上庄原"
+    },
+    {
+        "id": "00001F19",
+        "name": "Utajima ichi-chōme kita",
+        "local_name": "歌島一丁目北"
+    },
+    {
+        "id": "00001F1A",
+        "name": "Kashiwazato yūbinkyoku",
+        "local_name": "柏里郵便局"
+    },
+    {
+        "id": "00001F1B",
+        "name": "神崎大橋"
+    },
+    {
+        "id": "00001F1C",
+        "name": "Shin Tsukuda kōen",
+        "local_name": "新佃公園"
+    },
+    {
+        "id": "00001F1D",
+        "name": "Aki Shōbara",
+        "local_name": "安芸庄原"
+    },
+    {
+        "id": "00001F1E",
+        "name": "Ōwada sanchōmekita",
+        "local_name": "大和田三丁目北"
+    },
+    {
+        "id": "00001F1F",
+        "name": "Himeshima go-chōme kita",
+        "local_name": "姫島五丁目北"
+    },
+    {
+        "id": "00001F20",
+        "name": "Fuku machiitchōme",
+        "local_name": "福町一丁目"
+    },
+    {
+        "id": "00001F21",
+        "name": "Ōno nichōme",
+        "local_name": "大野二丁目"
+    },
+    {
+        "id": "00001F22",
+        "name": "Aki Nakafukawa",
+        "local_name": "安芸中深川"
+    },
+    {
+        "id": "00001F23",
+        "name": "Asahi supōtsusentā",
+        "local_name": "旭スポーツセンター"
+    },
+    {
+        "id": "00001F24",
+        "name": "Takadono ichi-chōme",
+        "local_name": "高殿一丁目"
+    },
+    {
+        "id": "00001F25",
+        "name": "Takadono nichōme kita",
+        "local_name": "高殿二丁目北"
+    },
+    {
+        "id": "00001F26",
+        "name": "Takadono go-chōme",
+        "local_name": "高殿五丁目"
+    },
+    {
+        "id": "00001F27",
+        "name": "Kagechi",
+        "local_name": "陰地"
+    },
+    {
+        "id": "00001F28",
+        "name": "Akagawa nichōme",
+        "local_name": "赤川二丁目"
+    },
+    {
+        "id": "00001F29",
+        "name": "Namae jūtaku",
+        "local_name": "生江住宅"
+    },
+    {
+        "id": "00001F2A",
+        "name": "Nakamiya sanchōme",
+        "local_name": "中宮三丁目"
+    },
+    {
+        "id": "00001F2B",
+        "name": "高陽 Shako mae",
+        "local_name": "高陽車庫前"
+    },
+    {
+        "id": "00001F2C",
+        "name": "Ikoinomori kuchi",
+        "local_name": "憩いの森口"
+    },
+    {
+        "id": "00001F2D",
+        "name": "Taishibashi sanchōme",
+        "local_name": "太子橋三丁目"
+    },
+    {
+        "id": "00001F2E",
+        "name": "Taishibashi sanchōme azuma",
+        "local_name": "太子橋三丁目東"
+    },
+    {
+        "id": "00001F2F",
+        "name": "Moriguchi shako kita",
+        "local_name": "守口車庫北"
+    },
+    {
+        "id": "00001F30",
+        "name": "Doi danchi",
+        "local_name": "土居団地"
+    },
+    {
+        "id": "00001F31",
+        "name": "Fuku yūbinkyoku",
+        "local_name": "福郵便局"
+    },
+    {
+        "id": "00001F32",
+        "name": "Kōdan Sagisu dai ni danchiminami",
+        "local_name": "公団鷺洲第二団地南"
+    },
+    {
+        "id": "00001F33",
+        "name": "Kōdan Sagisu dai ni danchikita",
+        "local_name": "公団鷺洲第二団地北"
+    },
+    {
+        "id": "00001F34",
+        "name": "Sagisu azuma",
+        "local_name": "鷺洲東"
+    },
+    {
+        "id": "00001F35",
+        "name": "Chiku sentā",
+        "local_name": "地区センター"
+    },
+    {
+        "id": "00001F36",
+        "name": "JR Fukushima-eki",
+        "local_name": "ＪＲ福島駅"
+    },
+    {
+        "id": "00001F37",
+        "name": "Tamagawa ichi-chōme",
+        "local_name": "玉川一丁目"
+    },
+    {
+        "id": "00001F38",
+        "name": "Shimofukushimachūgakkō",
+        "local_name": "下福島中学校"
+    },
+    {
+        "id": "00001F39",
+        "name": "野田三丁目"
+    },
+    {
+        "id": "00001F3A",
+        "name": "野田二丁目"
+    },
+    {
+        "id": "00001F3B",
+        "name": "Noda go-chōme",
+        "local_name": "野田五丁目"
+    },
+    {
+        "id": "00001F3C",
+        "name": "Yoshino sanchōme",
+        "local_name": "吉野三丁目"
+    },
+    {
+        "id": "00001F3D",
+        "name": "Ōhiraki sanchōme minami",
+        "local_name": "大開三丁目南"
+    },
+    {
+        "id": "00001F3E",
+        "name": "Sakaigawa kita",
+        "local_name": "境川北"
+    },
+    {
+        "id": "00001F3F",
+        "name": "九条南三丁目"
+    },
+    {
+        "id": "00001F40",
+        "name": "高陽 Chūgakkō mae",
+        "local_name": "高陽中学校前"
+    },
+    {
+        "id": "00001F41",
+        "name": "Shinkitajima kaikan",
+        "local_name": "新北島会館"
+    },
+    {
+        "id": "00001F42",
+        "name": "Shinkitajima roku-chōme",
+        "local_name": "新北島六丁目"
+    },
+    {
+        "id": "00001F43",
+        "name": "Shinkitajima jūtaku",
+        "local_name": "新北島住宅"
+    },
+    {
+        "id": "00001F44",
+        "name": "Kohamanishi nichōme",
+        "local_name": "粉浜西二丁目"
+    },
+    {
+        "id": "00001F45",
+        "name": "Shibatani",
+        "local_name": "柴谷"
+    },
+    {
+        "id": "00001F46",
+        "name": "Nakakagaya nichōme nishi",
+        "local_name": "中加賀屋二丁目西"
+    },
+    {
+        "id": "00001F47",
+        "name": "Kagaya kōen",
+        "local_name": "加賀屋公園"
+    },
+    {
+        "id": "00001F48",
+        "name": "Takaai danchikita",
+        "local_name": "鷹合団地北"
+    },
+    {
+        "id": "00001F49",
+        "name": "Yada nishi chūgakkō",
+        "local_name": "矢田西中学校"
+    },
+    {
+        "id": "00001F4A",
+        "name": "Takaai ichi-chōme minami",
+        "local_name": "鷹合一丁目南"
+    },
+    {
+        "id": "00001F4B",
+        "name": "Takaai nichōme",
+        "local_name": "鷹合二丁目"
+    },
+    {
+        "id": "00001F4C",
+        "name": "Ōsakasekijūjibyōin",
+        "local_name": "大阪赤十字病院"
+    },
+    {
+        "id": "00001F4D",
+        "name": "Ten'nōji supōtsusentā",
+        "local_name": "天王寺スポーツセンター"
+    },
+    {
+        "id": "00001F4E",
+        "name": "Kinrin sentā mae",
+        "local_name": "近隣センター前"
+    },
+    {
+        "id": "00001F4F",
+        "name": "Reijinmachi",
+        "local_name": "伶人町"
+    },
+    {
+        "id": "00001F50",
+        "name": "Matsuzakimachi sanchōme",
+        "local_name": "松崎町三丁目"
+    },
+    {
+        "id": "00001F51",
+        "name": "Han'nan machinichōme",
+        "local_name": "阪南町二丁目"
+    },
+    {
+        "id": "00001F52",
+        "name": "Abeno-ku shakai fukushi kyōgi-kai",
+        "local_name": "阿倍野区社会福祉協議会"
+    },
+    {
+        "id": "00001F53",
+        "name": "Nishitanabe machinichōme",
+        "local_name": "西田辺町二丁目"
+    },
+    {
+        "id": "00001F54",
+        "name": "Han'nan-chō nana-chōme",
+        "local_name": "阪南町七丁目"
+    },
+    {
+        "id": "00001F55",
+        "name": "Harimamachi sanchōme",
+        "local_name": "播磨町三丁目"
+    },
+    {
+        "id": "00001F56",
+        "name": "Han'nan-chō roku-chōme",
+        "local_name": "阪南町六丁目"
+    },
+    {
+        "id": "00001F57",
+        "name": "Nagaike kōen",
+        "local_name": "長池公園"
+    },
+    {
+        "id": "00001F58",
+        "name": "Terasako Kōenmae",
+        "local_name": "寺迫公園前"
+    },
+    {
+        "id": "00001F59",
+        "name": "Shōwachō yonchōme azuma",
+        "local_name": "昭和町四丁目東"
+    },
+    {
+        "id": "00001F5A",
+        "name": "Shōwachō yonchōme",
+        "local_name": "昭和町四丁目"
+    },
+    {
+        "id": "00001F5B",
+        "name": "Ten'nōjichōminami ichi chōmehigashi",
+        "local_name": "天王寺町南一丁目東"
+    },
+    {
+        "id": "00001F5C",
+        "name": "Takamatsu kōen",
+        "local_name": "高松公園"
+    },
+    {
+        "id": "00001F5D",
+        "name": "Terasako kōen",
+        "local_name": "寺迫公園"
+    },
+    {
+        "id": "00001F5E",
+        "name": "Chishima kōpo",
+        "local_name": "千島コーポ"
+    },
+    {
+        "id": "00001F5F",
+        "name": "千島一丁目南"
+    },
+    {
+        "id": "00001F60",
+        "name": "千島一丁目中"
+    },
+    {
+        "id": "00001F61",
+        "name": "千島一丁目北"
+    },
+    {
+        "id": "00001F62",
+        "name": "Yanagi ke Sako",
+        "local_name": "柳ケ迫"
+    },
+    {
+        "id": "00001F63",
+        "name": "三軒家東福祉会館"
+    },
+    {
+        "id": "00001F67",
+        "name": "Kitayama hashi",
+        "local_name": "北山橋"
+    },
+    {
+        "id": "00001F79",
+        "name": "Aga shinkai",
+        "local_name": "阿賀新開"
+    },
+    {
+        "id": "00001F7C",
+        "name": "Chū Iwanoue",
+        "local_name": "中岩の上"
+    },
+    {
+        "id": "00001F81",
+        "name": "Shimoiwa no-jō",
+        "local_name": "下岩ノ上"
+    },
+    {
+        "id": "00001F99",
+        "name": "Yūbinkyokumae",
+        "local_name": "郵便局前"
+    },
+    {
+        "id": "00001F9F",
+        "name": "Yaguchi-jō",
+        "local_name": "矢口上"
+    },
+    {
+        "id": "00001FA4",
+        "name": "Yaguchi",
+        "local_name": "矢口"
+    },
+    {
+        "id": "00001FA5",
+        "name": "Satō shutchōjo mae",
+        "local_name": "佐東出張所前"
+    },
+    {
+        "id": "00001FA9",
+        "name": "Kuchita",
+        "local_name": "口田"
+    },
+    {
+        "id": "00001FAA",
+        "name": "Furuichi shōgakkō mae",
+        "local_name": "古市小学校前"
+    },
+    {
+        "id": "00001FAE",
+        "name": "Kamioda",
+        "local_name": "上小田"
+    },
+    {
+        "id": "00001FAF",
+        "name": "Shimofuruichi",
+        "local_name": "下古市"
+    },
+    {
+        "id": "00001FB3",
+        "name": "Oda kyōenji mae",
+        "local_name": "小田教円寺前"
+    },
+    {
+        "id": "00001FB4",
+        "name": "Asaminami Keisatsushomae",
+        "local_name": "安佐南警察署前"
+    },
+    {
+        "id": "00001FB8",
+        "name": "Nakaoda",
+        "local_name": "中小田"
+    },
+    {
+        "id": "00001FB9",
+        "name": "Aki Imadzu",
+        "local_name": "安芸今津"
+    },
+    {
+        "id": "00001FBD",
+        "name": "Shimooda",
+        "local_name": "下小田"
+    },
+    {
+        "id": "00001FBE",
+        "name": "Gion shutchōjo mae",
+        "local_name": "祇園出張所前"
+    },
+    {
+        "id": "00001FC2",
+        "name": "Ue sen ashi",
+        "local_name": "上千足"
+    },
+    {
+        "id": "00001FC3",
+        "name": "NHK hōsō-sho mae",
+        "local_name": "ＮＨＫ放送所前"
+    },
+    {
+        "id": "00001FC7",
+        "name": "Senzoku",
+        "local_name": "千足"
+    },
+    {
+        "id": "00001FCC",
+        "name": "Shimosenzoku",
+        "local_name": "下千足"
+    },
+    {
+        "id": "00001FD1",
+        "name": "Hiroshima gorufu-ba mae",
+        "local_name": "広島ゴルフ場前"
+    },
+    {
+        "id": "00001FD6",
+        "name": "Tensui",
+        "local_name": "天水"
+    },
+    {
+        "id": "00001FDB",
+        "name": "Ushitashin-chō yonchōme",
+        "local_name": "牛田新町四丁目"
+    },
+    {
+        "id": "00001FDC",
+        "name": "Hiroshimakūkō",
+        "local_name": "広島空港"
+    },
+    {
+        "id": "00001FE0",
+        "name": "Fudōin",
+        "local_name": "不動院"
+    },
+    {
+        "id": "00001FE1",
+        "name": "横川"
+    },
+    {
+        "id": "00001FE5",
+        "name": "Ushitashin machinichōme",
+        "local_name": "牛田新町二丁目"
+    },
+    {
+        "id": "00001FE7",
+        "name": "Terasako kōen",
+        "local_name": "寺迫公園"
+    },
+    {
+        "id": "00001FEA",
+        "name": "Ushida 新町一丁目",
+        "local_name": "牛田新町一丁目"
+    },
+    {
+        "id": "00001FEF",
+        "name": "Higashiku supōtsusentā iriguchi",
+        "local_name": "東区スポーツセンター入口"
+    },
+    {
+        "id": "00001FF4",
+        "name": "Hakushimakitamachi",
+        "local_name": "白島北町"
+    },
+    {
+        "id": "00001FF5",
+        "name": "Kamiyachō",
+        "local_name": "紙屋町"
+    },
+    {
+        "id": "00001FF8",
+        "name": "Chūdenmae",
+        "local_name": "中電前"
+    },
+    {
+        "id": "00001FF9",
+        "name": "Moto-chō",
+        "local_name": "基町"
+    },
+    {
+        "id": "00001FFA",
+        "name": "Hiroshima basusentā",
+        "local_name": "広島バスセンター"
+    },
+    {
+        "id": "00001FFB",
+        "name": "Daigaku byōin minamimon",
+        "local_name": "大学病院南門"
+    },
+    {
+        "id": "00001FFD",
+        "name": "Taiikukanmae",
+        "local_name": "体育館前"
+    },
+    {
+        "id": "00001FFE",
+        "name": "Gōdōchōsha mae",
+        "local_name": "合同庁舎前"
+    },
+    {
+        "id": "00002001",
+        "name": "JR Takatsuki Ekinan",
+        "local_name": "JR高槻駅南"
+    },
+    {
+        "id": "00002008",
+        "name": "Aga ekimae",
+        "local_name": "阿賀駅前"
+    },
+    {
+        "id": "00002017",
+        "name": "Hankyū tomitaeki",
+        "local_name": "阪急富田駅"
+    },
+    {
+        "id": "000020AC",
+        "name": "Aga ekimae",
+        "local_name": "阿賀駅前"
+    },
+    {
+        "id": "000020B5",
+        "name": "宮原二丁目"
+    },
+    {
+        "id": "000020FB",
+        "name": "Daigaku byōin minamimon",
+        "local_name": "大学病院南門"
+    },
+    {
+        "id": "000020FE",
+        "name": "Kure ekimae",
+        "local_name": "呉駅前"
+    },
+    {
+        "id": "00002200",
+        "name": "Nishiuneno",
+        "local_name": "西畦野"
+    },
+    {
+        "id": "00002201",
+        "name": "Kawanishi Byōinmae",
+        "local_name": "川西病院前"
+    },
+    {
+        "id": "00002202",
+        "name": "Tenisukōto mae",
+        "local_name": "テニスコート前"
+    },
+    {
+        "id": "00002203",
+        "name": "Sōgō Kōenmae",
+        "local_name": "総合公園前"
+    },
+    {
+        "id": "00002204",
+        "name": "Shirogane ichi-chōme",
+        "local_name": "白金一丁目"
+    },
+    {
+        "id": "00002205",
+        "name": "Ue Tsushimahigashi",
+        "local_name": "上津島東"
+    },
+    {
+        "id": "00002206",
+        "name": "Chūō Kōenmae",
+        "local_name": "中央公園前"
+    },
+    {
+        "id": "00002207",
+        "name": "Nakatsu roku-chōme",
+        "local_name": "中津六丁目"
+    },
+    {
+        "id": "00002208",
+        "name": "Midoridai sanchōme",
+        "local_name": "緑台三丁目"
+    },
+    {
+        "id": "00002209",
+        "name": "Keyakizaka kuchi",
+        "local_name": "けやき坂口"
+    },
+    {
+        "id": "0000220A",
+        "name": "Ōya-chō",
+        "local_name": "大屋町"
+    },
+    {
+        "id": "0000220B",
+        "name": "Nonakakita ichi-chōme",
+        "local_name": "野中北一丁目"
+    },
+    {
+        "id": "0000220C",
+        "name": "Nītaka ichi-chōme",
+        "local_name": "新高一丁目"
+    },
+    {
+        "id": "0000220D",
+        "name": "Shinmikunibashi",
+        "local_name": "新三国橋"
+    },
+    {
+        "id": "0000220E",
+        "name": "Shioashiya chūō",
+        "local_name": "潮芦屋中央"
+    },
+    {
+        "id": "0000220F",
+        "name": "Hamakazeōhashi minami",
+        "local_name": "浜風大橋南"
+    },
+    {
+        "id": "00002210",
+        "name": "Yōkōchō",
+        "local_name": "陽光町"
+    },
+    {
+        "id": "00002211",
+        "name": "Ashiya-shi sōgō Kōenmae",
+        "local_name": "芦屋市総合公園前"
+    },
+    {
+        "id": "00002212",
+        "name": "Ashi ya Kiraku en mae",
+        "local_name": "あしや喜楽苑前"
+    },
+    {
+        "id": "00002213",
+        "name": "Hamakazeōhashi kita",
+        "local_name": "浜風大橋北"
+    },
+    {
+        "id": "00002214",
+        "name": "Shukugawa tandaimae",
+        "local_name": "夙川短大前"
+    },
+    {
+        "id": "00002215",
+        "name": "Kayandōchō",
+        "local_name": "柏堂町"
+    },
+    {
+        "id": "00002216",
+        "name": "Jūrinjiminami kuchi",
+        "local_name": "鷲林寺南口"
+    },
+    {
+        "id": "00002217",
+        "name": "Hidakamachi",
+        "local_name": "日高町"
+    },
+    {
+        "id": "00002218",
+        "name": "Maruyamadai sanchōme",
+        "local_name": "丸山台三丁目"
+    },
+    {
+        "id": "00002219",
+        "name": "Kariyon no oka",
+        "local_name": "カリヨンの丘"
+    },
+    {
+        "id": "0000221A",
+        "name": "Shōfukuji mae",
+        "local_name": "勝福寺前"
+    },
+    {
+        "id": "0000221B",
+        "name": "Hagiwara",
+        "local_name": "萩原"
+    },
+    {
+        "id": "0000221C",
+        "name": "Uguisudai",
+        "local_name": "鴬台"
+    },
+    {
+        "id": "0000221D",
+        "name": "Minaminosaka",
+        "local_name": "南野坂"
+    },
+    {
+        "id": "0000221E",
+        "name": "Minaminosaka nichōme",
+        "local_name": "南野坂二丁目"
+    },
+    {
+        "id": "0000221F",
+        "name": "Nishitada ichi-chōme",
+        "local_name": "西多田一丁目"
+    },
+    {
+        "id": "00002220",
+        "name": "Suishadani",
+        "local_name": "水車谷"
+    },
+    {
+        "id": "00002221",
+        "name": "Ashiya gēto",
+        "local_name": "芦屋ゲート"
+    },
+    {
+        "id": "00002222",
+        "name": "Tsutsujigaokaitchōme",
+        "local_name": "つつじが丘一丁目"
+    },
+    {
+        "id": "00002223",
+        "name": "Kinshōdai",
+        "local_name": "錦松台"
+    },
+    {
+        "id": "00002224",
+        "name": "Uenochō",
+        "local_name": "上之町"
+    },
+    {
+        "id": "00002225",
+        "name": "Kōbe-eki minamiguchi",
+        "local_name": "神戸駅南口"
+    },
+    {
+        "id": "00002226",
+        "name": "Seiwadai minami",
+        "local_name": "清和台南"
+    },
+    {
+        "id": "00002227",
+        "name": "Kiji ga tani",
+        "local_name": "雉が谷"
+    },
+    {
+        "id": "00002228",
+        "name": "Gorogoro-bashi",
+        "local_name": "ゴロゴロ橋"
+    },
+    {
+        "id": "00002229",
+        "name": "Ashiya hairando",
+        "local_name": "芦屋ハイランド"
+    },
+    {
+        "id": "0000222A",
+        "name": "Inagawa Kōkōmae",
+        "local_name": "猪名川高校前"
+    },
+    {
+        "id": "0000222B",
+        "name": "Asanachō",
+        "local_name": "朝凪町"
+    },
+    {
+        "id": "0000222C",
+        "name": "Kokudō Shukugawa",
+        "local_name": "国道夙川"
+    },
+    {
+        "id": "0000222D",
+        "name": "Kōshientankidaigaku mae",
+        "local_name": "甲子園短期大学前"
+    },
+    {
+        "id": "0000222E",
+        "name": "Nishinomiya shokugyōanteijo mae",
+        "local_name": "西宮職業安定所前"
+    },
+    {
+        "id": "0000222F",
+        "name": "Asahigaoka-chō",
+        "local_name": "朝日ヶ丘町"
+    },
+    {
+        "id": "00002230",
+        "name": "Ashiya shimin pūru mae",
+        "local_name": "芦屋市民プール前"
+    },
+    {
+        "id": "00002231",
+        "name": "Higashiyamamachi",
+        "local_name": "東山町"
+    },
+    {
+        "id": "00002232",
+        "name": "Kashima ekimae",
+        "local_name": "加島駅前"
+    },
+    {
+        "id": "00002233",
+        "name": "Egami-chō",
+        "local_name": "江上町"
+    },
+    {
+        "id": "00002234",
+        "name": "Gin Yamaguchi",
+        "local_name": "銀山口"
+    },
+    {
+        "id": "00002235",
+        "name": "Ibuchi kuchi",
+        "local_name": "猪渕口"
+    },
+    {
+        "id": "00002236",
+        "name": "Tsutsujigaoka nichōme",
+        "local_name": "つつじが丘二丁目"
+    },
+    {
+        "id": "00002238",
+        "name": "Daitōmachi",
+        "local_name": "大東町"
+    },
+    {
+        "id": "00002239",
+        "name": "Uneno-eki",
+        "local_name": "畦野駅"
+    },
+    {
+        "id": "0000223A",
+        "name": "Maki no dai kaikan mae",
+        "local_name": "牧の台会館前"
+    },
+    {
+        "id": "0000223B",
+        "name": "Yamato jichikai Tatemae",
+        "local_name": "大和自治会館前"
+    },
+    {
+        "id": "0000223C",
+        "name": "Yamatohigashi yonchōme",
+        "local_name": "大和東四丁目"
+    },
+    {
+        "id": "0000223D",
+        "name": "Yamatohigashi nichōme",
+        "local_name": "大和東二丁目"
+    },
+    {
+        "id": "0000223E",
+        "name": "Dai hachi Kōenmae",
+        "local_name": "第八公園前"
+    },
+    {
+        "id": "0000223F",
+        "name": "Dai 三自治会館前",
+        "local_name": "第三自治会館前"
+    },
+    {
+        "id": "00002240",
+        "name": "Dai jū Kōenmae",
+        "local_name": "第十公園前"
+    },
+    {
+        "id": "00002241",
+        "name": "Yamatohigashi go-chōme",
+        "local_name": "大和東五丁目"
+    },
+    {
+        "id": "00002242",
+        "name": "Yamato higashisanchōme",
+        "local_name": "大和東三丁目"
+    },
+    {
+        "id": "00002243",
+        "name": "Yamato higashiitchōme",
+        "local_name": "大和東一丁目"
+    },
+    {
+        "id": "00002244",
+        "name": "Maki no dai shōgakkō mae",
+        "local_name": "牧の台小学校前"
+    },
+    {
+        "id": "00002245",
+        "name": "Yamato nishiitchōme",
+        "local_name": "大和西一丁目"
+    },
+    {
+        "id": "00002246",
+        "name": "Daiwanishi nichōme",
+        "local_name": "大和西二丁目"
+    },
+    {
+        "id": "00002247",
+        "name": "Daiwanishi go-chōme",
+        "local_name": "大和西五丁目"
+    },
+    {
+        "id": "00002248",
+        "name": "Daiwanishi sanchōme",
+        "local_name": "大和西三丁目"
+    },
+    {
+        "id": "00002249",
+        "name": "Higashitani gyōsei sentā mae",
+        "local_name": "東谷行政センター前"
+    },
+    {
+        "id": "0000224A",
+        "name": "Kawanishi byōin",
+        "local_name": "川西病院"
+    },
+    {
+        "id": "0000224B",
+        "name": "JR Nishinomiya Ekikita",
+        "local_name": "ＪＲ西宮駅北"
+    },
+    {
+        "id": "0000224C",
+        "name": "Shinhamamachi",
+        "local_name": "新浜町"
+    },
+    {
+        "id": "0000224D",
+        "name": "Kawaragi chūgakkō mae",
+        "local_name": "瓦木中学校前"
+    },
+    {
+        "id": "0000224E",
+        "name": "Monzenmachi",
+        "local_name": "門前町"
+    },
+    {
+        "id": "0000224F",
+        "name": "Hi no-guchi shōgakkō mae",
+        "local_name": "樋ノ口小学校前"
+    },
+    {
+        "id": "00002250",
+        "name": "Ōshimachō",
+        "local_name": "大島町"
+    },
+    {
+        "id": "00002251",
+        "name": "Monzenmachiminami",
+        "local_name": "門前町南"
+    },
+    {
+        "id": "00002252",
+        "name": "Midorimachi",
+        "local_name": "緑町"
+    },
+    {
+        "id": "00002253",
+        "name": "Shiomimachi",
+        "local_name": "潮見町"
+    },
+    {
+        "id": "00002254",
+        "name": "Nisshutsu-bashi",
+        "local_name": "日出橋"
+    },
+    {
+        "id": "00002255",
+        "name": "Hi no kuchimachi",
+        "local_name": "樋ノ口町"
+    },
+    {
+        "id": "00002256",
+        "name": "Hankyūrokkō",
+        "local_name": "阪急六甲"
+    },
+    {
+        "id": "00002257",
+        "name": "Chōjigatsuji",
+        "local_name": "丁字ヶ辻"
+    },
+    {
+        "id": "00002258",
+        "name": "Rokkōsan hoteru mae",
+        "local_name": "六甲山ホテル前"
+    },
+    {
+        "id": "00002259",
+        "name": "Rokkō sanchō",
+        "local_name": "六甲山頂"
+    },
+    {
+        "id": "0000225A",
+        "name": "Kūkō ichi-chōme",
+        "local_name": "空港一丁目"
+    },
+    {
+        "id": "0000225B",
+        "name": "Maya rōpuu~ē Yamagami-eki",
+        "local_name": "摩耶ロープウェー山上駅"
+    },
+    {
+        "id": "0000225C",
+        "name": "Maya rojji mae",
+        "local_name": "摩耶ロッジ前"
+    },
+    {
+        "id": "0000225D",
+        "name": "Mayazantenjōji mae",
+        "local_name": "摩耶山天上寺前"
+    },
+    {
+        "id": "0000225E",
+        "name": "Mayasan shiritsu shizen'noie mae",
+        "local_name": "摩耶山市立自然の家前"
+    },
+    {
+        "id": "0000225F",
+        "name": "Rokkōzanbokujō",
+        "local_name": "六甲山牧場"
+    },
+    {
+        "id": "00002260",
+        "name": "Mikuniike",
+        "local_name": "三国池"
+    },
+    {
+        "id": "00002261",
+        "name": "八皇子神社前"
+    },
+    {
+        "id": "00002262",
+        "name": "Gurīnhaitsu kita",
+        "local_name": "グリーンハイツ北"
+    },
+    {
+        "id": "00002263",
+        "name": "Monju-bashi",
+        "local_name": "文珠橋"
+    },
+    {
+        "id": "00002301",
+        "name": "Nankai Kaidzuka-eki higashiguchi",
+        "local_name": "南海貝塚駅東口"
+    },
+    {
+        "id": "00002303",
+        "name": "Nishiki ajūru mae",
+        "local_name": "二色アジュール前"
+    },
+    {
+        "id": "00002488",
+        "name": "Nishi Hiroshima",
+        "local_name": "西広島"
+    },
+    {
+        "id": "0000248D",
+        "name": "Kōyōen",
+        "local_name": "紅葉園"
+    },
+    {
+        "id": "000024B5",
+        "name": "Koi Shiroyama haka en mae",
+        "local_name": "己斐城山墓苑前"
+    },
+    {
+        "id": "000024B8",
+        "name": "Kamiyachō (shiminkyūjōmae)",
+        "local_name": "紙屋町(市民球場前)"
+    },
+    {
+        "id": "00002797",
+        "name": "Kamiyasu-eki",
+        "local_name": "上安駅"
+    },
+    {
+        "id": "000027CA",
+        "name": "Tōa haitsu",
+        "local_name": "東亜ハイツ"
+    },
+    {
+        "id": "00002901",
+        "name": "Ōsaka Kūkōminami tāminaru",
+        "local_name": "大阪空港南ターミナル"
+    },
+    {
+        "id": "00002902",
+        "name": "Ōsaka kūkō kita tāminaru",
+        "local_name": "大阪空港北ターミナル"
+    },
+    {
+        "id": "00002904",
+        "name": "Nanba",
+        "local_name": "なんば"
+    },
+    {
+        "id": "00002905",
+        "name": "OCAT (JR Nanba)",
+        "local_name": "OCAT（JR難波）"
+    },
+    {
+        "id": "00002908",
+        "name": "Ōsaka Ekimae (Ōsaka marubiru)",
+        "local_name": "大阪駅前（大阪マルビル）"
+    },
+    {
+        "id": "0000290A",
+        "name": "Abenobashi",
+        "local_name": "あべの橋"
+    },
+    {
+        "id": "0000290B",
+        "name": "Kintetsu Uehonmachi",
+        "local_name": "近鉄上本町"
+    },
+    {
+        "id": "0000290D",
+        "name": "Kyōto Ekinan kuchi",
+        "local_name": "京都駅南口"
+    },
+    {
+        "id": "0000291E",
+        "name": "Shin'ōmiya-eki",
+        "local_name": "新大宮駅"
+    },
+    {
+        "id": "00002A00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00002B00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00002C00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00002D00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00002E00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00002F00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00003100",
+        "name": "Hirota jinja mae",
+        "local_name": "広田神社前"
+    },
+    {
+        "id": "00003109",
+        "name": "Shin Ikedagawa",
+        "local_name": "新生田川"
+    },
+    {
+        "id": "0000310F",
+        "name": "三宮駅前"
+    },
+    {
+        "id": "0000313A",
+        "name": "Kenritsu Kabutoyama Kōenmae",
+        "local_name": "県立甲山公園前"
+    },
+    {
+        "id": "00003146",
+        "name": "Kurakuenguchi azuma",
+        "local_name": "苦楽園口東"
+    },
+    {
+        "id": "00003152",
+        "name": "Kawahara",
+        "local_name": "河原"
+    },
+    {
+        "id": "00003155",
+        "name": "Ōishigawa",
+        "local_name": "大石川"
+    },
+    {
+        "id": "0000315D",
+        "name": "Hanshin Amagasaki",
+        "local_name": "阪神尼崎"
+    },
+    {
+        "id": "00003200",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00003300",
+        "name": "Midorigaoka-eki",
+        "local_name": "緑が丘駅"
+    },
+    {
+        "id": "00003301",
+        "name": "Kakogawa-eki",
+        "local_name": "加古川駅"
+    },
+    {
+        "id": "00003302",
+        "name": "Aino-eki",
+        "local_name": "相野駅"
+    },
+    {
+        "id": "00003303",
+        "name": "Tenmonchō",
+        "local_name": "天文町"
+    },
+    {
+        "id": "00003304",
+        "name": "Kamiaino",
+        "local_name": "上相野"
+    },
+    {
+        "id": "00003305",
+        "name": "Kyū tenjinmae",
+        "local_name": "休天神前"
+    },
+    {
+        "id": "00003306",
+        "name": "Kyōguchi",
+        "local_name": "京口"
+    },
+    {
+        "id": "00003307",
+        "name": "Kurobashi",
+        "local_name": "黒橋"
+    },
+    {
+        "id": "00003308",
+        "name": "Shiritsutoshokanmae",
+        "local_name": "市立図書館前"
+    },
+    {
+        "id": "00003309",
+        "name": "Hitomaru shōgakkō mae",
+        "local_name": "人丸小学校前"
+    },
+    {
+        "id": "0000330A",
+        "name": "Hōmukyokumae",
+        "local_name": "法務局前"
+    },
+    {
+        "id": "0000330B",
+        "name": "大野"
+    },
+    {
+        "id": "0000330C",
+        "name": "高津橋"
+    },
+    {
+        "id": "0000330D",
+        "name": "Akashi Kōkōmae",
+        "local_name": "明石高校前"
+    },
+    {
+        "id": "0000330E",
+        "name": "Ayame ke oka 2-chōme",
+        "local_name": "菖蒲ケ丘２丁目"
+    },
+    {
+        "id": "0000330F",
+        "name": "Menkyo shikenjō",
+        "local_name": "免許試験場"
+    },
+    {
+        "id": "00003310",
+        "name": "Hokushinseiwadai",
+        "local_name": "北神星和台"
+    },
+    {
+        "id": "00003311",
+        "name": "Jidōshagakkōmae",
+        "local_name": "自動車学校前"
+    },
+    {
+        "id": "00003312",
+        "name": "Nishikensetsu jimusho mae",
+        "local_name": "西建設事務所前"
+    },
+    {
+        "id": "00003314",
+        "name": "Shiyakushomae (Sanda)",
+        "local_name": "市役所前(三田)"
+    },
+    {
+        "id": "00003315",
+        "name": "高塚橋"
+    },
+    {
+        "id": "00003316",
+        "name": "Sanda ōhashi",
+        "local_name": "三田大橋"
+    },
+    {
+        "id": "00003317",
+        "name": "Takatsuka Kōenmae",
+        "local_name": "高塚公園前"
+    },
+    {
+        "id": "00003318",
+        "name": "三田庁舎前"
+    },
+    {
+        "id": "00003319",
+        "name": "Seishin kōgyō kaikan mae",
+        "local_name": "西神工業会館前"
+    },
+    {
+        "id": "0000331A",
+        "name": "Kan'no",
+        "local_name": "菅野"
+    },
+    {
+        "id": "0000331B",
+        "name": "Kikai Kinzokudanchi mae",
+        "local_name": "機械金属団地前"
+    },
+    {
+        "id": "0000331C",
+        "name": "菅野小学校 Zen",
+        "local_name": "菅野小学校前"
+    },
+    {
+        "id": "0000331D",
+        "name": "Kōa-chi kōen",
+        "local_name": "興亜池公園"
+    },
+    {
+        "id": "0000331E",
+        "name": "Furawātaunsentā",
+        "local_name": "フラワータウンセンター"
+    },
+    {
+        "id": "0000331F",
+        "name": "Kanoko-dai shōgakkō mae",
+        "local_name": "鹿の子台小学校前"
+    },
+    {
+        "id": "00003320",
+        "name": "Hase minamiguchi",
+        "local_name": "長谷南口"
+    },
+    {
+        "id": "00003321",
+        "name": "Chiyo ~ke tani Kōenmae",
+        "local_name": "千代ヶ谷公園前"
+    },
+    {
+        "id": "00003322",
+        "name": "Mitamajinja",
+        "local_name": "御霊神社"
+    },
+    {
+        "id": "00003323",
+        "name": "Kanokodaikita-chō 5-chōme",
+        "local_name": "鹿の子台北町５丁目"
+    },
+    {
+        "id": "00003324",
+        "name": "Arise hashi",
+        "local_name": "有瀬橋"
+    },
+    {
+        "id": "00003325",
+        "name": "Karibadai 5-chōme",
+        "local_name": "狩場台５丁目"
+    },
+    {
+        "id": "00003326",
+        "name": "Kōbegakuindaigaku",
+        "local_name": "神戸学院大学"
+    },
+    {
+        "id": "00003327",
+        "name": "Sandashiminbyōin",
+        "local_name": "三田市民病院"
+    },
+    {
+        "id": "00003328",
+        "name": "神鉄道場駅"
+    },
+    {
+        "id": "00003329",
+        "name": "Kitayamaguchi",
+        "local_name": "北山口"
+    },
+    {
+        "id": "0000332B",
+        "name": "Tenkyō",
+        "local_name": "天郷"
+    },
+    {
+        "id": "0000332C",
+        "name": "Kamishinchi",
+        "local_name": "上新地"
+    },
+    {
+        "id": "0000332E",
+        "name": "岩岡中学校 Zen",
+        "local_name": "岩岡中学校前"
+    },
+    {
+        "id": "0000332F",
+        "name": "Higashikakogawa-eki",
+        "local_name": "東加古川駅"
+    },
+    {
+        "id": "00003330",
+        "name": "Iwaoka renrakusho mae",
+        "local_name": "岩岡連絡所前"
+    },
+    {
+        "id": "00003332",
+        "name": "Nishiba",
+        "local_name": "西場"
+    },
+    {
+        "id": "00003333",
+        "name": "Gādentaun kuchi",
+        "local_name": "ガーデンタウン口"
+    },
+    {
+        "id": "00003334",
+        "name": "Tsutsujigaokaminami 2-chōme",
+        "local_name": "つつじが丘南2丁目"
+    },
+    {
+        "id": "00003335",
+        "name": "Sōjikuchi",
+        "local_name": "曽地口"
+    },
+    {
+        "id": "00003336",
+        "name": "Tsutsujigaokaminami oriba",
+        "local_name": "つつじが丘南おりば"
+    },
+    {
+        "id": "00003337",
+        "name": "Shōgakkō mae",
+        "local_name": "小学校前"
+    },
+    {
+        "id": "00003338",
+        "name": "Tsutsujigaokaminami 4-chōme",
+        "local_name": "つつじが丘南4丁目"
+    },
+    {
+        "id": "00003339",
+        "name": "Ikegami 2-chōme",
+        "local_name": "池上２丁目"
+    },
+    {
+        "id": "0000333A",
+        "name": "Tsutsujigaokakita kuchi",
+        "local_name": "つつじが丘北口"
+    },
+    {
+        "id": "0000333D",
+        "name": "Kōwa",
+        "local_name": "高和"
+    },
+    {
+        "id": "0000333E",
+        "name": "Ōkawase higashiguchi",
+        "local_name": "大川瀬東口"
+    },
+    {
+        "id": "0000333F",
+        "name": "Hamanomiya-eki",
+        "local_name": "浜の宮駅"
+    },
+    {
+        "id": "00003340",
+        "name": "Ōkawase",
+        "local_name": "大川瀬"
+    },
+    {
+        "id": "00003341",
+        "name": "Hosoda Kōkaidōmae",
+        "local_name": "細田公会堂前"
+    },
+    {
+        "id": "00003342",
+        "name": "Ōkawase ōtaki",
+        "local_name": "大川瀬大滝"
+    },
+    {
+        "id": "00003343",
+        "name": "Kamihosoda",
+        "local_name": "上細田"
+    },
+    {
+        "id": "00003345",
+        "name": "Oshibedani renrakusho mae",
+        "local_name": "押部谷連絡所前"
+    },
+    {
+        "id": "00003347",
+        "name": "西盛"
+    },
+    {
+        "id": "00003348",
+        "name": "Ue Iwaoka kita",
+        "local_name": "上岩岡北"
+    },
+    {
+        "id": "00003349",
+        "name": "Oshibedani ekimae",
+        "local_name": "押部谷駅前"
+    },
+    {
+        "id": "0000334B",
+        "name": "Befueki",
+        "local_name": "別府駅"
+    },
+    {
+        "id": "0000334D",
+        "name": "Kamide benzaiten",
+        "local_name": "神出弁財天"
+    },
+    {
+        "id": "0000334E",
+        "name": "JR Aboshi-eki",
+        "local_name": "JR網干駅"
+    },
+    {
+        "id": "0000334F",
+        "name": "Shin 々 Ta",
+        "local_name": "新々田"
+    },
+    {
+        "id": "00003351",
+        "name": "Kanō",
+        "local_name": "神納"
+    },
+    {
+        "id": "00003353",
+        "name": "Kamide shizen kyōiku-en mae",
+        "local_name": "神出自然教育園前"
+    },
+    {
+        "id": "00003355",
+        "name": "Tai nishiguchi",
+        "local_name": "田井西口"
+    },
+    {
+        "id": "0000335B",
+        "name": "Shibasaki",
+        "local_name": "芝崎"
+    },
+    {
+        "id": "0000335D",
+        "name": "Kasugadai 4-chōme",
+        "local_name": "春日台４丁目"
+    },
+    {
+        "id": "0000335F",
+        "name": "Kasuga puraza mae",
+        "local_name": "春日プラザ前"
+    },
+    {
+        "id": "00003361",
+        "name": "Kasugadai 3-chōme",
+        "local_name": "春日台３丁目"
+    },
+    {
+        "id": "00003363",
+        "name": "Kasugadai 2-chōme",
+        "local_name": "春日台２丁目"
+    },
+    {
+        "id": "00003364",
+        "name": "Shinmita-eki",
+        "local_name": "新三田駅"
+    },
+    {
+        "id": "00003365",
+        "name": "宅原"
+    },
+    {
+        "id": "00003366",
+        "name": "Hokusetsu Chūō kuchi",
+        "local_name": "北摂中央口"
+    },
+    {
+        "id": "00003367",
+        "name": "Midorigaoka",
+        "local_name": "緑が丘"
+    },
+    {
+        "id": "00003368",
+        "name": "Himeji ekimae",
+        "local_name": "姫路駅前"
+    },
+    {
+        "id": "00003369",
+        "name": "Shiromizu 3-chōme",
+        "local_name": "白水３丁目"
+    },
+    {
+        "id": "0000336A",
+        "name": "百丁場口"
+    },
+    {
+        "id": "0000336B",
+        "name": "Kitabefu 5-chōme",
+        "local_name": "北別府５丁目"
+    },
+    {
+        "id": "0000336D",
+        "name": "Chō no yama kōen",
+        "local_name": "丁の山公園"
+    },
+    {
+        "id": "0000336E",
+        "name": "San no Miyaeki (Sogō mae)",
+        "local_name": "三ノ宮駅(そごう前)"
+    },
+    {
+        "id": "0000336F",
+        "name": "有馬口"
+    },
+    {
+        "id": "00003373",
+        "name": "高塚橋"
+    },
+    {
+        "id": "00003375",
+        "name": "Ayabe-san Baien iriguchi",
+        "local_name": "綾部山梅園入口"
+    },
+    {
+        "id": "00003378",
+        "name": "Kōbesanda puremiamu autoretto",
+        "local_name": "神戸三田プレミアム・アウトレット"
+    },
+    {
+        "id": "00003379",
+        "name": "Ion Kōbe Kita shoppingusentā",
+        "local_name": "イオン神戸北ショッピングセンター"
+    },
+    {
+        "id": "0000337B",
+        "name": "Ōhata",
+        "local_name": "大畑"
+    },
+    {
+        "id": "0000337D",
+        "name": "Shin Sueda-bashi",
+        "local_name": "新末田橋"
+    },
+    {
+        "id": "0000337E",
+        "name": "有馬口駅 Zen",
+        "local_name": "有馬口駅前"
+    },
+    {
+        "id": "0000337F",
+        "name": "Ikawadani renrakusho mae",
+        "local_name": "伊川谷連絡所前"
+    },
+    {
+        "id": "00003380",
+        "name": "Shitsukawakami",
+        "local_name": "後川上"
+    },
+    {
+        "id": "00003381",
+        "name": "Ikegami 5-chōme",
+        "local_name": "池上５丁目"
+    },
+    {
+        "id": "00003383",
+        "name": "Sakae ekimae",
+        "local_name": "栄駅前"
+    },
+    {
+        "id": "00003385",
+        "name": "Kodera hashi",
+        "local_name": "小寺橋"
+    },
+    {
+        "id": "00003387",
+        "name": "Ikawadani-eki",
+        "local_name": "伊川谷駅"
+    },
+    {
+        "id": "00003388",
+        "name": "Yagami-eki",
+        "local_name": "谷上駅"
+    },
+    {
+        "id": "00003389",
+        "name": "Zenkai",
+        "local_name": "前開"
+    },
+    {
+        "id": "0000338B",
+        "name": "Shinkawa hashi",
+        "local_name": "新川橋"
+    },
+    {
+        "id": "0000338D",
+        "name": "Suzukakedai 3-chōme",
+        "local_name": "すずかけ台3丁目"
+    },
+    {
+        "id": "0000338F",
+        "name": "Jūtaku tenjijōmae",
+        "local_name": "住宅展示場前"
+    },
+    {
+        "id": "00003391",
+        "name": "Gakuentoshi-eki",
+        "local_name": "学園都市駅"
+    },
+    {
+        "id": "00003393",
+        "name": "Kuroda",
+        "local_name": "黒田"
+    },
+    {
+        "id": "00003395",
+        "name": "Katada hashi",
+        "local_name": "堅田橋"
+    },
+    {
+        "id": "00003396",
+        "name": "Nishiakashi-eki",
+        "local_name": "西明石駅"
+    },
+    {
+        "id": "00003397",
+        "name": "Wada minamiguchi",
+        "local_name": "和田南口"
+    },
+    {
+        "id": "00003398",
+        "name": "Kitaimajuku",
+        "local_name": "北今宿"
+    },
+    {
+        "id": "00003399",
+        "name": "Wada",
+        "local_name": "和田"
+    },
+    {
+        "id": "0000339A",
+        "name": "Keyakidai shōgakkō mae",
+        "local_name": "けやき台小学校前"
+    },
+    {
+        "id": "0000339B",
+        "name": "Shinkaichi (Kōbe-shi)",
+        "local_name": "新開地(神戸市)"
+    },
+    {
+        "id": "0000339C",
+        "name": "Keyakidai 4-chōme",
+        "local_name": "けやき台4丁目"
+    },
+    {
+        "id": "0000339D",
+        "name": "Kōbe-eki minamiguchi",
+        "local_name": "神戸駅南口"
+    },
+    {
+        "id": "0000339E",
+        "name": "Keyakidai 5-chōme minami",
+        "local_name": "けやき台5丁目南"
+    },
+    {
+        "id": "0000339F",
+        "name": "Nishikanbe sati mae",
+        "local_name": "西神戸サティ前"
+    },
+    {
+        "id": "000033A0",
+        "name": "Udditaun Chūō-eki",
+        "local_name": "ウッディタウン中央駅"
+    },
+    {
+        "id": "000033A1",
+        "name": "Senchurīpuraza mae",
+        "local_name": "センチュリープラザ前"
+    },
+    {
+        "id": "000033A2",
+        "name": "Yamabuki",
+        "local_name": "山吹"
+    },
+    {
+        "id": "000033A3",
+        "name": "Akashiadai haitsu mae",
+        "local_name": "あかしあ台ハイツ前"
+    },
+    {
+        "id": "000033A4",
+        "name": "Hirano (kōbeshihyōgoku)",
+        "local_name": "平野(神戸市兵庫区)"
+    },
+    {
+        "id": "000033A5",
+        "name": "Nishi kuyakusho mae",
+        "local_name": "西区役所前"
+    },
+    {
+        "id": "000033A6",
+        "name": "Daigakubyōinmae",
+        "local_name": "大学病院前"
+    },
+    {
+        "id": "000033A7",
+        "name": "Tamatsu intā mae",
+        "local_name": "玉津インター前"
+    },
+    {
+        "id": "000033A9",
+        "name": "Kōbe nishikōkōmae",
+        "local_name": "神戸西高校前"
+    },
+    {
+        "id": "000033AB",
+        "name": "Sakuragaokanaka-chō 5-chōme",
+        "local_name": "桜が丘中町５丁目"
+    },
+    {
+        "id": "000033AD",
+        "name": "Kankyō nishi jigyōsho mae",
+        "local_name": "環境西事業所前"
+    },
+    {
+        "id": "000033AF",
+        "name": "Hirano shōgakkō mae",
+        "local_name": "平野小学校前"
+    },
+    {
+        "id": "000033B1",
+        "name": "Hiranobashi",
+        "local_name": "平野橋"
+    },
+    {
+        "id": "000033B3",
+        "name": "Nishitoda-jō",
+        "local_name": "西戸田上"
+    },
+    {
+        "id": "000033B5",
+        "name": "Kita Furukuchi",
+        "local_name": "北古口"
+    },
+    {
+        "id": "000033B7",
+        "name": "Tai Minamiguchi",
+        "local_name": "田井南口"
+    },
+    {
+        "id": "000033B9",
+        "name": "Tai Kitaguchi",
+        "local_name": "田井北口"
+    },
+    {
+        "id": "000033BB",
+        "name": "Rō no kuchi",
+        "local_name": "老ノ口"
+    },
+    {
+        "id": "000033BD",
+        "name": "Yamanishi",
+        "local_name": "山西"
+    },
+    {
+        "id": "000033BF",
+        "name": "Mizutani 2-chōme",
+        "local_name": "水谷２丁目"
+    },
+    {
+        "id": "000033C1",
+        "name": "Kosokuno",
+        "local_name": "小束野"
+    },
+    {
+        "id": "000033C2",
+        "name": "Kanseigakuin mae",
+        "local_name": "関西学院前"
+    },
+    {
+        "id": "000033C3",
+        "name": "Kobayashi",
+        "local_name": "小林"
+    },
+    {
+        "id": "000033C5",
+        "name": "Uguisudani",
+        "local_name": "鶯谷"
+    },
+    {
+        "id": "000033CD",
+        "name": "Shiromizu 1-chōme nishi",
+        "local_name": "白水１丁目西"
+    },
+    {
+        "id": "000033CF",
+        "name": "Shiromizu 1 chōmehigashi",
+        "local_name": "白水１丁目東"
+    },
+    {
+        "id": "000033D7",
+        "name": "Ibukidainishi-chō 3-chōme",
+        "local_name": "井吹台西町３丁目"
+    },
+    {
+        "id": "000033E2",
+        "name": "Ōsaki",
+        "local_name": "大崎"
+    },
+    {
+        "id": "000033ED",
+        "name": "Beppu",
+        "local_name": "別府"
+    },
+    {
+        "id": "00003700",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00003800",
+        "name": "Shimin fukushi kōryū sentā mae",
+        "local_name": "市民福祉交流センター前"
+    },
+    {
+        "id": "00003801",
+        "name": "Itayado",
+        "local_name": "板宿"
+    },
+    {
+        "id": "00003802",
+        "name": "Maeikechō",
+        "local_name": "前池町"
+    },
+    {
+        "id": "00003803",
+        "name": "Kusunokichō 6-chōme",
+        "local_name": "楠町6丁目"
+    },
+    {
+        "id": "00003804",
+        "name": "Mikura Sugawara",
+        "local_name": "御蔵菅原"
+    },
+    {
+        "id": "00003805",
+        "name": "Chikatetsu Nagata ekimae",
+        "local_name": "地下鉄長田駅前"
+    },
+    {
+        "id": "00003806",
+        "name": "Suzuran-dai",
+        "local_name": "鈴蘭台"
+    },
+    {
+        "id": "00003807",
+        "name": "Hiyodoridai 1-chōme",
+        "local_name": "ひよどり台1丁目"
+    },
+    {
+        "id": "00003808",
+        "name": "Heiya",
+        "local_name": "平野"
+    },
+    {
+        "id": "00003809",
+        "name": "Nagatajinjamae",
+        "local_name": "長田神社前"
+    },
+    {
+        "id": "0000380A",
+        "name": "Nagata 5-chōme",
+        "local_name": "長田5丁目"
+    },
+    {
+        "id": "0000380B",
+        "name": "Nagata 8-chōme",
+        "local_name": "長田8丁目"
+    },
+    {
+        "id": "0000380C",
+        "name": "Miyakawachō 9-chōme",
+        "local_name": "宮川町9丁目"
+    },
+    {
+        "id": "0000380D",
+        "name": "Myōsenji-bashi",
+        "local_name": "明泉寺橋"
+    },
+    {
+        "id": "0000380E",
+        "name": "Dainichiji mae",
+        "local_name": "大日寺前"
+    },
+    {
+        "id": "0000380F",
+        "name": "Horikiri",
+        "local_name": "堀切"
+    },
+    {
+        "id": "00003810",
+        "name": "Maruyama",
+        "local_name": "丸山"
+    },
+    {
+        "id": "00003811",
+        "name": "Maruyamamachi 3-chōme",
+        "local_name": "丸山町3丁目"
+    },
+    {
+        "id": "00003812",
+        "name": "Hanayama-chō 1-chōme",
+        "local_name": "花山町1丁目"
+    },
+    {
+        "id": "00003813",
+        "name": "Minatogawakōen nishiguchi",
+        "local_name": "湊川公園西口"
+    },
+    {
+        "id": "00003814",
+        "name": "Higashiyamamachi",
+        "local_name": "東山町"
+    },
+    {
+        "id": "00003815",
+        "name": "Maruyamadanchi",
+        "local_name": "丸山団地"
+    },
+    {
+        "id": "00003816",
+        "name": "Yumeno-chō 2-chōme",
+        "local_name": "夢野町2丁目"
+    },
+    {
+        "id": "00003817",
+        "name": "Dainichigaoka",
+        "local_name": "大日丘"
+    },
+    {
+        "id": "00003818",
+        "name": "Ishiibashi",
+        "local_name": "石井橋"
+    },
+    {
+        "id": "00003819",
+        "name": "Nishimaruyamamachi 1-chōme",
+        "local_name": "西丸山町1丁目"
+    },
+    {
+        "id": "0000381A",
+        "name": "Bōoujichō 5-chōme",
+        "local_name": "房王寺町5丁目"
+    },
+    {
+        "id": "0000381B",
+        "name": "名倉小学校 Zen",
+        "local_name": "名倉小学校前"
+    },
+    {
+        "id": "0000381C",
+        "name": "Nagurachō",
+        "local_name": "名倉町"
+    },
+    {
+        "id": "0000381D",
+        "name": "Bōeki sentā mae",
+        "local_name": "貿易センター前"
+    },
+    {
+        "id": "00003820",
+        "name": "Shin'nagataeki mae",
+        "local_name": "新長田駅前"
+    },
+    {
+        "id": "00003821",
+        "name": "Yanagihara",
+        "local_name": "柳原"
+    },
+    {
+        "id": "00003822",
+        "name": "Eizawachō",
+        "local_name": "永沢町"
+    },
+    {
+        "id": "00003823",
+        "name": "Ōhashi 5-chōme",
+        "local_name": "大橋5丁目"
+    },
+    {
+        "id": "00003826",
+        "name": "Kajiyachō",
+        "local_name": "鍛冶屋町"
+    },
+    {
+        "id": "00003827",
+        "name": "Chūōshijō mae",
+        "local_name": "中央市場前"
+    },
+    {
+        "id": "00003828",
+        "name": "San'nomiya-chō 2-chōme",
+        "local_name": "三宮町2丁目"
+    },
+    {
+        "id": "00003829",
+        "name": "Motomachi ekimae",
+        "local_name": "元町駅前"
+    },
+    {
+        "id": "0000382A",
+        "name": "Go-i no-chi",
+        "local_name": "五位ノ池"
+    },
+    {
+        "id": "0000382B",
+        "name": "Kasamatsu 7-chōme",
+        "local_name": "笠松7丁目"
+    },
+    {
+        "id": "0000382C",
+        "name": "Komagabayashi kōen",
+        "local_name": "駒ヶ林公園"
+    },
+    {
+        "id": "0000382D",
+        "name": "Futaba-chō",
+        "local_name": "二葉町"
+    },
+    {
+        "id": "0000382E",
+        "name": "Suwayama kōenshita",
+        "local_name": "諏訪山公園下"
+    },
+    {
+        "id": "00003830",
+        "name": "Chikatetsu kenchō mae",
+        "local_name": "地下鉄県庁前"
+    },
+    {
+        "id": "00003831",
+        "name": "Shita Yamate 7-chōme",
+        "local_name": "下山手7丁目"
+    },
+    {
+        "id": "00003832",
+        "name": "堀切西"
+    },
+    {
+        "id": "00003833",
+        "name": "Hiyodorigoe ekimae",
+        "local_name": "鵯越駅前"
+    },
+    {
+        "id": "00003834",
+        "name": "Motomachi 1-chōme",
+        "local_name": "元町1丁目"
+    },
+    {
+        "id": "00003835",
+        "name": "三宮神社"
+    },
+    {
+        "id": "00003836",
+        "name": "Mizukasadōri",
+        "local_name": "水笠通"
+    },
+    {
+        "id": "00003837",
+        "name": "JR Takatori-eki",
+        "local_name": "JR鷹取駅"
+    },
+    {
+        "id": "00003838",
+        "name": "水木小学校 Zen",
+        "local_name": "水木小学校前"
+    },
+    {
+        "id": "0000383A",
+        "name": "Hiyodoridai Minamimachi 3-chōme",
+        "local_name": "ひよどり台南町3丁目"
+    },
+    {
+        "id": "0000383B",
+        "name": "Ōta-chō 2-chōme",
+        "local_name": "大田町2丁目"
+    },
+    {
+        "id": "0000383D",
+        "name": "Kenminkaikanmae",
+        "local_name": "県民会館前"
+    },
+    {
+        "id": "0000383F",
+        "name": "Chū tottei",
+        "local_name": "中突堤"
+    },
+    {
+        "id": "00003844",
+        "name": "Merikenpāku",
+        "local_name": "メリケンパーク"
+    },
+    {
+        "id": "00003845",
+        "name": "Hiyodori intā mae",
+        "local_name": "ひよどりインター前"
+    },
+    {
+        "id": "00003851",
+        "name": "Mai Tamon kuchi",
+        "local_name": "舞多聞口"
+    },
+    {
+        "id": "0000385B",
+        "name": "Chiiki fukushi sentā-ka",
+        "local_name": "地域福祉センター下"
+    },
+    {
+        "id": "0000385F",
+        "name": "Gakuentoshi ekimae",
+        "local_name": "学園都市駅前"
+    },
+    {
+        "id": "00003900",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00003A00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00003B00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00003B01",
+        "name": "JR Itami",
+        "local_name": "ＪＲ伊丹"
+    },
+    {
+        "id": "00003B02",
+        "name": "JR Itami",
+        "local_name": "JR伊丹"
+    },
+    {
+        "id": "00003B09",
+        "name": "Nakayamadera",
+        "local_name": "中山寺"
+    },
+    {
+        "id": "00003C00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00003D00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00003D0C",
+        "name": "Tarumi higashiguchi",
+        "local_name": "垂水東口"
+    },
+    {
+        "id": "00003D26",
+        "name": "Myōdani shōgakkō mae",
+        "local_name": "名谷小学校前"
+    },
+    {
+        "id": "00003E00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00004200",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00004300",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00004400",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00004700",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00004701",
+        "name": "Momoishi",
+        "local_name": "百石"
+    },
+    {
+        "id": "00004702",
+        "name": "Hyōgochō",
+        "local_name": "兵庫町"
+    },
+    {
+        "id": "00004704",
+        "name": "Fujiguran Sogawa",
+        "local_name": "フジグラン十川"
+    },
+    {
+        "id": "00004707",
+        "name": "Asahichō",
+        "local_name": "朝日町"
+    },
+    {
+        "id": "0000470A",
+        "name": "Funakakushi",
+        "local_name": "舟かくし"
+    },
+    {
+        "id": "0000470E",
+        "name": "Aji shisho",
+        "local_name": "庵治支所"
+    },
+    {
+        "id": "00004719",
+        "name": "Maruyama tōge",
+        "local_name": "丸山峠"
+    },
+    {
+        "id": "0000471B",
+        "name": "Mitsukoshimae",
+        "local_name": "三越前"
+    },
+    {
+        "id": "0000471E",
+        "name": "Imazato-chō",
+        "local_name": "今里町"
+    },
+    {
+        "id": "00004723",
+        "name": "Minamishinchō",
+        "local_name": "南新町"
+    },
+    {
+        "id": "00004728",
+        "name": "Miyawakimachi",
+        "local_name": "宮脇町"
+    },
+    {
+        "id": "00004729",
+        "name": "Ōkame",
+        "local_name": "大亀"
+    },
+    {
+        "id": "00004733",
+        "name": "Yashima Minami goten",
+        "local_name": "屋島南御殿"
+    },
+    {
+        "id": "00004737",
+        "name": "Oroshi sentā",
+        "local_name": "卸センター"
+    },
+    {
+        "id": "0000473A",
+        "name": "Yume taun Takamatsu",
+        "local_name": "ゆめタウン高松"
+    },
+    {
+        "id": "0000473E",
+        "name": "Kagawa Nissan mae",
+        "local_name": "香川日産前"
+    },
+    {
+        "id": "00004740",
+        "name": "Ritsurinkōen",
+        "local_name": "栗林公園"
+    },
+    {
+        "id": "00004742",
+        "name": "Kasugakawa",
+        "local_name": "春日川"
+    },
+    {
+        "id": "00004748",
+        "name": "Kawaramachi",
+        "local_name": "瓦町"
+    },
+    {
+        "id": "0000474D",
+        "name": "Kamifukuoka",
+        "local_name": "上福岡"
+    },
+    {
+        "id": "00004756",
+        "name": "Nyūreomashatorubasu",
+        "local_name": "ニューレオマシャトルバス"
+    },
+    {
+        "id": "0000475B",
+        "name": "Kitachō",
+        "local_name": "木太町"
+    },
+    {
+        "id": "00004763",
+        "name": "Kenkō rando mae",
+        "local_name": "健康ランド前"
+    },
+    {
+        "id": "00004764",
+        "name": "Kenchō kita-dōri",
+        "local_name": "県庁北通り"
+    },
+    {
+        "id": "00004765",
+        "name": "Kenchō-dōri Chūō Kōenmae",
+        "local_name": "県庁通り中央公園前"
+    },
+    {
+        "id": "00004767",
+        "name": "Kenmin hōru mae",
+        "local_name": "県民ホール前"
+    },
+    {
+        "id": "0000476F",
+        "name": "Kitahara",
+        "local_name": "北原"
+    },
+    {
+        "id": "00004770",
+        "name": "Sanraizu mae",
+        "local_name": "サンライズ前"
+    },
+    {
+        "id": "00004772",
+        "name": "U~erushiti Takamatsu Kagawa kōsei nenkin kaikan mae",
+        "local_name": "ウェルシティ高松香川厚生年金会館前"
+    },
+    {
+        "id": "00004774",
+        "name": "Gōtō-bashi",
+        "local_name": "郷東橋"
+    },
+    {
+        "id": "00004779",
+        "name": "Koka kōra mae",
+        "local_name": "コカ・コーラ前"
+    },
+    {
+        "id": "00004781",
+        "name": "Kotoden takadaeki",
+        "local_name": "ことでん高田駅"
+    },
+    {
+        "id": "00004782",
+        "name": "Kotoden Yakuri ekimae",
+        "local_name": "ことでん八栗駅前"
+    },
+    {
+        "id": "00004783",
+        "name": "Kotobukimachi",
+        "local_name": "寿町"
+    },
+    {
+        "id": "00004784",
+        "name": "Gobanmachi",
+        "local_name": "五番町"
+    },
+    {
+        "id": "00004786",
+        "name": "Oroshi sentā nakadōri",
+        "local_name": "卸センター中通り"
+    },
+    {
+        "id": "00004787",
+        "name": "Kon'yachō",
+        "local_name": "紺屋町"
+    },
+    {
+        "id": "0000478D",
+        "name": "Hamakita",
+        "local_name": "浜北"
+    },
+    {
+        "id": "00004790",
+        "name": "Sanjō",
+        "local_name": "三条"
+    },
+    {
+        "id": "00004795",
+        "name": "Shīsaidotenisukurabu mae",
+        "local_name": "シーサイドテニスクラブ前"
+    },
+    {
+        "id": "00004797",
+        "name": "Shionoe",
+        "local_name": "塩江"
+    },
+    {
+        "id": "0000479C",
+        "name": "Ichi toshokan mae",
+        "local_name": "市図書館前"
+    },
+    {
+        "id": "0000479D",
+        "name": "Yashimasan-jō",
+        "local_name": "屋島山上"
+    },
+    {
+        "id": "0000479F",
+        "name": "Ion Takamatsu shoppingusentā",
+        "local_name": "イオン高松ショッピングセンター"
+    },
+    {
+        "id": "000047A5",
+        "name": "Shōkōchūkin mae",
+        "local_name": "商工中金前"
+    },
+    {
+        "id": "000047A7",
+        "name": "Shōwachō",
+        "local_name": "昭和町"
+    },
+    {
+        "id": "000047A9",
+        "name": "Shinkai",
+        "local_name": "新開"
+    },
+    {
+        "id": "000047AA",
+        "name": "Shinkawa",
+        "local_name": "新川"
+    },
+    {
+        "id": "000047AC",
+        "name": "Shin Kitamachi kuchi",
+        "local_name": "新北町口"
+    },
+    {
+        "id": "000047B6",
+        "name": "Seshīru mae",
+        "local_name": "セシール前"
+    },
+    {
+        "id": "000047BE",
+        "name": "Takamatsu-eki",
+        "local_name": "高松駅"
+    },
+    {
+        "id": "000047BF",
+        "name": "Takamatsu kūkō",
+        "local_name": "高松空港"
+    },
+    {
+        "id": "000047C3",
+        "name": "Takamatsuchikkō",
+        "local_name": "高松築港"
+    },
+    {
+        "id": "000047C9",
+        "name": "Tamachi",
+        "local_name": "田町"
+    },
+    {
+        "id": "000047CA",
+        "name": "Tamamo chūgakumae",
+        "local_name": "玉藻中学前"
+    },
+    {
+        "id": "000047CD",
+        "name": "Kyō Uchihashi",
+        "local_name": "京内橋"
+    },
+    {
+        "id": "000047D9",
+        "name": "Nakajinmachi",
+        "local_name": "中新町"
+    },
+    {
+        "id": "000047F3",
+        "name": "Babasaki",
+        "local_name": "馬場先"
+    },
+    {
+        "id": "000047F5",
+        "name": "Hanazonochō",
+        "local_name": "花園町"
+    },
+    {
+        "id": "00004800",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00004A00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00004B00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00004C00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00004D00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00004E00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00004F00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00005000",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00005100",
+        "name": "Anrakuji mae",
+        "local_name": "安楽寺前"
+    },
+    {
+        "id": "00005101",
+        "name": "四条大路一丁目東"
+    },
+    {
+        "id": "00005102",
+        "name": "Ikaru kōkō",
+        "local_name": "斑鳩高校"
+    },
+    {
+        "id": "00005103",
+        "name": "Tochio",
+        "local_name": "栃尾"
+    },
+    {
+        "id": "00005104",
+        "name": "Shita Tochio",
+        "local_name": "下栃尾"
+    },
+    {
+        "id": "00005105",
+        "name": "Amakawa Wada",
+        "local_name": "天川和田"
+    },
+    {
+        "id": "00005106",
+        "name": "Suminoeorimono",
+        "local_name": "住江織物"
+    },
+    {
+        "id": "00005107",
+        "name": "Shimowada",
+        "local_name": "下和田"
+    },
+    {
+        "id": "00005108",
+        "name": "Amakawa 西谷口",
+        "local_name": "天川西谷口"
+    },
+    {
+        "id": "00005109",
+        "name": "Unten menkyo sentā",
+        "local_name": "運転免許センター"
+    },
+    {
+        "id": "0000510A",
+        "name": "Ōta",
+        "local_name": "太田"
+    },
+    {
+        "id": "0000510B",
+        "name": "Saiwaichō",
+        "local_name": "幸町"
+    },
+    {
+        "id": "0000510C",
+        "name": "Kiderachō",
+        "local_name": "紀寺町"
+    },
+    {
+        "id": "0000510D",
+        "name": "田中町"
+    },
+    {
+        "id": "0000510E",
+        "name": "Kitakyōbatechō",
+        "local_name": "北京終町"
+    },
+    {
+        "id": "0000510F",
+        "name": "Wata machi",
+        "local_name": "綿町"
+    },
+    {
+        "id": "00005110",
+        "name": "Nishiyoshinoonsen",
+        "local_name": "西吉野温泉"
+    },
+    {
+        "id": "00005111",
+        "name": "Kaminakano",
+        "local_name": "上中之"
+    },
+    {
+        "id": "00005112",
+        "name": "Ōba",
+        "local_name": "大場"
+    },
+    {
+        "id": "00005113",
+        "name": "Den'en nichōme",
+        "local_name": "田園二丁目"
+    },
+    {
+        "id": "00005114",
+        "name": "Ōmiya-chō roku-chōme",
+        "local_name": "大宮町六丁目"
+    },
+    {
+        "id": "00005115",
+        "name": "Kashiharajingū-eki higashiguchi",
+        "local_name": "橿原神宮駅東口"
+    },
+    {
+        "id": "00005116",
+        "name": "Den'en ichi-chōme",
+        "local_name": "田園一丁目"
+    },
+    {
+        "id": "00005117",
+        "name": "Den'en go-chōme minami",
+        "local_name": "田園五丁目南"
+    },
+    {
+        "id": "00005118",
+        "name": "Den'en go-chōme-chū",
+        "local_name": "田園五丁目中"
+    },
+    {
+        "id": "00005119",
+        "name": "Okidome",
+        "local_name": "興留"
+    },
+    {
+        "id": "0000511A",
+        "name": "Odaichichō",
+        "local_name": "太田市町"
+    },
+    {
+        "id": "0000511B",
+        "name": "Sonpo-bashi",
+        "local_name": "損保橋"
+    },
+    {
+        "id": "0000511C",
+        "name": "Kashinokidai",
+        "local_name": "かしの木台"
+    },
+    {
+        "id": "0000511D",
+        "name": "Kashinokidai ichi-chōme",
+        "local_name": "かしの木台一丁目"
+    },
+    {
+        "id": "0000511E",
+        "name": "Oritate kuchi",
+        "local_name": "折立口"
+    },
+    {
+        "id": "0000511F",
+        "name": "Oritate",
+        "local_name": "折立"
+    },
+    {
+        "id": "00005120",
+        "name": "Oritate Yamazaki",
+        "local_name": "折立山崎"
+    },
+    {
+        "id": "00005121",
+        "name": "Komi no ue",
+        "local_name": "込の上"
+    },
+    {
+        "id": "00005122",
+        "name": "Shimogomi no ue",
+        "local_name": "下込の上"
+    },
+    {
+        "id": "00005123",
+        "name": "Kamishō-dai",
+        "local_name": "上庄台"
+    },
+    {
+        "id": "00005124",
+        "name": "Kareki-bashi",
+        "local_name": "枯木橋"
+    },
+    {
+        "id": "00005125",
+        "name": "Tatekawado",
+        "local_name": "立川渡"
+    },
+    {
+        "id": "00005126",
+        "name": "Shirieda kuchi",
+        "local_name": "尻枝口"
+    },
+    {
+        "id": "00005127",
+        "name": "Heta kuchi",
+        "local_name": "下手口"
+    },
+    {
+        "id": "00005128",
+        "name": "Tsuji",
+        "local_name": "辻"
+    },
+    {
+        "id": "00005129",
+        "name": "Gakuanji kuchi",
+        "local_name": "額安寺口"
+    },
+    {
+        "id": "0000512A",
+        "name": "Gakuen midorigaokaitchōme",
+        "local_name": "学園緑ヶ丘一丁目"
+    },
+    {
+        "id": "0000512B",
+        "name": "Gakuen midorigaokanichōme",
+        "local_name": "学園緑ヶ丘二丁目"
+    },
+    {
+        "id": "0000512C",
+        "name": "Gakuen midorigaokanichōme kitaguchi",
+        "local_name": "学園緑ヶ丘二丁目北口"
+    },
+    {
+        "id": "0000512D",
+        "name": "Hikaridai minami",
+        "local_name": "光台南"
+    },
+    {
+        "id": "0000512E",
+        "name": "Yūtaun",
+        "local_name": "ユータウン"
+    },
+    {
+        "id": "0000512F",
+        "name": "Kitayamato yonchōme",
+        "local_name": "北大和四丁目"
+    },
+    {
+        "id": "00005130",
+        "name": "Gakken'naratomigaokaeki",
+        "local_name": "学研奈良登美ヶ丘駅"
+    },
+    {
+        "id": "00005131",
+        "name": "Gakken'naratomigaokaeki (minami)",
+        "local_name": "学研奈良登美ヶ丘駅（南）"
+    },
+    {
+        "id": "00005132",
+        "name": "Gakkenkitaikomaeki",
+        "local_name": "学研北生駒駅"
+    },
+    {
+        "id": "00005133",
+        "name": "Shiraniwadai-eki",
+        "local_name": "白庭台駅"
+    },
+    {
+        "id": "00005134",
+        "name": "Tomigaoka kōkō",
+        "local_name": "登美ヶ丘高校"
+    },
+    {
+        "id": "00005135",
+        "name": "Zakuro nishi",
+        "local_name": "柘榴西"
+    },
+    {
+        "id": "00005136",
+        "name": "Kōdan Kōriyama ekimae danchi",
+        "local_name": "公団郡山駅前団地"
+    },
+    {
+        "id": "00005137",
+        "name": "Ken-min Undōjōmae",
+        "local_name": "健民運動場前"
+    },
+    {
+        "id": "00005138",
+        "name": "Koizumi-eki",
+        "local_name": "小泉駅"
+    },
+    {
+        "id": "00005139",
+        "name": "Kōryō kitashōgakkōmae",
+        "local_name": "広陵北小学校前"
+    },
+    {
+        "id": "0000513A",
+        "name": "Kōryō Kōkōmae",
+        "local_name": "広陵高校前"
+    },
+    {
+        "id": "0000513B",
+        "name": "Kōryō kōtsū Kōenmae",
+        "local_name": "広陵交通公園前"
+    },
+    {
+        "id": "0000513C",
+        "name": "Kōryōchū",
+        "local_name": "広陵中"
+    },
+    {
+        "id": "0000513D",
+        "name": "Kokuhochūōbyōin",
+        "local_name": "国保中央病院"
+    },
+    {
+        "id": "0000513E",
+        "name": "Koji",
+        "local_name": "古寺"
+    },
+    {
+        "id": "0000513F",
+        "name": "Koji minamiguchi",
+        "local_name": "古寺南口"
+    },
+    {
+        "id": "00005140",
+        "name": "Koyanagi",
+        "local_name": "小柳"
+    },
+    {
+        "id": "00005141",
+        "name": "Shimoichi Honchō",
+        "local_name": "下市本町"
+    },
+    {
+        "id": "00005142",
+        "name": "Shimoichi Imazaike",
+        "local_name": "下市今在家"
+    },
+    {
+        "id": "00005143",
+        "name": "Fudanotsuji",
+        "local_name": "札の辻"
+    },
+    {
+        "id": "00005144",
+        "name": "Ōmine-chō",
+        "local_name": "大峯町"
+    },
+    {
+        "id": "00005145",
+        "name": "Hana Sato ho iku e n",
+        "local_name": "はなさとほいくえん"
+    },
+    {
+        "id": "00005146",
+        "name": "Sanwachō",
+        "local_name": "三和町"
+    },
+    {
+        "id": "00005147",
+        "name": "Shakai kyōiku sentā",
+        "local_name": "社会教育センター"
+    },
+    {
+        "id": "00005148",
+        "name": "Shakai kyōiku sentā mae",
+        "local_name": "社会教育センター前"
+    },
+    {
+        "id": "00005149",
+        "name": "Shakudo-eki",
+        "local_name": "尺土駅"
+    },
+    {
+        "id": "0000514A",
+        "name": "Shōwa jōsuijōmae",
+        "local_name": "昭和浄水場前"
+    },
+    {
+        "id": "0000514B",
+        "name": "Shigi kanpo sentā",
+        "local_name": "信貴簡保センター"
+    },
+    {
+        "id": "0000514C",
+        "name": "Shijōōji",
+        "local_name": "四条大路"
+    },
+    {
+        "id": "0000514D",
+        "name": "四条大路一丁目"
+    },
+    {
+        "id": "0000514E",
+        "name": "Shijōōjiminami-chō",
+        "local_name": "四条大路南町"
+    },
+    {
+        "id": "0000514F",
+        "name": "Shin'ōmiya ekimae",
+        "local_name": "新大宮駅前"
+    },
+    {
+        "id": "00005150",
+        "name": "Shinjō-chō rōjin fukushi sentā mae",
+        "local_name": "新庄町老人福祉センター前"
+    },
+    {
+        "id": "00005151",
+        "name": "Nitta",
+        "local_name": "新田"
+    },
+    {
+        "id": "00005152",
+        "name": "JR takadaeki nishiguchi",
+        "local_name": "JR高田駅西口"
+    },
+    {
+        "id": "00005153",
+        "name": "JR takadaeki",
+        "local_name": "JR高田駅"
+    },
+    {
+        "id": "00005154",
+        "name": "Obatani kuchi",
+        "local_name": "伯母谷口"
+    },
+    {
+        "id": "00005155",
+        "name": "Sugimachi",
+        "local_name": "杉町"
+    },
+    {
+        "id": "00005156",
+        "name": "Suzuhara",
+        "local_name": "鈴原"
+    },
+    {
+        "id": "00005157",
+        "name": "Takada Kazu",
+        "local_name": "高田和"
+    },
+    {
+        "id": "00005158",
+        "name": "Yagi-eki",
+        "local_name": "八木駅"
+    },
+    {
+        "id": "00005159",
+        "name": "Fukase",
+        "local_name": "深瀬"
+    },
+    {
+        "id": "0000515A",
+        "name": "Kodai",
+        "local_name": "古代"
+    },
+    {
+        "id": "0000515B",
+        "name": "Zenkiguchi",
+        "local_name": "前鬼口"
+    },
+    {
+        "id": "0000515C",
+        "name": "Tōma itōpia",
+        "local_name": "当麻イトーピア"
+    },
+    {
+        "id": "0000515D",
+        "name": "Tōma chōyakuba mae",
+        "local_name": "当麻町役場前"
+    },
+    {
+        "id": "0000515E",
+        "name": "Ikehara",
+        "local_name": "池原"
+    },
+    {
+        "id": "0000515F",
+        "name": "Takada Shiyakushomae",
+        "local_name": "高田市役所前"
+    },
+    {
+        "id": "00005160",
+        "name": "Takada Shiritsubyōin mae",
+        "local_name": "高田市立病院前"
+    },
+    {
+        "id": "00005161",
+        "name": "Ike mine",
+        "local_name": "池峯"
+    },
+    {
+        "id": "00005162",
+        "name": "Takada Fuji no mori",
+        "local_name": "高田藤の森"
+    },
+    {
+        "id": "00005163",
+        "name": "Matsuba Kakiuchi",
+        "local_name": "松葉垣内"
+    },
+    {
+        "id": "00005164",
+        "name": "Takeuchi",
+        "local_name": "竹内"
+    },
+    {
+        "id": "00005165",
+        "name": "Teragaito chūzaishomae",
+        "local_name": "寺垣内駐在所前"
+    },
+    {
+        "id": "00005166",
+        "name": "Teragaito",
+        "local_name": "寺垣内"
+    },
+    {
+        "id": "00005167",
+        "name": "Uramukai",
+        "local_name": "浦向"
+    },
+    {
+        "id": "00005168",
+        "name": "Fudōtōge kuchi",
+        "local_name": "不動峠口"
+    },
+    {
+        "id": "00005169",
+        "name": "Tawaramoto basusentā",
+        "local_name": "田原本バスセンター"
+    },
+    {
+        "id": "0000516A",
+        "name": "Sada",
+        "local_name": "佐田"
+    },
+    {
+        "id": "0000516B",
+        "name": "Sada kōminkan mae",
+        "local_name": "佐田公民館前"
+    },
+    {
+        "id": "0000516C",
+        "name": "Tangonoshōchō",
+        "local_name": "丹後庄町"
+    },
+    {
+        "id": "0000516D",
+        "name": "Tangonoshōchō minami",
+        "local_name": "丹後庄町南"
+    },
+    {
+        "id": "0000516E",
+        "name": "Daimonbashi",
+        "local_name": "大門橋"
+    },
+    {
+        "id": "0000516F",
+        "name": "Chūōkōen Kita",
+        "local_name": "中央公園北"
+    },
+    {
+        "id": "00005170",
+        "name": "Chūō kōminkan mae",
+        "local_name": "中央公民館前"
+    },
+    {
+        "id": "00005171",
+        "name": "Kitashiodani kuchi",
+        "local_name": "北塩谷口"
+    },
+    {
+        "id": "00005172",
+        "name": "Tsutsuimachi",
+        "local_name": "筒井町"
+    },
+    {
+        "id": "00005173",
+        "name": "Tsubakidai 2-gō Kōenmae",
+        "local_name": "椿台２号公園前"
+    },
+    {
+        "id": "00005174",
+        "name": "Miya no ura",
+        "local_name": "宮ノ裏"
+    },
+    {
+        "id": "00005175",
+        "name": "Tsubakidai chūōdōri",
+        "local_name": "椿台中央通"
+    },
+    {
+        "id": "00005176",
+        "name": "Tenjōchō",
+        "local_name": "天井町"
+    },
+    {
+        "id": "00005177",
+        "name": "Ōyodo Byōinmae",
+        "local_name": "大淀病院前"
+    },
+    {
+        "id": "00005178",
+        "name": "Mayumi sanchōme",
+        "local_name": "真弓三丁目"
+    },
+    {
+        "id": "00005179",
+        "name": "Mayumi yonchōme",
+        "local_name": "真弓四丁目"
+    },
+    {
+        "id": "0000517A",
+        "name": "Shōyōdai nichōme",
+        "local_name": "松陽台二丁目"
+    },
+    {
+        "id": "0000517B",
+        "name": "十市団地"
+    },
+    {
+        "id": "0000517C",
+        "name": "西登美~Ke丘 Nichōme",
+        "local_name": "西登美ヶ丘二丁目"
+    },
+    {
+        "id": "0000517D",
+        "name": "Tōin Kitaguchi",
+        "local_name": "唐院北口"
+    },
+    {
+        "id": "0000517E",
+        "name": "Tōin nishiguchi",
+        "local_name": "唐院西口"
+    },
+    {
+        "id": "0000517F",
+        "name": "Tokiwamachi",
+        "local_name": "常盤町"
+    },
+    {
+        "id": "00005180",
+        "name": "Narashi-chō higashiguchi",
+        "local_name": "奈良市庁東口"
+    },
+    {
+        "id": "00005181",
+        "name": "Nangō",
+        "local_name": "南郷"
+    },
+    {
+        "id": "00005182",
+        "name": "Nangō ichiba",
+        "local_name": "南郷市場"
+    },
+    {
+        "id": "00005183",
+        "name": "Nangō kitaguchi",
+        "local_name": "南郷北口"
+    },
+    {
+        "id": "00005184",
+        "name": "Nangō minamiguchi",
+        "local_name": "南郷南口"
+    },
+    {
+        "id": "00005185",
+        "name": "Nyoi",
+        "local_name": "如意"
+    },
+    {
+        "id": "00005186",
+        "name": "Seikō jūtaku mae",
+        "local_name": "西郊住宅前"
+    },
+    {
+        "id": "00005187",
+        "name": "Nishiando",
+        "local_name": "西安堵"
+    },
+    {
+        "id": "00005188",
+        "name": "Nishikatsuragi shōbōsho",
+        "local_name": "西葛城消防署"
+    },
+    {
+        "id": "00005189",
+        "name": "Han'nahōrai",
+        "local_name": "阪奈宝来"
+    },
+    {
+        "id": "0000518A",
+        "name": "Nishikōenmae",
+        "local_name": "西公園前"
+    },
+    {
+        "id": "0000518B",
+        "name": "二条大路南四丁目"
+    },
+    {
+        "id": "0000518C",
+        "name": "西奈良中央病院 Zen",
+        "local_name": "西奈良中央病院前"
+    },
+    {
+        "id": "0000518D",
+        "name": "Kokudō anzu",
+        "local_name": "国道杏"
+    },
+    {
+        "id": "0000518E",
+        "name": "Shimomitsuhashichō azuma",
+        "local_name": "下三橋町東"
+    },
+    {
+        "id": "0000518F",
+        "name": "Nukatabekita-chō",
+        "local_name": "額田部北町"
+    },
+    {
+        "id": "00005190",
+        "name": "額田部 Kuchi",
+        "local_name": "額田部口"
+    },
+    {
+        "id": "00005191",
+        "name": "Nukatabetera-chō",
+        "local_name": "額田部寺町"
+    },
+    {
+        "id": "00005192",
+        "name": "Kose hoken fukushi zōn",
+        "local_name": "小瀬保健福祉ゾーン"
+    },
+    {
+        "id": "00005193",
+        "name": "Kokudō Yokota",
+        "local_name": "国道横田"
+    },
+    {
+        "id": "00005194",
+        "name": "Kose",
+        "local_name": "小瀬"
+    },
+    {
+        "id": "00005195",
+        "name": "Haku Mitsuda ikemae",
+        "local_name": "白光田池前"
+    },
+    {
+        "id": "00005196",
+        "name": "Hashioeki",
+        "local_name": "箸尾駅"
+    },
+    {
+        "id": "00005197",
+        "name": "Hanazonochō",
+        "local_name": "花園町"
+    },
+    {
+        "id": "00005198",
+        "name": "Handa",
+        "local_name": "吐田"
+    },
+    {
+        "id": "00005199",
+        "name": "百楽園三丁目"
+    },
+    {
+        "id": "0000519A",
+        "name": "百楽園二丁目"
+    },
+    {
+        "id": "0000519B",
+        "name": "二条大路南一丁目"
+    },
+    {
+        "id": "0000519C",
+        "name": "Nara kokusai gorufu-ba mae",
+        "local_name": "奈良国際ゴルフ場前"
+    },
+    {
+        "id": "0000519D",
+        "name": "Gakuendaiwa machinichōme",
+        "local_name": "学園大和町二丁目"
+    },
+    {
+        "id": "0000519E",
+        "name": "Gakuendaiwa-chō sanchōme",
+        "local_name": "学園大和町三丁目"
+    },
+    {
+        "id": "0000519F",
+        "name": "Gakuendaiwa-chō yonchōme",
+        "local_name": "学園大和町四丁目"
+    },
+    {
+        "id": "000051A0",
+        "name": "Gakuendaiwa-chō go-chōme",
+        "local_name": "学園大和町五丁目"
+    },
+    {
+        "id": "000051A1",
+        "name": "Ichibu",
+        "local_name": "壱分"
+    },
+    {
+        "id": "000051A2",
+        "name": "Fujinokidai ichi-chōme",
+        "local_name": "藤の木台一丁目"
+    },
+    {
+        "id": "000051A3",
+        "name": "Fujinokidai nichōme",
+        "local_name": "藤の木台二丁目"
+    },
+    {
+        "id": "000051A4",
+        "name": "Azumazaka",
+        "local_name": "東坂"
+    },
+    {
+        "id": "000051A5",
+        "name": "Akahada-san",
+        "local_name": "赤膚山"
+    },
+    {
+        "id": "000051A6",
+        "name": "Kita Hokkeji-chō",
+        "local_name": "北法華寺町"
+    },
+    {
+        "id": "000051A7",
+        "name": "Saidaiji-eki",
+        "local_name": "西大寺駅"
+    },
+    {
+        "id": "000051A8",
+        "name": "Shiratsuchichō",
+        "local_name": "白土町"
+    },
+    {
+        "id": "000051A9",
+        "name": "Nishishiraniwadai nichōme",
+        "local_name": "西白庭台二丁目"
+    },
+    {
+        "id": "000051AA",
+        "name": "Banjōtanaka",
+        "local_name": "番匠田中"
+    },
+    {
+        "id": "000051AB",
+        "name": "Idonochō",
+        "local_name": "井戸野町"
+    },
+    {
+        "id": "000051AC",
+        "name": "Minoshō",
+        "local_name": "美濃庄"
+    },
+    {
+        "id": "000051AD",
+        "name": "Shāpu mae",
+        "local_name": "シャープ前"
+    },
+    {
+        "id": "000051AE",
+        "name": "Kamimitsuhashi",
+        "local_name": "上三橋"
+    },
+    {
+        "id": "000051AF",
+        "name": "Kitanoshō",
+        "local_name": "北の庄"
+    },
+    {
+        "id": "000051B0",
+        "name": "Nagaimachi",
+        "local_name": "永井町"
+    },
+    {
+        "id": "000051B1",
+        "name": "Shinden",
+        "local_name": "神殿"
+    },
+    {
+        "id": "000051B2",
+        "name": "Ume Taniguchi",
+        "local_name": "梅谷口"
+    },
+    {
+        "id": "000051B3",
+        "name": "Ichisaka Minamiguchi",
+        "local_name": "市坂南口"
+    },
+    {
+        "id": "000051B4",
+        "name": "Ichisaka",
+        "local_name": "市坂"
+    },
+    {
+        "id": "000051B5",
+        "name": "Kawarada",
+        "local_name": "川原田"
+    },
+    {
+        "id": "000051B6",
+        "name": "Kidzu",
+        "local_name": "木津"
+    },
+    {
+        "id": "000051B7",
+        "name": "Tawaradai kyū-chōme nishi",
+        "local_name": "田原台九丁目西"
+    },
+    {
+        "id": "000051B8",
+        "name": "Ōtaki damu manaberu kensetsu sutēshon",
+        "local_name": "大滝ダム学べる建設ステーション"
+    },
+    {
+        "id": "000051B9",
+        "name": "Ikoma-eki kitaguchi",
+        "local_name": "生駒駅北口"
+    },
+    {
+        "id": "000051BA",
+        "name": "NTT kei wan na",
+        "local_name": "ＮＴＴけいはんな"
+    },
+    {
+        "id": "000051BB",
+        "name": "Keihan'nakinenkōen",
+        "local_name": "けいはんな記念公園"
+    },
+    {
+        "id": "000051BC",
+        "name": "Nishishiraniwadai ichi-chōme",
+        "local_name": "西白庭台一丁目"
+    },
+    {
+        "id": "000051BD",
+        "name": "Shirata ni kōen",
+        "local_name": "しらたに公園"
+    },
+    {
+        "id": "000051BE",
+        "name": "Jinchi",
+        "local_name": "人知"
+    },
+    {
+        "id": "000051BF",
+        "name": "Takigi",
+        "local_name": "武木"
+    },
+    {
+        "id": "000051C0",
+        "name": "Naragakuen",
+        "local_name": "奈良学園"
+    },
+    {
+        "id": "000051C1",
+        "name": "五條駅北口"
+    },
+    {
+        "id": "000051C2",
+        "name": "Minamitawara",
+        "local_name": "南田原"
+    },
+    {
+        "id": "000051C3",
+        "name": "Gakuendaiwa machiitchōme",
+        "local_name": "学園大和町一丁目"
+    },
+    {
+        "id": "000051C4",
+        "name": "Gakuen'naka sanchōme",
+        "local_name": "学園中三丁目"
+    },
+    {
+        "id": "000051C5",
+        "name": "Shika no Taitō ichi-chōme (kokudō-kin)",
+        "local_name": "鹿ノ台東一丁目（国道筋）"
+    },
+    {
+        "id": "000051C6",
+        "name": "Tōichi chiiki fureaikaikan",
+        "local_name": "東市地域ふれあい会館"
+    },
+    {
+        "id": "000051C7",
+        "name": "Kidzugawadai hachi-chōme",
+        "local_name": "木津川台八丁目"
+    },
+    {
+        "id": "000051C8",
+        "name": "Nara Tedzukayama hiruzu",
+        "local_name": "奈良帝塚山ヒルズ"
+    },
+    {
+        "id": "000051C9",
+        "name": "Sōraku Taipei",
+        "local_name": "相楽台北"
+    },
+    {
+        "id": "000051CA",
+        "name": "Fukushi kaikan",
+        "local_name": "福祉会館"
+    },
+    {
+        "id": "000051CB",
+        "name": "Oka",
+        "local_name": "岡"
+    },
+    {
+        "id": "000051CC",
+        "name": "Gojō kōkō",
+        "local_name": "五條高校"
+    },
+    {
+        "id": "000051CD",
+        "name": "Shi tsu tani-chi",
+        "local_name": "四ツ谷池"
+    },
+    {
+        "id": "000051CE",
+        "name": "Mukaijimaeki",
+        "local_name": "向島駅"
+    },
+    {
+        "id": "000051CF",
+        "name": "上島南"
+    },
+    {
+        "id": "000051D0",
+        "name": "Kyōto Bunkyō mae",
+        "local_name": "京都文教前"
+    },
+    {
+        "id": "000051D1",
+        "name": "Megawa",
+        "local_name": "目川"
+    },
+    {
+        "id": "000051D2",
+        "name": "Ōkawara",
+        "local_name": "大川原"
+    },
+    {
+        "id": "000051D3",
+        "name": "Umenosatotsukigaseonsen",
+        "local_name": "梅の郷月ヶ瀬温泉"
+    },
+    {
+        "id": "000051D4",
+        "name": "Oyama shinryōjomae",
+        "local_name": "尾山診療所前"
+    },
+    {
+        "id": "000051D5",
+        "name": "Narashi Tsuge kōryū sentā",
+        "local_name": "奈良市都祁交流センター"
+    },
+    {
+        "id": "000051D6",
+        "name": "Naradaigaku kōnai",
+        "local_name": "奈良大学構内"
+    },
+    {
+        "id": "000051D7",
+        "name": "Terawaki",
+        "local_name": "寺脇"
+    },
+    {
+        "id": "000051D8",
+        "name": "Miya no ura nishiguchi",
+        "local_name": "宮ノ裏西口"
+    },
+    {
+        "id": "000051D9",
+        "name": "Mikage",
+        "local_name": "御影"
+    },
+    {
+        "id": "000051DA",
+        "name": "Asuka Oyama",
+        "local_name": "明日香小山"
+    },
+    {
+        "id": "000051DB",
+        "name": "Asuka okuyama",
+        "local_name": "明日香奥山"
+    },
+    {
+        "id": "000051DC",
+        "name": "Nakanoshō",
+        "local_name": "中之庄"
+    },
+    {
+        "id": "000051DD",
+        "name": "Yoshida",
+        "local_name": "吉田"
+    },
+    {
+        "id": "000051DE",
+        "name": "Hirose kuchi",
+        "local_name": "広瀬口"
+    },
+    {
+        "id": "000051DF",
+        "name": "Katahira",
+        "local_name": "片平"
+    },
+    {
+        "id": "000051E0",
+        "name": "Oku deguchi",
+        "local_name": "奥出口"
+    },
+    {
+        "id": "000051E1",
+        "name": "Katsurao",
+        "local_name": "葛尾"
+    },
+    {
+        "id": "000051E2",
+        "name": "Hirose hashi",
+        "local_name": "広瀬橋"
+    },
+    {
+        "id": "000051E3",
+        "name": "Uyama",
+        "local_name": "鵜山"
+    },
+    {
+        "id": "000051E4",
+        "name": "Umemidai go-chōme",
+        "local_name": "梅美台五丁目"
+    },
+    {
+        "id": "000051E5",
+        "name": "Umemidai nana-chōme",
+        "local_name": "梅美台七丁目"
+    },
+    {
+        "id": "000051E6",
+        "name": "中登美~Ke丘 Yonchōme",
+        "local_name": "中登美ヶ丘四丁目"
+    },
+    {
+        "id": "000051E7",
+        "name": "中登美~Ke丘 Sanchōme",
+        "local_name": "中登美ヶ丘三丁目"
+    },
+    {
+        "id": "000051E8",
+        "name": "Kita Soegawa",
+        "local_name": "北添川"
+    },
+    {
+        "id": "000051E9",
+        "name": "Minami Soegawa",
+        "local_name": "南添川"
+    },
+    {
+        "id": "000051EA",
+        "name": "Sanjōōmiya-chō",
+        "local_name": "三条大宮町"
+    },
+    {
+        "id": "000051EB",
+        "name": "三笠中学校前"
+    },
+    {
+        "id": "000051EC",
+        "name": "Tōkujō Machihigashi",
+        "local_name": "東九条町東"
+    },
+    {
+        "id": "000051ED",
+        "name": "Tōkujōchō",
+        "local_name": "東九条町"
+    },
+    {
+        "id": "000051EE",
+        "name": "Tatsu-shi nōkyō",
+        "local_name": "辰市農協"
+    },
+    {
+        "id": "000051EF",
+        "name": "Nishikujō-chō",
+        "local_name": "西九条町"
+    },
+    {
+        "id": "000051F0",
+        "name": "Yamato hausu mae",
+        "local_name": "大和ハウス前"
+    },
+    {
+        "id": "000051F1",
+        "name": "Karamomominamimachi",
+        "local_name": "杏南町"
+    },
+    {
+        "id": "000051F2",
+        "name": "Takahata-chō",
+        "local_name": "高畑町"
+    },
+    {
+        "id": "000051F3",
+        "name": "Takahata jūtaku mae",
+        "local_name": "高畑住宅前"
+    },
+    {
+        "id": "000051F4",
+        "name": "Hagigaoka machi",
+        "local_name": "萩ヶ丘町"
+    },
+    {
+        "id": "000051F5",
+        "name": "Gokokujinsha",
+        "local_name": "護国神社"
+    },
+    {
+        "id": "000051F6",
+        "name": "Kasugaen jūtaku",
+        "local_name": "春日苑住宅"
+    },
+    {
+        "id": "000051F7",
+        "name": "Tōichishōgakkō",
+        "local_name": "東市小学校"
+    },
+    {
+        "id": "000051F8",
+        "name": "Minamifuruichi",
+        "local_name": "南古市"
+    },
+    {
+        "id": "000051F9",
+        "name": "Fujiharamachi",
+        "local_name": "藤原町"
+    },
+    {
+        "id": "000051FA",
+        "name": "Yashimachō",
+        "local_name": "八島町"
+    },
+    {
+        "id": "000051FB",
+        "name": "Enshōji",
+        "local_name": "円照寺"
+    },
+    {
+        "id": "000051FC",
+        "name": "Yamamurachō",
+        "local_name": "山村町"
+    },
+    {
+        "id": "000051FD",
+        "name": "Fujiwara-dai",
+        "local_name": "藤原台"
+    },
+    {
+        "id": "000051FE",
+        "name": "Narasahotankidaigaku",
+        "local_name": "奈良佐保短期大学"
+    },
+    {
+        "id": "000051FF",
+        "name": "Rokuyaonchō",
+        "local_name": "鹿野園町"
+    },
+    {
+        "id": "00005200",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00005300",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00005700",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00005A00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00005B00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00005C00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00006200",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00006500",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00006900",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00006A00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00006B00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00006C00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00006D00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00006E00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00006F00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00007000",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00007100",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00007200",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00007400",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00007C00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00007E00",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00008000",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00008100",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00008200",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00008300",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00008400",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "00008500",
+        "name": "Common Setagaya Line",
+        "local_name": "世田谷線共通"
+    },
+    {
+        "id": "00008900",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "0000C800",
+        "name": "Common",
+        "local_name": "共通"
+    },
+    {
+        "id": "0000C8A7",
+        "name": "Miyajima",
+        "local_name": "宮島"
+    },
+    {
+        "id": "0000C8B9",
+        "name": "Miyajimaguchi",
+        "local_name": "宮島口"
+    },
+    {
+        "id": "0000C9C3",
+        "name": "Hiroshima Minato",
+        "local_name": "広島港"
+    },
+    {
+        "id": "0000CAAF",
+        "name": "Momijidani",
+        "local_name": "紅葉谷"
+    },
+    {
+        "id": "0000CBA5",
+        "name": "Miyajima",
+        "local_name": "宮島"
+    },
+    {
+        "id": "0000CBB9",
+        "name": "Miyajima",
+        "local_name": "宮島"
+    },
+    {
+        "id": "0000D100",
+        "name": "Hatchobori",
+        "local_name": "八丁堀"
+    },
+    {
+        "id": "0000D102",
+        "name": "Tatemachi",
+        "local_name": "立町"
+    },
+    {
+        "id": "0000D104",
+        "name": "Kamiyachōhigashieki",
+        "local_name": "紙屋町東"
+    },
+    {
+        "id": "0000D106",
+        "name": "Kamiya Nishi",
+        "local_name": "紙屋町西"
+    },
+    {
+        "id": "0000D108",
+        "name": "Station A-Bomb Dome",
+        "local_name": "原爆ドーム前"
+    },
+    {
+        "id": "0000D10A",
+        "name": "Honkawachō",
+        "local_name": "本川町"
+    },
+    {
+        "id": "0000D10C",
+        "name": "Tōkaichimachi",
+        "local_name": "十日市町"
+    },
+    {
+        "id": "0000D10E",
+        "name": "Dobashi",
+        "local_name": "土橋"
+    },
+    {
+        "id": "0000D110",
+        "name": "Koamichō",
+        "local_name": "小網町"
+    },
+    {
+        "id": "0000D112",
+        "name": "Tenma-chō",
+        "local_name": "天満町"
+    },
+    {
+        "id": "0000D114",
+        "name": "Kan'onmachieki",
+        "local_name": "観音町"
+    },
+    {
+        "id": "0000D116",
+        "name": "Nishikan'nonmachi",
+        "local_name": "西観音町"
+    },
+    {
+        "id": "0000D118",
+        "name": "Town, Fukushima",
+        "local_name": "福島町"
+    },
+    {
+        "id": "0000D11B",
+        "name": "Large power station west of Hiroshima",
+        "local_name": "広電西広島"
+    },
+    {
+        "id": "0000D125",
+        "name": "Danbaraichi-chōmeeki",
+        "local_name": "段原一丁目"
+    },
+    {
+        "id": "0000D127",
+        "name": "Hijiyamashita",
+        "local_name": "比治山下"
+    },
+    {
+        "id": "0000D129",
+        "name": "Hijiyamabashi",
+        "local_name": "比治山橋"
+    },
+    {
+        "id": "0000D12B",
+        "name": "Previous station south district office",
+        "local_name": "南区役所前"
+    },
+    {
+        "id": "0000D12D",
+        "name": "Minamimachinichōme",
+        "local_name": "皆実町二丁目"
+    },
+    {
+        "id": "0000D145",
+        "name": "Miyajimaguchi",
+        "local_name": "宮島口"
+    },
+    {
+        "id": "0000D171",
+        "name": "Previous station Jogakuin",
+        "local_name": "女学院前"
+    },
+    {
+        "id": "0000D173",
+        "name": "Previous station Shukkeien Garden",
+        "local_name": "縮景園前"
+    },
+    {
+        "id": "0000D175",
+        "name": "Previous station family court",
+        "local_name": "家庭裁判所前"
+    },
+    {
+        "id": "0000D177",
+        "name": "Baekdo",
+        "local_name": "白島"
+    },
+    {
+        "id": "0000D193",
+        "name": "Yokokawa Station",
+        "local_name": "横川駅"
+    },
+    {
+        "id": "0000D195",
+        "name": "Yokogawaitchōme",
+        "local_name": "横川一丁目"
+    },
+    {
+        "id": "0000D197",
+        "name": "Previous station Betsuin",
+        "local_name": "別院前"
+    },
+    {
+        "id": "0000D199",
+        "name": "Teramachi",
+        "local_name": "寺町"
+    },
+    {
+        "id": "0000D1A0",
+        "name": "Honkawachō",
+        "local_name": "本川町"
+    },
+    {
+        "id": "0000D1A1",
+        "name": "Funairichōeki",
+        "local_name": "舟入町"
+    },
+    {
+        "id": "0000D1A3",
+        "name": "Funairihonmachi",
+        "local_name": "舟入本町"
+    },
+    {
+        "id": "0000D1A5",
+        "name": "Funairisaiwaichō",
+        "local_name": "舟入幸町"
+    },
+    {
+        "id": "0000D1A7",
+        "name": "Funairikawaguchichō",
+        "local_name": "舟入川口町"
+    },
+    {
+        "id": "0000D1A9",
+        "name": "Funairiminamimachi",
+        "local_name": "舟入南町"
+    },
+    {
+        "id": "0000D1AA",
+        "name": "Enami",
+        "local_name": "江波"
+    },
+    {
+        "id": "0000D1AB",
+        "name": "Takanobashi",
+        "local_name": "鷹野橋"
+    },
+    {
+        "id": "0000D1AD",
+        "name": "Previous station Red Cross Hospital",
+        "local_name": "日赤病院前"
+    },
+    {
+        "id": "0000D1AF",
+        "name": "Before large power station headquarters",
+        "local_name": "広電本社前"
+    },
+    {
+        "id": "0000D1B1",
+        "name": "Miyukibashi",
+        "local_name": "御幸橋"
+    },
+    {
+        "id": "0000D1B3",
+        "name": "Minamimachirokuchōme",
+        "local_name": "皆実町六丁目"
+    },
+    {
+        "id": "0000D1B5",
+        "name": "Previous station affiliated schools broad",
+        "local_name": "広大附属学校前"
+    },
+    {
+        "id": "0000D1B7",
+        "name": "Previous station district hospitals",
+        "local_name": "県病院前"
+    },
+    {
+        "id": "0000D1B9",
+        "name": "Ujinanichōme",
+        "local_name": "宇品二丁目"
+    },
+    {
+        "id": "0000D1BB",
+        "name": "Ujinasanchōme",
+        "local_name": "宇品三丁目"
+    },
+    {
+        "id": "0000D1BD",
+        "name": "Ujinayonchōme",
+        "local_name": "宇品四丁目"
+    },
+    {
+        "id": "0000D1BF",
+        "name": "Ujinagochōme",
+        "local_name": "宇品五丁目"
+    },
+    {
+        "id": "0000D1C1",
+        "name": "Kaigandōri",
+        "local_name": "海岸通"
+    },
+    {
+        "id": "0000D1C3",
+        "name": "Motoujina-guchi",
+        "local_name": "元宇品口"
+    },
+    {
+        "id": "0000D1C5",
+        "name": "Hiroshima Port",
+        "local_name": "広島港"
+    },
+    {
+        "id": "0000D1F3",
+        "name": "Hiroshima Station",
+        "local_name": "広島駅"
+    },
+    {
+        "id": "0000D1F5",
+        "name": "Enkōbashichō",
+        "local_name": "猿猴橋町"
+    },
+    {
+        "id": "0000D1F7",
+        "name": "Matobachō",
+        "local_name": "的場町"
+    },
+    {
+        "id": "0000D1FA",
+        "name": "Inarichōeki",
+        "local_name": "稲荷町"
+    },
+    {
+        "id": "0000D1FC",
+        "name": "Kanayamachō",
+        "local_name": "銀山町"
+    },
+    {
+        "id": "0000D1FE",
+        "name": "Ebisuchō",
+        "local_name": "胡町"
+    },
+    {
+        "id": "0000E102",
+        "name": "Okayama Station",
+        "local_name": "岡山駅前"
+    },
+    {
+        "id": "0000E104",
+        "name": "Nishikawa",
+        "local_name": "西川"
+    },
+    {
+        "id": "0000E106",
+        "name": "Yanagawa",
+        "local_name": "柳川"
+    },
+    {
+        "id": "0000E108",
+        "name": "Castle",
+        "local_name": "城下"
+    },
+    {
+        "id": "0000E10A",
+        "name": "Street Station County Government",
+        "local_name": "県庁通り"
+    },
+    {
+        "id": "0000E10C",
+        "name": "Town, Saidaiji",
+        "local_name": "西大寺町"
+    },
+    {
+        "id": "0000E10E",
+        "name": "Kobashi",
+        "local_name": "小橋"
+    },
+    {
+        "id": "0000E110",
+        "name": "Chūnagon",
+        "local_name": "中納言"
+    },
+    {
+        "id": "0000E112",
+        "name": "Kadotayashiki",
+        "local_name": "門田屋敷"
+    },
+    {
+        "id": "0000E114",
+        "name": "Higashiyama",
+        "local_name": "東山"
+    },
+    {
+        "id": "0000E118",
+        "name": "Previous station post office",
+        "local_name": "郵便局前"
+    },
+    {
+        "id": "0000E11A",
+        "name": "Tamachi",
+        "local_name": "田町"
+    },
+    {
+        "id": "0000E11C",
+        "name": "The new station Saidaiji town muscle",
+        "local_name": "新西大寺町筋"
+    },
+    {
+        "id": "0000E11E",
+        "name": "Daiunjimae",
+        "local_name": "大雲寺前"
+    },
+    {
+        "id": "0000E11F",
+        "name": "Higashida Naka",
+        "local_name": "東田中町"
+    },
+    {
+        "id": "0000E120",
+        "name": "Seikibashi",
+        "local_name": "清輝橋"
+    },
+    {
+        "id": "0000E50F",
+        "name": "Katsuouji kuchi",
+        "local_name": "勝尾寺口"
+    }
+]

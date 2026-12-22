@@ -732,7 +732,7 @@ static void showMqttTopic(prefShowOpt_t opt) {
 
 static int setCmdEmoji(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "prefs set emoji ",
+    CLIParserInit(&ctx, "prefs set emoji",
                   "Set persistent preference of using emojis in the client",
                   "prefs set emoji --alias"
                  );
@@ -786,7 +786,7 @@ static int setCmdEmoji(const char *Cmd) {
 
 static int setCmdColor(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "prefs set color ",
+    CLIParserInit(&ctx, "prefs set color",
                   "Set persistent preference of using colors in the client",
                   "prefs set color --ansi"
                  );
@@ -830,7 +830,7 @@ static int setCmdColor(const char *Cmd) {
 
 static int setCmdDebug(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "prefs set client.debug ",
+    CLIParserInit(&ctx, "prefs set client.debug",
                   "Set persistent preference of using clientside debug level",
                   "prefs set client.debug --simple"
                  );

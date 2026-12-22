@@ -151,39 +151,6 @@ size_t getFromGraphBufferEx(uint8_t *dest, size_t maxLen) {
     return i;
 }
 
-//TODO: In progress function to get chunks of data from the GB w/o modifying the GB
-//Currently seems like it doesn't work correctly?
-size_t getGraphBufferChunk(uint8_t *dest, size_t start, size_t end) {
-    if (dest == NULL) {
-        return 0;
-    }
-
-    if (g_GraphTraceLen == 0) {
-        return 0;
-    }
-
-    if (start >= end) {
-        return 0;
-    }
-
-    size_t i, value;
-    end = (end < g_GraphTraceLen) ? end : g_GraphTraceLen;
-    for (i = 0; i < (end - start); i++) {
-        value = g_GraphBuffer[start + i];
-
-        //Trim the data to fit into an uint8_t
-        if (value > 127) {
-            value = 127;
-        } else if (value < -127) {
-            value = -127;
-        }
-
-        dest[i] = ((uint8_t)(value + 128));
-    }
-
-    return i;
-}
-
 // A simple test to see if there is any data inside the Graph Buffer.
 bool HasGraphData(void) {
     if (g_GraphTraceLen == 0) {
@@ -304,7 +271,7 @@ int GetPskCarrier(bool verbose) {
     uint16_t fc = countFC(bits, size, false);
     free(bits);
 
-    uint8_t carrier = fc & 0xFF;
+    uint8_t carrier = pskCarrierFromFC(fc);
     if (carrier != 2 && carrier != 4 && carrier != 8) {
         return 0;
     }
@@ -387,9 +354,8 @@ int GetNrzClock(const char *str, bool verbose) {
         return -1;
     }
 
-    size_t clkStartIdx = 0;
-    clock1 = DetectNRZClock(bits, size, 0, &clkStartIdx);
-    setClockGrid(clock1, clkStartIdx);
+    clock1 = DetectNRZClock(bits, size, 0);
+    setClockGrid(clock1, 0);
     // Only print this message if we're not looping something
     if (verbose) {
         PrintAndLogEx(SUCCESS, "Auto-detected clock rate: %d", clock1);

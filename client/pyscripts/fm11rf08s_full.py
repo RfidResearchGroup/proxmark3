@@ -769,16 +769,16 @@ def dumpBambu(data):
         TrayUID_s = data[9][6:53]
 
         Block10_0to3 = data[10][6:17]
-        SpoolWidth_um = int(data[10][21:23] + data[14][18:20], 16)
-        Block10_6to15 = data[10][24:50]
+        SpoolWidth_mm = int(data[10][21:23] + data[10][18:20], 16) / 100
+        Block10_6to15 = data[10][24:53]
 
         ProductionDateTime_s = bytes.fromhex(data[12][6:53]).decode('ascii').rstrip('\x00')
 
         ShortProductionDateTime_s = bytes.fromhex(data[13][6:53]).decode('ascii').rstrip('\x00')
 
-        # Block14_0to3 = data[14][6:17]
+        Block14_0to3 = data[14][6:17]
         FilamentLength_m = int(data[14][21:23] + data[14][18:20], 16)
-        # Block14_6to15 = data[14][24:51]
+        Block14_6to15 = data[14][24:53]
 
         # (16blocks * 16bytes = 256) * 8bits = 2048 bits
         hblk = [42,
@@ -821,16 +821,16 @@ def dumpBambu(data):
         lprint(f"    [ 0:16] TrayUID_s = {{{TrayUID_s}}}  ; not ASCII")
         lprint("  Block 10:")
         lprint(f"    [ 0: 4] Block10_0to3 = {{{Block10_0to3}}}")
-        lprint(f"    [ 4: 2] SpoolWidth_um = {SpoolWidth_um}um")
+        lprint(f"    [ 4: 2] SpoolWidth_mm = {SpoolWidth_mm:.2f}mm")
         lprint(f"    [ 6:10] Block10_6to15 = {{{Block10_6to15}}}")
         lprint("  Block 12:")
         lprint(f"    [ 0:16] ProductionDateTime_s = \"{ProductionDateTime_s}\"")
         lprint("  Block 13:")
         lprint(f"    [ 0:16] ShortProductionDateTime_s = \"{ShortProductionDateTime_s}\"")
         lprint("  Block 14:")
-        lprint(f"    [ 0: 4] Block10_0to3 = {{{Block10_0to3}}}")
+        lprint(f"    [ 0: 4] Block14_0to3 = {{{Block14_0to3}}}")
         lprint(f"    [ 4: 2] FilamentLength_m = {FilamentLength_m}m")
-        lprint(f"    [ 6:10] Block10_6to15 = {{{Block10_6to15}}}")
+        lprint(f"    [ 6:10] Block14_6to15 = {{{Block14_6to15}}}")
         lprint(f"\n  Blocks {hblk}:")
         for i in range(0, len(hblk)):
             lprint(f"    [ 0:16] HashBlock[{i:2d}] =  {{{Hash[i]}}}   // #{hblk[i]:2d}")

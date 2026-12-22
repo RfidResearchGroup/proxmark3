@@ -29,6 +29,7 @@
 #include "fpga_apis.h"
 #include "dbprint.h"
 #include "util.h"
+#include "usb_read_ng.h"
 #include "commonutil.h"
 #include "crc16.h"
 #include "string.h"
@@ -540,8 +541,7 @@ void ReadTItag(bool ledcontrol) {
 #define FREQLO 123200
 #define FREQHI 134200
 
-    signed char *dest = (signed char *)BigBuf_get_addr();
-    uint32_t n = BigBuf_max_traceLen();
+    const uint32_t *buf = (const uint32_t *)BigBuf_get_addr();
     // 128 bit shift register [shift3:shift2:shift1:shift0]
     uint32_t shift3 = 0, shift2 = 0, shift1 = 0, shift0 = 0;
 
@@ -562,9 +562,18 @@ void ReadTItag(bool ledcontrol) {
     FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_PASSTHRU);
 
     // get TI tag data into the buffer
-    AcquireTiType(ledcontrol);
+    uint32_t n = AcquireTiType(ledcontrol);
 
     FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
+
+    if (n == 0) {
+        DbpString("Info: TI read aborted, button or no sample data");
+        StopTicks();
+        return;
+    }
+
+// sample i, packed MSB first
+#define TI_SAMPLE(i) ((buf[(i) >> 5] >> (31 - ((i) & 31))) & 1)
 
     // 周期的判断，就是实际上固定的频率采集到的数据，计算实际上所需的过零点的数量，在整个频率内所占用的采集点的数量
     // 比如123khz的数据调制，从0跨越到1需要更多的时间，那实际上所耗费的在固定频率下所采集的数据的数量更多。
@@ -581,7 +590,7 @@ void ReadTItag(bool ledcontrol) {
 
     for (i = 0; i < n - 1; i++) {
         // count cycles by looking for lo to hi zero crossings
-        if ((dest[i] < 0) && (dest[i + 1] > 0)) {
+        if ((TI_SAMPLE(i) == 0) && TI_SAMPLE(i + 1)) {
             cycles++;
             // after 16 cycles, measure the frequency
             if (cycles > 15) {
@@ -696,11 +705,13 @@ static void WriteTIbyte(uint8_t b) {
     }
 }
 
-void AcquireTiType(bool ledcontrol) {
-    int i, j, n;
+uint32_t AcquireTiType(bool ledcontrol) {
+    int i;
     // tag transmission is <20ms, sampling at 2M gives us 40K samples max
     // each sample is 1 bit stuffed into a uint32_t so we need 1250 uint32_t
 #define TIBUFLEN 1250
+    // 5x the 20 ms frame
+#define TI_ACQ_TIMEOUT_TICKS (100 * 1500)
 
     // clear buffer
     uint32_t *buf = (uint32_t *)BigBuf_get_addr();
@@ -747,6 +758,7 @@ void AcquireTiType(bool ledcontrol) {
     if (ledcontrol) LED_D_OFF();
 
     i = 0;
+    uint32_t started = GetTicks();
     for (;;) {
         if (FPGA_SSC_RX_Ready()) {
             buf[i] = FPGA_SSC_RX_Value(); // store 32 bit values in buffer
@@ -754,28 +766,23 @@ void AcquireTiType(bool ledcontrol) {
             if (i >= TIBUFLEN) break;
         }
         WDT_HIT();
+
+        // no data_available() here, `lf ti reader -@` queues the next read
+        if (BUTTON_PRESS() || (GetTicksDelta(started) > TI_ACQ_TIMEOUT_TICKS)) {
+            i = 0;
+            break;
+        }
     }
 
     // return stolen pin to SSP
     AT91C_BASE_PIOA->PIO_PDR = GPIO_SSC_DOUT;
     AT91C_BASE_PIOA->PIO_ASR = GPIO_SSC_DIN | GPIO_SSC_DOUT;
 
-    char *dest = (char *)BigBuf_get_addr();
-    n = TIBUFLEN * 32;
-
-    // unpack buffer
-    for (i = TIBUFLEN - 1; i >= 0; i--) {
-        for (j = 0; j < 32; j++) {
-            if (buf[i] & (1u << j)) {
-                dest[--n] = 1;
-            } else {
-                dest[--n] = -1;
-            }
-        }
-    }
-
     // reset SSC
     FpgaSetupSsc(FPGA_MAJOR_MODE_LF_READER);
+
+    // samples stay packed, 40K one-byte samples don't fit in BigBuf
+    return i * 32;
 }
 
 // arguments: 64bit data split into 32bit idhi:idlo and optional 16bit crc
@@ -850,30 +857,42 @@ void WriteTItag(uint32_t idhi, uint32_t idlo, uint16_t crc, bool ledcontrol) {
     StopTicks();
 }
 
+static bool sim_timed_out(uint32_t started, uint32_t timeout_ticks) {
+    return timeout_ticks && (GetTicksDelta(started) >= timeout_ticks);
+}
+
 // note:   a call to FpgaDownloadAndGo(FPGA_BITSTREAM_LF) must be done before, but
 //  this may destroy the bigbuf so be sure this is called before calling SimulateTagLowFrequencyEx
-void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycles) {
+static int simulate_tag_low_frequency(int period, int gap, bool ledcontrol, int numcycles, uint32_t timeout_ms, int divisor) {
+    int ret = PM3_EOPABORTED;
     // start us timer
     StartTicks();
+    uint32_t started = GetTicks();
+    uint32_t timeout_ticks = timeout_ms * 1500;
 
     //FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_EDGE_DETECT | FPGA_LF_EDGE_DETECT_TOGGLE_MODE );
     FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_EDGE_DETECT);
-    WaitMS(20);
+    if (timeout_ms == 0) {
+        WaitMS(20);
+    }
 
     int i = 0, x = 0;
     uint8_t *buf = BigBuf_get_addr();
 
-    // set frequency,  get values from 'lf config' command
-    sample_config *sc = getSamplingConfig();
-
-    if ((sc->divisor == 1) || (sc->divisor < 0) || (sc->divisor > 255))
+    if ((divisor == 1) || (divisor < 0) || (divisor > 255))
         FpgaSendCommand(FPGA_CMD_SET_DIVISOR, LF_DIVISOR_134); //~134kHz
-    else if (sc->divisor == 0)
+    else if (divisor == 0)
         FpgaSendCommand(FPGA_CMD_SET_DIVISOR, LF_DIVISOR_125); //125kHz
     else
-        FpgaSendCommand(FPGA_CMD_SET_DIVISOR, sc->divisor);
+        FpgaSendCommand(FPGA_CMD_SET_DIVISOR, divisor);
 
     gpio_fpga_mod_feedback_setup();
+
+#ifndef PM5
+    // switched right at the field edge, a fc/2 subcarrier is lost near the coil's ~124 kHz resonance,
+    // 1.3 - 2 us later it is full. Above 129 kHz the late switch rings and the PSK demod rejects it
+    const bool late_switch = (divisor == 0) || ((divisor >= LF_FREQ2DIV(129)) && (divisor <= 255));
+#endif
 
     uint16_t check = 0;
 
@@ -884,7 +903,7 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
                 ++x;
             } else {
                 // exit without turning off field
-                return;
+                return PM3_SUCCESS;
             }
         }
 
@@ -895,6 +914,10 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
         while (!(Gpio_SSC_CLK_Read())) {
             WDT_HIT();
             if (check == 1000) {
+                if (sim_timed_out(started, timeout_ticks)) {
+                    ret = PM3_ETIMEOUT;
+                    goto OUT;
+                }
                 if (data_available() || BUTTON_PRESS())
                     goto OUT;
                 check = 0;
@@ -903,6 +926,14 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
         }
 
         if (ledcontrol) LED_D_OFF();
+
+#ifndef PM5
+        if (late_switch) {
+            // 3 ticks of 0.67 us, 1.3 - 2 us after the edge
+            uint32_t t0 = GetTicks();
+            while ((GetTicks() - t0) < 3) {}
+        }
+#endif
 
         if (buf[i])
             OPEN_COIL();
@@ -915,6 +946,10 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
         while (Gpio_SSC_CLK_Read()) {
             WDT_HIT();
             if (check == 2000) {
+                if (sim_timed_out(started, timeout_ticks)) {
+                    ret = PM3_ETIMEOUT;
+                    goto OUT;
+                }
                 if (BUTTON_PRESS() || data_available())
                     goto OUT;
                 check = 0;
@@ -925,16 +960,47 @@ void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycl
         i++;
         if (i == period) {
             i = 0;
+            if (sim_timed_out(started, timeout_ticks)) {
+                ret = PM3_ETIMEOUT;
+                goto OUT;
+            }
+            // Also poll when the reader clock never pauses.
+            if (BUTTON_PRESS() || data_available())
+                goto OUT;
             if (gap) {
                 SHORT_COIL();
                 WaitUS(gap);
             }
+        } else if ((i % 64) == 0) {
+            if (sim_timed_out(started, timeout_ticks)) {
+                ret = PM3_ETIMEOUT;
+                goto OUT;
+            }
+            // Check every 64 waveform samples to avoid polling USB on every cycle.
+            if (BUTTON_PRESS() || ((usb_read_ng_has_buffered_data() || data_available_fast()) && data_available()))
+                goto OUT;
         }
     }
 OUT:
     StopTicks();
     FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
     if (ledcontrol) LED_D_OFF();
+    return ret;
+}
+
+void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycles) {
+    // set frequency,  get values from 'lf config' command
+    sample_config *sc = getSamplingConfig();
+    (void)simulate_tag_low_frequency(period, gap, ledcontrol, numcycles, 0, sc->divisor);
+}
+
+int SimulateTagLowFrequencyFrame(int period, bool ledcontrol, uint32_t timeout_ms, int divisor) {
+    int ret = PM3_EINVARG;
+
+    if ((period > 0) && (timeout_ms != 0) && (timeout_ms <= 0x1FFFFF) && (divisor >= 0) && (divisor <= 255) && (divisor != 1)) {
+        ret = simulate_tag_low_frequency(period, 0, ledcontrol, period, timeout_ms, divisor);
+    }
+    return ret;
 }
 
 void SimulateTagLowFrequency(int period, int gap, bool ledcontrol) {
@@ -1037,10 +1103,20 @@ void CmdHIDsimTAG(uint32_t hi2, uint32_t hi, uint32_t lo, uint8_t longFMT, bool 
     reply_ng(CMD_LF_HID_SIMULATE, PM3_EOPABORTED, NULL, 0);
 }
 
+// upper bound of BigBuf samples fcAll() writes. A clock shorter than a wave
+// lets the remainder go negative and wavesPerClock wrap, so reject it
+static bool fsksim_fits(uint8_t fchigh, uint8_t fclow, uint8_t clk, uint16_t bits) {
+    uint8_t fc_max = MAX(fchigh, fclow);
+    if (fchigh == 0 || fclow == 0 || clk < fc_max) {
+        return false;
+    }
+    return ((uint32_t)bits * clk + fc_max) <= BigBuf_max_traceLen();
+}
+
 // prepare a waveform pattern in the buffer based on the ID given then
 // simulate a FSK tag until the button is pressed
 // arg1 contains fcHigh and fcLow, arg2 contains STT marker and clock
-void CmdFSKsimTAGEx(uint8_t fchigh, uint8_t fclow, uint8_t separator, uint8_t clk, uint16_t bitslen, const uint8_t *bits, bool ledcontrol, int numcycles) {
+int CmdFSKsimTAGEx(uint8_t fchigh, uint8_t fclow, uint8_t separator, uint8_t clk, uint16_t bitslen, const uint8_t *bits, bool ledcontrol, int numcycles) {
 
     FpgaDownloadAndGo(FPGA_BITSTREAM_LF);
 
@@ -1048,6 +1124,10 @@ void CmdFSKsimTAGEx(uint8_t fchigh, uint8_t fclow, uint8_t separator, uint8_t cl
     BigBuf_free();
     BigBuf_Clear_ext(false);
     set_tracing(false);
+
+    if (fsksim_fits(fchigh, fclow, clk, bitslen) == false) {
+        return PM3_EINVARG;
+    }
 
     int n = 0, i = 0;
     int16_t remainder = 0;
@@ -1070,14 +1150,15 @@ void CmdFSKsimTAGEx(uint8_t fchigh, uint8_t fclow, uint8_t separator, uint8_t cl
     if (ledcontrol) LED_A_ON();
     SimulateTagLowFrequencyEx(n, 0, ledcontrol, numcycles);
     if (ledcontrol) LED_A_OFF();
+    return PM3_SUCCESS;
 }
 
 // prepare a waveform pattern in the buffer based on the ID given then
 // simulate a FSK tag until the button is pressed
 // arg1 contains fcHigh and fcLow, arg2 contains STT marker and clock
 void CmdFSKsimTAG(uint8_t fchigh, uint8_t fclow, uint8_t separator, uint8_t clk, uint16_t bitslen, const uint8_t *bits, bool ledcontrol) {
-    CmdFSKsimTAGEx(fchigh, fclow, separator, clk, bitslen, bits, ledcontrol, -1);
-    reply_ng(CMD_LF_FSK_SIMULATE, PM3_EOPABORTED, NULL, 0);
+    int res = CmdFSKsimTAGEx(fchigh, fclow, separator, clk, bitslen, bits, ledcontrol, -1);
+    reply_ng(CMD_LF_FSK_SIMULATE, (res == PM3_SUCCESS) ? PM3_EOPABORTED : res, NULL, 0);
 }
 
 // compose ask waveform for one bit(ASK)
@@ -1094,7 +1175,7 @@ static void askSimBit(uint8_t c, int *n, uint8_t clock, uint8_t manchester) {
     *n += clock;
 }
 
-static void biphaseSimBit(uint8_t c, int *n, uint8_t clock, uint8_t *phase) {
+void biphaseSimBit(uint8_t c, int *n, uint8_t clock, uint8_t *phase) {
     uint8_t *dest = BigBuf_get_addr();
     uint8_t halfClk = clock / 2;
     if (c) {
@@ -1134,10 +1215,20 @@ static void leadingZeroBiphaseSimBits(int *n, uint8_t clock, uint8_t *phase) {
 }
 */
 
+// upper bound: leading zeros, two passes, separator
+static bool asksim_fits(uint8_t clk, uint16_t size) {
+    return ((8 + 2 * (uint32_t)size) * clk + 4 * clk) <= BigBuf_max_traceLen();
+}
 
 // args clock, ask/man or askraw, invert, transmission separator
 void CmdASKsimTAG(uint8_t encoding, uint8_t invert, uint8_t separator, uint8_t clk,
                   uint16_t size, const uint8_t *bits, bool ledcontrol) {
+
+    if (clk == 0 || size == 0 || asksim_fits(clk, size) == false) {
+        reply_ng(CMD_LF_ASK_SIMULATE, PM3_EINVARG, NULL, 0);
+        return;
+    }
+
     FpgaDownloadAndGo(FPGA_BITSTREAM_LF);
     set_tracing(false);
 
@@ -1216,9 +1307,20 @@ static void pskSimBit(uint8_t waveLen, int *n, uint8_t clk, uint8_t *curPhase, b
     }
 }
 
+// upper bound: pskSimBit() rounds each bit up to whole waves
+static bool psksim_fits(uint8_t carrier, uint8_t clk, uint16_t size) {
+    return ((uint32_t)size * (clk + carrier)) <= BigBuf_max_traceLen();
+}
+
 // args clock, carrier, invert,
 void CmdPSKsimTAG(uint8_t carrier, uint8_t invert, uint8_t clk, uint16_t size,
                   const uint8_t *bits, bool ledcontrol) {
+
+    if (carrier == 0 || clk == 0 || psksim_fits(carrier, clk, size) == false) {
+        reply_ng(CMD_LF_PSK_SIMULATE, PM3_EINVARG, NULL, 0);
+        return;
+    }
+
     FpgaDownloadAndGo(FPGA_BITSTREAM_LF);
     set_tracing(false);
 
@@ -1251,9 +1353,19 @@ static void nrzSimBit(uint8_t c, int *n, uint8_t clock) {
     *n += clock;
 }
 
+// upper bound: leading zeros, two passes
+static bool nrzsim_fits(uint8_t clk, uint16_t size) {
+    return ((8 + 2 * (uint32_t)size) * clk) <= BigBuf_max_traceLen();
+}
+
 // args clock,
 void CmdNRZsimTAG(uint8_t invert, uint8_t separator, uint8_t clk, uint16_t size,
                   const uint8_t *bits, bool ledcontrol) {
+
+    if (clk == 0 || size == 0 || nrzsim_fits(clk, size) == false) {
+        reply_ng(CMD_LF_NRZ_SIMULATE, PM3_EINVARG, NULL, 0);
+        return;
+    }
 
     FpgaDownloadAndGo(FPGA_BITSTREAM_LF);
     set_tracing(false);
@@ -1301,7 +1413,6 @@ int lf_hid_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol) {
     // Configure to go in 125kHz listen mode
     LFSetupFPGAForADC(LF_DIVISOR_125, true);
 
-    uint8_t *dest = BigBuf_get_addr();
     BigBuf_Clear_keep_EM();
     clear_trace();
     set_tracing(false);
@@ -1320,6 +1431,7 @@ int lf_hid_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol) {
         }
 
         DoAcquisition_default(-1, false, ledcontrol);
+        uint8_t *dest = getSampleBuffer();
 
         // FSK demodulator
         // 50 * 128 * 2 - big enough to catch 2 sequences of largest format
@@ -1404,7 +1516,6 @@ int lf_awid_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol) {
     size_t size;
     int dummyIdx = 0;
 
-    uint8_t *dest = BigBuf_get_addr();
     BigBuf_Clear_keep_EM();
     clear_trace();
     set_tracing(false);
@@ -1422,6 +1533,7 @@ int lf_awid_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol) {
         }
 
         DoAcquisition_default(-1, false, ledcontrol);
+        uint8_t *dest = getSampleBuffer();
         // FSK demodulator
 
         size = MIN(12800, BigBuf_max_traceLen());
@@ -1502,7 +1614,6 @@ int lf_em410x_watch(int findone, uint32_t *high, uint64_t *low, bool ledcontrol)
     uint32_t hi = 0;
     uint64_t lo = 0;
 
-    uint8_t *dest = BigBuf_get_addr();
     clear_trace();
     set_tracing(false);
     BigBuf_Clear_keep_EM();
@@ -1519,6 +1630,7 @@ int lf_em410x_watch(int findone, uint32_t *high, uint64_t *low, bool ledcontrol)
         }
 
         DoAcquisition_default(-1, false, ledcontrol);
+        uint8_t *dest = getSampleBuffer();
 
         size = MIN(16385, BigBuf_max_traceLen());
 
@@ -1593,7 +1705,6 @@ int lf_io_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol) {
     uint8_t version = 0, facilitycode = 0;
     uint16_t number = 0;
 
-    uint8_t *dest = BigBuf_get_addr();
     BigBuf_Clear_keep_EM();
     clear_trace();
     set_tracing(false);
@@ -1612,6 +1723,7 @@ int lf_io_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol) {
         }
 
         DoAcquisition_default(-1, false, ledcontrol);
+        uint8_t *dest = getSampleBuffer();
 
         size_t size = MIN(12000, BigBuf_max_traceLen());
 
@@ -2135,7 +2247,6 @@ void T55xx_ChkPwds(uint8_t flags, bool ledcontrol) {
 #endif
 
     // First get baseline and setup LF mode.
-    uint8_t *buf = BigBuf_get_addr();
     uint8_t downlink_mode = (flags >> 3) & 0x03;
     uint64_t b1, baseline_faulty = 0;
 
@@ -2146,6 +2257,7 @@ void T55xx_ChkPwds(uint8_t flags, bool ledcontrol) {
     while (x--) {
         b1 = 0;
         T55xxReadBlock(0, 0, true, 0, 0, downlink_mode, ledcontrol);
+        const uint8_t *buf = getSampleBuffer();
         for (uint16_t j = 0; j < CHK_SAMPLES_SIGNAL; ++j) {
             b1 += (buf[j] * buf[j]);
         }
@@ -2211,6 +2323,7 @@ void T55xx_ChkPwds(uint8_t flags, bool ledcontrol) {
         uint32_t pwd = bytes_to_num(pwds + (i * 4), 4);
 
         T55xxReadBlock(0, true, true, 0, pwd, downlink_mode, ledcontrol);
+        const uint8_t *buf = getSampleBuffer();
 
         uint64_t sum = 0;
         for (uint16_t j = 0; j < CHK_SAMPLES_SIGNAL; ++j) {
@@ -2344,7 +2457,7 @@ void CopyHIDtoT55x7(uint32_t hi2, uint32_t hi, uint32_t lo, uint8_t longFMT, boo
 
     // TODO add selection of chip for Q5 or T55x7
     if (q5) {
-        data[0] = T5555_SET_BITRATE(50) | T5555_MODULATION_FSK2 | T5555_INVERT_OUTPUT | last_block << T5555_MAXBLOCK_SHIFT;
+        data[0] = T5555_FIXED | T5555_SET_BITRATE(50) | T5555_MODULATION_FSK2a | last_block << T5555_MAXBLOCK_SHIFT;
     } else if (em) {
         data[0] = (EM4x05_SET_BITRATE(50) | EM4x05_MODULATION_FSK2 | EM4x05_SET_NUM_BLOCKS(last_block));
         // EM4x05_INVERT not available on EM4305, so let's invert manually
@@ -2368,7 +2481,7 @@ void CopyVikingtoT55xx(const uint8_t *blocks, bool q5, bool em, bool ledcontrol)
 
     uint32_t data[] = {T55x7_BITRATE_RF_32 | T55x7_MODULATION_MANCHESTER | (2 << T55x7_MAXBLOCK_SHIFT), 0, 0};
     if (q5) {
-        data[0] = T5555_SET_BITRATE(32) | T5555_MODULATION_MANCHESTER | 2 << T5555_MAXBLOCK_SHIFT;
+        data[0] = T5555_FIXED | T5555_SET_BITRATE(32) | T5555_MODULATION_MANCHESTER | 2 << T5555_MAXBLOCK_SHIFT;
     } else if (em) {
         data[0] = (EM4x05_SET_BITRATE(32) | EM4x05_MODULATION_MANCHESTER | EM4x05_SET_NUM_BLOCKS(2));
     }
@@ -2386,7 +2499,7 @@ void CopyVikingtoT55xx(const uint8_t *blocks, bool q5, bool em, bool ledcontrol)
     reply_ng(CMD_LF_VIKING_CLONE, PM3_SUCCESS, NULL, 0);
 }
 
-int copy_em410x_to_t55xx(uint8_t card, uint8_t clock, uint32_t id_hi, uint32_t id_lo, bool add_electra, bool ledcontrol) {
+int copy_em410x_to_t55xx(uint8_t card, uint8_t clock, uint32_t id_hi, uint32_t id_lo, bool ledcontrol) {
 
 // Define 9bit header for EM410x tags
 #define EM410X_HEADER    0x1FF
@@ -2464,30 +2577,20 @@ int copy_em410x_to_t55xx(uint8_t card, uint8_t clock, uint32_t id_hi, uint32_t i
     clock = (clock == 0) ? 64 : clock;
     Dbprintf("Clock rate: %d", clock);
 
-    uint32_t electra[] = { 0x7E1EAAAA, 0xAAAAAAAA };
     uint8_t blocks = 2;
-    if (add_electra) {
-        blocks = 4;
-    }
 
     if (card == 1) { // T55x7
         data[0] = clockbits | T55x7_MODULATION_MANCHESTER | (blocks << T55x7_MAXBLOCK_SHIFT);
     } else if (card == 2) { // EM4x05
         data[0] = (EM4x05_SET_BITRATE(clock) | EM4x05_MODULATION_MANCHESTER | EM4x05_SET_NUM_BLOCKS(blocks));
     } else { // T5555 (Q5)
-        data[0] = T5555_SET_BITRATE(clock) | T5555_MODULATION_MANCHESTER | (blocks << T5555_MAXBLOCK_SHIFT);
+        data[0] = T5555_FIXED | T5555_SET_BITRATE(clock) | T5555_MODULATION_MANCHESTER | (blocks << T5555_MAXBLOCK_SHIFT);
     }
 
     if (card == 2) {
         WriteEM4x05(data, 4, 3, ledcontrol);
-        if (add_electra) {
-            WriteEM4x05(electra, 7, 2, ledcontrol);
-        }
     } else {
         WriteT55xx(data, 0, 3, ledcontrol);
-        if (add_electra) {
-            WriteT55xx(electra, 3, 2, ledcontrol);
-        }
     }
 
     if (ledcontrol) LEDsoff();
@@ -2497,10 +2600,6 @@ int copy_em410x_to_t55xx(uint8_t card, uint8_t clock, uint32_t id_hi, uint32_t i
              (uint32_t)(id >> 32),
              (uint32_t)id
             );
-
-    if (add_electra) {
-        Dbprintf("Electra 0x%08x%08x\n", electra[0], electra[1]);
-    }
 
     return PM3_SUCCESS;
 }
@@ -2693,7 +2792,7 @@ void EM4xBruteforce(uint32_t start_pwd, uint32_t n, bool ledcontrol) {
         WaitUS(400);
         DoPartialAcquisition(0, false, 350, 1000, ledcontrol);
 
-        uint8_t *mem = BigBuf_get_addr();
+        const uint8_t *mem = getSampleBuffer();
 
         if (mem[334] < 128) {
             candidates_found++;

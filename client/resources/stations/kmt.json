@@ -1,0 +1,314 @@
+[
+    {
+        "id": "0101",
+        "name": "Bogor"
+    },
+    {
+        "id": "0102",
+        "name": "Cilebut"
+    },
+    {
+        "id": "0103",
+        "name": "Bojonggede"
+    },
+    {
+        "id": "0104",
+        "name": "Citayam"
+    },
+    {
+        "id": "0105",
+        "name": "Depok"
+    },
+    {
+        "id": "0106",
+        "name": "Depok Baru"
+    },
+    {
+        "id": "0107",
+        "name": "Pondok Cina"
+    },
+    {
+        "id": "0108",
+        "name": "Univ. Indonesia"
+    },
+    {
+        "id": "0109",
+        "name": "Univ. Pancasila"
+    },
+    {
+        "id": "0110",
+        "name": "Lenteng Agung"
+    },
+    {
+        "id": "0111",
+        "name": "Tanjung Barat"
+    },
+    {
+        "id": "0112",
+        "name": "Pasar Minggu"
+    },
+    {
+        "id": "0113",
+        "name": "Pasar Minggu Baru"
+    },
+    {
+        "id": "0114",
+        "name": "Duren Kalibata"
+    },
+    {
+        "id": "0115",
+        "name": "Cawang"
+    },
+    {
+        "id": "0116",
+        "name": "Tebet"
+    },
+    {
+        "id": "0117",
+        "name": "Manggarai"
+    },
+    {
+        "id": "0118",
+        "name": "Cikini"
+    },
+    {
+        "id": "0119",
+        "name": "Gondangdia"
+    },
+    {
+        "id": "0120",
+        "name": "Juanda"
+    },
+    {
+        "id": "0121",
+        "name": "Sawah Besar"
+    },
+    {
+        "id": "0122",
+        "name": "Mangga Besar"
+    },
+    {
+        "id": "0123",
+        "name": "Jayakarta"
+    },
+    {
+        "id": "0124",
+        "name": "Jakarta Kota"
+    },
+    {
+        "id": "0125",
+        "name": "Bekasi"
+    },
+    {
+        "id": "0126",
+        "name": "Kranji"
+    },
+    {
+        "id": "0127",
+        "name": "Cakung"
+    },
+    {
+        "id": "0128",
+        "name": "Klender Baru"
+    },
+    {
+        "id": "0129",
+        "name": "Buaran"
+    },
+    {
+        "id": "0130",
+        "name": "Klender"
+    },
+    {
+        "id": "0131",
+        "name": "Jatinegara"
+    },
+    {
+        "id": "0132",
+        "name": "Pondok Jati"
+    },
+    {
+        "id": "0133",
+        "name": "Kramat"
+    },
+    {
+        "id": "0134",
+        "name": "Gang Sentiong"
+    },
+    {
+        "id": "0135",
+        "name": "Pasar Senen"
+    },
+    {
+        "id": "0136",
+        "name": "Kemayoran"
+    },
+    {
+        "id": "0137",
+        "name": "Rajawali"
+    },
+    {
+        "id": "0138",
+        "name": "Kampung Bandan"
+    },
+    {
+        "id": "0139",
+        "name": "Tangerang"
+    },
+    {
+        "id": "0141",
+        "name": "Poris"
+    },
+    {
+        "id": "0146",
+        "name": "Duri"
+    },
+    {
+        "id": "0147",
+        "name": "Karet"
+    },
+    {
+        "id": "0148",
+        "name": "Sudirman"
+    },
+    {
+        "id": "0149",
+        "name": "Tanah Abang"
+    },
+    {
+        "id": "0150",
+        "name": "Palmerah"
+    },
+    {
+        "id": "0151",
+        "name": "Kebayoran"
+    },
+    {
+        "id": "0152",
+        "name": "Pondok Ranji"
+    },
+    {
+        "id": "0153",
+        "name": "Jurang Mangu"
+    },
+    {
+        "id": "0154",
+        "name": "Sudimara"
+    },
+    {
+        "id": "0155",
+        "name": "Rawabuntu"
+    },
+    {
+        "id": "0156",
+        "name": "Serpong"
+    },
+    {
+        "id": "0157",
+        "name": "Cisauk"
+    },
+    {
+        "id": "0158",
+        "name": "Cicayur"
+    },
+    {
+        "id": "0159",
+        "name": "Parung Panjang"
+    },
+    {
+        "id": "0160",
+        "name": "Cilejit"
+    },
+    {
+        "id": "0161",
+        "name": "Daru"
+    },
+    {
+        "id": "0162",
+        "name": "Tenjo"
+    },
+    {
+        "id": "0163",
+        "name": "Tigaraksa"
+    },
+    {
+        "id": "0164",
+        "name": "Maja"
+    },
+    {
+        "id": "0165",
+        "name": "Citeras"
+    },
+    {
+        "id": "0166",
+        "name": "Rangkasbitung"
+    },
+    {
+        "id": "0169",
+        "name": "Tanah Tinggi"
+    },
+    {
+        "id": "0173",
+        "name": "Angke"
+    },
+    {
+        "id": "0176",
+        "name": "Bekasi Timur"
+    },
+    {
+        "id": "0177",
+        "name": "Tambun"
+    },
+    {
+        "id": "0178",
+        "name": "Cikarang"
+    },
+    {
+        "id": "FF02",
+        "name": "Batuceper"
+    },
+    {
+        "id": "FF04",
+        "name": "Kalideres"
+    },
+    {
+        "id": "FF05",
+        "name": "Rawa Buaya"
+    },
+    {
+        "id": "FF06",
+        "name": "Bojong Indah"
+    },
+    {
+        "id": "FF07",
+        "name": "Taman Kota"
+    },
+    {
+        "id": "FF08",
+        "name": "Pesing"
+    },
+    {
+        "id": "FF09",
+        "name": "Grogol"
+    },
+    {
+        "id": "FF13",
+        "name": "Ancol"
+    },
+    {
+        "id": "FF14",
+        "name": "Tanjung Priok"
+    },
+    {
+        "id": "FF22",
+        "name": "Cibitung"
+    },
+    {
+        "id": "FF23",
+        "name": "Cibinong"
+    },
+    {
+        "id": "FF24",
+        "name": "Nambo"
+    }
+]

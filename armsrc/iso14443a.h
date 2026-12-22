@@ -117,6 +117,10 @@ typedef enum {
     RESP_INDEX_SIGNATURE,
     RESP_INDEX_PPS,
     RESP_INDEX_PACK,
+    // ANTICOLLISION with 1 to 4 bytes of UID CLn, four per cascade level
+    RESP_INDEX_UIDC1_TAIL,
+    RESP_INDEX_UIDC2_TAIL = RESP_INDEX_UIDC1_TAIL + 4,
+    RESP_INDEX_UIDC3_TAIL = RESP_INDEX_UIDC2_TAIL + 4,
 } resp_index_t;
 
 #ifndef AddCrc14A
@@ -178,6 +182,7 @@ bool GetIso14443aCommandFromReader(uint8_t *received, uint16_t received_maxlen, 
 void iso14443a_antifuzz(uint32_t flags, uint8_t mode);
 int GetATQA(uint8_t *resp, uint16_t resp_len, uint8_t *resp_par, const iso14a_polling_parameters_t *polling_parameters);
 void ReaderIso14443a(PacketCommandNG *c);
+void EnumerateIso14443a(bool verbose);
 void ReaderTransmit(const uint8_t *frame, uint16_t len, uint32_t *timing);
 void ReaderTransmitBitsPar(const uint8_t *frame, uint16_t bits, uint8_t *par, uint32_t *timing);
 void ReaderTransmitPar(const uint8_t *frame, uint16_t len, uint8_t *par, uint32_t *timing);
@@ -214,7 +219,7 @@ void set_tag_modulation_byte(tag_response_info_t *response_info, uint16_t pos, u
 
 void iso14a_sim_trace_rx(const uint8_t *frame);
 
-// ISO/IEC 14443-4 (ISO-DEP) block numbering of a simulated PICC that never chains its answers
+// ISO/IEC 14443-4 (ISO-DEP) block numbering of a simulated PICC, chained answers are left to the caller
 typedef struct {
     uint8_t blocknum;       // the PICC's block number, 1 at activation (rule C)
     bool last_ok;           // the dynamic answer still holds the last block sent

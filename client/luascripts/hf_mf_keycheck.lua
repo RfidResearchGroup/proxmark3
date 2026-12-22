@@ -79,17 +79,18 @@ local function checkBlock(blockno, testkeys, keytype)
 
     -- The command data is only 512 bytes,
     -- each key is 6 bytes,
-    -- NG args inside dataarray is 4 bytes.  That give us (512-4)/6 or max 84 keys in one go.
+    -- NG args inside dataarray is 5 bytes.  That give us (512-5)/6 or max 84 keys in one go.
     -- If there's more, we need to split it up
     local start, remaining = 1, #testkeys
-    local maxchunk = math.floor((512-4)/6)
+    local maxchunk = math.floor((512-5)/6)
     local chunksize = remaining
     if remaining > maxchunk then chunksize = maxchunk end
     local n = chunksize
 
     while remaining > 0 do
 
-        local d0 = ('%02X%02X00%02X'):format(keytype, blockno, chunksize)
+        -- keytype, blockno, cleartrace, key count (2 bytes, big endian)
+        local d0 = ('%02X%02X00%04X'):format(keytype, blockno, chunksize)
         local d1 = table.concat(testkeys, "", start, n)
 
         core.clearCommandBuffer()

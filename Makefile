@@ -37,7 +37,9 @@ endef
 # hitag2crack toolsuite is not yet integrated in "all", it must be called explicitly: "make hitag2crack"
 HOST_TARGETS := client mfc_card_only mfc_card_reader mfd_aes_brute mfulc_des_brute fpga_compress cryptorf
 TARGETS := bootrom armsrc recovery $(HOST_TARGETS)
-all clean install uninstall check: %:
+# sub-builds run in parallel under -j, ordering comes from their own prerequisites
+all clean: %: $(addsuffix /%,$(TARGETS))
+install uninstall check: %:
 	+$(foreach target,$(TARGETS),$(call submake,$(target),$*))
 
 # client runtime leftovers, written to the directory the client was started in
@@ -46,7 +48,8 @@ clean-runtime:
 	$(Q)$(RM) hardnested_stats.txt
 
 host: host/all
-host/all host/clean host/install host/uninstall host/check: %:
+host/all host/clean: host/%: $(addsuffix /%,$(HOST_TARGETS))
+host/install host/uninstall host/check: %:
 	+$(foreach target,$(HOST_TARGETS),$(call submake,$(target),$(notdir $*)))
 
 INSTALLTOOLS=mfc/pm3_eml2lower.sh mfc/pm3_eml2upper.sh mfc/pm3_mfdread.py mfc/pm3_mfd2eml.py mfc/pm3_eml2mfd.py pm3_amii_bin2eml.pl pm3_reblay-emulating.py pm3_reblay-reading.py

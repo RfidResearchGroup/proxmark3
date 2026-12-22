@@ -124,7 +124,8 @@ bool IfPm3FpcUsartFromUsb(void) {
 bool IfPm5(void) {
     if (IfPm3Present() == false) {
 #ifdef DEFAULT_PM5
-        return true;    // client built for PM5 -> assume PM5 when offline
+        // client built for PM5 -> assume PM5 when offline, but not in help dumps
+        return (g_session.help_dump_mode == false);
 #else
         return false;
 #endif
@@ -133,6 +134,9 @@ bool IfPm5(void) {
 }
 
 bool IfPm3(void) {
+    // help dumps must not depend on the build platform
+    if (g_session.help_dump_mode)
+        return false;
     return (IfPm5() == false);
 }
 

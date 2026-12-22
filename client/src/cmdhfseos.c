@@ -2336,6 +2336,10 @@ static int CmdHfSeosSim(const char *Cmd) {
         }
     }
 
+    if ((resp.status != PM3_SUCCESS) && (resp.status != PM3_EOPABORTED)) {
+        PrintAndLogEx(FAILED, "Simulation failed ( %d )", resp.status);
+        return resp.status;
+    }
     return PM3_SUCCESS;
 }
 

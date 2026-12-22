@@ -105,6 +105,66 @@ int pcrypto_rng_fill_oneshot(uint8_t *out, size_t out_len, const char *personali
     return res;
 }
 
+int pcrypto_p256_load_private_key(const uint8_t private_key_bytes[32], mbedtls_ecp_keypair *keypair, pcrypto_rng_t *rng) {
+    if (private_key_bytes == NULL || keypair == NULL || rng == NULL || rng->seeded == false) {
+        return PM3_EINVARG;
+    }
+
+    mbedtls_ecp_keypair_init(keypair);
+    int ret = mbedtls_ecp_group_load(&keypair->grp, MBEDTLS_ECP_DP_SECP256R1);
+    if (ret != 0) {
+        return PM3_ESOFT;
+    }
+    ret = mbedtls_mpi_read_binary(&keypair->d, private_key_bytes, 32);
+    if (ret != 0) {
+        return PM3_ESOFT;
+    }
+    ret = mbedtls_ecp_check_privkey(&keypair->grp, &keypair->d);
+    if (ret != 0) {
+        return PM3_ESOFT;
+    }
+
+    ret = mbedtls_ecp_mul(&keypair->grp, &keypair->Q, &keypair->d, &keypair->grp.G,
+                          mbedtls_ctr_drbg_random, &rng->ctr_drbg);
+    if (ret != 0) {
+        return PM3_ESOFT;
+    }
+
+    ret = mbedtls_ecp_check_pubkey(&keypair->grp, &keypair->Q);
+    if (ret != 0) {
+        return PM3_ESOFT;
+    }
+
+    return PM3_SUCCESS;
+}
+
+int pcrypto_p256_generate_keypair(mbedtls_ecp_keypair *keypair, pcrypto_rng_t *rng) {
+    if (keypair == NULL || rng == NULL || rng->seeded == false) {
+        return PM3_EINVARG;
+    }
+
+    mbedtls_ecp_keypair_init(keypair);
+    int ret = mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, keypair, mbedtls_ctr_drbg_random, &rng->ctr_drbg);
+    if (ret != 0) {
+        return PM3_ESOFT;
+    }
+
+    return PM3_SUCCESS;
+}
+
+int pcrypto_p256_export_pubkey(const mbedtls_ecp_keypair *keypair, uint8_t out[65]) {
+    if (keypair == NULL || out == NULL) {
+        return PM3_EINVARG;
+    }
+    size_t written = 0;
+    int ret = mbedtls_ecp_point_write_binary(&keypair->grp, &keypair->Q,
+                                             MBEDTLS_ECP_PF_UNCOMPRESSED, &written, out, 65);
+    if (ret != 0 || written != 65) {
+        return PM3_ESOFT;
+    }
+    return PM3_SUCCESS;
+}
+
 static int pcrypto_extract_priv_scalar_from_pk(const mbedtls_pk_context *pkctx,
                                                mbedtls_ecp_group_id curveid,
                                                uint8_t *out_priv, size_t out_priv_len) {

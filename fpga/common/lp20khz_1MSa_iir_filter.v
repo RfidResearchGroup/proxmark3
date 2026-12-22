@@ -51,18 +51,25 @@ module lp20khz_1MSa_iir_filter(
     always @(posedge clk)
         cnt <= {cnt[22:0], cnt[23]};
 
-    reg [7:0] x0 = 0;
     reg [7:0] x1 = 0;
     reg [16:0] y0 = 0;
     reg [16:0] y1 = 0;
+
+    // Terms carried over from the previous sample instead of recomputed:
+    // x01 is x0 + x1 (it was x1 + adc_d one sample ago), ty0 is the part of the
+    // y0 sum below that y1 shares (it was ty1 one sample ago).
+    reg [8:0] x01 = 0;
+    reg [16:0] ty0 = 0;
+    wire [16:0] ty1 = (y1 >> 7) + (y1 >> 4) + (y1 >> 2) + (y1 >> 1);
 
     always @(posedge clk)
     begin
         if (rdy)
         begin
-            x0 <= x1;
             x1 <= adc_d;
+            x01 <= x1 + adc_d;
             y0 <= y1;
+            ty0 <= ty1;
             y1 <=
                 // center the signal:
                 // input range is [0; 255]
@@ -72,21 +79,21 @@ module lp20khz_1MSa_iir_filter(
                 // We could use 9bit x registers for that, but that would be
                 // a waste, let's just add the constant during the computation
                 // (x0+109) + 2*(x1+109) + (x2+109) = x0 + 2*x1 + x2 + 436
-                x0 + {x1, 1'b0} + adc_d + 14'd436
+                x01 + x1 + adc_d + 14'd436
                 // we want "- y0 * 0xd6 / 0x100" using only shift and add
                 // 0xd6 == 0b11010110
                 // so *0xd6/0x100 is equivalent to
                 // ((x << 1) + (x << 2) + (x << 4) + (x << 6) + (x << 7)) >> 8
                 // which is also equivalent to
                 // (x >> 7) + (x >> 6) + (x >> 4) + (x >> 2) + (x >> 1)
-                - ((y0 >> 7) + (y0 >> 6) + (y0 >> 4) + (y0 >> 2) + (y0 >> 1)) // - y0 * 0xd6 / 0x100
+                - (ty0 + (y0 >> 6)) // - y0 * 0xd6 / 0x100
                 // we want "+ y1 * 0x1d3 / 0x100"
                 // 0x1d3 == 0b111010011
                 // so this is equivalent to
                 // ((x << 0) + (x << 1) + (x << 4) + (x << 6) + (x << 7) + (x << 8)) >> 8
                 // which is also equivalent to
                 // (x >> 8) + (x >> 7) + (x >> 4) + (x >> 2) + (x >> 1) + (x >> 0)
-                + ((y1 >> 8) + (y1 >> 7) + (y1 >> 4) + (y1 >> 2) + (y1 >> 1) + y1);
+                + (ty1 + (y1 >> 8) + y1);
         end
     end
 

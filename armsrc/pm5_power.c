@@ -169,6 +169,12 @@ static bool pm5_power_may_downclock(void) {
     if (GetTickCountDelta(s_last_busy_tick) < PM5_POWER_IDLE_MS) {
         return false;
     }
+#ifdef WITH_BWM_FORWARD
+    // The clock switch re-inits UART4: a byte arriving meanwhile is corrupted.
+    if (bwm_uart_rx_quiet(PM5_POWER_IDLE_MS) == false) {
+        return false;
+    }
+#endif
     // A reader field or emulation left running needs the FPGA clock.
     return FpgaIsOff();
 }

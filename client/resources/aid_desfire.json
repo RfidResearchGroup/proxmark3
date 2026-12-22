@@ -1320,6 +1320,14 @@
         "Type": "transport"
     },
     {
+        "AID": "208080",
+        "Vendor": "Rejsekort & Rejseplan A/S",
+        "Country": "DK",
+        "Name": "Basiskort (CPH)",
+        "Description": "CPH Basiskort",
+        "Type": "transport"
+    },
+    {
         "AID": "2211AF",
         "Vendor": "National Transport Authority",
         "Country": "IE",
@@ -1517,14 +1525,6 @@
         "Country": "DK",
         "Name": "Rejsekort (CPH)",
         "Description": "CPH Rejsekort",
-        "Type": "transport"
-    },
-    {
-        "AID": "808020",
-        "Vendor": "Rejsekort & Rejseplan A/S",
-        "Country": "DK",
-        "Name": "Basiskort (CPH)",
-        "Description": "(CPH) Basiskort",
         "Type": "transport"
     },
     {

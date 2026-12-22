@@ -21,7 +21,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "commonutil.h"
-#include "loclass/cipherutils.h"
+#include "bitstream.h"
 #include "wiegand_formats.h"
 #include "wiegand_formatutils.h"
 #include "util.h"

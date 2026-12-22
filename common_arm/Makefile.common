@@ -51,6 +51,7 @@ VPATH += ../common_arm/flash_code ../common_arm/flash_data ../common_arm/fpga ..
 VPATH += ../common_arm/rssi ../common_arm/rgb ../common_arm/ant ../common_arm/sys ../common_arm/ticks ../common_arm/usb ../common_arm/wdt ../common_arm/i2c ../common_arm/smartcard
 
 INCLUDES = ../include/proxmark3_arm.h ../include/at91sam7s512.h ../include/config_gpio.h ../include/pm3_cmd.h
+INCLUDES += $(ARMLIB_EXPORT_HEADERS)
 
 DEFCFLAGS = -Wall -Werror -Os -pedantic -fstrict-aliasing -pipe
 

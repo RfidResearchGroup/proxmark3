@@ -14,3 +14,6 @@ fpga/fpga.bit -crlf -diff
 *.pl text=auto eol=lf
 *.dic text=auto eol=lf
 Makefile text=auto eol=lf
+
+# keep both sides of concurrent changelog entries
+CHANGELOG.md merge=union

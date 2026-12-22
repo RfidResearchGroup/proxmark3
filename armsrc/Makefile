@@ -78,7 +78,7 @@ else
     LD_SCRIPT      = ldscript.osimage.at91
 endif
 
-SRC_LF = lfops.c lfsampling.c pcf7931.c lfdemod.c lfadc.c
+SRC_LF = lfops.c lfsampling.c pcf7931.c lfdemod.c lfnedap.c lfadc.c nedap.c
 SRC_HF = hfops.c
 SRC_ISO15693 = iso15693.c iso15693tools.c
 SRC_ISO14443a = iso14443a.c secc.c mifareutil.c mifarecmd.c epa.c mifaresim.c topazsim.c
@@ -96,11 +96,11 @@ SRC_ISO14443b = iso14443b.c
 SRC_FELICA = felica.c felicasim.c
 SRC_CRAPTO1 = crypto1.c des.c desfire_crypto.c mifaredesfire.c aes.c platform_util.c
 SRC_CRC = crc.c crc16.c crc32.c
-SRC_ICLASS = iclass.c optimized_cipherutils.c optimized_ikeys.c optimized_elite.c optimized_cipher.c
+SRC_ICLASS = iclass.c iclass_legrec.c bitstream.c iclass_ikeys.c iclass_elite.c optimized_cipher.c
 ifneq (,$(findstring WITH_SMARTCARD,$(APP_CFLAGS)))
     SRC_ICLASS += sam_picopass.c
 endif
-SRC_SEOS = seos.c sha1.c sha256.c
+SRC_SEOS = seos.c sha1.c sha1_process.c sha256.c
 SRC_LEGIC = legicrf.c legicrfsim.c legic_prng.c
 SRC_NFCBARCODE = thinfilm.c
 
@@ -142,6 +142,16 @@ else
     SRC_CEP =
 endif
 
+# USB host on the side port, it does not need the CEP code
+ifneq (,$(findstring WITH_USB_HOST,$(APP_CFLAGS)))
+    SRC_CEP += pm5_cep_usb_host.c
+endif
+
+# CC controller of the side port, read for the CEP link and the USB host
+ifneq (,$(SRC_CEP))
+    SRC_CEP += pm5_cep_cc.c
+endif
+
 # BWM charger (AW32001) + fuel gauge (BQ27427), incl. the optional low-batt beep
 ifneq (,$(findstring WITH_BWM_STATUS,$(APP_CFLAGS))$(findstring WITH_BWM_CHARGERKICK,$(APP_CFLAGS)))
     SRC_BWM_CHARGER = bwm_charger.c
@@ -163,8 +173,8 @@ else
     SRC_PM5_POWER =
 endif
 
-# PM5 USB host CDC (OTGFS1) driver
-ifneq (,$(findstring WITH_CEP,$(APP_CFLAGS)))
+# PM5 iCS Decoder, a device driver of the CEP USB host
+ifneq (,$(findstring WITH_ICSD,$(APP_CFLAGS)))
     SRC_PM5_USB_HOST_CDC = pm5_usb_host_cdc.c
 else
     SRC_PM5_USB_HOST_CDC =
@@ -178,7 +188,7 @@ else
 endif
 
 ifneq (,$(findstring WITH_HITAG,$(APP_CFLAGS)))
-    SRC_HITAG = hitag2_crypto.c hitag_common.c hitag2.c hitagS.c hitagu.c hitag2_crack.c
+    SRC_HITAG = hitag2_crypto.c hitag_common.c hitag2.c hitagS.c hitagu.c hitagpro.c hitag2_crack.c
     APP_CFLAGS += -I../common/hitag2
 else
     SRC_HITAG =
@@ -218,6 +228,9 @@ LZ4_CFLAGS = -DLZ4_MEMORY_USAGE=8 -DLZ4_HEAPMODE=0
 APP_CFLAGS += $(LZ4_CFLAGS)
 # lz4 includes:
 APP_CFLAGS += -I../common/lz4
+
+# SEOS hashing: a loop for the SHA-1 block (sha1_process.c) and mbedtls's small SHA-256, about 6 KB less flash
+APP_CFLAGS += -DMBEDTLS_SHA1_PROCESS_ALT -DMBEDTLS_SHA256_SMALLER
 
 # stdint.h provided locally until GCC 4.5 becomes C99 compliant,
 APP_CFLAGS += -I.
@@ -266,6 +279,7 @@ THUMBSRC = start.c \
     appmain.c \
     printf.c \
     dbprint.c \
+    logtext.c \
     commonutil.c \
     util.c \
     string.c \
@@ -274,8 +288,7 @@ THUMBSRC = start.c \
 	rssi_core.c \
     hfsnoop.c \
     generator.c \
-    cmac_calc.c \
-    cmac_3des.c
+    cmac_calc.c
 
 
 # These are to be compiled in ARM mode
@@ -294,6 +307,13 @@ VERSIONSRC = version_pm3.c \
 
 # Do not move this inclusion before the definition of {THUMB,ASM,ARM}SRC
 include ../common_arm/Makefile.common
+
+# Link-time optimisation. Code is generated at link time, hence the codegen flags there.
+# Kept out: ARM mode objects, the version object, and string.c (memcpy/memset may be called by LTO codegen)
+# Chosen per object through $@: a target-specific variable would reach every object via version_pm3.c
+NOLTOOBJ = $(ARMOBJ) $(VERSIONOBJ) $(OBJDIR)/string.o
+CROSS_CFLAGS += $(if $(filter $@,$(NOLTOOBJ)),-fno-lto,-flto=auto)
+CROSS_LDFLAGS += -flto=auto -Os -mthumb -mthumb-interwork -fno-builtin -fno-common -ffunction-sections -fdata-sections
 
 INSTALLFW = $(OBJDIR)/fullimage.elf
 ifneq (,$(FWTAG))
@@ -343,15 +363,40 @@ $(FPGA_COMPRESSOR):
 	$(error [!] MISSING $@)
 
 ifeq ($(PLATFORM),PM5)
-$(ARMLIB_OBJ):
+$(ARMLIB_OBJ): .FORCE
 	$(info [=] MAKE $(notdir $@))
 	@$(MAKE) --no-print-directory -f ../armlib/Makefile
 endif
 
-$(OBJDIR)/fullimage.stage1.elf: $(VERSIONOBJ) $(FPGA_ALL_O_DEP) $(THUMBOBJ) $(ARMOBJ) $(ASMOBJ) $(ARMLIB_OBJ)
+# Log strings are linked twice: the first pass lays out .logtext, which numbers them,
+# the second adds .logblob, the same strings compressed (common/logtext.h)
+$(OBJDIR)/fullimage.stage0.elf: $(VERSIONOBJ) $(FPGA_ALL_O_DEP) $(THUMBOBJ) $(ARMOBJ) $(ASMOBJ) $(ARMLIB_OBJ)
 	$(info [=] LD $@)
 # Using -T instead of -Wl,-T is needed to prevent the linker from using the default ldscript when using picolibc instead of newlib
+	$(Q)$(CROSS_LD) $(CROSS_LDFLAGS) -T $(LD_SCRIPT) -o $@ $^ $(LIBS)
+
+$(OBJDIR)/fullimage.logtext.bin: $(OBJDIR)/fullimage.stage0.elf
+	$(info [-] GEN $@)
+	$(Q)$(CROSS_OBJCOPY) -O binary --only-section .logtext --set-section-flags .logtext=alloc,load,contents $^ $@
+
+$(OBJDIR)/fullimage.logblob.bin: $(OBJDIR)/fullimage.logtext.bin $(FPGA_COMPRESSOR)
+	$(info [-] GEN $@)
+ifeq ($(Q),@)
+	@$(FPGA_COMPRESSOR) -l $(filter %.bin,$^) $@ >/dev/null
+else
+	$(FPGA_COMPRESSOR) -l $(filter %.bin,$^) $@
+endif
+
+$(OBJDIR)/fullimage.logblob.o: $(OBJDIR)/fullimage.logblob.bin
+	$(info [-] GEN $@)
+	$(Q)$(CROSS_OBJCOPY) -O elf32-littlearm -I binary -B arm --rename-section .data=.logblob $^ $@
+
+$(OBJDIR)/fullimage.stage1.elf: $(VERSIONOBJ) $(FPGA_ALL_O_DEP) $(THUMBOBJ) $(ARMOBJ) $(ASMOBJ) $(ARMLIB_OBJ) $(OBJDIR)/fullimage.logblob.o
+	$(info [=] LD $@)
 	$(Q)$(CROSS_LD) $(CROSS_LDFLAGS) -T $(LD_SCRIPT) -Wl,-Map,$(patsubst %.elf,%.map,$@) -o $@ $^ $(LIBS)
+# the blob only holds for the .logtext layout it was made from
+	$(Q)$(CROSS_OBJCOPY) -O binary --only-section .logtext --set-section-flags .logtext=alloc,load,contents $@ $(OBJDIR)/fullimage.logtext.check.bin
+	$(Q)cmp -s $(OBJDIR)/fullimage.logtext.bin $(OBJDIR)/fullimage.logtext.check.bin || { $(RM) $@; echo "[!] .logtext layout changed between link passes"; exit 1; }
 
 $(OBJDIR)/fullimage.data.bin: $(OBJDIR)/fullimage.stage1.elf
 	$(info [-] GEN $@)
@@ -368,9 +413,9 @@ endif
 $(OBJDIR)/fullimage.elf: $(OBJDIR)/fullimage.stage1.elf $(OBJDIR)/fullimage.data.bin.z
 ifneq (,$(findstring WITH_COMPRESSION,$(APP_CFLAGS)))
 	$(info [=] LD $@)
-	$(Q)$(CROSS_OBJCOPY) -O elf32-littlearm -I elf32-littlearm --strip-all --update-section .data=$(OBJDIR)/fullimage.data.bin.z $(OBJDIR)/fullimage.stage1.elf $@
+	$(Q)$(CROSS_OBJCOPY) -O elf32-littlearm -I elf32-littlearm --strip-all --remove-section .logtext --update-section .data=$(OBJDIR)/fullimage.data.bin.z $(OBJDIR)/fullimage.stage1.elf $@
 else
-	$(Q)$(CP) $(OBJDIR)/fullimage.stage1.elf $@
+	$(Q)$(CROSS_OBJCOPY) --remove-section .logtext $(OBJDIR)/fullimage.stage1.elf $@
 endif
 
 tarbin: $(OBJS)
