@@ -101,6 +101,11 @@ uint32_t BigBuf_get_size(void) {
     return s_bigbuf_size;
 }
 
+// offset of a BigBuf allocation, as CMD_DOWNLOAD_BIGBUF start index
+uint32_t BigBuf_offset(const uint8_t *p) {
+    return (uint32_t)(p - BigBuf);
+}
+
 // get the address of the emulator memory. Allocate part of Bigbuf for it, if not yet done
 uint8_t *BigBuf_get_EM_addr(void) {
     // not yet allocated
