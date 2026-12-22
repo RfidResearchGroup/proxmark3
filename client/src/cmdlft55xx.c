@@ -25,6 +25,7 @@
 #include "pm3_dsp.h"     // pm3_extract
 #include "pm3_fit.h"     // matched filter hypothesis bank
 #include <ctype.h>
+#include <math.h>
 #include <time.h>         // MingW
 #include "cmdparser.h"    // command_t
 #include "comms.h"
@@ -4866,6 +4867,285 @@ static bool IsCancelled(void) {
     return false;
 }
 
+// chk --score: rank passwords on the raw capture, no demod.
+// A good pwd makes the tag repeat block 0, so the capture repeats every 32 bits,
+// a bad one leaves the tag in regular read mode, like the dummy pwd baselines.
+#define T55XX_SCORE_BASELINES  3
+#define T55XX_SCORE_CLK_MIN    8
+#define T55XX_SCORE_CLK_MAX    128
+// even clocks only, RF/2n+2 in X-mode
+#define T55XX_SCORE_NCLK       (((T55XX_SCORE_CLK_MAX - T55XX_SCORE_CLK_MIN) / 2) + 1)
+
+typedef struct {
+    double *sig;
+    size_t len;
+    pm3_xcorr_ref_t *ref;
+    double prof[T55XX_SCORE_NCLK];
+} t55xx_score_cap_t;
+
+typedef struct {
+    uint32_t pwd;
+    uint8_t dl_mode;
+    uint8_t clk;
+    double score;
+    double repeat;
+    double gain;
+    double diff;
+} t55xx_score_t;
+
+static void t55xx_score_cap_free(t55xx_score_cap_t *cap) {
+    free(cap->sig);
+    pm3_xcorr_ref_free(cap->ref);
+    cap->sig = NULL;
+    cap->ref = NULL;
+    cap->len = 0;
+}
+
+// normalised autocorrelation at a 32 bit lag, for each clock
+static void t55xx_score_profile(t55xx_score_cap_t *cap) {
+
+    for (size_t i = 0; i < T55XX_SCORE_NCLK; i++) {
+
+        const size_t lag = 32 * (T55XX_SCORE_CLK_MIN + (2 * i));
+        cap->prof[i] = 0.0;
+
+        if ((lag * 2) > cap->len) {
+            continue;
+        }
+
+        double xy = 0.0, xx = 0.0, yy = 0.0;
+        for (size_t j = 0; j + lag < cap->len; j++) {
+            xy += cap->sig[j] * cap->sig[j + lag];
+            xx += cap->sig[j] * cap->sig[j];
+            yy += cap->sig[j + lag] * cap->sig[j + lag];
+        }
+
+        if (xx > 0.0 && yy > 0.0) {
+            cap->prof[i] = xy / sqrt(xx * yy);
+        }
+    }
+}
+
+// false on comms failure; a noise capture is kept, it scores low on its own
+static bool t55xx_score_capture(uint32_t pwd, uint8_t dl_mode, t55xx_score_cap_t *cap) {
+
+    g_GraphTraceLen = 0;
+    AcquireData(T55x7_PAGE0, T55x7_CONFIGURATION_BLOCK, true, pwd, dl_mode);
+    if (g_GraphTraceLen < (64 * T55XX_SCORE_CLK_MIN)) {
+        return false;
+    }
+
+    cap->sig = pm3_extract(g_GraphBuffer, g_GraphTraceLen, 0, g_GraphTraceLen);
+    if (cap->sig == NULL) {
+        return false;
+    }
+
+    cap->len = g_GraphTraceLen;
+    cap->ref = pm3_xcorr_prepare(cap->sig, cap->len);
+    if (cap->ref == NULL) {
+        t55xx_score_cap_free(cap);
+        return false;
+    }
+
+    t55xx_score_profile(cap);
+    return true;
+}
+
+// skip = baseline index to leave out, nbase when none
+static void t55xx_score_rate(const t55xx_score_cap_t *cap, const t55xx_score_cap_t *base, size_t nbase, size_t skip, t55xx_score_t *out) {
+
+    double repeat = 0.0;
+    for (size_t i = 0; i < T55XX_SCORE_NCLK; i++) {
+        repeat = MAX(repeat, cap->prof[i]);
+    }
+
+    // lowest clock close to the best, a 32*clk repeat also shows at 64*clk
+    out->clk = 0;
+    for (size_t i = 0; i < T55XX_SCORE_NCLK; i++) {
+        if (repeat > 0.0 && cap->prof[i] >= (repeat - 0.05)) {
+            out->clk = T55XX_SCORE_CLK_MIN + (2 * i);
+            break;
+        }
+    }
+
+    double gain = -1.0;
+    for (size_t i = 0; i < T55XX_SCORE_NCLK; i++) {
+        double b = -1.0;
+        for (size_t k = 0; k < nbase; k++) {
+            if (k != skip) {
+                b = MAX(b, base[k].prof[i]);
+            }
+        }
+        gain = MAX(gain, cap->prof[i] - b);
+    }
+
+    double sim = 0.0;
+    for (size_t k = 0; k < nbase; k++) {
+        if (k != skip) {
+            sim = MAX(sim, pm3_xcorr_peak_ref(cap->ref, base[k].ref, cap->len / 2));
+        }
+    }
+
+    out->repeat = repeat;
+    out->gain = MIN(MAX(gain, 0.0), 1.0);
+    out->diff = 1.0 - MIN(sim, 1.0);
+    out->score = repeat * (out->gain + out->diff) / 2.0;
+}
+
+static int t55xx_score_cmp(const void *a, const void *b) {
+    const double sa = ((const t55xx_score_t *)a)->score;
+    const double sb = ((const t55xx_score_t *)b)->score;
+    return (sa < sb) - (sa > sb);
+}
+
+static int t55xx_chk_score(const uint32_t *pwds, uint32_t count, uint8_t dl_start, bool all_modes, uint32_t top, bool full) {
+
+    const uint8_t dl_end = all_modes ? 3 : dl_start;
+    const uint8_t nmodes = dl_end - dl_start + 1;
+
+    // dummy pwds for the baselines, any found in the dictionary are skipped
+    static const uint32_t dummies[] = {
+        0x5C3A9E17, 0xE18B2D64, 0x3F7046D9, 0x9A1DC52B, 0x6E24F80C, 0xB7590E3A
+    };
+
+    uint32_t base_pwd[T55XX_SCORE_BASELINES] = {0};
+    size_t nbase = 0;
+    for (size_t i = 0; i < ARRAYLEN(dummies) && nbase < T55XX_SCORE_BASELINES; i++) {
+        bool used = false;
+        for (uint32_t c = 0; c < count && used == false; c++) {
+            used = (pwds[c] == dummies[i]);
+        }
+
+        if (used == false) {
+            base_pwd[nbase++] = dummies[i];
+        }
+    }
+
+    t55xx_score_cap_t base[4][T55XX_SCORE_BASELINES];
+    memset(base, 0, sizeof(base));
+
+    t55xx_score_t *res = calloc((size_t)count * nmodes, sizeof(t55xx_score_t));
+    if (res == NULL) {
+        PrintAndLogEx(WARNING, "failed to allocate memory");
+        return PM3_EMALLOC;
+    }
+
+    int ret = PM3_SUCCESS;
+    double noise = 0.0;
+
+    for (uint8_t dl = dl_start; dl <= dl_end; dl++) {
+
+        PrintAndLogEx(INFO, "baseline, downlink mode %u", dl);
+        for (size_t k = 0; k < nbase; k++) {
+            if (t55xx_score_capture(base_pwd[k], dl, &base[dl][k]) == false) {
+                PrintAndLogEx(WARNING, "baseline read failed");
+                ret = PM3_ESOFT;
+                goto out;
+            }
+        }
+
+        // each baseline rated against the others, what a bad pwd scores
+        for (size_t k = 0; k < nbase; k++) {
+            t55xx_score_t r = {0};
+            t55xx_score_rate(&base[dl][k], base[dl], nbase, k, &r);
+            noise = MAX(noise, r.score);
+        }
+    }
+
+    // well clear of the floor, no need to read the rest
+    const double stop = MAX(noise * 4, noise + 0.3);
+    bool stopped = false;
+
+    uint32_t n = 0;
+    for (uint32_t c = 0; c < count && stopped == false; c++) {
+
+        if (g_session.pm3_present == false) {
+            PrintAndLogEx(WARNING, "device offline\n");
+            ret = PM3_ENODATA;
+            goto out;
+        }
+
+        if (IsCancelled()) {
+            ret = PM3_EOPABORTED;
+            break;
+        }
+
+        PrintAndLogEx(INPLACE, "scoring %08"PRIX32"  ( %u / %u )", pwds[c], c + 1, count);
+
+        for (uint8_t dl = dl_start; dl <= dl_end; dl++) {
+
+            t55xx_score_cap_t cap = {0};
+            if (t55xx_score_capture(pwds[c], dl, &cap) == false) {
+                continue;
+            }
+
+            res[n].pwd = pwds[c];
+            res[n].dl_mode = dl;
+            t55xx_score_rate(&cap, base[dl], nbase, nbase, &res[n]);
+            t55xx_score_cap_free(&cap);
+
+            if (full == false && res[n].score > stop) {
+                stopped = true;
+            }
+            n++;
+
+            if (stopped) {
+                break;
+            }
+        }
+    }
+    PrintAndLogEx(NORMAL, "");
+
+    if (stopped) {
+        PrintAndLogEx(INFO, "stopped early on a strong candidate, use `" _YELLOW_("--full") "` to rank all");
+    }
+
+    qsort(res, n, sizeof(t55xx_score_t), t55xx_score_cmp);
+
+    PrintAndLogEx(INFO, "noise floor..... " _YELLOW_("%.2f") "  ( best dummy pwd score )", noise);
+    PrintAndLogEx(INFO, "");
+    PrintAndLogEx(INFO, " # | password | dl | score | repeat | gain | diff | clk");
+    PrintAndLogEx(INFO, "---+----------+----+-------+--------+------+------+-------");
+
+    const double hit = MAX(noise * 2, noise + 0.1);
+    for (uint32_t i = 0; i < n && i < top; i++) {
+        char pwd[30] = {0};
+        if (res[i].score > hit) {
+            snprintf(pwd, sizeof(pwd), _GREEN_("%08"PRIX32), res[i].pwd);
+        } else {
+            snprintf(pwd, sizeof(pwd), "%08"PRIX32, res[i].pwd);
+        }
+
+        PrintAndLogEx(INFO, "%2u | %s | %2u | %5.2f |  %5.2f | %4.2f | %4.2f | RF/%u"
+                      , i + 1
+                      , pwd
+                      , res[i].dl_mode
+                      , res[i].score
+                      , res[i].repeat
+                      , res[i].gain
+                      , res[i].diff
+                      , res[i].clk
+                     );
+    }
+    PrintAndLogEx(INFO, "");
+
+    if (n == 0 || res[0].score <= hit) {
+        PrintAndLogEx(WARNING, "no candidate above the noise floor");
+        goto out;
+    }
+
+    PrintAndLogEx(HINT, "Hint: best effort ranking, verify with `" _YELLOW_("lf t55xx detect -p <pwd>") "`");
+
+out:
+    for (size_t m = 0; m < 4; m++) {
+        for (size_t k = 0; k < T55XX_SCORE_BASELINES; k++) {
+            t55xx_score_cap_free(&base[m][k]);
+        }
+    }
+    free(res);
+    return ret;
+}
+
 // load a default pwd file.
 static int CmdT55xxChkPwds(const char *Cmd) {
     CLIParserContext *ctx;
@@ -4876,7 +5156,8 @@ static int CmdT55xxChkPwds(const char *Cmd) {
                   _RED_("WARNING:") _CYAN_(" this may brick non-password protected chips!"),
                   "lf t55xx chk -m                     -> use dictionary from flash memory (RDV4)\n"
                   "lf t55xx chk -f my_dictionary_pwds  -> loads a default keys dictionary file\n"
-                  "lf t55xx chk --em aa11223344        -> try known pwdgen algo from some cloners based on EM4100 ID"
+                  "lf t55xx chk --em aa11223344        -> try known pwdgen algo from some cloners based on EM4100 ID\n"
+                  "lf t55xx chk --score --top 10       -> rank passwords on the raw capture, no demod needed"
                  );
 
     /*
@@ -4885,14 +5166,17 @@ static int CmdT55xxChkPwds(const char *Cmd) {
       start index to call arg_add_t55xx_downloadlink() is 4 (1 + 3) given the above sample
     */
 
-    // 1 (help) + 3 (three user specified params) + (6 T55XX_DLMODE_ALL)
-    void *argtable[4 + 6] = {
+    // 1 (help) + 6 (six user specified params) + (6 T55XX_DLMODE_ALL)
+    void *argtable[7 + 6] = {
         arg_param_begin,
         arg_lit0("m", "fm", "use dictionary from flash memory (RDV4)"),
         arg_str0("f", "file", "<fn>", "file name"),
         arg_str0(NULL, "em", "<hex>", "EM4100 ID (5 hex bytes)"),
+        arg_lit0(NULL, "score", "rank passwords on the raw capture instead of a decode"),
+        arg_u64_0(NULL, "top", "<dec>", "number of ranked passwords to show (def 5)"),
+        arg_lit0(NULL, "full", "with --score, read the whole dictionary, no early stop"),
     };
-    uint8_t idx = 4;
+    uint8_t idx = 7;
     arg_add_t55xx_downloadlink(argtable, &idx, T55XX_DLMODE_ALL, T55XX_DLMODE_ALL);
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
@@ -4922,15 +5206,23 @@ static int CmdT55xxChkPwds(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    bool r0 = arg_get_lit(ctx, 4);
-    bool r1 = arg_get_lit(ctx, 5);
-    bool r2 = arg_get_lit(ctx, 6);
-    bool r3 = arg_get_lit(ctx, 7);
-    bool ra = arg_get_lit(ctx, 8);
+    bool use_score = arg_get_lit(ctx, 4);
+    uint32_t top = arg_get_u32_def(ctx, 5, 5);
+    bool full = arg_get_lit(ctx, 6);
+    bool r0 = arg_get_lit(ctx, 7);
+    bool r1 = arg_get_lit(ctx, 8);
+    bool r2 = arg_get_lit(ctx, 9);
+    bool r3 = arg_get_lit(ctx, 10);
+    bool ra = arg_get_lit(ctx, 11);
     CLIParserFree(ctx);
 
     if ((r0 + r1 + r2 + r3 + ra) > 1) {
         PrintAndLogEx(FAILED, "Error multiple downlink encoding");
+        return PM3_EINVARG;
+    }
+
+    if (use_score && from_flash) {
+        PrintAndLogEx(FAILED, "--score works on a client dictionary, not with -m");
         return PM3_EINVARG;
     }
 
@@ -5006,6 +5298,42 @@ static int CmdT55xxChkPwds(const char *Cmd) {
             }
         } else {
             PrintAndLogEx(WARNING, "check pwd failed");
+        }
+        goto out;
+    }
+
+    if (use_score) {
+        uint32_t keycount = 0;
+        uint8_t *keyblock = NULL;
+
+        res = loadFileDICTIONARY_safe(filename, (void **) &keyblock, 4, &keycount);
+        if (res != PM3_SUCCESS || keycount == 0 || keyblock == NULL) {
+            PrintAndLogEx(WARNING, "no keys found in file");
+            free(keyblock);
+            return PM3_ESOFT;
+        }
+
+        uint32_t count = keycount + (use_calc_password ? 1 : 0);
+        uint32_t *pwds = calloc(count, sizeof(uint32_t));
+        if (pwds == NULL) {
+            free(keyblock);
+            return PM3_EMALLOC;
+        }
+
+        uint32_t n = 0;
+        if (use_calc_password) {
+            pwds[n++] = card_password;
+        }
+
+        for (uint32_t c = 0; c < keycount; c++) {
+            pwds[n++] = bytes_to_num(keyblock + (4 * c), 4);
+        }
+        free(keyblock);
+
+        res = t55xx_chk_score(pwds, count, downlink_mode, ra, top, full);
+        free(pwds);
+        if (res != PM3_SUCCESS && res != PM3_EOPABORTED) {
+            return res;
         }
         goto out;
     }
