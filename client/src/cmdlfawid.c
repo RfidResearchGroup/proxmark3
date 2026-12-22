@@ -398,12 +398,19 @@ static int CmdAWIDReader(const char *Cmd) {
         PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
     }
 
+    int res;
     do {
-        lf_read(false, 12000);
-        demodAWID(!cm);
+        res = lf_read_ex(false, 12000, !cm);
+        if (res == PM3_EOPABORTED) {
+            return PM3_SUCCESS;
+        }
+        // a failed read leaves the previous samples in the graph buffer
+        if (res == PM3_SUCCESS) {
+            demodAWID(!cm);
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
-    return PM3_SUCCESS;
+    return cm ? PM3_SUCCESS : res;
 }
 
 static int CmdAWIDClone(const char *Cmd) {
@@ -445,7 +452,7 @@ static int CmdAWIDClone(const char *Cmd) {
     // Q5
     if (q5) {
         //t5555 (Q5) BITRATE = (RF-2)/2 (iceman)
-        blocks[0] = T5555_FIXED | T5555_MODULATION_FSK2 | T5555_INVERT_OUTPUT | T5555_SET_BITRATE(50) | 3 << T5555_MAXBLOCK_SHIFT;
+        blocks[0] = T5555_FIXED | T5555_MODULATION_FSK2a | T5555_SET_BITRATE(50) | 3 << T5555_MAXBLOCK_SHIFT;
         snprintf(cardtype, sizeof(cardtype), "Q5/T5555");
     }
 
