@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hw ping` - payload capped at what the device / link takes, not the client's PM3_CMD_DATA_SIZE, and round trip timed in fractional ms (@Antiklesys)
+- Changed client download loop - yields to the RX thread when nothing is queued (@iceman1001)
 - Fixed sequence terminator demod - a copy ending in the next ST spliced a spike, block reads failed (@iceman1001)
 - Fixed `lf indala clone` - 64 bit clone wrote all 8 blocks and verify failed; demod rejects odd sizes (@iceman1001)
 - Fixed `lf t55xx chk/bruteforce/recoverpw` - password reads overwrote block 0 on a tag without the PWD bit, now refused (@iceman1001)
