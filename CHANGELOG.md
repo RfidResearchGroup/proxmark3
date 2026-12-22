@@ -4,6 +4,9 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `auto` - with no card on a PM5 it no longer repeats the whole LF carrier sweep at five carriers (@gcs-dev-stack)
+- Fixed ePassport tests, `emojis_scrap_github.py` - read / write UTF-8 explicitly, for Windows (@iceman1001)
+- Fixed `pm5_rtc_tick_test.py` / `dfc_converter_test.py` - read source and JSON as UTF-8 so non-ASCII content does not crash the tests on Windows (@gcs-dev-stack)
+- Fixed `hf mf autopwn` on FM11RF08S - the initial-key search also tries keys found earlier, a bad `-f` fails before card work (@iceman1001)
 - Fixed `hf mf autopwn` on FM11RF08S - a large `-f` dictionary loads fast, an empty one is refused (@iceman1001)
 - Fixed `hf mf autopwn` on FM11RF08S static encrypted nonce cards - it now runs the default-key dictionary check against the nonce evidence and honors a user `-f` dictionary, where before it did neither (@gcs-dev-stack)
 - Fixed `auto` - the saved LF trace file name uses `-` not `:` in the time, so it is a valid Windows file name (@gcs-dev-stack)

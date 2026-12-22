@@ -619,6 +619,31 @@ static int fm11_load_default_keys(fm11_keylist_t *defaults, const char *extra_di
     return fm11_keylist_dedupe(defaults);
 }
 
+// keys autopwn already found first, then the defaults
+static int fm11_initial_key_list(fm11_keylist_t *out, const sector_t *known_sectors, size_t known_sector_count,
+                                 const fm11_keylist_t *defaults) {
+    size_t known_cnt = (known_sectors == NULL) ? 0 : MIN(known_sector_count, (size_t)FM11RF08S_NORMAL_SECTORS);
+    for (size_t sec = 0; sec < known_cnt; sec++) {
+        for (uint8_t kt = 0; kt < 2; kt++) {
+            if (known_sectors[sec].foundKey[kt] == 0) {
+                continue;
+            }
+            int res = fm11_keylist_push(out, known_sectors[sec].Key[kt], 0);
+            if (res != PM3_SUCCESS) {
+                return res;
+            }
+        }
+    }
+
+    for (uint32_t i = 0; i < defaults->count; i++) {
+        int res = fm11_keylist_push(out, defaults->data[i].key, 0);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+    }
+    return fm11_keylist_dedupe(out);
+}
+
 static bool fm11_keylist_promote_existing(fm11_keylist_t *list, uint64_t key) {
     if (list == NULL) {
         return false;
@@ -2987,8 +3012,16 @@ int HFMFSENRecover(bool keep_nonces, bool no_oob, bool reader_mode, bool offline
 
     PrintAndLogEx(INFO, "Static Encrypted Nonce Key Recovery");
 
+    // before any card work, a bad -f dictionary stops here
+    int load_res = fm11_load_default_keys(&default_keys, extra_dict);
+    if (load_res != PM3_SUCCESS) {
+        fm11_keylist_free(&default_keys);
+        return load_res;
+    }
+
     int card_res = fm11_select_mifare_classic(&card);
     if (card_res != PM3_SUCCESS) {
+        fm11_keylist_free(&default_keys);
         return card_res;
     }
 
@@ -3009,14 +3042,16 @@ int HFMFSENRecover(bool keep_nonces, bool no_oob, bool reader_mode, bool offline
         PrintAndLogEx(WARNING, "Unable to collect FM11RF08S nonce evidence with standard Fudan backdoor keys");
         PrintAndLogEx(INFO, "Trying default-key dictionary to find an initial normal sector key");
 
-        int retval = fm11_load_default_keys(&default_keys, extra_dict);
-        if (retval != PM3_SUCCESS) {
-            fm11_keylist_free(&default_keys);
-            return retval;
+        fm11_keylist_t initial_keys = {0};
+        int retval = fm11_initial_key_list(&initial_keys, known_sectors, known_sector_count, &default_keys);
+        if (retval == PM3_SUCCESS) {
+            retval = fm11_collect_nonces_from_default_key_fallback(&initial_keys, &card, &nonces, active_key_bytes);
         }
+        fm11_keylist_free(&initial_keys);
 
-        retval = fm11_collect_nonces_from_default_key_fallback(&default_keys, &card, &nonces, active_key_bytes);
         if (retval != PM3_SUCCESS) {
+            fm11_sen_finish_inplace();
+            fm11_sen_progress_footer();
             DropField();
             PrintAndLogEx(WARNING, "Unable to collect FM11RF08S nonce evidence with the default-key dictionary");
             PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf mf isen --collect_fm11rf08s_without_backdoor") "` and a known key");
@@ -3090,13 +3125,6 @@ int HFMFSENRecover(bool keep_nonces, bool no_oob, bool reader_mode, bool offline
             goto out;
         }
         fm11_wait_for_enter("Reader material processed. Place the FM11RF08S card back on the antenna and press Enter to continue");
-    }
-
-    if (default_keys.count == 0) {
-        retval = fm11_load_default_keys(&default_keys, extra_dict);
-        if (retval != PM3_SUCCESS) {
-            goto out;
-        }
     }
 
     if (skip_default_key_check) {
