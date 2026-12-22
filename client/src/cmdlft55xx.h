@@ -231,5 +231,5 @@ uint8_t t55xx_try_one_password(uint32_t password, uint8_t downlink_mode, bool tr
 void printT55x7Trace(t55x7_tracedata_t data, uint8_t start);
 void printT5555Trace(t5555_tracedata_t data, uint8_t repeat);
 
-int clone_t55xx_tag(uint32_t *blockdata, uint8_t numblocks);
+int clone_t55xx_tag(uint32_t *blockdata, uint8_t numblocks, bool q5);
 #endif

@@ -393,7 +393,7 @@ static int CmdNexWatchClone(const char *Cmd) {
     if (em) {
         res = em4x05_clone_tag(blocks, nblocks, 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, nblocks);
+        res = clone_t55xx_tag(blocks, nblocks, q5);
     }
     PrintAndLogEx(SUCCESS, "Done!");
     PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`lf nexwatch reader`") " to verify");

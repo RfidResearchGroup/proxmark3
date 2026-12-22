@@ -434,7 +434,7 @@ static int CmdLFNedapClone(const char *Cmd) {
     if (em) {
         res = em4x05_clone_tag(blocks, max, 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, max);
+        res = clone_t55xx_tag(blocks, max, q5);
     }
 
     if (res == PM3_SUCCESS) {

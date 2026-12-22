@@ -323,7 +323,7 @@ static int CmdSecurakeyClone(const char *Cmd) {
     if (em) {
         res = em4x05_clone_tag(blocks, data_blocks + 1, 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, data_blocks + 1);
+        res = clone_t55xx_tag(blocks, data_blocks + 1, q5);
     }
     PrintAndLogEx(SUCCESS, "Done!");
     PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`lf securakey reader`") " to verify");
