@@ -65,6 +65,8 @@ static size_t t55xx_psk3_resolve(uint8_t nblk, uint32_t *only);
 static bool t55xx_block0_rotation_ambiguous(void);
 static bool t55xx_resolve_block0_rotation(uint8_t nblk);
 static int t55xx_trace_block1_start(uint8_t offset);
+static bool t55xx_verify_write_ex(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t data, bool redetect, bool anchored);
+static bool t55xx_write_needs_anchor(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t data);
 
 // Default configuration
 static t55xx_conf_block_t config = {
@@ -186,6 +188,7 @@ static bool t55xx_demod_offset(uint8_t *idx) {
     const bool psk = (config.modulation == DEMOD_PSK1) || (config.modulation == DEMOD_PSK2) || (config.modulation == DEMOD_PSK3);
 
     if (psk && s_block_read_capture && g_DemodClock > 0) {
+
         while ((bit + 64) <= (int32_t)g_DemodBufferLen) {
 
             const int32_t first_sample = g_DemodStartIdx + (bit * g_DemodClock);
@@ -244,6 +247,11 @@ static bool t55xx_stream_holds(uint32_t data) {
         return true;
     }
     return false;
+}
+
+// a live detect found where a block starts. lf t55xx config does not say it
+static bool t55xx_boundary_known(void) {
+    return (config.block0Status == AUTODETECT) && config.anchor_valid;
 }
 
 // extended mode: master key 6 or 9 and the X bit. Not on a Q5, where that bit is part of the bit rate
@@ -368,7 +376,7 @@ static void T55x7_ClearAllBlockData(void) {
     }
 }
 
-int clone_t55xx_tag(uint32_t *blockdata, uint8_t numblocks) {
+int clone_t55xx_tag(uint32_t *blockdata, uint8_t numblocks, bool q5) {
 
     if (blockdata == NULL)
         return PM3_EINVARG;
@@ -377,6 +385,30 @@ int clone_t55xx_tag(uint32_t *blockdata, uint8_t numblocks) {
         return PM3_EINVARG;
 
     PacketResponseNG resp;
+
+    // a tag that ignores the writes can pass the verify only if it answers the new block 0 already:
+    // only then the data blocks are read before the writes. Block 0 has no entry, its place in the stream sets the boundary
+    bool anchored[8] = {false};
+    bool configured = false;
+    const bool unique = t55xx_rotation_unique(blockdata[0]);
+
+    if (unique) {
+
+        SetConfigWithBlock0Ex(blockdata[0], 0, q5);
+
+        const int pre = T55xxReadBlockEx(T55x7_CONFIGURATION_BLOCK, false, false, 0, 0, config.downlink_mode, false);
+
+        if (pre == PM3_SUCCESS) {
+            configured = t55xx_stream_holds(blockdata[0]);
+        }
+    }
+
+    if (configured) {
+
+        for (uint8_t i = 1; i < numblocks; i++) {
+            anchored[i] = t55xx_write_needs_anchor(i, false, false, 0, 0, config.downlink_mode, blockdata[i]);
+        }
+    }
 
     // fast push mode
     g_conn.block_after_ACK = true;
@@ -407,13 +439,13 @@ int clone_t55xx_tag(uint32_t *blockdata, uint8_t numblocks) {
     for (int8_t i = 0; i < numblocks; i++) {
 
         if (i == 0) {
-            SetConfigWithBlock0(blockdata[0]);
+            SetConfigWithBlock0Ex(blockdata[0], 0, q5);
             if (t55xxAcquireAndCompareBlock0(false, 0, blockdata[0], false)) {
                 continue;
             }
         }
 
-        if (t55xxVerifyWrite(i, 0, false, false, 0, 0xFF, blockdata[i]) == false) {
+        if (t55xx_verify_write_ex(i, 0, false, false, 0, 0xFF, blockdata[i], true, anchored[i]) == false) {
             res++;
         }
     }
@@ -460,6 +492,13 @@ static bool t55xxProtect(bool lock, bool usepwd, uint8_t override, uint32_t pass
         block0 &= ~(1 << 4);
     }
 
+    const bool boundary = t55xx_boundary_known();
+    bool anchored = false;
+
+    if (boundary) {
+        anchored = t55xx_write_needs_anchor(T55x7_PWD_BLOCK, T55x7_PAGE0, usepwd, override, password, downlink_mode, new_password);
+    }
+
     // write new password
     if (t55xxWrite(T55x7_PWD_BLOCK, T55x7_PAGE0, usepwd, testmode, password, downlink_mode, new_password) != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "Failed to write new password");
@@ -471,7 +510,7 @@ static bool t55xxProtect(bool lock, bool usepwd, uint8_t override, uint32_t pass
     // validate new password
     uint32_t curr_password = (isPwdBitAlreadySet) ? new_password : password;
 
-    if (t55xxVerifyWrite(T55x7_PWD_BLOCK, T55x7_PAGE0, usepwd, override, curr_password, downlink_mode, new_password) == false) {
+    if (t55xx_verify_write_ex(T55x7_PWD_BLOCK, T55x7_PAGE0, usepwd, override, curr_password, downlink_mode, new_password, true, anchored) == false) {
         PrintAndLogEx(WARNING, "Failed to validate the password write. aborting.");
         return false;
     } else {
@@ -548,7 +587,8 @@ bool t55xxAcquireAndDetect(bool usepwd, uint32_t password, uint32_t known_block0
     return false;
 }
 
-static bool t55xx_verify_write_ex(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t data, bool redetect) {
+// anchored: the tag answered `data` before the write too, see t55xx_write_needs_anchor()
+static bool t55xx_verify_write_ex(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t data, bool redetect, bool anchored) {
 
     uint32_t read_data = 0;
     bool ok = false;
@@ -559,11 +599,14 @@ static bool t55xx_verify_write_ex(uint8_t block, bool page1, bool usepwd, uint8_
     int res = T55xxReadBlockEx(block, page1, usepwd, override, password, downlink_mode, false);
     if (res == PM3_SUCCESS) {
 
-        // at the anchored boundary only: the stream repeats the word the tag
-        // holds, so it carries every rotation of it
-        const bool got = GetT55xxBlockData(&read_data);
+        // the value being anywhere in the stream is the proof, not the value at
+        // one cached offset.  a correct write read back on a different bit
+        // boundary used to report as a validation failure
+        if (anchored == false) {
+            ok = t55xx_stream_holds(data);
+        }
 
-        if (got) {
+        if (ok == false && GetT55xxBlockData(&read_data)) {
             ok = (read_data == data);
         }
     }
@@ -581,14 +624,69 @@ static bool t55xx_verify_write_ex(uint8_t block, bool page1, bool usepwd, uint8_
             return false;
         }
 
-        return t55xx_verify_write_ex(block, page1, usepwd, 2, password, config.downlink_mode, data, false);
+        return t55xx_verify_write_ex(block, page1, usepwd, 2, password, config.downlink_mode, data, false, anchored);
     }
 
     return false;
 }
 
 bool t55xxVerifyWrite(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t data) {
-    return t55xx_verify_write_ex(block, page1, usepwd, override, password, downlink_mode, data, true);
+    return t55xx_verify_write_ex(block, page1, usepwd, override, password, downlink_mode, data, true, false);
+}
+
+// Before a write. True when the tag answers `data` at a bit position that is not the block boundary:
+// it holds the value rotated. A write it ignores leaves that stream as it is, so the verify compares at the boundary
+static bool t55xx_write_needs_anchor(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t data) {
+
+    // the safety check of T55xxReadBlockEx() runs a detect. Not here: without override, a password read only
+    // after detect confirmed it. With override it is the read the verify makes after the write, without its notice
+    if (usepwd && override == 0) {
+
+        const bool confirmed = config.pwd_known && config.pwd_bit && (config.pwd == password);
+
+        if (confirmed == false) {
+            return false;
+        }
+    }
+
+    uint8_t quiet = override;
+
+    if (override == 1) {
+        quiet = 2;
+    }
+
+    const int res = T55xxReadBlockEx(block, page1, usepwd, quiet, password, downlink_mode, false);
+
+    if (res != PM3_SUCCESS) {
+        return false;
+    }
+
+    bool in_stream = false;
+
+    for (size_t i = 0; i + 32 <= g_DemodBufferLen; i++) {
+
+        const uint32_t word = PackBits(0, 32, g_DemodBuffer + i);
+
+        if (word == data) {
+            in_stream = true;
+            break;
+        }
+    }
+
+    if (in_stream == false) {
+        return false;
+    }
+
+    uint32_t old = 0;
+    const bool got = GetT55xxBlockData(&old);
+    const bool same = got && (old == data);
+
+    if (same) {
+        return false;
+    }
+
+    PrintAndLogEx(DEBUG, "DEBUG: (t55xx) block %u answers %08X rotated before the write, verify at the block boundary", block, data);
+    return true;
 }
 
 int t55xxWrite(uint8_t block, bool page1, bool usepwd, bool testMode, uint32_t password, uint8_t downlink_mode, uint32_t data) {
@@ -645,6 +743,7 @@ static void t55xx_q5_block0_fields(uint32_t block0, uint32_t *dbr, uint32_t *dat
     *dbr = ARRAYLEN(basic);
 
     for (uint32_t i = 0; i < ARRAYLEN(basic); i++) {
+
         if (basic[i] == rf) {
             *dbr = i;
         }
@@ -667,11 +766,11 @@ static void t55xx_q5_block0_fields(uint32_t block0, uint32_t *dbr, uint32_t *dat
             *datamod = DEMOD_PSK3;
             break;
         // the inverse bit picks FSK1, FSK2 or biphase a
-        case T5555_MODULATION_FSK1:
+        case T5555_MODULATION_FSK1a:
             *datamod = (inverse) ? DEMOD_FSK1 : DEMOD_FSK1a;
             *inv = false;
             break;
-        case T5555_MODULATION_FSK2:
+        case T5555_MODULATION_FSK2a:
             *datamod = (inverse) ? DEMOD_FSK2 : DEMOD_FSK2a;
             *inv = false;
             break;
@@ -708,19 +807,19 @@ static uint32_t t55xx_q5_block0_mod(uint32_t block0, uint8_t modulation, bool in
             bits = T5555_MODULATION_DIRECT;
             break;
         case DEMOD_FSK1a:
-            bits = T5555_MODULATION_FSK1;
+            bits = T5555_MODULATION_FSK1a;
             inv = false;
             break;
         case DEMOD_FSK1:
-            bits = T5555_MODULATION_FSK1;
+            bits = T5555_MODULATION_FSK1a;
             inv = true;
             break;
         case DEMOD_FSK2a:
-            bits = T5555_MODULATION_FSK2;
+            bits = T5555_MODULATION_FSK2a;
             inv = false;
             break;
         case DEMOD_FSK2:
-            bits = T5555_MODULATION_FSK2;
+            bits = T5555_MODULATION_FSK2a;
             inv = true;
             break;
         case DEMOD_BI:
@@ -747,7 +846,8 @@ void SetConfigWithBlock0(uint32_t block0) {
 }
 void SetConfigWithBlock0Ex(uint32_t block0, uint8_t offset, bool Q5) {
     // T55x7
-    uint32_t extend = (block0 >> (32 - 15)) & 0x01;
+    const t55xx_conf_block_t probe = { .block0 = block0, .Q5 = Q5 };
+    const bool extend = t55xx_conf_xmode(&probe);
     uint32_t dbr;
     if (extend)
         dbr = (block0 >> (32 - 14)) & 0x3F;
@@ -3830,13 +3930,20 @@ static int CmdT55xxWriteBlock(const char *Cmd) {
 
     PrintAndLogEx(INFO, "Writing page %d  block: %02d  data: 0x%08X %s", page1, block, data, (usepwd) ? pwdstr : "");
 
+    const bool boundary = t55xx_boundary_known();
+    bool anchored = false;
+
+    if (validate && boundary && block <= 7) {
+        anchored = t55xx_write_needs_anchor(block, page1, usepwd, 1, password, downlink_mode, data);
+    }
+
     if (t55xxWrite(block, page1, usepwd, testmode, password, downlink_mode, data) != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "Write failed");
         return PM3_ESOFT;
     }
 
     if (validate) {
-        bool isOK = t55xxVerifyWrite(block, page1, usepwd, 1, password, downlink_mode, data);
+        bool isOK = t55xx_verify_write_ex(block, page1, usepwd, 1, password, downlink_mode, data, true, anchored);
         if (isOK)
             PrintAndLogEx(SUCCESS, "Write OK, validation successful");
         else
