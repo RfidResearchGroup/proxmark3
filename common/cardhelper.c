@@ -23,6 +23,7 @@
 #include "ui.h"
 #include "util.h"
 #include "commonutil.h"
+#include "protocols.h"
 
 #define CARD_INS_DECRYPT    0x01
 #define CARD_INS_ENCRYPT    0x02
@@ -32,11 +33,6 @@
 #define CARD_INS_PINSIZE    0x08
 #define CARD_INS_CC         0x81
 #define CARD_INS_CC_DESC    0x82
-
-// at least min_len bytes, ending in SW 90 00
-static bool resp_ok(const uint8_t *resp, int resp_len, int min_len) {
-    return (resp_len >= min_len) && (resp[resp_len - 2] == 0x90) && (resp[resp_len - 1] == 0x00);
-}
 
 // look for CardHelper
 bool IsCardHelperPresent(bool verbose) {
@@ -121,7 +117,7 @@ static bool executeCrypto(uint8_t ins, uint8_t *src, uint8_t *dest) {
     uint8_t dec[11] = {0};
     ExchangeAPDUSC(false, cmd, sizeof(cmd), true, true, dec, sizeof(dec), &resp_len);
     // 8 bytes + SW
-    if (resp_len == 10 && resp_ok(dec, resp_len, 10)) {
+    if ((resp_len == 10) && (get_sw(dec, resp_len) == ISO7816_OK)) {
         memcpy(dest, dec, 8);
         return true;
     }
@@ -149,7 +145,7 @@ void DecodeBlock6(uint8_t *src) {
     ExchangeAPDUSC(false, c, sizeof(c), false, true, resp, sizeof(resp), &resp_len);
 
     // 9 bytes echoed, text, SW
-    if (resp_ok(resp, resp_len, 11) == false) {
+    if ((resp_len < 11) || (get_sw(resp, resp_len) != ISO7816_OK)) {
         PrintAndLogEx(DEBUG, "decodeblock6, bad response ( " _RED_("%s") " )", sprint_hex_inrow(resp, resp_len));
         return;
     }
@@ -160,7 +156,7 @@ void DecodeBlock6(uint8_t *src) {
     c[5] = 0x02;
     ExchangeAPDUSC(false, c, sizeof(c), false, false, resp, sizeof(resp), &resp_len);
 
-    if (resp_ok(resp, resp_len, 11) == false) {
+    if ((resp_len < 11) || (get_sw(resp, resp_len) != ISO7816_OK)) {
         PrintAndLogEx(DEBUG, "decodeblock6, bad response ( " _RED_("%s") " )", sprint_hex_inrow(resp, resp_len));
         return;
     }
@@ -177,7 +173,7 @@ uint8_t GetNumberBlocksForUserId(uint8_t *src) {
     ExchangeAPDUSC(false, c, sizeof(c), false, false, resp, sizeof(resp), &resp_len);
 
     // 8 bytes echoed, count, SW
-    if (resp_ok(resp, resp_len, 11) == false) {
+    if ((resp_len < 11) || (get_sw(resp, resp_len) != ISO7816_OK)) {
         return 0;
     }
 
@@ -193,7 +189,7 @@ uint8_t GetPinSize(uint8_t *src) {
     ExchangeAPDUSC(false, c, sizeof(c), false, false, resp, sizeof(resp), &resp_len);
 
     // 8 bytes echoed, size, SW
-    if (resp_ok(resp, resp_len, 11) == false) {
+    if ((resp_len < 11) || (get_sw(resp, resp_len) != ISO7816_OK)) {
         return 0;
     }
 
