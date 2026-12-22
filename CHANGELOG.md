@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf t55xx read` / `lf t55xx dump` on FSK tags - a block no longer comes back rotated by one bit (@mfcarroll)
 - Added usage instructions on Huawei HarmonyOS (@team-orangeBlue)
 - Fixed lua `utils.confirm()` - endless prompt loop when stdin is closed (@iceman1001)
 - Fixed `hf mf dump` - memory leak when the key file is too small (@iceman1001)
