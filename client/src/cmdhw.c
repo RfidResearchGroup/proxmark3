@@ -1582,6 +1582,11 @@ static int CmdPing(const char *Cmd) {
     if (len > PM3_CMD_DATA_SIZE)
         len = PM3_CMD_DATA_SIZE;
 
+    // the device / link may take less than the client's PM3_CMD_DATA_SIZE
+    if (g_conn.max_cmd_data_size && (len > g_conn.max_cmd_data_size)) {
+        len = g_conn.max_cmd_data_size;
+    }
+
     if (len) {
         PrintAndLogEx(INFO, "Ping sent with payload len... " _YELLOW_("%d"), len);
     } else {
@@ -1596,10 +1601,12 @@ static int CmdPing(const char *Cmd) {
         data[i] = i & 0xFF;
     }
 
-    uint64_t tms = msclock();
+    // usclock, msclock ticks every ~15.6 ms on Windows
+    uint64_t tus = usclock();
     SendCommandNG(CMD_PING, data, len);
     if (WaitForResponseTimeout(CMD_PING, &resp, 1000)) {
-        tms = msclock() - tms;
+        tus = usclock() - tus;
+        double tms = (double)tus / 1000.0;
         if (resp.status != PM3_SUCCESS) {
             PrintAndLogEx(ERR, "Ping failed (status %d)", resp.status);
             return resp.status;
@@ -1611,12 +1618,12 @@ static int CmdPing(const char *Cmd) {
         if (len) {
             bool error = (memcmp(data, resp.data.asBytes, len) != 0);
             PrintAndLogEx((error) ? ERR : SUCCESS, "Ping response " _GREEN_("received")
-                          " in " _YELLOW_("%" PRIu64) " ms and content ( %s )",
+                          " in " _YELLOW_("%.3f") " ms and content ( %s )",
                           tms, error ? _RED_("fail") : _GREEN_("ok"));
             return error ? PM3_EIO : PM3_SUCCESS;
         } else {
             PrintAndLogEx(SUCCESS, "Ping response " _GREEN_("received")
-                          " in " _YELLOW_("%" PRIu64) " ms", tms);
+                          " in " _YELLOW_("%.3f") " ms", tms);
         }
     } else {
         PrintAndLogEx(WARNING, "Ping response " _RED_("timeout"));
