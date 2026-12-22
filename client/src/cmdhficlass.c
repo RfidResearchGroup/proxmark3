@@ -4421,6 +4421,9 @@ static int CmdHFiClass_TearBlock(const char *Cmd) {
                     reread = false;
                 } else if (res != PM3_SUCCESS) {
                     decrease = true;
+                    if (readcount == 100) {
+                        PrintAndLogEx(WARNING, "\nCard not responding after %d attempts, press " _GREEN_("<Enter>") " to abort", readcount);
+                    }
                 }
 
                 readcount++;
