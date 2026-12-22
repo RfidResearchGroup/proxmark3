@@ -33,6 +33,11 @@
 #define CARD_INS_CC         0x81
 #define CARD_INS_CC_DESC    0x82
 
+// at least min_len bytes, ending in SW 90 00
+static bool resp_ok(const uint8_t *resp, int resp_len, int min_len) {
+    return (resp_len >= min_len) && (resp[resp_len - 2] == 0x90) && (resp[resp_len - 1] == 0x00);
+}
+
 // look for CardHelper
 bool IsCardHelperPresent(bool verbose) {
 
@@ -115,7 +120,8 @@ static bool executeCrypto(uint8_t ins, uint8_t *src, uint8_t *dest) {
     int resp_len = 0;
     uint8_t dec[11] = {0};
     ExchangeAPDUSC(false, cmd, sizeof(cmd), true, true, dec, sizeof(dec), &resp_len);
-    if (resp_len == 10) {
+    // 8 bytes + SW
+    if (resp_len == 10 && resp_ok(dec, resp_len, 10)) {
         memcpy(dest, dec, 8);
         return true;
     }
@@ -142,8 +148,9 @@ void DecodeBlock6(uint8_t *src) {
     // first part
     ExchangeAPDUSC(false, c, sizeof(c), false, true, resp, sizeof(resp), &resp_len);
 
-    if (resp_len < 11) {
-        PrintAndLogEx(DEBUG, "decodeblock6, wrong response len, expected 11 got ( " _RED_("%d") " )", resp_len);
+    // 9 bytes echoed, text, SW
+    if (resp_ok(resp, resp_len, 11) == false) {
+        PrintAndLogEx(DEBUG, "decodeblock6, bad response ( " _RED_("%s") " )", sprint_hex_inrow(resp, resp_len));
         return;
     }
 
@@ -153,8 +160,8 @@ void DecodeBlock6(uint8_t *src) {
     c[5] = 0x02;
     ExchangeAPDUSC(false, c, sizeof(c), false, false, resp, sizeof(resp), &resp_len);
 
-    if (resp_len < 11) {
-        PrintAndLogEx(DEBUG, "decodeblock6, wrong response len, expected 11 got ( " _RED_("%d") " )", resp_len);
+    if (resp_ok(resp, resp_len, 11) == false) {
+        PrintAndLogEx(DEBUG, "decodeblock6, bad response ( " _RED_("%s") " )", sprint_hex_inrow(resp, resp_len));
         return;
     }
 
@@ -169,7 +176,8 @@ uint8_t GetNumberBlocksForUserId(uint8_t *src) {
     memcpy(c + 5, src, 8);
     ExchangeAPDUSC(false, c, sizeof(c), false, false, resp, sizeof(resp), &resp_len);
 
-    if (resp_len < 8) {
+    // 8 bytes echoed, count, SW
+    if (resp_ok(resp, resp_len, 11) == false) {
         return 0;
     }
 
@@ -183,14 +191,13 @@ uint8_t GetPinSize(uint8_t *src) {
     uint8_t c[] = {0x96, CARD_INS_PINSIZE, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
     memcpy(c + 5, src, 8);
     ExchangeAPDUSC(false, c, sizeof(c), false, false, resp, sizeof(resp), &resp_len);
-    if (resp_len < 2) {
+
+    // 8 bytes echoed, size, SW
+    if (resp_ok(resp, resp_len, 11) == false) {
         return 0;
     }
 
-    if (resp[resp_len - 2] == 0x90 && resp[resp_len - 1] == 0x00) {
-        return resp[8];
-    }
-    return 0;
+    return resp[8];
 }
 
 int GetConfigCardByIdx(uint8_t typ, uint8_t *blocks) {
