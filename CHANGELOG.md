@@ -4,10 +4,12 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hf mfu wipe` - a write refused by the card was reported as a time out (@Antiklesys)
+- Fixed `hf mfu wrbl` - a write refused by the card was reported as a time out (@Antiklesys)
+- Fixed `lf t55xx config -c` - FSK1, FSK2a and BIa block 0 with inverse data bit now set the right polarity (@iceman1001)
+- Fixed `hf readerid` - weak FeliCa steps were still missed or taken for ISO14443-A, step threshold now 12 (@iceman1001)
 - Changed `hf mf info` / `hf 14a info` - detects OTP 2.0 magic tags by nonce timing (@mishamyte)
 - Changed `magic_cards_notes.md` - how Iron Logic readers filter OTP / FUID, OTP 2.0 and MF-3 tags, identifying a personalized OTP 2.0 (@mishamyte)
 - Fixed `lf t55xx config` - `-i` was dropped when given with a modulation, now toggles the polarity it sets (@iceman1001)
-- Changed `hf readerid` - every other short capture starts a random 0-30 ms late, instead of 15 ms on every third (@iceman1001)
 - Fixed `hf readerid` - FeliCa readers were reported as ISO14443-A, the step threshold missed their weaker steps (@iceman1001)
 - Changed `data detectclock`, `data fitscore`, `data autodemod` - pruned template FFT and shared scores, about 30% faster (@iceman1001)
 - Fixed `data fitscore` - timing search read one sample past the correlation, left over from the previous hypothesis (@iceman1001)
