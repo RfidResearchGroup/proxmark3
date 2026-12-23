@@ -3,6 +3,11 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf seos sim` - data over 77 bytes (101 with `--legacy`) never reached the reader, now up to 128 bytes do (@matrix)
+- Fixed `hf seos sim` - options longer than their field overwrote the next ones or crashed the client, now refused (@matrix)
+- Fixed `hf seos sim` - an OID and a diversifier over 44 bytes together broke the authentication, now refused (@matrix)
+- Fixed `hf seos sim` - every AES read wrote 8 bytes past a buffer of the firmware (@matrix)
+- Fixed `hf seos pacs`, `hf seos adf` - data of 128 bytes or more came out as 129 bytes, the length first (@matrix)
 - Fixed `hf 14a sim -t 12` - a Seos reader did not recognise it, the SELECT of the Seos application got `6A 82` (@matrix)
 - Fixed `hf 14a sim -t 10` and `-t 15` - commands that the real card refuses got `90 00`, they now get its error (@matrix)
 - Fixed `hf 14a sim -t 10, 12, 15`, `hf st25ta sim`, `hf seos sim` - the ATS was a generic one, not that of the card (@matrix)
