@@ -531,7 +531,7 @@ The old model is single page, while the new model is multi page, with different 
 https://e2e.ti.com/support/wireless-connectivity/other-wireless-group/other-wireless/f/other-wireless-technologies-forum/863988/ri-trp-wr2b-30-replacement-part?tisearch=e2e-sitesearch&keymatch=RI-TRP-WR2B#
 
 */
-void ReadTItag(bool ledcontrol) {
+int ReadTItag(bool ledcontrol) {
     StartTicks();
     // some hardcoded initial params
     // when we read a TI tag we sample the zerocross line at 2MHz
@@ -569,7 +569,7 @@ void ReadTItag(bool ledcontrol) {
     if (n == 0) {
         DbpString("Info: TI read aborted, button or no sample data");
         StopTicks();
-        return;
+        return PM3_EOPABORTED;
     }
 
 // sample i, packed MSB first
@@ -633,9 +633,11 @@ void ReadTItag(bool ledcontrol) {
         }
     }
 
+    int res = PM3_SUCCESS;
     // if flag is set we have a tag
     if (cycles != 0xF0B) {
         DbpString("Info: No valid tag detected.");
+        res = PM3_ENODATA;
     } else {
         // put 64 bit data into shift1 and shift0
         shift0 = (shift0 >> 24) | (shift1 << 8);
@@ -680,6 +682,7 @@ void ReadTItag(bool ledcontrol) {
         }
     }
     StopTicks();
+    return res;
 }
 
 static void WriteTIbyte(uint8_t b) {
@@ -1765,7 +1768,7 @@ int lf_io_watch(int findone, uint32_t *high, uint32_t *low, bool ledcontrol) {
         facilitycode = bytebits_to_byte(dest + idx + 18, 8);
         number = (bytebits_to_byte(dest + idx + 36, 8) << 8) | (bytebits_to_byte(dest + idx + 45, 8)); //36,9
 
-        Dbprintf("IO Prox " _GREEN_("XSF(%02d)%02x:%05d") " (%08x%08x) (%s)", version, facilitycode, number, code, code2);
+        Dbprintf("IO Prox " _GREEN_("XSF(%02d)%02x:%05d") " (%08x%08x)", version, facilitycode, number, code, code2);
 
         if (findone) {
             *high = code;

@@ -237,6 +237,125 @@ static int correlate(const pm3_fft_plan_t *plan, const pm3_cplx_t *sig_fft,
     return PM3_SUCCESS;
 }
 
+// Two symbols with one transform pair, a in the real part and b in the
+// imaginary part.  b may be NULL, then it is the same as correlate().
+static void correlate_two(const pm3_fft_plan_t *plan, const pm3_cplx_t *sig_fft,
+                          const double *tpl_a, const double *tpl_b, size_t tpl_len,
+                          pm3_cplx_t *scratch, double *out_a, double *out_b) {
+
+    const size_t n = plan->n;
+
+    memset(scratch, 0, n * sizeof(pm3_cplx_t));
+    for (size_t i = 0; i < tpl_len; i++) {
+        scratch[i].re = tpl_a[i];
+        if (tpl_b != NULL) {
+            scratch[i].im = tpl_b[i];
+        }
+    }
+
+    pm3_fft(plan, scratch, false);
+
+    for (size_t i = 0; i < n; i++) {
+        const double xr = sig_fft[i].re, xi = sig_fft[i].im;
+        const double tr = scratch[i].re, ti = -scratch[i].im;   // conjugate
+        scratch[i].re = (xr * tr) - (xi * ti);
+        scratch[i].im = (xr * ti) + (xi * tr);
+    }
+
+    pm3_fft(plan, scratch, true);
+
+    // real a, real b: the result is corr(a) - i * corr(b)
+    for (size_t i = 0; i < n; i++) {
+        out_a[i] = scratch[i].re;
+        if (out_b != NULL) {
+            out_b[i] = -scratch[i].im;
+        }
+    }
+}
+
+// FFT correlation shared by the hypotheses of one clock and Q.  Manchester and
+// biphase use the same half template, PSK and FSK tones the same square wave.
+typedef struct {
+    pm3_tpl_t tpl;      // PM3_TPL_HALF, or PM3_TPL_PSK for a square wave of period fc
+    int fc;
+    bool ok;            // the template survived the shaping
+    double *corr;
+} fit_shared_t;
+
+#define PM3_FIT_MAX_SHARED (1 + ARRAYLEN(g_psk_fc) + (2 * ARRAYLEN(g_fsk_pairs)))
+
+static fit_shared_t *shared_find(fit_shared_t *sh, size_t cnt, pm3_tpl_t tpl, int fc) {
+    for (size_t i = 0; i < cnt; i++) {
+        if (sh[i].tpl == tpl && sh[i].fc == fc) {
+            return &sh[i];
+        }
+    }
+    return NULL;
+}
+
+static size_t shared_add(fit_shared_t *sh, size_t cnt, pm3_tpl_t tpl, int fc) {
+    if (shared_find(sh, cnt, tpl, fc) != NULL) {
+        return cnt;
+    }
+    sh[cnt].tpl = tpl;
+    sh[cnt].fc = fc;
+    sh[cnt].ok = false;
+    return cnt + 1;
+}
+
+static bool shared_template(const fit_shared_t *sh, const pm3_hyp_t *base, double *tpl, size_t len) {
+    pm3_hyp_t h = *base;
+    h.tpl = sh->tpl;
+    h.fc = sh->fc;
+    return build_template(&h, tpl, len, 0);
+}
+
+// correlations for list[from .. to), which share clock and Q
+static size_t shared_compute(const pm3_hyp_t *list, size_t from, size_t to, fit_shared_t *sh,
+                             const pm3_fft_plan_t *plan, const pm3_cplx_t *sig_fft,
+                             pm3_cplx_t *scratch, double *tpl, double *tpl_b) {
+
+    size_t cnt = 0;
+    for (size_t j = from; j < to; j++) {
+        switch (list[j].tpl) {
+            case PM3_TPL_HALF:
+                cnt = shared_add(sh, cnt, PM3_TPL_HALF, 0);
+                break;
+            case PM3_TPL_PSK:
+                cnt = shared_add(sh, cnt, PM3_TPL_PSK, list[j].fc);
+                break;
+            case PM3_TPL_FSK:
+                cnt = shared_add(sh, cnt, PM3_TPL_PSK, list[j].fc_hi);
+                cnt = shared_add(sh, cnt, PM3_TPL_PSK, list[j].fc_lo);
+                break;
+            case PM3_TPL_FLAT:
+                break;
+        }
+    }
+
+    const size_t tlen = (size_t)list[from].clk;
+
+    for (size_t k = 0; k < cnt; k += 2) {
+
+        fit_shared_t *a = &sh[k];
+        fit_shared_t *b = (k + 1 < cnt) ? &sh[k + 1] : NULL;
+
+        a->ok = shared_template(a, &list[from], tpl, tlen);
+        if (b != NULL) {
+            b->ok = shared_template(b, &list[from], tpl_b, tlen);
+        }
+
+        if (a->ok && b != NULL && b->ok) {
+            correlate_two(plan, sig_fft, tpl, tpl_b, tlen, scratch, a->corr, b->corr);
+        } else if (a->ok) {
+            correlate_two(plan, sig_fft, tpl, NULL, tlen, scratch, a->corr, NULL);
+        } else if (b != NULL && b->ok) {
+            correlate_two(plan, sig_fft, tpl_b, NULL, tlen, scratch, b->corr, NULL);
+        }
+    }
+    return cnt;
+}
+
 static double eye_mean(const double *work, size_t limit, double clk, double phase, size_t *count) {
 
     const double half = clk / 2.0;
@@ -680,11 +799,25 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
     double *sgn = calloc(n, sizeof(double));
     double *agcbuf = calloc(n, sizeof(double));
     double *tpl = calloc(longest + 1, sizeof(double));
+    double *tpl_b = calloc(longest + 1, sizeof(double));
     pm3_hyp_t *list = calloc(nhyp, sizeof(pm3_hyp_t));
+
+    fit_shared_t shared[PM3_FIT_MAX_SHARED];
+    bool shared_mem = true;
+    for (size_t k = 0; k < ARRAYLEN(shared); k++) {
+        shared[k].corr = calloc(n, sizeof(double));
+        if (shared[k].corr == NULL) {
+            shared_mem = false;
+        }
+    }
 
     if (plan == NULL || sig_fft == NULL || scratch == NULL || corr == NULL
             || corr_b == NULL || stat == NULL || zwork == NULL || aux == NULL || sgn == NULL
-            || agcbuf == NULL || tpl == NULL || list == NULL) {
+            || agcbuf == NULL || tpl == NULL || tpl_b == NULL || list == NULL || shared_mem == false) {
+        for (size_t k = 0; k < ARRAYLEN(shared); k++) {
+            free(shared[k].corr);
+        }
+        free(tpl_b);
         pm3_fft_plan_destroy(plan);
         free(sig_fft);
         free(scratch);
@@ -711,6 +844,8 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
     pm3_fft(plan, sig_fft, false);
 
     size_t kept = 0;
+    size_t group_end = 0;
+    size_t nshared = 0;
 
     for (size_t i = 0; i < nhyp; i++) {
 
@@ -722,40 +857,54 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
             continue;
         }
 
+        // enumerate() keeps each clock and Q together, list[kept] never runs ahead of i
+        if (i >= group_end) {
+            group_end = i + 1;
+            while (group_end < nhyp && list[group_end].clk == h->clk && list[group_end].q == h->q) {
+                group_end++;
+            }
+            nshared = shared_compute(list, i, group_end, shared, plan, sig_fft, scratch, tpl, tpl_b);
+        }
+
         if (h->tpl == PM3_TPL_FSK) {
 
-            if (build_template(h, tpl, tlen, 0) == false) {
+            const fit_shared_t *hi = shared_find(shared, nshared, PM3_TPL_PSK, h->fc_hi);
+            const fit_shared_t *lo = shared_find(shared, nshared, PM3_TPL_PSK, h->fc_lo);
+            if (hi == NULL || lo == NULL || hi->ok == false || lo->ok == false) {
                 continue;
             }
-            correlate(plan, sig_fft, tpl, tlen, scratch, corr);
 
-            if (build_template(h, tpl, tlen, 1) == false) {
-                continue;
-            }
-            correlate(plan, sig_fft, tpl, tlen, scratch, corr_b);
-
+            const double *ca = hi->corr;
+            const double *cb = lo->corr;
             for (size_t k = 0; k < valid; k++) {
-                const double d = fabs(corr[k]) - fabs(corr_b[k]);
+                const double d = fabs(ca[k]) - fabs(cb[k]);
                 stat[k] = fabs(d);
-                aux[k] = fabs(corr[k]) + fabs(corr_b[k]);
+                aux[k] = fabs(ca[k]) + fabs(cb[k]);
                 sgn[k] = d;
             }
 
         } else {
 
-            if (build_template(h, tpl, tlen, 0) == false) {
-                continue;
-            }
+            const double *ca = corr;
 
             if (h->tpl == PM3_TPL_FLAT) {
+                if (build_template(h, tpl, tlen, 0) == false) {
+                    continue;
+                }
                 correlate_flat(sig, len, tpl, tlen, q_pole(h->q), corr);
             } else {
-                correlate(plan, sig_fft, tpl, tlen, scratch, corr);
+                const fit_shared_t *sh = (h->tpl == PM3_TPL_HALF)
+                                         ? shared_find(shared, nshared, PM3_TPL_HALF, 0)
+                                         : shared_find(shared, nshared, PM3_TPL_PSK, h->fc);
+                if (sh == NULL || sh->ok == false) {
+                    continue;
+                }
+                ca = sh->corr;
             }
 
             for (size_t k = 0; k < valid; k++) {
-                stat[k] = fabs(corr[k]);
-                sgn[k] = corr[k];
+                stat[k] = fabs(ca[k]);
+                sgn[k] = ca[k];
             }
         }
 
@@ -766,6 +915,11 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
 
         list[kept++] = *h;
     }
+
+    for (size_t k = 0; k < ARRAYLEN(shared); k++) {
+        free(shared[k].corr);
+    }
+    free(tpl_b);
 
     if (kept == 0) {
         pm3_fft_plan_destroy(plan);
