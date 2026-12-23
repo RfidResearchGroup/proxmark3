@@ -658,18 +658,28 @@ hf mf info
 Similar to Gen1A, but after first block 0 edit, tag no longer replies to 0x40 command.
 Were manufactured by iKey LLC as a replacement for [OTP](#fuid)
 
+Iron Logic readers got the `OTP 2` filter against this tag. The reader times the tag nonce (`nT`) after its first `AUTH`.
+OTP 2.0 answers in the earliest slot ISO14443-3 allows (`+0`, a slot is 128/fc, ~9.4 us).
+
+What the reader does with a tag which answers at `+0`:
+
+* `OTP 2` alone: spoils its answer (`{aR}`) in the first `AUTH` on purpose, so the tag never authenticates, then tries block 1 the same way.
+* `OTP 2` with `OTP 2+`: reads the tag, then authenticates to sector 2, **writes a new value to block 8** and rejects the tag.
+
 ### Characteristics
 
 * Initial UID is 00000000
 * BCC: unknown
 * SAK/ATQA: fixed
 * All bytes are 00 from factory wherever possible.
+* PRNG: hard
+* `nT` slot: `+0`
 
 ### Identify
 
 ^[Top](#top)
 
-Only possible before personalization.
+Before personalization:
 
 ```
 hf mf info
@@ -680,6 +690,20 @@ hf mf info
 [=] --- PRNG Information
 [+] Prng................. hard
 ```
+
+After personalization the Gen1 wakeup is gone, but the nonce timing and the hard PRNG stay:
+
+```
+hf mf info
+...
+[=] --- Magic Tag Information
+[+] Magic capabilities... OTP 2.0
+
+[=] --- PRNG Information
+[+] Prng................. hard
+```
+
+No key is needed for this check and nothing is written to the tag. An emulator which answers that early looks the same.
 
 ### Magic commands
 
@@ -781,10 +805,24 @@ Here is how the IC can be configured:
 
 * Other names:
   * MF-8 (RU)
-  * MF-3 (RU) - not susceptible to "field reset bug", a way to detect [OTP](#fuid) chips.
+  * MF-3 (RU) - not susceptible to "field reset bug", a way to detect [OTP](#fuid) chips. Caught by the `MF3` filter, see below.
   * MF-3.2 (RU) - static nonce `01200145`, potentially fixed chip which can bypass Iron Logic's filters.
   * M+ (CopyKEY) - chips presented as a universal alternative to more advanced Chinese ICs; only real difference is presence of rewritable sectors 16+17 and block 255 (readable after any auth)
 `
+
+Iron Logic readers got the `MF3` filter against MF-3. It was only seen on tags with SAK `08`: the reader sends `RATS` (`E080`) right after the first SAK, selects the tag again and times its answers. The tag is rejected when all of these match:
+
+* `RATS` is answered with a NAK (`4` on the measured tags)
+* `nT` comes in slot `+6` (`+0` is the earliest slot ISO14443-3 allows, a slot is 128/fc, ~9.4 us)
+* `READ` data comes in slot `+1`
+
+MF-3, common CUID, GDCUID and older FUID tags share this timing, so MF-3 can't be told apart from them. Tags which differ in at least one sign pass:
+
+* MF-8: `READ` in slot `+0`
+* MF-3.2 (static nonce): `READ` in slot `+0`, NAK `5` to `RATS`
+* [MF4](#mifare-classic-mf4): silent on `RATS`
+* CUID made to bypass the filter: silent on `RATS`, `nT` in slot `+3`, `READ` in slot `+0`
+
 ### Identify
 
 ^[Top](#top)
@@ -1221,6 +1259,17 @@ The idea of the filter is that old version's chip had an issue in the protocol i
 The reader could interrupt radiofield for 2-3 microseconds (standard pause in the bit period of ISO14443-2).
 After the response to first `26 (7)` command, but before the following `93 70` command. In that case original M1 card will stop the flow, but OTP will continue it.
 
+This check is the `OTP` filter of Iron Logic readers (`OTP 1` since `OTP 2` was added). How it works:
+
+* The reader selects the tag, then sends `26 (7)` until it gets an ATQA.
+* It makes one short pause in the field, without any frame around it.
+* It sends `93 70` with the known UID, skipping the anticollision (`93 20`).
+* Original tag goes back to idle because of the pause and stays silent. The reader selects it again and continues as usual.
+* Tag with the issue misses the pause and answers with SAK. The reader then sends a wrong answer (`{aR}`) in `AUTH`, so the tag never authenticates and is rejected.
+
+Not all FUIDs are caught by the Iron Logic `OTP 1` filter, it depends on the chip revision: only the ones which miss the pause are. The filter checks this issue, not the FUID itself, so other tags with it are caught too, i.e. MF-8 (CUID).
+FUIDs which pass it can still be caught by another Iron Logic filter, `MF3`, if they share the timing described in [CUID](#mifare-classic-directwrite-aka-gen2-aka-cuid) section.
+
 That issue led to the development of the filters against that card and discontinuation of the production.
 As a successor, [OTP 2.0](#mifare-classic-otp-20) was created for that market.
 
@@ -1325,7 +1374,7 @@ hf mf info
 
 The tag is positioned as "sealable UID", so that means you could use the same commands, as you could use for UID chip in a default state. But after the sealing (changing the configuration) tag will not answer to the backdoor commands and will behave as a normal Mifare Classic tag.
 
-*But at the same time there is some unidentified behavior, which doesn't fully corresponds the protocol and original Mifare Classic tags. So the tag could be filtered out with a protocol-based filters (i.e. Iron Logic OTP2 filter).*
+*But at the same time there is some unidentified behavior, which doesn't fully corresponds the protocol and original Mifare Classic tags. So the tag could be filtered out with a protocol-based filters.*
 
 ### Characteristics
 
