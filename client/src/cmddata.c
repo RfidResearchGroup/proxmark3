@@ -801,7 +801,6 @@ int AutoCorrelate(const int *in, int *out, size_t len, size_t window, bool SaveG
     }
 
     //test
-    double autocv = 0.0;    // Autocovariance value
     size_t correlation = 0;
     int lastmax = 0;
 
@@ -821,6 +820,7 @@ int AutoCorrelate(const int *in, int *out, size_t len, size_t window, bool SaveG
 
     for (size_t i = 0; i < len - window; ++i) {
 
+        double autocv = 0.0;    // Autocovariance value
         for (size_t j = 0; j < (len - i); j++) {
             autocv += (in[j] - mean) * (in[j + i] - mean);
         }

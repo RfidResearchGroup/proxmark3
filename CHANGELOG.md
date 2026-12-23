@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `data autocorr` - autocovariance carried over between lags (@iceman1001)
 - Changed `lf pcf7931 reader` - missing PMC message only at extended debug level (@iceman1001)
 - Fixed `lf ti reader` - client waits for the read, `-@` no longer floods the device (@iceman1001)
 - Fixed firmware debug prints - wrong format specifiers in iso15693, em4x70, emv/mifare sim and spiffs info (@iceman1001)
