@@ -596,8 +596,8 @@ static bool score_hypothesis(pm3_hyp_t *hyp, const double *stat_in, const double
             rlow = stat[idx];
         }
 
-        // running tally for the chip rate test below
-        const bool bit = (sgn[idx] >= 0.0);
+        // running tally for the chip rate test below, a null output keeps the bit
+        const bool bit = (fabs(sgn[idx]) < (1e-9 * gsd)) ? prev_bit : (sgn[idx] >= 0.0);
         if (cnt > 0) {
             const size_t align = (cnt - 1) & 1;
             pair_tot[align]++;
