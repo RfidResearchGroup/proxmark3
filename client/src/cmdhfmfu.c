@@ -3458,9 +3458,17 @@ static int CmdHF14AMfUWrBl(const char *Cmd) {
                 PrintAndLogEx(HINT, "Hint: Check password / key!");
                 break;
             }
-            case PM3_ETIMEOUT:
-            default: {
+            case PM3_ECARDEXCHANGE: {
+                PrintAndLogEx(FAILED, "Write ( " _RED_("fail") " )");
+                PrintAndLogEx(HINT, "Hint: Block may be locked, or need a password / key");
+                break;
+            }
+            case PM3_ETIMEOUT: {
                 PrintAndLogEx(WARNING, "command execution time out");
+                break;
+            }
+            default: {
+                PrintAndLogEx(FAILED, "Write ( " _RED_("fail") " )");
                 break;
             }
         }
