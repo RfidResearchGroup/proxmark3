@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf 15 slix*`, `hf 15 passprotect*` - an error answer from the tag was reported as ok (@Antiklesys)
 - Changed `hf mf info` / `hf 14a info` - detects OTP 2.0 magic tags by nonce timing (@mishamyte)
 - Changed `magic_cards_notes.md` - how Iron Logic readers filter OTP / FUID, OTP 2.0 and MF-3 tags, identifying a personalized OTP 2.0 (@mishamyte)
 - Fixed `lf t55xx config` - `-i` was dropped when given with a modulation, now toggles the polarity it sets (@iceman1001)
