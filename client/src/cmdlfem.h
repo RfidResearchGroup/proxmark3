@@ -22,5 +22,6 @@
 #include "common.h"
 
 int CmdLFEM(const char *Cmd);
+void em_print_no_tag(void);
 
 #endif

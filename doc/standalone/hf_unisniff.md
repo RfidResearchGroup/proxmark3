@@ -10,11 +10,11 @@
 
 ## What
 
-A universal HF sniffer that supports multiple protocols — ISO 14443A, ISO 14443B, ISO 15693, and iCLASS — selectable at runtime via button press before sniffing begins.
+A universal HF sniffer that supports multiple protocols — ISO 14443A, ISO 14443B, ISO 15693, iCLASS, and FeliCa — selectable at runtime via button press before sniffing begins.
 
 ## Why
 
-Rather than flashing different standalone firmware for each protocol you want to sniff, this mode combines all four HF sniffing protocols into a single firmware. You select the protocol at startup using the button, then sniff. This is especially useful when you don't know which protocol a target system uses.
+Rather than flashing different standalone firmware for each protocol you want to sniff, this mode combines all five HF sniffing protocols into a single firmware. You select the protocol at startup using the button, then sniff. This is especially useful when you don't know which protocol a target system uses.
 
 ## How
 
@@ -29,8 +29,9 @@ Rather than flashing different standalone firmware for each protocol you want to
 |-------------|----------|
 | **A** only | ISO 14443A |
 | **B** only | ISO 14443B |
-| **C** only | ISO 15693 |
-| **D** only | iCLASS |
+| **A+B**    | ISO 15693 |
+| **C** only | iCLASS |
+| **A+C**    | FeliCa |
 
 ## LED Indicators — Operation
 
@@ -43,7 +44,7 @@ Rather than flashing different standalone firmware for each protocol you want to
 
 | Action | Effect |
 |--------|--------|
-| **Single click** | Cycle to next protocol (A→B→C→D→A) |
+| **Single click** | Cycle to next protocol (14a→14b→15→iCLASS→FeliCa→14a) |
 | **Long hold** | Start sniffing selected protocol |
 | **Press during sniff** | Stop sniffing |
 
@@ -69,7 +70,8 @@ stateDiagram-v2
         ISO14443A --> ISO14443B : Button click
         ISO14443B --> ISO15693 : Button click
         ISO15693 --> iCLASS : Button click
-        iCLASS --> ISO14443A : Button click
+        iCLASS --> FeliCa : Button click
+        FeliCa --> ISO14443A : Button click
     }
 
     SelectProtocol --> Sniffing : Long hold
