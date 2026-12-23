@@ -453,6 +453,11 @@ while true; do
       if ! CheckExecute "proxmark multi stdin 3/4"         "echo -e 'rem foo\nrem bar;quit' |$CLIENTBIN" "remark: foo"; then break; fi
       if ! CheckExecute "proxmark multi stdin 4/4"         "echo -e 'rem foo\nrem bar;quit' |$CLIENTBIN" "remark: bar"; then break; fi
 
+      echo -e "\n${C_BLUE}Testing preferences:${C_NC}"
+      if ! CheckExecute "prefs savepaths several"          "$CLIENTBIN -c 'prefs set savepaths --def client --dump tools --trace doc' 2>&1 | grep -c '( new )'" "^3$"; then break; fi
+      if ! CheckExecute "prefs savepaths missing"          "$CLIENTBIN -c 'prefs set savepaths --dump client; prefs set savepaths --dump savepaths_test; prefs get savepaths' 2>&1" "\]  +dump save path\.+ client"; then break; fi
+      if ! CheckExecute "prefs savepaths create"           "$CLIENTBIN -c 'prefs set savepaths --dump savepaths_test -c' 2>&1; rmdir savepaths_test && echo created" "^created$"; then break; fi
+
       echo -e "\n${C_BLUE}Testing scripts:${C_NC}"
       if ! CheckExecute "script run cmdscript"             "$CLIENTBIN -c 'script run example.cmd'" "remark: world"; then break; fi
       if ! CheckExecute "script run luascript"             "$CLIENTBIN -c 'script run data_hex_crc -d 010203040506070809'" "CDMA2000.*7B02"; then break; fi
