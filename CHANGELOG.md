@@ -4,10 +4,14 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hf 15 slix*`, `hf 15 passprotect*` - an error answer from the tag was reported as ok (@Antiklesys)
+- Fixed `hf iclass wrbl`, `hf iclass creditepurse` - an unanswered write could be reported as ok, one answered at the last try as failed (@Antiklesys)
+- Fixed `hf mfu wipe` - a write refused by the card was reported as a time out (@Antiklesys)
+- Fixed `hf mfu wrbl` - a write refused by the card was reported as a time out (@Antiklesys)
+- Fixed `lf t55xx config -c` - FSK1, FSK2a and BIa block 0 with inverse data bit now set the right polarity (@iceman1001)
+- Fixed `hf readerid` - weak FeliCa steps were still missed or taken for ISO14443-A, step threshold now 12 (@iceman1001)
 - Changed `hf mf info` / `hf 14a info` - detects OTP 2.0 magic tags by nonce timing (@mishamyte)
 - Changed `magic_cards_notes.md` - how Iron Logic readers filter OTP / FUID, OTP 2.0 and MF-3 tags, identifying a personalized OTP 2.0 (@mishamyte)
 - Fixed `lf t55xx config` - `-i` was dropped when given with a modulation, now toggles the polarity it sets (@iceman1001)
-- Changed `hf readerid` - every other short capture starts a random 0-30 ms late, instead of 15 ms on every third (@iceman1001)
 - Fixed `hf readerid` - FeliCa readers were reported as ISO14443-A, the step threshold missed their weaker steps (@iceman1001)
 - Changed `data detectclock`, `data fitscore`, `data autodemod` - pruned template FFT and shared scores, about 30% faster (@iceman1001)
 - Fixed `data fitscore` - timing search read one sample past the correlation, left over from the previous hypothesis (@iceman1001)
@@ -195,6 +199,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Added ASK CTS command annotations to `hf 14b list` (@iceman1001)
 - Changed `hf 14b dump` - dumps and saves ASK CTS tags, replaces `hf 14b ctdump` (@iceman1001)
 - Added `14b ct` JSON dump format and ASK CTS support in `hf 14b view` (@iceman1001)
+- Fixed client BLE connect failing now and then with "SPP characteristic not found" - it reconnects when the link drops during setup, and hints at a stale pairing (@0xMattijs)
 - Fixed client on Linux not connecting over BLE to a PM5 BWM that requires pairing - it now encrypts the link with the stored bond (@0xMattijs)
 - Fixed client dropping reply frames when a TCP link stalls mid frame (@0xMattijs)
 - Added `hf 14a enum` - enumerate all 14a tags in field (@0xMattijs)

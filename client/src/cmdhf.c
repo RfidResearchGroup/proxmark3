@@ -740,13 +740,13 @@ static int CmdHFList(const char *Cmd) {
 // one sign for a field drop and the other for a field rise.
 #define RID_ETU_US          (128.0 / 13.56)  // 9.44 us
 #define RID_SAMPLE_US       (8.0 / 13.56)    // hf sniff samples at fc/8
-#define RID_SPIKE           30               // deviation from idle that counts as a step. PM5 FeliCa steps are ~38
-#define RID_REARM           20               // back near idle, ready for the next step
+#define RID_SPIKE           12               // deviation from idle that counts as a step. FeliCa steps measured 18-53, noise +-1
+#define RID_REARM           6                // back near idle, ready for the next step
 #define RID_FRAME_GAP_US    300.0
 #define RID_MIN_EDGES       4
 #define RID_SHORT_MS        100.0            // captures below this rarely span a full poll cycle
 #define RID_MAX_WAIT_MS     250              // random wait between short captures
-#define RID_LATE_MAX_US     30000            // random late start. FeliCa polls start about 20 ms after field on
+#define RID_LATE_US         15000            // FeliCa polls start about 20 ms after field on
 
 enum { RID_14A, RID_14B, RID_15, RID_FELICA, RID_COUNT };
 static const char *const rid_labels[RID_COUNT] = {"ISO14443-A...", "ISO14443-B...", "ISO15693.....", "FeliCa......."};
@@ -904,7 +904,7 @@ static int CmdHFReaderId(const char *Cmd) {
                   "by their modulation timing: ISO14443-A, ISO14443-B, ISO15693 and FeliCa.\n"
                   "ISO14443-A is only recognized at 106 kbit/s. iCLASS readers show up as ISO15693.\n"
                   "Devices with little sample memory, such as RDV4, only see about 20 ms per capture.\n"
-                  "They take more captures, with a random wait and late start.\n"
+                  "They take more captures, with a random wait in between.\n"
                   "Place the antenna on the reader, with no card in the field.",
                   "hf readerid\n"
                   "hf readerid -n 60    -> take 60 captures"
@@ -942,11 +942,8 @@ static int CmdHFReaderId(const char *Cmd) {
         if (is_short && done) {
             msleep(rand() % RID_MAX_WAIT_MS);
         }
-        // every other short capture starts up to 30 ms late. The device skips sample pairs
-        params.samplesToSkip = 0;
-        if (is_short && (done & 1)) {
-            params.samplesToSkip = (uint32_t)((rand() % RID_LATE_MAX_US) / (2 * RID_SAMPLE_US));
-        }
+        // every third short capture starts late. The device skips sample pairs
+        params.samplesToSkip = (is_short && done % 3 == 2) ? (uint32_t)(RID_LATE_US / (2 * RID_SAMPLE_US)) : 0;
 
         uint8_t *samples = NULL;
         uint32_t len = 0;
