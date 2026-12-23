@@ -334,6 +334,25 @@ static int em4x05_setdemod_buffer(uint32_t *word, size_t idx) {
 // FSK, PSK, ASK/MANCHESTER, ASK/BIPHASE, ASK/DIPHASE, NRZ
 // should cover 90% of known used configs
 // the rest will need to be manually demoded for now...
+// a T55xx in EM410x mode restarts its read after the command, its header
+// demodulated as biphase looks like the EM4x05 error preamble
+static bool em4x05_demod_is_em410x(void) {
+    if (g_DemodBufferLen < 64) {
+        return false;
+    }
+
+    // the capture is shorter than two frames, the last 64 bits twice hold a whole one
+    uint8_t bits[128];
+    memcpy(bits, g_DemodBuffer + g_DemodBufferLen - 64, 64);
+    memcpy(bits + 64, bits, 64);
+
+    size_t size = sizeof(bits);
+    size_t idx = 0;
+    uint32_t hi = 0;
+    uint64_t lo = 0;
+    return (Em410xDecode(bits, &size, &idx, &hi, &lo) > 0);
+}
+
 static int em4x05_demod_resp(uint32_t *word, bool onlyPreamble) {
     *word = 0;
     int res;
@@ -347,6 +366,10 @@ static int em4x05_demod_resp(uint32_t *word, bool onlyPreamble) {
             if (res == PM3_EFAILED)
                 // go on, maybe it's false positive and another modulation will work
                 found_err = true;
+            else if (em4x05_demod_is_em410x()) {
+                PrintAndLogEx(DEBUG, "DEBUG: EM410x data, not an EM4x05 answer");
+                return PM3_ESOFT;
+            }
         }
         if (detectASK_BI()) {
             res = doPreambleSearch(&idx);
@@ -1730,6 +1753,7 @@ int CmdEM4x05Info(const char *Cmd) {
     // read word 0 (chip info)
     // block 0 can be read even without a password.
     if (em4x05_isblock0(&block0) == false) {
+        PrintAndLogEx(WARNING, "No EM4x05/EM4x69 tag found");
         return PM3_ESOFT;
     }
 

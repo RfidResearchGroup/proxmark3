@@ -1870,7 +1870,8 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_TI_READ: {
-            ReadTItag(true);
+            int res = ReadTItag(true);
+            reply_ng(CMD_LF_TI_READ, res, NULL, 0);
             break;
         }
         case CMD_LF_TI_WRITE: {
