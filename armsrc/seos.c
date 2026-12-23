@@ -182,10 +182,11 @@ void SimulateSeos(seos_emulate_req_t *msg) {
     // free eventually allocated BigBuf memory but keep Emulator Memory
     BigBuf_free_keep_EM();
 
-    // Allocate 1024 bytes for the dynamic modulation, created when the reader queries for it
+    // Allocate the dynamic modulation, created when the reader queries for it
     // Such a response is less time critical, so we can prepare them on the fly
 #define DYNAMIC_RESPONSE_BUFFER_SIZE 192
-#define DYNAMIC_MODULATION_BUFFER_SIZE 1024
+// 9 bytes per response byte plus 4: a frame as long as the response buffer
+#define DYNAMIC_MODULATION_BUFFER_SIZE ((9 * DYNAMIC_RESPONSE_BUFFER_SIZE) + 4)
 
     uint8_t *dynamic_response_buffer = BigBuf_calloc(DYNAMIC_RESPONSE_BUFFER_SIZE);
     if (dynamic_response_buffer == NULL) {

@@ -2295,7 +2295,8 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
     // simulation. The 512 the other tag types got was 68 bytes short of what a
     // full 64 byte dynamic response needs, so those were refused at modulation
     // time with an out-of-bound message
-    uint16_t dynamic_modulation_buffer_size = MIN((9 * dynamic_response_buffer_size) + 4, TOSEND_BUFFER_SIZE);
+    // a frame is at most MAX_FRAME_SIZE, a longer answer goes in chained blocks
+    uint16_t dynamic_modulation_buffer_size = MIN((9 * MIN(dynamic_response_buffer_size, MAX_FRAME_SIZE)) + 4, TOSEND_BUFFER_SIZE);
 
     uint8_t *dynamic_response_buffer = BigBuf_calloc(dynamic_response_buffer_size);
     if (dynamic_response_buffer == NULL) {
