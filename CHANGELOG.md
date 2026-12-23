@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf readerid` - FeliCa readers were reported as ISO14443-A, the step threshold missed their weaker steps (@iceman1001)
 - Changed `data detectclock`, `data fitscore`, `data autodemod` - pruned template FFT and shared scores, about 30% faster (@iceman1001)
 - Fixed `data fitscore` - timing search read one sample past the correlation, left over from the previous hypothesis (@iceman1001)
 - Fixed EM410x frame detection for 64-bit and 128-bit frames containing the 0x25A pattern (@c0rs)

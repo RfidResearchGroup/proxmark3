@@ -740,8 +740,8 @@ static int CmdHFList(const char *Cmd) {
 // one sign for a field drop and the other for a field rise.
 #define RID_ETU_US          (128.0 / 13.56)  // 9.44 us
 #define RID_SAMPLE_US       (8.0 / 13.56)    // hf sniff samples at fc/8
-#define RID_SPIKE           40               // deviation from idle that counts as a step
-#define RID_REARM           25               // back near idle, ready for the next step
+#define RID_SPIKE           30               // deviation from idle that counts as a step. PM5 FeliCa steps are ~38
+#define RID_REARM           20               // back near idle, ready for the next step
 #define RID_FRAME_GAP_US    300.0
 #define RID_MIN_EDGES       4
 #define RID_SHORT_MS        100.0            // captures below this rarely span a full poll cycle
@@ -991,6 +991,7 @@ static int CmdHFReaderId(const char *Cmd) {
     if (is_short) {
         PrintAndLogEx(WARNING, "Short captures, the reader may poll for more protocols than shown");
     }
+    PrintAndLogEx(NORMAL, "");
     return PM3_SUCCESS;
 }
 
