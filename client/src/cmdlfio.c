@@ -320,6 +320,10 @@ static int CmdIOProxSim(const char *Cmd) {
         PrintAndLogEx(FAILED, "Must specify --vn/--fc/--cn, --ssf/--cn, or --raw");
         return PM3_EINVARG;
     }
+    if (!use_raw && !use_ssf && (vn_arg > 0xFF || fc_arg > 0xFF)) {
+        PrintAndLogEx(FAILED, "Version and facility code must be 0 - 255");
+        return PM3_EINVARG;
+    }
 
     uint8_t bs[64];
     memset(bs, 0x00, sizeof(bs));
@@ -434,12 +438,16 @@ static int CmdIOProxClone(const char *Cmd) {
         PrintAndLogEx(FAILED, "Must specify --vn/--fc/--cn, --ssf/--cn, or --raw");
         return PM3_EINVARG;
     }
+    if (!use_raw && !use_ssf && (vn_arg > 0xFF || fc_arg > 0xFF)) {
+        PrintAndLogEx(FAILED, "Version and facility code must be 0 - 255");
+        return PM3_EINVARG;
+    }
 
     uint32_t blocks[3] = {T55x7_MODULATION_FSK2a | T55x7_BITRATE_RF_64 | 2 << T55x7_MAXBLOCK_SHIFT, 0, 0};
     char cardtype[16] = {"T55x7"};
     // Q5
     if (q5) {
-        blocks[0] = T5555_FIXED | T5555_MODULATION_FSK2 | T5555_INVERT_OUTPUT | T5555_SET_BITRATE(64) | 2 << T5555_MAXBLOCK_SHIFT;
+        blocks[0] = T5555_FIXED | T5555_MODULATION_FSK2a | T5555_SET_BITRATE(64) | 2 << T5555_MAXBLOCK_SHIFT;
         snprintf(cardtype, sizeof(cardtype), "Q5/T5555");
     }
 
@@ -495,7 +503,7 @@ static int CmdIOProxClone(const char *Cmd) {
     if (em) {
         res = em4x05_clone_tag(blocks, ARRAYLEN(blocks), 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, ARRAYLEN(blocks));
+        res = clone_t55xx_tag(blocks, ARRAYLEN(blocks), q5);
     }
     PrintAndLogEx(SUCCESS, "Done!");
     PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`lf io reader`") " to verify");

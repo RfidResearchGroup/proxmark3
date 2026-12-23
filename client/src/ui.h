@@ -62,6 +62,7 @@ typedef struct {
     qtWindow_t overlay;
     bool overlay_sliders;
     bool incognito;
+    bool gui_skipped; // Qt not started for a single command or script
     char *defaultPaths[spItemCount]; // Array should allow loop searching for files
     clientdebugLevel_t client_debug_level;
     barMode_t bar_mode;

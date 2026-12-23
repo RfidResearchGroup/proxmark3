@@ -184,6 +184,11 @@ uint32_t getSampleCounter(void) {
     return samples.total_saved;
 }
 
+// buffer the last acquisition wrote its samples to
+uint8_t *getSampleBuffer(void) {
+    return data.buffer;
+}
+
 void logSampleSimple(uint8_t sample) {
     logSample(sample, config.decimation, config.bits_per_sample, config.averaging);
 }

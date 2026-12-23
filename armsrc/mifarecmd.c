@@ -661,7 +661,7 @@ void MifareUReadCard(mful_readblock_t *packet) {
 
     mful_readblock_resp_t payload = {
         .bytelen = countblocks,
-        .startidx = dataout - BigBuf_get_addr()
+        .startidx = BigBuf_offset(dataout)
     };
 
     reply_ng(CMD_HF_MIFAREU_READCARD, PM3_SUCCESS, (uint8_t *)&payload, sizeof(payload));
@@ -3180,23 +3180,10 @@ void MifareCSetBlock(uint32_t arg0, uint32_t arg1, uint8_t *datain) {
             }
         }
 
-        // Write signature blocks using GDM write command
-        if (blockNo >= MIFARE_1K_MAXBLOCK && blockNo < MIFARE_1K_EV1_MAXBLOCK) {
-
-            blockNo %= 0x40;
-            if ((mifare_sendcmd_short(NULL, CRYPT_NONE, MIFARE_MAGIC_GDM_WRITEBLOCK, blockNo, receivedAnswer, sizeof(receivedAnswer), receivedAnswerPar, NULL) != 1) || (receivedAnswer[0] != 0x0a)) {
-                if (g_dbglevel >= DBG_INFO) Dbprintf("Magic write block send command error");
-                errormsg = 4;
-                break;
-            }
-
-        } else {
-
-            if ((mifare_sendcmd_short(NULL, CRYPT_NONE, ISO14443A_CMD_WRITEBLOCK, blockNo, receivedAnswer, sizeof(receivedAnswer), receivedAnswerPar, NULL) != 1) || (receivedAnswer[0] != 0x0a)) {
-                if (g_dbglevel >= DBG_INFO) Dbprintf("write block send command error");
-                errormsg = 5;
-                break;
-            }
+        if ((mifare_sendcmd_short(NULL, CRYPT_NONE, ISO14443A_CMD_WRITEBLOCK, blockNo, receivedAnswer, sizeof(receivedAnswer), receivedAnswerPar, NULL) != 1) || (receivedAnswer[0] != 0x0a)) {
+            if (g_dbglevel >= DBG_INFO) Dbprintf("write block send command error");
+            errormsg = 5;
+            break;
         }
 
         memcpy(data, datain, 16);

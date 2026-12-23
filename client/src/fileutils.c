@@ -2917,23 +2917,26 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
 
     json_error_t error;
     json_t *root = json_load_file(path, 0, &error);
-    if (verbose) {
-        PrintAndLogEx(SUCCESS, "loaded `" _YELLOW_("%s") "`", path);
-    }
-
-    free(path);
 
     if (!root) {
+        free(path);
         PrintAndLogEx(ERR, "error, json " _YELLOW_("%s") " error on line %d: %s", preferredName, error.line, error.text);
         retval = PM3_ESOFT;
         goto out;
     }
 
     if (!json_is_object(root)) {
+        free(path);
         PrintAndLogEx(ERR, "error, invalid json " _YELLOW_("%s") " format. root must be an object.", preferredName);
         retval = PM3_ESOFT;
         goto out;
     }
+
+    if (verbose) {
+        PrintAndLogEx(SUCCESS, "loaded `" _YELLOW_("%s") "`", path);
+    }
+
+    free(path);
 
     char ctype[100] = {0};
     JsonLoadStr(root, "$.FileType", ctype);
@@ -4014,27 +4017,26 @@ int loadFileJSONroot(const char *preferredName, void **proot, bool verbose) {
 
     json_error_t error;
     json_t *root = json_load_file(path, 0, &error);
-    if (verbose) {
-        PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%s"), path);
-    }
-
-    free(path);
 
     int retval = PM3_SUCCESS;
     if (root == NULL) {
         PrintAndLogEx(ERR, "ERROR: json " _YELLOW_("%s") " error on line %d: %s", preferredName, error.line, error.text);
         retval = PM3_ESOFT;
-    }
-
-    if (json_is_object(root) == false) {
+    } else if (json_is_object(root) == false) {
         PrintAndLogEx(ERR, "ERROR: Invalid json " _YELLOW_("%s") " format. root must be an object.", preferredName);
         retval = PM3_ESOFT;
     }
 
-    if (retval == PM3_ESOFT)
+    if (retval == PM3_ESOFT) {
         json_decref(root);
-    else
+    } else {
+        if (verbose) {
+            PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%s"), path);
+        }
         *proot = root;
+    }
+
+    free(path);
 
     return retval;
 }
@@ -4250,6 +4252,8 @@ int loadFileDICTIONARY_safe_ex(const char *preferredName, const char *suffix, vo
     FILE *f = fopen(path, "r");
     if (f == NULL) {
         PrintAndLogEx(WARNING, "file not found or locked `" _YELLOW_("%s") "`", path);
+        free(*pdata);
+        *pdata = NULL;
         retval = PM3_EFILE;
         goto out;
     }

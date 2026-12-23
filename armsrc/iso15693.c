@@ -2915,7 +2915,7 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
             // Not suppoted yet
             if (tag->expectFsk) {
                 if (g_dbglevel >= DBG_DEBUG) {
-                    Dbprintf("%ERROR: FSK answers are not supported yet");
+                    Dbprintf("ERROR: FSK answers are not supported yet");
                 }
                 //TransmitTo15693ReaderFSK(ts->buf,ts->max, &response_time, 0, !tag->expectFast);
             } else {
