@@ -498,7 +498,7 @@ static int seos_get_data(uint8_t *rndICC, uint8_t *rndIFD, uint8_t *diversified_
         //PrintAndLogEx(SUCCESS, "Decrypted........................ " _YELLOW_("%s"), sprint_hex_inrow(decrypted, cryptogram_length));
 
         // Parse TLV: tag can be 1 or 2 bytes
-        int offset = 0;
+        size_t offset = 0;
         uint8_t tag[2] = {0x00, 0x00};
         int tag_len = 1;
 
@@ -513,16 +513,17 @@ static int seos_get_data(uint8_t *rndICC, uint8_t *rndIFD, uint8_t *diversified_
             offset += 1;
         }
 
-        // Get length byte, preceded by 81 from 128 on
-        if (decrypted[offset] == 0x81) {
-            offset += 1;
+        // Get length, 81 xx from 128 on
+        size_t value_len = 0;
+        if (asn1_get_tag_length(decrypted, &value_len, &offset, cryptogram_length) != 0 ||
+                value_len > cryptogram_length - offset) {
+            PrintAndLogEx(ERR, "Get Data value length invalid");
+            DropField();
+            return PM3_ESOFT;
         }
 
-        uint8_t length_byte = decrypted[offset];
-        offset += 1;
-
         // Extract the value
-        getDataSize = length_byte;
+        getDataSize = (int)value_len;
         memcpy(sioOutput, decrypted + offset, getDataSize);
         *sio_size = getDataSize;
 

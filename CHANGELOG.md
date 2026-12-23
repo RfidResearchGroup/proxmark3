@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf seos pacs`, `hf seos adf` - a data length past the decrypted answer was read anyway, now refused (@iceman1001)
 - Fixed `hf seos sim` - data over 77 bytes (101 with `--legacy`) never reached the reader, now up to 128 bytes do (@matrix)
 - Fixed `hf seos sim` - options longer than their field overwrote the next ones or crashed the client, now refused (@matrix)
 - Fixed `hf seos sim` - an OID and a diversifier over 44 bytes together broke the authentication, now refused (@matrix)
