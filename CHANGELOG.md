@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf iclass wrbl`, `hf iclass creditepurse` - an unanswered write could be reported as ok, one answered at the last try as failed (@Antiklesys)
 - Fixed `hf mfu wipe` - a write refused by the card was reported as a time out (@Antiklesys)
 - Fixed `hf mfu wrbl` - a write refused by the card was reported as a time out (@Antiklesys)
 - Fixed `lf t55xx config -c` - FSK1, FSK2a and BIa block 0 with inverse data bit now set the right polarity (@iceman1001)
