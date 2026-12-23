@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hf iclass tear` - dead baseline-reread loop, `--loop 0` hang, and silent read-back spin (@Antiklesys)
+- Changed `data autocorr` and `lf search -u` - autocorrelation via FFT, 20 s to 0.5 s on 30k samples (@iceman1001)
 - Fixed `multi_bruteforce.lua` - sim commands use their named arguments again (@iceman1001)
 - Fixed `lf em 4x05` - T55xx with EM410x data reported as tag denied, now no answer (@iceman1001)
 - Changed `lf paradox`, `lf indala altdemod`, `lf pyramid clone` - output level, failure text, help raw example (@iceman1001)
