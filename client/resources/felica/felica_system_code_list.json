@@ -456,6 +456,13 @@
     "description": "Marker system found on WAON cards"
   },
   {
+    "code": "854C",
+    "name": "EX-IC",
+    "region": "Japan",
+    "type": "transit",
+    "description": "Used by EX-IC card for Express Reservation Shinkansen ticketless travel (JR Central/JR West/JR Kyushu)"
+  },
+  {
     "code": "8592",
     "name": "PASPY",
     "region": "Japan",
