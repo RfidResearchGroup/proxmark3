@@ -326,8 +326,8 @@ static void hts_handle_reader_command(uint8_t *rx, const size_t rxlen,
                 if (protocol_mode != HITAGS_UID_REQ_STD) {
                     // add crc8
                     crc = CRC8Hitag1Bits(tx, *txlen);
+                    tx[*txlen / 8] = crc;
                     *txlen += 8;
-                    tx[16] = crc;
                 }
 
             } else if ((rx[0] & 0xf0) == HITAGS_WRITE_PAGE) { // write page
