@@ -1730,6 +1730,7 @@ int CmdEM4x05Info(const char *Cmd) {
     // read word 0 (chip info)
     // block 0 can be read even without a password.
     if (em4x05_isblock0(&block0) == false) {
+        PrintAndLogEx(WARNING, "No EM4x05/EM4x69 tag found");
         return PM3_ESOFT;
     }
 

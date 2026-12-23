@@ -801,7 +801,6 @@ int AutoCorrelate(const int *in, int *out, size_t len, size_t window, bool SaveG
     }
 
     //test
-    double autocv = 0.0;    // Autocovariance value
     size_t correlation = 0;
     int lastmax = 0;
 
@@ -821,6 +820,7 @@ int AutoCorrelate(const int *in, int *out, size_t len, size_t window, bool SaveG
 
     for (size_t i = 0; i < len - window; ++i) {
 
+        double autocv = 0.0;    // Autocovariance value
         for (size_t j = 0; j < (len - i); j++) {
             autocv += (in[j] - mean) * (in[j + i] - mean);
         }
@@ -994,11 +994,16 @@ static int CmdDecimate(const char *Cmd) {
     int n = arg_get_int_def(ctx, 1, 2);
     CLIParserFree(ctx);
 
+    if (n < 1) {
+        PrintAndLogEx(WARNING, "factor must be 1 or more");
+        return PM3_EINVARG;
+    }
+
     for (size_t i = 0; i < (g_GraphTraceLen / n); ++i)
         g_GraphBuffer[i] = g_GraphBuffer[i * n];
 
     g_GraphTraceLen /= n;
-    PrintAndLogEx(SUCCESS, "decimated by " _GREEN_("%u"), n);
+    PrintAndLogEx(SUCCESS, "decimated by " _GREEN_("%d"), n);
     RepaintGraphWindow();
     return PM3_SUCCESS;
 }
@@ -1026,6 +1031,11 @@ static int CmdUndecimate(const char *Cmd) {
     int factor = arg_get_int_def(ctx, 1, 2);
     CLIParserFree(ctx);
 
+    if (factor < 1) {
+        PrintAndLogEx(WARNING, "factor must be 1 or more");
+        return PM3_EINVARG;
+    }
+
     //We have memory, don't we?
     int *swap = calloc(MAX_GRAPH_TRACE_LEN, sizeof(int));
     if (swap == NULL) {
@@ -1034,12 +1044,12 @@ static int CmdUndecimate(const char *Cmd) {
     }
     uint32_t g_index = 0, s_index = 0;
     while (g_index < g_GraphTraceLen && s_index + factor < MAX_GRAPH_TRACE_LEN) {
+        // the last sample has no next one to interpolate towards
+        const int next = (g_index + 1 < g_GraphTraceLen) ? g_GraphBuffer[g_index + 1] : g_GraphBuffer[g_index];
         int count = 0;
         for (count = 0; count < factor && s_index + count < MAX_GRAPH_TRACE_LEN; count++) {
-            swap[s_index + count] = (
-                                        (double)(factor - count) / (factor - 1)) * g_GraphBuffer[g_index] +
-                                    ((double)count / factor) * g_GraphBuffer[g_index + 1]
-                                    ;
+            swap[s_index + count] = ((double)(factor - count) / factor) * g_GraphBuffer[g_index] +
+                                    ((double)count / factor) * next;
         }
         s_index += count;
         g_index++;
@@ -3229,6 +3239,7 @@ static int CmdDiff(const char *Cmd) {
         // read dump file
         res = pm3_load_dump(filenameB, (void **)&inB, &datalenB, MIFARE_4K_MAX_BYTES);
         if (res != PM3_SUCCESS) {
+            free(inA);
             return res;
         }
     }
@@ -3237,6 +3248,8 @@ static int CmdDiff(const char *Cmd) {
     if (splenA) {
         res = flashmem_spiffs_download(spnameA, splenA, (void **)&inA, &datalenA);
         if (res != PM3_SUCCESS) {
+            free(inA);
+            free(inB);
             return res;
         }
     }
@@ -3245,6 +3258,8 @@ static int CmdDiff(const char *Cmd) {
     if (splenB) {
         res = flashmem_spiffs_download(spnameB, splenB, (void **)&inB, &datalenB);
         if (res != PM3_SUCCESS) {
+            free(inA);
+            free(inB);
             return res;
         }
     }
@@ -3255,6 +3270,8 @@ static int CmdDiff(const char *Cmd) {
         uint8_t *d = calloc(MIFARE_4K_MAX_BYTES, sizeof(uint8_t));
         if (d == NULL) {
             PrintAndLogEx(WARNING, "Failed to allocate memory");
+            free(inA);
+            free(inB);
             return PM3_EMALLOC;
         }
 
@@ -4025,7 +4042,8 @@ static int CmdBinaryMap(const char *Cmd) {
         // incease with previous offset
         x += i;
 
-        for (; i < (uint8_t)x; i++) {
+        // the map covers the first byte only, b0..b7
+        for (; i < (uint8_t)x && i < 8; i++) {
             PrintAndLogEx(NORMAL, "%c  " NOLF, bits[7 - i]);
         }
 

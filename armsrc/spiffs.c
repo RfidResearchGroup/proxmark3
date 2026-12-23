@@ -947,9 +947,9 @@ void rdv40_spiffs_safe_print_fsinfo(void) {
     Dbprintf("  Max open files....... " _YELLOW_("%d")" file descriptors", fsinfo.maxOpenFiles);
     Dbprintf("  Max path length...... " _YELLOW_("%d")" chars", fsinfo.maxPathLength);
     DbpString("");
-    Dbprintf("  Filesystem    size       used      available    use%    mounted");
+    Dbprintf("  Filesystem    size       used      available    use%%    mounted");
     DbpString("------------------------------------------------------------------");
-    Dbprintf("  spiffs        %6d B %6d B    %6d B      " _YELLOW_("%2d%")"    /"
+    Dbprintf("  spiffs        %6d B %6d B    %6d B      " _YELLOW_("%2d%%")"    /"
              , fsinfo.totalBytes
              , fsinfo.usedBytes
              , fsinfo.freeBytes

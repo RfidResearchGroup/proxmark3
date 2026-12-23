@@ -320,6 +320,10 @@ static int CmdIOProxSim(const char *Cmd) {
         PrintAndLogEx(FAILED, "Must specify --vn/--fc/--cn, --ssf/--cn, or --raw");
         return PM3_EINVARG;
     }
+    if (!use_raw && !use_ssf && (vn_arg > 0xFF || fc_arg > 0xFF)) {
+        PrintAndLogEx(FAILED, "Version and facility code must be 0 - 255");
+        return PM3_EINVARG;
+    }
 
     uint8_t bs[64];
     memset(bs, 0x00, sizeof(bs));
@@ -432,6 +436,10 @@ static int CmdIOProxClone(const char *Cmd) {
     }
     if (!use_raw && !use_ssf && (vn_arg == UINT32_MAX || fc_arg == UINT32_MAX || cn_arg == UINT32_MAX)) {
         PrintAndLogEx(FAILED, "Must specify --vn/--fc/--cn, --ssf/--cn, or --raw");
+        return PM3_EINVARG;
+    }
+    if (!use_raw && !use_ssf && (vn_arg > 0xFF || fc_arg > 0xFF)) {
+        PrintAndLogEx(FAILED, "Version and facility code must be 0 - 255");
         return PM3_EINVARG;
     }
 
