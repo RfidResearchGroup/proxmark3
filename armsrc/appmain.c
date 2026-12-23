@@ -2774,7 +2774,8 @@ static void PacketReceived(PacketCommandNG *packet) {
                                   );  // ## Simulate iso14443a tag - pass tag type & UID
             break;
         }
-        case CMD_HF_ISO14443A_SIM_APDU: {
+        case CMD_HF_ISO14443A_SIM_APDU:
+        case CMD_HF_ISO14443A_SIM_APDU_PART: {
             // late answer after the sim ended
             break;
         }

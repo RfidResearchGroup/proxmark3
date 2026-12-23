@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf 14a sim` APDU answer chaining - answers longer than the reader's frame go in chained I-blocks, up to 2048 bytes (@matrix)
+- Fixed `hf 14a simaid`, `hf seos sim` - answers longer than the reader's frame were sent whole and lost, now chained (@matrix)
 - Fixed `hf iclass tear` - dead baseline-reread loop, `--loop 0` hang, and silent read-back spin (@Antiklesys)
 - Changed `data autocorr` and `lf search -u` - autocorrelation via FFT, 20 s to 0.5 s on 30k samples (@iceman1001)
 - Fixed `multi_bruteforce.lua` - sim commands use their named arguments again (@iceman1001)
