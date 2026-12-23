@@ -3723,7 +3723,7 @@ static bool get_rnd_15693_Slix(uint32_t start_time, uint32_t *eof_time, uint8_t 
 
     uint16_t recvlen = 0;
     int res = SendDataTag(c, sizeof(c), true, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
-    if (res != PM3_SUCCESS && recvlen != 5) {
+    if (res != PM3_SUCCESS || recvlen != 5) {
         return false;
     }
 
@@ -3748,7 +3748,7 @@ static uint32_t disable_privacy_15693_Slix(uint32_t start_time, uint32_t *eof_ti
     start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
     uint16_t recvlen = 0;
     int res = SendDataTag(c, sizeof(c), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
-    if (res != PM3_SUCCESS && recvlen != 3) {
+    if (res != PM3_SUCCESS || recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
     return PM3_SUCCESS;
@@ -3767,7 +3767,7 @@ static uint32_t set_pass_15693_SlixRnd(uint32_t start_time, uint32_t *eof_time, 
     uint16_t recvlen = 0;
 
     int res = SendDataTag(c, sizeof(c), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
-    if (res != PM3_SUCCESS && recvlen != 3) {
+    if (res != PM3_SUCCESS || recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
     return PM3_SUCCESS;
@@ -3799,7 +3799,7 @@ static uint32_t set_privacy_15693_Slix(uint32_t start_time, uint32_t *eof_time, 
     start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
     uint16_t recvlen = 0;
     int res = SendDataTag(c, sizeof(c), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
-    if (res != PM3_SUCCESS && recvlen != 3) {
+    if (res != PM3_SUCCESS || recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
     return PM3_SUCCESS;
@@ -3808,11 +3808,10 @@ static uint32_t set_privacy_15693_Slix(uint32_t start_time, uint32_t *eof_time, 
 static uint32_t disable_eas_15693_Slix(uint32_t start_time, uint32_t *eof_time, const uint8_t *password, bool usepwd) {
 
     uint8_t uid[8];
-    get_uid_slix(start_time, eof_time, uid);
+    int res_getuid = get_uid_slix(start_time, eof_time, uid);
 
-    uint8_t rnd[2];
-    if (get_rnd_15693_Slix(start_time, eof_time, rnd) == false) {
-        return PM3_ETIMEOUT;
+    if (res_getuid != PM3_SUCCESS) {
+        return res_getuid;
     }
 
     if (usepwd) {
@@ -3831,7 +3830,7 @@ static uint32_t disable_eas_15693_Slix(uint32_t start_time, uint32_t *eof_time, 
     start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
     uint16_t recvlen = 0;
     int res = SendDataTag(c, sizeof(c), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
-    if (res != PM3_SUCCESS && recvlen != 3) {
+    if (res != PM3_SUCCESS || recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
     return PM3_SUCCESS;
@@ -3840,11 +3839,10 @@ static uint32_t disable_eas_15693_Slix(uint32_t start_time, uint32_t *eof_time, 
 static uint32_t enable_eas_15693_Slix(uint32_t start_time, uint32_t *eof_time, const uint8_t *password, bool usepwd) {
 
     uint8_t uid[8];
-    get_uid_slix(start_time, eof_time, uid);
+    int res_getuid = get_uid_slix(start_time, eof_time, uid);
 
-    uint8_t rnd[2];
-    if (get_rnd_15693_Slix(start_time, eof_time, rnd) == false) {
-        return PM3_ETIMEOUT;
+    if (res_getuid != PM3_SUCCESS) {
+        return res_getuid;
     }
 
     if (usepwd) {
@@ -3862,7 +3860,7 @@ static uint32_t enable_eas_15693_Slix(uint32_t start_time, uint32_t *eof_time, c
     start_time = *eof_time + DELAY_ISO15693_VICC_TO_VCD_READER;
     uint16_t recvlen = 0;
     int res = SendDataTag(c, sizeof(c), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
-    if (res != PM3_SUCCESS && recvlen != 3) {
+    if (res != PM3_SUCCESS || recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
     return PM3_SUCCESS;
@@ -3881,7 +3879,7 @@ static uint32_t write_password_15693_Slix(uint32_t start_time, uint32_t *eof_tim
     uint16_t recvlen = 0;
 
     int res_wrp = SendDataTag(new_pwd_cmd, sizeof(new_pwd_cmd), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
-    if (res_wrp != PM3_SUCCESS && recvlen != 3) {
+    if (res_wrp != PM3_SUCCESS || recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
 
@@ -3900,7 +3898,7 @@ static uint32_t protect_page_15693_Slix(uint32_t start_time, uint32_t *eof_time,
     uint16_t recvlen = 0;
 
     int res_wrp = SendDataTag(protect_cmd, sizeof(protect_cmd), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
-    if (res_wrp != PM3_SUCCESS && recvlen != 3) {
+    if (res_wrp != PM3_SUCCESS || recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
 
@@ -3939,7 +3937,7 @@ static uint32_t pass_protect_EASAFI_15693_Slix(uint32_t start_time, uint32_t *eo
     uint16_t recvlen = 0;
 
     int res = SendDataTag(new_pass_protect_cmd, sizeof(new_pass_protect_cmd), false, true, s_iso15_recvbuf, ISO15693_MAX_RESPONSE_LENGTH, start_time, ISO15693_READER_TIMEOUT_WRITE, eof_time, &recvlen);
-    if (res != PM3_SUCCESS && recvlen != 3) {
+    if (res != PM3_SUCCESS || recvlen != 3) {
         return PM3_EWRONGANSWER;
     }
 
