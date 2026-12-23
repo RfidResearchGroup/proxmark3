@@ -4167,6 +4167,11 @@ static int CmdHFiClass_TearBlock(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    if (tearoff_loop < 1) {
+        PrintAndLogEx(ERR, "Tearoff loop count must be at least 1");
+        return PM3_EINVARG;
+    }
+
     int loop_count = 0;
     int isok = PM3_SUCCESS;
     bool read_ok = false;
@@ -4260,19 +4265,9 @@ static int CmdHFiClass_TearBlock(const char *Cmd) {
     }
 
     int res_orig = iclass_read_block_ex(key, blockno, keyType, elite, rawkey, use_replay, verbose, read_auth, shallow_mod, data_read_orig, false, false);
-    while (reread) {
-        if (res_orig == PM3_SUCCESS && !reread) {
-            if (memcmp(data_read_orig, zeros, 8) == 0) {
-                reread = true;
-            } else {
-                reread = false;
-            }
-        } else if (res_orig == PM3_SUCCESS && reread) {
-            reread = false;
-            if (blockno == 2 && memcmp(data_read_orig, zeros, 8) == 0) {
-                reread = true;
-            }
-        }
+    if (res_orig == PM3_SUCCESS && memcmp(data_read_orig, zeros, 8) == 0) {
+        // zeros may be a transient read artifact - read once more to confirm
+        res_orig = iclass_read_block_ex(key, blockno, keyType, elite, rawkey, use_replay, verbose, read_auth, shallow_mod, data_read_orig, false, false);
     }
 
     if (blockno == 2 && data_len == 0) {
@@ -4426,6 +4421,9 @@ static int CmdHFiClass_TearBlock(const char *Cmd) {
                     reread = false;
                 } else if (res != PM3_SUCCESS) {
                     decrease = true;
+                    if (readcount == 100) {
+                        PrintAndLogEx(WARNING, "\nCard not responding after %d attempts, press " _GREEN_("<Enter>") " to abort", readcount);
+                    }
                 }
 
                 readcount++;

@@ -4,6 +4,13 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `lf hid clone`/`sim` and `wiegand encode` for 48-bit HID formats (e.g. C1k48s) - now written with the 0x09e extended-length header like the other 38-63 bit formats, so an HID reader reads the card; the header-less 48-bit frame was ignored. Updated the 40/48-bit `lf hid clone -r` help examples to the header form (@gcs-dev-stack)
+- Fixed `hf iclass tear` - dead baseline-reread loop, `--loop 0` hang, and silent read-back spin (@Antiklesys)
+- Changed `lf paradox`, `lf indala altdemod`, `lf pyramid clone` - output level, failure text, help raw example (@iceman1001)
+- Changed `lf awid`, `lf gproxii`, `lf indala`, `lf io`, `lf pyramid`, `lf nexwatch` clone/sim - refuse out of range arguments (@iceman1001)
+- Fixed `data autocorr` - autocovariance carried over between lags (@iceman1001)
+- Changed `lf pcf7931 reader` - missing PMC message only at extended debug level (@iceman1001)
+- Fixed `lf ti reader` - client waits for the read, `-@` no longer floods the device (@iceman1001)
+- Fixed firmware debug prints - wrong format specifiers in iso15693, em4x70, emv/mifare sim and spiffs info (@iceman1001)
 - Fixed `data decimate` and `data undecimate` - factor below 1 refused, undecimate interpolation corrected (@iceman1001)
 - Fixed `data bmap` - stack overflow with more than 8 bits (@iceman1001)
 - Fixed `data diff` - leaked buffers on load errors (@iceman1001)
