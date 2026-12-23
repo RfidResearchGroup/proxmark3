@@ -215,12 +215,13 @@ static int correlate(const pm3_fft_plan_t *plan, const pm3_cplx_t *sig_fft,
 
     const size_t n = plan->n;
 
-    memset(scratch, 0, n * sizeof(pm3_cplx_t));
+    pm3_cplx_t *head = scratch + n;
     for (size_t i = 0; i < tpl_len; i++) {
-        scratch[i].re = tpl[i];
+        head[i].re = tpl[i];
+        head[i].im = 0.0;
     }
 
-    pm3_fft(plan, scratch, false);
+    pm3_fft_head(plan, head, tpl_len, scratch);
 
     for (size_t i = 0; i < n; i++) {
         const double xr = sig_fft[i].re, xi = sig_fft[i].im;
@@ -245,15 +246,13 @@ static void correlate_two(const pm3_fft_plan_t *plan, const pm3_cplx_t *sig_fft,
 
     const size_t n = plan->n;
 
-    memset(scratch, 0, n * sizeof(pm3_cplx_t));
+    pm3_cplx_t *head = scratch + n;
     for (size_t i = 0; i < tpl_len; i++) {
-        scratch[i].re = tpl_a[i];
-        if (tpl_b != NULL) {
-            scratch[i].im = tpl_b[i];
-        }
+        head[i].re = tpl_a[i];
+        head[i].im = (tpl_b != NULL) ? tpl_b[i] : 0.0;
     }
 
-    pm3_fft(plan, scratch, false);
+    pm3_fft_head(plan, head, tpl_len, scratch);
 
     for (size_t i = 0; i < n; i++) {
         const double xr = sig_fft[i].re, xi = sig_fft[i].im;
@@ -283,6 +282,26 @@ typedef struct {
 } fit_shared_t;
 
 #define PM3_FIT_MAX_SHARED (1 + ARRAYLEN(g_psk_fc) + (2 * ARRAYLEN(g_fsk_pairs)))
+
+// score_hypothesis only looks at clk and tpl, so ASK raw and NRZ (flat), and
+// manchester and biphase (half) score the same.  One result per group
+typedef struct {
+    bool done;
+    bool ok;
+    pm3_hyp_t res;
+} fit_memo_t;
+
+static void score_copy(pm3_hyp_t *dst, const pm3_hyp_t *src) {
+    dst->phase = src->phase;
+    dst->clk_fine = src->clk_fine;
+    dst->nsym = src->nsym;
+    dst->snr_dd = src->snr_dd;
+    dst->eye = src->eye;
+    dst->mid = src->mid;
+    dst->mid_ratio = src->mid_ratio;
+    dst->chip_rate = src->chip_rate;
+    dst->margin = src->margin;
+}
 
 static fit_shared_t *shared_find(fit_shared_t *sh, size_t cnt, pm3_tpl_t tpl, int fc) {
     for (size_t i = 0; i < cnt; i++) {
@@ -377,7 +396,7 @@ static double eye_mean(const double *work, size_t limit, double clk, double phas
 }
 
 static bool score_hypothesis(pm3_hyp_t *hyp, const double *stat_in, const double *aux, const double *sgn,
-                             size_t valid, double *work, double *agc) {
+                             size_t valid, double *agc) {
 
     const double *stat = stat_in;
 
@@ -455,10 +474,6 @@ static bool score_hypothesis(pm3_hyp_t *hyp, const double *stat_in, const double
     }
     const double gsd = sqrt(gvar);
 
-    for (size_t i = 0; i < valid; i++) {
-        work[i] = (stat[i] - gmean) / gsd;
-    }
-
     // Stage 1 - find the phase over a short prefix.
     size_t prefix = clk * 32;
     if (prefix > valid) {
@@ -524,7 +539,8 @@ static bool score_hypothesis(pm3_hyp_t *hyp, const double *stat_in, const double
         const size_t idx = (size_t)(pos + 0.5);
         const size_t mid = (size_t)(pos + half + 0.5);
 
-        const double z = work[idx];
+        // standardised, only needed at the decision instants
+        const double z = (stat[idx] - gmean) / gsd;
         zsum += z;
         zsumsq += z * z;
 
@@ -790,11 +806,11 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
 
     pm3_fft_plan_t *plan = pm3_fft_plan_create(n);
     pm3_cplx_t *sig_fft = calloc(n, sizeof(pm3_cplx_t));
-    pm3_cplx_t *scratch = calloc(n, sizeof(pm3_cplx_t));
+    // the tail past n holds the template for pm3_fft_head
+    pm3_cplx_t *scratch = calloc(n + longest, sizeof(pm3_cplx_t));
     double *corr = calloc(n, sizeof(double));
     double *corr_b = calloc(n, sizeof(double));
     double *stat = calloc(n, sizeof(double));
-    double *zwork = calloc(n, sizeof(double));
     double *aux = calloc(n, sizeof(double));
     double *sgn = calloc(n, sizeof(double));
     double *agcbuf = calloc(n, sizeof(double));
@@ -812,7 +828,7 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
     }
 
     if (plan == NULL || sig_fft == NULL || scratch == NULL || corr == NULL
-            || corr_b == NULL || stat == NULL || zwork == NULL || aux == NULL || sgn == NULL
+            || corr_b == NULL || stat == NULL || aux == NULL || sgn == NULL
             || agcbuf == NULL || tpl == NULL || tpl_b == NULL || list == NULL || shared_mem == false) {
         for (size_t k = 0; k < ARRAYLEN(shared); k++) {
             free(shared[k].corr);
@@ -824,7 +840,6 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
         free(corr);
         free(corr_b);
         free(stat);
-        free(zwork);
         free(aux);
         free(sgn);
         free(agcbuf);
@@ -846,6 +861,7 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
     size_t kept = 0;
     size_t group_end = 0;
     size_t nshared = 0;
+    fit_memo_t memo[2] = { { false, false, { 0 } }, { false, false, { 0 } } };    // flat, half
 
     for (size_t i = 0; i < nhyp; i++) {
 
@@ -864,6 +880,22 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
                 group_end++;
             }
             nshared = shared_compute(list, i, group_end, shared, plan, sig_fft, scratch, tpl, tpl_b);
+            memo[0].done = false;
+            memo[1].done = false;
+        }
+
+        fit_memo_t *mm = NULL;
+        if (h->tpl == PM3_TPL_FLAT || h->tpl == PM3_TPL_HALF) {
+            mm = &memo[(h->tpl == PM3_TPL_HALF) ? 1 : 0];
+            if (mm->done) {
+                if (mm->ok) {
+                    score_copy(h, &mm->res);
+                    list[kept++] = *h;
+                }
+                continue;
+            }
+            mm->done = true;
+            mm->ok = false;
         }
 
         if (h->tpl == PM3_TPL_FSK) {
@@ -909,8 +941,13 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
         }
 
         const bool is_fsk = (h->tpl == PM3_TPL_FSK);
-        if (score_hypothesis(h, stat, is_fsk ? aux : NULL, sgn, valid, zwork, agcbuf) == false) {
+        if (score_hypothesis(h, stat, is_fsk ? aux : NULL, sgn, valid, agcbuf) == false) {
             continue;
+        }
+
+        if (mm != NULL) {
+            mm->ok = true;
+            mm->res = *h;
         }
 
         list[kept++] = *h;
@@ -928,7 +965,6 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
         free(corr);
         free(corr_b);
         free(stat);
-        free(zwork);
         free(aux);
         free(sgn);
         free(agcbuf);
@@ -1069,7 +1105,6 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
     free(corr);
     free(corr_b);
     free(stat);
-    free(zwork);
     free(aux);
     free(sgn);
     free(agcbuf);
