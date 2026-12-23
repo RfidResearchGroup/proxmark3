@@ -683,7 +683,7 @@ static bool send_bitstream_and_read(em4x70_command_bitstream_t *command_bitstrea
                 DPRINTF_ERROR(("Too many bits to decode after adjusting to nearest byte multiple -- coding error? %d --> %d (max %d)", recv->bitcount, bits_to_decode, EM4X70_MAX_RECEIVE_BITCOUNT));
                 parameters_valid = false;
             } else {
-                DPRINTF_PROLIX(("Note: will receive %d bits, but decode as %d bits", recv->bitcount));
+                DPRINTF_PROLIX(("Note: will receive %d bits, but decode as %d bits", recv->bitcount, bits_to_decode));
             }
         } else {
             // Valid number of bits expected, and an integral multiple of 8 bits ... so decode exactly what was received

@@ -4,6 +4,13 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `auto` - with no card on a PM5 it no longer repeats the whole LF carrier sweep at five carriers (@gcs-dev-stack)
+- Fixed `hf iclass tear` - dead baseline-reread loop, `--loop 0` hang, and silent read-back spin (@Antiklesys)
+- Changed `lf paradox`, `lf indala altdemod`, `lf pyramid clone` - output level, failure text, help raw example (@iceman1001)
+- Changed `lf awid`, `lf gproxii`, `lf indala`, `lf io`, `lf pyramid`, `lf nexwatch` clone/sim - refuse out of range arguments (@iceman1001)
+- Fixed `data autocorr` - autocovariance carried over between lags (@iceman1001)
+- Changed `lf pcf7931 reader` - missing PMC message only at extended debug level (@iceman1001)
+- Fixed `lf ti reader` - client waits for the read, `-@` no longer floods the device (@iceman1001)
+- Fixed firmware debug prints - wrong format specifiers in iso15693, em4x70, emv/mifare sim and spiffs info (@iceman1001)
 - Fixed `data decimate` and `data undecimate` - factor below 1 refused, undecimate interpolation corrected (@iceman1001)
 - Fixed `data bmap` - stack overflow with more than 8 bits (@iceman1001)
 - Fixed `data diff` - leaked buffers on load errors (@iceman1001)
