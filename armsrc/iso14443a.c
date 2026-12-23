@@ -1985,12 +1985,16 @@ static uint16_t st25ta_sim_status(uint8_t cla, uint8_t ins) {
 // except for the application of types 10 (NDEF) and 12 (Seos). Any other APDU
 // gets 90 00, except on types 10 and 12. Type 15 has its own status byte
 static uint8_t iso14a_sim_generic_answer(uint8_t tagType, const uint8_t *apdu, int len, uint8_t *out) {
-    // a MIFARE Plus answers with one status byte. The two commands of its
-    // personalization keep 90 00
-    bool is_perso = (len > 0) && (apdu[0] == MFP_WRITEPERSO || apdu[0] == MFP_COMMITPERSO);
-
-    if (tagType == 15 && is_perso == false) {
+    // a MIFARE Plus answers with one status byte, OK to the two commands of its
+    // personalization
+    if (tagType == 15) {
+        bool is_perso = (len > 0) && (apdu[0] == MFP_WRITEPERSO || apdu[0] == MFP_COMMITPERSO);
         out[0] = MFP_STATUS_NOT_AVAILABLE;
+
+        if (is_perso) {
+            out[0] = MFP_STATUS_OK;
+        }
+
         return 1;
     }
 

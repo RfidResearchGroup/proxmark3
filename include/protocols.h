@@ -778,7 +778,8 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 #define MFP_VCSUPPORTLASTISOL3          0x4B
 #define MFP_ISOSELECT                   0xA4
 
-// MIFARE Plus status code
+// MIFARE Plus status codes
+#define MFP_STATUS_OK                   0x90
 #define MFP_STATUS_NOT_AVAILABLE        0x0B // command code not available at the current card state
 
 #define MFP_GETVERSION                  0x60 // same as DESFIRE
