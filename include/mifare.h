@@ -69,6 +69,25 @@ typedef struct {
     uint8_t signature[32];
 } PACKED iso14a_card_select_ev1_t;
 
+// Compact per-tag record for multi-tag enumeration (hf 14a enum)
+typedef struct {
+    uint8_t uid[10];
+    uint8_t uidlen;
+    uint8_t sak;
+} PACKED iso14a_enum_card_t;
+
+#define ISO14A_ENUM_MAXTAGS 8
+
+// flags bits
+#define ISO14A_ENUM_TRUNCATED 0x01   // stopped at MAXTAGS or the walk limit; list may be incomplete
+#define ISO14A_ENUM_UNSTABLE  0x02   // UID set never converged (randomized-UID tag?)
+
+typedef struct {
+    uint8_t count;
+    uint8_t flags;
+    iso14a_enum_card_t cards[ISO14A_ENUM_MAXTAGS];
+} PACKED iso14a_enum_t;
+
 typedef struct {
     iso14a_card_select_t card_info;
     uint16_t dumplen;

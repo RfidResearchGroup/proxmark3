@@ -183,8 +183,8 @@ def main():
     parser.add_argument("--optimization", choices=("0", "2", "s"), default="2")
     args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
-    hardware = (args.source or root / "common_arm/ticks/ticks_hw_at32.c").read_text()
-    core = (root / "common_arm/ticks/ticks_core.c").read_text()
+    hardware = (args.source or root / "common_arm/ticks/ticks_hw_at32.c").read_text(encoding="utf-8")
+    core = (root / "common_arm/ticks/ticks_core.c").read_text(encoding="utf-8")
     calendar_math = function(hardware, "static uint64_t mktime_utc_fast(")
     getter = function(hardware, "uint32_t RAMFUNC GetTickCount(void)")
     delta = function(core, "uint32_t RAMFUNC GetTickCountDelta(")

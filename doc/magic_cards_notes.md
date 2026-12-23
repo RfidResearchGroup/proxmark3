@@ -66,7 +66,7 @@ Useful docs:
 * [ISO15693](#iso15693)
   * [ISO15693 magic](#iso15693-magic)
 * [Multi](#multi)
-  * [UMC](#umc)
+  * [UMC (gen4)](#umc-gen4)
 * [Other](#other)
   * [SID](#sid)
   * [NSCK-II](#nsck-ii)
@@ -1069,6 +1069,7 @@ Possible tag wakeup mechanisms are:
   * Write hidden block: `A8xx+crc`, `[16 bytes data]+crc`
   * Read configuration: `E000+crc`
   * Write configuration: `E100+crc`; `[16 bytes data]+crc`
+  * **Note:** Magic Auth capabilities vary between USCUID implementations. Some variants accept `E0/E1` configuration access via Magic Auth but require Gen1a or GDM magic wakeup for `38/A8` hidden-block access.
 
 * **DANGER**
   * Set main memory and config to 00 `F000+crc`
@@ -1112,7 +1113,7 @@ To enable an option, set it to 5A.
 *** SAK - if the perso byte is enabled, this SAK is ignored, and the SAK in the hidden block is used instead.
 ```
 
-* backdoor enable:                       The master on/off switch for the magic wakeup backdoor. Bytes 0-1 = `7AFF` enable it (with access to the config block), `8500` disable it. When disabled the tag has no wakeup backdoor, and only the Magic Auth command (if enabled, see below) can reach the backdoor commands. This is byte 0-1 in the parsed `gdmgetcfg` output ("Magic wakeup enabled/disabled"). Note the guide's default example above (`8500...`) has it disabled. Works with bitflip (`hint: 8500 XOR FFFF = 7AFF`).
+* backdoor enable:                       The master on/off switch for the magic wakeup backdoor. Bytes 0-1 = `7AFF` enable it (with access to the config block), `8500` disable it. When disabled the tag has no wakeup backdoor. Magic Auth may still provide configuration or other backdoor access when enabled, but the supported commands depend on the USCUID implementation. This is byte 0-1 in the parsed `gdmgetcfg` output ("Magic wakeup enabled/disabled"). Note the guide's default example above (`8500...`) has it disabled. Works with bitflip (`hint: 8500 XOR FFFF = 7AFF`).
 * backdoor style:                        Selects *which* wakeup command sequence enters the backdoor. A tag uses exactly one style, chosen by byte 2:
 
   | Byte 2 | Style            | Wakeup sequence               | Client flag |
@@ -1182,7 +1183,9 @@ No implemented commands today
 ### Variations
 
 ^[Top](#top)
-| Factory configuration            | Name          |
+These are observed factory configurations, not safe configuration presets. In particular, do not copy the `"7 byte hard"` configuration onto another card without first preparing valid 7-byte UID personalization data. Several factory values also disable the magic wakeup backdoor (`8500`); use `gdmsetcfg --wakestyle` instead of copying a row when changing the wakeup method.
+
+| Observed factory configuration   | Name          |
 | -------------------------------- | ------------- |
 | 850000000000000000005A5A00000008 | GDM           |
 | 850000000000005A00FF005A00000008 | GDCUID        |
@@ -2728,11 +2731,11 @@ Three kinds of UID changeable ISO15693 tags are known, called V1 (Gen1), V2 (Gen
 
 ^[Top](#top)
 
-| Kind | Blocks on tags tested | Set UID with |
-|------|-----------------------|--------------|
-| V1 (Gen1) | 28/40/56 | `hf 15 csetuid` |
-| V2 (Gen2) | 64 | `hf 15 csetuid --v2` |
-| V3 (Gen3) | 80 | `hf 15 csetuid --v3`, then `hf 15 cfinalize` |
+| Kind      | Blocks on tags tested | Set UID with                                 |
+| --------- | --------------------- | -------------------------------------------- |
+| V1 (Gen1) | 28/40/56              | `hf 15 csetuid`                              |
+| V2 (Gen2) | 64                    | `hf 15 csetuid --v2`                         |
+| V3 (Gen3) | 80                    | `hf 15 csetuid --v3`, then `hf 15 cfinalize` |
 
 The block counts come from the few tags tested, they are only a hint.
 
@@ -2849,7 +2852,7 @@ script run hf_15_magic -u E004013344556677
 
 ^[Top](#top)
 
-## UMC
+## UMC (gen4)
 
 ^[Top](#top)
 
@@ -2898,7 +2901,7 @@ The card will be identified only if the password is the default one. One can ide
 hf 14a raw -s -c -t 1000 CF00000000C6
 ```
 
-If the card is an Ultimate Magic Card, it returns 30 or 32 bytes.
+If the card is an Ultimate Magic Card, it returns 30-32 bytes. If CC returns 06A0 as the last two bytes and the config is 31-bytes long, it is a v2. If it returns 32-bytes, it is the original 06A0 which has broken features.
 
 ### Magic commands
 
@@ -2912,6 +2915,7 @@ There are two ways to program this card.
 
    2.  Use the hf_mf_ultimatecard.lua script commands designated but the `script run hf_mf_ultimatecard` examples. This script is nof fully compartible with new version UMC.
 
+   **NOTE**: Using this script with the 06A0 v2 is not ideal due to config mismatches. Avoid existing tools that write the full config (F0/F1 commands). You can reset the v2 to defaults with: hf 14a raw -sc -t 1000 CF00000000F000000000000002090978009102BDAC19131011121314151604001800FF0001
 
 script run hf_mf_ultimatecard.lua -h
 
@@ -3013,6 +3017,8 @@ The CF..CC command is commonly considered to be a way of determining UMC version
 - 02AA "Card type limited functionality"
 
 **NOTE**: Some versions (eg, 6666) return just the version + crc (4-bytes) others (eg, 06A0) return a zero padded version + crc (7-bytes).
+
+**NOTE**: As of October 2026 there is a new version of the 06A0 variant. This one has a 31-byte config instead of 32. It has working UL-C auth and more.
 
 ### Proxmark3 commands
 
@@ -3264,6 +3270,8 @@ hf 14a raw -s -c -t 1000 CF000000006B3F
 
 Despite varying memory structures on their specs, the UMC derives things like the PWD and PACK from fixed pages. The PWD is stored at E5 which matches the NTAG216/I2C transponders while the PACK is stored at 13 like an NTAG210 or an Ultralight EV1.
 
+**NOTE**: the 06A0 v2 sets its PW/PACK at the last two pages of the read range set by a 6B command. IE, for an NTAG216 use CF<pw>6BE6 and it will behave as you would expect a real transponder to re: writes and PW/PACK handling. It does not obfuscate them from a standard (30) read command as a legitimate transponder would.
+
 #### Set NTAG PWD
 
 ```
@@ -3277,7 +3285,7 @@ or
 ```
 script run hf_mf_ultimatecard -p <new 4-byte PWD>
 ```
-#### Set NTAG PACK
+#### Set NTAG PACK (06A0 v1)
 ```
 hf mfu wrbl -b 13 -d <2-byte PACK>0000
 ```
@@ -3289,6 +3297,11 @@ or
 ```
 script run hf_mf_ultimatecard -a <2-byte PACK>
 ```
+
+**NOTE**: version 06A0 v2 places the password and PACK on the two pages before the UMC's max read block.
+
+### UL EV1 Counter
+INCR_CNT doesn't respond. But READ_CNT does. Counter values are stored in the first three bytes of page 0xE7.
 
 ### Set shadow mode (GTU)
 
@@ -3308,7 +3321,7 @@ And these conclusions were made after a number of tests with UMC (new version, c
 
 Mode 1: For new card this mode looks like a bug. Reading/writing first two block use *buf23*. Reading other blocks use invalid region of memory and all returned data looks like pseudo-random. All acl looks like invalid. All data is readable by the keys and acl wich was written in *buf0*. Any writing operations in this mode use copy of *buf0* and only it. It`s not affected any other buffers. So if you change keys or/and acl you will must use new keys to read data.
 
-Example (not work with new UMC):
+Example (not work with 06A0 v1--works with v2):
 `script run hf_mf_ultimatecard -w 1 -g 00 -t 18 -u 04112233445566 -s 112233445566778899001122334455667788990011223344556677 -p FFFFFFFF -a 8080 -o 11111111 -g 01`
 
 * -w 1 = wipe the card in Ultralight Mode
@@ -3336,6 +3349,7 @@ hf 14a raw -s -c -t 1000 CF<passwd>32<1b param>
   * `01`: restore mode
     * WARNING: new UMC (06a0) cards return garbage data when using 01
   * `02`: disabled
+    * WARNING: 06a0 v2 cards restore in this mode
   * `03`: disabled, high speed R/W mode for Ultralight?
   * `04`: split mode, work with new UMC. With old UMC is untested.
 

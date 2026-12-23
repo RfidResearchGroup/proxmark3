@@ -82,7 +82,7 @@
 // decode the blocks of a capture already in BigBuf, g_GraphTraceLen samples long
 static size_t DecodePCF7931(uint8_t *outBlocks, uint32_t *outStarts, size_t max_blocks, uint32_t g_GraphTraceLen) {
     uint8_t bits[256] = {0x00};
-    uint8_t *dest = BigBuf_get_addr();
+    uint8_t *dest = getSampleBuffer();
     // limit g_GraphTraceLen to a little more than 2 data frames.
     // To make sure a complete dataframe is in the dataset.
     // 1 Frame is 16 Byte -> 128byte. at a T0 of 64 -> 8129 Samples per frame.
@@ -250,7 +250,9 @@ static size_t DecodePCF7931(uint8_t *outBlocks, uint32_t *outStarts, size_t max_
         // one block only holds 16byte (=128 bit) and then comes the PMC. so if more bit are found than 129, there must be an issue and PMC has not been identfied...
         // TODO: not sure what to do in such case...
         if (bitPos >= 129) {
-            Dbprintf(_RED_("PMC should have been found...") " bitPos: %d, sample: %d", bitPos, sample);
+            if (g_dbglevel >= DBG_EXTENDED) {
+                Dbprintf(_RED_("PMC should have been found...") " bitPos: %d, sample: %d", bitPos, sample);
+            }
             bitPos = 0;
         }
 

@@ -25,6 +25,7 @@
 #include "pm3_dsp.h"     // pm3_extract
 #include "pm3_fit.h"     // matched filter hypothesis bank
 #include <ctype.h>
+#include <math.h>
 #include <time.h>         // MingW
 #include "cmdparser.h"    // command_t
 #include "comms.h"
@@ -64,6 +65,9 @@ static size_t t55xx_psk3_resolve(uint8_t nblk, uint32_t *only);
 static bool t55xx_block0_rotation_ambiguous(void);
 static bool t55xx_resolve_block0_rotation(uint8_t nblk);
 static int t55xx_trace_block1_start(uint8_t offset);
+static bool t55xx_verify_write_ex(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t data, bool redetect, bool anchored);
+static bool t55xx_answers_without_pwd(uint8_t downlink_mode, bool all_modes, bool verbose);
+static bool t55xx_write_needs_anchor(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t data);
 
 // Default configuration
 static t55xx_conf_block_t config = {
@@ -82,6 +86,23 @@ static t55xx_memory_item_t cardmem[T55x7_BLOCK_COUNT] = {{0}};
 // true when the graph buffer holds an addressed block read, where the tag repeats one word every 32 bits.
 // Regular read mode cycles several blocks and a buffer loaded from a file could be either
 static bool s_block_read_capture = false;
+
+// the last capture the fallback chain failed on, kept while lf t55xx detect loops over downlink modes and wake
+static struct {
+    bool active;
+    double *sig;
+    size_t len;
+} s_fallback_memo = { false, NULL, 0 };
+
+// normalised cross correlation of two captures of the same answer, measured >= 0.998, different ones <= 0.65
+#define T55XX_SAME_CAPTURE 0.95
+
+static void t55xx_fallback_memo_reset(bool active) {
+    free(s_fallback_memo.sig);
+    s_fallback_memo.sig = NULL;
+    s_fallback_memo.len = 0;
+    s_fallback_memo.active = active;
+}
 
 // samples dropped from the head of a capture before psk demodulation
 #define T55XX_PSK_SETTLE_TRIM 160
@@ -163,6 +184,24 @@ static bool t55xx_demod_offset(uint8_t *idx) {
         }
     }
 
+    // psk has not settled in the first T55XX_PSK_SETTLE_TRIM samples, which detect trims for that reason.
+    // A copy that starts there can read wrong, so an addressed block read takes the next one
+    const bool psk = (config.modulation == DEMOD_PSK1) || (config.modulation == DEMOD_PSK2) || (config.modulation == DEMOD_PSK3);
+
+    if (psk && s_block_read_capture && g_DemodClock > 0) {
+
+        while ((bit + 64) <= (int32_t)g_DemodBufferLen) {
+
+            const int32_t first_sample = g_DemodStartIdx + (bit * g_DemodClock);
+
+            if (first_sample >= T55XX_PSK_SETTLE_TRIM) {
+                break;
+            }
+
+            bit += 32;
+        }
+    }
+
     if (bit < 0 || bit + 32 > (int32_t)g_DemodBufferLen) {
         PrintAndLogEx(WARNING, "The configured offset %d is too big. Possible offset: %zu)", bit, g_DemodBufferLen - 32);
         return false;
@@ -209,6 +248,85 @@ static bool t55xx_stream_holds(uint32_t data) {
         return true;
     }
     return false;
+}
+
+// a block read repeats one word. A tag that ignored the read sends blocks 1 to maxblock instead
+static bool t55xx_stream_repeats_word(void) {
+
+    size_t same = 0, diff = 0;
+
+    for (size_t i = 0; i + 32 < g_DemodBufferLen; i++) {
+
+        const uint8_t a = g_DemodBuffer[i];
+        const uint8_t b = g_DemodBuffer[i + 32];
+
+        // demod errors
+        if (a > 1 || b > 1) {
+            continue;
+        }
+
+        if (a == b) {
+            same++;
+        } else {
+            diff++;
+        }
+    }
+
+    // too short to tell
+    if (same + diff < 64) {
+        return true;
+    }
+
+    return ((diff * 4) < (same + diff));
+}
+
+static void t55xx_hint_stream_off(void) {
+    PrintAndLogEx(HINT, "Hint: check the password and downlink mode, or run " _YELLOW_("lf t55xx detect"));
+}
+
+// a live detect found where a block starts. lf t55xx config does not say it
+static bool t55xx_boundary_known(void) {
+    return (config.block0Status == AUTODETECT) && config.anchor_valid;
+}
+
+// extended mode: master key 6 or 9 and the X bit. Not on a Q5, where that bit is part of the bit rate
+static bool t55xx_conf_xmode(const t55xx_conf_block_t *c) {
+    const uint8_t master = (c->block0 >> 28) & 0x0F;
+    return (c->Q5 == false) && ((c->block0 & T55x7_X_MODE) != 0) && (master == 0x6 || master == 0x9);
+}
+
+// biphase plus inverse data was found by the biphase a demod, or the other way round. Name it as block 0 does
+static void t55xx_hit_block0_biphase(t55xx_conf_block_t *c) {
+    const uint8_t mod = (c->block0 >> 12) & 0x1F;
+    if (t55xx_conf_xmode(c) && (c->block0 & 0x02) && (mod == DEMOD_BI || mod == DEMOD_BIa)
+            && (c->modulation == DEMOD_BI || c->modulation == DEMOD_BIa)) {
+        c->modulation = mod;
+    }
+}
+
+// bit period in field clocks, 0 if the bit rate is not one the tag can have.
+// extended mode keeps n in the bit rate field, for RF/(2n+2)
+static uint8_t t55xx_conf_clock(const t55xx_conf_block_t *c) {
+
+    const bool xmode = t55xx_conf_xmode(c);
+
+    if (xmode) {
+        return EM4x05_GET_BITRATE(c->bitrate);
+    }
+
+    static const uint8_t basic[] = {8, 16, 32, 40, 50, 64, 100, 128};
+    const size_t idx = (size_t)c->bitrate;
+
+    // a Q5 rate outside the basic table, from config -c, is only in block 0
+    if (c->Q5 && idx >= ARRAYLEN(basic)) {
+        return T5555_GET_BITRATE(c->block0);
+    }
+
+    if (idx >= ARRAYLEN(basic)) {
+        return 0;
+    }
+
+    return basic[idx];
 }
 
 t55xx_conf_block_t Get_t55xx_Config(void) {
@@ -302,7 +420,7 @@ static void T55x7_ClearAllBlockData(void) {
     }
 }
 
-int clone_t55xx_tag(uint32_t *blockdata, uint8_t numblocks) {
+int clone_t55xx_tag(uint32_t *blockdata, uint8_t numblocks, bool q5) {
 
     if (blockdata == NULL)
         return PM3_EINVARG;
@@ -311,6 +429,30 @@ int clone_t55xx_tag(uint32_t *blockdata, uint8_t numblocks) {
         return PM3_EINVARG;
 
     PacketResponseNG resp;
+
+    // a tag that ignores the writes can pass the verify only if it answers the new block 0 already:
+    // only then the data blocks are read before the writes. Block 0 has no entry, its place in the stream sets the boundary
+    bool anchored[8] = {false};
+    bool configured = false;
+    const bool unique = t55xx_rotation_unique(blockdata[0]);
+
+    if (unique) {
+
+        SetConfigWithBlock0Ex(blockdata[0], 0, q5);
+
+        const int pre = T55xxReadBlockEx(T55x7_CONFIGURATION_BLOCK, false, false, 0, 0, config.downlink_mode, false);
+
+        if (pre == PM3_SUCCESS) {
+            configured = t55xx_stream_holds(blockdata[0]);
+        }
+    }
+
+    if (configured) {
+
+        for (uint8_t i = 1; i < numblocks; i++) {
+            anchored[i] = t55xx_write_needs_anchor(i, false, false, 0, 0, config.downlink_mode, blockdata[i]);
+        }
+    }
 
     // fast push mode
     g_conn.block_after_ACK = true;
@@ -341,21 +483,24 @@ int clone_t55xx_tag(uint32_t *blockdata, uint8_t numblocks) {
     for (int8_t i = 0; i < numblocks; i++) {
 
         if (i == 0) {
-            SetConfigWithBlock0(blockdata[0]);
+            SetConfigWithBlock0Ex(blockdata[0], 0, q5);
             if (t55xxAcquireAndCompareBlock0(false, 0, blockdata[0], false)) {
                 continue;
             }
         }
 
-        if (t55xxVerifyWrite(i, 0, false, false, 0, 0xFF, blockdata[i]) == false) {
+        if (t55xx_verify_write_ex(i, 0, false, false, 0, 0xFF, blockdata[i], true, anchored[i]) == false) {
             res++;
         }
     }
 
-    if (res == 0)
+    if (res == 0) {
         PrintAndLogEx(SUCCESS, "Data written and verified");
+        return PM3_SUCCESS;
+    }
 
-    return PM3_SUCCESS;
+    PrintAndLogEx(FAILED, "Cloning ( " _RED_("fail") " )");
+    return PM3_ESOFT;
 }
 
 static bool t55xxProtect(bool lock, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t new_password) {
@@ -391,6 +536,13 @@ static bool t55xxProtect(bool lock, bool usepwd, uint8_t override, uint32_t pass
         block0 &= ~(1 << 4);
     }
 
+    const bool boundary = t55xx_boundary_known();
+    bool anchored = false;
+
+    if (boundary) {
+        anchored = t55xx_write_needs_anchor(T55x7_PWD_BLOCK, T55x7_PAGE0, usepwd, override, password, downlink_mode, new_password);
+    }
+
     // write new password
     if (t55xxWrite(T55x7_PWD_BLOCK, T55x7_PAGE0, usepwd, testmode, password, downlink_mode, new_password) != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "Failed to write new password");
@@ -402,7 +554,7 @@ static bool t55xxProtect(bool lock, bool usepwd, uint8_t override, uint32_t pass
     // validate new password
     uint32_t curr_password = (isPwdBitAlreadySet) ? new_password : password;
 
-    if (t55xxVerifyWrite(T55x7_PWD_BLOCK, T55x7_PAGE0, usepwd, override, curr_password, downlink_mode, new_password) == false) {
+    if (t55xx_verify_write_ex(T55x7_PWD_BLOCK, T55x7_PAGE0, usepwd, override, curr_password, downlink_mode, new_password, true, anchored) == false) {
         PrintAndLogEx(WARNING, "Failed to validate the password write. aborting.");
         return false;
     } else {
@@ -417,8 +569,14 @@ static bool t55xxProtect(bool lock, bool usepwd, uint8_t override, uint32_t pass
         PrintAndLogEx(SUCCESS, "Wrote modified configuration block");
     }
 
-    // validate new config.  If all went well,  card should now demand pwd, hence override = 0.
-    override = 0;
+    // validate new config.  If all went well,  card should now demand pwd.
+    // Only then is the password read safe, on a tag without the PWD bit it lands in block 0
+    if (lock && t55xx_answers_without_pwd(downlink_mode, false, false)) {
+        PrintAndLogEx(WARNING, "Failed to validate pwd bit set on configuration block. aborting.");
+        return false;
+    }
+
+    override = (lock) ? 2 : 0;
     if (t55xxVerifyWrite(T55x7_CONFIGURATION_BLOCK, T55x7_PAGE0, true, override, new_password, downlink_mode, block0) == false) {
         PrintAndLogEx(WARNING, "Failed to validate pwd bit set on configuration block. aborting.");
         return false;
@@ -443,7 +601,8 @@ bool t55xxAcquireAndCompareBlock0(bool usepwd, uint32_t password, uint32_t known
             continue;
         }
 
-        for (size_t i = 0; i < g_DemodBufferLen - 32; i++) {
+        // a decode under 32 bits would wrap a size_t bound of g_DemodBufferLen - 32
+        for (size_t i = 0; i + 32 <= g_DemodBufferLen; i++) {
             uint32_t tmp = PackBits(i, 32, g_DemodBuffer);
             if (tmp == known_block0) {
                 t55xx_anchor(&config, (uint8_t)i);
@@ -478,7 +637,8 @@ bool t55xxAcquireAndDetect(bool usepwd, uint32_t password, uint32_t known_block0
     return false;
 }
 
-static bool t55xx_verify_write_ex(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t data, bool redetect) {
+// anchored: the tag answered `data` before the write too, see t55xx_write_needs_anchor()
+static bool t55xx_verify_write_ex(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t data, bool redetect, bool anchored) {
 
     uint32_t read_data = 0;
     bool ok = false;
@@ -492,7 +652,9 @@ static bool t55xx_verify_write_ex(uint8_t block, bool page1, bool usepwd, uint8_
         // the value being anywhere in the stream is the proof, not the value at
         // one cached offset.  a correct write read back on a different bit
         // boundary used to report as a validation failure
-        ok = t55xx_stream_holds(data);
+        if (anchored == false) {
+            ok = t55xx_stream_holds(data);
+        }
 
         if (ok == false && GetT55xxBlockData(&read_data)) {
             ok = (read_data == data);
@@ -512,14 +674,69 @@ static bool t55xx_verify_write_ex(uint8_t block, bool page1, bool usepwd, uint8_
             return false;
         }
 
-        return t55xx_verify_write_ex(block, page1, usepwd, 2, password, config.downlink_mode, data, false);
+        return t55xx_verify_write_ex(block, page1, usepwd, 2, password, config.downlink_mode, data, false, anchored);
     }
 
     return false;
 }
 
 bool t55xxVerifyWrite(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t data) {
-    return t55xx_verify_write_ex(block, page1, usepwd, override, password, downlink_mode, data, true);
+    return t55xx_verify_write_ex(block, page1, usepwd, override, password, downlink_mode, data, true, false);
+}
+
+// Before a write. True when the tag answers `data` at a bit position that is not the block boundary:
+// it holds the value rotated. A write it ignores leaves that stream as it is, so the verify compares at the boundary
+static bool t55xx_write_needs_anchor(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t data) {
+
+    // the safety check of T55xxReadBlockEx() runs a detect. Not here: without override, a password read only
+    // after detect confirmed it. With override it is the read the verify makes after the write, without its notice
+    if (usepwd && override == 0) {
+
+        const bool confirmed = config.pwd_known && config.pwd_bit && (config.pwd == password);
+
+        if (confirmed == false) {
+            return false;
+        }
+    }
+
+    uint8_t quiet = override;
+
+    if (override == 1) {
+        quiet = 2;
+    }
+
+    const int res = T55xxReadBlockEx(block, page1, usepwd, quiet, password, downlink_mode, false);
+
+    if (res != PM3_SUCCESS) {
+        return false;
+    }
+
+    bool in_stream = false;
+
+    for (size_t i = 0; i + 32 <= g_DemodBufferLen; i++) {
+
+        const uint32_t word = PackBits(0, 32, g_DemodBuffer + i);
+
+        if (word == data) {
+            in_stream = true;
+            break;
+        }
+    }
+
+    if (in_stream == false) {
+        return false;
+    }
+
+    uint32_t old = 0;
+    const bool got = GetT55xxBlockData(&old);
+    const bool same = got && (old == data);
+
+    if (same) {
+        return false;
+    }
+
+    PrintAndLogEx(DEBUG, "DEBUG: (t55xx) block %u answers %08X rotated before the write, verify at the block boundary", block, data);
+    return true;
 }
 
 int t55xxWrite(uint8_t block, bool page1, bool usepwd, bool testMode, uint32_t password, uint8_t downlink_mode, uint32_t data) {
@@ -568,12 +785,119 @@ void printT5xxHeader(uint8_t page) {
     PrintAndLogEx(SUCCESS, "----+----------+----------------------------------+-------");
 }
 
+// Q5 block 0 fields, Q5B Figure 3 and Table 1. A bit rate outside the basic table gives an index past its end
+static void t55xx_q5_block0_fields(uint32_t block0, uint32_t *dbr, uint32_t *datamod, bool *inv) {
+
+    static const uint8_t basic[] = {8, 16, 32, 40, 50, 64, 100, 128};
+    const uint32_t rf = T5555_GET_BITRATE(block0);
+    *dbr = ARRAYLEN(basic);
+
+    for (uint32_t i = 0; i < ARRAYLEN(basic); i++) {
+
+        if (basic[i] == rf) {
+            *dbr = i;
+        }
+    }
+
+    const bool inverse = ((block0 & T5555_INVERT_OUTPUT) != 0);
+    *inv = inverse;
+
+    switch (block0 & 0x70) {
+        case T5555_MODULATION_MANCHESTER:
+            *datamod = DEMOD_ASK;
+            break;
+        case T5555_MODULATION_PSK1:
+            *datamod = DEMOD_PSK1;
+            break;
+        case T5555_MODULATION_PSK2:
+            *datamod = DEMOD_PSK2;
+            break;
+        case T5555_MODULATION_PSK3:
+            *datamod = DEMOD_PSK3;
+            break;
+        // the inverse bit picks FSK1, FSK2 or biphase a
+        case T5555_MODULATION_FSK1a:
+            *datamod = (inverse) ? DEMOD_FSK1 : DEMOD_FSK1a;
+            *inv = false;
+            break;
+        case T5555_MODULATION_FSK2a:
+            *datamod = (inverse) ? DEMOD_FSK2 : DEMOD_FSK2a;
+            *inv = false;
+            break;
+        case T5555_MODULATION_BIPHASE:
+            *datamod = (inverse) ? DEMOD_BIa : DEMOD_BI;
+            *inv = false;
+            break;
+        default:
+            *datamod = DEMOD_NRZ;
+            break;
+    }
+}
+
+// Q5 block 0 with the modulation and inverse output bits set, Q5B Figure 3 and Table 1. Plain FSK keeps the block as is
+static uint32_t t55xx_q5_block0_mod(uint32_t block0, uint8_t modulation, bool inverted) {
+
+    uint32_t bits = 0;
+    bool inv = inverted;
+
+    switch (modulation) {
+        case DEMOD_ASK:
+            bits = T5555_MODULATION_MANCHESTER;
+            break;
+        case DEMOD_PSK1:
+            bits = T5555_MODULATION_PSK1;
+            break;
+        case DEMOD_PSK2:
+            bits = T5555_MODULATION_PSK2;
+            break;
+        case DEMOD_PSK3:
+            bits = T5555_MODULATION_PSK3;
+            break;
+        case DEMOD_NRZ:
+            bits = T5555_MODULATION_DIRECT;
+            break;
+        case DEMOD_FSK1a:
+            bits = T5555_MODULATION_FSK1a;
+            inv = false;
+            break;
+        case DEMOD_FSK1:
+            bits = T5555_MODULATION_FSK1a;
+            inv = true;
+            break;
+        case DEMOD_FSK2a:
+            bits = T5555_MODULATION_FSK2a;
+            inv = false;
+            break;
+        case DEMOD_FSK2:
+            bits = T5555_MODULATION_FSK2a;
+            inv = true;
+            break;
+        case DEMOD_BI:
+            bits = T5555_MODULATION_BIPHASE;
+            inv = false;
+            break;
+        case DEMOD_BIa:
+            bits = T5555_MODULATION_BIPHASE;
+            inv = true;
+            break;
+        default:
+            return block0;
+    }
+
+    if (inv) {
+        bits |= T5555_INVERT_OUTPUT;
+    }
+
+    return ((block0 & ~(0xF0)) | bits);
+}
+
 void SetConfigWithBlock0(uint32_t block0) {
     SetConfigWithBlock0Ex(block0, 0, false);
 }
 void SetConfigWithBlock0Ex(uint32_t block0, uint8_t offset, bool Q5) {
     // T55x7
-    uint32_t extend = (block0 >> (32 - 15)) & 0x01;
+    const t55xx_conf_block_t probe = { .block0 = block0, .Q5 = Q5 };
+    const bool extend = t55xx_conf_xmode(&probe);
     uint32_t dbr;
     if (extend)
         dbr = (block0 >> (32 - 14)) & 0x3F;
@@ -585,11 +909,17 @@ void SetConfigWithBlock0Ex(uint32_t block0, uint8_t offset, bool Q5) {
     bool sst = (bool)((block0 >> (32 - 29)) & 0x01);
     bool inv = (bool)((block0 >> (32 - 31)) & 0x01);
 
+    if (Q5) {
+        t55xx_q5_block0_fields(block0, &dbr, &datamod, &inv);
+        pwd = ((block0 & T5555_USE_PWD) != 0);
+        sst = ((block0 & T5555_ST_TERMINATOR) != 0);
+    }
+
     config.modulation = datamod;
     config.bitrate = dbr;
 
-    // FSK1a, FSK2a
-    if (datamod == DEMOD_FSK1a || datamod == DEMOD_FSK2a || datamod ==  DEMOD_BIa)
+    // FSK1, FSK2a: 0 is the higher frequency, which the fsk demod reads as 1
+    if (datamod == DEMOD_FSK1 || datamod == DEMOD_FSK2a || datamod ==  DEMOD_BIa)
         config.inverted = 1;
     else
         config.inverted = inv;
@@ -698,19 +1028,39 @@ static int CmdT55xxSetConfig(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    // validate user specific T5555 / Q5 - use the flag to toggle between T5577 and Q5
+    config.Q5 ^= use_q5;
+
     // validate user specified bitrate
 
     if (bitrate != -1) {
-        uint8_t rates[9] = {8, 16, 32, 40, 50, 64, 100, 128, 0};
+        uint8_t rates[] = {8, 16, 32, 40, 50, 64, 100, 128};
         uint8_t i = 0;
         for (; i < ARRAYLEN(rates); i++) {
             if (rates[i] == bitrate) {
+
+                // Q5: n in bits 12-17, for RF/(2n+2)
+                if (config.Q5) {
+                    config.bitrate = i;
+                    config.block0 = ((config.block0 & ~(0x3F000)) | (uint32_t)T5555_SET_BITRATE(bitrate));
+                    break;
+                }
+
+                // extended mode: n in bits 18-23, for RF/(2n+2)
+                const bool xmode = t55xx_conf_xmode(&config);
+
+                if (xmode) {
+                    config.bitrate = (bitrate - 2) / 2;
+                    config.block0 = ((config.block0 & ~(0xFC0000)) | ((uint32_t)config.bitrate << 18));
+                    break;
+                }
+
                 config.bitrate = i;
                 config.block0 = ((config.block0 & ~(0x1c0000)) | (i << 18));
                 break;
             }
         }
-        if (i == 9) {
+        if (i == ARRAYLEN(rates)) {
             PrintAndLogEx(FAILED, "Error select a valid bitrate");
             return PM3_EINVARG;
         }
@@ -722,21 +1072,18 @@ static int CmdT55xxSetConfig(const char *Cmd) {
         config.anchor_valid = false;
     }
 
-    // validate user specific T5555 / Q5 - use the flag to toggle between T5577 and Q5
-    config.Q5 ^= use_q5;
-
     // validate user specific sequence terminator
     // if use_st flag was supplied, then toggle and update the config block0; if not supplied skip the config block0 update.
     if (use_st) {
         config.ST ^= use_st;
-        config.block0 = ((config.block0 & ~(0x8)) | (config.ST << 3));
-    }
 
-    // validate user specific invert
-    // In theory this should also be set in the config block 0; butit requries the extend mode config, which will change other things.
-    // as such, leave in user config for decoding the data until a full fix can be added.
-    // use the flag to toggle if invert is on or off.
-    config.inverted ^= invert;
+        // Q5: ST in bit 0
+        if (config.Q5) {
+            config.block0 = ((config.block0 & ~(T5555_ST_TERMINATOR)) | config.ST);
+        } else {
+            config.block0 = ((config.block0 & ~(0x8)) | (config.ST << 3));
+        }
+    }
 
     // validate user specific downlink mode
     uint8_t downlink_mode = config.downlink_mode;
@@ -756,10 +1103,10 @@ static int CmdT55xxSetConfig(const char *Cmd) {
         config.modulation = DEMOD_FSK;
     } else if (mods[1]) {
         config.modulation = DEMOD_FSK1;
-        config.inverted = 0;
+        config.inverted = 1;
     } else if (mods[2]) {
         config.modulation = DEMOD_FSK1a;
-        config.inverted = 1;
+        config.inverted = 0;
     } else if (mods[3]) {
         config.modulation = DEMOD_FSK2;
         config.inverted = 0;
@@ -784,7 +1131,18 @@ static int CmdT55xxSetConfig(const char *Cmd) {
         config.inverted = 1;
     }
 
-    config.block0 = ((config.block0 & ~(0x1f000)) | (config.modulation << 12));
+    // validate user specific invert
+    // In theory this should also be set in the config block 0; butit requries the extend mode config, which will change other things.
+    // as such, leave in user config for decoding the data until a full fix can be added.
+    // use the flag to toggle if invert is on or off.
+    // after the modulation, which sets the polarity its variant is defined by
+    config.inverted ^= invert;
+
+    if (config.Q5) {
+        config.block0 = t55xx_q5_block0_mod(config.block0, config.modulation, config.inverted);
+    } else {
+        config.block0 = ((config.block0 & ~(0x1f000)) | (config.modulation << 12));
+    }
 
     config.block0Status = USERSET;
     if (gotconf) {
@@ -800,9 +1158,10 @@ int T55xxReadBlock(uint8_t block, bool page1, bool usepwd, uint8_t override, uin
     return T55xxReadBlockEx(block, page1, usepwd, override, password, downlink_mode, true);
 }
 
-int T55xxReadBlockEx(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, bool verbose) {
+// clears *usepwd when the tag answers without the password
+static int t55xx_pwd_read_check(uint8_t override, uint32_t password, uint8_t downlink_mode, bool *usepwd) {
     //Password mode
-    if (usepwd) {
+    if (*usepwd) {
         // try reading the config block and verify that PWD bit is set before doing this!
         // override = 1 (override and display)
         // override = 2 (override and no display)
@@ -825,20 +1184,36 @@ int T55xxReadBlockEx(uint8_t block, bool page1, bool usepwd, uint8_t override, u
                     return PM3_EWRONGANSWER;
                 } else {
                     PrintAndLogEx(WARNING, "Safety check: PWD bit is NOT set in config block. Reading without password...");
-                    usepwd = false;
-                    page1 = false;
+                    *usepwd = false;
                 }
             }
         } else if (override == 1) {
             PrintAndLogEx(INFO, "Safety check overridden - proceeding despite risk");
         }
     }
+    return PM3_SUCCESS;
+}
 
-    if (AcquireData(page1, block, usepwd, password, downlink_mode) == false)
+int T55xxReadBlockEx(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, bool verbose) {
+
+    int res = t55xx_pwd_read_check(override, password, downlink_mode, &usepwd);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if (AcquireData(page1, block, usepwd, password, downlink_mode) == false) {
+        if (verbose) {
+            PrintAndLogEx(WARNING, "Block %u read, no modulation ( constant data, no tag, AOR or password mode? )", block);
+        }
         return PM3_ERFTRANS;
+    }
 
-    if (DecodeT55xxBlock() == false)
+    if (DecodeT55xxBlock() == false) {
+        if (verbose) {
+            PrintAndLogEx(WARNING, "Block %u read, could not demodulate with the current config", block);
+        }
         return PM3_EWRONGANSWER;
+    }
 
     // block 0 is the one block whose content is known before it is read, so use
     // it to re-anchor this capture rather than trusting the one detect left
@@ -851,10 +1226,87 @@ int T55xxReadBlockEx(uint8_t block, bool page1, bool usepwd, uint8_t override, u
     }
 
     if (verbose) {
+
+        if (block != REGULAR_READ_MODE_BLOCK && t55xx_stream_repeats_word() == false) {
+            PrintAndLogEx(WARNING, "Block %u read does not repeat one word, the tag ignored the read or the config is off", block);
+            return PM3_ESOFT;
+        }
+
         printT55xxBlock(block, page1);
     }
 
     return PM3_SUCCESS;
+}
+
+// true when a page 0 read of `block` without a password captures the same signal as `ref`.
+// A failed capture counts as different
+static bool t55xx_same_capture(const double *ref, size_t n, uint8_t block, uint8_t downlink_mode) {
+
+    if (AcquireData(T55x7_PAGE0, block, false, 0, downlink_mode) == false) {
+        return false;
+    }
+
+    n = MIN(n, g_GraphTraceLen);
+    double *trace = pm3_extract(g_GraphBuffer, g_GraphTraceLen, 0, n);
+    if (trace == NULL) {
+        return false;
+    }
+
+    // shifts up to one block at RF/128
+    const bool same = (pm3_xcorr_peak(ref, trace, n, 32 * 128) >= T55XX_SAME_CAPTURE);
+    free(trace);
+    return same;
+}
+
+// A password read is as long as a standard write, so on a tag without the PWD bit
+// every guess lands in block 0. True if the tag answers block reads without a password.
+static bool t55xx_answers_without_pwd(uint8_t downlink_mode, bool all_modes, bool verbose) {
+    uint8_t last = (all_modes) ? ref1of4 : downlink_mode;
+    bool silent = true;
+
+    for (uint8_t m = downlink_mode; m <= last; m++) {
+        // noise: AOR, or no tag
+        if (AcquireData(T55x7_PAGE0, T55x7_CONFIGURATION_BLOCK, false, 0, m) == false) {
+            continue;
+        }
+        silent = false;
+
+        if (t55xxTryDetectModulation(m, T55XX_DontPrintConfig)) {
+            if (((config.block0 >> 4) & 1) == 0) {
+                if (verbose) {
+                    PrintAndLogEx(WARNING, "Tag answers without a password, PWD bit not set ( block 0 " _YELLOW_("%08X") " )", config.block0);
+                    PrintAndLogEx(HINT, "Hint: a password check would overwrite block 0, use " _YELLOW_("lf t55xx detect") " instead");
+                }
+                return true;
+            }
+            continue;
+        }
+
+        // a config detect can't decode. A tag in password mode ignores page 0 reads and keeps its
+        // regular stream, one without answers block 0, block 1 and the regular stream differently.
+        // Not page 1: an ATA5577 in password mode still answers it
+        size_t n = MIN(g_GraphTraceLen, 12000);
+        double *blk0 = pm3_extract(g_GraphBuffer, g_GraphTraceLen, 0, n);
+        if (blk0 == NULL) {
+            continue;
+        }
+
+        const bool same = t55xx_same_capture(blk0, n, 1, m) && t55xx_same_capture(blk0, n, REGULAR_READ_MODE_BLOCK, m);
+        free(blk0);
+
+        if (same == false) {
+            if (verbose) {
+                PrintAndLogEx(WARNING, "Tag answers block reads without a password");
+                PrintAndLogEx(HINT, "Hint: a password check would overwrite block 0, use " _YELLOW_("lf t55xx config") " and " _YELLOW_("lf t55xx read") " instead");
+            }
+            return true;
+        }
+    }
+
+    if (silent && verbose) {
+        PrintAndLogEx(INFO, "Tag is silent without a password ( AOR? ), a tag without the PWD bit takes each guess as a block 0 write");
+    }
+    return false;
 }
 
 static void t55xx_warn_no_pwd(void) {
@@ -928,7 +1380,7 @@ static int CmdT55xxReadBlock(const char *Cmd) {
         downlink_mode = ref1of4;
 
     if (block > 7 && block != REGULAR_READ_MODE_BLOCK) {
-        PrintAndLogEx(NORMAL, "Block must be between 0 and 7");
+        PrintAndLogEx(WARNING, "Block must be between 0 and 7");
         return PM3_ESOFT;
     }
 
@@ -937,50 +1389,260 @@ static int CmdT55xxReadBlock(const char *Cmd) {
     }
 
     printT5xxHeader(page1);
-    return T55xxReadBlock(block, page1, usepwd, override, password, downlink_mode);
+    res = T55xxReadBlock(block, page1, usepwd, override, password, downlink_mode);
+    if (res == PM3_ESOFT) {
+        t55xx_hint_stream_off();
+    }
+    return res;
+}
+
+// samples where the signal has climbed `swing` above its last valley: the start of a wave,
+// whatever level it rides on. Returns how many were stored
+static size_t t55xx_fsk_wave_starts(const uint8_t *samples, size_t from, size_t to, int swing, size_t *out, size_t max) {
+
+    size_t n = 0;
+    int lo = samples[from];
+    int hi = samples[from];
+    bool rising = false;
+
+    for (size_t i = from + 1; i < to && n < max; i++) {
+
+        const int v = samples[i];
+
+        if (rising) {
+
+            if (v > hi) {
+                hi = v;
+            } else if (v <= hi - swing) {
+                rising = false;
+                lo = v;
+            }
+
+            continue;
+        }
+
+        if (v < lo) {
+            lo = v;
+        } else if (v >= lo + swing) {
+            rising = true;
+            hi = v;
+            out[n++] = i;
+        }
+    }
+
+    return n;
+}
+
+// the 32 bits that start at sample `first`, clk samples each. 1 is the shorter wave, as fskdemod has it
+static bool t55xx_fsk_word_at(const uint8_t *samples, size_t first, uint8_t clk, uint8_t invert, uint8_t fchigh, uint8_t fclow, int swing, uint8_t *word) {
+
+    const size_t span = 32 * (size_t)clk;
+    const size_t max = (span / 2) + 2;
+
+    size_t *starts = calloc(max, sizeof(size_t));
+
+    if (starts == NULL) {
+        return false;
+    }
+
+    const size_t n = t55xx_fsk_wave_starts(samples, first, first + span, swing, starts, max);
+
+    for (uint8_t k = 0; k < 32; k++) {
+
+        const size_t from = first + ((size_t)k * clk);
+        const size_t to = from + clk;
+        uint32_t total = 0, waves = 0;
+
+        for (size_t j = 0; j + 1 < n; j++) {
+
+            const size_t len = starts[j + 1] - starts[j];
+            const bool inside = (starts[j] >= from) && (starts[j + 1] < to);
+            const bool wave = (len + 1 >= fclow) && (len <= (size_t)fchigh + 1);
+
+            if (inside && wave) {
+                total += len;
+                waves++;
+            }
+        }
+
+        if (waves == 0) {
+            free(starts);
+            return false;
+        }
+
+        const bool shorter = (2 * total) < (waves * (uint32_t)(fchigh + fclow));
+        word[k] = (uint8_t)shorter ^ invert;
+    }
+
+    free(starts);
+    return true;
+}
+
+// The basic mode sequence terminator in front of a block read in FSK: four bit periods, modulation off in the
+// second and the fourth (ATA5577C 4.11.3, Q5B 4.6), then the first bit. Loads the block as the demod buffer
+static bool t55xx_fsk_st_sync(uint8_t clk, uint8_t invert, uint8_t fchigh, uint8_t fclow) {
+
+    if (g_GraphTraceLen < 1024) {
+        return false;
+    }
+
+    uint8_t *samples = calloc(g_GraphTraceLen, sizeof(uint8_t));
+
+    if (samples == NULL) {
+        return false;
+    }
+
+    const size_t size = getFromGraphBuffer(samples);
+    const int mean = getSignalProperties()->mean;
+    const int swing = getSignalProperties()->amplitude / 4;
+
+    // as FSKrawDemod does for DEMOD_FSK
+    if (fchigh == 0 || fclow == 0) {
+        const uint16_t fcs = countFC(samples, size, true);
+
+        if (fcs == 0) {
+            fchigh = 10;
+            fclow = 8;
+        } else {
+            fchigh = (fcs >> 8) & 0x00FF;
+            fclow = fcs & 0x00FF;
+        }
+    }
+
+    // modulation off keeps the signal under the mean for a bit period, a wave never for half of one.
+    // The block starts a bit period into the second of two such runs that begin two bit periods apart
+    size_t block = 0, prev = 0, run = 0;
+    bool have_prev = false;
+
+    for (size_t i = 0; i < size; i++) {
+
+        if (samples[i] < mean) {
+            run++;
+            continue;
+        }
+
+        if (run > (size_t)(clk / 2)) {
+
+            const size_t start = i - run;
+            const size_t apart = start - prev;
+            const bool second = have_prev && (apart + fchigh >= 2 * (size_t)clk) && (apart <= (2 * (size_t)clk) + fchigh);
+
+            if (second) {
+
+                block = start + clk;
+
+                // a run longer than a bit period took in the last low half wave before it
+                if (i > block) {
+                    block = i;
+                }
+
+            } else if (block != 0) {
+                break;
+            }
+
+            prev = start;
+            have_prev = true;
+        }
+
+        run = 0;
+    }
+
+    // the copy after the next terminator has to say the same
+    const size_t again = block + (36 * (size_t)clk);
+    const bool fits = (block != 0) && (swing > 0) && (again + (32 * (size_t)clk) <= size);
+
+    uint8_t word[32] = {0};
+    uint8_t check[32] = {0};
+    bool ok = false;
+
+    if (fits) {
+        const bool got_word = t55xx_fsk_word_at(samples, block, clk, invert, fchigh, fclow, swing, word);
+        const bool got_check = t55xx_fsk_word_at(samples, again, clk, invert, fchigh, fclow, swing, check);
+        const bool same = (memcmp(word, check, sizeof(word)) == 0);
+        ok = got_word && got_check && same;
+    }
+
+    free(samples);
+
+    if (ok) {
+        setDemodBuff(word, sizeof(word), 0);
+        setClockGrid(clk, (int)block);
+        PrintAndLogEx(DEBUG, "DEBUG: (t55xx) fsk sequence terminator, block at sample %zu", block);
+    }
+
+    return ok;
 }
 
 bool DecodeT55xxBlock(void) {
 
     int ans = 0;
     bool ST = config.ST;
-    uint8_t bitRate[8] = {8, 16, 32, 40, 50, 64, 100, 128};
+    bool fsk = false;
+    uint8_t fchigh = 0, fclow = 0;
     g_DemodBufferLen = 0x00;
+
+    const uint8_t clk = t55xx_conf_clock(&config);
+
+    if (clk == 0) {
+        return false;
+    }
 
     switch (config.modulation) {
         case DEMOD_FSK:
-            ans = FSKrawDemod(bitRate[config.bitrate], config.inverted, 0, 0, false);
+            fsk = true;
+            ans = FSKrawDemod(clk, config.inverted, 0, 0, false);
             break;
         case DEMOD_FSK1:
         case DEMOD_FSK1a:
-            ans = FSKrawDemod(bitRate[config.bitrate], config.inverted, 8, 5, false);
+            fsk = true;
+            fchigh = 8;
+            fclow = 5;
+            ans = FSKrawDemod(clk, config.inverted, fchigh, fclow, false);
             break;
         case DEMOD_FSK2:
         case DEMOD_FSK2a:
-            ans = FSKrawDemod(bitRate[config.bitrate], config.inverted, 10, 8, false);
+            fsk = true;
+            fchigh = 10;
+            fclow = 8;
+            ans = FSKrawDemod(clk, config.inverted, fchigh, fclow, false);
             break;
         case DEMOD_ASK:
-            ans = ASKDemod_ext(bitRate[config.bitrate], config.inverted, 1, 0, false, false, false, 1, &ST);
+            ans = ASKDemod_ext(clk, config.inverted, 1, 0, false, false, false, 1, &ST);
             break;
         case DEMOD_PSK1:
-            ans = PSKDemod(bitRate[config.bitrate], config.inverted, 6, false);
+            ans = PSKDemod(clk, config.inverted, 6, false);
             break;
         case DEMOD_PSK2: //inverted won't affect this
         case DEMOD_PSK3: //not fully implemented
-            ans = PSKDemod(bitRate[config.bitrate], 0, 6, false);
+            ans = PSKDemod(clk, 0, 6, false);
             psk1TOpsk2(g_DemodBuffer, g_DemodBufferLen);
             break;
         case DEMOD_NRZ:
-            ans = NRZrawDemod(bitRate[config.bitrate], config.inverted, 1, false);
+            ans = NRZrawDemod(clk, config.inverted, 1, false);
             break;
         case DEMOD_BI:
         case DEMOD_BIa:
-            ans = ASKbiphaseDemod(0, bitRate[config.bitrate], config.inverted, 1, false);
+            ans = ASKbiphaseDemod(0, clk, config.inverted, 1, false);
             break;
         default:
             return false;
     }
-    return (ans == PM3_SUCCESS);
+
+    if (ans != PM3_SUCCESS) {
+        return false;
+    }
+
+    if (fsk && config.ST && s_block_read_capture) {
+
+        // the terminator marks the word boundary, so it replaces the anchor detect took
+        const bool synced = t55xx_fsk_st_sync(clk, config.inverted, fchigh, fclow);
+
+        if (synced) {
+            t55xx_anchor(&config, 0);
+        }
+    }
+
+    return true;
 }
 
 static bool DecodeT5555TraceBlock(void) {
@@ -1144,7 +1806,7 @@ static int CmdT55xxDetect(const char *Cmd) {
     // A password frame on an unprotected tag can land as a write, and detect cannot
     // check the PWD bit first the way read does -- finding the config is its job.
     if (usepwd && (override == false)) {
-        PrintAndLogEx(WARNING, "Safety check: Could not confirm PWD bit is set. Detecting without password...");
+        PrintAndLogEx(WARNING, "Safety check: detect can't check the PWD bit before a password read. Detecting without password...");
         PrintAndLogEx(HINT, "Hint: Consider using the override parameter to force detect with password.");
         usepwd = false;
     }
@@ -1191,6 +1853,10 @@ static int CmdT55xxDetect(const char *Cmd) {
 
         bool usewake = false;
         bool try_with_pwd = false;
+
+        // the downlink modes and wake mostly capture the same answer
+        t55xx_fallback_memo_reset(true);
+
         // do ... while not found and not yet tried with wake (for AOR or Init Delay)
         do {
             // do ... while to check without password then loop back if password supplied
@@ -1245,6 +1911,8 @@ static int CmdT55xxDetect(const char *Cmd) {
             // Toggle so we loop back and try with wakeup.
             usewake = !usewake;
         } while (found == false && usewake);
+
+        t55xx_fallback_memo_reset(false);
     } else {
         found = t55xxTryDetectModulation(downlink_mode, T55XX_DontPrintConfig);
     }
@@ -1434,7 +2102,7 @@ static int block0_st_copy(uint8_t offset, int dir) {
     return 0;
 }
 
-// Like block0_stride_not_disproved, but a T5577 word with its ST bit set may also repeat 33 to 36 bits on.
+// Like block0_stride_not_disproved, but a word with its ST bit set may also repeat 33 to 36 bits on.
 // A terminator adds up to four bit periods between copies of block 0, and fsk demodulates it to about two bits.
 // Only the strict fsk pass calls this.
 static bool block0_stride_not_disproved_st(uint8_t offset, bool q5) {
@@ -1443,13 +2111,10 @@ static bool block0_stride_not_disproved_st(uint8_t offset, bool q5) {
         return true;
     }
 
-    // A Q5 word keeps the 32 bit check. Its ST bit is T5555_ST_TERMINATOR, and no Q5 was measured at the wider stride.
-    if (q5) {
-        return false;
-    }
-
+    // a Q5 keeps its ST bit in bit 32
     const uint32_t word = PackBits(offset, 32, g_DemodBuffer);
-    if ((word & T55x7_ST_TERMINATOR) == 0) {
+    const uint32_t st_bit = (q5) ? T5555_ST_TERMINATOR : T55x7_ST_TERMINATOR;
+    if ((word & st_bit) == 0) {
         return false;
     }
 
@@ -1458,15 +2123,12 @@ static bool block0_stride_not_disproved_st(uint8_t offset, bool q5) {
 }
 
 // fsk has no DetectST. Reports ST if the word has its ST bit set and a copy sits 33 to 36 bits before or after it.
-// test() often picks the second copy, so both sides count. If neither side has room, the ST bit decides. Not on a Q5.
+// test() often picks the second copy, so both sides count. If neither side has room, the ST bit decides.
 static bool block0_fsk_st_seen(uint8_t offset, bool q5) {
 
-    if (q5) {
-        return false;
-    }
-
     const uint32_t word = PackBits(offset, 32, g_DemodBuffer);
-    if ((word & T55x7_ST_TERMINATOR) == 0) {
+    const uint32_t st_bit = (q5) ? T5555_ST_TERMINATOR : T55x7_ST_TERMINATOR;
+    if ((word & st_bit) == 0) {
         return false;
     }
 
@@ -1921,6 +2583,10 @@ static void t55xx_detect_fallback(t55xx_conf_block_t *tests, uint8_t *hits, uint
 
     const int first_mask = opts.mod_mask;
 
+    // the unmasked rounds fit the same hypotheses, so fit them once
+    pm3_fit_t whole = {0};
+    bool whole_tried = false, whole_ok = false;
+
     for (int round = 0; round < 3; round++) {
 
         if (round == 1) {
@@ -1934,7 +2600,17 @@ static void t55xx_detect_fallback(t55xx_conf_block_t *tests, uint8_t *hits, uint
         }
 
         pm3_fit_t fit;
-        if (pm3_fit_run(sig, count, &opts, &fit) != PM3_SUCCESS) {
+        if (opts.mod_mask == 0) {
+            if (whole_tried == false) {
+                whole_tried = true;
+                whole_ok = (pm3_fit_run(sig, count, &opts, &whole) == PM3_SUCCESS);
+            }
+            if (whole_ok == false) {
+                continue;
+            }
+            // shallow copy, freed after the rounds
+            fit = whole;
+        } else if (pm3_fit_run(sig, count, &opts, &fit) != PM3_SUCCESS) {
             continue;
         }
 
@@ -1979,11 +2655,17 @@ static void t55xx_detect_fallback(t55xx_conf_block_t *tests, uint8_t *hits, uint
             }
         }
 
-        pm3_fit_free(&fit);
+        if (opts.mod_mask != 0) {
+            pm3_fit_free(&fit);
+        }
 
         if (done) {
             break;
         }
+    }
+
+    if (whole_ok) {
+        pm3_fit_free(&whole);
     }
 
     free(sig);
@@ -2018,6 +2700,22 @@ static void t55xx_ask_sweep(t55xx_conf_block_t *tests, uint8_t *hits, uint8_t do
 
     for (size_t r = 0; r < ARRAYLEN(rates) && *hits == before; r++) {
         t55xx_ask_coherent(rates[r], rates[r], tests, hits, downlink_mode);
+    }
+}
+
+// the nrz clock needs at least 8 level runs, 90 % of them fitting one rate, so try each rate and let the block 0 check decide
+static void t55xx_nrz_sweep(t55xx_conf_block_t *tests, uint8_t *hits, uint8_t downlink_mode) {
+
+    if (s_block_read_capture == false) {
+        return;
+    }
+
+    static const uint8_t rates[] = { 16, 32, 40, 50, 64, 100, 128 };
+
+    for (size_t r = 0; r < ARRAYLEN(rates); r++) {
+        if (t55xx_fallback_try(PM3_MOD_NRZ, PM3_ENC_RAW, 0, 0, rates[r], tests, hits, downlink_mode, false)) {
+            return;
+        }
     }
 }
 
@@ -2182,22 +2880,53 @@ bool t55xxTryDetectModulationEx(uint8_t downlink_mode, bool print_config, uint32
         }
     }
 
+    // the chain below fails again on an answer it already failed on
+    double *capture = NULL;
+    size_t capture_len = 0;
+    bool repeat = false;
+
+    if (hits == 0 && s_fallback_memo.active) {
+        capture_len = MIN(g_GraphTraceLen, 16384);
+        capture = pm3_extract(g_GraphBuffer, g_GraphTraceLen, 0, capture_len);
+        if (capture != NULL && s_fallback_memo.sig != NULL) {
+            // shifts up to one block at RF/128
+            const size_t n = MIN(capture_len, s_fallback_memo.len);
+            repeat = (pm3_xcorr_peak(capture, s_fallback_memo.sig, n, 32 * 128) >= T55XX_SAME_CAPTURE);
+        }
+    }
+
     // The tag only has two legal fsk pair
     // An fsk1 tag at RF/32 counts field clocks as 5 and 6 here
-    if (hits == 0 && s_block_read_capture) {
+    if (hits == 0 && repeat == false && s_block_read_capture) {
         t55xx_fallback_try(PM3_MOD_FSK, 0, 0, 0, 0, tests, &hits, downlink_mode, false);
     }
 
-    if (hits == 0) {
+    if (hits == 0 && repeat == false) {
         t55xx_psk_sweep(tests, &hits, downlink_mode);
     }
 
-    if (hits == 0) {
+    if (hits == 0 && repeat == false) {
         t55xx_ask_sweep(tests, &hits, downlink_mode);
     }
 
-    if (hits == 0) {
+    if (hits == 0 && repeat == false) {
         t55xx_detect_fallback(tests, &hits, downlink_mode);
+    }
+
+    if (hits == 0 && repeat == false) {
+        t55xx_nrz_sweep(tests, &hits, downlink_mode);
+    }
+
+    if (hits == 0 && repeat == false && capture != NULL) {
+        free(s_fallback_memo.sig);
+        s_fallback_memo.sig = capture;
+        s_fallback_memo.len = capture_len;
+        capture = NULL;
+    }
+    free(capture);
+
+    for (int i = 0; i < hits; i++) {
+        t55xx_hit_block0_biphase(&tests[i]);
     }
 
     if (hits == 1) {
@@ -2323,8 +3052,7 @@ static bool t55xx_config_psk3_ambiguous(void) {
         return false;
     }
 
-    static const uint8_t basic[] = {8, 16, 32, 40, 50, 64, 100, 128};
-    const uint8_t clk = basic[config.bitrate & 0x07];
+    const uint8_t clk = t55xx_conf_clock(&config);
 
     uint32_t cand[T55XX_PSK3_MAX_CAND];
     return (t55xx_psk3_block0_candidates(config.block0, clk, config.psk_carrier, cand, ARRAYLEN(cand)) > 0);
@@ -2504,10 +3232,10 @@ static uint8_t t55xx_measure_broadcast_blocks(bool usepwd, uint32_t password, ui
 // words block 0 could be, with *only set when that is exactly one
 static size_t t55xx_psk3_resolve(uint8_t nblk, uint32_t *only) {
 
-    static const uint8_t basic[] = {8, 16, 32, 40, 50, 64, 100, 128};
+    const uint8_t clk = t55xx_conf_clock(&config);
 
     uint32_t cand[T55XX_PSK3_MAX_CAND];
-    size_t n = t55xx_psk3_block0_candidates(config.block0, basic[config.bitrate & 0x07],
+    size_t n = t55xx_psk3_block0_candidates(config.block0, clk,
                                             config.psk_carrier, cand, ARRAYLEN(cand));
     if (n == 0) {
         return 0;
@@ -2618,6 +3346,7 @@ static bool testQ5Modulation(uint8_t mode, uint8_t modread) {
             if (modread == 7) return true;
             break;
         case DEMOD_BI:
+        case DEMOD_BIa:
             if (modread == 6) return true;
             break;
         default:
@@ -2769,6 +3498,11 @@ static bool t55xx_block0_plausible(uint32_t block0, uint8_t mode, uint8_t clk, i
         if (EM4x05_GET_BITRATE(bitRate) != clk) {
             return false;
         }
+
+        // inverse data sends biphase as biphase a and the other way round
+        if ((block0 & 0x02) && (modread == DEMOD_BI || modread == DEMOD_BIa)) {
+            modread ^= (DEMOD_BI ^ DEMOD_BIa);
+        }
     }
 
     //test modulation
@@ -2839,8 +3573,7 @@ static size_t t55xx_block0_rotations(uint32_t block0, uint8_t mode, uint8_t clk,
 
 // the clock the detected bit rate names, for the rotation helpers above
 static uint8_t t55xx_config_clock(void) {
-    static const uint8_t basic[] = {8, 16, 32, 40, 50, 64, 100, 128};
-    return basic[config.bitrate & 0x07];
+    return t55xx_conf_clock(&config);
 }
 
 // more than one rotation of the detected block 0 reads as a configuration
@@ -2975,6 +3708,27 @@ bool test(uint8_t mode, uint8_t *offset, int *fndBitRate, uint8_t clk, bool *Q5)
 
     for (uint8_t r = 0; r < 2; r++) {
         if (test_scan(mode, offset, fndBitRate, clk, start, limit, &w, need, stride_pass[r])) {
+
+            // basic mode keeps bits 24, 30 and 31 at 0 (ATA5577C Figure 4-2). A reading that sets one
+            // is a rotation of a Q5 block 0 when one fits the same stream
+            const uint32_t word = PackBits(*offset, 32, g_DemodBuffer);
+            const uint8_t key = (word >> 28) & 0x0F;
+            const bool xmode = ((word & T55x7_X_MODE) != 0) && (key == 0x6 || key == 0x9);
+            const bool fixed_zeros_set = (xmode == false) && ((word & 0x00000106) != 0);
+
+            if (fixed_zeros_set) {
+                uint8_t q5_offset = 0;
+                int q5_rate = 0;
+                const bool q5 = testQ5(mode, &q5_offset, &q5_rate, clk);
+
+                if (q5) {
+                    *offset = q5_offset;
+                    *fndBitRate = q5_rate;
+                    *Q5 = true;
+                    return true;
+                }
+            }
+
             *Q5 = false;
             return true;
         }
@@ -3155,8 +3909,7 @@ int printConfiguration(t55xx_conf_block_t b) {
 
     if ((b.modulation == DEMOD_PSK2 || b.modulation == DEMOD_PSK3) && b.Q5 == false) {
 
-        static const uint8_t basic[] = {8, 16, 32, 40, 50, 64, 100, 128};
-        const uint8_t clk = basic[b.bitrate & 0x07];
+        const uint8_t clk = t55xx_conf_clock(&b);
 
         ncand = t55xx_psk3_block0_candidates(b.block0, clk, b.psk_carrier, cand, ARRAYLEN(cand));
 
@@ -3209,7 +3962,13 @@ int printConfiguration(t55xx_conf_block_t b) {
         PrintAndLogEx(INFO, " Modulation........ " _GREEN_("%s"), GetSelectedModulationStr(b.modulation));
     }
 
-    PrintAndLogEx(INFO, " Bit rate.......... %s", GetBitRateStr(b.bitrate, (b.block0 & T55x7_X_MODE && (b.block0 >> 28 == 6 || b.block0 >> 28 == 9))));
+    // a Q5 rate outside the basic table has no index, so print n as extended mode does
+    if (b.Q5 && b.bitrate >= 8) {
+        PrintAndLogEx(INFO, " Bit rate.......... %u - RF/%u", (b.block0 >> T5555_BITRATE_SHIFT) & 0x3F, t55xx_conf_clock(&b));
+    } else {
+        PrintAndLogEx(INFO, " Bit rate.......... %s", GetBitRateStr(b.bitrate, t55xx_conf_xmode(&b)));
+    }
+
     PrintAndLogEx(INFO, " Inverted.......... %s", (b.inverted) ? _GREEN_("Yes") : "No");
     PrintAndLogEx(INFO, " Offset............ %d", b.offset);
     PrintAndLogEx(INFO, " Seq. terminator... %s", (b.ST) ? _GREEN_("Yes") : "No");
@@ -3320,14 +4079,35 @@ static int CmdT55xxWriteBlock(const char *Cmd) {
         downlink_mode = ref1of4;
 
     if (block > 7 && block != REGULAR_READ_MODE_BLOCK) {
-        PrintAndLogEx(NORMAL, "Block must be between 0 and 7");
+        PrintAndLogEx(WARNING, "Block must be between 0 and 7");
         return PM3_ESOFT;
     }
 
     char pwdstr[16] = {0};
     snprintf(pwdstr, sizeof(pwdstr), "pwd: 0x%08X", password);
 
+    // the verify decodes with the detected config, a session without a detect has none
+    if (validate && config.block0Status == NOTSET && (block != T55x7_CONFIGURATION_BLOCK || page1)) {
+
+        // the verify's password read would land in block 0
+        if (usepwd && t55xx_answers_without_pwd(downlink_mode, false, true)) {
+            return PM3_ESOFT;
+        }
+
+        if (t55xxAcquireAndDetect(usepwd, password, 0, false) == false) {
+            PrintAndLogEx(WARNING, "Could not detect the tag, run " _YELLOW_("lf t55xx detect") " first to validate the write");
+            validate = false;
+        }
+    }
+
     PrintAndLogEx(INFO, "Writing page %d  block: %02d  data: 0x%08X %s", page1, block, data, (usepwd) ? pwdstr : "");
+
+    const bool boundary = t55xx_boundary_known();
+    bool anchored = false;
+
+    if (validate && boundary && block <= 7) {
+        anchored = t55xx_write_needs_anchor(block, page1, usepwd, 1, password, downlink_mode, data);
+    }
 
     if (t55xxWrite(block, page1, usepwd, testmode, password, downlink_mode, data) != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "Write failed");
@@ -3335,7 +4115,7 @@ static int CmdT55xxWriteBlock(const char *Cmd) {
     }
 
     if (validate) {
-        bool isOK = t55xxVerifyWrite(block, page1, usepwd, 1, password, downlink_mode, data);
+        bool isOK = t55xx_verify_write_ex(block, page1, usepwd, 1, password, downlink_mode, data, true, anchored);
         if (isOK)
             PrintAndLogEx(SUCCESS, "Write OK, validation successful");
         else
@@ -3886,7 +4666,9 @@ static int CmdT55xxInfo(const char *Cmd) {
         PrintAndLogEx(INFO, " Sequence Terminator       : %s", (st) ? _GREEN_("Yes") : "No");
     } else {
         uint32_t safer    = (block0 >> (32 -  4)) & 0x0F;
-        uint32_t extend   = (block0 >> (32 - 15)) & 0x01;
+        uint32_t xbit     = (block0 >> (32 - 15)) & 0x01;
+        // extended mode only exists under master key 6 or 9
+        uint32_t extend   = (xbit && (safer == 0x6 || safer == 0x9)) ? 1 : 0;
         uint32_t resv, dbr;
         if (extend) {
             resv     = (block0 >> (32 -  8)) & 0x0F;
@@ -3910,7 +4692,7 @@ static int CmdT55xxInfo(const char *Cmd) {
         PrintAndLogEx(INFO, " Safer key                 : %s", GetSaferStr(safer));
         PrintAndLogEx(INFO, " reserved                  : %d", resv);
         PrintAndLogEx(INFO, " Data bit rate             : %s", GetBitRateStr(dbr, extend));
-        PrintAndLogEx(INFO, " eXtended mode             : %s", (extend) ? _YELLOW_("Yes - Warning") : "No");
+        PrintAndLogEx(INFO, " eXtended mode             : %s", (extend) ? _YELLOW_("Yes - Warning") : ((xbit) ? _RED_("No - X bit set without master key 6 or 9") : "No"));
         PrintAndLogEx(INFO, " Modulation                : %s", GetModulationStr(datamod, extend));
         PrintAndLogEx(INFO, " PSK clock frequency       : %s", GetPskCfStr(pskcf, 0));
         PrintAndLogEx(INFO, " AOR - Answer on Request   : %s", (aor) ? _GREEN_("Yes") : "No");
@@ -4004,9 +4786,18 @@ static int CmdT55xxDump(const char *Cmd) {
         downlink_mode = ref1of4;
 
     bool success = true;
+    bool stream_off = false;
 
     if (usepwd == false) {
         t55xx_warn_no_pwd();
+    }
+
+    // one safety check for the dump, not one per block
+    if (override == 0) {
+        res = t55xx_pwd_read_check(override, password, downlink_mode, &usepwd);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
     }
 
     PrintAndLogEx(NORMAL, "");
@@ -4016,8 +4807,10 @@ static int CmdT55xxDump(const char *Cmd) {
     // will save the dump file if ALL page 0 is OK
     printT5xxHeader(0);
     for (uint8_t i = 0; i < 8; ++i) {
-        if (T55xxReadBlock(i, 0, usepwd, override, password, downlink_mode) != PM3_SUCCESS) {
+        int rd = T55xxReadBlock(i, 0, usepwd, override, password, downlink_mode);
+        if (rd != PM3_SUCCESS) {
             success = false;
+            stream_off |= (rd == PM3_ESOFT);
         }
 
         // only show override warning on the first block read
@@ -4034,6 +4827,9 @@ static int CmdT55xxDump(const char *Cmd) {
 
     if (success == false) {
         PrintAndLogEx(FAILED, "Page 0 not read in full");
+        if (stream_off) {
+            t55xx_hint_stream_off();
+        }
         return PM3_ESOFT;
     }
 
@@ -4776,6 +5572,285 @@ static bool IsCancelled(void) {
     return false;
 }
 
+// chk --score: rank passwords on the raw capture, no demod.
+// A good pwd makes the tag repeat block 0, so the capture repeats every 32 bits,
+// a bad one leaves the tag in regular read mode, like the dummy pwd baselines.
+#define T55XX_SCORE_BASELINES  3
+#define T55XX_SCORE_CLK_MIN    8
+#define T55XX_SCORE_CLK_MAX    128
+// even clocks only, RF/2n+2 in X-mode
+#define T55XX_SCORE_NCLK       (((T55XX_SCORE_CLK_MAX - T55XX_SCORE_CLK_MIN) / 2) + 1)
+
+typedef struct {
+    double *sig;
+    size_t len;
+    pm3_xcorr_ref_t *ref;
+    double prof[T55XX_SCORE_NCLK];
+} t55xx_score_cap_t;
+
+typedef struct {
+    uint32_t pwd;
+    uint8_t dl_mode;
+    uint8_t clk;
+    double score;
+    double repeat;
+    double gain;
+    double diff;
+} t55xx_score_t;
+
+static void t55xx_score_cap_free(t55xx_score_cap_t *cap) {
+    free(cap->sig);
+    pm3_xcorr_ref_free(cap->ref);
+    cap->sig = NULL;
+    cap->ref = NULL;
+    cap->len = 0;
+}
+
+// normalised autocorrelation at a 32 bit lag, for each clock
+static void t55xx_score_profile(t55xx_score_cap_t *cap) {
+
+    for (size_t i = 0; i < T55XX_SCORE_NCLK; i++) {
+
+        const size_t lag = 32 * (T55XX_SCORE_CLK_MIN + (2 * i));
+        cap->prof[i] = 0.0;
+
+        if ((lag * 2) > cap->len) {
+            continue;
+        }
+
+        double xy = 0.0, xx = 0.0, yy = 0.0;
+        for (size_t j = 0; j + lag < cap->len; j++) {
+            xy += cap->sig[j] * cap->sig[j + lag];
+            xx += cap->sig[j] * cap->sig[j];
+            yy += cap->sig[j + lag] * cap->sig[j + lag];
+        }
+
+        if (xx > 0.0 && yy > 0.0) {
+            cap->prof[i] = xy / sqrt(xx * yy);
+        }
+    }
+}
+
+// false on comms failure; a noise capture is kept, it scores low on its own
+static bool t55xx_score_capture(uint32_t pwd, uint8_t dl_mode, t55xx_score_cap_t *cap) {
+
+    g_GraphTraceLen = 0;
+    AcquireData(T55x7_PAGE0, T55x7_CONFIGURATION_BLOCK, true, pwd, dl_mode);
+    if (g_GraphTraceLen < (64 * T55XX_SCORE_CLK_MIN)) {
+        return false;
+    }
+
+    cap->sig = pm3_extract(g_GraphBuffer, g_GraphTraceLen, 0, g_GraphTraceLen);
+    if (cap->sig == NULL) {
+        return false;
+    }
+
+    cap->len = g_GraphTraceLen;
+    cap->ref = pm3_xcorr_prepare(cap->sig, cap->len);
+    if (cap->ref == NULL) {
+        t55xx_score_cap_free(cap);
+        return false;
+    }
+
+    t55xx_score_profile(cap);
+    return true;
+}
+
+// skip = baseline index to leave out, nbase when none
+static void t55xx_score_rate(const t55xx_score_cap_t *cap, const t55xx_score_cap_t *base, size_t nbase, size_t skip, t55xx_score_t *out) {
+
+    double repeat = 0.0;
+    for (size_t i = 0; i < T55XX_SCORE_NCLK; i++) {
+        repeat = MAX(repeat, cap->prof[i]);
+    }
+
+    // lowest clock close to the best, a 32*clk repeat also shows at 64*clk
+    out->clk = 0;
+    for (size_t i = 0; i < T55XX_SCORE_NCLK; i++) {
+        if (repeat > 0.0 && cap->prof[i] >= (repeat - 0.05)) {
+            out->clk = T55XX_SCORE_CLK_MIN + (2 * i);
+            break;
+        }
+    }
+
+    double gain = -1.0;
+    for (size_t i = 0; i < T55XX_SCORE_NCLK; i++) {
+        double b = -1.0;
+        for (size_t k = 0; k < nbase; k++) {
+            if (k != skip) {
+                b = MAX(b, base[k].prof[i]);
+            }
+        }
+        gain = MAX(gain, cap->prof[i] - b);
+    }
+
+    double sim = 0.0;
+    for (size_t k = 0; k < nbase; k++) {
+        if (k != skip) {
+            sim = MAX(sim, pm3_xcorr_peak_ref(cap->ref, base[k].ref, cap->len / 2));
+        }
+    }
+
+    out->repeat = repeat;
+    out->gain = MIN(MAX(gain, 0.0), 1.0);
+    out->diff = 1.0 - MIN(sim, 1.0);
+    out->score = repeat * (out->gain + out->diff) / 2.0;
+}
+
+static int t55xx_score_cmp(const void *a, const void *b) {
+    const double sa = ((const t55xx_score_t *)a)->score;
+    const double sb = ((const t55xx_score_t *)b)->score;
+    return (sa < sb) - (sa > sb);
+}
+
+static int t55xx_chk_score(const uint32_t *pwds, uint32_t count, uint8_t dl_start, bool all_modes, uint32_t top, bool full) {
+
+    const uint8_t dl_end = all_modes ? 3 : dl_start;
+    const uint8_t nmodes = dl_end - dl_start + 1;
+
+    // dummy pwds for the baselines, any found in the dictionary are skipped
+    static const uint32_t dummies[] = {
+        0x5C3A9E17, 0xE18B2D64, 0x3F7046D9, 0x9A1DC52B, 0x6E24F80C, 0xB7590E3A
+    };
+
+    uint32_t base_pwd[T55XX_SCORE_BASELINES] = {0};
+    size_t nbase = 0;
+    for (size_t i = 0; i < ARRAYLEN(dummies) && nbase < T55XX_SCORE_BASELINES; i++) {
+        bool used = false;
+        for (uint32_t c = 0; c < count && used == false; c++) {
+            used = (pwds[c] == dummies[i]);
+        }
+
+        if (used == false) {
+            base_pwd[nbase++] = dummies[i];
+        }
+    }
+
+    t55xx_score_cap_t base[4][T55XX_SCORE_BASELINES];
+    memset(base, 0, sizeof(base));
+
+    t55xx_score_t *res = calloc((size_t)count * nmodes, sizeof(t55xx_score_t));
+    if (res == NULL) {
+        PrintAndLogEx(WARNING, "failed to allocate memory");
+        return PM3_EMALLOC;
+    }
+
+    int ret = PM3_SUCCESS;
+    double noise = 0.0;
+
+    for (uint8_t dl = dl_start; dl <= dl_end; dl++) {
+
+        PrintAndLogEx(INFO, "baseline, downlink mode %u", dl);
+        for (size_t k = 0; k < nbase; k++) {
+            if (t55xx_score_capture(base_pwd[k], dl, &base[dl][k]) == false) {
+                PrintAndLogEx(WARNING, "baseline read failed");
+                ret = PM3_ESOFT;
+                goto out;
+            }
+        }
+
+        // each baseline rated against the others, what a bad pwd scores
+        for (size_t k = 0; k < nbase; k++) {
+            t55xx_score_t r = {0};
+            t55xx_score_rate(&base[dl][k], base[dl], nbase, k, &r);
+            noise = MAX(noise, r.score);
+        }
+    }
+
+    // well clear of the floor, no need to read the rest
+    const double stop = MAX(noise * 4, noise + 0.3);
+    bool stopped = false;
+
+    uint32_t n = 0;
+    for (uint32_t c = 0; c < count && stopped == false; c++) {
+
+        if (g_session.pm3_present == false) {
+            PrintAndLogEx(WARNING, "device offline\n");
+            ret = PM3_ENODATA;
+            goto out;
+        }
+
+        if (IsCancelled()) {
+            ret = PM3_EOPABORTED;
+            break;
+        }
+
+        PrintAndLogEx(INPLACE, "scoring %08"PRIX32"  ( %u / %u )", pwds[c], c + 1, count);
+
+        for (uint8_t dl = dl_start; dl <= dl_end; dl++) {
+
+            t55xx_score_cap_t cap = {0};
+            if (t55xx_score_capture(pwds[c], dl, &cap) == false) {
+                continue;
+            }
+
+            res[n].pwd = pwds[c];
+            res[n].dl_mode = dl;
+            t55xx_score_rate(&cap, base[dl], nbase, nbase, &res[n]);
+            t55xx_score_cap_free(&cap);
+
+            if (full == false && res[n].score > stop) {
+                stopped = true;
+            }
+            n++;
+
+            if (stopped) {
+                break;
+            }
+        }
+    }
+    PrintAndLogEx(NORMAL, "");
+
+    if (stopped) {
+        PrintAndLogEx(INFO, "stopped early on a strong candidate, use `" _YELLOW_("--full") "` to rank all");
+    }
+
+    qsort(res, n, sizeof(t55xx_score_t), t55xx_score_cmp);
+
+    PrintAndLogEx(INFO, "noise floor..... " _YELLOW_("%.2f") "  ( best dummy pwd score )", noise);
+    PrintAndLogEx(INFO, "");
+    PrintAndLogEx(INFO, " # | password | dl | score | repeat | gain | diff | clk");
+    PrintAndLogEx(INFO, "---+----------+----+-------+--------+------+------+-------");
+
+    const double hit = MAX(noise * 2, noise + 0.1);
+    for (uint32_t i = 0; i < n && i < top; i++) {
+        char pwd[30] = {0};
+        if (res[i].score > hit) {
+            snprintf(pwd, sizeof(pwd), _GREEN_("%08"PRIX32), res[i].pwd);
+        } else {
+            snprintf(pwd, sizeof(pwd), "%08"PRIX32, res[i].pwd);
+        }
+
+        PrintAndLogEx(INFO, "%2u | %s | %2u | %5.2f |  %5.2f | %4.2f | %4.2f | RF/%u"
+                      , i + 1
+                      , pwd
+                      , res[i].dl_mode
+                      , res[i].score
+                      , res[i].repeat
+                      , res[i].gain
+                      , res[i].diff
+                      , res[i].clk
+                     );
+    }
+    PrintAndLogEx(INFO, "");
+
+    if (n == 0 || res[0].score <= hit) {
+        PrintAndLogEx(WARNING, "no candidate above the noise floor");
+        goto out;
+    }
+
+    PrintAndLogEx(HINT, "Hint: best effort ranking, verify with `" _YELLOW_("lf t55xx detect -p <pwd>") "`");
+
+out:
+    for (size_t m = 0; m < 4; m++) {
+        for (size_t k = 0; k < T55XX_SCORE_BASELINES; k++) {
+            t55xx_score_cap_free(&base[m][k]);
+        }
+    }
+    free(res);
+    return ret;
+}
+
 // load a default pwd file.
 static int CmdT55xxChkPwds(const char *Cmd) {
     CLIParserContext *ctx;
@@ -4786,7 +5861,8 @@ static int CmdT55xxChkPwds(const char *Cmd) {
                   _RED_("WARNING:") _CYAN_(" this may brick non-password protected chips!"),
                   "lf t55xx chk -m                     -> use dictionary from flash memory (RDV4)\n"
                   "lf t55xx chk -f my_dictionary_pwds  -> loads a default keys dictionary file\n"
-                  "lf t55xx chk --em aa11223344        -> try known pwdgen algo from some cloners based on EM4100 ID"
+                  "lf t55xx chk --em aa11223344        -> try known pwdgen algo from some cloners based on EM4100 ID\n"
+                  "lf t55xx chk --score --top 10       -> rank passwords on the raw capture, no demod needed"
                  );
 
     /*
@@ -4795,14 +5871,17 @@ static int CmdT55xxChkPwds(const char *Cmd) {
       start index to call arg_add_t55xx_downloadlink() is 4 (1 + 3) given the above sample
     */
 
-    // 1 (help) + 3 (three user specified params) + (6 T55XX_DLMODE_ALL)
-    void *argtable[4 + 6] = {
+    // 1 (help) + 6 (six user specified params) + (6 T55XX_DLMODE_ALL)
+    void *argtable[7 + 6] = {
         arg_param_begin,
         arg_lit0("m", "fm", "use dictionary from flash memory (RDV4)"),
         arg_str0("f", "file", "<fn>", "file name"),
         arg_str0(NULL, "em", "<hex>", "EM4100 ID (5 hex bytes)"),
+        arg_lit0(NULL, "score", "rank passwords on the raw capture instead of a decode"),
+        arg_u64_0(NULL, "top", "<dec>", "number of ranked passwords to show (def 5)"),
+        arg_lit0(NULL, "full", "with --score, read the whole dictionary, no early stop"),
     };
-    uint8_t idx = 4;
+    uint8_t idx = 7;
     arg_add_t55xx_downloadlink(argtable, &idx, T55XX_DLMODE_ALL, T55XX_DLMODE_ALL);
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
@@ -4832,15 +5911,23 @@ static int CmdT55xxChkPwds(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    bool r0 = arg_get_lit(ctx, 4);
-    bool r1 = arg_get_lit(ctx, 5);
-    bool r2 = arg_get_lit(ctx, 6);
-    bool r3 = arg_get_lit(ctx, 7);
-    bool ra = arg_get_lit(ctx, 8);
+    bool use_score = arg_get_lit(ctx, 4);
+    uint32_t top = arg_get_u32_def(ctx, 5, 5);
+    bool full = arg_get_lit(ctx, 6);
+    bool r0 = arg_get_lit(ctx, 7);
+    bool r1 = arg_get_lit(ctx, 8);
+    bool r2 = arg_get_lit(ctx, 9);
+    bool r3 = arg_get_lit(ctx, 10);
+    bool ra = arg_get_lit(ctx, 11);
     CLIParserFree(ctx);
 
     if ((r0 + r1 + r2 + r3 + ra) > 1) {
         PrintAndLogEx(FAILED, "Error multiple downlink encoding");
+        return PM3_EINVARG;
+    }
+
+    if (use_score && from_flash) {
+        PrintAndLogEx(FAILED, "--score works on a client dictionary, not with -m");
         return PM3_EINVARG;
     }
 
@@ -4854,6 +5941,10 @@ static int CmdT55xxChkPwds(const char *Cmd) {
         downlink_mode = refLeading0;
     else if (r3)
         downlink_mode = ref1of4;
+
+    if (t55xx_answers_without_pwd(downlink_mode, ra, true)) {
+        return PM3_ESOFT;
+    }
 
     bool use_pwd_file = true; // Assume we are going to use a file, unless turned off later.
 
@@ -4920,6 +6011,42 @@ static int CmdT55xxChkPwds(const char *Cmd) {
         goto out;
     }
 
+    if (use_score) {
+        uint32_t keycount = 0;
+        uint8_t *keyblock = NULL;
+
+        res = loadFileDICTIONARY_safe(filename, (void **) &keyblock, 4, &keycount);
+        if (res != PM3_SUCCESS || keycount == 0 || keyblock == NULL) {
+            PrintAndLogEx(WARNING, "no keys found in file");
+            free(keyblock);
+            return PM3_ESOFT;
+        }
+
+        uint32_t count = keycount + (use_calc_password ? 1 : 0);
+        uint32_t *pwds = calloc(count, sizeof(uint32_t));
+        if (pwds == NULL) {
+            free(keyblock);
+            return PM3_EMALLOC;
+        }
+
+        uint32_t n = 0;
+        if (use_calc_password) {
+            pwds[n++] = card_password;
+        }
+
+        for (uint32_t c = 0; c < keycount; c++) {
+            pwds[n++] = bytes_to_num(keyblock + (4 * c), 4);
+        }
+        free(keyblock);
+
+        res = t55xx_chk_score(pwds, count, downlink_mode, ra, top, full);
+        free(pwds);
+        if (res != PM3_SUCCESS && res != PM3_EOPABORTED) {
+            return res;
+        }
+        goto out;
+    }
+
     // to try each downlink mode for each password
     int dl_mode;
 
@@ -4956,8 +6083,6 @@ static int CmdT55xxChkPwds(const char *Cmd) {
 
             return PM3_ESOFT;
         }
-
-        PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
 
         for (uint32_t c = 0; c < keycount && found == false; ++c) {
 
@@ -5071,6 +6196,10 @@ static int CmdT55xxBruteForce(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    if (t55xx_answers_without_pwd(downlink_mode, ra, true)) {
+        return PM3_ESOFT;
+    }
+
     PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
     PrintAndLogEx(INFO, "Search password range [%08X -> %08X]", start_password, end_password);
 
@@ -5181,6 +6310,10 @@ static int CmdT55xxRecoverPW(const char *Cmd) {
         downlink_mode = refLeading0;
     else if (r3)
         downlink_mode = ref1of4;
+
+    if (t55xx_answers_without_pwd(downlink_mode, ra, true)) {
+        return PM3_ESOFT;
+    }
 
     PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
 

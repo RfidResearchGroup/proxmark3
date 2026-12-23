@@ -25,10 +25,11 @@ void ModThenAcquireRawAdcSamples125k(uint32_t delay_off, uint16_t period_0, uint
                                      const uint8_t *symbol_extra, uint16_t *period_extra, uint8_t *command, bool verbose,
                                      bool keep_field_on, uint32_t samples, bool ledcontrol);
 
-void ReadTItag(bool ledcontrol);
+int ReadTItag(bool ledcontrol);
 void WriteTItag(uint32_t idhi, uint32_t idlo, uint16_t crc, bool ledcontrol);
 
-void AcquireTiType(bool ledcontrol);
+// Packed 1-bit samples in BigBuf, MSB first. Returns sample count, 0 on timeout or button.
+uint32_t AcquireTiType(bool ledcontrol);
 void AcquireRawBitsTI(void);
 void SimulateTagLowFrequencyEx(int period, int gap, bool ledcontrol, int numcycles);
 // Transmit one period without settling delay; keep the FPGA and ticks running on success.

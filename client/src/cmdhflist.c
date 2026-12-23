@@ -2380,6 +2380,52 @@ void annotateMfPlus(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize) {
 0F = Completion
 0A 11 22 33 44 55 66 = Authenticate (11 22 33 44 55 66 = data to authenticate)
 **/
+// ASK CTS / C-ticket reader commands, opcode + CRC or opcode + 2 bytes + CRC
+static bool annotateAskCts(char *exp, size_t size, const uint8_t *cmd, uint16_t cmdsize) {
+
+    if ((cmdsize != 3 && cmdsize != 5) || check_crc(CRC_14443_B, cmd, cmdsize) == false) {
+        return false;
+    }
+
+    uint8_t op = cmd[0] & ~ASK_BLOCK_ADDRESS_MASK;
+    uint8_t addr = cmd[0] & ASK_BLOCK_ADDRESS_MASK;
+
+    if (cmdsize == 3) {
+        if (cmd[0] == ASK_REQT) {
+            snprintf(exp, size, "CTS REQT");
+        } else if (cmd[0] == ASK_DESACTIVATE) {
+            snprintf(exp, size, "CTS DESACTIVATE");
+        } else if (cmd[0] == (ASK_READ | 0x02)) {
+            // same frame as an ISO 14443-4 S(DESELECT)
+            snprintf(exp, size, "CTS READ(2) / S(DESELECT)");
+        } else if (op == ASK_READ) {
+            snprintf(exp, size, "CTS READ(%u)", addr);
+        } else if (op == ASK_MULTREAD) {
+            snprintf(exp, size, "CTS MULTIREAD(%u-%u)", addr, (addr + 3) & ASK_BLOCK_ADDRESS_MASK);
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    if (cmd[0] == ASK_IDENTIFY) {
+        snprintf(exp, size, "CTS IDENTIFY(%02X%02X)", cmd[1], cmd[2]);
+    } else if (cmd[0] == ASK_SELECT) {
+        if (cmd[1] == 0xFF && cmd[2] == 0xFF) {
+            snprintf(exp, size, "CTS SELECT ALL");
+        } else {
+            snprintf(exp, size, "CTS SELECT(%02X%02X)", cmd[1], cmd[2]);
+        }
+    } else if (op == ASK_WRITE) {
+        snprintf(exp, size, "CTS WRITE(%u)", addr);
+    } else if (op == ASK_UPDATE) {
+        snprintf(exp, size, "CTS UPDATE(%u)", addr);
+    } else {
+        return false;
+    }
+    return true;
+}
+
 void annotateIso14443b(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool is_response) {
 
     if (cmdsize == 0) {
@@ -2391,6 +2437,10 @@ void annotateIso14443b(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, b
     }
 
     if (is_response) {
+        return;
+    }
+
+    if (annotateAskCts(exp, size, cmd, cmdsize)) {
         return;
     }
 

@@ -24,6 +24,7 @@
 #include "commonutil.h"             // ARRAYLEN
 #include "ui.h"                     // PrintAndLogEx
 #include "util.h"                   // sprint_hex_inrow
+#include "parsetransit.h"             // transit_mfdes_app
 
 #define NORTIC_CI_HEADER_SIZE   16
 
@@ -182,39 +183,11 @@ static const char *nortic_transport_file_name(uint8_t fid) {
 }
 
 //-----------------------------------------------------------------------------
-// Lookup helpers
-//-----------------------------------------------------------------------------
-
-static const desfire_dump_app_t *nortic_find_app(const desfire_dump_t *dump, uint32_t aid) {
-    if (dump == NULL) {
-        return NULL;
-    }
-    for (uint8_t i = 0; i < dump->appcount && i < DESFIRE_MAX_APP_COUNT; i++) {
-        if (dump->app[i].aid == aid) {
-            return &dump->app[i];
-        }
-    }
-    return NULL;
-}
-
-static const desfire_dump_file_t *nortic_find_file(const desfire_dump_app_t *app, uint8_t fid) {
-    if (app == NULL) {
-        return NULL;
-    }
-    for (uint8_t i = 0; i < app->filecount && i < DESFIRE_MAX_FILE_COUNT; i++) {
-        if (app->files[i].num == fid) {
-            return &app->files[i];
-        }
-    }
-    return NULL;
-}
-
-//-----------------------------------------------------------------------------
 // Detection
 //-----------------------------------------------------------------------------
 
 bool is_valid_nortic_card(const desfire_dump_t *dump) {
-    return (nortic_find_app(dump, NORTIC_AID_CARD_ISSUER) != NULL);
+    return (transit_mfdes_app(dump, NORTIC_AID_CARD_ISSUER) != NULL);
 }
 
 //-----------------------------------------------------------------------------
@@ -302,7 +275,7 @@ static void nortic_print_transport(const desfire_dump_app_t *app) {
 
 int nortic_parser_parse(const desfire_dump_t *dump) {
 
-    const desfire_dump_app_t *ci = nortic_find_app(dump, NORTIC_AID_CARD_ISSUER);
+    const desfire_dump_app_t *ci = transit_mfdes_app(dump, NORTIC_AID_CARD_ISSUER);
     if (ci == NULL) {
         return PM3_EINVARG;
     }
@@ -311,7 +284,7 @@ int nortic_parser_parse(const desfire_dump_t *dump) {
     PrintAndLogEx(INFO, "--- " _CYAN_("NORTIC travel card") " ------------------------");
     PrintAndLogEx(INFO, "Norwegian Ticketing Interoperable Concept");
 
-    const desfire_dump_file_t *f = nortic_find_file(ci, NORTIC_FID_CI_HEADER);
+    const desfire_dump_file_t *f = transit_mfdes_file(ci, NORTIC_FID_CI_HEADER);
 
     if (f == NULL) {
         PrintAndLogEx(INFO, "");
@@ -337,7 +310,7 @@ int nortic_parser_parse(const desfire_dump_t *dump) {
         }
     }
 
-    nortic_print_transport(nortic_find_app(dump, NORTIC_AID_TRANSPORT));
+    nortic_print_transport(transit_mfdes_app(dump, NORTIC_AID_TRANSPORT));
 
     PrintAndLogEx(INFO, "");
     PrintAndLogEx(INFO, "Transport application layouts are in Handbok V821 Del 18, which is");

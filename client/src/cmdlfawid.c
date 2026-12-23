@@ -66,7 +66,7 @@ static int sendTry(uint8_t fmtlen, uint32_t fc, uint32_t cn, uint32_t delay, uin
     return lfsim_break_ping();
 }
 
-static void verify_values(uint8_t *fmtlen, uint32_t *fc, uint32_t *cn) {
+static int verify_values(uint32_t *fmtlen, uint32_t *fc, uint32_t *cn) {
     switch (*fmtlen) {
         case 50:
             if ((*fc & 0xFFFF) != *fc) {
@@ -101,8 +101,6 @@ static void verify_values(uint8_t *fmtlen, uint32_t *fc, uint32_t *cn) {
             }
             break;
         case 26:
-        default:
-            *fmtlen = 26;
             if ((*fc & 0xFF) != *fc) {
                 *fc &= 0xFF;
                 PrintAndLogEx(INFO, "Facility-Code Truncated to 8-bits (AWID26): %u", *fc);
@@ -112,7 +110,11 @@ static void verify_values(uint8_t *fmtlen, uint32_t *fc, uint32_t *cn) {
                 PrintAndLogEx(INFO, "Card Number Truncated to 16-bits (AWID26): %u", *cn);
             }
             break;
+        default:
+            PrintAndLogEx(FAILED, "Unsupported format length, use 26, 34, 37, 40 or 50");
+            return PM3_EINVARG;
     }
+    return PM3_SUCCESS;
 }
 
 // this read loops on device side.
@@ -398,12 +400,19 @@ static int CmdAWIDReader(const char *Cmd) {
         PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
     }
 
+    int res;
     do {
-        lf_read(false, 12000);
-        demodAWID(!cm);
+        res = lf_read_ex(false, 12000, !cm);
+        if (res == PM3_EOPABORTED) {
+            return PM3_SUCCESS;
+        }
+        // a failed read leaves the previous samples in the graph buffer
+        if (res == PM3_SUCCESS) {
+            demodAWID(!cm);
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
-    return PM3_SUCCESS;
+    return cm ? PM3_SUCCESS : res;
 }
 
 static int CmdAWIDClone(const char *Cmd) {
@@ -428,7 +437,7 @@ static int CmdAWIDClone(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
 
-    uint8_t fmtlen = arg_get_u32_def(ctx, 1, 0);
+    uint32_t fmtlen = arg_get_u32_def(ctx, 1, 0);
     uint32_t fc = arg_get_u32_def(ctx, 2, 0);
     uint32_t cn = arg_get_u32_def(ctx, 3, 0);
     bool q5 = arg_get_lit(ctx, 4);
@@ -445,7 +454,7 @@ static int CmdAWIDClone(const char *Cmd) {
     // Q5
     if (q5) {
         //t5555 (Q5) BITRATE = (RF-2)/2 (iceman)
-        blocks[0] = T5555_FIXED | T5555_MODULATION_FSK2 | T5555_INVERT_OUTPUT | T5555_SET_BITRATE(50) | 3 << T5555_MAXBLOCK_SHIFT;
+        blocks[0] = T5555_FIXED | T5555_MODULATION_FSK2a | T5555_SET_BITRATE(50) | 3 << T5555_MAXBLOCK_SHIFT;
         snprintf(cardtype, sizeof(cardtype), "Q5/T5555");
     }
 
@@ -456,7 +465,9 @@ static int CmdAWIDClone(const char *Cmd) {
         snprintf(cardtype, sizeof(cardtype), "EM4305/4469");
     }
 
-    verify_values(&fmtlen, &fc, &cn);
+    if (verify_values(&fmtlen, &fc, &cn) != PM3_SUCCESS) {
+        return PM3_EINVARG;
+    }
 
     uint8_t *bits = calloc(96, sizeof(uint8_t));
     if (bits == NULL) {
@@ -491,7 +502,7 @@ static int CmdAWIDClone(const char *Cmd) {
     if (em) {
         res = em4x05_clone_tag(blocks, ARRAYLEN(blocks), 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, ARRAYLEN(blocks));
+        res = clone_t55xx_tag(blocks, ARRAYLEN(blocks), q5);
     }
     PrintAndLogEx(SUCCESS, "Done!");
     PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf awid reader") "` to verify");
@@ -517,7 +528,7 @@ static int CmdAWIDSim(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
 
-    uint8_t fmtlen = arg_get_u32_def(ctx, 1, 0);
+    uint32_t fmtlen = arg_get_u32_def(ctx, 1, 0);
     uint32_t fc = arg_get_u32_def(ctx, 2, 0);
     uint32_t cn = arg_get_u32_def(ctx, 3, 0);
     CLIParserFree(ctx);
@@ -525,7 +536,9 @@ static int CmdAWIDSim(const char *Cmd) {
     uint8_t bs[96];
     memset(bs, 0x00, sizeof(bs));
 
-    verify_values(&fmtlen, &fc, &cn);
+    if (verify_values(&fmtlen, &fc, &cn) != PM3_SUCCESS) {
+        return PM3_EINVARG;
+    }
 
     if (getAWIDBits(fmtlen, fc, cn, bs) != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "Error with tag bitstream generation.");
@@ -578,12 +591,17 @@ static int CmdAWIDBrute(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
 
-    uint8_t fmtlen = arg_get_u32_def(ctx, 1, 0);
+    uint32_t fmtlen = arg_get_u32_def(ctx, 1, 0);
     uint32_t fc = arg_get_u32_def(ctx, 2, 0);
     uint32_t cn = arg_get_u32_def(ctx, 3, 0);
     uint32_t delay = arg_get_u32_def(ctx, 4, 1000);
     bool verbose = arg_get_lit(ctx, 5);
     CLIParserFree(ctx);
+
+    if (fmtlen != 26 && fmtlen != 50) {
+        PrintAndLogEx(FAILED, "Unsupported format length, use 26 or 50");
+        return PM3_EINVARG;
+    }
 
     // limit fc according to selected format
     switch (fmtlen) {
@@ -608,7 +626,7 @@ static int CmdAWIDBrute(const char *Cmd) {
         PrintAndLogEx(INFO, "Card number truncated to 16-bits : %u", cn);
     }
 
-    PrintAndLogEx(SUCCESS, "Bruteforceing AWID %d reader", fmtlen);
+    PrintAndLogEx(SUCCESS, "Bruteforceing AWID %u reader", fmtlen);
     PrintAndLogEx(SUCCESS, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort simulation");
 
     uint16_t up = cn;

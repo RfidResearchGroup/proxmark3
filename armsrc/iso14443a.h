@@ -182,6 +182,7 @@ bool GetIso14443aCommandFromReader(uint8_t *received, uint16_t received_maxlen, 
 void iso14443a_antifuzz(uint32_t flags, uint8_t mode);
 int GetATQA(uint8_t *resp, uint16_t resp_len, uint8_t *resp_par, const iso14a_polling_parameters_t *polling_parameters);
 void ReaderIso14443a(PacketCommandNG *c);
+void EnumerateIso14443a(bool verbose);
 void ReaderTransmit(const uint8_t *frame, uint16_t len, uint32_t *timing);
 void ReaderTransmitBitsPar(const uint8_t *frame, uint16_t bits, uint8_t *par, uint32_t *timing);
 void ReaderTransmitPar(const uint8_t *frame, uint16_t len, uint8_t *par, uint32_t *timing);
@@ -218,17 +219,22 @@ void set_tag_modulation_byte(tag_response_info_t *response_info, uint16_t pos, u
 
 void iso14a_sim_trace_rx(const uint8_t *frame);
 
-// ISO/IEC 14443-4 (ISO-DEP) block numbering of a simulated PICC, chained answers are left to the caller
+// ISO/IEC 14443-4 (ISO-DEP) block numbering and chained answers of a simulated PICC
 typedef struct {
     uint8_t blocknum;       // the PICC's block number, 1 at activation (rule C)
     bool last_ok;           // the dynamic answer still holds the last block sent
     bool pps_ok;            // a PPS is taken as the first frame after the ATS only
     bool iblock;            // an I-block came since the activation
+    uint16_t fsd;           // the longest frame the reader takes
+    uint16_t chain_pos;     // where the rest of a chained answer is in the dynamic answer
+    uint16_t chain_len;     // its length, 0 when nothing follows
 } iso14a_sim_dep_t;
 
 bool iso14a_sim_pps_valid(const uint8_t *cmd, int len);
 void iso14a_sim_dep_init(iso14a_sim_dep_t *dep);
 void iso14a_sim_dep_iblock(iso14a_sim_dep_t *dep, uint8_t pcb);
+uint16_t iso14a_sim_fsd(uint8_t param);
+void iso14a_sim_dep_chain(iso14a_sim_dep_t *dep, tag_response_info_t *answer);
 tag_response_info_t *iso14a_sim_rblock(iso14a_sim_dep_t *dep, const uint8_t *cmd, tag_response_info_t *answer, size_t mod_size);
 
 bool EmLogTrace(const uint8_t *reader_data, uint16_t reader_len, uint32_t reader_StartTime,

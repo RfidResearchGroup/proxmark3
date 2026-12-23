@@ -63,7 +63,7 @@ def test_a_kivy_warning_does_not_take_the_app_down_with_it() -> None:
 
 def test_the_window_minimum_is_not_pre_seeded_into_kivy_config() -> None:
     """Read the source: importing the app to check is what crashed."""
-    source = (ROOT / "epassport" / "app.py").read_text()
+    source = (ROOT / "epassport" / "app.py").read_text(encoding="utf-8")
     assert not re.search(
         r"""Config\.set\(\s*['"]graphics['"]\s*,\s*['"]minimum_""", source
     ), "the minimum size must be set on Window, not pre-seeded into Config"

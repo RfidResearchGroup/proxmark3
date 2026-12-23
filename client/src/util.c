@@ -63,10 +63,35 @@ void kbd_set_hook(bool (*hook)(void)) {
 #ifndef _WIN32
 #include <unistd.h>
 #include <fcntl.h>
+#include <sys/select.h>
+
+// select(), not poll(): poll() on a TTY is unreliable on macOS
+static bool stdin_readable(void) {
+    fd_set rd;
+    FD_ZERO(&rd);
+    FD_SET(STDIN_FILENO, &rd);
+    struct timeval tv = {0, 0};
+    return select(STDIN_FILENO + 1, &rd, NULL, NULL, &tv) > 0;
+}
 
 int kbd_enter_pressed(void) {
     if ((s_kbd_hook != NULL) && s_kbd_hook()) {
         return 1;
+    }
+
+    // readline/linenoise read the TTY with read(), stdio holds nothing,
+    // so select() sees all input. One syscall when nothing is waiting
+    if (g_session.stdinOnTTY) {
+        int ret = 0;
+        while (stdin_readable()) {
+            char buf[64];
+            ssize_t n = read(STDIN_FILENO, buf, sizeof(buf));
+            if (n <= 0) {
+                break;
+            }
+            ret |= (memchr(buf, '\n', (size_t)n) != NULL);
+        }
+        return ret;
     }
 
     int flags;
@@ -80,12 +105,23 @@ int kbd_enter_pressed(void) {
         PrintAndLogEx(ERR, "fcntl failed in kbd_enter_pressed");
         return -1;
     }
-    int c;
     int ret = 0;
-    do { //get all available chars
+    // piped stdin holds the next commands, only an empty line counts as <Enter>
+    int c = getchar();
+    if (c == '\n') {
+        ret = 1;
+    } else if (c == '\r') {
+        // CR LF line ending
+        ret = 1;
         c = getchar();
-        ret |= c == '\n';
-    } while (c != EOF);
+        if ((c != '\n') && (c != EOF)) {
+            ungetc(c, stdin);
+        }
+    } else if (c != EOF) {
+        ungetc(c, stdin);
+    }
+    // nothing waiting sets the error flag, don't leave it for the next fgets
+    clearerr(stdin);
 
     //blocking
     flags &= ~O_NONBLOCK;

@@ -14,6 +14,10 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // Intercode (French Calypso networks) parser, Navigo included
+// Navigo station names from resources/stations/navigo.json, Metrodroid
+// data/navigo (GPLv3, from Cardpeek), see its NOTICE.
+// Pass Pass, OuRA!, Tisseo and TransGironde names from resources/stations/<network>*.json,
+// Metrodroid data/<network> (GPLv3).
 //-----------------------------------------------------------------------------
 
 #include "parseintercode.h"
@@ -28,6 +32,14 @@
 // Navigo service providers whose metro / tram locations are sector + station
 #define NAVIGO_PROVIDER_SNCF    2
 #define NAVIGO_PROVIDER_RATP    3
+
+// event code high nibble
+#define NAVIGO_TRANSPORT_METRO  3
+#define NAVIGO_TRANSPORT_TRAM   4
+#define NAVIGO_TRANSPORT_TRAIN  5
+
+// Pass Pass lines are keyed by route alone for Ilevia
+#define PASSPASS_PROVIDER_ILEVIA 23
 
 //-----------------------------------------------------------------------------
 // Layouts
@@ -78,7 +90,7 @@ static const en1545_field_t ev_fields[] = {
     EN1545_BITMAP(ev_bitmap),
 };
 
-static const en1545_field_t intercode_event = EN1545_CONTAINER(ev_fields);
+const en1545_field_t intercode_event = EN1545_CONTAINER(ev_fields);
 
 static const en1545_field_t cl_item[] = {
     EN1545_INT("ContractsNetworkId", 24),
@@ -240,7 +252,7 @@ static const en1545_field_t t46_fields[] = { INTERCODE_COMMON_HEAD, EN1545_BITMA
 static const en1545_field_t tother_fields[] = { INTERCODE_COMMON_HEAD, EN1545_INT("ContractData", 0) };
 
 static const en1545_field_t contract_20 = EN1545_BITMAP(t20_fields);
-static const en1545_field_t contract_46 = EN1545_BITMAP(t46_fields);
+const en1545_field_t intercode_contract_46 = EN1545_BITMAP(t46_fields);
 static const en1545_field_t contract_other = EN1545_BITMAP(tother_fields);
 
 //-----------------------------------------------------------------------------
@@ -261,6 +273,14 @@ static const intercode_name_t intercode_networks[] = {
     { 0x250916, "Tisseo (Toulouse)" },
     { 0x250920, "Envibus (Sophia Antipolis)" },
     { 0x250921, "TransGironde (Gironde)" },
+};
+
+// Metrodroid table per network: <name>, <name>_lines, <name>_operators
+static const intercode_name_t intercode_tables[] = {
+    { 0x250000, "passpass" },
+    { 0x250502, "oura" },
+    { 0x250916, "tisseo" },
+    { 0x250921, "gironde" },
 };
 
 static const intercode_name_t navigo_tariffs[] = {
@@ -295,6 +315,36 @@ static const char *intercode_lookup(const intercode_name_t *t, size_t n, uint32_
     return NULL;
 }
 
+// Name from the network's table with this suffix, NULL if none
+static const char *intercode_table_name(uint32_t net, const char *suffix, uint32_t id) {
+    const char *base = intercode_lookup(intercode_tables, ARRAYLEN(intercode_tables), net);
+    if (base == NULL) {
+        return NULL;
+    }
+    char table[32];
+    char sid[12];
+    snprintf(table, sizeof(table), "%s%s", base, suffix);
+    snprintf(sid, sizeof(sid), "%08X", id);
+    return transit_station_field(table, sid, "name");
+}
+
+// Metrodroid keys: station provider << 16 | location, line transport << 24 | provider << 16 | route
+static const char *intercode_station_name(uint32_t net, uint64_t provider, uint64_t loc) {
+    return (loc == 0) ? NULL : intercode_table_name(net, "", (uint32_t)((provider << 16) | loc));
+}
+
+static const char *intercode_line_name(uint32_t net, uint64_t provider, uint8_t transport, uint64_t route) {
+    uint32_t id = (uint32_t)route;
+    if ((net != 0x250000) || (provider != PASSPASS_PROVIDER_ILEVIA)) {
+        id |= ((uint32_t)transport << 24) | (uint32_t)(provider << 16);
+    }
+    return intercode_table_name(net, "_lines", id);
+}
+
+static const char *intercode_operator_name(uint32_t net, uint64_t provider) {
+    return intercode_table_name(net, "_operators", (uint32_t)provider);
+}
+
 static const char *intercode_contract_status_str(uint64_t status) {
     switch (status) {
         case 0x00:
@@ -324,9 +374,102 @@ static const char *intercode_contract_status_str(uint64_t status) {
 // Printing
 //-----------------------------------------------------------------------------
 
+static const char *intercode_card_status_str(uint64_t v) {
+    switch (v) {
+        case 0:
+            return "anonymous";
+        case 1:
+            return "declarative";
+        case 2:
+            return "personal";
+        default:
+            return "provider specific";
+    }
+}
+
+static void intercode_print_holder(const en1545_parsed_t *env, const uint8_t *raw, size_t rawlen) {
+    char buf[32];
+    char buf2[32];
+    uint64_t v;
+
+    if (en1545_get(env, "HolderDataCardStatus", 0, &v)) {
+        transit_print_kv("Card type", "%s ( %" PRIu64 " )", intercode_card_status_str(v), v);
+    }
+    bool has_sur = en1545_get_string(env, raw, rawlen, "HolderSurname", 0, buf, sizeof(buf));
+    bool has_fore = en1545_get_string(env, raw, rawlen, "HolderForename", 0, buf2, sizeof(buf2));
+    if (has_sur || has_fore) {
+        transit_print_kv("Holder name", _YELLOW_("%s%s%s"), buf2, (buf2[0] != '\0' && buf[0] != '\0') ? " " : "", buf);
+    }
+    if (en1545_get_string(env, raw, rawlen, "HolderBirthName", 0, buf, sizeof(buf))) {
+        transit_print_kv("Birth name", _YELLOW_("%s"), buf);
+    }
+    if (en1545_get(env, "HolderBirthDate", 0, &v)) {
+        calypso_bcd_date_str(buf, sizeof(buf), (uint32_t)v);
+        transit_print_kv("Birth date", _YELLOW_("%s"), buf);
+    }
+    if (en1545_get_string(env, raw, rawlen, "HolderBirthPlace", 0, buf, sizeof(buf))) {
+        transit_print_kv("Birth place", "%s", buf);
+    }
+    if (en1545_get(env, "HolderIdNumber", 0, &v)) {
+        transit_print_kv("Holder id", "%" PRIu64, v);
+    }
+    if (en1545_get(env, "HolderCountryAlpha", 0, &v)) {
+        transit_print_kv("Country", "%06" PRIX64, v);
+    }
+    if (en1545_get(env, "HolderCompany", 0, &v)) {
+        transit_print_kv("Company", "%" PRIu64, v);
+    }
+
+    for (uint8_t i = 0; i < 4; i++) {
+        uint64_t net, num, date;
+        bool has_net = en1545_get(env, "HolderProfileNetworkId", i, &net);
+        bool has_num = en1545_get(env, "HolderProfileNumber", i, &num);
+        bool has_date = en1545_get(env, "HolderProfileDate", i, &date);
+        if ((has_net || has_num || has_date) == false) {
+            continue;
+        }
+        char label[16];
+        snprintf(label, sizeof(label), "Profile %u", i + 1);
+        en1545_date_str(buf, sizeof(buf), has_date ? date : 0);
+        transit_print_kv(label, "number %" PRIu64 ", network %06" PRIX64 ", until %s", num, net, buf);
+    }
+
+    static const struct {
+        const char *name;
+        const char *label;
+    } ints[] = {
+        {"HolderDataTeleReglement", "Tele-reglement"},
+        {"HolderDataResidence", "Residence"},
+        {"HolderDataCommercialID", "Commercial id"},
+        {"HolderDataWorkPlace", "Work place"},
+        {"HolderDataStudyPlace", "Study place"},
+        {"HolderDataSaleDevice", "Sale device"},
+        {"HolderDataAuthenticator", "Authenticator"},
+    };
+    for (size_t i = 0; i < ARRAYLEN(ints); i++) {
+        if (en1545_get(env, ints[i].name, 0, &v)) {
+            transit_print_kv(ints[i].label, "%" PRIu64, v);
+        }
+    }
+
+    static const char *starts[] = {
+        "HolderDataProfileStart1", "HolderDataProfileStart2", "HolderDataProfileStart3", "HolderDataProfileStart4"
+    };
+    for (size_t i = 0; i < ARRAYLEN(starts); i++) {
+        if (en1545_get(env, starts[i], 0, &v)) {
+            char label[16];
+            snprintf(label, sizeof(label), "Profile from %zu", i + 1);
+            en1545_date_str(buf, sizeof(buf), v);
+            transit_print_kv(label, "%s", buf);
+        }
+    }
+}
+
 static void intercode_print_env(const transit_calypso_card_t *card) {
+    uint8_t raw[CALYPSO_ENV_CONCAT_LEN];
+    size_t rawlen = calypso_env_concat(card, raw);
     en1545_parsed_t env;
-    (void)en1545_parse(card->env.data, card->env.len, 0, &calypso_intercode_env, &env);
+    (void)en1545_parse(raw, rawlen, 0, &calypso_intercode_env_holder, &env);
 
     char buf[32];
     uint64_t v;
@@ -344,6 +487,7 @@ static void intercode_print_env(const transit_calypso_card_t *card) {
     if (en1545_get(&env, "EnvPayMethod", 0, &v)) {
         transit_print_kv("Pay method", "%" PRIu64, v);
     }
+    intercode_print_holder(&env, raw, rawlen);
 }
 
 // Remaining trips per Metrodroid IntercodeSubscription
@@ -417,7 +561,7 @@ static void intercode_print_contract(const transit_calypso_card_t *card, uint8_t
     if (type == 0x20) {
         layout = &contract_20;
     } else if (type == 0x46) {
-        layout = &contract_46;
+        layout = &intercode_contract_46;
     } else if (type != 0xFF) {
         layout = &contract_other;
     }
@@ -437,7 +581,8 @@ static void intercode_print_contract(const transit_calypso_card_t *card, uint8_t
                      tname ? tname : "unknown", type, listed ? "" : ", not in contract list");
 
     if (en1545_get(&c, "ContractProvider", 0, &v)) {
-        transit_print_kv("  Provider", "%" PRIu64, v);
+        const char *op = intercode_operator_name(calypso_intercode_network(card), v);
+        transit_print_kv("  Provider", "%" PRIu64 "%s%s%s", v, op ? " ( " : "", op ? op : "", op ? " )" : "");
     }
     if (en1545_get(&c, "ContractSerialNumber", 0, &v)) {
         transit_print_kv("  Serial", "%" PRIu64, v);
@@ -479,16 +624,34 @@ static void intercode_print_contract(const transit_calypso_card_t *card, uint8_t
     }
 }
 
+// Metrodroid key: transport << 24 | provider << 16 | location,
+// SNCF / RATP trains 05 03 xx, metro / tram 03 02 xx, both without the low nibble
+static const char *navigo_station_name(uint64_t provider, uint8_t transport, uint64_t loc) {
+    uint32_t id = ((uint32_t)transport << 24) | (uint32_t)(provider << 16) | (uint32_t)loc;
+    if (provider == NAVIGO_PROVIDER_RATP || provider == NAVIGO_PROVIDER_SNCF) {
+        if (transport == NAVIGO_TRANSPORT_TRAIN) {
+            id = (id & 0xFF00FFF0) | 0x00030000;
+        } else if (transport == NAVIGO_TRANSPORT_METRO || transport == NAVIGO_TRANSPORT_TRAM) {
+            id = (id & 0x0000FFF0) | 0x03020000;
+        }
+    }
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", id);
+    return transit_station_field("navigo", sid, "name");
+}
+
 static void intercode_print_event(const transit_calypso_card_t *card, uint8_t n, bool navigo) {
     en1545_parsed_t e;
     (void)en1545_parse(card->events[n].data, card->events[n].len, 0, &intercode_event, &e);
 
     char when[32];
-    char where[64];
+    char where[128];
     char label[16];
     uint64_t code = en1545_get_or(&e, "EventCode", 0, 0);
     uint64_t provider = en1545_get_or(&e, "EventServiceProvider", 0, 0);
     uint8_t transport = (uint8_t)(code >> 4);
+    uint32_t net = (uint32_t)en1545_get_or(&e, "EventNetworkId", 0, calypso_intercode_network(card));
+    const char *op = intercode_operator_name(net, provider);
 
     en1545_datetime_str(when, sizeof(when), en1545_get_or(&e, "EventDate", 0, 0), en1545_get_or(&e, "EventTime", 0, 0));
 
@@ -496,22 +659,27 @@ static void intercode_print_event(const transit_calypso_card_t *card, uint8_t n,
     uint64_t loc;
     if (en1545_get(&e, "EventLocationId", 0, &loc)) {
         uint32_t sector = (uint32_t)(loc >> 9);
-        if (navigo && (provider == NAVIGO_PROVIDER_RATP || provider == NAVIGO_PROVIDER_SNCF) && (transport == 3 || transport == 4)) {
+        const char *name = navigo ? navigo_station_name(provider, transport, loc) : intercode_station_name(net, provider, loc);
+        if (navigo && (provider == NAVIGO_PROVIDER_RATP || provider == NAVIGO_PROVIDER_SNCF) && (transport == NAVIGO_TRANSPORT_METRO || transport == NAVIGO_TRANSPORT_TRAM)) {
             const char *sname = (sector < ARRAYLEN(navigo_sectors)) ? navigo_sectors[sector] : NULL;
-            snprintf(where, sizeof(where), ", sector %u ( %s ) station %u", sector,
+            snprintf(where, sizeof(where), ", %s%ssector %u ( %s ) station %u", name ? name : "", name ? ", " : "", sector,
                      sname ? sname : "unknown", (uint32_t)((loc >> 4) & 0x1F));
+        } else if (name != NULL) {
+            snprintf(where, sizeof(where), ", %s ( location %" PRIu64 " )", name, loc);
         } else {
             snprintf(where, sizeof(where), ", location %" PRIu64, loc);
         }
     }
 
     snprintf(label, sizeof(label), "Event %u", n + 1);
-    transit_print_kv(label, _YELLOW_("%s") "  %s %s, provider %" PRIu64 "%s", when,
-                     calypso_transport_str(transport), calypso_event_action_str(code & 0x0F), provider, where);
+    transit_print_kv(label, _YELLOW_("%s") "  %s %s, provider %" PRIu64 "%s%s%s%s", when,
+                     calypso_transport_str(transport), calypso_event_action_str(code & 0x0F), provider,
+                     op ? " ( " : "", op ? op : "", op ? " )" : "", where);
 
     uint64_t v;
     if (en1545_get(&e, "EventRouteNumber", 0, &v)) {
-        transit_print_kv("  Route", "%" PRIu64, v);
+        const char *line = intercode_line_name(net, provider, transport, v);
+        transit_print_kv("  Route", "%" PRIu64 "%s%s%s", v, line ? " ( " : "", line ? line : "", line ? " )" : "");
     }
     if (en1545_get(&e, "EventContractPointer", 0, &v)) {
         transit_print_kv("  Contract", "%" PRIu64, v);
@@ -597,12 +765,59 @@ static void intercode_build_env(transit_calypso_record_t *r, uint32_t net, uint1
     transit_set_bits_be(r->data, r->len, 37, 14, end);
 }
 
+static void intercode_test_letters(uint8_t *buf, size_t buflen, size_t off, size_t n, const char *s) {
+    for (size_t i = 0; i < n; i++) {
+        uint8_t c = (i < strlen(s) && s[i] != ' ') ? (uint8_t)(s[i] - 'A' + 1) : 0;
+        transit_set_bits_be(buf, buflen, off + (i * 5), 5, c);
+    }
+}
+
+// holder after the env above: bitmap {name, birth, id, profiles, data}, runs on into record 2
+static void intercode_build_holder(transit_calypso_card_t *card, uint32_t net) {
+    uint8_t raw[CALYPSO_ENV_CONCAT_LEN] = {0};
+    memcpy(raw, card->env.data, TRANSIT_CALYPSO_REC_LEN);
+
+    size_t off = 51;
+    transit_set_bits_be(raw, sizeof(raw), off, 8, 0xCB);
+    off += 8;
+    transit_set_bits_be(raw, sizeof(raw), off, 2, 0x3);
+    off += 2;
+    intercode_test_letters(raw, sizeof(raw), off, 17, "DUPONT");
+    off += 85;
+    intercode_test_letters(raw, sizeof(raw), off, 17, "JEAN");
+    off += 85;
+    transit_set_bits_be(raw, sizeof(raw), off, 2, 0x1);         // birth date only
+    off += 2;
+    transit_set_bits_be(raw, sizeof(raw), off, 32, 0x19801224);
+    off += 32;
+    transit_set_bits_be(raw, sizeof(raw), off, 32, 123456);
+    off += 32;
+    transit_set_bits_be(raw, sizeof(raw), off, 2, 1);           // one profile
+    off += 2;
+    transit_set_bits_be(raw, sizeof(raw), off, 3, 0x7);
+    off += 3;
+    transit_set_bits_be(raw, sizeof(raw), off, 24, net);
+    off += 24;
+    transit_set_bits_be(raw, sizeof(raw), off, 8, 5);
+    off += 8;
+    transit_set_bits_be(raw, sizeof(raw), off, 14, 10000);
+    off += 14;
+    transit_set_bits_be(raw, sizeof(raw), off, 12, 0x001);      // card status only
+    off += 12;
+    transit_set_bits_be(raw, sizeof(raw), off, 4, 2);
+
+    memcpy(card->env.data, raw, TRANSIT_CALYPSO_REC_LEN);
+    card->env2.len = TRANSIT_CALYPSO_REC_LEN;
+    memcpy(card->env2.data, raw + TRANSIT_CALYPSO_REC_LEN, TRANSIT_CALYPSO_REC_LEN);
+}
+
 static bool intercode_selftest_common(bool navigo) {
     transit_calypso_card_t card;
     memset(&card, 0, sizeof(card));
 
     uint32_t net = navigo ? INTERCODE_NETWORK_NAVIGO : 0x250916;
     intercode_build_env(&card.env, net, 10000);
+    intercode_build_holder(&card, net);
 
     // contract list entry 0: bitmap {tariff, pointer}, tariff 0x0FF0 -> layout FF, pointer 1
     transit_calypso_record_t *cl = &card.contract_list;
@@ -664,12 +879,40 @@ static bool intercode_selftest_common(bool navigo) {
     ok &= transit_check("intercode detect", is_valid_intercode_card(&card), navigo == false);
     ok &= transit_calypso_check_identify("navigo identify", &card, "Navigo", navigo ? TRANSIT_ID_MATCH : TRANSIT_ID_NONE);
     ok &= transit_calypso_check_identify("intercode identify", &card, "Intercode", navigo ? TRANSIT_ID_NONE : TRANSIT_ID_MATCH);
+    if (navigo) {
+        ok &= transit_check_str("metro station", navigo_station_name(NAVIGO_PROVIDER_RATP, NAVIGO_TRANSPORT_METRO, (8u << 9) | (5u << 4)), "Goncourt");
+        ok &= transit_check_str("RER station", navigo_station_name(NAVIGO_PROVIDER_SNCF, NAVIGO_TRANSPORT_TRAIN, 0x3450), "Val de Fontenay");
+    } else {
+        ok &= transit_check_str("Tisseo station", intercode_station_name(net, 1, 0x18), "Argoulets");
+        ok &= transit_check_str("Tisseo line", intercode_line_name(net, 1, 1, 1), "Lin\xC3\xA9o L1");
+        ok &= transit_check_str("Tisseo operator", intercode_operator_name(net, 1), "Tiss\xC3\xA9o");
+        ok &= transit_check_str("Pass Pass line", intercode_line_name(0x250000, PASSPASS_PROVIDER_ILEVIA, 1, 0x65), "M\xC3\xA9tro 2");
+        ok &= transit_check_str("Gironde line", intercode_line_name(0x250921, 0x15, 1, 1), "Lianes 1");
+        ok &= transit_check("unknown line", intercode_line_name(net, 9, 1, 1) == NULL, true);
+    }
 
     en1545_parsed_t env;
     (void)en1545_parse(card.env.data, card.env.len, 0, &calypso_intercode_env, &env);
     char buf[32];
     en1545_date_str(buf, sizeof(buf), en1545_get_or(&env, "EnvApplicationValidityEndDate", 0, 0));
     ok &= transit_check_str("env validity end", buf, "2024-05-19");
+
+    uint8_t raw[CALYPSO_ENV_CONCAT_LEN];
+    size_t rawlen = calypso_env_concat(&card, raw);
+    en1545_parsed_t eh;
+    (void)en1545_parse(raw, rawlen, 0, &calypso_intercode_env_holder, &eh);
+    ok &= transit_check("holder env network", en1545_get_or(&eh, "EnvNetworkId", 0, 0), net);
+    ok &= transit_check("holder surname read", en1545_get_string(&eh, raw, rawlen, "HolderSurname", 0, buf, sizeof(buf)), true);
+    ok &= transit_check_str("holder surname", buf, "DUPONT");
+    (void)en1545_get_string(&eh, raw, rawlen, "HolderForename", 0, buf, sizeof(buf));
+    ok &= transit_check_str("holder forename", buf, "JEAN");
+    calypso_bcd_date_str(buf, sizeof(buf), (uint32_t)en1545_get_or(&eh, "HolderBirthDate", 0, 0));
+    ok &= transit_check_str("holder birth date", buf, "1980-12-24");
+    ok &= transit_check("holder no birth place", en1545_get(&eh, "HolderBirthPlace", 0, NULL), false);
+    ok &= transit_check("holder id", en1545_get_or(&eh, "HolderIdNumber", 0, 0), 123456);
+    ok &= transit_check("holder profile", en1545_get_or(&eh, "HolderProfileNumber", 0, 0), 5);
+    ok &= transit_check("holder profile net", en1545_get_or(&eh, "HolderProfileNetworkId", 0, 0), net);
+    ok &= transit_check("holder card status", en1545_get_or(&eh, "HolderDataCardStatus", 0, 0), 2);
 
     en1545_parsed_t list;
     (void)en1545_parse(cl->data, cl->len, 0, &intercode_contract_list, &list);

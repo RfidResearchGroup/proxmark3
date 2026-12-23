@@ -303,7 +303,7 @@ static int CmdSecurakeyClone(const char *Cmd) {
     char cardtype[16] = {"T55x7"};
     // Q5
     if (q5) {
-        blocks[0] = T5555_FIXED | T5555_MODULATION_MANCHESTER | T5555_SET_BITRATE(40) | T5555_ST_TERMINATOR | (uint32_t)(data_blocks << T5555_MAXBLOCK_SHIFT);
+        blocks[0] = T5555_FIXED | T5555_MODULATION_MANCHESTER | T5555_SET_BITRATE(40) | (uint32_t)(data_blocks << T5555_MAXBLOCK_SHIFT);
         snprintf(cardtype, sizeof(cardtype), "Q5/T5555");
     }
 
@@ -323,7 +323,7 @@ static int CmdSecurakeyClone(const char *Cmd) {
     if (em) {
         res = em4x05_clone_tag(blocks, data_blocks + 1, 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, data_blocks + 1);
+        res = clone_t55xx_tag(blocks, data_blocks + 1, q5);
     }
     PrintAndLogEx(SUCCESS, "Done!");
     PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`lf securakey reader`") " to verify");

@@ -1,0 +1,342 @@
+[
+    {
+        "id": "61002100",
+        "name": "Fubao",
+        "local_name": "福保"
+    },
+    {
+        "id": "61003100",
+        "name": "Yitian",
+        "local_name": "益田"
+    },
+    {
+        "id": "61004100",
+        "name": "Shixia",
+        "local_name": "石厦"
+    },
+    {
+        "id": "61005100",
+        "name": "Shopping Park",
+        "local_name": "购物公园"
+    },
+    {
+        "id": "61006100",
+        "name": "Futian",
+        "local_name": "福田"
+    },
+    {
+        "id": "61007100",
+        "name": "Children's Palace",
+        "local_name": "少年宫"
+    },
+    {
+        "id": "61008100",
+        "name": "Lianhuacun",
+        "local_name": "莲花村"
+    },
+    {
+        "id": "61009100",
+        "name": "Huaxin",
+        "local_name": "华新"
+    },
+    {
+        "id": "61010100",
+        "name": "Tongxinling",
+        "local_name": "通新岭"
+    },
+    {
+        "id": "61011100",
+        "name": "Hongling",
+        "local_name": "红岭"
+    },
+    {
+        "id": "61012100",
+        "name": "Laojie",
+        "local_name": "老街"
+    },
+    {
+        "id": "61013100",
+        "name": "Shaibu",
+        "local_name": "晒布"
+    },
+    {
+        "id": "61014100",
+        "name": "Cuizhu",
+        "local_name": "翠竹"
+    },
+    {
+        "id": "61015100",
+        "name": "Tianbei",
+        "local_name": "田贝"
+    },
+    {
+        "id": "61016100",
+        "name": "Shuibei",
+        "local_name": "水贝"
+    },
+    {
+        "id": "61017100",
+        "name": "Caopu",
+        "local_name": "草埔"
+    },
+    {
+        "id": "61018100",
+        "name": "Buji",
+        "local_name": "布吉"
+    },
+    {
+        "id": "61019100",
+        "name": "Mumianwan",
+        "local_name": "木棉湾"
+    },
+    {
+        "id": "61020100",
+        "name": "Dafen",
+        "local_name": "大芬"
+    },
+    {
+        "id": "61021100",
+        "name": "Danzhutou",
+        "local_name": "丹竹头"
+    },
+    {
+        "id": "61022100",
+        "name": "Liuyue",
+        "local_name": "六约"
+    },
+    {
+        "id": "61023100",
+        "name": "Tangkeng",
+        "local_name": "塘坑"
+    },
+    {
+        "id": "61024100",
+        "name": "Henggang",
+        "local_name": "横岗"
+    },
+    {
+        "id": "61025100",
+        "name": "Yonghu",
+        "local_name": "永湖"
+    },
+    {
+        "id": "61026100",
+        "name": "He'ao",
+        "local_name": "荷坳"
+    },
+    {
+        "id": "61027100",
+        "name": "Universiade",
+        "local_name": "大运"
+    },
+    {
+        "id": "61028100",
+        "name": "Ailian",
+        "local_name": "爱联"
+    },
+    {
+        "id": "61029100",
+        "name": "Jixiang",
+        "local_name": "吉祥"
+    },
+    {
+        "id": "61030100",
+        "name": "Longcheng Square",
+        "local_name": "龙城广场"
+    },
+    {
+        "id": "61031100",
+        "name": "Nanlian",
+        "local_name": "南联"
+    },
+    {
+        "id": "61032100",
+        "name": "Shuanglong",
+        "local_name": "双龙"
+    },
+    {
+        "id": "61033100",
+        "name": "Neihuan Road",
+        "local_name": "内环路"
+    },
+    {
+        "id": "61034100",
+        "name": "Xincheng Road",
+        "local_name": "新城路"
+    },
+    {
+        "id": "61035100",
+        "name": "Pingxi",
+        "local_name": "坪西"
+    },
+    {
+        "id": "61036100",
+        "name": "Huancheng South",
+        "local_name": "环城南"
+    },
+    {
+        "id": "61037100",
+        "name": "Jiaoyu Road",
+        "local_name": "教育路"
+    },
+    {
+        "id": "61038100",
+        "name": "Fuping Street",
+        "local_name": "富坪街"
+    },
+    {
+        "id": "61039100",
+        "name": "Liulian",
+        "local_name": "六联"
+    },
+    {
+        "id": "68001100",
+        "name": "Luohu",
+        "local_name": "罗湖"
+    },
+    {
+        "id": "68002100",
+        "name": "Guomao",
+        "local_name": "国贸"
+    },
+    {
+        "id": "68003100",
+        "name": "Laojie",
+        "local_name": "老街"
+    },
+    {
+        "id": "68004100",
+        "name": "Grand Theater",
+        "local_name": "大剧院"
+    },
+    {
+        "id": "68005100",
+        "name": "Science Museum",
+        "local_name": "科学馆"
+    },
+    {
+        "id": "68006100",
+        "name": "Huaqiang Road",
+        "local_name": "华强路"
+    },
+    {
+        "id": "68007100",
+        "name": "Gangxia",
+        "local_name": "岗厦"
+    },
+    {
+        "id": "68008100",
+        "name": "Convention and Exhibition Center",
+        "local_name": "会展中心"
+    },
+    {
+        "id": "68009100",
+        "name": "Shopping Park",
+        "local_name": "购物公园"
+    },
+    {
+        "id": "68010100",
+        "name": "Xiangmihu",
+        "local_name": "香蜜湖"
+    },
+    {
+        "id": "68011100",
+        "name": "Chegongmiao",
+        "local_name": "车公庙"
+    },
+    {
+        "id": "68012100",
+        "name": "Zhuzilin",
+        "local_name": "竹子林"
+    },
+    {
+        "id": "68013100",
+        "name": "Qiaocheng East",
+        "local_name": "侨城东"
+    },
+    {
+        "id": "68014100",
+        "name": "Overseas Chinese Town",
+        "local_name": "华侨城"
+    },
+    {
+        "id": "68015100",
+        "name": "Window of the World",
+        "local_name": "世界之窗"
+    },
+    {
+        "id": "68016100",
+        "name": "Baishizhou",
+        "local_name": "白石洲"
+    },
+    {
+        "id": "68017100",
+        "name": "Hi-Tech Park",
+        "local_name": "高新园"
+    },
+    {
+        "id": "68018100",
+        "name": "Shenzhen University",
+        "local_name": "深大"
+    },
+    {
+        "id": "68019100",
+        "name": "Taoyuan",
+        "local_name": "桃园"
+    },
+    {
+        "id": "68020100",
+        "name": "Daxin",
+        "local_name": "大新"
+    },
+    {
+        "id": "68021100",
+        "name": "Liyumen",
+        "local_name": "鲤鱼门"
+    },
+    {
+        "id": "68022100",
+        "name": "Qianhaiwan",
+        "local_name": "前海湾"
+    },
+    {
+        "id": "68023100",
+        "name": "Xin'an",
+        "local_name": "新安"
+    },
+    {
+        "id": "68024100",
+        "name": "Bao'an Center",
+        "local_name": "宝安中心"
+    },
+    {
+        "id": "68025100",
+        "name": "Bao'an Stadium",
+        "local_name": "宝体"
+    },
+    {
+        "id": "68026100",
+        "name": "Pingzhou",
+        "local_name": "坪洲"
+    },
+    {
+        "id": "68027100",
+        "name": "Xixiang",
+        "local_name": "西乡"
+    },
+    {
+        "id": "68028100",
+        "name": "Gushu",
+        "local_name": "固戍"
+    },
+    {
+        "id": "68029100",
+        "name": "Hourui",
+        "local_name": "后瑞"
+    },
+    {
+        "id": "68030100",
+        "name": "Airport East",
+        "local_name": "机场东"
+    }
+]

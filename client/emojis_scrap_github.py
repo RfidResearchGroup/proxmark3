@@ -66,7 +66,7 @@ C_FOOTER="""    {NULL, NULL}
 #endif
 """
 
-with open('src/emojis.h','w') as femoji:
+with open('src/emojis.h', 'w', encoding='utf-8') as femoji:
     with urlopen(EMOJI_JSON_URL) as conn:
         emojis_json = json.loads(conn.read().decode('utf-8'))
         femoji.write(C_HEADER)

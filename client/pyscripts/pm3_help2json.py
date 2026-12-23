@@ -67,7 +67,8 @@ def build_help_regex():
     # Reads if the command is available offline
     re_offline = r'available offline: (?P<offline>yes|no)\n+'
     # Reads the description lines
-    re_description = r'(?P<description>\n[\s\S]*?(?=usage:))'
+    # Stops at the next divider: group help has no usage, and is skipped
+    re_description = r'(?P<description>(?:(?!-{87}\n)[\s\S])*?(?=usage:))'
     # Reads the usage string
     re_usage = r'(?:usage:\n(?P<usage>(?:.+\n)+)\n+)?'
     # Reads the options and there individual descriptions

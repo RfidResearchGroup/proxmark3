@@ -1,0 +1,686 @@
+[
+    {
+        "id": "00000004",
+        "name": "Fortitude Valley"
+    },
+    {
+        "id": "00000005",
+        "name": "Central"
+    },
+    {
+        "id": "00000006",
+        "name": "South Brisbane"
+    },
+    {
+        "id": "00000009",
+        "name": "Domestic Airport"
+    },
+    {
+        "id": "0000000A",
+        "name": "International Airport"
+    },
+    {
+        "id": "00000014",
+        "name": "Roma Street"
+    },
+    {
+        "id": "00000016",
+        "name": "South Bank"
+    },
+    {
+        "id": "00000035",
+        "name": "Milton"
+    },
+    {
+        "id": "0000003A",
+        "name": "Bowen Hills"
+    },
+    {
+        "id": "0000003B",
+        "name": "Albion"
+    },
+    {
+        "id": "0000003C",
+        "name": "Wooloowin"
+    },
+    {
+        "id": "0000003D",
+        "name": "Eagle Junction"
+    },
+    {
+        "id": "0000003E",
+        "name": "Toombul"
+    },
+    {
+        "id": "0000003F",
+        "name": "Nundah"
+    },
+    {
+        "id": "00000040",
+        "name": "Northgate"
+    },
+    {
+        "id": "00000056",
+        "name": "Park Road"
+    },
+    {
+        "id": "00000057",
+        "name": "Dutton Park"
+    },
+    {
+        "id": "00000058",
+        "name": "Fairfield"
+    },
+    {
+        "id": "00000059",
+        "name": "Yeronga"
+    },
+    {
+        "id": "0000005A",
+        "name": "Yeerongpilly"
+    },
+    {
+        "id": "0000005B",
+        "name": "Moorooka"
+    },
+    {
+        "id": "0000005C",
+        "name": "Rocklea"
+    },
+    {
+        "id": "0000005D",
+        "name": "Salisbury"
+    },
+    {
+        "id": "0000005E",
+        "name": "Coopers Plains"
+    },
+    {
+        "id": "0000005F",
+        "name": "Banoon"
+    },
+    {
+        "id": "00000060",
+        "name": "Sunnybank"
+    },
+    {
+        "id": "00000061",
+        "name": "Altandi"
+    },
+    {
+        "id": "00000062",
+        "name": "Runcorn"
+    },
+    {
+        "id": "00000063",
+        "name": "Fruitgrove"
+    },
+    {
+        "id": "00000064",
+        "name": "Kuraby"
+    },
+    {
+        "id": "00000065",
+        "name": "Trinder Park"
+    },
+    {
+        "id": "00000066",
+        "name": "Woodridge"
+    },
+    {
+        "id": "00000067",
+        "name": "Kingston"
+    },
+    {
+        "id": "00000068",
+        "name": "Loganlea"
+    },
+    {
+        "id": "00000069",
+        "name": "Bethania"
+    },
+    {
+        "id": "0000006A",
+        "name": "Edens Landing"
+    },
+    {
+        "id": "0000006B",
+        "name": "Holmview"
+    },
+    {
+        "id": "0000006C",
+        "name": "Beenleigh"
+    },
+    {
+        "id": "0000007F",
+        "name": "Windsor"
+    },
+    {
+        "id": "00000083",
+        "name": "Gaythorne"
+    },
+    {
+        "id": "000000AA",
+        "name": "Buranda"
+    },
+    {
+        "id": "000000AB",
+        "name": "Coorparoo"
+    },
+    {
+        "id": "000000AC",
+        "name": "Norman Park"
+    },
+    {
+        "id": "000000AD",
+        "name": "Morningside"
+    },
+    {
+        "id": "000000AE",
+        "name": "Cannon Hill"
+    },
+    {
+        "id": "000000AF",
+        "name": "Murarrie"
+    },
+    {
+        "id": "000000B0",
+        "name": "Hemmant"
+    },
+    {
+        "id": "000000B1",
+        "name": "Lindum"
+    },
+    {
+        "id": "000000B2",
+        "name": "Wynnum North"
+    },
+    {
+        "id": "000000B3",
+        "name": "Wynnum"
+    },
+    {
+        "id": "000000B4",
+        "name": "Wynnum Central"
+    },
+    {
+        "id": "000000B5",
+        "name": "Manly"
+    },
+    {
+        "id": "000000B6",
+        "name": "Lota"
+    },
+    {
+        "id": "000000B7",
+        "name": "Thorneside"
+    },
+    {
+        "id": "000000B8",
+        "name": "Birkdale"
+    },
+    {
+        "id": "000000B9",
+        "name": "Wellington Point"
+    },
+    {
+        "id": "000000BA",
+        "name": "Ormiston"
+    },
+    {
+        "id": "000000BB",
+        "name": "Cleveland"
+    },
+    {
+        "id": "000000C2",
+        "name": "New Farm Park ferry terminal"
+    },
+    {
+        "id": "00000116",
+        "name": "Mowbray Park ferry terminal"
+    },
+    {
+        "id": "00000124",
+        "name": "South Bank 2 ferry terminal"
+    },
+    {
+        "id": "000001EF",
+        "name": "Adelaide Street Stop 21 at City Hall"
+    },
+    {
+        "id": "000001F2",
+        "name": "Adelaide Street Stop 25 near Edward St"
+    },
+    {
+        "id": "00000266",
+        "name": "Wickham Street Stop 229 near Warner St"
+    },
+    {
+        "id": "0000031B",
+        "name": "Brunswick St at Robertson Street, stop 5"
+    },
+    {
+        "id": "000003A4",
+        "name": "Queen Street, 1H"
+    },
+    {
+        "id": "000003CC",
+        "name": "Vulture St at West End School, stop 9"
+    },
+    {
+        "id": "000003DD",
+        "name": "Melbourne St at Cordelia Street, stop 3"
+    },
+    {
+        "id": "000003DE",
+        "name": "Melbourne St at Cordelia Street, stop 3"
+    },
+    {
+        "id": "000003DF",
+        "name": "Melbourne St at Manning Street, stop 4"
+    },
+    {
+        "id": "000003E0",
+        "name": "Browning St near Boundary Rd, stop 5"
+    },
+    {
+        "id": "000003E1",
+        "name": "Browning St near Boundary St, stop 5"
+    },
+    {
+        "id": "000003E2",
+        "name": "Browning St at Russell Street, stop 6"
+    },
+    {
+        "id": "000003E7",
+        "name": "Vulture St at State High, stop 8"
+    },
+    {
+        "id": "00000405",
+        "name": "Hardgrave Rd at Rialto, stop 10"
+    },
+    {
+        "id": "00000410",
+        "name": "Gladstone Rd at Morris Street, stop 10"
+    },
+    {
+        "id": "00000412",
+        "name": "Gladstone Rd at Dorchester Street, stop 8"
+    },
+    {
+        "id": "00000413",
+        "name": "Gladstone Rd at Morris Street, stop 10"
+    },
+    {
+        "id": "00000414",
+        "name": "Gladstone Rd at Dornoch Terrace, stop 11"
+    },
+    {
+        "id": "00000415",
+        "name": "Gladstone Rd at Dornoch Terrace, stop 11"
+    },
+    {
+        "id": "00000416",
+        "name": "Stephens Rd near Brook St"
+    },
+    {
+        "id": "00000417",
+        "name": "Gladstone Rd at Ampthill Street, stop 13"
+    },
+    {
+        "id": "00000418",
+        "name": "Gladstone Rd at Ampthill Street, stop 13"
+    },
+    {
+        "id": "00000419",
+        "name": "Gladstone Rd at Wahcumba Street, stop 14"
+    },
+    {
+        "id": "0000041A",
+        "name": "Gladstone Rd at Wahcumba Street, stop 14"
+    },
+    {
+        "id": "0000041B",
+        "name": "Gladstone Rd at Pope Street, stop 15"
+    },
+    {
+        "id": "0000041C",
+        "name": "Gladstone Rd at Pope Street, stop 15"
+    },
+    {
+        "id": "0000041D",
+        "name": "Gladstone Rd at Dutton Park, stop 16"
+    },
+    {
+        "id": "0000041E",
+        "name": "Gladstone Rd at Dutton Park, stop 16"
+    },
+    {
+        "id": "0000041F",
+        "name": "TJ Doyle Memorial Park Dr at Gair Park, stop 17"
+    },
+    {
+        "id": "00000420",
+        "name": "Gladstone Rd at Gair Park, stop 17"
+    },
+    {
+        "id": "0000061D",
+        "name": "UQ Lakes"
+    },
+    {
+        "id": "00000977",
+        "name": "Racecourse Rd at Beatrice Street, stop 22"
+    },
+    {
+        "id": "00000978",
+        "name": "Racecourse Rd at Kent Street, stop 21"
+    },
+    {
+        "id": "00000979",
+        "name": "Racecourse Rd at Beatrice Terrace, stop 22"
+    },
+    {
+        "id": "000009D5",
+        "name": "Ipswich Rd at Broadway, stop 10a"
+    },
+    {
+        "id": "00000BBB",
+        "name": "Brougham St near Fairfield Rd, stop 18"
+    },
+    {
+        "id": "00000E2E",
+        "name": "Shafston Ave at Salstone Street, stop 11"
+    },
+    {
+        "id": "00000FA6",
+        "name": "Kingsford Smith Dr at Bretts Wharf, stop 19"
+    },
+    {
+        "id": "0000162E",
+        "name": "Dornoch Tce near Hampstead Road, stop 21"
+    },
+    {
+        "id": "00001B34",
+        "name": "Mater Hill, platform 1"
+    },
+    {
+        "id": "00001B35",
+        "name": "South Bank busway, platform 2"
+    },
+    {
+        "id": "00001B36",
+        "name": "Cultural Centre, platform 2"
+    },
+    {
+        "id": "00001B39",
+        "name": "Griffith University, platform 1"
+    },
+    {
+        "id": "00001B3A",
+        "name": "Upper Mt Gravatt, platform 2"
+    },
+    {
+        "id": "00001B3B",
+        "name": "Eight Mile Plains, platform 2"
+    },
+    {
+        "id": "00001B3C",
+        "name": "Buranda busway, platform 1"
+    },
+    {
+        "id": "00001CDD",
+        "name": "Cultural Centre, platform 1"
+    },
+    {
+        "id": "00001DCC",
+        "name": "South Bank busway, platform 1"
+    },
+    {
+        "id": "00001DCD",
+        "name": "Mater Hill, platform 2"
+    },
+    {
+        "id": "00001DD0",
+        "name": "Griffith University, platform 2"
+    },
+    {
+        "id": "00001DD2",
+        "name": "Eight Mile Plains, platform 1"
+    },
+    {
+        "id": "0000256B",
+        "name": "Ipswich Rd at Annerley Junction, stop 22"
+    },
+    {
+        "id": "0000256E",
+        "name": "Ipswich Rd at Ekibin Road, stop 23"
+    },
+    {
+        "id": "0000256F",
+        "name": "Ipswich Rd at Annerley Junction, stop 22/21"
+    },
+    {
+        "id": "000025AA",
+        "name": "Logan Rd at Miles Platting Road, stop 82"
+    },
+    {
+        "id": "000032C9",
+        "name": "King George Square, 2F"
+    },
+    {
+        "id": "000032CA",
+        "name": "King George Square, 1D"
+    },
+    {
+        "id": "000032CB",
+        "name": "King George Square, 2E"
+    },
+    {
+        "id": "000032CD",
+        "name": "Roma Street busway, platform 2"
+    },
+    {
+        "id": "000032E6",
+        "name": "Gold Coast Airport"
+    },
+    {
+        "id": "0000333E",
+        "name": "Surfers Paradise"
+    },
+    {
+        "id": "00003BAB",
+        "name": "Adelaide Street Stop 43 near City Hall"
+    },
+    {
+        "id": "00003BAC",
+        "name": "Adelaide Street Stop 44 near City Hall"
+    },
+    {
+        "id": "00003BC3",
+        "name": "Lutwyche Rd at Windsor Rail, stop 13"
+    },
+    {
+        "id": "00003D29",
+        "name": "Roma Street busway"
+    },
+    {
+        "id": "00004074",
+        "name": "MacGregor St at Garden City Depot"
+    },
+    {
+        "id": "000040D9",
+        "name": "Broadbeach South station, stop B"
+    },
+    {
+        "id": "00004348",
+        "name": "Mains Rd at Robertson"
+    },
+    {
+        "id": "00004355",
+        "name": "Mains Rd at Sunnybank"
+    },
+    {
+        "id": "00004362",
+        "name": "Warrigal Rd at Padstow Views"
+    },
+    {
+        "id": "00004363",
+        "name": "Warrigal Rd at Padstow Views"
+    },
+    {
+        "id": "00004388",
+        "name": "Gowan Rd at Gowan and Compton"
+    },
+    {
+        "id": "000045E3",
+        "name": "Mains Rd at Robertson"
+    },
+    {
+        "id": "0000460D",
+        "name": "Nemies Rd at Runcorn Heights"
+    },
+    {
+        "id": "00004744",
+        "name": "Nemies Rd at Runcorn Heights near Basking St"
+    },
+    {
+        "id": "000049A9",
+        "name": "King George Square, 1F"
+    },
+    {
+        "id": "00004C39",
+        "name": "Bretts Wharf ferry terminal"
+    },
+    {
+        "id": "00004CE3",
+        "name": "Boggo Road, platform 5"
+    },
+    {
+        "id": "00004CE4",
+        "name": "Boggo Road, platform 6"
+    },
+    {
+        "id": "00005131",
+        "name": "UQ Lakes"
+    },
+    {
+        "id": "000052B9",
+        "name": "Shafston Ave at Connor Street, stop 7/10"
+    },
+    {
+        "id": "000054AB",
+        "name": "Eight Mile Plains Busway (AVVM017)"
+    },
+    {
+        "id": "00005999",
+        "name": "Adelaide Street Stop 20 at City Hall"
+    },
+    {
+        "id": "00005A86",
+        "name": "Chermside Shopping Centre interchange A"
+    },
+    {
+        "id": "00005A88",
+        "name": "Chermside Shopping Centre interchange E"
+    },
+    {
+        "id": "00005EE6",
+        "name": "Elizabeth Av at Oracle Boulevard"
+    },
+    {
+        "id": "000064B3",
+        "name": "Ipswich Rd near Michlin St, stop 37"
+    },
+    {
+        "id": "000067D6",
+        "name": "Moorooka"
+    },
+    {
+        "id": "00006E7B",
+        "name": "International Airport"
+    },
+    {
+        "id": "00006F4B",
+        "name": "Transit Authority #3"
+    },
+    {
+        "id": "00007007",
+        "name": "Woolloongabba, platform 1"
+    },
+    {
+        "id": "00007187",
+        "name": "Toombul Interchange"
+    },
+    {
+        "id": "0000722E",
+        "name": "Ninth Ave at Skygate, stop 1"
+    },
+    {
+        "id": "0000722F",
+        "name": "Ninth Ave at Skygate, stop 2"
+    },
+    {
+        "id": "00007241",
+        "name": "Gold Coast University Hospital"
+    },
+    {
+        "id": "00007242",
+        "name": "Griffith University  (Southport)"
+    },
+    {
+        "id": "00007243",
+        "name": "Queen Street  (Southport)"
+    },
+    {
+        "id": "00007244",
+        "name": "Nerang Street"
+    },
+    {
+        "id": "00007245",
+        "name": "Southport"
+    },
+    {
+        "id": "00007246",
+        "name": "Southport South"
+    },
+    {
+        "id": "00007247",
+        "name": "Broadwater Parklands"
+    },
+    {
+        "id": "00007248",
+        "name": "Main Beach"
+    },
+    {
+        "id": "00007249",
+        "name": "Surfers Paradise North"
+    },
+    {
+        "id": "0000724A",
+        "name": "Cypress Avenue"
+    },
+    {
+        "id": "0000724B",
+        "name": "Cavill Avenue"
+    },
+    {
+        "id": "0000724C",
+        "name": "Surfers Paradise"
+    },
+    {
+        "id": "0000724D",
+        "name": "Northcliffe"
+    },
+    {
+        "id": "0000724E",
+        "name": "Florida Gardens"
+    },
+    {
+        "id": "0000724F",
+        "name": "Broadbeach North"
+    },
+    {
+        "id": "00007250",
+        "name": "Broadbeach South"
+    }
+]

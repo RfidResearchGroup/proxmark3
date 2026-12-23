@@ -1,0 +1,51 @@
+[
+    {
+        "id": "00010001",
+        "name": "Park",
+        "comment": "guess"
+    },
+    {
+        "id": "00010002",
+        "name": "Rosebank",
+        "comment": "unconfirmed"
+    },
+    {
+        "id": "00010003",
+        "name": "Sandton",
+        "comment": "unconfirmed"
+    },
+    {
+        "id": "00010004",
+        "name": "Marlboro",
+        "comment": "guess"
+    },
+    {
+        "id": "00010005",
+        "name": "Midrand",
+        "comment": "guess"
+    },
+    {
+        "id": "00010006",
+        "name": "Centurion",
+        "comment": "guess"
+    },
+    {
+        "id": "00010007",
+        "name": "Pretoria",
+        "comment": "guess"
+    },
+    {
+        "id": "00010008",
+        "name": "Hatfield",
+        "comment": "guess"
+    },
+    {
+        "id": "00010009",
+        "name": "Rhodesfield",
+        "comment": "guess"
+    },
+    {
+        "id": "0001000A",
+        "name": "OR Tambo"
+    }
+]
