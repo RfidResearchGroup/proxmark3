@@ -919,10 +919,9 @@ void SetConfigWithBlock0Ex(uint32_t block0, uint8_t offset, bool Q5) {
     config.bitrate = dbr;
 
     // FSK1, FSK2a: 0 is the higher frequency, which the fsk demod reads as 1
-    if (datamod == DEMOD_FSK1 || datamod == DEMOD_FSK2a || datamod ==  DEMOD_BIa)
-        config.inverted = 1;
-    else
-        config.inverted = inv;
+    // inverse data flips the polarity again
+    const bool base_inv = (datamod == DEMOD_FSK1 || datamod == DEMOD_FSK2a || datamod == DEMOD_BIa);
+    config.inverted = base_inv ^ inv;
 
     config.Q5 = Q5;
     config.ST = sst;

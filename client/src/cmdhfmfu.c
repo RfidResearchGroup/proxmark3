@@ -3458,9 +3458,17 @@ static int CmdHF14AMfUWrBl(const char *Cmd) {
                 PrintAndLogEx(HINT, "Hint: Check password / key!");
                 break;
             }
-            case PM3_ETIMEOUT:
-            default: {
+            case PM3_ECARDEXCHANGE: {
+                PrintAndLogEx(FAILED, "Write ( " _RED_("fail") " )");
+                PrintAndLogEx(HINT, "Hint: Block may be locked, or need a password / key");
+                break;
+            }
+            case PM3_ETIMEOUT: {
                 PrintAndLogEx(WARNING, "command execution time out");
+                break;
+            }
+            default: {
+                PrintAndLogEx(FAILED, "Write ( " _RED_("fail") " )");
                 break;
             }
         }
@@ -9256,10 +9264,15 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
                 PrintAndLogEx(NORMAL, "( " _RED_("fail") " )");
                 break;
             }
-            case PM3_ETIMEOUT:
-            default: {
+            case PM3_ETIMEOUT: {
                 PrintAndLogEx(NORMAL, "");
                 PrintAndLogEx(WARNING, "command execution time out");
+                goto out;
+            }
+            default: {
+                PrintAndLogEx(NORMAL, "( " _RED_("fail") " )");
+                PrintAndLogEx(WARNING, "Write failed, wipe stopped at block %u", i);
+                PrintAndLogEx(HINT, "Hint: Block may be locked, or need a password / key");
                 goto out;
             }
         }
