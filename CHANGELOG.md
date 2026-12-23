@@ -198,6 +198,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Added ASK CTS command annotations to `hf 14b list` (@iceman1001)
 - Changed `hf 14b dump` - dumps and saves ASK CTS tags, replaces `hf 14b ctdump` (@iceman1001)
 - Added `14b ct` JSON dump format and ASK CTS support in `hf 14b view` (@iceman1001)
+- Fixed client BLE connect failing now and then with "SPP characteristic not found" - it reconnects when the link drops during setup, and hints at a stale pairing (@0xMattijs)
 - Fixed client on Linux not connecting over BLE to a PM5 BWM that requires pairing - it now encrypts the link with the stored bond (@0xMattijs)
 - Fixed client dropping reply frames when a TCP link stalls mid frame (@0xMattijs)
 - Added `hf 14a enum` - enumerate all 14a tags in field (@0xMattijs)
