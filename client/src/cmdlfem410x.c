@@ -18,6 +18,7 @@
 
 #include "cmdlfem410x.h"
 #include "cmdlfem4x50.h"
+#include "cmdlfem.h"         // em_print_no_tag
 #include <stdio.h>
 #include <string.h>
 #include <inttypes.h>
@@ -452,7 +453,9 @@ static int CmdEM410xReader(const char *Cmd) {
         }
         // a failed read leaves the previous samples in the graph buffer
         if (res == PM3_SUCCESS) {
-            AskEm410xDemod(clk, invert, max_err, max_len, amplify, &hi, &lo, verbose);
+            if ((AskEm410xDemod(clk, invert, max_err, max_len, amplify, &hi, &lo, verbose) != PM3_SUCCESS) && (cm == false)) {
+                em_print_no_tag();
+            }
         }
 
         if (break_first && gs_em410xid != 0) {

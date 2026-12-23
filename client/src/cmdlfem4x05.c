@@ -17,6 +17,7 @@
 //-----------------------------------------------------------------------------
 
 #include "cmdlfem4x05.h"
+#include "cmdlfem.h"         // em_print_no_tag
 
 #include <stdio.h>
 #include <string.h>
@@ -1178,6 +1179,7 @@ int CmdEM4x05Dump(const char *Cmd) {
     // read word 0 (chip info)
     // block 0 can be read even without a password.
     if (em4x05_isblock0(&block0) == false) {
+        em_print_no_tag();
         return PM3_ESOFT;
     }
 
@@ -1210,7 +1212,7 @@ int CmdEM4x05Dump(const char *Cmd) {
             PrintAndLogEx(WARNING, "Password ( " _RED_("fail") "), will try without password");
             usePwd = false;
         } else {
-            PrintAndLogEx(WARNING, "Login attempt: no answer from tag");
+            em_print_no_tag();
             return res;
         }
     }
@@ -1384,7 +1386,7 @@ int CmdEM4x05Read(const char *Cmd) {
     else if (status == PM3_EFAILED)
         PrintAndLogEx(ERR, "Tag denied Read operation");
     else
-        PrintAndLogEx(WARNING, "No answer from tag");
+        em_print_no_tag();
     return status;
 }
 
@@ -1475,8 +1477,10 @@ int CmdEM4x05Write(const char *Cmd) {
         PrintAndLogEx(SUCCESS, "Data written and verified");
     else if (status == PM3_EFAILED)
         PrintAndLogEx(ERR, "Tag denied " _RED_("%s") " operation", protect_operation ? "Protect" : "Write");
-    else
-        PrintAndLogEx(DEBUG, "No answer from tag");
+    else {
+        em_print_no_tag();
+        return status;
+    }
 
     PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf em 4x05 read") "` to verify");
     return status;
@@ -1515,6 +1519,13 @@ int CmdEM4x05Wipe(const char *Cmd) {
     if (foo > 1) {
         PrintAndLogEx(ERR, "Can't target multiple chip types at the same time");
         return PM3_EINVARG;
+    }
+
+    // block 0 can be read even without a password
+    uint32_t block0 = 0;
+    if (em4x05_isblock0(&block0) == false) {
+        em_print_no_tag();
+        return PM3_ESOFT;
     }
 
     uint8_t addr = 0;
@@ -1651,7 +1662,7 @@ static int CmdEM4x05Restore(const char *Cmd) {
 
     uint32_t block0 = 0;
     if (em4x05_isblock0(&block0) == false) {
-        PrintAndLogEx(WARNING, "No EM4x05/EM4x69 tag found");
+        em_print_no_tag();
         return PM3_ESOFT;
     }
 
@@ -1674,7 +1685,7 @@ static int CmdEM4x05Restore(const char *Cmd) {
             PrintAndLogEx(FAILED, "Password ( " _RED_("fail") " )");
             return res;
         } else if (res != PM3_SUCCESS) {
-            PrintAndLogEx(WARNING, "Login attempt: no answer from tag");
+            em_print_no_tag();
             return res;
         }
         PrintAndLogEx(SUCCESS, "Password ( " _GREEN_("ok") " )");
@@ -1753,7 +1764,7 @@ int CmdEM4x05Info(const char *Cmd) {
     // read word 0 (chip info)
     // block 0 can be read even without a password.
     if (em4x05_isblock0(&block0) == false) {
-        PrintAndLogEx(WARNING, "No EM4x05/EM4x69 tag found");
+        em_print_no_tag();
         return PM3_ESOFT;
     }
 
@@ -1870,7 +1881,8 @@ int CmdEM4x05Chk(const char *Cmd) {
             PrintAndLogEx(SUCCESS, "found valid password [ " _GREEN_("%08"PRIX32) " ]", pwd);
             found = true;
         } else if (status != PM3_EFAILED) {
-            PrintAndLogEx(WARNING, "no answer from tag");
+            em_print_no_tag();
+            return status;
         }
     }
 
@@ -1914,7 +1926,9 @@ int CmdEM4x05Chk(const char *Cmd) {
                 found = true;
                 break;
             } else if (status != PM3_EFAILED) {
-                PrintAndLogEx(WARNING, "no answer from tag");
+                em_print_no_tag();
+                free(keyBlock);
+                return status;
             }
         }
     }
@@ -2084,8 +2098,11 @@ int CmdEM4x05Unlock(const char *Cmd) {
     // read word 14
     uint32_t init_14 = 0;
     int res = em4x05_read_word_ext(14, pwd, use_pwd, &init_14);
-    if (res != PM3_SUCCESS) {
+    if (res == PM3_EFAILED) {
         PrintAndLogEx(FAILED, "failed to read word 14\n");
+        return PM3_ENODATA;
+    } else if (res != PM3_SUCCESS) {
+        em_print_no_tag();
         return PM3_ENODATA;
     }
 
