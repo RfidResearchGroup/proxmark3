@@ -347,6 +347,13 @@ int demodIndalaEx(int clk, int invert, int maxErr, bool verbose) {
             PrintAndLogEx(DEBUG, "DEBUG: Error - Indala: error demoding psk idx: %d", idx);
         return PM3_ESOFT;
     }
+
+    // the distance between two preambles, another size is a chance match
+    if (size != 64 && size != 224) {
+        PrintAndLogEx(DEBUG, "DEBUG: Error - Indala: size not correct: %zu", size);
+        return PM3_ESOFT;
+    }
+
     setDemodBuff(g_DemodBuffer, size, idx);
     setClockGrid(g_DemodClock, g_DemodStartIdx + (idx * g_DemodClock));
 
@@ -1041,9 +1048,9 @@ static int CmdIndalaClone(const char *Cmd) {
 
     int res;
     if (em) {
-        res = em4x05_clone_tag(blocks, ARRAYLEN(blocks), 0, false);
+        res = em4x05_clone_tag(blocks, max, 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, ARRAYLEN(blocks));
+        res = clone_t55xx_tag(blocks, max, q5);
     }
     PrintAndLogEx(SUCCESS, "Done!");
     PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`lf indala reader`") " to verify");

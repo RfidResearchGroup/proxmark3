@@ -30,7 +30,7 @@
 #include "fileutils.h"
 #include "commonutil.h" // ARRAYLEN
 #include "ui.h"
-#include "iso18.h"       // felica_card_select_t struct
+#include "iso18092.h"       // felica_card_select_t struct
 #include "protocols.h"
 #include "des.h"
 #include "platform_util.h"

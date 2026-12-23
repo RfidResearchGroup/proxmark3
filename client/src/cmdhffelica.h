@@ -20,7 +20,7 @@
 #define CMDHFFELICA_H__
 
 #include "common.h"
-#include "iso18.h"
+#include "iso18092.h"
 
 int CmdHFFelica(const char *Cmd);
 int read_felica_uid(bool loop, bool verbose);
