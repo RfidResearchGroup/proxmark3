@@ -368,6 +368,12 @@ static int CmdPyramidClone(const char *Cmd) {
             PrintAndLogEx(FAILED, "Can't specify both raw and fc/cn at the same time");
             return PM3_EINVARG;
         }
+
+        uint32_t fc_max = (fmtlen == 35) ? 0x1FFFF : 0xFF;
+        if (fc > fc_max || cn > 0xFFFF) {
+            PrintAndLogEx(FAILED, "Facility code (0..%u) or card number (0..65535) out of range", fc_max);
+            return PM3_EINVARG;
+        }
     }
 
     uint32_t blocks[5];
@@ -493,6 +499,12 @@ static int CmdPyramidSim(const char *Cmd) {
         // --raw and --fc/cn are mutually exclusive
         if (use_raw) {
             PrintAndLogEx(FAILED, "Can't specify both raw and fc/cn at the same time");
+            return PM3_EINVARG;
+        }
+
+        uint32_t fc_max = (fmtlen == 35) ? 0x1FFFF : 0xFF;
+        if (fc > fc_max || cn > 0xFFFF) {
+            PrintAndLogEx(FAILED, "Facility code (0..%u) or card number (0..65535) out of range", fc_max);
             return PM3_EINVARG;
         }
     }

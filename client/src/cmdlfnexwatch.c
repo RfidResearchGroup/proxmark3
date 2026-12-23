@@ -259,6 +259,11 @@ static int CmdNexWatchClone(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    if (mlen != 0 && (use_nexkey + use_quadrakey + use_honeywell) > 0) {
+        PrintAndLogEx(FAILED, "Can't specify both a magic number and a credential type");
+        return PM3_EINVARG;
+    }
+
     if (q5 && em) {
         PrintAndLogEx(FAILED, "Can't specify both Q5 and EM4305 at the same time");
         return PM3_EINVARG;
@@ -448,6 +453,11 @@ static int CmdNexWatchSim(const char *Cmd) {
 
     if ((use_nexkey + use_quadrakey + use_unk) > 1) {
         PrintAndLogEx(FAILED, "Can't specify more than one of Nexkey, Quadrakey and Honeywell");
+        return PM3_EINVARG;
+    }
+
+    if (mlen != 0 && (use_nexkey + use_quadrakey + use_unk) > 0) {
+        PrintAndLogEx(FAILED, "Can't specify both a magic number and a credential type");
         return PM3_EINVARG;
     }
 

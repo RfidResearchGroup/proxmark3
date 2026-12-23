@@ -924,6 +924,11 @@ static int CmdIndalaClone(const char *Cmd) {
     }
     CLIParserFree(ctx);
 
+    if (raw_len != 0 && raw_len != 8 && raw_len != 28) {
+        PrintAndLogEx(FAILED, "Raw must be 8 bytes (64 bit) or 28 bytes (224 bit), got %d", raw_len);
+        return PM3_EINVARG;
+    }
+
     if (q5 && em) {
         PrintAndLogEx(FAILED, "Can't specify both Q5 and EM4305 at the same time");
         return PM3_EINVARG;
