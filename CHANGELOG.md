@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `data fitscore` - timing search read one sample past the correlation, left over from the previous hypothesis (@iceman1001)
 - Fixed EM410x frame detection for 64-bit and 128-bit frames containing the 0x25A pattern (@c0rs)
 - Changed `lf em` - all commands print the same `No tag found ( fail )` when no tag answers, em4x50/em4x70 firmware reports no tag (@iceman1001)
 - Changed `hf mf gdmsetcfg` - `--force` is now required to disable magic access, enable a UID personality etc (@0x6r1an0y)

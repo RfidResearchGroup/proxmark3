@@ -362,7 +362,7 @@ static double eye_mean(const double *work, size_t limit, double clk, double phas
     double sum = 0.0;
     size_t cnt = 0;
 
-    for (double pos = phase; (pos + half) < (double)limit; pos += clk) {
+    for (double pos = phase; (pos + half + 0.5) < (double)limit; pos += clk) {
         sum += work[(size_t)(pos + 0.5)] - work[(size_t)(pos + half + 0.5)];
         cnt++;
     }
@@ -519,7 +519,7 @@ static bool score_hypothesis(pm3_hyp_t *hyp, const double *stat_in, const double
     double rsum = 0.0, rlow = 0.0, mid_sum = 0.0;
     size_t cnt = 0;
 
-    for (double pos = best_phase; (pos + half) < (double)valid; pos += best_clk) {
+    for (double pos = best_phase; (pos + half + 0.5) < (double)valid; pos += best_clk) {
 
         const size_t idx = (size_t)(pos + 0.5);
         const size_t mid = (size_t)(pos + half + 0.5);
@@ -599,7 +599,7 @@ static bool score_hypothesis(pm3_hyp_t *hyp, const double *stat_in, const double
         double asum = 0.0;
         size_t acnt = 0;
 
-        for (double pos = best_phase; (pos + half) < (double)valid; pos += best_clk) {
+        for (double pos = best_phase; (pos + half + 0.5) < (double)valid; pos += best_clk) {
             asum += aux[(size_t)(pos + 0.5)];
             acnt++;
         }
@@ -619,7 +619,7 @@ static bool score_hypothesis(pm3_hyp_t *hyp, const double *stat_in, const double
         // The winning tone has to actually change.
         size_t hi_cnt = 0, lo_cnt = 0;
 
-        for (double pos = best_phase; (pos + half) < (double)valid; pos += best_clk) {
+        for (double pos = best_phase; (pos + half + 0.5) < (double)valid; pos += best_clk) {
             if (sgn[(size_t)(pos + 0.5)] >= 0.0) {
                 hi_cnt++;
             } else {
