@@ -18,6 +18,7 @@
 
 #include "cliparser.h"
 #include "cmdlfem4x50.h"
+#include "cmdlfem.h"         // em_print_no_tag
 #include <ctype.h>
 #include <math.h>
 #include "cmdparser.h"    // command_t
@@ -364,6 +365,8 @@ static int CmdEM4x50Login(const char *Cmd) {
     // print response
     if (resp.status == PM3_SUCCESS)
         PrintAndLogEx(SUCCESS, "Login ( " _GREEN_("ok") " )");
+    else if (resp.status == PM3_ENODATA)
+        em_print_no_tag();
     else
         PrintAndLogEx(FAILED, "Login ( " _RED_("failed") " )");
 
@@ -503,6 +506,8 @@ static int CmdEM4x50Brute(const char *Cmd) {
     // print response
     if (resp.status == PM3_SUCCESS)
         PrintAndLogEx(SUCCESS, "found valid password [ " _GREEN_("%08"PRIX32) " ]", resp.data.asDwords[0]);
+    else if (resp.status == PM3_ENODATA)
+        em_print_no_tag();
     else
         PrintAndLogEx(WARNING, "brute pwd failed");
 
@@ -580,7 +585,7 @@ static int CmdEM4x50Chk(const char *Cmd) {
         WaitForResponseTimeoutW(CMD_LF_EM4X50_CHK,  &resp, -1, false);
 
         status = resp.status;
-        if ((status == PM3_SUCCESS) || (status == PM3_EOPABORTED))
+        if ((status == PM3_SUCCESS) || (status == PM3_EOPABORTED) || (status == PM3_ENODATA))
             break;
 
         bytes_remaining -= n;
@@ -593,6 +598,8 @@ static int CmdEM4x50Chk(const char *Cmd) {
     if (status == PM3_SUCCESS) {
         uint32_t pwd = BYTES2UINT32(resp.data.asBytes);
         PrintAndLogEx(SUCCESS, "found valid password [ " _GREEN_("%08"PRIX32) " ]", pwd);
+    } else if (status == PM3_ENODATA) {
+        em_print_no_tag();
     } else {
         PrintAndLogEx(FAILED, "No key found");
     }
@@ -652,7 +659,7 @@ int em4x50_read(em4x50_data_t *etd, em4x50_word_t *out) {
     }
 
     if (resp.status != PM3_SUCCESS) {
-        return PM3_ESOFT;
+        return (resp.status == PM3_ENODATA) ? PM3_ENODATA : PM3_ESOFT;
     }
 
     em4x50_word_t words[EM4X50_NO_WORDS] = {0};
@@ -711,7 +718,13 @@ static int CmdEM4x50Read(const char *Cmd) {
         }
     }
 
-    return em4x50_read(&etd, NULL);
+    int res = em4x50_read(&etd, NULL);
+    if (res == PM3_ENODATA) {
+        em_print_no_tag();
+    } else if (res == PM3_ESOFT) {
+        PrintAndLogEx(FAILED, "Reading block %d ( " _RED_("fail") " )", addr);
+    }
+    return res;
 }
 
 // envoke reading of a EM4x50 tag which has to be on the antenna because
@@ -760,6 +773,8 @@ static int CmdEM4x50Info(const char *Cmd) {
 
     if (resp.status == PM3_SUCCESS)
         em4x50_print_info_result(resp.data.asBytes, verb);
+    else if (resp.status == PM3_ENODATA)
+        em_print_no_tag();
     else
         PrintAndLogEx(FAILED, "Reading tag " _RED_("failed"));
 
@@ -823,6 +838,8 @@ static int CmdEM4x50Reader(const char *Cmd) {
             }
 
             PrintAndLogEx(INFO, "-------------+-------------");
+        } else if (cm == false) {
+            em_print_no_tag();
         }
     } while (cm && (kbd_enter_pressed() == false));
 
@@ -879,6 +896,11 @@ static int CmdEM4x50Dump(const char *Cmd) {
     if (WaitForResponseTimeout(CMD_LF_EM4X50_INFO, &resp, EM4X50_TIMEOUT_INFO) == false) {
         PrintAndLogEx(WARNING, "timeout while waiting for reply");
         return PM3_ETIMEOUT;
+    }
+
+    if (resp.status == PM3_ENODATA) {
+        em_print_no_tag();
+        return PM3_ENODATA;
     }
 
     if (resp.status != PM3_SUCCESS) {
@@ -985,6 +1007,11 @@ static int CmdEM4x50Write(const char *Cmd) {
         return status;
     }
 
+    if (status == PM3_ENODATA) {
+        em_print_no_tag();
+        return PM3_ENODATA;
+    }
+
     if (status != PM3_SUCCESS) {
         PrintAndLogEx(FAILED, "Writing ( " _RED_("failed") " )");
         return PM3_ESOFT;
@@ -1056,6 +1083,11 @@ static int CmdEM4x50WritePwd(const char *Cmd) {
         return PM3_SUCCESS;
     }
 
+    if (resp.status == PM3_ENODATA) {
+        em_print_no_tag();
+        return PM3_ENODATA;
+    }
+
     if (resp.status != PM3_SUCCESS) {
         PrintAndLogEx(FAILED, "Writing password ( " _RED_("fail") " )");
         return PM3_EFAILED;
@@ -1111,6 +1143,9 @@ static int CmdEM4x50Wipe(const char *Cmd) {
 
     if (resp.status == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "Resetting password to 00000000 ( " _GREEN_("ok") " )");
+    } else if (resp.status == PM3_ENODATA) {
+        em_print_no_tag();
+        return PM3_ENODATA;
     } else {
         PrintAndLogEx(FAILED, "Resetting password ( " _RED_("failed") " )");
         return PM3_ESOFT;
@@ -1133,6 +1168,12 @@ static int CmdEM4x50Wipe(const char *Cmd) {
         if (WaitForResponseTimeout(CMD_LF_EM4X50_WRITE, &resp, EM4X50_TIMEOUT_CMD) == false) {
             PrintAndLogEx(WARNING, "timeout while waiting for reply");
             return PM3_ETIMEOUT;
+        }
+
+        if (resp.status == PM3_ENODATA) {
+            PrintAndLogEx(NORMAL, "");
+            em_print_no_tag();
+            return PM3_ENODATA;
         }
 
         if (resp.status != PM3_SUCCESS) {
@@ -1229,6 +1270,12 @@ static int CmdEM4x50Restore(const char *Cmd) {
             PrintAndLogEx(NORMAL, "");
             PrintAndLogEx(WARNING, "timeout while waiting for reply");
             return PM3_ETIMEOUT;
+        }
+
+        if (resp.status == PM3_ENODATA) {
+            PrintAndLogEx(NORMAL, "");
+            em_print_no_tag();
+            return PM3_ENODATA;
         }
 
         if (resp.status != PM3_SUCCESS) {

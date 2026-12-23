@@ -66,6 +66,7 @@ static bool t55xx_block0_rotation_ambiguous(void);
 static bool t55xx_resolve_block0_rotation(uint8_t nblk);
 static int t55xx_trace_block1_start(uint8_t offset);
 static bool t55xx_verify_write_ex(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t data, bool redetect, bool anchored);
+static bool t55xx_answers_without_pwd(uint8_t downlink_mode, bool all_modes, bool verbose);
 static bool t55xx_write_needs_anchor(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, uint32_t data);
 
 // Default configuration
@@ -249,6 +250,40 @@ static bool t55xx_stream_holds(uint32_t data) {
     return false;
 }
 
+// a block read repeats one word. A tag that ignored the read sends blocks 1 to maxblock instead
+static bool t55xx_stream_repeats_word(void) {
+
+    size_t same = 0, diff = 0;
+
+    for (size_t i = 0; i + 32 < g_DemodBufferLen; i++) {
+
+        const uint8_t a = g_DemodBuffer[i];
+        const uint8_t b = g_DemodBuffer[i + 32];
+
+        // demod errors
+        if (a > 1 || b > 1) {
+            continue;
+        }
+
+        if (a == b) {
+            same++;
+        } else {
+            diff++;
+        }
+    }
+
+    // too short to tell
+    if (same + diff < 64) {
+        return true;
+    }
+
+    return ((diff * 4) < (same + diff));
+}
+
+static void t55xx_hint_stream_off(void) {
+    PrintAndLogEx(HINT, "Hint: check the password and downlink mode, or run " _YELLOW_("lf t55xx detect"));
+}
+
 // a live detect found where a block starts. lf t55xx config does not say it
 static bool t55xx_boundary_known(void) {
     return (config.block0Status == AUTODETECT) && config.anchor_valid;
@@ -258,6 +293,15 @@ static bool t55xx_boundary_known(void) {
 static bool t55xx_conf_xmode(const t55xx_conf_block_t *c) {
     const uint8_t master = (c->block0 >> 28) & 0x0F;
     return (c->Q5 == false) && ((c->block0 & T55x7_X_MODE) != 0) && (master == 0x6 || master == 0x9);
+}
+
+// biphase plus inverse data was found by the biphase a demod, or the other way round. Name it as block 0 does
+static void t55xx_hit_block0_biphase(t55xx_conf_block_t *c) {
+    const uint8_t mod = (c->block0 >> 12) & 0x1F;
+    if (t55xx_conf_xmode(c) && (c->block0 & 0x02) && (mod == DEMOD_BI || mod == DEMOD_BIa)
+            && (c->modulation == DEMOD_BI || c->modulation == DEMOD_BIa)) {
+        c->modulation = mod;
+    }
 }
 
 // bit period in field clocks, 0 if the bit rate is not one the tag can have.
@@ -525,8 +569,14 @@ static bool t55xxProtect(bool lock, bool usepwd, uint8_t override, uint32_t pass
         PrintAndLogEx(SUCCESS, "Wrote modified configuration block");
     }
 
-    // validate new config.  If all went well,  card should now demand pwd, hence override = 0.
-    override = 0;
+    // validate new config.  If all went well,  card should now demand pwd.
+    // Only then is the password read safe, on a tag without the PWD bit it lands in block 0
+    if (lock && t55xx_answers_without_pwd(downlink_mode, false, false)) {
+        PrintAndLogEx(WARNING, "Failed to validate pwd bit set on configuration block. aborting.");
+        return false;
+    }
+
+    override = (lock) ? 2 : 0;
     if (t55xxVerifyWrite(T55x7_CONFIGURATION_BLOCK, T55x7_PAGE0, true, override, new_password, downlink_mode, block0) == false) {
         PrintAndLogEx(WARNING, "Failed to validate pwd bit set on configuration block. aborting.");
         return false;
@@ -1107,9 +1157,10 @@ int T55xxReadBlock(uint8_t block, bool page1, bool usepwd, uint8_t override, uin
     return T55xxReadBlockEx(block, page1, usepwd, override, password, downlink_mode, true);
 }
 
-int T55xxReadBlockEx(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, bool verbose) {
+// clears *usepwd when the tag answers without the password
+static int t55xx_pwd_read_check(uint8_t override, uint32_t password, uint8_t downlink_mode, bool *usepwd) {
     //Password mode
-    if (usepwd) {
+    if (*usepwd) {
         // try reading the config block and verify that PWD bit is set before doing this!
         // override = 1 (override and display)
         // override = 2 (override and no display)
@@ -1132,20 +1183,36 @@ int T55xxReadBlockEx(uint8_t block, bool page1, bool usepwd, uint8_t override, u
                     return PM3_EWRONGANSWER;
                 } else {
                     PrintAndLogEx(WARNING, "Safety check: PWD bit is NOT set in config block. Reading without password...");
-                    usepwd = false;
-                    page1 = false;
+                    *usepwd = false;
                 }
             }
         } else if (override == 1) {
             PrintAndLogEx(INFO, "Safety check overridden - proceeding despite risk");
         }
     }
+    return PM3_SUCCESS;
+}
 
-    if (AcquireData(page1, block, usepwd, password, downlink_mode) == false)
+int T55xxReadBlockEx(uint8_t block, bool page1, bool usepwd, uint8_t override, uint32_t password, uint8_t downlink_mode, bool verbose) {
+
+    int res = t55xx_pwd_read_check(override, password, downlink_mode, &usepwd);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if (AcquireData(page1, block, usepwd, password, downlink_mode) == false) {
+        if (verbose) {
+            PrintAndLogEx(WARNING, "Block %u read, no modulation ( constant data, no tag, AOR or password mode? )", block);
+        }
         return PM3_ERFTRANS;
+    }
 
-    if (DecodeT55xxBlock() == false)
+    if (DecodeT55xxBlock() == false) {
+        if (verbose) {
+            PrintAndLogEx(WARNING, "Block %u read, could not demodulate with the current config", block);
+        }
         return PM3_EWRONGANSWER;
+    }
 
     // block 0 is the one block whose content is known before it is read, so use
     // it to re-anchor this capture rather than trusting the one detect left
@@ -1158,10 +1225,87 @@ int T55xxReadBlockEx(uint8_t block, bool page1, bool usepwd, uint8_t override, u
     }
 
     if (verbose) {
+
+        if (block != REGULAR_READ_MODE_BLOCK && t55xx_stream_repeats_word() == false) {
+            PrintAndLogEx(WARNING, "Block %u read does not repeat one word, the tag ignored the read or the config is off", block);
+            return PM3_ESOFT;
+        }
+
         printT55xxBlock(block, page1);
     }
 
     return PM3_SUCCESS;
+}
+
+// true when a page 0 read of `block` without a password captures the same signal as `ref`.
+// A failed capture counts as different
+static bool t55xx_same_capture(const double *ref, size_t n, uint8_t block, uint8_t downlink_mode) {
+
+    if (AcquireData(T55x7_PAGE0, block, false, 0, downlink_mode) == false) {
+        return false;
+    }
+
+    n = MIN(n, g_GraphTraceLen);
+    double *trace = pm3_extract(g_GraphBuffer, g_GraphTraceLen, 0, n);
+    if (trace == NULL) {
+        return false;
+    }
+
+    // shifts up to one block at RF/128
+    const bool same = (pm3_xcorr_peak(ref, trace, n, 32 * 128) >= T55XX_SAME_CAPTURE);
+    free(trace);
+    return same;
+}
+
+// A password read is as long as a standard write, so on a tag without the PWD bit
+// every guess lands in block 0. True if the tag answers block reads without a password.
+static bool t55xx_answers_without_pwd(uint8_t downlink_mode, bool all_modes, bool verbose) {
+    uint8_t last = (all_modes) ? ref1of4 : downlink_mode;
+    bool silent = true;
+
+    for (uint8_t m = downlink_mode; m <= last; m++) {
+        // noise: AOR, or no tag
+        if (AcquireData(T55x7_PAGE0, T55x7_CONFIGURATION_BLOCK, false, 0, m) == false) {
+            continue;
+        }
+        silent = false;
+
+        if (t55xxTryDetectModulation(m, T55XX_DontPrintConfig)) {
+            if (((config.block0 >> 4) & 1) == 0) {
+                if (verbose) {
+                    PrintAndLogEx(WARNING, "Tag answers without a password, PWD bit not set ( block 0 " _YELLOW_("%08X") " )", config.block0);
+                    PrintAndLogEx(HINT, "Hint: a password check would overwrite block 0, use " _YELLOW_("lf t55xx detect") " instead");
+                }
+                return true;
+            }
+            continue;
+        }
+
+        // a config detect can't decode. A tag in password mode ignores page 0 reads and keeps its
+        // regular stream, one without answers block 0, block 1 and the regular stream differently.
+        // Not page 1: an ATA5577 in password mode still answers it
+        size_t n = MIN(g_GraphTraceLen, 12000);
+        double *blk0 = pm3_extract(g_GraphBuffer, g_GraphTraceLen, 0, n);
+        if (blk0 == NULL) {
+            continue;
+        }
+
+        const bool same = t55xx_same_capture(blk0, n, 1, m) && t55xx_same_capture(blk0, n, REGULAR_READ_MODE_BLOCK, m);
+        free(blk0);
+
+        if (same == false) {
+            if (verbose) {
+                PrintAndLogEx(WARNING, "Tag answers block reads without a password");
+                PrintAndLogEx(HINT, "Hint: a password check would overwrite block 0, use " _YELLOW_("lf t55xx config") " and " _YELLOW_("lf t55xx read") " instead");
+            }
+            return true;
+        }
+    }
+
+    if (silent && verbose) {
+        PrintAndLogEx(INFO, "Tag is silent without a password ( AOR? ), a tag without the PWD bit takes each guess as a block 0 write");
+    }
+    return false;
 }
 
 static void t55xx_warn_no_pwd(void) {
@@ -1235,7 +1379,7 @@ static int CmdT55xxReadBlock(const char *Cmd) {
         downlink_mode = ref1of4;
 
     if (block > 7 && block != REGULAR_READ_MODE_BLOCK) {
-        PrintAndLogEx(NORMAL, "Block must be between 0 and 7");
+        PrintAndLogEx(WARNING, "Block must be between 0 and 7");
         return PM3_ESOFT;
     }
 
@@ -1244,7 +1388,11 @@ static int CmdT55xxReadBlock(const char *Cmd) {
     }
 
     printT5xxHeader(page1);
-    return T55xxReadBlock(block, page1, usepwd, override, password, downlink_mode);
+    res = T55xxReadBlock(block, page1, usepwd, override, password, downlink_mode);
+    if (res == PM3_ESOFT) {
+        t55xx_hint_stream_off();
+    }
+    return res;
 }
 
 // samples where the signal has climbed `swing` above its last valley: the start of a wave,
@@ -1657,7 +1805,7 @@ static int CmdT55xxDetect(const char *Cmd) {
     // A password frame on an unprotected tag can land as a write, and detect cannot
     // check the PWD bit first the way read does -- finding the config is its job.
     if (usepwd && (override == false)) {
-        PrintAndLogEx(WARNING, "Safety check: Could not confirm PWD bit is set. Detecting without password...");
+        PrintAndLogEx(WARNING, "Safety check: detect can't check the PWD bit before a password read. Detecting without password...");
         PrintAndLogEx(HINT, "Hint: Consider using the override parameter to force detect with password.");
         usepwd = false;
     }
@@ -2776,6 +2924,10 @@ bool t55xxTryDetectModulationEx(uint8_t downlink_mode, bool print_config, uint32
     }
     free(capture);
 
+    for (int i = 0; i < hits; i++) {
+        t55xx_hit_block0_biphase(&tests[i]);
+    }
+
     if (hits == 1) {
         config.modulation = tests[0].modulation;
         config.bitrate = tests[0].bitrate;
@@ -3344,6 +3496,11 @@ static bool t55xx_block0_plausible(uint32_t block0, uint8_t mode, uint8_t clk, i
     } else { //extended mode bitrate = same function to calc bitrate as em4x05
         if (EM4x05_GET_BITRATE(bitRate) != clk) {
             return false;
+        }
+
+        // inverse data sends biphase as biphase a and the other way round
+        if ((block0 & 0x02) && (modread == DEMOD_BI || modread == DEMOD_BIa)) {
+            modread ^= (DEMOD_BI ^ DEMOD_BIa);
         }
     }
 
@@ -3921,12 +4078,26 @@ static int CmdT55xxWriteBlock(const char *Cmd) {
         downlink_mode = ref1of4;
 
     if (block > 7 && block != REGULAR_READ_MODE_BLOCK) {
-        PrintAndLogEx(NORMAL, "Block must be between 0 and 7");
+        PrintAndLogEx(WARNING, "Block must be between 0 and 7");
         return PM3_ESOFT;
     }
 
     char pwdstr[16] = {0};
     snprintf(pwdstr, sizeof(pwdstr), "pwd: 0x%08X", password);
+
+    // the verify decodes with the detected config, a session without a detect has none
+    if (validate && config.block0Status == NOTSET && (block != T55x7_CONFIGURATION_BLOCK || page1)) {
+
+        // the verify's password read would land in block 0
+        if (usepwd && t55xx_answers_without_pwd(downlink_mode, false, true)) {
+            return PM3_ESOFT;
+        }
+
+        if (t55xxAcquireAndDetect(usepwd, password, 0, false) == false) {
+            PrintAndLogEx(WARNING, "Could not detect the tag, run " _YELLOW_("lf t55xx detect") " first to validate the write");
+            validate = false;
+        }
+    }
 
     PrintAndLogEx(INFO, "Writing page %d  block: %02d  data: 0x%08X %s", page1, block, data, (usepwd) ? pwdstr : "");
 
@@ -4494,7 +4665,9 @@ static int CmdT55xxInfo(const char *Cmd) {
         PrintAndLogEx(INFO, " Sequence Terminator       : %s", (st) ? _GREEN_("Yes") : "No");
     } else {
         uint32_t safer    = (block0 >> (32 -  4)) & 0x0F;
-        uint32_t extend   = (block0 >> (32 - 15)) & 0x01;
+        uint32_t xbit     = (block0 >> (32 - 15)) & 0x01;
+        // extended mode only exists under master key 6 or 9
+        uint32_t extend   = (xbit && (safer == 0x6 || safer == 0x9)) ? 1 : 0;
         uint32_t resv, dbr;
         if (extend) {
             resv     = (block0 >> (32 -  8)) & 0x0F;
@@ -4518,7 +4691,7 @@ static int CmdT55xxInfo(const char *Cmd) {
         PrintAndLogEx(INFO, " Safer key                 : %s", GetSaferStr(safer));
         PrintAndLogEx(INFO, " reserved                  : %d", resv);
         PrintAndLogEx(INFO, " Data bit rate             : %s", GetBitRateStr(dbr, extend));
-        PrintAndLogEx(INFO, " eXtended mode             : %s", (extend) ? _YELLOW_("Yes - Warning") : "No");
+        PrintAndLogEx(INFO, " eXtended mode             : %s", (extend) ? _YELLOW_("Yes - Warning") : ((xbit) ? _RED_("No - X bit set without master key 6 or 9") : "No"));
         PrintAndLogEx(INFO, " Modulation                : %s", GetModulationStr(datamod, extend));
         PrintAndLogEx(INFO, " PSK clock frequency       : %s", GetPskCfStr(pskcf, 0));
         PrintAndLogEx(INFO, " AOR - Answer on Request   : %s", (aor) ? _GREEN_("Yes") : "No");
@@ -4612,9 +4785,18 @@ static int CmdT55xxDump(const char *Cmd) {
         downlink_mode = ref1of4;
 
     bool success = true;
+    bool stream_off = false;
 
     if (usepwd == false) {
         t55xx_warn_no_pwd();
+    }
+
+    // one safety check for the dump, not one per block
+    if (override == 0) {
+        res = t55xx_pwd_read_check(override, password, downlink_mode, &usepwd);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
     }
 
     PrintAndLogEx(NORMAL, "");
@@ -4624,8 +4806,10 @@ static int CmdT55xxDump(const char *Cmd) {
     // will save the dump file if ALL page 0 is OK
     printT5xxHeader(0);
     for (uint8_t i = 0; i < 8; ++i) {
-        if (T55xxReadBlock(i, 0, usepwd, override, password, downlink_mode) != PM3_SUCCESS) {
+        int rd = T55xxReadBlock(i, 0, usepwd, override, password, downlink_mode);
+        if (rd != PM3_SUCCESS) {
             success = false;
+            stream_off |= (rd == PM3_ESOFT);
         }
 
         // only show override warning on the first block read
@@ -4642,6 +4826,9 @@ static int CmdT55xxDump(const char *Cmd) {
 
     if (success == false) {
         PrintAndLogEx(FAILED, "Page 0 not read in full");
+        if (stream_off) {
+            t55xx_hint_stream_off();
+        }
         return PM3_ESOFT;
     }
 
@@ -5754,6 +5941,10 @@ static int CmdT55xxChkPwds(const char *Cmd) {
     else if (r3)
         downlink_mode = ref1of4;
 
+    if (t55xx_answers_without_pwd(downlink_mode, ra, true)) {
+        return PM3_ESOFT;
+    }
+
     bool use_pwd_file = true; // Assume we are going to use a file, unless turned off later.
 
     if (strlen(filename) == 0) {
@@ -5892,8 +6083,6 @@ static int CmdT55xxChkPwds(const char *Cmd) {
             return PM3_ESOFT;
         }
 
-        PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
-
         for (uint32_t c = 0; c < keycount && found == false; ++c) {
 
             if (!g_session.pm3_present) {
@@ -6006,6 +6195,10 @@ static int CmdT55xxBruteForce(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    if (t55xx_answers_without_pwd(downlink_mode, ra, true)) {
+        return PM3_ESOFT;
+    }
+
     PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
     PrintAndLogEx(INFO, "Search password range [%08X -> %08X]", start_password, end_password);
 
@@ -6116,6 +6309,10 @@ static int CmdT55xxRecoverPW(const char *Cmd) {
         downlink_mode = refLeading0;
     else if (r3)
         downlink_mode = ref1of4;
+
+    if (t55xx_answers_without_pwd(downlink_mode, ra, true)) {
+        return PM3_ESOFT;
+    }
 
     PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
 

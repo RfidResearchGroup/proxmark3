@@ -3,7 +3,7 @@ local ansicolors  = require('ansicolors')
 
 copyright = ''
 author = 'Kenzy Carey'
-version = 'v1.0.3'
+version = 'v1.0.4'
 desc = [[
 
   .-----------------------------------------------------------------.
@@ -54,6 +54,7 @@ arguments = [[
     -b       0-65535              base card number to start from
     -c       1-65536              number of cards to try
     -t       .0-99999, pause      timeout between cards (use the word 'pause' to wait for user input)
+                                 each card is simulated until <Enter> or the pm3 button
     -d       up, down             direction to move through card numbers
 ]]
 
@@ -172,36 +173,38 @@ local function main(args)
     end
 
     -- Check what RFID Tag we are using
+    -- %s placeholders: facility code (if used), then card number
     if rfidtag == 'pyramid' then
-        consolecommand = 'lf pyramid sim' -- set the console command
+        consolecommand = 'lf pyramid sim --fc %s --cn %s' -- set the console command
         rfidtagname = 'Farpointe/Pyramid' -- set the display name
         facilityrequired = 1              -- set if FC is required
     elseif rfidtag == 'awid' then
-        consolecommand = 'lf awid sim'
+        consolecommand = 'lf awid sim --fmt 26 --fc %s --cn %s'
         rfidtagname = 'AWID'
         facilityrequired = 1
     elseif rfidtag == 'fdxb' then         -- I'm not sure why you would need to bruteforce this ¯\_(ツ)_/¯
-        consolecommand = 'lf fdxb sim'
+        consolecommand = 'lf fdxb sim --country %s --national %s'
         rfidtagname = 'FDX-B'
         facilityrequired = 1
     elseif rfidtag == 'jablotron' then
-        consolecommand = 'lf jablotron sim'
+        consolecommand = 'lf jablotron sim --cn %s'
         rfidtagname = 'Jablotron'
         facilityrequired = 0
     elseif rfidtag == 'noralsy' then
-        consolecommand = 'lf noralsy sim'
+        consolecommand = 'lf noralsy sim --cn %s'
         rfidtagname = 'Noralsy'
         facilityrequired = 0
     elseif rfidtag == 'presco' then
-        consolecommand = 'lf presco sim -d'
+        consolecommand = 'lf presco sim -d %s'
         rfidtagname = 'Presco'
         facilityrequired = 0
     elseif rfidtag == 'visa2000' then
-        consolecommand = 'lf visa2000 sim'
+        consolecommand = 'lf visa2000 sim --cn %s'
         rfidtagname = 'Visa2000'
         facilityrequired = 0
     elseif rfidtag == '14a' then
-        consolecommand = 'hf 14a sim -t'
+        consolecommand = 'hf 14a sim -t '..facility..' --uid %s'
+        uid7 = (facility == '2' or facility == '3') -- Ultralight and DESFire use 7 byte UID
         if facility == '1' then rfidtagname = 'MIFARE Classic' -- Here we use the -f option to read the 14a type instead of the facility code
         elseif facility == '2' then rfidtagname = 'MIFARE Ultralight'
         elseif facility == '3' then rfidtagname = 'MIFARE Desfire'
@@ -214,7 +217,7 @@ local function main(args)
         end
         facilityrequired = 0              -- Disable the FC required check, as we used it for type instead of FC
     elseif rfidtag == 'hid' then
-        consolecommand = 'lf hid sim -r'
+        consolecommand = 'lf hid sim -r %s'
         rfidtagname = 'HID'
         facilityrequired = 1
     else                                  -- Display error and exit out if bad RFID tag was supplied
@@ -256,7 +259,14 @@ local function main(args)
         direction = 'down'
     end
 
-    if tonumber(count) < 1 then
+    baseid = tonumber(baseid)
+    count = tonumber(count)
+    if baseid == nil or count == nil then
+        print('Base id -b and count -c must be numbers')
+        return
+    end
+
+    if count < 1 then
         print('Count -c must be set to 1 or higher')
         return
     else
@@ -284,11 +294,19 @@ local function main(args)
     -- loop through for each count (-c)
     for cardnum = baseid, endid, fordirection do
 
+        local id = cardnum
         -- If rfid tag is set to HID, convert card to HEX using the stolen code above
-        if rfidtag == 'hid' then cardnum = cardHex(cardnum, facility) end
+        if rfidtag == 'hid' then id = cardHex(cardnum, facility) end
+        if rfidtag == 'jablotron' then id = ('%010x'):format(cardnum) end
+        if rfidtag == '14a' then id = (uid7 and '%014X' or '%08X'):format(cardnum) end
 
         -- send command to proxmark
-        core.console(consolecommand..' '..facility..' '..cardnum)
+        local _, nargs = consolecommand:gsub('%%s', '')
+        if nargs == 2 then
+            core.console(consolecommand:format(facility, id))
+        else
+            core.console(consolecommand:format(id))
+        end
 
         if timeout == 'pause' then
             print('Press enter to continue ...')
