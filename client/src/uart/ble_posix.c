@@ -31,7 +31,7 @@
 #include <bluetooth/hci_lib.h>
 
 #include "ui.h"        // PrintAndLogEx
-#include "pm3_cmd.h"   // PM3_* return codes; the ATT helpers still return 0/neg
+#include "pm3_cmd.h"   // PM3_* return codes; ATT helpers other than att_write_pdu return 0/neg
 
 #define ATT_CID                 4
 
