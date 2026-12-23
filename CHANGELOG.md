@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `lf paradox`, `lf indala altdemod`, `lf pyramid clone` - output level, failure text, help raw example (@iceman1001)
 - Changed `lf awid`, `lf gproxii`, `lf indala`, `lf io`, `lf pyramid`, `lf nexwatch` clone/sim - refuse out of range arguments (@iceman1001)
 - Fixed `data autocorr` - autocovariance carried over between lags (@iceman1001)
 - Changed `lf pcf7931 reader` - missing PMC message only at extended debug level (@iceman1001)

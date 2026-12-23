@@ -537,7 +537,7 @@ static int CmdIndalaDemodAlt(const char *Cmd) {
     }
 
     if (start == rawbit - uidlen + 1) {
-        PrintAndLogEx(FAILED, "Nothing to wait for");
+        PrintAndLogEx(FAILED, "No Indala start found, no run of %d equal bits", long_wait);
         return PM3_ESOFT;
     }
 

@@ -304,8 +304,8 @@ static int CmdPyramidClone(const char *Cmd) {
                   "clone a Farpointe/Pyramid tag to a T55x7, Q5/T5555 or EM4305/4469 tag.\n"
                   "Supports 26-bit (8-bit FC, 16-bit CN) and 35-bit (17-bit FC, 16-bit CN) formats.",
                   "lf pyramid clone --fc 123 --cn 11223         -> encode 26-bit for T55x7 tag\n"
+                  "lf pyramid clone --raw 00010101010101010101016eb35e5da4 -> idem, raw mode\n"
                   "lf pyramid clone --fmt 35 --fc 1000 --cn 123 -> encode 35-bit for T55x7 tag\n"
-                  "lf pyramid clone --raw 0001010101010101010440013223921c -> idem, raw mode\n"
                   "lf pyramid clone --fc 123 --cn 11223 --q5    -> encode for Q5/T5555 tag\n"
                   "lf pyramid clone --fc 123 --cn 11223 --em    -> encode for EM4305/4469\n"
                  );
