@@ -206,38 +206,6 @@ void pm3_fft(const pm3_fft_plan_t *plan, pm3_cplx_t *data, bool inverse) {
     }
 }
 
-// Forward transform of head[0..used) followed by zeros.  Every butterfly of the
-// first log2(n / m) stages, m = used rounded up to a power of two, pairs a value
-// with a zero, so each block of n / m outputs starts as copies of one input
-void pm3_fft_head(const pm3_fft_plan_t *plan, const pm3_cplx_t *head, size_t used, pm3_cplx_t *out) {
-
-    if (plan == NULL || head == NULL || out == NULL) {
-        return;
-    }
-
-    const size_t n = plan->n;
-    size_t m = 1;
-    while (m < used && m < n) {
-        m <<= 1;
-    }
-
-    const size_t blk = n / m;
-    for (size_t b = 0; b < m; b++) {
-
-        const size_t src = plan->rev[b * blk];
-        pm3_cplx_t v = { 0.0, 0.0 };
-        if (src < used) {
-            v = head[src];
-        }
-
-        for (size_t t = 0; t < blk; t++) {
-            out[(b * blk) + t] = v;
-        }
-    }
-
-    fft_stages(plan, out, blk * 2);
-}
-
 bool pm3_window_from_str(const char *str, pm3_window_t *out) {
 
     if (str == NULL || out == NULL) {

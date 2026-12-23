@@ -41,6 +41,8 @@
 #define PM3_FIT_STRUCT_MIN_CLK  16.0
 #define PM3_FIT_STRUCT_TOL      0.25
 
+#define PM3_FIT_MAX_FC          16
+
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
@@ -209,70 +211,126 @@ static void correlate_flat(const double *sig, size_t len, const double *tpl, siz
     }
 }
 
-// Correlate the whole trace against a single symbol.
-static int correlate(const pm3_fft_plan_t *plan, const pm3_cplx_t *sig_fft,
-                     const double *tpl, size_t tpl_len, pm3_cplx_t *scratch, double *out) {
-
-    const size_t n = plan->n;
-
-    pm3_cplx_t *head = scratch + n;
-    for (size_t i = 0; i < tpl_len; i++) {
-        head[i].re = tpl[i];
-        head[i].im = 0.0;
-    }
-
-    pm3_fft_head(plan, head, tpl_len, scratch);
-
-    for (size_t i = 0; i < n; i++) {
-        const double xr = sig_fft[i].re, xi = sig_fft[i].im;
-        const double tr = scratch[i].re, ti = -scratch[i].im;   // conjugate
-        scratch[i].re = (xr * tr) - (xi * ti);
-        scratch[i].im = (xr * ti) + (xi * tr);
-    }
-
-    pm3_fft(plan, scratch, true);
-
-    for (size_t i = 0; i < n; i++) {
-        out[i] = scratch[i].re;
-    }
-    return PM3_SUCCESS;
-}
-
-// Two symbols with one transform pair, a in the real part and b in the
-// imaginary part.  b may be NULL, then it is the same as correlate().
-static void correlate_two(const pm3_fft_plan_t *plan, const pm3_cplx_t *sig_fft,
-                          const double *tpl_a, const double *tpl_b, size_t tpl_len,
-                          pm3_cplx_t *scratch, double *out_a, double *out_b) {
-
-    const size_t n = plan->n;
-
-    pm3_cplx_t *head = scratch + n;
-    for (size_t i = 0; i < tpl_len; i++) {
-        head[i].re = tpl_a[i];
-        head[i].im = (tpl_b != NULL) ? tpl_b[i] : 0.0;
-    }
-
-    pm3_fft_head(plan, head, tpl_len, scratch);
-
-    for (size_t i = 0; i < n; i++) {
-        const double xr = sig_fft[i].re, xi = sig_fft[i].im;
-        const double tr = scratch[i].re, ti = -scratch[i].im;   // conjugate
-        scratch[i].re = (xr * tr) - (xi * ti);
-        scratch[i].im = (xr * ti) + (xi * tr);
-    }
-
-    pm3_fft(plan, scratch, true);
-
-    // real a, real b: the result is corr(a) - i * corr(b)
-    for (size_t i = 0; i < n; i++) {
-        out_a[i] = scratch[i].re;
-        if (out_b != NULL) {
-            out_b[i] = -scratch[i].im;
+// e[t] = sum r^i * sig[t + i], i < l, for t < cnt.  sig is zero past len
+static void exp_sums(const double *sig, size_t len, size_t l, double r, size_t cnt, double *e) {
+    const double rl = pow(r, (double)l);
+    double acc = 0.0;
+    for (size_t t = len; t-- > 0;) {
+        const double drop = (t + l < len) ? sig[t + l] : 0.0;
+        acc = sig[t] + (r * acc) - (rl * drop);
+        if (t < cnt) {
+            e[t] = acc;
         }
     }
 }
 
-// FFT correlation shared by the hypotheses of one clock and Q.  Manchester and
+// w[t] = sum sig[t + m * fc], m < cnt_m, for t < len
+static void stride_sums(const double *sig, size_t len, size_t fc, size_t cnt_m, double *w) {
+    for (size_t t = len; t-- > 0;) {
+        double v = sig[t];
+        if (t + fc < len) {
+            v += w[t + fc];
+        }
+        if (t + (cnt_m * fc) < len) {
+            v -= sig[t + (cnt_m * fc)];
+        }
+        w[t] = v;
+    }
+}
+
+// Correlate a shaped HALF or PSK symbol.  The shaped square wave is its
+// periodic steady state minus s * r^(i+1), so each output is a few strided
+// or exponential sums.  tpl is the built template, for the scale.
+static void correlate_direct(const double *sig, size_t len, pm3_tpl_t kind, size_t fc, int q,
+                             const double *tpl, size_t tlen, double *work, double *out) {
+
+    const size_t valid = len - tlen;
+    const double r = q_pole(q);
+    const double a = 1.0 - r;
+    const double g = tpl[0] / a;    // first raw sample is a * 1
+
+    if (kind == PM3_TPL_HALF) {
+
+        const size_t h = tlen / 2;
+        double *pre = work;             // len + 1
+        double *e0 = work + len + 1;    // len
+        double *e1 = e0 + len;          // len
+
+        pre[0] = 0.0;
+        for (size_t t = 0; t < len; t++) {
+            pre[t + 1] = pre[t] + sig[t];
+        }
+
+        // y = 1 - r^(i+1) on the first half, -1 + (2 - r^h) * r^(i-h+1) after
+        const double c1 = (2.0 - pow(r, (double)h)) * r;
+        if (r > 0.0) {
+            exp_sums(sig, len, h, r, valid, e0);
+            exp_sums(sig, len, tlen - h, r, valid + h, e1);
+        }
+
+        for (size_t k = 0; k < valid; k++) {
+            double v = (2.0 * pre[k + h]) - pre[k] - pre[k + tlen];
+            if (r > 0.0) {
+                v += (c1 * e1[k + h]) - (r * e0[k]);
+            }
+            out[k] = g * v;
+        }
+        return;
+    }
+
+    if (fc < 2 || fc > PM3_FIT_MAX_FC) {
+        memset(out, 0, valid * sizeof(double));
+        return;
+    }
+
+    // one period of the steady state, P[fc - 1] = s
+    double p[PM3_FIT_MAX_FC];
+    double y = 0.0;
+    for (size_t i = 0; i < fc; i++) {
+        const double x = (i < (fc / 2)) ? 1.0 : -1.0;
+        y += a * (x - y);
+    }
+    const double s = (r > 0.0) ? (y / (1.0 - pow(r, (double)fc))) : y;
+    y = s;
+    for (size_t i = 0; i < fc; i++) {
+        const double x = (i < (fc / 2)) ? 1.0 : -1.0;
+        y += a * (x - y);
+        p[i] = y;
+    }
+
+    // phase j holds m_hi or m_lo samples of the symbol
+    const size_t m_hi = ((tlen - 1) / fc) + 1;
+    const size_t m_lo = ((tlen - fc) / fc) + 1;
+    const size_t j_split = (m_lo == m_hi) ? fc : (tlen - (m_lo * fc));   // j < j_split has m_hi
+    double *w_hi = work;
+    double *w_lo = work + len;
+    double *e = w_lo + len;
+
+    stride_sums(sig, len, fc, m_hi, w_hi);
+    if (m_lo != m_hi) {
+        stride_sums(sig, len, fc, m_lo, w_lo);
+    }
+    if (r > 0.0) {
+        exp_sums(sig, len, tlen, r, valid, e);
+    }
+
+    const double *w_tail = (m_lo == m_hi) ? w_hi : w_lo;
+    for (size_t k = 0; k < valid; k++) {
+        double v = 0.0;
+        for (size_t j = 0; j < j_split; j++) {
+            v += p[j] * w_hi[k + j];
+        }
+        for (size_t j = j_split; j < fc; j++) {
+            v += p[j] * w_tail[k + j];
+        }
+        if (r > 0.0) {
+            v -= s * r * e[k];
+        }
+        out[k] = g * v;
+    }
+}
+
+// Correlation shared by the hypotheses of one clock and Q.  Manchester and
 // biphase use the same half template, PSK and FSK tones the same square wave.
 typedef struct {
     pm3_tpl_t tpl;      // PM3_TPL_HALF, or PM3_TPL_PSK for a square wave of period fc
@@ -331,8 +389,7 @@ static bool shared_template(const fit_shared_t *sh, const pm3_hyp_t *base, doubl
 
 // correlations for list[from .. to), which share clock and Q
 static size_t shared_compute(const pm3_hyp_t *list, size_t from, size_t to, fit_shared_t *sh,
-                             const pm3_fft_plan_t *plan, const pm3_cplx_t *sig_fft,
-                             pm3_cplx_t *scratch, double *tpl, double *tpl_b) {
+                             const double *sig, size_t len, double *work, double *tpl) {
 
     size_t cnt = 0;
     for (size_t j = from; j < to; j++) {
@@ -354,22 +411,11 @@ static size_t shared_compute(const pm3_hyp_t *list, size_t from, size_t to, fit_
 
     const size_t tlen = (size_t)list[from].clk;
 
-    for (size_t k = 0; k < cnt; k += 2) {
-
+    for (size_t k = 0; k < cnt; k++) {
         fit_shared_t *a = &sh[k];
-        fit_shared_t *b = (k + 1 < cnt) ? &sh[k + 1] : NULL;
-
         a->ok = shared_template(a, &list[from], tpl, tlen);
-        if (b != NULL) {
-            b->ok = shared_template(b, &list[from], tpl_b, tlen);
-        }
-
-        if (a->ok && b != NULL && b->ok) {
-            correlate_two(plan, sig_fft, tpl, tpl_b, tlen, scratch, a->corr, b->corr);
-        } else if (a->ok) {
-            correlate_two(plan, sig_fft, tpl, NULL, tlen, scratch, a->corr, NULL);
-        } else if (b != NULL && b->ok) {
-            correlate_two(plan, sig_fft, tpl_b, NULL, tlen, scratch, b->corr, NULL);
+        if (a->ok) {
+            correlate_direct(sig, len, a->tpl, (size_t)a->fc, list[from].q, tpl, tlen, work, a->corr);
         }
     }
     return cnt;
@@ -798,24 +844,21 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
         return PM3_EINVARG;
     }
 
-    const size_t longest = (size_t)g_fit_clocks[ARRAYLEN(g_fit_clocks) - 1];
-    const size_t n = pm3_next_pow2(len + longest);
-    if (n > PM3_DSP_MAX_FFT) {
+    if (len > PM3_DSP_MAX_FFT) {
         return PM3_EINVARG;
     }
 
-    pm3_fft_plan_t *plan = pm3_fft_plan_create(n);
-    pm3_cplx_t *sig_fft = calloc(n, sizeof(pm3_cplx_t));
-    // the tail past n holds the template for pm3_fft_head
-    pm3_cplx_t *scratch = calloc(n + longest, sizeof(pm3_cplx_t));
+    const size_t longest = (size_t)g_fit_clocks[ARRAYLEN(g_fit_clocks) - 1];
+    const size_t n = len;
+
     double *corr = calloc(n, sizeof(double));
     double *corr_b = calloc(n, sizeof(double));
     double *stat = calloc(n, sizeof(double));
     double *aux = calloc(n, sizeof(double));
     double *sgn = calloc(n, sizeof(double));
     double *agcbuf = calloc(n, sizeof(double));
+    double *dwork = calloc((3 * n) + 1, sizeof(double));
     double *tpl = calloc(longest + 1, sizeof(double));
-    double *tpl_b = calloc(longest + 1, sizeof(double));
     pm3_hyp_t *list = calloc(nhyp, sizeof(pm3_hyp_t));
 
     fit_shared_t shared[PM3_FIT_MAX_SHARED];
@@ -827,16 +870,12 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
         }
     }
 
-    if (plan == NULL || sig_fft == NULL || scratch == NULL || corr == NULL
-            || corr_b == NULL || stat == NULL || aux == NULL || sgn == NULL
-            || agcbuf == NULL || tpl == NULL || tpl_b == NULL || list == NULL || shared_mem == false) {
+    if (corr == NULL || corr_b == NULL || stat == NULL || aux == NULL || sgn == NULL
+            || agcbuf == NULL || dwork == NULL || tpl == NULL || list == NULL || shared_mem == false) {
         for (size_t k = 0; k < ARRAYLEN(shared); k++) {
             free(shared[k].corr);
         }
-        free(tpl_b);
-        pm3_fft_plan_destroy(plan);
-        free(sig_fft);
-        free(scratch);
+        free(dwork);
         free(corr);
         free(corr_b);
         free(stat);
@@ -851,12 +890,6 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
     pm3_signal_stats(sig, len, &out->stats);
 
     enumerate(opts, list);
-
-    // FFT of the trace
-    for (size_t i = 0; i < len; i++) {
-        sig_fft[i].re = sig[i];
-    }
-    pm3_fft(plan, sig_fft, false);
 
     size_t kept = 0;
     size_t group_end = 0;
@@ -879,7 +912,7 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
             while (group_end < nhyp && list[group_end].clk == h->clk && list[group_end].q == h->q) {
                 group_end++;
             }
-            nshared = shared_compute(list, i, group_end, shared, plan, sig_fft, scratch, tpl, tpl_b);
+            nshared = shared_compute(list, i, group_end, shared, sig, len, dwork, tpl);
             memo[0].done = false;
             memo[1].done = false;
         }
@@ -956,12 +989,9 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
     for (size_t k = 0; k < ARRAYLEN(shared); k++) {
         free(shared[k].corr);
     }
-    free(tpl_b);
 
     if (kept == 0) {
-        pm3_fft_plan_destroy(plan);
-        free(sig_fft);
-        free(scratch);
+        free(dwork);
         free(corr);
         free(corr_b);
         free(stat);
@@ -1074,15 +1104,19 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
 
         if (best->tpl == PM3_TPL_FSK) {
             build_template(best, tpl, tlen, 0);
-            correlate(plan, sig_fft, tpl, tlen, scratch, corr);
+            correlate_direct(sig, len, PM3_TPL_PSK, (size_t)best->fc_hi, best->q, tpl, tlen, dwork, corr);
             build_template(best, tpl, tlen, 1);
-            correlate(plan, sig_fft, tpl, tlen, scratch, corr_b);
+            correlate_direct(sig, len, PM3_TPL_PSK, (size_t)best->fc_lo, best->q, tpl, tlen, dwork, corr_b);
             for (size_t k = 0; k < valid; k++) {
                 stat[k] = fabs(fabs(corr[k]) - fabs(corr_b[k]));
             }
         } else {
             build_template(best, tpl, tlen, 0);
-            correlate(plan, sig_fft, tpl, tlen, scratch, corr);
+            if (best->tpl == PM3_TPL_FLAT) {
+                correlate_flat(sig, len, tpl, tlen, q_pole(best->q), corr);
+            } else {
+                correlate_direct(sig, len, best->tpl, (size_t)best->fc, best->q, tpl, tlen, dwork, corr);
+            }
             for (size_t k = 0; k < valid; k++) {
                 stat[k] = fabs(corr[k]);
                 sgn[k] = corr[k];
@@ -1099,9 +1133,7 @@ int pm3_fit_run(const double *sig, size_t len, const pm3_fit_opts_t *opts, pm3_f
     out->items = list;
     out->count = kept;
 
-    pm3_fft_plan_destroy(plan);
-    free(sig_fft);
-    free(scratch);
+    free(dwork);
     free(corr);
     free(corr_b);
     free(stat);

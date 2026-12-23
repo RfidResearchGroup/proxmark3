@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `data fitscore` / `data detectclock` / `lf t55xx detect` - modulation fit correlates without the FFT, about 2x faster (@iceman1001)
 - Fixed `lf hitag hts sim` - read block now masks the config page and hides key / password with LKP, like read page (@iceman1001)
 - Fixed `lf hitag hts sim` - wrong CRC in the answer to a read block request that starts inside a block (@Antiklesys)
 - Fixed `lf hitag hts sim` - a read block request overran the reply buffer, block size constant was 256 bytes instead of 16 (@Antiklesys)
