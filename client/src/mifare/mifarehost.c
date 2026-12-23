@@ -1171,10 +1171,7 @@ int mf_chinese_set_block(uint8_t blockNo, uint8_t *data, uint8_t *uid, uint8_t p
     if (resp.status != PM3_SUCCESS) {
 
         uint8_t reason = (uint8_t)resp.reason;
-        if (reason == 4) {
-            PrintAndLogEx(NORMAL, "");
-            PrintAndLogEx(WARNING, "GDM magic write signature block failed");
-        } else if (reason == 5) {
+        if (reason == 5) {
             PrintAndLogEx(NORMAL, "");
             PrintAndLogEx(WARNING, "Write block failed");
         }

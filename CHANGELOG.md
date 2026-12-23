@@ -185,6 +185,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed client on Linux not connecting over BLE to a PM5 BWM that requires pairing - it now encrypts the link with the stored bond (@0xMattijs)
 - Fixed client dropping reply frames when a TCP link stalls mid frame (@0xMattijs)
 - Added `hf 14a enum` - enumerate all 14a tags in field (@0xMattijs)
+- Fixed `hf mf cload --2k/--4k` sending a GDM hidden-block write for blocks 64-71 (@0xMattijs)
+- Removed `hf mf cload --1k+` - gen1a/b cards have no hidden blocks, use `hf mf gdmsetsig` for the EV1 signature on a GDM card (@0xMattijs)
 - Changed Windows documentation from the archived ProxSpace to ProxSpace2 (@antiklesys)
 - Added `hf felica seacauth2` - SEAC Authentication2 (@iceman1001)
 - Added `hf felica seacraw` - sends raw SEAC frames in one field (@iceman1001)
