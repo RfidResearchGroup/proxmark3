@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf hitag hts sim` - wrong CRC in the answer to a read block request that starts inside a block (@Antiklesys)
 - Fixed `lf hitag hts sim` - a read block request overran the reply buffer, block size constant was 256 bytes instead of 16 (@Antiklesys)
 - Changed `hf 15 slix*`, `hf 15 passprotect*` - an error answer to GET RANDOM gives the password / locked message, not `no tag found` (@iceman1001)
 - Fixed `hf 15 slix*`, `hf 15 passprotect*` - an error answer from the tag was reported as ok (@Antiklesys)
