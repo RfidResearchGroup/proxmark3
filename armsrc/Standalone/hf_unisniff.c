@@ -13,11 +13,11 @@
 //
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
-// HF_UNISNIFF: Integrated 14a/14b/15/picopass sniffer
+// HF_UNISNIFF: Integrated 14a/14b/15/picopass/felica sniffer
 //-----------------------------------------------------------------------------
 
 /*
- * 'hf_unisniff' integrates existing sniffer functionality for 14a/14b/15/iclass into
+ * 'hf_unisniff' integrates existing sniffer functionality for 14a/14b/15/iclass/felica into
  * one standalone module.  It can sniff to the RAM trace buffer, or if you have
  * a PM3 with Flash it will (optionally) save traces to SPIFFS.
  *
@@ -30,7 +30,7 @@
  *   Once the module is launched, it will begin sniffing immediately.
  *
  * If configured for runtime selection:
- *   Flashing LED(s) indicate selected sniffer protocol: A=14a, B=14b, A+B=15, C=iclass
+ *   Flashing LED(s) indicate selected sniffer protocol: A=14a, B=14b, A+B=15, C=iclass, A+C=felica
  *   Short press cycles through options.  Long press begins sniffing.
  *
  * Short-pressing the button again will stop sniffing, with the sniffed data in
@@ -56,7 +56,7 @@
  *     append = append to existing file, create if not existing.
  *     none   = do not save to SPIFFS, leave in trace buffer only.
  *
- *   protocol = [14a|14b|15|iclass|user]
+ *   protocol = [14a|14b|15|iclass|felica|user]
  *     which protocol to sniff.  If you choose a protocol it will go directly
  *     to work. If you choose 'user' you may select the protocol at the start
  *     of each session.
@@ -117,6 +117,7 @@
 #include "iso14443b.h"
 #include "iso15693.h"
 #include "iso15.h"
+#include "felica.h"
 #include "util.h"
 #include "commonutil.h"
 #include "spiffs.h"
@@ -137,7 +138,8 @@
 #define HF_UNISNIFF_PROTO_14B           1
 #define HF_UNISNIFF_PROTO_15            2
 #define HF_UNISNIFF_PROTO_ICLASS        3
-#define HF_UNISNIFF_PROTO_USER          4
+#define HF_UNISNIFF_PROTO_FELICA        4
+#define HF_UNISNIFF_PROTO_USER          5
 
 // Default, override in .conf
 #define HF_UNISNIFF_SAVE_MODE           HF_UNISNIFF_SAVE_MODE_NEW
@@ -169,7 +171,7 @@ void RunMod(void) {
 
     Dbprintf(_YELLOW_("HF UNISNIFF started"));
 
-    const char *protocols[] = {"14a", "14b", "15", "iclass", "user"};
+    const char *protocols[] = {"14a", "14b", "15", "iclass", "felica", "user"};
 
     // some magic to allow for `hw standalone` command to trigger a particular sniff from inside the pm3 client
     const char *bb = (const char *)BigBuf_get_EM_addr();
@@ -304,6 +306,11 @@ void RunMod(void) {
             if (button_pressed == BUTTON_SINGLE_CLICK) {
 
                 sniff_protocol++;
+#ifndef WITH_FELICA
+                if (sniff_protocol == HF_UNISNIFF_PROTO_FELICA) {
+                    sniff_protocol++;
+                }
+#endif // WITH_FELICA
                 if (sniff_protocol >= HF_UNISNIFF_PROTO_USER) {
                     sniff_protocol = HF_UNISNIFF_PROTO_14A;
                 }
@@ -343,6 +350,14 @@ void RunMod(void) {
         case HF_UNISNIFF_PROTO_ICLASS:
             SniffIso15693(0, NULL, true);
             break;
+        case HF_UNISNIFF_PROTO_FELICA:
+#ifdef WITH_FELICA
+            felica_sniff(0);
+            break;
+#else
+            Dbprintf("FeliCa support not compiled in");
+            // fall through
+#endif // WITH_FELICA
         default:
             Dbprintf("No protocol selected, exiting...");
             BigBuf_free();
