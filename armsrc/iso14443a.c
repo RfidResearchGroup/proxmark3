@@ -1859,18 +1859,52 @@ void iso14a_sim_dep_init(iso14a_sim_dep_t *dep) {
     dep->last_ok = false;
     dep->pps_ok = true;
     dep->iblock = false;
+    dep->chain_len = 0;
 }
 
 // An I-block came: the PICC takes its block number (rule D)
 void iso14a_sim_dep_iblock(iso14a_sim_dep_t *dep, uint8_t pcb) {
     dep->blocknum = pcb & 0x01;
     dep->iblock = true;
+    dep->chain_len = 0;
+}
+
+// FSD, the longest frame the reader takes, from the parameter of its RATS
+// (ISO/IEC 14443-4 Table 1)
+uint16_t iso14a_sim_fsd(uint8_t param) {
+    static const uint16_t fsdtbl[] = { 16, 24, 32, 40, 48, 64, 96, 128, 256 };
+    uint8_t fsdi = param >> 4;
+
+    if (fsdi < ARRAYLEN(fsdtbl)) {
+        return fsdtbl[fsdi];
+    }
+
+    return 256;
+}
+
+// An answer longer than the reader's frame is sent as a chain of I-blocks
+// (ISO/IEC 14443-4 7.5.2). *answer, without its CRC, keeps the first block, the
+// rest is moved behind the room for the CRC until the reader's R(ACK)
+void iso14a_sim_dep_chain(iso14a_sim_dep_t *dep, tag_response_info_t *answer) {
+    uint16_t max = dep->fsd - 2;
+
+    if (answer->response_n <= max) {
+        return;
+    }
+
+    dep->chain_pos = max + 2;
+    dep->chain_len = answer->response_n - max;
+    memmove(answer->response + dep->chain_pos, answer->response + max, dep->chain_len);
+    answer->response[0] |= 0x10;
+    answer->response_n = max;
 }
 
 // ISO/IEC 14443-4 R-block: rule 11 sends the last block again, still in *answer
-// when dep->last_ok, rule 12 an R(ACK) built in *answer. NULL for no answer
+// when dep->last_ok, rule 12 an R(ACK) and rule 13 the next block of a chain,
+// both built in *answer. NULL for no answer
 tag_response_info_t *iso14a_sim_rblock(iso14a_sim_dep_t *dep, const uint8_t *cmd, tag_response_info_t *answer, size_t mod_size) {
     uint8_t pcb = cmd[0];
+    uint8_t block = 0xA2;       // R(ACK)
     bool nak = (pcb & 0x10) == 0x10;
     if ((pcb & 0x01) == dep->blocknum) {
         // an R(NAK) with this number before any block gets an R(ACK) too (note to rule 6)
@@ -1878,15 +1912,34 @@ tag_response_info_t *iso14a_sim_rblock(iso14a_sim_dep_t *dep, const uint8_t *cmd
             return dep->last_ok ? answer : NULL;
         }
     } else if (nak == false) {
-        // an R(ACK) with the other number goes on with a chain, and there is none
-        return NULL;
+        // an R(ACK) with the other number goes on with a chain (rules E and 13)
+        if (dep->chain_len == 0) {
+            return NULL;
+        }
+
+        dep->blocknum ^= 1;
+        block = 0x02;           // I-block
     }
 
     uint16_t n = 0;
-    answer->response[n++] = 0xA2 | (pcb & 0x08) | dep->blocknum;
+    answer->response[n++] = block | (pcb & 0x08) | dep->blocknum;
     if (pcb & 0x08) {
         answer->response[n++] = cmd[1];
     }
+
+    if (block == 0x02) {
+        uint16_t inf = MIN(dep->chain_len, dep->fsd - 2 - n);
+        memmove(answer->response + n, answer->response + dep->chain_pos, inf);
+        n += inf;
+        dep->chain_pos += inf;
+        dep->chain_len -= inf;
+
+        // the chaining bit while more follows
+        if (dep->chain_len > 0) {
+            answer->response[0] |= 0x10;
+        }
+    }
+
     AddCrc14A(answer->response, n);
     answer->response_n = n + 2;
     dep->last_ok = prepare_tag_modulation(answer, mod_size);
@@ -2029,16 +2082,49 @@ static uint8_t st25ta_sim_block(st25ta_sim_t *st, const uint8_t *cmd, uint8_t bl
 // no reader frame this long after an S(WTX): the reader is gone
 #define ISO14A_SIM_WTX_READER_MS 1000
 
-// the client's answer to a forwarded APDU, asking the reader for more time with
-// S(WTX) while it waits. <buf> and <par> receive reader frames. Any other client
-// packet, or a reader frame other than the S(WTX) answer or an R-block, ends the simulation
-static int iso14a_sim_client_answer(PacketCommandNG *rx, uint8_t *buf, uint8_t *par, bool with_cid, uint8_t cid) {
+// largest APDU answer, sent in chained blocks when it exceeds the reader's frame
+#define ISO14A_SIM_ANSWER_MAX 2048
+
+// a packet of the client's answer, added to <ans>. <answered> is set with the last one
+static int iso14a_sim_client_part(uint8_t *ans, uint16_t *ans_len, bool *answered) {
+
+    PacketCommandNG rx;
+    int res = receive_ng(&rx);
+
+    if (res != PM3_SUCCESS) {
+        return PM3_EOPABORTED;
+    }
+
+    // CMD_HF_ISO14443A_SIM_APDU carries the last part
+    bool last = (rx.cmd == CMD_HF_ISO14443A_SIM_APDU);
+
+    if (last == false && rx.cmd != CMD_HF_ISO14443A_SIM_APDU_PART) {
+        return PM3_EOPABORTED;
+    }
+
+    if (*ans_len + rx.length > ISO14A_SIM_ANSWER_MAX) {
+        return PM3_EOVFLOW;
+    }
+
+    memcpy(ans + *ans_len, rx.data.asBytes, rx.length);
+    *ans_len += rx.length;
+    *answered = last;
+    return PM3_SUCCESS;
+}
+
+// the client's answer to a forwarded APDU, in one or more packets, into <ans>, asking
+// the reader for more time with S(WTX) while it waits. <buf> and <par> receive reader
+// frames. Any other client packet, or a reader frame other than the S(WTX) answer or an
+// R-block, ends the simulation
+static int iso14a_sim_client_answer(uint8_t *ans, uint16_t *ans_len, uint8_t *buf, uint8_t *par, bool with_cid, uint8_t cid) {
 
     uint8_t wtx[5] = { (uint8_t)(0xF2 | (with_cid ? 0x08 : 0x00)), cid, 0x00, 0x00, 0x00 };
     uint8_t n = with_cid ? 2 : 1;
     wtx[n++] = ISO14A_SIM_WTXM;
     AddCrc14A(wtx, n);
     n += 2;
+
+    bool answered = false;
 
     for (;;) {
 
@@ -2054,14 +2140,14 @@ static int iso14a_sim_client_answer(PacketCommandNG *rx, uint8_t *buf, uint8_t *
                 continue;
             }
 
-            if (receive_ng(rx) != PM3_SUCCESS || rx->cmd != CMD_HF_ISO14443A_SIM_APDU) {
-                return PM3_EOPABORTED;
+            int res = iso14a_sim_client_part(ans, ans_len, &answered);
+
+            if (res != PM3_SUCCESS || answered) {
+                return res;
             }
-            return PM3_SUCCESS;
         }
 
         // S(WTX), sent again on an R-block, until the reader answers it
-        bool answered = false;
         bool send = true;
         uint32_t t_wtx = 0;
         for (;;) {
@@ -2082,10 +2168,12 @@ static int iso14a_sim_client_answer(PacketCommandNG *rx, uint8_t *buf, uint8_t *
 
             // the client's answer, held until the reader answers the S(WTX)
             if (res == 1 && answered == false && data_available()) {
-                if (receive_ng(rx) != PM3_SUCCESS || rx->cmd != CMD_HF_ISO14443A_SIM_APDU) {
-                    return PM3_EOPABORTED;
+                res = iso14a_sim_client_part(ans, ans_len, &answered);
+
+                if (res != PM3_SUCCESS) {
+                    return res;
                 }
-                answered = true;
+
                 continue;
             }
 
@@ -2189,11 +2277,11 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
 #define DYNAMIC_RESPONSE_BUFFER_SIZE 64
 
     uint16_t dynamic_response_buffer_size = DYNAMIC_RESPONSE_BUFFER_SIZE;
-    if (tagType == 10) {
+    if (apdu) {
+        // the client's answer, a PCB, a CID and a CRC
+        dynamic_response_buffer_size = ISO14A_SIM_ANSWER_MAX + 4;
+    } else if (tagType == 10) {
         dynamic_response_buffer_size = ST25TA_EML_NDEF_MAX + 4;
-    } else if (apdu) {
-        // an APDU answer fills a frame of up to FSC 256
-        dynamic_response_buffer_size = MAX_FRAME_SIZE;
     }
 
     // prepare_tag_modulation() memcpy's the encoded answer out of the ToSend
@@ -2207,7 +2295,8 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
     // simulation. The 512 the other tag types got was 68 bytes short of what a
     // full 64 byte dynamic response needs, so those were refused at modulation
     // time with an out-of-bound message
-    uint16_t dynamic_modulation_buffer_size = MIN((9 * dynamic_response_buffer_size) + 4, TOSEND_BUFFER_SIZE);
+    // a frame is at most MAX_FRAME_SIZE, a longer answer goes in chained blocks
+    uint16_t dynamic_modulation_buffer_size = MIN((9 * MIN(dynamic_response_buffer_size, MAX_FRAME_SIZE)) + 4, TOSEND_BUFFER_SIZE);
 
     uint8_t *dynamic_response_buffer = BigBuf_calloc(dynamic_response_buffer_size);
     if (dynamic_response_buffer == NULL) {
@@ -2659,10 +2748,9 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
                 EmSend4bit(CARD_NACK_NA);
                 p_response = NULL;
             } else {
-                static const uint16_t fsdtbl[] = { 16, 24, 32, 40, 48, 64, 96, 128, 256 };
-                uint8_t fsdi = receivedCmd[1] >> 4;
-                fsd = (fsdi < ARRAYLEN(fsdtbl)) ? fsdtbl[fsdi] : 256;
+                fsd = iso14a_sim_fsd(receivedCmd[1]);
                 iso14a_sim_dep_init(&dep);
+                dep.fsd = fsd;
                 iso4 = true;
                 memset(&st25ta, 0, sizeof(st25ta));
                 p_response = &responses[RESP_INDEX_ATS];
@@ -2920,13 +3008,14 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
             p_response = NULL;
 
         } else if (apdu && iso4 && (receivedCmd[0] & 0xE2) == 0x02) {
-            // I-block: the APDU goes to the client, its answer back
+            // I-block: the APDU goes to the client, its answer back, in chained blocks
+            // when it exceeds the reader's frame
             bool with_cid = (receivedCmd[0] & 0x08) == 0x08;
             uint8_t cid = with_cid ? receivedCmd[1] : 0;
             uint8_t cidlen = with_cid ? 1 : 0;
             uint8_t hdr = 1 + cidlen + ((receivedCmd[0] & 0x04) ? 1 : 0);
 
-            // no chaining: a chained block gets no answer
+            // no chaining from the reader: a chained block gets no answer
             if ((receivedCmd[0] & 0x10) || len < hdr + 2 || CheckCrc14A(receivedCmd, len) == false) {
                 iso14a_sim_trace_rx(receivedCmd);
                 goto jump;
@@ -2936,25 +3025,24 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
             iso14a_sim_dep_iblock(&dep, receivedCmd[0]);
             reply_ng(CMD_HF_ISO14443A_SIM_APDU, PM3_SUCCESS, receivedCmd + hdr, len - hdr - 2);
 
-            // receivedCmd holds reader frames from here
-            PacketCommandNG rx;
-            retval = iso14a_sim_client_answer(&rx, receivedCmd, receivedCmdPar, with_cid, cid);
-            if (retval != PM3_SUCCESS) {
-                if (retval == PM3_EFAILED && g_dbglevel >= DBG_ERROR) DbpString("14a sim: reader did not answer S(WTX)");
-                break;
-            }
-
-            // no chaining, the answer has to fit the reader's frame
-            if (1 + cidlen + rx.length + 2 > fsd) {
-                if (g_dbglevel >= DBG_ERROR) Dbprintf("14a sim: APDU answer of %u bytes exceeds FSD %u", rx.length, fsd);
-                retval = PM3_EOVFLOW;
-                break;
-            }
-
+            // the answer goes behind the PCB and the CID
             dynamic_response_info.response[0] = 0x02 | dep.blocknum | (with_cid ? 0x08 : 0x00);
             dynamic_response_info.response[1] = cid;
-            memcpy(dynamic_response_info.response + 1 + cidlen, rx.data.asBytes, rx.length);
-            dynamic_response_info.response_n = 1 + cidlen + rx.length;
+            uint8_t *ans = dynamic_response_info.response + 1 + cidlen;
+            uint16_t ans_len = 0;
+
+            // receivedCmd holds reader frames from here
+            retval = iso14a_sim_client_answer(ans, &ans_len, receivedCmd, receivedCmdPar, with_cid, cid);
+            if (retval != PM3_SUCCESS) {
+                if (retval == PM3_EFAILED && g_dbglevel >= DBG_ERROR) DbpString("14a sim: reader did not answer S(WTX)");
+
+                if (retval == PM3_EOVFLOW && g_dbglevel >= DBG_ERROR) Dbprintf("14a sim: APDU answer exceeds %u bytes", ISO14A_SIM_ANSWER_MAX);
+
+                break;
+            }
+
+            dynamic_response_info.response_n = 1 + cidlen + ans_len;
+            iso14a_sim_dep_chain(&dep, &dynamic_response_info);
             AddCrc14A(dynamic_response_info.response, dynamic_response_info.response_n);
             dynamic_response_info.response_n += 2;
 
@@ -6198,6 +6286,7 @@ void SimulateIso14443aTagAID(uint8_t tagType, uint16_t flags, uint8_t *uid,
         } else if (receivedCmd[0] == ISO14443A_CMD_RATS && len == 4) {    // Received a RATS request
             p_response = &responses[RESP_INDEX_ATS];
             iso14a_sim_dep_init(&dep);
+            dep.fsd = iso14a_sim_fsd(receivedCmd[1]);
             iso4 = true;
         } else if (rblock) {
             // the dynamic answer may still hold the last block
@@ -6327,6 +6416,8 @@ void SimulateIso14443aTagAID(uint8_t tagType, uint16_t flags, uint8_t *uid,
                 if (offset > 0) {
                     dynamic_response_info.response[1] = receivedCmd[1];
                 }
+
+                iso14a_sim_dep_chain(&dep, &dynamic_response_info);
 
                 // Add CRC bytes, always used in ISO 14443A-4 compliant cards
                 AddCrc14A(dynamic_response_info.response, dynamic_response_info.response_n);
