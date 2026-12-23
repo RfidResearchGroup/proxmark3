@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed firmware debug prints - wrong format specifiers in iso15693, em4x70, emv/mifare sim and spiffs info (@iceman1001)
 - Fixed `data decimate` and `data undecimate` - factor below 1 refused, undecimate interpolation corrected (@iceman1001)
 - Fixed `data bmap` - stack overflow with more than 8 bits (@iceman1001)
 - Fixed `data diff` - leaked buffers on load errors (@iceman1001)
