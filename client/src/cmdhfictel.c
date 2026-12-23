@@ -34,6 +34,10 @@
 #define ICTEL_BLOCK_SIZE        8
 #define ICTEL_BLOCKS            16
 #define ICTEL_UID_BLOCK         3
+// byte 1 = maker initial in ASCII
+#define ICTEL_MAKER_BLOCK       4
+// issue and expiry YYYYMM, BCD with the digits stored in reverse
+#define ICTEL_DATES_BLOCK       5
 // remaining units, 16 bit little endian
 #define ICTEL_UNITS_BLOCK       7
 
@@ -43,9 +47,9 @@
 #define ICTEL_STATUS_PARAM      0x11
 #define ICTEL_STATUS_REFUSED    0x12
 
-// SAK_t seen on an unused card (corner intact) and on a used one
-#define ICTEL_SAK_UNUSED        0x42
-#define ICTEL_SAK_USED          0x06
+// SAK_t follows the corner loop the chip senses, not card use
+#define ICTEL_SAK_INTACT        0x42
+#define ICTEL_SAK_SNAPPED       0x06
 
 static int CmdHelp(const char *Cmd);
 
@@ -61,10 +65,10 @@ static uint8_t ictel_dump_status[ICTEL_BLOCKS];
 
 static const char *ictel_sak_str(uint8_t sak) {
     switch (sak) {
-        case ICTEL_SAK_UNUSED:
-            return "unused, corner intact";
-        case ICTEL_SAK_USED:
-            return "used, corner snapped";
+        case ICTEL_SAK_INTACT:
+            return "corner intact";
+        case ICTEL_SAK_SNAPPED:
+            return "corner snapped";
         default:
             return "unknown";
     }
@@ -100,6 +104,39 @@ static const char *ictel_block_note(uint8_t blockno) {
         default:
             return "";
     }
+}
+
+static const char *ictel_maker_str(uint8_t initial) {
+    switch (initial) {
+        case 'D':
+            return "Denso";
+        case 'H':
+            return "Hitachi";
+        case 'T':
+            return "Tokin";
+        default:
+            return NULL;
+    }
+}
+
+// one nibble swapped BCD byte, -1 if not BCD
+static int ictel_bcd_rev(uint8_t b) {
+    if ((b & 0x0F) > 9 || (b >> 4) > 9) {
+        return -1;
+    }
+    return ((b & 0x0F) * 10) + (b >> 4);
+}
+
+// YYYY-MM from 3 bytes: month, year lo, year hi
+static void ictel_print_date(const char *label, const uint8_t *d) {
+    int yh = ictel_bcd_rev(d[2]);
+    int yl = ictel_bcd_rev(d[1]);
+    int mm = ictel_bcd_rev(d[0]);
+    if (yh < 0 || yl < 0 || mm < 1 || mm > 12) {
+        PrintAndLogEx(SUCCESS, "%s" _RED_("%s"), label, sprint_hex_inrow(d, 3));
+        return;
+    }
+    PrintAndLogEx(SUCCESS, "%s" _YELLOW_("%02d%02d-%02d"), label, yh, yl, mm);
 }
 
 // selects with CID_t 0 and leaves the field on
@@ -250,10 +287,10 @@ static int CmdHFIctelDump(const char *Cmd) {
     uint8_t answered = 0;
     for (uint8_t i = 0; i < ICTEL_BLOCKS; i++) {
         res = ictel_read_block(i, &ictel_dump_status[i], mem + (i * ICTEL_BLOCK_SIZE));
+        // card stays selected after a silent read, a reconnect can be missed
         if (res == PM3_ETIMEOUT) {
             ictel_dump_status[i] = ICTEL_STATUS_NONE;
-            ictel_card_t card;
-            res = ictel_select(&card);
+            res = PM3_SUCCESS;
         } else if (res == PM3_SUCCESS) {
             answered++;
         }
@@ -349,6 +386,18 @@ int info_ictel(bool verbose) {
         return PM3_ESOFT;
     }
 
+    uint8_t maker_status = 0;
+    uint8_t maker[ICTEL_BLOCK_SIZE] = {0};
+    int maker_res = ictel_read_block(ICTEL_MAKER_BLOCK, &maker_status, maker);
+    const char *maker_name = NULL;
+    if (maker_res == PM3_SUCCESS && maker_status == ICTEL_STATUS_OK) {
+        maker_name = ictel_maker_str(maker[1]);
+    }
+
+    uint8_t dates_status = 0;
+    uint8_t dates[ICTEL_BLOCK_SIZE] = {0};
+    int dates_res = ictel_read_block(ICTEL_DATES_BLOCK, &dates_status, dates);
+
     res = ictel_read_block(ICTEL_UNITS_BLOCK, &status, data);
     DropField();
 
@@ -357,6 +406,28 @@ int info_ictel(bool verbose) {
     PrintAndLogEx(SUCCESS, "UID...... " _GREEN_("%s"), sprint_hex(card.uid, sizeof(card.uid)));
     PrintAndLogEx(SUCCESS, "ATQA_t... %02X", card.atqa);
     PrintAndLogEx(SUCCESS, "SAK_t.... %02X ( %s )", card.sak, ictel_sak_str(card.sak));
+
+    // circled maker mark on the back, UID byte 2 = 0x10 + mark
+    uint8_t mark = card.uid[2];
+    bool mark_ok = ((mark >> 4) == 1 && (mark & 0x0F) >= 1 && (mark & 0x0F) <= 9);
+    if (maker_name && mark_ok) {
+        PrintAndLogEx(SUCCESS, "Maker.... " _YELLOW_("%s") " ( mark %u )", maker_name, mark & 0x0F);
+    } else if (maker_name) {
+        PrintAndLogEx(SUCCESS, "Maker.... " _YELLOW_("%s"), maker_name);
+    } else if (mark_ok) {
+        PrintAndLogEx(SUCCESS, "Maker.... " _YELLOW_("%u") " ( printed mark )", mark & 0x0F);
+    } else {
+        PrintAndLogEx(SUCCESS, "Maker.... " _RED_("%02X") " ( unknown )", mark);
+    }
+
+    if (dates_res != PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "Issued... " _RED_("no answer"));
+    } else if (dates_status != ICTEL_STATUS_OK) {
+        PrintAndLogEx(SUCCESS, "Issued... " _RED_("%02X") " ( %s )", dates_status, ictel_status_str(dates_status));
+    } else {
+        ictel_print_date("Issued... ", dates + 3);
+        ictel_print_date("Expires.. ", dates);
+    }
 
     if (res != PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "Units.... " _RED_("no answer"));

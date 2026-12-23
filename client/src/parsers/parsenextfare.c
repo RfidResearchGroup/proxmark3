@@ -14,6 +14,8 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // Cubic Nextfare parser for MIFARE Classic dumps
+// Stop names from resources/stations/{laxtap,seqgo}.json, Metrodroid data/lax_tap
+// and data/seq_go (GPLv3, operator GTFS feeds), see their NOTICE.
 //-----------------------------------------------------------------------------
 
 #include "parsenextfare.h"
@@ -183,6 +185,26 @@ static const char *nf_tap_type(uint8_t type) {
     }
 }
 
+// LAX TAP Santa Monica buses keep no stop, Metro buses keep the route instead
+#define NF_LAXTAP_METRO         1
+#define NF_LAXTAP_SANTA_MONICA  11
+#define NF_LAXTAP_METRO_BUS     0x8000
+
+static const char *nf_station_name(nf_system_t sys, uint8_t mode, uint16_t station) {
+    const char *net = NULL;
+    if (sys == NF_SEQGO) {
+        net = "seqgo";
+    } else if (sys == NF_LAXTAP && mode != NF_LAXTAP_SANTA_MONICA && (mode != NF_LAXTAP_METRO || station < NF_LAXTAP_METRO_BUS)) {
+        net = "laxtap";
+    }
+    if (net == NULL || station == 0) {
+        return NULL;
+    }
+    char sid[12];
+    snprintf(sid, sizeof(sid), "%08X", station);
+    return transit_station_field(net, sid, "name");
+}
+
 static const char *nf_seqgo_ticket(uint16_t t) {
     switch (t) {
         case 0x000F:
@@ -295,8 +317,9 @@ int nextfare_parser_parse(const uint8_t *dump, size_t dumplen) {
         char amt[64];
         nf_date_str(b + 2, s, sizeof(s));
         nf_money_col(amt, sizeof(amt), MemLeToUint2byte(b + 6) & 0x7FFF, cur, true, -13);
-        PrintAndLogEx(INFO, " %s  %s  station %5u%s", s, amt, MemLeToUint2byte(b + 12),
-                      (b[0] == 0x31) ? "  automatic" : "");
+        const char *st = nf_station_name(sys, 0, MemLeToUint2byte(b + 12));
+        PrintAndLogEx(INFO, " %s  %s  station %5u%s%s%s", s, amt, MemLeToUint2byte(b + 12),
+                      (b[0] == 0x31) ? "  automatic" : "", st ? "  " : "", st ? st : "");
     }
 
     for (uint8_t i = 0; i < 3; i++) {
@@ -343,9 +366,10 @@ int nextfare_parser_parse(const uint8_t *dump, size_t dumplen) {
         } else {
             snprintf(jny, sizeof(jny), "%5u", taps[i].journey);
         }
-        PrintAndLogEx(INFO, " %s  journey %s%s  mode %3u  station %5u  %s  %s", s,
+        const char *st = nf_station_name(sys, taps[i].mode, taps[i].station);
+        PrintAndLogEx(INFO, " %s  journey %s%s  mode %3u  station %5u  %s  %s%s%s", s,
                       jny, taps[i].continuation ? "+" : " ", taps[i].mode,
-                      taps[i].station, amt, nf_tap_type(taps[i].type));
+                      taps[i].station, amt, nf_tap_type(taps[i].type), st ? "  " : "", st ? st : "");
     }
     return PM3_SUCCESS;
 }
@@ -423,6 +447,9 @@ int nextfare_selftest(void) {
     ok &= transit_check("Go-To system", nf_system(d), NF_MSPGOTO);
     memset(d + NF_BLK(0, 2), 0, 16);
     ok &= transit_check("TAP system", nf_system(d), NF_LAXTAP);
+    ok &= transit_check_str("TAP station", nf_station_name(NF_LAXTAP, NF_LAXTAP_METRO, 0x394), "Pico");
+    ok &= transit_check("TAP Metro bus route", nf_station_name(NF_LAXTAP, NF_LAXTAP_METRO, 0x8394) == NULL, true);
+    ok &= transit_check_str("Go card stop", nf_station_name(NF_SEQGO, 4, 0x3A4), "Queen Street, 1H");
     memset(d + NF_BLK(0, 2), 0xFF, 16);
     ok &= transit_check("unknown system", nf_system(d), NF_UNKNOWN);
 

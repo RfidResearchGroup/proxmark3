@@ -455,6 +455,28 @@ bool IsReconnectedOk(void) {
     return ret;
 }
 
+// Longest a TCP link may stall inside a reply frame, WiFi power save runs past the rx timeout
+#define COMM_TCP_FRAME_STALL_MS 3000
+
+// TCP delivers a stalled frame late. USB, serial and BLE deliver it whole, UDP may lose it
+static bool frame_may_stall(void) {
+    return (g_conn.send_via_ip == PM3_TCPv4) || (g_conn.send_via_ip == PM3_TCPv6);
+}
+
+// Reads the rest of a started frame, on TCP until deadline
+static int uart_receive_rest(uint8_t *buf, uint32_t len, uint32_t *rxlen, uint64_t deadline) {
+    do {
+        uint32_t got = 0;
+        int res = uart_receive(sp, buf + *rxlen, len - *rxlen, &got);
+        *rxlen += got;
+        if ((res != PM3_SUCCESS) && (res != PM3_ENODATA)) {
+            return res;
+        }
+    } while ((*rxlen < len) && frame_may_stall() && (msclock() < deadline));
+
+    return (*rxlen == len) ? PM3_SUCCESS : PM3_ETIMEOUT;
+}
+
 // The communications thread.
 // signals to main thread when a response is ready to process.
 //
@@ -574,6 +596,12 @@ __attribute__((force_align_arg_pointer))
             }
             res = uart_receive(sp, (uint8_t *)&rx_raw.pre, sizeof(PacketResponseNGPreamble), &rxlen);
 
+            // one budget for the whole frame, counted from its first bytes
+            uint64_t frame_deadline = msclock() + COMM_TCP_FRAME_STALL_MS;
+            if ((res == PM3_SUCCESS) && (rxlen > 0) && (rxlen < sizeof(PacketResponseNGPreamble)) && frame_may_stall()) {
+                res = uart_receive_rest((uint8_t *)&rx_raw.pre, sizeof(PacketResponseNGPreamble), &rxlen, frame_deadline);
+            }
+
             if ((res == PM3_SUCCESS) && (rxlen == sizeof(PacketResponseNGPreamble))) {
 
                 rx.magic = rx_raw.pre.magic;
@@ -592,7 +620,8 @@ __attribute__((force_align_arg_pointer))
 
                     if ((!error) && (length > 0)) { // Get the variable length payload
 
-                        res = uart_receive(sp, (uint8_t *)&rx_raw.data, length, &rxlen);
+                        rxlen = 0;
+                        res = uart_receive_rest((uint8_t *)&rx_raw.data, length, &rxlen, frame_deadline);
 
                         if ((res != PM3_SUCCESS) || (rxlen != length)) {
 
@@ -643,7 +672,8 @@ __attribute__((force_align_arg_pointer))
                     }
 
                     if (!error) {                        // Get the postamble
-                        res = uart_receive(sp, (uint8_t *)&rx_raw.foopost, sizeof(PacketResponseNGPostamble), &rxlen);
+                        rxlen = 0;
+                        res = uart_receive_rest((uint8_t *)&rx_raw.foopost, sizeof(PacketResponseNGPostamble), &rxlen, frame_deadline);
                         if ((res != PM3_SUCCESS) || (rxlen != sizeof(PacketResponseNGPostamble))) {
                             PrintAndLogEx(WARNING, "Received packet frame without postamble");
                             error = true;
@@ -679,7 +709,8 @@ __attribute__((force_align_arg_pointer))
                     PacketResponseOLD rx_old;
                     memcpy(&rx_old, &rx_raw.pre, sizeof(PacketResponseNGPreamble));
 
-                    res = uart_receive(sp, ((uint8_t *)&rx_old) + sizeof(PacketResponseNGPreamble), sizeof(PacketResponseOLD) - sizeof(PacketResponseNGPreamble), &rxlen);
+                    rxlen = 0;
+                    res = uart_receive_rest(((uint8_t *)&rx_old) + sizeof(PacketResponseNGPreamble), sizeof(PacketResponseOLD) - sizeof(PacketResponseNGPreamble), &rxlen, frame_deadline);
                     if ((res != PM3_SUCCESS) || (rxlen != sizeof(PacketResponseOLD) - sizeof(PacketResponseNGPreamble))) {
                         PrintAndLogEx(WARNING, "Received packet OLD frame with payload too short? %d/%zu", rxlen, sizeof(PacketResponseOLD) - sizeof(PacketResponseNGPreamble));
                         error = true;
@@ -1687,6 +1718,9 @@ static bool dl_it(uint8_t *dest, uint32_t bytes, PacketResponseNG *response, siz
                 if (ms_timeout != (size_t) - 1)
                     ms_timeout += wtx;
             }
+        } else {
+            // nothing queued, let the RX thread run
+            xyield();
         }
 
         uint64_t tmp_clk = __atomic_load_n(&timeout_start_time, __ATOMIC_SEQ_CST);

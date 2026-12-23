@@ -778,6 +778,10 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 #define MFP_VCSUPPORTLASTISOL3          0x4B
 #define MFP_ISOSELECT                   0xA4
 
+// MIFARE Plus status codes
+#define MFP_STATUS_OK                   0x90
+#define MFP_STATUS_NOT_AVAILABLE        0x0B // command code not available at the current card state
+
 #define MFP_GETVERSION                  0x60 // same as DESFIRE
 #define MFP_ADDITIONALFRAME             0xAF
 #define MFP_SETCONFIGSL1                0x44
@@ -861,11 +865,15 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 #define T5555_MODULATION_PSK1           0x00000010
 #define T5555_MODULATION_PSK2           0x00000020
 #define T5555_MODULATION_PSK3           0x00000030
-#define T5555_MODULATION_FSK1           0x00000040
-#define T5555_MODULATION_FSK2           0x00000050
+#define T5555_MODULATION_FSK1a          0x00000040
+#define T5555_MODULATION_FSK2a          0x00000050
 #define T5555_MODULATION_BIPHASE        0x00000060
 #define T5555_MODULATION_DIRECT         0x00000070
 #define T5555_INVERT_OUTPUT             0x00000080
+// same names as T55x7: on a Q5 the inverse output bit selects FSK1, FSK2 and diphase (Q5B Table 1)
+#define T5555_MODULATION_FSK1           (T5555_MODULATION_FSK1a | T5555_INVERT_OUTPUT)
+#define T5555_MODULATION_FSK2           (T5555_MODULATION_FSK2a | T5555_INVERT_OUTPUT)
+#define T5555_MODULATION_DIPHASE        (T5555_MODULATION_BIPHASE | T5555_INVERT_OUTPUT)
 #define T5555_PSK_RF_2                  0
 #define T5555_PSK_RF_4                  0x00000100
 #define T5555_PSK_RF_8                  0x00000200
@@ -874,8 +882,8 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 #define T5555_SET_BITRATE(x)            (((x-2)/2)<<12)
 #define T5555_GET_BITRATE(x)            ((((x >> 12) & 0x3F)*2)+2)
 #define T5555_BITRATE_SHIFT             12 //(RF=2n+2)   ie 64=2*0x1F+2   or n = (RF-2)/2
-#define T5555_FAST_WRITE                0x00004000
-#define T5555_PAGE_SELECT               0x00008000
+#define T5555_FAST_WRITE                0x00040000
+#define T5555_PAGE_SELECT               0x00080000
 #define T5555_FIXED                     0x60000000
 
 #define T55XX_WRITE_TIMEOUT 1500
@@ -918,24 +926,29 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 //           Higher set bits may delay the response beyond the reader timeout.
 //           Observed: omitted~=38%, 00/01=100%, 0F=97%, 4F=50%, 64/65~=10%, FF=0%.
 // Response: CMD | 01 01 | Selector | IDm[8] | CTX[2]
+//           CTX is the key version the reader passes to its SAM for Auth1.
+// Unlike FeliCa (response code = CMD + 1), every SEAC response echoes CMD.
 #define FELICA_SEAC_POLLING_CMD                         0x00
 
 // Request:  CMD | 01 01 | Selector | IDm[8] | Challenge1a[8]
 // Response: CMD | 01 01 | Selector | Challenge1b[8] | Challenge2a[8] | Trailer[1]
+//           An all-zero Challenge1a is the reader's presence re-check, not an authentication.
 #define FELICA_SEAC_AUTHENTICATION1_CMD                 0x01
 
 // Request:  CMD | 01 01 | Selector | Challenge2b[8]
 // Response: CMD | 01 01 | Selector | ProtectedIDi[8]
 #define FELICA_SEAC_AUTHENTICATION2_CMD                 0x02
 
-// Request/response: CMD | ProtectedBody[N]
+// Request/response: CMD | ProtectedBody[N], N <= 64
 #define FELICA_SEAC_WRITE_CMD                           0x03
 
-// Request/response: CMD | ProtectedBody[N]
+// Request/response: CMD | ProtectedBody[N], N <= 64
 #define FELICA_SEAC_READ_CMD                            0x04
 
 // Request/response: CMD | ProtectedBody[N]
+//           Read or write with N > 64, and every format.
 #define FELICA_SEAC_EXTENDED_CMD                        0xFF
+#define FELICA_SEAC_SHORT_BODY_MAX_LEN                  64U
 
 
 // FeliCa protocol

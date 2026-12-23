@@ -14,7 +14,11 @@ ifneq (,$(findstring MINGW,$(platform)))
 endif
 
 # OS X needs linking to openssl
-ifeq ($(USE_BREW),1)
+# pkg-config first (e.g. MacPorts' openssl3 lives in libexec), then per package manager
+ifeq ($(shell pkg-config --exists libcrypto 2>/dev/null && echo y),y)
+    MYCFLAGS += $(shell pkg-config --cflags libcrypto)
+    MYLDFLAGS += $(shell pkg-config --libs-only-L libcrypto)
+else ifeq ($(USE_BREW),1)
     # brew's openssl alias can point at an uninstalled major (e.g. openssl@4);
     # pick the newest keg that actually has the headers.
     OPENSSL_PREFIX := $(shell for f in openssl openssl@3 openssl@1.1; do \
@@ -23,11 +27,9 @@ ifeq ($(USE_BREW),1)
       done)
     MYCFLAGS += -I$(OPENSSL_PREFIX)/include
     MYLDFLAGS += -L$(OPENSSL_PREFIX)/lib
-endif
-
-ifeq ($(USE_MACPORTS),1)
-    MYCFLAGS += -I$(MACPORTS_PREFIX)/include/openssl-3 -I$(MACPORTS_PREFIX)/include/openssl-1.1
-    MYLDFLAGS += -L$(MACPORTS_PREFIX)/lib/openssl-3 -L$(MACPORTS_PREFIX)/lib/openssl-1.1
+else ifeq ($(USE_MACPORTS),1)
+    MYCFLAGS += -I$(MACPORTS_PREFIX)/include/openssl-3
+    MYLDFLAGS += -L$(MACPORTS_PREFIX)/lib/openssl-3
 endif
 
 mfulc_des_brute : $(OBJDIR)/mfulc_des_brute.o $(MYOBJS)

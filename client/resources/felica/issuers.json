@@ -222,6 +222,14 @@
     "format": "packed"
   },
   {
+    "system": "865E",
+    "prefix": "05C0",
+    "code": "SP",
+    "name": "SAPICA",
+    "format": "packed",
+    "serial_group": 5
+  },
+  {
     "system": "8B43",
     "prefix": "0FC9",
     "code": "FK",

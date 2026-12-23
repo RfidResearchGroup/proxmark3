@@ -58,6 +58,7 @@
 #define CTS_BLOCK_SIZE 2
 #define CTS256_BLOCK_COUNT 16
 #define CTS512_BLOCK_COUNT 32
+#define CTS_MULTREAD_BLOCKS 4
 
 
 // SR memory sizes
@@ -772,8 +773,21 @@ static const cts_product_info_t *get_cts_product_info(uint8_t product_code) {
     return &cts_unknown_product;
 }
 
-// print UID info from ASK CT chips
-static void print_ct_general_info(void *vcard) {
+// a CTS dump starts with a known product code and has that product's size
+static bool is_ct_dump(const uint8_t *data, size_t len) {
+    if (len < CTS_BLOCK_SIZE) {
+        return false;
+    }
+
+    const cts_product_info_t *product_info = get_cts_product_info(data[0]);
+    if (product_info == &cts_unknown_product) {
+        return false;
+    }
+    return (len == ((size_t)product_info->block_count * CTS_BLOCK_SIZE));
+}
+
+// print UID info from ASK CT chips, blk2 is optional
+static void print_ct_general_info(void *vcard, const uint8_t *blk2) {
     iso14b_cts_card_select_t card;
     memcpy(&card, (iso14b_cts_card_select_t *)vcard, sizeof(iso14b_cts_card_select_t));
 
@@ -784,6 +798,11 @@ static void print_ct_general_info(void *vcard) {
     PrintAndLogEx(SUCCESS, " UID          : " _GREEN_("%s") " ( " _YELLOW_("%010u") " )", sprint_hex(card.uid, sizeof(card.uid)), uid32);
     PrintAndLogEx(SUCCESS, " Product Code : %02X ( " _YELLOW_("%s") " )", card.pc, product_info->name);
     PrintAndLogEx(SUCCESS, " Fab Code     : %02X", card.fc);
+    if (blk2) {
+        // serial as printed on the card: 00, product code, block 2, UID
+        uint64_t serial = ((uint64_t)card.pc << 48) | ((uint64_t)MemLeToUint2byte(blk2) << 32) | uid32;
+        PrintAndLogEx(SUCCESS, " Serial       : " _GREEN_("%016" PRIX64), serial);
+    }
     PrintAndLogEx(NORMAL, "");
 }
 
@@ -1643,7 +1662,8 @@ static int select_cts_card_14443b(bool disconnect, iso14b_cts_card_select_t *car
     return PM3_SUCCESS;
 }
 
-static int read_cts_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
+// one byte CTS read command, expects datalen bytes + CRC back
+static int cts_read_cmd(uint8_t cmd, uint8_t *out, uint8_t datalen) {
     uint8_t psize = sizeof(iso14b_raw_cmd_t) + 1;
     iso14b_raw_cmd_t *packet = (iso14b_raw_cmd_t *)calloc(1, psize);
     if (packet == NULL) {
@@ -1653,7 +1673,7 @@ static int read_cts_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
     packet->flags = (ISO14B_APPEND_CRC | ISO14B_RAW);
     packet->timeout = 0;
     packet->rawlen = 1;
-    packet->raw[0] = ASK_READ | (blockno & ASK_BLOCK_ADDRESS_MASK);
+    packet->raw[0] = cmd;
 
     clearCommandBuffer();
     PacketResponseNG resp;
@@ -1667,7 +1687,7 @@ static int read_cts_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
         return resp.status;
     }
 
-    if (resp.length != CTS_BLOCK_SIZE + 2) {
+    if (resp.length != datalen + 2) {
         return PM3_ELENGTH;
     }
 
@@ -1676,9 +1696,23 @@ static int read_cts_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
     }
 
     if (out) {
-        memcpy(out, resp.data.asBytes, MIN(out_len, CTS_BLOCK_SIZE));
+        memcpy(out, resp.data.asBytes, datalen);
     }
     return PM3_SUCCESS;
+}
+
+static int read_cts_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
+    uint8_t d[CTS_BLOCK_SIZE] = {0};
+    int res = cts_read_cmd(ASK_READ | (blockno & ASK_BLOCK_ADDRESS_MASK), d, sizeof(d));
+    if (res == PM3_SUCCESS && out) {
+        memcpy(out, d, MIN(out_len, CTS_BLOCK_SIZE));
+    }
+    return res;
+}
+
+// MULTIREAD returns 4 blocks from blockno, wrapping after block 31
+static int read_cts_multi(uint8_t blockno, uint8_t *out) {
+    return cts_read_cmd(ASK_MULTREAD | (blockno & ASK_BLOCK_ADDRESS_MASK), out, CTS_MULTREAD_BLOCKS * CTS_BLOCK_SIZE);
 }
 
 static int read_sr_block(uint8_t blockno, uint8_t *out, uint16_t out_len) {
@@ -1848,8 +1882,8 @@ static bool HF14B_ask_ct_reader(bool verbose, uint32_t field) {
 
     switch (resp.status) {
         case PM3_SUCCESS: {
-            print_ct_general_info(resp.data.asBytes);
-            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 14b ct") "`");
+            print_ct_general_info(resp.data.asBytes, NULL);
+            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 14b dump") "`");
             return true;
         }
         case PM3_ELENGTH: {
@@ -2008,49 +2042,49 @@ static int CmdHF14BReader(const char *Cmd) {
     return readHF14B(cm, verbose, read_plot);
 }
 
-static int CmdHF14BCtsDump(const char *Cmd) {
-    CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hf 14b ctdump",
-                  "Read and print ASK CTS / C-ticket memory blocks",
-                  "hf 14b ctdump\n"
-                  "hf 14b ctdump -v"
-                 );
+// data must hold CTS512_BLOCK_COUNT * CTS_BLOCK_SIZE bytes
+static int read_ct_dump(iso14b_cts_card_select_t *card, uint8_t *data, uint16_t *datalen) {
 
-    void *argtable[] = {
-        arg_param_begin,
-        arg_lit0("v", "verbose", "verbose output"),
-        arg_param_end
-    };
-    CLIExecWithReturn(ctx, Cmd, argtable, true);
-    bool verbose = arg_get_lit(ctx, 1);
-    CLIParserFree(ctx);
-
-    iso14b_cts_card_select_t card = {0};
-    int status = select_cts_card_14443b(false, &card, verbose);
+    int status = select_cts_card_14443b(false, card, false);
     if (status != PM3_SUCCESS) {
         switch_off_field_14b();
         PrintAndLogEx(WARNING, "no ASK CTS / C-ticket tag found");
         return status;
     }
 
-    print_ct_general_info(&card);
-
-    const cts_product_info_t *product_info = get_cts_product_info(card.pc);
+    const cts_product_info_t *product_info = get_cts_product_info(card->pc);
     uint8_t block_count = product_info->block_count;
-    uint8_t data[CTS512_BLOCK_COUNT * CTS_BLOCK_SIZE] = {0};
 
     PrintAndLogEx(INFO, "Reading %u blocks", block_count);
 
+    // MULTIREAD is only documented for CTS512B, fall back to READ if it fails
+    bool use_multi = true;
     for (uint8_t blockno = 0; blockno < block_count; blockno++) {
+
+        if (use_multi && (blockno % CTS_MULTREAD_BLOCKS) == 0) {
+            status = PM3_ESOFT;
+            for (uint8_t retry = 0; retry < 3; retry++) {
+                status = read_cts_multi(blockno, data + (blockno * CTS_BLOCK_SIZE));
+                if (status == PM3_SUCCESS) {
+                    break;
+                }
+                PrintAndLogEx(DEBUG, "multiread %u failed, status %d, retry %u", blockno, status, retry + 1);
+            }
+
+            if (status == PM3_SUCCESS) {
+                blockno += (CTS_MULTREAD_BLOCKS - 1);
+                continue;
+            }
+            use_multi = false;
+        }
+
         status = PM3_ESOFT;
         for (uint8_t retry = 0; retry < 3; retry++) {
             status = read_cts_block(blockno, data + (blockno * CTS_BLOCK_SIZE), CTS_BLOCK_SIZE);
             if (status == PM3_SUCCESS) {
                 break;
             }
-            if (verbose) {
-                PrintAndLogEx(DEBUG, "block %u read failed, status %d, retry %u", blockno, status, retry + 1);
-            }
+            PrintAndLogEx(DEBUG, "block %u read failed, status %d, retry %u", blockno, status, retry + 1);
         }
 
         if (status != PM3_SUCCESS) {
@@ -2061,28 +2095,12 @@ static int CmdHF14BCtsDump(const char *Cmd) {
     }
 
     switch_off_field_14b();
-    print_ct_blocks(data, block_count * CTS_BLOCK_SIZE);
+    *datalen = block_count * CTS_BLOCK_SIZE;
     return PM3_SUCCESS;
 }
 
-static int CmdHF14BCtRdBl(const char *Cmd) {
-    CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hf 14b ctrdbl",
-                  "Read an ASK CTS / C-ticket block",
-                  "hf 14b ctrdbl -b 6\n"
-                  "hf 14b ctrdbl --block 15 -v"
-                 );
-
-    void *argtable[] = {
-        arg_param_begin,
-        arg_int1("b", "block", "<dec>", "block number"),
-        arg_lit0("v", "verbose", "verbose output"),
-        arg_param_end
-    };
-    CLIExecWithReturn(ctx, Cmd, argtable, false);
-    int blockno = arg_get_int_def(ctx, 1, -1);
-    bool verbose = arg_get_lit(ctx, 2);
-    CLIParserFree(ctx);
+// read and print one ASK CTS / C-ticket block
+static int read_ct_block_print(int blockno, bool verbose) {
 
     if (blockno < 0 || blockno > ASK_BLOCK_ADDRESS_MASK) {
         PrintAndLogEx(FAILED, "block number out of range, max %u (0x%02X), got " _RED_("%d"),
@@ -2094,7 +2112,7 @@ static int CmdHF14BCtRdBl(const char *Cmd) {
     int status = select_cts_card_14443b(false, &card, verbose);
     if (status != PM3_SUCCESS) {
         switch_off_field_14b();
-        PrintAndLogEx(WARNING, "no ASK CTS / C-ticket tag found");
+        PrintAndLogEx(WARNING, "no SRx or ASK CTS / C-ticket tag found");
         return status;
     }
 
@@ -2107,7 +2125,7 @@ static int CmdHF14BCtRdBl(const char *Cmd) {
     }
 
     if (verbose) {
-        print_ct_general_info(&card);
+        print_ct_general_info(&card, NULL);
     }
 
     uint8_t out[CTS_BLOCK_SIZE] = {0};
@@ -2122,21 +2140,24 @@ static int CmdHF14BCtRdBl(const char *Cmd) {
 }
 
 // Read SRI512|SRIX4K block
-static int CmdHF14BSriRdBl(const char *Cmd) {
+static int CmdHF14BRdBl(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14b rdbl",
-                  "Read SRI512 | SRIX4K block",
+                  "Read SRI512 | SRIX4K | ASK CTS block",
                   "hf 14b rdbl -b 06\n"
+                  "hf 14b rdbl -b 15 -v\n"
                  );
 
     void *argtable[] = {
         arg_param_begin,
         arg_int0("b", "block",   "<dec>", "block number"),
+        arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
     int blockno = arg_get_int_def(ctx, 1, -1);
+    bool verbose = arg_get_lit(ctx, 2);
     CLIParserFree(ctx);
 
     /*
@@ -2162,8 +2183,11 @@ static int CmdHF14BSriRdBl(const char *Cmd) {
     int status = read_sr_block(blockno, out, sizeof(out));
     if (status == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "block %02u... " _GREEN_("%s") " | " _GREEN_("%s"), blockno, sprint_hex(out, sizeof(out)), sprint_ascii(out, sizeof(out)));
+        return status;
     }
-    return status;
+
+    // no SRx tag, try ASK CTS
+    return read_ct_block_print(blockno, verbose);
 }
 
 // New command to write a SRI512/SRIX4K tag.
@@ -2319,17 +2343,31 @@ static int CmdHF14BDump(const char *Cmd) {
     }
 
     if (select_cardtype == ISO14B_CT) {
-        iso14b_cts_card_select_t ct_card;
-        memcpy(&ct_card, (iso14b_cts_card_select_t *)&select, sizeof(iso14b_cts_card_select_t));
+        iso14b_cts_card_select_t ct_card = {0};
+        uint8_t data[CTS512_BLOCK_COUNT * CTS_BLOCK_SIZE] = {0};
+        uint16_t datalen = 0;
+        int res = read_ct_dump(&ct_card, data, &datalen);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
 
-        uint32_t uid32 = MemLeToUint4byte(ct_card.uid);
-        PrintAndLogEx(SUCCESS, "UID: " _GREEN_("%s") " ( " _YELLOW_("%010u") " )", sprint_hex(ct_card.uid, 4), uid32);
+        print_ct_general_info(&ct_card, data + (2 * CTS_BLOCK_SIZE));
+        print_ct_blocks(data, datalen);
 
-        // Have to figure out how large one of these are..
-        PrintAndLogEx(FAILED, "Dumping CT tags is not implemented yet.");
+        if (nosave) {
+            PrintAndLogEx(INFO, "Called with no save option");
+            PrintAndLogEx(NORMAL, "");
+            return PM3_SUCCESS;
+        }
 
-        // print_ct_blocks(data, cardsize);
-        return switch_off_field_14b();
+        if (fnlen < 1) {
+            PrintAndLogEx(INFO, "using UID as filename");
+            char *fptr = filename + snprintf(filename, sizeof(filename), "hf-14b-");
+            FillFileNameByUID(fptr, ct_card.uid, "-dump", sizeof(ct_card.uid));
+        }
+
+        pm3_save_dump(filename, data, datalen, jsf14b_ct);
+        return PM3_SUCCESS;
     }
 
     if (select_cardtype == ISO14B_STANDARD) {
@@ -3275,7 +3313,8 @@ static int CmdHF14BView(const char *Cmd) {
                   "Print a ISO14443-B dump file (bin/eml/json)\n"
                   "note:\n"
                   "  - command expects the filename to contain a UID\n"
-                  "    which is needed to determine card memory type",
+                  "    which is needed to determine card memory type\n"
+                  "  - ASK CTS dumps are detected from their content",
                   "hf 14b view -f hf-14b-01020304-dump.bin\n"
                   "hf 14b view --selftest"
                  );
@@ -3321,6 +3360,19 @@ static int CmdHF14BView(const char *Cmd) {
 
     if (verbose) {
         PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d (0x%x)", bytes_read, block_cnt, block_cnt);
+    }
+
+    if (is_ct_dump(dump, bytes_read)) {
+        // block 0 = product code, fab code. blocks 3-4 = UID
+        iso14b_cts_card_select_t ct_card = {
+            .pc = dump[0],
+            .fc = dump[1],
+        };
+        memcpy(ct_card.uid, dump + (3 * CTS_BLOCK_SIZE), sizeof(ct_card.uid));
+        print_ct_general_info(&ct_card, dump + (2 * CTS_BLOCK_SIZE));
+        print_ct_blocks(dump, bytes_read);
+        free(dump);
+        return PM3_SUCCESS;
     }
 
     // figure out a way to identify the different dump files.
@@ -3552,7 +3604,7 @@ static command_t CommandTable[] = {
     {"info",      CmdHF14Binfo,        IfPm3Iso14443b,  "Tag information"},
     {"ndefread",  CmdHF14BNdefRead,    IfPm3Iso14443b,  "Read NDEF file on tag"},
     {"raw",       CmdHF14BRaw,         IfPm3Iso14443b,  "Send raw hex data to tag"},
-    {"rdbl",      CmdHF14BSriRdBl,     IfPm3Iso14443b,  "Read SRI512/SRIX4 block"},
+    {"rdbl",      CmdHF14BRdBl,        IfPm3Iso14443b,  "Read SRI512/SRIX4/ASK CTS block"},
     {"reader",    CmdHF14BReader,      IfPm3Iso14443b,  "Act as a ISO-14443-B reader to identify a tag"},
     {"restore",   CmdHF14BRestore,     IfPm3Iso14443b,  "Restore from file to all memory pages of an ISO-14443-B tag"},
     {"sim",       CmdHF14BSim,         IfPm3Iso14443b,  "Fake ISO ISO-14443-B tag"},
@@ -3560,9 +3612,6 @@ static command_t CommandTable[] = {
     {"wrbl",      CmdHF14BSriWrbl,     IfPm3Iso14443b,  "Write data to a SRI512/SRIX4 tag"},
     {"tearoff",   CmdHF14BSriTearoff,  IfPm3Iso14443b,  "Tear-off attack on ST25TB/SRx counter blocks"},
     {"view",      CmdHF14BView,        AlwaysAvailable, "Display content from tag dump file"},
-    {"---------", CmdHelp,             IfPm3Iso14443b,  "------------------ " _CYAN_("ASK CTS / C-ticket") " ------------------"},
-    {"ctdump",    CmdHF14BCtsDump,     IfPm3Iso14443b,  "Dump ASK CTS/C-ticket"},
-    {"ctrdbl",    CmdHF14BCtRdBl,      IfPm3Iso14443b,  "Read ASK CTS/C-ticket block"},
     {"---------", CmdHelp,             IfPm3Iso14443b,  "------------------------- " _CYAN_("Magic") " -----------------------"},
     {"setuid",    CmdHF14BSetUID,      IfPm3Iso14443b,   "Set UID for magic card"},
     {NULL, NULL, NULL, NULL}
@@ -3580,6 +3629,23 @@ int CmdHF14B(const char *Cmd) {
 }
 
 // get and print all info known about any known 14b tag
+// ASK CTS info, block 2 is read for the serial
+static bool HF14B_ask_ct_info(bool verbose) {
+    iso14b_cts_card_select_t card = {0};
+    if (select_cts_card_14443b(false, &card, verbose) != PM3_SUCCESS) {
+        switch_off_field_14b();
+        return false;
+    }
+
+    uint8_t blk2[CTS_BLOCK_SIZE] = {0};
+    int res = read_cts_block(2, blk2, sizeof(blk2));
+    switch_off_field_14b();
+
+    print_ct_general_info(&card, (res == PM3_SUCCESS) ? blk2 : NULL);
+    PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 14b dump") "`");
+    return true;
+}
+
 int infoHF14B(bool verbose, bool do_aid_search) {
 
     clear_trace_14b();
@@ -3597,7 +3663,7 @@ int infoHF14B(bool verbose, bool do_aid_search) {
         return PM3_SUCCESS;
 
     // try ASK CT 14b
-    if (HF14B_ask_ct_reader(verbose, ISO14B_CONNECT | ISO14B_DISCONNECT))
+    if (HF14B_ask_ct_info(verbose))
         return PM3_SUCCESS;
 
     // try Type B' / Innovatron APGEN

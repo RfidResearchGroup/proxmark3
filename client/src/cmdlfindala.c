@@ -347,6 +347,13 @@ int demodIndalaEx(int clk, int invert, int maxErr, bool verbose) {
             PrintAndLogEx(DEBUG, "DEBUG: Error - Indala: error demoding psk idx: %d", idx);
         return PM3_ESOFT;
     }
+
+    // the distance between two preambles, another size is a chance match
+    if (size != 64 && size != 224) {
+        PrintAndLogEx(DEBUG, "DEBUG: Error - Indala: size not correct: %zu", size);
+        return PM3_ESOFT;
+    }
+
     setDemodBuff(g_DemodBuffer, size, idx);
     setClockGrid(g_DemodClock, g_DemodStartIdx + (idx * g_DemodClock));
 
@@ -530,7 +537,7 @@ static int CmdIndalaDemodAlt(const char *Cmd) {
     }
 
     if (start == rawbit - uidlen + 1) {
-        PrintAndLogEx(FAILED, "Nothing to wait for");
+        PrintAndLogEx(FAILED, "No Indala start found, no run of %d equal bits", long_wait);
         return PM3_ESOFT;
     }
 
@@ -917,6 +924,11 @@ static int CmdIndalaClone(const char *Cmd) {
     }
     CLIParserFree(ctx);
 
+    if (raw_len != 0 && raw_len != 8 && raw_len != 28) {
+        PrintAndLogEx(FAILED, "Raw must be 8 bytes (64 bit) or 28 bytes (224 bit), got %d", raw_len);
+        return PM3_EINVARG;
+    }
+
     if (q5 && em) {
         PrintAndLogEx(FAILED, "Can't specify both Q5 and EM4305 at the same time");
         return PM3_EINVARG;
@@ -1041,9 +1053,9 @@ static int CmdIndalaClone(const char *Cmd) {
 
     int res;
     if (em) {
-        res = em4x05_clone_tag(blocks, ARRAYLEN(blocks), 0, false);
+        res = em4x05_clone_tag(blocks, max, 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, ARRAYLEN(blocks));
+        res = clone_t55xx_tag(blocks, max, q5);
     }
     PrintAndLogEx(SUCCESS, "Done!");
     PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`lf indala reader`") " to verify");

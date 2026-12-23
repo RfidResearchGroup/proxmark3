@@ -133,12 +133,10 @@ typedef struct {
     uint32_t flash_size;    // physical, bytes
 } PACKED bwm_chip_info_t;
 int bwm_esp_get_chip_info(bwm_chip_info_t *ci, uint32_t timeout_ms);
-// Debug: ESP uptime, reset reason and per-task free stack (hw status at debug level)
-void bwm_esp_print_runtime_stats(void);
+// Raw APP_CMD_GET_SYS_RUNTIME_STATS reply; *len in: buffer size, out: bytes
+int bwm_esp_get_runtime_stats(uint8_t *buf, uint16_t *len, uint32_t timeout_ms);
 // Per-host forwarding on/off (BWM_CMD_SET_FORWARD_TAGGED). PM3_EFAILED: ESP fw without it.
 int bwm_esp_set_forward_tagged(bool on, uint8_t *applied);
-// JEDEC manufacturer byte -> flash maker name, "?" if unknown
-const char *bwm_flash_vendor(uint8_t mfr);
 
 // BLE settings behind `pm5 bwm ble` (app_com_defs.h, BLE block @4000).
 #define BWM_CMD_GET_BLE_DEVICE_ADDR    4007   // resp: 6 bytes

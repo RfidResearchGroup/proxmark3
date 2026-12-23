@@ -20,11 +20,8 @@
 #  make         (VERBOSE=1 if needed)
 #
 # MINGW:
-#  On ProxSpace 3.4:
-#    cmake -G"MSYS Makefiles" ..
-#  On Proxspace 3.3 or less, you need to install cmake:
-#    pacman -S mingw-w64-ucrt-x86_64-cmake
-#    /ucrt64/bin/cmake -G"MSYS Makefiles" ..
+#  On ProxSpace2 (cmake and ninja included):
+#    cmake -G"MSYS Makefiles" ..   (or -G Ninja)
 #
 # Android cross-compilation: (ANDROID_ABI=arm64-v8a for a 64b version)
 # cmake \
@@ -367,6 +364,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdhf15.c
         ${PM3_ROOT}/client/src/cmdhfaliro.c
         ${PM3_ROOT}/client/src/cmdhfcalypso.c
+        ${PM3_ROOT}/client/src/cmdhfcepas.c
         ${PM3_ROOT}/client/src/cmdhfcipurse.c
         ${PM3_ROOT}/client/src/cmdhfcryptorf.c
         ${PM3_ROOT}/client/src/cmdhfemrtd.c
@@ -486,31 +484,86 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parserkf.c
         ${PM3_ROOT}/client/src/parsers/parsenortic.c
         ${PM3_ROOT}/client/src/parsers/parsetransit.c
+        ${PM3_ROOT}/client/src/parsers/parseaic.c
+        ${PM3_ROOT}/client/src/parsers/parseaime.c
+        ${PM3_ROOT}/client/src/parsers/parseallinone.c
+        ${PM3_ROOT}/client/src/parsers/parseandalucia.c
+        ${PM3_ROOT}/client/src/parsers/parsebambu.c
+        ${PM3_ROOT}/client/src/parsers/parsebanapass.c
+        ${PM3_ROOT}/client/src/parsers/parsebilheteunico.c
         ${PM3_ROOT}/client/src/parsers/parsebip.c
+        ${PM3_ROOT}/client/src/parsers/parsebmwkey.c
+        ${PM3_ROOT}/client/src/parsers/parsebonobus.c
         ${PM3_ROOT}/client/src/parsers/parsecalypso.c
         ${PM3_ROOT}/client/src/parsers/parsecharlie.c
+        ${PM3_ROOT}/client/src/parsers/parsechina.c
+        ${PM3_ROOT}/client/src/parsers/parsecifial.c
+        ${PM3_ROOT}/client/src/parsers/parsecsc.c
         ${PM3_ROOT}/client/src/parsers/parseclipper.c
+        ${PM3_ROOT}/client/src/parsers/parsedisneyinfinity.c
+        ${PM3_ROOT}/client/src/parsers/parseeasycard.c
+        ${PM3_ROOT}/client/src/parsers/parseedy.c
+        ${PM3_ROOT}/client/src/parsers/parseerg.c
+        ${PM3_ROOT}/client/src/parsers/parseezlink.c
+        ${PM3_ROOT}/client/src/parsers/parsegautrain.c
+        ${PM3_ROOT}/client/src/parsers/parsehi.c
+        ${PM3_ROOT}/client/src/parsers/parseholo.c
+        ${PM3_ROOT}/client/src/parsers/parsehotel.c
+        ${PM3_ROOT}/client/src/parsers/parsehworld.c
+        ${PM3_ROOT}/client/src/parsers/parsehsl.c
+        ${PM3_ROOT}/client/src/parsers/parseintercard.c
         ${PM3_ROOT}/client/src/parsers/parseintercode.c
+        ${PM3_ROOT}/client/src/parsers/parseintercodemfdes.c
         ${PM3_ROOT}/client/src/parsers/parseintertic.c
         ${PM3_ROOT}/client/src/parsers/parseitso.c
         ${PM3_ROOT}/client/src/parsers/parsekazan.c
+        ${PM3_ROOT}/client/src/parsers/parsekmt.c
+        ${PM3_ROOT}/client/src/parsers/parseksx6924.c
+        ${PM3_ROOT}/client/src/parsers/parsekyiv.c
+        ${PM3_ROOT}/client/src/parsers/parseleap.c
+        ${PM3_ROOT}/client/src/parsers/parselisboaviva.c
+        ${PM3_ROOT}/client/src/parsers/parsemagnacarta.c
         ${PM3_ROOT}/client/src/parsers/parsemetromoney.c
+        ${PM3_ROOT}/client/src/parsers/parsemetroq.c
+        ${PM3_ROOT}/client/src/parsers/parsemicroel.c
+        ${PM3_ROOT}/client/src/parsers/parsemizip.c
+        ${PM3_ROOT}/client/src/parsers/parsemobib.c
+        ${PM3_ROOT}/client/src/parsers/parsemrtul.c
         ${PM3_ROOT}/client/src/parsers/parsemyki.c
         ${PM3_ROOT}/client/src/parsers/parsenextfare.c
+        ${PM3_ROOT}/client/src/parsers/parsenextfareul.c
         ${PM3_ROOT}/client/src/parsers/parsenol.c
         ${PM3_ROOT}/client/src/parsers/parseoctopus.c
         ${PM3_ROOT}/client/src/parsers/parseopal.c
         ${PM3_ROOT}/client/src/parsers/parseopus.c
+        ${PM3_ROOT}/client/src/parsers/parseorca.c
+        ${PM3_ROOT}/client/src/parsers/parseotago.c
+        ${PM3_ROOT}/client/src/parsers/parseovc.c
+        ${PM3_ROOT}/client/src/parsers/parseoyster.c
+        ${PM3_ROOT}/client/src/parsers/parsepisa.c
         ${PM3_ROOT}/client/src/parsers/parseplantain.c
+        ${PM3_ROOT}/client/src/parsers/parseppk.c
         ${PM3_ROOT}/client/src/parsers/parseravkav.c
         ${PM3_ROOT}/client/src/parsers/parserenfe.c
+        ${PM3_ROOT}/client/src/parsers/parsericaricami.c
+        ${PM3_ROOT}/client/src/parsers/parseselecta.c
+        ${PM3_ROOT}/client/src/parsers/parseskylanders.c
         ${PM3_ROOT}/client/src/parsers/parsesmartrider.c
+        ${PM3_ROOT}/client/src/parsers/parsesocialmoscow.c
+        ${PM3_ROOT}/client/src/parsers/parsesonicare.c
         ${PM3_ROOT}/client/src/parsers/parsesuica.c
+        ${PM3_ROOT}/client/src/parsers/parsetampere.c
         ${PM3_ROOT}/client/src/parsers/parsetmobilitat.c
+        ${PM3_ROOT}/client/src/parsers/parsetrea.c
+        ${PM3_ROOT}/client/src/parsers/parsetouchngo.c
         ${PM3_ROOT}/client/src/parsers/parsetroika.c
         ${PM3_ROOT}/client/src/parsers/parsetrt.c
+        ${PM3_ROOT}/client/src/parsers/parsevenezia.c
         ${PM3_ROOT}/client/src/parsers/parseumarsh.c
         ${PM3_ROOT}/client/src/parsers/parseventra.c
+        ${PM3_ROOT}/client/src/parsers/parsewarsaw.c
+        ${PM3_ROOT}/client/src/parsers/parsewashcity.c
+        ${PM3_ROOT}/client/src/parsers/parseyargor.c
         ${PM3_ROOT}/client/src/parsers/parsezolotayakorona.c
         ${PM3_ROOT}/client/src/parsers/hrtparser/hrtparser.c
         ${PM3_ROOT}/client/src/pla.c
@@ -819,6 +872,25 @@ add_library(pm3rrg_rdv4_static STATIC
         ${ADDITIONAL_SRC}
 )
 
+# bundled deps, always linked. Their headers go before ADDITIONAL_DIRS,
+# so e.g. libcbor's cbor.h in a system prefix can't shadow tinycbor's
+set(PM3_BUNDLED_DEPS
+        pm3rrg_rdv4_mbedtls
+        pm3rrg_rdv4_cliparser
+        pm3rrg_rdv4_lua
+        pm3rrg_rdv4_tinycbor
+        pm3rrg_rdv4_amiibo
+        pm3rrg_rdv4_reveng
+        pm3rrg_rdv4_hardnested
+        pm3rrg_rdv4_id48
+        pm3rrg_rdv4_mqtt
+        pm3rrg_rdv4_vec
+)
+set(PM3_BUNDLED_INCLUDE_DIRS "")
+foreach (dep IN LISTS PM3_BUNDLED_DEPS)
+    list(APPEND PM3_BUNDLED_INCLUDE_DIRS $<TARGET_PROPERTY:${dep},INTERFACE_INCLUDE_DIRECTORIES>)
+endforeach()
+
 set(PM3_LIBRARY_TARGETS pm3rrg_rdv4 pm3rrg_rdv4_static)
 foreach (target IN LISTS PM3_LIBRARY_TARGETS)
     target_compile_definitions(${target} PRIVATE LIBPM3)
@@ -829,6 +901,7 @@ foreach (target IN LISTS PM3_LIBRARY_TARGETS)
             ${PM3_ROOT}/include
             ${PM3_ROOT}/client/src
             ${PM3_ROOT}/client/include
+            ${PM3_BUNDLED_INCLUDE_DIRS}
             ${ADDITIONAL_DIRS}
     )
 endforeach()
@@ -904,16 +977,7 @@ endif (NOT WHEREAMI_FOUND)
 foreach (target IN LISTS PM3_LIBRARY_TARGETS)
     target_link_libraries(${target} PRIVATE
             m
-            pm3rrg_rdv4_mbedtls
-            pm3rrg_rdv4_cliparser
-            pm3rrg_rdv4_lua
-            pm3rrg_rdv4_tinycbor
-            pm3rrg_rdv4_amiibo
-            pm3rrg_rdv4_reveng
-            pm3rrg_rdv4_hardnested
-            pm3rrg_rdv4_id48
-            pm3rrg_rdv4_mqtt
-            pm3rrg_rdv4_vec
+            ${PM3_BUNDLED_DEPS}
             ${ADDITIONAL_LNK})
 endforeach()
 

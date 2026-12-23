@@ -451,7 +451,7 @@ static int CmdKeriClone(const char *Cmd) {
         }
 
         if (q5) {
-            blocks[0] = T5555_FIXED | T5555_MODULATION_FSK2 | T5555_INVERT_OUTPUT | T5555_SET_BITRATE(50) | 4 << T5555_MAXBLOCK_SHIFT;
+            blocks[0] = T5555_FIXED | T5555_MODULATION_FSK2a | T5555_SET_BITRATE(50) | 4 << T5555_MAXBLOCK_SHIFT;
             snprintf(cardtype, sizeof(cardtype), "Q5/T5555");
         } else if (em) {
             PrintAndLogEx(WARNING, "Beware some EM4305 tags don't support FSK and datarate = RF/50, check your tag copy!");
@@ -542,7 +542,7 @@ static int CmdKeriClone(const char *Cmd) {
     if (em) {
         res = em4x05_clone_tag(blocks, block_count, 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, block_count);
+        res = clone_t55xx_tag(blocks, block_count, q5);
     }
 
     PrintAndLogEx(SUCCESS, "Done!");

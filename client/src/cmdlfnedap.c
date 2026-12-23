@@ -401,9 +401,9 @@ static int CmdLFNedapClone(const char *Cmd) {
     // Q5
     if (q5) {
         if (is_long) {
-            blocks[0] = T5555_FIXED | T5555_MODULATION_BIPHASE | T5555_INVERT_OUTPUT | T5555_SET_BITRATE(64) | 4 << T5555_MAXBLOCK_SHIFT;
+            blocks[0] = T5555_FIXED | T5555_MODULATION_DIPHASE | T5555_SET_BITRATE(64) | 4 << T5555_MAXBLOCK_SHIFT;
         } else {
-            blocks[0] = T5555_FIXED | T5555_MODULATION_BIPHASE | T5555_INVERT_OUTPUT | T5555_SET_BITRATE(64) | 2 << T5555_MAXBLOCK_SHIFT;
+            blocks[0] = T5555_FIXED | T5555_MODULATION_DIPHASE | T5555_SET_BITRATE(64) | 2 << T5555_MAXBLOCK_SHIFT;
         }
     }
 
@@ -434,13 +434,10 @@ static int CmdLFNedapClone(const char *Cmd) {
     if (em) {
         res = em4x05_clone_tag(blocks, max, 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, max);
+        res = clone_t55xx_tag(blocks, max, q5);
     }
 
-    if (res == PM3_SUCCESS) {
-        PrintAndLogEx(INFO, "The block 0 was changed (eXtended) which can be hard to detect.");
-        PrintAndLogEx(INFO,  "Configure it manually " _YELLOW_("`lf t55xx config --rate 64 --BI -i -o 32`"));
-    } else {
+    if (res != PM3_SUCCESS) {
         PrintAndLogEx(NORMAL, "");
     }
     PrintAndLogEx(SUCCESS, "Done!");

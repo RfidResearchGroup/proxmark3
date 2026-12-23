@@ -30,7 +30,7 @@
 - Run the Configuration Script.  This script will ask you about your target device and other various environment questions.
 - `./configure_environment.sh && echo "Completed Successfully" || echo "Did not Complete, look for hints in the output."`
   - KNOWN REASONS `./configure_environment.sh` didn't complete successfully.
-    - Proxspace build and you're missing an up to date arm-none-eabi-gcc, so if you try your `make clean && make -j && ./pm3-flash-bootrom` you get an error indicating that bootrom.elf can't be found. Try updating your arm-none-eabi-gcc toolchain and/or Proxspace in general and retry the above command.
+    - ProxSpace build and you're missing an up to date arm-none-eabi-gcc, so if you try your `make clean && make -j && ./pm3-flash-bootrom` you get an error indicating that bootrom.elf can't be found. The original ProxSpace is archived; install [ProxSpace2](https://github.com/Antiklesys/ProxSpace2), which ships a current toolchain, and retry the above command.
     - Arch: Realine errors, unknown cause, suggestions welcome for resolution.
 
 ## Build
@@ -41,7 +41,7 @@ make clean
 make -j
 ```
 
-If your `make -j` fails, try `make -j$(nproc)` because some environments (of note, some versions of Proxspace) don't like `-j` without a number.
+If your `make -j` fails, try `make -j$(nproc)` because some environments (of note, some versions of the original ProxSpace) don't like `-j` without a number. ProxSpace2 runs `make` in parallel by default.
 
 For more options, look [here](#Build-Extras)
 
@@ -85,7 +85,7 @@ The end goal of the first step here is to end up with your battery at over 50% a
 * The next step will update (in order) the `fullimage`, `FPGA` if not the most current, and finally the `BWM`, all 3 of these with the most recent copies that exist in
   `./client/resources/` of `fpga_pm5.bin` and `proxmark5_ble_wifi_module.bin` respectively
 * Run `./pm3-flash-fullimage`
-* Now we verify versions: FPGA verification first: Run `./pm3 -c 'hw verions' | grep -i usercode` It'll look something like this:
+* Now we verify versions: FPGA verification first: Run `./pm3 -c 'hw version' | grep -i usercode` It'll look something like this:
 
 ```
 $ ./pm3 -c 'hw version' | grep -i usercode
@@ -94,7 +94,7 @@ $ ./pm3 -c 'hw version' | grep -i usercode
 
   * If you see the word "ok" at the end of the line, your FPGA up to date!
   * If you see the word "outdated" something went wrong.
-  * Optional: BWM verification: Run `./pm3 -c `hw status` | grep -i firmware`  
+  * Optional: BWM verification: Run `./pm3 -c 'hw status' | grep -i firmware`  
 
 ```
 $ ./pm3 -c 'hw status' | grep -i firmware

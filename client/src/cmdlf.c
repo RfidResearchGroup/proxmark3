@@ -793,10 +793,16 @@ static uint32_t lf_capture_timeout_ms(const sample_config *config, uint32_t samp
     }
 
     // ADC runs at 12000 / (divisor + 1) kHz
-    return 2500 + (uint32_t)((adc_samples * (config->divisor + 1)) / 12000);
+    uint32_t ms = 2500 + (uint32_t)((adc_samples * (config->divisor + 1)) / 12000);
+    // a network link, or a local bridge to one, can hold the reply for seconds
+    if (g_conn.send_via_ip != PM3_NONE) {
+        ms += 3000;
+    }
+    return ms;
 }
 
-static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool cotag) {
+// abortable: <Enter> stops a trigger wait, hint: say so before waiting
+static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool cotag, bool abortable, bool hint) {
     if (!g_session.pm3_present) return PM3_ENOTTY;
 
     lf_sample_payload_t payload = {0};
@@ -861,7 +867,20 @@ static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool 
         SendCommandNG(CMD_LF_ACQ_RAW_ADC, (uint8_t *)&payload, sizeof(payload));
         PacketResponseNG resp;
 
-        if (is_trigger_threshold_set) {
+        if (is_trigger_threshold_set && abortable) {
+            // no timeout while waiting for the trigger, but <Enter> stops it
+            if (hint) {
+                PrintAndLogEx(INFO, "Waiting for the trigger, press " _GREEN_("<Enter>") " or the " _GREEN_("pm3 button") " to abort");
+            }
+            while (WaitForResponseTimeoutW(CMD_LF_ACQ_RAW_ADC, &resp, 100, false) == false) {
+                if (kbd_enter_pressed()) {
+                    // any USB data ends the device's wait for the trigger, it still replies
+                    SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+                    WaitForResponseTimeoutW(CMD_LF_ACQ_RAW_ADC, &resp, 1000, false);
+                    return PM3_EOPABORTED;
+                }
+            }
+        } else if (is_trigger_threshold_set) {
             WaitForResponse(CMD_LF_ACQ_RAW_ADC, &resp);
         } else {
 
@@ -893,11 +912,15 @@ bool lf_use_realtime(bool verbose, uint64_t samples) {
 }
 
 int lf_read(bool verbose, uint64_t samples) {
-    return lf_read_internal(false, verbose, samples, false);
+    return lf_read_internal(false, verbose, samples, false, false, false);
+}
+
+int lf_read_ex(bool verbose, uint64_t samples, bool hint) {
+    return lf_read_internal(false, verbose, samples, false, true, hint);
 }
 
 int lf_read_cotag(bool realtime, bool verbose, uint64_t samples) {
-    return lf_read_internal(realtime, verbose, samples, true);
+    return lf_read_internal(realtime, verbose, samples, true, false, false);
 }
 
 int CmdLFRead(const char *Cmd) {
@@ -944,7 +967,11 @@ int CmdLFRead(const char *Cmd) {
     }
     int ret = PM3_SUCCESS;
     do {
-        ret = lf_read_internal(realtime, verbose, samples, false);
+        ret = lf_read_internal(realtime, verbose, samples, false, true, !cm);
+        if (ret == PM3_EOPABORTED) {
+            PrintAndLogEx(INFO, "aborted via keyboard");
+            break;
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
     // a truncated transfer still leaves usable samples in the graph buffer,
@@ -955,6 +982,10 @@ int CmdLFRead(const char *Cmd) {
         if (getSignalProperties()->isnoise) {
             PrintAndLogEx(INFO, "signal looks like noise");
         }
+    }
+    // <Enter> is the normal way to end -@
+    if (cm && ret == PM3_EOPABORTED) {
+        return PM3_SUCCESS;
     }
     return ret;
 }
@@ -1862,7 +1893,7 @@ static int lf_relay_tag(uint64_t samples, uint16_t port) {
             break;
         }
 
-        lf_read_internal(false, false, samples, false);
+        lf_read_internal(false, false, samples, false, false, false);
 
         if ((g_GraphTraceLen > 1000) && (getSignalProperties()->isnoise == false)) {
 
@@ -2459,14 +2490,6 @@ search_graph:
             goto out;
         }
     }
-    if (demodParadox(true, false) == PM3_SUCCESS) {
-        PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("Paradox ID") " found!");
-        if (search_cont) {
-            found++;
-        } else {
-            goto out;
-        }
-    }
     if (demodWatchnet(true) == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("WatchNET ID") " found!");
         if (search_cont) {
@@ -2477,6 +2500,15 @@ search_graph:
     }
     if (demodLFICT(true) == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("ICT ID") " found!");
+        if (search_cont) {
+            found++;
+        } else {
+            goto out;
+        }
+    }
+    // paradox only checks its preamble, a CRC error still decodes
+    if (demodParadox(true, false) == PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("Paradox ID") " found!");
         if (search_cont) {
             found++;
         } else {

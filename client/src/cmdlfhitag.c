@@ -919,6 +919,7 @@ static int CmdLFHitagInfo(const char *Cmd) {
     // read UID
     uint32_t uid = 0;
     if (ht2_get_uid(&uid, true) == false) {
+        PrintAndLogEx(WARNING, "No Hitag 2 tag found");
         return PM3_ESOFT;
     }
     // Read the configuration byte may need password or key.

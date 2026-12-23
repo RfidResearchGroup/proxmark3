@@ -54,6 +54,7 @@ void annotateIclass(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool
 void annotateIso15693(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize);
 void annotateTopaz(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize);
 void annotateLegic(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize);
+void annotateFelica_init(void);
 void annotateFelica(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool is_response);
 void annotateIso7816(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool is_response, bool contact);
 void annotateCalypso(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool is_response);

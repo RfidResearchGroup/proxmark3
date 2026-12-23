@@ -2024,6 +2024,53 @@ void DesfireCheckAuthCommandsPrint(AuthCommandsChk_t *authCmdCheck) {
     PrintAndLogEx(SUCCESS, "   Auth LRP.......... %s", authCmdCheck->authLRP ? _GREEN_("YES") : _RED_("NO"));
 }
 
+// 0x0A accepts DES and 2TDEA; both also answer 0x1A.  Only 3TDEA answers
+// 0x1A without 0x0A.  Mixed cipher answers are inconclusive.
+DesfireAuthCipher_t DesfireAuthCipherFromCommands(const AuthCommandsChk_t *authCmdCheck) {
+
+    if (authCmdCheck == NULL || authCmdCheck->checked == false) {
+        return DESFIRE_AUTHCIPHER_UNKNOWN;
+    }
+
+    // 0xAA and the EV2 command both mean an AES key
+    bool aescmd = (authCmdCheck->authAES || authCmdCheck->authEV2);
+
+    // LRP is AES in another mode, and no other cipher answers the LRP variant
+    if (authCmdCheck->authLRP && authCmdCheck->auth == false && authCmdCheck->authISO == false) {
+        return DESFIRE_AUTHCIPHER_LRP;
+    }
+
+    if (aescmd && authCmdCheck->auth == false && authCmdCheck->authISO == false) {
+        return DESFIRE_AUTHCIPHER_AES;
+    }
+
+    if (authCmdCheck->auth && aescmd == false && authCmdCheck->authLRP == false) {
+        return DESFIRE_AUTHCIPHER_DES_2TDEA;
+    }
+
+    if (authCmdCheck->authISO && authCmdCheck->auth == false && aescmd == false && authCmdCheck->authLRP == false) {
+        return DESFIRE_AUTHCIPHER_3TDEA;
+    }
+
+    return DESFIRE_AUTHCIPHER_UNKNOWN;
+}
+
+const char *DesfireAuthCipherToStr(DesfireAuthCipher_t cipher) {
+    switch (cipher) {
+        case DESFIRE_AUTHCIPHER_DES_2TDEA:
+            return "DES / 2TDEA";
+        case DESFIRE_AUTHCIPHER_3TDEA:
+            return "3TDEA";
+        case DESFIRE_AUTHCIPHER_AES:
+            return "AES";
+        case DESFIRE_AUTHCIPHER_LRP:
+            return "AES ( LRP )";
+        case DESFIRE_AUTHCIPHER_UNKNOWN:
+            break;
+    }
+    return "unknown";
+}
+
 int DesfireFillPICCInfo(DesfireContext_t *dctx, PICCInfo_t *PICCInfo, bool deepmode) {
     uint8_t buf[250] = {0};
     size_t buflen = 0;
@@ -2227,7 +2274,18 @@ void DesfirePrintPICCInfo(DesfireContext_t *dctx, PICCInfo_t *PICCInfo) {
     }
 
     if (PICCInfo->numberOfKeys > 0) {
-        PrintKeySettings(PICCInfo->keySettings, PICCInfo->numKeysRaw, false, true);
+        // PICC key type bits can disagree with the actual master key.  Prefer
+        // a definite probe answer, otherwise use the settings byte.
+        PrintKeySettings(PICCInfo->keySettings, PICCInfo->numKeysRaw, false, false);
+        PrintAndLogEx(SUCCESS, "Key settings byte 2... " _YELLOW_("0x%02X"), PICCInfo->numKeysRaw);
+
+        DesfireAuthCipher_t cipher = DesfireAuthCipherFromCommands(&PICCInfo->authCmdCheck);
+        if (cipher != DESFIRE_AUTHCIPHER_UNKNOWN) {
+            PrintAndLogEx(SUCCESS, "Key type... " _YELLOW_("%s") " ( from the auth commands answered )", DesfireAuthCipherToStr(cipher));
+        } else {
+            DesfirePrintCardKeyType(PICCInfo->numKeysRaw >> 6);
+        }
+        PrintAndLogEx(SUCCESS, "Key cnt.... " _YELLOW_("%d"), PICCInfo->numKeysRaw & 0x0F);
         PrintAndLogEx(SUCCESS, "PICC key "_YELLOW_("0") " version: %d (0x%02x)", PICCInfo->keyVersion0, PICCInfo->keyVersion0);
     }
 }

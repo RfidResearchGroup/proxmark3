@@ -39,6 +39,10 @@ void WorkerThread::run() {
 
 extern "C" void ShowGraphWindow(void) {
     if (!gui) {
+        if (g_session.gui_skipped) {
+            PrintAndLogEx(INFO, "No plot window for a single command or script, add " _YELLOW_("-i") " to keep the client open");
+            return;
+        }
         // Show a notice if X11/XQuartz isn't available
 #if defined(__MACH__) && defined(__APPLE__)
         PrintAndLogEx(WARNING, "You appear to be on a MacOS device without XQuartz.\nYou may need to install XQuartz (https://www.xquartz.org/) to make the plot work.");
@@ -69,6 +73,10 @@ extern "C" void RepaintGraphWindow(void) {
 
 // Show a notice if X11/XQuartz isn't available
 static void show_no_gui_notice(void) {
+    if (g_session.gui_skipped) {
+        PrintAndLogEx(INFO, "No picture window for a single command or script, add " _YELLOW_("-i") " to keep the client open");
+        return;
+    }
 #if defined(__MACH__) && defined(__APPLE__)
     PrintAndLogEx(WARNING, "You appear to be on a MacOS device without XQuartz.\nYou may need to install XQuartz (https://www.xquartz.org/) to make the plot work.");
 #else

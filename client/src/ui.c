@@ -901,17 +901,19 @@ void print_progress(uint64_t count, uint64_t max, barMode_t style) {
         snprintf(cbar,  collen,  "%s", bar);
     }
 
+    const char *prefix = (g_session.supports_colors) ? "[" _YELLOW_("=") "]" : "[=]";
+
     switch (style) {
         case STYLE_BAR: {
-            printf("\b%c[2K\r[" _YELLOW_("=")"] %s", 27, cbar);
+            printf("\b%c[2K\r%s %s", 27, prefix, cbar);
             break;
         }
         case STYLE_MIXED: {
-            printf("\b%c[2K\r[" _YELLOW_("=")"] %s [ %"PRIu64" mV / %2u V / %2u Vmax ]", 27, cbar, count, (uint32_t)(count / 1000), (uint32_t)(max / 1000));
+            printf("\b%c[2K\r%s %s [ %"PRIu64" mV / %2u V / %2u Vmax ]", 27, prefix, cbar, count, (uint32_t)(count / 1000), (uint32_t)(max / 1000));
             break;
         }
         case STYLE_VALUE: {
-            printf("[" _YELLOW_("=")"] %"PRIu64" mV / %2u V / %2u Vmax   \r", count, (uint32_t)(count / 1000), (uint32_t)(max / 1000));
+            printf("%s %"PRIu64" mV / %2u V / %2u Vmax   \r", prefix, count, (uint32_t)(count / 1000), (uint32_t)(max / 1000));
             break;
         }
     }

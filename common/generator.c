@@ -664,6 +664,134 @@ int mfc_algo_vanderbilt_all(uint8_t *uid, uint8_t *keys) {
 }
 
 
+// HI! card, sectors 1..4 from the first 4 bytes of the 7 byte UID, others fixed (Flipper hi plugin)
+int mfc_algo_hi_one(const uint8_t *uid, uint8_t sector, uint8_t keytype, uint64_t *key) {
+    if (uid == NULL || key == NULL) return PM3_EINVARG;
+    if (sector > 15) return PM3_EINVARG;
+    if (keytype > 1) return PM3_EINVARG;
+
+    static const uint64_t fixed[16][2] = {
+        {0xA0A1A2A3A4A5, 0x30871CF60CF1}, {0}, {0}, {0}, {0},
+        {0x42FFE4C76209, 0x7B30CFD04CBD}, {0x01ED8145BDF8, 0x92257F472FCE},
+        {0x7583A07D21A6, 0x51CA6EA8EE26}, {0x1E10BF5D6A1D, 0x87B9B9BFABA6},
+        {0xF9DB1B2B21BA, 0x80A781F4134C}, {0x7F5283FACB72, 0x73250009D75A},
+        {0xE48E86A03078, 0xCFFBBF08A254}, {0x39AB26301F60, 0xC71A6E532C83},
+        {0xAD656C6C639F, 0xFD9819CBD20A}, {0xF0E15160DB3E, 0x3F622D515ADD},
+        {0x03F44E033C42, 0x61E897875F46},
+    };
+
+    if (sector == 0 || sector > 4) {
+        *key = fixed[sector][keytype];
+        return PM3_SUCCESS;
+    }
+
+    static const uint8_t xor_a[4][6] = {
+        {0xB6, 0xE6, 0xAE, 0x72, 0x91, 0x0D},
+        {0x6D, 0x38, 0x50, 0xFB, 0x42, 0x89},
+        {0x1E, 0x5F, 0xC7, 0xED, 0xAA, 0x02},
+        {0x7E, 0xB9, 0xCA, 0xF1, 0x9C, 0x59},
+    };
+    static const uint8_t xor_b[4][6] = {
+        {0x1F, 0xC4, 0x4D, 0x94, 0x6A, 0x31},
+        {0x12, 0xC1, 0x5C, 0x70, 0xDF, 0x31},
+        {0x56, 0xF0, 0x13, 0x1B, 0x63, 0xF2},
+        {0x4E, 0xFA, 0xC2, 0xF8, 0xC9, 0xCC},
+    };
+    // UID byte used for each key byte
+    static const uint8_t order_a[6] = {0, 1, 2, 3, 0, 2};
+    static const uint8_t order_b[6] = {1, 3, 3, 2, 1, 0};
+
+    const uint8_t *tbl = (keytype == 0) ? xor_a[sector - 1] : xor_b[sector - 1];
+    const uint8_t *order = (keytype == 0) ? order_a : order_b;
+
+    *key = 0;
+    for (uint8_t i = 0; i < 6; i++) {
+        *key = (*key << 8) | (uint8_t)(uid[order[i]] ^ tbl[i]);
+    }
+    return PM3_SUCCESS;
+}
+
+// keys must have 16*2*6 = 192 bytes space
+int mfc_algo_hi_all(uint8_t *uid, uint8_t *keys) {
+    if (keys == NULL) return PM3_EINVARG;
+
+    for (int keytype = 0; keytype < 2; keytype++) {
+        for (int sector = 0; sector < 16; sector++) {
+            uint64_t key = 0;
+            mfc_algo_hi_one(uid, sector, keytype, &key);
+            num_to_bytes(key, MIFARE_KEY_SIZE, keys + (keytype * 16 * MIFARE_KEY_SIZE) + (sector * MIFARE_KEY_SIZE));
+        }
+    }
+    return PM3_SUCCESS;
+}
+
+// Microel vending, sectors 0 and 1 from the UID byte sum, others FFFFFFFFFFFF (Flipper microel plugin)
+int mfc_algo_microel_one(const uint8_t *uid, uint8_t sector, uint8_t keytype, uint64_t *key) {
+    if (uid == NULL || key == NULL) return PM3_EINVARG;
+    if (sector > 15) return PM3_EINVARG;
+    if (keytype > 1) return PM3_EINVARG;
+
+    if (sector > 1) {
+        *key = 0xFFFFFFFFFFFF;
+        return PM3_SUCCESS;
+    }
+
+    static const uint8_t xor_key[] = {0x01, 0x92, 0xA7, 0x75, 0x2B, 0xF9};
+    uint8_t sum = (uint8_t)(uid[0] + uid[1] + uid[2] + uid[3]);
+    if (sum & 1) {
+        sum += 2;
+    }
+
+    uint8_t first = (uint8_t)((sum ^ xor_key[0]) >> 4);
+    uint8_t mask = 0;
+    if (first == 0x2 || first == 0x3 || first == 0xA || first == 0xB) {
+        mask = 0x40;
+    } else if (first == 0x6 || first == 0x7 || first == 0xE || first == 0xF) {
+        mask = 0xC0;
+    }
+
+    *key = 0;
+    for (uint8_t i = 0; i < sizeof(xor_key); i++) {
+        *key = (*key << 8) | (uint8_t)(sum ^ xor_key[i] ^ mask);
+    }
+
+    // key B is key A inverted
+    if (keytype == 1) {
+        *key ^= 0xFFFFFFFFFFFF;
+    }
+    return PM3_SUCCESS;
+}
+
+// keys must have 16*2*6 = 192 bytes space
+int mfc_algo_microel_all(uint8_t *uid, uint8_t *keys) {
+    if (keys == NULL) return PM3_EINVARG;
+
+    for (int keytype = 0; keytype < 2; keytype++) {
+        for (int sector = 0; sector < 16; sector++) {
+            uint64_t key = 0;
+            mfc_algo_microel_one(uid, sector, keytype, &key);
+            num_to_bytes(key, MIFARE_KEY_SIZE, keys + (keytype * 16 * MIFARE_KEY_SIZE) + (sector * MIFARE_KEY_SIZE));
+        }
+    }
+    return PM3_SUCCESS;
+}
+
+// TREA / Washtec sector 6 key from the UID and the operator byte, key A's first byte (RogueMaster trea plugin)
+int mfc_algo_trea_one(const uint8_t *uid, uint8_t vendor, uint8_t keytype, uint64_t *key) {
+    if (uid == NULL || key == NULL) return PM3_EINVARG;
+    if (keytype > 1) return PM3_EINVARG;
+
+    uint8_t base = (uint8_t)((0xFF ^ vendor) + 0x09);
+    uint64_t a = ((uint64_t)vendor << 40) | ((uint64_t)(uint8_t)(vendor + 0x02) << 32);
+    for (uint8_t i = 0; i < 4; i++) {
+        a |= (uint64_t)(uint8_t)(uid[i] - base + (i * 2)) << (24 - (i * 8));
+    }
+
+    // key B is key A rotated left by two bytes
+    *key = (keytype == 0) ? a : (((a << 16) | (a >> 32)) & 0xFFFFFFFFFFFF);
+    return PM3_SUCCESS;
+}
+
 static kdf_t KDFTable[] = {
     {"Saflok / Maid", 16, mfc_algo_saflok_all, 4},
     {"MIZIP", 5, mfc_algo_mizip_all, 4},
@@ -675,6 +803,8 @@ static kdf_t KDFTable[] = {
 #endif // ON_DEVICE
 
     {"Vanderbilt ACT", 40, mfc_algo_vanderbilt_all, 0},
+    {"HI! card", 16, mfc_algo_hi_all, 7},
+    {"Microel", 16, mfc_algo_microel_all, 4},
     // {"Vinglock", 16, mfc_algo_ving_all, 4}, // not implemented
     // {"Yale Doorman", 16, mfc_algo_yale_all, 4}, // not implemented
 };
@@ -764,7 +894,7 @@ int mfc_algo_touch_one(uint8_t *uid, uint8_t sector, uint8_t keytype, uint64_t *
 
 int generator_selftest(void) {
 #ifndef ON_DEVICE
-#define NUM_OF_TEST     11
+#define NUM_OF_TEST     15
 
     PrintAndLogEx(INFO, "------- " _CYAN_("PWD / KEY generator self tests") " --------");
 
@@ -856,6 +986,36 @@ int generator_selftest(void) {
     if (success)
         testresult++;
     PrintAndLogEx(success ? SUCCESS : WARNING, "UID | %s          | %012"PRIX64" - %s", sprint_hex(uid9, 4), key13, success ? _GREEN_("ok") : _RED_(">> 0729F3B2D37A <<"));
+
+    // MFC HI!
+    uint64_t key14 = 0;
+    mfc_algo_hi_one(uid9, 1, 0, &key14);
+    success = (key14 == 0xA7C49D36803E);
+    if (success)
+        testresult++;
+    PrintAndLogEx(success ? SUCCESS : WARNING, "UID | %s          | %012"PRIX64" - %s", sprint_hex(uid9, 4), key14, success ? _GREEN_("ok") : _RED_(">> A7C49D36803E <<"));
+
+    mfc_algo_hi_one(uid9, 4, 1, &key14);
+    success = (key14 == 0x6CBE86CBEBDD);
+    if (success)
+        testresult++;
+    PrintAndLogEx(success ? SUCCESS : WARNING, "UID | %s          | %012"PRIX64" - %s", sprint_hex(uid9, 4), key14, success ? _GREEN_("ok") : _RED_(">> 6CBE86CBEBDD <<"));
+
+    // MFC Microel
+    uint64_t key15 = 0;
+    mfc_algo_microel_one(uid9, 1, 0, &key15);
+    success = (key15 == 0xEB784D9FC113);
+    if (success)
+        testresult++;
+    PrintAndLogEx(success ? SUCCESS : WARNING, "UID | %s          | %012"PRIX64" - %s", sprint_hex(uid9, 4), key15, success ? _GREEN_("ok") : _RED_(">> EB784D9FC113 <<"));
+
+    // MFC TREA, operator 0x10
+    uint64_t key16 = 0;
+    mfc_algo_trea_one(uid9, 0x10, 1, &key16);
+    success = (key16 == 0x192C3F521012);
+    if (success)
+        testresult++;
+    PrintAndLogEx(success ? SUCCESS : WARNING, "UID | %s          | %012"PRIX64" - %s", sprint_hex(uid9, 4), key16, success ? _GREEN_("ok") : _RED_(">> 192C3F521012 <<"));
 
 
     PrintAndLogEx(SUCCESS, "------------------- Selftest %s", (testresult == NUM_OF_TEST) ? _GREEN_("ok") : _RED_("fail"));

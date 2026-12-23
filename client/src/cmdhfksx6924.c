@@ -47,6 +47,7 @@
 #include "iso7816/apduinfo.h"
 #include "cmdhf14a.h"
 #include "protocols.h"   // ISO7816 APDU return codes
+#include "parsers/parseksx6924.h"
 
 static int CmdHelp(const char *Cmd);
 
@@ -59,6 +60,22 @@ static int get_and_print_balance(void) {
 
     PrintAndLogEx(SUCCESS, "Current balance: " _YELLOW_("%u") " won/cents", balance);
     return PM3_SUCCESS;
+}
+
+// reads records 1.. of an SFI until the card refuses one
+static void ksx6924_read_sfi(uint8_t sfi, ksx6924_records_t *out) {
+    memset(out, 0, sizeof(*out));
+    for (uint8_t rec = 1; rec <= KSX6924_MAX_RECORDS; rec++) {
+        uint8_t buf[APDU_RES_LEN] = {0};
+        size_t len = 0;
+        uint16_t sw = 0;
+        if (EMVReadRecord(CC_CONTACTLESS, true, sfi, rec, buf, sizeof(buf), &len, &sw, NULL) != PM3_SUCCESS || sw != ISO7816_OK) {
+            break;
+        }
+        out->len[out->count] = MIN(len, KSX6924_RECORD_MAX);
+        memcpy(out->data[out->count], buf, out->len[out->count]);
+        out->count++;
+    }
 }
 
 static int CmdHFKSX6924Balance(const char *Cmd) {
@@ -98,20 +115,34 @@ static int CmdHFKSX6924Info(const char *Cmd) {
                   "Get info about a KS X 6924 transit card.\n"
                   "This application is used by T-Money (South Korea) and\n"
                   "Snapper+ (Wellington, New Zealand).",
-                  "hf ksx6924 info\n");
+                  "hf ksx6924 info\n"
+                  "hf ksx6924 info --selftest");
 
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("k", "keep", "keep field ON for next command"),
         arg_lit0("a", "apdu", "Show APDU requests and responses"),
+        arg_lit0(NULL, "selftest", "run the trip log parser selftest"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
     bool keep = arg_get_lit(ctx, 1);
     bool APDULogging = arg_get_lit(ctx, 2);
+    bool selftest = arg_get_lit(ctx, 3);
 
     CLIParserFree(ctx);
+
+    if (selftest) {
+        return ksx6924_selftest();
+    }
+
+    // listed as always available so the self test runs offline
+    if (IfPm3Iso14443a() == false) {
+        PrintAndLogEx(WARNING, "Only offline mode is available, use `" _YELLOW_("--selftest") "`");
+        return PM3_ENOTTY;
+    }
+
     SetAPDULogging(APDULogging);
 
     // KSX6924 info
@@ -209,6 +240,13 @@ static int CmdHFKSX6924Info(const char *Cmd) {
     KSX6924PrintPurseInfo(&purseInfo);
 
     get_and_print_balance();
+
+    static ksx6924_records_t trips, balances;
+    ksx6924_read_sfi(KSX6924_SFI_TRIPS, &trips);
+    ksx6924_read_sfi(KSX6924_SFI_BALANCES, &balances);
+    if (balances.count > 0) {
+        ksx6924_print_history(&trips, &balances);
+    }
 
 end:
     if (keep == false) {
@@ -358,7 +396,7 @@ end:
 static command_t CommandTable[] = {
     {"help",       CmdHelp,                AlwaysAvailable, "This help"},
     {"select",     CmdHFKSX6924Select,     IfPm3Iso14443a,  "Select application, and leave field up"},
-    {"info",       CmdHFKSX6924Info,       IfPm3Iso14443a,  "Tag information"},
+    {"info",       CmdHFKSX6924Info,       AlwaysAvailable, "Tag information"},
     {"balance",    CmdHFKSX6924Balance,    IfPm3Iso14443a,  "Get current purse balance"},
     {"init",       CmdHFKSX6924Initialize, IfPm3Iso14443a,  "Perform transaction initialization with Mpda"},
     {"prec",       CmdHFKSX6924PRec,       IfPm3Iso14443a,  "Send proprietary get record command (CLA=90, INS=4C)"},

@@ -244,12 +244,19 @@ static int CmdIOProxReader(const char *Cmd) {
     bool cm = arg_get_lit(ctx, 1);
     CLIParserFree(ctx);
 
+    int res;
     do {
-        lf_read(false, 12000);
-        demodIOProx(!cm);
+        res = lf_read_ex(false, 12000, !cm);
+        if (res == PM3_EOPABORTED) {
+            return PM3_SUCCESS;
+        }
+        // a failed read leaves the previous samples in the graph buffer
+        if (res == PM3_SUCCESS) {
+            demodIOProx(!cm);
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
-    return PM3_SUCCESS;
+    return cm ? PM3_SUCCESS : res;
 }
 
 static int CmdIOProxSim(const char *Cmd) {
@@ -311,6 +318,10 @@ static int CmdIOProxSim(const char *Cmd) {
     }
     if (!use_raw && !use_ssf && (vn_arg == UINT32_MAX || fc_arg == UINT32_MAX || cn_arg == UINT32_MAX)) {
         PrintAndLogEx(FAILED, "Must specify --vn/--fc/--cn, --ssf/--cn, or --raw");
+        return PM3_EINVARG;
+    }
+    if (!use_raw && !use_ssf && (vn_arg > 0xFF || fc_arg > 0xFF)) {
+        PrintAndLogEx(FAILED, "Version and facility code must be 0 - 255");
         return PM3_EINVARG;
     }
 
@@ -427,12 +438,16 @@ static int CmdIOProxClone(const char *Cmd) {
         PrintAndLogEx(FAILED, "Must specify --vn/--fc/--cn, --ssf/--cn, or --raw");
         return PM3_EINVARG;
     }
+    if (!use_raw && !use_ssf && (vn_arg > 0xFF || fc_arg > 0xFF)) {
+        PrintAndLogEx(FAILED, "Version and facility code must be 0 - 255");
+        return PM3_EINVARG;
+    }
 
     uint32_t blocks[3] = {T55x7_MODULATION_FSK2a | T55x7_BITRATE_RF_64 | 2 << T55x7_MAXBLOCK_SHIFT, 0, 0};
     char cardtype[16] = {"T55x7"};
     // Q5
     if (q5) {
-        blocks[0] = T5555_FIXED | T5555_MODULATION_FSK2 | T5555_INVERT_OUTPUT | T5555_SET_BITRATE(64) | 2 << T5555_MAXBLOCK_SHIFT;
+        blocks[0] = T5555_FIXED | T5555_MODULATION_FSK2a | T5555_SET_BITRATE(64) | 2 << T5555_MAXBLOCK_SHIFT;
         snprintf(cardtype, sizeof(cardtype), "Q5/T5555");
     }
 
@@ -488,7 +503,7 @@ static int CmdIOProxClone(const char *Cmd) {
     if (em) {
         res = em4x05_clone_tag(blocks, ARRAYLEN(blocks), 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, ARRAYLEN(blocks));
+        res = clone_t55xx_tag(blocks, ARRAYLEN(blocks), q5);
     }
     PrintAndLogEx(SUCCESS, "Done!");
     PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`lf io reader`") " to verify");
