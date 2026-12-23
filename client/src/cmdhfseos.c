@@ -50,6 +50,11 @@ static uint8_t zeros[16] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 #define MAX_SEOS_AID_LEN 16
 #define SEOS_MAX_KEYS 16
 
+// CLA INS P1 P2, Lc, 255 bytes, Le
+#define SEOS_SHORT_APDU_MAX 261
+// longest cryptogram in it: Lc also counts 85 81 L, 97 00, 8E 08 and the MAC
+#define SEOS_CRYPTOGRAM_MAX 240
+
 static int CmdHelp(const char *Cmd);
 
 typedef struct {
@@ -239,7 +244,7 @@ static void generate_command_wrapping(uint8_t *command_Header, int command_heade
     uint8_t padded_encrypted_Command[padded_unencrypted_Command_len];
     create_cryptogram(diversified_enc_key, padded_unencrypted_Command, padded_encrypted_Command, padded_unencrypted_Command_len, encryption_algorithm);
 
-    uint8_t enc_len = (uint8_t)padded_unencrypted_Command_len;
+    int enc_len = padded_unencrypted_Command_len;
     uint8_t asn1_tag_cryptograph[3];
     int cryptogram_tag_len;
     if (enc_len < 128) {
@@ -578,7 +583,7 @@ static int seos_write_data(uint8_t *rndICC, uint8_t *rndIFD, uint8_t *diversifie
     memcpy(unencrypted_command + unencrypted_command_len, sio, sio_size);
     unencrypted_command_len += sio_size;
 
-    uint8_t command_buffer[254];
+    uint8_t command_buffer[SEOS_SHORT_APDU_MAX];
     int command_len = 0;
 
     // PrintAndLogEx(SUCCESS, "Raw Command...................... " _YELLOW_("%s"), sprint_hex_inrow(unencrypted_command, unencrypted_command_len));
@@ -600,7 +605,7 @@ static int seos_write_data(uint8_t *rndICC, uint8_t *rndIFD, uint8_t *diversifie
     bool activate_field = false;
     bool keep_field_on = true;
 
-    uint8_t aUPDATE_CHALLENGE[254];
+    uint8_t aUPDATE_CHALLENGE[SEOS_SHORT_APDU_MAX];
     int aUPDATE_CHALLENGE_n = command_len;
     param_gethex_to_eol(completedCommandChar, 0, aUPDATE_CHALLENGE, sizeof(aUPDATE_CHALLENGE), &aUPDATE_CHALLENGE_n);
     int res = ExchangeAPDU14a(aUPDATE_CHALLENGE, aUPDATE_CHALLENGE_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
@@ -2054,7 +2059,7 @@ static int CmdHfSeosWrite(const char *Cmd) {
         arg_str0(NULL, "privacy-key", "<idx>", "Privacy key slot index. The selected slot provides both privacy encryption and MAC subkeys and is sent as the privacy slot identifier"),
         arg_str0(NULL, "auth-key", "<idx>", "Auth key slot index. The selected slot provides the auth key and is sent as the auth slot identifier"),
         arg_str0(NULL, "aid", "<hex>", "Use a custom SEOS AID"),
-        arg_str0("d", "data", "<hex>", "<0-128> hex bytes for data (Must be valid BER-TLV)"),
+        arg_str0("d", "data", "<hex>", "hex bytes for data, up to 235 with the default tag (Must be valid BER-TLV)"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -2090,7 +2095,7 @@ static int CmdHfSeosWrite(const char *Cmd) {
     int res = seos_get_custom_aid(ctx, 5, aid, &aid_len);
 
     int data_len = 0;
-    uint8_t data[128] = {};
+    uint8_t data[256] = {};
     CLIGetHexWithReturn(ctx, 6, data, &data_len);
 
     CLIParserFree(ctx);
@@ -2122,6 +2127,13 @@ static int CmdHfSeosWrite(const char *Cmd) {
     if (data_len == 0) {
         PrintAndLogEx(ERR, "Data to write must be supplied");
         return PM3_ESOFT;
+    }
+
+    // less the tag, the length 81 xx and one byte of padding
+    int data_max = SEOS_CRYPTOGRAM_MAX - data_tag_len - 3;
+    if (data_len > data_max) {
+        PrintAndLogEx(ERR, "Data is %d bytes, max %d with a tag of %d bytes", data_len, data_max, data_tag_len);
+        return PM3_EINVARG;
     }
 
     return seos_write((char *)oid, oid_len, data_tag, data_tag_len, privacy_key_index, auth_key_index, data, data_len, aid, aid_len);
