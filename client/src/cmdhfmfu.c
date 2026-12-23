@@ -9264,10 +9264,15 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
                 PrintAndLogEx(NORMAL, "( " _RED_("fail") " )");
                 break;
             }
-            case PM3_ETIMEOUT:
-            default: {
+            case PM3_ETIMEOUT: {
                 PrintAndLogEx(NORMAL, "");
                 PrintAndLogEx(WARNING, "command execution time out");
+                goto out;
+            }
+            default: {
+                PrintAndLogEx(NORMAL, "( " _RED_("fail") " )");
+                PrintAndLogEx(WARNING, "Write failed, wipe stopped at block %u", i);
+                PrintAndLogEx(HINT, "Hint: Block may be locked, or need a password / key");
                 goto out;
             }
         }

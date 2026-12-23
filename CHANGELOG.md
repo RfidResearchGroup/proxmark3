@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mfu wipe` - a write refused by the card was reported as a time out (@Antiklesys)
 - Fixed `hf mfu wrbl` - a write refused by the card was reported as a time out (@Antiklesys)
 - Fixed `lf t55xx config -c` - FSK1, FSK2a and BIa block 0 with inverse data bit now set the right polarity (@iceman1001)
 - Fixed `hf readerid` - weak FeliCa steps were still missed or taken for ISO14443-A, step threshold now 12 (@iceman1001)
