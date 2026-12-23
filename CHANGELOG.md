@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf io watch` - format string without argument crashed the device on a decode (@iceman1001)
 - Fixed `hw ping` - payload capped at what the device / link takes, not the client's PM3_CMD_DATA_SIZE, and round trip timed in fractional ms (@Antiklesys)
 - Fixed JSON loading - printed `loaded` before parsing the file (@iceman1001)
 - Changed `lf em 4x05 info` and `lf hitag info` - say when no tag was found (@iceman1001)
