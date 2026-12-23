@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf hitag hts sim` - a read block request overran the reply buffer, block size constant was 256 bytes instead of 16 (@Antiklesys)
 - Fixed `lf t55xx config` - `-i` was dropped when given with a modulation, now toggles the polarity it sets (@iceman1001)
 - Changed `hf readerid` - every other short capture starts a random 0-30 ms late, instead of 15 ms on every third (@iceman1001)
 - Fixed `hf readerid` - FeliCa readers were reported as ISO14443-A, the step threshold missed their weaker steps (@iceman1001)
