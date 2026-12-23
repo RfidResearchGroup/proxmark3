@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf 15 slix*`, `hf 15 passprotect*` - an error answer to GET RANDOM gives the password / locked message, not `no tag found` (@iceman1001)
 - Fixed `hf 15 slix*`, `hf 15 passprotect*` - an error answer from the tag was reported as ok (@Antiklesys)
 - Fixed `hf iclass wrbl`, `hf iclass creditepurse` - an unanswered write could be reported as ok, one answered at the last try as failed (@Antiklesys)
 - Fixed `hf mfu wipe` - a write refused by the card was reported as a time out (@Antiklesys)
