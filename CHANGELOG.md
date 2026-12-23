@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `lf t55xx detect` - extended mode biphase with inverse data named as block 0 does, `lf nedap clone` drops the manual config hint (@iceman1001)
 - Fixed `commands.json` - the first command of each group and `smart upgrade` were missing (@founder4)
 - Fixed `lf t55xx detect` - extended mode biphase with inverse data, e.g. nedap clones, was not detected (@iceman1001)
 - Changed `data detectclock`, `data fitscore`, `data autodemod` - pm3_fit shares and pairs FFT correlations, about 2x faster (@iceman1001)

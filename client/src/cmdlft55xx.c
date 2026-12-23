@@ -295,6 +295,15 @@ static bool t55xx_conf_xmode(const t55xx_conf_block_t *c) {
     return (c->Q5 == false) && ((c->block0 & T55x7_X_MODE) != 0) && (master == 0x6 || master == 0x9);
 }
 
+// biphase plus inverse data was found by the biphase a demod, or the other way round. Name it as block 0 does
+static void t55xx_hit_block0_biphase(t55xx_conf_block_t *c) {
+    const uint8_t mod = (c->block0 >> 12) & 0x1F;
+    if (t55xx_conf_xmode(c) && (c->block0 & 0x02) && (mod == DEMOD_BI || mod == DEMOD_BIa)
+            && (c->modulation == DEMOD_BI || c->modulation == DEMOD_BIa)) {
+        c->modulation = mod;
+    }
+}
+
 // bit period in field clocks, 0 if the bit rate is not one the tag can have.
 // extended mode keeps n in the bit rate field, for RF/(2n+2)
 static uint8_t t55xx_conf_clock(const t55xx_conf_block_t *c) {
@@ -2914,6 +2923,10 @@ bool t55xxTryDetectModulationEx(uint8_t downlink_mode, bool print_config, uint32
         capture = NULL;
     }
     free(capture);
+
+    for (int i = 0; i < hits; i++) {
+        t55xx_hit_block0_biphase(&tests[i]);
+    }
 
     if (hits == 1) {
         config.modulation = tests[0].modulation;
