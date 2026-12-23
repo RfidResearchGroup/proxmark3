@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `commands.json` - the first command of each group and `smart upgrade` were missing (@founder4)
 - Changed `data autocorr` - captures longer than one FFT use block FFTs, 400k samples 283 s to 1 s (@iceman1001)
 - Fixed `hf seos sim` - answers over 111 bytes to a reader with FSD 128 or 256 were not sent, modulation buffer too small (@iceman1001)
 - Changed `hf 14a sim` - APDU mode modulation buffer sized by the longest frame, 5.8 kB less BigBuf on PM5 (@iceman1001)
