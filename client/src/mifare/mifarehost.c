@@ -1692,6 +1692,10 @@ uint16_t detect_mf_magic(bool is_mfc, uint8_t key_type, uint64_t key) {
     if ((isMagic & MAGIC_FLAG_QL88) == MAGIC_FLAG_QL88) {
         PrintAndLogEx(SUCCESS, "Magic capabilities... " _GREEN_("QL88"));
     }
+
+    if ((isMagic & MAGIC_FLAG_OTP2) == MAGIC_FLAG_OTP2) {
+        PrintAndLogEx(SUCCESS, "Magic capabilities... " _GREEN_("OTP 2.0"));
+    }
     return isMagic;
 }
 
