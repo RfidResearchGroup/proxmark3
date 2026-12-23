@@ -3484,6 +3484,11 @@ static bool t55xx_block0_plausible(uint32_t block0, uint8_t mode, uint8_t clk, i
         if (EM4x05_GET_BITRATE(bitRate) != clk) {
             return false;
         }
+
+        // inverse data sends biphase as biphase a and the other way round
+        if ((block0 & 0x02) && (modread == DEMOD_BI || modread == DEMOD_BIa)) {
+            modread ^= (DEMOD_BI ^ DEMOD_BIa);
+        }
     }
 
     //test modulation
