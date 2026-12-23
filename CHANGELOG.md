@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf readerid` - every other short capture starts a random 0-30 ms late, instead of 15 ms on every third (@iceman1001)
 - Fixed `hf readerid` - FeliCa readers were reported as ISO14443-A, the step threshold missed their weaker steps (@iceman1001)
 - Changed `data detectclock`, `data fitscore`, `data autodemod` - pruned template FFT and shared scores, about 30% faster (@iceman1001)
 - Fixed `data fitscore` - timing search read one sample past the correlation, left over from the previous hypothesis (@iceman1001)
