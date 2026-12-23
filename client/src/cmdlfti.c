@@ -322,12 +322,19 @@ static int CmdTIReader(const char *Cmd) {
         PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
     }
 
+    int res = PM3_SUCCESS;
     do {
         clearCommandBuffer();
         SendCommandNG(CMD_LF_TI_READ, NULL, 0);
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_LF_TI_READ, &resp, 2000) == false) {
+            PrintAndLogEx(WARNING, "command execution time out");
+            return PM3_ETIMEOUT;
+        }
+        res = resp.status;
     } while (cm && (kbd_enter_pressed() == false));
 
-    return PM3_SUCCESS;
+    return res;
 }
 
 // write new data to a r/w TI tag

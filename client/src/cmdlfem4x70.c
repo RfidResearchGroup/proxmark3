@@ -17,6 +17,7 @@
 //-----------------------------------------------------------------------------
 
 #include "cmdlfem4x70.h"
+#include "cmdlfem.h"         // em_print_no_tag
 #include <ctype.h>
 #include "cmdparser.h"    // command_t
 #include "cliparser.h"
@@ -457,6 +458,8 @@ static int CmdEM4x70Info(const char *Cmd) {
         PrintAndLogEx(WARNING, "timeout while waiting for reply");
     } else if (result == PM3_SUCCESS) {
         em4x70_print_info_result(&info);
+    } else if (result == PM3_ENODATA) {
+        em_print_no_tag();
     } else {
         PrintAndLogEx(FAILED, "Reading ( " _RED_("fail") " )");
     }
@@ -507,6 +510,8 @@ static int CmdEM4x70Write(const char *Cmd) {
         PrintAndLogEx(WARNING, "timeout while waiting for reply");
     } else if (result == PM3_SUCCESS) {
         em4x70_print_info_result(&info);
+    } else if (result == PM3_ENODATA) {
+        em_print_no_tag();
     } else {
         PrintAndLogEx(FAILED, "Writing ( " _RED_("fail") " )");
     }
@@ -591,6 +596,8 @@ static int CmdEM4x70Brute(const char *Cmd) {
         PrintAndLogEx(WARNING, "\nNo response from Proxmark3. Aborting...");
     } else if (result == PM3_SUCCESS) {
         PrintAndLogEx(INFO, "Partial Key Response... %02X %02X", data.partial_key[0], data.partial_key[1]);
+    } else if (result == PM3_ENODATA) {
+        em_print_no_tag();
     } else {
         PrintAndLogEx(FAILED, "Bruteforce of partial key ( "  _RED_("fail") " )");
     }
@@ -636,6 +643,8 @@ static int CmdEM4x70Unlock(const char *Cmd) {
         PrintAndLogEx(WARNING, "timeout while waiting for reply");
     } else if (result == PM3_SUCCESS) {
         em4x70_print_info_result(&info);
+    } else if (result == PM3_ENODATA) {
+        em_print_no_tag();
     } else {
         PrintAndLogEx(FAILED, "Unlocking tag ( " _RED_("fail") " )");
     }
@@ -694,6 +703,8 @@ static int CmdEM4x70Auth(const char *Cmd) {
         PrintAndLogEx(INFO, "Tag Auth Response: %02X %02X %02X", data.grn.grn[0], data.grn.grn[1], data.grn.grn[2]);
     } else if (PM3_ETIMEOUT == result) {
         PrintAndLogEx(WARNING, "timeout while waiting for reply");
+    } else if (PM3_ENODATA == result) {
+        em_print_no_tag();
     } else {
         PrintAndLogEx(FAILED, "TAG Authentication ( " _RED_("fail") " )");
     }
@@ -735,6 +746,8 @@ static int CmdEM4x70SetPIN(const char *Cmd) {
     } else if (result == PM3_SUCCESS) {
         em4x70_print_info_result(&info);
         PrintAndLogEx(INFO, "Writing new PIN ( " _GREEN_("ok") " )");
+    } else if (result == PM3_ENODATA) {
+        em_print_no_tag();
     } else {
         PrintAndLogEx(FAILED, "Writing new PIN ( " _RED_("fail") " )");
     }
@@ -774,6 +787,9 @@ static int CmdEM4x70SetKey(const char *Cmd) {
     if (PM3_ETIMEOUT == result) {
         PrintAndLogEx(WARNING, "timeout while waiting for reply");
         return PM3_ETIMEOUT;
+    } else if (PM3_ENODATA == result) {
+        em_print_no_tag();
+        return result;
     } else if (PM3_SUCCESS != result) {
         PrintAndLogEx(FAILED, "Writing new key " _RED_("fail"));
         return result;
@@ -817,6 +833,9 @@ static int CmdEM4x70SetKey(const char *Cmd) {
 
     if (PM3_ETIMEOUT == result) {
         PrintAndLogEx(WARNING, "timeout while waiting for reply");
+        return result;
+    } else if (PM3_ENODATA == result) {
+        em_print_no_tag();
         return result;
     } else if (PM3_SUCCESS != result) {
         PrintAndLogEx(FAILED, "Authenticating with new key ( " _RED_("fail") " )");
@@ -1156,6 +1175,9 @@ static int CmdEM4x70AutoRecover(const char *Cmd) {
     if (PM3_ETIMEOUT == result) {
         PrintAndLogEx(WARNING, "timeout while waiting for reply");
         return result;
+    } else if (PM3_ENODATA == result) {
+        em_print_no_tag();
+        return result;
     } else if (PM3_SUCCESS != result) {
         PrintAndLogEx(FAILED, "Authenticating with provided values ( " _RED_("fail") " )");
         return result;
@@ -1199,7 +1221,11 @@ static int CmdEM4x70AutoRecover(const char *Cmd) {
             PrintAndLogEx(HINT, "Hint: Block %d data may have been overwritten. Manually restart at step %d", block, step);
             return result;
         } else if (PM3_SUCCESS != result) {
-            PrintAndLogEx(FAILED, "Writing block %d ( " _RED_("fail") " )", block);
+            if (PM3_ENODATA == result) {
+                em_print_no_tag();
+            } else {
+                PrintAndLogEx(FAILED, "Writing block %d ( " _RED_("fail") " )", block);
+            }
             PrintAndLogEx(HINT, "Hint: Block %d data was overwritten.  Manually restart at step %d", block, step);
             return result;
         }
@@ -1221,7 +1247,11 @@ static int CmdEM4x70AutoRecover(const char *Cmd) {
             PrintAndLogEx(HINT, "Hint: Block %d data was overwritten. Manually restart at step %d", block, step);
             return result;
         } else if (PM3_SUCCESS != result) {
-            PrintAndLogEx(FAILED, "Writing block %d ( " _RED_("fail") " )", block);
+            if (PM3_ENODATA == result) {
+                em_print_no_tag();
+            } else {
+                PrintAndLogEx(FAILED, "Writing block %d ( " _RED_("fail") " )", block);
+            }
             PrintAndLogEx(HINT, "Hint: Block %d data was overwritten. Manually restart at step %d", block, step);
             return result;
         } else {
@@ -1257,7 +1287,11 @@ static int CmdEM4x70AutoRecover(const char *Cmd) {
             PrintAndLogEx(HINT, "Hint: Block %d data (" _GREEN_("%02X%02X") ") may need to be rewritten", block, brute.partial_key[0], brute.partial_key[1]);
             return result;
         } else if (PM3_SUCCESS != result) {
-            PrintAndLogEx(FAILED, "Writing block %d ( " _RED_("fail") " )", block);
+            if (PM3_ENODATA == result) {
+                em_print_no_tag();
+            } else {
+                PrintAndLogEx(FAILED, "Writing block %d ( " _RED_("fail") " )", block);
+            }
             PrintAndLogEx(HINT, "Hint: Block %d data (" _GREEN_("%02X%02X") ") may need to be rewritten", block, brute.partial_key[0], brute.partial_key[1]);
             return result;
         }

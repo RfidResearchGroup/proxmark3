@@ -1870,7 +1870,8 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_TI_READ: {
-            ReadTItag(true);
+            int res = ReadTItag(true);
+            reply_ng(CMD_LF_TI_READ, res, NULL, 0);
             break;
         }
         case CMD_LF_TI_WRITE: {
@@ -2773,7 +2774,8 @@ static void PacketReceived(PacketCommandNG *packet) {
                                   );  // ## Simulate iso14443a tag - pass tag type & UID
             break;
         }
-        case CMD_HF_ISO14443A_SIM_APDU: {
+        case CMD_HF_ISO14443A_SIM_APDU:
+        case CMD_HF_ISO14443A_SIM_APDU_PART: {
             // late answer after the sim ended
             break;
         }
@@ -4454,6 +4456,7 @@ static void PacketReceived(PacketCommandNG *packet) {
                 bb[0] = payload->arg;
             } else {
                 memcpy(bb, payload->mode, payload->mlen);
+                bb[payload->mlen] = '\0';
             }
 
             standalone_set_active(true);

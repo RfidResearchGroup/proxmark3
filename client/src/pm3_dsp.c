@@ -126,6 +126,50 @@ void pm3_fft_plan_destroy(pm3_fft_plan_t *plan) {
     free(plan);
 }
 
+// radix 2 butterflies from block size `first` up, on bit reversed data
+static void fft_stages(const pm3_fft_plan_t *plan, pm3_cplx_t *data, size_t first) {
+
+    const size_t n = plan->n;
+
+    for (size_t span = first; span <= n; span <<= 1) {
+
+        const size_t half = span / 2;
+        const size_t step = n / span;
+
+        for (size_t base = 0; base < n; base += span) {
+
+            // k = 0, the twiddle is 1
+            {
+                pm3_cplx_t *lo = &data[base];
+                pm3_cplx_t *hi = &data[base + half];
+
+                const double tr = hi->re;
+                const double ti = hi->im;
+
+                hi->re = lo->re - tr;
+                hi->im = lo->im - ti;
+                lo->re += tr;
+                lo->im += ti;
+            }
+
+            for (size_t k = 1; k < half; k++) {
+
+                const pm3_cplx_t w = plan->twiddle[k * step];
+                pm3_cplx_t *lo = &data[base + k];
+                pm3_cplx_t *hi = &data[base + k + half];
+
+                const double tr = hi->re * w.re - hi->im * w.im;
+                const double ti = hi->re * w.im + hi->im * w.re;
+
+                hi->re = lo->re - tr;
+                hi->im = lo->im - ti;
+                lo->re += tr;
+                lo->im += ti;
+            }
+        }
+    }
+}
+
 void pm3_fft(const pm3_fft_plan_t *plan, pm3_cplx_t *data, bool inverse) {
 
     if (plan == NULL || data == NULL) {
@@ -151,28 +195,7 @@ void pm3_fft(const pm3_fft_plan_t *plan, pm3_cplx_t *data, bool inverse) {
         }
     }
 
-    for (size_t span = 2; span <= n; span <<= 1) {
-
-        const size_t half = span / 2;
-        const size_t step = n / span;
-
-        for (size_t base = 0; base < n; base += span) {
-            for (size_t k = 0; k < half; k++) {
-
-                const pm3_cplx_t w = plan->twiddle[k * step];
-                pm3_cplx_t *lo = &data[base + k];
-                pm3_cplx_t *hi = &data[base + k + half];
-
-                const double tr = hi->re * w.re - hi->im * w.im;
-                const double ti = hi->re * w.im + hi->im * w.re;
-
-                hi->re = lo->re - tr;
-                hi->im = lo->im - ti;
-                lo->re += tr;
-                lo->im += ti;
-            }
-        }
-    }
+    fft_stages(plan, data, 2);
 
     if (inverse) {
         const double scale = 1.0 / (double)n;
@@ -181,6 +204,38 @@ void pm3_fft(const pm3_fft_plan_t *plan, pm3_cplx_t *data, bool inverse) {
             data[i].im *= -scale;
         }
     }
+}
+
+// Forward transform of head[0..used) followed by zeros.  Every butterfly of the
+// first log2(n / m) stages, m = used rounded up to a power of two, pairs a value
+// with a zero, so each block of n / m outputs starts as copies of one input
+void pm3_fft_head(const pm3_fft_plan_t *plan, const pm3_cplx_t *head, size_t used, pm3_cplx_t *out) {
+
+    if (plan == NULL || head == NULL || out == NULL) {
+        return;
+    }
+
+    const size_t n = plan->n;
+    size_t m = 1;
+    while (m < used && m < n) {
+        m <<= 1;
+    }
+
+    const size_t blk = n / m;
+    for (size_t b = 0; b < m; b++) {
+
+        const size_t src = plan->rev[b * blk];
+        pm3_cplx_t v = { 0.0, 0.0 };
+        if (src < used) {
+            v = head[src];
+        }
+
+        for (size_t t = 0; t < blk; t++) {
+            out[(b * blk) + t] = v;
+        }
+    }
+
+    fft_stages(plan, out, blk * 2);
 }
 
 bool pm3_window_from_str(const char *str, pm3_window_t *out) {

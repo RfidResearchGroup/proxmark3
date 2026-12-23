@@ -531,7 +531,7 @@ void EMVsim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t atqa
                 // all commands must have a valid CRC
                 if (!CheckCrc14A(receivedCmd, receivedCmd_len)) {
                     if (g_dbglevel >= DBG_EXTENDED)
-                        Dbprintf("[MFEMUL_WORK] All commands must have a valid CRC %02X (%d)", receivedCmd,
+                        Dbprintf("[MFEMUL_WORK] All commands must have a valid CRC %02X (%d)", receivedCmd[0],
                                  receivedCmd_len);
                     break;
                 }
