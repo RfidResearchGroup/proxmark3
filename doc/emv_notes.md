@@ -99,7 +99,7 @@ MSD - compatibility mode. Now it work always. But it less secure and in near fut
 -----------      ----------------------- general -----------------------
 help             This help
 list             List ISO7816 history
-test             Crypto logic test
+test             Perform EMV self tests
 -----------      ---------------------- operations ---------------------
 challenge        Generate challenge
 exec             Executes EMV contactless transaction
@@ -117,11 +117,13 @@ select           Select applet
 
 All main commands are parts of EMV specification. Commands than not described there:
 
+`emv reader -v` checks each transaction log record against the log format (`9F4F`). If a record is too short, the reader reports its number and skips it.
+
 `emv scan` - scans card and saves all records to json file. Can be executed with or without tags disassembly. 
 
 `emv roca` - extract public keys from cards (part of `emv scan`)
 
-`emv test` - test all crypto code from emv part of proxmark.
+`emv test` runs the offline parser and crypto tests, including checks for TLV encoding and DOL formatting. Add `-l` to run the longer tests as well.
 
 ### Useful links
 ^[Top](#top)

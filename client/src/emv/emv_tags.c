@@ -23,6 +23,7 @@
 #endif
 
 #include "emv_tags.h"
+#include "emv/dol.h"
 #include <stdlib.h>
 #include <string.h>
 #include "commonutil.h"
@@ -36,6 +37,7 @@ enum emv_tag_t {
     EMV_TAG_AFL,
     EMV_TAG_STRING,
     EMV_TAG_NUMERIC,
+    EMV_TAG_COMPRESSED_NUMERIC,
     EMV_TAG_YYMMDD,
     EMV_TAG_CVR,
     EMV_TAG_CID,
@@ -193,7 +195,7 @@ static const struct emv_tag emv_tags[] = {
     { 0x53,     "Discretionary data (or template)",                            EMV_TAG_GENERIC,  NULL },
     { 0x56,     "Track 1 Data",                                                EMV_TAG_GENERIC,  NULL },
     { 0x57,     "Track 2 Equivalent Data",                                     EMV_TAG_GENERIC,  NULL },
-    { 0x5a,     "Application Primary Account Number (PAN)",                    EMV_TAG_GENERIC,  NULL },
+    { 0x5a,     "Application Primary Account Number (PAN)",                    EMV_TAG_COMPRESSED_NUMERIC,  NULL },
     { 0x5f20,   "Cardholder Name",                                             EMV_TAG_STRING,   NULL },
     { 0x5f24,   "Application Expiration Date",                                 EMV_TAG_YYMMDD,   NULL },
     { 0x5f25,   "Application Effective Date",                                  EMV_TAG_YYMMDD,   NULL },
@@ -208,6 +210,7 @@ static const struct emv_tag emv_tags[] = {
     { 0x5f54,   "Bank Identifier Code (BIC)",                                  EMV_TAG_GENERIC,  NULL },
     { 0x5f55,   "Issuer Country Code (alpha2 format)",                         EMV_TAG_STRING,   NULL },
     { 0x5f56,   "Issuer Country Code (alpha3 format)",                         EMV_TAG_STRING,   NULL },
+    { 0x5f57,   "Account Type",                                                EMV_TAG_NUMERIC,  NULL },
 
     { 0x61,     "Application Template",                                        EMV_TAG_GENERIC,  NULL },
     { 0x6f,     "File Control Information (FCI) Template",                     EMV_TAG_GENERIC,  NULL },
@@ -247,7 +250,7 @@ static const struct emv_tag emv_tags[] = {
     { 0x9f01,   "Acquirer Identifier",                                         EMV_TAG_NUMERIC,  NULL },
     { 0x9f02,   "Amount, Authorised (Numeric)",                                EMV_TAG_NUMERIC,  NULL },
     { 0x9f03,   "Amount, Other (Numeric)",                                     EMV_TAG_NUMERIC,  NULL },
-    { 0x9f04,   "Amount, Other (Binary)",                                      EMV_TAG_NUMERIC,  NULL },
+    { 0x9f04,   "Amount, Other (Binary)",                                      EMV_TAG_GENERIC,  NULL },
     { 0x9f05,   "Application Discretionary Data",                              EMV_TAG_GENERIC,  NULL },
     { 0x9f07,   "Application Usage Control",                                   EMV_TAG_BITMASK,  &EMV_AUC },
     { 0x9f08,   "Application Version Number",                                  EMV_TAG_GENERIC,  NULL },
@@ -267,14 +270,14 @@ static const struct emv_tag emv_tags[] = {
     { 0x9f17,   "Personal Identification Number (PIN) Try Counter",            EMV_TAG_GENERIC,  NULL },
     { 0x9f18,   "Issuer Script Identifier",                                    EMV_TAG_GENERIC,  NULL },
     { 0x9f19,   "Token Requestor ID",                                          EMV_TAG_GENERIC,  NULL },
-    { 0x9f1a,   "Terminal Country Code",                                       EMV_TAG_GENERIC,  NULL },
+    { 0x9f1a,   "Terminal Country Code",                                       EMV_TAG_NUMERIC,  NULL },
     { 0x9f1b,   "Terminal Floor Limit",                                        EMV_TAG_GENERIC,  NULL },
     { 0x9f1c,   "Terminal Identification",                                     EMV_TAG_STRING,   NULL },
     { 0x9f1d,   "Terminal Risk Management Data",                               EMV_TAG_GENERIC,  NULL },
     { 0x9f1e,   "Interface Device (IFD) Serial Number",                        EMV_TAG_STRING,   NULL },
     { 0x9f1f,   "Track 1 Discretionary Data",                                  EMV_TAG_STRING,   NULL },
-    { 0x9f20,   "Track 2 Discretionary Data",                                  EMV_TAG_STRING,   NULL },
-    { 0x9f21,   "Transaction Time",                                            EMV_TAG_GENERIC,  NULL },
+    { 0x9f20,   "Track 2 Discretionary Data",                                  EMV_TAG_COMPRESSED_NUMERIC,   NULL },
+    { 0x9f21,   "Transaction Time",                                            EMV_TAG_NUMERIC,  NULL },
     { 0x9f22,   "Certification Authority Public Key Index - Terminal",         EMV_TAG_GENERIC,  NULL },
     { 0x9f23,   "Upper Consecutive Offline Limit",                             EMV_TAG_GENERIC,  NULL },
     { 0x9f24,   "Payment Account Reference (PAR)",                             EMV_TAG_GENERIC,  NULL },
@@ -288,7 +291,7 @@ static const struct emv_tag emv_tags[] = {
     { 0x9f32,   "Issuer Public Key Exponent",                                  EMV_TAG_GENERIC,  NULL },
     { 0x9f33,   "Terminal Capabilities",                                       EMV_TAG_GENERIC,  NULL },
     { 0x9f34,   "Cardholder Verification Method (CVM) Results",                EMV_TAG_GENERIC,  NULL },
-    { 0x9f35,   "Terminal Type",                                               EMV_TAG_GENERIC,  NULL },
+    { 0x9f35,   "Terminal Type",                                               EMV_TAG_NUMERIC,  NULL },
     { 0x9f36,   "Application Transaction Counter (ATC)",                       EMV_TAG_GENERIC,  NULL },
     { 0x9f37,   "Unpredictable Number",                                        EMV_TAG_GENERIC,  NULL },
     { 0x9f38,   "Processing Options Data Object List (PDOL)",                  EMV_TAG_DOL,      NULL },
@@ -491,9 +494,9 @@ static void emv_tag_dump_dol(const struct tlv *tlv, const struct emv_tag *tag, i
         struct tlv doltlv;
         const struct emv_tag *doltag;
 
-        if (!tlv_parse_tl(&buf, &left, &doltlv)) {
-            PrintAndLogEx(INFO, "%*sInvalid Tag-Len", (level * 4), " ");
-            continue;
+        if (!dol_read_entry(&buf, &left, &doltlv)) {
+            PrintAndLogEx(INFO, "%*sInvalid data object list", level * 4, " ");
+            break;
         }
 
         doltag = emv_get_tag(&doltlv);
@@ -770,6 +773,7 @@ bool emv_tag_dump(const struct tlv *tlv, int level) {
 
     switch (tag->type) {
         case EMV_TAG_GENERIC:
+        case EMV_TAG_COMPRESSED_NUMERIC:
             PrintAndLogEx(NORMAL, "");
             break;
         case EMV_TAG_BITMASK:
@@ -810,6 +814,16 @@ bool emv_tag_dump(const struct tlv *tlv, int level) {
     };
 
     return true;
+}
+
+// Book 3 v4.4, Annex A defines the data formats used by DOL padding.
+emv_data_format_t emv_get_data_format(const struct tlv *tlv) {
+    enum emv_tag_t type = emv_get_tag(tlv)->type;
+    if (type == EMV_TAG_NUMERIC || type == EMV_TAG_YYMMDD)
+        return EMV_DATA_NUMERIC;
+    if (type == EMV_TAG_COMPRESSED_NUMERIC)
+        return EMV_DATA_COMPRESSED_NUMERIC;
+    return EMV_DATA_OTHER;
 }
 
 const char *emv_get_tag_name(const struct tlv *tlv) {
