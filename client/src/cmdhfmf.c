@@ -3533,8 +3533,9 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
 
     // detect MFC EV1 Signature
     bool is_ev1 = detect_mfc_ev1_signature();
-    bool is_ql88 = mf_check_keys(68, MF_KEY_B, false, 1, (uint8_t *)g_mifare_ql88_signature_key_b, &key64) == PM3_SUCCESS;
-    if (is_ev1 || (is_ql88 && sector_cnt == MIFARE_1K_MAXSECTOR)) {
+    bool is_ql88 = (is_ev1 == false) && (sector_cnt == MIFARE_1K_MAXSECTOR) &&
+                   (mf_check_keys(68, MF_KEY_B, false, 1, (uint8_t *)g_mifare_ql88_signature_key_b, &key64) == PM3_SUCCESS);
+    if (is_ev1 || is_ql88) {
         // include the signature sectors
         sector_cnt += 2;
 

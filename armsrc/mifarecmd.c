@@ -59,6 +59,10 @@
 # define MFC_ACQ_ROUND_BUDGET_MS 2900 // target budget; a blocking attempt may overshoot
 #endif
 
+#ifndef MFC_QL88_SIGNATURE_KEY_B
+# define MFC_QL88_SIGNATURE_KEY_B 0x707B11FC1481 // MFC QL88 signature sector 17 key B
+#endif
+
 // send an incomplete dummy response in order to trigger the card's authentication failure timeout
 #ifndef CHK_TIMEOUT
 # define CHK_TIMEOUT(void) { \
@@ -2876,8 +2880,9 @@ int MifareECardLoad(uint8_t sectorcnt, uint8_t keytype, uint8_t *key, uint8_t *l
             .first_kt = keytype,
         };
 
+        // MIFARE Classic 1K Ev1  ,  MIFARE Classic MINI Ev1
         // Do not apply EV1's sector 16/17 handling to QL88.
-        if (sectorcnt == 18 && emlGetKey(17, MF_KEY_B) != 0x707B11FC1481) {
+        if (sectorcnt == 18 && emlGetKey(17, MF_KEY_B) != MFC_QL88_SIGNATURE_KEY_B) {
             // MFC 1K EV1, skip sector 16 since its lockdown
             if (s == 16) {
                 // unknown sector trailer, keep the keys, set only the AC
@@ -3549,7 +3554,7 @@ void MifareCIdent(bool is_mfc, uint8_t keytype, uint8_t *key) {
         res = iso14443a_select_card(uid, NULL, &cuid, true, 0, true);
         if (res) {
 
-            if (mifare_classic_authex(pcs, cuid, 68, MF_KEY_B, 0x707B11FC1481, AUTH_FIRST, NULL, NULL) == 0) {
+            if (mifare_classic_authex(pcs, cuid, 68, MF_KEY_B, MFC_QL88_SIGNATURE_KEY_B, AUTH_FIRST, NULL, NULL) == 0) {
                 flag |= MAGIC_FLAG_QL88;
             }
             crypto1_deinit(pcs);
