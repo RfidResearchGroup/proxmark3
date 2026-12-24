@@ -2228,7 +2228,7 @@ void iClass_Dump(uint8_t *msg) {
 
         response.isOK = dumpsuccess;
         response.block_cnt = i - cmd->start_block;
-        response.bb_offset = dataout - BigBuf_get_addr();
+        response.bb_offset = BigBuf_offset(dataout);
         reply_ng(CMD_HF_ICLASS_DUMP, PM3_SUCCESS, (uint8_t *)&response, sizeof(response));
     }
 
@@ -2413,6 +2413,7 @@ void iClass_WriteBlock(uint8_t *msg) {
 
     uint8_t resp[10] = {0};
 
+    res = false;
     uint8_t tries = 3;
     while (tries-- > 0) {
 
@@ -2436,8 +2437,7 @@ void iClass_WriteBlock(uint8_t *msg) {
         }
     }
 
-    if (tries == 0) {
-        res = false;
+    if (res == false) {
         goto out;
     }
 
@@ -2541,6 +2541,7 @@ void iclass_credit_epurse(iclass_credit_epurse_t *payload) {
 
     uint8_t resp[10] = {0};
 
+    res = false;
     uint8_t tries = 3;
     while (tries-- > 0) {
 
@@ -2563,8 +2564,7 @@ void iclass_credit_epurse(iclass_credit_epurse_t *payload) {
         }
     }
 
-    if (tries == 0) {
-        res = false;
+    if (res == false) {
         goto out;
     }
 
@@ -2585,6 +2585,7 @@ void iclass_credit_epurse(iclass_credit_epurse_t *payload) {
 
     start_time = eof_time + DELAY_ICLASS_VICC_TO_VCD_READER;
 
+    res = false;
     tries = 3;
     while (tries-- > 0) {
 
@@ -2607,8 +2608,7 @@ void iclass_credit_epurse(iclass_credit_epurse_t *payload) {
         }
     }
 
-    if (tries == 0) {
-        res = false;
+    if (res == false) {
         goto out;
     }
 

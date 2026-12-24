@@ -1455,6 +1455,19 @@ bool DetectST(uint8_t *buffer, size_t *size, int *foundclock, size_t *ststart, s
                 dataloc++;
             }
         }
+
+        // the copy ends a few samples into the next ST, a partial edge there splices into a spike
+        if (i == datalen && i > (size_t)(2 * tol)) {
+            const int mid = (high + low) / 2;
+            const size_t seg_end = newloc + i;
+            const uint8_t ref = buffer[seg_end - tol - 1];
+            for (size_t k = seg_end - tol; k < seg_end; k++) {
+                if ((buffer[k] < mid) != (ref < mid)) {
+                    memset(buffer + k, ref, seg_end - k);
+                    break;
+                }
+            }
+        }
         newloc += i;
         //skip next ST  -  we just assume it will be there from now on...
         if (g_debugMode == 2) prnt("DEBUG STT: skipping STT at %zu to %zu", dataloc, dataloc + (clk * 4));
@@ -1625,6 +1638,11 @@ static uint16_t cleanAskRawDemod(uint8_t *bits, size_t *size, int clk, int inver
     uint8_t cl_4 = clk / 4;
     uint8_t cl_2 = clk / 2;
     bool waveHigh = true;
+
+    // a high in the first sample alone is a stray sample, not a wave
+    if (*size > 1 && bits[0] >= high && bits[1] < high) {
+        pos = 1;
+    }
 
     getNextHigh(bits, *size, high, &pos);
 //    getNextLow(bits, *size, low, &pos);
@@ -2248,7 +2266,7 @@ int Em410xDecode(uint8_t *bits, size_t *size, size_t *start_idx, uint32_t *hi, u
     size_t sidx = *start_idx + sizeof(preamble);
     // not 128 or 55..
     size_t fmt = period;
-    if (fix != -1) {
+    if (fix != -1 && period != 64 && period != 128) {
         fmt = 80;
     }
 

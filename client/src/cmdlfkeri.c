@@ -542,7 +542,7 @@ static int CmdKeriClone(const char *Cmd) {
     if (em) {
         res = em4x05_clone_tag(blocks, block_count, 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, block_count);
+        res = clone_t55xx_tag(blocks, block_count, q5);
     }
 
     PrintAndLogEx(SUCCESS, "Done!");

@@ -434,13 +434,10 @@ static int CmdLFNedapClone(const char *Cmd) {
     if (em) {
         res = em4x05_clone_tag(blocks, max, 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, max);
+        res = clone_t55xx_tag(blocks, max, q5);
     }
 
-    if (res == PM3_SUCCESS) {
-        PrintAndLogEx(INFO, "The block 0 was changed (eXtended) which can be hard to detect.");
-        PrintAndLogEx(INFO,  "Configure it manually " _YELLOW_("`lf t55xx config --rate 64 --BI -i -o 32`"));
-    } else {
+    if (res != PM3_SUCCESS) {
         PrintAndLogEx(NORMAL, "");
     }
     PrintAndLogEx(SUCCESS, "Done!");

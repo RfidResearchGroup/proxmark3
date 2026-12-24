@@ -1718,6 +1718,9 @@ static bool dl_it(uint8_t *dest, uint32_t bytes, PacketResponseNG *response, siz
                 if (ms_timeout != (size_t) - 1)
                     ms_timeout += wtx;
             }
+        } else {
+            // nothing queued, let the RX thread run
+            xyield();
         }
 
         uint64_t tmp_clk = __atomic_load_n(&timeout_start_time, __ATOMIC_SEQ_CST);

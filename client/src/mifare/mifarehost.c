@@ -1171,10 +1171,7 @@ int mf_chinese_set_block(uint8_t blockNo, uint8_t *data, uint8_t *uid, uint8_t p
     if (resp.status != PM3_SUCCESS) {
 
         uint8_t reason = (uint8_t)resp.reason;
-        if (reason == 4) {
-            PrintAndLogEx(NORMAL, "");
-            PrintAndLogEx(WARNING, "GDM magic write signature block failed");
-        } else if (reason == 5) {
+        if (reason == 5) {
             PrintAndLogEx(NORMAL, "");
             PrintAndLogEx(WARNING, "Write block failed");
         }
@@ -1694,6 +1691,10 @@ uint16_t detect_mf_magic(bool is_mfc, uint8_t key_type, uint64_t key) {
 
     if ((isMagic & MAGIC_FLAG_QL88) == MAGIC_FLAG_QL88) {
         PrintAndLogEx(SUCCESS, "Magic capabilities... " _GREEN_("QL88"));
+    }
+
+    if ((isMagic & MAGIC_FLAG_OTP2) == MAGIC_FLAG_OTP2) {
+        PrintAndLogEx(SUCCESS, "Magic capabilities... " _GREEN_("OTP 2.0"));
     }
     return isMagic;
 }

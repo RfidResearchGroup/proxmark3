@@ -304,8 +304,8 @@ static int CmdPyramidClone(const char *Cmd) {
                   "clone a Farpointe/Pyramid tag to a T55x7, Q5/T5555 or EM4305/4469 tag.\n"
                   "Supports 26-bit (8-bit FC, 16-bit CN) and 35-bit (17-bit FC, 16-bit CN) formats.",
                   "lf pyramid clone --fc 123 --cn 11223         -> encode 26-bit for T55x7 tag\n"
+                  "lf pyramid clone --raw 00010101010101010101016eb35e5da4 -> idem, raw mode\n"
                   "lf pyramid clone --fmt 35 --fc 1000 --cn 123 -> encode 35-bit for T55x7 tag\n"
-                  "lf pyramid clone --raw 0001010101010101010440013223921c -> idem, raw mode\n"
                   "lf pyramid clone --fc 123 --cn 11223 --q5    -> encode for Q5/T5555 tag\n"
                   "lf pyramid clone --fc 123 --cn 11223 --em    -> encode for EM4305/4469\n"
                  );
@@ -366,6 +366,12 @@ static int CmdPyramidClone(const char *Cmd) {
         // --raw and --fc/cn are mutually exclusive
         if (use_raw) {
             PrintAndLogEx(FAILED, "Can't specify both raw and fc/cn at the same time");
+            return PM3_EINVARG;
+        }
+
+        uint32_t fc_max = (fmtlen == 35) ? 0x1FFFF : 0xFF;
+        if (fc > fc_max || cn > 0xFFFF) {
+            PrintAndLogEx(FAILED, "Facility code (0..%u) or card number (0..65535) out of range", fc_max);
             return PM3_EINVARG;
         }
     }
@@ -429,7 +435,7 @@ static int CmdPyramidClone(const char *Cmd) {
     if (em) {
         res = em4x05_clone_tag(blocks, ARRAYLEN(blocks), 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, ARRAYLEN(blocks));
+        res = clone_t55xx_tag(blocks, ARRAYLEN(blocks), q5);
     }
     PrintAndLogEx(SUCCESS, "Done!");
     PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`lf pyramid reader`") " to verify");
@@ -493,6 +499,12 @@ static int CmdPyramidSim(const char *Cmd) {
         // --raw and --fc/cn are mutually exclusive
         if (use_raw) {
             PrintAndLogEx(FAILED, "Can't specify both raw and fc/cn at the same time");
+            return PM3_EINVARG;
+        }
+
+        uint32_t fc_max = (fmtlen == 35) ? 0x1FFFF : 0xFF;
+        if (fc > fc_max || cn > 0xFFFF) {
+            PrintAndLogEx(FAILED, "Facility code (0..%u) or card number (0..65535) out of range", fc_max);
             return PM3_EINVARG;
         }
     }

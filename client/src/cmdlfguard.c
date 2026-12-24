@@ -270,7 +270,7 @@ static int CmdGuardClone(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_u64_1(NULL, "xor", "<dec>", "8-bit xor value (installation dependant)"),
-        arg_u64_1(NULL, "fmt", "<dec>", "format length 26|32|36|40"),
+        arg_u64_1(NULL, "fmt", "<dec>", "format length 26|36|40"),
         arg_u64_1(NULL, "fc", "<dec>", "8|14-bit value facility code"),
         arg_u64_1(NULL, "cn", "<dec>", "16|20|30-bit value card number"),
         arg_lit0(NULL, "q5", "optional - specify writing to Q5/T5555 tag"),
@@ -290,6 +290,16 @@ static int CmdGuardClone(const char *Cmd) {
 
     if (q5 && em) {
         PrintAndLogEx(FAILED, "Can't specify both Q5 and EM4305 at the same time");
+        return PM3_EINVARG;
+    }
+
+    if (xorval > 0xFF) {
+        PrintAndLogEx(FAILED, "xor must be 0 - 255");
+        return PM3_EINVARG;
+    }
+
+    if (fmtlen != 26 && fmtlen != 36 && fmtlen != 40) {
+        PrintAndLogEx(FAILED, "Unsupported format length, use 26, 36 or 40");
         return PM3_EINVARG;
     }
 
@@ -351,7 +361,7 @@ static int CmdGuardClone(const char *Cmd) {
     if (em) {
         res = em4x05_clone_tag(blocks, ARRAYLEN(blocks), 0, false);
     } else {
-        res = clone_t55xx_tag(blocks, ARRAYLEN(blocks));
+        res = clone_t55xx_tag(blocks, ARRAYLEN(blocks), q5);
     }
     PrintAndLogEx(SUCCESS, "Done!");
     PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`lf gproxii reader`") " to verify");
@@ -372,7 +382,7 @@ static int CmdGuardSim(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_u64_1(NULL, "xor", "<dec>", "8-bit xor value (installation dependant)"),
-        arg_u64_1(NULL, "fmt", "<dec>", "format length 26|32|36|40"),
+        arg_u64_1(NULL, "fmt", "<dec>", "format length 26|36|40"),
         arg_u64_1(NULL, "fc", "<dec>", "8|14-bit value facility code"),
         arg_u64_1(NULL, "cn", "<dec>", "16|20|30-bit value card number"),
         arg_param_end
@@ -384,6 +394,16 @@ static int CmdGuardSim(const char *Cmd) {
     uint32_t fc = arg_get_u32_def(ctx, 3, 0);
     uint32_t cn = arg_get_u32_def(ctx, 4, 0);
     CLIParserFree(ctx);
+
+    if (xorval > 0xFF) {
+        PrintAndLogEx(FAILED, "xor must be 0 - 255");
+        return PM3_EINVARG;
+    }
+
+    if (fmtlen != 26 && fmtlen != 36 && fmtlen != 40) {
+        PrintAndLogEx(FAILED, "Unsupported format length, use 26, 36 or 40");
+        return PM3_EINVARG;
+    }
 
     fmtlen &= 0x7F;
     uint32_t facilitycode = fc;
