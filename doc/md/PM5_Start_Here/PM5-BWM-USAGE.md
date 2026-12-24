@@ -177,7 +177,7 @@ The BWM advertises as:
 | Address   | `58:2A:BD:34:F1:82` (LE Public, Espressif OUI) |
 | Service   | `0xAE86` (16-bit)                              |
 | Data char | `0xAE88` (`WRITE` / `WRITE_NO_RSP` / `NOTIFY`) |
-| Security  | off by default; optional pairing, see [`pm5 bwm ble`](#pm5-bwm-ble--ble-onoff-pairing-bonded-devices) |
+| Security  | pairing off by default; when enabled with [`pm5 bwm ble`](#pm5-bwm-ble--ble-onoff-pairing-bonded-devices), an authenticated bond is required (see [2.1.1](#211-connecting-with-pairing-enabled)) |
 
 > [!NOTE]
 > `58:2A:BD:34:F1:82` is just an example — each module has its own address. Find
@@ -282,6 +282,95 @@ Then connect by address:
 
 On success you'll see e.g. `BLE connected, MTU 512, char handle 0x0014`.
 
+#### 2.1.1 Connecting with pairing enabled
+
+With `pm5 bwm ble pairing` on, the BWM gates the SPP characteristic behind an
+**authenticated** bond. An unauthenticated "Just Works" bond is not enough: the
+subscription is answered with ATT `Insufficient Authentication (0x05)`. Use
+passkey entry to create a bond the BWM accepts.
+
+The client cannot do passkey entry itself — it speaks raw L2CAP and registers no SMP
+agent — so the bond has to be created out of band, once, with an agent that can enter
+a passkey. Read the passkey first, over USB:
+
+```
+pm5 bwm ble status
+```
+
+Then bond, using an agent capability that resolves to passkey entry against the
+module's `DisplayOnly`:
+
+```
+bluetoothctl
+[bluetoothctl]> agent KeyboardDisplay
+[bluetoothctl]> default-agent
+[bluetoothctl]> scan on
+                ... wait for [NEW] Device <addr> <name>
+[bluetoothctl]> scan off
+[bluetoothctl]> pair <addr>
+[agent] Enter passkey (number in 0-999999): <passkey>
+[bluetoothctl]> disconnect <addr>
+[bluetoothctl]> exit
+```
+
+```
+./pm3 -p ble:<addr>
+```
+
+If the BWM rejects the initial subscription, the client asks the kernel to encrypt
+the link with the stored bond and retries. A successful session reports
+`BLE connected`. The bond persists on both sides, so later sessions connect
+without pairing again.
+
+> [!IMPORTANT]
+> Use the **interactive** `bluetoothctl` shell as above. A one-shot
+> `bluetoothctl pair <addr>` registers no agent — `client/main.c` skips
+> `agent_register` in non-interactive mode — so nothing can enter the passkey and
+> bluetoothd answers `org.bluez.Error.AuthenticationFailed`. The error names
+> authentication, but the cause is the missing agent, and no passkey will fix it.
+
+> [!IMPORTANT]
+> Do **not** pair from the GNOME or KDE Bluetooth settings panel. Their agent's IO
+> capability resolves to Just Works against the BWM's `DisplayOnly`, so they bond
+> without ever asking for the passkey and then report success. That bond cannot reach
+> the SPP characteristic, and it occupies the module's only bond slot. Clear it as
+> under *Starting over* below, then bond as above.
+
+> [!NOTE]
+> `bluetoothd` has to stay running: the client relies on the kernel holding the LTK to
+> encrypt the link, so this is the one case where the native transport is not fully
+> daemon-independent.
+
+> [!NOTE]
+> Pairing leaves the device connected, and the kernel allows one L2CAP/ATT channel per
+> peer, so `disconnect` before starting the client — otherwise the connect fails with
+> `Device or resource busy`. A desktop Bluetooth panel may reconnect on its own; switch
+> the device off there rather than removing it, which would drop the bond.
+
+> [!NOTE]
+> The BWM keeps a single bond (`CONFIG_BT_NIMBLE_MAX_BONDS=1`) and evicts round-robin,
+> so pairing a phone replaces the laptop's bond, and pairing the laptop again
+> replaces the phone's bond.
+
+##### Starting over
+
+A bond can become stale after pairing another host, or be unusable if it was
+half-made or made with Just Works. Clear it on **both** sides before retrying. Over USB:
+
+```
+pm5 bwm ble forget --all
+pm5 bwm ble status          # Bonded devices should read 0
+```
+
+and on the host, using the BWM's MAC address:
+
+```
+bluetoothctl remove <mac>
+```
+
+Then bond again as above. Leave the USB cable connected for power throughout — only
+bluetoothd needs to release the link, not the board.
+
 ### 2.2 BLE bridge — cross-platform (`pm5_ble_bridge.py`)
 
 Requires Python 3 and `bleak` (`python3 -m pip install -r client/requirements.txt`,
@@ -379,9 +468,10 @@ Or, as we're using the default port, just
 ./client/proxmark3 tcp:localhost
 ```
 
-No pairing is needed unless it was turned on with
-[`pm5 bwm ble pairing --on`](#pm5-bwm-ble--ble-onoff-pairing-bonded-devices). The same app also does classic
-Bluetooth, so one setup covers a Blueshark-equipped Proxmark3 too.
+With pairing off, no bonding is needed. With
+[`pm5 bwm ble pairing --on`](#pm5-bwm-ble--ble-onoff-pairing-bonded-devices),
+bond the app with the passkey first. The same app also does classic Bluetooth,
+so one setup covers a Blueshark-equipped Proxmark3 too.
 
 > [!NOTE]
 > If you would rather not use a bridge app, put the phone in hotspot mode and use
@@ -429,6 +519,12 @@ strings:
 [?] Connect with: pm3 -p tcp:192.168.1.77:18888
 [?] Or by name (router-dependent): pm3 -p tcp:pm5-lab:18888
 ```
+
+> [!IMPORTANT]
+> Provision WiFi over **USB**. The BLE link is unencrypted unless you have bonded as
+> in [2.1.1](#211-connecting-with-pairing-enabled), so `--pwd` sent over an unpaired
+> BLE connection puts your WiFi password on the air in the clear. The TCP server
+> itself has no authentication either, so prefer a network you are happy to expose it on.
 
 ### 3.2 Connect over WiFi
 
