@@ -1,5 +1,5 @@
 //-----------------------------------------------------------------------------
-// hf 15 clone uid - by BoomCoder 2025
+// Copyright (C) BoomCoder, 2025
 // Copyright (C) Proxmark3 contributors. See AUTHORS.md for details.
 //
 // This program is free software: you can redistribute it and/or modify
@@ -14,13 +14,17 @@
 //
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
-// `hf_15cloneuid` Continuously scans for an ISO15693 SLIX tag, reads its UID, and then clones it
-//      onto a magic tag. The source UID must be 8 bytes and start with 0xE0.
-//      loosely based on hf_tmudford.c (thanks tmudford!)
+// HF_15CLONEUID: Clones an ISO15693 SLIX tag
+//-----------------------------------------------------------------------------
+// Continuously scans for the source tag, reads its UID,
+// and then clones only the UID onto a magic tag.
+//
+// Note: The source UID must be 8 bytes and start with 0xE0.
+//  loosely based on hf_tmudford.c (thanks tmudford!)
 //
 // 1. Start by holding the proxmark button until you see the ledshow start (about 3 seconds)
 //      PM5: one start tone tells you it's ready to read the source tag to be cloned.
-//      Note:you can exit by holding the button 1 second
+//      Note: You can exit by holding the button 1 second
 //      LEDA (green) blinks for each attempted read of the source tag.
 //      NOTE: Prints 'Failed to select card' on each attempted read until a tag is found.
 // 2. Place the source tag onto the Proxmark.
@@ -61,17 +65,10 @@
 #endif
 
 #define STATE_READ  0
-#define STATE_WRITE 2
+#define STATE_WRITE 1
 
 #define HF15_UID_LENGTH 8
 #define HF15_BLINK_MS   300     // per on or off, one flash = 600 ms
-
-// For my memory on my PM3 generic:
-// On a PM5 all the LEDs are the same color, but on a PM3 Easy, they are different colors.
-//  LED_A is green
-//  LED_B is red
-//  LED_C is orange
-//  LED_D is blue
 
 void ModInfo(void) {
     DbpString("HF 15CLONEUID stand-alone mode - Clone 15693 UID to magic tag (BoomCoder)");
@@ -155,16 +152,9 @@ void RunMod(void) {
 
         SpinDelay(500);
 
-        // 0 = read, 2 = write
+        // 0 = read, 1 = write
         int state = STATE_READ;
         iso15_card_select_t card;
-
-        // to help me remember, iso15_card_select_t will contain the following:
-        //  uint8_t uid[8];
-        //  uint8_t uidlen;
-        //  uint8_t atqb[7];
-        //  uint8_t chipid;
-        //  uint8_t cid;
 
         DbpString("HOLD the " _GREEN_("Proxmark button") " for at least 1 second to exit");
         DbpString("Scanning...");
@@ -242,6 +232,7 @@ void RunMod(void) {
                 Dbprintf("Waiting for target magic tag to be detected...");
                 iso15_card_select_t targetcard;
                 bool target_found = false;
+                bool same_warned = false;
                 for (;;) {
                     button_pressed = BUTTON_HELD(1000);
                     if (button_pressed != BUTTON_NO_CLICK || data_available()) {
@@ -253,11 +244,21 @@ void RunMod(void) {
                     ReaderIso15693(&targetcard);
                     LED_D_OFF();
                     if (targetcard.uidlen > 0) {
+                        // check to be sure the user replaced the source tag with the target tag
+                        if (targetcard.uidlen == card.uidlen && memcmp(targetcard.uid, card.uid, card.uidlen) == 0) {
+                            if (same_warned == false) {
+                                DbpString(_YELLOW_("Target has the source UID, swap tags"));
+                                same_warned = true;
+                            }
+                            SpinDelay(300);
+                            continue;
+                        }
                         Dbprintf("Target tag detected, current UID:");
                         Dbhexdump(targetcard.uidlen, targetcard.uid, 0);
                         target_found = true;
                         break;
                     }
+                    same_warned = false; // field empty, warn again on next match
                     SpinDelay(300);
                 }
 
@@ -295,7 +296,7 @@ void RunMod(void) {
                 button_pressed = BUTTON_HOLD; // fake button held to exit
 
                 if (method == 0) {
-                    DbpString("-=[ " _RED_("FAILURE exit")" ]=-");
+                    DbpString("-=[ " _RED_("FAILURE exit") " ]=-");
                     failure_tone();
                     hf15_blink(LED_A | LED_B | LED_C | LED_D, 8);
                     break;          // exit
@@ -314,7 +315,7 @@ void RunMod(void) {
                 break;          // exit
             }
         }
-        if (button_pressed  == BUTTON_HOLD)
+        if (button_pressed == BUTTON_HOLD)
             break;
     }
 
