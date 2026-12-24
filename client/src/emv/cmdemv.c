@@ -21,6 +21,7 @@
 #endif
 #include "cmdemv.h"
 #include <string.h>
+#include <time.h>
 #include "comms.h"          // DropField
 #include "cmdsmartcard.h"   // smart_select
 #include "cmdtrace.h"
@@ -45,31 +46,81 @@
 static int CmdHelp(const char *Cmd);
 
 #define TLV_ADD(tag, value)( tlvdb_change_or_add_node(tlvRoot, tag, sizeof(value) - 1, (const unsigned char *)value) )
-static void ParamLoadDefaults(struct tlvdb *tlvRoot) {
+
+static int emv_transaction_date(uint8_t date[3]) {
+    time_t now = time(NULL);
+    struct tm local_date;
+#ifdef _WIN32
+    if (now == (time_t)-1 || localtime_s(&local_date, &now) != 0) {
+#else
+    if (now == (time_t)-1 || localtime_r(&now, &local_date) == NULL) {
+#endif
+        return PM3_ESOFT;
+    }
+
+    int year = (local_date.tm_year + 1900) % 100;
+    int month = local_date.tm_mon + 1;
+    int day = local_date.tm_mday;
+    date[0] = (uint8_t)(((year / 10) << 4) | (year % 10));
+    date[1] = (uint8_t)(((month / 10) << 4) | (month % 10));
+    date[2] = (uint8_t)(((day / 10) << 4) | (day % 10));
+    return PM3_SUCCESS;
+}
+
+static int ParamLoadDefaults(struct tlvdb *tlvRoot) {
+    uint8_t date[3];
+    if (emv_transaction_date(date) != PM3_SUCCESS) {
+        PrintAndLogEx(ERR, "Cannot read the local date for EMV tag 9A");
+        return PM3_ESOFT;
+    }
+
+    uint8_t un[4];
+    uint8_t un_msd_digits[8];
+    uint8_t un_msd[4];
+    if (pcrypto_rng_fill_oneshot(un, sizeof(un), "emv un") != PM3_SUCCESS ||
+            pcrypto_rng_fill_oneshot(un_msd_digits, sizeof(un_msd_digits), "emv un msd") != PM3_SUCCESS) {
+        PrintAndLogEx(ERR, "Cannot generate EMV unpredictable numbers; transaction stopped");
+        return PM3_ESOFT;
+    }
+
+    for (size_t i = 0; i < sizeof(un_msd); i++) {
+        un_msd[i] = (uint8_t)(((un_msd_digits[2 * i] % 10) << 4) |
+                              (un_msd_digits[2 * i + 1] % 10));
+    }
+
     // 9F02:(Amount, authorized (Numeric)) len:6
     TLV_ADD(0x9F02, "\x00\x00\x00\x00\x01\x00");
     // 9F1A:(Terminal Country Code) len:2
-    TLV_ADD(0x9F1A, "ru");
+    // ISO 3166-1 numeric code for the US, in BCD.
+    TLV_ADD(0x9F1A, "\x08\x40");
     // 5F2A:(Transaction Currency Code) len:2
     // USD 840, EUR 978, RUR 810, RUB 643, RUR 810(old), UAH 980, AZN 031, n/a 999
-    TLV_ADD(0x5F2A, "\x090\x78");
-    // 9A:(Transaction Date) len:3
-    TLV_ADD(0x9A,   "\x00\x00\x00");
+    TLV_ADD(0x5F2A, "\x08\x40");
+    // 9A:(Transaction Date) len:3, local date in BCD YYMMDD.
+    tlvdb_change_or_add_node(tlvRoot, 0x9A, sizeof(date), date);
     // 9C:(Transaction Type) len:1
     //     | 00 => Goods and Service
     //     | 01 => Cash
     TLV_ADD(0x9C,   "\x00");
     // 9F37 Unpredictable Number (UN) len:4
-    TLV_ADD(0x9F37, "\x01\x02\x03\x04");
-    // 9F6A Unpredictable Number (MSD for UDOL) len:4
-    TLV_ADD(0x9F6A, "\x01\x02\x03\x04");
+    tlvdb_change_or_add_node(tlvRoot, 0x9F37, sizeof(un), un);
+
+    // 9F6A Unpredictable Number (MSD for UDOL) len:4, n8 BCD
+    tlvdb_change_or_add_node(tlvRoot, 0x9F6A, sizeof(un_msd), un_msd);
     // 9F66:(Terminal Transaction Qualifiers (TTQ)) len:4
     TLV_ADD(0x9F66, "\x26\x00\x00\x00"); // qVSDC
+    // 9F35:(Terminal Type) len:1
+    // 22: attended, offline with online capability.
+    TLV_ADD(0x9F35, "\x22");
+    // 9F6E:(Enhanced Contactless Reader Capabilities) len:4
+    // Amex Expresspay reader capabilities.
+    TLV_ADD(0x9F6E, "\xD8\xE0\x00\x00");
     // 95:(Terminal Verification Results) len:5
     // all OK TVR
     TLV_ADD(0x95,   "\x00\x00\x00\x00\x00");
     // 9F4E Merchant Name and Location len:x
     TLV_ADD(0x9F4E, "proxmark3rdv4\x00");
+    return PM3_SUCCESS;
 }
 
 /*
@@ -888,7 +939,12 @@ static int CmdEMVGPO(const char *Cmd) {
         .value = (uint8_t *)data,
     };
     if (dataMakeFromPDOL) {
-        ParamLoadDefaults(tlvRoot);
+        if (ParamLoadDefaults(tlvRoot) != PM3_SUCCESS) {
+            tlvdb_free(tlvRoot);
+            DropFieldEx(channel);
+            SetAPDULogging(false);
+            return PM3_ESOFT;
+        }
 
         if (paramsLoadFromFile) {
             PrintAndLogEx(INFO, "Params loading from file...");
@@ -1110,7 +1166,12 @@ static int CmdEMVAC(const char *Cmd) {
     };
 
     if (dataMakeFromCDOL) {
-        ParamLoadDefaults(tlvRoot);
+        if (ParamLoadDefaults(tlvRoot) != PM3_SUCCESS) {
+            tlvdb_free(tlvRoot);
+            DropFieldEx(channel);
+            SetAPDULogging(false);
+            return PM3_ESOFT;
+        }
 
         if (paramsLoadFromFile) {
             PrintAndLogEx(INFO, "Params loading from file...");
@@ -1282,7 +1343,12 @@ static int CmdEMVInternalAuthenticate(const char *Cmd) {
     };
 
     if (dataMakeFromDDOL) {
-        ParamLoadDefaults(tlvRoot);
+        if (ParamLoadDefaults(tlvRoot) != PM3_SUCCESS) {
+            tlvdb_free(tlvRoot);
+            DropFieldEx(channel);
+            SetAPDULogging(false);
+            return PM3_ESOFT;
+        }
 
         if (paramsLoadFromFile) {
             PrintAndLogEx(INFO, "Params loading from file...");
@@ -1341,9 +1407,12 @@ static int CmdEMVInternalAuthenticate(const char *Cmd) {
     return n; \
     }
 
-static void InitTransactionParameters(struct tlvdb *tlvRoot, bool paramLoadJSON, enum TransactionType TrType, bool GenACGPO) {
+static int InitTransactionParameters(struct tlvdb *tlvRoot, bool paramLoadJSON, enum TransactionType TrType, bool GenACGPO) {
 
-    ParamLoadDefaults(tlvRoot);
+    int res = ParamLoadDefaults(tlvRoot);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
 
     if (paramLoadJSON) {
         PrintAndLogEx(INFO, "* * Transaction parameters loading from JSON...");
@@ -1380,6 +1449,7 @@ static void InitTransactionParameters(struct tlvdb *tlvRoot, bool paramLoadJSON,
         default:
             break;
     }
+    return PM3_SUCCESS;
 }
 
 static void ProcessGPOResponseFormat1(struct tlvdb *tlvRoot, uint8_t *buf, size_t len, bool decodeTLV) {
@@ -1608,7 +1678,10 @@ static int CmdEMVExec(const char *Cmd) {
     PrintAndLogEx(INFO, "* Selected.");
 
     PrintAndLogEx(INFO, "\n* Init transaction parameters.");
-    InitTransactionParameters(tlvRoot, paramLoadJSON, TrType, GenACGPO);
+    res = InitTransactionParameters(tlvRoot, paramLoadJSON, TrType, GenACGPO);
+    if (res != PM3_SUCCESS) {
+        dreturn(res);
+    }
     TLVPrintFromTLV(tlvRoot); // TODO delete!!!
 
     PrintAndLogEx(INFO, "\n* Calc PDOL.");
@@ -2345,7 +2418,14 @@ static int CmdEMVScan(const char *Cmd) {
 
     // create transaction parameters
     PrintAndLogEx(INFO, "Init transaction parameters");
-    InitTransactionParameters(tlvRoot, paramLoadJSON, TrType, GenACGPO);
+    res = InitTransactionParameters(tlvRoot, paramLoadJSON, TrType, GenACGPO);
+    if (res != PM3_SUCCESS) {
+        tlvdb_free(tlvRoot);
+        json_decref(root);
+        DropFieldEx(channel);
+        SetAPDULogging(false);
+        return res;
+    }
 
     PrintAndLogEx(INFO, "Calc PDOL");
     struct tlv *pdol_data_tlv = dol_process(tlvdb_get(tlvRoot, 0x9f38, NULL), tlvRoot, 0x83);
@@ -2665,7 +2745,12 @@ static int CmdEMVRoca(const char *Cmd) {
     }
 
     PrintAndLogEx(INFO, "Init transaction parameters");
-    InitTransactionParameters(tlvRoot, true, TT_QVSDCMCHIP, false);
+    res = InitTransactionParameters(tlvRoot, true, TT_QVSDCMCHIP, false);
+    if (res != PM3_SUCCESS) {
+        tlvdb_free(tlvRoot);
+        DropFieldEx(channel);
+        return res;
+    }
 
     PrintAndLogEx(INFO, "Calc PDOL");
     struct tlv *pdol_data_tlv = dol_process(tlvdb_get(tlvRoot, 0x9f38, NULL), tlvRoot, 0x83);
@@ -2972,7 +3057,14 @@ static int CmdEMVReader(const char *Cmd) {
 
             // create transaction parameters
             bool gen_acgpo = false;
-            InitTransactionParameters(tlvRoot, false, tt, gen_acgpo);
+            res = InitTransactionParameters(tlvRoot, false, tt, gen_acgpo);
+            if (res != PM3_SUCCESS) {
+                tlvdb_free(tlogDB);
+                tlvdb_free(tlvRoot);
+                DropFieldEx(channel);
+                SetAPDULogging(old_logging);
+                return res;
+            }
 
             struct tlv *pdol_tlv = dol_process(tlvdb_get(tlvRoot, 0x9F38, NULL), tlvRoot, 0x83);
             if (!pdol_tlv) {
