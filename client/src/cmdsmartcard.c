@@ -1405,6 +1405,10 @@ static int CmdSmartCCID(const char *Cmd) {
                   "Without --pid one is derived from them, so a renamed reader enumerates\n"
                   "as a new device instead of showing a name the OS cached.\n"
                   "\n"
+                  "Windows binds any CCID device. On Linux and macOS the CCID driver\n"
+                  "(libccid) only binds VID:PIDs listed in its Info.plist, so add this\n"
+                  "reader's VID:PID there and restart pcscd.\n"
+                  "\n"
                   "By default the card is treated as a HID SAM: T=1 profile and a warm-up\n"
                   "on power on, and Grace commands restored after Windows' usbccid driver\n"
                   "rewrites them. --generic serves any contact card as it is.",

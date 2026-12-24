@@ -63,6 +63,7 @@
 #define CCID_ERR_BAD_LENGTH             0x01
 #define CCID_ERR_BAD_SLOT               0x05
 #define CCID_ERR_BAD_PROTOCOL           0x07    // offset of bProtocolNum
+#define CCID_ERR_BAD_LEVEL              0x08    // offset of wLevelParameter
 #define CCID_ERR_ICC_MUTE               0xFE
 
 #define CCID_HDR_LEN                    10
@@ -302,6 +303,12 @@ static void ccid_xfr(uint8_t seq, uint16_t len) {
         return;
     }
 
+    // APDUs that need chaining don't fit in s_cmd, and answers are never chained
+    if ((s_msg[8] != 0) || (s_msg[9] != 0)) {
+        ccid_fail(PC_TO_RDR_XFRBLOCK, seq, CCID_ICC_ACTIVE, CCID_ERR_BAD_LEVEL);
+        return;
+    }
+
     if (len < 4) {
         ccid_fail(PC_TO_RDR_XFRBLOCK, seq, CCID_ICC_ACTIVE, CCID_ERR_BAD_LENGTH);
         return;
@@ -422,6 +429,14 @@ static void ccid_drain(uint32_t len) {
     }
 }
 
+// Drop the rest of a cut short message. The host sends nothing new until this
+// one is answered or timed out, so everything up to its first pause belongs to it.
+static void ccid_resync(void) {
+    while (usb_read_ng(s_msg, USB_CCID_MSG_MAX) > 0) {
+        WDT_HIT();
+    }
+}
+
 static void ccid_serve(void) {
 
     bool notified = false;
@@ -449,7 +464,9 @@ static void ccid_serve(void) {
             continue;
         }
 
+        // no complete header means no bSeq to answer to
         if (usb_read_ng(s_msg, CCID_HDR_LEN) != CCID_HDR_LEN) {
+            ccid_resync();
             continue;
         }
 
@@ -465,6 +482,10 @@ static void ccid_serve(void) {
         }
 
         if ((len > 0) && (usb_read_ng(s_msg + CCID_HDR_LEN, len) != len)) {
+            const uint8_t type = s_msg[0];
+            const uint8_t seq = s_msg[6];
+            ccid_resync();
+            ccid_fail(type, seq, ccid_icc_status(), CCID_ERR_BAD_LENGTH);
             continue;
         }
 

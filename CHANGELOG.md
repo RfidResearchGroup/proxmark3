@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `smart ccid` - the device re-enumerates as a USB CCID reader with a chosen name and serves the SIM slot card (HID SAM by default) to PC/SC applications until the button is pressed (@Antiklesys)
 - Fixed `hf 14b apdu` - chains command APDUs longer than the card's frame size (FSC from ATQB) (@iceman1001)
 - Changed `hf 14b sim` - APDU mode collects command APDUs the reader chains, up to 624 bytes, 2048 on PM5 (@iceman1001)
 - Changed `hf mf info` - NXP production info is one line under SAK, no key loading lines (@iceman1001)
@@ -479,7 +480,6 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Added `lf paxton view` and Paxton Switch2 pack dumps in `traces/paxton` (@iceman1001)
 - Changed `lf paxton clone --id` - writes pages 4-5 only and keeps the tag's pages 6-7 (@iceman1001)
 - Fixed Paxton lua / python scripts - Net2 detection by the F sentinel with parity, Switch2 shows card number and token, EM4102 only for user tokens (@iceman1001)
-- Added `smart ccid` - the device re-enumerates as a USB CCID reader with a chosen name and serves the SIM slot card (HID SAM by default) to PC/SC applications until the button is pressed (@antiklesys)
 - Fixed PM5 `hw bwm upgrade` over WiFi stalling with power save on - no downclock while the BWM link is receiving (@wiillk3)
 - Fixed `hf topaz wrbl` - a write to block 15 of a Topaz 512, which holds lock and OTP bits, always failed (@matrix)
 - Changed USB on SAM7S devices - `usb_write()` checks the link every 256 polls instead of on each one, device to host ~315 KB/s to ~800 KB/s on an RDV4 (`hw status`) (@antiklesys)
