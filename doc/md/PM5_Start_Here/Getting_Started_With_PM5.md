@@ -1,18 +1,18 @@
 # Getting Started With The Proxmark5
 ## Contents
-- **[What's In The Box](#What's-In-The-Box)**
-- **[Before You Start](#Before-You-Start)**
-- **[Prepare The Environment](#Prepare-The-Environment)**
-- **[Build](#Build)**
-- **[Flashing](#Flashing)**
-- **[Flash The Bootrom](#Flash-The-Bootrom)**
-- **[Flash The Fullimage](#Flash-The-FullImage,-FPGA,-And-BWM)**
-- **[BWM Button Operations](#BWM-Button-Operations)**
-- **[DFU Install](#DFU-Install)**
-- **[Connecting To A Flipper Zero](#Connecting-To-A-Flipper-Zero)**
-- **[Build Extras](#Build-Extras)**
-- **[Standalone Modes](#Standalone-Modes)**
-- **[Further Reading](#Further-Reading)**
+- **[What's In The Box](#whats-in-the-box)**
+- **[Before You Start](#before-you-start)**
+- **[Prepare The Environment](#prepare-the-environment)**
+- **[Build](#build)**
+- **[Flashing](#flashing)**
+- **[Flash The Bootrom](#flash-the-bootrom)**
+- **[Flash The Fullimage](#flash-the-fullimage-fpga-and-bwm)**
+- **[BWM Button Operations](#bwm-button-operations)**
+- **[DFU Install](#dfu-install)**
+- **[Connecting To A Flipper Zero](#connecting-to-a-flipper-zero)**
+- **[Build Extras](#build-extras)**
+- **[Standalone Modes](#standalone-modes)**
+- **[Further Reading](#further-reading)**
 ## What's In The Box
 
    <img width="300" alt="Getting Started: What's In The Box" src="https://github.com/ry4000/proxmark3/blob/master/doc/img/pm5/getting-started-a.jpg">
@@ -34,12 +34,12 @@ The following items come standard in all Proxmark5 boxes:
 - 1 × Gen1A *UID* Magic Card
     - *High Frequency RFID Card.*
 ### Bluetooth and Wi-Fi Module Add-On Box
-If you did not purchase this optional add-on, then please go to **[Step 7](#For-Everyone)**.<br><br>If you purchased this optional add-on, then the add-on box includes:
+If you did not purchase this optional add-on, then please go to **[Step 7](#for-everyone)**.<br><br>If you purchased this optional add-on, then the add-on box includes:
 - 1 × Bluetooth and Wi-Fi Module
 - 1 × Battery
 - 1 × Presentation Box
     - *The presentation box might only contain the foam cut-out.*
-    - *Start from **[Step 1](#Before-You-Start)** if the BWM and battery arrived pre-installed.*
+    - *Start from **[Step 1](#before-you-start)** if the BWM and battery arrived pre-installed.*
   
 ## Before You Start
 ### If You Purchased The Bluetooth And Wi-Fi Module (BWM) Add-On
@@ -89,11 +89,11 @@ cd proxmark3
   - *The shell script will ask you about your device and various environment questions.*
 ### If Step 10 (Configuration) Fails
 - You might be using ProxSpace and are therefore missing an up-to-date `arm-none-eabi-gcc`.
-    - You will get an error *in **[Step 11](#Build)*** indicating that `bootrom.elf` cannot be found.
+    - You will get an error *in **[Step 11](#build)*** indicating that `bootrom.elf` cannot be found.
 - ProxSpace is publicly archived.
-    - Install **[ProxSpace2](https://github.com/Antiklesys/ProxSpace2)** *which ships a current toolchain* and then retry **[Step 10](#Prepare-The-Environment)**.
+    - Install **[ProxSpace2](https://github.com/Antiklesys/ProxSpace2)** *which ships a current toolchain* and then retry **[Step 10](#prepare-the-environment)**.
 - You might have not properly disconnected the battery and/or detached the Bluetooth and Wi-Fi Module.
-    - See **[Step 6](#If-You-Purchased-The-Bluetooth-And-Wi-Fi-Module-(BWM)-Add-On)** for the Proxmark5 with a detached battery and Bluetooth and Wi-Fi Module.
+    - See **[Step 6](#if-you-purchased-the-bluetooth-and-wi-fi-module-bwm-add-on)** for the Proxmark5 with a detached battery and Bluetooth and Wi-Fi Module.
 - **Arch:** Realine errors / unknown cause.
     - Suggestions are welcome for resolution.
 ## Build
@@ -106,7 +106,7 @@ make -j
 - Try `make -j$(nproc)` *if `make -j` fails*.
   - Some versions of **ProxSpace** do not like `-j` without an appended number *e.g., `-j8`*.
   - **[ProxSpace2](https://github.com/Antiklesys/ProxSpace2)** *by default* runs `make` in parallel.
-  - Click **[here](#Build-Extras)** for more options.
+  - Click **[here](#build-extras)** for more options.
 ## Flashing
 ### Before You Flash
 12. Disable **[ModemManager](../Installation_Instructions/ModemManager-Must-Be-Discarded.md)**.
@@ -177,9 +177,9 @@ Things can break or become problematic without advanced notice, so consider usin
         - Bad USB port?
             - Try a laptop USB port instead of a wall charger USB port.
         - Battery cable is connected upside-down?
-            - See **[Step 4](#If-You-Purchased-The-Bluetooth-And-Wi-Fi-Module-(BWM)-Add-On)** to see the battery cable correctly connected.
+            - See **[Step 4](#if-you-purchased-the-bluetooth-and-wi-fi-module-bwm-add-on)** to see the battery cable correctly connected.
 23. Charge the battery for ~1 hour.
-24. Put your Proxmark5 into **[Boot Mode](#Flash-The-Bootrom)**.
+24. Put your Proxmark5 into **[Boot Mode](#flash-the-bootrom)**.
     - The next step will sequentially update `fullimage`, `FPGA` *if not the most current*, and then `BWM`.
     - All 3 use the most recent copies that exist in `./client/resources/` of `fpga_pm5.bin` and `proxmark5_ble_wifi_module.bin` respectively.
 25. Run `./pm3-flash-fullimage`.
@@ -230,7 +230,7 @@ sudo apt-get install dfu-util
 ### You're Here Because Your Proxmark5 Failed To Flash Or Is Unresponsive / Will Not Enter *Boot Mode*
 *The Proxmark5 does not require J-Link or similar tools for unbricking.*
 
-4. Put your Proxmark5 into **[DFU Mode](#DFU-Mode)**,
+4. Put your Proxmark5 into **[DFU Mode](#dfu-mode)**,
 5. **Optional:** Backup the existing firmware by running the below command.
 ```
 sudo dfu-util -d 2e3c:df11 -a 0 -s 0x08000000:1048576 -U pm5-full-flash-backup.bin
@@ -240,7 +240,7 @@ sudo dfu-util -d 2e3c:df11 -a 0 -s 0x08000000:1048576 -U pm5-full-flash-backup.b
 sudo dfu-util -d 2e3c:df11 -a 0 -s 0x08000000:leave -D recovery/recovery.bin
 ```
 7. Unplug the Proxmark5 from your PC.
-    - If this is your first time through this document, then **[go back where you were in the process and continue from there](#Flash-the-Bootrom)**.
+    - If this is your first time through this document, then **[go back where you were in the process and continue from there](#flash-the-bootrom)**.
 ## Connecting To A Flipper Zero
 The Proxmark5's side USB-C port (CEP) connects to a Flipper Zero running the **[Proxmark5 App](https://github.com/RfidResearchGroup/Proxmark5_FlipperZero_FAP)** via the provided Proxmark Flipper Transfer Module.
 - CEP support is built in by default.
@@ -250,7 +250,7 @@ The Proxmark5's side USB-C port (CEP) connects to a Flipper Zero running the **[
 On Windows, you can try the following:
 - Download and extract the **[AT32 ISP Programmer](https://www.arterychip.com/file/download/1764)**.
 - Install the USB driver present in `Artery_DFU_DriverInstall/`.
-- Enter **[DFU Mode](#DFU-Mode)**.
+- Enter **[DFU Mode](#dfu-mode)**.
 - Open the `Artery ISP Programmer` , select `HEX` file to flash, and use the `Bootrom & Fullimage is required`.
 - When flash is done, disconnect USB then reconnect to restart device and exit ISP mode.
 - Open the Proxmark client to try to connect and verify that your Proxmark5 is re-working.
