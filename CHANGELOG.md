@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf iclass config`, `encode`, `tagsim`, `encrypt`, `decrypt`, `rdbl` - a failed cardhelper encrypt/decrypt now stops with an error instead of using plaintext or stale data (@Antiklesys)
 - Changed `data fitscore` - chip rate test ignores null correlator outputs instead of their rounding sign (@iceman1001)
 - Changed `data fitscore` / `data detectclock` / `lf t55xx detect` - modulation fit correlates without the FFT, about 2x faster (@iceman1001)
 - Fixed `lf hitag hts sim` - read block now masks the config page and hides key / password with LKP, like read page (@iceman1001)
