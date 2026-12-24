@@ -39,6 +39,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Added `hf felica dump` - FCF campus card (student ID) and University CO-OP e-money parsers (@iceman1001)
 - Fixed `nfc decode -f` - plain MFU binary dumps now skip the UID / lock / CC pages before NDEF parsing (@iceman1001)
 - Added `lf avid` commands - AVID encrypted pet tags (@bettse)
+- Changed `hf mfdes info`, `hf mfp info` - show the NXP batch number as text too (@linuxgemini)
 - Fixed `auto -c` - a card found by `hf search` or the first `lf search` no longer ends with `Failed both LF / HF SEARCH` (@iceman1001)
 - Fixed `auto` - with no card on a PM5 it no longer repeats the whole LF carrier sweep at five carriers (@gcs-dev-stack)
 - Fixed `lf hid clone/sim`, `wiegand encode` - 48-bit formats get the 0x09e header (@gcs-dev-stack)

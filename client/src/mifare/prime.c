@@ -19,7 +19,9 @@
 #include "mifare/prime.h"
 
 #include <stdio.h>
+#include "commonutil.h"    // MemBeToUint5byte
 #include "ui.h"
+#include "util.h"          // sprint_hex
 
 /*
   The 7 MSBits (= n) code the storage size itself based on 2^n,
@@ -138,5 +140,26 @@ const char *mifare_prime_get_type_str(uint8_t type) {
             snprintf(retStr, sizeof(buf), "0x%02X", type);
             break;
     }
+    return buf;
+}
+
+// The first 36 bits are six DEC SIXBIT characters, the last nibble is not part of the text.
+// Coding not from a public spec, seen in a vendor app
+const char *mifare_prime_get_batch_str(const uint8_t *batch) {
+
+    static char buf[40] = {0x00};
+
+    uint64_t bits = MemBeToUint5byte(batch) >> 4;
+    if (bits == 0) {
+        snprintf(buf, sizeof(buf), "%s", sprint_hex(batch, 5));
+        return buf;
+    }
+
+    char text[7] = {0x00};
+    for (int i = 5; i >= 0; i--) {
+        text[i] = (bits & 0x3F) + 0x20;
+        bits >>= 6;
+    }
+    snprintf(buf, sizeof(buf), "%s( %s )", sprint_hex(batch, 5), text);
     return buf;
 }
