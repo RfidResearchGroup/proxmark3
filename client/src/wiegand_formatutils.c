@@ -197,8 +197,7 @@ bool add_HID_header(wiegand_message_t *data) {
         return false;
     }
 
-    // 48-bit uses the 0x09e extended-length header like the other 38-63 bit
-    // formats below; the earlier header-less frame was ignored by HID readers
+    // 48-bit too, HID readers ignore it without the header
     if (data->Length >= 64) {
         data->Top |= 0x09e00000; // Extended-length header
         data->Top |= 1U << (data->Length - 64); // leading 1: start bit

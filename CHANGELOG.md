@@ -3,7 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
-- Fixed `lf hid clone`/`sim` and `wiegand encode` for 48-bit HID formats (e.g. C1k48s) - now written with the 0x09e extended-length header like the other 38-63 bit formats, so an HID reader reads the card; the header-less 48-bit frame was ignored. Updated the 40/48-bit `lf hid clone -r` help examples to the header form (@gcs-dev-stack)
+- Fixed `lf hid clone/sim`, `wiegand encode` - 48-bit formats get the 0x09e header (@gcs-dev-stack)
 - Fixed `hf iclass tagsim` - arrow key FC/CN updates with the cardhelper no longer end the simulation (@iceman1001)
 - Fixed `hf iclass config`, `encode`, `tagsim`, `encrypt`, `decrypt`, `rdbl` - a failed cardhelper encrypt/decrypt now stops with an error instead of using plaintext or stale data (@Antiklesys)
 - Changed `data fitscore` - chip rate test ignores null correlator outputs instead of their rounding sign (@iceman1001)
