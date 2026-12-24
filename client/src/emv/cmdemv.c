@@ -75,11 +75,17 @@ static int ParamLoadDefaults(struct tlvdb *tlvRoot) {
     }
 
     uint8_t un[4];
+    uint8_t un_msd_digits[8];
     uint8_t un_msd[4];
     if (pcrypto_rng_fill_oneshot(un, sizeof(un), "emv un") != PM3_SUCCESS ||
-            pcrypto_rng_fill_oneshot(un_msd, sizeof(un_msd), "emv un msd") != PM3_SUCCESS) {
+            pcrypto_rng_fill_oneshot(un_msd_digits, sizeof(un_msd_digits), "emv un msd") != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "Cannot generate EMV unpredictable numbers; transaction stopped");
         return PM3_ESOFT;
+    }
+
+    for (size_t i = 0; i < sizeof(un_msd); i++) {
+        un_msd[i] = (uint8_t)(((un_msd_digits[2 * i] % 10) << 4) |
+                              (un_msd_digits[2 * i + 1] % 10));
     }
 
     // 9F02:(Amount, authorized (Numeric)) len:6
@@ -99,7 +105,7 @@ static int ParamLoadDefaults(struct tlvdb *tlvRoot) {
     // 9F37 Unpredictable Number (UN) len:4
     tlvdb_change_or_add_node(tlvRoot, 0x9F37, sizeof(un), un);
 
-    // 9F6A Unpredictable Number (MSD for UDOL) len:4
+    // 9F6A Unpredictable Number (MSD for UDOL) len:4, n8 BCD
     tlvdb_change_or_add_node(tlvRoot, 0x9F6A, sizeof(un_msd), un_msd);
     // 9F66:(Terminal Transaction Qualifiers (TTQ)) len:4
     TLV_ADD(0x9F66, "\x26\x00\x00\x00"); // qVSDC

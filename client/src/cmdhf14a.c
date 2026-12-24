@@ -1054,14 +1054,16 @@ static int CmdHF14AReader(const char *Cmd) {
                 PrintAndLogEx(NORMAL, "");
             }
             if (disconnectAfter == false) {
-                // Only a valid ATS means RATS completed and ISO-DEP is active.
-                if (select_status == 1 && card.ats_len >= 4 && card.ats[0] >= 2 &&
-                        card.ats_len == card.ats[0] + 2) {
-                    uint8_t fsci = card.ats[1] & 0x0F;
-                    if (fsci < ARRAYLEN(atsFSC)) {
-                        gs_frame_len = atsFSC[fsci];
-                        SetISODEPState(ISODEP_NFCA);
+                // A kept selection with an ATS has completed RATS.
+                if (select_status == 1 && card.ats_len > 0) {
+                    if (card.ats_len >= 4 && card.ats[0] >= 2 &&
+                            card.ats_len == card.ats[0] + 2) {
+                        uint8_t fsci = card.ats[1] & 0x0F;
+                        if (fsci < ARRAYLEN(atsFSC)) {
+                            gs_frame_len = atsFSC[fsci];
+                        }
                     }
+                    SetISODEPState(ISODEP_NFCA);
                 }
                 if (silent == false) {
                     PrintAndLogEx(SUCCESS, "Card is selected. You can now start sending commands");

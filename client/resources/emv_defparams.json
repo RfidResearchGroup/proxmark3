@@ -39,7 +39,7 @@
     "tag": "9F 35",
     "value": "22",
     "length": 1,
-    "hint": "21: attended online only, 22: attended offline with online capability, 23: attended offline only, 25: unattended online only. 00 is not a valid terminal type and some kernels answer 6985"
+    "hint": "21: attended online only, 22: attended offline with online capability, 23: attended offline only, 24: unattended online only, 25: unattended offline with online capability. 00 is not a valid terminal type and some kernels answer 6985"
   },
   {
     "name": "Enhanced Contactless Reader Capabilities",
