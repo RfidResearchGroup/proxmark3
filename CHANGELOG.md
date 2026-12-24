@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `auto` - with no card on a PM5 it no longer repeats the whole LF carrier sweep at five carriers (@gcs-dev-stack)
 - Fixed `lf hid clone/sim`, `wiegand encode` - 48-bit formats get the 0x09e header (@gcs-dev-stack)
 - Changed `emv` - 9F1A/5F2A terminal country and currency defaults from RU/UAH to US/USD (0840) (@Musashii-kun)
 - Changed `hw version` - FPGA chip check uses the part the firmware reports in its capabilities (v14), the client no longer needs `PLATFORM=` for it (@iceman1001)
