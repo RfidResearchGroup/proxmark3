@@ -27,11 +27,7 @@ endif
 include ../Makefile.defs
 
 ifeq ($(PLATFORM),PM3ICOPYX)
-  INCLUDES += -DICOPYX -DXC3
-endif
-
-ifeq ($(PLATFORM),PM3ULTIMATE)
-  INCLUDES += -DXC2S50
+  INCLUDES += -DICOPYX
 endif
 
 ifeq ($(PLATFORM),PM5)
