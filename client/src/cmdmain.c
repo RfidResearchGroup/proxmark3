@@ -78,12 +78,6 @@ static void AppendDate(char *s, size_t slen, const char *fmt) {
 
 static int lf_search_plus(const char *Cmd) {
 
-    // each pass would run the whole PM5 carrier sweep again
-    if (lf_search_sweeps_carriers()) {
-        PrintAndLogEx(INFO, "Skipped, `" _YELLOW_("lf search") "` already tried every carrier");
-        return PM3_ESOFT;
-    }
-
     sample_config oldconfig;
     memset(&oldconfig, 0, sizeof(sample_config));
 
@@ -163,12 +157,12 @@ static int CmdAuto(const char *Cmd) {
     CLIParserFree(ctx);
 
     PrintAndLogEx(INFO, "lf search");
-    int ret = CmdLFfind("");
-    if (ret == PM3_SUCCESS && exit_first)
-        return ret;
+    int lf_ret = CmdLFfind("");
+    if (lf_ret == PM3_SUCCESS && exit_first)
+        return lf_ret;
 
     PrintAndLogEx(INFO, "hf search -v");
-    ret = CmdHFSearch("-v");
+    int ret = CmdHFSearch("-v");
 
     // a MIFARE Classic that got hf mf info, try the default keys too
     const char *info_cmd = hf_search_last_info_cmd();
@@ -180,10 +174,16 @@ static int CmdAuto(const char *Cmd) {
     if (ret == PM3_SUCCESS && exit_first)
         return ret;
 
-    PrintAndLogEx(INFO, "lf search - unknown");
-    ret = lf_search_plus("");
-    if (ret == PM3_SUCCESS && exit_first)
-        return ret;
+    if (lf_search_sweeps_carriers()) {
+        // `lf search` already swept the other carriers; reuse its result
+        PrintAndLogEx(INFO, "Skipped, `" _YELLOW_("lf search") "` already tried the other carriers");
+        ret = lf_ret;
+    } else {
+        PrintAndLogEx(INFO, "lf search - unknown");
+        ret = lf_search_plus("");
+        if (ret == PM3_SUCCESS && exit_first)
+            return ret;
+    }
 
     if (ret != PM3_SUCCESS)
         PrintAndLogEx(INFO, "Failed both LF / HF SEARCH,");

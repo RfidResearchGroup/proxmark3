@@ -2182,7 +2182,7 @@ static void lf_search_probe(lf_sweep_t *sw) {
 static bool lf_search_next_carrier(lf_sweep_t *sw) {
     if (sw->checked == false) {
         sw->checked = true;
-        if (sw->online && IfPm5StdAnt() && lf_search_ant_present() &&
+        if (sw->online && lf_search_sweeps_carriers() &&
                 (lf_getconfig(&sw->orig) == PM3_SUCCESS)) {
             sw->orig.verbose = false;
             sw->probed = true;
@@ -2204,7 +2204,7 @@ static bool lf_search_next_carrier(lf_sweep_t *sw) {
 
 // true when `lf search` tries the other carriers itself
 bool lf_search_sweeps_carriers(void) {
-    return (g_session.pm3_present && IfPm5StdAnt() && lf_search_ant_present());
+    return (IfPm5StdAnt() && lf_search_ant_present());
 }
 
 int CmdLFfind(const char *Cmd) {
