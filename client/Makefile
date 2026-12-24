@@ -818,6 +818,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdhw.c \
         cmdfpga.c \
         cmdlf.c \
+        cmdlfavid.c \
         cmdlfawid.c \
         cmdlfcotag.c \
         cmdlfdestron.c \
