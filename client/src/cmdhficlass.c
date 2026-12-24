@@ -1756,9 +1756,20 @@ static int CmdHFiClassTagSim(const char *Cmd) {
                 }
             }
 
+            bool sim_stopped = false;
             iclass_set_transport_mode(new_cred, enc_mode);
             if (enc_mode != None) {
                 if (use_sc) {
+                    // cardhelper APDUs end a live sim, stop it and restart after the update
+                    SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+                    if (WaitForResponseTimeout(CMD_HF_ICLASS_SIMULATE, &resp, 3000) == false) {
+                        PrintAndLogEx(WARNING, "No simulation stop response");
+                        running = false;
+                        break;
+                    }
+                    arm_ended = true;
+                    sim_stopped = true;
+
                     if (iclass_sc_encrypt_credential(new_cred + 8) == false) {
                         PrintAndLogEx(ERR, "Cardhelper encryption failed");
                         running = false;
@@ -1778,7 +1789,14 @@ static int CmdHFiClassTagSim(const char *Cmd) {
             for (int b = 0; b < 4; b++) {
                 iclass_emul_write_block_silent(6 + b, new_cred + b * 8);  // blocks 6-9
             }
-            iclass_emul_set_reload_flag();  // signal ARM to reload on next ACTALL
+            if (sim_stopped) {
+                // a fresh sim reads the new blocks from emulator memory
+                memcpy(spayload->csns, csn, 8);
+                SendCommandNG(CMD_HF_ICLASS_SIMULATE, sbuf, sizeof(sbuf));
+                arm_ended = false;
+            } else {
+                iclass_emul_set_reload_flag();  // signal ARM to reload on next ACTALL
+            }
 
             PrintAndLogEx(INFO, "FC: " _YELLOW_("%u") "  CN: " _YELLOW_("%"PRIu64) "  CSN: " _YELLOW_("%s"),
                           card.FacilityCode,
