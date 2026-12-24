@@ -1009,6 +1009,11 @@ static void SendStatus(uint32_t wait) {
     reply_ng(CMD_STATUS, PM3_SUCCESS, NULL, 0);
 }
 
+#ifndef PM5
+// part name and its NUL
+PM3_STATIC_ASSERT(sizeof(FPGA_TYPE) <= sizeof(((capabilities_t *)0)->fpga_type), fpga_type_fits);
+#endif
+
 static void SendCapabilities(void) {
     capabilities_t capabilities = {0};
     capabilities.version = CAPABILITIES_VERSION;
@@ -1110,6 +1115,9 @@ static void SendCapabilities(void) {
     capabilities.compiled_with_cep = true;
 #else
     capabilities.compiled_with_cep = false;
+#endif
+#ifndef PM5
+    memcpy(capabilities.fpga_type, FPGA_TYPE, sizeof(FPGA_TYPE));
 #endif
 #ifdef WITH_EM4x50
     capabilities.compiled_with_em4x50 = true;

@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hw version` - FPGA chip check uses the part the firmware reports in its capabilities (v14), the client no longer needs `PLATFORM=` for it (@iceman1001)
 - Fixed `hf iclass tagsim` - arrow key FC/CN updates with the cardhelper no longer end the simulation (@iceman1001)
 - Fixed `hf iclass config`, `encode`, `tagsim`, `encrypt`, `decrypt`, `rdbl` - a failed cardhelper encrypt/decrypt now stops with an error instead of using plaintext or stale data (@Antiklesys)
 - Changed `data fitscore` - chip rate test ignores null correlator outputs instead of their rounding sign (@iceman1001)
