@@ -152,7 +152,6 @@ void RunMod(void) {
 
         SpinDelay(500);
 
-        // 0 = read, 1 = write
         int state = STATE_READ;
         iso15_card_select_t card;
 
