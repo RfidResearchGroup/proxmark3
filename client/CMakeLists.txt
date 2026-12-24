@@ -706,11 +706,7 @@ if (APPLE)
 endif (APPLE)
 
 if(PLATFORM STREQUAL "PM3ICOPYX")
-    add_definitions("-DICOPYX" "-DXC3")
-endif()
-
-if(PLATFORM STREQUAL "PM3ULTIMATE")
-    add_definitions("-DXC2S50")
+    add_definitions("-DICOPYX")
 endif()
 
 if(PLATFORM STREQUAL "PM5")
