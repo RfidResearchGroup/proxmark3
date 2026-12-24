@@ -1464,7 +1464,8 @@ void em4x70_info(const em4x70_data_t *etd, bool ledcontrol) {
     em4x70_setup_read();
 
     // Find the Tag
-    if (get_signalproperties() && find_em4x70_tag()) {
+    const bool found = get_signalproperties() && find_em4x70_tag();
+    if (found) {
         // Read ID and UM1 (both em4070 and em4170)
         success = em4x70_read_id() && em4x70_read_um1();
         // em4170 also has UM2, V4070 does not (e.g., 1998 Porsche Boxster)
@@ -1473,7 +1474,7 @@ void em4x70_info(const em4x70_data_t *etd, bool ledcontrol) {
 
     FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
     StopTicks();
-    int status = success ? PM3_SUCCESS : PM3_ESOFT;
+    int status = success ? PM3_SUCCESS : ((found) ? PM3_ESOFT : PM3_ENODATA);
     size_t data_size =
         success && success_with_UM2 ? 32 :
         success ? 20 :
@@ -1511,6 +1512,8 @@ void em4x70_write(const em4x70_data_t *etd, bool ledcontrol) {
                 em4x70_read_um2();
             }
         }
+    } else {
+        status = PM3_ENODATA;
     }
 
     if (ledcontrol) LEDsoff();
@@ -1545,6 +1548,8 @@ void em4x70_unlock(const em4x70_data_t *etd, bool ledcontrol) {
                 em4x70_read_um2();
             }
         }
+    } else {
+        status = PM3_ENODATA;
     }
 
     if (ledcontrol) LEDsoff();
@@ -1576,6 +1581,8 @@ void em4x70_auth(const em4x70_data_t *etd, bool ledcontrol) {
 
         // Authenticate and get tag response
         status = authenticate(etd->rnd, etd->frnd, response);
+    } else {
+        status = PM3_ENODATA;
     }
 
     if (ledcontrol) LEDsoff();
@@ -1605,6 +1612,8 @@ void em4x70_brute(const em4x70_data_t *etd, bool ledcontrol) {
 
         // Bruteforce partial key
         status = bruteforce(etd->address, etd->rnd, etd->frnd, etd->start_key, response);
+    } else {
+        status = PM3_ENODATA;
     }
 
     if (ledcontrol) LEDsoff();
@@ -1655,6 +1664,8 @@ void em4x70_write_pin(const em4x70_data_t *etd, bool ledcontrol) {
                 }
             }
         }
+    } else {
+        status = PM3_ENODATA;
     }
 
     if (ledcontrol) LEDsoff();
@@ -1703,6 +1714,8 @@ void em4x70_write_key(const em4x70_data_t *etd, bool ledcontrol) {
             // ID48LIB has no dependencies that would prevent this from
             // being implemented directly within the firmware layer...
         }
+    } else {
+        status = PM3_ENODATA;
     }
 
     if (ledcontrol) LEDsoff();

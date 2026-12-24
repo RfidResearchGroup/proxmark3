@@ -794,6 +794,110 @@ static int Cmdaskrawdemod(const char *Cmd) {
     return ASKDemod_ext(clk, invert, max_err, max_len, amplify, true, false, 0, &st);
 }
 
+// sums of (in - mean) lag products for lags 0 .. lags-1 via FFT, false when too long
+static bool autocov_sums_fft(const int *in, size_t len, double mean, size_t lags, double *out) {
+
+    // zero padded to len + lags, the circular wrap stays out of the lags used
+    size_t n = pm3_next_pow2(len + lags);
+    if (n < len + lags) {
+        return false;
+    }
+
+    pm3_fft_plan_t *plan = pm3_fft_plan_create(n);
+    pm3_cplx_t *d = calloc(n, sizeof(pm3_cplx_t));
+    if (plan == NULL || d == NULL) {
+        pm3_fft_plan_destroy(plan);
+        free(d);
+        return false;
+    }
+
+    for (size_t j = 0; j < len; j++) {
+        d[j].re = in[j] - mean;
+    }
+
+    pm3_fft(plan, d, false);
+    for (size_t k = 0; k < n; k++) {
+        d[k].re = (d[k].re * d[k].re) + (d[k].im * d[k].im);
+        d[k].im = 0;
+    }
+    pm3_fft(plan, d, true);
+
+    for (size_t i = 0; i < lags; i++) {
+        out[i] = d[i].re;
+    }
+
+    pm3_fft_plan_destroy(plan);
+    free(d);
+    return true;
+}
+
+// same sums for captures longer than one FFT, from block pair cross correlations.
+// out must be zeroed, false when out of memory
+static bool autocov_sums_blocked(const int *in, size_t len, double mean, size_t lags, double *out) {
+
+    const size_t n = PM3_DSP_MAX_FFT;
+    const size_t blk = n / 2;
+    const size_t nblk = (len + blk - 1) / blk;
+
+    pm3_fft_plan_t *plan = pm3_fft_plan_create(n);
+    pm3_cplx_t *spec = calloc(nblk * n, sizeof(pm3_cplx_t));
+    pm3_cplx_t *acc = calloc(n, sizeof(pm3_cplx_t));
+    if (plan == NULL || spec == NULL || acc == NULL) {
+        pm3_fft_plan_destroy(plan);
+        free(spec);
+        free(acc);
+        return false;
+    }
+
+    // spectrum of each zero padded block
+    for (size_t k = 0; k < nblk; k++) {
+        pm3_cplx_t *x = spec + (k * n);
+        for (size_t m = 0; (m < blk) && ((k * blk) + m < len); m++) {
+            x[m].re = in[(k * blk) + m] - mean;
+        }
+        pm3_fft(plan, x, false);
+    }
+
+    // blocks q apart give lag q * blk + d, d in (-blk, blk)
+    for (size_t q = 0; q < nblk; q++) {
+
+        if (q > 0 && ((q - 1) * blk) >= lags) {
+            break;
+        }
+
+        memset(acc, 0, n * sizeof(pm3_cplx_t));
+        for (size_t a = 0; a + q < nblk; a++) {
+            const pm3_cplx_t *x = spec + (a * n);
+            const pm3_cplx_t *y = spec + ((a + q) * n);
+            for (size_t k = 0; k < n; k++) {
+                acc[k].re += (x[k].re * y[k].re) + (x[k].im * y[k].im);
+                acc[k].im += (x[k].re * y[k].im) - (x[k].im * y[k].re);
+            }
+        }
+        pm3_fft(plan, acc, true);
+
+        for (size_t d = 0; d < blk; d++) {
+            if ((q * blk) + d < lags) {
+                out[(q * blk) + d] += acc[d].re;
+            }
+        }
+
+        // negative d wraps to n + d
+        if (q > 0) {
+            for (size_t r = 1; r < blk; r++) {
+                if (((q - 1) * blk) + r < lags) {
+                    out[((q - 1) * blk) + r] += acc[blk + r].re;
+                }
+            }
+        }
+    }
+
+    pm3_fft_plan_destroy(plan);
+    free(spec);
+    free(acc);
+    return true;
+}
+
 int AutoCorrelate(const int *in, int *out, size_t len, size_t window, bool SaveGrph, bool verbose) {
     // sanity check
     if (window > len) {
@@ -818,13 +922,27 @@ int AutoCorrelate(const int *in, int *out, size_t len, size_t window, bool SaveG
     uint8_t peak_cnt = 0;
     size_t peaks[10] = {0};
 
-    for (size_t i = 0; i < len - window; ++i) {
+    const size_t lags = len - window;
+    double *sums = calloc(lags + 1, sizeof(double));
+    if (sums == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        free(correl_buf);
+        return -1;
+    }
 
-        double autocv = 0.0;    // Autocovariance value
-        for (size_t j = 0; j < (len - i); j++) {
-            autocv += (in[j] - mean) * (in[j + i] - mean);
+    if (autocov_sums_fft(in, len, mean, lags, sums) == false &&
+            autocov_sums_blocked(in, len, mean, lags, sums) == false) {
+        // out of memory
+        for (size_t i = 0; i < lags; ++i) {
+            for (size_t j = 0; j < (len - i); j++) {
+                sums[i] += (in[j] - mean) * (in[j + i] - mean);
+            }
         }
-        autocv = (1.0 / (len - i)) * autocv;
+    }
+
+    for (size_t i = 0; i < lags; ++i) {
+
+        double autocv = (1.0 / (len - i)) * sums[i];    // Autocovariance value
 
         correl_buf[i] = autocv;
 
@@ -869,6 +987,7 @@ int AutoCorrelate(const int *in, int *out, size_t len, size_t window, bool SaveG
         }
     } else {
         PrintAndLogEx(HINT, "Hint: No repeating pattern found, try increasing window size");
+        free(sums);
         free(correl_buf);
         // return value -1, indication to increase window size
         return -1;
@@ -881,6 +1000,7 @@ int AutoCorrelate(const int *in, int *out, size_t len, size_t window, bool SaveG
         g_DemodBufferLen = 0;
         RepaintGraphWindow();
     }
+    free(sums);
     free(correl_buf);
     return distance;
 }

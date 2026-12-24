@@ -295,6 +295,15 @@ static bool t55xx_conf_xmode(const t55xx_conf_block_t *c) {
     return (c->Q5 == false) && ((c->block0 & T55x7_X_MODE) != 0) && (master == 0x6 || master == 0x9);
 }
 
+// biphase plus inverse data was found by the biphase a demod, or the other way round. Name it as block 0 does
+static void t55xx_hit_block0_biphase(t55xx_conf_block_t *c) {
+    const uint8_t mod = (c->block0 >> 12) & 0x1F;
+    if (t55xx_conf_xmode(c) && (c->block0 & 0x02) && (mod == DEMOD_BI || mod == DEMOD_BIa)
+            && (c->modulation == DEMOD_BI || c->modulation == DEMOD_BIa)) {
+        c->modulation = mod;
+    }
+}
+
 // bit period in field clocks, 0 if the bit rate is not one the tag can have.
 // extended mode keeps n in the bit rate field, for RF/(2n+2)
 static uint8_t t55xx_conf_clock(const t55xx_conf_block_t *c) {
@@ -910,10 +919,9 @@ void SetConfigWithBlock0Ex(uint32_t block0, uint8_t offset, bool Q5) {
     config.bitrate = dbr;
 
     // FSK1, FSK2a: 0 is the higher frequency, which the fsk demod reads as 1
-    if (datamod == DEMOD_FSK1 || datamod == DEMOD_FSK2a || datamod ==  DEMOD_BIa)
-        config.inverted = 1;
-    else
-        config.inverted = inv;
+    // inverse data flips the polarity again
+    const bool base_inv = (datamod == DEMOD_FSK1 || datamod == DEMOD_FSK2a || datamod == DEMOD_BIa);
+    config.inverted = base_inv ^ inv;
 
     config.Q5 = Q5;
     config.ST = sst;
@@ -1076,12 +1084,6 @@ static int CmdT55xxSetConfig(const char *Cmd) {
         }
     }
 
-    // validate user specific invert
-    // In theory this should also be set in the config block 0; butit requries the extend mode config, which will change other things.
-    // as such, leave in user config for decoding the data until a full fix can be added.
-    // use the flag to toggle if invert is on or off.
-    config.inverted ^= invert;
-
     // validate user specific downlink mode
     uint8_t downlink_mode = config.downlink_mode;
     if (r0)
@@ -1127,6 +1129,13 @@ static int CmdT55xxSetConfig(const char *Cmd) {
         config.modulation = DEMOD_BIa;
         config.inverted = 1;
     }
+
+    // validate user specific invert
+    // In theory this should also be set in the config block 0; butit requries the extend mode config, which will change other things.
+    // as such, leave in user config for decoding the data until a full fix can be added.
+    // use the flag to toggle if invert is on or off.
+    // after the modulation, which sets the polarity its variant is defined by
+    config.inverted ^= invert;
 
     if (config.Q5) {
         config.block0 = t55xx_q5_block0_mod(config.block0, config.modulation, config.inverted);
@@ -2915,6 +2924,10 @@ bool t55xxTryDetectModulationEx(uint8_t downlink_mode, bool print_config, uint32
     }
     free(capture);
 
+    for (int i = 0; i < hits; i++) {
+        t55xx_hit_block0_biphase(&tests[i]);
+    }
+
     if (hits == 1) {
         config.modulation = tests[0].modulation;
         config.bitrate = tests[0].bitrate;
@@ -3483,6 +3496,11 @@ static bool t55xx_block0_plausible(uint32_t block0, uint8_t mode, uint8_t clk, i
     } else { //extended mode bitrate = same function to calc bitrate as em4x05
         if (EM4x05_GET_BITRATE(bitRate) != clk) {
             return false;
+        }
+
+        // inverse data sends biphase as biphase a and the other way round
+        if ((block0 & 0x02) && (modread == DEMOD_BI || modread == DEMOD_BIa)) {
+            modread ^= (DEMOD_BI ^ DEMOD_BIa);
         }
     }
 
