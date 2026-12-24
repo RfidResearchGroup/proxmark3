@@ -27,12 +27,9 @@
 
 #define CARD_INS_DECRYPT    0x01
 #define CARD_INS_ENCRYPT    0x02
-#define CARD_INS_VERIFY_RRG 0x05
 #define CARD_INS_DECODE     0x06
 #define CARD_INS_NUMBLOCKS  0x07
 #define CARD_INS_PINSIZE    0x08
-#define CARD_INS_CC         0x81
-#define CARD_INS_CC_DESC    0x82
 
 // look for CardHelper
 bool IsCardHelperPresent(bool verbose) {
@@ -194,69 +191,4 @@ uint8_t GetPinSize(uint8_t *src) {
     }
 
     return resp[8];
-}
-
-int GetConfigCardByIdx(uint8_t typ, uint8_t *blocks) {
-    if (blocks == NULL) {
-        return PM3_EINVARG;
-    }
-
-    int resp_len = 0;
-    uint8_t resp[254] = {0};
-    uint8_t c[] = {0x96, CARD_INS_CC, 0x00, 0x00, 17, typ, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    ExchangeAPDUSC(false, c, sizeof(c), false, true, resp, sizeof(resp), &resp_len);
-
-    if (resp_len < 2) {
-        return PM3_ESOFT;
-    }
-
-    if (resp[resp_len - 2] == 0x90 && resp[resp_len - 1] == 0x00) {
-        memcpy(blocks, resp + 1, 16);
-        return PM3_SUCCESS;
-    }
-    return PM3_ESOFT;
-}
-
-int GetConfigCardStrByIdx(uint8_t typ, uint8_t *out) {
-    if (out == NULL) {
-        return PM3_EINVARG;
-    }
-
-    int resp_len = 0;
-    uint8_t resp[254] = {0};
-    uint8_t c[] = {0x96, CARD_INS_CC_DESC, 0x00, 0x00, 1, typ};
-    ExchangeAPDUSC(false, c, sizeof(c), false, true, resp, sizeof(resp), &resp_len);
-
-    if (resp_len < 2) {
-        return PM3_ESOFT;
-    }
-
-    if (resp[resp_len - 2] == 0x90 && resp[resp_len - 1] == 0x00) {
-        memcpy(out, resp + 1, resp_len - 2 - 1);
-        return PM3_SUCCESS;
-    }
-    return PM3_ESOFT;
-}
-
-int VerifyRdv4Signature(uint8_t *memid, uint8_t *signature) {
-    if (memid == NULL || signature == NULL) {
-        return PM3_EINVARG;
-    }
-
-    int resp_len = 0;
-    uint8_t resp[254] = {0};
-    uint8_t c[5 + 8 + 128] = {0x96, CARD_INS_VERIFY_RRG, 0x00, 0x00, 8 + 128};
-
-    memcpy(c + 5, memid, 8);
-    memcpy(c + 5 + 8, signature, 128);
-
-    ExchangeAPDUSC(false, c, sizeof(c), true, false, resp, sizeof(resp), &resp_len);
-    if (resp_len < 2) {
-        return PM3_ESOFT;
-    }
-
-    if (memcmp(resp + resp_len - 4, "\x6f\x6b\x90\x00", 4) == 0) {
-        return PM3_SUCCESS;
-    }
-    return PM3_ESOFT;
 }

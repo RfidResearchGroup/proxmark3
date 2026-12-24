@@ -27,6 +27,7 @@
 #include "cmdparser.h"     // command_t
 #include "comms.h"         // clearCommandBuffer
 #include "cmdlf.h"
+#include "ui.h"           // PrintAndLogEx
 
 static int CmdHelp(const char *Cmd);
 
@@ -43,6 +44,11 @@ static int CmdHelp(const char *Cmd) {
     (void)Cmd; // Cmd is not used so far
     CmdsHelp(CommandTable);
     return PM3_SUCCESS;
+}
+
+// the one line every lf em command prints when no tag answered
+void em_print_no_tag(void) {
+    PrintAndLogEx(FAILED, "No tag found ( " _RED_("fail") " )");
 }
 
 int CmdLFEM(const char *Cmd) {

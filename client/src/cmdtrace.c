@@ -649,7 +649,7 @@ static bool is_14a_timeslot_frame(const tracelog_hdr_t *hdr, uint8_t *frame, uin
     }
 
     const uint8_t *par = hdr->frame + hdr->data_len;
-    for (uint16_t i = 0; i < TRACELOG_PARITY_LEN(hdr); i++) {
+    for (int i = 0; i < TRACELOG_PARITY_LEN(hdr); i++) {
         if (par[i]) {
             return false;
         }

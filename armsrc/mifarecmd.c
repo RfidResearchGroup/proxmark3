@@ -3180,23 +3180,10 @@ void MifareCSetBlock(uint32_t arg0, uint32_t arg1, uint8_t *datain) {
             }
         }
 
-        // Write signature blocks using GDM write command
-        if (blockNo >= MIFARE_1K_MAXBLOCK && blockNo < MIFARE_1K_EV1_MAXBLOCK) {
-
-            blockNo %= 0x40;
-            if ((mifare_sendcmd_short(NULL, CRYPT_NONE, MIFARE_MAGIC_GDM_WRITEBLOCK, blockNo, receivedAnswer, sizeof(receivedAnswer), receivedAnswerPar, NULL) != 1) || (receivedAnswer[0] != 0x0a)) {
-                if (g_dbglevel >= DBG_INFO) Dbprintf("Magic write block send command error");
-                errormsg = 4;
-                break;
-            }
-
-        } else {
-
-            if ((mifare_sendcmd_short(NULL, CRYPT_NONE, ISO14443A_CMD_WRITEBLOCK, blockNo, receivedAnswer, sizeof(receivedAnswer), receivedAnswerPar, NULL) != 1) || (receivedAnswer[0] != 0x0a)) {
-                if (g_dbglevel >= DBG_INFO) Dbprintf("write block send command error");
-                errormsg = 5;
-                break;
-            }
+        if ((mifare_sendcmd_short(NULL, CRYPT_NONE, ISO14443A_CMD_WRITEBLOCK, blockNo, receivedAnswer, sizeof(receivedAnswer), receivedAnswerPar, NULL) != 1) || (receivedAnswer[0] != 0x0a)) {
+            if (g_dbglevel >= DBG_INFO) Dbprintf("write block send command error");
+            errormsg = 5;
+            break;
         }
 
         memcpy(data, datain, 16);
@@ -3340,6 +3327,42 @@ static void mf_reset_card(void) {
     FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
     SpinDelay(10);
     iso14443a_setup_ex(FPGA_HF_ISO14443A_READER_LISTEN, 10);
+}
+
+// OTP 2.0 has a hard prng and sends its nT in the earliest FDT slot, like an ATQA.
+// Other measured cards need about 3 slots or more.
+static bool mf_detect_otp2(void) {
+    uint8_t resp[MAX_MIFARE_FRAME_SIZE] = {0x00};
+    uint8_t par[MAX_MIFARE_PARITY_SIZE] = {0x00};
+
+    for (uint8_t i = 0; i < 4; i++) {
+        mf_reset_card();
+
+        if (GetATQA(resp, sizeof(resp), par, &WUPA_POLLING_PARAMETERS) != 2) {
+            return false;
+        }
+        int32_t atqa_delay = iso14a_last_rx_start() - iso14a_last_tx_end();
+
+        if (iso14443a_select_card(NULL, NULL, NULL, true, 0, true) == 0) {
+            return false;
+        }
+
+        // WUPA and AUTH A on block 0 both end with a 1 bit, so their reply delays compare directly
+        if (mifare_sendcmd_short(NULL, CRYPT_NONE, MIFARE_AUTH_KEYA, 0, resp, sizeof(resp), par, NULL) != 4) {
+            return false;
+        }
+        int32_t nt_delay = iso14a_last_rx_start() - iso14a_last_tx_end();
+
+        // a slot is 8 ssp ticks, either reply can jitter one slot late
+        if (nt_delay - atqa_delay >= 12) {
+            return false;
+        }
+
+        if (validate_prng_nonce(bytes_to_num(resp, 4))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 void MifareCIdent(bool is_mfc, uint8_t keytype, uint8_t *key) {
@@ -3541,6 +3564,11 @@ void MifareCIdent(bool is_mfc, uint8_t keytype, uint8_t *key) {
             if (res == 4) {
                 flag |= MAGIC_FLAG_GDM_AUTH;
             }
+        }
+
+        // OTP 2.0 test
+        if (mf_detect_otp2()) {
+            flag |= MAGIC_FLAG_OTP2;
         }
 
         // QL88 test

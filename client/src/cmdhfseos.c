@@ -50,6 +50,11 @@ static uint8_t zeros[16] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 #define MAX_SEOS_AID_LEN 16
 #define SEOS_MAX_KEYS 16
 
+// CLA INS P1 P2, Lc, 255 bytes, Le
+#define SEOS_SHORT_APDU_MAX 261
+// longest cryptogram in it: Lc also counts 85 81 L, 97 00, 8E 08 and the MAC
+#define SEOS_CRYPTOGRAM_MAX 240
+
 static int CmdHelp(const char *Cmd);
 
 typedef struct {
@@ -239,7 +244,7 @@ static void generate_command_wrapping(uint8_t *command_Header, int command_heade
     uint8_t padded_encrypted_Command[padded_unencrypted_Command_len];
     create_cryptogram(diversified_enc_key, padded_unencrypted_Command, padded_encrypted_Command, padded_unencrypted_Command_len, encryption_algorithm);
 
-    uint8_t enc_len = (uint8_t)padded_unencrypted_Command_len;
+    int enc_len = padded_unencrypted_Command_len;
     uint8_t asn1_tag_cryptograph[3];
     int cryptogram_tag_len;
     if (enc_len < 128) {
@@ -498,7 +503,7 @@ static int seos_get_data(uint8_t *rndICC, uint8_t *rndIFD, uint8_t *diversified_
         //PrintAndLogEx(SUCCESS, "Decrypted........................ " _YELLOW_("%s"), sprint_hex_inrow(decrypted, cryptogram_length));
 
         // Parse TLV: tag can be 1 or 2 bytes
-        int offset = 0;
+        size_t offset = 0;
         uint8_t tag[2] = {0x00, 0x00};
         int tag_len = 1;
 
@@ -513,12 +518,17 @@ static int seos_get_data(uint8_t *rndICC, uint8_t *rndIFD, uint8_t *diversified_
             offset += 1;
         }
 
-        // Get length byte
-        uint8_t length_byte = decrypted[offset];
-        offset += 1;
+        // Get length, 81 xx from 128 on
+        size_t value_len = 0;
+        if (asn1_get_tag_length(decrypted, &value_len, &offset, cryptogram_length) != 0 ||
+                value_len > cryptogram_length - offset) {
+            PrintAndLogEx(ERR, "Get Data value length invalid");
+            DropField();
+            return PM3_ESOFT;
+        }
 
         // Extract the value
-        getDataSize = length_byte;
+        getDataSize = (int)value_len;
         memcpy(sioOutput, decrypted + offset, getDataSize);
         *sio_size = getDataSize;
 
@@ -560,15 +570,20 @@ static int seos_write_data(uint8_t *rndICC, uint8_t *rndIFD, uint8_t *diversifie
     // ff 00 [04] 12 34 56 78
     // ff 00 = BER-TLV tag of the data object to be written
 
-    uint8_t unencrypted_command[write_data_tag_len + 1 + sio_size];
+    uint8_t unencrypted_command[write_data_tag_len + 2 + sio_size];
     memcpy(unencrypted_command, write_data_tag, write_data_tag_len);
+    int unencrypted_command_len = write_data_tag_len;
 
-    unencrypted_command[write_data_tag_len] = sio_size;
-    memcpy(unencrypted_command + write_data_tag_len + 1, sio, sio_size);
+    // the length is 81 xx from 128 on
+    if (sio_size > 0x7F) {
+        unencrypted_command[unencrypted_command_len++] = 0x81;
+    }
 
-    int unencrypted_command_len = ARRAYLEN(unencrypted_command);
+    unencrypted_command[unencrypted_command_len++] = sio_size;
+    memcpy(unencrypted_command + unencrypted_command_len, sio, sio_size);
+    unencrypted_command_len += sio_size;
 
-    uint8_t command_buffer[254];
+    uint8_t command_buffer[SEOS_SHORT_APDU_MAX];
     int command_len = 0;
 
     // PrintAndLogEx(SUCCESS, "Raw Command...................... " _YELLOW_("%s"), sprint_hex_inrow(unencrypted_command, unencrypted_command_len));
@@ -590,7 +605,7 @@ static int seos_write_data(uint8_t *rndICC, uint8_t *rndIFD, uint8_t *diversifie
     bool activate_field = false;
     bool keep_field_on = true;
 
-    uint8_t aUPDATE_CHALLENGE[254];
+    uint8_t aUPDATE_CHALLENGE[SEOS_SHORT_APDU_MAX];
     int aUPDATE_CHALLENGE_n = command_len;
     param_gethex_to_eol(completedCommandChar, 0, aUPDATE_CHALLENGE, sizeof(aUPDATE_CHALLENGE), &aUPDATE_CHALLENGE_n);
     int res = ExchangeAPDU14a(aUPDATE_CHALLENGE, aUPDATE_CHALLENGE_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
@@ -1962,7 +1977,7 @@ static int CmdHfSeosPACS(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("o", "oid", "<hex>", "<0-100> hex bytes for OID (Default: 2B0601040181E438010102011801010202)"),
+        arg_str0("o", "oid", "<hex>", "<0-32> hex bytes for OID (Default: 2B0601040181E438010102011801010202)"),
         arg_str0(NULL, "privacy-key", "<idx>", "Privacy key slot index. The selected slot provides both privacy encryption and MAC subkeys and is sent as the privacy slot identifier"),
         arg_str0(NULL, "auth-key", "<idx>", "Auth key slot index. The selected slot provides the auth key and is sent as the auth slot identifier"),
         arg_str0(NULL, "aid", "<hex>", "Use a custom SEOS AID"),
@@ -1974,7 +1989,7 @@ static int CmdHfSeosPACS(const char *Cmd) {
     uint8_t data_tag[2] = {0xff, 0x00};
 
     int oid_len = 0;
-    uint8_t oid_hex[256] = {0x2B, 0x06, 0x01, 0x04, 0x01, 0x81, 0xE4, 0x38, 0x01, 0x01, 0x02, 0x01, 0x18, 0x01, 0x01, 0x02, 0x02};
+    uint8_t oid_hex[MAX_OID_LEN] = {0x2B, 0x06, 0x01, 0x04, 0x01, 0x81, 0xE4, 0x38, 0x01, 0x01, 0x02, 0x01, 0x18, 0x01, 0x01, 0x02, 0x02};
     CLIGetHexWithReturn(ctx, 1, oid_hex, &oid_len);
 
     int privacy_key_index = 0;
@@ -2039,12 +2054,12 @@ static int CmdHfSeosWrite(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("t", "tag", "<hex>", "<0-100> hex bytes for tag to read (Default: FF00)"),
-        arg_str0("o", "oid", "<hex>", "<0-100> hex bytes for OID (Default: 2B0601040181E438010102011801010202)"),
+        arg_str0("t", "tag", "<hex>", "<0-16> hex bytes for tag to write (Default: FF00)"),
+        arg_str0("o", "oid", "<hex>", "<0-32> hex bytes for OID (Default: 2B0601040181E438010102011801010202)"),
         arg_str0(NULL, "privacy-key", "<idx>", "Privacy key slot index. The selected slot provides both privacy encryption and MAC subkeys and is sent as the privacy slot identifier"),
         arg_str0(NULL, "auth-key", "<idx>", "Auth key slot index. The selected slot provides the auth key and is sent as the auth slot identifier"),
         arg_str0(NULL, "aid", "<hex>", "Use a custom SEOS AID"),
-        arg_str0("d", "data", "<hex>", "<0-128> hex bytes for data (Must be valid BER-TLV)"),
+        arg_str0("d", "data", "<hex>", "hex bytes for data, up to 235 with the default tag (Must be valid BER-TLV)"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -2054,7 +2069,7 @@ static int CmdHfSeosWrite(const char *Cmd) {
     CLIGetHexWithReturn(ctx, 1, data_tag, &data_tag_len);
 
     int oid_len = 0;
-    uint8_t oid_hex[256] = {0x2B, 0x06, 0x01, 0x04, 0x01, 0x81, 0xE4, 0x38, 0x01, 0x01, 0x02, 0x01, 0x18, 0x01, 0x01, 0x02, 0x02};
+    uint8_t oid_hex[MAX_OID_LEN] = {0x2B, 0x06, 0x01, 0x04, 0x01, 0x81, 0xE4, 0x38, 0x01, 0x01, 0x02, 0x01, 0x18, 0x01, 0x01, 0x02, 0x02};
     CLIGetHexWithReturn(ctx, 2, oid_hex, &oid_len);
 
     int privacy_key_index = 2;
@@ -2088,6 +2103,10 @@ static int CmdHfSeosWrite(const char *Cmd) {
         return res;
     }
 
+    if (data_tag_len == 0) {
+        data_tag_len = 2;
+    }
+
     // Fall back to default OID
     if (oid_len == 0) {
         oid_len = 17;
@@ -2108,6 +2127,13 @@ static int CmdHfSeosWrite(const char *Cmd) {
     if (data_len == 0) {
         PrintAndLogEx(ERR, "Data to write must be supplied");
         return PM3_ESOFT;
+    }
+
+    // less the tag, the length 81 xx and one byte of padding
+    int data_max = SEOS_CRYPTOGRAM_MAX - data_tag_len - 3;
+    if (data_len > data_max) {
+        PrintAndLogEx(ERR, "Data is %d bytes, max %d with a tag of %d bytes", data_len, data_max, data_tag_len);
+        return PM3_EINVARG;
     }
 
     return seos_write((char *)oid, oid_len, data_tag, data_tag_len, privacy_key_index, auth_key_index, data, data_len, aid, aid_len);
@@ -2134,8 +2160,8 @@ static int CmdHfSeosADF(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("t", "tag", "<hex>", "<0-100> hex bytes for tag to read (Default: FF00)"),
-        arg_str0("o", "oid", "<hex>", "<0-100> hex bytes for OID (Default: 2B0601040181E438010102011801010202)"),
+        arg_str0("t", "tag", "<hex>", "<0-16> hex bytes for tag to read (Default: FF00)"),
+        arg_str0("o", "oid", "<hex>", "<0-32> hex bytes for OID (Default: 2B0601040181E438010102011801010202)"),
         arg_str0(NULL, "privacy-key", "<idx>", "Privacy key slot index. The selected slot provides both privacy encryption and MAC subkeys and is sent as the privacy slot identifier"),
         arg_str0(NULL, "auth-key", "<idx>", "Auth key slot index. The selected slot provides the auth key and is sent as the auth slot identifier"),
         arg_str0(NULL, "aid", "<hex>", "Use a custom SEOS AID"),
@@ -2148,7 +2174,7 @@ static int CmdHfSeosADF(const char *Cmd) {
     CLIGetHexWithReturn(ctx, 1, data_tag, &data_tag_len);
 
     int oid_len = 0;
-    uint8_t oid_hex[256] = {0x2B, 0x06, 0x01, 0x04, 0x01, 0x81, 0xE4, 0x38, 0x01, 0x01, 0x02, 0x01, 0x18, 0x01, 0x01, 0x02, 0x02};
+    uint8_t oid_hex[MAX_OID_LEN] = {0x2B, 0x06, 0x01, 0x04, 0x01, 0x81, 0xE4, 0x38, 0x01, 0x01, 0x02, 0x01, 0x18, 0x01, 0x01, 0x02, 0x02};
     CLIGetHexWithReturn(ctx, 2, oid_hex, &oid_len);
 
     int privacy_key_index = 0;
@@ -2221,8 +2247,8 @@ static int CmdHfSeosSim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("t", "tag", "<hex>", "<0-100> hex bytes for tag to simulate (Default: FF00)"),
-        arg_str0("o", "oid", "<hex>", "<0-100> hex bytes for OID (Default: 2B0601040181E438010102011801010202)"),
+        arg_str0("t", "tag", "<hex>", "<0-8> hex bytes for tag to simulate (Default: FF00)"),
+        arg_str0("o", "oid", "<hex>", "<0-32> hex bytes for OID (Default: 2B0601040181E438010102011801010202)"),
         arg_str0(NULL, "privacy-key", "<idx>", "Privacy key slot index. The selected slot provides both privacy encryption and MAC subkeys"),
         arg_str0(NULL, "auth-key", "<idx>", "Auth key slot index. The selected slot provides the auth key"),
         arg_str0(NULL, "div", "<hex>", "<0-16> hex bytes for diversifier (Equivalent of UID)"),
@@ -2234,11 +2260,11 @@ static int CmdHfSeosSim(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
     int data_tag_len = 0;
-    uint8_t data_tag[16] = {0xff, 0x00};
+    uint8_t data_tag[8] = {0xff, 0x00};
     CLIGetHexWithReturn(ctx, 1, data_tag, &data_tag_len);
 
     int oid_len = 0;
-    uint8_t oid[256] = {0x2B, 0x06, 0x01, 0x04, 0x01, 0x81, 0xE4, 0x38, 0x01, 0x01, 0x02, 0x01, 0x18, 0x01, 0x01, 0x02, 0x02};
+    uint8_t oid[MAX_OID_LEN] = {0x2B, 0x06, 0x01, 0x04, 0x01, 0x81, 0xE4, 0x38, 0x01, 0x01, 0x02, 0x01, 0x18, 0x01, 0x01, 0x02, 0x02};
     CLIGetHexWithReturn(ctx, 2, oid, &oid_len);
 
     int privacy_key_index = 2;
@@ -2261,11 +2287,11 @@ static int CmdHfSeosSim(const char *Cmd) {
     }
 
     int diversifier_len = 0;
-    uint8_t diversifier[256] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07};
+    uint8_t diversifier[MAX_DIVERSIFIER_LEN] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07};
     CLIGetHexWithReturn(ctx, 5, diversifier, &diversifier_len);
 
     int data_len = 0;
-    uint8_t data[256] = {};
+    uint8_t data[128] = {};
     CLIGetHexWithReturn(ctx, 6, data, &data_len);
 
     int uid_len = 0;
@@ -2298,6 +2324,12 @@ static int CmdHfSeosSim(const char *Cmd) {
     if (data_len == 0) {
         PrintAndLogEx(ERR, "Data to simulate must be supplied");
         return PM3_ESOFT;
+    }
+
+    // SELECT ADF returns both in 48 bytes, each with its tag and length
+    if (oid_len + diversifier_len > 44) {
+        PrintAndLogEx(ERR, "OID and diversifier too long, max 44 bytes together, got %d", oid_len + diversifier_len);
+        return PM3_EINVARG;
     }
 
     seos_emulate_req_t request = {
