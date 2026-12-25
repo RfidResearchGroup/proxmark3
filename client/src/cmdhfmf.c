@@ -753,12 +753,15 @@ int mf_print_keys(uint16_t n, uint8_t *d) {
         case MIFARE_4K_MAXBLOCK:
             sectors = MIFARE_4K_MAXSECTOR;
             break;
+        case MIFARE_1K_EV1_MAXBLOCK:
+            sectors = MIFARE_1K_EV1_MAXSECTOR;
+            break;
         case MIFARE_1K_MAXBLOCK:
             sectors = MIFARE_1K_MAXSECTOR;
             break;
         default:
             sectors = MIFARE_1K_MAXSECTOR;
-            n = MIFARE_1K_MAXBLOCK;
+            n = MIN(n, MIFARE_1K_MAXBLOCK);
             break;
     }
 
