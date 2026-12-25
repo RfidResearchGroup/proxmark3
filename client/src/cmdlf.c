@@ -37,6 +37,7 @@
 #include "graph.h"          // for graph data
 #include "cmddata.h"        // for `lf search`
 #include "cmdhw.h"          // for setting FPGA image
+#include "cmdlfavid.h"      // for AVID menu
 #include "cmdlfawid.h"      // for awid menu
 #include "cmdlfem.h"        // for em menu
 #include "cmdlfem410x.h"    // for em4x menu
@@ -2361,6 +2362,14 @@ search_graph:
             goto out;
         }
     }
+    if (demodAvid(true) == PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("AVID ID") " found!");
+        if (search_cont) {
+            found++;
+        } else {
+            goto out;
+        }
+    }
     if (demodDestron(true) == PM3_SUCCESS) { // to do before HID
         PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("FDX-A FECAVA Destron ID") " found!");
         if (search_cont) {
@@ -2739,6 +2748,7 @@ out:
 static command_t CommandTable[] = {
     {"help",        CmdHelp,            AlwaysAvailable, "This help"},
     {"-----------", CmdHelp,            AlwaysAvailable, "-------------- " _CYAN_("Low Frequency") " --------------"},
+    {"avid",        CmdLFAvid,          AlwaysAvailable, "{ AVID pet tags...           }"},
     {"awid",        CmdLFAWID,          AlwaysAvailable, "{ AWID RFIDs...              }"},
     {"cotag",       CmdLFCOTAG,         AlwaysAvailable, "{ COTAG CHIPs...             }"},
     {"destron",     CmdLFDestron,       AlwaysAvailable, "{ FDX-A Destron RFIDs...     }"},

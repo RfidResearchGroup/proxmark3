@@ -113,11 +113,29 @@ static void spi_ssc_gpio_setup(void) {
 
 // Enabled close to a frame pulse, SPI_SSC can start one bit off and stays so.
 // hi_reader sends a pulse every 4.7us; hi_flite sends one every 37.8us (212k).
-#define SSC_FRAME_WAIT_READER   250  /* loops, about two 4.7us frame periods */
 #define SSC_FRAME_WAIT_ISO18092 8000 /* loops, covers >2 37.8us frame periods */
 static uint16_t s_ssc_wait_loops = 0;
 
+// hi_reader: core cycles at 288 MHz, about three 4.7us frame periods
+#define SSC_FRAME_WAIT_READER   4000
+static bool s_ssc_reader = false;
+
+// end of the next frame pulse, or the timeout
+static void ssc_wait_frame_reader(void) {
+    const uint32_t t0 = DWT->CYCCNT;
+    while (Gpio_SSC_FRAME_Read() == false && (DWT->CYCCNT - t0) < SSC_FRAME_WAIT_READER) {}
+    while (Gpio_SSC_FRAME_Read() && (DWT->CYCCNT - t0) < SSC_FRAME_WAIT_READER) {}
+}
+
 static void ssc_enable(void) {
+    if (s_ssc_reader) {
+        ssc_wait_frame_reader();
+        SPI_SSC->ctrl1_bit.spien = TRUE;
+        // used before the next frame pulse, it can still lock one bit off,
+        // depending on the code timing (layout) rather than on the signal
+        ssc_wait_frame_reader();
+        return;
+    }
     if (s_ssc_wait_loops) {
         uint32_t n = s_ssc_wait_loops;
         while (n && Gpio_SSC_FRAME_Read() == false) n--;
@@ -299,12 +317,14 @@ void FpgaSendCommand(uint16_t cmd, uint16_t v) {
     gpio_bits_set(AT32_GPIO_SPI_CS, AT32_GPIO_SPI_CS_PIN); // CS HIGH
 
     if (cmd == FPGA_CMD_SET_CONFREG) {
+        s_ssc_reader = false;
         if (FpgaGetCurrent() == FPGA_BITSTREAM_LF) {
             s_ssc_wait_loops = 0;
         } else {
             uint16_t major = v & FPGA_MAJOR_MODE_MASK;
             if (major == FPGA_MAJOR_MODE_HF_READER) {
-                s_ssc_wait_loops = SSC_FRAME_WAIT_READER;
+                s_ssc_wait_loops = 0;
+                s_ssc_reader = true;
             } else if (major == FPGA_MAJOR_MODE_HF_ISO18092) {
                 s_ssc_wait_loops = SSC_FRAME_WAIT_ISO18092;
             } else {

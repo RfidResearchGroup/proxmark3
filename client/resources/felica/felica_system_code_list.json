@@ -920,9 +920,9 @@
         ]
       },
       {
-        "name": "Kumamon",
-        "type": "loyalty",
-        "description": "Kumamon regional campaign and points service",
+        "name": "FCF Campus Card",
+        "type": "access",
+        "description": "FCF (Campus Card Format) area used by university student ID cards, holding data such as student number",
         "nodes": [
           {
             "code": "801AFF1A"
@@ -989,6 +989,16 @@
         "nodes": [
           {
             "code": "807BBF7B"
+          }
+        ]
+      },
+      {
+        "name": "University CO-OP",
+        "type": "payment",
+        "description": "University co-op (daigaku seikyo) e-money area with member number, points, balance and history",
+        "nodes": [
+          {
+            "code": "C050FF50"
           }
         ]
       },

@@ -1764,7 +1764,9 @@ void HIDPackTryAll(wiegand_card_t *card, bool preamble) {
     int i = 0;
     while (FormatTable[i].Name) {
         memset(&packed, 0, sizeof(wiegand_message_t));
-        bool res = FormatTable[i].Pack(i, card, &packed, preamble);
+        // Pack may fill in defaults, e.g. the OEM code of C15001
+        wiegand_card_t tmp = *card;
+        bool res = FormatTable[i].Pack(i, &tmp, &packed, preamble);
         if (res) {
             cardformat_t fmt = HIDGetCardFormat(i);
             print_desc_wiegand(&fmt, &packed);
