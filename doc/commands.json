@@ -6303,13 +6303,12 @@
                 "-f, --file <fn> Specify a filename for dump file",
                 "--mini MIFARE Classic Mini / S20",
                 "--1k MIFARE Classic 1k / S50 (def)",
-                "--1k+ MIFARE Classic Ev1 1k / S50",
                 "--2k MIFARE Classic/Plus 2k",
                 "--4k MIFARE Classic 4k / S70",
                 "--emu from emulator memory",
                 "--gdm use gdm alt (20/23) magic wakeup"
             ],
-            "usage": "hf mf cload [-h] [-f <fn>] [--mini] [--1k] [--1k+] [--2k] [--4k] [--emu] [--gdm]"
+            "usage": "hf mf cload [-h] [-f <fn>] [--mini] [--1k] [--2k] [--4k] [--emu] [--gdm]"
         },
         "hf mf csave": {
             "command": "hf mf csave",
@@ -6776,7 +6775,7 @@
         },
         "hf mf gdmsetcfg": {
             "command": "hf mf gdmsetcfg",
-            "description": "Set configuration data on a GDM card Can either write raw 16 bytes (-d) or configure specific flags. If flags are provided, it will read the config, update flags, and write it back. With no wakeup flag it auto-detects the card's access mode (WUPA magic auth, gen1a, or gdm alt). `access:` flags select how this command talks to the card; `config:` flags change what is stored.",
+            "description": "Set configuration data on a GDM card Can either write raw 16 bytes (-d) or configure specific flags. Reads the current config before applying raw data or flags. If that read fails, `-d` with `--force` and an `access:` flag writes anyway. With no wakeup flag it auto-detects the card's access mode (WUPA magic auth, gen1a, or gdm alt). `access:` flags select how this command talks to the card; `config:` flags change what is stored. Disabling all magic access or enabling a UID personality requires `--force`. So does disabling the wakeup when the config was not read with magic auth. To change the UID or its length, prefer `hf mf gdmsetuid`.",
             "notes": [
                 "hf mf gdmsetcfg -d 850000000000000000005A5A00000008",
                 "hf mf gdmsetcfg --cuid on --wakestyle gen1a",
@@ -6792,14 +6791,15 @@
                 "--gen1a access: force gen1a (40/43) magic wakeup",
                 "--wupa access: force regular wakeup (WUPA + magic auth with key)",
                 "--cuid <on|off> config: Gen2/CUID mode",
-                "--cl2 <on|off> config: CL2 mode (7-byte UID) - pair with `hf mf gdmsetuid -u <7-byte>`",
+                "--cl2 <on|off> config: CL2 mode (7-byte UID) - prefer `hf mf gdmsetuid -u <uid>`, which sets this too",
                 "--shadow <on|off> config: Shadow mode",
                 "--magicauth <on|off> config: Magic auth (what --wupa uses)",
                 "--statenc <on|off> config: Static encrypted nonce",
                 "--sigsec <on|off> config: Signature sector",
-                "--wakestyle <gdm|gen1a|off> config: backdoor - gdm (7AFF85), gen1a (7AFF00), or off (8500, seal)"
+                "--wakestyle <gdm|gen1a|off> config: backdoor - gdm (7AFF85), gen1a (7AFF00), or off (8500, seal)",
+                "--force allow an unsafe config, or a raw write when the config cannot be read"
             ],
-            "usage": "hf mf gdmsetcfg [-h] [-d <hex>] [-k <hex>] [--gdm] [--gen1a] [--wupa] [--cuid <on|off>] [--cl2 <on|off>] [--shadow <on|off>] [--magicauth <on|off>] [--statenc <on|off>] [--sigsec <on|off>] [--wakestyle <gdm|gen1a|off>]"
+            "usage": "hf mf gdmsetcfg [-h] [-d <hex>] [-k <hex>] [--gdm] [--gen1a] [--wupa] [--cuid <on|off>] [--cl2 <on|off>] [--shadow <on|off>] [--magicauth <on|off>] [--statenc <on|off>] [--sigsec <on|off>] [--wakestyle <gdm|gen1a|off>] [--force]"
         },
         "hf mf gdmsethidblk": {
             "command": "hf mf gdmsethidblk",
@@ -7136,7 +7136,7 @@
         },
         "hf mf keygen": {
             "command": "hf mf keygen",
-            "description": "Generate key table for some known KDFs Available KDFs: 0 - Saflok / Maid 1 - MIZIP 2 - Disney Infinity 3 - Skylanders 4 - Bambu Lab Filament Spool 5 - Snapmaker Filament Spool 6 - Vanderbilt ACT 7 - HI! card 8 - Microel",
+            "description": "Generate key table for some known KDFs Available KDFs: 0 - Saflok / Maid 1 - MIZIP 2 - Disney Infinity 3 - Skylanders 4 - Bambu Lab Filament Spool 5 - Snapmaker Filament Spool 6 - Vanderbilt ACT 7 - HI! card 8 - Microel 9 - QL88 blank 10 - HUID blank 11 - CopyKEY source card 4b 12 - CopyKEY source card 7b",
             "notes": [
                 "hf mf keygen -r -k 0",
                 "hf mf keygen -r -d -k 0",
@@ -10506,6 +10506,21 @@
             ],
             "usage": "hf plot [-h]"
         },
+        "hf readerid": {
+            "command": "hf readerid",
+            "description": "Identify which HF protocols a reader polls for. Takes raw `hf sniff` captures and classifies the reader frames by their modulation timing: ISO14443-A, ISO14443-B, ISO15693 and FeliCa. ISO14443-A is only recognized at 106 kbit/s. iCLASS readers show up as ISO15693. Devices with little sample memory, such as RDV4, only see about 20 ms per capture. They take more captures, with a random wait in between. Place the antenna on the reader, with no card in the field.",
+            "notes": [
+                "hf readerid",
+                "hf readerid -n 60 -> take 60 captures"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-n <dec> number of captures (default 3, or 30 with little sample memory)",
+                "-v, --verbose show results per capture"
+            ],
+            "usage": "hf readerid [-hv] [-n <dec>]"
+        },
         "hf saflok cksum": {
             "command": "hf saflok cksum",
             "description": "Generate Saflok checksum and append to block",
@@ -10730,8 +10745,8 @@
             "offline": false,
             "options": [
                 "-h, --help This help",
-                "-t, --tag <hex> <0-100> hex bytes for tag to read (Default: FF00)",
-                "-o, --oid <hex> <0-100> hex bytes for OID (Default: 2B0601040181E438010102011801010202)",
+                "-t, --tag <hex> <0-16> hex bytes for tag to read (Default: FF00)",
+                "-o, --oid <hex> <0-32> hex bytes for OID (Default: 2B0601040181E438010102011801010202)",
                 "--privacy-key <idx> Privacy key slot index. The selected slot provides both privacy encryption and MAC subkeys and is sent as the privacy slot identifier",
                 "--auth-key <idx> Auth key slot index. The selected slot provides the auth key and is sent as the auth slot identifier",
                 "--aid <hex> Use a custom SEOS AID"
@@ -10828,7 +10843,7 @@
             "offline": false,
             "options": [
                 "-h, --help This help",
-                "-o, --oid <hex> <0-100> hex bytes for OID (Default: 2B0601040181E438010102011801010202)",
+                "-o, --oid <hex> <0-32> hex bytes for OID (Default: 2B0601040181E438010102011801010202)",
                 "--privacy-key <idx> Privacy key slot index. The selected slot provides both privacy encryption and MAC subkeys and is sent as the privacy slot identifier",
                 "--auth-key <idx> Auth key slot index. The selected slot provides the auth key and is sent as the auth slot identifier",
                 "--aid <hex> Use a custom SEOS AID"
@@ -10869,8 +10884,8 @@
             "offline": false,
             "options": [
                 "-h, --help This help",
-                "-t, --tag <hex> <0-100> hex bytes for tag to simulate (Default: FF00)",
-                "-o, --oid <hex> <0-100> hex bytes for OID (Default: 2B0601040181E438010102011801010202)",
+                "-t, --tag <hex> <0-8> hex bytes for tag to simulate (Default: FF00)",
+                "-o, --oid <hex> <0-32> hex bytes for OID (Default: 2B0601040181E438010102011801010202)",
                 "--privacy-key <idx> Privacy key slot index. The selected slot provides both privacy encryption and MAC subkeys",
                 "--auth-key <idx> Auth key slot index. The selected slot provides the auth key",
                 "--div <hex> <0-16> hex bytes for diversifier (Equivalent of UID)",
@@ -10891,12 +10906,12 @@
             "offline": false,
             "options": [
                 "-h, --help This help",
-                "-t, --tag <hex> <0-100> hex bytes for tag to read (Default: FF00)",
-                "-o, --oid <hex> <0-100> hex bytes for OID (Default: 2B0601040181E438010102011801010202)",
+                "-t, --tag <hex> <0-16> hex bytes for tag to write (Default: FF00)",
+                "-o, --oid <hex> <0-32> hex bytes for OID (Default: 2B0601040181E438010102011801010202)",
                 "--privacy-key <idx> Privacy key slot index. The selected slot provides both privacy encryption and MAC subkeys and is sent as the privacy slot identifier",
                 "--auth-key <idx> Auth key slot index. The selected slot provides the auth key and is sent as the auth slot identifier",
                 "--aid <hex> Use a custom SEOS AID",
-                "-d, --data <hex> <0-128> hex bytes for data (Must be valid BER-TLV)"
+                "-d, --data <hex> hex bytes for data, up to 235 with the default tag (Must be valid BER-TLV)"
             ],
             "usage": "hf seos write [-h] [-t <hex>] [-o <hex>] [--privacy-key <idx>] [--auth-key <idx>] [--aid <hex>] [-d <hex>]"
         },
@@ -11761,7 +11776,7 @@
             "options": [
                 "-h, --help This help",
                 "-a, --arg <dec> argument byte",
-                "-b <str> UniSniff arg: 14a, 14b, 15, iclass"
+                "-b <str> UniSniff arg: 14a, 14b, 15, iclass, felica"
             ],
             "usage": "hw standalone [-h] [-a <dec>] [-b <str>]"
         },
@@ -11850,6 +11865,61 @@
                 "-h, --help This help"
             ],
             "usage": "hw version [-h]"
+        },
+        "lf avid clone": {
+            "command": "lf avid clone",
+            "description": "clone an AVID tag to a T55x7, Q5/T5555 or EM4305/4469 tag.",
+            "notes": [
+                "lf avid clone --id 046794110",
+                "lf avid clone --q5 --id 046794110 -> encode for Q5/T5555 tag",
+                "lf avid clone --em --id 046794110 -> encode for EM4305/4469"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--id <dec> 9 digit AVID number, 046794110 or 046*794*110",
+                "--q5 optional - specify writing to Q5/T5555 tag",
+                "--em optional - specify writing to EM4305/4469 tag"
+            ],
+            "usage": "lf avid clone [-h] --id <dec> [--q5] [--em]"
+        },
+        "lf avid demod": {
+            "command": "lf avid demod",
+            "description": "Try to find AVID preamble, if found decode / descramble data",
+            "notes": [
+                "lf avid demod"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "lf avid demod [-h]"
+        },
+        "lf avid reader": {
+            "command": "lf avid reader",
+            "description": "read an AVID tag",
+            "notes": [
+                "lf avid reader -@ -> continuous reader mode"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-@ optional - continuous reader mode"
+            ],
+            "usage": "lf avid reader [-h@]"
+        },
+        "lf avid sim": {
+            "command": "lf avid sim",
+            "description": "Enables simulation of AVID tag with specified id. Simulation runs until the button is pressed or another USB command is issued.",
+            "notes": [
+                "lf avid sim --id 046794110"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--id <dec> 9 digit AVID number, 046794110 or 046*794*110"
+            ],
+            "usage": "lf avid sim [-h] --id <dec>"
         },
         "lf awid brute": {
             "command": "lf awid brute",
@@ -13125,8 +13195,8 @@
                 "lf hid clone --bin 10001111100000001010100011 -> write binary HID payload for T55x7 tag",
                 "lf hid clone --new 068F80A8C0 -> write PACS-encoded HID payload for T55x7 tag",
                 "lf hid clone -r 2e0ec00c87 -> write raw value for T55x7 tag (HID Corporate 35 bit)",
-                "lf hid clone -r 01f0760643c3 -> write raw value for T55x7 tag (HID P10001 40 bit)",
-                "lf hid clone -r 01400076000c86 -> write raw value for T55x7 tag (HID Corporate 48 bit)",
+                "lf hid clone -r 09e00000000001f0760643c3 -> write raw value for T55x7 tag (HID P10001 40 bit)",
+                "lf hid clone -r 09e000000001400076000c86 -> write raw value for T55x7 tag (HID Corporate 48 bit)",
                 "lf hid clone -w H10301 --fc 118 --cn 1603 -> HID 10301 26 bit, encode for T55x7 tag",
                 "lf hid clone -w H10301 --fc 118 --cn 1603 --q5 -> HID 10301 26 bit, encode for Q5/T5555 tag",
                 "lf hid clone -w H10301 --fc 118 --cn 1603 --em -> HID 10301 26 bit, encode for EM4305/4469"
@@ -18526,8 +18596,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 1036,
+        "commands_extracted": 1041,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-23T07:46:56+00:00"
+        "extracted_on": "2026-12-25T06:21:21+00:00"
     }
 }
