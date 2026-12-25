@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added usage instructions on Huawei HarmonyOS (@team-orangeBlue)
 - Fixed lua `utils.confirm()` - endless prompt loop when stdin is closed (@iceman1001)
 - Fixed `hf mf dump` - memory leak when the key file is too small (@iceman1001)
 - Fixed cliparser value reads that did not match the option type in `hf mf`, `hf mfu incr`, `hf ntag424 write`, `hw`, `lf hid clone`, `lf indala`, `msleep` (@iceman1001)

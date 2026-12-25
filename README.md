@@ -43,6 +43,7 @@ Iceman repository is considered to be the pinnacle of features and functionality
 | [macOS - MacPorts](/doc/md/Installation_Instructions/macOS-MacPorts-Installation-Instructions.md) | [Commands & Features](/doc/md/Use_of_Proxmark/3_Commands-and-Features.md)|
 | [macOS - Setup and Build](/doc/md/Installation_Instructions/macOS-Compile-From-Source-Instructions.md) |[Standalone Modes](/doc/standalone/)|
 | [Windows - Setup and Build](/doc/md/Installation_Instructions/Windows-Installation-Instructions.md) ||
+| [HarmonyOS - Setup and Build](/doc/md/Installation_Instructions/HarmonyOS-Installation-and-Usage-instructions.md) ||
 | [Termux / Android - Setup and Build](/doc/termux_notes.md) ||
 | [iOS - Setup and Build](/doc/md/Installation_Instructions/iOS-Installation-Instructions.md)
 | [Blue Shark Manual](/doc/bt_manual_v10.md) | [Command Cheat Sheet](/doc/cheatsheet.md)|
