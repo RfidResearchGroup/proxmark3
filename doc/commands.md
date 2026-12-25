@@ -163,7 +163,7 @@ Check column "offline" for their availability.
 |-------                  |------- |-----------
 |`emv help               `|Y       |`This help`
 |`emv list               `|Y       |`List ISO7816 history`
-|`emv test               `|Y       |`Perform crypto logic self tests`
+|`emv test               `|Y       |`Perform EMV self tests`
 |`emv challenge          `|N       |`Generate challenge`
 |`emv exec               `|N       |`Executes EMV contactless transaction`
 |`emv genac              `|N       |`Generate ApplicationCryptogram`
@@ -190,6 +190,7 @@ Check column "offline" for their availability.
 |`hf plot                `|N       |`Plot signal`
 |`hf tune                `|N       |`Continuously measure HF antenna tuning`
 |`hf search              `|Y       |`Search for known HF tags`
+|`hf readerid            `|N       |`Identify the protocols a reader polls for`
 |`hf sniff               `|N       |`Generic HF Sniff`
 
 
@@ -1126,6 +1127,19 @@ Check column "offline" for their availability.
 |`lf simpsk              `|N       |`Simulate PSK tag`
 |`lf sniff               `|N       |`Sniff LF traffic between reader and tag`
 |`lf tune                `|N       |`Continuously measure LF antenna tuning`
+
+
+### lf avid
+
+ { AVID pet tags...           }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`lf avid help           `|Y       |`This help`
+|`lf avid demod          `|Y       |`demodulate an AVID tag from the GraphBuffer`
+|`lf avid reader         `|N       |`attempt to read and extract tag data`
+|`lf avid clone          `|N       |`clone AVID tag to T55x7, Q5/T5555 or EM4305/4469`
+|`lf avid sim            `|N       |`simulate AVID tag`
 
 
 ### lf awid

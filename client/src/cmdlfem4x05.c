@@ -72,6 +72,7 @@ static int CmdEM4x05CloneHelp(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
     CLIParserFree(ctx);
     PrintAndLogEx(NORMAL, "For cloning specific techs on EM4305/4469 tags, see commands available in corresponding LF sub-menus, e.g.:");
+    PrintAndLogEx(NORMAL, _GREEN_("lf avid clone --em"));
     PrintAndLogEx(NORMAL, _GREEN_("lf awid clone --em"));
     PrintAndLogEx(NORMAL, _GREEN_("lf destron clone --em"));
     PrintAndLogEx(NORMAL, _GREEN_("lf em 410x clone --em"));
