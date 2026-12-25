@@ -846,8 +846,16 @@ static bool TestBatchNumber(void) {
     batch[4] = 0x3F;
     res = res && (strcmp(mifare_prime_get_batch_str(batch), "86 28 D1 49 3F ( ABC123 )") == 0);
 
+    // padding is dropped
+    uint8_t padded[] = {0x86, 0x28, 0xD1, 0x00, 0x00};
+    res = res && (strcmp(mifare_prime_get_batch_str(padded), "86 28 D1 00 00 ( ABC1 )") == 0);
+
+    // not text, hex only
+    uint8_t number[] = {0x12, 0x34, 0x56, 0x30, 0x30};
+    res = res && (strcmp(mifare_prime_get_batch_str(number), "12 34 56 30 30 ") == 0);
+
     uint8_t high[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-    res = res && (strcmp(mifare_prime_get_batch_str(high), "FF FF FF FF FF ( ______ )") == 0);
+    res = res && (strcmp(mifare_prime_get_batch_str(high), "FF FF FF FF FF ") == 0);
 
     // not set, hex only
     uint8_t zero[] = {0x00, 0x00, 0x00, 0x00, 0x00};

@@ -81,11 +81,11 @@ static int plus_print_version(uint8_t *version) {
     if ((version[14] == 0x00) && (version[15] == 0x04)) {
         PrintAndLogEx(SUCCESS, "UID: " _GREEN_("%s"), sprint_hex(version + 16, 4));
         PrintAndLogEx(SUCCESS, "Batch number: " _GREEN_("%s"), mifare_prime_get_batch_str(version + 20));
-        PrintAndLogEx(SUCCESS, "Production date: week " _GREEN_("%02x") " / " _GREEN_("20%02x"), version[7 + 7 + 6 + 5], version[7 + 7 + 7 + 4 + 1]);
+        PrintAndLogEx(SUCCESS, "Production date: week " _GREEN_("%02x") " / " _GREEN_("20%02x"), version[7 + 7 + 6 + 5] & 0x7F, version[7 + 7 + 7 + 4 + 1]); // bit 7 is FabKey
     } else {
         PrintAndLogEx(SUCCESS, "UID: " _GREEN_("%s"), sprint_hex(version + 14, 7));
         PrintAndLogEx(SUCCESS, "Batch number: " _GREEN_("%s"), mifare_prime_get_batch_str(version + 21));
-        PrintAndLogEx(SUCCESS, "Production date: week " _GREEN_("%02x") " / " _GREEN_("20%02x"), version[7 + 7 + 7 + 5], version[7 + 7 + 7 + 5 + 1]);
+        PrintAndLogEx(SUCCESS, "Production date: week " _GREEN_("%02x") " / " _GREEN_("20%02x"), version[7 + 7 + 7 + 5] & 0x7F, version[7 + 7 + 7 + 5 + 1]); // bit 7 is FabKey
     }
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Hardware Information"));
