@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mf madwrite` / `hf mfp madwrite` / `mad write` - --aid and -k were read from the wrong options (@iceman1001)
 - Fixed `hf mf view -v` - reading past dumps that are not a standard card size (@iceman1001)
 - Fixed `hf mf view --sk` - heap overflow on 1K EV1 dumps and files under one block (@iceman1001)
 - Fixed `hf mf restore` - reading past a short key file or dump file (@iceman1001)
