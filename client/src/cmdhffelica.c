@@ -9588,6 +9588,178 @@ static int felica_sim_start(const felica_sim_model_t *model, uint8_t rwe_error_l
     }
 }
 
+// Rebuilds the systems of a `hf felica dump` JSON file
+static int felica_dump_node_from_json(felica_dump_system_t *system, const json_t *node_json) {
+    const char *type = json_string_value(json_object_get(node_json, "type"));
+    const char *code = json_string_value(json_object_get(node_json, "code"));
+    const json_t *data_json = json_object_get(node_json, "data");
+    if (type == NULL || code == NULL || (strlen(code) != 4U && strlen(code) != 8U)) {
+        return PM3_EINVARG;
+    }
+
+    felica_discovered_node_t node = { .type = FELICA_NODE_TYPE_SERVICE };
+    if (strcmp(type, "system") == 0) {
+        node.type = FELICA_NODE_TYPE_SYSTEM;
+    } else if (strcmp(type, "area") == 0) {
+        node.type = FELICA_NODE_TYPE_AREA;
+    } else if (strcmp(type, "service") != 0) {
+        return PM3_EINVARG;
+    }
+
+    // codes are stored in wire byte order
+    char hex[5] = {0};
+    uint16_t value = 0;
+    memcpy(hex, code, 4);
+    if (felica_sim_parse_u16_be_hex(hex, &value) == false) {
+        return PM3_EINVARG;
+    }
+    node.node_code_le = BSWAP_16(value);
+    if (strlen(code) == 8U) {
+        memcpy(hex, code + 4, 4);
+        if (felica_sim_parse_u16_be_hex(hex, &value) == false) {
+            return PM3_EINVARG;
+        }
+        node.has_end_code = true;
+        node.end_code_le = BSWAP_16(value);
+    }
+
+    felica_dump_node_t *dump_node = felica_dump_system_add_node(system, &node);
+    if (dump_node == NULL) {
+        return PM3_EMALLOC;
+    }
+
+    if (felica_sim_parse_key_version_json(json_object_get(node_json, "des_key_version"),
+                                          &dump_node->des_key_version.value, &dump_node->des_key_version.has_value) == false ||
+            felica_sim_parse_key_version_json(json_object_get(node_json, "aes_key_version"),
+                                              &dump_node->aes_key_version.value, &dump_node->aes_key_version.has_value) == false) {
+        return PM3_EINVARG;
+    }
+
+    const char *block_hex = NULL;
+    json_t *block_json = NULL;
+    json_object_foreach((json_t *)data_json, block_hex, block_json) {
+        uint16_t block_number = 0;
+        uint8_t data[FELICA_BLK_SIZE] = {0};
+        if (felica_sim_parse_u16_be_hex(block_hex, &block_number) == false ||
+                felica_sim_hex_to_bytes(json_string_value(block_json), data, sizeof(data)) == false) {
+            return PM3_EINVARG;
+        }
+        int ret = felica_dump_node_add_block(dump_node, block_number, data);
+        if (ret != PM3_SUCCESS) {
+            return ret;
+        }
+    }
+    return PM3_SUCCESS;
+}
+
+static int felica_dump_systems_from_json(const json_t *root, felica_dump_system_t *systems, size_t *system_count) {
+    *system_count = 0;
+    const json_t *systems_json = json_object_get(root, "systems");
+    if (json_is_array(systems_json) == false) {
+        PrintAndLogEx(ERR, "Invalid FeliCa dump: no systems array");
+        return PM3_EINVARG;
+    }
+
+    for (size_t i = 0; i < json_array_size(systems_json) && *system_count < FELICA_DISCOVERED_SYSTEM_MAX_COUNT; i++) {
+        const json_t *system_json = json_array_get(systems_json, i);
+        felica_dump_system_t *system = &systems[*system_count];
+        memset(system, 0, sizeof(*system));
+
+        const json_t *nodes_json = json_object_get(system_json, "nodes");
+        if (felica_sim_parse_u16_be_hex(json_string_value(json_object_get(system_json, "code")), &system->system_code) == false ||
+                felica_sim_hex_to_bytes(json_string_value(json_object_get(system_json, "idm")), system->idm, sizeof(system->idm)) == false ||
+                json_is_array(nodes_json) == false) {
+            PrintAndLogEx(ERR, "Invalid FeliCa dump: system %zu is missing code/idm/nodes", i);
+            return PM3_EINVARG;
+        }
+        // older dumps may lack it
+        (void)felica_sim_hex_to_bytes(json_string_value(json_object_get(system_json, "pmm")), system->pmm, sizeof(system->pmm));
+        (*system_count)++;
+
+        for (size_t j = 0; j < json_array_size(nodes_json); j++) {
+            int ret = felica_dump_node_from_json(system, json_array_get(nodes_json, j));
+            if (ret != PM3_SUCCESS) {
+                PrintAndLogEx(ERR, "Invalid FeliCa dump: system %04X node %zu", system->system_code, j);
+                return ret;
+            }
+        }
+    }
+    return PM3_SUCCESS;
+}
+
+static void felica_dump_print_system(const felica_dump_system_t *system) {
+    const char *system_name = felica_get_json_string(felica_find_system_annotation(system->system_code), "name");
+    PrintAndLogEx(NORMAL, "");
+    if (system_name) {
+        PrintAndLogEx(INFO, "--- " _CYAN_("System %04X") " (%s) ---------------------------", system->system_code, system_name);
+    } else {
+        PrintAndLogEx(INFO, "--- " _CYAN_("System %04X") " ---------------------------", system->system_code);
+    }
+    PrintAndLogEx(INFO, "IDm............ " _YELLOW_("%s"), sprint_hex_inrow(system->idm, sizeof(system->idm)));
+    PrintAndLogEx(INFO, "PMm............ %s", sprint_hex_inrow(system->pmm, sizeof(system->pmm)));
+
+    for (size_t i = 0; i < system->node_count; i++) {
+        const felica_dump_node_t *node = &system->nodes[i];
+        if (node->type != FELICA_NODE_TYPE_SERVICE) {
+            continue;
+        }
+        char attrib_str[64] = {0};
+        (void)felica_format_service_attribute(node->node_code_le, attrib_str, sizeof(attrib_str));
+        PrintAndLogEx(INFO, "Service %04X %s", BSWAP_16(node->node_code_le), attrib_str);
+        if (node->block_count == 0) {
+            continue;
+        }
+        PrintAndLogEx(INFO, " block | data  ");
+        PrintAndLogEx(INFO, "-------+----------------------------------------");
+        for (size_t j = 0; j < node->block_count; j++) {
+            PrintAndLogEx(INFO, "  %04X | %s  ", node->blocks[j].block_number, sprint_hex(node->blocks[j].data, FELICA_BLK_SIZE));
+        }
+    }
+    felica_dump_print_key_versions(system);
+}
+
+static int CmdHFFelicaView(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf felica view",
+                  "Print a JSON dump file generated by `hf felica dump` and decode it with the transit parsers.",
+                  "hf felica view -f hf-felica-0114000000000000-dump.json"
+                 );
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str1("f", "file", "<fn>", "JSON dump file"),
+        arg_lit0("v", "verbose", "verbose output"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+
+    char filename[FILE_PATH_SIZE] = {0};
+    int fnlen = 0;
+    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
+    bool verbose = arg_get_lit(ctx, 2);
+    CLIParserFree(ctx);
+
+    json_t *root = NULL;
+    int ret = loadFileJSONroot(filename, (void **)&root, verbose);
+    if (ret != PM3_SUCCESS) {
+        return ret;
+    }
+
+    felica_dump_system_t systems[FELICA_DISCOVERED_SYSTEM_MAX_COUNT];
+    size_t system_count = 0;
+    ret = felica_dump_systems_from_json(root, systems, &system_count);
+    json_decref(root);
+
+    if (ret == PM3_SUCCESS) {
+        for (size_t i = 0; i < system_count; i++) {
+            felica_dump_print_system(&systems[i]);
+        }
+        felica_dump_run_transit_parsers(systems, system_count);
+    }
+
+    felica_dump_systems_free(systems, system_count);
+    return ret;
+}
+
 static int CmdHFFelicaSim(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf felica sim",
@@ -10812,6 +10984,7 @@ static command_t CommandTable[] = {
     {"dump",            CmdHFFelicaDump,                  AlwaysAvailable, "Wait for and try dumping FeliCa"},
     {"discnodes",       CmdHFFelicaDiscoverNodes,         IfPm3Felica,     "discover Area Code and Service Code nodes."},
     {"sim",             CmdHFFelicaSim,                   IfPm3Felica,     "Emulate FeliCa Standard from dump file"},
+    {"view",            CmdHFFelicaView,                  AlwaysAvailable, "Display content from tag dump file"},
     {"rqservice",       CmdHFFelicaRequestService,        IfPm3Felica,     "verify the existence of Area and Service, and to acquire Key Version."},
     {"rqresponse",      CmdHFFelicaRequestResponse,       IfPm3Felica,     "verify the existence of a card and its Mode."},
     {"scsvcode",        CmdHFFelicaDumpServiceArea,       IfPm3Felica,     "acquire Area Code and Service Code."},
