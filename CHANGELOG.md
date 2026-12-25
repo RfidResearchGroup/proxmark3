@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `wiegand encode` - without `-w` the formats after C15001 were missing from the list (@DaniilPak)
 - Fixed `nfc decode -f` - plain MFU binary dumps now skip the UID / lock / CC pages before NDEF parsing (@iceman1001)
 - Added `lf avid` commands - AVID encrypted pet tags (@bettse)
 - Fixed `auto -c` - a card found by `hf search` or the first `lf search` no longer ends with `Failed both LF / HF SEARCH` (@iceman1001)
