@@ -1035,6 +1035,8 @@ static int mfc_read_tag(iso14a_card_select_t *card, uint8_t *carddata, uint8_t n
 
     if ((alen < (numSectors * MIFARE_KEY_SIZE)) || (blen < (numSectors * MIFARE_KEY_SIZE))) {
         PrintAndLogEx(WARNING, "Key file is too small for selected card type");
+        free(keyA);
+        free(keyB);
         return PM3_ELENGTH;
     }
 
