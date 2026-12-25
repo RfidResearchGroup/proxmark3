@@ -787,6 +787,12 @@ int mf_print_keys(uint16_t n, uint8_t *d) {
 // MFC dump ,  extract and save the keys to key file
 // assumes n is in number of blocks 0..255
 static int mf_save_keys_from_arr(uint16_t n, uint8_t *d) {
+    // UID for the file name is in block 0
+    if (n == 0) {
+        PrintAndLogEx(WARNING, "No blocks to extract keys from");
+        return PM3_EINVARG;
+    }
+
     uint8_t sectors = 0;
     switch (n) {
         case MIFARE_MINI_MAXBLOCK:
@@ -798,9 +804,13 @@ static int mf_save_keys_from_arr(uint16_t n, uint8_t *d) {
         case MIFARE_4K_MAXBLOCK:
             sectors = MIFARE_4K_MAXSECTOR;
             break;
+        case MIFARE_1K_EV1_MAXBLOCK:
+            sectors = MIFARE_1K_EV1_MAXSECTOR;
+            break;
         case MIFARE_1K_MAXBLOCK:
         default:
             sectors = MIFARE_1K_MAXSECTOR;
+            n = MIN(n, MIFARE_1K_MAXBLOCK);
             break;
     }
 
