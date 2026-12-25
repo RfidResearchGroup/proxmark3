@@ -2031,6 +2031,13 @@ static int CmdHF14AMfRestore(const char *Cmd) {
         return PM3_ESOFT;
     }
 
+    if ((alen < (sectors * MIFARE_KEY_SIZE)) || (blen < (sectors * MIFARE_KEY_SIZE))) {
+        PrintAndLogEx(WARNING, "Key file is too small for selected card type");
+        free(keyA);
+        free(keyB);
+        return PM3_ELENGTH;
+    }
+
     // try reading card uid and create filename
     if (datafnlen == 0) {
         char *fptr = GenerateFilename("hf-mf-", "-dump.bin");
@@ -2072,6 +2079,11 @@ static int CmdHF14AMfRestore(const char *Cmd) {
     uint8_t *ref_dump = dump;
     for (uint8_t s = 0; s < sectors; s++) {
         for (uint8_t b = 0; b < mfNumBlocksPerSector(s); b++) {
+
+            if (bytes_read < MFBLOCK_SIZE) {
+                PrintAndLogEx(WARNING, "Dump file ends before block " _YELLOW_("%u"), mfFirstBlockOfSector(s) + b);
+                goto out;
+            }
 
             uint8_t bldata[MFBLOCK_SIZE] = {0x00};
             memcpy(bldata, dump, MFBLOCK_SIZE);
