@@ -787,6 +787,8 @@ while true; do
       if ! CheckExecute "lf T55 visa2000 test"              "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_visa2000.pm3; lf search -1'" "Visa2000 ID found"; then break; fi
       if ! CheckExecute "lf T55 visa2000 test 2"            "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_visa2000.pm3; lf visa2000 demod'" \
                                                                      "Visa2000 - Card 112233, Raw: 564953320001B66900000183"; then break; fi
+      # an emulated card whose clock runs about 109 ppm faster than the reader's
+      if ! CheckExecute "lf visa2000 clock offset test"     "$CLIENTBIN -c 'data load -f traces/lf_visa2000_clock_109ppm.pm3; lf visa2000 demod'" "Visa2000 - Card 1337, "; then break; fi
       if ! CheckExecute "lf watchnet raw test"              "$CLIENTBIN -c 'lf watchnet demod --raw 1fe2be111128811111118d88'" \
                                                                      "WatchNET - len: 55 FC: 100 CN: 1234 - Wiegand: 4000c8000009a4 parity \( ok \)"; then break; fi
       if ! CheckExecute "lf watchnet reject test"           "$CLIENTBIN -c 'lf watchnet demod --raw 000000000000000000000000' 2>&1" "Invalid WatchNET raw data"; then break; fi

@@ -49,6 +49,7 @@
 |lf_Transit999-best.pm3                   |Transit 999 format (UID 99531670)|
 |lf_VeriChip_1022000000084146.pm3         |VeriChip,  epoxy encased glasschip (ID: 1022-00000000084146) |
 |lf_VISA2000.pm3                          |VISA2000 ASK/MAN RF/64, Card: 480518|
+|lf_visa2000_clock_109ppm.pm3            |VISA2000 ASK/MAN RF/64, Card: 1337. emulated by a ChameleonUltra, its clock about 109 ppm faster than the reader's|
 |lf_hitag_s_page1.pm3                     |Hitag S, `lf t55xx p1detect` must not report a T55xx (#3678)|
 
 ## LF test traces
