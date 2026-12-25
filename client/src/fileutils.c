@@ -2438,6 +2438,13 @@ static int load_hex_text_safe(const char *preferredName, char skip_char, const c
         return retval;
     }
 
+    // realloc to 0 frees the buffer
+    if (counter == 0) {
+        free(*pdata);
+        *pdata = NULL;
+        return PM3_ESOFT;
+    }
+
     uint8_t *newdump = realloc(*pdata, counter);
     if (newdump == NULL) {
         PrintAndLogEx(WARNING, "Failed to allocate memory");

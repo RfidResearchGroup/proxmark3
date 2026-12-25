@@ -753,12 +753,15 @@ int mf_print_keys(uint16_t n, uint8_t *d) {
         case MIFARE_4K_MAXBLOCK:
             sectors = MIFARE_4K_MAXSECTOR;
             break;
+        case MIFARE_1K_EV1_MAXBLOCK:
+            sectors = MIFARE_1K_EV1_MAXSECTOR;
+            break;
         case MIFARE_1K_MAXBLOCK:
             sectors = MIFARE_1K_MAXSECTOR;
             break;
         default:
             sectors = MIFARE_1K_MAXSECTOR;
-            n = MIFARE_1K_MAXBLOCK;
+            n = MIN(n, MIFARE_1K_MAXBLOCK);
             break;
     }
 
@@ -787,6 +790,12 @@ int mf_print_keys(uint16_t n, uint8_t *d) {
 // MFC dump ,  extract and save the keys to key file
 // assumes n is in number of blocks 0..255
 static int mf_save_keys_from_arr(uint16_t n, uint8_t *d) {
+    // UID for the file name is in block 0
+    if (n == 0) {
+        PrintAndLogEx(WARNING, "No blocks to extract keys from");
+        return PM3_EINVARG;
+    }
+
     uint8_t sectors = 0;
     switch (n) {
         case MIFARE_MINI_MAXBLOCK:
@@ -798,9 +807,13 @@ static int mf_save_keys_from_arr(uint16_t n, uint8_t *d) {
         case MIFARE_4K_MAXBLOCK:
             sectors = MIFARE_4K_MAXSECTOR;
             break;
+        case MIFARE_1K_EV1_MAXBLOCK:
+            sectors = MIFARE_1K_EV1_MAXSECTOR;
+            break;
         case MIFARE_1K_MAXBLOCK:
         default:
             sectors = MIFARE_1K_MAXSECTOR;
+            n = MIN(n, MIFARE_1K_MAXBLOCK);
             break;
     }
 
@@ -1022,6 +1035,8 @@ static int mfc_read_tag(iso14a_card_select_t *card, uint8_t *carddata, uint8_t n
 
     if ((alen < (numSectors * MIFARE_KEY_SIZE)) || (blen < (numSectors * MIFARE_KEY_SIZE))) {
         PrintAndLogEx(WARNING, "Key file is too small for selected card type");
+        free(keyA);
+        free(keyB);
         return PM3_ELENGTH;
     }
 
@@ -1325,7 +1340,7 @@ static int CmdHF14AMfDarkside(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    uint8_t blockno = arg_get_u32_def(ctx, 1, 0) & 0xFF;
+    uint8_t blockno = arg_get_int_def(ctx, 1, 0) & 0xFF;
     uint8_t key_type = MF_KEY_A;
 
     if (arg_get_lit(ctx, 2)) {
@@ -2031,6 +2046,13 @@ static int CmdHF14AMfRestore(const char *Cmd) {
         return PM3_ESOFT;
     }
 
+    if ((alen < (sectors * MIFARE_KEY_SIZE)) || (blen < (sectors * MIFARE_KEY_SIZE))) {
+        PrintAndLogEx(WARNING, "Key file is too small for selected card type");
+        free(keyA);
+        free(keyB);
+        return PM3_ELENGTH;
+    }
+
     // try reading card uid and create filename
     if (datafnlen == 0) {
         char *fptr = GenerateFilename("hf-mf-", "-dump.bin");
@@ -2072,6 +2094,11 @@ static int CmdHF14AMfRestore(const char *Cmd) {
     uint8_t *ref_dump = dump;
     for (uint8_t s = 0; s < sectors; s++) {
         for (uint8_t b = 0; b < mfNumBlocksPerSector(s); b++) {
+
+            if (bytes_read < MFBLOCK_SIZE) {
+                PrintAndLogEx(WARNING, "Dump file ends before block " _YELLOW_("%u"), mfFirstBlockOfSector(s) + b);
+                goto out;
+            }
 
             uint8_t bldata[MFBLOCK_SIZE] = {0x00};
             memcpy(bldata, dump, MFBLOCK_SIZE);
@@ -2228,7 +2255,7 @@ static int CmdHF14AMfNested(const char *Cmd) { //TODO: single mode broken? can't
     bool m2 = arg_get_lit(ctx, 4);
     bool m4 = arg_get_lit(ctx, 5);
 
-    uint8_t blockNo = arg_get_u32_def(ctx, 6, 0);
+    uint8_t blockNo = arg_get_int_def(ctx, 6, 0);
 
     uint8_t keyType = MF_KEY_A;
 
@@ -2637,7 +2664,7 @@ static int CmdHF14AMfNestedStatic(const char *Cmd) {
     bool m2 = arg_get_lit(ctx, 4);
     bool m4 = arg_get_lit(ctx, 5);
 
-    uint8_t blockNo = arg_get_u32_def(ctx, 6, 0);
+    uint8_t blockNo = arg_get_int_def(ctx, 6, 0);
 
     uint8_t keyType = MF_KEY_A;
 
@@ -2979,7 +3006,7 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
     uint8_t key[6] = {0};
     CLIGetHexWithReturn(ctx, 1, key, &keylen);
 
-    uint8_t blockno = arg_get_u32_def(ctx, 2, 0);
+    uint8_t blockno = arg_get_int_def(ctx, 2, 0);
 
     uint8_t keytype = MF_KEY_A;
     if (arg_get_lit(ctx, 3) && arg_get_lit(ctx, 4)) {
@@ -2990,7 +3017,7 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
         keytype = MF_KEY_B;
     }
 
-    uint8_t trg_blockno = arg_get_u32_def(ctx, 5, 0);
+    uint8_t trg_blockno = arg_get_int_def(ctx, 5, 0);
 
     uint8_t trg_keytype = MF_KEY_A;
     if (arg_get_lit(ctx, 6) && arg_get_lit(ctx, 7)) {
@@ -3237,7 +3264,7 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
         }
     }
 
-    uint8_t sectorno = arg_get_u32_def(ctx, 2, 0);
+    uint8_t sectorno = arg_get_int_def(ctx, 2, 0);
 
     uint8_t keytype = MF_KEY_A;
     if (arg_get_lit(ctx, 3) && arg_get_lit(ctx, 4)) {
@@ -5355,7 +5382,7 @@ static int CmdHF14AMfSim(const char *Cmd) {
     uint8_t sak[1] = {0};
     CLIGetHexWithReturn(ctx, 7, sak, &saklen);
 
-    uint8_t exitAfterNReads = arg_get_u32_def(ctx, 8, 0);
+    uint8_t exitAfterNReads = arg_get_int_def(ctx, 8, 0);
 
     if (arg_get_lit(ctx, 9)) {
         flags |= FLAG_INTERACTIVE;

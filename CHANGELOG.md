@@ -4,6 +4,14 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Added usage instructions on Huawei HarmonyOS (@team-orangeBlue)
+- Fixed lua `utils.confirm()` - endless prompt loop when stdin is closed (@iceman1001)
+- Fixed `hf mf dump` - memory leak when the key file is too small (@iceman1001)
+- Fixed cliparser value reads that did not match the option type in `hf mf`, `hf mfu incr`, `hf ntag424 write`, `hw`, `lf hid clone`, `lf indala`, `msleep` (@iceman1001)
+- Fixed `hf mf madwrite` / `hf mfp madwrite` / `mad write` - --aid and -k were read from the wrong options (@iceman1001)
+- Fixed `hf mf view -v` - reading past dumps that are not a standard card size (@iceman1001)
+- Fixed `hf mf view --sk` - heap overflow on 1K EV1 dumps and files under one block (@iceman1001)
+- Fixed `hf mf restore` - reading past a short key file or dump file (@iceman1001)
+- Fixed `hf mf eload` / `view` - an .eml/.mct file without data lines no longer crashes with a double free (@iceman1001)
 - Fixed PM5 `hf 14b` / `hf calypso` missing tag answers for some cards and firmware builds (@RockyBukake)
 - Fixed `hf readerid` - a failed sample download skips that capture instead of ending the run, stops after 3 (@iceman1001)
 - Added `hf mf autopwn` - detects QL88 magic cards and recovers all 18 sectors, seeding the sector 17 key B (@0x6r1an0y)

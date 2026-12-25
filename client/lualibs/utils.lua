@@ -11,7 +11,10 @@ local Utils =
             io.write(message)
             io.flush()
             answer = io.read()
-            if answer == 'Y' or answer == "y" then
+            -- EOF on stdin, nobody can answer
+            if answer == nil then
+                return false
+            elseif answer == 'Y' or answer == "y" then
                 return true
             elseif answer == 'N' or answer == 'n' then
                 return false
