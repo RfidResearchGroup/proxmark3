@@ -801,15 +801,12 @@ static int get_hf_thresholds(hf14a_thresholds_t *params) {
     clearCommandBuffer();
     SendCommandNG(CMD_HF_ISO14443A_GET_THRESHOLDS, NULL, 0);
     if (WaitForResponseTimeout(CMD_HF_ISO14443A_GET_THRESHOLDS, &resp, 1000) == false) {
-        // Older firmware ignores GET. Check the link and retry before using defaults.
+        // Older firmware ignores GET. Check the link before using defaults.
         SendCommandNG(CMD_PING, NULL, 0);
         if (WaitForResponseTimeout(CMD_PING, &resp, 1000) == false || resp.status != PM3_SUCCESS || resp.length != 0) {
             return PM3_ETIMEOUT;
         }
-        SendCommandNG(CMD_HF_ISO14443A_GET_THRESHOLDS, NULL, 0);
-        if (WaitForResponseTimeout(CMD_HF_ISO14443A_GET_THRESHOLDS, &resp, 1000) == false) {
-            return PM3_EDEVNOTSUPP;
-        }
+        return PM3_EDEVNOTSUPP;
     }
     if (resp.status != PM3_SUCCESS) {
         return resp.status;
@@ -876,7 +873,10 @@ static int CmdSetHFThreshold(const char *Cmd) {
             PrintAndLogEx(WARNING, "Cannot read HF thresholds (status %d)", res);
             return res;
         } else if (read_only) {
-            PrintAndLogEx(INFO, "14a reader %u, sniff %u, LEGIC %u", params.threshold, params.threshold_high, params.legic_threshold);
+            PrintAndLogEx(INFO, "14a reader... " _YELLOW_("%u"), params.threshold);
+            PrintAndLogEx(INFO, "14a sniff.... " _YELLOW_("%u"), params.threshold_high);
+            PrintAndLogEx(INFO, "LEGIC........ " _YELLOW_("%u"), params.legic_threshold);
+            PrintAndLogEx(NORMAL, "");
             return PM3_SUCCESS;
         }
     }
