@@ -58,6 +58,7 @@
 |lf_Q5_mod-*                              |Q5 configured to emit `00 01 02 03 04 05 06 07 08 09 0A 0B` under various modulation schemes|
 |lf_ATA5577_*                             |ATA5577 configured to emulate various techs as suggested in the Proxmark3 clone commands|
 |lf_ATA5577.txt                           |Description on how lf_ATA5577_* were generated|
+|lf_ATA5577_page1_blk1_fsk2a_rf50.pm3     |T5577 page 1 block 1 `E03900D0`, FSK2a, RF/50. starts in the last few waves of a bit. must not decode with an extra bit in front|
 |lf_NRZ_RF64_fc2-ripple_synthetic.pm3     |synthetic, no tag: random NRZ RF/64 at +-40 with first-order settling, a +-1.5 fc/2 alternation and 0.3 rms noise. must not decode as PSK|
 
 ## LF sniffed traces
