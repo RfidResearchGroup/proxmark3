@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf mf autopwn` - detects QL88 magic cards and recovers all 18 sectors, seeding the sector 17 key B (@0x6r1an0y)
 - Fixed `wiegand encode` - without `-w` the formats after C15001 were missing from the list (@DaniilPak)
 - Added `hf felica view` - print a `hf felica dump` JSON file and run the transit parsers on it (@iceman1001)
 - Added `hf felica dump` - FCF campus card (student ID) and University CO-OP e-money parsers (@iceman1001)
