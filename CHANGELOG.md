@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `wiegand encode` - without `-w` the formats after C15001 were missing from the list (@DaniilPak)
+- Added `hf felica dump` - FCF campus card (student ID) and University CO-OP e-money parsers (@iceman1001)
 - Fixed `nfc decode -f` - plain MFU binary dumps now skip the UID / lock / CC pages before NDEF parsing (@iceman1001)
 - Added `lf avid` commands - AVID encrypted pet tags (@bettse)
 - Fixed `auto -c` - a card found by `hf search` or the first `lf search` no longer ends with `Failed both LF / HF SEARCH` (@iceman1001)

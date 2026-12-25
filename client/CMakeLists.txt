@@ -576,6 +576,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseedy.c
         ${PM3_ROOT}/client/src/parsers/parseerg.c
         ${PM3_ROOT}/client/src/parsers/parseezlink.c
+        ${PM3_ROOT}/client/src/parsers/parsefcf.c
         ${PM3_ROOT}/client/src/parsers/parsegautrain.c
         ${PM3_ROOT}/client/src/parsers/parsehi.c
         ${PM3_ROOT}/client/src/parsers/parseholo.c
@@ -631,6 +632,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsetrt.c
         ${PM3_ROOT}/client/src/parsers/parsevenezia.c
         ${PM3_ROOT}/client/src/parsers/parseumarsh.c
+        ${PM3_ROOT}/client/src/parsers/parseunivcoop.c
         ${PM3_ROOT}/client/src/parsers/parseventra.c
         ${PM3_ROOT}/client/src/parsers/parsewarsaw.c
         ${PM3_ROOT}/client/src/parsers/parsewashcity.c

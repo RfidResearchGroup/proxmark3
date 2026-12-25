@@ -978,6 +978,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parseedy.c \
         parsers/parseerg.c \
         parsers/parseezlink.c \
+        parsers/parsefcf.c \
         parsers/parsegautrain.c \
         parsers/parsehi.c \
         parsers/parseholo.c \
@@ -1033,6 +1034,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parsetrt.c \
         parsers/parsevenezia.c \
         parsers/parseumarsh.c \
+        parsers/parseunivcoop.c \
         parsers/parseventra.c \
         parsers/parsewarsaw.c \
         parsers/parsewashcity.c \
