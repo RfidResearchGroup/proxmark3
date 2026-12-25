@@ -993,6 +993,16 @@
         ]
       },
       {
+        "name": "University CO-OP",
+        "type": "payment",
+        "description": "University co-op (daigaku seikyo) e-money area with member number, points, balance and history",
+        "nodes": [
+          {
+            "code": "C050FF50"
+          }
+        ]
+      },
+      {
         "name": "WAON",
         "type": "payment",
         "description": "WAON e-money payment service",
