@@ -173,7 +173,11 @@ typedef struct {
 } PACKED hf14a_config_t;
 PM3_STATIC_ASSERT(sizeof(hf14a_config_t) == 34, hf14a_config_t);
 
-// For CMD_HF_ISO14443A_SET_THRESHOLDS
+// For CMD_HF_ISO14443A_SET_THRESHOLDS and CMD_HF_ISO14443A_GET_THRESHOLDS
+#define HF14A_READER_THRESHOLD_DEFAULT 7
+#define HF14A_SNIFF_THRESHOLD_DEFAULT 20
+#define LEGIC_THRESHOLD_DEFAULT 8
+
 typedef struct {
     uint8_t threshold;
     uint8_t threshold_high;
@@ -1903,6 +1907,7 @@ typedef struct {
 #define CMD_HF_ISO14443A_SET_CONFIG 0x03B2
 
 #define CMD_HF_ISO14443A_SET_THRESHOLDS 0x03B8
+#define CMD_HF_ISO14443A_GET_THRESHOLDS 0x03B9 // PM5
 
 // For 14b config
 #define CMD_HF_ISO14443B_PRINT_CONFIG 0x03D0

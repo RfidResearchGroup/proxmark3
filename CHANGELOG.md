@@ -13,6 +13,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `auto` - with no card on a PM5 it no longer repeats the whole LF carrier sweep at five carriers (@gcs-dev-stack)
 - Fixed `lf hid clone/sim`, `wiegand encode` - 48-bit formats get the 0x09e header (@gcs-dev-stack)
 - Changed `emv` - 9F1A/5F2A terminal country and currency defaults from RU/UAH to US/USD (0840) (@Musashii-kun)
+- Changed `hw sethfthresh` on PM5 - shows the current thresholds with no arguments and preserves omitted values when setting them (@adrian-stepien)
 - Changed `hw version` - FPGA chip check uses the part the firmware reports in its capabilities (v14), the client no longer needs `PLATFORM=` for it (@iceman1001)
 - Fixed `hf iclass tagsim` - arrow key FC/CN updates with the cardhelper no longer end the simulation (@iceman1001)
 - Fixed `emv` - corrected DOL field lengths and padding, BER-TLV parsing and transaction log decoding (@adrian-stepien)
