@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mf eload` / `view` - an .eml/.mct file without data lines no longer crashes with a double free (@iceman1001)
 - Fixed PM5 `hf 14b` / `hf calypso` missing tag answers for some cards and firmware builds (@RockyBukake)
 - Fixed `hf readerid` - a failed sample download skips that capture instead of ending the run, stops after 3 (@iceman1001)
 - Added `hf mf autopwn` - detects QL88 magic cards and recovers all 18 sectors, seeding the sector 17 key B (@0x6r1an0y)
