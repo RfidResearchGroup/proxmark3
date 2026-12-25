@@ -3171,6 +3171,29 @@ static uint8_t mfc_found_key_count(const sector_t *e_sector, uint8_t sector_cnt)
     return n;
 }
 
+// skip_sectors: 5 bytes, bit per sector. base plus every sector with both keys known
+static void mfc_skip_found_sectors(const sector_t *e_sector, uint8_t sector_cnt, const uint8_t *base, uint8_t *skip_sectors) {
+    memset(skip_sectors, 0, 5);
+    if (base) {
+        memcpy(skip_sectors, base, 5);
+    }
+
+    for (uint8_t s = 0; s < MIN(sector_cnt, 40); s++) {
+        if (e_sector[s].foundKey[MF_KEY_A] && e_sector[s].foundKey[MF_KEY_B]) {
+            skip_sectors[s / 8] |= (1 << (s % 8));
+        }
+    }
+}
+
+// strategy 1 stops after the first sector only when a chunk finds nothing,
+// so a single chunk that found a key has been tried on every sector
+static bool mfc_chk_strategy2_needed(const sector_t *e_sector, uint8_t sector_cnt, uint32_t key_cnt, uint32_t chunksize, uint8_t found_before) {
+    if (key_cnt > chunksize) {
+        return true;
+    }
+    return (mfc_found_key_count(e_sector, sector_cnt) == found_before);
+}
+
 static int CmdHF14AMfAutoPWN(const char *Cmd) {
 
     CLIParserContext *ctx;
@@ -3754,8 +3777,19 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
             }
             uint32_t chunksize = key_cnt > maxkeys ? maxkeys : key_cnt;
             bool firstChunk = true, lastChunk = false;
+            uint8_t found_before = mfc_found_key_count(e_sector, sector_cnt);
+            uint8_t skip_sectors[5];
+            memcpy(skip_sectors, aes_sectors, sizeof(skip_sectors));
 
             for (uint8_t strategy = 1; strategy < 3; strategy++) {
+
+                if (strategy == 2) {
+                    if (mfc_chk_strategy2_needed(e_sector, sector_cnt, key_cnt, chunksize, found_before) == false) {
+                        break;
+                    }
+                    mfc_skip_found_sectors(e_sector, sector_cnt, aes_sectors, skip_sectors);
+                }
+
                 PrintAndLogEx(INFO, "Running strategy %u", strategy);
                 // main keychunk loop
                 for (uint32_t i = 0; i < key_cnt; i += chunksize) {
@@ -3773,7 +3807,7 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
                         lastChunk = true;
                     }
 
-                    res = mf_check_keys_fast_skip(sector_cnt, firstChunk, lastChunk, strategy, size, keyBlock + (i * MIFARE_KEY_SIZE), e_sector, verbose, aes_sectors);
+                    res = mf_check_keys_fast_skip(sector_cnt, firstChunk, lastChunk, strategy, size, keyBlock + (i * MIFARE_KEY_SIZE), e_sector, verbose, skip_sectors);
                     if (firstChunk) {
                         firstChunk = false;
                     }
@@ -4619,8 +4653,19 @@ static int CmdHF14AMfChk_fast(const char *Cmd) {
         mf_check_keys_fast_ex(sectorsCnt, true, true, 1, keycnt, keyBlock, e_sector, use_flashmemory, false, false, singleSectorParams);
     } else {
 
+        uint8_t found_before = mfc_found_key_count(e_sector, sectorsCnt);
+        uint8_t skip_sectors[5] = {0};
+
         // strategies. 1= deep first on sector 0 AB,  2= width first on all sectors
         for (uint8_t strategy = 1; strategy < 3; strategy++) {
+
+            if (strategy == 2) {
+                if (mfc_chk_strategy2_needed(e_sector, sectorsCnt, keycnt, chunksize, found_before) == false) {
+                    break;
+                }
+                mfc_skip_found_sectors(e_sector, sectorsCnt, NULL, skip_sectors);
+            }
+
             PrintAndLogEx(INFO, "Running strategy " _YELLOW_("%u"), strategy);
 
             // main keychunk loop
@@ -4641,7 +4686,12 @@ static int CmdHF14AMfChk_fast(const char *Cmd) {
                 if (size == keycnt - i) {
                     lastChunk = true;
                 }
-                int res = mf_check_keys_fast_ex(sectorsCnt, firstChunk, lastChunk, strategy, size, keyBlock + (i * MIFARE_KEY_SIZE), e_sector, false, false, false, singleSectorParams);
+                int res;
+                if (strategy == 1) {
+                    res = mf_check_keys_fast_ex(sectorsCnt, firstChunk, lastChunk, strategy, size, keyBlock + (i * MIFARE_KEY_SIZE), e_sector, false, false, false, singleSectorParams);
+                } else {
+                    res = mf_check_keys_fast_skip(sectorsCnt, firstChunk, lastChunk, strategy, size, keyBlock + (i * MIFARE_KEY_SIZE), e_sector, false, skip_sectors);
+                }
                 if (firstChunk)
                     firstChunk = false;
 
