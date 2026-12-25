@@ -12011,6 +12011,392 @@ static int CmdHF14AGen4_GDM_SetSig(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// Sector 16 trailer of a genuine MFC EV1 1K, GDM cards have no sector 16
+static const uint8_t MF_SIGNATURE_S16_KEYS[MFBLOCK_SIZE] = {
+    0x5C, 0x8F, 0xF9, 0x99, 0x0D, 0xA2, 0x70, 0xF0,
+    0xF8, 0x69, 0xD0, 0x1A, 0xFE, 0xEB, 0x89, 0x0A
+};
+
+// Sector 17 is stored in hidden blocks 4-7
+#define GDM_SIGSEC_BLOCK    68
+#define GDM_SIGSEC_HIDBLOCK 4
+
+typedef struct {
+    uint8_t dump[MIFARE_1K_EV1_MAX_BYTES];
+    uint16_t block_cnt;
+    uint8_t uid[7];
+    uint8_t uidlen;     // 0 = card could not be selected
+    bool uid_is_static; // config was read and the UID is not random
+    bool keys_hidden;   // magic auth returned key A as 0
+    gdm_wakeup_t w;     // wakeup used to read the card
+} gdm_card_mem_t;
+
+// Magic auth can often read the config but not the blocks, tell how to get the backdoor.
+static void gdm_print_read_hint(const gdm_wakeup_t *attempts, int count) {
+    for (int i = 0; i < count; i++) {
+        uint8_t cfg[MFBLOCK_SIZE] = {0};
+        if (attempts[i].auth_cmd != MIFARE_MAGIC_GDM_AUTH_KEY ||
+                gdm_try_read(MIFARE_MAGIC_GDM_READ_CFG, 0, &attempts[i], cfg) != PM3_SUCCESS) {
+            continue;
+        }
+
+        PrintAndLogEx(WARNING, "Magic auth can't read everything on this card, use a gen1a/gdm backdoor");
+        if (cfg[0] == 0x7A && cfg[1] == 0xFF) {
+            PrintAndLogEx(HINT, "Hint: The backdoor is enabled, use " _YELLOW_("%s") " instead of " _YELLOW_("--wupa"), (cfg[2] == 0x85) ? "--gdm" : "--gen1a");
+        } else {
+            PrintAndLogEx(HINT, "Hint: Enable it with `" _YELLOW_("hf mf gdmsetcfg --wakestyle gen1a --wupa -k <key>") "`");
+        }
+        return;
+    }
+    PrintAndLogEx(HINT, "Hint: Verify that it is a GDM card and try again or reposition tag");
+}
+
+// One bad answer should not spoil a whole card read.
+static int gdm_try_read_retry(uint8_t read_cmd, int block_no, const gdm_wakeup_t *w, uint8_t *out) {
+    int res = PM3_EFAILED;
+    for (int i = 0; i < 3 && res != PM3_SUCCESS; i++) {
+        res = gdm_try_read(read_cmd, block_no, w, out);
+    }
+    return res;
+}
+
+// Magic auth reads like a normal reader, key A comes back as 0.
+static bool gdm_key_hidden(const gdm_wakeup_t *w, const uint8_t *trailer) {
+    static const uint8_t no_key[MIFARE_KEY_SIZE] = {0};
+    return (w->auth_cmd == MIFARE_MAGIC_GDM_AUTH_KEY) && (memcmp(trailer, no_key, sizeof(no_key)) == 0);
+}
+
+// Read the whole card, laid out like a `hf mf dump` file.
+// 1K+ (72 blocks) if the config enables the signature sector, otherwise 1K.
+static int gdm_read_card(bool gdm, bool gen1a, bool wupa, const uint8_t *key, int keylen, gdm_card_mem_t *mem) {
+    memset(mem, 0, sizeof(gdm_card_mem_t));
+
+    gdm_wakeup_t attempts[3];
+    int n_attempts = 0;
+    if (gdm_wakeup_attempts(gdm, gen1a, wupa, key, keylen, false, attempts, &n_attempts) != PM3_SUCCESS) {
+        return PM3_EINVARG;
+    }
+
+    int idx = gdm_pick_wakeup(ISO14443A_CMD_READBLOCK, 0, attempts, n_attempts, mem->dump);
+    if (idx < 0) {
+        PrintAndLogEx(FAILED, "Failed to read block 0, no working wakeup");
+        gdm_print_read_hint(attempts, n_attempts);
+        return PM3_EFAILED;
+    }
+    mem->w = attempts[idx];
+    const gdm_wakeup_t *w = &mem->w;
+    if (n_attempts > 1) {
+        PrintAndLogEx(INFO, "Auto-detected wakeup: " _YELLOW_("%s"), gdm_wakeup_name(w));
+    }
+
+    mem->block_cnt = MIFARE_1K_MAXBLOCK;
+    uint8_t cfg[MFBLOCK_SIZE] = {0};
+    if (gdm_try_read_retry(MIFARE_MAGIC_GDM_READ_CFG, 0, w, cfg) == PM3_SUCCESS) {
+        mem->uid_is_static = (gdm_uid_source_from_config(cfg[9]) != GDM_UID_SOURCE_RANDOM);
+        if (cfg[13] == 0x5A) {
+            // ZUID and UFUID have no hidden blocks, whatever their config says
+            uint8_t data[MFBLOCK_SIZE] = {0};
+            if (gdm_try_read_retry(MIFARE_MAGIC_GDM_READBLOCK, GDM_SIGSEC_HIDBLOCK, w, data) == PM3_SUCCESS) {
+                mem->block_cnt = MIFARE_1K_EV1_MAXBLOCK;
+            } else if (w->auth_cmd == MIFARE_MAGIC_GDM_AUTH_KEY) {
+                PrintAndLogEx(FAILED, "Failed to read the signature sector from hidden block " _YELLOW_("%d"), GDM_SIGSEC_HIDBLOCK);
+                gdm_print_read_hint(w, 1);
+                return PM3_EFAILED;
+            } else {
+                PrintAndLogEx(WARNING, "Config enables the signature sector, but the card has no hidden blocks. Reading 1K");
+            }
+        }
+    } else {
+        PrintAndLogEx(WARNING, "Failed to read config, assuming a 1K without signature sector");
+    }
+
+    bool has_sigsec = (mem->block_cnt == MIFARE_1K_EV1_MAXBLOCK);
+    PrintAndLogEx(SUCCESS, "Reading GDM MIFARE Classic " _GREEN_("%s") " card memory", has_sigsec ? "1K+" : "1K");
+    PrintAndLogEx(INFO, "." NOLF);
+
+    for (uint16_t i = 1; i < mem->block_cnt; i++) {
+        // sector 16
+        if (i >= MIFARE_1K_MAXBLOCK && i < GDM_SIGSEC_BLOCK) {
+            continue;
+        }
+
+        bool hidden = (i >= GDM_SIGSEC_BLOCK);
+        uint8_t read_cmd = hidden ? MIFARE_MAGIC_GDM_READBLOCK : ISO14443A_CMD_READBLOCK;
+        int blk = hidden ? (i - GDM_SIGSEC_BLOCK + GDM_SIGSEC_HIDBLOCK) : i;
+
+        uint8_t *data = mem->dump + (i * MFBLOCK_SIZE);
+        if (gdm_try_read_retry(read_cmd, blk, w, data) != PM3_SUCCESS) {
+            PrintAndLogEx(NORMAL, "");
+            PrintAndLogEx(FAILED, "Failed to read %s " _YELLOW_("%d"), hidden ? "hidden block" : "block", blk);
+            gdm_print_read_hint(w, 1);
+            return PM3_EFAILED;
+        }
+        if (mfIsSectorTrailer(i) && gdm_key_hidden(w, data)) {
+            mem->keys_hidden = true;
+        }
+        PrintAndLogEx(NORMAL, "." NOLF);
+        fflush(stdout);
+    }
+    PrintAndLogEx(NORMAL, "");
+
+    if (has_sigsec) {
+        memcpy(mem->dump + (67 * MFBLOCK_SIZE), MF_SIGNATURE_S16_KEYS, MFBLOCK_SIZE);
+        PrintAndLogEx(INFO, "GDM cards have no sector 16, blocks 64-67 are filled with EV1 defaults");
+    }
+
+    if (mem->keys_hidden) {
+        PrintAndLogEx(WARNING, "Magic auth does not return key A, it is read as 0");
+    }
+
+    if (gdm_select_uid(mem->uid, &mem->uidlen) != PM3_SUCCESS) {
+        mem->uidlen = 0;
+        PrintAndLogEx(WARNING, "Card could not be selected, its UID was not compared with block 0");
+    } else if (memcmp(mem->dump, mem->uid, mem->uidlen) != 0) {
+        PrintAndLogEx(WARNING, "Card selects with UID " _YELLOW_("%s"), sprint_hex(mem->uid, mem->uidlen));
+        PrintAndLogEx(WARNING, "but block 0 has       " _YELLOW_("%s"), sprint_hex(mem->dump, mem->uidlen));
+    }
+    return PM3_SUCCESS;
+}
+
+// The UID can come from a hidden block, a dump only has block 0 to keep it in.
+// Returns true if block 0 was changed.
+static bool gdm_sync_block0_uid(gdm_card_mem_t *mem) {
+    uint8_t *b0 = mem->dump;
+    if (mem->uidlen == 0 || mem->uid_is_static == false || memcmp(b0, mem->uid, mem->uidlen) == 0) {
+        return false;
+    }
+
+    // keep SAK, ATQA and manufacturer data if block 0 already has the matching layout
+    uint8_t new_b0[MFBLOCK_SIZE] = {0};
+    if (mem->uidlen == 7) {
+        gdm_build_uid7_block0(mem->uid, new_b0);
+        memcpy(b0, new_b0, ((b0[8] & 0xC0) == 0x40) ? 7 : 10);
+    } else {
+        bool is_4b = ((b0[0] ^ b0[1] ^ b0[2] ^ b0[3]) == b0[4]) && ((b0[6] & 0xC0) == 0);
+        gdm_build_uid4_block(mem->uid, new_b0);
+        memcpy(b0, new_b0, is_4b ? 5 : 8);
+    }
+    return true;
+}
+
+static int CmdHF14AGen4_GDM_GetSc(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf mf gdmgetsc",
+                  "Get sector data from a GDM card.\n"
+                  "Sector 17 is the MFC EV1 signature sector, read from hidden blocks 4-7.\n"
+                  "With no wakeup flag it auto-detects the card's access mode (gen1a, gdm alt, or WUPA magic auth).",
+                  "hf mf gdmgetsc -s 0\n"
+                  "hf mf gdmgetsc -s 17 -v"
+                 );
+    void *argtable[] = {
+        arg_param_begin,
+        arg_int1("s", "sec", "<dec>", "sector number (0-15, 17)"),
+        arg_lit0("v", "verbose", "verbose output"),
+        arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
+        arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
+        arg_lit0(NULL, "wupa", "access: force regular wakeup (WUPA + magic auth with key)"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+
+    int sec = arg_get_int_def(ctx, 1, 0);
+    bool verbose = arg_get_lit(ctx, 2);
+    int keylen = 0;
+    uint8_t key[6] = {0};
+    CLIGetHexWithReturn(ctx, 3, key, &keylen);
+    bool gdm = arg_get_lit(ctx, 4);
+    bool gen1a = arg_get_lit(ctx, 5);
+    bool wupa = arg_get_lit(ctx, 6);
+    CLIParserFree(ctx);
+
+    if (sec == 16) {
+        PrintAndLogEx(WARNING, "GDM cards have no sector 16");
+        return PM3_EINVARG;
+    }
+    if (sec < 0 || sec >= MIFARE_1K_EV1_MAXSECTOR) {
+        PrintAndLogEx(WARNING, "Sector number must be 0-15 or 17");
+        return PM3_EINVARG;
+    }
+
+    gdm_wakeup_t attempts[3];
+    int n_attempts = 0;
+    if (gdm_wakeup_attempts(gdm, gen1a, wupa, key, keylen, false, attempts, &n_attempts) != PM3_SUCCESS) {
+        return PM3_EINVARG;
+    }
+
+    bool hidden = (sec == 17);
+    uint8_t read_cmd = hidden ? MIFARE_MAGIC_GDM_READBLOCK : ISO14443A_CMD_READBLOCK;
+    uint8_t first = mfFirstBlockOfSector(sec);
+    int src = hidden ? GDM_SIGSEC_HIDBLOCK : first;
+
+    uint8_t data[4][MFBLOCK_SIZE] = {{0}};
+    int idx = gdm_pick_wakeup(read_cmd, src, attempts, n_attempts, data[0]);
+    if (idx < 0) {
+        PrintAndLogEx(FAILED, "Failed to read %s " _YELLOW_("%d"), hidden ? "hidden block" : "block", src);
+        gdm_print_read_hint(attempts, n_attempts);
+        return PM3_EFAILED;
+    }
+    if (n_attempts > 1) {
+        PrintAndLogEx(INFO, "Auto-detected wakeup: " _YELLOW_("%s"), gdm_wakeup_name(&attempts[idx]));
+    }
+    for (int i = 1; i < 4; i++) {
+        if (gdm_try_read_retry(read_cmd, src + i, &attempts[idx], data[i]) != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "Failed to read %s " _YELLOW_("%d"), hidden ? "hidden block" : "block", src + i);
+            return PM3_EFAILED;
+        }
+    }
+
+    if (hidden) {
+        uint8_t cfg[MFBLOCK_SIZE] = {0};
+        if (gdm_try_read(MIFARE_MAGIC_GDM_READ_CFG, 0, &attempts[idx], cfg) == PM3_SUCCESS && cfg[13] != 0x5A) {
+            PrintAndLogEx(WARNING, "Signature sector is disabled in the config, readers can't see sector 17");
+        }
+    }
+
+    if (gdm_key_hidden(&attempts[idx], data[3])) {
+        PrintAndLogEx(WARNING, "Magic auth does not return key A, it is read as 0");
+    }
+
+    mf_print_sector_hdr(sec);
+    for (int i = 0; i < 4; i++) {
+        mf_print_block_one(first + i, data[i], verbose);
+    }
+    if (verbose) {
+        decode_print_st(first + 3, data[3]);
+    } else {
+        PrintAndLogEx(NORMAL, "");
+    }
+    return PM3_SUCCESS;
+}
+
+static int CmdHF14AGen4_GDM_View(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf mf gdmview",
+                  "View GDM card memory.\n"
+                  "Shows 1K, or 1K+ if the MFC EV1 signature sector is enabled in the config.\n"
+                  "With no wakeup flag it auto-detects the card's access mode (gen1a, gdm alt, or WUPA magic auth).",
+                  "hf mf gdmview\n"
+                  "hf mf gdmview -v --gen1a"
+                 );
+    void *argtable[] = {
+        arg_param_begin,
+        arg_lit0("v", "verbose", "verbose output"),
+        arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
+        arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
+        arg_lit0(NULL, "wupa", "access: force regular wakeup (WUPA + magic auth with key)"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    bool verbose = arg_get_lit(ctx, 1);
+    int keylen = 0;
+    uint8_t key[6] = {0};
+    CLIGetHexWithReturn(ctx, 2, key, &keylen);
+    bool gdm = arg_get_lit(ctx, 3);
+    bool gen1a = arg_get_lit(ctx, 4);
+    bool wupa = arg_get_lit(ctx, 5);
+    CLIParserFree(ctx);
+
+    gdm_card_mem_t mem;
+    int res = gdm_read_card(gdm, gen1a, wupa, key, keylen, &mem);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+    return mf_view_dump(mem.dump, mem.block_cnt * MFBLOCK_SIZE, mem.block_cnt, verbose, false);
+}
+
+static int CmdHF14AGen4_GDM_Save(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf mf gdmsave",
+                  "Save GDM card memory to file (bin/json) or into emulator memory.\n"
+                  "Saves 1K, or 1K+ if the MFC EV1 signature sector is enabled in the config.\n"
+                  "Block 0 is saved with the UID the card selects with. The config is not saved.\n"
+                  "With no wakeup flag it auto-detects the card's access mode (gen1a, gdm alt, or WUPA magic auth).",
+                  "hf mf gdmsave\n"
+                  "hf mf gdmsave -f mydump --gen1a\n"
+                  "hf mf gdmsave --emu"
+                 );
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
+        arg_lit0(NULL, "emu", "to emulator memory"),
+        arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
+        arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
+        arg_lit0(NULL, "wupa", "access: force regular wakeup (WUPA + magic auth with key)"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    int fnlen = 0;
+    char filename[FILE_PATH_SIZE] = {0};
+    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
+    bool fill_emulator = arg_get_lit(ctx, 2);
+    int keylen = 0;
+    uint8_t key[6] = {0};
+    CLIGetHexWithReturn(ctx, 3, key, &keylen);
+    bool gdm = arg_get_lit(ctx, 4);
+    bool gen1a = arg_get_lit(ctx, 5);
+    bool wupa = arg_get_lit(ctx, 6);
+    CLIParserFree(ctx);
+
+    gdm_card_mem_t mem;
+    int res = gdm_read_card(gdm, gen1a, wupa, key, keylen, &mem);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if (mem.keys_hidden) {
+        PrintAndLogEx(FAILED, "Nothing saved, the dump would have wrong keys");
+        gdm_print_read_hint(&mem.w, 1);
+        return PM3_EFAILED;
+    }
+
+    if (gdm_sync_block0_uid(&mem)) {
+        PrintAndLogEx(INFO, "Saving block 0 with the selected UID");
+    }
+
+    uint16_t bytes = mem.block_cnt * MFBLOCK_SIZE;
+
+    if (fill_emulator) {
+        PrintAndLogEx(INFO, "uploading to emulator memory");
+        // fast push mode
+        g_conn.block_after_ACK = true;
+        for (int i = 0; i < mem.block_cnt; i += 5) {
+            int cnt = MIN(5, mem.block_cnt - i);
+            if (i + cnt == mem.block_cnt) {
+                // Disable fast mode on last packet
+                g_conn.block_after_ACK = false;
+            }
+
+            // the first packet zeroes the emulator memory, as in hf mf eload
+            uint8_t flags = (i == 0) ? MFEMUL_MEMSET_CLEAR : 0;
+            res = mf_eml_set_mem_xt(mem.dump + (i * MFBLOCK_SIZE), i, cnt, MFBLOCK_SIZE, flags);
+            if (res != PM3_SUCCESS) {
+                g_conn.block_after_ACK = false;
+                PrintAndLogEx(FAILED, "Can't set emulator mem at block: %3d", i);
+                break;
+            }
+        }
+        if (res == PM3_SUCCESS) {
+            PrintAndLogEx(SUCCESS, "uploaded " _YELLOW_("%u") " bytes to emulator memory", bytes);
+        }
+    }
+
+    // user supplied filename?
+    if (fnlen < 1) {
+        bool use_uid = (mem.uidlen != 0 && mem.uid_is_static);
+        char *fptr = filename;
+        fptr += snprintf(fptr, sizeof(filename), "hf-mf-");
+        FillFileNameByUID(fptr, use_uid ? mem.uid : mem.dump, "-dump", use_uid ? mem.uidlen : 4);
+    }
+
+    int save_res = pm3_save_mf_dump(filename, mem.dump, bytes, jsfCardMemory);
+    return (save_res != PM3_SUCCESS) ? save_res : res;
+}
+
 
 
 static int CmdHF14AMfValue(const char *Cmd) {
@@ -13478,6 +13864,9 @@ static command_t CommandTable[] = {
     {"gdmsetuid", CmdHF14AGen4_GDM_SetUid, IfPm3Iso14443a, "Set UID on GDM card"},
     {"gdmwipe", CmdHF14AGen4_GDM_Wipe, IfPm3Iso14443a, "Wipe GDM card to a clean template"},
     {"gdmsetsig", CmdHF14AGen4_GDM_SetSig, IfPm3Iso14443a, "Set MFC EV1 signature on GDM card"},
+    {"gdmgetsc",    CmdHF14AGen4_GDM_GetSc,     IfPm3Iso14443a,  "Read sector from GDM card"},
+    {"gdmsave",     CmdHF14AGen4_GDM_Save,      IfPm3Iso14443a,  "Save dump from GDM card into file or emulator"},
+    {"gdmview",     CmdHF14AGen4_GDM_View,      IfPm3Iso14443a,  "View GDM card"},
     {"-----------", CmdHelp,                IfPm3Iso14443a,  "----------------------- " _CYAN_("ndef") " -----------------------"},
     {"ndefformat",  CmdHFMFNDEFFormat,      IfPm3Iso14443a,  "Format MIFARE Classic Tag as NFC Tag"},
     {"ndefread",    CmdHFMFNDEFRead,        IfPm3Iso14443a,  "Read and print NDEF records from card"},
