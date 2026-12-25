@@ -796,33 +796,99 @@ static int CmdSetDivisor(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+static int get_hf_thresholds(hf14a_thresholds_t *params) {
+    PacketResponseNG resp;
+    clearCommandBuffer();
+    SendCommandNG(CMD_HF_ISO14443A_GET_THRESHOLDS, NULL, 0);
+    if (WaitForResponseTimeout(CMD_HF_ISO14443A_GET_THRESHOLDS, &resp, 1000) == false) {
+        // Older firmware ignores GET. Check the link before using defaults.
+        SendCommandNG(CMD_PING, NULL, 0);
+        if (WaitForResponseTimeout(CMD_PING, &resp, 1000) == false || resp.status != PM3_SUCCESS || resp.length != 0) {
+            return PM3_ETIMEOUT;
+        }
+        return PM3_EDEVNOTSUPP;
+    }
+    if (resp.status != PM3_SUCCESS) {
+        return resp.status;
+    }
+    if (resp.length != sizeof(*params)) {
+        return PM3_ELENGTH;
+    }
+    memcpy(params, resp.data.asBytes, sizeof(*params));
+    if (params->threshold > 63 || params->threshold_high > 63) {
+        return PM3_EINVARG;
+    }
+    return PM3_SUCCESS;
+}
+
 static int CmdSetHFThreshold(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hw sethfthresh",
-                  "Set thresholds in HF/14a and Legic mode.",
-                  "hw sethfthresh -t 7 -i 20 -l 8"
+                  "Set thresholds in HF/14a and LEGIC mode.\n"
+                  "On PM5, omit all options to read the thresholds. Omitted values are preserved on writes.\n"
+                  "On PM3 and older PM5 firmware, omitted values default to 7, 20 and 8.",
+                  "hw sethfthresh                   -> show current thresholds (PM5)\n"
+                  "hw sethfthresh -t 16             -> change the reader threshold\n"
+                  "hw sethfthresh -t 7 -i 20 -l 8   -> restore defaults"
                  );
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("t", "thresh", "<dec>", "threshold, used in 14a reader mode (def 7)"),
-        arg_int0("i", "high", "<dec>", "high threshold, used in 14a sniff mode (def 20)"),
-        arg_int0("l", "legic", "<dec>", "threshold used in Legic mode (def 8)"),
+        arg_int0("t", "thresh", "<dec>", "14a reader threshold (1-63)"),
+        arg_int0("i", "high", "<dec>", "14a sniff threshold (1-63)"),
+        arg_int0("l", "legic", "<dec>", "LEGIC threshold (0-255)"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    hf14a_thresholds_t params;
-
-    params.threshold = arg_get_int_def(ctx, 1, 7);
-    params.threshold_high = arg_get_int_def(ctx, 2, 20);
-    params.legic_threshold = arg_get_int_def(ctx, 3, 8);
+    bool set_reader = arg_get_int_count(ctx, 1);
+    bool set_sniff = arg_get_int_count(ctx, 2);
+    bool set_legic = arg_get_int_count(ctx, 3);
+    int reader = arg_get_int_def(ctx, 1, 0);
+    int sniff = arg_get_int_def(ctx, 2, 0);
+    int legic = arg_get_int_def(ctx, 3, 0);
     CLIParserFree(ctx);
 
-    if ((params.threshold < 1) || (params.threshold > 63) || (params.threshold_high < 1) || (params.threshold_high > 63)) {
-        PrintAndLogEx(ERR, "Thresholds must be between " _YELLOW_("1") " and " _YELLOW_("63"));
+    if ((set_reader && (reader < 1 || reader > 63)) || (set_sniff && (sniff < 1 || sniff > 63))) {
+        PrintAndLogEx(ERR, "14a thresholds must be between " _YELLOW_("1") " and " _YELLOW_("63"));
         return PM3_EINVARG;
+    }
+    if (legic < 0 || legic > UINT8_MAX) {
+        PrintAndLogEx(ERR, "LEGIC threshold must be between " _YELLOW_("0") " and " _YELLOW_("255"));
+        return PM3_EINVARG;
+    }
+
+    hf14a_thresholds_t params = {
+        .threshold = HF14A_READER_THRESHOLD_DEFAULT,
+        .threshold_high = HF14A_SNIFF_THRESHOLD_DEFAULT,
+        .legic_threshold = LEGIC_THRESHOLD_DEFAULT,
+    };
+    if (IfPm5() && !(set_reader && set_sniff && set_legic)) {
+        bool read_only = !set_reader && !set_sniff && !set_legic;
+        int res = get_hf_thresholds(&params);
+        if (res == PM3_EDEVNOTSUPP && !read_only) {
+            PrintAndLogEx(WARNING, "HF threshold read unavailable. Using defaults for omitted values.");
+        } else if (res != PM3_SUCCESS) {
+            PrintAndLogEx(WARNING, "Cannot read HF thresholds (status %d)", res);
+            return res;
+        } else if (read_only) {
+            PrintAndLogEx(INFO, "14a reader... " _YELLOW_("%u"), params.threshold);
+            PrintAndLogEx(INFO, "14a sniff.... " _YELLOW_("%u"), params.threshold_high);
+            PrintAndLogEx(INFO, "LEGIC........ " _YELLOW_("%u"), params.legic_threshold);
+            PrintAndLogEx(NORMAL, "");
+            return PM3_SUCCESS;
+        }
+    }
+
+    if (set_reader) {
+        params.threshold = reader;
+    }
+    if (set_sniff) {
+        params.threshold_high = sniff;
+    }
+    if (set_legic) {
+        params.legic_threshold = legic;
     }
 
     clearCommandBuffer();
@@ -1761,7 +1827,7 @@ static command_t CommandTable[] = {
     {"readmem", CmdReadmem, IfPm3Present, "Read from MCU flash"},
     {"reset", CmdReset, IfPm3Present, "Reset the device"},
     {"setlfdivisor", CmdSetDivisor, IfPm3Lf, "Drive LF antenna at 12MHz / (divisor + 1)"},
-    {"sethfthresh", CmdSetHFThreshold, IfPm3Iso14443a, "Set thresholds in HF/14a mode"},
+    {"sethfthresh", CmdSetHFThreshold, IfPm3Iso14443a, "Set HF thresholds or read them on PM5"},
     {"setmux", CmdSetMux, IfPm3Present, "Set the ADC mux to a specific value"},
     {"standalone", CmdStandalone, IfPm3Present, "Start installed standalone mode on device"},
     {"tia", CmdTia, IfPm3Present, "Trigger a Timing Interval Acquisition to re-adjust the RealTimeCounter divider"},

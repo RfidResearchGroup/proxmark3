@@ -3,11 +3,19 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
-- Fixed PM5 `hf 14b` / `hf calypso` missing tag answers for some cards and firmware builds - in `hi_reader` modes the SSC SPI is used only after a frame pulse has passed its enable (@RockyBukake)
+- Fixed PM5 `hf 14b` / `hf calypso` missing tag answers for some cards and firmware builds (@RockyBukake)
+- Fixed `hf readerid` - a failed sample download skips that capture instead of ending the run, stops after 3 (@iceman1001)
+- Added `hf mf autopwn` - detects QL88 magic cards and recovers all 18 sectors, seeding the sector 17 key B (@0x6r1an0y)
+- Fixed `wiegand encode` - without `-w` the formats after C15001 were missing from the list (@DaniilPak)
+- Added `hf felica view` - print a `hf felica dump` JSON file and run the transit parsers on it (@iceman1001)
+- Added `hf felica dump` - FCF campus card (student ID) and University CO-OP e-money parsers (@iceman1001)
+- Fixed `nfc decode -f` - plain MFU binary dumps now skip the UID / lock / CC pages before NDEF parsing (@iceman1001)
+- Added `lf avid` commands - AVID encrypted pet tags (@bettse)
 - Fixed `auto -c` - a card found by `hf search` or the first `lf search` no longer ends with `Failed both LF / HF SEARCH` (@iceman1001)
 - Fixed `auto` - with no card on a PM5 it no longer repeats the whole LF carrier sweep at five carriers (@gcs-dev-stack)
 - Fixed `lf hid clone/sim`, `wiegand encode` - 48-bit formats get the 0x09e header (@gcs-dev-stack)
 - Changed `emv` - 9F1A/5F2A terminal country and currency defaults from RU/UAH to US/USD (0840) (@Musashii-kun)
+- Changed `hw sethfthresh` on PM5 - shows the current thresholds with no arguments and preserves omitted values when setting them (@adrian-stepien)
 - Changed `hw version` - FPGA chip check uses the part the firmware reports in its capabilities (v14), the client no longer needs `PLATFORM=` for it (@iceman1001)
 - Fixed `hf iclass tagsim` - arrow key FC/CN updates with the cardhelper no longer end the simulation (@iceman1001)
 - Fixed `emv` - corrected DOL field lengths and padding, BER-TLV parsing and transaction log decoding (@adrian-stepien)
@@ -378,6 +386,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hf mf value` - a TRANSFER refused with NAK is reported as failed, not as success (@matrix)
 - Fixed `hf mf sim -i` - returns at once when the simulation cannot start, as with an invalid block 0 (@matrix)
 - Changed `LF_NEDAP_SIM` - selectable profiles with optional XS authentication, compiled or stored in SPIFFS; added offline `lf nedap create` with binary/C output and profile loading through `sim -f` (@gentilkiwi)
+- Added standalone mode `HF_15CLONEUID` - clone an ISO15693 UID onto a magic tag (v1/v2/v3), PM5 tone prompts (@its-new)
 - Fixed PM5 with `PLATFORM_EXTRAS=SMARTCARD` - hung at boot, the I2C lines were set up low (@matrix)
 - Fixed `lf nedap reader` / `demod` - capture 20000 samples in reader and frame 64/128-bit identities using CRC validation (@gentilkiwi)
 - Added `lf nedap sim` - optional XS authentication with a master key or derived card keys (@gentilkiwi)

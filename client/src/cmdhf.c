@@ -747,6 +747,7 @@ static int CmdHFList(const char *Cmd) {
 #define RID_SHORT_MS        100.0            // captures below this rarely span a full poll cycle
 #define RID_MAX_WAIT_MS     250              // random wait between short captures
 #define RID_LATE_US         15000            // FeliCa polls start about 20 ms after field on
+#define RID_MAX_LOST        3                // lost downloads before the run gives up
 
 enum { RID_14A, RID_14B, RID_15, RID_FELICA, RID_COUNT };
 static const char *const rid_labels[RID_COUNT] = {"ISO14443-A...", "ISO14443-B...", "ISO15693.....", "FeliCa......."};
@@ -931,13 +932,14 @@ static int CmdHFReaderId(const char *Cmd) {
     hf_sniff_t params = {0};
     uint32_t counts[RID_COUNT] = {0};
     uint32_t done = 0;
+    uint32_t lost = 0;
     uint64_t total = 0;
 
     if (is_short) {
         srand(time(NULL));
     }
 
-    for (; done < captures; done++) {
+    while (done < captures) {
         // avoid running in step with the poll cycle of the reader
         if (is_short && done) {
             msleep(rand() % RID_MAX_WAIT_MS);
@@ -951,6 +953,16 @@ static int CmdHFReaderId(const char *Cmd) {
         if (res == PM3_EOPABORTED) {
             break;
         }
+
+        // a failed download costs one capture, not the run
+        if (res == PM3_ETIMEOUT) {
+            if (++lost < RID_MAX_LOST) {
+                continue;
+            }
+            PrintAndLogEx(WARNING, "%u downloads failed, stopping", lost);
+            break;
+        }
+
         if (res != PM3_SUCCESS) {
             return res;
         }
@@ -969,10 +981,11 @@ static int CmdHFReaderId(const char *Cmd) {
         }
         rid_classify(edges, n, counts, verbose);
         free(edges);
+        done++;
     }
 
     if (done == 0) {
-        return PM3_EOPABORTED;
+        return (lost >= RID_MAX_LOST) ? PM3_ETIMEOUT : PM3_EOPABORTED;
     }
 
     PrintAndLogEx(NORMAL, "");
