@@ -31,7 +31,9 @@ Make sure to also update your system parameters to version AP.GENC.10.10.26.206.
 
 Since HarmonyOS does not have a proper package manager, dependencies have to be manually compiled.
 
-1. Set up higet using the command as provided in HiShell: `curl -fsSL https://ohpcd.atomgit.com/api/higet/setup | sh`
+### 1. Set up higet 
+
+Use the command as provided in HiShell: `curl -fsSL https://ohpcd.atomgit.com/api/higet/setup | sh`
 
 Afterwards, run `higet` and install brew, git. Make sure to uncheck node from runtimes to save network and disk space, as it is not needed but checked by default.
 
@@ -41,7 +43,7 @@ Install basic compiler tools:
 brew install make llvm lld ohos-sdk-native
 ```
 
-2. Build the dependencies
+### 2. Build the dependencies
 
 Use the following repositories to set up libbz2, liblz4, readline.
 
@@ -52,7 +54,7 @@ Use the following repositories to set up libbz2, liblz4, readline.
 
 Before running the commands below make sure you are in the root directory of the tool you are about to compile.
 
-2.1. Compile bz2
+#### 2.1. Compile bz2
 
 ```sh
 mkdir build && cd build
@@ -60,13 +62,13 @@ cmake .. -DENABLE_STATIC_LIB=on
 make -j
 ```
 
-2.2. Compile lz4
+#### 2.2. Compile lz4
 
 ```sh
 make -j CC=clang
 ```
 
-2.3. Compile ncurses and readline
+#### 2.3. Compile ncurses and readline
 
 **WARNING:** you must do the build in /tmp, otherwise HMDFS and SELinux will cause `configure` to fail.
 
