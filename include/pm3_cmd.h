@@ -802,6 +802,28 @@ typedef struct {
     uint8_t denied[32];     // access bits let no usable key read it
 } PACKED mfc_eload_resp_t;
 
+// CMD_HF_MIFARE_DUMP payload, key A / key B of sector n at n * 6
+typedef struct {
+    uint8_t sectorcnt;
+    uint8_t retries;        // tries per block, key B from half of them on
+    uint8_t keya[40 * 6];
+    uint8_t keyb[40 * 6];
+} PACKED mf_dump_t;
+
+// CMD_HF_MIFARE_DUMP reply, blocks * 16 bytes card data at BigBuf offset startidx
+typedef struct {
+    uint32_t startidx;
+    uint16_t blocks;
+    uint8_t sector_status[40];  // MFDUMP_SECTOR_*
+    uint8_t block_status[256];  // MFDUMP_BLOCK_*, 0 = read failed
+} PACKED mf_dump_resp_t;
+
+#define MFDUMP_BLOCK_OK             0x01
+#define MFDUMP_BLOCK_KEYB           0x02    // read with key B
+#define MFDUMP_BLOCK_DENIED         0x04    // access bits let no key read it, not tried
+#define MFDUMP_SECTOR_ACL_FAILED    0x01    // trailer unreadable, default access bits used
+#define MFDUMP_SECTOR_KEYA_FAILED   0x02    // key A failed half the tries of a block, zeroed
+
 // CMD_HF_EPA_REPLAY payload.
 // apdu_num 0 runs the replay, otherwise it is a 1-based APDU index being uploaded.
 // Replaces oldargs: arg0 = apdu number, arg1 = offset, arg2 = length
@@ -1962,6 +1984,7 @@ typedef struct {
 #define CMD_HF_MIFARE_READBL_EX 0x0628
 #define CMD_HF_MIFAREU_READBL 0x0720
 #define CMD_HF_MIFARE_READSC 0x0621
+#define CMD_HF_MIFARE_DUMP 0x062A
 #define CMD_HF_MIFAREU_READCARD 0x0721
 // 0x0622 was CMD_HF_MIFARE_WRITEBL, superseded by CMD_HF_MIFARE_WRITEBL_EX
 #define CMD_HF_MIFARE_WRITEBL_EX 0x0629

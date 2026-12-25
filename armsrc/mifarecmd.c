@@ -3068,6 +3068,215 @@ out:
     return retval;
 }
 
+typedef struct {
+    struct Crypto1State *pcs;
+    uint8_t uid[10];
+    uint8_t cascade_levels;
+    uint32_t cuid;
+    uint32_t timeout;       // iso14a timeout for select / auth
+    bool selected;          // card selected, not yet authenticated
+    bool session;           // authenticated crypto1 session open
+    uint8_t sector;         // sector, key type and key of that session
+    uint8_t kt;
+    uint64_t key;
+    uint32_t wtx_tick;      // last WTX to the client
+} mfdump_state_t;
+
+// one read attempt, what a CMD_HF_MIFARE_READBL does, but reusing an open session
+static bool mfdump_read(mfdump_state_t *st, uint8_t sector, uint8_t blockno, uint8_t kt, const uint8_t *key, uint8_t *data) {
+
+    uint64_t ui64key = bytes_to_num(key, 6);
+
+    if (GetTickCount() - st->wtx_tick > 1000) {
+        send_wtx(2500);
+        st->wtx_tick = GetTickCount();
+    }
+
+    if ((st->session == false) || (st->sector != sector) || (st->kt != kt) || (st->key != ui64key)) {
+
+        // a halted card answers the WUPA of the fast select
+        if (st->session) {
+            mifare_classic_halt(st->pcs);
+            st->session = false;
+        }
+
+        iso14a_set_timeout(st->timeout);
+
+        if ((st->selected == false) && (iso14443a_fast_select_card(st->uid, st->cascade_levels) == 0)) {
+
+            // card stuck, power cycle it like the field drop between two READBL did
+            FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
+            SpinDelay(10);
+            iso14443a_setup(FPGA_HF_ISO14443A_READER_LISTEN);
+
+            if (iso14443a_select_cardEx(st->uid, NULL, &st->cuid, true, 0, true, &WUPA_POLLING_PARAMETERS, false) == 0) {
+                return false;
+            }
+        }
+
+        // a failed auth leaves the card idle
+        st->selected = false;
+
+        if (mifare_classic_auth(st->pcs, st->cuid, blockno, kt, ui64key, AUTH_FIRST)) {
+            return false;
+        }
+
+        st->session = true;
+        st->sector = sector;
+        st->kt = kt;
+        st->key = ui64key;
+    }
+
+    // magic cards are slow, same frame waiting time as mifare_cmd_readblocks
+    iso14a_set_timeout((256 * 16 * (1 << 7)) / (8 * 16));
+
+    if (mifare_classic_readblock(st->pcs, blockno, data) == 0) {
+        return true;
+    }
+
+    st->session = false;
+    return false;
+}
+
+//-----------------------------------------------------------------------------
+// Read a whole card for hf mf dump. Same rules as the client side loop:
+// access bits from the trailer first, key A then key B after half the tries
+//-----------------------------------------------------------------------------
+void MifareDump(mf_dump_t *payload) {
+
+    mf_dump_resp_t resp;
+    memset(&resp, 0, sizeof(resp));
+
+    uint8_t sectorcnt = payload->sectorcnt;
+    uint8_t retries = payload->retries;
+    if ((sectorcnt == 0) || (sectorcnt > MIFARE_4K_MAXSECTOR) || (retries == 0)) {
+        reply_ng(CMD_HF_MIFARE_DUMP, PM3_EINVARG, (uint8_t *)&resp, sizeof(resp));
+        return;
+    }
+
+    resp.blocks = FirstBlockOfSector(sectorcnt - 1) + NumBlocksPerSector(sectorcnt - 1);
+
+    LEDsoff();
+    LED_A_ON();
+    iso14443a_setup(FPGA_HF_ISO14443A_READER_LISTEN);
+
+    BigBuf_free_keep_EM();
+    clear_trace();
+    set_tracing(true);
+
+    int retval = PM3_SUCCESS;
+
+    struct Crypto1State mpcs = {0, 0};
+    mfdump_state_t st = {
+        .pcs = &mpcs,
+        .timeout = iso14a_get_timeout(),
+    };
+
+    uint8_t *dataout = BigBuf_calloc(resp.blocks * MIFARE_BLOCK_SIZE);
+    if (dataout == NULL) {
+        retval = PM3_EMALLOC;
+        goto out;
+    }
+    resp.startidx = BigBuf_offset(dataout);
+
+    iso14a_card_select_t card_info;
+    if (iso14443a_select_cardEx(st.uid, &card_info, &st.cuid, true, 0, true, &WUPA_POLLING_PARAMETERS, false) == 0) {
+        if (g_dbglevel >= DBG_ERROR) Dbprintf("Can't select card");
+        retval = PM3_ECARDEXCHANGE;
+        goto out;
+    }
+
+    st.cascade_levels = (card_info.uidlen == 10) ? 3 : (card_info.uidlen == 7) ? 2 : 1;
+    st.selected = true;
+
+    st.wtx_tick = GetTickCount();
+
+    for (uint8_t s = 0; s < sectorcnt; s++) {
+
+        uint8_t first = FirstBlockOfSector(s);
+        uint8_t nblk = NumBlocksPerSector(s);
+        uint8_t keys[2][6];
+        memcpy(keys[MF_KEY_A], payload->keya + (s * 6), 6);
+        memcpy(keys[MF_KEY_B], payload->keyb + (s * 6), 6);
+
+        uint8_t data[MIFARE_BLOCK_SIZE];
+
+        // access conditions C1 C2 C3 of data block groups 0..2
+        uint8_t rights[3] = {0};
+        uint8_t kt = MF_KEY_A;
+        bool acl_ok = false;
+        for (uint8_t tries = 0; tries < retries; tries++) {
+            if (mfdump_read(&st, s, first + nblk - 1, kt, keys[kt], data)) {
+                for (uint8_t n = 0; n < ARRAYLEN(rights); n++) {
+                    rights[n] = mfec_ac_cond(data, n);
+                }
+                acl_ok = true;
+                break;
+            }
+
+            if (tries == (retries / 2)) {
+                kt = MF_KEY_B;
+            }
+        }
+
+        if (acl_ok == false) {
+            resp.sector_status[s] |= MFDUMP_SECTOR_ACL_FAILED;
+        }
+
+        for (uint8_t b = 0; b < nblk; b++) {
+
+            uint8_t blockno = first + b;
+            bool trailer = (b == (nblk - 1));
+            uint8_t ac = trailer ? 0 : rights[(nblk == 4) ? b : (b / 5)];
+
+            // no key would work
+            if (ac == 7) {
+                resp.block_status[blockno] = MFDUMP_BLOCK_DENIED;
+                continue;
+            }
+
+            if (BUTTON_PRESS() || data_available()) {
+                retval = PM3_EOPABORTED;
+                goto out;
+            }
+
+            kt = MF_KEY_A;
+            for (uint8_t tries = 0; tries < retries; tries++) {
+
+                // only key B would work
+                uint8_t use = ((ac == 3) || (ac == 5)) ? MF_KEY_B : kt;
+
+                if (mfdump_read(&st, s, blockno, use, keys[use], data)) {
+                    memcpy(dataout + (blockno * MIFARE_BLOCK_SIZE), data, MIFARE_BLOCK_SIZE);
+                    resp.block_status[blockno] = MFDUMP_BLOCK_OK | ((use == MF_KEY_B) ? MFDUMP_BLOCK_KEYB : 0);
+                    break;
+                }
+
+                if ((kt == MF_KEY_A) && (tries == (retries / 2))) {
+                    kt = MF_KEY_B;
+                    memset(keys[MF_KEY_A], 0x00, 6);
+                    resp.sector_status[s] |= MFDUMP_SECTOR_KEYA_FAILED;
+                }
+            }
+        }
+    }
+
+out:
+    if (st.session) {
+        mifare_classic_halt(st.pcs);
+    }
+
+    iso14a_set_timeout(st.timeout);
+    crypto1_deinit(st.pcs);
+    FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
+
+    reply_ng(CMD_HF_MIFARE_DUMP, retval, (uint8_t *)&resp, sizeof(resp));
+
+    LEDsoff();
+    set_tracing(false);
+    BigBuf_free_keep_EM();
+}
+
 
 
 //-----------------------------------------------------------------------------

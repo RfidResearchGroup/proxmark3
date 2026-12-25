@@ -988,13 +988,103 @@ static int mf_analyse_st_block(uint8_t blockno, uint8_t *block, bool force) {
     return PM3_SUCCESS;
 }
 
+// key file keys into a read sector trailer, key B only where the card hides it
+static void mfc_dump_trailer_keys(uint8_t *data, const uint8_t *keya, const uint8_t *keyb) {
+    memcpy(data, keya, MIFARE_KEY_SIZE);
+    uint8_t trailer_acl = mf_get_accesscondition(3, &data[6]);
+    if (trailer_acl != 0 && trailer_acl != 1 && trailer_acl != 2) {
+        memcpy(data + 10, keyb, MIFARE_KEY_SIZE);
+    }
+}
+
+// whole card read on the device, same rules as the loop in mfc_read_tag
+static int mfc_read_tag_device(uint8_t *carddata, uint8_t numSectors, uint8_t *keyA, uint8_t *keyB) {
+
+    mf_dump_t payload = {
+        .sectorcnt = numSectors,
+        .retries = MIFARE_SECTOR_RETRY,
+    };
+    memcpy(payload.keya, keyA, numSectors * MIFARE_KEY_SIZE);
+    memcpy(payload.keyb, keyB, numSectors * MIFARE_KEY_SIZE);
+
+    PrintAndLogEx(INFO, "Dumping all blocks from card...");
+
+    clearCommandBuffer();
+    SendCommandNG(CMD_HF_MIFARE_DUMP, (uint8_t *)&payload, sizeof(payload));
+
+    // the device sends WTX while it works
+    PacketResponseNG resp;
+    if (WaitForResponseTimeout(CMD_HF_MIFARE_DUMP, &resp, 2500) == false) {
+        return PM3_ETIMEOUT;
+    }
+
+    if (resp.status != PM3_SUCCESS) {
+        return resp.status;
+    }
+
+    const mf_dump_resp_t *r = (const mf_dump_resp_t *)resp.data.asBytes;
+    uint16_t blocks = mfFirstBlockOfSector(numSectors - 1) + mfNumBlocksPerSector(numSectors - 1);
+    if ((resp.length != sizeof(mf_dump_resp_t)) || (r->blocks != blocks)) {
+        return PM3_ESOFT;
+    }
+
+    uint8_t *data = calloc(blocks * MFBLOCK_SIZE, sizeof(uint8_t));
+    if (data == NULL) {
+        return PM3_EMALLOC;
+    }
+
+    if (GetFromDevice(BIG_BUF, data, blocks * MFBLOCK_SIZE, r->startidx, NULL, 0, NULL, 2500, false) == false) {
+        free(data);
+        return PM3_ETIMEOUT;
+    }
+
+    for (uint8_t sectorNo = 0; sectorNo < numSectors; sectorNo++) {
+
+        if (r->sector_status[sectorNo] & MFDUMP_SECTOR_ACL_FAILED) {
+            PrintAndLogEx(FAILED, "Failed to read access rights for sector %2d  ( fallback to default )", sectorNo);
+        }
+
+        // as the client side loop, a failing key A is not put into the trailer
+        if (r->sector_status[sectorNo] & MFDUMP_SECTOR_KEYA_FAILED) {
+            memset(keyA + (sectorNo * MIFARE_KEY_SIZE), 0x00, MIFARE_KEY_SIZE);
+        }
+
+        for (uint8_t blockNo = 0; blockNo < mfNumBlocksPerSector(sectorNo); blockNo++) {
+
+            uint16_t b = mfFirstBlockOfSector(sectorNo) + blockNo;
+            uint8_t *bd = data + (b * MFBLOCK_SIZE);
+
+            if (r->block_status[b] & MFDUMP_BLOCK_DENIED) {
+                PrintAndLogEx(WARNING, "Access rights prevent reading sector... " _YELLOW_("%2d") " block... " _YELLOW_("%3d") " ( skip )", sectorNo, blockNo);
+                continue;
+            }
+
+            if ((r->block_status[b] & MFDUMP_BLOCK_OK) == 0) {
+                PrintAndLogEx(FAILED, "Sector... %2d Block... %2d ( " _RED_("fail") " )", sectorNo, blockNo);
+                continue;
+            }
+
+            if (mfIsSectorTrailerBasedOnBlocks(sectorNo, blockNo)) {
+                mfc_dump_trailer_keys(bd, keyA + (sectorNo * MIFARE_KEY_SIZE), keyB + (sectorNo * MIFARE_KEY_SIZE));
+            }
+
+            memcpy(carddata + (b * MFBLOCK_SIZE), bd, MFBLOCK_SIZE);
+        }
+    }
+
+    free(data);
+    PrintAndLogEx(SUCCESS, "Succeeded in dumping all blocks");
+    return PM3_SUCCESS;
+}
+
 /* Reads data from tag
  * @param card: (output) card info
  * @param carddata: (output) card data
  * @param numSectors: size of the card
  * @param keyFileName: filename containing keys or NULL.
+ * @param legacy: read block by block from the client
 */
-static int mfc_read_tag(iso14a_card_select_t *card, uint8_t *carddata, uint8_t numSectors, char *keyfn) {
+static int mfc_read_tag(iso14a_card_select_t *card, uint8_t *carddata, uint8_t numSectors, char *keyfn, bool legacy) {
 
     // Select card to get UID/UIDLEN/ATQA/SAK information
     clearCommandBuffer();
@@ -1038,6 +1128,20 @@ static int mfc_read_tag(iso14a_card_select_t *card, uint8_t *carddata, uint8_t n
         free(keyA);
         free(keyB);
         return PM3_ELENGTH;
+    }
+
+    if (legacy == false) {
+        int res = mfc_read_tag_device(carddata, numSectors, keyA, keyB);
+        if (res == PM3_EOPABORTED) {
+            PrintAndLogEx(WARNING, "Button pressed. Aborted\n");
+        }
+
+        if ((res == PM3_SUCCESS) || (res == PM3_EOPABORTED)) {
+            free(keyA);
+            free(keyB);
+            return res;
+        }
+        PrintAndLogEx(INFO, "Device side dump failed ( %d ), reading block by block", res);
     }
 
     PrintAndLogEx(INFO, "Reading sector access bits...");
@@ -1173,11 +1277,7 @@ static int mfc_read_tag(iso14a_card_select_t *card, uint8_t *carddata, uint8_t n
 
                     if (mfIsSectorTrailerBasedOnBlocks(sectorNo, blockNo)) {
                         // sector trailer. Key A is never readable; preserve Key B when ACL allows it.
-                        memcpy(data, keyA + (sectorNo * MIFARE_KEY_SIZE), MIFARE_KEY_SIZE);
-                        uint8_t trailer_acl = mf_get_accesscondition(3, &data[6]);
-                        if (trailer_acl != 0 && trailer_acl != 1 && trailer_acl != 2) {
-                            memcpy(data + 10, keyB + (sectorNo * MIFARE_KEY_SIZE), MIFARE_KEY_SIZE);
-                        }
+                        mfc_dump_trailer_keys(data, keyA + (sectorNo * MIFARE_KEY_SIZE), keyB + (sectorNo * MIFARE_KEY_SIZE));
                     }
 
                     memcpy(carddata + (MFBLOCK_SIZE * (mfFirstBlockOfSector(sectorNo) + blockNo)), data, MFBLOCK_SIZE);
@@ -1843,7 +1943,8 @@ static int CmdHF14AMfDump(const char *Cmd) {
                   "hf mf dump --1k                          --> MIFARE Classic 1k\n"
                   "hf mf dump --2k                          --> MIFARE 2k\n"
                   "hf mf dump --4k                          --> MIFARE 4k\n"
-                  "hf mf dump --keys hf-mf-066C8B78-key.bin --> MIFARE 1k with keys from specified file\n");
+                  "hf mf dump --keys hf-mf-066C8B78-key.bin --> MIFARE 1k with keys from specified file\n"
+                  "hf mf dump --legacy                      --> MIFARE 1k, read block by block from the client\n");
 
     void *argtable[] = {
         arg_param_begin,
@@ -1856,6 +1957,7 @@ static int CmdHF14AMfDump(const char *Cmd) {
         arg_lit0(NULL, "ns", "no save to file"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_lit0(NULL, "sk", "Save extracted keys to binary file"),
+        arg_lit0(NULL, "legacy", "read block by block from the client (slower)"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1875,6 +1977,7 @@ static int CmdHF14AMfDump(const char *Cmd) {
     bool nosave = arg_get_lit(ctx, 7);
     bool verbose = arg_get_lit(ctx, 8);
     bool save_keys = arg_get_lit(ctx, 9);
+    bool legacy = arg_get_lit(ctx, 10);
     CLIParserFree(ctx);
 
     uint64_t t1 = msclock();
@@ -1919,7 +2022,7 @@ static int CmdHF14AMfDump(const char *Cmd) {
         PrintAndLogEx(WARNING, "Failed to allocate memory");
         return PM3_EMALLOC;
     }
-    int res = mfc_read_tag(&card, mem, numSectors, keyFilename);
+    int res = mfc_read_tag(&card, mem, numSectors, keyFilename, legacy);
     if (res != PM3_SUCCESS) {
         free(mem);
         return res;
