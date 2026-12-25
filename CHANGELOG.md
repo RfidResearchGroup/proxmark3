@@ -5,6 +5,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 ## [unreleased][unreleased]
 - Added usage instructions on Huawei HarmonyOS (@team-orangeBlue)
 - Fixed `hf mf darkside` / `hf mf nack` - device hung for good after four lost nonce syncs in a row (@iceman1001)
+- Fixed `hf mf rdbl` - `-a`/`-b` together with `-c` is rejected like in `wrbl` (@iceman1001)
 - Fixed `hf mf` block / sector options - out-of-range numbers are rejected with a message instead of wrapping or failing silently (@iceman1001)
 - Fixed `hf mf value` - `--inc -1` / `--dec -1` were ignored instead of rejected (@iceman1001)
 - Changed `hf_mf_magicrevive.lua` - asks before overwriting block 0 and the sector trailers (@iceman1001)
