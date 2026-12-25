@@ -5,6 +5,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 ## [unreleased][unreleased]
 - Added usage instructions on Huawei HarmonyOS (@team-orangeBlue)
 - Fixed `hf mf darkside` / `hf mf nack` - device hung for good after four lost nonce syncs in a row (@iceman1001)
+- Fixed `hf mf` block / sector options - out-of-range numbers are rejected with a message instead of wrapping or failing silently (@iceman1001)
+- Fixed `hf mf value` - `--inc -1` / `--dec -1` were ignored instead of rejected (@iceman1001)
 - Changed `hf_mf_magicrevive.lua` - asks before overwriting block 0 and the sector trailers (@iceman1001)
 - Changed `hf mf fchk` / `autopwn` - strategy 2 skips sectors already found, and is not run when one key chunk already covered all sectors (@iceman1001)
 - Fixed lua `utils.confirm()` - endless prompt loop when stdin is closed (@iceman1001)

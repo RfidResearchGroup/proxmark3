@@ -1323,6 +1323,23 @@ static int CmdHF14AMfAcl(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// block / sector number from the command line, 4K is the largest card
+static bool mfc_valid_blockno(int64_t b) {
+    if ((b < 0) || (b >= MIFARE_4K_MAXBLOCK)) {
+        PrintAndLogEx(WARNING, "Block number must be 0 - %d, got %" PRId64, MIFARE_4K_MAXBLOCK - 1, b);
+        return false;
+    }
+    return true;
+}
+
+static bool mfc_valid_sectorno(int64_t s) {
+    if ((s < 0) || (s >= MIFARE_4K_MAXSECTOR)) {
+        PrintAndLogEx(WARNING, "Sector number must be 0 - %d, got %" PRId64, MIFARE_4K_MAXSECTOR - 1, s);
+        return false;
+    }
+    return true;
+}
+
 static int CmdHF14AMfDarkside(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf darkside",
@@ -1340,7 +1357,12 @@ static int CmdHF14AMfDarkside(const char *Cmd) {
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    uint8_t blockno = arg_get_int_def(ctx, 1, 0) & 0xFF;
+    int blk = arg_get_int_def(ctx, 1, 0);
+    if (mfc_valid_blockno(blk) == false) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+    uint8_t blockno = blk;
     uint8_t key_type = MF_KEY_A;
 
     if (arg_get_lit(ctx, 2)) {
@@ -1441,7 +1463,7 @@ static int CmdHF14AMfWrBl(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    if (b > 255) {
+    if (mfc_valid_blockno(b) == false) {
         return PM3_EINVARG;
     }
 
@@ -1553,7 +1575,7 @@ static int CmdHF14AMfRdBl(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    if (b > 255) {
+    if (mfc_valid_blockno(b) == false) {
         return PM3_EINVARG;
     }
     uint8_t blockno = (uint8_t)b;
@@ -1621,8 +1643,7 @@ static int CmdHF14AMfRdSc(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    if (s >= MIFARE_4K_MAXSECTOR) {
-        PrintAndLogEx(WARNING, "Sector number must be less than 40");
+    if (mfc_valid_sectorno(s) == false) {
         return PM3_EINVARG;
     }
 
@@ -2255,7 +2276,12 @@ static int CmdHF14AMfNested(const char *Cmd) { //TODO: single mode broken? can't
     bool m2 = arg_get_lit(ctx, 4);
     bool m4 = arg_get_lit(ctx, 5);
 
-    uint8_t blockNo = arg_get_int_def(ctx, 6, 0);
+    int blk = arg_get_int_def(ctx, 6, 0);
+    if (mfc_valid_blockno(blk) == false) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+    uint8_t blockNo = blk;
 
     uint8_t keyType = MF_KEY_A;
 
@@ -2276,6 +2302,10 @@ static int CmdHF14AMfNested(const char *Cmd) { //TODO: single mode broken? can't
     }
 
     int trgBlockNo = arg_get_int_def(ctx, 10, -1);
+    if ((trgBlockNo != -1) && (mfc_valid_blockno(trgBlockNo) == false)) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
 
     uint8_t trgKeyType = MF_KEY_A;
 
@@ -2664,7 +2694,12 @@ static int CmdHF14AMfNestedStatic(const char *Cmd) {
     bool m2 = arg_get_lit(ctx, 4);
     bool m4 = arg_get_lit(ctx, 5);
 
-    uint8_t blockNo = arg_get_int_def(ctx, 6, 0);
+    int blk = arg_get_int_def(ctx, 6, 0);
+    if (mfc_valid_blockno(blk) == false) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+    uint8_t blockNo = blk;
 
     uint8_t keyType = MF_KEY_A;
 
@@ -3006,7 +3041,12 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
     uint8_t key[6] = {0};
     CLIGetHexWithReturn(ctx, 1, key, &keylen);
 
-    uint8_t blockno = arg_get_int_def(ctx, 2, 0);
+    int blk = arg_get_int_def(ctx, 2, 0);
+    if (mfc_valid_blockno(blk) == false) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+    uint8_t blockno = blk;
 
     uint8_t keytype = MF_KEY_A;
     if (arg_get_lit(ctx, 3) && arg_get_lit(ctx, 4)) {
@@ -3017,7 +3057,12 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
         keytype = MF_KEY_B;
     }
 
-    uint8_t trg_blockno = arg_get_int_def(ctx, 5, 0);
+    int trg_blk = arg_get_int_def(ctx, 5, 0);
+    if (mfc_valid_blockno(trg_blk) == false) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+    uint8_t trg_blockno = trg_blk;
 
     uint8_t trg_keytype = MF_KEY_A;
     if (arg_get_lit(ctx, 6) && arg_get_lit(ctx, 7)) {
@@ -3287,7 +3332,12 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
         }
     }
 
-    uint8_t sectorno = arg_get_int_def(ctx, 2, 0);
+    int sec = arg_get_int_def(ctx, 2, 0);
+    if (mfc_valid_sectorno(sec) == false) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+    uint8_t sectorno = sec;
 
     uint8_t keytype = MF_KEY_A;
     if (arg_get_lit(ctx, 3) && arg_get_lit(ctx, 4)) {
@@ -4567,6 +4617,10 @@ static int CmdHF14AMfChk_fast(const char *Cmd) {
     CLIParamStrToBuf(arg_get_str(ctx, 9), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
 
     int blockn = arg_get_int_def(ctx, 10, -1);
+    if ((blockn != -1) && (mfc_valid_blockno(blockn) == false)) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
     uint8_t keytype = MF_KEY_A;
     if (arg_get_lit(ctx, 11) && arg_get_lit(ctx, 12)) {
         CLIParserFree(ctx);
@@ -5050,6 +5104,10 @@ static int CmdHF14AMfChk(const char *Cmd) {
     CLIGetHexWithReturn(ctx, 1, key, &keylen);
 
     int blockNo = arg_get_int_def(ctx, 2, -1);
+    if ((blockNo != -1) && (mfc_valid_blockno(blockNo) == false)) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
 
     uint8_t keyType = 2;
 
@@ -5801,7 +5859,7 @@ static int CmdHF14AMfEGetBlk(const char *Cmd) {
     bool verbose = arg_get_lit(ctx, 2);
     CLIParserFree(ctx);
 
-    if (b > 255) {
+    if (mfc_valid_blockno(b) == false) {
         return PM3_EINVARG;
     }
     uint8_t blockno = (uint8_t)b;
@@ -5838,8 +5896,7 @@ static int CmdHF14AMfEGetSc(const char *Cmd) {
     bool verbose = arg_get_lit(ctx, 2);
     CLIParserFree(ctx);
 
-    if (s >= MIFARE_4K_MAXSECTOR) {
-        PrintAndLogEx(WARNING, "Sector number must be less than 40");
+    if (mfc_valid_sectorno(s) == false) {
         return PM3_EINVARG;
     }
 
@@ -5907,7 +5964,7 @@ static int CmdHF14AMfESet(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    if (b > 255) {
+    if (mfc_valid_blockno(b) == false) {
         return PM3_EINVARG;
     }
 
@@ -6870,7 +6927,7 @@ static int CmdHF14AMfCGetBlk(const char *Cmd) {
     bool gdm = arg_get_lit(ctx, 3);
     CLIParserFree(ctx);
 
-    if (b > 255) {
+    if (mfc_valid_blockno(b) == false) {
         return PM3_EINVARG;
     }
 
@@ -6914,8 +6971,7 @@ static int CmdHF14AMfCGetSc(const char *Cmd) {
     bool gdm = arg_get_lit(ctx, 3);
     CLIParserFree(ctx);
 
-    if (s >= MIFARE_4K_MAXSECTOR) {
-        PrintAndLogEx(WARNING, "Sector number must be less than 40");
+    if (mfc_valid_sectorno(s) == false) {
         return PM3_EINVARG;
     }
 
@@ -9669,7 +9725,7 @@ static int CmdHF14AGen4GetBlk(const char *cmd) {
     CLIParserFree(ctx);
 
     //validate args
-    if (b > MIFARE_4K_MAXBLOCK) {
+    if (mfc_valid_blockno(b) == false) {
         return PM3_EINVARG;
     }
 
@@ -12118,8 +12174,11 @@ static int CmdHF14AMfValue(const char *Cmd) {
 
         We are getting signed and/or bigger values to allow a default to be set meaning users did not supply that option.
     */
-    int64_t incval = (int64_t)arg_get_u64_def(ctx, 4, -1); // Inc by -1 is invalid, so not set.
-    int64_t decval = (int64_t)arg_get_u64_def(ctx, 5, -1); // Dec by -1 is invalid, so not set.
+    bool has_inc = (arg_get_u64_count(ctx, 4) > 0);
+    bool has_dec = (arg_get_u64_count(ctx, 5) > 0);
+    bool has_trn = (arg_get_u64_count(ctx, 7) > 0);
+    int64_t incval = (int64_t)arg_get_u64_def(ctx, 4, -1);
+    int64_t decval = (int64_t)arg_get_u64_def(ctx, 5, -1);
     int64_t setval = (int64_t)arg_get_u64_def(ctx, 6, 0x7FFFFFFFFFFFFFFF);  // out of bounds (for int32) so not set
     int64_t trnval = (int64_t)arg_get_u64_def(ctx, 7, -1);  // block to transfer to
 
@@ -12139,7 +12198,7 @@ static int CmdHF14AMfValue(const char *Cmd) {
     bool getval = arg_get_lit(ctx, 11);
     bool resval = arg_get_lit(ctx, 12);
 
-    uint8_t blockno = (uint8_t)arg_get_int_def(ctx, 13, 1);
+    int blk = arg_get_int_def(ctx, 13, 1);
 
     int dlen = 0;
     uint8_t data[16] = {0};
@@ -12148,7 +12207,14 @@ static int CmdHF14AMfValue(const char *Cmd) {
     CLIParserFree(ctx);
 
     // sanity checks
+    if (mfc_valid_blockno(blk) == false) {
+        return PM3_EINVARG;
+    }
+    uint8_t blockno = blk;
 
+    if (has_trn && (mfc_valid_blockno(trnval) == false)) {
+        return PM3_EINVARG;
+    }
 
     // Action:  0 Increment, 1 - Decrement, 2 - Restore, 3 - Set, 4 - Get, 5 - Decode from data
     // iceman:  TODO - should be enum
@@ -12158,7 +12224,7 @@ static int CmdHF14AMfValue(const char *Cmd) {
     // Need to check we only have 1 of inc/dec/set and get the value from the selected option
     int optionsprovided = 0;
 
-    if (incval != -1) {
+    if (has_inc) {
         optionsprovided++;
         action = 0;
         if ((incval <= 0) || (incval > 2147483647)) {
@@ -12168,7 +12234,7 @@ static int CmdHF14AMfValue(const char *Cmd) {
             value = (uint32_t)incval;
     }
 
-    if (decval != -1) {
+    if (has_dec) {
         optionsprovided++;
         action = 1;
         if ((decval <= 0) || (decval > 2147483647)) {
@@ -12189,7 +12255,7 @@ static int CmdHF14AMfValue(const char *Cmd) {
     }
 
     if (resval) {
-        if (trnval == -1) {
+        if (has_trn == false) {
             PrintAndLogEx(WARNING, "You can't use restore without using transfer");
             return PM3_EINVARG;
         }
@@ -12202,7 +12268,7 @@ static int CmdHF14AMfValue(const char *Cmd) {
         optionsprovided++;
         action = 5;
         if (dlen != 16) {
-            PrintAndLogEx(WARNING, "date length must be 16 hex bytes long, got %d", dlen);
+            PrintAndLogEx(WARNING, "data length must be 16 hex bytes long, got %d", dlen);
             return PM3_EINVARG;
         }
     }
@@ -12212,12 +12278,12 @@ static int CmdHF14AMfValue(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    if (trnval != -1 && action > 2) {
+    if (has_trn && action > 2) {
         PrintAndLogEx(WARNING, "You can't use transfer without using --inc, --dec or --res");
         return PM3_EINVARG;
     }
 
-    if (trnval != -1 && transferkeylen == 0 && mfSectorNum(trnval) != mfSectorNum(blockno)) {
+    if (has_trn && transferkeylen == 0 && mfSectorNum(trnval) != mfSectorNum(blockno)) {
         PrintAndLogEx(WARNING, "Transfer is preformed to other sector, but no key for new sector provided");
         return PM3_EINVARG;
     }
@@ -12226,7 +12292,7 @@ static int CmdHF14AMfValue(const char *Cmd) {
     if ((blockno == 0) ||
             (mfIsSectorTrailer(blockno)) ||
             (trnval == 0) ||
-            (trnval != -1 && mfIsSectorTrailer(trnval))) {
+            (has_trn && mfIsSectorTrailer(trnval))) {
         PrintAndLogEx(WARNING, "invalid block number, should be a data block");
         return PM3_EINVARG;
     }
@@ -12585,6 +12651,10 @@ static int CmdHF14AMfInfo(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
     int blockn = arg_get_int_def(ctx, 1, 0);
+    if (mfc_valid_blockno(blockn) == false) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
 
     uint8_t keytype = MF_KEY_A;
     if (arg_get_lit(ctx, 2) && arg_get_lit(ctx, 3)) {
@@ -13107,6 +13177,10 @@ static int CmdHF14AMfISEN(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
     int blockn = arg_get_int_def(ctx, 1, 0);
+    if (mfc_valid_blockno(blockn) == false) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
 
     uint8_t keytype = MF_KEY_A;
     if (arg_get_lit(ctx, 2) && arg_get_lit(ctx, 3)) {
@@ -13130,6 +13204,10 @@ static int CmdHF14AMfISEN(const char *Cmd) {
     CLIGetHexWithReturn(ctx, 5, key, &keylen);
 
     int blockn_nested = arg_get_int_def(ctx, 6, blockn);
+    if (mfc_valid_blockno(blockn_nested) == false) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
 
     uint8_t keytype_nested = keytype;
     if (arg_get_lit(ctx, 7) && arg_get_lit(ctx, 8)) {
