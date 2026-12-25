@@ -640,6 +640,7 @@ while true; do
       if ! CheckExecute "lf cotag reader HD500 no tag" "$CLIENTBIN -c 'data load -f traces/cotag/lf_cotag_reader_HD500_act_seq.pm3; lf cotag demod -v'" "COTAG demod failed"; then break; fi
       if ! CheckExecute "lf cotag reader TWN4 no tag"  "$CLIENTBIN -c 'data load -f traces/cotag/lf_cotag_reader_twn4_act_seq.pm3; lf cotag demod -v'" "COTAG demod failed"; then break; fi
       if ! CheckExecute "lf cotag reader search"     "$CLIENTBIN -c 'data load -f traces/cotag/lf_cotag_reader_twn4_act_seq.pm3; lf search -1'" "No known 125/134 kHz tags found"; then break; fi
+      if ! CheckExecute "lf AVID test"               "$CLIENTBIN -c 'data load -f traces/lf_AVID_046794110.pm3;lf search -1'" "AVID ID found"; then break; fi
       if ! CheckExecute "lf AWID test"               "$CLIENTBIN -c 'data load -f traces/lf_AWID-15-259.pm3;lf search -1'" "AWID ID found"; then break; fi
       if ! CheckExecute "lf EM410x test"             "$CLIENTBIN -c 'data load -f traces/lf_EM4102-1.pm3;lf search -1'" "EM410x ID found"; then break; fi
       if ! CheckExecute "lf EM4x05 test"             "$CLIENTBIN -c 'data load -f traces/lf_EM4x05.pm3;lf search -1'" "FDX-B ID found"; then break; fi
