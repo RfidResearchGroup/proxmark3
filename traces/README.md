@@ -9,6 +9,7 @@
 
 |filename                                 |description|
 |-----------------------------------------|-----------|
+|lf_AVID_046794110.pm3                    |AVID encrypted pet tag (ID: 046*794*110)|
 |lf_AWID-15-259.pm3                       |AWID FSK RF/50 FC: 15 Card: 259 |
 |lf_Casi-12ed825c29.pm3                   |casi rusco 40 bit (EM410x ID: 12ed825c29)|
 |lf_cotag_220_8331.pm3                    |COTAG Card number 2350967, needs `lf cotag demod -c 272`|

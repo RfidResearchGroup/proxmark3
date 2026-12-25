@@ -370,6 +370,11 @@ typedef struct {
 
     // Appended in version 13.
     bool compiled_with_cep : 1;     // PM5 built with CEP (Flipper Zero, Type-C extended port; on by default, SKIP_CEP=1 to disable)
+
+    // Appended in version 14.
+    // Xilinx part the firmware was built for, e.g. "3s100evq100", NUL terminated.
+    // Empty on PM5 (Gowin FPGA, loaded externally).
+    char fpga_type[12];
 } PACKED capabilities_t;
 // Bump this whenever a command payload changes shape, so a mismatched client and
 // firmware refuse to talk instead of misparsing each other.
@@ -377,11 +382,12 @@ typedef struct {
 //   11: capabilities_t gained em_size / em_allocated
 //   12: capabilities_t gained compiled_with_bwm
 //   13: capabilities_t gained compiled_with_cep
+//   14: capabilities_t gained fpga_type
 // PLATFORM_EXTRAS=CEPLOGIC deliberately does NOT get its own bit here: this
 // struct is shared by every PM5 build regardless of PLATFORM_EXTRAS, and
 // third parties (e.g. the Flipper FAP) pin an exact CAPABILITIES_VERSION -
 // bumping it for an opt-in extra breaks every build that doesn't use that
-#define CAPABILITIES_VERSION 13
+#define CAPABILITIES_VERSION 14
 // what a pre-v9 device would have used, it could not tell us
 #define CAPABILITIES_LEGACY_CMD_DATA_SIZE 512
 extern capabilities_t g_pm3_capabilities;
@@ -1853,6 +1859,8 @@ typedef struct {
 #define CMD_HF_ISO14443A_READER 0x0385
 #define CMD_HF_ISO14443A_EMV_SIMULATE 0x0386
 #define CMD_HF_ISO14443A_SIM_APDU 0x038D
+// hf 14a sim: a leading part of an APDU answer, CMD_HF_ISO14443A_SIM_APDU carries the last
+#define CMD_HF_ISO14443A_SIM_APDU_PART 0x1423
 #define CMD_HF_ISO14443A_ENUM 0x038E
 
 #define CMD_HF_LEGIC_SIMULATE 0x0387

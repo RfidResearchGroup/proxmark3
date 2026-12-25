@@ -987,6 +987,9 @@ static int CmdHF14AReader(const char *Cmd) {
 
     int res = PM3_SUCCESS;
     do {
+        gs_frame_len = 0;
+        gs_frames_num = 0;
+        SetISODEPState(ISODEP_INACTIVE);
         clearCommandBuffer();
         SendIso14aReader(cm, NULL, 0);
 
@@ -1050,8 +1053,21 @@ static int CmdHF14AReader(const char *Cmd) {
                 }
                 PrintAndLogEx(NORMAL, "");
             }
-            if ((disconnectAfter == false) && (silent == false)) {
-                PrintAndLogEx(SUCCESS, "Card is selected. You can now start sending commands");
+            if (disconnectAfter == false) {
+                // A kept selection with an ATS has completed RATS.
+                if (select_status == 1 && card.ats_len > 0) {
+                    if (card.ats_len >= 4 && card.ats[0] >= 2 &&
+                            card.ats_len == card.ats[0] + 2) {
+                        uint8_t fsci = card.ats[1] & 0x0F;
+                        if (fsci < ARRAYLEN(atsFSC)) {
+                            gs_frame_len = atsFSC[fsci];
+                        }
+                    }
+                    SetISODEPState(ISODEP_NFCA);
+                }
+                if (silent == false) {
+                    PrintAndLogEx(SUCCESS, "Card is selected. You can now start sending commands");
+                }
             }
         }
 plot:

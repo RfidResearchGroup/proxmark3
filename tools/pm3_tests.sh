@@ -445,6 +445,7 @@ while true; do
       if ! CheckExecute "proxmark help text ISO7816"       "$CLIENTBIN -t 2>&1" "ISO7816"; then break; fi
       if ! CheckExecute "proxmark help text hardnested"    "$CLIENTBIN -t 2>&1" "hardnested"; then break; fi
       if ! CheckExecute "proxmark full help dump"          "$CLIENTBIN --fulltext 2>&1" "Full help dump done"; then break; fi
+      if ! CheckExecute "proxmark help to json"            "$CLIENTBIN --fulltext 2>/dev/null | $PYTHON client/pyscripts/pm3_help2json.py - -" '"command": "hf 14a list"'; then break; fi
       if ! CheckExecute "proxmark multi cmds 1/2"          "$CLIENTBIN -c 'rem foo;rem bar'" "remark: foo"; then break; fi
       if ! CheckExecute "proxmark multi cmds 2/2"          "$CLIENTBIN -c 'rem foo;rem bar'" "remark: bar"; then break; fi
       if ! CheckExecute "proxmark multi stdin 1/4"         "echo 'rem foo;rem bar;quit' |$CLIENTBIN" "remark: foo"; then break; fi
@@ -522,6 +523,7 @@ while true; do
 
       if ! CheckExecute "wiegand list usage"              "$CLIENTBIN -c 'wiegand list -h'" "wiegand list \[-h\]"; then break; fi
       if ! CheckExecute "wiegand encode new"              "$CLIENTBIN -c 'wiegand encode -w H10301 --fc 123 --cn 4567 --new'" "New PACS\\.{9} 0x 06BD88EB80"; then break; fi
+      if ! CheckExecute "wiegand encode all formats"      "$CLIENTBIN -c 'wiegand encode --fc 101 --cn 1337'" "IR56 +Inner Range 56-bit +-> 6500000539"; then break; fi
       if ! CheckExecute "wiegand encode bin"              "$CLIENTBIN -c 'wiegand encode --bin 1'" "Wiegand raw\\.{4} 03"; then break; fi
       if ! CheckExecute "wiegand encode new bin"          "$CLIENTBIN -c 'wiegand encode --bin 1 --new'" "New PACS\\.{9} 0x 0780"; then break; fi
       if ! CheckExecute "wiegand encode new bin hdr"      "$CLIENTBIN -c 'wiegand encode --bin 1 --new --verbose'" "New PACS"; then break; fi
@@ -583,6 +585,8 @@ while true; do
       if ! CheckExecute "wiegand N10002 decode"          "$CLIENTBIN -c 'wiegand decode --raw 2400F623AE'" "\[N10002 +\].*FC: 123  CN: 4567  parity \( ok \)"; then break; fi
       if ! CheckExecute "wiegand IR56 encode roundtrip"   "$CLIENTBIN -c 'wiegand encode -w IR56 --fc 123 --cn 123 --pre'" "9E000000100007B0000007B"; then break; fi
       if ! CheckExecute "wiegand IR56 decode roundtrip"   "$CLIENTBIN -c 'wiegand decode --raw 9E000000100007B0000007B'" "IR56.*FC: 123  CN: 123"; then break; fi
+      if ! CheckExecute "wiegand C1k48s encode roundtrip" "$CLIENTBIN -c 'wiegand encode -w C1k48s --fc 1234 --cn 567890 --pre'" "9E0000000014004D21154A5"; then break; fi
+      if ! CheckExecute "wiegand C1k48s decode roundtrip" "$CLIENTBIN -c 'wiegand decode --raw 9E0000000014004D21154A5'" "C1k48s.*FC: 1234  CN: 567890"; then break; fi
       if ! CheckExecute "wiegand C37 encode"             "$CLIENTBIN -c 'wiegand encode -w C37 --fc 123 --cn 45678 --new'" "New PACS\\.{9} 0x 03A807BB26E0"; then break; fi
       if ! CheckExecute "wiegand C37 decode"             "$CLIENTBIN -c 'wiegand decode --new 03A807BB26E0'" "\[C37 +\] Cansec C37 37-bit +FC: 123  CN: 45678  OEM: 40  parity \( ok \)"; then break; fi
       if ! CheckExecute "wiegand C37 bad oem"            "$CLIENTBIN -c 'wiegand encode -w C37 --oem 41 --fc 123 --cn 45678' 2>&1" "could not be encoded in the selected format"; then break; fi
@@ -637,6 +641,8 @@ while true; do
       if ! CheckExecute "lf cotag reader HD500 no tag" "$CLIENTBIN -c 'data load -f traces/cotag/lf_cotag_reader_HD500_act_seq.pm3; lf cotag demod -v'" "COTAG demod failed"; then break; fi
       if ! CheckExecute "lf cotag reader TWN4 no tag"  "$CLIENTBIN -c 'data load -f traces/cotag/lf_cotag_reader_twn4_act_seq.pm3; lf cotag demod -v'" "COTAG demod failed"; then break; fi
       if ! CheckExecute "lf cotag reader search"     "$CLIENTBIN -c 'data load -f traces/cotag/lf_cotag_reader_twn4_act_seq.pm3; lf search -1'" "No known 125/134 kHz tags found"; then break; fi
+      if ! CheckExecute "lf AVID test"               "$CLIENTBIN -c 'data load -f traces/lf_AVID_046794110.pm3;lf search -1'" "AVID ID found"; then break; fi
+      if ! CheckExecute "lf avid sim help"           "$CLIENTBIN -c 'lf avid sim -h'" "lf avid sim --id 046794110"; then break; fi
       if ! CheckExecute "lf AWID test"               "$CLIENTBIN -c 'data load -f traces/lf_AWID-15-259.pm3;lf search -1'" "AWID ID found"; then break; fi
       if ! CheckExecute "lf EM410x test"             "$CLIENTBIN -c 'data load -f traces/lf_EM4102-1.pm3;lf search -1'" "EM410x ID found"; then break; fi
       if ! CheckExecute "lf EM4x05 test"             "$CLIENTBIN -c 'data load -f traces/lf_EM4x05.pm3;lf search -1'" "FDX-B ID found"; then break; fi

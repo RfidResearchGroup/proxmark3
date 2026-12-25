@@ -240,7 +240,11 @@ static void opus_print_holder(const uint8_t *raw, size_t rawlen, size_t off) {
     size_t n = 0;
     for (size_t i = 0; i < ARRAYLEN(unknowns); i++) {
         if (en1545_get(&h, unknowns[i], 0, &v)) {
-            n += (size_t)snprintf(line + n, sizeof(line) - n, "%s%c %" PRIX64, (n != 0) ? ", " : "", (char)('A' + i), v);
+            int r = snprintf(line + n, sizeof(line) - n, "%s%c %" PRIX64, (n != 0) ? ", " : "", (char)('A' + i), v);
+            if (r < 0 || (size_t)r >= sizeof(line) - n) {
+                break;
+            }
+            n += r;
         }
     }
     if (n != 0) {

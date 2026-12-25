@@ -17,6 +17,7 @@
 //-----------------------------------------------------------------------------
 
 #include "cmdlfem4x05.h"
+#include "cmdlfem.h"         // em_print_no_tag
 
 #include <stdio.h>
 #include <string.h>
@@ -71,6 +72,7 @@ static int CmdEM4x05CloneHelp(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
     CLIParserFree(ctx);
     PrintAndLogEx(NORMAL, "For cloning specific techs on EM4305/4469 tags, see commands available in corresponding LF sub-menus, e.g.:");
+    PrintAndLogEx(NORMAL, _GREEN_("lf avid clone --em"));
     PrintAndLogEx(NORMAL, _GREEN_("lf awid clone --em"));
     PrintAndLogEx(NORMAL, _GREEN_("lf destron clone --em"));
     PrintAndLogEx(NORMAL, _GREEN_("lf em 410x clone --em"));
@@ -334,6 +336,25 @@ static int em4x05_setdemod_buffer(uint32_t *word, size_t idx) {
 // FSK, PSK, ASK/MANCHESTER, ASK/BIPHASE, ASK/DIPHASE, NRZ
 // should cover 90% of known used configs
 // the rest will need to be manually demoded for now...
+// a T55xx in EM410x mode restarts its read after the command, its header
+// demodulated as biphase looks like the EM4x05 error preamble
+static bool em4x05_demod_is_em410x(void) {
+    if (g_DemodBufferLen < 64) {
+        return false;
+    }
+
+    // the capture is shorter than two frames, the last 64 bits twice hold a whole one
+    uint8_t bits[128];
+    memcpy(bits, g_DemodBuffer + g_DemodBufferLen - 64, 64);
+    memcpy(bits + 64, bits, 64);
+
+    size_t size = sizeof(bits);
+    size_t idx = 0;
+    uint32_t hi = 0;
+    uint64_t lo = 0;
+    return (Em410xDecode(bits, &size, &idx, &hi, &lo) > 0);
+}
+
 static int em4x05_demod_resp(uint32_t *word, bool onlyPreamble) {
     *word = 0;
     int res;
@@ -347,6 +368,10 @@ static int em4x05_demod_resp(uint32_t *word, bool onlyPreamble) {
             if (res == PM3_EFAILED)
                 // go on, maybe it's false positive and another modulation will work
                 found_err = true;
+            else if (em4x05_demod_is_em410x()) {
+                PrintAndLogEx(DEBUG, "DEBUG: EM410x data, not an EM4x05 answer");
+                return PM3_ESOFT;
+            }
         }
         if (detectASK_BI()) {
             res = doPreambleSearch(&idx);
@@ -1155,6 +1180,7 @@ int CmdEM4x05Dump(const char *Cmd) {
     // read word 0 (chip info)
     // block 0 can be read even without a password.
     if (em4x05_isblock0(&block0) == false) {
+        em_print_no_tag();
         return PM3_ESOFT;
     }
 
@@ -1187,7 +1213,7 @@ int CmdEM4x05Dump(const char *Cmd) {
             PrintAndLogEx(WARNING, "Password ( " _RED_("fail") "), will try without password");
             usePwd = false;
         } else {
-            PrintAndLogEx(WARNING, "Login attempt: no answer from tag");
+            em_print_no_tag();
             return res;
         }
     }
@@ -1361,7 +1387,7 @@ int CmdEM4x05Read(const char *Cmd) {
     else if (status == PM3_EFAILED)
         PrintAndLogEx(ERR, "Tag denied Read operation");
     else
-        PrintAndLogEx(WARNING, "No answer from tag");
+        em_print_no_tag();
     return status;
 }
 
@@ -1452,8 +1478,10 @@ int CmdEM4x05Write(const char *Cmd) {
         PrintAndLogEx(SUCCESS, "Data written and verified");
     else if (status == PM3_EFAILED)
         PrintAndLogEx(ERR, "Tag denied " _RED_("%s") " operation", protect_operation ? "Protect" : "Write");
-    else
-        PrintAndLogEx(DEBUG, "No answer from tag");
+    else {
+        em_print_no_tag();
+        return status;
+    }
 
     PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf em 4x05 read") "` to verify");
     return status;
@@ -1492,6 +1520,13 @@ int CmdEM4x05Wipe(const char *Cmd) {
     if (foo > 1) {
         PrintAndLogEx(ERR, "Can't target multiple chip types at the same time");
         return PM3_EINVARG;
+    }
+
+    // block 0 can be read even without a password
+    uint32_t block0 = 0;
+    if (em4x05_isblock0(&block0) == false) {
+        em_print_no_tag();
+        return PM3_ESOFT;
     }
 
     uint8_t addr = 0;
@@ -1628,7 +1663,7 @@ static int CmdEM4x05Restore(const char *Cmd) {
 
     uint32_t block0 = 0;
     if (em4x05_isblock0(&block0) == false) {
-        PrintAndLogEx(WARNING, "No EM4x05/EM4x69 tag found");
+        em_print_no_tag();
         return PM3_ESOFT;
     }
 
@@ -1651,7 +1686,7 @@ static int CmdEM4x05Restore(const char *Cmd) {
             PrintAndLogEx(FAILED, "Password ( " _RED_("fail") " )");
             return res;
         } else if (res != PM3_SUCCESS) {
-            PrintAndLogEx(WARNING, "Login attempt: no answer from tag");
+            em_print_no_tag();
             return res;
         }
         PrintAndLogEx(SUCCESS, "Password ( " _GREEN_("ok") " )");
@@ -1730,6 +1765,7 @@ int CmdEM4x05Info(const char *Cmd) {
     // read word 0 (chip info)
     // block 0 can be read even without a password.
     if (em4x05_isblock0(&block0) == false) {
+        em_print_no_tag();
         return PM3_ESOFT;
     }
 
@@ -1846,7 +1882,8 @@ int CmdEM4x05Chk(const char *Cmd) {
             PrintAndLogEx(SUCCESS, "found valid password [ " _GREEN_("%08"PRIX32) " ]", pwd);
             found = true;
         } else if (status != PM3_EFAILED) {
-            PrintAndLogEx(WARNING, "no answer from tag");
+            em_print_no_tag();
+            return status;
         }
     }
 
@@ -1890,7 +1927,9 @@ int CmdEM4x05Chk(const char *Cmd) {
                 found = true;
                 break;
             } else if (status != PM3_EFAILED) {
-                PrintAndLogEx(WARNING, "no answer from tag");
+                em_print_no_tag();
+                free(keyBlock);
+                return status;
             }
         }
     }
@@ -2060,8 +2099,11 @@ int CmdEM4x05Unlock(const char *Cmd) {
     // read word 14
     uint32_t init_14 = 0;
     int res = em4x05_read_word_ext(14, pwd, use_pwd, &init_14);
-    if (res != PM3_SUCCESS) {
+    if (res == PM3_EFAILED) {
         PrintAndLogEx(FAILED, "failed to read word 14\n");
+        return PM3_ENODATA;
+    } else if (res != PM3_SUCCESS) {
+        em_print_no_tag();
         return PM3_ENODATA;
     }
 

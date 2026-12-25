@@ -51,7 +51,7 @@ int ble_resolve_name(const char *name, char *out_mac, size_t out_mac_sz, int tim
 
 // Connect to `mac` (LE public), discover the SPP char, subscribe to notifications.
 // `chr_uuid16` selects the data characteristic (pass BLE_SPP_CHR_UUID16).
-// Returns 0 on success (conn filled), negative on error. On error conn->fd == -1.
+// Returns PM3_SUCCESS (conn filled) or PM3_E*. On error conn->fd == -1.
 int ble_connect(const char *mac, uint16_t chr_uuid16, ble_conn_t *conn);
 
 // Send len bytes to the device, chunked to (mtu-3) as ATT Write Commands.

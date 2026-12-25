@@ -250,7 +250,9 @@ static size_t DecodePCF7931(uint8_t *outBlocks, uint32_t *outStarts, size_t max_
         // one block only holds 16byte (=128 bit) and then comes the PMC. so if more bit are found than 129, there must be an issue and PMC has not been identfied...
         // TODO: not sure what to do in such case...
         if (bitPos >= 129) {
-            Dbprintf(_RED_("PMC should have been found...") " bitPos: %d, sample: %d", bitPos, sample);
+            if (g_dbglevel >= DBG_EXTENDED) {
+                Dbprintf(_RED_("PMC should have been found...") " bitPos: %d, sample: %d", bitPos, sample);
+            }
             bitPos = 0;
         }
 

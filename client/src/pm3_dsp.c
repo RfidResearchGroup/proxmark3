@@ -126,6 +126,50 @@ void pm3_fft_plan_destroy(pm3_fft_plan_t *plan) {
     free(plan);
 }
 
+// radix 2 butterflies from block size `first` up, on bit reversed data
+static void fft_stages(const pm3_fft_plan_t *plan, pm3_cplx_t *data, size_t first) {
+
+    const size_t n = plan->n;
+
+    for (size_t span = first; span <= n; span <<= 1) {
+
+        const size_t half = span / 2;
+        const size_t step = n / span;
+
+        for (size_t base = 0; base < n; base += span) {
+
+            // k = 0, the twiddle is 1
+            {
+                pm3_cplx_t *lo = &data[base];
+                pm3_cplx_t *hi = &data[base + half];
+
+                const double tr = hi->re;
+                const double ti = hi->im;
+
+                hi->re = lo->re - tr;
+                hi->im = lo->im - ti;
+                lo->re += tr;
+                lo->im += ti;
+            }
+
+            for (size_t k = 1; k < half; k++) {
+
+                const pm3_cplx_t w = plan->twiddle[k * step];
+                pm3_cplx_t *lo = &data[base + k];
+                pm3_cplx_t *hi = &data[base + k + half];
+
+                const double tr = hi->re * w.re - hi->im * w.im;
+                const double ti = hi->re * w.im + hi->im * w.re;
+
+                hi->re = lo->re - tr;
+                hi->im = lo->im - ti;
+                lo->re += tr;
+                lo->im += ti;
+            }
+        }
+    }
+}
+
 void pm3_fft(const pm3_fft_plan_t *plan, pm3_cplx_t *data, bool inverse) {
 
     if (plan == NULL || data == NULL) {
@@ -151,28 +195,7 @@ void pm3_fft(const pm3_fft_plan_t *plan, pm3_cplx_t *data, bool inverse) {
         }
     }
 
-    for (size_t span = 2; span <= n; span <<= 1) {
-
-        const size_t half = span / 2;
-        const size_t step = n / span;
-
-        for (size_t base = 0; base < n; base += span) {
-            for (size_t k = 0; k < half; k++) {
-
-                const pm3_cplx_t w = plan->twiddle[k * step];
-                pm3_cplx_t *lo = &data[base + k];
-                pm3_cplx_t *hi = &data[base + k + half];
-
-                const double tr = hi->re * w.re - hi->im * w.im;
-                const double ti = hi->re * w.im + hi->im * w.re;
-
-                hi->re = lo->re - tr;
-                hi->im = lo->im - ti;
-                lo->re += tr;
-                lo->im += ti;
-            }
-        }
-    }
+    fft_stages(plan, data, 2);
 
     if (inverse) {
         const double scale = 1.0 / (double)n;

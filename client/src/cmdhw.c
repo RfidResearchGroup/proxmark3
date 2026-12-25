@@ -892,7 +892,7 @@ static int CmdStandalone(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_u64_0("a", "arg", "<dec>", "argument byte"),
-        arg_str0("b", NULL, "<str>", "UniSniff arg: 14a, 14b, 15, iclass"),
+        arg_str0("b", NULL, "<str>", "UniSniff arg: 14a, 14b, 15, iclass, felica"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -2100,8 +2100,10 @@ void pm3_version(bool verbose, bool oneliner) {
                 PrintAndLogEx(NORMAL, "%s", payload->versionstr);
             }
             // PM5 doesn't report a built-in FPGA version (Gowin bitstream is loaded
-            // externally), so skip the Xilinx FPGA_TYPE match check for it.
-            if (!IfPm5() && strstr(payload->versionstr, FPGA_TYPE) == NULL) {
+            // externally), so its capabilities carry no part to match.
+            char fpga_type[sizeof(g_pm3_capabilities.fpga_type) + 1] = {0};
+            memcpy(fpga_type, g_pm3_capabilities.fpga_type, sizeof(g_pm3_capabilities.fpga_type));
+            if ((fpga_type[0] != '\0') && (strstr(payload->versionstr, fpga_type) == NULL)) {
                 PrintAndLogEx(NORMAL, "  FPGA firmware... %s", _RED_("chip mismatch"));
             }
 

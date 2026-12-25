@@ -1343,7 +1343,11 @@ static void ndef_print_bt_uuids(const uint8_t *d, int len, int size) {
         char s[40] = {0};
         int o = 0;
         for (int j = 0; j < size; j++) {
-            o += snprintf(s + o, sizeof(s) - o, "%02X%s", u[j], (size == 16 && (j == 3 || j == 5 || j == 7 || j == 9)) ? "-" : "");
+            int r = snprintf(s + o, sizeof(s) - o, "%02X%s", u[j], (size == 16 && (j == 3 || j == 5 || j == 7 || j == 9)) ? "-" : "");
+            if (r < 0 || (size_t)r >= sizeof(s) - o) {
+                break;
+            }
+            o += r;
         }
         PrintAndLogEx(INFO, "UUID............ " _YELLOW_("%s"), s);
     }

@@ -1009,6 +1009,11 @@ static void SendStatus(uint32_t wait) {
     reply_ng(CMD_STATUS, PM3_SUCCESS, NULL, 0);
 }
 
+#ifndef PM5
+// part name and its NUL
+PM3_STATIC_ASSERT(sizeof(FPGA_TYPE) <= sizeof(((capabilities_t *)0)->fpga_type), fpga_type_fits);
+#endif
+
 static void SendCapabilities(void) {
     capabilities_t capabilities = {0};
     capabilities.version = CAPABILITIES_VERSION;
@@ -1110,6 +1115,9 @@ static void SendCapabilities(void) {
     capabilities.compiled_with_cep = true;
 #else
     capabilities.compiled_with_cep = false;
+#endif
+#ifndef PM5
+    memcpy(capabilities.fpga_type, FPGA_TYPE, sizeof(FPGA_TYPE));
 #endif
 #ifdef WITH_EM4x50
     capabilities.compiled_with_em4x50 = true;
@@ -1870,7 +1878,8 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_LF_TI_READ: {
-            ReadTItag(true);
+            int res = ReadTItag(true);
+            reply_ng(CMD_LF_TI_READ, res, NULL, 0);
             break;
         }
         case CMD_LF_TI_WRITE: {
@@ -2773,7 +2782,8 @@ static void PacketReceived(PacketCommandNG *packet) {
                                   );  // ## Simulate iso14443a tag - pass tag type & UID
             break;
         }
-        case CMD_HF_ISO14443A_SIM_APDU: {
+        case CMD_HF_ISO14443A_SIM_APDU:
+        case CMD_HF_ISO14443A_SIM_APDU_PART: {
             // late answer after the sim ended
             break;
         }
@@ -4454,6 +4464,7 @@ static void PacketReceived(PacketCommandNG *packet) {
                 bb[0] = payload->arg;
             } else {
                 memcpy(bb, payload->mode, payload->mlen);
+                bb[payload->mlen] = '\0';
             }
 
             standalone_set_active(true);

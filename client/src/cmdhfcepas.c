@@ -176,7 +176,11 @@ static void cepas_print_card(const cepas_card_t *card) {
     size_t n = 0;
     for (uint8_t id = 0; id < CEPAS_PURSES; id++) {
         if (card->purses[id].present) {
-            n += snprintf(ids + n, sizeof(ids) - n, "%s%u", (n > 0) ? ", " : "", id);
+            int r = snprintf(ids + n, sizeof(ids) - n, "%s%u", (n > 0) ? ", " : "", id);
+            if (r < 0 || (size_t)r >= sizeof(ids) - n) {
+                break;
+            }
+            n += r;
         }
     }
     PrintAndLogEx(SUCCESS, "Purses...... %s", (n > 0) ? ids : _RED_("none"));

@@ -27,11 +27,7 @@ endif
 include ../Makefile.defs
 
 ifeq ($(PLATFORM),PM3ICOPYX)
-  INCLUDES += -DICOPYX -DXC3
-endif
-
-ifeq ($(PLATFORM),PM3ULTIMATE)
-  INCLUDES += -DXC2S50
+  INCLUDES += -DICOPYX
 endif
 
 ifeq ($(PLATFORM),PM5)
@@ -822,6 +818,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdhw.c \
         cmdfpga.c \
         cmdlf.c \
+        cmdlfavid.c \
         cmdlfawid.c \
         cmdlfcotag.c \
         cmdlfdestron.c \
@@ -981,6 +978,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parseedy.c \
         parsers/parseerg.c \
         parsers/parseezlink.c \
+        parsers/parsefcf.c \
         parsers/parsegautrain.c \
         parsers/parsehi.c \
         parsers/parseholo.c \
@@ -1036,6 +1034,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parsetrt.c \
         parsers/parsevenezia.c \
         parsers/parseumarsh.c \
+        parsers/parseunivcoop.c \
         parsers/parseventra.c \
         parsers/parsewarsaw.c \
         parsers/parsewashcity.c \
