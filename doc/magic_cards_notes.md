@@ -1209,6 +1209,7 @@ Sectors 2-15
 | `gdmsetblk` | Write a public block |
 | `gdmgethidblk` | Read hidden block |
 | `gdmsethidblk` | Write a hidden block |
+| `gdmload` | Load a 1K or 1K+ dump from file or emulator memory, needs a gen1a/gdm wakeup |
 | `gdmsetuid` | Set 4-byte / 7-byte UID, or F3 perso (`--f3d`) |
 | `gdmwipe` | Wipe to a known clean 4-byte template (`-a` for 4K) |
 | `gdmsetsig` | Write EV1 signature (hidden blocks 5/6), enable sigsec, write default signature key sector |
@@ -1217,6 +1218,8 @@ Sectors 2-15
 | `gdmsave` | Save card memory to a dump file (bin/json) or emulator memory, 1K or 1K+ |
 
 `gdmview` and `gdmsave` read 1K+ (72 blocks) when `sigsec` is enabled in the config and the tag has hidden blocks, otherwise 1K. Tested GDM tags have no sector 16, so blocks 64-67 are filled with MFC EV1 defaults. Sector 17 (blocks 68-71) is read from hidden blocks 4-7. `gdmsave` stores the UID the card selects with in block 0, which can differ from the block 0 on the card in 7-byte and F3 mode. The config block is not part of the dump. Magic Auth returns key A as 0 and can't read hidden blocks on tested tags, so `gdmsave` needs a magic wakeup there.
+
+`gdmload` reads back every block it writes, then switches the UID mode (4 or 7 byte, from block 0 of the dump) and enables or disables `sigsec`. It also turns shadow mode off and sets the config SAK to `08`, other config bytes are kept. GDM tags have no sector 16, so blocks 64-67 of a 1K+ dump are not written.
 
 ### libnfc commands
 

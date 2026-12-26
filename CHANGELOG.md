@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf mf gdmload` - load a 1K or 1K+ dump to a GDM card, sets the UID mode and signature sector to match (@0x6r1an0y)
 - Changed `hf felica dump` - Japan IC history shows the transaction serial (@iceman1001)
 - Fixed `hf felica dump` - KMT parser skips unused all-FF history records (@iceman1001)
 - Added `hf mfdes view` - iCash 2.0 (Taiwan) parser (@iceman1001)
