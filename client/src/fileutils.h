@@ -328,6 +328,8 @@ int saveFileOverwrite(const char *preferredName, const char *suffix, const void 
  * @return 0 for ok, 1 for failz
  */
 int saveFileTXT(const char *preferredName, const char *suffix, const void *data, size_t datalen, savePaths_t e_save_path);
+// appends text to the exact name, no save path
+int appendFileTXT(const char *preferredName, const char *text);
 
 // One 8-bit sample on one named signal of a VCD waveform.
 typedef struct {

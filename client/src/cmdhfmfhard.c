@@ -751,13 +751,23 @@ static uint8_t best_first_byte_smallest_bitarray = 0;
 static uint16_t first_byte_Sum = 0;
 static uint16_t first_byte_num = 0;
 static bool write_stats = false;
-static FILE *fstats = NULL;
+// one test's line for hardnested_stats.txt
+static char stats_line[512];
 static uint32_t *all_bitflips_bitarray[2];
 static uint32_t num_all_bitflips_bitarray[2];
 static bool all_bitflips_bitarray_dirty[2];
 static uint64_t last_sample_clock = 0;
 static uint64_t sample_period = 0;
 static uint64_t num_keys_tested = 0;
+
+static void stats_add(const char *fmt, ...) __attribute__((format(PM3_PRINTF_FORMAT, 1, 2)));
+static void stats_add(const char *fmt, ...) {
+    size_t n = strlen(stats_line);
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(stats_line + n, sizeof(stats_line) - n, fmt, args);
+    va_end(args);
+}
 static statelist_t *candidates = NULL;
 
 // first nonces, for the dictionary check
@@ -1621,7 +1631,7 @@ static int simulate_acquire_nonces(void) {
     char progress_text[80];
     snprintf(progress_text, sizeof(progress_text), "Simulating key %012" PRIx64 ", cuid %08" PRIx32 " ...", known_target_key, cuid);
     hardnested_print_progress(0, progress_text, (float)(1LL << 47), 0);
-    fprintf(fstats, "%012" PRIx64 ";%" PRIx32 ";", known_target_key, cuid);
+    stats_add("%012" PRIx64 ";%" PRIx32 ";", known_target_key, cuid);
 
     num_acquired_nonces = 0;
 
@@ -1686,7 +1696,7 @@ static int simulate_acquire_nonces(void) {
     // difftime(end_time, time1)!=0.0?(float)total_num_nonces*60.0/difftime(end_time, time1):INFINITY
     // );
 
-    fprintf(fstats, "%" PRIu32 ";%" PRIu32 ";%1.0f;", total_num_nonces, num_acquired_nonces, difftime(end_time, time1));
+    stats_add("%" PRIu32 ";%" PRIu32 ";%1.0f;", total_num_nonces, num_acquired_nonces, difftime(end_time, time1));
     return PM3_SUCCESS;
 }
 
@@ -2630,11 +2640,6 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
         // set the correct locale for the stats printing
         write_stats = true;
         setlocale(LC_NUMERIC, "");
-        if ((fstats = fopen("hardnested_stats.txt", "a")) == NULL) {
-            PrintAndLogEx(WARNING, "Could not create/open file " _YELLOW_("hardnested_stats.txt"));
-            return PM3_EFILE;
-        }
-
         for (uint32_t i = 0; i < tests; i++) {
             start_time = msclock();
             print_progress_header();
@@ -2656,6 +2661,7 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
             init_nonce_memory();
             update_reduction_rate(0.0, true);
 
+            stats_line[0] = '\0';
             int res = simulate_acquire_nonces();
             if (res != PM3_SUCCESS) {
                 return res;
@@ -2666,9 +2672,9 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
             Tests();
             free_bitflip_bitarrays();
 
-            fprintf(fstats, "%" PRIu16 ";%1.1f;", sums[first_byte_Sum], log(p_K0[first_byte_Sum]) / log(2.0));
-            fprintf(fstats, "%" PRIu16 ";%1.1f;", sums[nonces[best_first_bytes[0]].sum_a8_guess[0].sum_a8_idx], log(p_K[nonces[best_first_bytes[0]].sum_a8_guess[0].sum_a8_idx]) / log(2.0));
-            fprintf(fstats, "%" PRIu16 ";", real_sum_a8);
+            stats_add("%" PRIu16 ";%1.1f;", sums[first_byte_Sum], log(p_K0[first_byte_Sum]) / log(2.0));
+            stats_add("%" PRIu16 ";%1.1f;", sums[nonces[best_first_bytes[0]].sum_a8_guess[0].sum_a8_idx], log(p_K[nonces[best_first_bytes[0]].sum_a8_guess[0].sum_a8_idx]) / log(2.0));
+            stats_add("%" PRIu16 ";", real_sum_a8);
 
 #ifdef DEBUG_KEY_ELIMINATION
             failstr[0] = '\0';
@@ -2679,7 +2685,7 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
             uint32_t num_even = nonces[best_first_byte_smallest_bitarray].num_states_bitarray[EVEN_STATE];
             float expected_brute_force1 = (float)num_odd * num_even / 2.0;
             float expected_brute_force2 = nonces[best_first_bytes[0]].expected_num_brute_force;
-            fprintf(fstats, "%1.1f;%1.1f;", log(expected_brute_force1) / log(2.0), log(expected_brute_force2) / log(2.0));
+            stats_add("%1.1f;%1.1f;", log(expected_brute_force1) / log(2.0), log(expected_brute_force2) / log(2.0));
 
             if (expected_brute_force1 < expected_brute_force2) {
                 hardnested_print_progress(num_acquired_nonces, "(Ignoring Sum(a8) properties)", expected_brute_force1, 0);
@@ -2729,19 +2735,20 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
                 }
             }
 #ifdef DEBUG_KEY_ELIMINATION
-            fprintf(fstats, "%1.1f;%1.0f;%c;%s\n",
-                    log(num_keys_tested) / log(2.0),
-                    (float)num_keys_tested / brute_force_per_second,
-                    key_found ? 'Y' : 'N',
-                    failstr
-                   );
+            stats_add("%1.1f;%1.0f;%c;%s\n",
+                      log(num_keys_tested) / log(2.0),
+                      (float)num_keys_tested / brute_force_per_second,
+                      key_found ? 'Y' : 'N',
+                      failstr
+                     );
 #else
-            fprintf(fstats, "%1.0f;%d\n",
-                    log(num_keys_tested) / log(2.0),
-                    (float)num_keys_tested / brute_force_per_second,
-                    key_found
-                   );
+            stats_add("%1.1f;%1.0f;%d\n",
+                      log(num_keys_tested) / log(2.0),
+                      (float)num_keys_tested / brute_force_per_second,
+                      key_found
+                     );
 #endif
+            appendFileTXT("hardnested_stats.txt", stats_line);
 
             free_nonces_memory();
             free_bitarray(all_bitflips_bitarray[ODD_STATE]);
@@ -2749,7 +2756,6 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
             free_sum_bitarrays();
             free_part_sum_bitarrays();
         }
-        fclose(fstats);
 
     } else {
 

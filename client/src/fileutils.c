@@ -2201,6 +2201,34 @@ int createMfcKeyDump(const char *preferredName, uint8_t sectorsCnt, const sector
     return PM3_SUCCESS;
 }
 
+// exact name, creates the file if missing
+int appendFileTXT(const char *preferredName, const char *text) {
+    if (text == NULL) {
+        return PM3_EINVARG;
+    }
+
+    char *fileName = filenamemcopy(preferredName, "");
+    if (fileName == NULL) {
+        return PM3_EMALLOC;
+    }
+
+    FILE *f = fopen(fileName, "a");
+    if (f == NULL) {
+        PrintAndLogEx(WARNING, "file not found or locked `" _YELLOW_("%s") "`", fileName);
+        free(fileName);
+        return PM3_EFILE;
+    }
+    size_t len = strlen(text);
+    size_t written = fwrite(text, 1, len, f);
+    if (fclose(f) != 0 || written != len) {
+        PrintAndLogEx(FAILED, "error, can't save the file `" _YELLOW_("%s") "`", fileName);
+        free(fileName);
+        return PM3_EFILE;
+    }
+    free(fileName);
+    return PM3_SUCCESS;
+}
+
 // --------- LOAD FILES
 int loadFile_safe(const char *preferredName, const char *suffix, void **pdata, size_t *datalen) {
     return loadFile_safeEx(preferredName, suffix, pdata, datalen, true);
