@@ -90,4 +90,27 @@ extern const char CompatIDFeatureDescriptor[40];
 extern const char OSprop[304];
 #endif
 
+// Second identity for the firmware: a CCID smart card reader on the same three
+// endpoints (bulk OUT, bulk IN, interrupt IN). The bootrom stays CDC only.
+#if defined(WITH_SMARTCARD) && !defined(AS_BOOTROM)
+#define USB_CCID_IDENTITY
+
+#include <stdbool.h>
+
+#define USB_CCID_MAX_APDU           272     // largest command or answer carried
+#define USB_CCID_MSG_MAX            (10 + USB_CCID_MAX_APDU)
+#define USB_CCID_STR_MAX            31
+#define USB_CCID_CFG_DESC_LEN       93
+#define USB_CCID_REQ_ABORT          0x0121  // bRequest << 8 | bmRequestType
+
+void usb_desc_select_ccid(uint16_t vid, uint16_t pid, const char *manuf, const char *product);
+void usb_desc_select_cdc(void);
+bool usb_desc_is_ccid(void);
+
+const char *usb_desc_ccid_device(void);
+const char *usb_desc_ccid_config(void);
+// NULL for an index the reader does not have, the MS OS string included
+const char *usb_desc_ccid_string(uint8_t idx);
+#endif
+
 #endif

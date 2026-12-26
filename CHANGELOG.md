@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `smart ccid` - the device re-enumerates as a USB CCID reader with a chosen name and serves the SIM slot card (HID SAM by default) to PC/SC applications (@Antiklesys)
 - Fixed `hf 14a apdu` - APDU over 621 bytes to a card with unknown FSC sent 509 byte blocks read from before the buffer (@iceman1001)
 - Fixed `hf 14b sim` - a 256 byte reader frame was dropped, the advertised FSC 256 now fits (@iceman1001)
 - Fixed `hf mf hardnested -r` - a nonce file missing first bytes is refused, a 0 nonce file brute forced a random key (@iceman1001)
