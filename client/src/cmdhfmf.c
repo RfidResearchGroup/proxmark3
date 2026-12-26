@@ -4955,6 +4955,20 @@ static int CmdHF14AMfChk_fast(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    // 2K / 4K asked, the card gets no nonce for a block it doesn't have
+    uint8_t sectors_asked = sectorsCnt;
+    if ((sectorsCnt == MIFARE_4K_MAXSECTOR) && (detect_classic_auth_block(mfFirstBlockOfSector(32), MF_KEY_A) == false)) {
+        sectorsCnt = MIFARE_2K_MAXSECTOR;
+    }
+
+    if ((sectorsCnt == MIFARE_2K_MAXSECTOR) && (detect_classic_auth_block(mfFirstBlockOfSector(16), MF_KEY_A) == false)) {
+        sectorsCnt = MIFARE_1K_MAXSECTOR;
+    }
+
+    if (sectorsCnt != sectors_asked) {
+        PrintAndLogEx(WARNING, "Card has no sector %u, using " _YELLOW_("%u") " sectors", sectorsCnt, sectorsCnt);
+    }
+
     uint8_t *keyBlock = NULL;
     uint32_t keycnt = 0;
     // If we use the dictionary in flash memory, we don't want to load keys

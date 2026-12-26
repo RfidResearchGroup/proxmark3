@@ -1450,9 +1450,14 @@ int detect_classic_prng(void) {
 *   FALSE is tag does not reply with a nonce
 */
 int detect_classic_auth(uint8_t key_type) {
+    return detect_classic_auth_block(0, key_type);
+}
+
+// same, against blockno. A block the card doesn't have gets no nonce
+int detect_classic_auth_block(uint8_t blockno, uint8_t key_type) {
 
     PacketResponseNG resp, respA;
-    uint8_t cmd[] = {MIFARE_AUTH_KEYA + key_type, 0x00};
+    uint8_t cmd[] = {MIFARE_AUTH_KEYA + key_type, blockno};
     uint32_t flags = ISO14A_CONNECT | ISO14A_CLEARTRACE | ISO14A_RAW | ISO14A_APPEND_CRC | ISO14A_NO_RATS;
 
     clearCommandBuffer();
