@@ -759,18 +759,65 @@ static const uint8_t *gp_unwrap(const uint8_t *resp, size_t resp_len, tlv_tag_t 
     return resp;
 }
 
-static const char *gp_ic_fabricator_str(uint16_t id) {
-    switch (id) {
-        case 0x4090:
-            return "Infineon";
-        case 0x4180:
-            return "Atmel";
-        case 0x4250:
-            return "Samsung";
-        case 0x4790:
-            return "NXP";
-        default:
-            return "unknown";
+typedef struct {
+    uint16_t id;
+    const char *name;
+    const char *site;   // only shown with verbose
+} gp_factory_t;
+
+// 4070, 4750, 4820, 5048 and the module / ICC / perso codes are not from a public spec, seen in a vendor app
+static const gp_factory_t gp_ic_fabricators[] = {
+    {0x4070, "NXP, formerly Philips", NULL},
+    {0x4090, "Infineon", NULL},
+    {0x4180, "Atmel", NULL},
+    {0x4250, "Samsung", NULL},
+    {0x4750, "STMicroelectronics", NULL},
+    {0x4790, "NXP", NULL},
+    {0x4820, "SSMC, NXP joint venture", NULL},
+    {0x5048, "NXP", NULL},
+};
+
+static const gp_factory_t gp_module_fabricators[] = {
+    {0x4070, "Philips", NULL},
+    {0x4790, "NXP", NULL},
+    {0x4810, "NXP", NULL},
+    {0x4812, "NXP", "Bangkok"},
+};
+
+static const gp_factory_t gp_icc_manufacturers[] = {
+    {0x4790, "NXP", NULL},
+    {0x4813, "NXP", "Bangkok"},
+};
+
+static const gp_factory_t gp_preperso_ids[] = {
+    {0x4790, "NXP", NULL},
+    {0x4794, "NXP", "Hamburg"},
+};
+
+static const gp_factory_t gp_perso_ids[] = {
+    {0x4795, "NXP", "Hamburg"},
+};
+
+static const gp_factory_t *gp_find_factory(const gp_factory_t *list, size_t n, uint16_t id) {
+    for (size_t i = 0; i < n; i++) {
+        if (list[i].id == id) {
+            return &list[i];
+        }
+    }
+    return NULL;
+}
+
+static void gp_print_factory(const char *label, const uint8_t *p, const gp_factory_t *list, size_t n, bool verbose) {
+    uint16_t id = (p[0] << 8) | p[1];
+    const gp_factory_t *f = gp_find_factory(list, n, id);
+    if (id == 0) {
+        PrintAndLogEx(SUCCESS, "  %s 0000 ( not set )", label);
+    } else if (f == NULL) {
+        PrintAndLogEx(SUCCESS, "  %s %04X", label, id);
+    } else if (verbose && f->site) {
+        PrintAndLogEx(SUCCESS, "  %s %04X ( " _YELLOW_("%s %s") " )", label, id, f->name, f->site);
+    } else {
+        PrintAndLogEx(SUCCESS, "  %s %04X ( " _YELLOW_("%s") " )", label, id, f->name);
     }
 }
 
@@ -790,15 +837,20 @@ static void gp_print_cplc_date(const char *label, const uint8_t *p) {
     }
 }
 
-static void gp_print_cplc(const uint8_t *p, size_t len) {
+static void gp_print_cplc(const uint8_t *p, size_t len, bool verbose) {
     if (len < 42) {
         PrintAndLogEx(WARNING, "CPLC too short ( %zu bytes ) %s", len, sprint_hex_inrow(p, len));
         return;
     }
 
     uint16_t fab = (p[0] << 8) | p[1];
+    const gp_factory_t *f = gp_find_factory(gp_ic_fabricators, ARRAYLEN(gp_ic_fabricators), fab);
+    const char *fab_str = (fab == 0) ? "not set" : "unknown";
+    if (f) {
+        fab_str = f->name;
+    }
     PrintAndLogEx(INFO, "--- " _CYAN_("CPLC") " ---------------------------------");
-    PrintAndLogEx(SUCCESS, "  IC fabricator......... %04X ( " _YELLOW_("%s") " )", fab, gp_ic_fabricator_str(fab));
+    PrintAndLogEx(SUCCESS, "  IC fabricator......... %04X ( " _YELLOW_("%s") " )", fab, fab_str);
     PrintAndLogEx(SUCCESS, "  IC type............... %02X%02X", p[2], p[3]);
     PrintAndLogEx(SUCCESS, "  OS ID................. %02X%02X", p[4], p[5]);
     gp_print_cplc_date("OS release date.......", p + 6);
@@ -806,14 +858,14 @@ static void gp_print_cplc(const uint8_t *p, size_t len) {
     gp_print_cplc_date("IC fabrication date...", p + 10);
     PrintAndLogEx(SUCCESS, "  IC serial number...... " _YELLOW_("%s"), sprint_hex_inrow(p + 12, 4));
     PrintAndLogEx(SUCCESS, "  IC batch ID........... %02X%02X", p[16], p[17]);
-    PrintAndLogEx(SUCCESS, "  Module fabricator..... %02X%02X", p[18], p[19]);
+    gp_print_factory("Module fabricator.....", p + 18, gp_module_fabricators, ARRAYLEN(gp_module_fabricators), verbose);
     gp_print_cplc_date("Module packaging date.", p + 20);
-    PrintAndLogEx(SUCCESS, "  ICC manufacturer...... %02X%02X", p[22], p[23]);
+    gp_print_factory("ICC manufacturer......", p + 22, gp_icc_manufacturers, ARRAYLEN(gp_icc_manufacturers), verbose);
     gp_print_cplc_date("IC embedding date.....", p + 24);
-    PrintAndLogEx(SUCCESS, "  Pre-perso ID.......... %02X%02X", p[26], p[27]);
+    gp_print_factory("Pre-perso ID..........", p + 26, gp_preperso_ids, ARRAYLEN(gp_preperso_ids), verbose);
     gp_print_cplc_date("Pre-perso date........", p + 28);
     PrintAndLogEx(SUCCESS, "  Pre-perso equipment... %s", sprint_hex_inrow(p + 30, 4));
-    PrintAndLogEx(SUCCESS, "  Perso ID.............. %02X%02X", p[34], p[35]);
+    gp_print_factory("Perso ID..............", p + 34, gp_perso_ids, ARRAYLEN(gp_perso_ids), verbose);
     gp_print_cplc_date("Perso date............", p + 36);
     PrintAndLogEx(SUCCESS, "  Perso equipment....... %s", sprint_hex_inrow(p + 38, 4));
 }
@@ -1060,7 +1112,7 @@ int gp_info(Iso7816CommandChannel channel, bool verbose) {
     PrintAndLogEx(NORMAL, "");
     if (gp_get_data(channel, 0x9F7F, resp, sizeof(resp), &resp_len, &sw) == PM3_SUCCESS) {
         v = gp_unwrap(resp, resp_len, 0x9F7F, &vlen);
-        gp_print_cplc(v, vlen);
+        gp_print_cplc(v, vlen, verbose);
     } else {
         gp_print_unavailable("CPLC", sw);
     }
