@@ -5,6 +5,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 ## [unreleased][unreleased]
 - Added `hf gp auth`, `hf gp session`, `hf gp test` - SCP02 / SCP03 secure channel key check, card cryptogram checked offline first (@C2Pwn)
 - Fixed `hf cipurse` - ISO 9797 M2 padding added a spare block, a 15 byte payload overran its buffer (@C2Pwn)
+- Changed `hf mfu info` - show which product the tag reports in GET_VERSION, also for NTAG types without full support (@linuxgemini)
 - Changed `hf mfdes info`, `hf mfp info` - show the NXP batch number as text too (@linuxgemini)
 - Fixed `hf mfdes info`, `hf mfp info` - production week no longer includes the FabKey bit, e.g. `week a0` (@linuxgemini)
 - Fixed `hf mf value` - trace keeps the value command, read back in the same session (@iceman1001)
