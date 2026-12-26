@@ -2433,6 +2433,12 @@ out:
 
                     chk_data.keyType = MF_KEY_A;
                     status = chkKey(&chk_data);
+
+                    if (status == 4) {
+                        // failed to select,  return immediately
+                        goto OUT;
+                    }
+
                     if (status == 0) {
                         memcpy(k_sector[s].keyA, datain + (i * MF_KEY_LENGTH), MF_KEY_LENGTH);
                         found[(s * 2)] = 1;
@@ -2452,6 +2458,12 @@ out:
 
                     chk_data.keyType = MF_KEY_B;
                     status = chkKey(&chk_data);
+
+                    if (status == 4) {
+                        // failed to select,  return immediately
+                        goto OUT;
+                    }
+
                     if (status == 0) {
                         memcpy(k_sector[s].keyB, datain + (i * MF_KEY_LENGTH), MF_KEY_LENGTH);
                         found[(s * 2) + 1] = 1;
