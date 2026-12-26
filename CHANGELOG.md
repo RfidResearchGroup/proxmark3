@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf gp transit` - T-Union shows the card issuer, 397 entry table (@iceman1001)
 - Changed `hf gp transit` - T-Union reads EF 17 region / card type and SFI 1E trip records (@iceman1001)
 - Added `hf mf gdmload` - load a 1K or 1K+ dump to a GDM card, sets the UID mode and signature sector to match (@0x6r1an0y)
 - Fixed `lf t55xx resetread` - selected downlink mode was not used (@Epigenese-dev, @iceman1001)

@@ -1,0 +1,2774 @@
+[
+    {
+        "id": "47300",
+        "name": "Nanchang, Jiangxi",
+        "local_name": "洪城一卡通",
+        "region": "江西省 南昌市",
+        "issuer": "江西省洪城一卡通投资有限公司"
+    },
+    {
+        "id": "47301",
+        "name": "Ganzhou, Jiangxi",
+        "local_name": "赣州通",
+        "region": "江西省 赣州市",
+        "issuer": "赣州城市一卡通有限公司"
+    },
+    {
+        "id": "47302",
+        "name": "Jingdezhen, Jiangxi",
+        "local_name": "景德镇公交卡",
+        "region": "江西省 景德镇市",
+        "issuer": "景德镇公共交通有限公司"
+    },
+    {
+        "id": "47303",
+        "name": "Pingxiang, Jiangxi",
+        "local_name": "萍乡交通一卡通",
+        "region": "江西省 萍乡市",
+        "issuer": "萍乡市公共交通集团有限公司"
+    },
+    {
+        "id": "47304",
+        "name": "Jiujiang, Jiangxi",
+        "local_name": "九江交通一卡通",
+        "region": "江西省 九江市",
+        "issuer": "九江市公共交通集团公司"
+    },
+    {
+        "id": "47305",
+        "name": "Xinyu, Jiangxi",
+        "local_name": "新余公交一卡通",
+        "region": "江西省 新余市",
+        "issuer": "江西长运新余公共交通有限公司"
+    },
+    {
+        "id": "47306",
+        "name": "Yingtan, Jiangxi",
+        "local_name": "鹰潭互联互通卡",
+        "region": "江西省 鹰潭市",
+        "issuer": "江西长运鹰潭公共交通有限公司"
+    },
+    {
+        "id": "47307",
+        "name": "Yichun, Jiangxi",
+        "local_name": "宜春公交明月通",
+        "region": "江西省 宜春市",
+        "issuer": "宜春公交集团有限公司"
+    },
+    {
+        "id": "47308",
+        "name": "Shangrao, Jiangxi",
+        "local_name": "上饶公交IC卡",
+        "region": "江西省 上饶市",
+        "issuer": "上饶市公共交通集团有限公司"
+    },
+    {
+        "id": "47309",
+        "name": "Ji'an, Jiangxi",
+        "local_name": "吉安通",
+        "region": "江西省 吉安市",
+        "issuer": "江西长运吉安公共交通有限责任公司"
+    },
+    {
+        "id": "47310",
+        "name": "Fuzhou, Jiangxi",
+        "local_name": "抚州交通一卡通",
+        "region": "江西省 抚州市",
+        "issuer": "抚州市公共交通有限责任公司"
+    },
+    {
+        "id": "47400",
+        "name": "Guiyang, Guizhou",
+        "local_name": "贵阳公交电子车票",
+        "region": "贵州省 贵阳市",
+        "issuer": "贵阳市信捷科技有限公司"
+    },
+    {
+        "id": "47401",
+        "name": "Zunyi, Guizhou",
+        "local_name": "遵义交通一卡通",
+        "region": "贵州省 遵义市",
+        "issuer": "遵义市公共交通(集团)有限责任公司"
+    },
+    {
+        "id": "47402",
+        "name": "Liupanshui, Guizhou",
+        "local_name": "凉都市民卡",
+        "region": "贵州省 六盘水市",
+        "issuer": "六盘水凉都市民卡有限公司"
+    },
+    {
+        "id": "47403",
+        "name": "Anshun, Guizhou",
+        "local_name": "安顺公交一卡通",
+        "region": "贵州省 安顺市",
+        "issuer": "安顺市公共交通总公司"
+    },
+    {
+        "id": "47404",
+        "name": "Dafang, Guizhou",
+        "local_name": "九驿通",
+        "region": "贵州省 毕节市大方县",
+        "issuer": "大方县城市翼卡支付有限公司"
+    },
+    {
+        "id": "47405",
+        "name": "Tongren, Guizhou",
+        "local_name": "桃源卡",
+        "region": "贵州省 铜仁市",
+        "issuer": "铜仁市公共交通有限责任公司"
+    },
+    {
+        "id": "47406",
+        "name": "Qianxinan, Guizhou",
+        "local_name": "兴义卡",
+        "region": "贵州省 黔西南布依族苗族自治州",
+        "issuer": "兴义市城市公交公司"
+    },
+    {
+        "id": "47407",
+        "name": "Qiandongnan, Guizhou",
+        "local_name": "凯里公交IC卡",
+        "region": "贵州省 黔东南苗族侗族自治州",
+        "issuer": "贵州省凯里市公共交通总公司"
+    },
+    {
+        "id": "47408",
+        "name": "Qiannan, Guizhou",
+        "local_name": "贵州黔南全国交通一卡通",
+        "region": "贵州省 黔南布依族苗族自治州",
+        "issuer": "都匀市公共交通总公司"
+    },
+    {
+        "id": "47409",
+        "name": "Guiyang, Guizhou",
+        "local_name": "一应黔行",
+        "region": "贵州省 贵阳市",
+        "issuer": "贵阳市信捷科技有限公司"
+    },
+    {
+        "id": "47410",
+        "name": "Bijie, Guizhou",
+        "local_name": "同心市民卡",
+        "region": "贵州省 毕节市"
+    },
+    {
+        "id": "47500",
+        "name": "Lhasa, Tibet",
+        "local_name": "西藏交通一卡通",
+        "region": "西藏自治区 拉萨市",
+        "issuer": "西藏中信海博电子科技有限公司"
+    },
+    {
+        "id": "47501",
+        "name": "Qamdo, Tibet",
+        "local_name": "西藏交通一卡通",
+        "region": "西藏自治区 昌都市",
+        "issuer": "西藏中信海博电子科技有限公司"
+    },
+    {
+        "id": "47502",
+        "name": "Shannan, Tibet",
+        "local_name": "西藏交通一卡通",
+        "region": "西藏自治区 山南市",
+        "issuer": "西藏中信海博电子科技有限公司"
+    },
+    {
+        "id": "47503",
+        "name": "Shigatse, Tibet",
+        "local_name": "西藏交通一卡通",
+        "region": "西藏自治区 日喀则市",
+        "issuer": "西藏中信海博电子科技有限公司"
+    },
+    {
+        "id": "47504",
+        "name": "Nagqu, Tibet",
+        "local_name": "西藏交通一卡通",
+        "region": "西藏自治区 那曲市",
+        "issuer": "西藏中信海博电子科技有限公司"
+    },
+    {
+        "id": "47505",
+        "name": "Ngari, Tibet",
+        "local_name": "西藏交通一卡通",
+        "region": "西藏自治区 阿里地区",
+        "issuer": "西藏中信海博电子科技有限公司"
+    },
+    {
+        "id": "47506",
+        "name": "Nyingchi, Tibet",
+        "local_name": "西藏交通一卡通",
+        "region": "西藏自治区 林芝市",
+        "issuer": "西藏中信海博电子科技有限公司"
+    },
+    {
+        "id": "47600",
+        "name": "Xining, Qinghai",
+        "local_name": "夏都通",
+        "region": "青海省 西宁市",
+        "issuer": "西宁智能一卡通责任有限公司"
+    },
+    {
+        "id": "47601",
+        "name": "Haidong, Qinghai",
+        "local_name": "大美青海行",
+        "region": "青海省 海东市",
+        "issuer": "青海省高速公路运营管理有限公司"
+    },
+    {
+        "id": "47603",
+        "name": "Huangnan, Qinghai",
+        "local_name": "大美青海行",
+        "region": "青海省 黄南藏族自治州",
+        "issuer": "青海省高速公路运营管理有限公司"
+    },
+    {
+        "id": "47604",
+        "name": "Huangnan, Qinghai",
+        "local_name": "大美青海行",
+        "region": "青海省 黄南藏族自治州",
+        "issuer": "青海省高速公路运营管理有限公司"
+    },
+    {
+        "id": "47606",
+        "name": "Yushu, Qinghai",
+        "local_name": "大美青海行",
+        "region": "青海省 玉树藏族自治州",
+        "issuer": "青海省高速公路运营管理有限公司"
+    },
+    {
+        "id": "47607",
+        "name": "Haixi, Qinghai",
+        "local_name": "大美青海行",
+        "region": "青海省 海西蒙古族藏族自治州",
+        "issuer": "青海省高速公路运营管理有限公司"
+    },
+    {
+        "id": "47700",
+        "name": "Shanghai",
+        "local_name": "上海公共交通卡",
+        "region": "上海",
+        "issuer": "上海公共交通卡股份有限公司"
+    },
+    {
+        "id": "47800",
+        "name": "Chengdu, Sichuan",
+        "local_name": "天府通",
+        "region": "四川省 成都市",
+        "issuer": "成都天府通金融服务股份有限公司"
+    },
+    {
+        "id": "47801",
+        "name": "Neijiang, Sichuan",
+        "local_name": "甜城通",
+        "region": "四川省 内江市",
+        "issuer": "内江市公共交通集团有限责任公司"
+    },
+    {
+        "id": "47802",
+        "name": "Neijiang, Sichuan",
+        "local_name": "月城一卡通",
+        "region": "四川省 内江市",
+        "issuer": "内江市公共交通集团有限责任公司"
+    },
+    {
+        "id": "47803",
+        "name": "Leshan, Sichuan",
+        "local_name": "乐山交通卡",
+        "region": "四川省 乐山市",
+        "issuer": "乐山市通联智能交通科技有限公司"
+    },
+    {
+        "id": "47804",
+        "name": "Zigong, Sichuan",
+        "local_name": "自贡通",
+        "region": "四川省 自贡市",
+        "issuer": "自贡盐都一卡通信息化有限责任公司"
+    },
+    {
+        "id": "47805",
+        "name": "Panzhihua, Sichuan",
+        "local_name": "攀枝花公交卡",
+        "region": "四川省 攀枝花市",
+        "issuer": "攀枝花公交客运总公司"
+    },
+    {
+        "id": "47806",
+        "name": "Luzhou, Sichuan",
+        "local_name": "酒城一卡通",
+        "region": "四川省 泸州市",
+        "issuer": "泸州市公共交通集团有限公司"
+    },
+    {
+        "id": "47807",
+        "name": "Deyang, Sichuan",
+        "local_name": "德阳全国交通一卡通",
+        "region": "四川省 德阳市",
+        "issuer": "德阳裕兴公共交通有限公司"
+    },
+    {
+        "id": "47808",
+        "name": "Mianyang, Sichuan",
+        "local_name": "绵州通",
+        "region": "四川省 绵阳市",
+        "issuer": "绵阳市绵州通有限责任公司"
+    },
+    {
+        "id": "47809",
+        "name": "Guangyuan, Sichuan",
+        "local_name": "利州通",
+        "region": "四川省 广元市",
+        "issuer": "广元市公共交通公司"
+    },
+    {
+        "id": "47810",
+        "name": "Suining, Sichuan",
+        "local_name": "遂州通",
+        "region": "四川省 遂宁市",
+        "issuer": "遂宁遂州通有限公司"
+    },
+    {
+        "id": "47811",
+        "name": "Yibin, Sichuan",
+        "local_name": "宜宾一卡通",
+        "region": "四川省 宜宾市",
+        "issuer": "宜宾市和谐卡务有限公司"
+    },
+    {
+        "id": "47812",
+        "name": "Nanchong, Sichuan",
+        "local_name": "南充公交卡",
+        "region": "四川省 南充市",
+        "issuer": "南充市公共交通有限责任公司"
+    },
+    {
+        "id": "47813",
+        "name": "Dazhou, Sichuan",
+        "local_name": "达州通",
+        "region": "四川省 达州市",
+        "issuer": "达州市感知生活科技有限公司"
+    },
+    {
+        "id": "47814",
+        "name": "Ya'an, Sichuan",
+        "local_name": "雅安交通一卡通",
+        "region": "四川省 雅安市",
+        "issuer": "雅安市公共交通有限公司"
+    },
+    {
+        "id": "47816",
+        "name": "Garze, Sichuan",
+        "local_name": "康定公交一卡通",
+        "region": "四川省 甘孜藏族自治州",
+        "issuer": "康定公共交通运输有限责任公司"
+    },
+    {
+        "id": "47817",
+        "name": "Meishan, Sichuan",
+        "local_name": "眉山交通一卡通",
+        "region": "四川省 眉山市",
+        "issuer": "眉山市展通公交客运有限公司"
+    },
+    {
+        "id": "47818",
+        "name": "Guang'an, Sichuan",
+        "local_name": "广安全国一卡通",
+        "region": "四川省 广安市",
+        "issuer": "广安市广泰公共交通有限责任公司"
+    },
+    {
+        "id": "47819",
+        "name": "Bazhong, Sichuan",
+        "local_name": "巴中交通一卡通",
+        "region": "四川省 巴中市",
+        "issuer": "巴中市巴山公共交通有限公司"
+    },
+    {
+        "id": "47821",
+        "name": "Nanchong, Sichuan",
+        "local_name": "古城阆中通",
+        "region": "四川省 南充市",
+        "issuer": "阆中滕王阁旅游公交有限公司"
+    },
+    {
+        "id": "47900",
+        "name": "Urumqi, Xinjiang",
+        "local_name": "红山一卡通",
+        "region": "新疆维吾尔自治区 乌鲁木齐市",
+        "issuer": "乌鲁木齐红山一卡通有限责任公司"
+    },
+    {
+        "id": "47901",
+        "name": "Aral, Xinjiang",
+        "local_name": "金垦卡",
+        "region": "新疆维吾尔自治区 阿拉尔市",
+        "issuer": "捷行信息技术有限公司"
+    },
+    {
+        "id": "47902",
+        "name": "Tiemenguan, Xinjiang",
+        "local_name": "金垦卡",
+        "region": "新疆维吾尔自治区 铁门关市",
+        "issuer": "捷行信息技术有限公司"
+    },
+    {
+        "id": "47903",
+        "name": "Tumxuk, Xinjiang",
+        "local_name": "金垦卡",
+        "region": "新疆维吾尔自治区 图木舒克市",
+        "issuer": "捷行信息技术有限公司"
+    },
+    {
+        "id": "47904",
+        "name": "Kokdala, Xinjiang",
+        "local_name": "金垦卡",
+        "region": "新疆维吾尔自治区 可克达拉市"
+    },
+    {
+        "id": "47905",
+        "name": "Shuanghe, Xinjiang",
+        "local_name": "金垦卡",
+        "region": "新疆维吾尔自治区 双河市"
+    },
+    {
+        "id": "47906",
+        "name": "Wujiaqu, Xinjiang",
+        "local_name": "金垦卡",
+        "region": "新疆维吾尔自治区 五家渠市",
+        "issuer": "捷行信息技术有限公司"
+    },
+    {
+        "id": "47907",
+        "name": "Huyanghe, Xinjiang",
+        "local_name": "金垦卡",
+        "region": "新疆维吾尔自治区 胡杨河市"
+    },
+    {
+        "id": "47908",
+        "name": "Shihezi, Xinjiang",
+        "local_name": "金垦卡",
+        "region": "新疆维吾尔自治区 石河子市",
+        "issuer": "捷行信息技术有限公司"
+    },
+    {
+        "id": "47909",
+        "name": "Baiyang, Xinjiang",
+        "local_name": "金垦卡",
+        "region": "新疆维吾尔自治区 白杨市"
+    },
+    {
+        "id": "47910",
+        "name": "Beitun, Xinjiang",
+        "local_name": "金垦卡",
+        "region": "新疆维吾尔自治区 北屯市",
+        "issuer": "北屯新建旅客运输有限责任公司"
+    },
+    {
+        "id": "47911",
+        "name": "Urumqi, Xinjiang",
+        "local_name": "金垦卡",
+        "region": "新疆维吾尔自治区 乌鲁木齐市",
+        "issuer": "捷行信息技术有限公司"
+    },
+    {
+        "id": "47912",
+        "name": "Xinxing, Xinjiang",
+        "local_name": "金垦卡",
+        "region": "新疆维吾尔自治区 新星市",
+        "issuer": "哈密市红星客运服务有限公司"
+    },
+    {
+        "id": "47913",
+        "name": "Kunyu, Xinjiang",
+        "local_name": "崑玉交通一卡通",
+        "region": "新疆维吾尔自治区 昆玉市",
+        "issuer": "昆玉市安达运输有限公司"
+    },
+    {
+        "id": "47914",
+        "name": "Karamay, Xinjiang",
+        "local_name": "克拉玛依公交卡",
+        "region": "新疆维吾尔自治区 克拉玛依市",
+        "issuer": "克拉玛依市汽车运输有限责任公司"
+    },
+    {
+        "id": "47915",
+        "name": "Turpan, Xinjiang",
+        "local_name": "吐鲁番公交卡",
+        "region": "新疆维吾尔自治区 吐鲁番市",
+        "issuer": "吐鲁番鹏祥公共交通有限公司"
+    },
+    {
+        "id": "47916",
+        "name": "Hami, Xinjiang",
+        "local_name": "哈密市公交卡",
+        "region": "新疆维吾尔自治区 哈密市",
+        "issuer": "哈密市东畅公共交通有限责任公司"
+    },
+    {
+        "id": "47917",
+        "name": "Changji, Xinjiang",
+        "local_name": "昌吉智慧城市一卡通",
+        "region": "新疆维吾尔自治区 昌吉回族自治州 昌吉市",
+        "issuer": "昌吉公共交通(集团)有限责任公司"
+    },
+    {
+        "id": "47918",
+        "name": "Bole, Xinjiang",
+        "local_name": "博乐互通卡",
+        "region": "新疆维吾尔自治区 博尔塔拉蒙古自治州 博乐市",
+        "issuer": "博乐市阳光公共交通有限责任公司"
+    },
+    {
+        "id": "47919",
+        "name": "Korla, Xinjiang",
+        "local_name": "库尔勒市公交卡",
+        "region": "新疆维吾尔自治区 巴音郭楞蒙古自治州 库尔勒市",
+        "issuer": "库尔勒市公共交通有限责任公司"
+    },
+    {
+        "id": "47920",
+        "name": "Aksu, Xinjiang",
+        "local_name": "阿克苏互通卡",
+        "region": "新疆维吾尔自治区 阿克苏地区 阿克苏市",
+        "issuer": "阿克苏姑墨交通投资有限责任公司"
+    },
+    {
+        "id": "47921",
+        "name": "Atushi, Xinjiang",
+        "local_name": "阿图什互通卡",
+        "region": "新疆维吾尔自治区 克孜勒苏柯尔克孜自治州 阿图什市",
+        "issuer": "阿图什顺达公交有限责任公司"
+    },
+    {
+        "id": "47922",
+        "name": "Kashgar, Xinjiang",
+        "local_name": "喀什智慧城市一卡通",
+        "region": "新疆维吾尔自治区 喀什地区",
+        "issuer": "喀什市公共交通有限责任公司"
+    },
+    {
+        "id": "47923",
+        "name": "Hotan, Xinjiang",
+        "local_name": "",
+        "region": "新疆维吾尔自治区 和田地区"
+    },
+    {
+        "id": "47924",
+        "name": "Yining, Xinjiang",
+        "local_name": "伊宁公交卡",
+        "region": "新疆维吾尔自治区 伊犁哈萨克自治州 伊宁市",
+        "issuer": "伊宁市公共交通(集团)有限责任公司"
+    },
+    {
+        "id": "47926",
+        "name": "Altay, Xinjiang",
+        "local_name": "阿勒泰智慧城市一卡通",
+        "region": "新疆维吾尔自治区 阿勒泰地区",
+        "issuer": "阿勒泰市利众公共交通有限公司"
+    },
+    {
+        "id": "48000",
+        "name": "Xi'an, Shaanxi",
+        "local_name": "长安通",
+        "region": "陕西省 西安市",
+        "issuer": "西安长安通有限责任公司"
+    },
+    {
+        "id": "48001",
+        "name": "Xianyang, Shaanxi",
+        "local_name": "咸阳城市公交一卡通",
+        "region": "陕西省 咸阳市",
+        "issuer": "咸阳市公共交通集团公司"
+    },
+    {
+        "id": "48002",
+        "name": "Baoji, Shaanxi",
+        "local_name": "宝鸡公交卡",
+        "region": "陕西省 宝鸡市",
+        "issuer": "宝鸡市公共交通有限责任公司"
+    },
+    {
+        "id": "48003",
+        "name": "Weinan, Shaanxi",
+        "local_name": "渭南通",
+        "region": "陕西省 渭南市",
+        "issuer": "渭南市公共交通总公司"
+    },
+    {
+        "id": "48004",
+        "name": "Tongchuan, Shaanxi",
+        "local_name": "铜川交通一卡通",
+        "region": "陕西省 铜川市",
+        "issuer": "铜川市公共交通有限责任公司"
+    },
+    {
+        "id": "48006",
+        "name": "Yan'an, Shaanxi",
+        "local_name": "延安公交一卡通",
+        "region": "陕西省 延安市",
+        "issuer": "延安市公共交通总公司"
+    },
+    {
+        "id": "48007",
+        "name": "Hanzhong, Shaanxi",
+        "local_name": "天汉通",
+        "region": "陕西省 汉中市",
+        "issuer": "汉中天汉一卡通有限责任公司"
+    },
+    {
+        "id": "48008",
+        "name": "Ankang, Shaanxi",
+        "local_name": "安康公交卡",
+        "region": "陕西省 安康市",
+        "issuer": "安康市公共交通一卡通有限公司"
+    },
+    {
+        "id": "48009",
+        "name": "Shangluo, Shaanxi",
+        "local_name": "商洛公交一卡通",
+        "region": "陕西省 商洛市",
+        "issuer": "商洛市公共汽车公司"
+    },
+    {
+        "id": "48011",
+        "name": "Yulin, Shaanxi",
+        "local_name": "榆林驼城通交通卡",
+        "region": "陕西省 榆林市",
+        "issuer": "榆林城投数字城市建设管理有限责任公司"
+    },
+    {
+        "id": "48013",
+        "name": "Yangling, Shaanxi",
+        "local_name": "农科城卡",
+        "region": "陕西省 杨凌农业高新技术产业示范区",
+        "issuer": "杨凌示范区科技信息中心"
+    },
+    {
+        "id": "48014",
+        "name": "Xi'an, Shaanxi",
+        "local_name": "西咸一卡通",
+        "region": "陕西省 西安市",
+        "issuer": "咸阳城市一卡通有限责任公司"
+    },
+    {
+        "id": "48200",
+        "name": "Changsha, Hunan",
+        "local_name": "长沙潇湘卡",
+        "region": "湖南省 长沙市",
+        "issuer": "湖南潇湘支付有限公司"
+    },
+    {
+        "id": "48202",
+        "name": "Zhuzhou, Hunan",
+        "local_name": "株洲公交IC卡",
+        "region": "湖南省 株洲市",
+        "issuer": "株洲市公共交通集团有限责任公司"
+    },
+    {
+        "id": "48203",
+        "name": "Xiangtan, Hunan",
+        "local_name": "湘潭交通卡",
+        "region": "湖南省 湘潭市",
+        "issuer": "湘潭综合交通科技服务有限公司"
+    },
+    {
+        "id": "48204",
+        "name": "Hengyang, Hunan",
+        "local_name": "衡阳交通卡",
+        "region": "湖南省 衡阳市",
+        "issuer": "衡阳市公共交通集团有限公司"
+    },
+    {
+        "id": "48205",
+        "name": "Shaoyang, Hunan",
+        "local_name": "宝庆一卡通",
+        "region": "湖南省 邵阳市",
+        "issuer": "邵阳市交通运输信息中心"
+    },
+    {
+        "id": "48206",
+        "name": "Yueyang, Hunan",
+        "local_name": "岳阳通",
+        "region": "湖南省 岳阳市",
+        "issuer": "岳阳通源投资咨询有限公司"
+    },
+    {
+        "id": "48207",
+        "name": "Changde, Hunan",
+        "local_name": "常德公交卡",
+        "region": "湖南省 常德市",
+        "issuer": "常德市公共交通有限责任公司"
+    },
+    {
+        "id": "48208",
+        "name": "Zhangjiajie, Hunan",
+        "local_name": "张家界一卡通",
+        "region": "湖南省 张家界市",
+        "issuer": "张家界一卡通科技有限公司"
+    },
+    {
+        "id": "48209",
+        "name": "Yiyang, Hunan",
+        "local_name": "银城一卡通",
+        "region": "湖南省 益阳市",
+        "issuer": "湖南省益阳市公交公司"
+    },
+    {
+        "id": "48210",
+        "name": "Loudi, Hunan",
+        "local_name": "娄底公交卡",
+        "region": "湖南省 娄底市",
+        "issuer": "娄底市公共交通有限公司"
+    },
+    {
+        "id": "48211",
+        "name": "Chenzhou, Hunan",
+        "local_name": "福城通",
+        "region": "湖南省 郴州市",
+        "issuer": "湖南郴州汽车运输集团有限责任公司"
+    },
+    {
+        "id": "48212",
+        "name": "Yongzhou, Hunan",
+        "local_name": "永州城市一卡通",
+        "region": "湖南省 永州市",
+        "issuer": "永州市城市公共交通运输有限责任公司"
+    },
+    {
+        "id": "48213",
+        "name": "Huaihua, Hunan",
+        "local_name": "怀化公交IC卡",
+        "region": "湖南省 怀化市",
+        "issuer": "怀化公共交通集团有限责任公司"
+    },
+    {
+        "id": "48214",
+        "name": "Jishou, Hunan",
+        "local_name": "湘西州交通一卡通",
+        "region": "湖南省 湘西土家族苗族自治州 吉首市",
+        "issuer": "吉首市公共汽车公司"
+    },
+    {
+        "id": "48300",
+        "name": "Nanjing, Jiangsu",
+        "local_name": "金陵通",
+        "region": "江苏省 南京市",
+        "issuer": "南京市市民卡支付有限公司"
+    },
+    {
+        "id": "48301",
+        "name": "Yangzhou, Jiangsu",
+        "local_name": "扬州市民卡",
+        "region": "江苏省 扬州市",
+        "issuer": "扬州数慧城建科技有限责任公司"
+    },
+    {
+        "id": "48302",
+        "name": "Zhenjiang, Jiangsu",
+        "local_name": "镇江公交IC卡",
+        "region": "江苏省 镇江市",
+        "issuer": "镇江市公共交通有限公司"
+    },
+    {
+        "id": "48303",
+        "name": "Suzhou, Jiangsu",
+        "local_name": "苏州市民卡",
+        "region": "江苏省 苏州市",
+        "issuer": "苏州城慧通数字科技有限公司"
+    },
+    {
+        "id": "48304",
+        "name": "Nantong, Jiangsu",
+        "local_name": "南通市民卡",
+        "region": "江苏省 南通市",
+        "issuer": "南通市民卡有限公司"
+    },
+    {
+        "id": "48305",
+        "name": "Changzhou, Jiangsu",
+        "local_name": "常州市民卡",
+        "region": "江苏省 常州市",
+        "issuer": "常州市市民卡建设有限公司"
+    },
+    {
+        "id": "48306",
+        "name": "Suqian, Jiangsu",
+        "local_name": "宿迁市民卡",
+        "region": "江苏省 宿迁市",
+        "issuer": "宿迁市市民卡有限公司"
+    },
+    {
+        "id": "48307",
+        "name": "Yancheng, Jiangsu",
+        "local_name": "黄海通市民卡",
+        "region": "江苏省 盐城市",
+        "issuer": "盐城市黄海通市民卡有限责任公司"
+    },
+    {
+        "id": "48308",
+        "name": "Huai'an, Jiangsu",
+        "local_name": "江淮通",
+        "region": "江苏省 淮安市",
+        "issuer": "淮安市数据集团有限公司"
+    },
+    {
+        "id": "48309",
+        "name": "Xuzhou, Jiangsu",
+        "local_name": "淮海通",
+        "region": "江苏省 徐州市",
+        "issuer": "徐州市市民卡有限公司"
+    },
+    {
+        "id": "48310",
+        "name": "Lianyungang, Jiangsu",
+        "local_name": "连云港市民卡",
+        "region": "江苏省 连云港市",
+        "issuer": "江苏云质数科技术有限公司"
+    },
+    {
+        "id": "48311",
+        "name": "Taizhou, Jiangsu",
+        "local_name": "泰州通",
+        "region": "江苏省 泰州市",
+        "issuer": "泰州市凤城一卡通有限公司"
+    },
+    {
+        "id": "48312",
+        "name": "Jiangsu",
+        "local_name": "江苏交通一卡通",
+        "region": "江苏省"
+    },
+    {
+        "id": "48315",
+        "name": "Kunshan, Jiangsu",
+        "local_name": "泰州通",
+        "region": "江苏省 昆山市",
+        "issuer": "昆通卡"
+    },
+    {
+        "id": "48400",
+        "name": "Nanning, Guangxi",
+        "local_name": "邕桂通/桂民卡",
+        "region": "广西壮族自治区 南宁市",
+        "issuer": "南宁轨道科创投资有限公司"
+    },
+    {
+        "id": "48401",
+        "name": "Liuzhou, Guangxi",
+        "local_name": "柳州市民卡",
+        "region": "广西壮族自治区 柳州市",
+        "issuer": "柳州银行股份有限公司"
+    },
+    {
+        "id": "48402",
+        "name": "Guilin, Guangxi",
+        "local_name": "桂林市",
+        "region": "广西壮族自治区 桂林市",
+        "issuer": "桂林市鼎睿交通一卡通有限公司"
+    },
+    {
+        "id": "48403",
+        "name": "Wuzhou, Guangxi",
+        "local_name": "梧州通",
+        "region": "广西壮族自治区 梧州市",
+        "issuer": "广西交通一卡通有限公司"
+    },
+    {
+        "id": "48404",
+        "name": "Beihai, Guangxi",
+        "local_name": "北海通",
+        "region": "广西壮族自治区 北海市",
+        "issuer": "广西交通一卡通有限公司"
+    },
+    {
+        "id": "48405",
+        "name": "Yulin, Guangxi",
+        "local_name": "玉林市民卡",
+        "region": "广西壮族自治区 玉林市",
+        "issuer": "玉林智慧城市建设有限公司"
+    },
+    {
+        "id": "48406",
+        "name": "Baise, Guangxi",
+        "local_name": "百色通",
+        "region": "广西壮族自治区 百色市",
+        "issuer": "广西交通一卡通有限公司"
+    },
+    {
+        "id": "48407",
+        "name": "Hechi, Guangxi",
+        "local_name": "河池通",
+        "region": "广西壮族自治区 河池市",
+        "issuer": "广西交通一卡通有限公司"
+    },
+    {
+        "id": "48408",
+        "name": "Qinzhou, Guangxi",
+        "local_name": "钦州市民卡",
+        "region": "广西壮族自治区 钦州市",
+        "issuer": "广西交通一卡通有限公司"
+    },
+    {
+        "id": "48409",
+        "name": "Fangchenggang, Guangxi",
+        "local_name": "防城港通",
+        "region": "广西壮族自治区 防城港市",
+        "issuer": "广西交通一卡通有限公司"
+    },
+    {
+        "id": "48410",
+        "name": "Guigang, Guangxi",
+        "local_name": "贵港市民卡",
+        "region": "广西壮族自治区 贵港市",
+        "issuer": "广西交通一卡通有限公司"
+    },
+    {
+        "id": "48411",
+        "name": "Hezhou, Guangxi",
+        "local_name": "贺州通",
+        "region": "广西壮族自治区 贺州市",
+        "issuer": "广西交通一卡通有限公司"
+    },
+    {
+        "id": "48412",
+        "name": "Laibin, Guangxi",
+        "local_name": "来宾通",
+        "region": "广西壮族自治区 来宾市",
+        "issuer": "广西交通一卡通有限公司"
+    },
+    {
+        "id": "48413",
+        "name": "Chongzuo, Guangxi",
+        "local_name": "崇左通",
+        "region": "广西壮族自治区 崇左市",
+        "issuer": "广西交通一卡通有限公司"
+    },
+    {
+        "id": "48500",
+        "name": "Hong Kong",
+        "local_name": "八达通",
+        "region": "香港特别行政区",
+        "issuer": "八达通卡有限公司"
+    },
+    {
+        "id": "48702",
+        "name": "Dongguan, Guangdong",
+        "local_name": "东莞通全国交通一卡通",
+        "region": "广东省 东莞市",
+        "issuer": "东莞市东莞通股份有限公司"
+    },
+    {
+        "id": "48703",
+        "name": "Guangzhou, Guangdong",
+        "local_name": "羊城通全国交通一卡通",
+        "region": "广东省 广州市",
+        "issuer": "广州羊城通有限公司"
+    },
+    {
+        "id": "48704",
+        "name": "Shenzhen, Guangdong",
+        "local_name": "深圳通互联互通卡",
+        "region": "广东省 深圳市",
+        "issuer": "深圳市深圳通有限公司"
+    },
+    {
+        "id": "48705",
+        "name": "Zhongshan, Guangdong",
+        "local_name": "中山通全国交通一卡通",
+        "region": "广东省 中山市",
+        "issuer": "中山市中山通智能卡有限公司"
+    },
+    {
+        "id": "48707",
+        "name": "Foshan, Guangdong",
+        "local_name": "广佛通全国交通一卡通",
+        "region": "广东省 佛山市",
+        "issuer": "佛山市广佛通电子收费营运有限公司"
+    },
+    {
+        "id": "48708",
+        "name": "Huizhou, Guangdong",
+        "local_name": "惠州通全国交通一卡通",
+        "region": "广东省 惠州市",
+        "issuer": "惠州市惠州通智能卡有限公司"
+    },
+    {
+        "id": "48709",
+        "name": "Shantou, Guangdong",
+        "local_name": "汕头全国交通一卡通",
+        "region": "广东省 汕头市",
+        "issuer": "汕头市公共交通总公司"
+    },
+    {
+        "id": "48710",
+        "name": "Jiangmen, Guangdong",
+        "local_name": "五邑通全国交通一卡通",
+        "region": "广东省 江门市",
+        "issuer": "江门市五邑通智能卡有限公司"
+    },
+    {
+        "id": "48711",
+        "name": "Maoming, Guangdong",
+        "local_name": "茂城通",
+        "region": "广东省 茂名市",
+        "issuer": "广东信浓信息技术有限公司"
+    },
+    {
+        "id": "48712",
+        "name": "Zhaoqing, Guangdong",
+        "local_name": "肇庆通全国交通一卡通",
+        "region": "广东省 肇庆市",
+        "issuer": "肇庆市肇庆通智能卡有限公司"
+    },
+    {
+        "id": "48713",
+        "name": "Zhanjiang, Guangdong",
+        "local_name": "湛江通全国交通一卡通",
+        "region": "广东省 湛江市",
+        "issuer": "湛江市公共交通集团有限公司"
+    },
+    {
+        "id": "48714",
+        "name": "Meizhou, Guangdong",
+        "local_name": "嘉应通全国交通一卡通",
+        "region": "广东省 梅州市",
+        "issuer": "梅州城市公共汽车有限公司"
+    },
+    {
+        "id": "48715",
+        "name": "Shanwei, Guangdong",
+        "local_name": "红海通全国交通一卡通",
+        "region": "广东省 汕尾市",
+        "issuer": "汕尾市红海通信息科技有限公司"
+    },
+    {
+        "id": "48716",
+        "name": "Heyuan, Guangdong",
+        "local_name": "河源全国交通一卡通",
+        "region": "广东省 河源市",
+        "issuer": "河源市粤运汽车运输有限公司粤支付分公司"
+    },
+    {
+        "id": "48717",
+        "name": "Qingyuan, Guangdong",
+        "local_name": "清远市民卡全国交通一卡通",
+        "region": "广东省 清远市",
+        "issuer": "清远市民卡有限公司"
+    },
+    {
+        "id": "48718",
+        "name": "Shaoguan, Guangdong",
+        "local_name": "韶州通全国交通一卡通",
+        "region": "广东省 韶关市",
+        "issuer": "韶关市金迪金融网络有限公司"
+    },
+    {
+        "id": "48719",
+        "name": "Jieyang, Guangdong",
+        "local_name": "榕江通全国交通一卡通",
+        "region": "广东省 揭阳市",
+        "issuer": "广东华讯网络有限公司"
+    },
+    {
+        "id": "48720",
+        "name": "Yangjiang, Guangdong",
+        "local_name": "漠江通全国交通一卡通",
+        "region": "广东省 阳江市",
+        "issuer": "阳江市交投朗日公共汽车有限公司"
+    },
+    {
+        "id": "48721",
+        "name": "Chaozhou, Guangdong",
+        "local_name": "潮州通全国交通一卡通",
+        "region": "广东省 潮州市",
+        "issuer": "潮州市粤运公共交通有限公司"
+    },
+    {
+        "id": "48722",
+        "name": "Yunfu, Guangdong",
+        "local_name": "岭云通",
+        "region": "广东省 云浮市",
+        "issuer": "云浮市岭云一卡通科技有限公司"
+    },
+    {
+        "id": "48724",
+        "name": "Zhuhai, Guangdong",
+        "local_name": "珠海通全国交通一卡通",
+        "region": "广东省 珠海市",
+        "issuer": "珠海市珠海通科技有限公司"
+    },
+    {
+        "id": "48800",
+        "name": "Wenzhou, Zhejiang",
+        "local_name": "温州交运城市公交IC卡互通卡",
+        "region": "浙江省 温州市",
+        "issuer": "温州市交通运输集团有限公司"
+    },
+    {
+        "id": "48801",
+        "name": "Hangzhou, Zhejiang",
+        "local_name": "杭州通交通联合卡/杭州市第三代社保卡",
+        "region": "浙江省 杭州市",
+        "issuer": "杭州市民卡支付有限公司"
+    },
+    {
+        "id": "48802",
+        "name": "Ningbo, Zhejiang",
+        "local_name": "甬城通·交通部卡/宁波交通卡·交通部卡",
+        "region": "浙江省 宁波市",
+        "issuer": "宁波市民卡运营管理有限公司"
+    },
+    {
+        "id": "48803",
+        "name": "Jiaxing, Zhejiang",
+        "local_name": "嘉兴交通一卡通·城际通卡",
+        "region": "浙江省 嘉兴市",
+        "issuer": "嘉兴市公共交通有限公司、嘉兴市国鸿公共交通有限公司"
+    },
+    {
+        "id": "48804",
+        "name": "Taizhou, Zhejiang",
+        "local_name": "台州通",
+        "region": "浙江省 台州市",
+        "issuer": "台州市畅行智慧交通科技有限公司"
+    },
+    {
+        "id": "48805",
+        "name": "Jinhua, Zhejiang",
+        "local_name": "金华交通一卡通",
+        "region": "浙江省 金华市",
+        "issuer": "金华市公交集团有限公司"
+    },
+    {
+        "id": "48806",
+        "name": "Shaoxing, Zhejiang",
+        "local_name": "绍兴通卡",
+        "region": "浙江省 绍兴市",
+        "issuer": "绍兴市公交信息科技有限公司"
+    },
+    {
+        "id": "48807",
+        "name": "Shaoxing, Zhejiang",
+        "local_name": "绍兴通卡",
+        "region": "浙江省 绍兴市",
+        "issuer": "绍兴市公交信息科技有限公司"
+    },
+    {
+        "id": "48808",
+        "name": "Quzhou, Zhejiang",
+        "local_name": "衢州公交交通一卡通",
+        "region": "浙江省 衢州市",
+        "issuer": "浙江衢州公交集团有限公司"
+    },
+    {
+        "id": "48809",
+        "name": "Zhoushan, Zhejiang",
+        "local_name": "舟山群岛通卡",
+        "region": "浙江省 舟山市",
+        "issuer": "舟山市智慧城市运营有限公司"
+    },
+    {
+        "id": "48810",
+        "name": "Lishui, Zhejiang",
+        "local_name": "丽水公交IC卡",
+        "region": "浙江省 丽水市",
+        "issuer": "丽水市公共交通集团有限公司"
+    },
+    {
+        "id": "48900",
+        "name": "Changchun, Jilin",
+        "local_name": "长春轨道交通一卡通",
+        "region": "吉林省 长春市",
+        "issuer": "长春市轨道交通集团有限公司"
+    },
+    {
+        "id": "48901",
+        "name": "Jilin, Jilin",
+        "local_name": "吉林通",
+        "region": "吉林省 吉林市",
+        "issuer": "吉林省通卡支付股份有限公司"
+    },
+    {
+        "id": "48902",
+        "name": "Changchun, Jilin",
+        "local_name": "长春城市通卡一卡通",
+        "region": "吉林省 长春市",
+        "issuer": "长春城市通卡有限责任公司"
+    },
+    {
+        "id": "48903",
+        "name": "Tonghua, Jilin",
+        "local_name": "通化交通一卡通",
+        "region": "吉林省 通化市",
+        "issuer": "通化市巴士公共交通有限公司"
+    },
+    {
+        "id": "48904",
+        "name": "Changchun, Jilin",
+        "local_name": "长春城联交通一卡通",
+        "region": "吉林省 长春市",
+        "issuer": "长春城联交通一卡通有限责任公司"
+    },
+    {
+        "id": "48905",
+        "name": "Baishan, Jilin",
+        "local_name": "白山交通一卡通",
+        "region": "吉林省 白山市",
+        "issuer": "白山市公共交通有限公司"
+    },
+    {
+        "id": "48906",
+        "name": "Jiaohe, Jilin",
+        "local_name": "蛟河客运公交一卡通",
+        "region": "吉林省 吉林市 蛟河市",
+        "issuer": "蛟河隆客公交有限公司"
+    },
+    {
+        "id": "48908",
+        "name": "Siping, Jilin",
+        "local_name": "四平城市交通一卡通",
+        "region": "吉林省 四平市",
+        "issuer": "中国建设银行股份有限公司四平分行"
+    },
+    {
+        "id": "48909",
+        "name": "Liaoyuan, Jilin",
+        "local_name": "辽源交通一卡通",
+        "region": "吉林省 辽源市",
+        "issuer": "辽源市公共汽车公司"
+    },
+    {
+        "id": "48910",
+        "name": "Baicheng, Jilin",
+        "local_name": "鹤城通",
+        "region": "吉林省 白城市",
+        "issuer": "白城市城市通卡有限公司"
+    },
+    {
+        "id": "48912",
+        "name": "Songyuan, Jilin",
+        "local_name": "松原通",
+        "region": "吉林省 松原市",
+        "issuer": "松原市城市通卡有限公司"
+    },
+    {
+        "id": "48913",
+        "name": "Yushu, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 长春市 榆树市",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "48914",
+        "name": "Nong'an, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 长春市 农安县",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "48915",
+        "name": "Dehui, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 长春市 德惠市",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "48916",
+        "name": "Jiutai, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 长春市 九台区",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "48917",
+        "name": "Yongji, Jilin",
+        "local_name": "永吉万联惠民通卡",
+        "region": "吉林省 吉林市 永吉县",
+        "issuer": "吉林市万联科技有限公司"
+    },
+    {
+        "id": "48919",
+        "name": "Panshi, Jilin",
+        "local_name": "磐石万联惠民通卡",
+        "region": "吉林省 吉林市 磐石市",
+        "issuer": "吉林市万联科技有限公司"
+    },
+    {
+        "id": "48921",
+        "name": "Lishu, Jilin",
+        "local_name": "四平城市交通一卡通",
+        "region": "吉林省 四平市 梨树县",
+        "issuer": "中国建设银行股份有限公司四平分行"
+    },
+    {
+        "id": "48922",
+        "name": "Yitong, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 四平市 伊通满族自治县",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "48923",
+        "name": "Shuangliao, Jilin",
+        "local_name": "双辽市交通一卡通",
+        "region": "吉林省 四平市 双辽市",
+        "issuer": "双辽市盛世共赢交通卡销售有限公司"
+    },
+    {
+        "id": "48924",
+        "name": "Gongzhuling, Jilin",
+        "local_name": "公主岭万联惠民卡",
+        "region": "吉林省 长春市 公主岭市",
+        "issuer": "吉林市万联科技有限公司"
+    },
+    {
+        "id": "48925",
+        "name": "Dongfeng, Jilin",
+        "local_name": "",
+        "region": "吉林省 辽源市 东丰县",
+        "issuer": "东丰县公共交通有限责任公司"
+    },
+    {
+        "id": "48927",
+        "name": "Tonghua, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 通化市 通化县",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "48928",
+        "name": "Huinan, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 通化市 辉南县",
+        "issuer": "辉南县北方公共汽车客运处"
+    },
+    {
+        "id": "48929",
+        "name": "Liuhe, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 通化市 柳河县",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "48930",
+        "name": "Meihekou, Jilin",
+        "local_name": "梅河口市交通文明一卡通",
+        "region": "吉林省 通化市 梅河口市",
+        "issuer": "吉林万联科技有限公司"
+    },
+    {
+        "id": "48931",
+        "name": "Ji'an, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 通化市 集安市",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "48935",
+        "name": "Taonan, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 白城市 洮南市",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "48936",
+        "name": "Da'an, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 白城市 大安市",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "48937",
+        "name": "Zhenlai, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 白城市 镇赉县",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "48938",
+        "name": "Tongyu, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 白城市 通榆县",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "48939",
+        "name": "Yanji, Jilin",
+        "local_name": "延吉交通一卡通",
+        "region": "吉林省 延边朝鲜族自治州 延吉市",
+        "issuer": "延吉市公交集团有限公司"
+    },
+    {
+        "id": "48942",
+        "name": "Hunchun, Jilin",
+        "local_name": "珲春城市一卡通唰唰通互通卡",
+        "region": "吉林省 延边朝鲜族自治州 珲春市",
+        "issuer": "珲春市智慧城市投资管理有限公司"
+    },
+    {
+        "id": "48944",
+        "name": "Helong, Jilin",
+        "local_name": "",
+        "region": "吉林省 延边朝鲜族自治州 和龙市",
+        "issuer": "和龙市公交出租旅游汽车中心"
+    },
+    {
+        "id": "48946",
+        "name": "Dunhua, Jilin",
+        "local_name": "吉林通",
+        "region": "吉林省 延边朝鲜族自治州 敦化市",
+        "issuer": "吉林省通卡支付股份有限公司"
+    },
+    {
+        "id": "48947",
+        "name": "Fuyu, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 松原市 扶余市",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "48948",
+        "name": "Changling, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 松原市 长岭县",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "48949",
+        "name": "Qian'an, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 松原市 乾安县",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "48950",
+        "name": "Changbaishan, Jilin",
+        "local_name": "吉林长白行一卡通",
+        "region": "吉林省 长白山保护开发区",
+        "issuer": "长白山保护开发区智行旅游交通服务有限公司"
+    },
+    {
+        "id": "48951",
+        "name": "Shuangyang, Jilin",
+        "local_name": "吉林长白行一卡通/金通卡",
+        "region": "吉林省 长春市 双阳区",
+        "issuer": "吉林省长白行交通卡技术服务有限公司"
+    },
+    {
+        "id": "49000",
+        "name": "Pingliang, Gansu",
+        "local_name": "",
+        "region": "甘肃省 平凉市",
+        "issuer": "平凉市崆通公交服务集团有限责任公司"
+    },
+    {
+        "id": "49001",
+        "name": "Pingliang, Gansu",
+        "local_name": "",
+        "region": "甘肃省 平凉市",
+        "issuer": "平凉市崆通公交服务集团有限责任公司"
+    },
+    {
+        "id": "49003",
+        "name": "Jinchang, Gansu",
+        "local_name": "丝路任我行·金昌市公共交通有限公司IC卡",
+        "region": "甘肃省 金昌市",
+        "issuer": "金昌国有公共交通运营有限公司"
+    },
+    {
+        "id": "49004",
+        "name": "Wuwei, Gansu",
+        "local_name": "丝路任我行·凉州卡",
+        "region": "甘肃省 武威市",
+        "issuer": "甘肃一卡通信息技术服务有限公司"
+    },
+    {
+        "id": "49006",
+        "name": "Wuwei, Gansu",
+        "local_name": "丝路任我行·凉州卡",
+        "region": "甘肃省 武威市",
+        "issuer": "甘肃一卡通信息技术服务有限公司"
+    },
+    {
+        "id": "49007",
+        "name": "Wuwei, Gansu",
+        "local_name": "丝路任我行·凉州卡",
+        "region": "甘肃省 武威市",
+        "issuer": "甘肃一卡通信息技术服务有限公司"
+    },
+    {
+        "id": "49008",
+        "name": "Wuwei, Gansu",
+        "local_name": "丝路任我行·凉州卡",
+        "region": "甘肃省 武威市",
+        "issuer": "甘肃一卡通信息技术服务有限公司"
+    },
+    {
+        "id": "49010",
+        "name": "Qingyang, Gansu",
+        "local_name": "丝路任我行·环县",
+        "region": "甘肃省 庆阳市",
+        "issuer": "庆阳公共交通集团有限公司"
+    },
+    {
+        "id": "49011",
+        "name": "Qingyang, Gansu",
+        "local_name": "丝路任我行·环县",
+        "region": "甘肃省 庆阳市",
+        "issuer": "庆阳公共交通集团有限公司"
+    },
+    {
+        "id": "49012",
+        "name": "Linxia, Gansu",
+        "local_name": "丝路任我行·临夏",
+        "region": "甘肃省 临夏回族自治州",
+        "issuer": "临夏道合公交客运服务有限责任公司"
+    },
+    {
+        "id": "49015",
+        "name": "Lanzhou, Gansu",
+        "local_name": "兰州新区公交卡",
+        "region": "甘肃省 兰州市 兰州新区",
+        "issuer": "兰州新区城市公共交通有限公司"
+    },
+    {
+        "id": "49102",
+        "name": "Tianjin",
+        "local_name": "天津城市卡",
+        "region": "天津",
+        "issuer": "天津城市一卡通支付有限公司"
+    },
+    {
+        "id": "49200",
+        "name": "Chongqing",
+        "local_name": "宜居畅通卡·交通联合版",
+        "region": "重庆",
+        "issuer": "重庆城市通卡支付有限责任公司"
+    },
+    {
+        "id": "49201",
+        "name": "Chongqing",
+        "local_name": "交运通",
+        "region": "重庆",
+        "issuer": "重庆交运城卡科技有限公司"
+    },
+    {
+        "id": "49300",
+        "name": "Linyi, Shandong",
+        "local_name": "沂蒙通",
+        "region": "山东省 临沂市",
+        "issuer": "临沂市沂蒙公交科技有限公司"
+    },
+    {
+        "id": "49301",
+        "name": "Linyi, Shandong",
+        "local_name": "沂蒙通",
+        "region": "山东省 临沂市",
+        "issuer": "临沂市沂蒙公交科技有限公司"
+    },
+    {
+        "id": "49304",
+        "name": "Qingdao, Shandong",
+        "local_name": "琴岛通",
+        "region": "山东省 青岛市",
+        "issuer": "青岛市琴岛通卡股份有限公司"
+    },
+    {
+        "id": "49305",
+        "name": "Tai'an, Shandong",
+        "local_name": "泰安市民卡/省会都市圈卡",
+        "region": "山东省 泰安市",
+        "issuer": "泰安市公共交通有限公司"
+    },
+    {
+        "id": "49306",
+        "name": "Yantai, Shandong",
+        "local_name": "烟台市民卡",
+        "region": "山东省 烟台市",
+        "issuer": "烟台市民卡有限公司"
+    },
+    {
+        "id": "49307",
+        "name": "Weihai, Shandong",
+        "local_name": "威海市民卡",
+        "region": "山东省 威海市",
+        "issuer": "威海市民卡有限公司"
+    },
+    {
+        "id": "49308",
+        "name": "Jinan, Shandong",
+        "local_name": "泉城通/省会都市圈卡",
+        "region": "山东省 济南市",
+        "issuer": "济南公共交通集团有限公司"
+    },
+    {
+        "id": "49309",
+        "name": "Zibo, Shandong",
+        "local_name": "齐达通全国交通一卡通/省会都市圈卡",
+        "region": "山东省 淄博市",
+        "issuer": "淄博齐达通信息技术有限公司"
+    },
+    {
+        "id": "49310",
+        "name": "Dongying, Shandong",
+        "local_name": "东营公交卡/省会都市圈卡",
+        "region": "山东省 东营市",
+        "issuer": "东营市公共交通集团有限公司"
+    },
+    {
+        "id": "49311",
+        "name": "Weifang, Shandong",
+        "local_name": "潍坊通",
+        "region": "山东省 潍坊市",
+        "issuer": "潍坊市市民卡有限公司"
+    },
+    {
+        "id": "49312",
+        "name": "Binzhou, Shandong",
+        "local_name": "滨州交通一卡通/省会都市圈卡",
+        "region": "山东省 滨州市",
+        "issuer": "滨州市公共汽车公司"
+    },
+    {
+        "id": "49313",
+        "name": "Binzhou, Shandong",
+        "local_name": "滨州交通一卡通/省会都市圈卡",
+        "region": "山东省 滨州市",
+        "issuer": "滨州市公共汽车公司"
+    },
+    {
+        "id": "49314",
+        "name": "Dezhou, Shandong",
+        "local_name": "德州交通一卡通/省会都市圈卡",
+        "region": "山东省 德州市",
+        "issuer": "德州市公共汽车公司"
+    },
+    {
+        "id": "49315",
+        "name": "Liaocheng, Shandong",
+        "local_name": "聊城交通一卡通/省会都市圈卡",
+        "region": "山东省 聊城市",
+        "issuer": "聊城市公共交通集团有限公司"
+    },
+    {
+        "id": "49316",
+        "name": "Heze, Shandong",
+        "local_name": "菏泽交通一卡通",
+        "region": "山东省 菏泽市",
+        "issuer": "菏泽公共交通集团有限公司"
+    },
+    {
+        "id": "49317",
+        "name": "Rizhao, Shandong",
+        "local_name": "日照交通一卡通",
+        "region": "山东省 日照市",
+        "issuer": "日照公交能源集团有限公司信息技术分公司"
+    },
+    {
+        "id": "49319",
+        "name": "Binzhou, Shandong",
+        "local_name": "滨州交运全国交通一卡通",
+        "region": "山东省 滨州市",
+        "issuer": "山东滨州交运集团有限责任公司"
+    },
+    {
+        "id": "49320",
+        "name": "Zaozhuang, Shandong",
+        "local_name": "枣庄同诚卡",
+        "region": "山东省 枣庄市",
+        "issuer": "枣庄市公共交通集团有限公司"
+    },
+    {
+        "id": "49500",
+        "name": "Shijiazhuang, Hebei",
+        "local_name": "石家庄公交IC卡",
+        "region": "河北省 石家庄市",
+        "issuer": "石家庄市公共交通集团有限责任公司"
+    },
+    {
+        "id": "49501",
+        "name": "Shijiazhuang, Hebei",
+        "local_name": "石家庄一卡通·燕赵通",
+        "region": "河北省 石家庄市",
+        "issuer": "石家庄燕赵通科技有限公司"
+    },
+    {
+        "id": "49502",
+        "name": "Baoding, Hebei",
+        "local_name": "河北交通一卡通保定卡",
+        "region": "河北省 保定市",
+        "issuer": "河北一卡通交通服务有限公司"
+    },
+    {
+        "id": "49503",
+        "name": "Langfang, Hebei",
+        "local_name": "河北交通一卡通",
+        "region": "河北省 廊坊市",
+        "issuer": "廊坊市交通公路工程有限公司"
+    },
+    {
+        "id": "49504",
+        "name": "Zhangjiakou, Hebei",
+        "local_name": "河北交通一卡通",
+        "region": "河北省 张家口市",
+        "issuer": "河北一卡通交通服务有限公司"
+    },
+    {
+        "id": "49505",
+        "name": "Tangshan, Hebei",
+        "local_name": "河北交通一卡通唐山卡",
+        "region": "河北省 唐山市",
+        "issuer": "河北一卡通交通服务有限公司"
+    },
+    {
+        "id": "49506",
+        "name": "Qinhuangdao, Hebei",
+        "local_name": "河北交通一卡通秦皇岛卡",
+        "region": "河北省 秦皇岛市",
+        "issuer": "河北一卡通交通服务有限公司"
+    },
+    {
+        "id": "49507",
+        "name": "Chengde, Hebei",
+        "local_name": "河北交通一卡通",
+        "region": "河北省 承德市",
+        "issuer": "河北一卡通交通服务有限公司"
+    },
+    {
+        "id": "49508",
+        "name": "Cangzhou, Hebei",
+        "local_name": "河北交通一卡通",
+        "region": "河北省 沧州市",
+        "issuer": "河北一卡通交通服务有限公司"
+    },
+    {
+        "id": "49509",
+        "name": "Xingtai, Hebei",
+        "local_name": "河北交通一卡通邢台卡",
+        "region": "河北省 邢台市",
+        "issuer": "河北一卡通交通服务有限公司"
+    },
+    {
+        "id": "49510",
+        "name": "Handan, Hebei",
+        "local_name": "河北交通一卡通",
+        "region": "河北省 邯郸市",
+        "issuer": "河北一卡通交通服务有限公司"
+    },
+    {
+        "id": "49511",
+        "name": "Hengshui, Hebei",
+        "local_name": "河北交通一卡通衡水卡",
+        "region": "河北省 衡水市",
+        "issuer": "河北一卡通交通服务有限公司"
+    },
+    {
+        "id": "49512",
+        "name": "Handan, Hebei",
+        "local_name": "邯郸市民卡·全国交通一卡通",
+        "region": "河北省 邯郸市",
+        "issuer": "邯郸市民卡有限公司"
+    },
+    {
+        "id": "49517",
+        "name": "Xiong'an, Hebei",
+        "local_name": "雄安公交一卡通",
+        "region": "河北省 雄安新区",
+        "issuer": "中国雄安集团交通有限公司"
+    },
+    {
+        "id": "49600",
+        "name": "Macau",
+        "local_name": "澳门通",
+        "region": "澳门特别行政区",
+        "issuer": "澳门通股份有限公司"
+    },
+    {
+        "id": "49700",
+        "name": "Jiamusi, Heilongjiang",
+        "local_name": "佳木斯全国交通一卡通",
+        "region": "黑龙江省 佳木斯市",
+        "issuer": "佳木斯市公共交通有限公司"
+    },
+    {
+        "id": "49701",
+        "name": "Jixi, Heilongjiang",
+        "local_name": "鸡西交通部卡",
+        "region": "黑龙江省 鸡西市",
+        "issuer": "鸡西市公共交通有限责任公司"
+    },
+    {
+        "id": "49702",
+        "name": "Harbin, Heilongjiang",
+        "local_name": "哈尔滨城市通",
+        "region": "黑龙江省 哈尔滨市",
+        "issuer": "哈尔滨市城市通智能卡有限责任公司"
+    },
+    {
+        "id": "49703",
+        "name": "Qiqihar, Heilongjiang",
+        "local_name": "齐齐哈尔公交IC卡·齐联卡全国一卡通",
+        "region": "黑龙江省 齐齐哈尔市",
+        "issuer": "齐齐哈尔市大众智能卡有限公司"
+    },
+    {
+        "id": "49704",
+        "name": "Hegang, Heilongjiang",
+        "local_name": "鹤岗全国交通一卡通",
+        "region": "黑龙江省 鹤岗市",
+        "issuer": "鹤岗市公共交通有限责任公司"
+    },
+    {
+        "id": "49705",
+        "name": "Shuangyashan, Heilongjiang",
+        "local_name": "双鸭山顺达公交卡",
+        "region": "黑龙江省 双鸭山市",
+        "issuer": "双鸭山市顺达运输集团有限公司"
+    },
+    {
+        "id": "49706",
+        "name": "Daqing, Heilongjiang",
+        "local_name": "大庆油城公交一卡通",
+        "region": "黑龙江省 大庆市",
+        "issuer": "大庆市油城公共交通运输有限公司"
+    },
+    {
+        "id": "49707",
+        "name": "Yichun, Heilongjiang",
+        "local_name": "伊春交通一卡通",
+        "region": "黑龙江省 伊春市",
+        "issuer": "黑龙江省交通一卡通有限公司"
+    },
+    {
+        "id": "49708",
+        "name": "Qitaihe, Heilongjiang",
+        "local_name": "七台河公交IC卡交通联合卡",
+        "region": "黑龙江省 七台河市",
+        "issuer": "七台河市公共交通有限公司"
+    },
+    {
+        "id": "49709",
+        "name": "Mudanjiang, Heilongjiang",
+        "local_name": "牡丹江全国交通一卡通公交卡",
+        "region": "黑龙江省 牡丹江市",
+        "issuer": "牡丹江市通卡科技发展有限责任公司"
+    },
+    {
+        "id": "49710",
+        "name": "Suihua, Heilongjiang",
+        "local_name": "城市公交一卡通祥和公交卡",
+        "region": "黑龙江省 绥化市",
+        "issuer": "绥化市祥和公交有限公司"
+    },
+    {
+        "id": "49711",
+        "name": "Heihe, Heilongjiang",
+        "local_name": "黑河市全国交通一卡通",
+        "region": "黑龙江省 黑河市",
+        "issuer": "黑龙江省交通一卡通有限公司黑河分公司"
+    },
+    {
+        "id": "49712",
+        "name": "Da Hinggan Ling, Heilongjiang",
+        "local_name": "大兴安岭加格达奇交通一卡通",
+        "region": "黑龙江省 大兴安岭地区",
+        "issuer": "大兴安岭利越公共汽车客运有限公司"
+    },
+    {
+        "id": "49802",
+        "name": "Dehong, Yunnan",
+        "local_name": "",
+        "region": "云南省 德宏傣族景颇族自治州",
+        "issuer": "中国工商银行股份有限公司云南德宏分行"
+    },
+    {
+        "id": "49803",
+        "name": "Lijiang, Yunnan",
+        "local_name": "丽江交通一卡通",
+        "region": "云南省 丽江市",
+        "issuer": "中国建设银行股份有限公司丽江市分行"
+    },
+    {
+        "id": "49804",
+        "name": "Diqing, Yunnan",
+        "local_name": "",
+        "region": "云南省 迪庆藏族自治州",
+        "issuer": "中国建设银行股份有限公司迪庆藏族自治州分行"
+    },
+    {
+        "id": "49807",
+        "name": "Pu'er, Yunnan",
+        "local_name": "",
+        "region": "云南省 普洱市",
+        "issuer": "中国建设银行股份有限公司普洱市分行"
+    },
+    {
+        "id": "49808",
+        "name": "Honghe, Yunnan",
+        "local_name": "",
+        "region": "云南省 红河哈尼族彝族自治州",
+        "issuer": "中国建设银行股份有限公司红河哈尼族彝族自治州分行"
+    },
+    {
+        "id": "49809",
+        "name": "Wenshan, Yunnan",
+        "local_name": "",
+        "region": "云南省 文山壮族苗族自治州",
+        "issuer": "云南文山交通运输集团公司公交出租车分公司"
+    },
+    {
+        "id": "49811",
+        "name": "Baoshan, Yunnan",
+        "local_name": "保山公交IC卡",
+        "region": "云南省 保山市",
+        "issuer": "保山市公共交通有限公司"
+    },
+    {
+        "id": "49812",
+        "name": "Chuxiong, Yunnan",
+        "local_name": "楚雄城市交通一卡通·好运通",
+        "region": "云南省 楚雄彝族自治州",
+        "issuer": "楚雄太阳女城市一卡通科技有限公司"
+    },
+    {
+        "id": "49813",
+        "name": "Qujing, Yunnan",
+        "local_name": "曲靖市公交乘车卡",
+        "region": "云南省 曲靖市",
+        "issuer": "曲靖市公共汽车有限公司"
+    },
+    {
+        "id": "49814",
+        "name": "Dali, Yunnan",
+        "local_name": "",
+        "region": "云南省 大理白族自治州",
+        "issuer": "大理市公共汽车国有独资有限责任公司"
+    },
+    {
+        "id": "49815",
+        "name": "Yuxi, Yunnan",
+        "local_name": "",
+        "region": "云南省 玉溪市",
+        "issuer": "中国建设银行股份有限公司玉溪市分行"
+    },
+    {
+        "id": "49816",
+        "name": "Kunming, Yunnan",
+        "local_name": "昆明智慧通",
+        "region": "云南省 昆明市",
+        "issuer": "昆明智慧通有限公司、中国建设银行股份有限公司昆明分行"
+    },
+    {
+        "id": "49900",
+        "name": "Bengbu, Anhui",
+        "local_name": "蚌埠城市通卡",
+        "region": "安徽省 蚌埠市",
+        "issuer": "蚌埠城市通卡有限责任公司"
+    },
+    {
+        "id": "49902",
+        "name": "Hefei, Anhui",
+        "local_name": "交通部标准合肥通",
+        "region": "安徽省 合肥市",
+        "issuer": "合肥城市通卡股份有限公司"
+    },
+    {
+        "id": "49903",
+        "name": "Bozhou, Anhui",
+        "local_name": "亳州公交全国交通一卡通",
+        "region": "安徽省 亳州市",
+        "issuer": "亳州市公共交通集团有限公司"
+    },
+    {
+        "id": "49904",
+        "name": "Suzhou, Anhui",
+        "local_name": "宿州公共交通卡",
+        "region": "安徽省 宿州市",
+        "issuer": "宿州市公共交通有限公司"
+    },
+    {
+        "id": "49905",
+        "name": "Fuyang, Anhui",
+        "local_name": "颍州通",
+        "region": "安徽省 阜阳市",
+        "issuer": "阜阳市颍州通卡有限公司"
+    },
+    {
+        "id": "49906",
+        "name": "Chuzhou, Anhui",
+        "local_name": "亭城通",
+        "region": "安徽省 滁州市",
+        "issuer": "滁州市市民卡有限公司"
+    },
+    {
+        "id": "49907",
+        "name": "Ma'anshan, Anhui",
+        "local_name": "马鞍山市民卡",
+        "region": "安徽省 马鞍山市",
+        "issuer": "马鞍山市民卡有限公司"
+    },
+    {
+        "id": "49908",
+        "name": "Wuhu, Anhui",
+        "local_name": "芜湖城市卡",
+        "region": "安徽省 芜湖市",
+        "issuer": "芜湖市惠居住房金融有限公司"
+    },
+    {
+        "id": "49909",
+        "name": "Tongling, Anhui",
+        "local_name": "铜陵一卡通",
+        "region": "安徽省 铜陵市",
+        "issuer": "铜陵市公共交通总公司"
+    },
+    {
+        "id": "49910",
+        "name": "Anqing, Anhui",
+        "local_name": "安庆中北巴士交通一卡通",
+        "region": "安徽省 安庆市",
+        "issuer": "安庆中北巴士有限公司"
+    },
+    {
+        "id": "49911",
+        "name": "Lu'an, Anhui",
+        "local_name": "六安公交卡交通联合卡",
+        "region": "安徽省 六安市",
+        "issuer": "六安市皋城公交IC卡有限责任公司"
+    },
+    {
+        "id": "49913",
+        "name": "Huaibei, Anhui",
+        "local_name": "淮北一卡通",
+        "region": "安徽省 淮北市",
+        "issuer": "淮北市睿智通卡运营管理有限公司"
+    },
+    {
+        "id": "49914",
+        "name": "Huangshan, Anhui",
+        "local_name": "黄山智慧行卡/黄山交通一卡通",
+        "region": "安徽省 黄山市",
+        "issuer": "黄山智慧行交通科技有限公司"
+    },
+    {
+        "id": "49915",
+        "name": "Huainan, Anhui",
+        "local_name": "淮南畅通卡",
+        "region": "安徽省 淮南市",
+        "issuer": "淮南城市通卡有限责任公司"
+    },
+    {
+        "id": "49916",
+        "name": "Xuancheng, Anhui",
+        "local_name": "宣城公交IC卡",
+        "region": "安徽省 宣城市",
+        "issuer": "宣城市公共交通有限公司"
+    },
+    {
+        "id": "49918",
+        "name": "Chizhou, Anhui",
+        "local_name": "池城交通一卡通",
+        "region": "安徽省 池州市",
+        "issuer": "池州市城市公共交通有限公司"
+    },
+    {
+        "id": "50000",
+        "name": "Haikou, Hainan",
+        "local_name": "海口公交卡",
+        "region": "海南省 海口市",
+        "issuer": "海口市交通运输投资发展集团有限公司"
+    },
+    {
+        "id": "50003",
+        "name": "Wenchang, Hainan",
+        "local_name": "海南一卡通·文昌通",
+        "region": "海南省 文昌市",
+        "issuer": "海南海岛一卡通支付网络有限公司"
+    },
+    {
+        "id": "50010",
+        "name": "Danzhou, Hainan",
+        "local_name": "海南一卡通·儋州通",
+        "region": "海南省 儋州市",
+        "issuer": "海南海岛一卡通支付网络有限公司"
+    },
+    {
+        "id": "50021",
+        "name": "Sanya, Hainan",
+        "local_name": "天涯行",
+        "region": "海南省 三亚市",
+        "issuer": "三亚交通科技控股有限公司"
+    },
+    {
+        "id": "50200",
+        "name": "Yinchuan, Ningxia",
+        "local_name": "银川交通一卡通",
+        "region": "宁夏回族自治区 银川市",
+        "issuer": "银川市公共交通有限公司"
+    },
+    {
+        "id": "50201",
+        "name": "Shizuishan, Ningxia",
+        "local_name": "石嘴山全国城市公交一卡通",
+        "region": "宁夏回族自治区 石嘴山市",
+        "issuer": "石嘴山市安道公共交通有限公司"
+    },
+    {
+        "id": "50202",
+        "name": "Wuzhong, Ningxia",
+        "local_name": "吴忠公交IC卡",
+        "region": "宁夏回族自治区 吴忠市",
+        "issuer": "吴忠市公共交通有限公司"
+    },
+    {
+        "id": "50203",
+        "name": "Guyuan, Ningxia",
+        "local_name": "六盘通",
+        "region": "宁夏回族自治区 固原市",
+        "issuer": "固原市公共交通有限公司"
+    },
+    {
+        "id": "50204",
+        "name": "Zhongwei, Ningxia",
+        "local_name": "中卫公交一卡通",
+        "region": "宁夏回族自治区 中卫市",
+        "issuer": "中卫市卫民公共交通有限责任公司"
+    },
+    {
+        "id": "50600",
+        "name": "Fuzhou, Fujian",
+        "local_name": "福路通·榕城通",
+        "region": "福建省 福州市",
+        "issuer": "福州市民卡有限公司"
+    },
+    {
+        "id": "50601",
+        "name": "Quanzhou, Fujian",
+        "local_name": "福路通·泉通卡",
+        "region": "福建省 泉州市",
+        "issuer": "泉州交通一卡通有限责任公司"
+    },
+    {
+        "id": "50602",
+        "name": "Pingtan, Fujian",
+        "local_name": "福路通·平潭海峡通",
+        "region": "福建省 平潭综合实验区",
+        "issuer": "平潭海峡通信息技术有限公司"
+    },
+    {
+        "id": "50603",
+        "name": "Ningde, Fujian",
+        "local_name": "福路通·福宁卡",
+        "region": "福建省 宁德市",
+        "issuer": "宁德交通一卡通有限公司"
+    },
+    {
+        "id": "50604",
+        "name": "Longyan, Fujian",
+        "local_name": "福路通·龙行卡",
+        "region": "福建省 龙岩市",
+        "issuer": "龙岩市公共交通有限公司"
+    },
+    {
+        "id": "50605",
+        "name": "Putian, Fujian",
+        "local_name": "福路通·莆田城市一卡通",
+        "region": "福建省 莆田市",
+        "issuer": "莆田市民卡运营管理有限公司"
+    },
+    {
+        "id": "50606",
+        "name": "Zhangzhou, Fujian",
+        "local_name": "福路通·九龙卡",
+        "region": "福建省 漳州市",
+        "issuer": "福建漳州市达达通物联网科技有限公司"
+    },
+    {
+        "id": "50607",
+        "name": "Sanming, Fujian",
+        "local_name": "福路通·明通卡",
+        "region": "福建省 三明市",
+        "issuer": "三明交运信息科技有限公司"
+    },
+    {
+        "id": "50608",
+        "name": "Xiamen, Fujian",
+        "local_name": "福路通·e通卡",
+        "region": "福建省 厦门市",
+        "issuer": "厦门易通卡运营有限责任公司"
+    },
+    {
+        "id": "50609",
+        "name": "Nanping, Fujian",
+        "local_name": "福路通·武夷通",
+        "region": "福建省 南平市",
+        "issuer": "南平大武夷智慧文旅有限公司"
+    },
+    {
+        "id": "50700",
+        "name": "Pingdingshan, Henan",
+        "local_name": "轩辕通·平顶山交通一卡通(鹰城通)",
+        "region": "河南省 平顶山市",
+        "issuer": "平顶山市公共交通有限公司"
+    },
+    {
+        "id": "50702",
+        "name": "Zhengzhou, Henan",
+        "local_name": "绿城通",
+        "region": "河南省 郑州市",
+        "issuer": "郑州城市一卡通有限责任公司"
+    },
+    {
+        "id": "50703",
+        "name": "Xuchang, Henan",
+        "local_name": "许昌万里一卡通·全国交通一卡通",
+        "region": "河南省 许昌市",
+        "issuer": "许昌万里一卡通科技有限责任公司"
+    },
+    {
+        "id": "50705",
+        "name": "Sanmenxia, Henan",
+        "local_name": "三门峡市公交IC卡",
+        "region": "河南省 三门峡市",
+        "issuer": "河南省三门峡市公共交通公司"
+    },
+    {
+        "id": "50706",
+        "name": "Jiaozuo, Henan",
+        "local_name": "焦作公共交通互联互通卡/武陟公交一卡通",
+        "region": "河南省 焦作市",
+        "issuer": "焦作市公共交通集团有限公司"
+    },
+    {
+        "id": "50707",
+        "name": "Anyang, Henan",
+        "local_name": "轩辕通·全国公交一卡通卡（安阳）",
+        "region": "河南省 安阳市",
+        "issuer": "安阳市公共交通集团有限公司"
+    },
+    {
+        "id": "50708",
+        "name": "Zhumadian, Henan",
+        "local_name": "轩辕通·天中通",
+        "region": "河南省 驻马店市",
+        "issuer": "驻马店市公共交通有限公司"
+    },
+    {
+        "id": "50709",
+        "name": "Nanyang, Henan",
+        "local_name": "轩辕通·南阳交通一卡通卡",
+        "region": "河南省 南阳市",
+        "issuer": "南阳市公共交通集团有限责任公司"
+    },
+    {
+        "id": "50710",
+        "name": "Kaifeng, Henan",
+        "local_name": "开封公交一卡通",
+        "region": "河南省 开封市",
+        "issuer": "开封市公共交通有限公司"
+    },
+    {
+        "id": "50711",
+        "name": "Jiyuan, Henan",
+        "local_name": "济源公交IC卡",
+        "region": "河南省 济源市",
+        "issuer": "济源市交运公共交通有限公司"
+    },
+    {
+        "id": "50712",
+        "name": "Xinxiang, Henan",
+        "local_name": "新乡公交IC卡",
+        "region": "河南省 新乡市",
+        "issuer": "新乡市公共交通集团有限责任公司"
+    },
+    {
+        "id": "50713",
+        "name": "Shangqiu, Henan",
+        "local_name": "商丘交通一卡通",
+        "region": "河南省 商丘市",
+        "issuer": "商丘市公共交通有限公司"
+    },
+    {
+        "id": "50714",
+        "name": "Luohe, Henan",
+        "local_name": "漯河公交一卡通",
+        "region": "河南省 漯河市",
+        "issuer": "漯河市公交集团有限公司"
+    },
+    {
+        "id": "50715",
+        "name": "Luoyang, Henan",
+        "local_name": "洛阳公交IC卡",
+        "region": "河南省 洛阳市",
+        "issuer": "洛阳市公共交通集团有限公司"
+    },
+    {
+        "id": "50716",
+        "name": "Puyang, Henan",
+        "local_name": "濮阳公共交通互联互通卡",
+        "region": "河南省 濮阳市",
+        "issuer": "濮阳市众意公共交通有限公司"
+    },
+    {
+        "id": "50717",
+        "name": "Xinyang, Henan",
+        "local_name": "茶城通",
+        "region": "河南省 信阳市",
+        "issuer": "信阳市公共交通有限责任公司"
+    },
+    {
+        "id": "50718",
+        "name": "Hebi, Henan",
+        "local_name": "轩辕通·鹤壁公交IC卡",
+        "region": "河南省 鹤壁市",
+        "issuer": "鹤壁市国控公共交通有限公司"
+    },
+    {
+        "id": "50719",
+        "name": "Zhoukou, Henan",
+        "local_name": "轩辕通·周口交通一卡通卡",
+        "region": "河南省 周口市",
+        "issuer": "周口市公共交通总公司"
+    },
+    {
+        "id": "50720",
+        "name": "Xuchang, Henan",
+        "local_name": "轩辕通·许昌公交交通一卡通",
+        "region": "河南省 许昌市",
+        "issuer": "许昌市城市公共交通有限公司"
+    },
+    {
+        "id": "50721",
+        "name": "Gongyi, Henan",
+        "local_name": "轩辕通·巩义",
+        "region": "河南省 郑州市 巩义市",
+        "issuer": "巩义市公共交通运输有限公司"
+    },
+    {
+        "id": "50722",
+        "name": "Huaxian, Henan",
+        "local_name": "轩辕通·滑县",
+        "region": "河南省 安阳市 滑县",
+        "issuer": "滑县通达公共交通运输集团有限公司"
+    },
+    {
+        "id": "50723",
+        "name": "Minquan, Henan",
+        "local_name": "轩辕通·民权",
+        "region": "河南省 商丘市 民权县",
+        "issuer": "民权县晋发城市公交有限公司"
+    },
+    {
+        "id": "50724",
+        "name": "Lushi, Henan",
+        "local_name": "轩辕通·卢氏县",
+        "region": "河南省 三门峡市 卢氏县",
+        "issuer": "卢氏县公共交通有限公司"
+    },
+    {
+        "id": "50725",
+        "name": "Dengzhou, Henan",
+        "local_name": "轩辕通·邓州",
+        "region": "河南省 南阳市 邓州市",
+        "issuer": "邓州市城市公共交通有限责任公司"
+    },
+    {
+        "id": "50726",
+        "name": "Luoyang, Henan",
+        "local_name": "洛阳交通一卡通",
+        "region": "河南省 洛阳市",
+        "issuer": "洛阳交通一卡通有限公司"
+    },
+    {
+        "id": "51100",
+        "name": "Baotou, Inner Mongolia",
+        "local_name": "鹿城通·互联互通卡",
+        "region": "内蒙古自治区 包头市",
+        "issuer": "包头市城市一卡通有限公司"
+    },
+    {
+        "id": "51101",
+        "name": "Hohhot, Inner Mongolia",
+        "local_name": "呼和浩特全国交通一卡通",
+        "region": "内蒙古自治区 呼和浩特市",
+        "issuer": "呼和浩特市公共交通有限责任公司"
+    },
+    {
+        "id": "51102",
+        "name": "Chifeng, Inner Mongolia",
+        "local_name": "赤峰交通一卡通",
+        "region": "内蒙古自治区 赤峰市",
+        "issuer": "赤峰市公共交通有限责任公司"
+    },
+    {
+        "id": "51103",
+        "name": "Chifeng, Inner Mongolia",
+        "local_name": "赤峰交通一卡通",
+        "region": "内蒙古自治区 赤峰市",
+        "issuer": "赤峰市公共交通有限责任公司"
+    },
+    {
+        "id": "51104",
+        "name": "Hulunbuir, Inner Mongolia",
+        "local_name": "呼伦贝尔交通一卡通",
+        "region": "内蒙古自治区 呼伦贝尔市",
+        "issuer": "呼伦贝尔市海拉尔区明途公共汽车有限责任公司"
+    },
+    {
+        "id": "51105",
+        "name": "Arxan, Inner Mongolia",
+        "local_name": "",
+        "region": "内蒙古自治区 兴安盟 阿尔山市",
+        "issuer": "阿尔山市宏盛公交客运公司"
+    },
+    {
+        "id": "51106",
+        "name": "Kailu, Inner Mongolia",
+        "local_name": "通辽开鲁交通一卡通",
+        "region": "内蒙古自治区 通辽市 开鲁县",
+        "issuer": "开鲁县公共交通运输有限责任公司"
+    },
+    {
+        "id": "51107",
+        "name": "Xilinhot, Inner Mongolia",
+        "local_name": "锡林浩特交通一卡通",
+        "region": "内蒙古自治区 锡林郭勒盟 锡林浩特市",
+        "issuer": "锡林浩特市天安公共交通有限责任公司"
+    },
+    {
+        "id": "51108",
+        "name": "Ulanqab, Inner Mongolia",
+        "local_name": "",
+        "region": "内蒙古自治区 乌兰察布市",
+        "issuer": "凉城县鑫运公交服务有限公司"
+    },
+    {
+        "id": "51109",
+        "name": "Ordos, Inner Mongolia",
+        "local_name": "天骄通",
+        "region": "内蒙古自治区 鄂尔多斯市",
+        "issuer": "鄂尔多斯市市民卡建设有限公司"
+    },
+    {
+        "id": "51110",
+        "name": "Bayannur, Inner Mongolia",
+        "local_name": "巴彦淖尔交通一卡",
+        "region": "内蒙古自治区 巴彦淖尔市",
+        "issuer": "巴彦淖尔运通运输服务有限公司"
+    },
+    {
+        "id": "51111",
+        "name": "Erenhot, Inner Mongolia",
+        "local_name": "二连浩特交通一卡通",
+        "region": "内蒙古自治区 锡林郭勒盟 二连浩特市",
+        "issuer": "二连浩特市北辰公共交通有限责任公司"
+    },
+    {
+        "id": "51113",
+        "name": "Erenhot, Inner Mongolia",
+        "local_name": "二连浩特交通一卡通",
+        "region": "内蒙古自治区 锡林郭勒盟 二连浩特市",
+        "issuer": "二连浩特市北辰公共交通有限责任公司"
+    },
+    {
+        "id": "51114",
+        "name": "Dalian, Liaoning",
+        "local_name": "互联互通明珠卡",
+        "region": "辽宁省 大连市",
+        "issuer": "大连明珠公用卡股份有限公司"
+    },
+    {
+        "id": "51200",
+        "name": "Dalian, Liaoning",
+        "local_name": "互联互通明珠卡",
+        "region": "辽宁省 大连市",
+        "issuer": "大连明珠公用卡股份有限公司"
+    },
+    {
+        "id": "51201",
+        "name": "Shenyang, Liaoning",
+        "local_name": "盛京通交通联合卡",
+        "region": "辽宁省 沈阳市",
+        "issuer": "沈阳盛京通有限公司"
+    },
+    {
+        "id": "51202",
+        "name": "Fushun, Liaoning",
+        "local_name": "抚顺城市通",
+        "region": "辽宁省 抚顺市",
+        "issuer": "抚顺浑河城市通卡有限公司"
+    },
+    {
+        "id": "51203",
+        "name": "Anshan, Liaoning",
+        "local_name": "鞍山交运通卡",
+        "region": "辽宁省 鞍山市",
+        "issuer": "鞍山市交通运输集团有限公司"
+    },
+    {
+        "id": "51204",
+        "name": "Benxi, Liaoning",
+        "local_name": "本溪公交IC卡",
+        "region": "辽宁省 本溪市",
+        "issuer": "本溪客运集团有限公司"
+    },
+    {
+        "id": "51205",
+        "name": "Dandong, Liaoning",
+        "local_name": "鸭绿江通",
+        "region": "辽宁省 丹东市",
+        "issuer": "丹东市公共交通总公司"
+    },
+    {
+        "id": "51206",
+        "name": "Jinzhou, Liaoning",
+        "local_name": "锦州公交IC卡",
+        "region": "辽宁省 锦州市",
+        "issuer": "锦州市公共交通有限责任公司"
+    },
+    {
+        "id": "51207",
+        "name": "Yingkou, Liaoning",
+        "local_name": "营口通",
+        "region": "辽宁省 营口市",
+        "issuer": "营口交通运输集团有限公司"
+    },
+    {
+        "id": "51208",
+        "name": "Fuxin, Liaoning",
+        "local_name": "阜新公交IC卡",
+        "region": "辽宁省 阜新市",
+        "issuer": "阜新虎跃城市公交有限公司"
+    },
+    {
+        "id": "51209",
+        "name": "Liaoyang, Liaoning",
+        "local_name": "辽阳交通一卡通",
+        "region": "辽宁省 辽阳市",
+        "issuer": "辽阳市公共汽车有限公司"
+    },
+    {
+        "id": "51210",
+        "name": "Panjin, Liaoning",
+        "local_name": "盘锦公交IC卡",
+        "region": "辽宁省 盘锦市",
+        "issuer": "盘锦市公共交通有限公司"
+    },
+    {
+        "id": "51211",
+        "name": "Tieling, Liaoning",
+        "local_name": "铁岭全国交通一卡通",
+        "region": "辽宁省 铁岭市",
+        "issuer": "铁岭市公共汽车公司"
+    },
+    {
+        "id": "51212",
+        "name": "Chaoyang, Liaoning",
+        "local_name": "朝阳公交IC卡互联互通卡",
+        "region": "辽宁省 朝阳市",
+        "issuer": "朝阳市公共交通有限责任公司"
+    },
+    {
+        "id": "51213",
+        "name": "Huludao, Liaoning",
+        "local_name": "葫芦岛公交IC卡",
+        "region": "辽宁省 葫芦岛市",
+        "issuer": "葫芦岛城市公交客运有限公司"
+    },
+    {
+        "id": "51300",
+        "name": "Taiyuan, Shanxi",
+        "local_name": "太原公交IC卡全国交通一卡通",
+        "region": "山西省 太原市",
+        "issuer": "太原公共交通控股(集团)有限公司"
+    },
+    {
+        "id": "51301",
+        "name": "Datong, Shanxi",
+        "local_name": "大同公交IC卡交通一卡通",
+        "region": "山西省 大同市",
+        "issuer": "大同市公共交通有限责任公司"
+    },
+    {
+        "id": "51302",
+        "name": "Yangquan, Shanxi",
+        "local_name": "阳泉公交IC卡全国交通一卡通",
+        "region": "山西省 阳泉市",
+        "issuer": "阳泉市公共交通有限责任公司"
+    },
+    {
+        "id": "51303",
+        "name": "Changzhi, Shanxi",
+        "local_name": "通联卡/公交通卡",
+        "region": "山西省 长治市",
+        "issuer": "长治市公共交通集团有限责任公司"
+    },
+    {
+        "id": "51304",
+        "name": "Jincheng, Shanxi",
+        "local_name": "晋城公交IC卡",
+        "region": "山西省 晋城市",
+        "issuer": "晋城市公共交通有限公司"
+    },
+    {
+        "id": "51305",
+        "name": "Shuozhou, Shanxi",
+        "local_name": "朔州交通一卡通",
+        "region": "山西省 朔州市",
+        "issuer": "朔州市公共汽车交通责任有限公司"
+    },
+    {
+        "id": "51306",
+        "name": "Xinzhou, Shanxi",
+        "local_name": "三晋通·忻州通",
+        "region": "山西省 忻州市",
+        "issuer": "忻州公共交通有限公司"
+    },
+    {
+        "id": "51307",
+        "name": "Lüliang, Shanxi",
+        "local_name": "畅行通卡·吕梁公交IC卡",
+        "region": "山西省 吕梁市",
+        "issuer": "山西畅行通卡科技服务有限公司"
+    },
+    {
+        "id": "51308",
+        "name": "Jinzhong, Shanxi",
+        "local_name": "晋中交通一卡通",
+        "region": "山西省 晋中市",
+        "issuer": "晋中瑞达公交有限公司"
+    },
+    {
+        "id": "51309",
+        "name": "Linfen, Shanxi",
+        "local_name": "临汾公共交通一卡通",
+        "region": "山西省 临汾市",
+        "issuer": "临汾公共交通有限公司"
+    },
+    {
+        "id": "51310",
+        "name": "Yuncheng, Shanxi",
+        "local_name": "运城全国交通一卡通",
+        "region": "山西省 运城市",
+        "issuer": "运城市公共交通公司"
+    },
+    {
+        "id": "51311",
+        "name": "Taiyuan, Shanxi",
+        "local_name": "畅行通卡·山西交通一卡通",
+        "region": "山西省 太原市",
+        "issuer": "山西畅行通卡科技服务有限公司"
+    },
+    {
+        "id": "51400",
+        "name": "Wuhan, Hubei",
+        "local_name": "武汉通交通联合卡",
+        "region": "湖北省 武汉市",
+        "issuer": "武汉城市一卡通支付有限公司"
+    },
+    {
+        "id": "51401",
+        "name": "Huangshi, Hubei",
+        "local_name": "黄石公交IC卡",
+        "region": "湖北省 黄石市",
+        "issuer": "黄石市城市公交集团有限公司"
+    },
+    {
+        "id": "51402",
+        "name": "Shiyan, Hubei",
+        "local_name": "车城通全国交通一卡通",
+        "region": "湖北省 十堰市",
+        "issuer": "十堰市车城通科技有限公司"
+    },
+    {
+        "id": "51403",
+        "name": "Yichang, Hubei",
+        "local_name": "全国一卡通·湖北宜昌",
+        "region": "湖北省 宜昌市",
+        "issuer": "宜昌公交集团有限责任公司"
+    },
+    {
+        "id": "51404",
+        "name": "Suizhou, Hubei",
+        "local_name": "随州一卡通",
+        "region": "湖北省 随州市",
+        "issuer": "随州市公共交通有限责任公司"
+    },
+    {
+        "id": "51405",
+        "name": "Xiangyang, Hubei",
+        "local_name": "襄阳全国公交一卡通",
+        "region": "湖北省 襄阳市",
+        "issuer": "襄阳市公共交通集团有限责任公司"
+    },
+    {
+        "id": "51406",
+        "name": "Ezhou, Hubei",
+        "local_name": "鄂州交通IC卡",
+        "region": "湖北省 鄂州市",
+        "issuer": "鄂州市公共交通有限公司"
+    },
+    {
+        "id": "51407",
+        "name": "Jingmen, Hubei",
+        "local_name": "荆门市民卡",
+        "region": "湖北省 荆门市",
+        "issuer": "荆门市公共交通集团有限公司"
+    },
+    {
+        "id": "51408",
+        "name": "Huanggang, Hubei",
+        "local_name": "黄冈全国公交一卡通",
+        "region": "湖北省 黄冈市",
+        "issuer": "黄冈市公共交通发展有限公司"
+    },
+    {
+        "id": "51409",
+        "name": "Xiaogan, Hubei",
+        "local_name": "全国一卡通·湖北孝感",
+        "region": "湖北省 孝感市",
+        "issuer": "孝感市众益公交集团众力公共交通运输有限责任公司"
+    },
+    {
+        "id": "51410",
+        "name": "Xianning, Hubei",
+        "local_name": "咸宁一卡通",
+        "region": "湖北省 咸宁市",
+        "issuer": "咸宁市枫丹一卡通管理有限公司"
+    },
+    {
+        "id": "51411",
+        "name": "Jingzhou, Hubei",
+        "local_name": "荆州版全国一卡通",
+        "region": "湖北省 荆州市",
+        "issuer": "荆州市公共交通集团有限责任公司"
+    },
+    {
+        "id": "51412",
+        "name": "Enshi, Hubei",
+        "local_name": "恩施全国一卡通",
+        "region": "湖北省 恩施土家族苗族自治州",
+        "issuer": "恩施市公共汽车有限责任公司"
+    },
+    {
+        "id": "51413",
+        "name": "Qianjiang, Hubei",
+        "local_name": "潜江一卡通",
+        "region": "湖北省 潜江市",
+        "issuer": "湖北楚捷公共交通股份有限公司"
+    },
+    {
+        "id": "51414",
+        "name": "Xiantao, Hubei",
+        "local_name": "仙桃全国一卡通",
+        "region": "湖北省 仙桃市",
+        "issuer": "仙桃市顺达公交服务有限公司"
+    },
+    {
+        "id": "51700",
+        "name": "Beijing",
+        "local_name": "北京一卡通",
+        "region": "北京",
+        "issuer": "北京市政交通一卡通支付有限公司"
+    }
+]

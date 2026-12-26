@@ -37,6 +37,9 @@
 static const uint8_t china_aid_tunion[] = {0xA0, 0x00, 0x00, 0x06, 0x32, 0x01, 0x01, 0x05};
 static const uint8_t china_aid_cityunion[] = {0xA0, 0x00, 0x00, 0x00, 0x03, 0x86, 0x98, 0x07, 0x01};
 
+// card number issuer codes, from TransitICScanner cnTunion
+#define TUNION_ISSUERS          "parsers/tunion_issuers"
+
 static bool china_name_is(const transit_china_card_t *card, const void *name, size_t len) {
     return card != NULL && card->name_len == len && memcmp(card->name, name, len) == 0;
 }
@@ -215,6 +218,29 @@ static bool tunion_serial_str(const transit_china_card_t *card, char *out, size_
     return true;
 }
 
+// card number digits 4..8, after the fixed 0310 prefix
+static bool tunion_issuer_id(const transit_china_card_t *card, char *out, size_t outlen) {
+    if (china_has(&card->file15, 10, 5) == false) {
+        return false;
+    }
+    snprintf(out, outlen, "%.5s", sprint_hex_inrow(card->file15.data + 10, 5) + 4);
+    return true;
+}
+
+static void tunion_print_issuer(const transit_china_card_t *card) {
+    char id[8];
+    if (tunion_issuer_id(card, id, sizeof(id)) == false) {
+        return;
+    }
+    const char *name = transit_table_field(TUNION_ISSUERS, id, "name");
+    const char *local = transit_table_field(TUNION_ISSUERS, id, "local_name");
+    if (name == NULL || local == NULL) {
+        transit_print_kv("Issuer", TRANSIT_NA " ( %s )", id);
+        return;
+    }
+    transit_print_kv("Issuer", "%s, %s ( %s )", local, name, id);
+}
+
 static bool tunion_balance(const transit_china_card_t *card, int64_t *out) {
     if (card->has_balance[0] == false) {
         return false;
@@ -303,6 +329,7 @@ int tunion_parser_parse(const transit_china_card_t *card) {
     transit_print_header("China T-Union");
     china_print_name(card);
     transit_print_kv("Card number", _YELLOW_("%s"), tunion_serial_str(card, buf, sizeof(buf)) ? buf : TRANSIT_NA);
+    tunion_print_issuer(card);
     bool has = tunion_balance(card, &bal);
     china_print_balance(has, bal);
     china_print_validity(&card->file15, 20, 24);
@@ -504,7 +531,8 @@ int tunion_selftest(void) {
 
     transit_china_card_t card;
     china_test_card(&card, china_aid_tunion, sizeof(china_aid_tunion));
-    static const uint8_t sn[] = {0x03, 0x10, 0x00, 0x00, 0x12, 0x34, 0x56, 0x78, 0x90, 0x12};
+    // Shanghai issuer 47700
+    static const uint8_t sn[] = {0x03, 0x10, 0x47, 0x70, 0x01, 0x23, 0x45, 0x67, 0x89, 0x01};
     card.file15.len = 30;
     memcpy(card.file15.data + 10, sn, sizeof(sn));
     transit_set_bits_be(card.file15.data + 20, 4, 0, 32, 0x20190301);
@@ -517,7 +545,10 @@ int tunion_selftest(void) {
     char buf[128];
     int64_t bal = 0;
     bool ok = transit_china_check_identify("identify", &card, "China T-Union", TRANSIT_ID_MATCH);
-    ok &= transit_check_str("serial", tunion_serial_str(&card, buf, sizeof(buf)) ? buf : "", "3100000123456789012");
+    ok &= transit_check_str("serial", tunion_serial_str(&card, buf, sizeof(buf)) ? buf : "", "3104770012345678901");
+    ok &= transit_check_str("issuer id", tunion_issuer_id(&card, buf, sizeof(buf)) ? buf : "", "47700");
+    ok &= transit_check_str("issuer", transit_table_field(TUNION_ISSUERS, buf, "local_name"), "\xE4\xB8\x8A\xE6\xB5\xB7\xE5\x85\xAC\xE5\x85\xB1\xE4\xBA\xA4\xE9\x80\x9A\xE5\x8D\xA1");
+    ok &= transit_check_str("issuer place", transit_table_field(TUNION_ISSUERS, "48500", "name"), "Hong Kong");
     ok &= transit_check("balance", tunion_balance(&card, &bal) ? (uint64_t)bal : UINT64_MAX, 1234);
     ok &= china_check_date("valid from", &card.file15, 20, "2019-03-01");
     ok &= china_check_date("valid to", &card.file15, 24, "2029-03-01");
