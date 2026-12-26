@@ -693,14 +693,14 @@ static RAMFUNC int Handle14443bSampleFromReader(uint8_t bit) {
                 if ((Uart.shiftReg & 0x200) && !(Uart.shiftReg & 0x001)) {
                     // this is a data byte, with correct
                     // start and stop bits
-                    Uart.output[Uart.byteCnt] = (Uart.shiftReg >> 1) & 0xFF;
-                    Uart.byteCnt++;
-
                     if (Uart.byteCnt >= Uart.byteCntMax) {
                         // Buffer overflowed, give up
                         LED_A_OFF();
                         Uart.state = STATE_14B_UNSYNCD;
                     } else {
+                        Uart.output[Uart.byteCnt] = (Uart.shiftReg >> 1) & 0xFF;
+                        Uart.byteCnt++;
+
                         // so get the next byte now
                         Uart.posCnt = 0;
                         Uart.state = STATE_14B_AWAITING_START_BIT;
