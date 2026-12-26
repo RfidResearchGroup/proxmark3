@@ -4861,6 +4861,12 @@ static int mf_keys_to_eml(const sector_t *e_sector, size_t sectors_cnt) {
     return res;
 }
 
+// key free auth to sector a or b gets a nonce. A failed select counts as yes
+static bool mfc_card_has_sector(uint8_t a, uint8_t b) {
+    return (detect_classic_auth_block(mfFirstBlockOfSector(a), MF_KEY_A) != 0) ||
+           (detect_classic_auth_block(mfFirstBlockOfSector(b), MF_KEY_A) != 0);
+}
+
 static int CmdHF14AMfChk_fast(const char *Cmd) {
     CLIParserContext *ctx;
     // the result of an emulator memory transfer the command was asked for
@@ -4955,18 +4961,18 @@ static int CmdHF14AMfChk_fast(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    // 2K / 4K asked, the card gets no nonce for a block it doesn't have
+    // 2K / 4K asked, the card gets no nonce for blocks it doesn't have. EV1 1K answers in sectors 16-17
     uint8_t sectors_asked = sectorsCnt;
-    if ((sectorsCnt == MIFARE_4K_MAXSECTOR) && (detect_classic_auth_block(mfFirstBlockOfSector(32), MF_KEY_A) == false)) {
+    if ((sectorsCnt == MIFARE_4K_MAXSECTOR) && (mfc_card_has_sector(32, 39) == false)) {
         sectorsCnt = MIFARE_2K_MAXSECTOR;
     }
 
-    if ((sectorsCnt == MIFARE_2K_MAXSECTOR) && (detect_classic_auth_block(mfFirstBlockOfSector(16), MF_KEY_A) == false)) {
+    if ((sectorsCnt == MIFARE_2K_MAXSECTOR) && (mfc_card_has_sector(18, 31) == false)) {
         sectorsCnt = MIFARE_1K_MAXSECTOR;
     }
 
     if (sectorsCnt != sectors_asked) {
-        PrintAndLogEx(WARNING, "Card has no sector %u, using " _YELLOW_("%u") " sectors", sectorsCnt, sectorsCnt);
+        PrintAndLogEx(WARNING, "Card is smaller than %u sectors, using " _YELLOW_("%u") " sectors", sectors_asked, sectorsCnt);
     }
 
     uint8_t *keyBlock = NULL;

@@ -10,6 +10,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `hf mfdes info`, `hf mfp info` - show the NXP batch number as text too (@linuxgemini)
 - Fixed `hf mfdes info`, `hf mfp info` - production week no longer includes the FabKey bit, e.g. `week a0` (@linuxgemini)
 - Fixed `hf mf value` - trace keeps the value command, read back in the same session (@iceman1001)
+- Changed `hf mf fchk` - size probe skips EV1 sectors 16-17, `--2k` probes sectors 18 / 31, `--4k` 32 / 39 (@iceman1001)
 - Fixed `hf mf fchk` - strategy 2 stops when the card is lost, not ~2 min of failing selects (@iceman1001)
 - Changed `hf mf fchk` - `--2k` / `--4k` fall back to the sectors the card has (@iceman1001)
 - Changed `hf mf fchk` - with more key chunks, a nested dictionary check once a key is known, 20s -> 0.4s on a 1K (@iceman1001)
