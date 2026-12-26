@@ -209,12 +209,12 @@ int fcf_selftest(void) {
     PrintAndLogEx(INFO, "");
     PrintAndLogEx(INFO, "Testing FCF campus card decode");
 
-    // class 01, student 1029384756, name YAMADA TARO, issued 2024-04-01, expires 2028-03-31
+    // sample from the KMC blog post, vendor code masked by its author
     static const uint8_t id[FCF_LEN] = {
-        '0', '1', '1', '0', '2', '9', '3', '8', '4', '7', '5', '6', 0x00, 0x00, '0', '1',
-        0xD4, 0xCF, 0xC0, 0xDE, 0x20, 0xC0, 0xDB, 0xB3, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        '2', '6', '0', '1', '0', '0', '4', '8', '2', '0', '2', '4', '0', '4', '0', '1',
-        '2', '0', '2', '8', '0', '3', '3', '1', '0', '0', '0', '0', '0', '0', '0', '0',
+        0x30, 0x31, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x38, 0x32, 0x00, 0x00, 0x30, 0x32,
+        0xB8, 0xC1, 0xB8, 0xB6, 0xDD, 0x20, 0xD5, 0xB3, 0xC0, 0xDE, 0xC1, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x32, 0x36, 0x30, 0x31, 0x30, 0x30, 0x34, 0x38, 0x31, 0x39, 0x33, 0x34, 0x31, 0x30, 0x31, 0x36,
+        0x31, 0x39, 0x34, 0x32, 0x31, 0x32, 0x31, 0x35, 0x58, 0x58, 0x58, 0x58, 0x58, 0x58, 0x58, 0x58,
     };
 
     const transit_felica_service_t svc[] = { { FCF_SERVICE_ID, 4, id } };
@@ -225,11 +225,13 @@ int fcf_selftest(void) {
     ok &= transit_check("layout", fcf_is_known_layout(&svc[0]), 1);
     char buf[64];
     fcf_ascii(buf, sizeof(buf), id + FCF_OFF_NUMBER, FCF_OFF_REISSUE - FCF_OFF_NUMBER);
-    ok &= transit_check_str("student number", buf, "1029384756");
+    ok &= transit_check_str("student number", buf, "0000000082");
     fcf_kana(buf, sizeof(buf), id + FCF_OFF_NAME, FCF_BLOCK);
-    ok &= transit_check_str("name", buf, "\xEF\xBE\x94\xEF\xBE\x8F\xEF\xBE\x80\xEF\xBE\x9E \xEF\xBE\x80\xEF\xBE\x9B\xEF\xBD\xB3");
+    ok &= transit_check_str("name", buf, "\xEF\xBD\xB8\xEF\xBE\x81\xEF\xBD\xB8\xEF\xBD\xB6\xEF\xBE\x9D \xEF\xBE\x95\xEF\xBD\xB3\xEF\xBE\x80\xEF\xBE\x9E\xEF\xBE\x81");
+    fcf_date(buf, sizeof(buf), id + FCF_OFF_ISSUED);
+    ok &= transit_check_str("issued", buf, "1934-10-16");
     fcf_date(buf, sizeof(buf), id + FCF_OFF_EXPIRES);
-    ok &= transit_check_str("expires", buf, "2028-03-31");
+    ok &= transit_check_str("expires", buf, "1942-12-15");
     if (ok) {
         ok &= (fcf_parser_parse(&card) == PM3_SUCCESS);
     }
