@@ -8348,7 +8348,7 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_lit0("v", "verbose", "verbose output"),
-        arg_lit0("2", "mad2", "read MAD2 sector 0x10 even if GPB says MAD v1 (4k)"),
+        arg_lit0("2", "mad2", "read MAD2 sector 0x10 even if GPB says MAD v1"),
         arg_str0("k", "key", "<hex>", "custom key for MAD and NDEF sectors"),
         arg_param_end
     };
@@ -8381,6 +8381,9 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
         PrintAndLogEx(WARNING, "Key must be 12 hex digits. Got %d", keylen * 2);
         return PM3_EINVARG;
     }
+
+    // explicit --mini / --1k rules out a MAD2
+    bool type_given = ((m0 + m1 + m2 + m4) > 0);
 
     // validations
     if ((m0 + m1 + m2 + m4) > 1) {
@@ -8521,18 +8524,15 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
     // read MAD Sector 16
     mad2_sector_t mad2_sector = {0};
     const mad2_sector_t *pmad2 = NULL;
-    if (m4 && (MADHasMAD2(&sector0) || force_mad2)) {
-        if (mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, g_mifare_mad_key, (uint8_t *)&mad2_sector) &&
-                (keylen == 0 || mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, key, (uint8_t *)&mad2_sector))) {
-            if (keylen) {
-                PrintAndLogEx(ERR, "error, reading sector 10. Card doesn't have MAD or the custom key is wrong");
-            } else {
-                PrintAndLogEx(ERR, "error, reading sector 10. Card doesn't have MAD or doesn't have MAD on default keys");
-                PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`hf mf ndefwrite -k `") " with your custom key");
-            }
-            return PM3_ESOFT;
+    if (MADHasMAD2(&sector0) || force_mad2) {
+        if (type_given && numSectors <= MF_MAD2_SECTOR) {
+            PrintAndLogEx(WARNING, "MIFARE type has no sector 0x10, skipping MAD 2");
+        } else if (mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, g_mifare_mad_key, (uint8_t *)&mad2_sector) == PM3_SUCCESS ||
+                   (keylen && mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, key, (uint8_t *)&mad2_sector) == PM3_SUCCESS)) {
+            pmad2 = &mad2_sector;
+        } else {
+            PrintAndLogEx(WARNING, "error, reading sector 0x10. Card doesn't have MAD 2 or the key is wrong, skipping MAD 2");
         }
-        pmad2 = &mad2_sector;
     }
 
     mad_entry_list_t mad_list = {0};

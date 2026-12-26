@@ -7,6 +7,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `lf gproxii reader` - reads wherever the first frame starts in the sample (@mfcarroll)
 - Added usage instructions on Huawei HarmonyOS (@team-orangeBlue)
 - Fixed `hf gallagher reader -c` - only read MAD2 sector when GPB says MAD v2 (@iceman1001)
+- Fixed `hf mf ndefwrite` - MAD2 read follows GPB / `-2`, not `--4k`; a failed MAD2 read warns and goes on with MAD1 (@iceman1001)
 - Fixed `hf mf mad` / `ndefread` / `ndefwrite` - only read MAD2 sector when GPB says MAD v2, `--mad2` forces it (@iceman1001)
 - Changed `hf mf ndefwrite` - added `-k` custom key for MAD and NDEF sectors, `-2` short for `--mad2` (@iceman1001)
 - Fixed `hf mf chk` / `fchk` / `autopwn` / `hardnested` / `value` - keys of wrong length are skipped with a message instead of dropped, joined or zero padded (@iceman1001)
