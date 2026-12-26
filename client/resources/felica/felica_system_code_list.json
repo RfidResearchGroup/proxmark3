@@ -922,7 +922,7 @@
       {
         "name": "FCF Campus Card",
         "type": "access",
-        "description": "FCF (Campus Card Format) area used by university student ID cards, holding data such as student number",
+        "description": "FCF (FeliCa Common-use Format) area used by student and employee ID cards, holding data such as ID number and name",
         "nodes": [
           {
             "code": "801AFF1A"

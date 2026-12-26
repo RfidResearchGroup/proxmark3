@@ -17,7 +17,9 @@
 //
 // Service 1A8B layout from a Kyoto University card,
 // https://blog.kmc.gr.jp/entry/2014/12/24/234409
-// Universities differ, only cards matching that layout are decoded.
+// Other cards decode as the FCF forum basic ID layout (FCF-M03), per
+// JIPDEC report 21-H006, https://www.jipdec.or.jp/archives/publications/J0004461.pdf
+// pp. B-9..B-12.
 //-----------------------------------------------------------------------------
 
 #ifndef PARSEFCF_H__

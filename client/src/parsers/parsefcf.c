@@ -162,14 +162,14 @@ static void fcf_print_date(const char *label, const uint8_t *d) {
     }
 }
 
-static void fcf_print_name(const uint8_t *d) {
+static void fcf_print_kana(const char *label, const uint8_t *d) {
     char s[(FCF_BLOCK * 3) + 1];
     if (transit_is_zero(d, FCF_BLOCK)) {
-        transit_print_kv("Name", TRANSIT_NA);
+        transit_print_kv(label, TRANSIT_NA);
     } else if (fcf_kana(s, sizeof(s), d, FCF_BLOCK)) {
-        transit_print_kv("Name", _YELLOW_("%s"), s);
+        transit_print_kv(label, _YELLOW_("%s"), s);
     } else {
-        transit_print_kv("Name", "%s", sprint_hex_inrow(d, FCF_BLOCK));
+        transit_print_kv(label, "%s", sprint_hex_inrow(d, FCF_BLOCK));
     }
 }
 
@@ -182,26 +182,35 @@ int fcf_parser_parse(const transit_felica_card_t *card) {
     const uint8_t *d = s->blocks;
 
     transit_print_header("FCF Campus Card");
-    if (fcf_is_known_layout(s) == false) {
-        // layout differs per university
-        for (uint16_t i = 0; i < s->block_count && i < 4; i++) {
+    if (s->block_count < 4) {
+        for (uint16_t i = 0; i < s->block_count; i++) {
             char label[16];
             snprintf(label, sizeof(label), "Block %u", (unsigned)i);
             fcf_print_text(label, d + ((size_t)i * FCF_BLOCK), FCF_BLOCK);
         }
-        PrintAndLogEx(INFO, "Layout unknown, block text printed as is");
+        PrintAndLogEx(INFO, "Short read, block text printed as is");
+        return PM3_SUCCESS;
+    }
+
+    if (fcf_is_known_layout(s) == false) {
+        // FCF forum basic ID layout
+        fcf_print_text("ID number", d, FCF_BLOCK);
+        fcf_print_kana("Name", d + FCF_OFF_NAME);
+        fcf_print_kana("Affiliation", d + FCF_OFF_SCHOOL);
+        fcf_print_date("Expires", d + FCF_OFF_EXPIRES);
+        fcf_print_text("Issuer data", d + FCF_OFF_VENDOR, 8);
         return PM3_SUCCESS;
     }
 
     fcf_print_text("Student number", d + FCF_OFF_NUMBER, FCF_OFF_REISSUE - FCF_OFF_NUMBER);
-    fcf_print_name(d + FCF_OFF_NAME);
+    fcf_print_kana("Name", d + FCF_OFF_NAME);
     transit_print_kv("Holder class", _YELLOW_("%c%c"), d[FCF_OFF_CLASS], d[FCF_OFF_CLASS + 1]);
     fcf_print_text("Reissue count", d + FCF_OFF_REISSUE, 1);
     fcf_print_text("Sex code", d + FCF_OFF_SEX, 1);
     fcf_print_text("School code", d + FCF_OFF_SCHOOL, 8);
     fcf_print_date("Issued", d + FCF_OFF_ISSUED);
     fcf_print_date("Expires", d + FCF_OFF_EXPIRES);
-    fcf_print_text("Vendor code", d + FCF_OFF_VENDOR, 8);
+    fcf_print_text("Issuer data", d + FCF_OFF_VENDOR, 8);
     return PM3_SUCCESS;
 }
 
@@ -232,6 +241,23 @@ int fcf_selftest(void) {
     ok &= transit_check_str("issued", buf, "1934-10-16");
     fcf_date(buf, sizeof(buf), id + FCF_OFF_EXPIRES);
     ok &= transit_check_str("expires", buf, "1942-12-15");
+    if (ok) {
+        ok &= (fcf_parser_parse(&card) == PM3_SUCCESS);
+    }
+
+    // FCF forum basic ID layout, made up values
+    static const uint8_t std[FCF_LEN] = {
+        'E', '0', '0', '1', '2', '3', '4', '5', 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        'T', 'A', 'R', 'O', ' ', 'F', 'E', 'L', 'I', 'C', 'A', 0x00, 0x00, 0x00, 0x00, 0x00,
+        0xBC, 0xAD, 0xB3, 0xBC, 0xDE, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        '2', '0', '3', '0', '0', '3', '3', '1', 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    };
+    const transit_felica_service_t std_svc[] = { { FCF_SERVICE_ID, 4, std } };
+    sys.services = std_svc;
+    ok &= transit_check("std detected", is_valid_fcf_card(&card), 1);
+    ok &= transit_check("std not kyoto layout", fcf_is_known_layout(&std_svc[0]), 0);
+    fcf_kana(buf, sizeof(buf), std + FCF_OFF_SCHOOL, FCF_BLOCK);
+    ok &= transit_check_str("affiliation", buf, "\xEF\xBD\xBC\xEF\xBD\xAD\xEF\xBD\xB3\xEF\xBD\xBC\xEF\xBE\x9E");
     if (ok) {
         ok &= (fcf_parser_parse(&card) == PM3_SUCCESS);
     }
