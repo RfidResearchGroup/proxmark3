@@ -8,6 +8,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Added usage instructions on Huawei HarmonyOS (@team-orangeBlue)
 - Fixed `hf gallagher reader -c` - only read MAD2 sector when GPB says MAD v2 (@iceman1001)
 - Fixed `hf mf ndefwrite` - MAD2 read follows GPB / `-2`, not `--4k`; a failed MAD2 read warns and goes on with MAD1 (@iceman1001)
+- Changed `hf mf mad` / `ndefread` / `ndefwrite` - added `--ma` / `--mb` custom MAD key A / B, a failed MAD2 read always warns (@iceman1001)
+- Changed `hf mf ndefwrite` - `-k` is tried before the default NDEF keys, not instead of them (@iceman1001)
 - Fixed `hf mf mad` / `ndefread` / `ndefwrite` - only read MAD2 sector when GPB says MAD v2, `--mad2` forces it (@iceman1001)
 - Changed `hf mf ndefwrite` - added `-k` custom key for MAD and NDEF sectors, `-2` short for `--mad2` (@iceman1001)
 - Fixed `hf mf chk` / `fchk` / `autopwn` / `hardnested` / `value` - keys of wrong length are skipped with a message instead of dropped, joined or zero padded (@iceman1001)
