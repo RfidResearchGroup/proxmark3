@@ -253,6 +253,11 @@ bool path_is_directory(const char *path);
 bool path_is_regular_file(const char *path);
 
 /**
+ * @brief Create a directory. Its parent must exist.
+ */
+bool path_create_directory(const char *path);
+
+/**
  * @brief Check whether a path is absolute.
  */
 bool path_is_absolute(const char *path);

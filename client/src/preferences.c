@@ -1237,7 +1237,8 @@ static int setCmdSavePaths(const char *Cmd) {
     CLIParserInit(&ctx, "prefs set savepaths",
                   "Set persistent preference of file paths in the client",
                   "prefs set savepaths --dump /home/mydumpfolder      -> all dump files will be saved into this folder\n"
-                  "prefs set savepaths --def /home/myfolder -c    -> create if needed, all files will be saved into this folder"
+                  "prefs set savepaths --def /home/myfolder -c    -> create if needed, all files will be saved into this folder\n"
+                  "prefs set savepaths --dump /home/mydumps --trace /home/mytraces    -> set several at once"
                  );
 
     void *argtable[] = {
@@ -1269,45 +1270,75 @@ static int setCmdSavePaths(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    savePaths_t path_item = spItemCount;
-    char *path = NULL;
-    if (deflen) {
-        path_item = spDefault;
-        path = def_path;
-    }
-    if (dulen) {
-        path_item = spDump;
-        path = dump_path;
-    }
-    if (tlen) {
-        path_item = spTrace;
-        path = trace_path;
-    }
+    // same order as savePaths_t
+    char *paths[spItemCount] = {def_path, dump_path, trace_path};
 
-    // remove trailing slash.
-    size_t nplen = strlen(path);
-    if ((path[nplen - 1] == '/') || (path[nplen - 1] == '\\')) {
-        path[nplen - 1] = 0x00;
-    }
+    // check all of them before setting any
+    for (int i = 0; i < spItemCount; i++) {
 
-    // Check path
-    if (fileExists(path) == false && create_dir == false) {
-        PrintAndLogEx(ERR, "path does not exist... "_RED_("%s"), path);
-    }
-
-    // do we need to create it
-    //    if (!fileExists(newValue))
-    //        create_path (newValue); //mkdir (newValue,0x777);
-
-    if (path_item < spItemCount) {
-        if (strcmp(path, g_session.defaultPaths[path_item]) != 0) {
-            showSavePathState(path_item, prefShowOLD);
-            setDefaultPath(path_item, path);
-            showSavePathState(path_item, prefShowNEW);
-            preferences_save();
-        } else {
-            showSavePathState(path_item, prefShowNone);
+        char *path = paths[i];
+        size_t nplen = strlen(path);
+        if (nplen == 0) {
+            continue;
         }
+
+        // remove trailing slash.  Not from a root,  "/" or "C:\"
+        bool is_root = (nplen == 1) || (path[nplen - 2] == ':');
+        if (is_root == false) {
+            if ((path[nplen - 1] == '/') || (path[nplen - 1] == '\\')) {
+                path[nplen - 1] = 0x00;
+            }
+        }
+
+        // Check path
+        if (fileExists(path) == false && create_dir == false) {
+            PrintAndLogEx(ERR, "path does not exist... "_RED_("%s"), path);
+            return PM3_EFILE;
+        }
+
+        // path_is_directory() refuses symlinks
+        if (path_is_regular_file(path)) {
+            PrintAndLogEx(ERR, "path is not a directory... "_RED_("%s"), path);
+            return PM3_EFILE;
+        }
+    }
+
+    // create the missing ones
+    for (int i = 0; i < spItemCount; i++) {
+
+        if (paths[i][0] == '\0') {
+            continue;
+        }
+
+        if (fileExists(paths[i])) {
+            continue;
+        }
+
+        if (path_create_directory(paths[i]) == false) {
+            PrintAndLogEx(ERR, "could not create... "_RED_("%s"), paths[i]);
+            return PM3_EFILE;
+        }
+    }
+
+    bool changed = false;
+    for (int i = 0; i < spItemCount; i++) {
+
+        if (paths[i][0] == '\0') {
+            continue;
+        }
+
+        if (strcmp(paths[i], g_session.defaultPaths[i]) != 0) {
+            showSavePathState(i, prefShowOLD);
+            setDefaultPath(i, paths[i]);
+            showSavePathState(i, prefShowNEW);
+            changed = true;
+        } else {
+            showSavePathState(i, prefShowNone);
+        }
+    }
+
+    if (changed) {
+        preferences_save();
     }
 
     return PM3_SUCCESS;
@@ -1658,7 +1689,7 @@ static command_t CommandTableSet[] = {
     {"color",            setCmdColor,         AlwaysAvailable, "Set color support"},
     {"emoji",            setCmdEmoji,         AlwaysAvailable, "Set emoji display"},
     {"hints",            setCmdHint,          AlwaysAvailable, "Set hint display"},
-    {"savepaths",        setCmdSavePaths,     AlwaysAvailable, "... to be adjusted next ... "},
+    {"savepaths",        setCmdSavePaths,     AlwaysAvailable, "Set file folders"},
     //  {"devicedebug",      setCmdDeviceDebug,   AlwaysAvailable, "Set device debug level"},
     {"output",           setCmdOutput,        AlwaysAvailable, "Set dump output style"},
     {"plotsliders",      setCmdPlotSliders,   AlwaysAvailable, "Set plot slider display"},

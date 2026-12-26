@@ -163,6 +163,17 @@ bool path_is_regular_file(const char *path) {
     return S_ISREG(st.st_mode) != 0;
 }
 
+bool path_create_directory(const char *path) {
+    if (path == NULL) {
+        return false;
+    }
+#ifdef _WIN32
+    return _mkdir(path) == 0;
+#else
+    return mkdir(path, 0700) == 0;
+#endif
+}
+
 /**
  * @brief checks if path is an absolute path.
  * @param path
