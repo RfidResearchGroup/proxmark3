@@ -1722,10 +1722,11 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
 
     float brute_force_depth;
 
-    // nonce file content, saved when acquisition ends
+    // nonce file content, saved after each reply and when acquisition ends
     uint8_t *fbuf = NULL;
     size_t fbuf_len = 0;
     size_t fbuf_size = 0;
+    bool fbuf_save = true;
     int res = PM3_SUCCESS;
 
     // init to ZERO
@@ -1855,6 +1856,11 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
             }
             //total_num_nonces += num_sampled_nonces;
 
+            // a killed client still leaves the nonces so far, stop retrying once a save fails
+            if (fbuf && fbuf_save) {
+                fbuf_save = (saveFileOverwrite(filename, ".bin", fbuf, fbuf_len, false) == PM3_SUCCESS);
+            }
+
             if (first_byte_num == 256) {
                 if (hardnested_stage == CHECK_1ST_BYTES) {
                     bool got_match = false;
@@ -1925,7 +1931,7 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
 out:
     // the nonces so far, also when acquisition failed
     if (fbuf) {
-        saveFileOverwrite(filename, ".bin", fbuf, fbuf_len);
+        saveFileOverwrite(filename, ".bin", fbuf, fbuf_len, true);
         free(fbuf);
     }
     return res;

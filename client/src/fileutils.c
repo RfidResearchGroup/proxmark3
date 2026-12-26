@@ -564,7 +564,7 @@ int saveFile(const char *preferredName, const char *suffix, const void *data, si
     return saveFileEx(preferredName, suffix, data, datalen, spDefault);
 }
 // takes ownership of fileName
-static int save_file_binary(char *fileName, const void *data, size_t datalen) {
+static int save_file_binary(char *fileName, const void *data, size_t datalen, bool verbose) {
     // Opening file for writing in binary mode
     FILE *f = fopen(fileName, "wb");
     if (f == NULL) {
@@ -579,7 +579,9 @@ static int save_file_binary(char *fileName, const void *data, size_t datalen) {
         free(fileName);
         return PM3_EFILE;
     }
-    PrintAndLogEx(SUCCESS, "Saved " _YELLOW_("%zu") " bytes to binary file `" _YELLOW_("%s") "`", datalen, fileName);
+    if (verbose) {
+        PrintAndLogEx(SUCCESS, "Saved " _YELLOW_("%zu") " bytes to binary file `" _YELLOW_("%s") "`", datalen, fileName);
+    }
     free(fileName);
     return PM3_SUCCESS;
 }
@@ -595,11 +597,11 @@ int saveFileEx(const char *preferredName, const char *suffix, const void *data, 
     }
 
     // We should have a valid filename now, e.g. dumpdata-3.bin
-    return save_file_binary(fileName, data, datalen);
+    return save_file_binary(fileName, data, datalen, true);
 }
 
 // exact name, no save path, no -001 numbering, overwrites
-int saveFileOverwrite(const char *preferredName, const char *suffix, const void *data, size_t datalen) {
+int saveFileOverwrite(const char *preferredName, const char *suffix, const void *data, size_t datalen, bool verbose) {
     if (data == NULL || datalen == 0) {
         return PM3_EINVARG;
     }
@@ -608,7 +610,7 @@ int saveFileOverwrite(const char *preferredName, const char *suffix, const void 
     if (fileName == NULL) {
         return PM3_EMALLOC;
     }
-    return save_file_binary(fileName, data, datalen);
+    return save_file_binary(fileName, data, datalen, verbose);
 }
 
 int saveFileTXT(const char *preferredName, const char *suffix, const void *data, size_t datalen, savePaths_t e_save_path) {
