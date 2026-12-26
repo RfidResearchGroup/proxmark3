@@ -120,6 +120,8 @@ int detect_classic_prng(void);
 int detect_classic_auth(uint8_t key_type);
 int detect_classic_auth_block(uint8_t blockno, uint8_t key_type);
 int detect_classic_nackbug(bool verbose);
+uint16_t mf_magic_ident(bool is_mfc, uint8_t key_type, uint64_t key);
+void mf_magic_print(uint16_t isMagic);
 uint16_t detect_mf_magic(bool is_mfc, uint8_t key_type, uint64_t key);
 int detect_classic_static_nonce(void);
 int detect_classic_static_encrypted_nonce_ex(uint8_t block_no, uint8_t key_type, const uint8_t *key

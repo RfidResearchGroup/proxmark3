@@ -1713,7 +1713,7 @@ int detect_classic_static_encrypted_nonce(uint8_t block_no, uint8_t key_type, co
 
 // try to see if card responses to "Chinese magic backdoor" commands.
 // returns flag
-uint16_t detect_mf_magic(bool is_mfc, uint8_t key_type, uint64_t key) {
+uint16_t mf_magic_ident(bool is_mfc, uint8_t key_type, uint64_t key) {
 
     PacketResponseNG resp;
     clearCommandBuffer();
@@ -1734,6 +1734,10 @@ uint16_t detect_mf_magic(bool is_mfc, uint8_t key_type, uint64_t key) {
     if ((resp.status == PM3_SUCCESS) && resp.length == sizeof(uint16_t)) {
         isMagic = MemLeToUint2byte(resp.data.asBytes);
     }
+    return isMagic;
+}
+
+void mf_magic_print(uint16_t isMagic) {
 
     if (isMagic) {
         PrintAndLogEx(NORMAL, "");
@@ -1798,6 +1802,11 @@ uint16_t detect_mf_magic(bool is_mfc, uint8_t key_type, uint64_t key) {
     if ((isMagic & MAGIC_FLAG_OTP2) == MAGIC_FLAG_OTP2) {
         PrintAndLogEx(SUCCESS, "Magic capabilities... " _GREEN_("OTP 2.0"));
     }
+}
+
+uint16_t detect_mf_magic(bool is_mfc, uint8_t key_type, uint64_t key) {
+    uint16_t isMagic = mf_magic_ident(is_mfc, key_type, key);
+    mf_magic_print(isMagic);
     return isMagic;
 }
 

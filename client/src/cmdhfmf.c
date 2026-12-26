@@ -1299,7 +1299,7 @@ static int mfc_read_tag(iso14a_card_select_t *card, uint8_t *carddata, uint8_t n
     return PM3_SUCCESS ;
 }
 
-static int mf_load_keys(uint8_t **pkeyBlock, uint32_t *pkeycnt, uint8_t *userkey, int userkeylen, const char *filename, int fnlen, bool load_default) {
+static int mf_load_keys(uint8_t **pkeyBlock, uint32_t *pkeycnt, uint8_t *userkey, int userkeylen, const char *filename, int fnlen, bool load_default, bool verbose) {
     // Handle Keys
     *pkeycnt = 0;
     *pkeyBlock = NULL;
@@ -1322,7 +1322,9 @@ static int mf_load_keys(uint8_t **pkeyBlock, uint32_t *pkeycnt, uint8_t *userkey
             PrintAndLogEx(DEBUG, _YELLOW_("%2d") " - %s", i, sprint_hex(*pkeyBlock + i * MIFARE_KEY_SIZE, MIFARE_KEY_SIZE));
         }
         *pkeycnt += numKeys;
-        PrintAndLogEx(SUCCESS, "loaded " _GREEN_("%d") " user keys", numKeys);
+        if (verbose) {
+            PrintAndLogEx(SUCCESS, "loaded " _GREEN_("%d") " user keys", numKeys);
+        }
     }
 
     if (load_default) {
@@ -1340,7 +1342,9 @@ static int mf_load_keys(uint8_t **pkeyBlock, uint32_t *pkeycnt, uint8_t *userkey
             PrintAndLogEx(DEBUG, _YELLOW_("%2u") " - %s", *pkeycnt + i, sprint_hex(*pkeyBlock + (*pkeycnt + i) * MIFARE_KEY_SIZE, MIFARE_KEY_SIZE));
         }
         *pkeycnt += ARRAYLEN(g_mifare_default_keys);
-        PrintAndLogEx(SUCCESS, "loaded " _GREEN_("%zu") " hardcoded keys", ARRAYLEN(g_mifare_default_keys));
+        if (verbose) {
+            PrintAndLogEx(SUCCESS, "loaded " _GREEN_("%zu") " hardcoded keys", ARRAYLEN(g_mifare_default_keys));
+        }
     }
 
     // Handle user supplied dictionary file
@@ -4035,7 +4039,7 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
         fnlen = 0;
     }
 
-    int ret = mf_load_keys(&keyBlock, &key_cnt, in_keys, in_keys_len, filename, fnlen, true);
+    int ret = mf_load_keys(&keyBlock, &key_cnt, in_keys, in_keys_len, filename, fnlen, true, true);
     if (ret != PM3_SUCCESS) {
         free(e_sector);
         free(fptr);
@@ -4982,7 +4986,7 @@ static int CmdHF14AMfChk_fast(const char *Cmd) {
     if (use_flashmemory) {
         fnlen = 0;
     }
-    int ret = mf_load_keys(&keyBlock, &keycnt, key, keylen, filename, fnlen, load_default);
+    int ret = mf_load_keys(&keyBlock, &keycnt, key, keylen, filename, fnlen, load_default, true);
     if (ret != PM3_SUCCESS) {
         return ret;
     }
@@ -5572,7 +5576,7 @@ static int CmdHF14AMfChk(const char *Cmd) {
 
     uint8_t *keyBlock = NULL;
     uint32_t keycnt = 0;
-    int res = mf_load_keys(&keyBlock, &keycnt, key, keylen, filename, fnlen, load_default);
+    int res = mf_load_keys(&keyBlock, &keycnt, key, keylen, filename, fnlen, load_default, true);
     if (res != PM3_SUCCESS) {
         return res;
     }
@@ -13548,6 +13552,7 @@ static void mfc_print_nxp_production(const uint8_t *b, const uint8_t *uid, uint8
     if (uid4 && (b[0] ^ b[1] ^ b[2] ^ b[3]) != b[4]) {
         return;
     }
+
     if (uid4 == false && uid7 == false) {
         return;
     }
@@ -13556,23 +13561,20 @@ static void mfc_print_nxp_production(const uint8_t *b, const uint8_t *uid, uint8
     if (mfc_nxp_revision_known(rev) == false) {
         return;
     }
+
     // a clone chip, only the old MF1ICS5003 and 5004 have a backdoor key
     if (backdoor && rev != 0x44 && rev != 0x45) {
         return;
     }
 
-    PrintAndLogEx(NORMAL, "");
-    PrintAndLogEx(INFO, "--- " _CYAN_("NXP Production Information") " (experimental)");
-    PrintAndLogEx(SUCCESS, "Reported revision... %02X", rev);
     const char *fab = mfc_nxp_fab_str(rev);
-    if (fab != NULL) {
-        PrintAndLogEx(SUCCESS, "Reported fab........ %s", fab);
-    }
     int week = 0;
     int year = 0;
+    char date[24] = {0};
     if (mfc_nxp_date(b, uid7, rev, &week, &year)) {
-        PrintAndLogEx(SUCCESS, "Reported date....... week %d, %d", week, year);
+        snprintf(date, sizeof(date), ", week %d of %d", week, year);
     }
+    PrintAndLogEx(SUCCESS, " NXP: rev %02X%s%s%s ( reported )", rev, (fab != NULL) ? ", " : "", (fab != NULL) ? fab : "", date);
 }
 
 static int CmdHF14AMfInfo(const char *Cmd) {
@@ -13762,15 +13764,6 @@ static int CmdHF14AMfInfo(const char *Cmd) {
         return PM3_EFAILED;
     }
 
-    uint8_t signature[32] = {0};
-    res = read_mfc_ev1_signature(signature);
-    if (res == PM3_SUCCESS) {
-        mfc_ev1_print_signature(card.uid, card.uidlen, signature, sizeof(signature));
-    }
-
-    PrintAndLogEx(NORMAL, "");
-    PrintAndLogEx(INFO, "--- " _CYAN_("Keys Information"));
-
     uint8_t fkey[MIFARE_KEY_SIZE] = {0};
     uint8_t fKeyType = 0xFF;
 
@@ -13783,7 +13776,7 @@ static int CmdHF14AMfInfo(const char *Cmd) {
     int sectorsCnt = 2;
     uint8_t *keyBlock = NULL;
     uint32_t keycnt = 0;
-    res = mf_load_keys(&keyBlock, &keycnt, key, MIFARE_KEY_SIZE * 3, NULL, 0, true);
+    res = mf_load_keys(&keyBlock, &keycnt, key, MIFARE_KEY_SIZE * 3, NULL, 0, true, false);
     if (res != PM3_SUCCESS) {
         return res;
     }
@@ -13795,14 +13788,14 @@ static int CmdHF14AMfInfo(const char *Cmd) {
         return PM3_EMALLOC;
     }
 
+    // probe first, the NXP line goes under SAK
     uint8_t blockdata[MFBLOCK_SIZE] = {0};
     res = mf_check_keys_fast(sectorsCnt, true, true, 1, keycnt, keyBlock, e_sector, false, verbose);
+    bool keys_found = (res == PM3_SUCCESS || res == PM3_EPARTIAL);
     // Identify Backdoor keyed cards
-    if (res == PM3_SUCCESS || res == PM3_EPARTIAL) {
+    if (keys_found) {
 
         if (e_sector[0].foundKey[MF_KEY_A]) {
-            PrintAndLogEx(SUCCESS, "Sector 0 key A... " _GREEN_("%012" PRIX64), e_sector[0].Key[MF_KEY_A]);
-
             num_to_bytes(e_sector[0].Key[MF_KEY_A], MIFARE_KEY_SIZE, fkey);
             if (mf_read_block(0, MF_KEY_A, fkey, blockdata) == PM3_SUCCESS) {
                 fKeyType = MF_KEY_A;
@@ -13810,14 +13803,77 @@ static int CmdHF14AMfInfo(const char *Cmd) {
         }
 
         if (e_sector[0].foundKey[MF_KEY_B]) {
-            PrintAndLogEx(SUCCESS, "Sector 0 key B... " _GREEN_("%012" PRIX64), e_sector[0].Key[MF_KEY_B]);
-
             if (fKeyType == 0xFF) {
                 num_to_bytes(e_sector[0].Key[MF_KEY_B], MIFARE_KEY_SIZE, fkey);
                 if (mf_read_block(0, MF_KEY_B, fkey, blockdata) == PM3_SUCCESS) {
                     fKeyType = MF_KEY_B;
                 }
             }
+        }
+    }
+
+    uint8_t k08s[MIFARE_KEY_SIZE] = {0xA3, 0x96, 0xEF, 0xA4, 0xE2, 0x4F};
+    uint8_t k08[MIFARE_KEY_SIZE] = {0xA3, 0x16, 0x67, 0xA8, 0xCE, 0xC1};
+    uint8_t k32n[MIFARE_KEY_SIZE] = {0x51, 0x8B, 0x33, 0x54, 0xE7, 0x60};
+    uint8_t k32n2[MIFARE_KEY_SIZE] = {0x73, 0xB9, 0x83, 0x6C, 0xF1, 0x68};
+    const uint8_t *bd_key = NULL;
+    if (mf_read_block(0, 4, k08s, blockdata) == PM3_SUCCESS) {
+        bd_key = k08s;
+    } else if (mf_read_block(0, 4, k08, blockdata) == PM3_SUCCESS) {
+        bd_key = k08;
+    } else if (mf_read_block(0, 4, k32n, blockdata) == PM3_SUCCESS) {
+        bd_key = k32n;
+    } else if (mf_read_block(0, 4, k32n2, blockdata) == PM3_SUCCESS) {
+        bd_key = k32n2;
+    }
+
+    if (bd_key != NULL) {
+        fKeyType = MF_KEY_BD;
+        memcpy(fkey, bd_key, sizeof(fkey));
+    }
+
+    bool bd_same = false;
+    uint8_t bd_hint_type = 0xFF;
+    if ((fKeyType == MF_KEY_A) || (fKeyType == MF_KEY_B)) {
+        // we've a key but not a backdoor key
+        uint8_t blockdata2[MFBLOCK_SIZE] = {0};
+        if (mf_read_block(0, fKeyType + 4, fkey, blockdata2) == PM3_SUCCESS) {
+            bd_same = true;
+        } else if (detect_classic_auth(MF_KEY_BD)) {
+            bd_hint_type = fKeyType;
+            fKeyType = MF_KEY_BD;
+        }
+    }
+
+    bool have_block0 = (fKeyType != 0xFF);
+
+    uint16_t magic = mf_magic_ident(true, MF_KEY_B, e_sector[0].Key[MF_KEY_B]);
+    if (magic == MAGIC_FLAG_NONE) {
+        magic = mf_magic_ident(true, MF_KEY_A, e_sector[0].Key[MF_KEY_A]);
+    }
+
+    // MIFARE Plus and emulated cards answer RATS
+    if (have_block0 && (card.ats_len == 0) && (magic == MAGIC_FLAG_NONE)) {
+        mfc_print_nxp_production(blockdata, card.uid, card.uidlen, (fKeyType == MF_KEY_BD));
+    }
+
+    uint8_t signature[32] = {0};
+    res = read_mfc_ev1_signature(signature);
+    if (res == PM3_SUCCESS) {
+        mfc_ev1_print_signature(card.uid, card.uidlen, signature, sizeof(signature));
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, "--- " _CYAN_("Keys Information"));
+
+    if (keys_found) {
+
+        if (e_sector[0].foundKey[MF_KEY_A]) {
+            PrintAndLogEx(SUCCESS, "Sector 0 key A... " _GREEN_("%012" PRIX64), e_sector[0].Key[MF_KEY_A]);
+        }
+
+        if (e_sector[0].foundKey[MF_KEY_B]) {
+            PrintAndLogEx(SUCCESS, "Sector 0 key B... " _GREEN_("%012" PRIX64), e_sector[0].Key[MF_KEY_B]);
         }
 
         if (e_sector[1].foundKey[MF_KEY_A]) {
@@ -13829,46 +13885,21 @@ static int CmdHF14AMfInfo(const char *Cmd) {
         }
     }
 
-    uint8_t k08s[MIFARE_KEY_SIZE] = {0xA3, 0x96, 0xEF, 0xA4, 0xE2, 0x4F};
-    uint8_t k08[MIFARE_KEY_SIZE] = {0xA3, 0x16, 0x67, 0xA8, 0xCE, 0xC1};
-    uint8_t k32n[MIFARE_KEY_SIZE] = {0x51, 0x8B, 0x33, 0x54, 0xE7, 0x60};
-    uint8_t k32n2[MIFARE_KEY_SIZE] = {0x73, 0xB9, 0x83, 0x6C, 0xF1, 0x68};
-    if (mf_read_block(0, 4, k08s, blockdata) == PM3_SUCCESS) {
-        PrintAndLogEx(SUCCESS, "Backdoor key..... " _YELLOW_("%s"), sprint_hex_inrow(k08s, sizeof(k08s)));
-        fKeyType = MF_KEY_BD;
-        memcpy(fkey, k08s, sizeof(fkey));
-    } else if (mf_read_block(0, 4, k08, blockdata) == PM3_SUCCESS) {
-        PrintAndLogEx(SUCCESS, "Backdoor key..... " _YELLOW_("%s"), sprint_hex_inrow(k08, sizeof(k08)));
-        fKeyType = MF_KEY_BD;
-        memcpy(fkey, k08, sizeof(fkey));
-    } else if (mf_read_block(0, 4, k32n, blockdata) == PM3_SUCCESS) {
-        PrintAndLogEx(SUCCESS, "Backdoor key..... " _YELLOW_("%s"), sprint_hex_inrow(k32n, sizeof(k32n)));
-        fKeyType = MF_KEY_BD;
-        memcpy(fkey, k32n, sizeof(fkey));
-    } else if (mf_read_block(0, 4, k32n2, blockdata) == PM3_SUCCESS) {
-        PrintAndLogEx(SUCCESS, "Backdoor key..... " _YELLOW_("%s"), sprint_hex_inrow(k32n2, sizeof(k32n2)));
-        fKeyType = MF_KEY_BD;
-        memcpy(fkey, k32n2, sizeof(fkey));
+    if (bd_key != NULL) {
+        PrintAndLogEx(SUCCESS, "Backdoor key..... " _YELLOW_("%s"), sprint_hex_inrow(bd_key, MIFARE_KEY_SIZE));
     }
 
-    if ((fKeyType == MF_KEY_A) || (fKeyType == MF_KEY_B)) {
-        // we've a key but not a backdoor key
-        uint8_t blockdata2[MFBLOCK_SIZE] = {0};
-        if (mf_read_block(0, fKeyType + 4, fkey, blockdata2) == PM3_SUCCESS) {
-            PrintAndLogEx(SUCCESS, "Backdoor key..... " _GREEN_("same as key A/B"));
-        } else if (detect_classic_auth(MF_KEY_BD)) {
-            PrintAndLogEx(SUCCESS, "Backdoor key..... " _RED_("detected but unknown!"));
-            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf mf nested --blk 0 -%s -k %s --tblk 0 --tc %i") "`"
-                          , (fKeyType == MF_KEY_A) ? "a" : "b"
-                          , sprint_hex_inrow(fkey, MIFARE_KEY_SIZE)
-                          , fKeyType + 4
-                         );
-            fKeyType = MF_KEY_BD;
-        }
+    if (bd_same) {
+        PrintAndLogEx(SUCCESS, "Backdoor key..... " _GREEN_("same as key A/B"));
+    } else if (bd_hint_type != 0xFF) {
+        PrintAndLogEx(SUCCESS, "Backdoor key..... " _RED_("detected but unknown!"));
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf mf nested --blk 0 -%s -k %s --tblk 0 --tc %i") "`"
+                      , (bd_hint_type == MF_KEY_A) ? "a" : "b"
+                      , sprint_hex_inrow(fkey, MIFARE_KEY_SIZE)
+                      , bd_hint_type + 4
+                     );
     }
 
-
-    bool have_block0 = (fKeyType != 0xFF);
     if (have_block0) {
         PrintAndLogEx(SUCCESS, "Block 0.......... %s | " NOLF, sprint_hex_inrow(blockdata, MFBLOCK_SIZE));
         PrintAndLogEx(NORMAL, "%s", sprint_ascii(blockdata + 8, 8));
@@ -13996,14 +14027,10 @@ static int CmdHF14AMfInfo(const char *Cmd) {
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Magic Tag Information"));
-    if (detect_mf_magic(true, MF_KEY_B, e_sector[0].Key[MF_KEY_B]) == MAGIC_FLAG_NONE) {
-        if (detect_mf_magic(true, MF_KEY_A, e_sector[0].Key[MF_KEY_A]) == MAGIC_FLAG_NONE) {
-            PrintAndLogEx(INFO, "<n/a>");
-            // MIFARE Plus and emulated cards answer RATS
-            if (have_block0 && card.ats_len == 0) {
-                mfc_print_nxp_production(blockdata, card.uid, card.uidlen, (fKeyType == MF_KEY_BD));
-            }
-        }
+    if (magic == MAGIC_FLAG_NONE) {
+        PrintAndLogEx(INFO, "<n/a>");
+    } else {
+        mf_magic_print(magic);
     }
 
     free(keyBlock);
