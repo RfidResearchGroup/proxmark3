@@ -613,7 +613,7 @@ static int CmdScriptRun(const char *Cmd) {
             free(argv[i + 1]);
         }
 
-        FILE *f = fopen(script_path, "r");
+        FILE *f = openFileRead(script_path);
         if (f == NULL) {
             PrintAndLogEx(ERR, "Could open file " _YELLOW_("%s"), script_path);
             free(script_path);

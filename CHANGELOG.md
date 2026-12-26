@@ -3,8 +3,14 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
-- Added `smart ccid` - the device re-enumerates as a USB CCID reader with a chosen name and serves the SIM slot card (HID SAM by default) to PC/SC applications until the button is pressed (@Antiklesys)
+- Added `smart ccid` - the device re-enumerates as a USB CCID reader with a chosen name and serves the SIM slot card (HID SAM by default) to PC/SC applications (@Antiklesys)
+- Fixed `hf 14a apdu` - APDU over 621 bytes to a card with unknown FSC sent 509 byte blocks read from before the buffer (@iceman1001)
+- Fixed `hf 14b sim` - a 256 byte reader frame was dropped, the advertised FSC 256 now fits (@iceman1001)
+- Fixed `hf mf hardnested -r` - a nonce file missing first bytes is refused, a 0 nonce file brute forced a random key (@iceman1001)
 - Fixed `hf 14b apdu` - chains command APDUs longer than the card's frame size (FSC from ATQB) (@iceman1001)
+- Changed `script run` - Python script opened through fileutils `openFileRead` (@iceman1001)
+- Changed `data load` - file read moved to fileutils `loadFilePM3` (@iceman1001)
+- Fixed `hf mf hardnested -r` - a nonce file with under 8 nonces could report a dictionary key that never fit (@iceman1001)
 - Changed `hf 14b sim` - APDU mode collects command APDUs the reader chains, up to 624 bytes, 2048 on PM5 (@iceman1001)
 - Changed `hf mf info` - NXP production info is one line under SAK, no key loading lines (@iceman1001)
 - Added `hf mf info` - NXP chip revision, fab and production date from block 0, experimental (@linuxgemini)
@@ -88,6 +94,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hf iclass tagsim` - arrow key FC/CN updates with the cardhelper no longer end the simulation (@iceman1001)
 - Fixed `emv` - corrected DOL field lengths and padding, BER-TLV parsing and transaction log decoding (@adrian-stepien)
 - Fixed `hf iclass config`, `encode`, `tagsim`, `encrypt`, `decrypt`, `rdbl` - a failed cardhelper encrypt/decrypt now stops with an error instead of using plaintext or stale data (@Antiklesys)
+- Fixed `prefs set savepaths` - sets every path given, `-c` creates the directory, a missing one is refused (@founder4)
 - Changed `data fitscore` - chip rate test ignores null correlator outputs instead of their rounding sign (@iceman1001)
 - Changed `data fitscore` / `data detectclock` / `lf t55xx detect` - modulation fit correlates without the FFT, about 2x faster (@iceman1001)
 - Fixed `lf hitag hts sim` - read block now masks the config page and hides key / password with LKP, like read page (@iceman1001)

@@ -163,6 +163,17 @@ bool path_is_regular_file(const char *path) {
     return S_ISREG(st.st_mode) != 0;
 }
 
+bool path_create_directory(const char *path) {
+    if (path == NULL) {
+        return false;
+    }
+#ifdef _WIN32
+    return _mkdir(path) == 0;
+#else
+    return mkdir(path, 0700) == 0;
+#endif
+}
+
 /**
  * @brief checks if path is an absolute path.
  * @param path
@@ -2400,6 +2411,51 @@ int loadFile_TXTsafe(const char *preferredName, const char *suffix, void **pdata
         PrintAndLogEx(SUCCESS, "Loaded " _YELLOW_("%zu") " bytes from text file `" _YELLOW_("%s") "`", bytes_read, preferredName);
     }
     return PM3_SUCCESS;
+}
+
+int loadFilePM3(const char *preferredName, bool is_bin, int *data, size_t maxdatalen, size_t *datalen) {
+    if (data == NULL || datalen == NULL) {
+        return PM3_EINVARG;
+    }
+
+    char *path = NULL;
+    if (searchFile(&path, TRACES_SUBDIR, preferredName, ".pm3", true) != PM3_SUCCESS) {
+        if (searchFile(&path, TRACES_SUBDIR, preferredName, "", false) != PM3_SUCCESS) {
+            return PM3_EFILE;
+        }
+    }
+
+    FILE *f = fopen(path, is_bin ? "rb" : "r");
+    if (f == NULL) {
+        PrintAndLogEx(WARNING, "couldn't open `" _YELLOW_("%s") "`", path);
+        free(path);
+        return PM3_EFILE;
+    }
+    free(path);
+
+    size_t n = 0;
+    if (is_bin) {
+        uint8_t val;
+        while ((n < maxdatalen) && fread(&val, 1, 1, f)) {
+            data[n++] = val - 127;
+        }
+    } else {
+        char line[80];
+        while ((n < maxdatalen) && fgets(line, sizeof(line), f)) {
+            data[n++] = atoi(line);
+        }
+    }
+    fclose(f);
+
+    *datalen = n;
+    return PM3_SUCCESS;
+}
+
+FILE *openFileRead(const char *path) {
+    if (path == NULL) {
+        return NULL;
+    }
+    return fopen(path, "r");
 }
 
 // Loads a text file of hex lines, skipping lines that start with skip_char.

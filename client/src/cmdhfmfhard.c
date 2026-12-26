@@ -1393,6 +1393,12 @@ static int read_nonce_file(char *filename) {
     snprintf(progress_string, sizeof(progress_string), "Target Block=%d, Keytype=%c", trgBlockNo, trgKeyType == 0 ? 'A' : 'B');
     hardnested_print_progress(num_acquired_nonces, progress_string, (float)(1LL << 47), 0);
 
+    // Sum(a0) needs every first byte, as in acquire_nonces
+    if (first_byte_num < 256) {
+        PrintAndLogEx(FAILED, "Not enough nonces in file, " _YELLOW_("%u") " of 256 first bytes", first_byte_num);
+        return PM3_ESOFT;
+    }
+
     bool got_match = false;
     for (uint8_t i = 0; i < NUM_SUMS; i++) {
         if (first_byte_Sum == sums[i]) {
@@ -1594,7 +1600,7 @@ static void simulate_MFplus_RNG(uint32_t test_cuid, uint64_t test_key, uint32_t 
     }
 
     *par_enc = 0;
-    uint32_t nt = (rand() & 0xff) << 24 | (rand() & 0xff) << 16 | (rand() & 0xff) << 8 | (rand() & 0xff);
+    uint32_t nt = ((uint32_t)rand() & 0xff) << 24 | (rand() & 0xff) << 16 | (rand() & 0xff) << 8 | (rand() & 0xff);
 
     for (int8_t byte_pos = 3; byte_pos >= 0; byte_pos--) {
 
@@ -1623,7 +1629,7 @@ static int simulate_acquire_nonces(void) {
     float brute_force_depth;
     bool reported_suma8 = false;
 
-    cuid = (rand() & 0xff) << 24 | (rand() & 0xff) << 16 | (rand() & 0xff) << 8 | (rand() & 0xff);
+    cuid = ((uint32_t)rand() & 0xff) << 24 | (rand() & 0xff) << 16 | (rand() & 0xff) << 8 | (rand() & 0xff);
     if (known_target_key == -1) {
         known_target_key = ((uint64_t)rand() & 0xfff) << 36 | ((uint64_t)rand() & 0xfff) << 24 | ((uint64_t)rand() & 0xfff) << 12 | ((uint64_t)rand() & 0xfff);
     }
@@ -2601,7 +2607,11 @@ static bool hardnested_dict_check(uint32_t uid, const uint32_t *nt_enc, const ui
         return false;
     }
 
+    // no card to confirm on, few nonces let wrong keys fit
     if (card == false) {
+        if ((num < 8) || (n != 1)) {
+            return false;
+        }
         *foundkey = bytes_to_num(fit, MIFARE_KEY_SIZE);
         return true;
     }

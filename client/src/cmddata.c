@@ -2385,49 +2385,11 @@ static int CmdLoad(const char *Cmd) {
     bool nofix = arg_get_lit(ctx, 3);
     CLIParserFree(ctx);
 
-    char *path = NULL;
-    if (searchFile(&path, TRACES_SUBDIR, filename, ".pm3", true) != PM3_SUCCESS) {
-        if (searchFile(&path, TRACES_SUBDIR, filename, "", false) != PM3_SUCCESS) {
-            return PM3_EFILE;
-        }
-    }
-
-    FILE *f;
-    if (is_bin)
-        f = fopen(path, "rb");
-    else
-        f = fopen(path, "r");
-
-    if (f == NULL) {
-        PrintAndLogEx(WARNING, "couldn't open `" _YELLOW_("%s") "`", path);
-        free(path);
+    size_t len = 0;
+    if (loadFilePM3(filename, is_bin, g_GraphBuffer, MAX_GRAPH_TRACE_LEN, &len) != PM3_SUCCESS) {
         return PM3_EFILE;
     }
-    free(path);
-
-    g_GraphTraceLen = 0;
-
-    if (is_bin) {
-        uint8_t val[2];
-        while (fread(val, 1, 1, f)) {
-            g_GraphBuffer[g_GraphTraceLen] = val[0] - 127;
-            g_GraphTraceLen++;
-
-            if (g_GraphTraceLen >= MAX_GRAPH_TRACE_LEN) {
-                break;
-            }
-        }
-    } else {
-        char line[80];
-        while (fgets(line, sizeof(line), f)) {
-            g_GraphBuffer[g_GraphTraceLen] = atoi(line);
-            g_GraphTraceLen++;
-
-            if (g_GraphTraceLen >= MAX_GRAPH_TRACE_LEN)
-                break;
-        }
-    }
-    fclose(f);
+    g_GraphTraceLen = len;
 
     PrintAndLogEx(SUCCESS, "loaded " _YELLOW_("%zu") " samples", g_GraphTraceLen);
 
