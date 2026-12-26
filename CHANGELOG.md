@@ -3,6 +3,13 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `emv analyze`, `emv action`, `emv cvm`, `emv diff`, `emv keycheck` - offline EMV data and key checks (@C2Pwn)
+- Added `emv getdata`, `emv extauth`, `emv complete` - `emv exec --online` keeps state for `emv complete` (@C2Pwn)
+- Changed `emv reader` - `-a`, `--analyze`, AFL and record warnings, also on ISO14443-B (@C2Pwn)
+- Changed `emv roca` - also reports short RSA moduli and small or shared factors (@C2Pwn)
+- Changed `emv challenge` - `-s` selects an application and runs GPO first (@C2Pwn)
+- Changed `emv scan` - file name is optional, defaults to `emv-scan.json` (@C2Pwn)
+- Changed `emv test` - analysis, CVM, parser, transport and completion self tests (@C2Pwn)
 - Changed EMV core - GET RESPONSE / 6Cxx chaining, SW codes, TLV nesting limit, stricter PKI and RSA key checks (@C2Pwn)
 - Changed EMV tag decoding - TVR, TSI, CVM results, biometric CVMs and Visa qualifiers (@C2Pwn)
 - Changed `hf mf fchk` / `autopwn` - with more than one key chunk, strategy 2 skips what strategy 1 already tried and keeps its found keys (@iceman1001)
