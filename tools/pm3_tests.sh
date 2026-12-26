@@ -824,6 +824,8 @@ while true; do
       if ! CheckExecute "lf T55 detect fsk2a rf50"          "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_blk0_fsk2a_rf50.pm3; lf t55xx detect -1; lf t55xx info -1'" "001070E0 - "; then break; fi
       if ! CheckExecute "lf T55 detect fsk2a rf50 st"       "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_blk0_fsk2a_rf50_st.pm3; lf t55xx detect -1; lf t55xx info -1'" "001070E8 - "; then break; fi
       if ! CheckExecute "lf T55 detect noralsy clone st"    "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_blk0_noralsy_st.pm3; lf t55xx detect -1; lf t55xx info -1'" "00088068 - "; then break; fi
+      # the capture starts in the last few waves of a bit. The block must decode without an extra bit in front
+      if ! CheckExecute "lf T55 fsk2a first run"            "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_page1_blk1_fsk2a_rf50.pm3; data rawdemod --fs -c 50 -i --hi 10 --lo 8'" "11100000001110010000000011010000"; then break; fi
       # the Seq. terminator line detect prints. Ask hits take it from DetectST, fsk hits from a copy of block 0 33 to 36 bits away
       if ! CheckExecute "lf T55 detect ask st flag no"      "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_blk0_ask_rf32.pm3; lf t55xx detect -1'" "Seq\. terminator\.\.\. No"; then break; fi
       if ! CheckExecute "lf T55 detect ask st flag yes"     "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_blk0_ask_rf32_st.pm3; lf t55xx detect -1'" "Seq\. terminator\.\.\. Yes"; then break; fi
