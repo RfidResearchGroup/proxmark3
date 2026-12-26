@@ -2131,6 +2131,11 @@ static int CmdEMVSmartToNFC(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// Another directory or the AID list can help only if the card answered.
+static bool emv_try_other_directory(int res) {
+    return res == PM3_EAPDU_FAIL || res == PM3_ENODATA || res == PM3_EWRONGANSWER;
+}
+
 static int CmdEMVSearch(const char *Cmd) {
 
     CLIParserContext *ctx;
@@ -2176,20 +2181,25 @@ static int CmdEMVSearch(const char *Cmd) {
     const char *al = "Applets list";
     struct tlvdb *t = tlvdb_fixed(1, strlen(al), (const unsigned char *)al);
 
-    if (EMVSearch(channel, activateField, leaveSignalON, decodeTLV, t, false)) {
-
-        PrintAndLogEx(FAILED, "Search failed, no answer from the card");
+    int res = EMVSearch(channel, activateField, leaveSignalON, decodeTLV, t, false);
+    if (res != PM3_SUCCESS) {
+        if (res == PM3_ENODATA)
+            PrintAndLogEx(FAILED, "No matching application found");
+        else if (res == PM3_ECARDEXCHANGE)
+            PrintAndLogEx(FAILED, "Application search stopped without a status word");
+        else if (res != PM3_EOPABORTED)
+            PrintAndLogEx(FAILED, "Application search failed (error %d)", res);
 
         // Without activation the ARM never reads the ATR, so it does not know
         // which protocols the card offers and cannot redirect a T=0 request to
         // a T=1 only card. That used to end here without a word.
-        if ((channel == CC_CONTACT) && (activateField == false)) {
+        if (res != PM3_ENODATA && res != PM3_EOPABORTED && channel == CC_CONTACT && !activateField) {
             PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("emv search -w -s") "`");
         }
 
         tlvdb_free(t);
         SetAPDULogging(false);
-        return PM3_ERFTRANS;
+        return res;
     }
 
     PrintAndLogEx(SUCCESS, "Search completed.");
@@ -2647,7 +2657,7 @@ static int emv_challenge_prepare(Iso7816CommandChannel channel) {
     size_t aid_len = 0, length = 0;
     uint16_t sw = 0;
     int res = EMVSearchPSE(channel, true, true, channel == CC_CONTACT ? 1 : 2, false, applications, true);
-    if (res) res = EMVSearch(channel, true, true, false, applications, false);
+    if (emv_try_other_directory(res)) res = EMVSearch(channel, true, true, false, applications, false);
     if (!res) res = EMVSelectApplication(applications, aid, &aid_len);
     if (!res && !aid_len) res = PM3_ESOFT;
     if (!res) {
@@ -3228,11 +3238,14 @@ static int CmdEMVExec(const char *Cmd) {
         res = EMVSearchPSE(channel, activateField, true, psenum, decodeTLV, tlvSelect, true);
 
         // check PPSE instead of PSE and vice versa
-        if (res) {
+        if (emv_try_other_directory(res)) {
             PrintAndLogEx(INFO, "EMV transaction: primary directory unavailable; trying %s",
                           psenum == 1 ? "PPSE" : "PSE");
             res = EMVSearchPSE(channel, false, true, psenum == 1 ? 2 : 1, decodeTLV, tlvSelect, false);
         }
+
+        if (res && !emv_try_other_directory(res))
+            dreturn(res);
 
         // check PPSE and select application id
         if (!res) {
@@ -3245,9 +3258,9 @@ static int CmdEMVExec(const char *Cmd) {
     if (!AIDlen) {
         PrintAndLogEx(INFO, "EMV transaction: searching known payment AIDs");
         SetAPDULogging(show_apdu);
-        if (EMVSearch(channel, activateField, true, decodeTLV, tlvSelect, false)) {
-            dreturn(PM3_ERFTRANS);
-        }
+        res = EMVSearch(channel, activateField, true, decodeTLV, tlvSelect, false);
+        if (res)
+            dreturn(res);
 
         // check search and select application id
         TLVPrintAIDlistFromSelectTLV(tlvSelect);
@@ -3990,12 +4003,17 @@ static int CmdEMVScan(const char *Cmd) {
     } else {
         // EMV SEARCH with AID list
         SetAPDULogging(false);
-        PrintAndLogEx(INFO, "AID search.");
-        if (EMVSearch(channel, false, true, decodeTLV, tlvSelect, false)) {
-            PrintAndLogEx(ERR, "Can't found any of EMV AID, exiting...");
+        if (emv_try_other_directory(res)) {
+            PrintAndLogEx(INFO, "AID search.");
+            res = EMVSearch(channel, false, true, decodeTLV, tlvSelect, false);
+        }
+        if (res) {
+            PrintAndLogEx(ERR, "Application search failed (error %d)", res);
             tlvdb_free(tlvSelect);
+            json_decref(root);
             DropFieldEx(channel);
-            return PM3_ERFTRANS;
+            SetAPDULogging(false);
+            return res;
         }
 
         // check search and select application id
@@ -4904,13 +4922,16 @@ static int CmdEMVRoca(const char *Cmd) {
         TLVPrintAIDlistFromSelectTLV(tlvSelect);
     } else {
         // EMV SEARCH with AID list
-        PrintAndLogEx(INFO, "starting AID search");
-        if (EMVSearch(channel, false, true, false, tlvSelect, false)) {
-            PrintAndLogEx(ERR, "Can't found any of EMV AID, exiting");
+        if (emv_try_other_directory(res)) {
+            PrintAndLogEx(INFO, "starting AID search");
+            res = EMVSearch(channel, false, true, false, tlvSelect, false);
+        }
+        if (res) {
+            PrintAndLogEx(ERR, "Application search failed (error %d)", res);
             tlvdb_free(tlvSelect);
             DropFieldEx(channel);
             SetAPDULogging(false);
-            return PM3_ERFTRANS;
+            return res;
         }
 
         // check search and select application id
@@ -5205,25 +5226,30 @@ static int CmdEMVReader(const char *Cmd) {
         // directory we guessed at is ordinary, and the AID sweep below is the
         // real fallback, so its failure is the one worth reporting.
         res = EMVSearchPSE(channel, true, true, psenum, false, tlvSelect, true);
-        if (res) {
+        if (emv_try_other_directory(res)) {
             res = EMVSearchPSE(channel, false, true, (psenum == 1) ? 2 : 1, false, tlvSelect, true);
         }
 
-        if (res) {
+        if (emv_try_other_directory(res)) {
             // EMV SEARCH with AID list
             DropFieldEx(channel);
-            if (EMVSearch(channel, true, true, verbose, tlvSelect, verbose)) {
+            res = EMVSearch(channel, true, true, verbose, tlvSelect, verbose);
+        }
+        if (res) {
+            if (res == PM3_ENODATA)
                 PrintAndLogEx(FAILED, "No EMV application found (no PSE, no PPSE, no known AID)");
-                if (channel == CC_CONTACT) {
-                    smart_card_atr_t atr;
-                    if (smart_select(false, &atr) == false) {
-                        PrintAndLogEx(HINT, "Hint: Is a card in the slot? Try `" _YELLOW_("smart info") "`");
-                    }
-                }
-                tlvdb_free(tlvSelect);
-                DropFieldEx(channel);
-                continue;
+            else if (res != PM3_EOPABORTED)
+                PrintAndLogEx(FAILED, "EMV application search failed (error %d)", res);
+            if (channel == CC_CONTACT && res != PM3_EOPABORTED) {
+                smart_card_atr_t atr;
+                if (smart_select(false, &atr) == false)
+                    PrintAndLogEx(HINT, "Hint: Is a card in the slot? Try `" _YELLOW_("smart info") "`");
             }
+            tlvdb_free(tlvSelect);
+            DropFieldEx(channel);
+            if (res == PM3_EOPABORTED)
+                break;
+            continue;
         }
 
         if (verbose) {
@@ -5231,10 +5257,10 @@ static int CmdEMVReader(const char *Cmd) {
         }
 
         // select application
-        EMVSelectApplication(tlvSelect, AID, &AIDlen);
+        res = EMVSelectApplication(tlvSelect, AID, &AIDlen);
         tlvdb_free(tlvSelect);
 
-        if (AIDlen == 0) {
+        if (res || !AIDlen) {
             DropFieldEx(channel);
             continue;
         }
