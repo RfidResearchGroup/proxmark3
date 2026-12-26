@@ -59,6 +59,7 @@ jobs:
           #         Proxmark3         #
           ##############################
           mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-libatomic
           mingw-w64-ucrt-x86_64-arm-none-eabi-gcc
           mingw-w64-ucrt-x86_64-arm-none-eabi-binutils
           mingw-w64-ucrt-x86_64-arm-none-eabi-newlib

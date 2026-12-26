@@ -296,6 +296,7 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 #define MAGIC_FLAG_GDM_WUP_20      0x0800
 #define MAGIC_FLAG_GDM_WUP_40      0x1000
 #define MAGIC_FLAG_GDM_WUP_40_ZUID 0x2000
+#define MAGIC_FLAG_OTP2            0x4000
 
 
 // Commands for configuration of Gen4 GTU cards.

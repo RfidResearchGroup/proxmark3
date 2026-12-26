@@ -309,7 +309,8 @@ else
     ensure_read_ok_classic "$LOGDIR/readcheck.log"
   else
     KEYFILE="$(awk -F'`' '/Found keys have been dumped to/{print $2; exit}' "$LOGDIR/autopwn.log")"
-    DUMPFILE="$(awk -F'`' '/Saved 1024 bytes to binary file/{print $2; exit}' "$LOGDIR/autopwn.log")"
+    # 1152 bytes: EV1 / QL88, autopwn includes the two extra sectors
+    DUMPFILE="$(awk -F'`' '/Saved (1024|1152) bytes to binary file/{print $2; exit}' "$LOGDIR/autopwn.log")"
   fi
 
   if [ -z "$KEYFILE" ] || [ ! -f "$KEYFILE" ]; then
@@ -429,9 +430,14 @@ while true; do
   fi
   compare_dump_sizes "$DUMPFILE" "$DEST_DUMP"
 
-  if ! cmp -s "$DUMPFILE" "$DEST_DUMP"; then
+  CMP_LIMIT=()
+  if [ "$TAG_FAMILY" != "mfu" ]; then
+    # restore and dump only handle the 16 standard sectors
+    CMP_LIMIT=(-n 1024)
+  fi
+  if ! cmp -s "${CMP_LIMIT[@]}" "$DUMPFILE" "$DEST_DUMP"; then
     echo "[!] Verification mismatch: destination dump differs from source"
-    cmp -l "$DUMPFILE" "$DEST_DUMP" > "$LOGDIR/verify-diff.raw" || true
+    cmp -l "${CMP_LIMIT[@]}" "$DUMPFILE" "$DEST_DUMP" > "$LOGDIR/verify-diff.raw" || true
     echo "[*] Showing all differing bytes (offset -> block: src != dst)"
     awk '{off=$1-1; blk=int(off/16); printf "  offset %d (block %d): %03o != %03o\n", off, blk, $2, $3}' \
       "$LOGDIR/verify-diff.raw" | tee "$LOGDIR/verify-diff.log"

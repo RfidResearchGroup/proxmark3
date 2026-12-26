@@ -222,12 +222,28 @@
     "format": "packed"
   },
   {
+    "system": "854C",
+    "prefix": "FF04",
+    "code": "EX",
+    "name": "EX-IC",
+    "format": "packed",
+    "serial_group": 5
+  },
+  {
+    "system": "854C",
+    "format": "packed"
+  },
+  {
     "system": "865E",
     "prefix": "05C0",
     "code": "SP",
     "name": "SAPICA",
     "format": "packed",
     "serial_group": 5
+  },
+  {
+    "system": "865E",
+    "format": "packed"
   },
   {
     "system": "8B43",

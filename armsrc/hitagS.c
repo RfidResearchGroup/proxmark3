@@ -317,17 +317,26 @@ static void hts_handle_reader_command(uint8_t *rx, const size_t rxlen,
                 }
 
             } else if ((rx[0] & 0xf0) == HITAGS_READ_BLOCK) { // read block
-                // TODO: handle auth LKP
                 *txlen = (HITAGS_BLOCK_SIZE - (page % 4) * HITAGS_PAGE_SIZE) * 8;
 
                 // send page,...,page+3 data
                 memcpy(tx, tag.data.pages[page], *txlen / 8);
 
+                // same masking as read page
+                if (tag.data.s.config.auth && page <= HITAGS_CONFIG_PADR) {
+                    tx[(HITAGS_CONFIG_PADR - page) * HITAGS_PAGE_SIZE + 3] = 0xFF;
+                }
+
                 if (protocol_mode != HITAGS_UID_REQ_STD) {
                     // add crc8
                     crc = CRC8Hitag1Bits(tx, *txlen);
+                    tx[*txlen / 8] = crc;
                     *txlen += 8;
-                    tx[16] = crc;
+                }
+
+                if (tag.data.s.config.auth && tag.data.s.config.LKP && page < HITAGS_BLOCK_PAGES) {
+                    // block 0 holds key and password, with the LKP-mark set do not respond
+                    *txlen = 0;
                 }
 
             } else if ((rx[0] & 0xf0) == HITAGS_WRITE_PAGE) { // write page

@@ -395,7 +395,7 @@ bool KSX6924TrySelect(void) {
     uint16_t sw = 0;
     int res = KSX6924Select(true, true, buf, sizeof(buf), &len, &sw);
 
-    if (res) {
+    if (res && res != PM3_EAPDU_FAIL) {
         DropField();
         return false;
     }

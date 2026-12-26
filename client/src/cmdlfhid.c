@@ -404,8 +404,8 @@ static int CmdHIDClone(const char *Cmd) {
                   "lf hid clone --bin 10001111100000001010100011  -> write binary HID payload for T55x7 tag\n"
                   "lf hid clone --new 068F80A8C0                  -> write PACS-encoded HID payload for T55x7 tag\n"
                   "lf hid clone -r 2e0ec00c87                      -> write raw value for T55x7 tag (HID Corporate 35 bit)\n"
-                  "lf hid clone -r 01f0760643c3                    -> write raw value for T55x7 tag (HID P10001 40 bit)\n"
-                  "lf hid clone -r 01400076000c86                  -> write raw value for T55x7 tag (HID Corporate 48 bit)\n"
+                  "lf hid clone -r 09e00000000001f0760643c3        -> write raw value for T55x7 tag (HID P10001 40 bit)\n"
+                  "lf hid clone -r 09e000000001400076000c86        -> write raw value for T55x7 tag (HID Corporate 48 bit)\n"
                   "lf hid clone -w H10301 --fc 118 --cn 1603       -> HID 10301 26 bit, encode for T55x7 tag\n"
                   "lf hid clone -w H10301 --fc 118 --cn 1603 --q5  -> HID 10301 26 bit, encode for Q5/T5555 tag\n"
                   "lf hid clone -w H10301 --fc 118 --cn 1603 --em  -> HID 10301 26 bit, encode for EM4305/4469"
@@ -432,8 +432,8 @@ static int CmdHIDClone(const char *Cmd) {
     CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)cli.format, sizeof(cli.format), &cli.format_len);
     cli.card.FacilityCode = arg_get_u32_def(ctx, 2, 0);
     cli.card.CardNumber = arg_get_u64_def(ctx, 3, 0);
-    cli.card.IssueLevel = arg_get_u32_def(ctx, 4, 0);
-    cli.card.OEM = arg_get_u32_def(ctx, 5, 0);
+    cli.card.IssueLevel = arg_get_int_def(ctx, 4, 0);
+    cli.card.OEM = arg_get_int_def(ctx, 5, 0);
     int res = CLIParamHexToBuf(arg_get_str(ctx, 6), cli.raw, sizeof(cli.raw), &cli.raw_len);
 
     bool q5 = arg_get_lit(ctx, 7);

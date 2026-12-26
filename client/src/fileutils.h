@@ -253,6 +253,11 @@ bool path_is_directory(const char *path);
 bool path_is_regular_file(const char *path);
 
 /**
+ * @brief Create a directory. Its parent must exist.
+ */
+bool path_create_directory(const char *path);
+
+/**
  * @brief Check whether a path is absolute.
  */
 bool path_is_absolute(const char *path);
@@ -313,6 +318,8 @@ void truncate_filename(char *fn,  uint16_t maxlen);
  */
 int saveFile(const char *preferredName, const char *suffix, const void *data, size_t datalen);
 int saveFileEx(const char *preferredName, const char *suffix, const void *data, size_t datalen, savePaths_t e_save_path);
+// as saveFile, but writes the exact name and overwrites it
+int saveFileOverwrite(const char *preferredName, const char *suffix, const void *data, size_t datalen);
 
 /**
  * @brief Utility function to save data to a text file. This method takes a preferred name, but if that
@@ -326,6 +333,8 @@ int saveFileEx(const char *preferredName, const char *suffix, const void *data, 
  * @return 0 for ok, 1 for failz
  */
 int saveFileTXT(const char *preferredName, const char *suffix, const void *data, size_t datalen, savePaths_t e_save_path);
+// appends text to the exact name, no save path
+int appendFileTXT(const char *preferredName, const char *text);
 
 // One 8-bit sample on one named signal of a VCD waveform.
 typedef struct {
@@ -444,6 +453,13 @@ bool getFileSHA512Path(const char *filename, char *sha512filename, size_t len);
  * @return PM3_SUCCESS for ok, PM3_E* for failz
 */
 int loadFile_TXTsafe(const char *preferredName, const char *suffix, void **pdata, size_t *datalen, bool verbose);
+
+// graph samples from a .pm3 text file, one value per line, or a binary file of byte + 127 values.
+// searches the traces folder
+int loadFilePM3(const char *preferredName, bool is_bin, int *data, size_t maxdatalen, size_t *datalen);
+
+// for APIs that take a FILE *, the caller closes it
+FILE *openFileRead(const char *path);
 
 /**
  * @brief  Utility function to load data from a textfile (EML). This method takes a preferred name.

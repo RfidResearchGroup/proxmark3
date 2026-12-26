@@ -249,7 +249,7 @@ static int CmdGuardReader(const char *Cmd) {
     }
 
     do {
-        lf_read(false, 10000);
+        lf_read(false, 14000);
         demodGuard(!cm);
     } while (cm && (kbd_enter_pressed() == false));
 

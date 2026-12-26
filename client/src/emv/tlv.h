@@ -37,6 +37,7 @@ struct tlvdb {
     struct tlvdb *next;
     struct tlvdb *parent;
     struct tlvdb *children;
+    unsigned char *replacement_value;
 };
 
 struct tlvdb_root {
@@ -50,6 +51,7 @@ typedef void (*tlv_cb)(void *data, const struct tlv *tlv, int level, bool is_lea
 struct tlvdb *tlvdb_fixed(tlv_tag_t tag, size_t len, const unsigned char *value);
 struct tlvdb *tlvdb_external(tlv_tag_t tag, size_t len, const unsigned char *value);
 struct tlvdb *tlvdb_parse(const unsigned char *buf, size_t len);
+struct tlvdb *tlvdb_parse_emv(const unsigned char *buf, size_t len);
 struct tlvdb *tlvdb_parse_multi(const unsigned char *buf, size_t len);
 
 bool tlvdb_parse_root(struct tlvdb_root *root);
@@ -76,6 +78,7 @@ const struct tlv *tlvdb_get(const struct tlvdb *tlvdb, tlv_tag_t tag, const stru
 const struct tlv *tlvdb_get_inchild(const struct tlvdb *tlvdb, tlv_tag_t tag, const struct tlv *prev);
 const struct tlv *tlvdb_get_tlv(const struct tlvdb *tlvdb);
 
+tlv_tag_t tlv_parse_tag(const unsigned char **buf, size_t *len);
 bool tlv_parse_tl(const unsigned char **buf, size_t *len, struct tlv *tlv);
 unsigned char *tlv_encode(const struct tlv *tlv, size_t *len);
 bool tlv_is_constructed(const struct tlv *tlv);

@@ -145,7 +145,6 @@ int pm3_analyse(const double *sig, size_t len, size_t n, pm3_window_t win, pm3_s
 pm3_fft_plan_t *pm3_fft_plan_create(size_t n);
 void pm3_fft_plan_destroy(pm3_fft_plan_t *plan);
 void pm3_fft(const pm3_fft_plan_t *plan, pm3_cplx_t *data, bool inverse);
-void pm3_fft_head(const pm3_fft_plan_t *plan, const pm3_cplx_t *head, size_t used, pm3_cplx_t *out);
 
 size_t pm3_next_pow2(size_t v);
 bool pm3_window_from_str(const char *str, pm3_window_t *out);

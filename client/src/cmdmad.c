@@ -237,11 +237,11 @@ static int mad_cmd_write(const char *Cmd, const char *cmd_name, bool force_class
 
     uint8_t aid[2] = {0};
     int aidlen = 0;
-    CLIGetHexWithReturn(ctx, 2, aid, &aidlen);
+    CLIGetHexWithReturn(ctx, 1, aid, &aidlen);
 
     uint8_t userkey[AES_KEY_LEN] = {0};
     int keylen = 0;
-    CLIGetHexWithReturn(ctx, 3, userkey, &keylen);
+    CLIGetHexWithReturn(ctx, 2, userkey, &keylen);
 
     bool keyB = arg_get_lit(ctx, 3);
 

@@ -174,7 +174,7 @@ static int CmdHFCipurseInfo(const char *Cmd) {
     }
 
     res = CIPURSESelect(false, true, buf, sizeof(buf), &len, &sw);
-    if (res) {
+    if (res && res != PM3_EAPDU_FAIL) {
         DropField();
         return res;
     }

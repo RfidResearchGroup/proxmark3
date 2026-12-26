@@ -44,6 +44,7 @@
 #include "hardnested_bf_core.h"
 #include "hardnested_bitarray_core.h"
 #include "fileutils.h"
+#include "mifare/mifarehost.h"
 
 #define NUM_CHECK_BITFLIPS_THREADS      (num_CPUs())
 #define NUM_REDUCTION_WORKING_THREADS   (num_CPUs())
@@ -382,46 +383,34 @@ static void init_bitflip_bitarrays(void) {
             }
             snprintf(state_file_name, sizeof(state_file_name), "%s", path);
 
-            FILE *statesfile = fopen(path, "rb");
+            uint8_t *filedata = NULL;
+            size_t filesize = 0;
+            int lres = loadFile_safeEx(path, "", (void **)&filedata, &filesize, false);
             free(path);
-            if (statesfile == NULL) {
+            if (lres != PM3_SUCCESS) {
                 continue;
             }
-
-            fseek(statesfile, 0, SEEK_END);
-            int fsize = ftell(statesfile);
-            if (fsize == -1) {
-                PrintAndLogEx(ERR, "File read error with %s. Aborting...\n", state_file_name);
-                fclose(statesfile);
-                exit(5);
-            }
-            uint32_t filesize = (uint32_t)fsize;
-            rewind(statesfile);
 
             if (open_uncompressed) {
 
                 uint32_t count = 0;
-                size_t bytesread = fread(&count, 1, sizeof(count), statesfile);
-                if (bytesread != 4) {
+                // bitset is 2^19 words, a bigger file would overrun it
+                if ((filesize < sizeof(count)) || (filesize - sizeof(count) > sizeof(uint32_t) * (1 << 19))) {
                     PrintAndLogEx(ERR, "File read error with %s. Aborting...\n", state_file_name);
-                    fclose(statesfile);
+                    free(filedata);
                     exit(5);
                 }
+                memcpy(&count, filedata, sizeof(count));
 
                 if ((float)count / (1 << 24) < IGNORE_BITFLIP_THRESHOLD) {
                     uint32_t *bitset = (uint32_t *)malloc_bitarray(sizeof(uint32_t) * (1 << 19));
                     if (bitset == NULL) {
                         PrintAndLogEx(ERR, "Out of memory error in init_bitflip_statelists(). Aborting...\n");
-                        fclose(statesfile);
+                        free(filedata);
                         exit(4);
                     }
 
-                    bytesread = fread(bitset, 1, filesize - sizeof(count), statesfile);
-                    if (bytesread != filesize - sizeof(count)) {
-                        PrintAndLogEx(ERR, "File read error with %s. Aborting...\n", state_file_name);
-                        fclose(statesfile);
-                        exit(5);
-                    }
+                    memcpy(bitset, filedata + sizeof(count), filesize - sizeof(count));
 
                     effective_bitflip[odd_even][num_effective_bitflips[odd_even]++] = bitflip;
                     bitflip_bitarrays[odd_even][bitflip] = bitset;
@@ -435,26 +424,13 @@ static void init_bitflip_bitarrays(void) {
                     }
 #endif
                 }
-                fclose(statesfile);
+                free(filedata);
                 nraw++;
                 continue;
 
             } else if (open_lz4compressed) {
 
-                char *compressed_data = calloc(filesize, sizeof(uint8_t));
-                if (compressed_data == NULL) {
-                    PrintAndLogEx(ERR, "Out of memory error in init_bitflip_statelists(). Aborting...\n");
-                    fclose(statesfile);
-                    exit(4);
-                }
-                size_t bytesread = fread(compressed_data, 1, filesize, statesfile);
-                if (bytesread != filesize) {
-                    PrintAndLogEx(ERR, "File read error with %s (2). Aborting...\n", state_file_name);
-                    free(compressed_data);
-                    fclose(statesfile);
-                    exit(5);
-                }
-                fclose(statesfile);
+                char *compressed_data = (char *)filedata;
 
                 char *uncompressed_data = calloc((sizeof(uint32_t) * (1 << 19)) + sizeof(uint32_t), sizeof(uint8_t));
                 if (uncompressed_data == NULL) {
@@ -519,18 +495,9 @@ static void init_bitflip_bitarrays(void) {
                 continue;
             } else if (open_bz2compressed) {
 
-                char input_buffer[filesize];
-                size_t bytesread = fread(input_buffer, 1, filesize, statesfile);
-                if (bytesread != filesize) {
-                    PrintAndLogEx(ERR, "File read error with %s. Aborting...\n", state_file_name);
-                    fclose(statesfile);
-                    exit(5);
-                }
-                fclose(statesfile);
-
                 uint32_t count = 0;
                 bz_stream compressed_stream;
-                init_bunzip2(&compressed_stream, input_buffer, filesize, (char *)&count, sizeof(count));
+                init_bunzip2(&compressed_stream, (char *)filedata, (uint32_t)filesize, (char *)&count, sizeof(count));
                 int res = BZ2_bzDecompress(&compressed_stream);
                 if (res != BZ_OK) {
                     PrintAndLogEx(ERR, "Bunzip2 error. Aborting...\n");
@@ -565,6 +532,7 @@ static void init_bitflip_bitarrays(void) {
 #endif
                 }
                 BZ2_bzDecompressEnd(&compressed_stream);
+                free(filedata);
                 nbz2++;
             }
         }
@@ -783,16 +751,37 @@ static uint8_t best_first_byte_smallest_bitarray = 0;
 static uint16_t first_byte_Sum = 0;
 static uint16_t first_byte_num = 0;
 static bool write_stats = false;
-static FILE *fstats = NULL;
+// one test's line for hardnested_stats.txt
+static char stats_line[512];
 static uint32_t *all_bitflips_bitarray[2];
 static uint32_t num_all_bitflips_bitarray[2];
 static bool all_bitflips_bitarray_dirty[2];
 static uint64_t last_sample_clock = 0;
 static uint64_t sample_period = 0;
 static uint64_t num_keys_tested = 0;
+
+static void stats_add(const char *fmt, ...) __attribute__((format(PM3_PRINTF_FORMAT, 1, 2)));
+static void stats_add(const char *fmt, ...) {
+    size_t n = strlen(stats_line);
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(stats_line + n, sizeof(stats_line) - n, fmt, args);
+    va_end(args);
+}
 static statelist_t *candidates = NULL;
 
+// first nonces, for the dictionary check
+#define HARD_DICT_NONCES 20
+static uint32_t dict_nt_enc[HARD_DICT_NONCES];
+static uint8_t dict_par_enc[HARD_DICT_NONCES];
+static uint16_t dict_num = 0;
+
 static int add_nonce(uint32_t nonce_enc, uint8_t par_enc) {
+
+    if (dict_num < HARD_DICT_NONCES) {
+        dict_nt_enc[dict_num] = nonce_enc;
+        dict_par_enc[dict_num++] = par_enc;
+    }
 
     uint8_t first_byte = nonce_enc >> 24;
     noncelistentry_t *p1 = nonces[first_byte].first;
@@ -855,6 +844,7 @@ static int add_nonce(uint32_t nonce_enc, uint8_t par_enc) {
 }
 
 static void init_nonce_memory(void) {
+    dict_num = 0;
     for (uint16_t i = 0; i < 256; i++) {
         nonces[i].num = 0;
         nonces[i].Sum = 0;
@@ -1352,54 +1342,62 @@ static int read_nonce_file(char *filename) {
         PrintAndLogEx(WARNING, "Filename is NULL");
         return PM3_EINVARG;
     }
-    FILE *fnonces = NULL;
     char progress_text[80] = "";
-    uint8_t read_buf[9];
 
     num_acquired_nonces = 0;
-    if ((fnonces = fopen(filename, "rb")) == NULL) {
-        PrintAndLogEx(WARNING, "Could not open file " _YELLOW_("%s"), filename);
+
+    uint8_t *data = NULL;
+    size_t datalen = 0;
+    if (loadFile_safeEx(filename, ".bin", (void **)&data, &datalen, false) != PM3_SUCCESS) {
         return PM3_EFILE;
     }
 
     snprintf(progress_text, 80, "Reading nonces from file %s", filename);
     hardnested_print_progress(0, progress_text, (float)(1LL << 47), 0);
-    size_t bytes_read = fread(read_buf, 1, 6, fnonces);
-    if (bytes_read != 6) {
+
+    // 4 bytes cuid, target block, target key type, then 9 byte nonce pairs
+    if (datalen < 6) {
         PrintAndLogEx(ERR, "File reading error.");
-        fclose(fnonces);
+        free(data);
         return PM3_EFILE;
     }
-    cuid = bytes_to_num(read_buf, 4);
-    uint8_t trgBlockNo = bytes_to_num(read_buf + 4, 1);
-    uint8_t trgKeyType = bytes_to_num(read_buf + 5, 1);
+    cuid = bytes_to_num(data, 4);
+    uint8_t trgBlockNo = bytes_to_num(data + 4, 1);
+    uint8_t trgKeyType = bytes_to_num(data + 5, 1);
 
-    bytes_read = fread(read_buf, 1, 9, fnonces);
-    while (bytes_read == 9) {
-        uint32_t nt_enc1 = bytes_to_num(read_buf, 4);
-        uint32_t nt_enc2 = bytes_to_num(read_buf + 4, 4);
-        uint8_t par_enc = bytes_to_num(read_buf + 8, 1);
+    for (size_t i = 6; i + MFC_NONCE_PAIR_SIZE <= datalen; i += MFC_NONCE_PAIR_SIZE) {
+        const uint8_t *p = data + i;
+        uint32_t nt_enc1 = bytes_to_num(p, 4);
+        uint32_t nt_enc2 = bytes_to_num(p + 4, 4);
+        uint8_t par_enc = bytes_to_num(p + 8, 1);
 
         int add_res = add_nonce(nt_enc1, par_enc >> 4);
         if (add_res == PM3_EMALLOC) {
+            free(data);
             return add_res;
         }
 
         add_res = add_nonce(nt_enc2, par_enc & 0x0f);
         if (add_res == PM3_EMALLOC) {
+            free(data);
             return add_res;
         }
 
         num_acquired_nonces += 2;
-        bytes_read = fread(read_buf, 1, 9, fnonces);
     }
-    fclose(fnonces);
+    free(data);
 
     char progress_string[80];
     snprintf(progress_string, sizeof(progress_string), "Read %u nonces from file. cuid = %08x", num_acquired_nonces, cuid);
     hardnested_print_progress(num_acquired_nonces, progress_string, (float)(1LL << 47), 0);
     snprintf(progress_string, sizeof(progress_string), "Target Block=%d, Keytype=%c", trgBlockNo, trgKeyType == 0 ? 'A' : 'B');
     hardnested_print_progress(num_acquired_nonces, progress_string, (float)(1LL << 47), 0);
+
+    // Sum(a0) needs every first byte, as in acquire_nonces
+    if (first_byte_num < 256) {
+        PrintAndLogEx(FAILED, "Not enough nonces in file, " _YELLOW_("%u") " of 256 first bytes", first_byte_num);
+        return PM3_ESOFT;
+    }
 
     bool got_match = false;
     for (uint8_t i = 0; i < NUM_SUMS; i++) {
@@ -1602,7 +1600,7 @@ static void simulate_MFplus_RNG(uint32_t test_cuid, uint64_t test_key, uint32_t 
     }
 
     *par_enc = 0;
-    uint32_t nt = (rand() & 0xff) << 24 | (rand() & 0xff) << 16 | (rand() & 0xff) << 8 | (rand() & 0xff);
+    uint32_t nt = ((uint32_t)rand() & 0xff) << 24 | (rand() & 0xff) << 16 | (rand() & 0xff) << 8 | (rand() & 0xff);
 
     for (int8_t byte_pos = 3; byte_pos >= 0; byte_pos--) {
 
@@ -1631,7 +1629,7 @@ static int simulate_acquire_nonces(void) {
     float brute_force_depth;
     bool reported_suma8 = false;
 
-    cuid = (rand() & 0xff) << 24 | (rand() & 0xff) << 16 | (rand() & 0xff) << 8 | (rand() & 0xff);
+    cuid = ((uint32_t)rand() & 0xff) << 24 | (rand() & 0xff) << 16 | (rand() & 0xff) << 8 | (rand() & 0xff);
     if (known_target_key == -1) {
         known_target_key = ((uint64_t)rand() & 0xfff) << 36 | ((uint64_t)rand() & 0xfff) << 24 | ((uint64_t)rand() & 0xfff) << 12 | ((uint64_t)rand() & 0xfff);
     }
@@ -1639,7 +1637,7 @@ static int simulate_acquire_nonces(void) {
     char progress_text[80];
     snprintf(progress_text, sizeof(progress_text), "Simulating key %012" PRIx64 ", cuid %08" PRIx32 " ...", known_target_key, cuid);
     hardnested_print_progress(0, progress_text, (float)(1LL << 47), 0);
-    fprintf(fstats, "%012" PRIx64 ";%" PRIx32 ";", known_target_key, cuid);
+    stats_add("%012" PRIx64 ";%" PRIx32 ";", known_target_key, cuid);
 
     num_acquired_nonces = 0;
 
@@ -1704,7 +1702,7 @@ static int simulate_acquire_nonces(void) {
     // difftime(end_time, time1)!=0.0?(float)total_num_nonces*60.0/difftime(end_time, time1):INFINITY
     // );
 
-    fprintf(fstats, "%" PRIu32 ";%" PRIu32 ";%1.0f;", total_num_nonces, num_acquired_nonces, difftime(end_time, time1));
+    stats_add("%" PRIu32 ";%" PRIu32 ";%1.0f;", total_num_nonces, num_acquired_nonces, difftime(end_time, time1));
     return PM3_SUCCESS;
 }
 
@@ -1724,13 +1722,16 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
 
     float brute_force_depth;
 
-    FILE *fnonces = NULL;
+    // nonce file content, saved when acquisition ends
+    uint8_t *fbuf = NULL;
+    size_t fbuf_len = 0;
+    size_t fbuf_size = 0;
+    int res = PM3_SUCCESS;
 
     // init to ZERO
     PacketResponseNG resp;
     memset(&resp, 0, sizeof(resp));
 
-    uint8_t write_buf[9];
     char progress_text[80];
 
     do {
@@ -1775,21 +1776,22 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
             }
 
             cuid = ((const mf_nonces_resp_t *)resp.data.asBytes)->cuid;
-            if (nonce_file_write && fnonces == NULL) {
+            if (nonce_file_write && fbuf == NULL) {
 
-                if ((fnonces = fopen(filename, "wb")) == NULL) {
-                    PrintAndLogEx(WARNING, "Could not create file " _YELLOW_("%s"), filename);
+                fbuf_size = 6 + (256 * MFC_NONCE_PAIR_SIZE);
+                fbuf = calloc(fbuf_size, sizeof(uint8_t));
+                if (fbuf == NULL) {
+                    PrintAndLogEx(WARNING, "Failed to allocate memory");
                     DropField();
-                    return PM3_EFILE;
+                    return PM3_EMALLOC;
                 }
 
                 snprintf(progress_text, 80, "Writing acquired nonces to binary file %s", filename);
                 hardnested_print_progress(0, progress_text, (float)(1LL << 47), 0);
-                num_to_bytes(cuid, 4, write_buf);
-                fwrite(write_buf, 1, 4, fnonces);
-                fwrite(&trgBlockNo, 1, 1, fnonces);
-                fwrite(&trgKeyType, 1, 1, fnonces);
-                fflush(fnonces);
+                num_to_bytes(cuid, 4, fbuf);
+                fbuf[4] = trgBlockNo;
+                fbuf[5] = trgKeyType;
+                fbuf_len = 6;
             }
         }
 
@@ -1801,11 +1803,23 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
 
             if (resp.length < sizeof(mf_nonces_resp_t) + ((num_sampled_nonces / 2) * MFC_NONCE_PAIR_SIZE)) {
                 PrintAndLogEx(FAILED, "Truncated nonce reply, got %u bytes for %u nonces", resp.length, num_sampled_nonces);
-                if (nonce_file_write) {
-                    fclose(fnonces);
-                }
                 DropField();
-                return PM3_ESOFT;
+                res = PM3_ESOFT;
+                goto out;
+            }
+
+            // room for this reply in the nonce file
+            if (fbuf && (fbuf_len + ((num_sampled_nonces / 2) * MFC_NONCE_PAIR_SIZE) > fbuf_size)) {
+                size_t newsize = (fbuf_size * 2) + ((num_sampled_nonces / 2) * MFC_NONCE_PAIR_SIZE);
+                uint8_t *tmp = realloc(fbuf, newsize);
+                if (tmp == NULL) {
+                    PrintAndLogEx(WARNING, "Failed to allocate memory");
+                    DropField();
+                    res = PM3_EMALLOC;
+                    goto out;
+                }
+                fbuf = tmp;
+                fbuf_size = newsize;
             }
 
             for (uint16_t i = 0; i < num_sampled_nonces; i += 2) {
@@ -1818,7 +1832,8 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
                 int add_res = add_nonce(nt_enc1, par_enc >> 4);
                 if (add_res == PM3_EMALLOC) {
                     DropField();
-                    return add_res;
+                    res = add_res;
+                    goto out;
                 }
 
                 num_acquired_nonces += add_res;
@@ -1827,13 +1842,14 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
                 add_res = add_nonce(nt_enc2, par_enc & 0x0f);
                 if (add_res == PM3_EMALLOC) {
                     DropField();
-                    return add_res;
+                    res = add_res;
+                    goto out;
                 }
                 num_acquired_nonces += add_res;
 
-                if (nonce_file_write) {
-                    fwrite(bufp, 1, MFC_NONCE_PAIR_SIZE, fnonces);
-                    fflush(fnonces);
+                if (fbuf) {
+                    memcpy(fbuf + fbuf_len, bufp, MFC_NONCE_PAIR_SIZE);
+                    fbuf_len += MFC_NONCE_PAIR_SIZE;
                 }
                 bufp += MFC_NONCE_PAIR_SIZE;
             }
@@ -1852,10 +1868,8 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
 
                     if (got_match == false) {
                         PrintAndLogEx(FAILED, "No match for the First_Byte_Sum (%u), is the card a genuine MFC Ev1? ", first_byte_Sum);
-                        if (nonce_file_write) {
-                            fclose(fnonces);
-                        }
-                        return PM3_EWRONGANSWER;
+                        res = PM3_EWRONGANSWER;
+                        goto out;
                     }
 
                     hardnested_stage |= CHECK_2ND_BYTES;
@@ -1885,20 +1899,16 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
         if (initialize == false) {
 
             if (WaitForResponseTimeout(CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES, &resp, 3000) == false) {
-                if (nonce_file_write) {
-                    fclose(fnonces);
-                }
                 DropField();
-                return PM3_ETIMEOUT;
+                res = PM3_ETIMEOUT;
+                goto out;
             }
 
             // error during nested_hard
             if (resp.status != PM3_SUCCESS) {
-                if (nonce_file_write) {
-                    fclose(fnonces);
-                }
                 DropField();
-                return resp.status;
+                res = resp.status;
+                goto out;
             }
         }
 
@@ -1912,11 +1922,13 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
 
     } while (field_off || acquisition_completed == false);
 
-    if (nonce_file_write) {
-        fclose(fnonces);
+out:
+    // the nonces so far, also when acquisition failed
+    if (fbuf) {
+        saveFileOverwrite(filename, ".bin", fbuf, fbuf_len);
+        free(fbuf);
     }
-
-    return PM3_SUCCESS;
+    return res;
 }
 
 static inline bool invariant_holds(uint_fast8_t byte_diff, uint_fast32_t state1, uint_fast32_t state2, uint_fast8_t bit, uint_fast8_t state_bit) {
@@ -2585,9 +2597,44 @@ static void init_it_all(void) {
     memset(sum_a0_bitarrays, 0, sizeof(sum_a0_bitarrays));
 }
 
-int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBlockNo, uint8_t trgKeyType, uint8_t *trgkey, bool nonce_file_read, bool nonce_file_write, bool slow, int tests, uint64_t *foundkey, char *filename) {
+// dictionary keys that fit the nonces. With a card, a key only counts after an auth to the target
+static bool hardnested_dict_check(uint32_t uid, const uint32_t *nt_enc, const uint8_t *par_enc, uint16_t num, const uint8_t *dict_keys, uint32_t dict_cnt,
+                                  bool card, uint8_t trgBlockNo, uint8_t trgKeyType, uint64_t *foundkey) {
+
+    uint8_t fit[MIFARE_KEY_SIZE * 16] = {0};
+    uint32_t n = mf_nested_dict_filter(uid, nt_enc, par_enc, num, dict_keys, dict_cnt, fit, ARRAYLEN(fit) / MIFARE_KEY_SIZE);
+    if (n == 0) {
+        return false;
+    }
+
+    // no card to confirm on, few nonces let wrong keys fit
+    if (card == false) {
+        if ((num < 8) || (n != 1)) {
+            return false;
+        }
+        *foundkey = bytes_to_num(fit, MIFARE_KEY_SIZE);
+        return true;
+    }
+    return (mf_check_keys(trgBlockNo, trgKeyType, true, n, fit, foundkey) == PM3_SUCCESS);
+}
+
+int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBlockNo, uint8_t trgKeyType, uint8_t *trgkey, bool nonce_file_read, bool nonce_file_write, bool slow, int tests, uint64_t *foundkey, char *filename,
+                 const uint8_t *dict_keys, uint32_t dict_cnt) {
     char progress_text[80];
     char instr_set[12] = {0};
+
+    // a few nested nonces first, a dictionary key that fits saves the tables and the brute force
+    if ((tests == 0) && (nonce_file_read == false) && (nonce_file_write == false) && (trgkey == NULL) && dict_cnt) {
+        uint32_t d_cuid = 0, d_nt[10] = {0};
+        uint8_t d_par[10] = {0};
+        uint16_t d_num = 0;
+        if ((mf_acquire_nested_nonces(blockNo, keyType, key, trgBlockNo, trgKeyType, 5, true, false, &d_cuid, d_nt, d_par, &d_num) == PM3_SUCCESS) &&
+                hardnested_dict_check(d_cuid, d_nt, d_par, d_num, dict_keys, dict_cnt, true, trgBlockNo, trgKeyType, foundkey)) {
+            PrintAndLogEx(SUCCESS, "Target block " _GREEN_("%3u") " key type " _GREEN_("%c") " -- found valid key [ " _GREEN_("%012" PRIX64) " ] ( dictionary )",
+                          trgBlockNo, (trgKeyType == MF_KEY_B) ? 'B' : 'A', *foundkey);
+            return PM3_SUCCESS;
+        }
+    }
 
     get_SIMD_instruction_set(instr_set);
 
@@ -2603,11 +2650,6 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
         // set the correct locale for the stats printing
         write_stats = true;
         setlocale(LC_NUMERIC, "");
-        if ((fstats = fopen("hardnested_stats.txt", "a")) == NULL) {
-            PrintAndLogEx(WARNING, "Could not create/open file " _YELLOW_("hardnested_stats.txt"));
-            return PM3_EFILE;
-        }
-
         for (uint32_t i = 0; i < tests; i++) {
             start_time = msclock();
             print_progress_header();
@@ -2629,6 +2671,7 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
             init_nonce_memory();
             update_reduction_rate(0.0, true);
 
+            stats_line[0] = '\0';
             int res = simulate_acquire_nonces();
             if (res != PM3_SUCCESS) {
                 return res;
@@ -2639,9 +2682,9 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
             Tests();
             free_bitflip_bitarrays();
 
-            fprintf(fstats, "%" PRIu16 ";%1.1f;", sums[first_byte_Sum], log(p_K0[first_byte_Sum]) / log(2.0));
-            fprintf(fstats, "%" PRIu16 ";%1.1f;", sums[nonces[best_first_bytes[0]].sum_a8_guess[0].sum_a8_idx], log(p_K[nonces[best_first_bytes[0]].sum_a8_guess[0].sum_a8_idx]) / log(2.0));
-            fprintf(fstats, "%" PRIu16 ";", real_sum_a8);
+            stats_add("%" PRIu16 ";%1.1f;", sums[first_byte_Sum], log(p_K0[first_byte_Sum]) / log(2.0));
+            stats_add("%" PRIu16 ";%1.1f;", sums[nonces[best_first_bytes[0]].sum_a8_guess[0].sum_a8_idx], log(p_K[nonces[best_first_bytes[0]].sum_a8_guess[0].sum_a8_idx]) / log(2.0));
+            stats_add("%" PRIu16 ";", real_sum_a8);
 
 #ifdef DEBUG_KEY_ELIMINATION
             failstr[0] = '\0';
@@ -2652,7 +2695,7 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
             uint32_t num_even = nonces[best_first_byte_smallest_bitarray].num_states_bitarray[EVEN_STATE];
             float expected_brute_force1 = (float)num_odd * num_even / 2.0;
             float expected_brute_force2 = nonces[best_first_bytes[0]].expected_num_brute_force;
-            fprintf(fstats, "%1.1f;%1.1f;", log(expected_brute_force1) / log(2.0), log(expected_brute_force2) / log(2.0));
+            stats_add("%1.1f;%1.1f;", log(expected_brute_force1) / log(2.0), log(expected_brute_force2) / log(2.0));
 
             if (expected_brute_force1 < expected_brute_force2) {
                 hardnested_print_progress(num_acquired_nonces, "(Ignoring Sum(a8) properties)", expected_brute_force1, 0);
@@ -2702,19 +2745,20 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
                 }
             }
 #ifdef DEBUG_KEY_ELIMINATION
-            fprintf(fstats, "%1.1f;%1.0f;%c;%s\n",
-                    log(num_keys_tested) / log(2.0),
-                    (float)num_keys_tested / brute_force_per_second,
-                    key_found ? 'Y' : 'N',
-                    failstr
-                   );
+            stats_add("%1.1f;%1.0f;%c;%s\n",
+                      log(num_keys_tested) / log(2.0),
+                      (float)num_keys_tested / brute_force_per_second,
+                      key_found ? 'Y' : 'N',
+                      failstr
+                     );
 #else
-            fprintf(fstats, "%1.0f;%d\n",
-                    log(num_keys_tested) / log(2.0),
-                    (float)num_keys_tested / brute_force_per_second,
-                    key_found
-                   );
+            stats_add("%1.1f;%1.0f;%d\n",
+                      log(num_keys_tested) / log(2.0),
+                      (float)num_keys_tested / brute_force_per_second,
+                      key_found
+                     );
 #endif
+            appendFileTXT("hardnested_stats.txt", stats_line);
 
             free_nonces_memory();
             free_bitarray(all_bitflips_bitarray[ODD_STATE]);
@@ -2722,7 +2766,6 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
             free_sum_bitarrays();
             free_part_sum_bitarrays();
         }
-        fclose(fstats);
 
     } else {
 
@@ -2742,6 +2785,14 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
 
             res = read_nonce_file(filename);
 
+            // the file's first nonces, no card to check a fitting key on
+            if ((res == PM3_SUCCESS) && dict_cnt && hardnested_dict_check(cuid, dict_nt_enc, dict_par_enc, dict_num, dict_keys, dict_cnt, false, 0, 0, foundkey)) {
+                char keystr[19];
+                snprintf(keystr, sizeof(keystr), "%012" PRIX64 " ", *foundkey);
+                hardnested_print_key_found_progress(num_acquired_nonces, keystr);
+                res = PM3_ENODATA;
+            }
+
             if (res != PM3_SUCCESS) {
                 free_bitflip_bitarrays();
                 free_nonces_memory();
@@ -2749,7 +2800,7 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
                 free_bitarray(all_bitflips_bitarray[EVEN_STATE]);
                 free_sum_bitarrays();
                 free_part_sum_bitarrays();
-                return res;
+                return (res == PM3_ENODATA) ? PM3_SUCCESS : res;
             }
 
             hardnested_stage = CHECK_1ST_BYTES | CHECK_2ND_BYTES;

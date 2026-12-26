@@ -1325,7 +1325,8 @@ static int hfgal_read_classic_card(uint8_t *site_key, bool verbose, bool quiet) 
 
     mad2_sector_t mad2_sector = {0};
     const mad2_sector_t *pmad2 = NULL;
-    if (mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, g_mifare_mad_key, (uint8_t *)&mad2_sector) == PM3_SUCCESS) {
+    if (MADHasMAD2(&sector0) &&
+            mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, g_mifare_mad_key, (uint8_t *)&mad2_sector) == PM3_SUCCESS) {
         pmad2 = &mad2_sector;
     }
 

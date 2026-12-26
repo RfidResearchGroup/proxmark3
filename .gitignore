@@ -146,7 +146,6 @@ fpga_version_info.c
 codeql/
 _codeql_detected_source_root
 
-=======
 # local codeql
 _codeql*
 /codeql

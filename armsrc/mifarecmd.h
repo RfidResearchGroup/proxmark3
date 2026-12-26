@@ -45,6 +45,7 @@ void MifareChkKeys_file(uint8_t *fn);
 
 int MifareECardLoad(uint8_t sectorcnt, uint8_t keytype, uint8_t *key, uint8_t *loaded, uint8_t *denied);
 int MifareECardLoadExt(uint8_t sectorcnt, uint8_t keytype, uint8_t *key);
+void MifareDump(mf_dump_t *payload);
 
 // MFC GEN1a /1b
 void MifareCSetBlock(uint32_t arg0, uint32_t arg1, uint8_t *datain);  // Work with "magic Chinese" card

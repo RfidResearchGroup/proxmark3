@@ -66,6 +66,8 @@
 #include "parsetouchngo.h"
 #include "parseyargor.h"
 #include "parseedy.h"
+#include "parsefcf.h"
+#include "parseunivcoop.h"
 #include "parsekmt.h"
 #include "parselisboaviva.h"
 #include "parsemagnacarta.h"
@@ -842,6 +844,8 @@ static const transit_felica_parser_t felica_parsers[] = {
     {"Kartu Multi Trip", "KRL Commuterline, Jakarta", is_valid_kmt_card, kmt_parser_parse, kmt_selftest, kmt_identify},
     {"Edy", "Japan", is_valid_edy_card, edy_parser_parse, edy_selftest, edy_identify},
     {"Amusement IC", "Arcade card, Japan", is_valid_aic_card, aic_parser_parse, aic_selftest, aic_identify},
+    {"FCF Campus Card", "University student ID, Japan", is_valid_fcf_card, fcf_parser_parse, fcf_selftest, fcf_identify},
+    {"University CO-OP", "Campus e-money, Japan", is_valid_univcoop_card, univcoop_parser_parse, univcoop_selftest, univcoop_identify},
     {NULL, NULL, NULL, NULL, NULL, NULL}
 };
 
