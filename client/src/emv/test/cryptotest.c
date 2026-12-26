@@ -90,6 +90,9 @@ int ExecuteCryptoTests(bool verbose, bool ignore_time, bool include_slow_tests) 
     }
     PrintAndLogEx(NORMAL, "");
 
+    res = des_retail_mac_test(verbose);
+    if (res) TestFail = true;
+
     res = ecdsa_nist_test(verbose);
     if (res) TestFail = true;
 
