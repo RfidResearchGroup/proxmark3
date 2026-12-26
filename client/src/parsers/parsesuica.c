@@ -44,6 +44,9 @@ static const uint16_t suica_hayakaken[] = {
     0x1f88, 0x1f8a, 0x2048, 0x204a, 0x2448, 0x244a, 0x2488, 0x248a, 0x24c8, 0x24ca, 0x2508,
     0x250a, 0x2548, 0x254a
 };
+static const uint16_t suica_icsca[] = {
+    0xbd48, 0xbd4a, 0xbd88, 0xbd8a, 0xbdc8, 0xbdca, 0xbe08, 0xbe0a, 0xbe48, 0xbe4b
+};
 static const uint16_t suica_icoca[] = { 0x1a48, 0x1a4a, 0x1a88, 0x1a8a, 0x9608, 0x960a };
 static const uint16_t suica_kitaca[] = {
     0x1848, 0x184b, 0x2088, 0x208b, 0x20c8, 0x20cb, 0x2108, 0x210b, 0x2148, 0x214b, 0x2188,
@@ -75,6 +78,7 @@ static const uint16_t suica_toica[] = {
 static const suica_issuer_t suica_issuers[] = {
     { "Hayakaken", suica_hayakaken, ARRAYLEN(suica_hayakaken) },
     { "ICOCA", suica_icoca, ARRAYLEN(suica_icoca) },
+    { "ICsca", suica_icsca, ARRAYLEN(suica_icsca) },
     { "Kitaca", suica_kitaca, ARRAYLEN(suica_kitaca) },
     { "manaca", suica_manaca, ARRAYLEN(suica_manaca) },
     { "nimoca", suica_nimoca, ARRAYLEN(suica_nimoca) },
@@ -338,9 +342,14 @@ static void suica_print_trip(uint16_t idx, const suica_trip_t *t, const suica_tr
 // Detection and printing
 //-----------------------------------------------------------------------------
 
-static const transit_felica_service_t *suica_history(const transit_felica_card_t *card) {
+// IruCa keeps the same layout in its own system
+static const transit_felica_system_t *suica_system(const transit_felica_card_t *card) {
     const transit_felica_system_t *sys = transit_felica_find_system(card, SUICA_SYSTEM_CODE);
-    return transit_felica_find_service(sys, SUICA_SERVICE_HISTORY);
+    return (sys != NULL) ? sys : transit_felica_find_system(card, IRUCA_SYSTEM_CODE);
+}
+
+static const transit_felica_service_t *suica_history(const transit_felica_card_t *card) {
+    return transit_felica_find_service(suica_system(card), SUICA_SERVICE_HISTORY);
 }
 
 bool is_valid_suica_card(const transit_felica_card_t *card) {
@@ -349,7 +358,8 @@ bool is_valid_suica_card(const transit_felica_card_t *card) {
 }
 
 transit_id_t suica_identify(const uint16_t *system_codes, size_t count) {
-    return transit_felica_has_system_code(system_codes, count, SUICA_SYSTEM_CODE) ? TRANSIT_ID_MATCH : TRANSIT_ID_NONE;
+    return (transit_felica_has_system_code(system_codes, count, SUICA_SYSTEM_CODE) ||
+            transit_felica_has_system_code(system_codes, count, IRUCA_SYSTEM_CODE)) ? TRANSIT_ID_MATCH : TRANSIT_ID_NONE;
 }
 
 int suica_parser_parse(const transit_felica_card_t *card) {
@@ -358,7 +368,7 @@ int suica_parser_parse(const transit_felica_card_t *card) {
         return PM3_EINVARG;
     }
 
-    const transit_felica_system_t *sys = transit_felica_find_system(card, SUICA_SYSTEM_CODE);
+    const transit_felica_system_t *sys = suica_system(card);
     const transit_felica_service_t *h = suica_history(card);
 
     uint16_t codes[256];
@@ -368,7 +378,7 @@ int suica_parser_parse(const transit_felica_card_t *card) {
     }
 
     transit_print_header("Japan IC transit card");
-    transit_print_kv("Card", _YELLOW_("%s"), suica_card_name(codes, ncodes));
+    transit_print_kv("Card", _YELLOW_("%s"), (sys->system_code == IRUCA_SYSTEM_CODE) ? "IruCa" : suica_card_name(codes, ncodes));
     transit_print_kv("IDm", "%s", sprint_hex_inrow(sys->idm, sizeof(sys->idm)));
 
     suica_trip_t latest;
@@ -452,6 +462,7 @@ int suica_selftest(void) {
     ok &= suica_check_name("identify ICOCA", suica_icoca, ARRAYLEN(suica_icoca), "ICOCA");
     ok &= suica_check_name("identify nimoca", suica_nimoca, ARRAYLEN(suica_nimoca), "nimoca");
     ok &= suica_check_name("identify Hayakaken", suica_hayakaken, ARRAYLEN(suica_hayakaken), "Hayakaken");
+    ok &= suica_check_name("identify ICsca", suica_icsca, ARRAYLEN(suica_icsca), "ICsca");
 
     // open services only, shared by PASMO and Suica
     const uint16_t ambiguous[] = { 0x8b, 0x90f, 0x108f, 0x10cb, 0x184b, 0x194b, 0x234b, 0x238b, 0x23cb };
@@ -525,9 +536,12 @@ int suica_selftest(void) {
     ok &= transit_check("detected", is_valid_suica_card(&card), 1);
     ok &= transit_check("parse", (uint64_t)suica_parser_parse(&card), PM3_SUCCESS);
 
+    sys.system_code = IRUCA_SYSTEM_CODE;
+    ok &= transit_check("IruCa detected", is_valid_suica_card(&card), 1);
     sys.system_code = 0x8008;
     ok &= transit_check("other system not detected", is_valid_suica_card(&card), 0);
     ok &= transit_felica_check_identify("identify", SUICA_SYSTEM_CODE, "Japan IC", TRANSIT_ID_MATCH);
+    ok &= transit_felica_check_identify("identify IruCa", IRUCA_SYSTEM_CODE, "Japan IC", TRANSIT_ID_MATCH);
     ok &= transit_felica_check_identify("other system not identified", 0x8008, "Japan IC", TRANSIT_ID_NONE);
 
     return transit_selftest_result("Japan IC", ok);
