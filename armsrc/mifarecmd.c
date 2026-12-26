@@ -1023,6 +1023,11 @@ void MifareAcquireEncryptedNonces(const mf_acquire_nonces_t *payload) {
     bool field_off = flags & 0x0004;
     bool have_uid = false;
 
+    uint16_t max_pairs = (flags >> 8) & 0xFF;
+    if ((max_pairs == 0) || (max_pairs > MFC_MAX_NONCE_PAIRS)) {
+        max_pairs = MFC_MAX_NONCE_PAIRS;
+    }
+
     LED_A_ON();
     LED_C_OFF();
 
@@ -1039,7 +1044,7 @@ void MifareAcquireEncryptedNonces(const mf_acquire_nonces_t *payload) {
     uint8_t prev_enc_nt[] = {0, 0, 0, 0};
     uint8_t prev_counter = 0;
 
-    while (num_pairs < MFC_MAX_NONCE_PAIRS) {
+    while (num_pairs < max_pairs) {
 
         // Test if the action was cancelled
         if (BUTTON_PRESS() || data_available()) {
