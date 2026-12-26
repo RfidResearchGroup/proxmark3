@@ -950,7 +950,7 @@ typedef struct {
     uint8_t keytype;
     uint8_t trg_blockno;
     uint8_t trg_keytype;
-    uint32_t flags;             // ACQ_ENCRYPTED: 1 init, 2 slow, 4 field off, bits 8-15 most nonce pairs (0 = full reply)
+    uint32_t flags;             // ACQ_ENCRYPTED: 1 init, 2 slow, 4 field off, bits 8-15 most nonce pairs (0 = full reply, else NAK stops)
     uint8_t key[6];
 } PACKED mf_acquire_nonces_t;
 

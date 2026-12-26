@@ -1045,6 +1045,9 @@ void MifareAcquireEncryptedNonces(const mf_acquire_nonces_t *payload) {
     bool have_uid = false;
 
     uint16_t max_pairs = (flags >> 8) & 0xFF;
+    // a few pairs asked: the target NAKing the nested auth ends it with PM3_EWRONGANSWER
+    bool nak_stop = (max_pairs != 0);
+    uint8_t nak_cnt = 0;
     if ((max_pairs == 0) || (max_pairs > MFC_MAX_NONCE_PAIRS)) {
         max_pairs = MFC_MAX_NONCE_PAIRS;
     }
@@ -1127,8 +1130,13 @@ void MifareAcquireEncryptedNonces(const mf_acquire_nonces_t *payload) {
 
         if (!complete_nonce) {
             if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireEncryptedNonces: Auth2 error len=%d", len);
+            if (nak_stop && (len == 1) && (++nak_cnt == 3)) {
+                isOK = PM3_EWRONGANSWER;
+                break;
+            }
             continue;
         }
+        nak_cnt = 0;
 
         num_nonces++;
         uint16_t ofs = num_pairs * MFC_NONCE_PAIR_SIZE;

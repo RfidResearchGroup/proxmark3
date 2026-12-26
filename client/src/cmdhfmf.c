@@ -3369,7 +3369,7 @@ static int mfc_nested_dict(uint8_t sector_cnt, const sector_t *e_sector, const u
     // the known key must fit its own slot, else this card's nested auth isn't usable
     int res = mf_acquire_nested_nonces(blk, keytype, key, blk, keytype, pairs, true, false, &cuid, nt_enc, par_enc, &num);
     if ((res != PM3_SUCCESS) || (mf_nested_dict_filter(cuid, nt_enc, par_enc, num, key, 1, fit, 1) != 1)) {
-        SendCommandNG(CMD_FPGA_MAJOR_MODE_OFF, NULL, 0);
+        DropField();
         free(fit);
         PrintAndLogEx(INFO, "Nested dictionary check not usable on this card");
         return PM3_ESOFT;
@@ -3394,7 +3394,17 @@ static int mfc_nested_dict(uint8_t sector_cnt, const sector_t *e_sector, const u
                 goto out;
             }
 
-            if (mf_acquire_nested_nonces(blk, keytype, key, mfFirstBlockOfSector(s), j, pairs, false, false, &cuid, nt_enc, par_enc, &num) != PM3_SUCCESS) {
+            res = mf_acquire_nested_nonces(blk, keytype, key, mfFirstBlockOfSector(s), j, pairs, false, false, &cuid, nt_enc, par_enc, &num);
+
+            // the card NAKs the nested auth, no key opens it
+            if (res == PM3_EWRONGANSWER) {
+                if (verbose) {
+                    PrintAndLogEx(INFO, "Sector %2u key %c... no nested auth", s, j ? 'B' : 'A');
+                }
+                continue;
+            }
+
+            if (res != PM3_SUCCESS) {
                 PrintAndLogEx(INFO, "Sector %2u key %c... no nested nonces", s, j ? 'B' : 'A');
                 ret = PM3_ESOFT;
                 goto out;
@@ -3420,7 +3430,7 @@ static int mfc_nested_dict(uint8_t sector_cnt, const sector_t *e_sector, const u
     }
 
 out:
-    SendCommandNG(CMD_FPGA_MAJOR_MODE_OFF, NULL, 0);
+    DropField();
     free(fit);
     if (ret == PM3_SUCCESS) {
         PrintAndLogEx(INFO, "Nested dictionary check, " _GREEN_("%u") " of %u keys fit ( %s )", *out_cnt, key_cnt, sprint_duration(msclock() - t1));
