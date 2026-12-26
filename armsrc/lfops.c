@@ -1991,7 +1991,7 @@ static void T55xx_SendCMD(uint32_t data, uint32_t pwd, uint16_t arg) {
 void T55xxResetRead(uint8_t flags, bool ledcontrol) {
 
     uint8_t downlink_mode = ((flags >> 3) & 3);
-    uint8_t arg           = 0x80 | downlink_mode;
+    uint8_t arg           = 0x80 | (downlink_mode << 3);
 
     if (ledcontrol) LED_A_ON();
 

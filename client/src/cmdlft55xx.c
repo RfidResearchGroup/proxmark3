@@ -5386,10 +5386,10 @@ static int CmdResetRead(const char *Cmd) {
     arg_add_t55xx_downloadlink(argtable, &idx, T55XX_DLMODE_SINGLE, config.downlink_mode);
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    bool r0 = arg_get_lit(ctx, 1);
-    bool r1 = arg_get_lit(ctx, 2);
-    bool r2 = arg_get_lit(ctx, 3);
-    bool r3 = arg_get_lit(ctx, 4);
+    bool r0 = arg_get_lit(ctx, 2);
+    bool r1 = arg_get_lit(ctx, 3);
+    bool r2 = arg_get_lit(ctx, 4);
+    bool r3 = arg_get_lit(ctx, 5);
     CLIParserFree(ctx);
 
     if ((r0 + r1 + r2 + r3) > 1) {
