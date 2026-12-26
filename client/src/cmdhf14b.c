@@ -74,7 +74,7 @@
 static uint16_t apdu_frame_length = 0;
 static uint8_t prime_vt_addr = ISO14443B_PRIME_VT_ADDR_DEFAULT;
 static uint8_t prime_frame_seq = ISO14443B_PRIME_SEQUENCE_START;
-//static uint16_t ats_fsc[] = {16, 24, 32, 40, 48, 64, 96, 128, 256};
+static const uint16_t atqb_fsc[] = {16, 24, 32, 40, 48, 64, 96, 128, 256};
 static bool apdu_in_framing_enable = true;
 
 static int CmdHelp(const char *Cmd);
@@ -2752,9 +2752,11 @@ int select_card_14443b_4(bool disconnect, iso14b_card_select_t *card) {
     };
     // Anticollision + SELECT STD card
     PacketResponseNG resp;
+    bool is_std = true;
     SendCommandNG(CMD_HF_ISO14443B_COMMAND, (uint8_t *)&packet, sizeof(iso14b_raw_cmd_t));
     if (WaitForResponseTimeout(CMD_HF_ISO14443B_COMMAND, &resp, TIMEOUT) == false) {
 
+        is_std = false;
         PrintAndLogEx(INFO, "Trying 14B Select SRx");
         // Anticollision + SELECT SR card
         packet.flags = (ISO14B_CONNECT | ISO14B_SELECT_SR | ISO14B_CLEARTRACE);
@@ -2782,12 +2784,13 @@ int select_card_14443b_4(bool disconnect, iso14b_card_select_t *card) {
 
     SetISODEPState(ISODEP_NFCB);
     apdu_frame_length = 0;
-    // get frame length from ATS in card data structure
+    // get frame length from ATQB in card data structure
     iso14b_card_select_t *vcard = (iso14b_card_select_t *) resp.data.asBytes;
-//    uint8_t fsci = vcard->atqb[1] & 0x0f;
-//    if (fsci < ARRAYLEN(ats_fsc)) {
-//        apdu_frame_length = ats_fsc[fsci];
-//    }
+    // Protocol Info byte 2, high nibble = Max_Frame_Size code (FSCI)
+    uint8_t fsci = vcard->atqb[5] >> 4;
+    if (is_std && fsci < ARRAYLEN(atqb_fsc)) {
+        apdu_frame_length = atqb_fsc[fsci];
+    }
 
     if (card) {
         memcpy(card, vcard, sizeof(iso14b_card_select_t));
@@ -2905,6 +2908,9 @@ int exchange_14b_apdu(uint8_t *datain, int datainlen, bool activate_field,
     bool chaining = false;
     int res;
 
+    // FSC unknown or above 256 (FSCI > 8)
+    int frame_len = (apdu_frame_length) ? apdu_frame_length : 256;
+
     // 3 byte here - 1b framing header, 2b crc16
     if (apdu_in_framing_enable &&
             ((apdu_frame_length && (datainlen > apdu_frame_length - 3)) || (datainlen > g_conn.max_cmd_data_size - 3))) {
@@ -2913,7 +2919,7 @@ int exchange_14b_apdu(uint8_t *datain, int datainlen, bool activate_field,
         bool v_activate_field = activate_field;
 
         do {
-            int vlen = MIN(apdu_frame_length - 3, datainlen - clen);
+            int vlen = MIN(frame_len - 3, datainlen - clen);
             bool chainBlockNotLast = ((clen + vlen) < datainlen);
 
             *dataoutlen = 0;
