@@ -2402,6 +2402,44 @@ int loadFile_TXTsafe(const char *preferredName, const char *suffix, void **pdata
     return PM3_SUCCESS;
 }
 
+int loadFilePM3(const char *preferredName, bool is_bin, int *data, size_t maxdatalen, size_t *datalen) {
+    if (data == NULL || datalen == NULL) {
+        return PM3_EINVARG;
+    }
+
+    char *path = NULL;
+    if (searchFile(&path, TRACES_SUBDIR, preferredName, ".pm3", true) != PM3_SUCCESS) {
+        if (searchFile(&path, TRACES_SUBDIR, preferredName, "", false) != PM3_SUCCESS) {
+            return PM3_EFILE;
+        }
+    }
+
+    FILE *f = fopen(path, is_bin ? "rb" : "r");
+    if (f == NULL) {
+        PrintAndLogEx(WARNING, "couldn't open `" _YELLOW_("%s") "`", path);
+        free(path);
+        return PM3_EFILE;
+    }
+    free(path);
+
+    size_t n = 0;
+    if (is_bin) {
+        uint8_t val;
+        while ((n < maxdatalen) && fread(&val, 1, 1, f)) {
+            data[n++] = val - 127;
+        }
+    } else {
+        char line[80];
+        while ((n < maxdatalen) && fgets(line, sizeof(line), f)) {
+            data[n++] = atoi(line);
+        }
+    }
+    fclose(f);
+
+    *datalen = n;
+    return PM3_SUCCESS;
+}
+
 // Loads a text file of hex lines, skipping lines that start with skip_char.
 static int load_hex_text_safe(const char *preferredName, char skip_char, const char *label, void **pdata, size_t *datalen) {
     char *path;

@@ -449,6 +449,10 @@ bool getFileSHA512Path(const char *filename, char *sha512filename, size_t len);
 */
 int loadFile_TXTsafe(const char *preferredName, const char *suffix, void **pdata, size_t *datalen, bool verbose);
 
+// graph samples from a .pm3 text file, one value per line, or a binary file of byte + 127 values.
+// searches the traces folder
+int loadFilePM3(const char *preferredName, bool is_bin, int *data, size_t maxdatalen, size_t *datalen);
+
 /**
  * @brief  Utility function to load data from a textfile (EML). This method takes a preferred name.
  * E.g. dumpdata-15.txt
