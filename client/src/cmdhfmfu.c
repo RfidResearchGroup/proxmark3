@@ -189,9 +189,9 @@ static const ul_family_t ul_family[] = {
     {"NTAG 210", "NT2H1011G0DUD", "\x00\x04\x04\x02\x01\x00\x0B\x03"},
     {"NTAG 212", "NT2L1211F0DUx", "\x00\x04\x04\x01\x01\x00\x0E\x03"},
     {"NTAG 213", "NT2H1311G0DUx", "\x00\x04\x04\x02\x01\x00\x0F\x03"},
-    {"NTAG", "NT2H1411G0DUx", "\x00\x04\x04\x02\x01\x01\x11\x03"},
+    {"NTAG 214", "NT2H1411G0DUx", "\x00\x04\x04\x02\x01\x01\x11\x03"},
     {"NTAG 215", "NT2H1511G0DUx", "\x00\x04\x04\x02\x01\x00\x11\x03"},
-    {"NTAG 215", "NT2H1511F0Dxy", "\x00\x04\x04\x04\x01\x00\x11\x03"},
+    {"NTAG 215F", "NT2H1511F0Dxy", "\x00\x04\x04\x04\x01\x00\x11\x03"},
     {"NTAG 216", "NT2H1611G0DUx", "\x00\x04\x04\x02\x01\x00\x13\x03"},
     {"NTAG 213F", "NT2H1311F0Dxy", "\x00\x04\x04\x04\x01\x00\x0F\x03"},
     {"NTAG 216F", "NT2H1611F0Dxy", "\x00\x04\x04\x04\x01\x00\x13\x03"},
@@ -235,6 +235,16 @@ static bool compare_ul_family(const uint8_t *d, uint8_t n) {
         }
     }
     return false;
+}
+
+static const ul_family_t *find_ul_family(const uint8_t *version) {
+    // skip the first entry, UL-C has no version
+    for (size_t i = 1; i < ARRAYLEN(ul_family); i++) {
+        if (memcmp(version, ul_family[i].version, 8) == 0) {
+            return &ul_family[i];
+        }
+    }
+    return NULL;
 }
 
 //------------------------------------
@@ -1726,6 +1736,13 @@ static int ulev1_print_version(uint8_t *data) {
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Tag Version"));
     PrintAndLogEx(INFO, "       Raw bytes: " _YELLOW_("%s"), sprint_hex_inrow(data, 8));
+
+    // only what the tag claims, clones can send the same bytes
+    const ul_family_t *product = find_ul_family(data);
+    if (product) {
+        PrintAndLogEx(INFO, "     Reported as: %s ( %s )", product->name, product->model);
+    }
+
     PrintAndLogEx(INFO, "       Vendor ID: %02X, %s", data[1], getTagInfo(data[1]));
     PrintAndLogEx(INFO, "    Product type: %s", getProductTypeStr(data[2]));
     PrintAndLogEx(INFO, " Product subtype: %02X, %s", data[3], (data[3] == 1) ? "17 pF" : "50pF");
@@ -3267,6 +3284,12 @@ static int CmdHF14AMfUInfo(const char *Cmd) {
             if (locked) {
                 PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf mfu pwdgen") "` for suggestions");
             }
+        }
+    } else if (tagtype & MFU_TT_NTAG) {
+        // memory layout not known, only print the version
+        uint8_t version[10] = {0x00};
+        if (ulev1_getVersion(version, sizeof(version), use_schann) == 10) {
+            ulev1_print_version(version);
         }
     }
 

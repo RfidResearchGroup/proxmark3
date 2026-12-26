@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf mfu info` - show which product the tag reports in GET_VERSION, also for NTAG types without full support (@linuxgemini)
 - Changed `hf mfdes info`, `hf mfp info` - show the NXP batch number as text too (@linuxgemini)
 - Fixed `hf mfdes info`, `hf mfp info` - production week no longer includes the FabKey bit, e.g. `week a0` (@linuxgemini)
 - Fixed `hf mf value` - trace keeps the value command, read back in the same session (@iceman1001)
