@@ -3296,8 +3296,8 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
     uint8_t *dict_keys = NULL;
     uint32_t dict_cnt = 0;
     if ((tests == 0) && (nonce_file_write == false) && (known_target_key == false)) {
-        if (mf_load_keys(&dict_keys, &dict_cnt, NULL, 0, "mfc_default_keys", strlen("mfc_default_keys"), true) != PM3_SUCCESS) {
-            mf_load_keys(&dict_keys, &dict_cnt, NULL, 0, NULL, 0, true);
+        if (mf_load_keys(&dict_keys, &dict_cnt, NULL, 0, "mfc_default_keys", strlen("mfc_default_keys"), true, true) != PM3_SUCCESS) {
+            mf_load_keys(&dict_keys, &dict_cnt, NULL, 0, NULL, 0, true, true);
         }
     }
 
