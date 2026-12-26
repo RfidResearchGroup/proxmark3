@@ -3345,6 +3345,89 @@ static uint32_t mfc_chk_strategy2_chunks(uint8_t *s1, uint32_t chunk_cnt, bool f
     return n;
 }
 
+// Nested dictionary check: per open slot a few nested nonces from the known key, the dictionary
+// is tried on them offline. out gets every key that fits a slot, once. PM3_SUCCESS: every open slot checked
+static int mfc_nested_dict(uint8_t sector_cnt, const sector_t *e_sector, const uint8_t *aes_sectors, uint8_t blk, uint8_t keytype,
+                           uint8_t *key, const uint8_t *keys, uint32_t key_cnt, uint8_t *out, uint32_t *out_cnt, bool verbose) {
+
+    uint64_t t1 = msclock();
+    *out_cnt = 0;
+
+    // 8 nonces, a wrong key fits one with 1/16
+    const uint8_t pairs = 4;
+    uint32_t nt_enc[8] = {0};
+    uint8_t par_enc[8] = {0};
+    uint16_t num = 0;
+    uint32_t cuid = 0;
+
+    uint8_t *fit = calloc(MAX(key_cnt, 1), MIFARE_KEY_SIZE);
+    if (fit == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        return PM3_EMALLOC;
+    }
+
+    // the known key must fit its own slot, else this card's nested auth isn't usable
+    int res = mf_acquire_nested_nonces(blk, keytype, key, blk, keytype, pairs, true, false, &cuid, nt_enc, par_enc, &num);
+    if ((res != PM3_SUCCESS) || (mf_nested_dict_filter(cuid, nt_enc, par_enc, num, key, 1, fit, 1) != 1)) {
+        SendCommandNG(CMD_FPGA_MAJOR_MODE_OFF, NULL, 0);
+        free(fit);
+        PrintAndLogEx(INFO, "Nested dictionary check not usable on this card");
+        return PM3_ESOFT;
+    }
+
+    int ret = PM3_SUCCESS;
+    for (uint8_t s = 0; s < sector_cnt; s++) {
+
+        if (mf_sector_in_mask(aes_sectors, s)) {
+            continue;
+        }
+
+        for (uint8_t j = MF_KEY_A; j <= MF_KEY_B; j++) {
+
+            if (e_sector[s].foundKey[j]) {
+                continue;
+            }
+
+            if (kbd_enter_pressed()) {
+                PrintAndLogEx(WARNING, "\naborted via keyboard!\n");
+                ret = PM3_EOPABORTED;
+                goto out;
+            }
+
+            if (mf_acquire_nested_nonces(blk, keytype, key, mfFirstBlockOfSector(s), j, pairs, false, false, &cuid, nt_enc, par_enc, &num) != PM3_SUCCESS) {
+                PrintAndLogEx(INFO, "Sector %2u key %c... no nested nonces", s, j ? 'B' : 'A');
+                ret = PM3_ESOFT;
+                goto out;
+            }
+
+            uint32_t n = mf_nested_dict_filter(cuid, nt_enc, par_enc, num, keys, key_cnt, fit, key_cnt);
+            for (uint32_t i = 0; i < n; i++) {
+                bool dup = false;
+                for (uint32_t k = 0; k < *out_cnt && dup == false; k++) {
+                    dup = (memcmp(out + (k * MIFARE_KEY_SIZE), fit + (i * MIFARE_KEY_SIZE), MIFARE_KEY_SIZE) == 0);
+                }
+
+                if (dup == false) {
+                    memcpy(out + (*out_cnt * MIFARE_KEY_SIZE), fit + (i * MIFARE_KEY_SIZE), MIFARE_KEY_SIZE);
+                    (*out_cnt)++;
+                }
+            }
+
+            if (verbose) {
+                PrintAndLogEx(INFO, "Sector %2u key %c... %u fit", s, j ? 'B' : 'A', n);
+            }
+        }
+    }
+
+out:
+    SendCommandNG(CMD_FPGA_MAJOR_MODE_OFF, NULL, 0);
+    free(fit);
+    if (ret == PM3_SUCCESS) {
+        PrintAndLogEx(INFO, "Nested dictionary check, " _GREEN_("%u") " of %u keys fit ( %s )", *out_cnt, key_cnt, sprint_duration(msclock() - t1));
+    }
+    return ret;
+}
+
 // skip_sectors for one strategy 2 chunk: base plus the sector strategy 1 tried it on
 static void mfc_chk_strategy2_skip(uint8_t s1, const uint8_t *base, uint8_t *skip_sectors) {
     memset(skip_sectors, 0, 5);
@@ -3939,6 +4022,20 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
     // Use the dictionary to find sector keys on the card
     if (verbose) {
         PrintAndLogEx(INFO, "--- " _CYAN_("Enter dictionary recovery mode") " -----------------------------");
+    }
+
+    // with a known key, the nested dictionary check leaves only the keys that fit for the card
+    if ((legacy_mfchk == false) && (use_flashmemory == false) && known_key && (keytype < 2) && key_cnt) {
+        uint8_t *nd_keys = calloc(key_cnt, MIFARE_KEY_SIZE);
+        uint32_t nd_cnt = 0;
+        int nd_res = (nd_keys) ? mfc_nested_dict(sector_cnt, e_sector, aes_sectors, loopupblk, keytype, key, keyBlock, key_cnt, nd_keys, &nd_cnt, verbose) : PM3_EMALLOC;
+        if ((nd_res == PM3_SUCCESS) || (nd_res == PM3_EOPABORTED)) {
+            free(keyBlock);
+            keyBlock = nd_keys;
+            key_cnt = nd_cnt;
+        } else {
+            free(nd_keys);
+        }
     }
 
     if (legacy_mfchk) {

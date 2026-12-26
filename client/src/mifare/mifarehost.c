@@ -432,6 +432,89 @@ int mf_check_keys_fast(uint8_t sectorsCnt, uint8_t firstChunk, uint8_t lastChunk
     return mf_check_keys_fast_ex(sectorsCnt, firstChunk, lastChunk, strategy, size, keyBlock, e_sector, use_flashmemory, verbose, false, 0);
 }
 
+// Nested nonces for the offline dictionary check. Room for pairs * 2 nonces in nt_enc and par_enc,
+// par_enc gets the 4 encrypted parity bits of each nonce. Older firmware sends a full reply, cut to pairs
+int mf_acquire_nested_nonces(uint8_t blockNo, uint8_t keyType, const uint8_t *key, uint8_t trgBlockNo, uint8_t trgKeyType,
+                             uint8_t pairs, bool init, bool field_off, uint32_t *cuid, uint32_t *nt_enc, uint8_t *par_enc, uint16_t *num) {
+
+    *num = 0;
+
+    mf_acquire_nonces_t payload = {
+        .blockno = blockNo,
+        .keytype = keyType,
+        .trg_blockno = trgBlockNo,
+        .trg_keytype = trgKeyType,
+        .flags = (init ? 0x0001 : 0) | (field_off ? 0x0004 : 0) | ((uint32_t)pairs << 8),
+    };
+    memcpy(payload.key, key, sizeof(payload.key));
+
+    clearCommandBuffer();
+    SendCommandNG(CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES, (uint8_t *)&payload, sizeof(payload));
+
+    PacketResponseNG resp;
+    if (WaitForResponseTimeout(CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES, &resp, 4000) == false) {
+        return PM3_ETIMEOUT;
+    }
+
+    // a static encrypted nonce still sends what it got
+    if ((resp.status != PM3_SUCCESS) && (resp.status != PM3_ESTATIC_NONCE)) {
+        return resp.status;
+    }
+
+    if (resp.length < sizeof(mf_nonces_resp_t)) {
+        return PM3_ESOFT;
+    }
+
+    const mf_nonces_resp_t *r = (const mf_nonces_resp_t *)resp.data.asBytes;
+    uint16_t got = MIN(r->num_nonces / 2, (resp.length - sizeof(mf_nonces_resp_t)) / MFC_NONCE_PAIR_SIZE);
+    got = MIN(got, pairs);
+
+    for (uint16_t i = 0; i < got; i++) {
+        const uint8_t *p = r->nonces + (i * MFC_NONCE_PAIR_SIZE);
+        nt_enc[i * 2] = bytes_to_num(p, 4);
+        nt_enc[(i * 2) + 1] = bytes_to_num(p + 4, 4);
+        par_enc[i * 2] = p[8] >> 4;
+        par_enc[(i * 2) + 1] = p[8] & 0x0F;
+    }
+
+    *cuid = r->cuid;
+    *num = got * 2;
+    return (got) ? PM3_SUCCESS : PM3_ESOFT;
+}
+
+// key decrypts the nested nonce to the parity bits the card sent
+static bool mf_nested_key_fits(uint64_t key, uint32_t cuid, uint32_t nt_enc, uint8_t par_enc) {
+    struct Crypto1State s;
+    crypto1_init(&s, key);
+    for (int8_t b = 3; b >= 0; b--) {
+        uint8_t enc = (nt_enc >> (8 * b)) & 0xFF;
+        uint8_t dec = crypto1_byte(&s, enc ^ ((cuid >> (8 * b)) & 0xFF), 1) ^ enc;
+        if (((par_enc >> b) & 1) != (filter(s.odd) ^ oddparity8(dec))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// offline nested dictionary check. Copies the keys that fit every nonce to out, returns how many
+uint32_t mf_nested_dict_filter(uint32_t cuid, const uint32_t *nt_enc, const uint8_t *par_enc, uint16_t num,
+                               const uint8_t *keys, uint32_t key_cnt, uint8_t *out, uint32_t out_max) {
+    uint32_t n = 0;
+    for (uint32_t k = 0; k < key_cnt && n < out_max; k++) {
+        uint64_t key = bytes_to_num(keys + (k * MIFARE_KEY_SIZE), MIFARE_KEY_SIZE);
+        uint16_t i = 0;
+        while ((i < num) && mf_nested_key_fits(key, cuid, nt_enc[i], par_enc[i])) {
+            i++;
+        }
+
+        if (i == num) {
+            memcpy(out + (n * MIFARE_KEY_SIZE), keys + (k * MIFARE_KEY_SIZE), MIFARE_KEY_SIZE);
+            n++;
+        }
+    }
+    return n;
+}
+
 // Trigger device to use a binary file on flash mem as keylist for mfCheckKeys.
 // As of now,  255 keys possible in the file
 // 6 * 255 = 1500 bytes

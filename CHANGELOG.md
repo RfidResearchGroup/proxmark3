@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf mf autopwn` - with a known key, a nested dictionary check drops the keys that cannot fit, 48s -> 4s dictionary phase on a 1K (@iceman1001)
 - Changed `hf mf hardnested` acquire command - flags bits 8-15 limit the nonce pairs in a reply (@iceman1001)
 - Added `emv analyze`, `emv action`, `emv cvm`, `emv diff`, `emv keycheck` - offline EMV data and key checks (@C2Pwn)
 - Added `emv getdata`, `emv extauth`, `emv complete` - `emv exec --online` keeps state for `emv complete` (@C2Pwn)

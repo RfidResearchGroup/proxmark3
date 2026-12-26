@@ -85,6 +85,11 @@ int mf_check_keys_fast_skip(uint8_t sectorsCnt, uint8_t firstChunk, uint8_t last
 
 int mf_check_keys_file(uint8_t *destfn, uint64_t *key);
 
+int mf_acquire_nested_nonces(uint8_t blockNo, uint8_t keyType, const uint8_t *key, uint8_t trgBlockNo, uint8_t trgKeyType,
+                             uint8_t pairs, bool init, bool field_off, uint32_t *cuid, uint32_t *nt_enc, uint8_t *par_enc, uint16_t *num);
+uint32_t mf_nested_dict_filter(uint32_t cuid, const uint32_t *nt_enc, const uint8_t *par_enc, uint16_t num,
+                               const uint8_t *keys, uint32_t key_cnt, uint8_t *out, uint32_t out_max);
+
 int mf_key_brute(uint8_t blockNo, uint8_t keyType, const uint8_t *key, uint64_t *resultkey);
 
 int mf_read_sector(uint8_t sectorNo, uint8_t keyType, const uint8_t *key, uint8_t *data);
