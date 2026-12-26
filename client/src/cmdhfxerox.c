@@ -792,7 +792,7 @@ static int CmdHFXeroxDump(const char *Cmd) {
     bool decrypt = arg_get_lit(ctx, 2);
     bool nosave = arg_get_lit(ctx, 3);
     bool verbose = arg_get_lit(ctx, 4);
-    bool dense_output = (g_session.dense_output || arg_get_lit(ctx, 3));
+    bool dense_output = (g_session.dense_output || arg_get_lit(ctx, 5));
     CLIParserFree(ctx);
 
     iso14b_card_select_t card;
