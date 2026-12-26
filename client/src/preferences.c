@@ -1291,22 +1291,31 @@ static int setCmdSavePaths(const char *Cmd) {
         }
 
         // Check path
-        if (fileExists(path) == false) {
-
-            if (create_dir == false) {
-                PrintAndLogEx(ERR, "path does not exist... "_RED_("%s"), path);
-                return PM3_EFILE;
-            }
-
-            if (path_create_directory(path) == false) {
-                PrintAndLogEx(ERR, "could not create... "_RED_("%s"), path);
-                return PM3_EFILE;
-            }
+        if (fileExists(path) == false && create_dir == false) {
+            PrintAndLogEx(ERR, "path does not exist... "_RED_("%s"), path);
+            return PM3_EFILE;
         }
 
         // path_is_directory() refuses symlinks
         if (path_is_regular_file(path)) {
             PrintAndLogEx(ERR, "path is not a directory... "_RED_("%s"), path);
+            return PM3_EFILE;
+        }
+    }
+
+    // create the missing ones
+    for (int i = 0; i < spItemCount; i++) {
+
+        if (paths[i][0] == '\0') {
+            continue;
+        }
+
+        if (fileExists(paths[i])) {
+            continue;
+        }
+
+        if (path_create_directory(paths[i]) == false) {
+            PrintAndLogEx(ERR, "could not create... "_RED_("%s"), paths[i]);
             return PM3_EFILE;
         }
     }
