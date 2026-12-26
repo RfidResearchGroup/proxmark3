@@ -13572,9 +13572,9 @@ static void mfc_print_nxp_production(const uint8_t *b, const uint8_t *uid, uint8
     int year = 0;
     char date[24] = {0};
     if (mfc_nxp_date(b, uid7, rev, &week, &year)) {
-        snprintf(date, sizeof(date), ", week %d of %d", week, year);
+        snprintf(date, sizeof(date), ", week %d / %d", week, year);
     }
-    PrintAndLogEx(SUCCESS, " NXP: rev %02X%s%s%s ( reported )", rev, (fab != NULL) ? ", " : "", (fab != NULL) ? fab : "", date);
+    PrintAndLogEx(SUCCESS, " NXP: rev %02X%s%s%s", rev, (fab != NULL) ? ", " : "", (fab != NULL) ? fab : "", date);
 }
 
 static int CmdHF14AMfInfo(const char *Cmd) {
