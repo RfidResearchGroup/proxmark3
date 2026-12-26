@@ -121,6 +121,10 @@ All main commands are parts of EMV specification. Commands than not described th
 
 `emv reader -v` checks each transaction log record against the log format (`9F4F`). If a record is too short, the reader reports its number and skips it.
 
+`emv reader` tries another profile only when the card rejects GET PROCESSING OPTIONS (GPO). A successful GPO ends profile selection. A contactless application can return its data in GPO without advertising records. A contact application needs an Application File Locator (AFL).
+
+The reader reports invalid AFL entries and failed records, reads the remaining ranges and returns an error for an incomplete read. Files with SFI 1–10 require one record template (`70`). Files with SFI 11–30 may contain several TLVs or proprietary data. Use `--analyze` or `-v` to inspect the data collected and `-a` to see the APDUs.
+
 `emv scan` - scans card and saves all records to json file. Can be executed with or without tags disassembly. 
 
 `emv roca` - extract public keys from cards (part of `emv scan`)

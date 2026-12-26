@@ -377,6 +377,31 @@ static void emv_analysis_unpredictable_numbers(const struct tlvdb *db,
     }
 }
 
+enum {
+    AFL_RFU_BITS = 1 << 0,
+    AFL_INVALID_SFI = 1 << 1,
+    AFL_INVALID_RANGE = 1 << 2,
+    AFL_INVALID_ODA_COUNT = 1 << 3,
+};
+
+// Book 3 section 10.2. One AFL entry describes a range of records in a file.
+static unsigned emv_afl_entry_errors(const uint8_t *entry) {
+    uint8_t sfi = entry[0] >> 3;
+    uint8_t first = entry[1];
+    uint8_t last = entry[2];
+    unsigned errors = 0;
+
+    if (entry[0] & 0x07)
+        errors |= AFL_RFU_BITS;
+    if (sfi == 0 || sfi == 31)
+        errors |= AFL_INVALID_SFI;
+    if (first == 0 || last < first)
+        errors |= AFL_INVALID_RANGE;
+    else if (entry[3] > last - first + 1)
+        errors |= AFL_INVALID_ODA_COUNT;
+    return errors;
+}
+
 static void emv_analysis_afl(const struct tlv *afl, emv_analysis_result_t *result) {
     if (!afl) return;
     if (afl->len % 4) {
@@ -394,13 +419,14 @@ static void emv_analysis_afl(const struct tlv *afl, emv_analysis_result_t *resul
         uint8_t last = afl->value[i + 2];
         uint8_t oda = afl->value[i + 3];
         PrintAndLogEx(INFO, "  SFI %u, records %u..%u, ODA records %u", sfi, first, last, oda);
-        if (afl->value[i] & 0x07)
+        unsigned errors = emv_afl_entry_errors(afl->value + i);
+        if (errors & AFL_RFU_BITS)
             emv_analysis_finding(result, true, "AFL entry %zu has non-zero RFU bits", i / 4 + 1);
-        if (sfi == 0 || sfi == 31)
+        if (errors & AFL_INVALID_SFI)
             emv_analysis_finding(result, true, "AFL entry %zu uses invalid SFI %u", i / 4 + 1, sfi);
-        if (first == 0 || last < first)
+        if (errors & AFL_INVALID_RANGE)
             emv_analysis_finding(result, true, "AFL entry %zu has invalid range %u..%u", i / 4 + 1, first, last);
-        else if (oda > last - first + 1)
+        if (errors & AFL_INVALID_ODA_COUNT)
             emv_analysis_finding(result, true, "AFL entry %zu authenticates more records than it contains", i / 4 + 1);
         for (size_t j = 0; j < i; j += 4) {
             if (sfi == (afl->value[j] >> 3) && first <= afl->value[j + 2] && afl->value[j + 1] <= last)
@@ -1033,6 +1059,7 @@ typedef enum {
     EMV_FORMAT_AUTO,
     EMV_FORMAT_GPO,
     EMV_FORMAT_AC,
+    EMV_FORMAT_PROFILE,
 } emv_format_hint_t;
 
 static const struct tlv *emv_analysis_response_field(const struct tlvdb *response, tlv_tag_t tag,
@@ -1138,8 +1165,11 @@ static bool emv_analyze_tlvdb(struct tlvdb *db, bool dump_tlv,
     if (!db || !result)
         return false;
     memset(result, 0, sizeof(*result));
-    emv_analysis_responses(db, hint, contact, result);
-    emv_analysis_expand_format1(db, result, hint);
+    // The reader has already unpacked the Format 1 GPO response.
+    bool profile = hint == EMV_FORMAT_PROFILE;
+    emv_analysis_responses(db, profile ? EMV_FORMAT_AUTO : hint, contact, result);
+    if (!profile)
+        emv_analysis_expand_format1(db, result, hint);
     tlvdb_visit(db, emv_analysis_count_cb, result, 0);
     if (dump_tlv) {
         PrintAndLogEx(INFO, "-------------------- decoded input --------------------");
@@ -1789,12 +1819,9 @@ static int emv_parse_track2(const uint8_t *d, size_t n, bool verbose) {
     return PM3_SUCCESS;
 }
 
-static int emv_parse_card_details(uint8_t *response, size_t reslen, bool verbose) {
-
-    struct tlvdb *root = tlvdb_parse_multi_emv(response, reslen);
-    if (root == NULL) {
-        return PM3_EINVARG;
-    }
+static void emv_print_card_details(struct tlvdb *root, bool verbose) {
+    if (!root)
+        return;
 
     // extract application preferred name
     struct tlvdb *prefname_full = tlvdb_find_full(root, 0x9F12);
@@ -1958,9 +1985,6 @@ static int emv_parse_card_details(uint8_t *response, size_t reslen, bool verbose
             PrintAndLogEx(INFO, "Merchant Name and Location... " _YELLOW_("%s"), sprint_hex_inrow(merch_tlv->value, merch_tlv->len));
         }
     }
-
-    tlvdb_free(root);
-    return PM3_SUCCESS;
 }
 
 // Resolve --t0 / --t1 for the contact interface. The ARM switches a card
@@ -2312,7 +2336,9 @@ static int CmdEMVPPSE(const char *Cmd) {
         PrintAndLogEx(INFO, "Payment directory FCI:");
         if (!EMVPrintFromBuffer(buf, len))
             PrintAndLogEx(INFO, "Raw response: %s", sprint_hex_inrow(buf, len));
-        emv_parse_card_details(buf, len, decodeTLV);
+        struct tlvdb *fci = tlvdb_parse_multi_emv(buf, len);
+        emv_print_card_details(fci, decodeTLV);
+        tlvdb_free(fci);
     }
 
     SetAPDULogging(restore_apdu_logging);
@@ -2974,6 +3000,72 @@ static int InitTransactionParameters(struct tlvdb *tlvRoot, bool paramLoadJSON, 
     return PM3_SUCCESS;
 }
 
+// Book 3 section 6.5.8.4. Only use the AFL from this GPO response.
+static int emv_decode_gpo(Iso7816CommandChannel channel, struct tlvdb *gpo, const struct tlv **afl, const char **error) {
+    *afl = NULL;
+    *error = NULL;
+    const struct tlv *outer = tlvdb_get_tlv(gpo);
+    if (!outer) {
+        *error = "expected one complete TLV";
+    } else if (outer->tag == 0x80) {
+        if (outer->len < 2 || outer->len > 254) {
+            *error = "template 80 must contain a two-byte AIP and at most 252 bytes of AFL";
+            return PM3_EWRONGANSWER;
+        }
+        struct tlvdb *aip = tlvdb_fixed(0x82, 2, outer->value);
+        if (!aip)
+            return PM3_EMALLOC;
+        tlvdb_add(gpo, aip);
+        if (outer->len > 2) {
+            struct tlvdb *records = tlvdb_fixed(0x94, outer->len - 2, outer->value + 2);
+            if (!records)
+                return PM3_EMALLOC;
+            tlvdb_add(gpo, records);
+            *afl = tlvdb_get_tlv(records);
+        }
+    } else if (outer->tag == 0x77) {
+        struct tlvdb *fields = tlvdb_elm_get_children(gpo);
+        struct tlvdb *aip = tlvdb_find(fields, 0x82);
+        struct tlvdb *records = tlvdb_find(fields, 0x94);
+        if (!aip || aip->tag.len != 2 || tlvdb_find_next(aip, 0x82))
+            *error = "template 77 must contain exactly one two-byte AIP (82)";
+        else if (tlvdb_find_next(records, 0x94))
+            *error = "duplicate AFL (94)";
+        *afl = tlvdb_get_tlv(records);
+    } else {
+        *error = "expected template 80 or 77";
+    }
+
+    if (*error)
+        return PM3_EWRONGANSWER;
+    if (!*afl || !(*afl)->len) {
+        if (channel == CC_CONTACT)
+            *error = "missing AFL on the contact interface";
+    } else if ((*afl)->len > 252 || (*afl)->len % 4) {
+        *error = "AFL length must be a multiple of four, up to 252 bytes";
+    }
+    return *error ? PM3_EWRONGANSWER : PM3_SUCCESS;
+}
+
+// Book 3 section 6.5.11.4. Proprietary files may contain raw data or several TLVs.
+static bool emv_parse_record(uint8_t sfi, const uint8_t *buf, size_t len, struct tlvdb **record) {
+    *record = NULL;
+    if (!len)
+        return false;
+
+    if (sfi > 10) {
+        *record = tlvdb_parse_multi_emv(buf, len);
+        return true;
+    }
+
+    *record = tlvdb_parse_emv(buf, len);
+    if (*record && (*record)->tag.tag == 0x70)
+        return true;
+    tlvdb_free(*record);
+    *record = NULL;
+    return false;
+}
+
 static void ProcessGPOResponseFormat1(struct tlvdb *tlvRoot, uint8_t *buf, size_t len, bool decodeTLV) {
     if (!tlvRoot || !buf || len == 0)
         return;
@@ -3405,8 +3497,7 @@ static int CmdEMVExec(const char *Cmd) {
             uint8_t SFIoffline = AFL->value[i * 4 + 3];
 
             PrintAndLogEx(INFO, "* * SFI[%02x] start:%02x end:%02x offline count:%02x", SFI, SFIstart, SFIend, SFIoffline);
-            if ((AFL->value[i * 4] & 0x07) || SFI == 0 || SFI == 31 || SFIstart == 0 ||
-                    SFIstart > SFIend || SFIoffline > SFIend - SFIstart + 1) {
+            if (emv_afl_entry_errors(AFL->value + i * 4)) {
                 PrintAndLogEx(WARNING, "SFI ERROR! Skipped...");
                 continue;
             }
@@ -4537,6 +4628,8 @@ static int emv_analysis_tests(void) {
     } vectors[] = {
         {"GPO format 2", "770a82020000940408010100", EMV_FORMAT_GPO, true, true, false},
         {"GPO missing AIP", "7706940408010100", EMV_FORMAT_GPO, true, false, false},
+        {"AFL invalid final entry", "94080801010010010203", EMV_FORMAT_AUTO, false, false, false},
+        {"AFL overlap warning", "94080801020008020300", EMV_FORMAT_AUTO, false, true, true},
         {"contact GPO missing AFL", "770482020000", EMV_FORMAT_GPO, true, false, false},
         {"contactless GPO without AFL", "770482020000", EMV_FORMAT_GPO, false, true, false},
         {"GPO duplicate AIP", "770e8202000082020000940408010100", EMV_FORMAT_GPO, true, false, false},
@@ -4769,6 +4862,85 @@ static int emv_test_dol(void) {
     return valid ? PM3_SUCCESS : PM3_EWRONGANSWER;
 }
 
+static int emv_test_gpo_records(void) {
+    static const struct {
+        const char *hex;
+        Iso7816CommandChannel channel;
+        int result;
+        size_t records;
+    } cases[] = {
+        {"8006198008010301", CC_CONTACT, PM3_SUCCESS, 3},
+        {"770b8202198000940408010100", CC_CONTACTLESS, PM3_SUCCESS, 1},
+        {"80020020", CC_CONTACTLESS, PM3_SUCCESS, 0},
+        {"80020020", CC_CONTACT, PM3_EWRONGANSWER, 0},
+        {"770482020020", CC_CONTACTLESS, PM3_SUCCESS, 0},
+        {"770482020020", CC_CONTACT, PM3_EWRONGANSWER, 0},
+        {"7706940408010100", CC_CONTACTLESS, PM3_EWRONGANSWER, 0},
+        {"77088202198082021980", CC_CONTACTLESS, PM3_EWRONGANSWER, 0},
+        {"80051980080101", CC_CONTACT, PM3_EWRONGANSWER, 0},
+        {"771082021980940408010100940410010100", CC_CONTACTLESS, PM3_EWRONGANSWER, 0},
+        // An invalid AFL entry leaves the next range readable.
+        {"800a19800901010010010300", CC_CONTACT, PM3_SUCCESS, 3},
+        {"800a1980f801010010010300", CC_CONTACT, PM3_SUCCESS, 3},
+        {"800a19800803010010010300", CC_CONTACT, PM3_SUCCESS, 3},
+        {"800a19800801010210010300", CC_CONTACT, PM3_SUCCESS, 3},
+    };
+    size_t failures = 0;
+    for (size_t i = 0; i < ARRAYLEN(cases); i++) {
+        struct tlvdb *db = emv_test_parse_ex(cases[i].hex, true);
+        const struct tlv *afl;
+        const char *error;
+        int res = emv_decode_gpo(cases[i].channel, db, &afl, &error);
+        size_t count = 0;
+        if (res == PM3_SUCCESS && afl) {
+            for (size_t j = 0; j < afl->len; j += 4) {
+                if (!emv_afl_entry_errors(afl->value + j))
+                    count += afl->value[j + 2] - afl->value[j + 1] + 1;
+            }
+        }
+        if (!db || res != cases[i].result || count != cases[i].records) {
+            PrintAndLogEx(FAILED, "GPO test %zu failed", i + 1);
+            failures++;
+        }
+        tlvdb_free(db);
+    }
+    PrintAndLogEx(failures ? FAILED : SUCCESS, "GPO tests: %zu cases, %zu failures", ARRAYLEN(cases), failures);
+
+    static const struct {
+        uint8_t sfi;
+        const char *hex;
+        bool valid;
+        bool dates;
+    } records[] = {
+        {1, "700c5f25032501015f2403301231", true, true},
+        {10, "00700c5f25032501015f240330123100", true, true},
+        {10, "5f25032501015f2403301231", false, false},
+        {1, "70035001417003500142", false, false},
+        {1, "7004500141", false, false},
+        {1, "", false, false},
+        {11, "", false, false},
+        {11, "5f25032501015f2403301231", true, true},
+        {30, "5f2503250101005f2403301231", true, true},
+        {30, "1234ff", true, false},
+    };
+    size_t failed_records = 0;
+    for (size_t i = 0; i < ARRAYLEN(records); i++) {
+        uint8_t buf[32];
+        int len = 0;
+        struct tlvdb *record = NULL;
+        bool decoded = !*records[i].hex || !param_gethex_to_eol(records[i].hex, 0, buf, sizeof(buf), &len);
+        bool valid = decoded && emv_parse_record(records[i].sfi, buf, len, &record);
+        bool dates = tlvdb_get(record, 0x5f25, NULL) && tlvdb_get(record, 0x5f24, NULL);
+        if (!decoded || valid != records[i].valid || dates != records[i].dates) {
+            PrintAndLogEx(FAILED, "READ RECORD test %zu failed", i + 1);
+            failed_records++;
+        }
+        tlvdb_free(record);
+    }
+    PrintAndLogEx(failed_records ? FAILED : SUCCESS, "READ RECORD tests: %zu cases, %zu failures", ARRAYLEN(records), failed_records);
+    return failures || failed_records ? PM3_ESOFT : PM3_SUCCESS;
+}
+
 static int emv_test_log_record(void) {
     uint8_t reply[] = {0x9f, 0x4f, 5, 0x9a, 3, 0x9f, 0x02, 6};
     static const uint8_t data[] = {0x26, 0x01, 0x02, 0, 0, 0, 0, 5, 0};
@@ -4827,6 +4999,7 @@ static int CmdEMVTest(const char *Cmd) {
 
     int res = emv_test_tlv();
     if (emv_test_dol() != PM3_SUCCESS) res = PM3_ESOFT;
+    if (emv_test_gpo_records() != PM3_SUCCESS) res = PM3_ESOFT;
     if (emv_test_log_record() != PM3_SUCCESS) res = PM3_ESOFT;
     if (emv_analysis_tests() != PM3_SUCCESS) res = PM3_ESOFT;
     if (emv_cvm_tests()) res = PM3_ESOFT;
@@ -5129,8 +5302,7 @@ static int CmdEMVRoca(const char *Cmd) {
             uint8_t SFIoffline = AFL->value[i * 4 + 3];
 
             PrintAndLogEx(INFO, "   SFI[%02x] start :%02x end :%02x  offline :%02x", SFI, SFIstart, SFIend, SFIoffline);
-            if ((AFL->value[i * 4] & 0x07) || SFI == 0 || SFI == 31 || SFIstart == 0 ||
-                    SFIstart > SFIend || SFIoffline > SFIend - SFIstart + 1) {
+            if (emv_afl_entry_errors(AFL->value + i * 4)) {
                 PrintAndLogEx(ERR, "SFI ERROR, skipping");
                 continue;
             }
@@ -5237,6 +5409,131 @@ out:
     DropFieldEx(channel);
     SetAPDULogging(restore_apdu_logging);
     return ret;
+}
+
+static int emv_reader_gpo(Iso7816CommandChannel channel, struct tlvdb *root, const struct tlv **afl, bool verbose) {
+    uint8_t buf[APDU_RES_LEN];
+    size_t len = 0;
+    uint16_t sw = 0;
+    const struct tlv *pdol = tlvdb_get(root, EMV_PDOL, NULL);
+    int res = PM3_EAPDU_FAIL;
+
+    for (TransactionType_t tt = TT_MSD; tt < TT_END; tt++) {
+        // create transaction parameters
+        res = InitTransactionParameters(root, false, tt, false);
+        if (res)
+            return res;
+
+        struct tlv *data = dol_process(pdol, root, 0x83);
+        if (!data) {
+            size_t requested;
+            if (dol_get_length(pdol, &requested))
+                return PM3_EMALLOC;
+            PrintAndLogEx(FAILED, "Invalid PDOL (9F38)");
+            return PM3_EWRONGANSWER;
+        }
+
+        size_t encoded_len = 0;
+        uint8_t *encoded = tlv_encode(data, &encoded_len);
+        free(data);
+        if (!encoded)
+            return PM3_EMALLOC;
+
+        // Short GPO APDU: four header bytes, Lc, tag 83 and Le.
+        if (encoded_len > UINT8_MAX || encoded_len + 6 > APDU_RES_LEN) {
+            PrintAndLogEx(FAILED, "PDOL data too long for GPO (%zu bytes encoded)", encoded_len);
+            free(encoded);
+            return PM3_EOVFLOW;
+        }
+
+        if (verbose)
+            PrintAndLogEx(INFO, "Trying GPO profile %s with PDOL %s", TransactionTypeStr[tt], sprint_hex_inrow(encoded, encoded_len));
+
+        res = EMVGPO(channel, true, encoded, encoded_len, buf, sizeof(buf), &len, &sw, NULL);
+        free(encoded);
+        if (res == PM3_SUCCESS) {
+            if (verbose)
+                PrintAndLogEx(SUCCESS, "GPO profile %s accepted, %zu bytes", TransactionTypeStr[tt], len);
+            break;
+        }
+        if (res != PM3_EAPDU_FAIL || !sw)
+            break;
+        if (verbose)
+            PrintAndLogEx(INFO, "GPO profile %s rejected: %04X - %s", TransactionTypeStr[tt], sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+    }
+
+    if (res) {
+        if (sw)
+            PrintAndLogEx(FAILED, "GPO failed: %04X - %s", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        else
+            PrintAndLogEx(FAILED, "GPO failed without a status word");
+        return res;
+    }
+
+    // format 2 (77) or format 1 split into AIP (82) and AFL (94)
+    struct tlvdb *gpo = tlvdb_parse_emv(buf, len);
+    const char *error;
+    res = emv_decode_gpo(channel, gpo, afl, &error);
+    if (error)
+        PrintAndLogEx(FAILED, "Invalid GPO response: %s", error);
+    tlvdb_add(root, gpo);
+    if (verbose)
+        TLVPrintFromTLV(gpo);
+    emv_print_card_details(gpo, verbose);
+    return res;
+}
+
+static int emv_read_records(Iso7816CommandChannel channel, const struct tlv *afl, struct tlvdb *root, bool verbose) {
+    int result = PM3_SUCCESS;
+    uint8_t buf[APDU_RES_LEN];
+
+    for (size_t i = 0; i < afl->len; i += 4) {
+        const uint8_t *entry = afl->value + i;
+        uint8_t sfi = entry[0] >> 3;
+        unsigned errors = emv_afl_entry_errors(entry);
+        if (errors) {
+            const char *reason = (errors & AFL_RFU_BITS) ? "non-zero RFU bits" :
+                                 (errors & AFL_INVALID_SFI) ? "invalid SFI" :
+                                 (errors & AFL_INVALID_RANGE) ? "invalid record range" : "invalid ODA count";
+            PrintAndLogEx(FAILED, "Skipping AFL entry %zu (%s): %s", i / 4 + 1, sprint_hex_inrow(entry, 4), reason);
+            if (!result)
+                result = PM3_EWRONGANSWER;
+            continue;
+        }
+
+        for (unsigned n = entry[1]; n <= entry[2]; n++) {
+            size_t len = 0;
+            uint16_t sw = 0;
+            int res = EMVReadRecord(channel, true, sfi, n, buf, sizeof(buf), &len, &sw, NULL);
+            struct tlvdb *record = NULL;
+            if (res) {
+                if (sw)
+                    PrintAndLogEx(FAILED, "READ RECORD SFI %u record %u failed: %04X - %s", sfi, n, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+                else
+                    PrintAndLogEx(FAILED, "READ RECORD SFI %u record %u failed without a status word", sfi, n);
+            } else if (!emv_parse_record(sfi, buf, len, &record)) {
+                PrintAndLogEx(FAILED, "Invalid record at SFI %u record %u: %s", sfi, n,
+                              len ? "expected a single 70 template" : "empty response");
+                res = PM3_EWRONGANSWER;
+            }
+            if (res) {
+                if (!result)
+                    result = res;
+                continue;
+            }
+
+            tlvdb_add(root, record);
+            if (verbose) {
+                PrintAndLogEx(INFO, "READ RECORD SFI %u record %u [%zu bytes]", sfi, n, len);
+                if (record)
+                    TLVPrintFromTLV(record);
+                else
+                    PrintAndLogEx(INFO, "Proprietary data: %s", sprint_hex_inrow(buf, len));
+            }
+            emv_print_card_details(record, verbose);
+        }
+    }
+    return result;
 }
 
 static int CmdEMVReader(const char *Cmd) {
@@ -5393,12 +5690,11 @@ static int CmdEMVReader(const char *Cmd) {
             continue;
         }
 
-        card_read = true;
-
         // decode application parts
-        emv_parse_card_details(buf, len, verbose);
+        emv_print_card_details(tlvRoot, verbose);
 
         // transaction log information
+        const struct tlv *AFL = NULL;
         uint8_t log_file_id = 0x0B;
         uint8_t log_file_records = 31;
         struct tlvdb *tlogDB = NULL;
@@ -5436,94 +5732,14 @@ static int CmdEMVReader(const char *Cmd) {
             }
         }
 
-        for (TransactionType_t tt = TT_MSD; tt < TT_END; tt++) {
-
-            // create transaction parameters
-            bool gen_acgpo = false;
-            res = InitTransactionParameters(tlvRoot, false, tt, gen_acgpo);
-            if (res != PM3_SUCCESS) {
-                tlvdb_free(tlogDB);
-                tlvdb_free(tlvRoot);
-                DropFieldEx(channel);
-                SetAPDULogging(old_logging);
-                return res;
-            }
-
-            struct tlv *pdol_tlv = dol_process(tlvdb_get(tlvRoot, 0x9F38, NULL), tlvRoot, 0x83);
-            if (!pdol_tlv) {
-                continue;
-            }
-
-            size_t pdtd_len = 0;
-            unsigned char *pdol_data_tlv = tlv_encode(pdol_tlv, &pdtd_len);
-            if (!pdol_data_tlv) {
-                free(pdol_tlv);
-                continue;
-            }
-
-            if (verbose) {
-                PrintAndLogEx(INFO, "Trying GPO profile %s with PDOL %s", TransactionTypeStr[tt], sprint_hex_inrow(pdol_data_tlv, pdtd_len));
-            }
-
-            res = EMVGPO(channel, true, pdol_data_tlv, pdtd_len, buf, sizeof(buf), &len, &sw, tlvRoot);
-            free(pdol_data_tlv);
-            free(pdol_tlv);
-
-            if (res) {
-                if (verbose) {
-                    PrintAndLogEx(INFO, "GPO profile %s rejected: %04x - %s", TransactionTypeStr[tt], sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-                }
-                continue;
-            }
-
-            ProcessGPOResponseFormat1(tlvRoot, buf, len, false);
-
-            if (verbose) {
-                PrintAndLogEx(SUCCESS, "GPO profile %s accepted, %zu bytes", TransactionTypeStr[tt], len);
-                TLVPrintFromBuffer(buf, len);
-            }
-
-            emv_parse_card_details(buf, len, verbose);
-
-            // format 2 (77) or format 1 split into AIP (82) and AFL (94)
-            if (tlvdb_get(tlvRoot, 0x77, NULL) || (tlvdb_get(tlvRoot, 0x82, NULL) && tlvdb_get(tlvRoot, 0x94, NULL))) {
-                break;
-            }
-        }
-
-        const struct tlv *AFL = tlvdb_get(tlvRoot, 0x94, NULL);
-        if (AFL && AFL->len) {
-
-            if (AFL->len % 4) {
-                PrintAndLogEx(ERR, "Invalid AFL length %zu, record reading skipped", AFL->len);
-            } else {
-                for (int i = 0; i < AFL->len / 4; i++) {
-                    uint8_t SFI = AFL->value[i * 4 + 0] >> 3;
-                    uint8_t SFIstart = AFL->value[i * 4 + 1];
-                    uint8_t SFIend = AFL->value[i * 4 + 2];
-
-                    if (SFI == 0 || SFI == 31 || SFIstart == 0 || SFIstart > SFIend) {
-                        PrintAndLogEx(WARNING, "Skipping invalid AFL entry: SFI %u, records %u..%u", SFI, SFIstart, SFIend);
-                        continue;
-                    }
-
-                    for (int n = SFIstart; n <= SFIend; n++) {
-                        res = EMVReadRecord(channel, true, SFI, n, buf, sizeof(buf), &len, &sw, tlvRoot);
-                        if (res) {
-                            PrintAndLogEx(WARNING, "READ RECORD SFI %u record %u failed: %04x - %s", SFI, n, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-                            continue;
-                        }
-
-                        if (verbose) {
-                            PrintAndLogEx(INFO, "READ RECORD SFI %u record %u [%zu bytes]", SFI, n, len);
-                            TLVPrintFromBuffer(buf, len);
-                        }
-                        emv_parse_card_details(buf, len, verbose);
-                    }
-                }
-            }
-        } else {
-            PrintAndLogEx(WARNING, "GPO did not provide an AFL, no application records to read");
+        res = emv_reader_gpo(channel, tlvRoot, &AFL, verbose);
+        if (res == PM3_EMALLOC)
+            PrintAndLogEx(FAILED, "Out of memory while preparing or decoding GPO");
+        if (!res && AFL && AFL->len) {
+            res = emv_read_records(channel, AFL, tlvRoot, verbose);
+        } else if (!res) {
+            PrintAndLogEx(SUCCESS, "Application data received in GPO");
+            PrintAndLogEx(INFO, "No separate records advertised");
         }
 
         // only check for logs file if we found 0x9F4D
@@ -5531,12 +5747,12 @@ static int CmdEMVReader(const char *Cmd) {
         if (verbose && log_found && log_format && log_format->tag == 0x9F4F) {
 
             for (int i = 1; i <= log_file_records; i++) {
-                res = EMVReadRecord(channel, true, log_file_id, i, buf, sizeof(buf), &len, &sw, NULL);
+                int log_res = EMVReadRecord(channel, true, log_file_id, i, buf, sizeof(buf), &len, &sw, NULL);
                 if (sw == 0x6A83) {
                     break;
                 }
 
-                if (res) {
+                if (log_res) {
                     continue;
                 }
 
@@ -5555,11 +5771,14 @@ static int CmdEMVReader(const char *Cmd) {
             }
         }
 
-        tlvdb_free(tlogDB);
-
+        if (!res) {
+            card_read = true;
+        } else if (analyze || verbose) {
+            PrintAndLogEx(WARNING, "Incomplete application data");
+        }
         if (analyze) {
             emv_analysis_result_t analysis_result;
-            if (emv_analyze_tlvdb(tlvRoot, true, EMV_FORMAT_AUTO, channel == CC_CONTACT, &analysis_result) == false) {
+            if (emv_analyze_tlvdb(tlvRoot, true, EMV_FORMAT_PROFILE, channel == CC_CONTACT, &analysis_result) == false) {
                 final_result = PM3_ESOFT;
             }
         } else if (verbose) {
@@ -5568,6 +5787,7 @@ static int CmdEMVReader(const char *Cmd) {
         }
 
         // free tlv object
+        tlvdb_free(tlogDB);
         tlvdb_free(tlvRoot);
         PrintAndLogEx(INFO, "");
 
