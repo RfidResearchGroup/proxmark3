@@ -30,7 +30,7 @@
 - Run the Configuration Script.  This script will ask you about your target device and other various environment questions.
 - `./configure_environment.sh && echo "Completed Successfully" || echo "Did not Complete, look for hints in the output."`
   - KNOWN REASONS `./configure_environment.sh` didn't complete successfully.
-    - ProxSpace build and you're missing an up to date arm-none-eabi-gcc, so if you try your `make clean && make -j && ./pm3-flash-bootrom` you get an error indicating that bootrom.elf can't be found. The original ProxSpace is archived; install [ProxSpace2](https://github.com/Antiklesys/ProxSpace2), which ships a current toolchain, and retry the above command.
+    - ProxSpace build and you're missing an up to date arm-none-eabi-gcc, so if you try your `make clean && make -j && ./pm3-flash-bootrom` you get an error indicating that bootrom.elf can't be found. Please use [ProxSpace2](https://github.com/Antiklesys/ProxSpace2) which ships a current toolchain and try again.
     - Arch: Realine errors, unknown cause, suggestions welcome for resolution.
 
 ## Build
@@ -41,7 +41,7 @@ make clean
 make -j
 ```
 
-If your `make -j` fails, try `make -j$(nproc)` because some environments (of note, some versions of the original ProxSpace) don't like `-j` without a number. ProxSpace2 runs `make` in parallel by default.
+If your `make -j` fails, try `make -j$(nproc)` because some environments don't like `-j` without a number.
 
 For more options, look [here](#Build-Extras)
 
@@ -49,7 +49,7 @@ For more options, look [here](#Build-Extras)
 
 ### Flashing Considerations
 * [disable ModemManager](../Installation_Instructions/ModemManager-Must-Be-Discarded.md) This has bitten a bunch of people lately, many of whom know better, so it's best to always check this before continuing.
-* There can be only one proxmark plugged into your PC.  Do not plug in both a pm3 and pm5 during flashing.
+* There can be only one proxmark plugged into your PC.  Do not plug in both a pm3 and pm5, or two pm5s during flashing.
 
 
 ## Flash the Bootrom
@@ -110,11 +110,20 @@ You've completed your first full flashing!  Now go do amazing things!
 
 ## BWM Button Operations
 
+### PRE ~Dec 14th 2026
 * Power on: Briefly pressing the button will wake the Proxmark5.
   * The RGB will turn green.
 * Power off: Press and hold the button.
   * The LEDs will start running.
   * Releasing the button will power off the Proxmark5.
+
+
+### POST ~Dec 14th 2026
+* Power on: Briefly pressing the button will wake the Proxmark5.
+  * The RGB will turn green.
+* Power off: DOUBLE CLICK the button
+  * The LEDs will start running.
+
 
 ## DFU Install
 
