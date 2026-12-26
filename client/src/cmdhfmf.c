@@ -12970,6 +12970,7 @@ static int CmdHF14AMfValue(const char *Cmd) {
     int dlen = 0;
     uint8_t data[16] = {0};
     CLIGetHexWithReturn(ctx, 14, data, &dlen);
+    bool has_readback = false;
 
     CLIParserFree(ctx);
 
@@ -13072,93 +13073,74 @@ static int CmdHF14AMfValue(const char *Cmd) {
         }
 
         // 0 Increment, 1 - Decrement, 2 - Restore, 3 - Set, 4 - Get, 5 - Decode from data
+        uint8_t block[MFBLOCK_SIZE] = {0x00};
         if (action <= 2) {
-
-            uint8_t block[MFBLOCK_SIZE] = {0x00};
             memcpy(block, (uint8_t *)&value, 4);
-
-            mf_value_t payload = {
-                .blockno = blockno,
-                .keytype = keytype,
-                .transfer_keytype = transferkeytype,
-                // 00 if increment, 01 if decrement, 02 if restore
-                .action = action,
-            };
-            memcpy(payload.key, key, sizeof(key));
-
-            if (action == 0) {
-                PrintAndLogEx(INFO, "Value incremented by : %d", (int32_t)value);
-            }
-            if (action == 1) {
-                PrintAndLogEx(INFO, "Value decremented by : %d", (int32_t)value);
-            }
-
-            if (trnval != -1) {
-
-                // transfer to block
-                payload.transfer_blockno = trnval;
-
-                memcpy(payload.transfer_key, transferkey, sizeof(transferkey));
-                if (mfSectorNum(trnval) != mfSectorNum(blockno)) {
-                    payload.need_auth = 1; // should send nested auth
-                }
-                PrintAndLogEx(INFO, "Transfer block no %u to block %" PRId64, blockno, trnval);
-
-            } else {
-                payload.transfer_blockno = 0;
-                if (keytype < 2) {
-                    PrintAndLogEx(INFO, "Writing block no %u, key type:%c - %s", blockno, (keytype == MF_KEY_B) ? 'B' : 'A', sprint_hex_inrow(key, sizeof(key)));
-                } else {
-                    PrintAndLogEx(INFO, "Writing block no %u, key type:%02x - %s", blockno, MIFARE_AUTH_KEYA + keytype, sprint_hex_inrow(key, sizeof(key)));
-                }
-            }
-
-            memcpy(payload.blockdata, block, sizeof(block));
-
-            clearCommandBuffer();
-            SendCommandNG(CMD_HF_MIFARE_VALUE, (uint8_t *)&payload, sizeof(payload));
-
-            PacketResponseNG resp;
-            if (WaitForResponseTimeout(CMD_HF_MIFARE_VALUE, &resp, 1500) == false) {
-                PrintAndLogEx(FAILED, "command execution time out");
-                return PM3_ETIMEOUT;
-            }
-            isok = (resp.status == PM3_SUCCESS);
-        } else { // set value
-            // To set a value block (or setup) we can use the normal mifare classic write block
-            // So build the command options can call CMD_HF_MIFARE_WRITEBL
+        } else {
+            // set value block
             PrintAndLogEx(INFO, "set value to : %d", (int32_t)value);
+            uint32_t invertvalue = value ^ 0xFFFFFFFF;
+            memcpy(block, (uint8_t *)&value, 4);
+            memcpy(block + 4, (uint8_t *)&invertvalue, 4);
+            memcpy(block + 8, (uint8_t *)&value, 4);
+            block[12] = blockno;
+            block[13] = (blockno ^ 0xFF);
+            block[14] = blockno;
+            block[15] = (blockno ^ 0xFF);
+        }
 
-            uint8_t writedata[26] = {0x00};
-            int32_t invertvalue = value ^ 0xFFFFFFFF;
-            memcpy(writedata, key, sizeof(key));
-            memcpy(writedata + 10, (uint8_t *)&value, 4);
-            memcpy(writedata + 14, (uint8_t *)&invertvalue, 4);
-            memcpy(writedata + 18, (uint8_t *)&value, 4);
-            writedata[22] = blockno;
-            writedata[23] = (blockno ^ 0xFF);
-            writedata[24] = blockno;
-            writedata[25] = (blockno ^ 0xFF);
+        mf_value_t payload = {
+            .blockno = blockno,
+            .keytype = keytype,
+            .transfer_keytype = transferkeytype,
+            // 00 if increment, 01 if decrement, 02 if restore, 03 if set
+            .action = action,
+        };
+        memcpy(payload.key, key, sizeof(key));
 
-            clearCommandBuffer();
-            mf_writeblock_ex_t payload = {
-                .wakeup = MF_WAKE_WUPA,
-                .auth_cmd = MIFARE_AUTH_KEYA + (keytype & 0xF),
-                .write_cmd = ISO14443A_CMD_WRITEBLOCK,
-                .block_no = blockno,
-            };
-            memcpy(payload.key, writedata, MIFARE_KEY_SIZE);
-            memcpy(payload.block_data, writedata + 10, MFBLOCK_SIZE);
+        if (action == 0) {
+            PrintAndLogEx(INFO, "Value incremented by : %d", (int32_t)value);
+        }
+        if (action == 1) {
+            PrintAndLogEx(INFO, "Value decremented by : %d", (int32_t)value);
+        }
 
-            SendCommandNG(CMD_HF_MIFARE_WRITEBL_EX, (uint8_t *)&payload, sizeof(payload));
+        if (trnval != -1) {
 
-            PacketResponseNG resp;
-            if (WaitForResponseTimeout(CMD_HF_MIFARE_WRITEBL_EX, &resp, 1500) == false) {
-                PrintAndLogEx(FAILED, "command execution time out");
-                return PM3_ETIMEOUT;
+            // transfer to block
+            payload.transfer_blockno = trnval;
+
+            memcpy(payload.transfer_key, transferkey, sizeof(transferkey));
+            if (mfSectorNum(trnval) != mfSectorNum(blockno)) {
+                payload.need_auth = 1; // should send nested auth
             }
+            PrintAndLogEx(INFO, "Transfer block no %u to block %" PRId64, blockno, trnval);
 
-            isok = (resp.status == PM3_SUCCESS);
+        } else {
+            payload.transfer_blockno = 0;
+            if (keytype < 2) {
+                PrintAndLogEx(INFO, "Writing block no %u, key type:%c - %s", blockno, (keytype == MF_KEY_B) ? 'B' : 'A', sprint_hex_inrow(key, sizeof(key)));
+            } else {
+                PrintAndLogEx(INFO, "Writing block no %u, key type:%02x - %s", blockno, MIFARE_AUTH_KEYA + keytype, sprint_hex_inrow(key, sizeof(key)));
+            }
+        }
+
+        memcpy(payload.blockdata, block, sizeof(block));
+
+        clearCommandBuffer();
+        SendCommandNG(CMD_HF_MIFARE_VALUE, (uint8_t *)&payload, sizeof(payload));
+
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_HF_MIFARE_VALUE, &resp, 1500) == false) {
+            PrintAndLogEx(FAILED, "command execution time out");
+            return PM3_ETIMEOUT;
+        }
+        isok = (resp.status == PM3_SUCCESS);
+
+        // device reads the block back in the same session
+        if (isok && resp.length == MFBLOCK_SIZE) {
+            memcpy(data, resp.data.asBytes, MFBLOCK_SIZE);
+            has_readback = true;
         }
 
         if (isok) {
@@ -13178,6 +13160,8 @@ static int CmdHF14AMfValue(const char *Cmd) {
         if (action == 5) {
             res = PM3_SUCCESS;
             // already have data from command line
+        } else if (action < 4) {
+            res = (has_readback) ? PM3_SUCCESS : PM3_ESOFT;
         } else {
             if (trnval == -1) {
                 res = mf_read_block(blockno, keytype, key, data);

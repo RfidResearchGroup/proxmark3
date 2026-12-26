@@ -1008,7 +1008,7 @@ typedef struct {
     uint8_t blockno;
     uint8_t keytype;
     uint8_t transfer_keytype;
-    uint8_t action;             // 0 increment, 1 decrement, 2 restore
+    uint8_t action;             // 0 increment, 1 decrement, 2 restore, 3 set (write block)
     uint8_t transfer_blockno;
     uint8_t need_auth;          // nested auth needed when transferring across sectors
     uint8_t key[6];

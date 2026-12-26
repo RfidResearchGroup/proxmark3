@@ -695,6 +695,8 @@ void MifareValue(const mf_value_t *payload) {
     uint32_t cuid = 0;
     uint8_t receivedAnswer[MAX_MIFARE_FRAME_SIZE] = {0x00};
     uint8_t len = 0;
+    uint8_t readback[MIFARE_BLOCK_SIZE] = {0x00};
+    bool has_readback = false;
     struct Crypto1State mpcs = {0, 0};
     struct Crypto1State *pcs;
     pcs = &mpcs;
@@ -720,24 +722,38 @@ void MifareValue(const mf_value_t *payload) {
             break;
         };
 
-        if (mifare_classic_value(pcs, blockNo, blockdata, action) != PM3_SUCCESS) {
-            if (g_dbglevel >= DBG_INFO) Dbprintf("Write block error");
-            break;
-        };
+        if (action == 3) {
+            // set, write the whole value block
+            if (mifare_classic_writeblock(pcs, blockNo, blockdata) != PM3_SUCCESS) {
+                if (g_dbglevel >= DBG_INFO) Dbprintf("Write block error");
+                break;
+            }
+        } else {
 
-        if (needAuth) {
-            // transfer to other sector
-            if (mifare_classic_auth(pcs, cuid, transferBlk, transferKeyType, transferUi64Key, AUTH_NESTED)) {
-                if (g_dbglevel >= DBG_ERROR) Dbprintf("Nested auth error");
+            if (mifare_classic_value(pcs, blockNo, blockdata, action) != PM3_SUCCESS) {
+                if (g_dbglevel >= DBG_INFO) Dbprintf("Write block error");
+                break;
+            };
+
+            if (needAuth) {
+                // transfer to other sector
+                if (mifare_classic_auth(pcs, cuid, transferBlk, transferKeyType, transferUi64Key, AUTH_NESTED)) {
+                    if (g_dbglevel >= DBG_ERROR) Dbprintf("Nested auth error");
+                    break;
+                }
+            }
+
+            // send transfer (commit the change)
+            len = mifare_sendcmd_short(pcs, 1, MIFARE_CMD_TRANSFER, (transferBlk != 0) ? transferBlk : blockNo, receivedAnswer, sizeof(receivedAnswer), NULL, NULL);
+            if (len != 1 || receivedAnswer[0] != 0x0A) {   //  0x0a - ACK
+                if (g_dbglevel >= DBG_ERROR) Dbprintf("Cmd Error in transfer: %02x", receivedAnswer[0]);
                 break;
             }
         }
 
-        // send transfer (commit the change)
-        len = mifare_sendcmd_short(pcs, 1, MIFARE_CMD_TRANSFER, (transferBlk != 0) ? transferBlk : blockNo, receivedAnswer, sizeof(receivedAnswer), NULL, NULL);
-        if (len != 1 || receivedAnswer[0] != 0x0A) {   //  0x0a - ACK
-            if (g_dbglevel >= DBG_ERROR) Dbprintf("Cmd Error in transfer: %02x", receivedAnswer[0]);
-            break;
+        // read back in the same session, keeps the whole exchange in the trace
+        if (mifare_classic_readblock(pcs, (transferBlk != 0) ? transferBlk : blockNo, readback) == 0) {
+            has_readback = true;
         }
 
         if (mifare_classic_halt(pcs)) {
@@ -753,7 +769,12 @@ void MifareValue(const mf_value_t *payload) {
 
     if (g_dbglevel >= DBG_INFO) DbpString("WRITE BLOCK FINISHED");
 
-    reply_ng(CMD_HF_MIFARE_VALUE, (isOK) ? PM3_SUCCESS : PM3_EUNDEF, NULL, 0);
+    // block data only when the read back worked
+    if (isOK && has_readback) {
+        reply_ng(CMD_HF_MIFARE_VALUE, PM3_SUCCESS, readback, sizeof(readback));
+    } else {
+        reply_ng(CMD_HF_MIFARE_VALUE, (isOK) ? PM3_SUCCESS : PM3_EUNDEF, NULL, 0);
+    }
 
     FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
     LEDsoff();
