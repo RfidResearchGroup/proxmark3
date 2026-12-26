@@ -70,6 +70,9 @@
 #include "parseunivcoop.h"
 #include "parsejpbus.h"
 #include "parsekmt.h"
+#include "parsenanaco.h"
+#include "parseokica.h"
+#include "parsewaon.h"
 #include "parselisboaviva.h"
 #include "parsemagnacarta.h"
 #include "parsemetromoney.h"
@@ -844,6 +847,9 @@ static const transit_felica_parser_t felica_parsers[] = {
     {"Octopus", "Hong Kong", is_valid_octopus_card, octopus_parser_parse, octopus_selftest, octopus_identify},
     {"Shenzhen Tong", "Shenzhen, China", NULL, NULL, NULL, szt_identify},
     {"Kartu Multi Trip", "KRL Commuterline, Jakarta", is_valid_kmt_card, kmt_parser_parse, kmt_selftest, kmt_identify},
+    {"nanaco", "Seven & i e-money, Japan", is_valid_nanaco_card, nanaco_parser_parse, nanaco_selftest, nanaco_identify},
+    {"WAON", "AEON e-money, Japan", is_valid_waon_card, waon_parser_parse, waon_selftest, waon_identify},
+    {"OKICA", "Okinawa, Japan", is_valid_okica_card, okica_parser_parse, okica_selftest, okica_identify},
     {"Edy", "Japan", is_valid_edy_card, edy_parser_parse, edy_selftest, edy_identify},
     {"Amusement IC", "Arcade card, Japan", is_valid_aic_card, aic_parser_parse, aic_selftest, aic_identify},
     {"FCF Campus Card", "University student ID, Japan", is_valid_fcf_card, fcf_parser_parse, fcf_selftest, fcf_identify},

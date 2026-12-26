@@ -603,10 +603,12 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsemobib.c
         ${PM3_ROOT}/client/src/parsers/parsemrtul.c
         ${PM3_ROOT}/client/src/parsers/parsemyki.c
+        ${PM3_ROOT}/client/src/parsers/parsenanaco.c
         ${PM3_ROOT}/client/src/parsers/parsenextfare.c
         ${PM3_ROOT}/client/src/parsers/parsenextfareul.c
         ${PM3_ROOT}/client/src/parsers/parsenol.c
         ${PM3_ROOT}/client/src/parsers/parseoctopus.c
+        ${PM3_ROOT}/client/src/parsers/parseokica.c
         ${PM3_ROOT}/client/src/parsers/parseopal.c
         ${PM3_ROOT}/client/src/parsers/parseopus.c
         ${PM3_ROOT}/client/src/parsers/parseorca.c
@@ -635,6 +637,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseumarsh.c
         ${PM3_ROOT}/client/src/parsers/parseunivcoop.c
         ${PM3_ROOT}/client/src/parsers/parseventra.c
+        ${PM3_ROOT}/client/src/parsers/parsewaon.c
         ${PM3_ROOT}/client/src/parsers/parsewarsaw.c
         ${PM3_ROOT}/client/src/parsers/parsewashcity.c
         ${PM3_ROOT}/client/src/parsers/parseyargor.c

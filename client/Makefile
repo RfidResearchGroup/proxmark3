@@ -1005,10 +1005,12 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parsemobib.c \
         parsers/parsemrtul.c \
         parsers/parsemyki.c \
+        parsers/parsenanaco.c \
         parsers/parsenextfare.c \
         parsers/parsenextfareul.c \
         parsers/parsenol.c \
         parsers/parseoctopus.c \
+        parsers/parseokica.c \
         parsers/parseopal.c \
         parsers/parseopus.c \
         parsers/parseorca.c \
@@ -1037,6 +1039,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parseumarsh.c \
         parsers/parseunivcoop.c \
         parsers/parseventra.c \
+        parsers/parsewaon.c \
         parsers/parsewarsaw.c \
         parsers/parsewashcity.c \
         parsers/parseyargor.c \
