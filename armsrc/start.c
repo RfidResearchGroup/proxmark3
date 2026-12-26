@@ -65,6 +65,47 @@ static void uncompress_data_section(void) {
 }
 #endif
 
+#ifdef PM5
+#ifndef PM5_DBLCLICK_POWERON
+#define PM5_DBLCLICK_POWERON    1      // 0 = a single click powers on, as before
+#endif
+#define PM5_DBLCLICK_WINDOW_MS  600    // second press must start within this
+
+// First start after power-up on battery: the board was powered by the button, so
+// a second click is needed, else power is released again. Not on USB power.
+bool g_pm5_button_ignore = false;
+
+static void pm5_dblclick_poweron(void) {
+#if PM5_DBLCLICK_POWERON
+    gpio_vusb_setup();
+    if (Gpio_VUSB_Read()) {
+        return;
+    }
+    // the bootrom has already seen the first press end, so look for the second one
+    for (int i = 0; i < PM5_DBLCLICK_WINDOW_MS; i++) {
+        if (BUTTON_PRESS()) {
+            SpinDelayUs(10000); // debounce
+            if (BUTTON_PRESS()) {
+                for (int j = 0; j < 1000 && BUTTON_PRESS(); j++) {
+                    SpinDelayUs(1000);
+                }
+                // still held: hide it from the app until released once
+                g_pm5_button_ignore = BUTTON_PRESS();
+                return;
+            }
+        }
+        SpinDelayUs(1000);
+    }
+    // USB may have been plugged in while waiting
+    if (Gpio_VUSB_Read()) {
+        return;
+    }
+    Gpio_ARM_Power_ON_Low();
+    for (;;) {}
+#endif
+}
+#endif
+
 void __attribute__((section(".startos"))) Vector(void);
 void Vector(void) {
     /* Stack should have been set up by the bootloader */
@@ -75,6 +116,10 @@ void Vector(void) {
         g_common_area.magic = COMMON_AREA_MAGIC;
         g_common_area.version = 1;
     }
+#ifdef PM5
+    // osimage_present is cleared by the bootrom at power-up, kept across its resets
+    bool cold_start = (g_common_area.flags.osimage_present == 0);
+#endif
     g_common_area.flags.osimage_present = 1;
 
     /* Set up data segment: Copy from flash to ram */
@@ -94,6 +139,11 @@ void Vector(void) {
     // otherwise the USB may not work.
     // Because after jumping from boot to app, some variables in RAM will be lost.
     ConfigSystemClocks();
+#ifdef PM5
+    if (cold_start) {
+        pm5_dblclick_poweron();
+    }
+#endif
     // Run the unit test(If enable)
     UnitTestMain();
     // Run App main loop
