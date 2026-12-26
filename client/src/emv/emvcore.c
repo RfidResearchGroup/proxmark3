@@ -450,6 +450,23 @@ static int emv_select_exchange(emv_exchange_fn exchange, void *context, bool act
     return res;
 }
 
+static int emv_probe_exchange(emv_exchange_fn exchange, void *context, bool activate, bool contact,
+                              uint8_t *aid, size_t aid_len, uint8_t *response, size_t capacity,
+                              size_t *length, uint16_t *sw) {
+    int res;
+    for (unsigned attempt = 0; attempt < 2; attempt++) {
+        res = emv_select_exchange(exchange, context, activate || attempt > 0, contact, aid, aid_len,
+                                  response, capacity, length, sw);
+        // RF timeouts can return the same error as a rejected SELECT.
+        if (res == PM3_EAPDU_FAIL && !*sw)
+            res = PM3_ECARDEXCHANGE;
+        // ISO7816 returns 200 for a reply shorter than the status word.
+        if (res != PM3_ECARDEXCHANGE && res != PM3_ETIMEOUT && res != 200)
+            break;
+    }
+    return res;
+}
+
 typedef struct {
     uint8_t ins;
     uint16_t le, sw;
@@ -477,8 +494,9 @@ static int emv_exchange_fixture(void *context, bool activate, sAPDU_t apdu, bool
         return PM3_ESOFT;
     }
     const emv_transport_step_t *step = fixture->steps + call;
-    bool expected_le = !(fixture->contact_select && call == 0);
-    fixture->matched &= apdu.INS == step->ins && le == step->le && include_le == expected_le && activate == (call == 0);
+    bool first = call == 0 || (apdu.INS == 0xa4 && !fixture->steps[call - 1].sw);
+    bool expected_le = !(fixture->contact_select && first);
+    fixture->matched &= apdu.INS == step->ins && le == step->le && include_le == expected_le && activate == first;
     if (apdu.INS == 0xc0)
         fixture->matched &= apdu.CLA == 0 && apdu.Lc == 0;
     *length = step->length;
@@ -570,7 +588,27 @@ int EMVTransportSelfTests(void) {
         failures += !passed;
         PrintAndLogEx(passed ? SUCCESS : FAILED, "SELECT transport test %zu ( %s )", i + 1, passed ? "ok" : "fail");
     }
-    PrintAndLogEx(failures ? FAILED : SUCCESS, "Transport tests: %zu cases, %zu failures", ARRAYLEN(cases) + 2 + ARRAYLEN(selections), failures);
+    static const struct {
+        emv_transport_step_t steps[2];
+        size_t count;
+        int result;
+    } probes[] = {
+        {{{0xa4, 0, 0x6a82, 0, PM3_EAPDU_FAIL}}, 1, PM3_EAPDU_FAIL},
+        {{{0xa4, 0, 0x6a81, 0, 5}}, 1, PM3_EAPDU_FAIL},
+        {{{0xa4, 0, 0, 0, PM3_EAPDU_FAIL}, {0xa4, 0, 0x9000, 2, 0}}, 2, PM3_SUCCESS},
+        {{{0xa4, 0, 0, 0, 200}, {0xa4, 0, 0x9000, 2, 0}}, 2, PM3_SUCCESS},
+        {{{0xa4, 0, 0, 0, PM3_ETIMEOUT}, {0xa4, 0, 0, 0, PM3_EAPDU_FAIL}}, 2, PM3_ECARDEXCHANGE},
+    };
+    for (size_t i = 0; i < ARRAYLEN(probes); i++) {
+        emv_transport_fixture_t fixture = {probes[i].steps, probes[i].count, 0, true, false, false};
+        uint8_t aid[5] = {0xa0, 0, 0, 0, 3};
+        res = emv_probe_exchange(emv_exchange_fixture, &fixture, true, false, aid, sizeof(aid), data, sizeof(data), &len, &sw);
+        bool passed = res == probes[i].result && fixture.matched && fixture.calls == fixture.count &&
+                      sw == probes[i].steps[probes[i].count - 1].sw;
+        failures += !passed;
+        PrintAndLogEx(passed ? SUCCESS : FAILED, "SELECT probe test %zu ( %s )", i + 1, passed ? "ok" : "fail");
+    }
+    PrintAndLogEx(failures ? FAILED : SUCCESS, "Transport tests: %zu cases, %zu failures", ARRAYLEN(cases) + 2 + ARRAYLEN(selections) + ARRAYLEN(probes), failures);
     return failures ? PM3_ESOFT : PM3_SUCCESS;
 }
 
@@ -1020,67 +1058,45 @@ int EMVExchange(Iso7816CommandChannel channel, bool LeaveFieldON, sAPDU_t apdu, 
                          Result, MaxResultLen, ResultLen, sw, tlv);
 }
 
-int EMVSelect(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFieldON, uint8_t *AID, size_t AIDLen, uint8_t *Result, size_t MaxResultLen, size_t *ResultLen, uint16_t *sw, struct tlvdb *tlv) {
-    if (!AID || AIDLen < 5 || AIDLen > 16 || (channel != CC_CONTACT && channel != CC_CONTACTLESS))
+static int emv_select(Iso7816CommandChannel channel, bool activate, bool leave_on, uint8_t *aid, size_t aid_len,
+                      uint8_t *result, size_t capacity, size_t *length, uint16_t *sw, struct tlvdb *tlv, bool probe) {
+    if (!aid || aid_len < 5 || aid_len > 16 || !sw || (channel != CC_CONTACT && channel != CC_CONTACTLESS))
         return PM3_EINVARG;
-    if (channel == CC_CONTACTLESS && GetISODEPState() == ISODEP_INACTIVE) ActivateField = true;
-    int res = emv_select_exchange(emv_exchange_device, &channel, ActivateField, channel == CC_CONTACT,
-                                  AID, AIDLen, Result, MaxResultLen, ResultLen, sw);
-    if (!LeaveFieldON) DropFieldEx(channel);
-    if (!res && tlv && *ResultLen) {
-        struct tlvdb *t = tlvdb_parse_multi(Result, *ResultLen);
-        if (t) tlvdb_add(tlv, t);
+    if (channel == CC_CONTACTLESS && GetISODEPState() == ISODEP_INACTIVE)
+        activate = true;
+    int res;
+    if (probe)
+        res = emv_probe_exchange(emv_exchange_device, &channel, activate, channel == CC_CONTACT,
+                                 aid, aid_len, result, capacity, length, sw);
+    else
+        res = emv_select_exchange(emv_exchange_device, &channel, activate, channel == CC_CONTACT,
+                                  aid, aid_len, result, capacity, length, sw);
+    if (!leave_on)
+        DropFieldEx(channel);
+    if (!res && tlv && *length) {
+        struct tlvdb *t = probe ? tlvdb_parse_emv(result, *length) : tlvdb_parse_multi(result, *length);
+        if (t)
+            tlvdb_add(tlv, t);
     }
     return res;
+}
+
+int EMVSelect(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFieldON, uint8_t *AID, size_t AIDLen, uint8_t *Result, size_t MaxResultLen, size_t *ResultLen, uint16_t *sw, struct tlvdb *tlv) {
+    return emv_select(channel, ActivateField, LeaveFieldON, AID, AIDLen, Result, MaxResultLen, ResultLen, sw, tlv, false);
+}
+
+static int emv_select_directory(Iso7816CommandChannel channel, bool activate, bool leave_on, uint8_t number,
+                                uint8_t *result, size_t capacity, size_t *length, uint16_t *sw, bool probe) {
+    if (number != 1 && number != 2)
+        return PM3_EINVARG;
+    uint8_t aid[APDU_AID_LEN];
+    int len = 0;
+    param_gethex_to_eol(PSElist[2 - number], 0, aid, sizeof(aid), &len);
+    return emv_select(channel, activate, leave_on, aid, len, result, capacity, length, sw, NULL, probe);
 }
 
 int EMVSelectPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFieldON, uint8_t PSENum, uint8_t *Result, size_t MaxResultLen, size_t *ResultLen, uint16_t *sw) {
-    uint8_t buf[APDU_AID_LEN] = {0};
-    int len = 0;
-    switch (PSENum) {
-        case 1:
-            param_gethex_to_eol(PSElist[1], 0, buf, sizeof(buf), &len);
-            break;
-        case 2:
-            param_gethex_to_eol(PSElist[0], 0, buf, sizeof(buf), &len);
-            break;
-        default:
-            return -1;
-    }
-    return EMVSelect(channel, ActivateField, LeaveFieldON, buf, len, Result, MaxResultLen, ResultLen, sw, NULL);
-}
-
-static int EMVSelectWithRetry(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFieldON, uint8_t *AID, size_t AIDLen, uint8_t *Result, size_t MaxResultLen, size_t *ResultLen, uint16_t *sw, struct tlvdb *tlv) {
-    int retrycnt = 0;
-    int res = 0;
-    do {
-        res = EMVSelect(channel, ActivateField || retrycnt > 0, true, AID, AIDLen,
-                        Result, MaxResultLen, ResultLen, sw, tlv);
-
-        // retry if error and not returned sw error
-        if (res && res != PM3_EAPDU_FAIL) {
-
-            // a PM3_E* transport failure will not be fixed by asking again
-            if (res < 0) {
-                return res;
-            }
-
-            if (++retrycnt < 3) {
-                continue;
-            } else {
-                // card select error, proxmark error
-                if (res == 1) {
-                    PrintAndLogEx(WARNING, "exiting...");
-                    return 1;
-                }
-
-                PrintAndLogEx(FAILED, "Retry failed [%s]. Skipped...", sprint_hex_inrow(AID, AIDLen));
-                return res;
-            }
-        }
-    } while (res && res != PM3_EAPDU_FAIL);
-
-    return res;
+    return emv_select_directory(channel, ActivateField, LeaveFieldON, PSENum, Result, MaxResultLen, ResultLen, sw, false);
 }
 
 static int EMVCheckAID(Iso7816CommandChannel channel, bool decodeTLV, struct tlvdb *tlvdbelm, struct tlvdb *tlv) {
@@ -1091,12 +1107,14 @@ static int EMVCheckAID(Iso7816CommandChannel channel, bool decodeTLV, struct tlv
 
     while (tlvdbelm) {
         const struct tlv *tgAID = tlvdb_get_inchild(tlvdbelm, 0x4f, NULL);
-        if (tgAID) {
-            res = EMVSelectWithRetry(channel, false, true, (uint8_t *)tgAID->value, tgAID->len, data, sizeof(data), &datalen, &sw, tlv);
+        if (tgAID && tgAID->len >= 5 && tgAID->len <= 16) {
+            res = emv_select(channel, false, true, (uint8_t *)tgAID->value, tgAID->len,
+                             data, sizeof(data), &datalen, &sw, tlv, true);
 
             // if returned sw error
             if (res == PM3_EAPDU_FAIL) {
                 // next element
+                res = PM3_SUCCESS;
                 tlvdbelm = tlvdb_find_next(tlvdbelm, 0x61);
                 continue;
             }
@@ -1125,7 +1143,7 @@ int EMVSearchPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFi
     const char *PSE_or_PPSE = PSENum == 1 ? "PSE" : "PPSE";
 
     // select PPSE
-    res = EMVSelectPSE(channel, ActivateField, true, PSENum, data, sizeof(data), &datalen, &sw);
+    res = emv_select_directory(channel, ActivateField, true, PSENum, data, sizeof(data), &datalen, &sw, true);
 
     if (!res) {
         if (sw != ISO7816_OK) {
@@ -1145,23 +1163,29 @@ int EMVSearchPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFi
                 size_t sfidatalen[0x11] = {0};
                 uint8_t sfin = 0;
                 tlv_get_uint8(tlvdb_get_tlv(tsfi), &sfin);
-                PrintAndLogEx(INFO, "* PPSE get SFI: 0x%02x.", sfin);
+                if (!quiet)
+                    PrintAndLogEx(INFO, "* %s get SFI: 0x%02x.", PSE_or_PPSE, sfin);
 
                 for (uint8_t ui = 0x01; ui <= 0x10; ui++) {
-                    PrintAndLogEx(INFO, "* * Get SFI: 0x%02x. num: 0x%02x", sfin, ui);
+                    if (!quiet)
+                        PrintAndLogEx(INFO, "* * Get SFI: 0x%02x. num: 0x%02x", sfin, ui);
                     res = EMVReadRecord(channel, true, sfin, ui, sfidata[ui], APDU_RES_LEN, &sfidatalen[ui], &sw, NULL);
 
                     // end of records
                     if (sw == 0x6a83) {
                         sfidatalen[ui] = 0;
-                        PrintAndLogEx(INFO, "* * PPSE get SFI. End of records.");
+                        res = PM3_SUCCESS;
+                        if (!quiet)
+                            PrintAndLogEx(INFO, "* * %s get SFI. End of records.", PSE_or_PPSE);
                         break;
                     }
 
                     // error catch!
-                    if (sw != ISO7816_OK) {
+                    if (res || sw != ISO7816_OK) {
                         sfidatalen[ui] = 0;
-                        PrintAndLogEx(FAILED, "PPSE get Error. APDU error: %04x.", sw);
+                        if (!sw && res == PM3_EAPDU_FAIL)
+                            res = PM3_ECARDEXCHANGE;
+                        PrintAndLogEx(FAILED, "%s READ RECORD failed (error %d, status %04X)", PSE_or_PPSE, res, sw);
                         break;
                     }
 
@@ -1170,14 +1194,15 @@ int EMVSearchPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFi
                     }
                 }
 
-                for (uint8_t ui = 0x01; ui <= 0x10; ui++) {
+                for (uint8_t ui = 0x01; !res && ui <= 0x10; ui++) {
                     if (sfidatalen[ui]) {
 
-                        struct tlvdb *tsfi_a = tlvdb_parse_multi(sfidata[ui], sfidatalen[ui]);
+                        struct tlvdb *tsfi_a = tlvdb_parse_emv(sfidata[ui], sfidatalen[ui]);
                         if (tsfi_a) {
                             struct tlvdb *tsfitmp = tlvdb_find_path(tsfi_a, (tlv_tag_t[]) {0x70, 0x61, 0x00});
                             if (!tsfitmp) {
-                                PrintAndLogEx(FAILED, "SFI 0x%02zu doesn't have any records.", sfidatalen[ui]);
+                                PrintAndLogEx(FAILED, "SFI 0x%02X doesn't have any records.", sfin);
+                                tlvdb_free(tsfi_a);
                                 continue;
                             }
                             res = EMVCheckAID(channel, decodeTLV, tsfitmp, tlv);
@@ -1191,20 +1216,23 @@ int EMVSearchPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFi
 
             // PSE/PPSE plain (wo SFI)
             struct tlvdb *ttmp = tlvdb_find_path(t, (tlv_tag_t[]) {0x6f, 0xa5, 0xbf0c, 0x61, 0x00});
-            if (ttmp) {
+            if (!res && ttmp) {
                 res = EMVCheckAID(channel, decodeTLV, ttmp, tlv);
                 fileFound = true;
             }
 
-            if (!fileFound)
-                PrintAndLogEx(FAILED, "PPSE doesn't have any records.");
+            if (!res && !fileFound && !quiet)
+                PrintAndLogEx(FAILED, "%s doesn't have any records.", PSE_or_PPSE);
+            if (!res && !tlvdb_find(tlv, 0x6f))
+                res = PM3_ENODATA;
 
             tlvdb_free(t);
         } else {
+            res = PM3_EWRONGANSWER;
             PrintAndLogEx(WARNING, "%s ERROR: Can't get TLV from response.", PSE_or_PPSE);
         }
     } else if (quiet == false) {
-        PrintAndLogEx(ERR, "%s ERROR: Can't select PPSE AID. Error: %d", PSE_or_PPSE, res);
+        PrintAndLogEx(ERR, "%s SELECT failed (error %d, status %04X)", PSE_or_PPSE, res, sw);
 
         // an empty slot and a card that is simply not an EMV card both land
         // here, so ask the module which one it is
@@ -1231,57 +1259,27 @@ int EMVSearch(Iso7816CommandChannel channel, bool ActivateField, bool LeaveField
     size_t datalen = 0;
     uint16_t sw = 0;
 
-    int retrycnt = 0;
+    int res = PM3_SUCCESS;
     for (int i = 0; i < ARRAYLEN(AIDlist); i ++) {
 
         if (kbd_enter_pressed()) {
             PrintAndLogEx(WARNING, "\naborted via keyboard!");
+            res = PM3_EOPABORTED;
             break;
         }
 
         param_gethex_to_eol(AIDlist[i].aid, 0, aidbuf, sizeof(aidbuf), &aidlen);
-        int res = EMVSelect(channel, (i == 0) ? ActivateField : false, true, aidbuf, aidlen, data, sizeof(data), &datalen, &sw, tlv);
-        // retry if error and not returned sw error
-        if (res && res != PM3_EAPDU_FAIL) {
-
-            // A negative result is a PM3_E* transport failure, not something
-            // the card said. Retrying cannot fix it, nor can the ~150 AIDs
-            // still to come.
-            if (res < 0) {
-                if (LeaveFieldON == false) {
-                    DropFieldEx(channel);
-                }
-                if (verbose) {
-                    PrintAndLogEx(WARNING, "exiting...");
-                }
-                return 1;
-            }
-
-            if (++retrycnt < 3) {
-                i--;
-            } else {
-                // (1) - card select error, (4) reply timeout, (200) - result length = 0
-                if (res == 1 || res == 4 || res == 200) {
-                    if (LeaveFieldON == false)
-                        DropFieldEx(channel);
-
-                    if (verbose) {
-                        PrintAndLogEx(WARNING, "exiting...");
-                    }
-                    return 1;
-                }
-
-                retrycnt = 0;
-                if (verbose) {
-                    PrintAndLogEx(FAILED, "Retry failed [%s]. Skipped...", AIDlist[i].aid);
-                }
-            }
+        res = emv_select(channel, i == 0 && ActivateField, true, aidbuf, aidlen,
+                         data, sizeof(data), &datalen, &sw, tlv, true);
+        if (res == PM3_EAPDU_FAIL) {
+            res = PM3_SUCCESS;
             continue;
         }
-        retrycnt = 0;
-
-        if (res)
-            continue;
+        if (res != PM3_SUCCESS) {
+            if (verbose)
+                PrintAndLogEx(FAILED, "SELECT failed for %s (error %d)", AIDlist[i].aid, res);
+            break;
+        }
 
         if (!datalen)
             continue;
@@ -1296,7 +1294,9 @@ int EMVSearch(Iso7816CommandChannel channel, bool ActivateField, bool LeaveField
         DropFieldEx(channel);
     }
 
-    return 0;
+    if (!res && !tlvdb_find(tlv, 0x6f))
+        return PM3_ENODATA;
+    return res;
 }
 
 int EMVSelectApplication(struct tlvdb *tlv, uint8_t *AID, size_t *AIDlen) {
