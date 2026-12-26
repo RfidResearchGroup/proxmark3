@@ -13,6 +13,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `hf mfdes info`, `hf mfp info` - show the NXP batch number as text too (@linuxgemini)
 - Fixed `hf mfdes info`, `hf mfp info` - production week no longer includes the FabKey bit, e.g. `week a0` (@linuxgemini)
 - Fixed `hf mf value` - trace keeps the value command, read back in the same session (@iceman1001)
+- Fixed `hf mf hardnested` - `-f` was ignored with `-r` / `-w`, it now wins over `-u` and the tag UID name (@iceman1001)
 - Changed `hf mf hardnested` - tries the built-in keys and `mfc_default_keys` on the first nonces, a dictionary key in 0.7s (@iceman1001)
 - Changed `hf mf fchk` / `autopwn` - nested dictionary check takes 10 nonces per slot (@iceman1001)
 - Changed `hf mf fchk` / `autopwn` - nested dictionary check lets a key miss one nonce, a corrupted nonce no longer drops the real key (@iceman1001)

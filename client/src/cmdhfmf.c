@@ -3229,26 +3229,23 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
 
     bool known_target_key = (trg_keylen);
 
-    if (nonce_file_read) {
+    // -f wins over -u, -u over the name made from the tag
+    if ((fnlen == 0) && uidlen) {
+        snprintf(filename, FILE_PATH_SIZE, "hf-mf-%s-nonces.bin", uid);
+    } else if ((fnlen == 0) && nonce_file_read) {
         char *fptr = GenerateFilename("hf-mf-", "-nonces.bin");
         if (fptr == NULL)
             strncpy(filename, "nonces.bin", FILE_PATH_SIZE - 1);
         else
             strncpy(filename, fptr, FILE_PATH_SIZE - 1);
         free(fptr);
-    }
-
-    if (nonce_file_write) {
+    } else if ((fnlen == 0) && nonce_file_write) {
         char *fptr = GenerateFilename("hf-mf-", "-nonces.bin");
         if (fptr == NULL) {
             return PM3_EFILE;
         }
         strncpy(filename, fptr, FILE_PATH_SIZE - 1);
         free(fptr);
-    }
-
-    if (uidlen) {
-        snprintf(filename, FILE_PATH_SIZE, "hf-mf-%s-nonces.bin", uid);
     }
 
     if (g_session.pm3_present && !tests) {
