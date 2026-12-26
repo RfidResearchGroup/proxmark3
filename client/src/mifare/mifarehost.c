@@ -496,18 +496,22 @@ static bool mf_nested_key_fits(uint64_t key, uint32_t cuid, uint32_t nt_enc, uin
     return true;
 }
 
-// offline nested dictionary check. Copies the keys that fit every nonce to out, returns how many
+// offline nested dictionary check. Copies the keys that fit to out, returns how many.
+// From 8 nonces a key may miss one, a corrupted nonce doesn't drop the real key
 uint32_t mf_nested_dict_filter(uint32_t cuid, const uint32_t *nt_enc, const uint8_t *par_enc, uint16_t num,
                                const uint8_t *keys, uint32_t key_cnt, uint8_t *out, uint32_t out_max) {
+    uint16_t miss_max = (num >= 8) ? 1 : 0;
     uint32_t n = 0;
     for (uint32_t k = 0; k < key_cnt && n < out_max; k++) {
         uint64_t key = bytes_to_num(keys + (k * MIFARE_KEY_SIZE), MIFARE_KEY_SIZE);
-        uint16_t i = 0;
-        while ((i < num) && mf_nested_key_fits(key, cuid, nt_enc[i], par_enc[i])) {
-            i++;
+        uint16_t miss = 0;
+        for (uint16_t i = 0; (i < num) && (miss <= miss_max); i++) {
+            if (mf_nested_key_fits(key, cuid, nt_enc[i], par_enc[i]) == false) {
+                miss++;
+            }
         }
 
-        if (i == num) {
+        if (miss <= miss_max) {
             memcpy(out + (n * MIFARE_KEY_SIZE), keys + (k * MIFARE_KEY_SIZE), MIFARE_KEY_SIZE);
             n++;
         }
