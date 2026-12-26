@@ -1015,9 +1015,54 @@
             ],
             "usage": "data zerocrossings [-h]"
         },
+        "emv action": {
+            "command": "emv action",
+            "description": "Explain Book 3 terminal action analysis offline; no APDUs are sent. Defaults: IAC-Denial and all TACs are zero; IAC-Online/Default are FF. The result is the terminal's cryptogram request, not issuer approval.",
+            "notes": [
+                "emv action --tvr 8000000000",
+                "emv action --tvr 8000000000 --tac-denial 8000000000",
+                "emv action --tvr 8000000000 --unavailable --iac-default 0000000000"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "--tvr <hex> Terminal Verification Results (5 bytes)",
+                "--iac-denial <hex> Issuer Action Code - Denial (5 bytes)",
+                "--iac-online <hex> Issuer Action Code - Online (5 bytes)",
+                "--iac-default <hex> Issuer Action Code - Default (5 bytes)",
+                "--tac-denial <hex> Terminal Action Code - Denial (5 bytes)",
+                "--tac-online <hex> Terminal Action Code - Online (5 bytes)",
+                "--tac-default <hex> Terminal Action Code - Default (5 bytes)",
+                "--unavailable Online-capable terminal could not obtain an online response",
+                "--offline-only Offline-only terminal; evaluate Default after Denial"
+            ],
+            "usage": "emv action [-h] --tvr <hex> [--iac-denial <hex>] [--iac-online <hex>] [--iac-default <hex>] [--tac-denial <hex>] [--tac-online <hex>] [--tac-default <hex>] [--unavailable] [--offline-only]"
+        },
+        "emv analyze": {
+            "command": "emv analyze",
+            "description": "Collect and analyze a complete EMV card profile, or decode supplied BER-TLV data offline. Checks standard lengths, AFL and CVM structure, DOLs, dates, issuer scripts, action-code/security correlations, repeated unpredictable numbers, and expands Format 1 GPO/GENERATE AC responses. Concatenate trace TLVs to correlate them. With no hex input it activates a card, runs the reader workflow, reads AFL records and transaction metadata, then performs the full analysis automatically. Use --gpo or --ac to validate one complete response, and -w to apply Book 3 contact processing restrictions to offline data. Include selected AID tag 84 to interpret scheme-specific data such as 9F69.",
+            "notes": [
+                "emv analyze",
+                "emv analyze -a -w",
+                "emv analyze 770a82020000940408010100",
+                "emv analyze -v --gpo 8006000008010100",
+                "emv analyze 9f3704000000019f3704000000029f3704000000039f370400000004"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-v, --verbose Print the complete decoded TLV tree before analysis",
+                "-a, --apdu Show APDU requests and responses during automatic card collection",
+                "-w, --wired Use the contact interface, or contact processing rules for offline data",
+                "--gpo Validate one GPO response (template 80 or 77)",
+                "--ac Validate one GENERATE AC response (template 80 or 77)",
+                "<hex> Optional BER-TLV encoded EMV data"
+            ],
+            "usage": "emv analyze [-hvaw] [--gpo] [--ac] [<hex>]..."
+        },
         "emv challenge": {
             "command": "emv challenge",
-            "description": "Executes Generate Challenge command. It returns 4 or 8-byte random number from card. Needs a EMV applet to be selected and GPO to be executed.",
+            "description": "Executes Generate Challenge command. It returns 4 or 8-byte random number from card. Selects a payment application and runs GPO when starting with an inactive contactless field. An active session is preserved. Use --select to start a fresh application session. GET CHALLENGE is optional; some card profiles do not support it.",
             "notes": [
                 "emv challenge -> get challenge",
                 "emv challenge -k -> get challenge, keep filled ON"
@@ -1029,13 +1074,61 @@
                 "-a, --apdu Show APDU requests and responses",
                 "-w, --wired Send data via contact (iso7816) interface. (def: Contactless interface)",
                 "--t0 use protocol T=0 on the contact interface (default)",
-                "--t1 use protocol T=1 on the contact interface"
+                "--t1 use protocol T=1 on the contact interface",
+                "-s, --select Select an EMV application and run GPO first"
             ],
-            "usage": "emv challenge [-hkaw] [--t0] [--t1]"
+            "usage": "emv challenge [-hkaws] [--t0] [--t1]"
+        },
+        "emv complete": {
+            "command": "emv complete",
+            "description": "Complete a pending contact ARQC transaction from emv exec --online -w. Supply issuer response 8A, optional 91 and scripts 71/72, or --unavailable. Use the same client session and keep the card inserted. Pending state expires after 120 seconds. --approve requests TC; the default requests AAC. No issuer response is generated.",
+            "notes": [
+                "emv complete --response 8a023035",
+                "emv complete --unavailable"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--response <hex> Issuer response BER-TLV",
+                "--unavailable Online authorisation unavailable; request AAC",
+                "--approve Request TC using the supplied issuer response",
+                "-a, --apdu Show APDU requests and responses"
+            ],
+            "usage": "emv complete [-ha] [--response <hex>]... [--unavailable] [--approve]"
+        },
+        "emv cvm": {
+            "command": "emv cvm",
+            "description": "Evaluate Book 3 CVM rules offline; no PIN or biometric commands are sent. Supply CVM List (8E), Terminal Capabilities (9F33), and transaction context. Captured CVM Results (9F34) can supply the outcome of PIN verification.",
+            "notes": [
+                "emv cvm 8e0a00000000000000001f009f3303000800"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "<hex> EMV context in BER-TLV format"
+            ],
+            "usage": "emv cvm [-h] <hex> [<hex>]..."
+        },
+        "emv diff": {
+            "command": "emv diff",
+            "description": "Compare two BER-TLV captures offline by tag path and occurrence. Unique-tag ordering is ignored; repeated tags retain their occurrence order. Values are shown only with --verbose. No APDUs are sent.",
+            "notes": [
+                "emv diff --left 9f36020001 --right 9f36020002",
+                "emv diff -v --left 9f36020001 --right 9f36020002"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "--left <hex> First BER-TLV capture",
+                "--right <hex> Second BER-TLV capture",
+                "-v, --verbose Show changed, added and removed values",
+                "--fail-on-change Return an error when captures differ"
+            ],
+            "usage": "emv diff [-hv] --left <hex> --right <hex> [--fail-on-change]"
         },
         "emv exec": {
             "command": "emv exec",
-            "description": "Executes EMV contactless transaction",
+            "description": "Execute an EMV transaction with consistent stage, APDU-status, and decoded TLV output.",
             "notes": [
                 "emv exec -sat -> select card, execute MSD transaction, show APDU and TLV",
                 "emv exec -satc -> select card, execute CDA transaction, show APDU and TLV"
@@ -1055,9 +1148,26 @@
                 "-g, --acgpo VISA. generate AC from GPO",
                 "-w, --wired Send data via contact (iso7816) interface. (def: Contactless interface)",
                 "--t0 use protocol T=0 on the contact interface (default)",
-                "--t1 use protocol T=1 on the contact interface"
+                "--t1 use protocol T=1 on the contact interface",
+                "--online Contact only: request ARQC and retain state for emv complete"
             ],
-            "usage": "emv exec [-hsatjcxgw] [--force] By default: [--qvsdc] [--t0] [--t1]"
+            "usage": "emv exec [-hsatjcxgw] [--force] By default: [--qvsdc] [--t0] [--t1] [--online]"
+        },
+        "emv extauth": {
+            "command": "emv extauth",
+            "description": "Execute EXTERNAL AUTHENTICATE with issuer authentication data (tag 91 value). The application must already be selected and processing initiated.",
+            "notes": [
+                "emv extauth -ka 1122334455667788"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-k, --keep Keep the field on for the next command",
+                "-a, --apdu Show APDU requests and responses",
+                "-w, --wired Use the contact ISO 7816 interface",
+                "<hex> Issuer Authentication Data, 8 to 16 bytes"
+            ],
+            "usage": "emv extauth [-hkaw] <hex> [<hex>]..."
         },
         "emv genac": {
             "command": "emv genac",
@@ -1084,6 +1194,24 @@
                 "--t1 use protocol T=1 on the contact interface"
             ],
             "usage": "emv genac [-hkcpmatw] [-d <aac|tc|arqc>] <hex> [<hex>]... [--t0] [--t1]"
+        },
+        "emv getdata": {
+            "command": "emv getdata",
+            "description": "Execute the EMV GET DATA command for the currently selected application. Book 3 defines 9F36, 9F13, 9F17, 9F4F, BF4C, and BF4D.",
+            "notes": [
+                "emv getdata -t 9f36",
+                "emv getdata -kt bf4c"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-k, --keep Keep the field on for the next command",
+                "-a, --apdu Show APDU requests and responses",
+                "-t, --tlv Decode successful response as TLV",
+                "-w, --wired Use the contact ISO 7816 interface",
+                "<tag> One- or two-byte data object tag"
+            ],
+            "usage": "emv getdata [-hkatw] <tag>"
         },
         "emv gpo": {
             "command": "emv gpo",
@@ -1131,6 +1259,22 @@
             ],
             "usage": "emv intauth [-hkpmatw] <hex> [<hex>]... [--t0] [--t1]"
         },
+        "emv keycheck": {
+            "command": "emv keycheck",
+            "description": "Offline public-key research checks: ROCA, size, exponent, small factors, and an optional shared-factor comparison. It never derives or prints private keys.",
+            "notes": [
+                "emv keycheck -m <modulus-hex> -e 010001",
+                "emv keycheck -m <modulus-hex> -p <peer-modulus-hex>"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-m, --modulus <hex> RSA public modulus, up to 4096 bits",
+                "-e, --exponent <hex> RSA public exponent (normally 03 or 010001)",
+                "-p, --peer <hex> second RSA modulus for a shared-factor check"
+            ],
+            "usage": "emv keycheck [-h] -m <hex> [-m <hex>]... [-e <hex>]... [-p <hex>]..."
+        },
         "emv list": {
             "command": "emv list",
             "description": "Alias of `trace list -t 7816` with selected protocol data to annotate trace buffer You can load a trace from file (see `trace load -h`) or it be downloaded from device by default It accepts all other arguments of `trace list`. Note that some might not be relevant for this specific protocol",
@@ -1176,10 +1320,11 @@
         },
         "emv reader": {
             "command": "emv reader",
-            "description": "Act as a EMV reader to identify tag. Look for EMV tags until Enter or the pm3 button is pressed In `verbose` mode it will also try to extract and decode the transaction logs stored on card in either channel.",
+            "description": "Act as a EMV reader to identify tag. Look for EMV tags until Enter or the pm3 button is pressed It selects the preferred AID, runs GPO, reads every AFL record and queries log metadata. In `verbose` mode it will also try to extract and decode the transaction logs stored on card in either channel.",
             "notes": [
                 "emv reader",
-                "emv reader -v",
+                "emv reader -va",
+                "emv reader --analyze -> validate the collected card profile",
                 "emv reader -w -> contact interface",
                 "emv reader -w --t1 -> contact interface, protocol T=1",
                 "emv reader -@ -> Continuous mode"
@@ -1189,11 +1334,13 @@
                 "-h, --help This help",
                 "-w, --wired Send data via contact (iso7816) interface. (def: Contactless interface)",
                 "-v, --verbose Verbose output",
+                "-a, --apdu Show APDU requests and responses",
                 "-@ continuous reader mode",
+                "--analyze Run complete EMV validation on the collected card profile",
                 "--t0 use protocol T=0 on the contact interface (default)",
                 "--t1 use protocol T=1 on the contact interface"
             ],
-            "usage": "emv reader [-hwv@] [--t0] [--t1]"
+            "usage": "emv reader [-hwva@] [--analyze] [--t0] [--t1]"
         },
         "emv readrec": {
             "command": "emv readrec",
@@ -1217,7 +1364,7 @@
         },
         "emv roca": {
             "command": "emv roca",
-            "description": "Tries to extract public keys and run the ROCA test against them.",
+            "description": "Extract public keys and run ROCA plus basic RSA parameter/factor checks.",
             "notes": [
                 "emv roca -w -> select --CONTACT-- card and run test",
                 "emv roca -> select --CONTACTLESS-- card and run test"
@@ -1235,9 +1382,10 @@
         },
         "emv scan": {
             "command": "emv scan",
-            "description": "Scan EMV card and save it contents to a file. It executes EMV contactless transaction and saves result to a file which can be used for emulation",
+            "description": "Scan EMV card and save it contents to a file. It executes an EMV transaction and saves a JSON profile which can be used for emulation. The output filename is optional; the default is a unique `emv-scan.json`.",
             "notes": [
                 "emv scan -at -> scan MSD transaction mode and show APDU and TLV",
+                "emv scan -at my-card -> scan and save to a unique my-card.json",
                 "emv scan -c -> scan CDA transaction mode"
             ],
             "offline": false,
@@ -1254,11 +1402,11 @@
                 "-g, --acgpo VISA. generate AC from GPO",
                 "-m, --merge Merge output file with card's data. (warning: the file may be corrupted!)",
                 "-w, --wired Send data via contact (iso7816) interface. (def: Contactless interface)",
-                "<fn> JSON output file name",
+                "<fn> JSON output file name (optional; default: emv-scan.json)",
                 "--t0 use protocol T=0 on the contact interface (default)",
                 "--t1 use protocol T=1 on the contact interface"
             ],
-            "usage": "emv scan [-hatejcxgmw] By default: [--qvsdc] <fn> [--t0] [--t1]"
+            "usage": "emv scan [-hatejcxgmw] By default: [--qvsdc] [<fn>] [--t0] [--t1]"
         },
         "emv search": {
             "command": "emv search",
@@ -1282,10 +1430,10 @@
         },
         "emv select": {
             "command": "emv select",
-            "description": "Executes select applet command",
+            "description": "Executes select applet command. An inactive contactless field is activated automatically.",
             "notes": [
-                "emv select -s a00000000101 -> select card, select applet",
-                "emv select -st a00000000101 -> select card, select applet, show result in TLV"
+                "emv select a00000000101 -> activate if needed, select applet",
+                "emv select -kt a00000000101 -> select applet, keep field on, show result in TLV"
             ],
             "offline": false,
             "options": [
@@ -1317,18 +1465,20 @@
         },
         "emv test": {
             "command": "emv test",
-            "description": "Executes tests",
+            "description": "Executes EMV analysis regression tests and crypto tests",
             "notes": [
                 "emv test -i",
-                "emv test --long"
+                "emv test --long",
+                "emv test --analysis"
             ],
             "offline": true,
             "options": [
                 "-h, --help This help",
                 "-i, --ignore Ignore timing tests for VM",
-                "-l, --long Run long tests too"
+                "-l, --long Run long tests too",
+                "-a, --analysis Run only offline analysis and application selection tests"
             ],
-            "usage": "emv test [-hil]"
+            "usage": "emv test [-hila]"
         },
         "exit": {
             "command": "exit",
@@ -3626,6 +3776,20 @@
                 "-s, --samples <dec> stop after this many frames (def 0 = no limit)"
             ],
             "usage": "hf felica sniff [-h] [-s <dec>]"
+        },
+        "hf felica view": {
+            "command": "hf felica view",
+            "description": "Print a JSON dump file generated by `hf felica dump` and decode it with the transit parsers.",
+            "notes": [
+                "hf felica view -f hf-felica-0114000000000000-dump.json"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> JSON dump file",
+                "-v, --verbose verbose output"
+            ],
+            "usage": "hf felica view [-hv] -f <fn>"
         },
         "hf felica wrbl": {
             "command": "hf felica wrbl",
@@ -6443,7 +6607,8 @@
                 "hf mf dump --1k -> MIFARE Classic 1k",
                 "hf mf dump --2k -> MIFARE 2k",
                 "hf mf dump --4k -> MIFARE 4k",
-                "hf mf dump --keys hf-mf-066C8B78-key.bin -> MIFARE 1k with keys from specified file"
+                "hf mf dump --keys hf-mf-066C8B78-key.bin -> MIFARE 1k with keys from specified file",
+                "hf mf dump --legacy -> MIFARE 1k, read block by block from the client"
             ],
             "offline": false,
             "options": [
@@ -6456,9 +6621,10 @@
                 "--4k MIFARE Classic 4k / S70",
                 "--ns no save to file",
                 "-v, --verbose verbose output",
-                "--sk Save extracted keys to binary file"
+                "--sk Save extracted keys to binary file",
+                "--legacy read block by block from the client (slower)"
             ],
-            "usage": "hf mf dump [-hv] [-f <fn>] [-k <fn>] [--mini] [--1k] [--2k] [--4k] [--ns] [--sk]"
+            "usage": "hf mf dump [-hv] [-f <fn>] [-k <fn>] [--mini] [--1k] [--2k] [--4k] [--ns] [--sk] [--legacy]"
         },
         "hf mf ecfill": {
             "command": "hf mf ecfill",
@@ -6739,6 +6905,25 @@
             ],
             "usage": "hf mf gdmgethidblk [-h] [--blk <dec>] [--sec <dec>] [-k <hex>] [--gdm] [--gen1a] [--wupa]"
         },
+        "hf mf gdmgetsc": {
+            "command": "hf mf gdmgetsc",
+            "description": "Get sector data from a GDM card. Sector 17 is the MFC EV1 signature sector, read from hidden blocks 4-7. With no wakeup flag it auto-detects the card's access mode (gen1a, gdm alt, or WUPA magic auth).",
+            "notes": [
+                "hf mf gdmgetsc -s 0",
+                "hf mf gdmgetsc -s 17 -v"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-s, --sec <dec> sector number (0-15, 17)",
+                "-v, --verbose verbose output",
+                "-k, --key <hex> key 6 bytes (only for --wupa mode)",
+                "--gdm access: force gdm alt (20/23) magic wakeup",
+                "--gen1a access: force gen1a (40/43) magic wakeup",
+                "--wupa access: force regular wakeup (WUPA + magic auth with key)"
+            ],
+            "usage": "hf mf gdmgetsc [-hv] -s <dec> [-k <hex>] [--gdm] [--gen1a] [--wupa]"
+        },
         "hf mf gdmparsecfg": {
             "command": "hf mf gdmparsecfg",
             "description": "Parse configuration data on a GDM card",
@@ -6751,6 +6936,26 @@
                 "-d, --data <hex> bytes to write, 16 hex bytes"
             ],
             "usage": "hf mf gdmparsecfg [-h] -d <hex>"
+        },
+        "hf mf gdmsave": {
+            "command": "hf mf gdmsave",
+            "description": "Save GDM card memory to file (bin/json) or into emulator memory. Saves 1K, or 1K+ if the MFC EV1 signature sector is enabled in the config. Block 0 is saved with the UID the card selects with. The config is not saved. With no wakeup flag it auto-detects the card's access mode (gen1a, gdm alt, or WUPA magic auth).",
+            "notes": [
+                "hf mf gdmsave",
+                "hf mf gdmsave -f mydump --gen1a",
+                "hf mf gdmsave --emu"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file",
+                "--emu to emulator memory",
+                "-k, --key <hex> key 6 bytes (only for --wupa mode)",
+                "--gdm access: force gdm alt (20/23) magic wakeup",
+                "--gen1a access: force gen1a (40/43) magic wakeup",
+                "--wupa access: force regular wakeup (WUPA + magic auth with key)"
+            ],
+            "usage": "hf mf gdmsave [-h] [-f <fn>] [--emu] [-k <hex>] [--gdm] [--gen1a] [--wupa]"
         },
         "hf mf gdmsetblk": {
             "command": "hf mf gdmsetblk",
@@ -6858,6 +7063,24 @@
                 "--f3d use F3 perso mode (writes to hidden block 1 instead of 0)"
             ],
             "usage": "hf mf gdmsetuid [-h] -u <hex> [-k <hex>] [--gdm] [--gen1a] [--wupa] [--f3d]"
+        },
+        "hf mf gdmview": {
+            "command": "hf mf gdmview",
+            "description": "View GDM card memory. Shows 1K, or 1K+ if the MFC EV1 signature sector is enabled in the config. With no wakeup flag it auto-detects the card's access mode (gen1a, gdm alt, or WUPA magic auth).",
+            "notes": [
+                "hf mf gdmview",
+                "hf mf gdmview -v --gen1a"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-v, --verbose verbose output",
+                "-k, --key <hex> key 6 bytes (only for --wupa mode)",
+                "--gdm access: force gdm alt (20/23) magic wakeup",
+                "--gen1a access: force gen1a (40/43) magic wakeup",
+                "--wupa access: force regular wakeup (WUPA + magic auth with key)"
+            ],
+            "usage": "hf mf gdmview [-hv] [-k <hex>] [--gdm] [--gen1a] [--wupa]"
         },
         "hf mf gdmwipe": {
             "command": "hf mf gdmwipe",
@@ -7180,7 +7403,8 @@
             "notes": [
                 "hf mf mad -> shows MAD if exists",
                 "hf mf mad --aid e103 -k ffffffffffff -b -> shows NDEF data if exists. read card with custom key and key B",
-                "hf mf mad --dch -k ffffffffffff -> decode CardHolder information"
+                "hf mf mad --dch -k ffffffffffff -> decode CardHolder information",
+                "hf mf mad --mb 112233445566 -> read MAD with custom MAD key B"
             ],
             "offline": true,
             "options": [
@@ -7193,9 +7417,12 @@
                 "--dch decode Card Holder information",
                 "-f, --file <fn> load dump file and decode MAD",
                 "--force force decode (skip key check)",
-                "--override override failed crc check"
+                "--override override failed crc check",
+                "-2, --mad2 read MAD2 sector 0x10 even if GPB says MAD v1",
+                "--ma <hex> custom MAD key A",
+                "--mb <hex> custom MAD key B"
             ],
-            "usage": "hf mf mad [-hvb] [--aid <hex>] [-k <hex>] [--be] [--dch] [-f <fn>] [--force] [--override]"
+            "usage": "hf mf mad [-hvb2] [--aid <hex>] [-k <hex>] [--be] [--dch] [-f <fn>] [--force] [--override] [--ma <hex>] [--mb <hex>]"
         },
         "hf mf madread": {
             "command": "hf mf madread",
@@ -7304,7 +7531,8 @@
                 "hf mf ndefread -> shows NDEF parsed data",
                 "hf mf ndefread -vv -> shows NDEF parsed and raw data",
                 "hf mf ndefread -f myfilename -> save raw NDEF to file",
-                "hf mf ndefread --aid e103 -k ffffffffffff -b -> shows NDEF data with custom AID, key and with key B"
+                "hf mf ndefread --aid e103 -k ffffffffffff -b -> shows NDEF data with custom AID, key and with key B",
+                "hf mf ndefread --ma 112233445566 -> read MAD with custom MAD key A"
             ],
             "offline": false,
             "options": [
@@ -7314,9 +7542,12 @@
                 "-k, --key <key> replace default key for NDEF",
                 "-b, --keyb use key B for access sectors (by default: key A)",
                 "-f, --file <fn> save raw NDEF to file",
-                "--override override failed crc check"
+                "--override override failed crc check",
+                "-2, --mad2 read MAD2 sector 0x10 even if GPB says MAD v1",
+                "--ma <hex> custom MAD key A",
+                "--mb <hex> custom MAD key B"
             ],
-            "usage": "hf mf ndefread [-hvb] [--aid <aid>] [-k <key>] [-f <fn>] [--override]"
+            "usage": "hf mf ndefread [-hvb2] [--aid <aid>] [-k <key>] [-f <fn>] [--override] [--ma <hex>] [--mb <hex>]"
         },
         "hf mf ndefwrite": {
             "command": "hf mf ndefwrite",
@@ -7324,6 +7555,8 @@
             "notes": [
                 "hf mf ndefwrite -d 0300FE -> write empty record to tag",
                 "hf mf ndefwrite -f myfilename",
+                "hf mf ndefwrite -f myfilename -k a0a1a2a3a4a5 -> custom key for NDEF sectors",
+                "hf mf ndefwrite -f myfilename --mb 112233445566 -> custom MAD key B",
                 "hf mf ndefwrite -d 033fd1023a53709101195405656e2d55534963656d616e2054776974746572206c696e6b5101195502747769747465722e636f6d2f686572726d616e6e31303031"
             ],
             "offline": false,
@@ -7336,9 +7569,13 @@
                 "--1k MIFARE Classic 1k / S50 (def)",
                 "--2k MIFARE Classic/Plus 2k",
                 "--4k MIFARE Classic 4k / S70",
-                "-v, --verbose verbose output"
+                "-v, --verbose verbose output",
+                "-2, --mad2 read MAD2 sector 0x10 even if GPB says MAD v1",
+                "-k, --key <hex> custom key for NDEF sectors, last try for MAD",
+                "--ma <hex> custom MAD key A",
+                "--mb <hex> custom MAD key B"
             ],
-            "usage": "hf mf ndefwrite [-hpv] [-d <hex>] [-f <fn>] [--mini] [--1k] [--2k] [--4k]"
+            "usage": "hf mf ndefwrite [-hpv2] [-d <hex>] [-f <fn>] [--mini] [--1k] [--2k] [--4k] [-k <hex>] [--ma <hex>] [--mb <hex>]"
         },
         "hf mf nested": {
             "command": "hf mf nested",
@@ -11723,16 +11960,18 @@
         },
         "hw sethfthresh": {
             "command": "hw sethfthresh",
-            "description": "Set thresholds in HF/14a and Legic mode.",
+            "description": "Set thresholds in HF/14a and LEGIC mode. On PM5, omit all options to read the thresholds. Omitted values are preserved on writes. On PM3 and older PM5 firmware, omitted values default to 7, 20 and 8.",
             "notes": [
-                "hw sethfthresh -t 7 -i 20 -l 8"
+                "hw sethfthresh -> show current thresholds (PM5)",
+                "hw sethfthresh -t 16 -> change the reader threshold",
+                "hw sethfthresh -t 7 -i 20 -l 8 -> restore defaults"
             ],
             "offline": false,
             "options": [
                 "-h, --help This help",
-                "-t, --thresh <dec> threshold, used in 14a reader mode (def 7)",
-                "-i, --high <dec> high threshold, used in 14a sniff mode (def 20)",
-                "-l, --legic <dec> threshold used in Legic mode (def 8)"
+                "-t, --thresh <dec> 14a reader threshold (1-63)",
+                "-i, --high <dec> 14a sniff threshold (1-63)",
+                "-l, --legic <dec> LEGIC threshold (0-255)"
             ],
             "usage": "hw sethfthresh [-h] [-t <dec>] [-i <dec>] [-l <dec>]"
         },
@@ -16833,7 +17072,8 @@
                 "hf mf ndefread -> shows NDEF parsed data",
                 "hf mf ndefread -vv -> shows NDEF parsed and raw data",
                 "hf mf ndefread -f myfilename -> save raw NDEF to file",
-                "hf mf ndefread --aid e103 -k ffffffffffff -b -> shows NDEF data with custom AID, key and with key B"
+                "hf mf ndefread --aid e103 -k ffffffffffff -b -> shows NDEF data with custom AID, key and with key B",
+                "hf mf ndefread --ma 112233445566 -> read MAD with custom MAD key A"
             ],
             "offline": false,
             "options": [
@@ -16843,9 +17083,12 @@
                 "-k, --key <key> replace default key for NDEF",
                 "-b, --keyb use key B for access sectors (by default: key A)",
                 "-f, --file <fn> save raw NDEF to file",
-                "--override override failed crc check"
+                "--override override failed crc check",
+                "-2, --mad2 read MAD2 sector 0x10 even if GPB says MAD v1",
+                "--ma <hex> custom MAD key A",
+                "--mb <hex> custom MAD key B"
             ],
-            "usage": "hf mf ndefread [-hvb] [--aid <aid>] [-k <key>] [-f <fn>] [--override]"
+            "usage": "hf mf ndefread [-hvb2] [--aid <aid>] [-k <key>] [-f <fn>] [--override] [--ma <hex>] [--mb <hex>]"
         },
         "nfc mf cwrite": {
             "command": "nfc mf cwrite",
@@ -16853,6 +17096,8 @@
             "notes": [
                 "hf mf ndefwrite -d 0300FE -> write empty record to tag",
                 "hf mf ndefwrite -f myfilename",
+                "hf mf ndefwrite -f myfilename -k a0a1a2a3a4a5 -> custom key for NDEF sectors",
+                "hf mf ndefwrite -f myfilename --mb 112233445566 -> custom MAD key B",
                 "hf mf ndefwrite -d 033fd1023a53709101195405656e2d55534963656d616e2054776974746572206c696e6b5101195502747769747465722e636f6d2f686572726d616e6e31303031"
             ],
             "offline": false,
@@ -16865,9 +17110,13 @@
                 "--1k MIFARE Classic 1k / S50 (def)",
                 "--2k MIFARE Classic/Plus 2k",
                 "--4k MIFARE Classic 4k / S70",
-                "-v, --verbose verbose output"
+                "-v, --verbose verbose output",
+                "-2, --mad2 read MAD2 sector 0x10 even if GPB says MAD v1",
+                "-k, --key <hex> custom key for NDEF sectors, last try for MAD",
+                "--ma <hex> custom MAD key A",
+                "--mb <hex> custom MAD key B"
             ],
-            "usage": "hf mf ndefwrite [-hpv] [-d <hex>] [-f <fn>] [--mini] [--1k] [--2k] [--4k]"
+            "usage": "hf mf ndefwrite [-hpv2] [-d <hex>] [-f <fn>] [--mini] [--1k] [--2k] [--4k] [-k <hex>] [--ma <hex>] [--mb <hex>]"
         },
         "nfc mf pread": {
             "command": "nfc mf pread",
@@ -18596,8 +18845,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 1041,
+        "commands_extracted": 1053,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-25T06:21:21+00:00"
+        "extracted_on": "2026-12-26T04:12:30+00:00"
     }
 }
