@@ -1440,6 +1440,15 @@ static bool mfc_valid_sectorno(int64_t s) {
     return true;
 }
 
+// single key option, a wrong length is dropped as if not given
+static void mfc_check_cli_key(const char *name, uint8_t *key, int *keylen) {
+    if ((*keylen != 0) && (*keylen != MIFARE_KEY_SIZE)) {
+        PrintAndLogEx(WARNING, "%s invalid length, skipping...", name);
+        memset(key, 0x00, MIFARE_KEY_SIZE);
+        *keylen = 0;
+    }
+}
+
 static int CmdHF14AMfDarkside(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf darkside",
@@ -3142,6 +3151,7 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
     int keylen = 0;
     uint8_t key[6] = {0};
     CLIGetHexWithReturn(ctx, 1, key, &keylen);
+    mfc_check_cli_key("Key", key, &keylen);
 
     int blk = arg_get_int_def(ctx, 2, 0);
     if (mfc_valid_blockno(blk) == false) {
@@ -3178,6 +3188,7 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
     int trg_keylen = 0;
     uint8_t trg_key[6] = {0};
     CLIGetHexWithReturn(ctx, 8, trg_key, &trg_keylen);
+    mfc_check_cli_key("Target key", trg_key, &trg_keylen);
 
     int uidlen = 0;
     char uid[15] = {0};
@@ -3341,6 +3352,36 @@ static bool mfc_chk_strategy2_needed(const sector_t *e_sector, uint8_t sector_cn
     return (mfc_found_key_count(e_sector, sector_cnt) == found_before);
 }
 
+// keys from a repeatable -k, each a multiple of 6 bytes, others are skipped
+static int mfc_get_cli_keys(CLIParserContext *ctx, int paramnum, uint8_t *keys, int maxlen, int *keyslen) {
+    *keyslen = 0;
+    const struct arg_str *key_args = arg_get_str(ctx, paramnum);
+    for (int i = 0; i < key_args->count; i++) {
+
+        uint8_t k[100 * MIFARE_KEY_SIZE] = {0};
+        int klen = 0;
+        int res = param_gethex_to_eol(key_args->sval[i], 0, k, sizeof(k), &klen);
+        if (res == 1) {
+            PrintAndLogEx(WARNING, "Key %d `%s` is not hex, skipping...", i + 1, key_args->sval[i]);
+            continue;
+        }
+
+        if (res || (klen == 0) || (klen % MIFARE_KEY_SIZE)) {
+            PrintAndLogEx(WARNING, "Key %d `%s` invalid length, skipping...", i + 1, key_args->sval[i]);
+            continue;
+        }
+
+        if ((*keyslen + klen) > maxlen) {
+            PrintAndLogEx(ERR, "Too many keys");
+            return PM3_EINVARG;
+        }
+
+        memcpy(keys + *keyslen, k, klen);
+        *keyslen += klen;
+    }
+    return PM3_SUCCESS;
+}
+
 static int CmdHF14AMfAutoPWN(const char *Cmd) {
 
     CLIParserContext *ctx;
@@ -3405,10 +3446,15 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
 
         uint8_t k[100 * MIFARE_KEY_SIZE] = {0};
         int klen = 0;
-        if (param_gethex_to_eol(key_args->sval[i], 0, k, sizeof(k), &klen)) {
-            PrintAndLogEx(ERR, "Key %d is not valid hex", i + 1);
-            CLIParserFree(ctx);
-            return PM3_EINVARG;
+        int res = param_gethex_to_eol(key_args->sval[i], 0, k, sizeof(k), &klen);
+        if (res == 1) {
+            PrintAndLogEx(WARNING, "Key %d `%s` is not hex, skipping...", i + 1, key_args->sval[i]);
+            continue;
+        }
+
+        if (res) {
+            PrintAndLogEx(WARNING, "Key %d `%s` invalid length, skipping...", i + 1, key_args->sval[i]);
+            continue;
         }
 
         if ((klen % AES_KEY_LEN) == 0 && (klen % MIFARE_KEY_SIZE) != 0) {
@@ -3428,9 +3474,7 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
             memcpy(in_keys + in_keys_len, k, klen);
             in_keys_len += klen;
         } else {
-            PrintAndLogEx(ERR, "Key %d must be 6 or 16 hex bytes, got %d", i + 1, klen);
-            CLIParserFree(ctx);
-            return PM3_EINVARG;
+            PrintAndLogEx(WARNING, "Key %d `%s` invalid length, skipping...", i + 1, key_args->sval[i]);
         }
     }
 
@@ -4703,7 +4747,10 @@ static int CmdHF14AMfChk_fast(const char *Cmd) {
 
     int keylen = 0;
     uint8_t key[100 * MIFARE_KEY_SIZE] = {0};
-    CLIGetHexWithReturn(ctx, 1, key, &keylen);
+    if (mfc_get_cli_keys(ctx, 1, key, sizeof(key), &keylen) != PM3_SUCCESS) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
 
     bool m0 = arg_get_lit(ctx, 2);
     bool m1 = arg_get_lit(ctx, 3);
@@ -5203,7 +5250,10 @@ static int CmdHF14AMfChk(const char *Cmd) {
 
     int keylen = 0;
     uint8_t key[100 * MIFARE_KEY_SIZE] = {0};
-    CLIGetHexWithReturn(ctx, 1, key, &keylen);
+    if (mfc_get_cli_keys(ctx, 1, key, sizeof(key), &keylen) != PM3_SUCCESS) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
 
     int blockNo = arg_get_int_def(ctx, 2, -1);
     if ((blockNo != -1) && (mfc_valid_blockno(blockNo) == false)) {
@@ -12256,6 +12306,7 @@ static int CmdHF14AMfValue(const char *Cmd) {
     int keylen = 0;
     uint8_t key[6] = {0};
     CLIGetHexWithReturn(ctx, 1, key, &keylen);
+    mfc_check_cli_key("Key", key, &keylen);
 
     uint8_t keytype = MF_KEY_A;
     if (arg_get_lit(ctx, 2) && arg_get_lit(ctx, 3)) {
@@ -12287,6 +12338,7 @@ static int CmdHF14AMfValue(const char *Cmd) {
     int transferkeylen = 0;
     uint8_t transferkey[6] = {0};
     CLIGetHexWithReturn(ctx, 8, transferkey, &transferkeylen);
+    mfc_check_cli_key("Transfer key", transferkey, &transferkeylen);
 
     uint8_t transferkeytype = MF_KEY_A;
     if (arg_get_lit(ctx, 9) && arg_get_lit(ctx, 10)) {
