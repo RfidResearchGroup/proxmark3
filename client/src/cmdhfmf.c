@@ -3357,10 +3357,10 @@ static int mfc_nested_dict(uint8_t sector_cnt, const sector_t *e_sector, const u
     uint64_t t1 = msclock();
     *out_cnt = 0;
 
-    // 8 nonces, a wrong key fits one with 1/16
-    const uint8_t pairs = 4;
-    uint32_t nt_enc[8] = {0};
-    uint8_t par_enc[8] = {0};
+    // 10 nonces, a wrong key fits one with 1/16
+    const uint8_t pairs = 5;
+    uint32_t nt_enc[10] = {0};
+    uint8_t par_enc[10] = {0};
     uint16_t num = 0;
     uint32_t cuid = 0;
 

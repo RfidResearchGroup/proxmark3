@@ -2057,7 +2057,7 @@ static void chkKey_loopBonly(struct chk_t *c, struct sector_t *k_sector, uint8_t
 // arg1 = clear trace
 // arg2 = antal nycklar i keychunk
 // datain = keys as array
-#define CHK_NESTED_NONCES 8
+#define CHK_NESTED_NONCES 10
 
 // nested auth from the known key to the target. 0: nonces, 1: the card NAKs the target, 2: failed
 static uint8_t chk_nested_nonces(const struct chk_t *c, uint8_t blk, uint8_t keytype, uint64_t key, uint8_t trg_blk, uint8_t trg_keytype, uint32_t *nt_enc, uint8_t *par_enc) {
@@ -2104,7 +2104,7 @@ static bool chk_nested_fits(const struct Crypto1State *init, uint32_t cuid, uint
     return true;
 }
 
-// a key fits when at most one nonce misses, a wrong key does with ~1e-7
+// a key fits when at most one nonce misses, a wrong key does with ~1e-10
 static bool chk_nested_key_fits(uint64_t key, uint32_t cuid, const uint32_t *nt_enc, const uint8_t *par_enc) {
     struct Crypto1State st;
     crypto1_init(&st, key);
