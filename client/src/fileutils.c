@@ -2440,6 +2440,13 @@ int loadFilePM3(const char *preferredName, bool is_bin, int *data, size_t maxdat
     return PM3_SUCCESS;
 }
 
+FILE *openFileRead(const char *path) {
+    if (path == NULL) {
+        return NULL;
+    }
+    return fopen(path, "r");
+}
+
 // Loads a text file of hex lines, skipping lines that start with skip_char.
 static int load_hex_text_safe(const char *preferredName, char skip_char, const char *label, void **pdata, size_t *datalen) {
     char *path;

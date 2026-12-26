@@ -453,6 +453,9 @@ int loadFile_TXTsafe(const char *preferredName, const char *suffix, void **pdata
 // searches the traces folder
 int loadFilePM3(const char *preferredName, bool is_bin, int *data, size_t maxdatalen, size_t *datalen);
 
+// for APIs that take a FILE *, the caller closes it
+FILE *openFileRead(const char *path);
+
 /**
  * @brief  Utility function to load data from a textfile (EML). This method takes a preferred name.
  * E.g. dumpdata-15.txt
