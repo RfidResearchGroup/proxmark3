@@ -12460,6 +12460,7 @@ static int gdm_read_card(bool gdm, bool gen1a, bool wupa, const uint8_t *key, in
             gdm_print_read_hint(w, 1);
             return PM3_EFAILED;
         }
+
         if (mfIsSectorTrailer(i) && gdm_key_hidden(w, data)) {
             mem->keys_hidden = true;
         }
@@ -12543,6 +12544,7 @@ static int CmdHF14AGen4_GDM_GetSc(const char *Cmd) {
         PrintAndLogEx(WARNING, "GDM cards have no sector 16");
         return PM3_EINVARG;
     }
+
     if (sec < 0 || sec >= MIFARE_1K_EV1_MAXSECTOR) {
         PrintAndLogEx(WARNING, "Sector number must be 0-15 or 17");
         return PM3_EINVARG;
@@ -12566,9 +12568,11 @@ static int CmdHF14AGen4_GDM_GetSc(const char *Cmd) {
         gdm_print_read_hint(attempts, n_attempts);
         return PM3_EFAILED;
     }
+
     if (n_attempts > 1) {
         PrintAndLogEx(INFO, "Auto-detected wakeup: " _YELLOW_("%s"), gdm_wakeup_name(&attempts[idx]));
     }
+
     for (int i = 1; i < 4; i++) {
         if (gdm_try_read_retry(read_cmd, src + i, &attempts[idx], data[i]) != PM3_SUCCESS) {
             PrintAndLogEx(FAILED, "Failed to read %s " _YELLOW_("%d"), hidden ? "hidden block" : "block", src + i);
@@ -12591,6 +12595,7 @@ static int CmdHF14AGen4_GDM_GetSc(const char *Cmd) {
     for (int i = 0; i < 4; i++) {
         mf_print_block_one(first + i, data[i], verbose);
     }
+
     if (verbose) {
         decode_print_st(first + 3, data[3]);
     } else {
@@ -12709,6 +12714,7 @@ static int CmdHF14AGen4_GDM_Save(const char *Cmd) {
                 break;
             }
         }
+
         if (res == PM3_SUCCESS) {
             PrintAndLogEx(SUCCESS, "uploaded " _YELLOW_("%u") " bytes to emulator memory", bytes);
         }
