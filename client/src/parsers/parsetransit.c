@@ -68,11 +68,13 @@
 #include "parseedy.h"
 #include "parsefcf.h"
 #include "parseunivcoop.h"
+#include "parsedocard.h"
 #include "parsejpbus.h"
 #include "parsekmt.h"
 #include "parsenanaco.h"
 #include "parsentasu.h"
 #include "parseokica.h"
+#include "parserapica.h"
 #include "parsewaon.h"
 #include "parselisboaviva.h"
 #include "parsemagnacarta.h"
@@ -851,6 +853,8 @@ static const transit_felica_parser_t felica_parsers[] = {
     {"nanaco", "Seven & i e-money, Japan", is_valid_nanaco_card, nanaco_parser_parse, nanaco_selftest, nanaco_identify},
     {"WAON", "AEON e-money, Japan", is_valid_waon_card, waon_parser_parse, waon_selftest, waon_identify},
     {"N+ Card", "Nagasaki, Japan", is_valid_ntasu_card, ntasu_parser_parse, ntasu_selftest, ntasu_identify},
+    {"Rapica", "Kagoshima, Japan", is_valid_rapica_card, rapica_parser_parse, rapica_selftest, rapica_identify},
+    {"DO! card", "Asahikawa, Japan", is_valid_docard_card, docard_parser_parse, docard_selftest, docard_identify},
     {"OKICA", "Okinawa, Japan", is_valid_okica_card, okica_parser_parse, okica_selftest, okica_identify},
     {"Edy", "Japan", is_valid_edy_card, edy_parser_parse, edy_selftest, edy_identify},
     {"Amusement IC", "Arcade card, Japan", is_valid_aic_card, aic_parser_parse, aic_selftest, aic_identify},
