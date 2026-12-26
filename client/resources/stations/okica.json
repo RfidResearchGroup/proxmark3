@@ -1,0 +1,117 @@
+[
+    {
+        "id": "DC01",
+        "name": "Naha Kūkō",
+        "local_name": "那覇空港"
+    },
+    {
+        "id": "DC05",
+        "name": "Akamine",
+        "local_name": "赤嶺"
+    },
+    {
+        "id": "DC07",
+        "name": "Oroku",
+        "local_name": "小禄"
+    },
+    {
+        "id": "DC09",
+        "name": "Ōnoyama-kōen",
+        "local_name": "奥武山公園"
+    },
+    {
+        "id": "DC0B",
+        "name": "Tsubogawa",
+        "local_name": "壺川"
+    },
+    {
+        "id": "DC0D",
+        "name": "Asahibashi",
+        "local_name": "旭橋"
+    },
+    {
+        "id": "DC0F",
+        "name": "Kenchō-mae",
+        "local_name": "県庁前"
+    },
+    {
+        "id": "DC11",
+        "name": "Miebashi",
+        "local_name": "美栄橋"
+    },
+    {
+        "id": "DC13",
+        "name": "Makishi",
+        "local_name": "牧志"
+    },
+    {
+        "id": "DC15",
+        "name": "Asato",
+        "local_name": "安里"
+    },
+    {
+        "id": "DC17",
+        "name": "Omoromachi",
+        "local_name": "おもろまち"
+    },
+    {
+        "id": "DC19",
+        "name": "Furujima",
+        "local_name": "古島"
+    },
+    {
+        "id": "DC1B",
+        "name": "Shiritsu-byōin-mae",
+        "local_name": "市立病院前"
+    },
+    {
+        "id": "DC1D",
+        "name": "Gibo",
+        "local_name": "儀保"
+    },
+    {
+        "id": "DC1F",
+        "name": "Shuri",
+        "local_name": "首里"
+    },
+    {
+        "id": "DC21",
+        "name": "Ishimine",
+        "local_name": "石嶺"
+    },
+    {
+        "id": "DC23",
+        "name": "Kyōzuka",
+        "local_name": "経塚"
+    },
+    {
+        "id": "DC25",
+        "name": "Urasoe-Maeda",
+        "local_name": "浦添前田"
+    },
+    {
+        "id": "DC27",
+        "name": "Tedako-Uranishi",
+        "local_name": "てだこ浦西"
+    },
+    {
+        "id": "0B01",
+        "name": "Naha Bus",
+        "local_name": "那覇バス"
+    },
+    {
+        "id": "0B02",
+        "name": "Ryūkyū Bus Kōtsū",
+        "local_name": "琉球バス交通"
+    },
+    {
+        "id": "0B03",
+        "name": "Okinawa Bus",
+        "local_name": "沖縄バス"
+    },
+    {
+        "id": "0B04",
+        "name": "Tōyō Bus",
+        "local_name": "東陽バス"
+    }
+]

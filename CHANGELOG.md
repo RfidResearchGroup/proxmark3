@@ -4,6 +4,16 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Added `hf mf gdmload` - load a 1K or 1K+ dump to a GDM card, sets the UID mode and signature sector to match (@0x6r1an0y)
+- Changed `hf felica dump` - Japan IC history shows the transaction serial (@iceman1001)
+- Fixed `hf felica dump` - KMT parser skips unused all-FF history records (@iceman1001)
+- Added `hf mfdes view` - iCash 2.0 (Taiwan) parser (@iceman1001)
+- Changed `hf felica dump` - Rapica parser shows operator, stop and route, deposit and last fare (@iceman1001)
+- Added `hf felica dump` - Rapica (Kagoshima) and DO! card / Asaca (Asahikawa) parsers (@iceman1001)
+- Added `hf felica dump` - N+ Card (Nagasaki) parser (@iceman1001)
+- Added `hf felica dump` - nanaco, WAON and OKICA parsers (@iceman1001)
+- Changed `hf mf hardnested -w` - nonce file saved after each reply, a killed client keeps the nonces so far (@iceman1001)
+- Added `hf felica dump` - Japan regional bus parser for RYUTO, NorucA, NicoPa, emica and CI-CA (@iceman1001)
+- Changed `hf felica dump` - Japan IC parser decodes IruCa (system 80DE) and names ICsca (@iceman1001)
 - Changed `hw version` - PM5 shows if a BWM is present (@iceman1001)
 - Added `smart ccid` - the device re-enumerates as a USB CCID reader with a chosen name and serves the SIM slot card (HID SAM by default) to PC/SC applications (@Antiklesys)
 - Changed `hf felica dump` - FCF cards not in the Kyoto layout decode per the FCF forum standard layout (@iceman1001)

@@ -572,6 +572,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsecsc.c
         ${PM3_ROOT}/client/src/parsers/parseclipper.c
         ${PM3_ROOT}/client/src/parsers/parsedisneyinfinity.c
+        ${PM3_ROOT}/client/src/parsers/parsedocard.c
         ${PM3_ROOT}/client/src/parsers/parseeasycard.c
         ${PM3_ROOT}/client/src/parsers/parseedy.c
         ${PM3_ROOT}/client/src/parsers/parseerg.c
@@ -583,11 +584,13 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsehotel.c
         ${PM3_ROOT}/client/src/parsers/parsehworld.c
         ${PM3_ROOT}/client/src/parsers/parsehsl.c
+        ${PM3_ROOT}/client/src/parsers/parseicash.c
         ${PM3_ROOT}/client/src/parsers/parseintercard.c
         ${PM3_ROOT}/client/src/parsers/parseintercode.c
         ${PM3_ROOT}/client/src/parsers/parseintercodemfdes.c
         ${PM3_ROOT}/client/src/parsers/parseintertic.c
         ${PM3_ROOT}/client/src/parsers/parseitso.c
+        ${PM3_ROOT}/client/src/parsers/parsejpbus.c
         ${PM3_ROOT}/client/src/parsers/parsekazan.c
         ${PM3_ROOT}/client/src/parsers/parsekmt.c
         ${PM3_ROOT}/client/src/parsers/parseksx6924.c
@@ -602,10 +605,13 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsemobib.c
         ${PM3_ROOT}/client/src/parsers/parsemrtul.c
         ${PM3_ROOT}/client/src/parsers/parsemyki.c
+        ${PM3_ROOT}/client/src/parsers/parsenanaco.c
         ${PM3_ROOT}/client/src/parsers/parsenextfare.c
         ${PM3_ROOT}/client/src/parsers/parsenextfareul.c
         ${PM3_ROOT}/client/src/parsers/parsenol.c
+        ${PM3_ROOT}/client/src/parsers/parsentasu.c
         ${PM3_ROOT}/client/src/parsers/parseoctopus.c
+        ${PM3_ROOT}/client/src/parsers/parseokica.c
         ${PM3_ROOT}/client/src/parsers/parseopal.c
         ${PM3_ROOT}/client/src/parsers/parseopus.c
         ${PM3_ROOT}/client/src/parsers/parseorca.c
@@ -615,6 +621,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsepisa.c
         ${PM3_ROOT}/client/src/parsers/parseplantain.c
         ${PM3_ROOT}/client/src/parsers/parseppk.c
+        ${PM3_ROOT}/client/src/parsers/parserapica.c
         ${PM3_ROOT}/client/src/parsers/parseravkav.c
         ${PM3_ROOT}/client/src/parsers/parserenfe.c
         ${PM3_ROOT}/client/src/parsers/parsericaricami.c
@@ -634,6 +641,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseumarsh.c
         ${PM3_ROOT}/client/src/parsers/parseunivcoop.c
         ${PM3_ROOT}/client/src/parsers/parseventra.c
+        ${PM3_ROOT}/client/src/parsers/parsewaon.c
         ${PM3_ROOT}/client/src/parsers/parsewarsaw.c
         ${PM3_ROOT}/client/src/parsers/parsewashcity.c
         ${PM3_ROOT}/client/src/parsers/parseyargor.c

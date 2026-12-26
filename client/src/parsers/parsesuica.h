@@ -16,7 +16,7 @@
 // Japan IC transit card parser for FeliCa dumps
 //
 // Suica, PASMO, ICOCA, Kitaca, manaca, nimoca, PiTaPa, SUGOCA, TOICA and
-// Hayakaken share one layout in system 0003. Ported from Metrodroid
+// Hayakaken share one layout in system 0003, IruCa in 80DE. Ported from Metrodroid
 // (GPLv3), transit/suica.
 //-----------------------------------------------------------------------------
 
@@ -27,13 +27,14 @@
 #include "parsetransit.h"
 
 #define SUICA_SYSTEM_CODE       0x0003
+#define IRUCA_SYSTEM_CODE       0x80DE
 #define SUICA_SERVICE_ATTRIBUTE 0x008B
 #define SUICA_SERVICE_HISTORY   0x090F
 
-// True when system 0003 carries a readable history service
+// True when system 0003 or 80DE carries a readable history service
 bool is_valid_suica_card(const transit_felica_card_t *card);
 
-// System 0003 among the system codes
+// System 0003 or 80DE among the system codes
 transit_id_t suica_identify(const uint16_t *system_codes, size_t count);
 
 // Name the card from its service codes, print balance and history

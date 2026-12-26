@@ -319,7 +319,7 @@ void truncate_filename(char *fn,  uint16_t maxlen);
 int saveFile(const char *preferredName, const char *suffix, const void *data, size_t datalen);
 int saveFileEx(const char *preferredName, const char *suffix, const void *data, size_t datalen, savePaths_t e_save_path);
 // as saveFile, but writes the exact name and overwrites it
-int saveFileOverwrite(const char *preferredName, const char *suffix, const void *data, size_t datalen);
+int saveFileOverwrite(const char *preferredName, const char *suffix, const void *data, size_t datalen, bool verbose);
 
 /**
  * @brief Utility function to save data to a text file. This method takes a preferred name, but if that

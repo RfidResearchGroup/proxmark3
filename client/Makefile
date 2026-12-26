@@ -974,6 +974,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parsecsc.c \
         parsers/parseclipper.c \
         parsers/parsedisneyinfinity.c \
+        parsers/parsedocard.c \
         parsers/parseeasycard.c \
         parsers/parseedy.c \
         parsers/parseerg.c \
@@ -985,11 +986,13 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parsehotel.c \
         parsers/parsehworld.c \
         parsers/parsehsl.c \
+        parsers/parseicash.c \
         parsers/parseintercard.c \
         parsers/parseintercode.c \
         parsers/parseintercodemfdes.c \
         parsers/parseintertic.c \
         parsers/parseitso.c \
+        parsers/parsejpbus.c \
         parsers/parsekazan.c \
         parsers/parsekmt.c \
         parsers/parseksx6924.c \
@@ -1004,10 +1007,13 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parsemobib.c \
         parsers/parsemrtul.c \
         parsers/parsemyki.c \
+        parsers/parsenanaco.c \
         parsers/parsenextfare.c \
         parsers/parsenextfareul.c \
         parsers/parsenol.c \
+        parsers/parsentasu.c \
         parsers/parseoctopus.c \
+        parsers/parseokica.c \
         parsers/parseopal.c \
         parsers/parseopus.c \
         parsers/parseorca.c \
@@ -1017,6 +1023,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parsepisa.c \
         parsers/parseplantain.c \
         parsers/parseppk.c \
+        parsers/parserapica.c \
         parsers/parseravkav.c \
         parsers/parserenfe.c \
         parsers/parsericaricami.c \
@@ -1036,6 +1043,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parseumarsh.c \
         parsers/parseunivcoop.c \
         parsers/parseventra.c \
+        parsers/parsewaon.c \
         parsers/parsewarsaw.c \
         parsers/parsewashcity.c \
         parsers/parseyargor.c \
