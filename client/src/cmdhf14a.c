@@ -1774,6 +1774,9 @@ int ExchangeAPDU14a(const uint8_t *datain, int datainlen, bool activateField, bo
     bool chaining = false;
     int res;
 
+    // FSC unknown or above 256 (FSCI > 8)
+    int frame_len = (gs_frame_len) ? gs_frame_len : 256;
+
     // 3 byte here - 1b framing header, 2b crc16
     if (g_apdu_in_framing_enable &&
             ((gs_frame_len && (datainlen > gs_frame_len - 3)) || (datainlen > g_conn.max_cmd_data_size - 3))) {
@@ -1783,7 +1786,7 @@ int ExchangeAPDU14a(const uint8_t *datain, int datainlen, bool activateField, bo
         bool vActivateField = activateField;
 
         do {
-            int vlen = MIN(gs_frame_len - 3, datainlen - clen);
+            int vlen = MIN(frame_len - 3, datainlen - clen);
             bool chainBlockNotLast = ((clen + vlen) < datainlen);
 
             *dataoutlen = 0;
