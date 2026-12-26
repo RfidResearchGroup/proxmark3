@@ -10,6 +10,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `hf mfdes info`, `hf mfp info` - show the NXP batch number as text too (@linuxgemini)
 - Fixed `hf mfdes info`, `hf mfp info` - production week no longer includes the FabKey bit, e.g. `week a0` (@linuxgemini)
 - Fixed `hf mf value` - trace keeps the value command, read back in the same session (@iceman1001)
+- Fixed `hf mf fchk --mem` - on RDV4, after `hw fpgaoff` or an LF command every key failed (@iceman1001)
 - Changed `hf mf autopwn` - with a known key, a nested dictionary check drops the keys that cannot fit, 48s -> 4s dictionary phase on a 1K (@iceman1001)
 - Changed `hf mf hardnested` acquire command - flags bits 8-15 limit the nonce pairs in a reply (@iceman1001)
 - Added `emv analyze`, `emv action`, `emv cvm`, `emv diff`, `emv keycheck` - offline EMV data and key checks (@C2Pwn)

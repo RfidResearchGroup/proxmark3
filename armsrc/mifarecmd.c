@@ -2088,6 +2088,8 @@ void MifareChkKeys_fast(const mf_chkkeys_fast_t *payload) {
 
 #ifdef WITH_FLASH
     if (use_flashmem) {
+        // a bitstream download frees and clears BigBuf, do it before the dictionary goes there
+        FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF);
         BigBuf_free();
         uint32_t size = 0;
         if (exists_in_spiffs(MF_KEYS_FILE)) {
