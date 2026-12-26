@@ -3438,6 +3438,21 @@ out:
     return ret;
 }
 
+// first found key in the table, as block / key type / key
+static bool mfc_first_found_key(uint8_t sector_cnt, const sector_t *e_sector, uint8_t *blk, uint8_t *keytype, uint8_t *key) {
+    for (uint8_t s = 0; s < sector_cnt; s++) {
+        for (uint8_t j = MF_KEY_A; j <= MF_KEY_B; j++) {
+            if (e_sector[s].foundKey[j]) {
+                *blk = mfFirstBlockOfSector(s);
+                *keytype = j;
+                num_to_bytes(e_sector[s].Key[j], MIFARE_KEY_SIZE, key);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // skip_sectors for one strategy 2 chunk: base plus the sector strategy 1 tried it on
 static void mfc_chk_strategy2_skip(uint8_t s1, const uint8_t *base, uint8_t *skip_sectors) {
     memset(skip_sectors, 0, 5);
@@ -5007,6 +5022,10 @@ static int CmdHF14AMfChk_fast(const char *Cmd) {
         uint8_t found_before = mfc_found_key_count(e_sector, sectorsCnt);
         uint8_t skip_sectors[5] = {0};
 
+        // more chunks: once a key is known, the nested dictionary check cuts the list
+        bool nested_try = (keycnt > chunksize) && (blockn == -1);
+
+nested_restart:
         // strategies. 1= deep first on sector 0 AB,  2= width first on all sectors
         for (uint8_t strategy = 1; strategy < 3; strategy++) {
 
@@ -5072,6 +5091,37 @@ static int CmdHF14AMfChk_fast(const char *Cmd) {
                     }
                     goto out;
                 }
+
+                uint8_t nd_blk = 0, nd_type = 0, nd_key[MIFARE_KEY_SIZE] = {0};
+                if (nested_try && (strategy == 1) && mfc_first_found_key(sectorsCnt, e_sector, &nd_blk, &nd_type, nd_key)) {
+                    nested_try = false;
+                    PrintAndLogEx(NORMAL, "");
+
+                    uint8_t *nd_keys = calloc(keycnt, MIFARE_KEY_SIZE);
+                    uint32_t nd_cnt = 0;
+                    int nd_res = (nd_keys) ? mfc_nested_dict(sectorsCnt, e_sector, NULL, nd_blk, nd_type, nd_key, keyBlock, keycnt, nd_keys, &nd_cnt, false) : PM3_EMALLOC;
+                    if (nd_res == PM3_EOPABORTED) {
+                        free(nd_keys);
+                        goto out;
+                    }
+
+                    if (nd_res == PM3_SUCCESS) {
+                        free(keyBlock);
+                        keyBlock = nd_keys;
+                        keycnt = nd_cnt;
+                        if (keycnt == 0) {
+                            goto out;
+                        }
+
+                        // the device keeps what it found
+                        chunksize = MIN(keycnt, maxkeys);
+                        chunk_cnt = (keycnt + chunksize - 1) / chunksize;
+                        memset(s1, MFC_CHKKEYS_FAST_S1_UNKNOWN, chunk_cnt);
+                        goto nested_restart;
+                    }
+                    free(nd_keys);
+                }
+
                 PrintAndLogEx(INPLACE, "Testing %5i/%5i ( " _YELLOW_("%02.1f %%") " )", i, keycnt, (float)i * 100 / keycnt);
             } // end chunks of keys
 

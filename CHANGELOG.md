@@ -10,6 +10,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `hf mfdes info`, `hf mfp info` - show the NXP batch number as text too (@linuxgemini)
 - Fixed `hf mfdes info`, `hf mfp info` - production week no longer includes the FabKey bit, e.g. `week a0` (@linuxgemini)
 - Fixed `hf mf value` - trace keeps the value command, read back in the same session (@iceman1001)
+- Changed `hf mf fchk` - with more key chunks, a nested dictionary check once a key is known, 20s -> 0.4s on a 1K (@iceman1001)
 - Changed `hf mf autopwn` - nested dictionary check skips slots the card NAKs nested auth for (@iceman1001)
 - Changed `hf mf fchk` - device sends the found keys with every key chunk reply (@iceman1001)
 - Fixed `hf mf fchk --mem` - on RDV4, after `hw fpgaoff` or an LF command every key failed (@iceman1001)
