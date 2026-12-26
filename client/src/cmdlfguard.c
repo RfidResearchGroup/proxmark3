@@ -249,8 +249,6 @@ static int CmdGuardReader(const char *Cmd) {
     }
 
     do {
-        // detectGProxII() needs two preambles 96 bits apart. 14000 samples (about 219 bits at RF/64)
-        // holds two preambles wherever the first frame starts.
         lf_read(false, 14000);
         demodGuard(!cm);
     } while (cm && (kbd_enter_pressed() == false));
