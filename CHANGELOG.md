@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf felica dump` - Japan regional bus parser for RYUTO, NorucA, NicoPa, emica and CI-CA (@iceman1001)
 - Changed `hf felica dump` - Japan IC parser decodes IruCa (system 80DE) and names ICsca (@iceman1001)
 - Changed `hw version` - PM5 shows if a BWM is present (@iceman1001)
 - Added `smart ccid` - the device re-enumerates as a USB CCID reader with a chosen name and serves the SIM slot card (HID SAM by default) to PC/SC applications (@Antiklesys)

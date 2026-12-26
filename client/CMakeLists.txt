@@ -588,6 +588,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseintercodemfdes.c
         ${PM3_ROOT}/client/src/parsers/parseintertic.c
         ${PM3_ROOT}/client/src/parsers/parseitso.c
+        ${PM3_ROOT}/client/src/parsers/parsejpbus.c
         ${PM3_ROOT}/client/src/parsers/parsekazan.c
         ${PM3_ROOT}/client/src/parsers/parsekmt.c
         ${PM3_ROOT}/client/src/parsers/parseksx6924.c

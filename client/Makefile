@@ -990,6 +990,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parseintercodemfdes.c \
         parsers/parseintertic.c \
         parsers/parseitso.c \
+        parsers/parsejpbus.c \
         parsers/parsekazan.c \
         parsers/parsekmt.c \
         parsers/parseksx6924.c \
