@@ -7636,7 +7636,7 @@ static int CmdHF14AMfMAD(const char *Cmd) {
         arg_str0("f",  "file",     "<fn>", "load dump file and decode MAD"),
         arg_lit0(NULL, "force",    "force decode (skip key check)"),
         arg_lit0(NULL, "override", "override failed crc check"),
-        arg_lit0(NULL, "mad2",     "read MAD2 sector 0x10 even if GPB says MAD v1"),
+        arg_lit0("2",  "mad2",     "read MAD2 sector 0x10 even if GPB says MAD v1"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -7973,7 +7973,7 @@ int CmdHFMFNDEFRead(const char *Cmd) {
         arg_lit0("b",  "keyb",     "use key B for access sectors (by default: key A)"),
         arg_str0("f", "file", "<fn>", "save raw NDEF to file"),
         arg_lit0(NULL, "override", "override failed crc check"),
-        arg_lit0(NULL, "mad2", "read MAD2 sector 0x10 even if GPB says MAD v1"),
+        arg_lit0("2", "mad2", "read MAD2 sector 0x10 even if GPB says MAD v1"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -8334,6 +8334,7 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
                   "Write raw NDEF hex bytes to tag. This commands assumes tag already been NFC/NDEF formatted.\n",
                   "hf mf ndefwrite -d 0300FE      -> write empty record to tag\n"
                   "hf mf ndefwrite -f myfilename\n"
+                  "hf mf ndefwrite -f myfilename -k a0a1a2a3a4a5  -> custom key for MAD and NDEF sectors\n"
                   "hf mf ndefwrite -d 033fd1023a53709101195405656e2d55534963656d616e2054776974746572206c696e6b5101195502747769747465722e636f6d2f686572726d616e6e31303031\n"
                  );
 
@@ -8347,7 +8348,8 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_lit0("v", "verbose", "verbose output"),
-        arg_lit0(NULL, "mad2", "read MAD2 sector 0x10 even if GPB says MAD v1 (4k)"),
+        arg_lit0("2", "mad2", "read MAD2 sector 0x10 even if GPB says MAD v1 (4k)"),
+        arg_str0("k", "key", "<hex>", "custom key for MAD and NDEF sectors"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -8369,7 +8371,16 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
     bool verbose = arg_get_lit(ctx, 8);
     bool force_mad2 = arg_get_lit(ctx, 9);
 
+    uint8_t key[MIFARE_KEY_SIZE] = {0};
+    int keylen = 0;
+    CLIGetHexWithReturn(ctx, 10, key, &keylen);
+
     CLIParserFree(ctx);
+
+    if (keylen && keylen != MIFARE_KEY_SIZE) {
+        PrintAndLogEx(WARNING, "Key must be 12 hex digits. Got %d", keylen * 2);
+        return PM3_EINVARG;
+    }
 
     // validations
     if ((m0 + m1 + m2 + m4) > 1) {
@@ -8413,8 +8424,17 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
 
     // check if we can authenticate to sector
     int res = mf_check_keys(0, MF_KEY_A, true, 1, (uint8_t *)g_mifare_mad_key, &key64);
+    if (res != PM3_SUCCESS && keylen) {
+        res = mf_check_keys(0, MF_KEY_A, true, 1, key, &key64);
+    }
+
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "Sector 0 failed to authenticate with MAD default key");
+        if (keylen) {
+            PrintAndLogEx(FAILED, "Sector 0 failed to authenticate with MAD default key or custom key");
+        } else {
+            PrintAndLogEx(FAILED, "Sector 0 failed to authenticate with MAD default key");
+            PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`hf mf ndefwrite -k `") " with your custom key");
+        }
         return res;
     }
 
@@ -8487,9 +8507,14 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
 
     // read MAD Sector 0
     mad1_sector_t sector0 = {0};
-    if (mf_read_sector(MF_MAD1_SECTOR, MF_KEY_A, g_mifare_mad_key, (uint8_t *)&sector0)) {
-        PrintAndLogEx(ERR, "error, reading sector 0. Card doesn't have MAD or doesn't have MAD on default keys");
-        PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`hf mf ndefread -k `") " with your custom key");
+    if (mf_read_sector(MF_MAD1_SECTOR, MF_KEY_A, g_mifare_mad_key, (uint8_t *)&sector0) &&
+            (keylen == 0 || mf_read_sector(MF_MAD1_SECTOR, MF_KEY_A, key, (uint8_t *)&sector0))) {
+        if (keylen) {
+            PrintAndLogEx(ERR, "error, reading sector 0. Card doesn't have MAD or the custom key is wrong");
+        } else {
+            PrintAndLogEx(ERR, "error, reading sector 0. Card doesn't have MAD or doesn't have MAD on default keys");
+            PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`hf mf ndefwrite -k `") " with your custom key");
+        }
         return PM3_ESOFT;
     }
 
@@ -8497,9 +8522,14 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
     mad2_sector_t mad2_sector = {0};
     const mad2_sector_t *pmad2 = NULL;
     if (m4 && (MADHasMAD2(&sector0) || force_mad2)) {
-        if (mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, g_mifare_mad_key, (uint8_t *)&mad2_sector)) {
-            PrintAndLogEx(ERR, "error, reading sector 10. Card doesn't have MAD or doesn't have MAD on default keys");
-            PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`hf mf ndefread -k `") " with your custom key");
+        if (mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, g_mifare_mad_key, (uint8_t *)&mad2_sector) &&
+                (keylen == 0 || mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, key, (uint8_t *)&mad2_sector))) {
+            if (keylen) {
+                PrintAndLogEx(ERR, "error, reading sector 10. Card doesn't have MAD or the custom key is wrong");
+            } else {
+                PrintAndLogEx(ERR, "error, reading sector 10. Card doesn't have MAD or doesn't have MAD on default keys");
+                PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`hf mf ndefwrite -k `") " with your custom key");
+            }
             return PM3_ESOFT;
         }
         pmad2 = &mad2_sector;
@@ -8556,11 +8586,11 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
         }
 
         // write to card,  try B key first
-        if (mf_write_block(block_no,  MF_KEY_B, g_mifare_default_key, block) != PM3_SUCCESS) {
+        if (mf_write_block(block_no,  MF_KEY_B, (keylen) ? key : g_mifare_default_key, block) != PM3_SUCCESS) {
 
             // try A key,
 
-            if (mf_write_block(block_no, MF_KEY_A, g_mifare_ndef_key, block) != PM3_SUCCESS) {
+            if (mf_write_block(block_no, MF_KEY_A, (keylen) ? key : g_mifare_ndef_key, block) != PM3_SUCCESS) {
                 return PM3_EFAILED;
             }
         }
