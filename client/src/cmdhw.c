@@ -2023,6 +2023,24 @@ static const char *fpga_pm5_usercode_tag(const char *running) {
     return (uc == image) ? " ( " _GREEN_("ok") " )" : " ( " _RED_("outdated") " )";
 }
 
+// result of the firmware's boot-time I2C probe; needs a BWM build to ask
+static const char *pm5_bwm_presence(void) {
+    if (IfBwm() == false) {
+        return _YELLOW_("n/a") " ( fw built without BWM )";
+    }
+
+    PacketResponseNG resp;
+    clearCommandBuffer();
+    SendCommandNG(CMD_PM5_BWM_GET_BATTERY, NULL, 0);
+    if ((WaitForResponseTimeout(CMD_PM5_BWM_GET_BATTERY, &resp, 1000) == false) ||
+            (resp.status != PM3_SUCCESS) || (resp.length < sizeof(bwm_battery_info_t))) {
+        return _YELLOW_("n/a");
+    }
+
+    const bwm_battery_info_t *info = (const bwm_battery_info_t *)resp.data.asBytes;
+    return info->bwm_present ? _GREEN_("present") : _YELLOW_("absent");
+}
+
 void pm3_version(bool verbose, bool oneliner) {
 
     char temp[PM3_CMD_DATA_SIZE - 12]; // same limit as for ARM image
@@ -2095,6 +2113,7 @@ void pm3_version(bool verbose, bool oneliner) {
             if (IfPm5()) {
                 PrintAndLogEx(NORMAL, "  Firmware.................. " _GREEN_("PM5"));
                 PrintAndLogEx(NORMAL, "  External flash............ %s", IfPm3Flash() ? _GREEN_("present") : _YELLOW_("absent"));
+                PrintAndLogEx(NORMAL, "  BWM (battery/wireless).... %s", pm5_bwm_presence());
             } else if (IfPm3Rdv4Fw()) {
 
                 // validate signature data
