@@ -15,8 +15,8 @@
 //-----------------------------------------------------------------------------
 // Rapica / Iwasaki IC card (Kagoshima, Japan) parser for FeliCa dumps
 //
-// Layout from TransitICScanner (AGPL-3.0) jpRapica. History records
-// carry no year.
+// Layout from TransitICScanner (AGPL-3.0) jpRapica and
+// jennychan.web.fc2.com/format/rapica.html. History records carry no year.
 //-----------------------------------------------------------------------------
 
 #ifndef PARSERAPICA_H__

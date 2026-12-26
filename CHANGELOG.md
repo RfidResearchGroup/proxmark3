@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf felica dump` - Rapica parser shows operator, stop and route, deposit and last fare (@iceman1001)
 - Added `hf felica dump` - Rapica (Kagoshima) and DO! card / Asaca (Asahikawa) parsers (@iceman1001)
 - Added `hf felica dump` - N+ Card (Nagasaki) parser (@iceman1001)
 - Added `hf felica dump` - nanaco, WAON and OKICA parsers (@iceman1001)
