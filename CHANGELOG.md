@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Added usage instructions on Huawei HarmonyOS (@team-orangeBlue)
+- Fixed `hf mf mad` / `ndefread` / `ndefwrite` - only read MAD2 sector when GPB says MAD v2, `--mad2` forces it (@iceman1001)
 - Fixed `hf mf chk` / `fchk` / `autopwn` / `hardnested` / `value` - keys of wrong length are skipped with a message instead of dropped, joined or zero padded (@iceman1001)
 - Fixed `hf mf darkside` / `hf mf nack` - device hung for good after four lost nonce syncs in a row (@iceman1001)
 - Changed `hf mf dump` - reads the whole card on the device, `--legacy` for the old block by block read (@iceman1001)

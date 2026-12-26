@@ -7636,6 +7636,7 @@ static int CmdHF14AMfMAD(const char *Cmd) {
         arg_str0("f",  "file",     "<fn>", "load dump file and decode MAD"),
         arg_lit0(NULL, "force",    "force decode (skip key check)"),
         arg_lit0(NULL, "override", "override failed crc check"),
+        arg_lit0(NULL, "mad2",     "read MAD2 sector 0x10 even if GPB says MAD v1"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -7651,6 +7652,7 @@ static int CmdHF14AMfMAD(const char *Cmd) {
     bool decodeholder = arg_get_lit(ctx, 6);
     bool force = arg_get_lit(ctx, 8);
     bool override = arg_get_lit(ctx, 9);
+    bool force_mad2 = arg_get_lit(ctx, 10);
 
     int fnlen = 0;
     char filename[FILE_PATH_SIZE] = {0};
@@ -7727,13 +7729,13 @@ static int CmdHF14AMfMAD(const char *Cmd) {
             PrintAndLogEx(INFO, _CYAN_("VIGIK PACS detected"));
         }
 
-        if (haveMAD2 && s16) {
+        if ((haveMAD2 || force_mad2) && s16) {
             MAD2DecodeAndPrint(s16, swapmad, verbose);
         }
 
         if (aidlen == 2 || decodeholder) {
             mad_entry_list_t mad_list = {0};
-            if (MADDecode(s0, s16, &mad_list, swapmad, override)) {
+            if (MADDecodeEx(s0, s16, &mad_list, swapmad, override, force_mad2)) {
                 PrintAndLogEx(ERR, "can't decode MAD");
                 free(dump);
                 return PM3_ESOFT;
@@ -7823,25 +7825,27 @@ static int CmdHF14AMfMAD(const char *Cmd) {
 
     const mad2_sector_t *pmad2 = NULL;
     bool got_mad2 = false;
-    if (mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, (uint8_t *)g_mifare_mad_key, (uint8_t *)&mad2_sector) != PM3_SUCCESS) {
-        if (verbose) {
-            PrintAndLogEx(ERR, "error, read sector 0x10. card doesn't have MAD 2 or doesn't have MAD 2 on default keys");
-        }
-    } else {
-        PrintAndLogEx(INFO, "Authentication ( " _GREEN_("ok") " )");
-        got_mad2 = true;
-    }
-
-    // User supplied key
-    if (got_mad2 == false && keylen == 6) {
-        PrintAndLogEx(INFO, "Trying user specified key...");
-        if (mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, userkey, (uint8_t *)&mad2_sector) != PM3_SUCCESS) {
+    if (MADHasMAD2(&sector0) || force_mad2) {
+        if (mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, (uint8_t *)g_mifare_mad_key, (uint8_t *)&mad2_sector) != PM3_SUCCESS) {
             if (verbose) {
-                PrintAndLogEx(ERR, "error, read sector 10. card doesn't have MAD 2 or the custom key is wrong");
+                PrintAndLogEx(ERR, "error, read sector 0x10. card doesn't have MAD 2 or doesn't have MAD 2 on default keys");
             }
         } else {
             PrintAndLogEx(INFO, "Authentication ( " _GREEN_("ok") " )");
             got_mad2 = true;
+        }
+
+        // User supplied key
+        if (got_mad2 == false && keylen == 6) {
+            PrintAndLogEx(INFO, "Trying user specified key...");
+            if (mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, userkey, (uint8_t *)&mad2_sector) != PM3_SUCCESS) {
+                if (verbose) {
+                    PrintAndLogEx(ERR, "error, read sector 10. card doesn't have MAD 2 or the custom key is wrong");
+                }
+            } else {
+                PrintAndLogEx(INFO, "Authentication ( " _GREEN_("ok") " )");
+                got_mad2 = true;
+            }
         }
     }
 
@@ -7853,13 +7857,13 @@ static int CmdHF14AMfMAD(const char *Cmd) {
     bool haveMAD2 = false;
     MAD1DecodeAndPrint(&sector0, swapmad, verbose, &haveMAD2);
 
-    if (haveMAD2 && pmad2) {
+    if ((haveMAD2 || force_mad2) && pmad2) {
         MAD2DecodeAndPrint(pmad2, swapmad, verbose);
     }
 
     if (aidlen == 2 || decodeholder) {
         mad_entry_list_t mad_list = {0};
-        if (MADDecode(&sector0, pmad2, &mad_list, swapmad, override)) {
+        if (MADDecodeEx(&sector0, pmad2, &mad_list, swapmad, override, force_mad2)) {
             PrintAndLogEx(ERR, "can't decode MAD");
             return PM3_ESOFT;
         }
@@ -7969,6 +7973,7 @@ int CmdHFMFNDEFRead(const char *Cmd) {
         arg_lit0("b",  "keyb",     "use key B for access sectors (by default: key A)"),
         arg_str0("f", "file", "<fn>", "save raw NDEF to file"),
         arg_lit0(NULL, "override", "override failed crc check"),
+        arg_lit0(NULL, "mad2", "read MAD2 sector 0x10 even if GPB says MAD v1"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -7990,6 +7995,7 @@ int CmdHFMFNDEFRead(const char *Cmd) {
     CLIParamStrToBuf(arg_get_str(ctx, 5), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
 
     bool override = arg_get_lit(ctx, 6);
+    bool force_mad2 = arg_get_lit(ctx, 7);
     CLIParserFree(ctx);
 
     if (keylen && keylen != 6) {
@@ -8034,17 +8040,20 @@ int CmdHFMFNDEFRead(const char *Cmd) {
         }
     }
 
-    if (verbose) {
-        PrintAndLogEx(INFO, "reading MAD v2 sector");
-    }
-
     const mad2_sector_t *pmad2 = NULL;
-    if (mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, g_mifare_mad_key, (uint8_t *)&mad2_sector) == PM3_SUCCESS ||
-            (keylen && mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, key, (uint8_t *)&mad2_sector) == PM3_SUCCESS)) {
-        pmad2 = &mad2_sector;
-    } else if (verbose) {
-        PrintAndLogEx(ERR, "error, read sector 0x10. card doesn't have MAD 2 or doesn't have MAD 2 on default keys");
-        PrintAndLogEx(INFO, "Skipping MAD 2");
+    if (MADHasMAD2(&sector0) || force_mad2) {
+
+        if (verbose) {
+            PrintAndLogEx(INFO, "reading MAD v2 sector");
+        }
+
+        if (mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, g_mifare_mad_key, (uint8_t *)&mad2_sector) == PM3_SUCCESS ||
+                (keylen && mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, key, (uint8_t *)&mad2_sector) == PM3_SUCCESS)) {
+            pmad2 = &mad2_sector;
+        } else if (verbose) {
+            PrintAndLogEx(ERR, "error, read sector 0x10. card doesn't have MAD 2 or doesn't have MAD 2 on default keys");
+            PrintAndLogEx(INFO, "Skipping MAD 2");
+        }
     }
 
     bool haveMAD2 = false;
@@ -8059,7 +8068,7 @@ int CmdHFMFNDEFRead(const char *Cmd) {
     }
 
     mad_entry_list_t mad_list = {0};
-    res = MADDecode(&sector0, pmad2, &mad_list, false, override);
+    res = MADDecodeEx(&sector0, pmad2, &mad_list, false, override, force_mad2);
     if (res != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "can't decode MAD");
         return res;
@@ -8338,6 +8347,7 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_lit0("v", "verbose", "verbose output"),
+        arg_lit0(NULL, "mad2", "read MAD2 sector 0x10 even if GPB says MAD v1 (4k)"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -8357,6 +8367,7 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
     bool m2 = arg_get_lit(ctx, 6);
     bool m4 = arg_get_lit(ctx, 7);
     bool verbose = arg_get_lit(ctx, 8);
+    bool force_mad2 = arg_get_lit(ctx, 9);
 
     CLIParserFree(ctx);
 
@@ -8485,7 +8496,7 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
     // read MAD Sector 16
     mad2_sector_t mad2_sector = {0};
     const mad2_sector_t *pmad2 = NULL;
-    if (m4) {
+    if (m4 && (MADHasMAD2(&sector0) || force_mad2)) {
         if (mf_read_sector(MF_MAD2_SECTOR, MF_KEY_A, g_mifare_mad_key, (uint8_t *)&mad2_sector)) {
             PrintAndLogEx(ERR, "error, reading sector 10. Card doesn't have MAD or doesn't have MAD on default keys");
             PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`hf mf ndefread -k `") " with your custom key");
@@ -8495,7 +8506,7 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
     }
 
     mad_entry_list_t mad_list = {0};
-    res = MADDecode(&sector0, pmad2, &mad_list, false, false);
+    res = MADDecodeEx(&sector0, pmad2, &mad_list, false, false, force_mad2);
     if (res != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "can't decode MAD");
         return res;
