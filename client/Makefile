@@ -986,6 +986,7 @@ SRCS =  mifare/aiddesfire.c \
         parsers/parsehotel.c \
         parsers/parsehworld.c \
         parsers/parsehsl.c \
+        parsers/parseicash.c \
         parsers/parseintercard.c \
         parsers/parseintercode.c \
         parsers/parseintercodemfdes.c \

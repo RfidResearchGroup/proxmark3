@@ -56,6 +56,7 @@
 #include "parsehotel.h"
 #include "parsehworld.h"
 #include "parsehi.h"
+#include "parseicash.h"
 #include "parseintercard.h"
 #include "parsekazan.h"
 #include "parsekyiv.h"
@@ -800,6 +801,7 @@ static const transit_mfdes_file_t hsl_summary[] = {
     {HSL_AID_WALTTI, HSL_FID_INFO}, {HSL_AID_WALTTI, HSL_FID_PURSE},
 };
 static const transit_mfdes_file_t intercard_summary[] = { {INTERCARD_AID, INTERCARD_FID_BALANCE} };
+static const transit_mfdes_file_t icash_summary[] = { {ICASH_AID, ICASH_FID_NUMBER}, {ICASH_AID, ICASH_FID_BALANCE} };
 
 static const transit_mfdes_parser_t mfdes_parsers[] = {
     {"Clipper", "San Francisco Bay Area", TRANSIT_HINT_MFDES, is_valid_clipper_card, clipper_parser_parse, clipper_selftest, clipper_identify, clipper_summary, ARRAYLEN(clipper_summary)},
@@ -807,6 +809,7 @@ static const transit_mfdes_parser_t mfdes_parsers[] = {
     // everything decoded is in file 00, which info already reads
     {"HOLO", "Honolulu, Hawaii", TRANSIT_HINT_MFDES_INFO, is_valid_holo_card, holo_parser_parse, holo_selftest, holo_identify, holo_summary, ARRAYLEN(holo_summary)},
     {"HSL", "Helsinki / Waltti, Finland", TRANSIT_HINT_MFDES, is_valid_hsl_card, hsl_parser_parse, hsl_selftest, hsl_identify, hsl_summary, ARRAYLEN(hsl_summary)},
+    {"iCash 2.0", "Taiwan", TRANSIT_HINT_MFDES, is_valid_icash_card, icash_parser_parse, icash_selftest, icash_identify, icash_summary, ARRAYLEN(icash_summary)},
     {"Intercard", "Germany / Switzerland", TRANSIT_HINT_MFDES, is_valid_intercard_card, intercard_parser_parse, intercard_selftest, intercard_identify, intercard_summary, ARRAYLEN(intercard_summary)},
     {"ITSO", "United Kingdom", TRANSIT_HINT_MFDES, is_valid_itso_card, itso_parser_parse, itso_selftest, itso_identify, itso_summary, ARRAYLEN(itso_summary)},
     {"Leap", "Dublin, Ireland", TRANSIT_HINT_MFDES, is_valid_leap_card, leap_parser_parse, leap_selftest, leap_identify, NULL, 0},

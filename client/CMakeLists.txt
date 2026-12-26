@@ -584,6 +584,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsehotel.c
         ${PM3_ROOT}/client/src/parsers/parsehworld.c
         ${PM3_ROOT}/client/src/parsers/parsehsl.c
+        ${PM3_ROOT}/client/src/parsers/parseicash.c
         ${PM3_ROOT}/client/src/parsers/parseintercard.c
         ${PM3_ROOT}/client/src/parsers/parseintercode.c
         ${PM3_ROOT}/client/src/parsers/parseintercodemfdes.c
