@@ -987,9 +987,14 @@ typedef struct {
     uint8_t use_flashmemory;
     uint8_t key_count;
     uint16_t singlesector_params;
-    uint8_t skip_sectors[5];    // bit per sector, not checked, counted as found, reported as not found
+    uint8_t skip_sectors[5];    // bit per sector, not checked, counted as found, reported as not found. Later chunks: left out of this chunk only
     uint8_t keys[];             // key_count * MIFARE_KEY_SIZE
 } PACKED mf_chkkeys_fast_t;
+
+// last reply byte, after the 490 byte key table or alone in a partial reply:
+// sector strategy 1 tried the chunk on, or one of these
+#define MFC_CHKKEYS_FAST_S1_ALL     0xFF    // every open sector
+#define MFC_CHKKEYS_FAST_S1_UNKNOWN 0xFE    // stopped early, or not strategy 1
 
 // most keys that fit alongside the header in one frame
 #define MFC_CHKKEYS_FAST_MAX_KEYS ((PM3_CMD_DATA_SIZE - sizeof(mf_chkkeys_fast_t)) / 6)

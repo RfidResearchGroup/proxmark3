@@ -251,9 +251,13 @@ int mf_check_keys(uint8_t blockNo, uint8_t keyType, bool clear_trace, uint8_t ke
 // 2 == Time-out, aborting
 static int mf_check_keys_fast_impl(uint8_t sectorsCnt, uint8_t firstChunk, uint8_t lastChunk, uint8_t strategy,
                                    uint32_t size, uint8_t *keyBlock, sector_t *e_sector, bool use_flashmemory,
-                                   bool verbose, bool quiet, uint16_t singleSectorParams, const uint8_t *skip_sectors) {
+                                   bool verbose, bool quiet, uint16_t singleSectorParams, const uint8_t *skip_sectors, uint8_t *s1_sector) {
 
     uint64_t t2 = msclock();
+
+    if (s1_sector) {
+        *s1_sector = MFC_CHKKEYS_FAST_S1_UNKNOWN;
+    }
 
     if (size > MFC_CHKKEYS_FAST_MAX_KEYS) {
         PrintAndLogEx(WARNING, "chunk of %u keys is too large for one frame, max %zu", size, (size_t)MFC_CHKKEYS_FAST_MAX_KEYS);
@@ -313,6 +317,15 @@ static int mf_check_keys_fast_impl(uint8_t sectorsCnt, uint8_t firstChunk, uint8
     }
     // time to convert the returned data.
     uint8_t curr_keys = (uint8_t)resp.status;
+
+    // older firmware sends no strategy 1 byte
+    if (s1_sector) {
+        if (resp.length == 1) {
+            *s1_sector = resp.data.asBytes[0];
+        } else if (resp.length == 480 + 10 + 1) {
+            *s1_sector = resp.data.asBytes[490];
+        }
+    }
 
     if ((singleSectorParams >> 15) & 1) {
 
@@ -403,13 +416,14 @@ static int mf_check_keys_fast_impl(uint8_t sectorsCnt, uint8_t firstChunk, uint8
 int mf_check_keys_fast_ex(uint8_t sectorsCnt, uint8_t firstChunk, uint8_t lastChunk, uint8_t strategy,
                           uint32_t size, uint8_t *keyBlock, sector_t *e_sector, bool use_flashmemory,
                           bool verbose, bool quiet, uint16_t singleSectorParams) {
-    return mf_check_keys_fast_impl(sectorsCnt, firstChunk, lastChunk, strategy, size, keyBlock, e_sector, use_flashmemory, verbose, quiet, singleSectorParams, NULL);
+    return mf_check_keys_fast_impl(sectorsCnt, firstChunk, lastChunk, strategy, size, keyBlock, e_sector, use_flashmemory, verbose, quiet, singleSectorParams, NULL, NULL);
 }
 
 // skip_sectors: 5 bytes, bit per sector the device leaves out
+// s1_sector: MFC_CHKKEYS_FAST_S1_* or the sector strategy 1 tried this chunk on
 int mf_check_keys_fast_skip(uint8_t sectorsCnt, uint8_t firstChunk, uint8_t lastChunk, uint8_t strategy,
-                            uint32_t size, uint8_t *keyBlock, sector_t *e_sector, bool verbose, const uint8_t *skip_sectors) {
-    return mf_check_keys_fast_impl(sectorsCnt, firstChunk, lastChunk, strategy, size, keyBlock, e_sector, false, verbose, false, 0, skip_sectors);
+                            uint32_t size, uint8_t *keyBlock, sector_t *e_sector, bool verbose, const uint8_t *skip_sectors, uint8_t *s1_sector) {
+    return mf_check_keys_fast_impl(sectorsCnt, firstChunk, lastChunk, strategy, size, keyBlock, e_sector, false, verbose, false, 0, skip_sectors, s1_sector);
 }
 
 int mf_check_keys_fast(uint8_t sectorsCnt, uint8_t firstChunk, uint8_t lastChunk, uint8_t strategy

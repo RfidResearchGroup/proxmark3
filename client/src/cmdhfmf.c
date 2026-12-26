@@ -3329,27 +3329,32 @@ static uint8_t mfc_found_key_count(const sector_t *e_sector, uint8_t sector_cnt)
     return n;
 }
 
-// skip_sectors: 5 bytes, bit per sector. base plus every sector with both keys known
-static void mfc_skip_found_sectors(const sector_t *e_sector, uint8_t sector_cnt, const uint8_t *base, uint8_t *skip_sectors) {
+// s1: per key chunk, what strategy 1 reported. Returns the chunks strategy 2 still needs.
+// Older firmware reports nothing, but a single chunk that found a key was tried on every sector
+static uint32_t mfc_chk_strategy2_chunks(uint8_t *s1, uint32_t chunk_cnt, bool found_new) {
+    if ((chunk_cnt == 1) && (s1[0] == MFC_CHKKEYS_FAST_S1_UNKNOWN) && found_new) {
+        s1[0] = MFC_CHKKEYS_FAST_S1_ALL;
+    }
+
+    uint32_t n = 0;
+    for (uint32_t c = 0; c < chunk_cnt; c++) {
+        if (s1[c] != MFC_CHKKEYS_FAST_S1_ALL) {
+            n++;
+        }
+    }
+    return n;
+}
+
+// skip_sectors for one strategy 2 chunk: base plus the sector strategy 1 tried it on
+static void mfc_chk_strategy2_skip(uint8_t s1, const uint8_t *base, uint8_t *skip_sectors) {
     memset(skip_sectors, 0, 5);
     if (base) {
         memcpy(skip_sectors, base, 5);
     }
 
-    for (uint8_t s = 0; s < MIN(sector_cnt, 40); s++) {
-        if (e_sector[s].foundKey[MF_KEY_A] && e_sector[s].foundKey[MF_KEY_B]) {
-            skip_sectors[s / 8] |= (1 << (s % 8));
-        }
+    if (s1 < 40) {
+        skip_sectors[s1 / 8] |= (1 << (s1 % 8));
     }
-}
-
-// strategy 1 stops after the first sector only when a chunk finds nothing,
-// so a single chunk that found a key has been tried on every sector
-static bool mfc_chk_strategy2_needed(const sector_t *e_sector, uint8_t sector_cnt, uint32_t key_cnt, uint32_t chunksize, uint8_t found_before) {
-    if (key_cnt > chunksize) {
-        return true;
-    }
-    return (mfc_found_key_count(e_sector, sector_cnt) == found_before);
 }
 
 // keys from a repeatable -k, each a multiple of 6 bytes, others are skipped
@@ -3977,18 +3982,37 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
             uint8_t skip_sectors[5];
             memcpy(skip_sectors, aes_sectors, sizeof(skip_sectors));
 
+            uint32_t chunk_cnt = (chunksize) ? (key_cnt + chunksize - 1) / chunksize : 0;
+            uint32_t s2_left = 0;
+            uint8_t *s1 = calloc(MAX(chunk_cnt, 1), sizeof(uint8_t));
+            if (s1 == NULL) {
+                PrintAndLogEx(WARNING, "Failed to allocate memory");
+                free(keyBlock);
+                free(e_sector);
+                free(fptr);
+                return PM3_EMALLOC;
+            }
+            memset(s1, MFC_CHKKEYS_FAST_S1_UNKNOWN, MAX(chunk_cnt, 1));
+
             for (uint8_t strategy = 1; strategy < 3; strategy++) {
 
                 if (strategy == 2) {
-                    if (mfc_chk_strategy2_needed(e_sector, sector_cnt, key_cnt, chunksize, found_before) == false) {
+                    s2_left = mfc_chk_strategy2_chunks(s1, chunk_cnt, mfc_found_key_count(e_sector, sector_cnt) > found_before);
+                    if (s2_left == 0) {
                         break;
                     }
-                    mfc_skip_found_sectors(e_sector, sector_cnt, aes_sectors, skip_sectors);
+                    // same device session, it keeps what strategy 1 found
+                    firstChunk = false;
                 }
 
                 PrintAndLogEx(INFO, "Running strategy %u", strategy);
                 // main keychunk loop
                 for (uint32_t i = 0; i < key_cnt; i += chunksize) {
+
+                    uint32_t c = i / chunksize;
+                    if ((strategy == 2) && (s1[c] == MFC_CHKKEYS_FAST_S1_ALL)) {
+                        continue;
+                    }
 
                     if (kbd_enter_pressed()) {
                         PrintAndLogEx(WARNING, "\naborted via keyboard!\n");
@@ -3999,11 +4023,14 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
 
                     uint32_t size = ((key_cnt - i)  > chunksize) ? chunksize : key_cnt - i;
                     // last chunk?
-                    if (size == key_cnt - i) {
-                        lastChunk = true;
+                    if (strategy == 1) {
+                        lastChunk = (size == key_cnt - i);
+                        res = mf_check_keys_fast_skip(sector_cnt, firstChunk, lastChunk, strategy, size, keyBlock + (i * MIFARE_KEY_SIZE), e_sector, verbose, skip_sectors, &s1[c]);
+                    } else {
+                        lastChunk = (--s2_left == 0);
+                        mfc_chk_strategy2_skip(s1[c], aes_sectors, skip_sectors);
+                        res = mf_check_keys_fast_skip(sector_cnt, firstChunk, lastChunk, strategy, size, keyBlock + (i * MIFARE_KEY_SIZE), e_sector, verbose, skip_sectors, NULL);
                     }
-
-                    res = mf_check_keys_fast_skip(sector_cnt, firstChunk, lastChunk, strategy, size, keyBlock + (i * MIFARE_KEY_SIZE), e_sector, verbose, skip_sectors);
                     if (firstChunk) {
                         firstChunk = false;
                     }
@@ -4017,6 +4044,7 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
                 firstChunk = true;
                 lastChunk = false;
             } // end strategy
+            free(s1);
         }
     }
 
@@ -4844,6 +4872,19 @@ static int CmdHF14AMfChk_fast(const char *Cmd) {
 
     int i = 0;
 
+    // per key chunk, what strategy 1 reported
+    uint32_t chunk_cnt = (chunksize) ? (keycnt + chunksize - 1) / chunksize : 0;
+    uint32_t s2_left = 0;
+    uint8_t *s1 = calloc(MAX(chunk_cnt, 1), sizeof(uint8_t));
+    if (s1 == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        free(fptr);
+        free(keyBlock);
+        free(e_sector);
+        return PM3_EMALLOC;
+    }
+    memset(s1, MFC_CHKKEYS_FAST_S1_UNKNOWN, MAX(chunk_cnt, 1));
+
     // time
     uint64_t t1 = msclock();
 
@@ -4863,16 +4904,23 @@ static int CmdHF14AMfChk_fast(const char *Cmd) {
         for (uint8_t strategy = 1; strategy < 3; strategy++) {
 
             if (strategy == 2) {
-                if (mfc_chk_strategy2_needed(e_sector, sectorsCnt, keycnt, chunksize, found_before) == false) {
+                s2_left = mfc_chk_strategy2_chunks(s1, chunk_cnt, mfc_found_key_count(e_sector, sectorsCnt) > found_before);
+                if (s2_left == 0) {
                     break;
                 }
-                mfc_skip_found_sectors(e_sector, sectorsCnt, NULL, skip_sectors);
+                // same device session, it keeps what strategy 1 found
+                firstChunk = false;
             }
 
             PrintAndLogEx(INFO, "Running strategy " _YELLOW_("%u"), strategy);
 
             // main keychunk loop
             for (i = 0; i < keycnt; i += chunksize) {
+
+                uint32_t c = i / chunksize;
+                if ((strategy == 2) && (s1[c] == MFC_CHKKEYS_FAST_S1_ALL)) {
+                    continue;
+                }
 
                 if (kbd_enter_pressed()) {
                     clearCommandBuffer();
@@ -4886,14 +4934,18 @@ static int CmdHF14AMfChk_fast(const char *Cmd) {
                 uint32_t size = ((keycnt - i)  > chunksize) ? chunksize : keycnt - i;
 
                 // last chunk?
-                if (size == keycnt - i) {
-                    lastChunk = true;
-                }
                 int res;
                 if (strategy == 1) {
-                    res = mf_check_keys_fast_ex(sectorsCnt, firstChunk, lastChunk, strategy, size, keyBlock + (i * MIFARE_KEY_SIZE), e_sector, false, false, false, singleSectorParams);
+                    lastChunk = (size == keycnt - i);
+                    if (blockn != -1) {
+                        res = mf_check_keys_fast_ex(sectorsCnt, firstChunk, lastChunk, strategy, size, keyBlock + (i * MIFARE_KEY_SIZE), e_sector, false, false, false, singleSectorParams);
+                    } else {
+                        res = mf_check_keys_fast_skip(sectorsCnt, firstChunk, lastChunk, strategy, size, keyBlock + (i * MIFARE_KEY_SIZE), e_sector, false, NULL, &s1[c]);
+                    }
                 } else {
-                    res = mf_check_keys_fast_skip(sectorsCnt, firstChunk, lastChunk, strategy, size, keyBlock + (i * MIFARE_KEY_SIZE), e_sector, false, skip_sectors);
+                    lastChunk = (--s2_left == 0);
+                    mfc_chk_strategy2_skip(s1[c], NULL, skip_sectors);
+                    res = mf_check_keys_fast_skip(sectorsCnt, firstChunk, lastChunk, strategy, size, keyBlock + (i * MIFARE_KEY_SIZE), e_sector, false, skip_sectors, NULL);
                 }
                 if (firstChunk)
                     firstChunk = false;
@@ -4977,6 +5029,7 @@ out:
         }
     }
 out2:
+    free(s1);
     free(fptr);
     free(keyBlock);
     free(e_sector);

@@ -2045,6 +2045,7 @@ void MifareChkKeys_fast(const mf_chkkeys_fast_t *payload) {
     struct chk_t chk_data;
 
     uint8_t allkeys = sectorcnt << 1;
+    uint8_t s1_sector = MFC_CHKKEYS_FAST_S1_UNKNOWN;
 
     static uint32_t cuid = 0;
     static uint8_t cascade_levels = 0;
@@ -2295,12 +2296,16 @@ out:
 
             } // end keys test loop - depth first
 
-            // assume1. if no keys found in first sector, get next keychunk from client
-            if (!use_flashmem && (newfound - foundkeys == 0)) {
+            // assume1. if no keys found in first sector, get next keychunk from client.
+            // More chunks: always, strategy 2 tries the chunk on the other sectors
+            if (!use_flashmem && ((newfound - foundkeys == 0) || (firstchunk == 0) || (lastchunk == 0))) {
+                s1_sector = s;
                 goto OUT;
             }
 
         } // end loop - sector
+
+        s1_sector = MFC_CHKKEYS_FAST_S1_ALL;
     } // end strategy 1
 
     if (foundkeys == allkeys) {
@@ -2332,6 +2337,11 @@ out:
             for (uint8_t s = 0; s < sectorcnt; ++s) {
 
                 if (found[(s * 2)] && found[(s * 2) + 1]) {
+                    continue;
+                }
+
+                // strategy 1 already tried this chunk on it
+                if ((s < 40) && ((payload->skip_sectors[s / 8] >> (s % 8)) & 1)) {
                     continue;
                 }
 
@@ -2397,7 +2407,7 @@ OUT:
             bar |= ((uint16_t)(found[m] & 1) << j++);
         }
 
-        uint8_t *tmp = BigBuf_calloc(480 + 10);
+        uint8_t *tmp = BigBuf_calloc(480 + 10 + 1);
         if (tmp == NULL) {
             if (g_dbglevel >= DBG_ERROR) DbpString("ChkKeys fast: failed to allocate buffer");
             reply_ng(CMD_HF_MIFARE_CHKKEYS_FAST, PM3_EMALLOC, NULL, 0);
@@ -2413,8 +2423,9 @@ OUT:
         num_to_bytes(foo, 8, tmp + 480);
         tmp[488] = bar & 0xFF;
         tmp[489] = bar >> 8 & 0xFF;
+        tmp[490] = s1_sector;
 
-        reply_ng(CMD_HF_MIFARE_CHKKEYS_FAST, foundkeys, tmp, 480 + 10);
+        reply_ng(CMD_HF_MIFARE_CHKKEYS_FAST, foundkeys, tmp, 480 + 10 + 1);
 
         set_tracing(false);
         FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
@@ -2447,7 +2458,7 @@ OUT:
         }
     } else {
         // partial/none keys found
-        reply_ng(CMD_HF_MIFARE_CHKKEYS_FAST, foundkeys, NULL, 0);
+        reply_ng(CMD_HF_MIFARE_CHKKEYS_FAST, foundkeys, &s1_sector, sizeof(s1_sector));
     }
 
     g_dbglevel = oldbg;

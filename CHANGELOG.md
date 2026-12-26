@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf mf fchk` / `autopwn` - with more than one key chunk, strategy 2 skips what strategy 1 already tried and keeps its found keys (@iceman1001)
 - Fixed `hf mf ndefwrite` - 4K sectors 32-39 count 15 data blocks of NDEF memory, not 3 (@iceman1001)
 - Added `hf mf gdmgetsc`, `hf mf gdmview`, `hf mf gdmsave` - read sector, view and save GDM cards, 1K+ if the signature sector is enabled (@0x6r1an0y)
 - Fixed `configure_environment.sh` - a broken `$CC` no longer reports readline as missing (@iceman1001)
