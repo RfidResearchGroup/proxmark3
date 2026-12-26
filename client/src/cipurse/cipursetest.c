@@ -54,6 +54,11 @@ static bool TestISO9797M2(void) {
 
     res = res && (FindISO9797M2PaddingDataLen(data, ddatalen) == 4);
 
+    // the pad byte fills the block, no spare block
+    AddISO9797M2Padding(data, &ddatalen, TestDataPadded, 15, 16);
+    res = res && (ddatalen == 16) && (data[15] == 0x80);
+    res = res && (FindISO9797M2PaddingDataLen(data, ddatalen) == 15);
+
     PrintAndLogEx(SUCCESS, "ISO9797M2........ ( %s )", (res) ? _GREEN_("ok") : _RED_("fail"));
     return res;
 }

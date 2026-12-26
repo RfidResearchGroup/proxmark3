@@ -173,7 +173,11 @@ typedef struct {
 } PACKED hf14a_config_t;
 PM3_STATIC_ASSERT(sizeof(hf14a_config_t) == 34, hf14a_config_t);
 
-// For CMD_HF_ISO14443A_SET_THRESHOLDS
+// For CMD_HF_ISO14443A_SET_THRESHOLDS and CMD_HF_ISO14443A_GET_THRESHOLDS
+#define HF14A_READER_THRESHOLD_DEFAULT 7
+#define HF14A_SNIFF_THRESHOLD_DEFAULT 20
+#define LEGIC_THRESHOLD_DEFAULT 8
+
 typedef struct {
     uint8_t threshold;
     uint8_t threshold_high;
@@ -370,6 +374,11 @@ typedef struct {
 
     // Appended in version 13.
     bool compiled_with_cep : 1;     // PM5 built with CEP (Flipper Zero, Type-C extended port; on by default, SKIP_CEP=1 to disable)
+
+    // Appended in version 14.
+    // Xilinx part the firmware was built for, e.g. "3s100evq100", NUL terminated.
+    // Empty on PM5 (Gowin FPGA, loaded externally).
+    char fpga_type[12];
 } PACKED capabilities_t;
 // Bump this whenever a command payload changes shape, so a mismatched client and
 // firmware refuse to talk instead of misparsing each other.
@@ -377,11 +386,12 @@ typedef struct {
 //   11: capabilities_t gained em_size / em_allocated
 //   12: capabilities_t gained compiled_with_bwm
 //   13: capabilities_t gained compiled_with_cep
+//   14: capabilities_t gained fpga_type
 // PLATFORM_EXTRAS=CEPLOGIC deliberately does NOT get its own bit here: this
 // struct is shared by every PM5 build regardless of PLATFORM_EXTRAS, and
 // third parties (e.g. the Flipper FAP) pin an exact CAPABILITIES_VERSION -
 // bumping it for an opt-in extra breaks every build that doesn't use that
-#define CAPABILITIES_VERSION 13
+#define CAPABILITIES_VERSION 14
 // what a pre-v9 device would have used, it could not tell us
 #define CAPABILITIES_LEGACY_CMD_DATA_SIZE 512
 extern capabilities_t g_pm3_capabilities;
@@ -661,6 +671,20 @@ typedef struct {
 } PACKED smart_card_upgrade_t;
 PM3_STATIC_ASSERT(sizeof(smart_card_upgrade_t) == 4, smart_card_upgrade_t);
 
+// For CMD_SMART_CCID: re-enumerate as a USB CCID reader until the button is
+// pressed. Strings are ASCII, NUL terminated, at most 31 characters.
+#define SC_CCID_NAME_MAX    32
+#define SC_CCID_FLAG_SAM    (1 << 0)    // SAM T=1 profile, warm-up and Grace fixups
+
+typedef struct {
+    uint16_t vid;
+    uint16_t pid;
+    uint8_t flags;
+    char manufacturer[SC_CCID_NAME_MAX];
+    char product[SC_CCID_NAME_MAX];
+} PACKED smart_card_ccid_t;
+PM3_STATIC_ASSERT(sizeof(smart_card_ccid_t) == 69, smart_card_ccid_t);
+
 // For CMD_USART_RX
 typedef struct {
     uint32_t waittime;
@@ -792,6 +816,28 @@ typedef struct {
     uint8_t denied[32];     // access bits let no usable key read it
 } PACKED mfc_eload_resp_t;
 
+// CMD_HF_MIFARE_DUMP payload, key A / key B of sector n at n * 6
+typedef struct {
+    uint8_t sectorcnt;
+    uint8_t retries;        // tries per block, key B from half of them on
+    uint8_t keya[40 * 6];
+    uint8_t keyb[40 * 6];
+} PACKED mf_dump_t;
+
+// CMD_HF_MIFARE_DUMP reply, blocks * 16 bytes card data at BigBuf offset startidx
+typedef struct {
+    uint32_t startidx;
+    uint16_t blocks;
+    uint8_t sector_status[40];  // MFDUMP_SECTOR_*
+    uint8_t block_status[256];  // MFDUMP_BLOCK_*, 0 = read failed
+} PACKED mf_dump_resp_t;
+
+#define MFDUMP_BLOCK_OK             0x01
+#define MFDUMP_BLOCK_KEYB           0x02    // read with key B
+#define MFDUMP_BLOCK_DENIED         0x04    // access bits let no key read it, not tried
+#define MFDUMP_SECTOR_ACL_FAILED    0x01    // trailer unreadable, default access bits used
+#define MFDUMP_SECTOR_KEYA_FAILED   0x02    // key A failed half the tries of a block, zeroed
+
 // CMD_HF_EPA_REPLAY payload.
 // apdu_num 0 runs the replay, otherwise it is a 1-based APDU index being uploaded.
 // Replaces oldargs: arg0 = apdu number, arg1 = offset, arg2 = length
@@ -918,7 +964,7 @@ typedef struct {
     uint8_t keytype;
     uint8_t trg_blockno;
     uint8_t trg_keytype;
-    uint32_t flags;
+    uint32_t flags;             // ACQ_ENCRYPTED: 1 init, 2 slow, 4 field off, bits 8-15 most nonce pairs (0 = full reply, else NAK stops)
     uint8_t key[6];
 } PACKED mf_acquire_nonces_t;
 
@@ -955,9 +1001,14 @@ typedef struct {
     uint8_t use_flashmemory;
     uint8_t key_count;
     uint16_t singlesector_params;
-    uint8_t skip_sectors[5];    // bit per sector, not checked, counted as found, reported as not found
+    uint8_t skip_sectors[5];    // bit per sector, not checked, counted as found, reported as not found. Later chunks: left out of this chunk only
     uint8_t keys[];             // key_count * MIFARE_KEY_SIZE
 } PACKED mf_chkkeys_fast_t;
+
+// last reply byte, after the 490 byte key table or alone in a partial reply:
+// sector strategy 1 tried the chunk on, or one of these
+#define MFC_CHKKEYS_FAST_S1_ALL     0xFF    // every open sector
+#define MFC_CHKKEYS_FAST_S1_UNKNOWN 0xFE    // stopped early, or not strategy 1
 
 // most keys that fit alongside the header in one frame
 #define MFC_CHKKEYS_FAST_MAX_KEYS ((PM3_CMD_DATA_SIZE - sizeof(mf_chkkeys_fast_t)) / 6)
@@ -971,7 +1022,7 @@ typedef struct {
     uint8_t blockno;
     uint8_t keytype;
     uint8_t transfer_keytype;
-    uint8_t action;             // 0 increment, 1 decrement, 2 restore
+    uint8_t action;             // 0 increment, 1 decrement, 2 restore, 3 set (write block)
     uint8_t transfer_blockno;
     uint8_t need_auth;          // nested auth needed when transferring across sectors
     uint8_t key[6];
@@ -1477,6 +1528,7 @@ typedef struct {
 // module rate is driven by SmartCardPPS() and sc_rate_restore() instead
 #define CMD_SMART_SETCLOCK 0x0145
 #define CMD_SMART_PPS 0x0146
+#define CMD_SMART_CCID 0x0149
 
 // RDV40,  FPC USART
 #define CMD_USART_RX 0x0160
@@ -1897,6 +1949,7 @@ typedef struct {
 #define CMD_HF_ISO14443A_SET_CONFIG 0x03B2
 
 #define CMD_HF_ISO14443A_SET_THRESHOLDS 0x03B8
+#define CMD_HF_ISO14443A_GET_THRESHOLDS 0x03B9 // PM5
 
 // For 14b config
 #define CMD_HF_ISO14443B_PRINT_CONFIG 0x03D0
@@ -1951,6 +2004,7 @@ typedef struct {
 #define CMD_HF_MIFARE_READBL_EX 0x0628
 #define CMD_HF_MIFAREU_READBL 0x0720
 #define CMD_HF_MIFARE_READSC 0x0621
+#define CMD_HF_MIFARE_DUMP 0x062A
 #define CMD_HF_MIFAREU_READCARD 0x0721
 // 0x0622 was CMD_HF_MIFARE_WRITEBL, superseded by CMD_HF_MIFARE_WRITEBL_EX
 #define CMD_HF_MIFARE_WRITEBL_EX 0x0629

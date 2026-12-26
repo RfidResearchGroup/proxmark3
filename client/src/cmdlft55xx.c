@@ -375,6 +375,7 @@ static int CmdT55xxCloneHelp(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
     CLIParserFree(ctx);
     PrintAndLogEx(NORMAL, "For cloning specific techs on T55xx tags, see commands available in corresponding LF sub-menus, e.g.:");
+    PrintAndLogEx(NORMAL, _GREEN_("lf avid clone"));
     PrintAndLogEx(NORMAL, _GREEN_("lf awid clone"));
     PrintAndLogEx(NORMAL, _GREEN_("lf destron clone"));
     PrintAndLogEx(NORMAL, _GREEN_("lf em 410x clone"));
@@ -919,10 +920,9 @@ void SetConfigWithBlock0Ex(uint32_t block0, uint8_t offset, bool Q5) {
     config.bitrate = dbr;
 
     // FSK1, FSK2a: 0 is the higher frequency, which the fsk demod reads as 1
-    if (datamod == DEMOD_FSK1 || datamod == DEMOD_FSK2a || datamod ==  DEMOD_BIa)
-        config.inverted = 1;
-    else
-        config.inverted = inv;
+    // inverse data flips the polarity again
+    const bool base_inv = (datamod == DEMOD_FSK1 || datamod == DEMOD_FSK2a || datamod == DEMOD_BIa);
+    config.inverted = base_inv ^ inv;
 
     config.Q5 = Q5;
     config.ST = sst;

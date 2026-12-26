@@ -327,7 +327,11 @@ int aic_parser_parse(const transit_felica_card_t *card) {
     char code[32];
     size_t n = 0;
     for (uint8_t i = 0; i < 20; i++) {
-        n += snprintf(code + n, sizeof(code) - n, "%u%s", digits[i], ((i % 4) == 3 && i < 19) ? " " : "");
+        int r = snprintf(code + n, sizeof(code) - n, "%u%s", digits[i], ((i % 4) == 3 && i < 19) ? " " : "");
+        if (r < 0 || (size_t)r >= sizeof(code) - n) {
+            break;
+        }
+        n += r;
     }
 
     uint16_t company = (uint16_t)((digits[0] * 100) + (digits[1] * 10) + digits[2]);

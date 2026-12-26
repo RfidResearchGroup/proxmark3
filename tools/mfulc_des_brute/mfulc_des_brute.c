@@ -1,6 +1,10 @@
 // noproto & doegox, 2025
 // cf "BREAKMEIFYOUCAN!: Exploiting Keyspace Reduction and Relay Attacks in 3DES and AES-protected NFC Technologies"
 // for more info
+//
+// FJ8010 repeats its challenge: 53 distinct ek(RndB) in 65 fresh 1A00 sessions, NXP 65/65
+// (cindersocket/dfc-core captures 20261224-15/-16). Likely the 16-bit LFSR clocked from field-up.
+// A repeated RndB lets a sniffed reader answer be replayed without the key.
 
 #include <stdio.h>
 #include <stdlib.h>

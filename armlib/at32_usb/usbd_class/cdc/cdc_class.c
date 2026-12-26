@@ -198,7 +198,11 @@ static usb_sts_type class_in_handler(void *udev, uint8_t ept_num) {
       trans next packet data
     */
     usbd_flush_tx_fifo(pudev, ept_num);
-    pcdc->g_tx_completed = 1;
+    // only the bulk endpoint carries usb_write() data, the interrupt one
+    // finishing must not release a bulk transfer still in flight
+    if (ept_num == (USBD_CDC_BULK_IN_EPT & 0x7F)) {
+        pcdc->g_tx_completed = 1;
+    }
 
     return status;
 }

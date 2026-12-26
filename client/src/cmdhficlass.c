@@ -461,6 +461,26 @@ static void iclass_encrypt_block_data(uint8_t *blk_data, uint8_t *key) {
     mbedtls_des3_free(&ctx);
 }
 
+// encrypt a block in place, via cardhelper if present
+static bool iclass_config_encrypt_block(bool use_sc, uint8_t *blk_data, uint8_t *key) {
+    if (use_sc) {
+        return Encrypt(blk_data, blk_data);
+    }
+    iclass_encrypt_block_data(blk_data, key);
+    return true;
+}
+
+// encrypt credential blocks 7-9 in place via cardhelper
+static bool iclass_sc_encrypt_credential(uint8_t *blk7) {
+    for (uint8_t i = 0; i < 3; i++) {
+        uint8_t *blk = blk7 + (i * PICOPASS_BLOCK_SIZE);
+        if (Encrypt(blk, blk) == false) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // ---------------------------------------------------------------------------
 // tagsim live-update helpers
 // ---------------------------------------------------------------------------
@@ -668,45 +688,34 @@ static int generate_config_card(const iclass_config_card_item_t *o,  uint8_t *ke
         bool old = GetFlushAfterWrite();
         SetFlushAfterWrite(true);
 
+        // probe once, each probe resets the smart card
+        bool use_sc = IsCardHelperPresent(false);
+        bool enc_ok = false;
+
         PrintAndLogEx(INFO, "Setting up encryption... " NOLF);
         uint8_t ffs[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-        if (IsCardHelperPresent(false) != false) {
-            if (Encrypt(ffs, ffs) == false) {
-                PrintAndLogEx(WARNING, "failed to encrypt FF");
-            } else {
-                PrintAndLogEx(NORMAL, "( " _GREEN_("ok") " )");
-            }
-        } else {
-            iclass_encrypt_block_data(ffs, key_en);
-            PrintAndLogEx(NORMAL, "( " _GREEN_("ok") " )");
+        if (iclass_config_encrypt_block(use_sc, ffs, key_en) == false) {
+            PrintAndLogEx(NORMAL, "( " _RED_("fail") " )");
+            goto keyroll_out;
         }
+        PrintAndLogEx(NORMAL, "( " _GREEN_("ok") " )");
 
         // local key copy
         PrintAndLogEx(INFO, "Encrypting local key... " NOLF);
         uint8_t lkey[8];
         memcpy(lkey, key, sizeof(lkey));
-        uint8_t enckey1[8];
-        if (IsCardHelperPresent(false) != false) {
-            if (Encrypt(lkey, enckey1) == false) {
-                PrintAndLogEx(WARNING, "failed to encrypt key1");
-            } else {
-                PrintAndLogEx(NORMAL, "( " _GREEN_("ok") " )");
-            }
-        } else {
-            iclass_encrypt_block_data(lkey, key_en);
-            PrintAndLogEx(NORMAL, "( " _GREEN_("ok") " )");
+        if (iclass_config_encrypt_block(use_sc, lkey, key_en) == false) {
+            PrintAndLogEx(NORMAL, "( " _RED_("fail") " )");
+            goto keyroll_out;
         }
+        PrintAndLogEx(NORMAL, "( " _GREEN_("ok") " )");
 
         PrintAndLogEx(INFO, "Copy data... " NOLF);
         memcpy(data, cc, sizeof(picopass_hdr_t));
         memcpy(data + (6 * 8), o->data, sizeof(o->data));
 
         // encrypted keyroll key 0D
-        if (IsCardHelperPresent(false) != false) {
-            memcpy(data + (0x0D * 8), enckey1, sizeof(enckey1));
-        } else {
-            memcpy(data + (0x0D * 8), lkey, sizeof(enckey1));
-        }
+        memcpy(data + (0x0D * 8), lkey, sizeof(lkey));
         // encrypted 0xFF
         for (uint8_t i = 0x0E; i < 0x13; i++) {
             memcpy(data + (i * 8), ffs, sizeof(ffs));
@@ -721,36 +730,23 @@ static int generate_config_card(const iclass_config_card_item_t *o,  uint8_t *ke
         PrintAndLogEx(INFO, "Setting encrypted partial key14... " NOLF);
         uint8_t foo[8] = {0x15};
         memcpy(foo + 1, key, 7);
-        uint8_t enckey2[8];
-        if (IsCardHelperPresent(false) != false) {
-            if (Encrypt(foo, enckey2) == false) {
-                PrintAndLogEx(WARNING, "failed to encrypt partial 1");
-            } else {
-                PrintAndLogEx(NORMAL, "( " _GREEN_("ok") " )");
-                memcpy(data + (0x14 * 8), enckey2, sizeof(enckey2));
-            }
-        } else {
-            iclass_encrypt_block_data(foo, key_en);
-            PrintAndLogEx(NORMAL, "( " _GREEN_("ok") " )");
-            memcpy(data + (0x14 * 8), foo, sizeof(enckey2));
+        if (iclass_config_encrypt_block(use_sc, foo, key_en) == false) {
+            PrintAndLogEx(NORMAL, "( " _RED_("fail") " )");
+            goto keyroll_out;
         }
+        PrintAndLogEx(NORMAL, "( " _GREEN_("ok") " )");
+        memcpy(data + (0x14 * 8), foo, sizeof(foo));
 
         // encrypted partial keyroll key 15
         PrintAndLogEx(INFO, "Setting encrypted partial key15... " NOLF);
         memset(foo, 0xFF, sizeof(foo));
         foo[0] = key[7];
-        if (IsCardHelperPresent(false) != false) {
-            if (Encrypt(foo, enckey2) == false) {
-                PrintAndLogEx(WARNING, "failed to encrypt partial 2");
-            } else {
-                PrintAndLogEx(NORMAL, "( " _GREEN_("ok") " )");
-                memcpy(data + (0x15 * 8), enckey2, sizeof(enckey2));
-            }
-        } else {
-            iclass_encrypt_block_data(foo, key_en);
-            PrintAndLogEx(NORMAL, "( " _GREEN_("ok") " )");
-            memcpy(data + (0x15 * 8), foo, sizeof(enckey2));
+        if (iclass_config_encrypt_block(use_sc, foo, key_en) == false) {
+            PrintAndLogEx(NORMAL, "( " _RED_("fail") " )");
+            goto keyroll_out;
         }
+        PrintAndLogEx(NORMAL, "( " _GREEN_("ok") " )");
+        memcpy(data + (0x15 * 8), foo, sizeof(foo));
 
         // encrypted 0xFF
         PrintAndLogEx(INFO, "Setting 0xFF's... " NOLF);
@@ -759,11 +755,19 @@ static int generate_config_card(const iclass_config_card_item_t *o,  uint8_t *ke
         }
 
         PrintAndLogEx(NORMAL, "( " _GREEN_("ok") " )");
+        enc_ok = true;
 
+keyroll_out:
         // revert potential modified app1_limit
         cc->conf.app_limit = old_limit;
 
         SetFlushAfterWrite(old);
+
+        if (enc_ok == false) {
+            PrintAndLogEx(ERR, "Cardhelper encryption failed, nothing uploaded");
+            free(data);
+            return PM3_ESOFT;
+        }
     } else {
         memcpy(data, cc, sizeof(picopass_hdr_t));
         memcpy(data + (6 * 8), o->data, sizeof(o->data));
@@ -1607,9 +1611,10 @@ static int CmdHFiClassTagSim(const char *Cmd) {
     iclass_set_transport_mode(credential, enc_mode);
     if (enc_mode != None) {
         if (use_sc) {
-            Encrypt(credential + 8,  credential + 8);
-            Encrypt(credential + 16, credential + 16);
-            Encrypt(credential + 24, credential + 24);
+            if (iclass_sc_encrypt_credential(credential + 8) == false) {
+                PrintAndLogEx(ERR, "Cardhelper encryption failed");
+                return PM3_ESOFT;
+            }
         } else if (iclass_apply_transport_mode_to_credential(credential + 8, enc_key, enc_mode, true) != PM3_SUCCESS) {
             PrintAndLogEx(ERR, "Failed to encode credential transport blocks");
             return PM3_EINVARG;
@@ -1751,12 +1756,25 @@ static int CmdHFiClassTagSim(const char *Cmd) {
                 }
             }
 
+            bool sim_stopped = false;
             iclass_set_transport_mode(new_cred, enc_mode);
             if (enc_mode != None) {
                 if (use_sc) {
-                    Encrypt(new_cred + 8,  new_cred + 8);
-                    Encrypt(new_cred + 16, new_cred + 16);
-                    Encrypt(new_cred + 24, new_cred + 24);
+                    // cardhelper APDUs end a live sim, stop it and restart after the update
+                    SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+                    if (WaitForResponseTimeout(CMD_HF_ICLASS_SIMULATE, &resp, 3000) == false) {
+                        PrintAndLogEx(WARNING, "No simulation stop response");
+                        running = false;
+                        break;
+                    }
+                    arm_ended = true;
+                    sim_stopped = true;
+
+                    if (iclass_sc_encrypt_credential(new_cred + 8) == false) {
+                        PrintAndLogEx(ERR, "Cardhelper encryption failed");
+                        running = false;
+                        break;
+                    }
                 } else if (iclass_apply_transport_mode_to_credential(new_cred + 8, enc_key, enc_mode, true) != PM3_SUCCESS) {
                     PrintAndLogEx(ERR, "Failed to encode credential transport blocks");
                     running = false;
@@ -1771,7 +1789,14 @@ static int CmdHFiClassTagSim(const char *Cmd) {
             for (int b = 0; b < 4; b++) {
                 iclass_emul_write_block_silent(6 + b, new_cred + b * 8);  // blocks 6-9
             }
-            iclass_emul_set_reload_flag();  // signal ARM to reload on next ACTALL
+            if (sim_stopped) {
+                // a fresh sim reads the new blocks from emulator memory
+                memcpy(spayload->csns, csn, 8);
+                SendCommandNG(CMD_HF_ICLASS_SIMULATE, sbuf, sizeof(sbuf));
+                arm_ended = false;
+            } else {
+                iclass_emul_set_reload_flag();  // signal ARM to reload on next ACTALL
+            }
 
             PrintAndLogEx(INFO, "FC: " _YELLOW_("%u") "  CN: " _YELLOW_("%"PRIu64) "  CSN: " _YELLOW_("%s"),
                           card.FacilityCode,
@@ -2449,7 +2474,11 @@ static int CmdHFiClassDecrypt(const char *Cmd) {
         uint8_t dec_data[PICOPASS_BLOCK_SIZE] = {0};
         memcpy(dec_data, enc_data, sizeof(dec_data));
         if (use_sc && transport_mode == TRIPLEDES) {
-            Decrypt(enc_data, dec_data);
+            if (Decrypt(enc_data, dec_data) == false) {
+                PrintAndLogEx(ERR, "Cardhelper decryption failed");
+                free(decrypted);
+                return PM3_ESOFT;
+            }
         } else if (have_key) {
             if (iclass_apply_transport_mode_to_block(dec_data, key, (BLOCK79ENCRYPTION)transport_mode, false) != PM3_SUCCESS) {
                 free(decrypted);
@@ -2506,7 +2535,11 @@ static int CmdHFiClassDecrypt(const char *Cmd) {
                     // Decrypt block 7,8,9 if configured.
                     if (blocknum > 6 && blocknum <= 9 && memcmp(enc_data, empty, PICOPASS_BLOCK_SIZE) != 0 && memcmp(enc_data, zeros, PICOPASS_BLOCK_SIZE) != 0) {
                         if (use_sc && aa1_encryption == TRIPLEDES) {
-                            Decrypt(enc_data, decrypted + idx);
+                            if (Decrypt(enc_data, decrypted + idx) == false) {
+                                PrintAndLogEx(ERR, "Cardhelper decryption failed, block %u", blocknum);
+                                free(decrypted);
+                                return PM3_ESOFT;
+                            }
                         } else if (have_key) {
                             memcpy(decrypted + idx, enc_data, PICOPASS_BLOCK_SIZE);
                             if (iclass_apply_transport_mode_to_block(decrypted + idx, key, aa1_encryption, false) != PM3_SUCCESS) {
@@ -2676,7 +2709,10 @@ static int CmdHFiClassEncryptBlk(const char *Cmd) {
     PrintAndLogEx(SUCCESS, "plain....... %s", sprint_hex_inrow(blk_data, sizeof(blk_data)));
 
     if (use_sc && transport_mode == TRIPLEDES) {
-        Encrypt(blk_data, blk_data);
+        if (Encrypt(blk_data, blk_data) == false) {
+            PrintAndLogEx(ERR, "Cardhelper encryption failed");
+            return PM3_ESOFT;
+        }
     } else if (iclass_apply_transport_mode_to_block(blk_data, key, (BLOCK79ENCRYPTION)transport_mode, true) != PM3_SUCCESS) {
         return PM3_EINVARG;
     }
@@ -3927,7 +3963,10 @@ static int CmdHFiClass_ReadBlock(const char *Cmd) {
 
             if (starts && ones) {
                 PrintAndLogEx(INFO, "data looks encrypted, False Positives " _YELLOW_("ARE") " possible");
-                Decrypt(data, dec_data);
+                if (Decrypt(data, dec_data) == false) {
+                    PrintAndLogEx(FAILED, "Cardhelper decryption failed");
+                    break;
+                }
                 PrintAndLogEx(SUCCESS, "decrypted : " _GREEN_("%s"), sprint_hex(dec_data, sizeof(dec_data)));
             } else {
                 memcpy(dec_data, data, sizeof(dec_data));
@@ -7877,9 +7916,10 @@ static int CmdHFiClassEncode(const char *Cmd) {
     iclass_set_transport_mode(credential, (BLOCK79ENCRYPTION)transport_mode);
     if (transport_mode != None) {
         if (use_sc) {
-            Encrypt(credential + 8, credential + 8);
-            Encrypt(credential + 16, credential + 16);
-            Encrypt(credential + 24, credential + 24);
+            if (iclass_sc_encrypt_credential(credential + 8) == false) {
+                PrintAndLogEx(ERR, "Cardhelper encryption failed");
+                return PM3_ESOFT;
+            }
         } else if (iclass_apply_transport_mode_to_credential(credential + 8, enc_key, (BLOCK79ENCRYPTION)transport_mode, true) != PM3_SUCCESS) {
             PrintAndLogEx(ERR, "Failed to apply transport mode");
             return PM3_EINVARG;

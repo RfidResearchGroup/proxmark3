@@ -693,14 +693,14 @@ static RAMFUNC int Handle14443bSampleFromReader(uint8_t bit) {
                 if ((Uart.shiftReg & 0x200) && !(Uart.shiftReg & 0x001)) {
                     // this is a data byte, with correct
                     // start and stop bits
-                    Uart.output[Uart.byteCnt] = (Uart.shiftReg >> 1) & 0xFF;
-                    Uart.byteCnt++;
-
                     if (Uart.byteCnt >= Uart.byteCntMax) {
                         // Buffer overflowed, give up
                         LED_A_OFF();
                         Uart.state = STATE_14B_UNSYNCD;
                     } else {
+                        Uart.output[Uart.byteCnt] = (Uart.shiftReg >> 1) & 0xFF;
+                        Uart.byteCnt++;
+
                         // so get the next byte now
                         Uart.posCnt = 0;
                         Uart.state = STATE_14B_AWAITING_START_BIT;
@@ -878,6 +878,9 @@ static bool sim14b_block_is_ours(const uint8_t *cmd, uint8_t cid) {
 
 // largest APDU answer, sent in chained blocks when it exceeds the reader's frame
 #define SIM14B_ANSWER_MAX 2048
+
+// largest APDU command a reader may chain to us, one packet to the client
+#define SIM14B_COMMAND_MAX MIN(PM3_CMD_DATA_SIZE, SIM14B_ANSWER_MAX)
 
 // the client's answer to a forwarded APDU, in one or more packets, into <ans>,
 // asking the reader for more time with S(WTX) while it waits. <buf> receives
@@ -1065,9 +1068,10 @@ void SimulateIso14443bTag(const uint8_t *pupi, uint8_t flags) {
     // the last block sent, for rule 11
     uint8_t *last = BigBuf_calloc(MAX_FRAME_SIZE);
 
-    // the client's APDU answer, what of it is sent, and the CID flag of its blocks
+    // the client's APDU answer, what of it is sent, and the CID flag of its blocks.
+    // A chained command is collected here first
     uint8_t *ans = apdu ? BigBuf_calloc(SIM14B_ANSWER_MAX) : NULL;
-    uint16_t ans_len = 0, ans_off = 0;
+    uint16_t ans_len = 0, ans_off = 0, cmd_len = 0;
     bool ans_cid = false;
 
     // prepare "ATQB" tag answer (encoded):
@@ -1193,6 +1197,7 @@ void SimulateIso14443bTag(const uint8_t *pupi, uint8_t flags) {
                 last_len = 0;
                 ans_len = 0;
                 ans_off = 0;
+                cmd_len = 0;
                 uint8_t resp[3] = { cid, 0x00, 0x00 };
                 AddCrc14B(resp, 1);
                 CodeIso14443bAsTag(resp, sizeof(resp));
@@ -1231,21 +1236,45 @@ void SimulateIso14443bTag(const uint8_t *pupi, uint8_t flags) {
                 CodeIso14443bAsTag(last, last_len);
                 sim14b_send(ts->buf, ts->max, last, last_len, cmd_end);
             }
-        } else if (apdu && cardSTATE == SIM_ACTIVE && (receivedCmd[0] & 0xF2) == 0x02
+        } else if (apdu && cardSTATE == SIM_ACTIVE && (receivedCmd[0] & 0xE2) == 0x02
                    && sim14b_block_is_ours(receivedCmd, cid)) {
-            // I-block, no chaining from the reader: the APDU goes to the client, its
-            // answer back, in chained blocks when it exceeds the reader's frame
+            // I-block: the APDU goes to the client, its answer back, in chained blocks
+            // when it exceeds the reader's frame. A chained APDU is collected first
             bool with_cid = (receivedCmd[0] & 0x08) == 0x08;
             uint8_t cidlen = with_cid ? 1 : 0;
             uint8_t hdr = 1 + cidlen + ((receivedCmd[0] & 0x04) ? 1 : 0);
             if (len >= hdr + 2) {
                 // rule D, the PICC block number is now the reader's
                 blk ^= 1;
-                reply_ng(CMD_HF_ISO14443B_SIM_APDU, PM3_SUCCESS, receivedCmd + hdr, len - hdr - 2);
 
-                // receivedCmd holds reader frames from here
+                // ans holds the command until it goes to the client
                 ans_len = 0;
                 ans_off = 0;
+                uint16_t n = len - hdr - 2;
+                if (cmd_len + n > SIM14B_COMMAND_MAX) {
+                    if (g_dbglevel >= DBG_ERROR) Dbprintf("14b sim: chained APDU exceeds %u bytes", (uint16_t)SIM14B_COMMAND_MAX);
+                    res = PM3_EOVFLOW;
+                    break;
+                }
+                memcpy(ans + cmd_len, receivedCmd + hdr, n);
+                cmd_len += n;
+
+                // chaining, rule 2: R(ACK), and more of the APDU follows
+                if (receivedCmd[0] & 0x10) {
+                    last[0] = 0xA2 | blk | (with_cid ? 0x08 : 0x00);
+                    last[1] = cid;
+                    last_len = 1 + cidlen + 2;
+                    AddCrc14B(last, last_len - 2);
+                    CodeIso14443bAsTag(last, last_len);
+                    sim14b_send(ts->buf, ts->max, last, last_len, cmd_end);
+                    ++cmdsReceived;
+                    continue;
+                }
+
+                reply_ng(CMD_HF_ISO14443B_SIM_APDU, PM3_SUCCESS, ans, cmd_len);
+                cmd_len = 0;
+
+                // receivedCmd holds reader frames from here
                 res = sim14b_client_answer(ans, &ans_len, receivedCmd, with_cid, cid, &cmd_end);
                 if (res != PM3_SUCCESS) {
                     if (res == PM3_EFAILED && g_dbglevel >= DBG_ERROR) DbpString("14b sim: reader did not answer S(WTX)");

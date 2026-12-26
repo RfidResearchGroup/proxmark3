@@ -59,6 +59,10 @@
 # define MFC_ACQ_ROUND_BUDGET_MS 2900 // target budget; a blocking attempt may overshoot
 #endif
 
+#ifndef MFC_QL88_SIGNATURE_KEY_B
+# define MFC_QL88_SIGNATURE_KEY_B 0x707B11FC1481 // MFC QL88 signature sector 17 key B
+#endif
+
 // send an incomplete dummy response in order to trigger the card's authentication failure timeout
 #ifndef CHK_TIMEOUT
 # define CHK_TIMEOUT(void) { \
@@ -691,6 +695,8 @@ void MifareValue(const mf_value_t *payload) {
     uint32_t cuid = 0;
     uint8_t receivedAnswer[MAX_MIFARE_FRAME_SIZE] = {0x00};
     uint8_t len = 0;
+    uint8_t readback[MIFARE_BLOCK_SIZE] = {0x00};
+    bool has_readback = false;
     struct Crypto1State mpcs = {0, 0};
     struct Crypto1State *pcs;
     pcs = &mpcs;
@@ -716,24 +722,38 @@ void MifareValue(const mf_value_t *payload) {
             break;
         };
 
-        if (mifare_classic_value(pcs, blockNo, blockdata, action) != PM3_SUCCESS) {
-            if (g_dbglevel >= DBG_INFO) Dbprintf("Write block error");
-            break;
-        };
+        if (action == 3) {
+            // set, write the whole value block
+            if (mifare_classic_writeblock(pcs, blockNo, blockdata) != PM3_SUCCESS) {
+                if (g_dbglevel >= DBG_INFO) Dbprintf("Write block error");
+                break;
+            }
+        } else {
 
-        if (needAuth) {
-            // transfer to other sector
-            if (mifare_classic_auth(pcs, cuid, transferBlk, transferKeyType, transferUi64Key, AUTH_NESTED)) {
-                if (g_dbglevel >= DBG_ERROR) Dbprintf("Nested auth error");
+            if (mifare_classic_value(pcs, blockNo, blockdata, action) != PM3_SUCCESS) {
+                if (g_dbglevel >= DBG_INFO) Dbprintf("Write block error");
+                break;
+            };
+
+            if (needAuth) {
+                // transfer to other sector
+                if (mifare_classic_auth(pcs, cuid, transferBlk, transferKeyType, transferUi64Key, AUTH_NESTED)) {
+                    if (g_dbglevel >= DBG_ERROR) Dbprintf("Nested auth error");
+                    break;
+                }
+            }
+
+            // send transfer (commit the change)
+            len = mifare_sendcmd_short(pcs, 1, MIFARE_CMD_TRANSFER, (transferBlk != 0) ? transferBlk : blockNo, receivedAnswer, sizeof(receivedAnswer), NULL, NULL);
+            if (len != 1 || receivedAnswer[0] != 0x0A) {   //  0x0a - ACK
+                if (g_dbglevel >= DBG_ERROR) Dbprintf("Cmd Error in transfer: %02x", receivedAnswer[0]);
                 break;
             }
         }
 
-        // send transfer (commit the change)
-        len = mifare_sendcmd_short(pcs, 1, MIFARE_CMD_TRANSFER, (transferBlk != 0) ? transferBlk : blockNo, receivedAnswer, sizeof(receivedAnswer), NULL, NULL);
-        if (len != 1 || receivedAnswer[0] != 0x0A) {   //  0x0a - ACK
-            if (g_dbglevel >= DBG_ERROR) Dbprintf("Cmd Error in transfer: %02x", receivedAnswer[0]);
-            break;
+        // read back in the same session, keeps the whole exchange in the trace
+        if (mifare_classic_readblock(pcs, (transferBlk != 0) ? transferBlk : blockNo, readback) == 0) {
+            has_readback = true;
         }
 
         if (mifare_classic_halt(pcs)) {
@@ -749,7 +769,12 @@ void MifareValue(const mf_value_t *payload) {
 
     if (g_dbglevel >= DBG_INFO) DbpString("WRITE BLOCK FINISHED");
 
-    reply_ng(CMD_HF_MIFARE_VALUE, (isOK) ? PM3_SUCCESS : PM3_EUNDEF, NULL, 0);
+    // block data only when the read back worked
+    if (isOK && has_readback) {
+        reply_ng(CMD_HF_MIFARE_VALUE, PM3_SUCCESS, readback, sizeof(readback));
+    } else {
+        reply_ng(CMD_HF_MIFARE_VALUE, (isOK) ? PM3_SUCCESS : PM3_EUNDEF, NULL, 0);
+    }
 
     FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
     LEDsoff();
@@ -1019,6 +1044,14 @@ void MifareAcquireEncryptedNonces(const mf_acquire_nonces_t *payload) {
     bool field_off = flags & 0x0004;
     bool have_uid = false;
 
+    uint16_t max_pairs = (flags >> 8) & 0xFF;
+    // a few pairs asked: the target NAKing the nested auth ends it with PM3_EWRONGANSWER
+    bool nak_stop = (max_pairs != 0);
+    uint8_t nak_cnt = 0;
+    if ((max_pairs == 0) || (max_pairs > MFC_MAX_NONCE_PAIRS)) {
+        max_pairs = MFC_MAX_NONCE_PAIRS;
+    }
+
     LED_A_ON();
     LED_C_OFF();
 
@@ -1035,7 +1068,7 @@ void MifareAcquireEncryptedNonces(const mf_acquire_nonces_t *payload) {
     uint8_t prev_enc_nt[] = {0, 0, 0, 0};
     uint8_t prev_counter = 0;
 
-    while (num_pairs < MFC_MAX_NONCE_PAIRS) {
+    while (num_pairs < max_pairs) {
 
         // Test if the action was cancelled
         if (BUTTON_PRESS() || data_available()) {
@@ -1097,8 +1130,13 @@ void MifareAcquireEncryptedNonces(const mf_acquire_nonces_t *payload) {
 
         if (!complete_nonce) {
             if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireEncryptedNonces: Auth2 error len=%d", len);
+            if (nak_stop && (len == 1) && (++nak_cnt == 3)) {
+                isOK = PM3_EWRONGANSWER;
+                break;
+            }
             continue;
         }
+        nak_cnt = 0;
 
         num_nonces++;
         uint16_t ofs = num_pairs * MFC_NONCE_PAIR_SIZE;
@@ -2019,10 +2057,197 @@ static void chkKey_loopBonly(struct chk_t *c, struct sector_t *k_sector, uint8_t
 // arg1 = clear trace
 // arg2 = antal nycklar i keychunk
 // datain = keys as array
+#define CHK_NESTED_NONCES 10
+
+// nested auth from the known key to the target. 0: nonces, 1: the card NAKs the target, 2: failed
+static uint8_t chk_nested_nonces(const struct chk_t *c, uint8_t blk, uint8_t keytype, uint64_t key, uint8_t trg_blk, uint8_t trg_keytype, uint32_t *nt_enc, uint8_t *par_enc) {
+    uint8_t answer[MAX_MIFARE_FRAME_SIZE] = {0};
+    uint8_t par[1] = {0};
+    uint8_t n = 0, nak = 0, tries = 0;
+
+    while ((n < CHK_NESTED_NONCES) && (tries++ < (3 * CHK_NESTED_NONCES))) {
+
+        if (iso14443a_fast_select_card(c->uid, c->cl) == 0) {
+            continue;
+        }
+
+        if (mifare_classic_authex(c->pcs, c->cuid, blk, keytype, key, AUTH_FIRST, NULL, NULL)) {
+            continue;
+        }
+
+        uint16_t len = mifare_sendcmd_short(c->pcs, AUTH_NESTED, MIFARE_AUTH_KEYA + (trg_keytype & 1), trg_blk, answer, sizeof(answer), par, NULL);
+        bool complete = (len == 4) && iso14a_is_complete_frame(GetDemod14a(), 4);
+        CHK_TIMEOUT();
+
+        if (complete) {
+            nt_enc[n] = bytes_to_num(answer, 4);
+            par_enc[n] = par[0] >> 4;
+            n++;
+            nak = 0;
+        } else if ((len == 1) && (++nak == 3)) {
+            return 1;
+        }
+    }
+    return (n == CHK_NESTED_NONCES) ? 0 : 2;
+}
+
+// key decrypts the nested nonce to the parity bits the card sent
+static bool chk_nested_fits(const struct Crypto1State *init, uint32_t cuid, uint32_t nt_enc, uint8_t par_enc) {
+    struct Crypto1State st = *init;
+    for (int8_t b = 3; b >= 0; b--) {
+        uint8_t enc = (nt_enc >> (8 * b)) & 0xFF;
+        uint8_t dec = crypto1_byte(&st, enc ^ ((cuid >> (8 * b)) & 0xFF), 1) ^ enc;
+        if (((par_enc >> b) & 1) != (filter(st.odd) ^ oddparity8(dec))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// a key fits when at most one nonce misses, a wrong key does with ~1e-10
+static bool chk_nested_key_fits(uint64_t key, uint32_t cuid, const uint32_t *nt_enc, const uint8_t *par_enc) {
+    struct Crypto1State st;
+    crypto1_init(&st, key);
+    uint8_t miss = 0;
+    for (uint8_t n = 0; n < CHK_NESTED_NONCES; n++) {
+        if ((chk_nested_fits(&st, cuid, nt_enc[n], par_enc[n]) == false) && (++miss > 1)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// nested dictionary check of one open slot. Only keys that fit get an auth, a slot none fits is marked 2
+static uint8_t chk_nested_slot(struct chk_t *c, struct sector_t *k_sector, uint8_t *found, uint8_t *foundkeys, uint8_t *nokey,
+                               uint8_t kblk, uint8_t ktype, uint64_t kkey, uint8_t s, uint8_t t, const uint8_t *keys, uint16_t key_cnt) {
+    uint32_t nt_enc[CHK_NESTED_NONCES] = {0};
+    uint8_t par_enc[CHK_NESTED_NONCES] = {0};
+
+    uint8_t r = chk_nested_nonces(c, kblk, ktype, kkey, FirstBlockOfSector(s), t, nt_enc, par_enc);
+    if (r == 2) {
+        // left to the online loops
+        return 0;
+    }
+
+    bool fit = false;
+    if (r == 0) {
+        for (uint16_t k = 0; k < key_cnt; k++) {
+
+            if ((k & 0x3F) == 0) {
+                WDT_HIT();
+            }
+
+            uint64_t key = bytes_to_num(keys + (k * MF_KEY_LENGTH), MF_KEY_LENGTH);
+            if (chk_nested_key_fits(key, c->cuid, nt_enc, par_enc) == false) {
+                continue;
+            }
+
+            fit = true;
+            c->key = key;
+            c->block = FirstBlockOfSector(s);
+            c->keyType = t;
+            uint8_t res = chkKey(c);
+            if (res == 4) {
+                return 4;
+            }
+
+            if (res == 0) {
+                num_to_bytes(key, MF_KEY_LENGTH, (t == MF_KEY_A) ? k_sector[s].keyA : k_sector[s].keyB);
+                found[(s * 2) + t] = 1;
+                ++*foundkeys;
+                return 0;
+            }
+        }
+    }
+
+    // NAKed or no key fits, a key that fit but failed its auth is left to the online loops
+    if (fit == false) {
+        found[(s * 2) + t] = 2;
+        ++*foundkeys;
+        ++*nokey;
+    }
+    return 0;
+}
+
+// once a key is known, the nested dictionary check for every open slot. 4: card lost
+static uint8_t chk_nested_dict(struct chk_t *c, struct sector_t *k_sector, uint8_t *found, uint8_t *sectorcnt, uint8_t *foundkeys, uint8_t *nokey,
+                               const uint8_t *keys, uint16_t key_cnt) {
+
+    // known key, first slot found
+    int16_t ks = -1;
+    for (uint8_t m = 0; (m < (*sectorcnt * 2)) && (ks < 0); m++) {
+        if (found[m] == 1) {
+            ks = m;
+        }
+    }
+
+    if (ks < 0) {
+        return 0;
+    }
+
+    uint8_t kblk = FirstBlockOfSector(ks / 2);
+    uint8_t ktype = ks & 1;
+    uint64_t kkey = bytes_to_num((ktype == MF_KEY_A) ? k_sector[ks / 2].keyA : k_sector[ks / 2].keyB, MF_KEY_LENGTH);
+
+    // the known key has to fit its own nonces, else the card's nested auth isn't usable
+    uint32_t nt_enc[CHK_NESTED_NONCES] = {0};
+    uint8_t par_enc[CHK_NESTED_NONCES] = {0};
+    if ((chk_nested_nonces(c, kblk, ktype, kkey, kblk, ktype, nt_enc, par_enc) != 0) ||
+            (chk_nested_key_fits(kkey, c->cuid, nt_enc, par_enc) == false)) {
+        return 0;
+    }
+
+    for (uint8_t t = MF_KEY_A; t <= MF_KEY_B; t++) {
+
+        // B readable with A, as the online loops do
+        if (t == MF_KEY_B) {
+            chkKey_loopBonly(c, k_sector, found, sectorcnt, foundkeys);
+        }
+
+        for (uint8_t s = 0; s < *sectorcnt; s++) {
+
+            if (BUTTON_PRESS() || data_available()) {
+                return 0;
+            }
+
+            if (found[(s * 2) + t]) {
+                continue;
+            }
+
+            if (chk_nested_slot(c, k_sector, found, foundkeys, nokey, kblk, ktype, kkey, s, t, keys, key_cnt) == 4) {
+                return 4;
+            }
+        }
+    }
+    return 0;
+}
+
+// fchk reply: 40 sectors of keys, found bits for 80 keys, strategy 1 sector
+static void chk_fast_pack(uint8_t *tmp, const sector_t *k_sector, const uint8_t *found, uint8_t sectorcnt, uint8_t s1_sector) {
+
+    uint64_t foo = 0;
+    for (uint8_t m = 0; m < 64; m++) {
+        foo |= ((uint64_t)(found[m] & 1) << m);
+    }
+
+    uint16_t bar = 0;
+    uint8_t j = 0;
+    for (uint8_t m = 64; m < 80; m++) {
+        bar |= ((uint16_t)(found[m] & 1) << j++);
+    }
+
+    memcpy(tmp, k_sector, sectorcnt * sizeof(sector_t));
+    num_to_bytes(foo, 8, tmp + 480);
+    tmp[488] = bar & 0xFF;
+    tmp[489] = bar >> 8 & 0xFF;
+    tmp[490] = s1_sector;
+}
+
 void MifareChkKeys_fast(const mf_chkkeys_fast_t *payload) {
 
     // first call or
-    uint8_t sectorcnt = payload->sectorcnt;
+    // found[] holds 40 sectors
+    uint8_t sectorcnt = MIN(payload->sectorcnt, 40);
     uint8_t firstchunk = payload->first_chunk;
     uint8_t lastchunk = payload->last_chunk;
     uint16_t singleSectorParams = payload->singlesector_params;
@@ -2041,6 +2266,14 @@ void MifareChkKeys_fast(const mf_chkkeys_fast_t *payload) {
     struct chk_t chk_data;
 
     uint8_t allkeys = sectorcnt << 1;
+    uint8_t s1_sector = MFC_CHKKEYS_FAST_S1_UNKNOWN;
+
+    // flash dictionary: first key strategy 1 tried per sector, strategy 2 only needs the keys before it
+    uint16_t s1_start[40] = {0};
+
+    // flash dictionary: once a key is found, the nested dictionary check does the open slots
+    bool nested_try = use_flashmem;
+    uint8_t nokey = 0;
 
     static uint32_t cuid = 0;
     static uint8_t cascade_levels = 0;
@@ -2053,6 +2286,8 @@ void MifareChkKeys_fast(const mf_chkkeys_fast_t *payload) {
 
 #ifdef WITH_FLASH
     if (use_flashmem) {
+        // a bitstream download frees and clears BigBuf, do it before the dictionary goes there
+        FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF);
         BigBuf_free();
         uint32_t size = 0;
         if (exists_in_spiffs(MF_KEYS_FILE)) {
@@ -2185,6 +2420,7 @@ out:
     if (strategy == 1 || use_flashmem) {
 
         uint8_t newfound = foundkeys;
+        uint8_t skipped = foundkeys;
 
         uint16_t lastpos = 0;
         uint16_t s_point = 0;
@@ -2195,6 +2431,8 @@ out:
             if (found[(s * 2)] && found[(s * 2) + 1]) {
                 continue;
             }
+
+            s1_start[s] = s_point;
 
             for (uint16_t i = s_point; i < keyCount; ++i) {
 
@@ -2209,6 +2447,17 @@ out:
                 }
 
                 WDT_HIT();
+
+                if (nested_try && (foundkeys > skipped)) {
+                    nested_try = false;
+                    if (chk_nested_dict(&chk_data, k_sector, found, &sectorcnt, &foundkeys, &nokey, datain, keyCount) == 4) {
+                        goto OUT;
+                    }
+
+                    if (foundkeys == allkeys) {
+                        goto OUT;
+                    }
+                }
 
                 // assume: block0,1,2 has more read rights in accessbits than the sectortrailer. authenticating against block0 in each sector
                 chk_data.block = FirstBlockOfSector(s);
@@ -2291,12 +2540,16 @@ out:
 
             } // end keys test loop - depth first
 
-            // assume1. if no keys found in first sector, get next keychunk from client
-            if (!use_flashmem && (newfound - foundkeys == 0)) {
+            // assume1. if no keys found in first sector, get next keychunk from client.
+            // More chunks: always, strategy 2 tries the chunk on the other sectors
+            if (!use_flashmem && ((newfound - foundkeys == 0) || (firstchunk == 0) || (lastchunk == 0))) {
+                s1_sector = s;
                 goto OUT;
             }
 
         } // end loop - sector
+
+        s1_sector = MFC_CHKKEYS_FAST_S1_ALL;
     } // end strategy 1
 
     if (foundkeys == allkeys) {
@@ -2305,8 +2558,16 @@ out:
 
     if (strategy == 2 || use_flashmem) {
 
+        uint16_t s2_keys = keyCount;
+        if (use_flashmem) {
+            s2_keys = 0;
+            for (uint8_t s = 0; s < sectorcnt; s++) {
+                s2_keys = MAX(s2_keys, s1_start[s]);
+            }
+        }
+
         // Keychunk loop
-        for (uint16_t i = 0; i < keyCount; i++) {
+        for (uint16_t i = 0; i < s2_keys; i++) {
 
             // Allow button press / usb cmd to interrupt device
             if (BUTTON_PRESS() || data_available()) {
@@ -2320,6 +2581,17 @@ out:
 
             WDT_HIT();
 
+            if (nested_try && foundkeys) {
+                nested_try = false;
+                if (chk_nested_dict(&chk_data, k_sector, found, &sectorcnt, &foundkeys, &nokey, datain, keyCount) == 4) {
+                    goto OUT;
+                }
+
+                if (foundkeys == allkeys) {
+                    goto OUT;
+                }
+            }
+
             // new key
             chk_data.key = bytes_to_num(datain + (i * MF_KEY_LENGTH), MF_KEY_LENGTH);
 
@@ -2328,6 +2600,15 @@ out:
             for (uint8_t s = 0; s < sectorcnt; ++s) {
 
                 if (found[(s * 2)] && found[(s * 2) + 1]) {
+                    continue;
+                }
+
+                // strategy 1 already tried this chunk on it
+                if ((s < 40) && ((payload->skip_sectors[s / 8] >> (s % 8)) & 1)) {
+                    continue;
+                }
+
+                if (use_flashmem && (i >= s1_start[s])) {
                     continue;
                 }
 
@@ -2344,6 +2625,12 @@ out:
 
                     chk_data.keyType = MF_KEY_A;
                     status = chkKey(&chk_data);
+
+                    if (status == 4) {
+                        // failed to select,  return immediately
+                        goto OUT;
+                    }
+
                     if (status == 0) {
                         memcpy(k_sector[s].keyA, datain + (i * MF_KEY_LENGTH), MF_KEY_LENGTH);
                         found[(s * 2)] = 1;
@@ -2363,6 +2650,12 @@ out:
 
                     chk_data.keyType = MF_KEY_B;
                     status = chkKey(&chk_data);
+
+                    if (status == 4) {
+                        // failed to select,  return immediately
+                        goto OUT;
+                    }
+
                     if (status == 0) {
                         memcpy(k_sector[s].keyB, datain + (i * MF_KEY_LENGTH), MF_KEY_LENGTH);
                         found[(s * 2) + 1] = 1;
@@ -2382,18 +2675,7 @@ OUT:
     // All keys found, send to client, or last keychunk from client
     if (foundkeys == allkeys || lastchunk) {
 
-        uint64_t foo = 0;
-        for (uint8_t m = 0; m < 64; m++) {
-            foo |= ((uint64_t)(found[m] & 1) << m);
-        }
-
-        uint16_t bar = 0;
-        uint8_t j = 0;
-        for (uint8_t m = 64; m < ARRAYLEN(found); m++) {
-            bar |= ((uint16_t)(found[m] & 1) << j++);
-        }
-
-        uint8_t *tmp = BigBuf_calloc(480 + 10);
+        uint8_t *tmp = BigBuf_calloc(480 + 10 + 1);
         if (tmp == NULL) {
             if (g_dbglevel >= DBG_ERROR) DbpString("ChkKeys fast: failed to allocate buffer");
             reply_ng(CMD_HF_MIFARE_CHKKEYS_FAST, PM3_EMALLOC, NULL, 0);
@@ -2405,12 +2687,8 @@ OUT:
             return;
         }
 
-        memcpy(tmp, k_sector, sectorcnt * sizeof(sector_t));
-        num_to_bytes(foo, 8, tmp + 480);
-        tmp[488] = bar & 0xFF;
-        tmp[489] = bar >> 8 & 0xFF;
-
-        reply_ng(CMD_HF_MIFARE_CHKKEYS_FAST, foundkeys, tmp, 480 + 10);
+        chk_fast_pack(tmp, k_sector, found, sectorcnt, s1_sector);
+        reply_ng(CMD_HF_MIFARE_CHKKEYS_FAST, foundkeys, tmp, 480 + 10 + 1);
 
         set_tracing(false);
         FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
@@ -2418,7 +2696,7 @@ OUT:
         BigBuf_Clear_keep_EM();
 
         // special trick ecfill
-        if (use_flashmem && foundkeys == allkeys) {
+        if (use_flashmem && (foundkeys == allkeys) && (nokey == 0)) {
 
             uint8_t block[16] = {0};
             for (int i = 0; i < sectorcnt; i++) {
@@ -2442,8 +2720,15 @@ OUT:
             MifareECardLoad(sectorcnt, MF_KEY_A, NULL, NULL, NULL);
         }
     } else {
-        // partial/none keys found
-        reply_ng(CMD_HF_MIFARE_CHKKEYS_FAST, foundkeys, NULL, 0);
+        // partial/none keys found, with the key table when there is room for it
+        uint8_t *tmp = BigBuf_calloc(480 + 10 + 1);
+        if (tmp == NULL) {
+            reply_ng(CMD_HF_MIFARE_CHKKEYS_FAST, foundkeys, &s1_sector, sizeof(s1_sector));
+        } else {
+            chk_fast_pack(tmp, k_sector, found, sectorcnt, s1_sector);
+            reply_ng(CMD_HF_MIFARE_CHKKEYS_FAST, foundkeys, tmp, 480 + 10 + 1);
+            BigBuf_free_keep_EM();
+        }
     }
 
     g_dbglevel = oldbg;
@@ -2877,7 +3162,8 @@ int MifareECardLoad(uint8_t sectorcnt, uint8_t keytype, uint8_t *key, uint8_t *l
         };
 
         // MIFARE Classic 1K Ev1  ,  MIFARE Classic MINI Ev1
-        if (sectorcnt == 18) {
+        // Do not apply EV1's sector 16/17 handling to QL88.
+        if (sectorcnt == 18 && emlGetKey(17, MF_KEY_B) != MFC_QL88_SIGNATURE_KEY_B) {
             // MFC 1K EV1, skip sector 16 since its lockdown
             if (s == 16) {
                 // unknown sector trailer, keep the keys, set only the AC
@@ -3061,6 +3347,215 @@ out:
     LEDsoff();
     set_tracing(false);
     return retval;
+}
+
+typedef struct {
+    struct Crypto1State *pcs;
+    uint8_t uid[10];
+    uint8_t cascade_levels;
+    uint32_t cuid;
+    uint32_t timeout;       // iso14a timeout for select / auth
+    bool selected;          // card selected, not yet authenticated
+    bool session;           // authenticated crypto1 session open
+    uint8_t sector;         // sector, key type and key of that session
+    uint8_t kt;
+    uint64_t key;
+    uint32_t wtx_tick;      // last WTX to the client
+} mfdump_state_t;
+
+// one read attempt, what a CMD_HF_MIFARE_READBL does, but reusing an open session
+static bool mfdump_read(mfdump_state_t *st, uint8_t sector, uint8_t blockno, uint8_t kt, const uint8_t *key, uint8_t *data) {
+
+    uint64_t ui64key = bytes_to_num(key, 6);
+
+    if (GetTickCount() - st->wtx_tick > 1000) {
+        send_wtx(2500);
+        st->wtx_tick = GetTickCount();
+    }
+
+    if ((st->session == false) || (st->sector != sector) || (st->kt != kt) || (st->key != ui64key)) {
+
+        // a halted card answers the WUPA of the fast select
+        if (st->session) {
+            mifare_classic_halt(st->pcs);
+            st->session = false;
+        }
+
+        iso14a_set_timeout(st->timeout);
+
+        if ((st->selected == false) && (iso14443a_fast_select_card(st->uid, st->cascade_levels) == 0)) {
+
+            // card stuck, power cycle it like the field drop between two READBL did
+            FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
+            SpinDelay(10);
+            iso14443a_setup(FPGA_HF_ISO14443A_READER_LISTEN);
+
+            if (iso14443a_select_cardEx(st->uid, NULL, &st->cuid, true, 0, true, &WUPA_POLLING_PARAMETERS, false) == 0) {
+                return false;
+            }
+        }
+
+        // a failed auth leaves the card idle
+        st->selected = false;
+
+        if (mifare_classic_auth(st->pcs, st->cuid, blockno, kt, ui64key, AUTH_FIRST)) {
+            return false;
+        }
+
+        st->session = true;
+        st->sector = sector;
+        st->kt = kt;
+        st->key = ui64key;
+    }
+
+    // magic cards are slow, same frame waiting time as mifare_cmd_readblocks
+    iso14a_set_timeout((256 * 16 * (1 << 7)) / (8 * 16));
+
+    if (mifare_classic_readblock(st->pcs, blockno, data) == 0) {
+        return true;
+    }
+
+    st->session = false;
+    return false;
+}
+
+//-----------------------------------------------------------------------------
+// Read a whole card for hf mf dump. Same rules as the client side loop:
+// access bits from the trailer first, key A then key B after half the tries
+//-----------------------------------------------------------------------------
+void MifareDump(mf_dump_t *payload) {
+
+    mf_dump_resp_t resp;
+    memset(&resp, 0, sizeof(resp));
+
+    uint8_t sectorcnt = payload->sectorcnt;
+    uint8_t retries = payload->retries;
+    if ((sectorcnt == 0) || (sectorcnt > MIFARE_4K_MAXSECTOR) || (retries == 0)) {
+        reply_ng(CMD_HF_MIFARE_DUMP, PM3_EINVARG, (uint8_t *)&resp, sizeof(resp));
+        return;
+    }
+
+    resp.blocks = FirstBlockOfSector(sectorcnt - 1) + NumBlocksPerSector(sectorcnt - 1);
+
+    LEDsoff();
+    LED_A_ON();
+    iso14443a_setup(FPGA_HF_ISO14443A_READER_LISTEN);
+
+    BigBuf_free_keep_EM();
+    clear_trace();
+    set_tracing(true);
+
+    int retval = PM3_SUCCESS;
+
+    struct Crypto1State mpcs = {0, 0};
+    mfdump_state_t st = {
+        .pcs = &mpcs,
+        .timeout = iso14a_get_timeout(),
+    };
+
+    uint8_t *dataout = BigBuf_calloc(resp.blocks * MIFARE_BLOCK_SIZE);
+    if (dataout == NULL) {
+        retval = PM3_EMALLOC;
+        goto out;
+    }
+    resp.startidx = BigBuf_offset(dataout);
+
+    iso14a_card_select_t card_info;
+    if (iso14443a_select_cardEx(st.uid, &card_info, &st.cuid, true, 0, true, &WUPA_POLLING_PARAMETERS, false) == 0) {
+        if (g_dbglevel >= DBG_ERROR) Dbprintf("Can't select card");
+        retval = PM3_ECARDEXCHANGE;
+        goto out;
+    }
+
+    st.cascade_levels = (card_info.uidlen == 10) ? 3 : (card_info.uidlen == 7) ? 2 : 1;
+    st.selected = true;
+
+    st.wtx_tick = GetTickCount();
+
+    for (uint8_t s = 0; s < sectorcnt; s++) {
+
+        uint8_t first = FirstBlockOfSector(s);
+        uint8_t nblk = NumBlocksPerSector(s);
+        uint8_t keys[2][6];
+        memcpy(keys[MF_KEY_A], payload->keya + (s * 6), 6);
+        memcpy(keys[MF_KEY_B], payload->keyb + (s * 6), 6);
+
+        uint8_t data[MIFARE_BLOCK_SIZE];
+
+        // access conditions C1 C2 C3 of data block groups 0..2
+        uint8_t rights[3] = {0};
+        uint8_t kt = MF_KEY_A;
+        bool acl_ok = false;
+        for (uint8_t tries = 0; tries < retries; tries++) {
+            if (mfdump_read(&st, s, first + nblk - 1, kt, keys[kt], data)) {
+                for (uint8_t n = 0; n < ARRAYLEN(rights); n++) {
+                    rights[n] = mfec_ac_cond(data, n);
+                }
+                acl_ok = true;
+                break;
+            }
+
+            if (tries == (retries / 2)) {
+                kt = MF_KEY_B;
+            }
+        }
+
+        if (acl_ok == false) {
+            resp.sector_status[s] |= MFDUMP_SECTOR_ACL_FAILED;
+        }
+
+        for (uint8_t b = 0; b < nblk; b++) {
+
+            uint8_t blockno = first + b;
+            bool trailer = (b == (nblk - 1));
+            uint8_t ac = trailer ? 0 : rights[(nblk == 4) ? b : (b / 5)];
+
+            // no key would work
+            if (ac == 7) {
+                resp.block_status[blockno] = MFDUMP_BLOCK_DENIED;
+                continue;
+            }
+
+            if (BUTTON_PRESS() || data_available()) {
+                retval = PM3_EOPABORTED;
+                goto out;
+            }
+
+            kt = MF_KEY_A;
+            for (uint8_t tries = 0; tries < retries; tries++) {
+
+                // only key B would work
+                uint8_t use = ((ac == 3) || (ac == 5)) ? MF_KEY_B : kt;
+
+                if (mfdump_read(&st, s, blockno, use, keys[use], data)) {
+                    memcpy(dataout + (blockno * MIFARE_BLOCK_SIZE), data, MIFARE_BLOCK_SIZE);
+                    resp.block_status[blockno] = MFDUMP_BLOCK_OK | ((use == MF_KEY_B) ? MFDUMP_BLOCK_KEYB : 0);
+                    break;
+                }
+
+                if ((kt == MF_KEY_A) && (tries == (retries / 2))) {
+                    kt = MF_KEY_B;
+                    memset(keys[MF_KEY_A], 0x00, 6);
+                    resp.sector_status[s] |= MFDUMP_SECTOR_KEYA_FAILED;
+                }
+            }
+        }
+    }
+
+out:
+    if (st.session) {
+        mifare_classic_halt(st.pcs);
+    }
+
+    iso14a_set_timeout(st.timeout);
+    crypto1_deinit(st.pcs);
+    FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
+
+    reply_ng(CMD_HF_MIFARE_DUMP, retval, (uint8_t *)&resp, sizeof(resp));
+
+    LEDsoff();
+    set_tracing(false);
+    BigBuf_free_keep_EM();
 }
 
 
@@ -3329,6 +3824,42 @@ static void mf_reset_card(void) {
     iso14443a_setup_ex(FPGA_HF_ISO14443A_READER_LISTEN, 10);
 }
 
+// OTP 2.0 has a hard prng and sends its nT in the earliest FDT slot, like an ATQA.
+// Other measured cards need about 3 slots or more.
+static bool mf_detect_otp2(void) {
+    uint8_t resp[MAX_MIFARE_FRAME_SIZE] = {0x00};
+    uint8_t par[MAX_MIFARE_PARITY_SIZE] = {0x00};
+
+    for (uint8_t i = 0; i < 4; i++) {
+        mf_reset_card();
+
+        if (GetATQA(resp, sizeof(resp), par, &WUPA_POLLING_PARAMETERS) != 2) {
+            return false;
+        }
+        int32_t atqa_delay = iso14a_last_rx_start() - iso14a_last_tx_end();
+
+        if (iso14443a_select_card(NULL, NULL, NULL, true, 0, true) == 0) {
+            return false;
+        }
+
+        // WUPA and AUTH A on block 0 both end with a 1 bit, so their reply delays compare directly
+        if (mifare_sendcmd_short(NULL, CRYPT_NONE, MIFARE_AUTH_KEYA, 0, resp, sizeof(resp), par, NULL) != 4) {
+            return false;
+        }
+        int32_t nt_delay = iso14a_last_rx_start() - iso14a_last_tx_end();
+
+        // a slot is 8 ssp ticks, either reply can jitter one slot late
+        if (nt_delay - atqa_delay >= 12) {
+            return false;
+        }
+
+        if (validate_prng_nonce(bytes_to_num(resp, 4))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void MifareCIdent(bool is_mfc, uint8_t keytype, uint8_t *key) {
     // variables
     uint8_t rec[1] = {0x00};
@@ -3530,13 +4061,18 @@ void MifareCIdent(bool is_mfc, uint8_t keytype, uint8_t *key) {
             }
         }
 
+        // OTP 2.0 test
+        if (mf_detect_otp2()) {
+            flag |= MAGIC_FLAG_OTP2;
+        }
+
         // QL88 test
         mf_reset_card();
 
         res = iso14443a_select_card(uid, NULL, &cuid, true, 0, true);
         if (res) {
 
-            if (mifare_classic_authex(pcs, cuid, 68, MF_KEY_B, 0x707B11FC1481, AUTH_FIRST, NULL, NULL) == 0) {
+            if (mifare_classic_authex(pcs, cuid, 68, MF_KEY_B, MFC_QL88_SIGNATURE_KEY_B, AUTH_FIRST, NULL, NULL) == 0) {
                 flag |= MAGIC_FLAG_QL88;
             }
             crypto1_deinit(pcs);

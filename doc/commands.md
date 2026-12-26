@@ -161,18 +161,26 @@ Check column "offline" for their availability.
 
 |command                  |offline |description
 |-------                  |------- |-----------
+|`emv analyze            `|Y       |`Collect and analyze a card, or validate supplied EMV TLV data`
+|`emv action             `|Y       |`Explain terminal action-code decisions offline`
+|`emv cvm                `|Y       |`Evaluate CVM rules against terminal and transaction context`
+|`emv diff               `|Y       |`Compare two BER-TLV captures by tag path`
 |`emv help               `|Y       |`This help`
+|`emv keycheck           `|Y       |`Offline ROCA and RSA public-key checks`
 |`emv list               `|Y       |`List ISO7816 history`
-|`emv test               `|Y       |`Perform crypto logic self tests`
+|`emv test               `|Y       |`Perform EMV self tests`
 |`emv challenge          `|N       |`Generate challenge`
+|`emv complete           `|N       |`Complete a pending contact transaction using issuer response data`
 |`emv exec               `|N       |`Executes EMV contactless transaction`
+|`emv extauth            `|N       |`Verify issuer authentication data (selected application required)`
 |`emv genac              `|N       |`Generate ApplicationCryptogram`
+|`emv getdata            `|N       |`Read an application data object (selected application required)`
 |`emv gpo                `|N       |`Execute GetProcessingOptions`
 |`emv intauth            `|N       |`Internal authentication`
 |`emv pse                `|N       |`Execute PPSE. It selects 2PAY.SYS.DDF01 or 1PAY.SYS.DDF01 directory`
 |`emv reader             `|N       |`Act like an EMV reader`
 |`emv readrec            `|N       |`Read files from card`
-|`emv roca               `|N       |`Extract public keys and run ROCA test`
+|`emv roca               `|N       |`Extract public keys and run ROCA/RSA checks`
 |`emv scan               `|N       |`Scan EMV card and save it contents to json file for emulator`
 |`emv search             `|N       |`Try to select all applets from applets list and print installed applets`
 |`emv select             `|N       |`Select applet`
@@ -190,6 +198,7 @@ Check column "offline" for their availability.
 |`hf plot                `|N       |`Plot signal`
 |`hf tune                `|N       |`Continuously measure HF antenna tuning`
 |`hf search              `|Y       |`Search for known HF tags`
+|`hf readerid            `|N       |`Identify the protocols a reader polls for`
 |`hf sniff               `|N       |`Generic HF Sniff`
 
 
@@ -390,6 +399,7 @@ Check column "offline" for their availability.
 |`hf felica dump         `|Y       |`Wait for and try dumping FeliCa`
 |`hf felica discnodes    `|N       |`discover Area Code and Service Code nodes.`
 |`hf felica sim          `|N       |`Emulate FeliCa Standard from dump file`
+|`hf felica view         `|Y       |`Display content from tag dump file`
 |`hf felica rqservice    `|N       |`verify the existence of Area and Service, and to acquire Key Version.`
 |`hf felica rqresponse   `|N       |`verify the existence of a card and its Mode.`
 |`hf felica scsvcode     `|N       |`acquire Area Code and Service Code.`
@@ -770,6 +780,9 @@ Check column "offline" for their availability.
 |`hf mf gdmsetuid        `|N       |`Set UID on GDM card`
 |`hf mf gdmwipe          `|N       |`Wipe GDM card to a clean template`
 |`hf mf gdmsetsig        `|N       |`Set MFC EV1 signature on GDM card`
+|`hf mf gdmgetsc         `|N       |`Read sector from GDM card`
+|`hf mf gdmsave          `|N       |`Save dump from GDM card into file or emulator`
+|`hf mf gdmview          `|N       |`View GDM card`
 |`hf mf ndefformat       `|N       |`Format MIFARE Classic Tag as NFC Tag`
 |`hf mf ndefread         `|N       |`Read and print NDEF records from card`
 |`hf mf ndefwrite        `|N       |`Write NDEF records to card`
@@ -1100,7 +1113,7 @@ Check column "offline" for their availability.
 |`hw readmem             `|N       |`Read from MCU flash`
 |`hw reset               `|N       |`Reset the device`
 |`hw setlfdivisor        `|N       |`Drive LF antenna at 12MHz / (divisor + 1)`
-|`hw sethfthresh         `|N       |`Set thresholds in HF/14a mode`
+|`hw sethfthresh         `|N       |`Set HF thresholds or read them on PM5`
 |`hw setmux              `|N       |`Set the ADC mux to a specific value`
 |`hw standalone          `|N       |`Start installed standalone mode on device`
 |`hw tia                 `|N       |`Trigger a Timing Interval Acquisition to re-adjust the RealTimeCounter divider`
@@ -1126,6 +1139,19 @@ Check column "offline" for their availability.
 |`lf simpsk              `|N       |`Simulate PSK tag`
 |`lf sniff               `|N       |`Sniff LF traffic between reader and tag`
 |`lf tune                `|N       |`Continuously measure LF antenna tuning`
+
+
+### lf avid
+
+ { AVID pet tags...           }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`lf avid help           `|Y       |`This help`
+|`lf avid demod          `|Y       |`demodulate an AVID tag from the GraphBuffer`
+|`lf avid reader         `|N       |`attempt to read and extract tag data`
+|`lf avid clone          `|N       |`clone AVID tag to T55x7, Q5/T5555 or EM4305/4469`
+|`lf avid sim            `|N       |`simulate AVID tag`
 
 
 ### lf awid

@@ -101,6 +101,11 @@ void SetUSBconfigured(int value);
 int GetUSBconfigured(void);
 
 static const char *getStringDescriptor(uint8_t idx) {
+#ifdef USB_CCID_IDENTITY
+    if (usb_desc_is_ccid()) {
+        return usb_desc_ccid_string(idx);
+    }
+#endif
     switch (idx) {
         case 0:
             return StrLanguageCodes;
@@ -277,6 +282,46 @@ void usb_enable(void) {
     usb_read_ng_init(&g_usb_read_ng_config);
 #endif
 }
+
+#ifndef AS_BOOTROM
+void usb_reenumerate(void) {
+    usb_disable();
+    // long enough for the host to see the device leave
+    SpinDelay(400);
+    // the bus reset that follows resets both OUT banks to bank 0
+    btConfiguration = 0;
+    btReceiveBank = AT91C_UDP_RX_DATA_BK0;
+    usb_enable();
+}
+
+int usb_write_int(const uint8_t *data, size_t len) {
+
+    if ((len == 0) || (len > AT91C_USB_EP_IN_SIZE)) {
+        return PM3_EINVARG;
+    }
+
+    if (usb_check() == false) {
+        return PM3_EIO;
+    }
+
+    // the host has not collected the previous one yet
+    if (pUdp->UDP_CSR[AT91C_EP_NOTIFY] & AT91C_UDP_TXPKTRDY) {
+        return PM3_EIO;
+    }
+
+    if (pUdp->UDP_CSR[AT91C_EP_NOTIFY] & AT91C_UDP_TXCOMP) {
+        UDP_CLEAR_EP_FLAGS(AT91C_EP_NOTIFY, AT91C_UDP_TXCOMP);
+        while (pUdp->UDP_CSR[AT91C_EP_NOTIFY] & AT91C_UDP_TXCOMP) {};
+    }
+
+    while (len--) {
+        pUdp->UDP_FDR[AT91C_EP_NOTIFY] = *data++;
+    }
+
+    UDP_SET_EP_FLAGS(AT91C_EP_NOTIFY, AT91C_UDP_TXPKTRDY);
+    return PM3_SUCCESS;
+}
+#endif
 
 static int usb_reconnect = 0;
 static int usb_configured = 0;
@@ -880,8 +925,20 @@ void AT91F_CDC_Enumerate(void) {
         case STD_GET_DESCRIPTOR: {
 
             if (wValue == 0x100) {        // Return Device Descriptor
+#ifdef USB_CCID_IDENTITY
+                if (usb_desc_is_ccid()) {
+                    AT91F_USB_SendData(pUdp, usb_desc_ccid_device(), sizeof(devDescriptor), wLength);
+                    break;
+                }
+#endif
                 AT91F_USB_SendData(pUdp, devDescriptor, sizeof(devDescriptor), wLength);
             } else if (wValue == 0x200) {   // Return Configuration Descriptor
+#ifdef USB_CCID_IDENTITY
+                if (usb_desc_is_ccid()) {
+                    AT91F_USB_SendData(pUdp, usb_desc_ccid_config(), USB_CCID_CFG_DESC_LEN, wLength);
+                    break;
+                }
+#endif
                 AT91F_USB_SendData(pUdp, cfgDescriptor, sizeof(cfgDescriptor), wLength);
             } else if ((wValue & 0xF00) == 0xF00) { // Return BOS Descriptor
                 AT91F_USB_SendData(pUdp, bosDescriptor, sizeof(bosDescriptor), wLength);
@@ -1011,6 +1068,12 @@ void AT91F_CDC_Enumerate(void) {
             btConnection = wValue;
             AT91F_USB_SendZlp(pUdp);
             break;
+#ifdef USB_CCID_IDENTITY
+        // nothing is ever queued, so there is nothing to abort
+        case USB_CCID_REQ_ABORT:
+            AT91F_USB_SendZlp(pUdp);
+            break;
+#endif
         default:
             AT91F_USB_SendStall(pUdp);
             break;

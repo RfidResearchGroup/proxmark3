@@ -81,9 +81,14 @@ int mf_check_keys_fast_ex(uint8_t sectorsCnt, uint8_t firstChunk, uint8_t lastCh
                           uint32_t size, uint8_t *keyBlock, sector_t *e_sector, bool use_flashmemory,
                           bool verbose, bool quiet, uint16_t singleSectorParams);
 int mf_check_keys_fast_skip(uint8_t sectorsCnt, uint8_t firstChunk, uint8_t lastChunk, uint8_t strategy,
-                            uint32_t size, uint8_t *keyBlock, sector_t *e_sector, bool verbose, const uint8_t *skip_sectors);
+                            uint32_t size, uint8_t *keyBlock, sector_t *e_sector, bool verbose, const uint8_t *skip_sectors, uint8_t *s1_sector);
 
 int mf_check_keys_file(uint8_t *destfn, uint64_t *key);
+
+int mf_acquire_nested_nonces(uint8_t blockNo, uint8_t keyType, const uint8_t *key, uint8_t trgBlockNo, uint8_t trgKeyType,
+                             uint8_t pairs, bool init, bool field_off, uint32_t *cuid, uint32_t *nt_enc, uint8_t *par_enc, uint16_t *num);
+uint32_t mf_nested_dict_filter(uint32_t cuid, const uint32_t *nt_enc, const uint8_t *par_enc, uint16_t num,
+                               const uint8_t *keys, uint32_t key_cnt, uint8_t *out, uint32_t out_max);
 
 int mf_key_brute(uint8_t blockNo, uint8_t keyType, const uint8_t *key, uint64_t *resultkey);
 
@@ -113,7 +118,10 @@ int try_decrypt_word(uint32_t nt, uint32_t ar_enc, uint32_t at_enc, uint8_t *dat
 
 int detect_classic_prng(void);
 int detect_classic_auth(uint8_t key_type);
+int detect_classic_auth_block(uint8_t blockno, uint8_t key_type);
 int detect_classic_nackbug(bool verbose);
+uint16_t mf_magic_ident(bool is_mfc, uint8_t key_type, uint64_t key);
+void mf_magic_print(uint16_t isMagic);
 uint16_t detect_mf_magic(bool is_mfc, uint8_t key_type, uint64_t key);
 int detect_classic_static_nonce(void);
 int detect_classic_static_encrypted_nonce_ex(uint8_t block_no, uint8_t key_type, const uint8_t *key

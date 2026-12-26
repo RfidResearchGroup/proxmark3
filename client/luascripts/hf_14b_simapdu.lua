@@ -10,7 +10,8 @@ Simulates an ISO/IEC 14443-4 type B tag whose APDUs are answered by this script.
 The device forwards each I-block's APDU, the script sends the answer back.
 This example answers SELECT with 9000 and anything else with 6D00, put your own
 logic in `answer()`. An answer longer than the reader's frame goes in chained
-blocks, up to 2048 bytes.
+blocks, up to 2048 bytes. A command the reader chains arrives here in one piece,
+up to 624 bytes ( 2048 on PM5 ).
 Press <Enter> or the pm3 button to stop.
 ]]
 example = [[

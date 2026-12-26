@@ -1,5 +1,6 @@
 local getopt = require('getopt')
 local ansicolors = require('ansicolors')
+local utils = require('utils')
 
 copyright = ''
 author = 'Iceman'
@@ -109,6 +110,16 @@ function main(args)
     for o, a in getopt.getopt(args, 'hu') do
         if o == 'h' then return help() end
         if o == 'u' then isUltralight = true end
+    end
+
+    if isUltralight then
+        print('This overwrites UID pages 0-2 of the card.')
+    else
+        print('This overwrites block 0 and all sector trailers (keys FFFFFFFFFFFF) of the card.')
+    end
+
+    if utils.confirm('Do you want to continue') == false then
+        return print('Aborted, nothing written.')
     end
 
     core.clearCommandBuffer()

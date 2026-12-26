@@ -347,6 +347,7 @@ static void bwm_usb_adv_poll(void) {
 
 #ifdef WITH_SMARTCARD
 #include "smartcard.h"
+#include "smartcard_ccid.h"
 #ifndef PM5
 #include "smartcard_hw_rdv4.h"
 #endif
@@ -370,6 +371,14 @@ common_area_t g_common_area __attribute__((section(".commonarea")));
 static int button_status = BUTTON_NO_CLICK;
 static bool allow_send_wtx = false;
 static uint32_t g_hf_field_activity_timeout_ms = 0;
+#if defined(PM5) && defined(WITH_ISO14443a)
+static hf14a_thresholds_t pm5_hf_thresholds = {
+    .threshold = HF14A_READER_THRESHOLD_DEFAULT,
+    .threshold_high = HF14A_SNIFF_THRESHOLD_DEFAULT,
+    .legic_threshold = LEGIC_THRESHOLD_DEFAULT,
+};
+static bool pm5_fpga_config_sram = false;
+#endif
 uint16_t g_tearoff_delay_us = 0;
 bool g_tearoff_enabled = false;
 uint8_t g_tearoff_skip = 0;
@@ -1009,6 +1018,11 @@ static void SendStatus(uint32_t wait) {
     reply_ng(CMD_STATUS, PM3_SUCCESS, NULL, 0);
 }
 
+#ifndef PM5
+// part name and its NUL
+PM3_STATIC_ASSERT(sizeof(FPGA_TYPE) <= sizeof(((capabilities_t *)0)->fpga_type), fpga_type_fits);
+#endif
+
 static void SendCapabilities(void) {
     capabilities_t capabilities = {0};
     capabilities.version = CAPABILITIES_VERSION;
@@ -1115,6 +1129,9 @@ static void SendCapabilities(void) {
     capabilities.compiled_with_cep = true;
 #else
     capabilities.compiled_with_cep = false;
+#endif
+#ifndef PM5
+    memcpy(capabilities.fpga_type, FPGA_TYPE, sizeof(FPGA_TYPE));
 #endif
 #ifdef WITH_EM4x50
     capabilities.compiled_with_em4x50 = true;
@@ -2713,6 +2730,16 @@ static void PacketReceived(PacketCommandNG *packet) {
             setHf14aConfig(&c);
             break;
         }
+#ifdef PM5
+        case CMD_HF_ISO14443A_GET_THRESHOLDS: {
+            if (packet->length != 0) {
+                reply_ng(packet->cmd, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            reply_ng(packet->cmd, PM3_SUCCESS, (uint8_t *)&pm5_hf_thresholds, sizeof(pm5_hf_thresholds));
+            break;
+        }
+#endif
         case CMD_HF_ISO14443A_SET_THRESHOLDS: {
             if (packet->length != sizeof(hf14a_thresholds_t)) {
                 reply_ng(CMD_HF_ISO14443A_SET_THRESHOLDS, PM3_EINVARG, NULL, 0);
@@ -2721,6 +2748,11 @@ static void PacketReceived(PacketCommandNG *packet) {
             hf14a_thresholds_t *payload = (hf14a_thresholds_t *) packet->data.asBytes;
             FpgaDownloadAndGo(FPGA_BITSTREAM_HF);
             FpgaSendCommand(FPGA_CMD_SET_EDGE_DETECT_THRESHOLD, (payload->threshold & 0x3f) | ((payload->threshold_high & 0x3f) << 6));
+#ifdef PM5
+            pm5_hf_thresholds.threshold = payload->threshold & 0x3f;
+            pm5_hf_thresholds.threshold_high = payload->threshold_high & 0x3f;
+            pm5_hf_thresholds.legic_threshold = payload->legic_threshold;
+#endif
 #ifdef WITH_LEGICRF
             LegicRfSetThreshold((uint32_t)payload->legic_threshold);
 #endif
@@ -2927,6 +2959,14 @@ static void PacketReceived(PacketCommandNG *packet) {
             }
             mf_readsector_t *payload = (mf_readsector_t *)packet->data.asBytes;
             MifareReadSector(payload->sectorno, payload->keytype, payload->key);
+            break;
+        }
+        case CMD_HF_MIFARE_DUMP: {
+            if (packet->length != sizeof(mf_dump_t)) {
+                reply_ng(CMD_HF_MIFARE_DUMP, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            MifareDump((mf_dump_t *)packet->data.asBytes);
             break;
         }
         case CMD_HF_MIFARE_WRITEBL_EX: {
@@ -3486,6 +3526,14 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
         case CMD_SMART_RAW: {
             SmartCardRaw((smart_card_raw_t *) packet->data.asBytes);
+            break;
+        }
+        case CMD_SMART_CCID: {
+            if (packet->length != sizeof(smart_card_ccid_t)) {
+                reply_ng(CMD_SMART_CCID, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            SmartCardCCID((const smart_card_ccid_t *) packet->data.asBytes);
             break;
         }
         case CMD_SMART_UPLOAD: {
@@ -4615,11 +4663,24 @@ static void PacketReceived(PacketCommandNG *packet) {
                 } else {
                     const fpga_config_start_t *payload = (const fpga_config_start_t *) packet->data.asBytes;
                     res = FpgaStartConfig(payload->sram_mode, payload->file_length);
+#if defined(PM5) && defined(WITH_ISO14443a)
+                    if (res == PM3_SUCCESS) {
+                        pm5_fpga_config_sram = payload->sram_mode;
+                    }
+#endif
                 }
             } else if (packet->cmd == CMD_FPGA_BITSTREAM_CONFIG_WRITE) {
                 res = FpgaConfigWrite(packet->data.asBytes, packet->length);
             } else {
                 res = FpgaStopConfig();
+#if defined(PM5) && defined(WITH_ISO14443a)
+                // A failed SRAM update also reloads the flash image. LEGIC runs on the MCU.
+                if (res == PM3_SUCCESS || pm5_fpga_config_sram) {
+                    pm5_hf_thresholds.threshold = HF14A_READER_THRESHOLD_DEFAULT;
+                    pm5_hf_thresholds.threshold_high = HF14A_SNIFF_THRESHOLD_DEFAULT;
+                }
+                pm5_fpga_config_sram = false;
+#endif
             }
             // Response
             if (res == PM3_EFAILED) {

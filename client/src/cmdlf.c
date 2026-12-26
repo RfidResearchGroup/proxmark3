@@ -37,6 +37,7 @@
 #include "graph.h"          // for graph data
 #include "cmddata.h"        // for `lf search`
 #include "cmdhw.h"          // for setting FPGA image
+#include "cmdlfavid.h"      // for AVID menu
 #include "cmdlfawid.h"      // for awid menu
 #include "cmdlfem.h"        // for em menu
 #include "cmdlfem410x.h"    // for em4x menu
@@ -2182,7 +2183,7 @@ static void lf_search_probe(lf_sweep_t *sw) {
 static bool lf_search_next_carrier(lf_sweep_t *sw) {
     if (sw->checked == false) {
         sw->checked = true;
-        if (sw->online && IfPm5StdAnt() && lf_search_ant_present() &&
+        if (sw->online && lf_search_sweeps_carriers() &&
                 (lf_getconfig(&sw->orig) == PM3_SUCCESS)) {
             sw->orig.verbose = false;
             sw->probed = true;
@@ -2200,6 +2201,11 @@ static bool lf_search_next_carrier(lf_sweep_t *sw) {
 
     lf_search_restore(sw);
     return false;
+}
+
+// true when `lf search` tries the other carriers itself
+bool lf_search_sweeps_carriers(void) {
+    return (IfPm5StdAnt() && lf_search_ant_present());
 }
 
 int CmdLFfind(const char *Cmd) {
@@ -2350,6 +2356,14 @@ search_graph:
     }
     if (demodEM410x(true) == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("EM410x ID") " found!");
+        if (search_cont) {
+            found++;
+        } else {
+            goto out;
+        }
+    }
+    if (demodAvid(true) == PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("AVID ID") " found!");
         if (search_cont) {
             found++;
         } else {
@@ -2734,6 +2748,7 @@ out:
 static command_t CommandTable[] = {
     {"help",        CmdHelp,            AlwaysAvailable, "This help"},
     {"-----------", CmdHelp,            AlwaysAvailable, "-------------- " _CYAN_("Low Frequency") " --------------"},
+    {"avid",        CmdLFAvid,          AlwaysAvailable, "{ AVID pet tags...           }"},
     {"awid",        CmdLFAWID,          AlwaysAvailable, "{ AWID RFIDs...              }"},
     {"cotag",       CmdLFCOTAG,         AlwaysAvailable, "{ COTAG CHIPs...             }"},
     {"destron",     CmdLFDestron,       AlwaysAvailable, "{ FDX-A Destron RFIDs...     }"},
