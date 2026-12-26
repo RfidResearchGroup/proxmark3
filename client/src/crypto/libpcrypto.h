@@ -65,6 +65,13 @@ int des_mac(const void *key, const void *input, size_t length, uint8_t *mac, siz
 // Check des_mac against the worked example of [FIPS 113]
 int des_mac_test(bool verbose);
 
+// ISO 9797-1 MAC algorithm 3 (retail MAC), padding method 2, 16 byte 3DES key.
+// iv chains the MAC, NULL is a zero IV. mac is 8 bytes.
+int des_retail_mac(const uint8_t *key, const uint8_t *iv, const uint8_t *input, size_t length, uint8_t *mac);
+
+// Check des_retail_mac against the BAC example of ICAO 9303
+int des_retail_mac_test(bool verbose);
+
 int aes_encode(uint8_t *iv, const uint8_t *key, uint8_t *input, uint8_t *output, int length);
 int aes_decode(uint8_t *iv, const uint8_t *key, uint8_t *input, uint8_t *output, int length);
 
@@ -93,7 +100,7 @@ int ecdsa_nist_test(bool verbose);
 void bin_xor(uint8_t *d1, const uint8_t *d2, size_t len);
 
 #define ISO9797_M2_PAD_BYTE 0x80
-void AddISO9797M2Padding(uint8_t *ddata, size_t *ddatalen, uint8_t *sdata, size_t sdatalen, size_t blocklen);
+void AddISO9797M2Padding(uint8_t *ddata, size_t *ddatalen, const uint8_t *sdata, size_t sdatalen, size_t blocklen);
 size_t FindISO9797M2PaddingDataLen(const uint8_t *data, size_t datalen);
 
 // BLOWFISH

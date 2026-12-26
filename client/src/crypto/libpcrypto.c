@@ -893,6 +893,44 @@ int des_mac(const void *key, const void *input, size_t length, uint8_t *mac, siz
     return PM3_SUCCESS;
 }
 
+int des_retail_mac(const uint8_t *key, const uint8_t *iv, const uint8_t *input, size_t length, uint8_t *mac) {
+
+    if (key == NULL || mac == NULL || (length && input == NULL)) {
+        return PM3_EINVARG;
+    }
+
+    // 0x80 then zeros up to the next block
+    size_t n = (length + 8) & ~(size_t)7;
+    uint8_t *buf = calloc(n, sizeof(uint8_t));
+    if (buf == NULL) {
+        return PM3_EMALLOC;
+    }
+
+    if (length) {
+        memcpy(buf, input, length);
+    }
+    buf[length] = ISO9797_M2_PAD_BYTE;
+
+    uint8_t chain[8] = {0};
+    if (iv) {
+        memcpy(chain, iv, sizeof(chain));
+    }
+
+    // single DES with K1, 3DES on the last block
+    for (size_t i = 0; i < n; i += 8) {
+        bin_xor(chain, buf + i, 8);
+        if (i + 8 < n) {
+            des_encrypt(chain, chain, key);
+        } else {
+            des3_encrypt(mac, chain, key, 2);
+        }
+    }
+
+    memset(chain, 0, sizeof(chain));
+    free(buf);
+    return PM3_SUCCESS;
+}
+
 void des3_encrypt(void *out, const void *in, const void *key, uint8_t keycount) {
     switch (keycount) {
         case 1:
@@ -1441,6 +1479,41 @@ int des_mac_test(bool verbose) {
     return res;
 }
 
+int des_retail_mac_test(bool verbose) {
+
+    if (verbose) {
+        PrintAndLogEx(INFO, "DES retail MAC test");
+    } else {
+        PrintAndLogEx(INFO, "DES retail MAC test " NOLF);
+    }
+
+    // ICAO 9303 part 11, BAC worked example: K_MAC, E_IFD, M_IFD
+    const uint8_t key[16] = {0x79, 0x62, 0xD9, 0xEC, 0xE0, 0x3D, 0x1A, 0xCD, 0x4C, 0x76, 0x08, 0x9D, 0xCE, 0x13, 0x15, 0x43};
+    const uint8_t msg[32] = {
+        0x72, 0xC2, 0x9C, 0x23, 0x71, 0xCC, 0x9B, 0xDB, 0x65, 0xB7, 0x79, 0xB8, 0xE8, 0xD3, 0x7B, 0x29,
+        0xEC, 0xC1, 0x54, 0xAA, 0x56, 0xA8, 0x79, 0x9F, 0xAE, 0x2F, 0x49, 0x8F, 0x76, 0xED, 0x92, 0xF2
+    };
+    const uint8_t want[8] = {0x5F, 0x14, 0x48, 0xEE, 0xA8, 0xAD, 0x90, 0xA7};
+
+    // same key with an ICV, long and short message
+    const uint8_t icv[8] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
+    const uint8_t want_icv[8] = {0xAA, 0xAF, 0x53, 0x47, 0x68, 0xA0, 0x60, 0x9D};
+    const uint8_t hdr[5] = {0x84, 0x82, 0x03, 0x00, 0x10};
+    const uint8_t want_hdr[8] = {0xC0, 0x79, 0x32, 0x92, 0x14, 0x0C, 0x4E, 0x59};
+
+    uint8_t mac[8] = {0};
+    bool ok = des_retail_mac(key, NULL, msg, sizeof(msg), mac) == PM3_SUCCESS && memcmp(mac, want, 8) == 0;
+    ok = ok && des_retail_mac(key, icv, msg, sizeof(msg), mac) == PM3_SUCCESS && memcmp(mac, want_icv, 8) == 0;
+    ok = ok && des_retail_mac(key, icv, hdr, sizeof(hdr), mac) == PM3_SUCCESS && memcmp(mac, want_hdr, 8) == 0;
+
+    if (verbose) {
+        PrintAndLogEx(INFO, "  ICAO 9303 BAC, with ICV ( %s )", ok ? _GREEN_("ok") : _RED_("fail"));
+    } else {
+        PrintAndLogEx(NORMAL, ok ? "( " _GREEN_("ok") " )" : "( " _RED_("fail") " )");
+    }
+    return ok ? PM3_SUCCESS : PM3_ESOFT;
+}
+
 int ecdsa_nist_test(bool verbose) {
     int res;
     uint8_t input[] = "Example of ECDSA with P-256";
@@ -1537,7 +1610,7 @@ void bin_xor(uint8_t *d1, const uint8_t *d2, size_t len) {
     }
 }
 
-void AddISO9797M2Padding(uint8_t *ddata, size_t *ddatalen, uint8_t *sdata, size_t sdatalen, size_t blocklen) {
+void AddISO9797M2Padding(uint8_t *ddata, size_t *ddatalen, const uint8_t *sdata, size_t sdatalen, size_t blocklen) {
     *ddatalen = sdatalen + 1;
     // no spare block when the pad byte fills the last one
     if (*ddatalen % blocklen) {
