@@ -431,8 +431,9 @@ static void ccid_drain(uint32_t len) {
 
 // Drop the rest of a cut short message. The host sends nothing new until this
 // one is answered or timed out, so everything up to its first pause belongs to it.
+// The button still ends the session if the host never pauses.
 static void ccid_resync(void) {
-    while (usb_read_ng(s_msg, USB_CCID_MSG_MAX) > 0) {
+    while ((BUTTON_PRESS() == false) && (usb_read_ng(s_msg, USB_CCID_MSG_MAX) > 0)) {
         WDT_HIT();
     }
 }
