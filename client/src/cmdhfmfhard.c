@@ -1393,6 +1393,12 @@ static int read_nonce_file(char *filename) {
     snprintf(progress_string, sizeof(progress_string), "Target Block=%d, Keytype=%c", trgBlockNo, trgKeyType == 0 ? 'A' : 'B');
     hardnested_print_progress(num_acquired_nonces, progress_string, (float)(1LL << 47), 0);
 
+    // Sum(a0) needs every first byte, as in acquire_nonces
+    if (first_byte_num < 256) {
+        PrintAndLogEx(FAILED, "Not enough nonces in file, " _YELLOW_("%u") " of 256 first bytes", first_byte_num);
+        return PM3_ESOFT;
+    }
+
     bool got_match = false;
     for (uint8_t i = 0; i < NUM_SUMS; i++) {
         if (first_byte_Sum == sums[i]) {

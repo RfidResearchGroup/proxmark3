@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mf hardnested -r` - a nonce file missing first bytes is refused, a 0 nonce file brute forced a random key (@iceman1001)
 - Fixed `hf 14b apdu` - chains command APDUs longer than the card's frame size (FSC from ATQB) (@iceman1001)
 - Changed `script run` - Python script opened through fileutils `openFileRead` (@iceman1001)
 - Changed `data load` - file read moved to fileutils `loadFilePM3` (@iceman1001)
