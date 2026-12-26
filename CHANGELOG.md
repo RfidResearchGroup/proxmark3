@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf gproxii reader` - reads wherever the first frame starts in the sample (@mfcarroll)
 - Added usage instructions on Huawei HarmonyOS (@team-orangeBlue)
 - Fixed `hf mf mad` / `ndefread` / `ndefwrite` - only read MAD2 sector when GPB says MAD v2, `--mad2` forces it (@iceman1001)
 - Fixed `hf mf chk` / `fchk` / `autopwn` / `hardnested` / `value` - keys of wrong length are skipped with a message instead of dropped, joined or zero padded (@iceman1001)
