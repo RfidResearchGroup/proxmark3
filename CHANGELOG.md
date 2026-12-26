@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf 14a/14b/felica raw` - hang on PM5 when another command dropped the field (@founder4)
 - Fixed `lf t55xx wipe` - `--r0` to `--r3` were ignored (@iceman1001)
 - Fixed `hf xerox dump` - `--dense` was ignored and `--ns` turned on dense output (@iceman1001)
 - Changed `hf gp transit` - T-Union shows the card issuer, 397 entry table (@iceman1001)

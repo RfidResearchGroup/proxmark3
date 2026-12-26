@@ -326,6 +326,7 @@ void FpgaSendCommand(uint16_t cmd, uint16_t v);
 // avoid changing this function's occurrence everywhere in the source code.
 //-----------------------------------------------------------------------------
 void FpgaWriteConfWord(uint16_t v);
+uint16_t FpgaGetMajorMode(void);
 
 #ifdef PM5
 //-----------------------------------------------------------------------------
