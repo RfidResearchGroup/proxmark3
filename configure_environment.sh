@@ -431,7 +431,11 @@ CC="${CC:-gcc}"
 have "$CC" || CC="cc"
 have "$CC" || CC="clang"
 
+# false once $CC fails to build a plain stdio.h program
+CC_OK=true
+
 # cc_probe HEADER [LDFLAGS...] - can we compile and link against it?
+# 0 ok, 1 compile failed, 2 no compiler, 3 link failed; output kept for cc_err
 cc_probe() {
     have "$CC" || return 2
 
@@ -442,7 +446,21 @@ cc_probe() {
     local hdr="$1"
     shift
     printf '#include <stdio.h>\n#include <%s>\nint main(void) { return 0; }\n' "$hdr" > "$PROBE_DIR/probe.c"
-    "$CC" "$PROBE_DIR/probe.c" -o "$PROBE_DIR/probe.out" "$@" >/dev/null 2>&1
+    "$CC" -c "$PROBE_DIR/probe.c" -o "$PROBE_DIR/probe.o" \
+        >"$PROBE_DIR/probe.log" 2>&1 || return 1
+    "$CC" "$PROBE_DIR/probe.o" -o "$PROBE_DIR/probe.out" "$@" \
+        >"$PROBE_DIR/probe.log" 2>&1 || return 3
+}
+
+# cc_err - first error line of the last cc_probe
+cc_err() {
+    [ -n "$PROBE_DIR" ] && [ -f "$PROBE_DIR/probe.log" ] || return 0
+
+    local line
+    line="$(grep -v -e '^collect2:' -e 'linker command failed' "$PROBE_DIR/probe.log" \
+        | grep -m 1 -i -e 'error' -e 'cannot find' -e 'undefined reference')"
+    [ -n "$line" ] || line="$(head -n 1 "$PROBE_DIR/probe.log")"
+    printf '%s\n' "$line" | sed "s|$PROBE_DIR/||g"
 }
 
 # arm_probe HEADER - can the ARM compiler find it? Compile only, the firmware
@@ -495,14 +513,24 @@ check_lib() {
         return 0
     fi
 
-    if [ -n "$hdr" ] && cc_probe "$hdr" "$@"; then
-        res_ok "$label"
-        return 0
-    fi
+    local why="not found" rc=0 err=""
+    if [ -n "$hdr" ]; then
+        cc_probe "$hdr" "$@" || rc=$?
+        if [ "$rc" -eq 0 ]; then
+            res_ok "$label"
+            return 0
+        fi
 
-    local why="not found"
-    if [ -n "$hdr" ] && ! have "$CC"; then
-        why="not found (no C compiler to probe with)"
+        if ! have "$CC"; then
+            why="not found (no C compiler to probe with)"
+        elif [ "$CC_OK" != "true" ]; then
+            # installing the package would not help
+            key="-"
+            why="not checked, '$CC' cannot build a test program (see Host toolchain)"
+        elif [ "$rc" -eq 3 ]; then
+            why="header found, but linking failed"
+            err="$(cc_err)"
+        fi
     fi
 
     case "$required" in
@@ -510,6 +538,8 @@ check_lib() {
         note) miss_note "$key" "$label - $why" ;;
         *)    miss_opt  "$key" "$label - $why" ;;
     esac
+
+    [ -z "$err" ] || res_hint "$err"
     return 1
 }
 
@@ -759,6 +789,21 @@ else
 fi
 
 check_cmd cc  gcc        "host C compiler"   req
+
+# the library probes use $CC, which need not be the gcc found above
+if have "$CC"; then
+    cc_rc=0
+    cc_probe stdio.h || cc_rc=$?
+    if [ "$cc_rc" -eq 0 ]; then
+        res_ok "'$CC' builds and links a test program"
+    elif [ "$cc_rc" -ne 2 ]; then
+        CC_OK=false
+        miss_req "-" "'$CC' cannot build a test program"
+        res_hint "$(cc_err)"
+        res_hint "check CC and PATH, or reinstall the compiler and binutils"
+    fi
+fi
+
 check_cmd cxx g++        "host C++ compiler" req
 check_cmd pkgconfig pkg-config "pkg-config"  req
 check_cmd git git        "git"               req
@@ -821,7 +866,7 @@ done
 
 section "Client libraries (required)"
 
-check_lib readline "readline"        req ""      readline/readline.h -lreadline
+check_lib readline "readline"        req readline readline/readline.h -lreadline
 check_lib bzip2    "bzip2 (libbz2)"  req bzip2   bzlib.h             -lbz2
 check_lib lz4      "lz4"             req liblz4  lz4.h               -llz4
 check_lib openssl  "openssl (libcrypto, for mfd_aes_brute/mfulc_des_brute)" \

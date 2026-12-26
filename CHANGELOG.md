@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `configure_environment.sh` - a broken `$CC` no longer reports readline as missing (@iceman1001)
 - Fixed `lf t55xx read` / `lf t55xx dump` on FSK tags - a block no longer comes back rotated by one bit (@mfcarroll)
 - Fixed `lf gproxii reader` - reads wherever the first frame starts in the sample (@mfcarroll)
 - Added usage instructions on Huawei HarmonyOS (@team-orangeBlue)
