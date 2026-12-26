@@ -359,6 +359,9 @@ static void FpgaDownloadAndGoEx(int bitstream_target, bool keep_em) {
         return;
     }
 
+    // another bitstream drops the field
+    g_hf_field_active = false;
+
 #if defined PM5
     // The FPGA of PM5 comes with built-in FLASH, so there is no need to download it at startup anymore.
     downloaded_bitstream = bitstream_target; // FpgaConfCurrentMode() requires downloading for the first time, but we skipped it.

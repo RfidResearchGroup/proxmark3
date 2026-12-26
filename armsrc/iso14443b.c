@@ -3414,9 +3414,26 @@ void SendRawCommand14443B(iso14b_raw_cmd_t *p) {
         iso14b_set_trigger(true);
     }
 
+    // another command may have taken the field
+    if (FpgaGetCurrent() != FPGA_BITSTREAM_HF || FpgaGetMajorMode() != FPGA_MAJOR_MODE_HF_READER) {
+        s_field_on = false;
+    }
+
     if ((p->flags & ISO14B_CONNECT) == ISO14B_CONNECT) {
         if (iso14443b_setup() != PM3_SUCCESS) {
             reply_ng(CMD_HF_ISO14443B_COMMAND, PM3_EMALLOC, NULL, 0);
+            goto out;
+        }
+    }
+
+    const uint16_t needs_field = ISO14B_SELECT_STD | ISO14B_SELECT_SR | ISO14B_SELECT_CTS | ISO14B_SELECT_XRX
+                                 | ISO14B_SELECT_PICOPASS | ISO14B_SELECT_PRIME | ISO14B_APDU | ISO14B_RAW;
+
+    // if field is off...
+    if (p->flags & needs_field) {
+        if (s_field_on == false) {
+            DbpString("Field is off");
+            reply_ng(CMD_HF_ISO14443B_COMMAND, PM3_ERFTRANS, NULL, 0);
             goto out;
         }
     }
@@ -3486,18 +3503,6 @@ void SendRawCommand14443B(iso14b_raw_cmd_t *p) {
         status = iso14443b_select_prime_card(prime);
         reply_ng(CMD_HF_ISO14443B_COMMAND, status, (uint8_t *)prime, sendlen);
         if (status != PM3_SUCCESS) goto out;
-    }
-
-    // if field is off...
-    if (
-        ((p->flags & ISO14B_APDU) == ISO14B_APDU) ||
-        ((p->flags & ISO14B_RAW) == ISO14B_RAW)
-    ) {
-        if (s_field_on == false) {
-            DbpString("Field is off");
-            reply_ng(CMD_HF_ISO14443B_COMMAND, PM3_ERFTRANS, NULL, 0);
-            goto out;
-        }
     }
 
     if ((p->flags & ISO14B_APDU) == ISO14B_APDU) {

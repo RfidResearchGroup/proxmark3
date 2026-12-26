@@ -76,7 +76,8 @@ static uint32_t iso18092_get_timeout(void) {
 }
 
 bool felica_field_is_active(void) {
-    return felica_field_active;
+    // another command may have taken the field
+    return felica_field_active && FpgaGetMajorMode() == FPGA_MAJOR_MODE_HF_ISO18092;
 }
 
 void FelicaFrameReset(felica_frame_t *f) {
