@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed EMV core - GET RESPONSE / 6Cxx chaining, SW codes, TLV nesting limit, stricter PKI and RSA key checks (@C2Pwn)
+- Changed EMV tag decoding - TVR, TSI, CVM results, biometric CVMs and Visa qualifiers (@C2Pwn)
 - Changed `hf mf fchk` / `autopwn` - with more than one key chunk, strategy 2 skips what strategy 1 already tried and keeps its found keys (@iceman1001)
 - Changed `hf mf fchk --mem` - strategy 2 only tries the dictionary keys strategy 1 left out, 1m22s -> 42s on a 1K (@iceman1001)
 - Fixed `hf mf ndefwrite` - 4K sectors 32-39 count 15 data blocks of NDEF memory, not 3 (@iceman1001)

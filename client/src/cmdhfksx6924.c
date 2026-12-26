@@ -151,7 +151,7 @@ static int CmdHFKSX6924Info(const char *Cmd) {
     uint16_t sw = 0;
     int res = KSX6924Select(true, true, buf, sizeof(buf), &len, &sw);
 
-    if (res || (len == 0)) {
+    if ((res && res != PM3_EAPDU_FAIL) || (sw == ISO7816_OK && len == 0)) {
         if (keep == false) {
             DropField();
         }
