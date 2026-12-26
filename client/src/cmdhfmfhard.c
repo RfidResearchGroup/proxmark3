@@ -383,46 +383,34 @@ static void init_bitflip_bitarrays(void) {
             }
             snprintf(state_file_name, sizeof(state_file_name), "%s", path);
 
-            FILE *statesfile = fopen(path, "rb");
+            uint8_t *filedata = NULL;
+            size_t filesize = 0;
+            int lres = loadFile_safeEx(path, "", (void **)&filedata, &filesize, false);
             free(path);
-            if (statesfile == NULL) {
+            if (lres != PM3_SUCCESS) {
                 continue;
             }
-
-            fseek(statesfile, 0, SEEK_END);
-            int fsize = ftell(statesfile);
-            if (fsize == -1) {
-                PrintAndLogEx(ERR, "File read error with %s. Aborting...\n", state_file_name);
-                fclose(statesfile);
-                exit(5);
-            }
-            uint32_t filesize = (uint32_t)fsize;
-            rewind(statesfile);
 
             if (open_uncompressed) {
 
                 uint32_t count = 0;
-                size_t bytesread = fread(&count, 1, sizeof(count), statesfile);
-                if (bytesread != 4) {
+                // bitset is 2^19 words, a bigger file would overrun it
+                if ((filesize < sizeof(count)) || (filesize - sizeof(count) > sizeof(uint32_t) * (1 << 19))) {
                     PrintAndLogEx(ERR, "File read error with %s. Aborting...\n", state_file_name);
-                    fclose(statesfile);
+                    free(filedata);
                     exit(5);
                 }
+                memcpy(&count, filedata, sizeof(count));
 
                 if ((float)count / (1 << 24) < IGNORE_BITFLIP_THRESHOLD) {
                     uint32_t *bitset = (uint32_t *)malloc_bitarray(sizeof(uint32_t) * (1 << 19));
                     if (bitset == NULL) {
                         PrintAndLogEx(ERR, "Out of memory error in init_bitflip_statelists(). Aborting...\n");
-                        fclose(statesfile);
+                        free(filedata);
                         exit(4);
                     }
 
-                    bytesread = fread(bitset, 1, filesize - sizeof(count), statesfile);
-                    if (bytesread != filesize - sizeof(count)) {
-                        PrintAndLogEx(ERR, "File read error with %s. Aborting...\n", state_file_name);
-                        fclose(statesfile);
-                        exit(5);
-                    }
+                    memcpy(bitset, filedata + sizeof(count), filesize - sizeof(count));
 
                     effective_bitflip[odd_even][num_effective_bitflips[odd_even]++] = bitflip;
                     bitflip_bitarrays[odd_even][bitflip] = bitset;
@@ -436,26 +424,13 @@ static void init_bitflip_bitarrays(void) {
                     }
 #endif
                 }
-                fclose(statesfile);
+                free(filedata);
                 nraw++;
                 continue;
 
             } else if (open_lz4compressed) {
 
-                char *compressed_data = calloc(filesize, sizeof(uint8_t));
-                if (compressed_data == NULL) {
-                    PrintAndLogEx(ERR, "Out of memory error in init_bitflip_statelists(). Aborting...\n");
-                    fclose(statesfile);
-                    exit(4);
-                }
-                size_t bytesread = fread(compressed_data, 1, filesize, statesfile);
-                if (bytesread != filesize) {
-                    PrintAndLogEx(ERR, "File read error with %s (2). Aborting...\n", state_file_name);
-                    free(compressed_data);
-                    fclose(statesfile);
-                    exit(5);
-                }
-                fclose(statesfile);
+                char *compressed_data = (char *)filedata;
 
                 char *uncompressed_data = calloc((sizeof(uint32_t) * (1 << 19)) + sizeof(uint32_t), sizeof(uint8_t));
                 if (uncompressed_data == NULL) {
@@ -520,18 +495,9 @@ static void init_bitflip_bitarrays(void) {
                 continue;
             } else if (open_bz2compressed) {
 
-                char input_buffer[filesize];
-                size_t bytesread = fread(input_buffer, 1, filesize, statesfile);
-                if (bytesread != filesize) {
-                    PrintAndLogEx(ERR, "File read error with %s. Aborting...\n", state_file_name);
-                    fclose(statesfile);
-                    exit(5);
-                }
-                fclose(statesfile);
-
                 uint32_t count = 0;
                 bz_stream compressed_stream;
-                init_bunzip2(&compressed_stream, input_buffer, filesize, (char *)&count, sizeof(count));
+                init_bunzip2(&compressed_stream, (char *)filedata, (uint32_t)filesize, (char *)&count, sizeof(count));
                 int res = BZ2_bzDecompress(&compressed_stream);
                 if (res != BZ_OK) {
                     PrintAndLogEx(ERR, "Bunzip2 error. Aborting...\n");
@@ -566,6 +532,7 @@ static void init_bitflip_bitarrays(void) {
 #endif
                 }
                 BZ2_bzDecompressEnd(&compressed_stream);
+                free(filedata);
                 nbz2++;
             }
         }
