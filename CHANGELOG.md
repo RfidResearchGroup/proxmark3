@@ -4,7 +4,17 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `lf t55xx read` / `lf t55xx dump` on FSK tags - a block no longer comes back rotated by one bit (@mfcarroll)
+- Fixed `lf gproxii reader` - reads wherever the first frame starts in the sample (@mfcarroll)
 - Added usage instructions on Huawei HarmonyOS (@team-orangeBlue)
+- Fixed `hf mf mad` / `ndefread` / `ndefwrite` - only read MAD2 sector when GPB says MAD v2, `--mad2` forces it (@iceman1001)
+- Fixed `hf mf chk` / `fchk` / `autopwn` / `hardnested` / `value` - keys of wrong length are skipped with a message instead of dropped, joined or zero padded (@iceman1001)
+- Fixed `hf mf darkside` / `hf mf nack` - device hung for good after four lost nonce syncs in a row (@iceman1001)
+- Changed `hf mf dump` - reads the whole card on the device, `--legacy` for the old block by block read (@iceman1001)
+- Fixed `hf mf rdbl` - `-a`/`-b` together with `-c` is rejected like in `wrbl` (@iceman1001)
+- Fixed `hf mf` block / sector options - out-of-range numbers are rejected with a message instead of wrapping or failing silently (@iceman1001)
+- Fixed `hf mf value` - `--inc -1` / `--dec -1` were ignored instead of rejected (@iceman1001)
+- Changed `hf_mf_magicrevive.lua` - asks before overwriting block 0 and the sector trailers (@iceman1001)
+- Changed `hf mf fchk` / `autopwn` - strategy 2 skips sectors already found, and is not run when one key chunk already covered all sectors (@iceman1001)
 - Fixed lua `utils.confirm()` - endless prompt loop when stdin is closed (@iceman1001)
 - Fixed `hf mf dump` - memory leak when the key file is too small (@iceman1001)
 - Fixed cliparser value reads that did not match the option type in `hf mf`, `hf mfu incr`, `hf ntag424 write`, `hw`, `lf hid clone`, `lf indala`, `msleep` (@iceman1001)

@@ -2955,6 +2955,14 @@ static void PacketReceived(PacketCommandNG *packet) {
             MifareReadSector(payload->sectorno, payload->keytype, payload->key);
             break;
         }
+        case CMD_HF_MIFARE_DUMP: {
+            if (packet->length != sizeof(mf_dump_t)) {
+                reply_ng(CMD_HF_MIFARE_DUMP, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            MifareDump((mf_dump_t *)packet->data.asBytes);
+            break;
+        }
         case CMD_HF_MIFARE_WRITEBL_EX: {
             if (packet->length != sizeof(mf_writeblock_ex_t)) {
                 reply_ng(CMD_HF_MIFARE_WRITEBL_EX, PM3_EINVARG, NULL, 0);
