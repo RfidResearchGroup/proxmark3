@@ -8581,7 +8581,7 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
             if (verbose) {
                 PrintAndLogEx(INFO, "Sector %u is NDEF formatted", sno);
             }
-            sum += (MFBLOCK_SIZE * 3);
+            sum += (mfNumBlocksPerSector(sno) - 1) * MFBLOCK_SIZE;
         }
     }
 
