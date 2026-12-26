@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf felica dump` - N+ Card (Nagasaki) parser (@iceman1001)
 - Added `hf felica dump` - nanaco, WAON and OKICA parsers (@iceman1001)
 - Changed `hf mf hardnested -w` - nonce file saved after each reply, a killed client keeps the nonces so far (@iceman1001)
 - Added `hf felica dump` - Japan regional bus parser for RYUTO, NorucA, NicoPa, emica and CI-CA (@iceman1001)
