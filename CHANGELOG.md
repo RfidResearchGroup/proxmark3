@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf mf info` - NXP chip revision, fab and production date from block 0, experimental (@linuxgemini)
 - Changed `hf gp info` - names for more CPLC factory codes (@linuxgemini)
 - Added `hf gp auth`, `hf gp session`, `hf gp test` - SCP02 / SCP03 secure channel key check, card cryptogram checked offline first (@C2Pwn)
 - Fixed `hf cipurse` - ISO 9797 M2 padding added a spare block, a 15 byte payload overran its buffer (@C2Pwn)

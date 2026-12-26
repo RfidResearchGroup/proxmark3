@@ -13379,6 +13379,122 @@ static void mf_info_transit(const sector_t *e_sector, uint8_t sectors, uint8_t k
     transit_mfc_identify(&info, ids);
 }
 
+// Fab by revision byte. Not from a public spec, seen in a vendor app.
+static const char *mfc_nxp_fab_str(uint8_t rev) {
+    switch (rev) {
+        case 0x46:
+        case 0xC0:
+        case 0xE0:
+            return "ICN8";
+        case 0x47:
+            return "Fishkill";
+        case 0x48:
+        case 0xC1:
+            return "ASMC";
+        case 0xC2:
+        case 0xC4:
+        case 0xC7:
+        case 0xE1:
+        case 0xE2:
+            return "SSMC";
+        case 0xC8:
+        case 0xE3:
+        case 0xE4:
+            return "TSMC";
+        default:
+            return NULL;
+    }
+}
+
+static bool mfc_nxp_revision_known(uint8_t rev) {
+    return (rev >= 0x44 && rev <= 0x48) || rev == 0x50 || rev == 0x64 ||
+           (rev >= 0xC0 && rev <= 0xC9) || (rev >= 0xE0 && rev <= 0xE5);
+}
+
+// Year from two BCD digits, -1 when not valid
+static int mfc_nxp_bcd_year(uint8_t b) {
+    int y = transit_bcd(b);
+    return (y < 0) ? -1 : 2000 + y;
+}
+
+// Production week and year from block 0, layouts also from the vendor app
+static bool mfc_nxp_date(const uint8_t *b, bool uid7, uint8_t rev, int *week, int *year) {
+    int w = -1;
+    int y = -1;
+
+    if (uid7) {
+        if (rev == 0xC2 || rev == 0xC5) {
+            return false;
+        }
+        w = transit_bcd(b[14]);
+        y = mfc_nxp_bcd_year(b[15]);
+    } else if (isdigit(b[12]) && isdigit(b[13]) && b[14] >= '0' && b[14] <= 'C' && isdigit(b[15])) {
+        // ASCII, the tens of the year count on after 9, so ':' is 200x
+        w = ((b[12] - '0') * 10) + (b[13] - '0');
+        y = ((b[14] - '0') * 10) + (b[15] - '0');
+        if (y >= 80) {
+            y += 1900;
+        } else if (y <= 1) {
+            y += 2000;
+        } else {
+            return false;
+        }
+    } else if (b[9] == 0 || b[15] == 0) {
+        return false;
+    } else if (rev == 0xC5 || rev == 0xC6) {
+        w = b[9];
+        y = 2000 + b[15];
+    } else if (rev == 0xC2 || rev == 0xC4 || (rev >= 0xC7 && rev <= 0xC9) || (rev >= 0xE1 && rev <= 0xE5)) {
+        w = transit_bcd(b[9]);
+        y = mfc_nxp_bcd_year(b[15]);
+    } else {
+        w = transit_bcd(b[14]);
+        y = mfc_nxp_bcd_year(b[15]);
+    }
+
+    if (w < 1 || w > 53 || y < 1980 || y > 2049) {
+        return false;
+    }
+    *week = w;
+    *year = y;
+    return true;
+}
+
+// Block 0 is easy to copy, so this is what the card reports, not a proof
+static void mfc_print_nxp_production(const uint8_t *b, const uint8_t *uid, uint8_t uidlen, bool backdoor) {
+    bool uid4 = (uidlen == 4) && (memcmp(uid, b, 4) == 0);
+    // a random 4 byte UID has the 7 byte one in block 0
+    bool uid7 = (uid4 == false) && (b[0] == 0x04) && (uidlen == 4 || (uidlen == 7 && memcmp(uid, b, 7) == 0));
+    if (uid4 && (b[0] ^ b[1] ^ b[2] ^ b[3]) != b[4]) {
+        return;
+    }
+    if (uid4 == false && uid7 == false) {
+        return;
+    }
+
+    uint8_t rev = uid7 ? b[10] : b[8];
+    if (mfc_nxp_revision_known(rev) == false) {
+        return;
+    }
+    // a clone chip, only the old MF1ICS5003 and 5004 have a backdoor key
+    if (backdoor && rev != 0x44 && rev != 0x45) {
+        return;
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, "--- " _CYAN_("NXP Production Information") " (experimental)");
+    PrintAndLogEx(SUCCESS, "Reported revision... %02X", rev);
+    const char *fab = mfc_nxp_fab_str(rev);
+    if (fab != NULL) {
+        PrintAndLogEx(SUCCESS, "Reported fab........ %s", fab);
+    }
+    int week = 0;
+    int year = 0;
+    if (mfc_nxp_date(b, uid7, rev, &week, &year)) {
+        PrintAndLogEx(SUCCESS, "Reported date....... week %d, %d", week, year);
+    }
+}
+
 static int CmdHF14AMfInfo(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf info",
@@ -13672,7 +13788,8 @@ static int CmdHF14AMfInfo(const char *Cmd) {
     }
 
 
-    if (fKeyType != 0xFF) {
+    bool have_block0 = (fKeyType != 0xFF);
+    if (have_block0) {
         PrintAndLogEx(SUCCESS, "Block 0.......... %s | " NOLF, sprint_hex_inrow(blockdata, MFBLOCK_SIZE));
         PrintAndLogEx(NORMAL, "%s", sprint_ascii(blockdata + 8, 8));
     }
@@ -13802,6 +13919,10 @@ static int CmdHF14AMfInfo(const char *Cmd) {
     if (detect_mf_magic(true, MF_KEY_B, e_sector[0].Key[MF_KEY_B]) == MAGIC_FLAG_NONE) {
         if (detect_mf_magic(true, MF_KEY_A, e_sector[0].Key[MF_KEY_A]) == MAGIC_FLAG_NONE) {
             PrintAndLogEx(INFO, "<n/a>");
+            // MIFARE Plus and emulated cards answer RATS
+            if (have_block0 && card.ats_len == 0) {
+                mfc_print_nxp_production(blockdata, card.uid, card.uidlen, (fKeyType == MF_KEY_BD));
+            }
         }
     }
 
