@@ -44,6 +44,7 @@
 #include "hardnested_bf_core.h"
 #include "hardnested_bitarray_core.h"
 #include "fileutils.h"
+#include "mifare/mifarehost.h"
 
 #define NUM_CHECK_BITFLIPS_THREADS      (num_CPUs())
 #define NUM_REDUCTION_WORKING_THREADS   (num_CPUs())
@@ -792,7 +793,18 @@ static uint64_t sample_period = 0;
 static uint64_t num_keys_tested = 0;
 static statelist_t *candidates = NULL;
 
+// first nonces, for the dictionary check
+#define HARD_DICT_NONCES 20
+static uint32_t dict_nt_enc[HARD_DICT_NONCES];
+static uint8_t dict_par_enc[HARD_DICT_NONCES];
+static uint16_t dict_num = 0;
+
 static int add_nonce(uint32_t nonce_enc, uint8_t par_enc) {
+
+    if (dict_num < HARD_DICT_NONCES) {
+        dict_nt_enc[dict_num] = nonce_enc;
+        dict_par_enc[dict_num++] = par_enc;
+    }
 
     uint8_t first_byte = nonce_enc >> 24;
     noncelistentry_t *p1 = nonces[first_byte].first;
@@ -855,6 +867,7 @@ static int add_nonce(uint32_t nonce_enc, uint8_t par_enc) {
 }
 
 static void init_nonce_memory(void) {
+    dict_num = 0;
     for (uint16_t i = 0; i < 256; i++) {
         nonces[i].num = 0;
         nonces[i].Sum = 0;
@@ -2585,9 +2598,40 @@ static void init_it_all(void) {
     memset(sum_a0_bitarrays, 0, sizeof(sum_a0_bitarrays));
 }
 
-int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBlockNo, uint8_t trgKeyType, uint8_t *trgkey, bool nonce_file_read, bool nonce_file_write, bool slow, int tests, uint64_t *foundkey, char *filename) {
+// dictionary keys that fit the nonces. With a card, a key only counts after an auth to the target
+static bool hardnested_dict_check(uint32_t uid, const uint32_t *nt_enc, const uint8_t *par_enc, uint16_t num, const uint8_t *dict_keys, uint32_t dict_cnt,
+                                  bool card, uint8_t trgBlockNo, uint8_t trgKeyType, uint64_t *foundkey) {
+
+    uint8_t fit[MIFARE_KEY_SIZE * 16] = {0};
+    uint32_t n = mf_nested_dict_filter(uid, nt_enc, par_enc, num, dict_keys, dict_cnt, fit, ARRAYLEN(fit) / MIFARE_KEY_SIZE);
+    if (n == 0) {
+        return false;
+    }
+
+    if (card == false) {
+        *foundkey = bytes_to_num(fit, MIFARE_KEY_SIZE);
+        return true;
+    }
+    return (mf_check_keys(trgBlockNo, trgKeyType, true, n, fit, foundkey) == PM3_SUCCESS);
+}
+
+int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBlockNo, uint8_t trgKeyType, uint8_t *trgkey, bool nonce_file_read, bool nonce_file_write, bool slow, int tests, uint64_t *foundkey, char *filename,
+                 const uint8_t *dict_keys, uint32_t dict_cnt) {
     char progress_text[80];
     char instr_set[12] = {0};
+
+    // a few nested nonces first, a dictionary key that fits saves the tables and the brute force
+    if ((tests == 0) && (nonce_file_read == false) && (nonce_file_write == false) && (trgkey == NULL) && dict_cnt) {
+        uint32_t d_cuid = 0, d_nt[10] = {0};
+        uint8_t d_par[10] = {0};
+        uint16_t d_num = 0;
+        if ((mf_acquire_nested_nonces(blockNo, keyType, key, trgBlockNo, trgKeyType, 5, true, false, &d_cuid, d_nt, d_par, &d_num) == PM3_SUCCESS) &&
+                hardnested_dict_check(d_cuid, d_nt, d_par, d_num, dict_keys, dict_cnt, true, trgBlockNo, trgKeyType, foundkey)) {
+            PrintAndLogEx(SUCCESS, "Target block " _GREEN_("%3u") " key type " _GREEN_("%c") " -- found valid key [ " _GREEN_("%012" PRIX64) " ] ( dictionary )",
+                          trgBlockNo, (trgKeyType == MF_KEY_B) ? 'B' : 'A', *foundkey);
+            return PM3_SUCCESS;
+        }
+    }
 
     get_SIMD_instruction_set(instr_set);
 
@@ -2742,6 +2786,14 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
 
             res = read_nonce_file(filename);
 
+            // the file's first nonces, no card to check a fitting key on
+            if ((res == PM3_SUCCESS) && dict_cnt && hardnested_dict_check(cuid, dict_nt_enc, dict_par_enc, dict_num, dict_keys, dict_cnt, false, 0, 0, foundkey)) {
+                char keystr[19];
+                snprintf(keystr, sizeof(keystr), "%012" PRIX64 " ", *foundkey);
+                hardnested_print_key_found_progress(num_acquired_nonces, keystr);
+                res = PM3_ENODATA;
+            }
+
             if (res != PM3_SUCCESS) {
                 free_bitflip_bitarrays();
                 free_nonces_memory();
@@ -2749,7 +2801,7 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
                 free_bitarray(all_bitflips_bitarray[EVEN_STATE]);
                 free_sum_bitarrays();
                 free_part_sum_bitarrays();
-                return res;
+                return (res == PM3_ENODATA) ? PM3_SUCCESS : res;
             }
 
             hardnested_stage = CHECK_1ST_BYTES | CHECK_2ND_BYTES;

@@ -3292,8 +3292,18 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
                   slow ? "Yes" : "No",
                   tests);
 
+    // built-in keys and the default dictionary, tried on the first nonces
+    uint8_t *dict_keys = NULL;
+    uint32_t dict_cnt = 0;
+    if ((tests == 0) && (nonce_file_write == false) && (known_target_key == false)) {
+        if (mf_load_keys(&dict_keys, &dict_cnt, NULL, 0, "mfc_default_keys", strlen("mfc_default_keys"), true) != PM3_SUCCESS) {
+            mf_load_keys(&dict_keys, &dict_cnt, NULL, 0, NULL, 0, true);
+        }
+    }
+
     uint64_t foundkey = 0;
-    int16_t isOK = mfnestedhard(blockno, keytype, key, trg_blockno, trg_keytype, known_target_key ? trg_key : NULL, nonce_file_read, nonce_file_write, slow, tests, &foundkey, filename);
+    int16_t isOK = mfnestedhard(blockno, keytype, key, trg_blockno, trg_keytype, known_target_key ? trg_key : NULL, nonce_file_read, nonce_file_write, slow, tests, &foundkey, filename, dict_keys, dict_cnt);
+    free(dict_keys);
     switch (isOK) {
         case PM3_ETIMEOUT :
             PrintAndLogEx(ERR, "Error: No response from Proxmark3\n");
@@ -4499,7 +4509,7 @@ tryHardnested: // If the nested attack fails then we try the hardnested attack
                         }
 
                         foundkey = 0;
-                        isOK = mfnestedhard(mfFirstBlockOfSector(sectorno), keytype, key, mfFirstBlockOfSector(current_sector_i), current_key_type_i, NULL, false, false, slow, 0, &foundkey, NULL);
+                        isOK = mfnestedhard(mfFirstBlockOfSector(sectorno), keytype, key, mfFirstBlockOfSector(current_sector_i), current_key_type_i, NULL, false, false, slow, 0, &foundkey, NULL, NULL, 0);
                         DropField();
                         if (isOK != PM3_SUCCESS) {
                             switch (isOK) {
