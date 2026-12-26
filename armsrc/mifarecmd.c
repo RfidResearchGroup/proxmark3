@@ -2026,7 +2026,8 @@ static void chkKey_loopBonly(struct chk_t *c, struct sector_t *k_sector, uint8_t
 void MifareChkKeys_fast(const mf_chkkeys_fast_t *payload) {
 
     // first call or
-    uint8_t sectorcnt = payload->sectorcnt;
+    // found[] holds 40 sectors
+    uint8_t sectorcnt = MIN(payload->sectorcnt, 40);
     uint8_t firstchunk = payload->first_chunk;
     uint8_t lastchunk = payload->last_chunk;
     uint16_t singleSectorParams = payload->singlesector_params;
@@ -2046,6 +2047,9 @@ void MifareChkKeys_fast(const mf_chkkeys_fast_t *payload) {
 
     uint8_t allkeys = sectorcnt << 1;
     uint8_t s1_sector = MFC_CHKKEYS_FAST_S1_UNKNOWN;
+
+    // flash dictionary: first key strategy 1 tried per sector, strategy 2 only needs the keys before it
+    uint16_t s1_start[40] = {0};
 
     static uint32_t cuid = 0;
     static uint8_t cascade_levels = 0;
@@ -2201,6 +2205,8 @@ out:
                 continue;
             }
 
+            s1_start[s] = s_point;
+
             for (uint16_t i = s_point; i < keyCount; ++i) {
 
                 // Allow button press / usb cmd to interrupt device
@@ -2314,8 +2320,16 @@ out:
 
     if (strategy == 2 || use_flashmem) {
 
+        uint16_t s2_keys = keyCount;
+        if (use_flashmem) {
+            s2_keys = 0;
+            for (uint8_t s = 0; s < sectorcnt; s++) {
+                s2_keys = MAX(s2_keys, s1_start[s]);
+            }
+        }
+
         // Keychunk loop
-        for (uint16_t i = 0; i < keyCount; i++) {
+        for (uint16_t i = 0; i < s2_keys; i++) {
 
             // Allow button press / usb cmd to interrupt device
             if (BUTTON_PRESS() || data_available()) {
@@ -2342,6 +2356,10 @@ out:
 
                 // strategy 1 already tried this chunk on it
                 if ((s < 40) && ((payload->skip_sectors[s / 8] >> (s % 8)) & 1)) {
+                    continue;
+                }
+
+                if (use_flashmem && (i >= s1_start[s])) {
                     continue;
                 }
 
