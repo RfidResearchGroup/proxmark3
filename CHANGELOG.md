@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf felica dump` - KMT parser skips unused all-FF history records (@iceman1001)
 - Added `hf mfdes view` - iCash 2.0 (Taiwan) parser (@iceman1001)
 - Changed `hf felica dump` - Rapica parser shows operator, stop and route, deposit and last fare (@iceman1001)
 - Added `hf felica dump` - Rapica (Kagoshima) and DO! card / Asaca (Asahikawa) parsers (@iceman1001)

@@ -82,6 +82,15 @@ static const char *kmt_type_str(uint8_t type) {
     }
 }
 
+// unused records are zero or all FF
+static bool kmt_record_empty(const uint8_t *b) {
+    bool ff = true;
+    for (size_t i = 0; i < KMT_BLOCK && ff; i++) {
+        ff = (b[i] == 0xFF);
+    }
+    return ff || b[0] == 0 || transit_bits_be(b + 8, 2, 0, 16) == 0;
+}
+
 int kmt_parser_parse(const transit_felica_card_t *card) {
     if (is_valid_kmt_card(card) == false) {
         return PM3_EINVARG;
@@ -115,7 +124,7 @@ int kmt_parser_parse(const transit_felica_card_t *card) {
     for (uint16_t i = 0; h != NULL && i < h->block_count; i++) {
         const uint8_t *b = h->blocks + ((size_t)i * KMT_BLOCK);
         uint16_t gate = (uint16_t)transit_bits_be(b + 8, 2, 0, 16);
-        if (b[0] == 0 || gate == 0) {
+        if (kmt_record_empty(b)) {
             continue;
         }
         char label[16], when[32], amount[24], station[32];
@@ -144,8 +153,10 @@ int kmt_selftest(void) {
     // 25000 IDR, last 3000 IDR, 42 transactions
     static const uint8_t bal[16] = { 0xA8, 0x61, 0x00, 0x00, 0xB8, 0x0B, 0x00, 0x00, 0, 0, 0, 0, 0, 0x00, 0x00, 0x2A };
     // train to Manggarai, 3000 IDR, 2020-02-03 08:15:00 local
-    static uint8_t hist[16];
-    memset(hist, 0, sizeof(hist));
+    // second record unused, all FF
+    static uint8_t hist[2 * KMT_BLOCK];
+    memset(hist, 0, KMT_BLOCK);
+    memset(hist + KMT_BLOCK, 0xFF, KMT_BLOCK);
     uint32_t t = (uint32_t)(((int64_t)(transit_days_from_civil(2020, 2, 3) - TRANSIT_DAYS_TO_2000) * 86400) + (8 * 3600) + (15 * 60) - KMT_TZ_OFFSET);
     transit_set_bits_be(hist, 4, 0, 32, t);
     transit_set_bits_be(hist + 4, 4, 0, 32, 3000);
@@ -154,7 +165,7 @@ int kmt_selftest(void) {
     hist[15] = 41;
 
     const transit_felica_service_t svc[] = {
-        { KMT_SERVICE_ID, 1, id }, { KMT_SERVICE_BALANCE, 1, bal }, { KMT_SERVICE_HISTORY, 1, hist },
+        { KMT_SERVICE_ID, 1, id }, { KMT_SERVICE_BALANCE, 1, bal }, { KMT_SERVICE_HISTORY, 2, hist },
     };
     transit_felica_system_t sys = { .system_code = KMT_SYSTEM_CODE, .service_count = ARRAYLEN(svc), .services = svc };
     transit_felica_card_t card = { .system_count = 1, .systems = &sys };
@@ -169,6 +180,8 @@ int kmt_selftest(void) {
     kmt_time_str(buf, sizeof(buf), old);
     ok &= transit_check_str("old epoch", buf, "2018-05-06 13:00:00");
     ok &= transit_check_str("station", kmt_station_str(0x0117), "Manggarai");
+    ok &= transit_check("trip record used", kmt_record_empty(hist), 0);
+    ok &= transit_check("FF record empty", kmt_record_empty(hist + KMT_BLOCK), 1);
     if (ok) {
         ok &= (kmt_parser_parse(&card) == PM3_SUCCESS);
     }
