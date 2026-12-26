@@ -6,6 +6,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hf 14b apdu` - chains command APDUs longer than the card's frame size (FSC from ATQB) (@iceman1001)
 - Changed `script run` - Python script opened through fileutils `openFileRead` (@iceman1001)
 - Changed `data load` - file read moved to fileutils `loadFilePM3` (@iceman1001)
+- Fixed `hf mf hardnested -r` - a nonce file with under 8 nonces could report a dictionary key that never fit (@iceman1001)
 - Changed `hf 14b sim` - APDU mode collects command APDUs the reader chains, up to 624 bytes, 2048 on PM5 (@iceman1001)
 - Changed `hf mf info` - NXP production info is one line under SAK, no key loading lines (@iceman1001)
 - Added `hf mf info` - NXP chip revision, fab and production date from block 0, experimental (@linuxgemini)

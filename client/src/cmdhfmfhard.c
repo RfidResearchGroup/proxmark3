@@ -2601,7 +2601,11 @@ static bool hardnested_dict_check(uint32_t uid, const uint32_t *nt_enc, const ui
         return false;
     }
 
+    // no card to confirm on, few nonces let wrong keys fit
     if (card == false) {
+        if ((num < 8) || (n != 1)) {
+            return false;
+        }
         *foundkey = bytes_to_num(fit, MIFARE_KEY_SIZE);
         return true;
     }
