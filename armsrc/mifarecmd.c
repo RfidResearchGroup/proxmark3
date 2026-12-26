@@ -2057,6 +2057,171 @@ static void chkKey_loopBonly(struct chk_t *c, struct sector_t *k_sector, uint8_t
 // arg1 = clear trace
 // arg2 = antal nycklar i keychunk
 // datain = keys as array
+#define CHK_NESTED_NONCES 8
+
+// nested auth from the known key to the target. 0: nonces, 1: the card NAKs the target, 2: failed
+static uint8_t chk_nested_nonces(const struct chk_t *c, uint8_t blk, uint8_t keytype, uint64_t key, uint8_t trg_blk, uint8_t trg_keytype, uint32_t *nt_enc, uint8_t *par_enc) {
+    uint8_t answer[MAX_MIFARE_FRAME_SIZE] = {0};
+    uint8_t par[1] = {0};
+    uint8_t n = 0, nak = 0, tries = 0;
+
+    while ((n < CHK_NESTED_NONCES) && (tries++ < (3 * CHK_NESTED_NONCES))) {
+
+        if (iso14443a_fast_select_card(c->uid, c->cl) == 0) {
+            continue;
+        }
+
+        if (mifare_classic_authex(c->pcs, c->cuid, blk, keytype, key, AUTH_FIRST, NULL, NULL)) {
+            continue;
+        }
+
+        uint16_t len = mifare_sendcmd_short(c->pcs, AUTH_NESTED, MIFARE_AUTH_KEYA + (trg_keytype & 1), trg_blk, answer, sizeof(answer), par, NULL);
+        bool complete = (len == 4) && iso14a_is_complete_frame(GetDemod14a(), 4);
+        CHK_TIMEOUT();
+
+        if (complete) {
+            nt_enc[n] = bytes_to_num(answer, 4);
+            par_enc[n] = par[0] >> 4;
+            n++;
+            nak = 0;
+        } else if ((len == 1) && (++nak == 3)) {
+            return 1;
+        }
+    }
+    return (n == CHK_NESTED_NONCES) ? 0 : 2;
+}
+
+// key decrypts the nested nonce to the parity bits the card sent
+static bool chk_nested_fits(const struct Crypto1State *init, uint32_t cuid, uint32_t nt_enc, uint8_t par_enc) {
+    struct Crypto1State st = *init;
+    for (int8_t b = 3; b >= 0; b--) {
+        uint8_t enc = (nt_enc >> (8 * b)) & 0xFF;
+        uint8_t dec = crypto1_byte(&st, enc ^ ((cuid >> (8 * b)) & 0xFF), 1) ^ enc;
+        if (((par_enc >> b) & 1) != (filter(st.odd) ^ oddparity8(dec))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// a key fits when at most one nonce misses, a wrong key does with ~1e-7
+static bool chk_nested_key_fits(uint64_t key, uint32_t cuid, const uint32_t *nt_enc, const uint8_t *par_enc) {
+    struct Crypto1State st;
+    crypto1_init(&st, key);
+    uint8_t miss = 0;
+    for (uint8_t n = 0; n < CHK_NESTED_NONCES; n++) {
+        if ((chk_nested_fits(&st, cuid, nt_enc[n], par_enc[n]) == false) && (++miss > 1)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// nested dictionary check of one open slot. Only keys that fit get an auth, a slot none fits is marked 2
+static uint8_t chk_nested_slot(struct chk_t *c, struct sector_t *k_sector, uint8_t *found, uint8_t *foundkeys, uint8_t *nokey,
+                               uint8_t kblk, uint8_t ktype, uint64_t kkey, uint8_t s, uint8_t t, const uint8_t *keys, uint16_t key_cnt) {
+    uint32_t nt_enc[CHK_NESTED_NONCES] = {0};
+    uint8_t par_enc[CHK_NESTED_NONCES] = {0};
+
+    uint8_t r = chk_nested_nonces(c, kblk, ktype, kkey, FirstBlockOfSector(s), t, nt_enc, par_enc);
+    if (r == 2) {
+        // left to the online loops
+        return 0;
+    }
+
+    bool fit = false;
+    if (r == 0) {
+        for (uint16_t k = 0; k < key_cnt; k++) {
+
+            if ((k & 0x3F) == 0) {
+                WDT_HIT();
+            }
+
+            uint64_t key = bytes_to_num(keys + (k * MF_KEY_LENGTH), MF_KEY_LENGTH);
+            if (chk_nested_key_fits(key, c->cuid, nt_enc, par_enc) == false) {
+                continue;
+            }
+
+            fit = true;
+            c->key = key;
+            c->block = FirstBlockOfSector(s);
+            c->keyType = t;
+            uint8_t res = chkKey(c);
+            if (res == 4) {
+                return 4;
+            }
+
+            if (res == 0) {
+                num_to_bytes(key, MF_KEY_LENGTH, (t == MF_KEY_A) ? k_sector[s].keyA : k_sector[s].keyB);
+                found[(s * 2) + t] = 1;
+                ++*foundkeys;
+                return 0;
+            }
+        }
+    }
+
+    // NAKed or no key fits, a key that fit but failed its auth is left to the online loops
+    if (fit == false) {
+        found[(s * 2) + t] = 2;
+        ++*foundkeys;
+        ++*nokey;
+    }
+    return 0;
+}
+
+// once a key is known, the nested dictionary check for every open slot. 4: card lost
+static uint8_t chk_nested_dict(struct chk_t *c, struct sector_t *k_sector, uint8_t *found, uint8_t *sectorcnt, uint8_t *foundkeys, uint8_t *nokey,
+                               const uint8_t *keys, uint16_t key_cnt) {
+
+    // known key, first slot found
+    int16_t ks = -1;
+    for (uint8_t m = 0; (m < (*sectorcnt * 2)) && (ks < 0); m++) {
+        if (found[m] == 1) {
+            ks = m;
+        }
+    }
+
+    if (ks < 0) {
+        return 0;
+    }
+
+    uint8_t kblk = FirstBlockOfSector(ks / 2);
+    uint8_t ktype = ks & 1;
+    uint64_t kkey = bytes_to_num((ktype == MF_KEY_A) ? k_sector[ks / 2].keyA : k_sector[ks / 2].keyB, MF_KEY_LENGTH);
+
+    // the known key has to fit its own nonces, else the card's nested auth isn't usable
+    uint32_t nt_enc[CHK_NESTED_NONCES] = {0};
+    uint8_t par_enc[CHK_NESTED_NONCES] = {0};
+    if ((chk_nested_nonces(c, kblk, ktype, kkey, kblk, ktype, nt_enc, par_enc) != 0) ||
+            (chk_nested_key_fits(kkey, c->cuid, nt_enc, par_enc) == false)) {
+        return 0;
+    }
+
+    for (uint8_t t = MF_KEY_A; t <= MF_KEY_B; t++) {
+
+        // B readable with A, as the online loops do
+        if (t == MF_KEY_B) {
+            chkKey_loopBonly(c, k_sector, found, sectorcnt, foundkeys);
+        }
+
+        for (uint8_t s = 0; s < *sectorcnt; s++) {
+
+            if (BUTTON_PRESS() || data_available()) {
+                return 0;
+            }
+
+            if (found[(s * 2) + t]) {
+                continue;
+            }
+
+            if (chk_nested_slot(c, k_sector, found, foundkeys, nokey, kblk, ktype, kkey, s, t, keys, key_cnt) == 4) {
+                return 4;
+            }
+        }
+    }
+    return 0;
+}
+
 // fchk reply: 40 sectors of keys, found bits for 80 keys, strategy 1 sector
 static void chk_fast_pack(uint8_t *tmp, const sector_t *k_sector, const uint8_t *found, uint8_t sectorcnt, uint8_t s1_sector) {
 
@@ -2105,6 +2270,10 @@ void MifareChkKeys_fast(const mf_chkkeys_fast_t *payload) {
 
     // flash dictionary: first key strategy 1 tried per sector, strategy 2 only needs the keys before it
     uint16_t s1_start[40] = {0};
+
+    // flash dictionary: once a key is found, the nested dictionary check does the open slots
+    bool nested_try = use_flashmem;
+    uint8_t nokey = 0;
 
     static uint32_t cuid = 0;
     static uint8_t cascade_levels = 0;
@@ -2251,6 +2420,7 @@ out:
     if (strategy == 1 || use_flashmem) {
 
         uint8_t newfound = foundkeys;
+        uint8_t skipped = foundkeys;
 
         uint16_t lastpos = 0;
         uint16_t s_point = 0;
@@ -2277,6 +2447,17 @@ out:
                 }
 
                 WDT_HIT();
+
+                if (nested_try && (foundkeys > skipped)) {
+                    nested_try = false;
+                    if (chk_nested_dict(&chk_data, k_sector, found, &sectorcnt, &foundkeys, &nokey, datain, keyCount) == 4) {
+                        goto OUT;
+                    }
+
+                    if (foundkeys == allkeys) {
+                        goto OUT;
+                    }
+                }
 
                 // assume: block0,1,2 has more read rights in accessbits than the sectortrailer. authenticating against block0 in each sector
                 chk_data.block = FirstBlockOfSector(s);
@@ -2400,6 +2581,17 @@ out:
 
             WDT_HIT();
 
+            if (nested_try && foundkeys) {
+                nested_try = false;
+                if (chk_nested_dict(&chk_data, k_sector, found, &sectorcnt, &foundkeys, &nokey, datain, keyCount) == 4) {
+                    goto OUT;
+                }
+
+                if (foundkeys == allkeys) {
+                    goto OUT;
+                }
+            }
+
             // new key
             chk_data.key = bytes_to_num(datain + (i * MF_KEY_LENGTH), MF_KEY_LENGTH);
 
@@ -2504,7 +2696,7 @@ OUT:
         BigBuf_Clear_keep_EM();
 
         // special trick ecfill
-        if (use_flashmem && foundkeys == allkeys) {
+        if (use_flashmem && (foundkeys == allkeys) && (nokey == 0)) {
 
             uint8_t block[16] = {0};
             for (int i = 0; i < sectorcnt; i++) {
