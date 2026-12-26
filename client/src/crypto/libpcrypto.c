@@ -1539,7 +1539,10 @@ void bin_xor(uint8_t *d1, const uint8_t *d2, size_t len) {
 
 void AddISO9797M2Padding(uint8_t *ddata, size_t *ddatalen, uint8_t *sdata, size_t sdatalen, size_t blocklen) {
     *ddatalen = sdatalen + 1;
-    *ddatalen += blocklen - *ddatalen % blocklen;
+    // no spare block when the pad byte fills the last one
+    if (*ddatalen % blocklen) {
+        *ddatalen += blocklen - *ddatalen % blocklen;
+    }
     memset(ddata, 0, *ddatalen);
     memcpy(ddata, sdata, sdatalen);
     ddata[sdatalen] = ISO9797_M2_PAD_BYTE;
