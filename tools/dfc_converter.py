@@ -381,6 +381,12 @@ def auth_mode(app):
     return "ISO" if ks2 & 0x20 else "D40"
 
 
+# hf mfdes dump leaves out the key settings the card did not give
+def require_key_settings(app, aid):
+    if "KeySettings" not in app or "NumKeysRaw" not in app:
+        raise ConversionError(f"Applications.{aid}: KeySettings and NumKeysRaw are required")
+
+
 def json_to_dfc(image):
     if image.get("FileType") != "mfdes v1" or image.get("Version") != 1:
         raise ConversionError("only Proxmark3 mfdes v1 JSON is supported")
@@ -401,6 +407,7 @@ def json_to_dfc(image):
     ]
     if "Signature" in card:
         lines.append(f"Card Static Signature: {spaced_hex(card['Signature'], 'Card.Signature', (56,))}")
+    require_key_settings(picc, "000000")
     lines.extend([
         f"PICC Key Settings 1: {spaced_hex(picc['KeySettings'], 'PICC Key Settings 1', (1,))}",
         f"PICC Key Settings 2: {spaced_hex(picc['NumKeysRaw'], 'PICC Key Settings 2', (1,))}",
@@ -420,6 +427,7 @@ def json_to_dfc(image):
             lines.append(f"{prefix} ISO File ID: {spaced_hex(app['ISOFileID'], prefix + ' ISO File ID', (2,))}")
         if "DFName" in app:
             lines.append(f"{prefix} DF Name: {spaced_hex(app['DFName'], prefix + ' DF Name')}")
+        require_key_settings(app, aid)
         lines.extend([
             f"{prefix} Key Settings 1: {spaced_hex(app['KeySettings'], prefix + ' Key Settings 1', (1,))}",
             f"{prefix} Key Settings 2: {spaced_hex(app['NumKeysRaw'], prefix + ' Key Settings 2', (1,))}",

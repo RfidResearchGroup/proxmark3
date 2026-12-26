@@ -3,6 +3,9 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mfdes info`, `lsapp`, `mad`, `dump` - an application list the card refuses is shown as n/a, not as 0 (@matrix)
+- Fixed `hf mfdes mad`, `dump` - free memory was 0 after a refused application list, `dump` saved key settings as 00 (@matrix)
+- Fixed `tools/dfc_converter.py` - a dump without key settings stopped with a KeyError, now with a conversion error (@matrix)
 - Fixed `hf gp`, `hf cepas` - APDU logging setting restored on exit (@iceman1001)
 - Fixed `trace save` and `.bin` dumps - the trace and dump save paths were ignored (@founder4)
 - Fixed `emv` commands - APDU logging setting restored on exit (@iceman1001)

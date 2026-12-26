@@ -194,6 +194,8 @@ typedef struct {
 typedef AppListElm_t AppListS[64];
 
 typedef struct {
+    bool appListRead;       // appCount is only valid when set
+    uint8_t appListStatus;  // card status when it refused the list
     size_t appCount;
     uint32_t freemem;
     AuthCommandsChk_t authCmdCheck;
@@ -202,6 +204,7 @@ typedef struct {
     uint8_t numKeysRaw;
     uint8_t numberOfKeys; // from numKeysRaw
 
+    bool keyVersion0Read;
     uint8_t keyVersion0;
 } PICCInfo_t;
 
@@ -269,6 +272,7 @@ int DesfireGetUID(DesfireContext_t *dctx, uint8_t *resp, size_t *resplen);
 int DesfireGetAIDList(DesfireContext_t *dctx, uint8_t *resp, size_t *resplen);
 int DesfireGetDFList(DesfireContext_t *dctx, uint8_t *resp, size_t *resplen);
 int DesfireFillPICCInfo(DesfireContext_t *dctx, PICCInfo_t *PICCInfo, bool deepmode);
+int DesfireReadAIDList(DesfireContext_t *dctx, PICCInfo_t *PICCInfo, uint8_t *resp, size_t *resplen);
 int DesfireFillAppList(DesfireContext_t *dctx, PICCInfo_t *PICCInfo, AppListS appList, bool deepmode, bool readFiles, bool fillAppSettings);
 void DesfirePrintPICCInfo(DesfireContext_t *dctx, PICCInfo_t *PICCInfo);
 void DesfirePrintAppList(DesfireContext_t *dctx, PICCInfo_t *PICCInfo, AppListS appList);

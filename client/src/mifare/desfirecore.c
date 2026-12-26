@@ -2085,6 +2085,7 @@ int DesfireFillPICCInfo(DesfireContext_t *dctx, PICCInfo_t *PICCInfo, bool deepm
     PICCInfo->keySettings = 0;
     PICCInfo->numKeysRaw = 0;
     PICCInfo->keyVersion0 = 0;
+    PICCInfo->keyVersion0Read = false;
     res = DesfireGetKeySettings(dctx, buf, &buflen);
     if (res == PM3_SUCCESS && buflen >= 2) {
         PICCInfo->keySettings = buf[0];
@@ -2095,6 +2096,7 @@ int DesfireFillPICCInfo(DesfireContext_t *dctx, PICCInfo_t *PICCInfo, bool deepm
             res = DesfireGetKeyVersion(dctx, &keyNum0, 1, buf, &buflen);
             if (res == PM3_SUCCESS && buflen > 0) {
                 PICCInfo->keyVersion0 = buf[0];
+                PICCInfo->keyVersion0Read = true;
             }
         }
     }
@@ -2114,18 +2116,44 @@ static int AppListSearchAID(uint32_t appNum, AppListS AppList, size_t appcount) 
     return -1;
 }
 
+// GetApplicationIDs, keeping apart an empty card and a card that refused the list
+int DesfireReadAIDList(DesfireContext_t *dctx, PICCInfo_t *PICCInfo, uint8_t *resp, size_t *resplen) {
+    PICCInfo->appCount = 0;
+    PICCInfo->appListRead = false;
+    PICCInfo->appListStatus = MFDES_S_OPERATION_OK;
+
+    int res = DesfireGetAIDList(dctx, resp, resplen);
+
+    if (res == PM3_SUCCESS) {
+        PICCInfo->appCount = *resplen / 3;
+        PICCInfo->appListRead = true;
+    } else if (res == PM3_EAPDU_FAIL) {
+        PICCInfo->appListStatus = dctx->lastRespCode;
+    }
+
+    return res;
+}
+
 int DesfireFillAppList(DesfireContext_t *dctx, PICCInfo_t *PICCInfo, AppListS appList, bool deepmode, bool readFiles, bool fillAppSettings) {
     uint8_t buf[250] = {0};
     size_t buflen = 0;
 
-    int res = DesfireGetAIDList(dctx, buf, &buflen);
-    if (res != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "Desfire GetAIDList command " _RED_("error") ". Result: %d", res);
+    int res = DesfireReadAIDList(dctx, PICCInfo, buf, &buflen);
+
+    // the card refused the list, the PICC level may still be readable
+    if (res == PM3_EAPDU_FAIL) {
+        DesfireFillPICCInfo(dctx, PICCInfo, deepmode);
         DropField();
         return PM3_ESOFT;
     }
 
-    PICCInfo->appCount = buflen / 3;
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(ERR, "Desfire GetAIDList command " _RED_("error") ". Result: %d", res);
+        PICCInfo->freemem = 0xffffffff;
+        DropField();
+        return PM3_ESOFT;
+    }
+
     for (int i = 0; i < buflen; i += 3)
         appList[i / 3].appNum = DesfireAIDByteToUint(&buf[i]);
 
@@ -2265,7 +2293,20 @@ dfnames_done:
 
 void DesfirePrintPICCInfo(DesfireContext_t *dctx, PICCInfo_t *PICCInfo) {
     PrintAndLogEx(SUCCESS, "------------------------------------ " _CYAN_("PICC level") " -------------------------------------");
-    PrintAndLogEx(SUCCESS, "# applications....... " _YELLOW_("%zu"), PICCInfo->appCount);
+
+    if (PICCInfo->appListRead) {
+        PrintAndLogEx(SUCCESS, "# applications....... " _YELLOW_("%zu"), PICCInfo->appCount);
+    } else if (PICCInfo->appListStatus != MFDES_S_OPERATION_OK) {
+        uint16_t sw = DESFIRE_GET_ISO_STATUS(PICCInfo->appListStatus);
+        PrintAndLogEx(SUCCESS, "# applications....... " _YELLOW_("n/a") " ( %s )", DesfireGetErrorString(PM3_EAPDU_FAIL, &sw));
+    } else {
+        PrintAndLogEx(SUCCESS, "# applications....... " _YELLOW_("n/a"));
+    }
+
+    if (PICCInfo->appListStatus == MFDES_E_AUTHENTICATION_ERROR) {
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf mfdes lsapp") "` with the card master key");
+    }
+
     PrintAndLogEx(SUCCESS, "");
 
     if (PICCInfo->authCmdCheck.checked) {

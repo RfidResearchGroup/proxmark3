@@ -1888,6 +1888,10 @@ int prepareJSON(json_t *root, JSONFileType ftype, uint8_t *data, size_t datalen,
                 JsonSaveInt(root, "$.Card.FreeMem", dump->freemem);
             }
 
+            if (dump->applist_refused) {
+                JsonSaveBoolean(root, "$.Card.AppListRefused", true);
+            }
+
             desfire_json_save_app(root, path, sizeof(path), &dump->picc);
 
             uint8_t appcount = dump->appcount;
@@ -3888,6 +3892,9 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
             dump->freemem = json_integer_value(jfree);
             dump->freemem_ok = true;
         }
+
+        json_t *jrefused = json_path_get(root, "$.Card.AppListRefused");
+        dump->applist_refused = json_is_true(jrefused);
 
         dump->picc.aid = 0x000000;
 
