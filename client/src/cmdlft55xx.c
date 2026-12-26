@@ -5507,7 +5507,26 @@ static int CmdT55xxWipe(const char *Cmd) {
     }
 
     bool Q5 = arg_get_lit(ctx, 3);
+    bool r0 = arg_get_lit(ctx, 4);
+    bool r1 = arg_get_lit(ctx, 5);
+    bool r2 = arg_get_lit(ctx, 6);
+    bool r3 = arg_get_lit(ctx, 7);
     CLIParserFree(ctx);
+
+    if ((r0 + r1 + r2 + r3) > 1) {
+        PrintAndLogEx(FAILED, "Error multiple downlink encoding");
+        return PM3_EINVARG;
+    }
+
+    uint8_t downlink_mode = config.downlink_mode;
+    if (r0)
+        downlink_mode = refFixedBit;
+    else if (r1)
+        downlink_mode = refLongLeading;
+    else if (r2)
+        downlink_mode = refLeading0;
+    else if (r3)
+        downlink_mode = ref1of4;
 
     PrintAndLogEx(INFO, "Target " _YELLOW_("%s")" tag", (Q5) ? "Q5/T5555" : "T55x7");
 
@@ -5538,14 +5557,14 @@ static int CmdT55xxWipe(const char *Cmd) {
     if (usepwd) {
         snprintf(pwcmd + strlen(wcmd), sizeof(wcmd) - strlen(wcmd), "-p %08x ", password);
     }
-    snprintf(pwcmd + strlen(wcmd), sizeof(wcmd) - strlen(wcmd), "-d %08X", block0);
+    snprintf(pwcmd + strlen(wcmd), sizeof(wcmd) - strlen(wcmd), "-d %08X --r%u", block0, downlink_mode);
 
     if (CmdT55xxWriteBlock(pwcmd) != PM3_SUCCESS)
         PrintAndLogEx(WARNING, "Warning: error writing blk 0");
 
     for (uint8_t blk = 1; blk < 8; blk++) {
 
-        snprintf(pwcmd, sizeof(wcmd), "-b %d -d 00000000", blk);
+        snprintf(pwcmd, sizeof(wcmd), "-b %d -d 00000000 --r%u", blk, downlink_mode);
 
         if (CmdT55xxWriteBlock(pwcmd) != PM3_SUCCESS)
             PrintAndLogEx(WARNING, "Warning: error writing blk %d", blk);
@@ -5554,8 +5573,8 @@ static int CmdT55xxWipe(const char *Cmd) {
     }
 
     // Check and rest t55xx downlink mode.
-    if (config.downlink_mode != T55XX_DLMODE_FIXED) { // Detect found a different mode so card must support
-        snprintf(pwcmd, sizeof(wcmd), "-b 3 --pg1 -d 00000000");
+    if (downlink_mode != T55XX_DLMODE_FIXED) { // Detect found a different mode so card must support
+        snprintf(pwcmd, sizeof(wcmd), "-b 3 --pg1 -d 00000000 --r%u", downlink_mode);
         if (CmdT55xxWriteBlock(pwcmd) != PM3_SUCCESS) {
             PrintAndLogEx(WARNING, "Warning: failed writing block 3 page 1 (config)");
         }
