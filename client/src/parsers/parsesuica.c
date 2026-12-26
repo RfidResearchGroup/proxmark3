@@ -254,6 +254,7 @@ typedef struct {
     uint16_t from;
     uint16_t to;
     uint16_t balance;
+    uint16_t serial;
     uint8_t region;
 } suica_trip_t;
 
@@ -278,6 +279,7 @@ static void suica_read_trip(const uint8_t *d, suica_trip_t *t) {
     t->from = MemBeToUint2byte(d + 6);
     t->to = MemBeToUint2byte(d + 8);
     t->balance = MemLeToUint2byte(d + 10);
+    t->serial = MemBeToUint2byte(d + 13);
     t->region = d[15];
 }
 
@@ -333,9 +335,9 @@ static void suica_print_trip(uint16_t idx, const suica_trip_t *t, const suica_tr
     char bal[24];
     transit_money_str(bal, sizeof(bal), t->balance, 0, NULL);
 
-    PrintAndLogEx(INFO, " %2u | %-16s | %-17s | %-20s | %6s | %7s | %s",
+    PrintAndLogEx(INFO, " %2u | %-16s | %-17s | %-20s | %6s | %7s | %5u | %s",
                   idx, date, suica_console_name(t->console), suica_process_name(t->process),
-                  fare, bal, where);
+                  fare, bal, t->serial, where);
 }
 
 //-----------------------------------------------------------------------------
@@ -403,8 +405,8 @@ int suica_parser_parse(const transit_felica_card_t *card) {
 
     PrintAndLogEx(INFO, "");
     PrintAndLogEx(INFO, "History, newest first. Stations are line/station codes, region per record");
-    PrintAndLogEx(INFO, "  # | Date             | Terminal          | Process              |   Fare | Balance | Stations");
-    PrintAndLogEx(INFO, "----+------------------+-------------------+----------------------+--------+---------+---------");
+    PrintAndLogEx(INFO, "  # | Date             | Terminal          | Process              |   Fare | Balance |   Seq | Stations");
+    PrintAndLogEx(INFO, "----+------------------+-------------------+----------------------+--------+---------+-------+---------");
 
     uint16_t shown = 0;
     for (uint16_t i = 0; i < h->block_count; i++) {
@@ -483,6 +485,8 @@ int suica_selftest(void) {
     b0[9] = 0x3D;
     b0[10] = 0xD2;  // 1234 little endian
     b0[11] = 0x04;
+    b0[13] = 0x01;  // serial 300 big endian
+    b0[14] = 0x2C;
     b1[0] = 0x07;
     b1[1] = 0x02;
     transit_set_bits_be(b1, SUICA_BLOCK_SIZE, 32, 7, 19);
@@ -509,6 +513,7 @@ int suica_selftest(void) {
     suica_bus_str(buf, sizeof(buf), 0x1204, 0x00C8);
     ok &= transit_check_str("bus stop", buf, "line 1204 stop 00C8 ( Nakasuji-eki )");
     ok &= transit_check("balance", t0.balance, 1234);
+    ok &= transit_check("serial", t0.serial, 300);
     ok &= transit_check("fare from older record", t1.balance - t0.balance, 166);
     ok &= transit_check("empty record unused", t2.used, 0);
 
