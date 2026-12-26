@@ -26,6 +26,7 @@
 #include "crypto/libpcrypto.h"
 #include "mifare/desfirecrypto.h"
 #include "mifare/lrpcrypto.h"
+#include "mifare/prime.h"
 
 static uint8_t CMACData[] = {0x6B, 0xC1, 0xBE, 0xE2, 0x2E, 0x40, 0x9F, 0x96,
                              0xE9, 0x3D, 0x7E, 0x11, 0x73, 0x93, 0x17, 0x2A,
@@ -834,6 +835,36 @@ static bool TestLRPSessionKeys(void) {
     return res;
 }
 
+// Synthetic vectors, not from real cards
+static bool TestBatchNumber(void) {
+    bool res = true;
+
+    uint8_t batch[] = {0x86, 0x28, 0xD1, 0x49, 0x30};
+    res = res && (strcmp(mifare_prime_get_batch_str(batch), "86 28 D1 49 30 ( ABC123 )") == 0);
+
+    // the last nibble is not text
+    batch[4] = 0x3F;
+    res = res && (strcmp(mifare_prime_get_batch_str(batch), "86 28 D1 49 3F ( ABC123 )") == 0);
+
+    // padding is dropped
+    uint8_t padded[] = {0x86, 0x28, 0xD1, 0x00, 0x00};
+    res = res && (strcmp(mifare_prime_get_batch_str(padded), "86 28 D1 00 00 ( ABC1 )") == 0);
+
+    // not text, hex only
+    uint8_t number[] = {0x12, 0x34, 0x56, 0x30, 0x30};
+    res = res && (strcmp(mifare_prime_get_batch_str(number), "12 34 56 30 30 ") == 0);
+
+    uint8_t high[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    res = res && (strcmp(mifare_prime_get_batch_str(high), "FF FF FF FF FF ") == 0);
+
+    // not set, hex only
+    uint8_t zero[] = {0x00, 0x00, 0x00, 0x00, 0x00};
+    res = res && (strcmp(mifare_prime_get_batch_str(zero), "00 00 00 00 00 ") == 0);
+
+    PrintAndLogEx(INFO, "Batch number...... ( %s )", (res) ? _GREEN_("ok") : _RED_("fail"));
+    return res;
+}
+
 bool DesfireTest(bool verbose) {
     bool res = true;
 
@@ -861,6 +892,7 @@ bool DesfireTest(bool verbose) {
     res = res && TestLRPSubkeys();
     res = res && TestLRPCMAC();
     res = res && TestLRPSessionKeys();
+    res = res && TestBatchNumber();
 
     PrintAndLogEx(INFO, "---------------------------");
     PrintAndLogEx(SUCCESS, "Tests ( %s )", (res) ? _GREEN_("ok") : _RED_("fail"));
