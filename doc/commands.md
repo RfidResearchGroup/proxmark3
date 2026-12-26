@@ -66,7 +66,7 @@ Check column "offline" for their availability.
 |`prefs set color        `|Y       |`Set color support`
 |`prefs set emoji        `|Y       |`Set emoji display`
 |`prefs set hints        `|Y       |`Set hint display`
-|`prefs set savepaths    `|Y       |`... to be adjusted next ... `
+|`prefs set savepaths    `|Y       |`Set file folders`
 |`prefs set output       `|Y       |`Set dump output style`
 |`prefs set plotsliders  `|Y       |`Set plot slider display`
 |`prefs set mqtt         `|Y       |`Set MQTT default values`
@@ -526,6 +526,9 @@ Check column "offline" for their availability.
 |`hf gp aids             `|N       |`Find applet AIDs via partial SELECT walk`
 |`hf gp info             `|N       |`Read card info without authentication`
 |`hf gp crs              `|N       |`List contactless applets via the CRS registry`
+|`hf gp auth             `|N       |`Open an SCP02 / SCP03 secure channel`
+|`hf gp session          `|Y       |`Show or close the secure channel`
+|`hf gp test             `|Y       |`Offline secure channel tests`
 
 
 ### hf gp transit
@@ -2069,6 +2072,7 @@ Check column "offline" for their availability.
 |`smart help             `|Y       |`This help`
 |`smart list             `|Y       |`List ISO 7816 history`
 |`smart brute            `|N       |`Bruteforce SFI`
+|`smart ccid             `|N       |`Turn pm3 into a USB CCID reader for the SIM slot`
 |`smart info             `|N       |`Tag information`
 |`smart pcsc             `|Y       |`Turn pm3 into pcsc reader and relay to host OS via vpcd`
 |`smart pps              `|N       |`Run an ISO 7816-3 PPS exchange`

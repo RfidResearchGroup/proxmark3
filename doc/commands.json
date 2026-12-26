@@ -4795,6 +4795,34 @@
             ],
             "usage": "hf gp aids [-hwav] [--prefix <hex>] [--quick]"
         },
+        "hf gp auth": {
+            "command": "hf gp auth",
+            "description": "Open a GlobalPlatform secure channel, SCP02 or SCP03 with AES-128 keys. The card cryptogram is checked before EXTERNAL AUTHENTICATE is sent, so a wrong key or diversification stops there. Some cards count INITIALIZE UPDATE too. Security level: 00 none, 01 C-MAC, 03 C-DEC C-MAC, 11 / 13 with R-MAC, 33 R-ENC (SCP03)",
+            "notes": [
+                "hf gp auth -> GP test key 404142..4F",
+                "hf gp auth -k 404142434445464748494A4B4C4D4E4F --sl 13",
+                "hf gp auth --enc <hex> --mac <hex> --dek <hex> --kdf emv",
+                "hf gp auth --s16 --sl 33 -> SCP03 S16 with R-ENC"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--aid <hex> Security domain AID (def: A000000151000000)",
+                "-k, --key <hex> Key for ENC, MAC and DEK, 16 bytes",
+                "--enc <hex> ENC key, 16 bytes",
+                "--mac <hex> MAC key, 16 bytes",
+                "--dek <hex> DEK key, 16 bytes",
+                "--kvn <dec> Key version number (def: 0, any)",
+                "--sl <hex> Security level (def: 03)",
+                "-i <hex> SCP02 i parameter (def: from Card Recognition Data, else 55)",
+                "--kdf <str> Key diversification: none, emv, visa2, visa, kdf3 (def: try all)",
+                "--s16 SCP03 with 16 byte challenges and MACs",
+                "-w, --wired Send data via contact (iso7816) interface. (def: Contactless)",
+                "-a, --apdu Show APDU requests and responses",
+                "-v, --verbose Verbose output"
+            ],
+            "usage": "hf gp auth [-hwav] [--aid <hex>] [-k <hex>] [--enc <hex>] [--mac <hex>] [--dek <hex>] [--kvn <dec>] [--sl <hex>] [-i <hex>] [--kdf <str>] [--s16]"
+        },
         "hf gp crs": {
             "command": "hf gp crs",
             "description": "List contactless applets registered in the GlobalPlatform CRS (Contactless Registry Service). GET STATUS on the CRS needs no keys.",
@@ -4828,6 +4856,32 @@
                 "-v, --verbose Verbose output"
             ],
             "usage": "hf gp info [-hwav]"
+        },
+        "hf gp session": {
+            "command": "hf gp session",
+            "description": "Show the client side secure channel state, or close it. Running another hf gp command ends the session.",
+            "notes": [
+                "hf gp session",
+                "hf gp session -c -> close and switch the field off"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-c, --close Close the session"
+            ],
+            "usage": "hf gp session [-hc]"
+        },
+        "hf gp test": {
+            "command": "hf gp test",
+            "description": "Offline tests of the secure channel against independently computed vectors. No card is needed, nothing is sent.",
+            "notes": [
+                "hf gp test"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help"
+            ],
+            "usage": "hf gp test [-h]"
         },
         "hf gp transit dump": {
             "command": "hf gp transit dump",
@@ -18309,7 +18363,8 @@
             "description": "Set persistent preference of file paths in the client",
             "notes": [
                 "prefs set savepaths --dump /home/mydumpfolder -> all dump files will be saved into this folder",
-                "prefs set savepaths --def /home/myfolder -c -> create if needed, all files will be saved into this folder"
+                "prefs set savepaths --def /home/myfolder -c -> create if needed, all files will be saved into this folder",
+                "prefs set savepaths --dump /home/mydumps --trace /home/mytraces -> set several at once"
             ],
             "offline": true,
             "options": [
@@ -18397,6 +18452,26 @@
                 "-t, --tlv executes TLV decoder if it possible"
             ],
             "usage": "smart brute [-ht]"
+        },
+        "smart ccid": {
+            "command": "smart ccid",
+            "description": "Re-enumerate the Proxmark3 as a USB CCID smart card reader. The card in the SIM slot is the card in slot 0, so PC/SC applications talk to it directly. The client loses the device. Press the button to bring it back, then `smart list` shows the exchanges. PC/SC names the reader after the manufacturer and product strings. Without --pid one is derived from them, so a renamed reader enumerates as a new device instead of showing a name the OS cached. Windows binds any CCID device. On Linux and macOS the CCID driver (libccid) only binds VID:PIDs listed in its Info.plist, so add this reader's VID:PID there and restart pcscd. By default the card is treated as a HID SAM: T=1 profile and a warm-up on power on, and Grace commands restored after Windows' usbccid driver rewrites them. --generic serves any contact card as it is.",
+            "notes": [
+                "smart ccid",
+                "smart ccid -m ACS -p \"ACR39U ICC Reader\" -> named like an ACR39U",
+                "smart ccid --generic -> any contact card",
+                "./pm3 -c \"smart ccid -m ACS -p 'ACR39U ICC Reader'\""
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-m, --manuf <str> manufacturer string (def: Proxmark3)",
+                "-p, --product <str> product string (def: SAM Reader)",
+                "--vid <hex> USB vendor id, 2 bytes (def: 9AC4)",
+                "--pid <hex> USB product id, 2 bytes (def: derived from the names)",
+                "--generic plain contact card, no SAM handling"
+            ],
+            "usage": "smart ccid [-h] [-m <str>] [-p <str>] [--vid <hex>] [--pid <hex>] [--generic]"
         },
         "smart info": {
             "command": "smart info",
@@ -18845,8 +18920,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 1053,
+        "commands_extracted": 1057,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-26T04:12:30+00:00"
+        "extracted_on": "2026-12-26T14:40:59+00:00"
     }
 }
