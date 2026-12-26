@@ -1157,7 +1157,8 @@ int gp_info(Iso7816CommandChannel channel, bool verbose) {
 
 #define GP_CHINA_DF             0x1001
 #define GP_CHINA_FID_LOG        0x18
-#define GP_CHINA_FILES          5
+#define GP_CHINA_FID_TRIP       0x1E
+#define GP_CHINA_FILES          7
 
 // application names the China parsers match on
 static const uint8_t gp_china_tunion[] = {0xA0, 0x00, 0x00, 0x06, 0x32, 0x01, 0x01, 0x05};
@@ -1200,17 +1201,53 @@ typedef struct {
     transit_china_card_t card;
 } gp_china_dump_t;
 
-static const uint8_t gp_china_fids[GP_CHINA_FILES] = {0x04, 0x05, 0x0A, 0x15, GP_CHINA_FID_LOG};
+static const uint8_t gp_china_fids[GP_CHINA_FILES] = {0x04, 0x05, 0x0A, 0x15, 0x17, GP_CHINA_FID_LOG, GP_CHINA_FID_TRIP};
 
-// binary EF by index into gp_china_fids, NULL for the log
+// binary EF by index into gp_china_fids, NULL for record EFs
 static const transit_china_file_t *gp_china_file(const transit_china_card_t *card, uint8_t i) {
-    const transit_china_file_t *files[] = {&card->file04, &card->file05, &card->file0a, &card->file15};
+    const transit_china_file_t *files[] = {&card->file04, &card->file05, &card->file0a, &card->file15, &card->file17};
     return (i < ARRAYLEN(files)) ? files[i] : NULL;
+}
+
+// record length by index into gp_china_fids, 0 for binary EFs
+static uint8_t gp_china_rec_len(uint8_t i) {
+    switch (gp_china_fids[i]) {
+        case GP_CHINA_FID_LOG:
+            return TRANSIT_CHINA_LOG_REC_LEN;
+        case GP_CHINA_FID_TRIP:
+            return TRANSIT_CHINA_TRIP_REC_LEN;
+        default:
+            return 0;
+    }
+}
+
+static uint8_t gp_china_rec_count(const transit_china_card_t *card, uint8_t i) {
+    return (gp_china_fids[i] == GP_CHINA_FID_TRIP) ? card->trip_count : card->log_count;
+}
+
+static const uint8_t *gp_china_rec(const transit_china_card_t *card, uint8_t i, uint8_t n) {
+    return (gp_china_fids[i] == GP_CHINA_FID_TRIP) ? card->trip[n] : card->log[n];
+}
+
+// record n to fill, NULL past the end
+static uint8_t *gp_china_rec_slot(transit_china_card_t *card, uint8_t i, uint8_t n) {
+    if (gp_china_fids[i] == GP_CHINA_FID_TRIP) {
+        return (n < TRANSIT_CHINA_TRIP_MAX) ? card->trip[n] : NULL;
+    }
+    return (n < TRANSIT_CHINA_LOG_MAX) ? card->log[n] : NULL;
+}
+
+static void gp_china_set_rec_count(transit_china_card_t *card, uint8_t i, uint8_t n) {
+    if (gp_china_fids[i] == GP_CHINA_FID_TRIP) {
+        card->trip_count = n;
+    } else {
+        card->log_count = n;
+    }
 }
 
 static bool gp_china_has_file(const transit_china_card_t *card, uint8_t i) {
     const transit_china_file_t *f = gp_china_file(card, i);
-    return (f == NULL) ? (card->log_count > 0) : (f->len > 0);
+    return (f == NULL) ? (gp_china_rec_count(card, i) > 0) : (f->len > 0);
 }
 
 // true on 9000
@@ -1238,31 +1275,33 @@ static bool gp_china_select_fid(Iso7816CommandChannel channel, uint16_t fid) {
     return gp_china_apdu(channel, 0x00, 0xA4, 0x00, 0x00, id, sizeof(id), 0, resp, sizeof(resp), &resp_len);
 }
 
-// selected EF or SFI (0 = current EF), log as records, others as binary
+// selected EF or SFI (0 = current EF), log and trips as records, others as binary
 static bool gp_china_read_file(Iso7816CommandChannel channel, gp_china_dump_t *d, uint8_t i, uint8_t sfi, gp_china_src_t src) {
     uint8_t resp[APDU_RES_LEN] = {0};
     size_t resp_len = 0;
     transit_china_card_t *card = &d->card;
 
-    if (gp_china_fids[i] == GP_CHINA_FID_LOG) {
+    uint8_t reclen = gp_china_rec_len(i);
+    if (reclen > 0) {
         uint8_t n = 0;
         uint8_t p2 = (uint8_t)((sfi << 3) | 0x04);
-        while (n < TRANSIT_CHINA_LOG_MAX &&
+        uint8_t *slot;
+        while ((slot = gp_china_rec_slot(card, i, n)) != NULL &&
                 gp_china_apdu(channel, 0x00, 0xB2, n + 1, p2, NULL, 0, 0, resp, sizeof(resp), &resp_len)) {
-            memset(card->log[n], 0, TRANSIT_CHINA_LOG_REC_LEN);
-            memcpy(card->log[n], resp, MIN(resp_len, (size_t)TRANSIT_CHINA_LOG_REC_LEN));
+            memset(slot, 0, reclen);
+            memcpy(slot, resp, MIN(resp_len, (size_t)reclen));
             n++;
         }
         if (n == 0) {
             return false;
         }
-        card->log_count = n;
+        gp_china_set_rec_count(card, i, n);
     } else {
         uint8_t p1 = (sfi == 0) ? 0x00 : (uint8_t)(0x80 | sfi);
         if (gp_china_apdu(channel, 0x00, 0xB0, p1, 0x00, NULL, 0, 0, resp, sizeof(resp), &resp_len) == false || resp_len == 0) {
             return false;
         }
-        transit_china_file_t *files[] = {&card->file04, &card->file05, &card->file0a, &card->file15};
+        transit_china_file_t *files[] = {&card->file04, &card->file05, &card->file0a, &card->file15, &card->file17};
         transit_china_file_t *f = files[i];
         f->len = (uint8_t)MIN(resp_len, (size_t)TRANSIT_CHINA_FILE_MAX);
         memcpy(f->data, resp, f->len);
@@ -1406,10 +1445,10 @@ static void gp_china_print(const gp_china_dump_t *d, bool verbose) {
             if (gp_china_has_file(card, i) == false) {
                 PrintAndLogEx(INFO, "EF %02X.......... " _RED_("not read"), gp_china_fids[i]);
             } else if (f == NULL) {
-                PrintAndLogEx(INFO, "EF %02X.......... %u records%s%s%s", gp_china_fids[i], card->log_count,
+                PrintAndLogEx(INFO, "EF %02X.......... %u records%s%s%s", gp_china_fids[i], gp_china_rec_count(card, i),
                               src[0] ? " ( " : "", src, src[0] ? " )" : "");
-                for (uint8_t n = 0; n < card->log_count; n++) {
-                    PrintAndLogEx(INFO, "Record %2u...... %s", n + 1, sprint_hex_inrow(card->log[n], TRANSIT_CHINA_LOG_REC_LEN));
+                for (uint8_t n = 0; n < gp_china_rec_count(card, i); n++) {
+                    PrintAndLogEx(INFO, "Record %2u...... %s", n + 1, sprint_hex_inrow(gp_china_rec(card, i, n), gp_china_rec_len(i)));
                 }
             } else {
                 PrintAndLogEx(INFO, "EF %02X.......... %s%s%s%s", gp_china_fids[i], sprint_hex_inrow(f->data, f->len),
@@ -1450,8 +1489,8 @@ static json_t *gp_china_to_json(const gp_china_dump_t *d) {
         const transit_china_file_t *f = gp_china_file(card, i);
         if (f == NULL) {
             json_t *recs = json_array();
-            for (uint8_t n = 0; n < card->log_count; n++) {
-                json_array_append_new(recs, json_string(sprint_hex_inrow(card->log[n], TRANSIT_CHINA_LOG_REC_LEN)));
+            for (uint8_t n = 0; n < gp_china_rec_count(card, i); n++) {
+                json_array_append_new(recs, json_string(sprint_hex_inrow(gp_china_rec(card, i, n), gp_china_rec_len(i))));
             }
             snprintf(path, sizeof(path), "$.Files.EF%02X.Records", gp_china_fids[i]);
             JsonSaveJsonObject(root, path, recs);
@@ -1492,7 +1531,7 @@ static int gp_china_from_json(json_t *root, gp_china_dump_t *d) {
         card->has_balance[i] = (JsonLoadBufAsHex(root, path, card->balance[i], 4, &len) == 0 && len == 4);
     }
 
-    transit_china_file_t *files[] = {&card->file04, &card->file05, &card->file0a, &card->file15};
+    transit_china_file_t *files[] = {&card->file04, &card->file05, &card->file0a, &card->file15, &card->file17};
     for (uint8_t i = 0; i < GP_CHINA_FILES; i++) {
         snprintf(path, sizeof(path), "$.Files.EF%02X", gp_china_fids[i]);
         json_t *e = json_path_get(root, path);
@@ -1500,14 +1539,18 @@ static int gp_china_from_json(json_t *root, gp_china_dump_t *d) {
             continue;
         }
 
-        if (gp_china_fids[i] == GP_CHINA_FID_LOG) {
+        uint8_t reclen = gp_china_rec_len(i);
+        if (reclen > 0) {
             json_t *recs = json_object_get(e, "Records");
-            for (size_t n = 0; n < json_array_size(recs) && card->log_count < TRANSIT_CHINA_LOG_MAX; n++) {
+            uint8_t cnt = 0;
+            uint8_t *slot;
+            for (size_t n = 0; n < json_array_size(recs) && (slot = gp_china_rec_slot(card, i, cnt)) != NULL; n++) {
                 const char *hex = json_string_value(json_array_get(recs, n));
-                if (hex != NULL && hex_to_bytes(hex, card->log[card->log_count], TRANSIT_CHINA_LOG_REC_LEN) > 0) {
-                    card->log_count++;
+                if (hex != NULL && hex_to_bytes(hex, slot, reclen) > 0) {
+                    cnt++;
                 }
             }
+            gp_china_set_rec_count(card, i, cnt);
         } else if (JsonLoadBufAsHex(e, "$.Data", files[i]->data, sizeof(files[i]->data), &len) == 0) {
             files[i]->len = (uint8_t)len;
         }

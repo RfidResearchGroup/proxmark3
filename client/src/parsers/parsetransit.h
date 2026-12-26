@@ -174,6 +174,8 @@ typedef struct {
 #define TRANSIT_CHINA_LOG_REC_LEN   23
 #define TRANSIT_CHINA_LOG_MAX       32
 #define TRANSIT_CHINA_BALANCES      4
+#define TRANSIT_CHINA_TRIP_REC_LEN  48
+#define TRANSIT_CHINA_TRIP_MAX      32
 
 typedef struct {
     uint8_t len;                // 0 when not read
@@ -189,8 +191,11 @@ typedef struct {
     transit_china_file_t file05;
     transit_china_file_t file0a;
     transit_china_file_t file15;                                // Shenzhen: FCI tag 8C when absent
+    transit_china_file_t file17;                                // T-Union management info
     uint8_t log_count;
     uint8_t log[TRANSIT_CHINA_LOG_MAX][TRANSIT_CHINA_LOG_REC_LEN];  // records of EF / SFI 18
+    uint8_t trip_count;
+    uint8_t trip[TRANSIT_CHINA_TRIP_MAX][TRANSIT_CHINA_TRIP_REC_LEN];   // T-Union trip records, SFI 1E
 } transit_china_card_t;
 
 //-----------------------------------------------------------------------------
