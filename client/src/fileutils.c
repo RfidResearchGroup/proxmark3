@@ -552,18 +552,8 @@ void truncate_filename(char *fn, uint16_t maxlen) {
 int saveFile(const char *preferredName, const char *suffix, const void *data, size_t datalen) {
     return saveFileEx(preferredName, suffix, data, datalen, spDefault);
 }
-int saveFileEx(const char *preferredName, const char *suffix, const void *data, size_t datalen, savePaths_t e_save_path) {
-    if (data == NULL || datalen == 0) {
-        return PM3_EINVARG;
-    }
-
-    char *fileName = newfilenamemcopyEx(preferredName, suffix, e_save_path);
-    if (fileName == NULL) {
-        return PM3_EMALLOC;
-    }
-
-    // We should have a valid filename now, e.g. dumpdata-3.bin
-
+// takes ownership of fileName
+static int save_file_binary(char *fileName, const void *data, size_t datalen) {
     // Opening file for writing in binary mode
     FILE *f = fopen(fileName, "wb");
     if (f == NULL) {
@@ -581,6 +571,33 @@ int saveFileEx(const char *preferredName, const char *suffix, const void *data, 
     PrintAndLogEx(SUCCESS, "Saved " _YELLOW_("%zu") " bytes to binary file `" _YELLOW_("%s") "`", datalen, fileName);
     free(fileName);
     return PM3_SUCCESS;
+}
+
+int saveFileEx(const char *preferredName, const char *suffix, const void *data, size_t datalen, savePaths_t e_save_path) {
+    if (data == NULL || datalen == 0) {
+        return PM3_EINVARG;
+    }
+
+    char *fileName = newfilenamemcopyEx(preferredName, suffix, e_save_path);
+    if (fileName == NULL) {
+        return PM3_EMALLOC;
+    }
+
+    // We should have a valid filename now, e.g. dumpdata-3.bin
+    return save_file_binary(fileName, data, datalen);
+}
+
+// exact name, no save path, no -001 numbering, overwrites
+int saveFileOverwrite(const char *preferredName, const char *suffix, const void *data, size_t datalen) {
+    if (data == NULL || datalen == 0) {
+        return PM3_EINVARG;
+    }
+
+    char *fileName = filenamemcopy(preferredName, suffix);
+    if (fileName == NULL) {
+        return PM3_EMALLOC;
+    }
+    return save_file_binary(fileName, data, datalen);
 }
 
 int saveFileTXT(const char *preferredName, const char *suffix, const void *data, size_t datalen, savePaths_t e_save_path) {

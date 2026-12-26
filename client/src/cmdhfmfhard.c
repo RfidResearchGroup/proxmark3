@@ -1365,48 +1365,50 @@ static int read_nonce_file(char *filename) {
         PrintAndLogEx(WARNING, "Filename is NULL");
         return PM3_EINVARG;
     }
-    FILE *fnonces = NULL;
     char progress_text[80] = "";
-    uint8_t read_buf[9];
 
     num_acquired_nonces = 0;
-    if ((fnonces = fopen(filename, "rb")) == NULL) {
-        PrintAndLogEx(WARNING, "Could not open file " _YELLOW_("%s"), filename);
+
+    uint8_t *data = NULL;
+    size_t datalen = 0;
+    if (loadFile_safeEx(filename, ".bin", (void **)&data, &datalen, false) != PM3_SUCCESS) {
         return PM3_EFILE;
     }
 
     snprintf(progress_text, 80, "Reading nonces from file %s", filename);
     hardnested_print_progress(0, progress_text, (float)(1LL << 47), 0);
-    size_t bytes_read = fread(read_buf, 1, 6, fnonces);
-    if (bytes_read != 6) {
+
+    // 4 bytes cuid, target block, target key type, then 9 byte nonce pairs
+    if (datalen < 6) {
         PrintAndLogEx(ERR, "File reading error.");
-        fclose(fnonces);
+        free(data);
         return PM3_EFILE;
     }
-    cuid = bytes_to_num(read_buf, 4);
-    uint8_t trgBlockNo = bytes_to_num(read_buf + 4, 1);
-    uint8_t trgKeyType = bytes_to_num(read_buf + 5, 1);
+    cuid = bytes_to_num(data, 4);
+    uint8_t trgBlockNo = bytes_to_num(data + 4, 1);
+    uint8_t trgKeyType = bytes_to_num(data + 5, 1);
 
-    bytes_read = fread(read_buf, 1, 9, fnonces);
-    while (bytes_read == 9) {
-        uint32_t nt_enc1 = bytes_to_num(read_buf, 4);
-        uint32_t nt_enc2 = bytes_to_num(read_buf + 4, 4);
-        uint8_t par_enc = bytes_to_num(read_buf + 8, 1);
+    for (size_t i = 6; i + MFC_NONCE_PAIR_SIZE <= datalen; i += MFC_NONCE_PAIR_SIZE) {
+        const uint8_t *p = data + i;
+        uint32_t nt_enc1 = bytes_to_num(p, 4);
+        uint32_t nt_enc2 = bytes_to_num(p + 4, 4);
+        uint8_t par_enc = bytes_to_num(p + 8, 1);
 
         int add_res = add_nonce(nt_enc1, par_enc >> 4);
         if (add_res == PM3_EMALLOC) {
+            free(data);
             return add_res;
         }
 
         add_res = add_nonce(nt_enc2, par_enc & 0x0f);
         if (add_res == PM3_EMALLOC) {
+            free(data);
             return add_res;
         }
 
         num_acquired_nonces += 2;
-        bytes_read = fread(read_buf, 1, 9, fnonces);
     }
-    fclose(fnonces);
+    free(data);
 
     char progress_string[80];
     snprintf(progress_string, sizeof(progress_string), "Read %u nonces from file. cuid = %08x", num_acquired_nonces, cuid);
@@ -1737,13 +1739,16 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
 
     float brute_force_depth;
 
-    FILE *fnonces = NULL;
+    // nonce file content, saved when acquisition ends
+    uint8_t *fbuf = NULL;
+    size_t fbuf_len = 0;
+    size_t fbuf_size = 0;
+    int res = PM3_SUCCESS;
 
     // init to ZERO
     PacketResponseNG resp;
     memset(&resp, 0, sizeof(resp));
 
-    uint8_t write_buf[9];
     char progress_text[80];
 
     do {
@@ -1788,21 +1793,22 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
             }
 
             cuid = ((const mf_nonces_resp_t *)resp.data.asBytes)->cuid;
-            if (nonce_file_write && fnonces == NULL) {
+            if (nonce_file_write && fbuf == NULL) {
 
-                if ((fnonces = fopen(filename, "wb")) == NULL) {
-                    PrintAndLogEx(WARNING, "Could not create file " _YELLOW_("%s"), filename);
+                fbuf_size = 6 + (256 * MFC_NONCE_PAIR_SIZE);
+                fbuf = calloc(fbuf_size, sizeof(uint8_t));
+                if (fbuf == NULL) {
+                    PrintAndLogEx(WARNING, "Failed to allocate memory");
                     DropField();
-                    return PM3_EFILE;
+                    return PM3_EMALLOC;
                 }
 
                 snprintf(progress_text, 80, "Writing acquired nonces to binary file %s", filename);
                 hardnested_print_progress(0, progress_text, (float)(1LL << 47), 0);
-                num_to_bytes(cuid, 4, write_buf);
-                fwrite(write_buf, 1, 4, fnonces);
-                fwrite(&trgBlockNo, 1, 1, fnonces);
-                fwrite(&trgKeyType, 1, 1, fnonces);
-                fflush(fnonces);
+                num_to_bytes(cuid, 4, fbuf);
+                fbuf[4] = trgBlockNo;
+                fbuf[5] = trgKeyType;
+                fbuf_len = 6;
             }
         }
 
@@ -1814,11 +1820,23 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
 
             if (resp.length < sizeof(mf_nonces_resp_t) + ((num_sampled_nonces / 2) * MFC_NONCE_PAIR_SIZE)) {
                 PrintAndLogEx(FAILED, "Truncated nonce reply, got %u bytes for %u nonces", resp.length, num_sampled_nonces);
-                if (nonce_file_write) {
-                    fclose(fnonces);
-                }
                 DropField();
-                return PM3_ESOFT;
+                res = PM3_ESOFT;
+                goto out;
+            }
+
+            // room for this reply in the nonce file
+            if (fbuf && (fbuf_len + ((num_sampled_nonces / 2) * MFC_NONCE_PAIR_SIZE) > fbuf_size)) {
+                size_t newsize = (fbuf_size * 2) + ((num_sampled_nonces / 2) * MFC_NONCE_PAIR_SIZE);
+                uint8_t *tmp = realloc(fbuf, newsize);
+                if (tmp == NULL) {
+                    PrintAndLogEx(WARNING, "Failed to allocate memory");
+                    DropField();
+                    res = PM3_EMALLOC;
+                    goto out;
+                }
+                fbuf = tmp;
+                fbuf_size = newsize;
             }
 
             for (uint16_t i = 0; i < num_sampled_nonces; i += 2) {
@@ -1831,7 +1849,8 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
                 int add_res = add_nonce(nt_enc1, par_enc >> 4);
                 if (add_res == PM3_EMALLOC) {
                     DropField();
-                    return add_res;
+                    res = add_res;
+                    goto out;
                 }
 
                 num_acquired_nonces += add_res;
@@ -1840,13 +1859,14 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
                 add_res = add_nonce(nt_enc2, par_enc & 0x0f);
                 if (add_res == PM3_EMALLOC) {
                     DropField();
-                    return add_res;
+                    res = add_res;
+                    goto out;
                 }
                 num_acquired_nonces += add_res;
 
-                if (nonce_file_write) {
-                    fwrite(bufp, 1, MFC_NONCE_PAIR_SIZE, fnonces);
-                    fflush(fnonces);
+                if (fbuf) {
+                    memcpy(fbuf + fbuf_len, bufp, MFC_NONCE_PAIR_SIZE);
+                    fbuf_len += MFC_NONCE_PAIR_SIZE;
                 }
                 bufp += MFC_NONCE_PAIR_SIZE;
             }
@@ -1865,10 +1885,8 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
 
                     if (got_match == false) {
                         PrintAndLogEx(FAILED, "No match for the First_Byte_Sum (%u), is the card a genuine MFC Ev1? ", first_byte_Sum);
-                        if (nonce_file_write) {
-                            fclose(fnonces);
-                        }
-                        return PM3_EWRONGANSWER;
+                        res = PM3_EWRONGANSWER;
+                        goto out;
                     }
 
                     hardnested_stage |= CHECK_2ND_BYTES;
@@ -1898,20 +1916,16 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
         if (initialize == false) {
 
             if (WaitForResponseTimeout(CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES, &resp, 3000) == false) {
-                if (nonce_file_write) {
-                    fclose(fnonces);
-                }
                 DropField();
-                return PM3_ETIMEOUT;
+                res = PM3_ETIMEOUT;
+                goto out;
             }
 
             // error during nested_hard
             if (resp.status != PM3_SUCCESS) {
-                if (nonce_file_write) {
-                    fclose(fnonces);
-                }
                 DropField();
-                return resp.status;
+                res = resp.status;
+                goto out;
             }
         }
 
@@ -1925,11 +1939,13 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
 
     } while (field_off || acquisition_completed == false);
 
-    if (nonce_file_write) {
-        fclose(fnonces);
+out:
+    // the nonces so far, also when acquisition failed
+    if (fbuf) {
+        saveFileOverwrite(filename, ".bin", fbuf, fbuf_len);
+        free(fbuf);
     }
-
-    return PM3_SUCCESS;
+    return res;
 }
 
 static inline bool invariant_holds(uint_fast8_t byte_diff, uint_fast32_t state1, uint_fast32_t state2, uint_fast8_t bit, uint_fast8_t state_bit) {
