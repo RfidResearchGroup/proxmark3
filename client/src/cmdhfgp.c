@@ -784,7 +784,7 @@ static const gp_factory_t gp_ic_fabricators[] = {
 };
 
 static const gp_factory_t gp_module_fabricators[] = {
-    {0x4070, "Philips", NULL},
+    {0x4070, "NXP, formerly Philips", NULL},
     {0x4790, "NXP", NULL},
     {0x4810, "NXP", NULL},
     {0x4812, "NXP", "Bangkok"},
@@ -849,14 +849,8 @@ static void gp_print_cplc(const uint8_t *p, size_t len, bool verbose) {
         return;
     }
 
-    uint16_t fab = (p[0] << 8) | p[1];
-    const gp_factory_t *f = gp_find_factory(gp_ic_fabricators, ARRAYLEN(gp_ic_fabricators), fab);
-    const char *fab_str = (fab == 0) ? "not set" : "unknown";
-    if (f) {
-        fab_str = f->name;
-    }
     PrintAndLogEx(INFO, "--- " _CYAN_("CPLC") " ---------------------------------");
-    PrintAndLogEx(SUCCESS, "  IC fabricator......... %04X ( " _YELLOW_("%s") " )", fab, fab_str);
+    gp_print_factory("IC fabricator.........", p, gp_ic_fabricators, ARRAYLEN(gp_ic_fabricators), verbose);
     PrintAndLogEx(SUCCESS, "  IC type............... %02X%02X", p[2], p[3]);
     PrintAndLogEx(SUCCESS, "  OS ID................. %02X%02X", p[4], p[5]);
     gp_print_cplc_date("OS release date.......", p + 6);
