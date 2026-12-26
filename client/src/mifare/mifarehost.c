@@ -355,8 +355,8 @@ static int mf_check_keys_fast_impl(uint8_t sectorsCnt, uint8_t firstChunk, uint8
         PrintAndLogEx(INFO, "Chunk %.1fs | found %u/%u keys (%u)", (float)(t2 / 1000.0), curr_keys, (sectorsCnt << 1), size);
     }
 
-    // all keys?
-    if (curr_keys == sectorsCnt * 2 || lastChunk) {
+    // all keys?  Newer firmware sends the key table on every chunk
+    if ((curr_keys == sectorsCnt * 2) || lastChunk || (resp.length == 480 + 10 + 1)) {
 
         // success array. each byte is status of key
         uint8_t arr[80];
@@ -402,7 +402,7 @@ static int mf_check_keys_fast_impl(uint8_t sectorsCnt, uint8_t firstChunk, uint8
         }
 
         // if some keys was found
-        if (curr_keys > 0)  {
+        if ((curr_keys > 0) && lastChunk)  {
             return PM3_EPARTIAL;
         }
 

@@ -2049,6 +2049,27 @@ static void chkKey_loopBonly(struct chk_t *c, struct sector_t *k_sector, uint8_t
 // arg1 = clear trace
 // arg2 = antal nycklar i keychunk
 // datain = keys as array
+// fchk reply: 40 sectors of keys, found bits for 80 keys, strategy 1 sector
+static void chk_fast_pack(uint8_t *tmp, const sector_t *k_sector, const uint8_t *found, uint8_t sectorcnt, uint8_t s1_sector) {
+
+    uint64_t foo = 0;
+    for (uint8_t m = 0; m < 64; m++) {
+        foo |= ((uint64_t)(found[m] & 1) << m);
+    }
+
+    uint16_t bar = 0;
+    uint8_t j = 0;
+    for (uint8_t m = 64; m < 80; m++) {
+        bar |= ((uint16_t)(found[m] & 1) << j++);
+    }
+
+    memcpy(tmp, k_sector, sectorcnt * sizeof(sector_t));
+    num_to_bytes(foo, 8, tmp + 480);
+    tmp[488] = bar & 0xFF;
+    tmp[489] = bar >> 8 & 0xFF;
+    tmp[490] = s1_sector;
+}
+
 void MifareChkKeys_fast(const mf_chkkeys_fast_t *payload) {
 
     // first call or
@@ -2442,17 +2463,6 @@ OUT:
     // All keys found, send to client, or last keychunk from client
     if (foundkeys == allkeys || lastchunk) {
 
-        uint64_t foo = 0;
-        for (uint8_t m = 0; m < 64; m++) {
-            foo |= ((uint64_t)(found[m] & 1) << m);
-        }
-
-        uint16_t bar = 0;
-        uint8_t j = 0;
-        for (uint8_t m = 64; m < ARRAYLEN(found); m++) {
-            bar |= ((uint16_t)(found[m] & 1) << j++);
-        }
-
         uint8_t *tmp = BigBuf_calloc(480 + 10 + 1);
         if (tmp == NULL) {
             if (g_dbglevel >= DBG_ERROR) DbpString("ChkKeys fast: failed to allocate buffer");
@@ -2465,12 +2475,7 @@ OUT:
             return;
         }
 
-        memcpy(tmp, k_sector, sectorcnt * sizeof(sector_t));
-        num_to_bytes(foo, 8, tmp + 480);
-        tmp[488] = bar & 0xFF;
-        tmp[489] = bar >> 8 & 0xFF;
-        tmp[490] = s1_sector;
-
+        chk_fast_pack(tmp, k_sector, found, sectorcnt, s1_sector);
         reply_ng(CMD_HF_MIFARE_CHKKEYS_FAST, foundkeys, tmp, 480 + 10 + 1);
 
         set_tracing(false);
@@ -2503,8 +2508,15 @@ OUT:
             MifareECardLoad(sectorcnt, MF_KEY_A, NULL, NULL, NULL);
         }
     } else {
-        // partial/none keys found
-        reply_ng(CMD_HF_MIFARE_CHKKEYS_FAST, foundkeys, &s1_sector, sizeof(s1_sector));
+        // partial/none keys found, with the key table when there is room for it
+        uint8_t *tmp = BigBuf_calloc(480 + 10 + 1);
+        if (tmp == NULL) {
+            reply_ng(CMD_HF_MIFARE_CHKKEYS_FAST, foundkeys, &s1_sector, sizeof(s1_sector));
+        } else {
+            chk_fast_pack(tmp, k_sector, found, sectorcnt, s1_sector);
+            reply_ng(CMD_HF_MIFARE_CHKKEYS_FAST, foundkeys, tmp, 480 + 10 + 1);
+            BigBuf_free_keep_EM();
+        }
     }
 
     g_dbglevel = oldbg;
