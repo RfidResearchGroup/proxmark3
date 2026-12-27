@@ -7,6 +7,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `hf felica dump` - reads protected services with matching DES keysets, `--no-auth` skips (@iceman1001)
 - Changed `hf felica auth1`, `auth2`, `read` - shared DES session via `-k`, like the AES commands (@iceman1001)
 - Fixed `hf 14a sniff` - dropped ~5% of samples on PM3 since LTO, iso14443a.o now built without it (thx pm3py fork) (@iceman1001)
+- Changed `lf paradox demod`, `lf search` - a Paradox card with a CRC error is still shown, but no longer counts as a valid read (@mfcarroll)
+- Fixed `lf paradox demod` / `lf paradox reader` - a cut off or damaged frame no longer reads as another card (@mfcarroll)
 - Changed `hf 15 info` - NTAG 5 variant, ICODE SLIX-N, NXP customer ID (@linuxgemini)
 - Added `hf felica read` - DES authenticated read (0x14) of protected service blocks (@iceman1001)
 - Changed `hf fudan rdbl` - reads a block, same unauthenticated read as `hf fudan dump` (@iceman1001)
