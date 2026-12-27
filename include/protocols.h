@@ -522,6 +522,15 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 #define ISO15693_SLIX_PROT_WRITE             0x02
 #define ISO15693_SLIX_PROT_HI_SHIFT          4
 
+// GET NXP SYSTEM INFO feature flags, byte 0
+#define ISO15693_NXP_FEAT_INVREAD_EXT        0x20
+#define ISO15693_NXP_FEAT_CID                0x80
+
+// INVENTORY READ, extended mode bit in the mask length, and extended options
+#define ISO15693_INVREAD_EXTENDED            0x80
+#define ISO15693_INVREAD_CID_RESPONSE        0x08
+#define ISO15693_INVREAD_SKIP_DATA           0x10
+
 //
 #define ISO15693_MAGIC_WRITE                 0xE0
 
