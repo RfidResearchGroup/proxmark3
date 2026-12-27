@@ -3946,6 +3946,50 @@ static int CmdEMVExec(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+static int emv_encode_pdol(const struct tlv *pdol, struct tlvdb *root, uint8_t **encoded, size_t *len) {
+    struct tlv *data = dol_process(pdol, root, 0x83);
+    if (!data) {
+        size_t requested;
+        if (dol_get_length(pdol, &requested))
+            return PM3_EMALLOC;
+        PrintAndLogEx(FAILED, "Invalid PDOL (9F38)");
+        return PM3_EWRONGANSWER;
+    }
+
+    *encoded = tlv_encode(data, len);
+    free(data);
+    if (!*encoded)
+        return PM3_EMALLOC;
+
+    // Short GPO APDU: four header bytes, Lc, tag 83 and Le.
+    if (*len > UINT8_MAX || *len + 6 > APDU_RES_LEN) {
+        PrintAndLogEx(FAILED, "PDOL data too long for GPO (%zu bytes encoded)", *len);
+        free(*encoded);
+        *encoded = NULL;
+        return PM3_EOVFLOW;
+    }
+    return PM3_SUCCESS;
+}
+
+static int emv_read_application_record(Iso7816CommandChannel channel, uint8_t sfi, uint8_t n,
+                                       uint8_t *buf, size_t *len, struct tlvdb **record) {
+    uint16_t sw = 0;
+    int res = EMVReadRecord(channel, true, sfi, n, buf, APDU_RES_LEN, len, &sw, NULL);
+    if (res) {
+        if (sw)
+            PrintAndLogEx(FAILED, "READ RECORD SFI %u record %u failed: %04X - %s", sfi, n, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        else
+            PrintAndLogEx(FAILED, "READ RECORD SFI %u record %u failed without a status word", sfi, n);
+        return res;
+    }
+    if (!emv_parse_record(sfi, buf, *len, record)) {
+        PrintAndLogEx(FAILED, "Invalid record at SFI %u record %u: %s", sfi, n,
+                      *len ? "expected a single 70 template" : "empty response");
+        return PM3_EWRONGANSWER;
+    }
+    return PM3_SUCCESS;
+}
+
 static int CmdEMVScan(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "emv scan",
@@ -5425,27 +5469,11 @@ static int emv_reader_gpo(Iso7816CommandChannel channel, struct tlvdb *root, con
         if (res)
             return res;
 
-        struct tlv *data = dol_process(pdol, root, 0x83);
-        if (!data) {
-            size_t requested;
-            if (dol_get_length(pdol, &requested))
-                return PM3_EMALLOC;
-            PrintAndLogEx(FAILED, "Invalid PDOL (9F38)");
-            return PM3_EWRONGANSWER;
-        }
-
-        size_t encoded_len = 0;
-        uint8_t *encoded = tlv_encode(data, &encoded_len);
-        free(data);
-        if (!encoded)
-            return PM3_EMALLOC;
-
-        // Short GPO APDU: four header bytes, Lc, tag 83 and Le.
-        if (encoded_len > UINT8_MAX || encoded_len + 6 > APDU_RES_LEN) {
-            PrintAndLogEx(FAILED, "PDOL data too long for GPO (%zu bytes encoded)", encoded_len);
-            free(encoded);
-            return PM3_EOVFLOW;
-        }
+        size_t encoded_len;
+        uint8_t *encoded;
+        res = emv_encode_pdol(pdol, root, &encoded, &encoded_len);
+        if (res)
+            return res;
 
         if (verbose)
             PrintAndLogEx(INFO, "Trying GPO profile %s with PDOL %s", TransactionTypeStr[tt], sprint_hex_inrow(encoded, encoded_len));
@@ -5504,19 +5532,8 @@ static int emv_read_records(Iso7816CommandChannel channel, const struct tlv *afl
 
         for (unsigned n = entry[1]; n <= entry[2]; n++) {
             size_t len = 0;
-            uint16_t sw = 0;
-            int res = EMVReadRecord(channel, true, sfi, n, buf, sizeof(buf), &len, &sw, NULL);
             struct tlvdb *record = NULL;
-            if (res) {
-                if (sw)
-                    PrintAndLogEx(FAILED, "READ RECORD SFI %u record %u failed: %04X - %s", sfi, n, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-                else
-                    PrintAndLogEx(FAILED, "READ RECORD SFI %u record %u failed without a status word", sfi, n);
-            } else if (!emv_parse_record(sfi, buf, len, &record)) {
-                PrintAndLogEx(FAILED, "Invalid record at SFI %u record %u: %s", sfi, n,
-                              len ? "expected a single 70 template" : "empty response");
-                res = PM3_EWRONGANSWER;
-            }
+            int res = emv_read_application_record(channel, sfi, n, buf, &len, &record);
             if (res) {
                 if (!result)
                     result = res;
