@@ -460,6 +460,8 @@ while true; do
       if ! CheckExecute "prefs savepaths several"          "$CLIENTBIN -c 'prefs set savepaths --def client --dump tools --trace doc' 2>&1 | grep -c '( new )'" "^3$"; then break; fi
       if ! CheckExecute "prefs savepaths missing"          "$CLIENTBIN -c 'prefs set savepaths --dump client; prefs set savepaths --dump $PREFSDIR/new; prefs get savepaths' 2>&1" "\]  +dump save path\.+ client"; then break; fi
       if ! CheckExecute "prefs savepaths create"           "$CLIENTBIN -c 'prefs set savepaths --dump $PREFSDIR/new -c' 2>&1; rmdir $PREFSDIR/new && echo created" "^created$"; then break; fi
+      if ! CheckExecute "prefs savepaths trace save"       "$CLIENTBIN -c 'prefs set savepaths --def $PREFSDIR --trace $PREFSDIR/new -c; trace load -f traces/hf_14a_mfu.trace; trace save -1 -f test' 2>&1; rm $PREFSDIR/new/test.trace && rmdir $PREFSDIR/new && echo saved" "^saved$"; then break; fi
+      if ! CheckExecute "prefs savepaths dump save"        "$CLIENTBIN -c 'prefs set savepaths --def $PREFSDIR --dump $PREFSDIR/new -c; wiegand downgrade --new 068F80A8C0 --dg legacy' 2>&1; rm $PREFSDIR/new/*.bin $PREFSDIR/new/*.json && rmdir $PREFSDIR/new && echo saved" "^saved$"; then break; fi
       if ! CheckExecute "prefs savepaths create none"      "$CLIENTBIN -c 'prefs set savepaths --def $PREFSDIR/new --dump Makefile -c' 2>&1; rmdir $PREFSDIR && echo empty" "^empty$"; then break; fi
 
       echo -e "\n${C_BLUE}Testing scripts:${C_NC}"

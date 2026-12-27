@@ -1687,7 +1687,7 @@ static int CmdTraceSave(const char *Cmd) {
             PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("trace load") "` to load a trace from file");
         }
     } else {
-        res = saveFile(filename, ".trace", trace, trace_len);
+        res = saveFileEx(filename, ".trace", trace, trace_len, spTrace);
     }
 
     if (is_owner) {
