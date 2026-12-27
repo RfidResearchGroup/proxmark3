@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Removed `--gdm` from `hf mf c*` - they are for gen1a/b cards, use `hf mf gdm*` for GDM cards (@0x6r1an0y)
+- Changed `lf t55xx` - named downlink command flags, shared by client and firmware (@iceman1001)
 - Changed `hf mf` - named flags for nonce collection and `fchk` single sector mode (@iceman1001)
 - Changed `hf 14a sniff` - named trigger flags, also used by the HID config card sniff (@iceman1001)
 - Changed HID SAM commands - named flags instead of bare bit numbers (@iceman1001)

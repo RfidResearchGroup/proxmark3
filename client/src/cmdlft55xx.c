@@ -748,10 +748,10 @@ int t55xxWrite(uint8_t block, bool page1, bool usepwd, bool testMode, uint32_t p
     }
 
     uint8_t flags;
-    flags  = (usepwd)   ? 0x1 : 0;
-    flags |= (page1)    ? 0x2 : 0;
-    flags |= (testMode) ? 0x4 : 0;
-    flags |= (downlink_mode << 3);
+    flags  = (usepwd)   ? T55XX_FLAG_PWD : 0;
+    flags |= (page1)    ? T55XX_FLAG_PAGE1 : 0;
+    flags |= (testMode) ? T55XX_FLAG_TESTMODE : 0;
+    flags |= (downlink_mode << T55XX_FLAG_DLMODE_SHIFT);
 
     /*
         OLD style
@@ -1734,7 +1734,7 @@ static int CmdT55xxWakeUp(const char *Cmd) {
     t55xx_wakeup_t payload;
 
     payload.password = password;
-    payload.flags = (downlink_mode << 3);
+    payload.flags = (downlink_mode << T55XX_FLAG_DLMODE_SHIFT);
 
     clearCommandBuffer();
     SendCommandNG(CMD_LF_T55XX_WAKEUP, (uint8_t *)&payload, sizeof(payload));
@@ -5407,7 +5407,7 @@ static int CmdResetRead(const char *Cmd) {
     else if (r3)
         downlink_mode = ref1of4;
 
-    uint8_t flags = downlink_mode << 3;
+    uint8_t flags = downlink_mode << T55XX_FLAG_DLMODE_SHIFT;
 
     PrintAndLogEx(INFO, "Sending reset command...");
 
@@ -5986,7 +5986,7 @@ static int CmdT55xxChkPwds(const char *Cmd) {
     bool found = false;
 
     uint64_t t1 = msclock();
-    uint8_t flags = downlink_mode << 3;
+    uint8_t flags = downlink_mode << T55XX_FLAG_DLMODE_SHIFT;
 
     if (from_flash) {
         use_pwd_file = false; // turn of local password file since we are checking from flash.

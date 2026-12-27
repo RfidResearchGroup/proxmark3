@@ -410,6 +410,17 @@ typedef struct {
     uint16_t samples_mv[252];
 } PACKED hf_decay_response_t;
 
+// T55xx downlink command flags. The client sends the low byte, the rest is firmware only
+#define T55XX_FLAG_PWD          0x0001
+#define T55XX_FLAG_PAGE1        0x0002
+#define T55XX_FLAG_TESTMODE     0x0004
+#define T55XX_FLAG_DLMODE_SHIFT 3           // downlink mode 0-3, bits 3-4
+#define T55XX_FLAG_REGREAD      0x0020      // regular read, no block address
+#define T55XX_FLAG_READ         0x0040      // a read, so no data packet
+#define T55XX_FLAG_RESET        0x0080
+#define T55XX_FLAG_BRUTE        0x0100      // no startup delay, leave field on
+#define T55XX_FLAG_BLOCK_SHIFT  9           // block 0-7, bits 9-11
+
 // For CMD_LF_T55XX_WRITEBL
 typedef struct {
     uint32_t data;
