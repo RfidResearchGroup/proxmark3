@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf search` - EMV / SEOS hints follow the AID search, no duplicates (@iceman1001)
 - Changed `hf 14a info` - hints at `hf ictel info` for a NTT IC telephone card (@iceman1001)
 - Changed `hf search -v`, `auto` - PM5 runs `hf ictel info` for a NTT IC telephone card (@iceman1001)
 - Changed `hf 14a info` - no PRNG / static nonce test, see `hf mf info` (@iceman1001)

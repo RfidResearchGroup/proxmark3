@@ -146,14 +146,16 @@ int CmdHFSearch(const char *Cmd) {
     PROMPT_CLEARLINE;
     PrintAndLogEx(INPLACE, "Searching for ISO14443-A tag...");
     if (IfPm3Iso14443a()) {
-        int sel_state = infoHF14A(false, false, false, (pm5_info == false));
+        int sel_state = infoHF14A(false, false, false, (pm5_info == false), false);
         if (sel_state > 0) {
-            PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("ISO 14443-A tag") " found\n");
+            PrintAndLogEx(SUCCESS, "Valid " _GREEN_("ISO 14443-A tag") " found\n");
             success[ISO_14443A] = true;
             res = PM3_SUCCESS;
 
-            if (sel_state == 1)
-                infoHF14A4Applications(verbose);
+            // the AID search knows better than the ATQA / SAK guess
+            if (sel_state == 1 && infoHF14A4Applications(verbose) == 0) {
+                hf14a_print_held_hints();
+            }
 
             // ISO14443-A timeslot, the NTT IC telephone card
             if (sel_state == 5) {
