@@ -2520,7 +2520,7 @@ search_graph:
             goto out;
         }
     }
-    // paradox only checks its preamble, a CRC error still decodes
+    // paradox only checks its preamble and Manchester, a CRC error still decodes
     if (demodParadox(true, false) == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("Paradox ID") " found!");
         if (search_cont) {

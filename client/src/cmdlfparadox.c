@@ -127,6 +127,8 @@ int demodParadox(bool verbose, bool oldChksum) {
             PrintAndLogEx(DEBUG, "DEBUG: Error - Paradox problem during FSK demod");
         else if (idx == -4)
             PrintAndLogEx(DEBUG, "DEBUG: Error - Paradox preamble not found");
+        else if (idx == -5)
+            PrintAndLogEx(DEBUG, "DEBUG: Error - Paradox frame is cut off");
         else
             PrintAndLogEx(DEBUG, "DEBUG: Error - Paradox error demoding fsk %d", idx);
 
@@ -174,6 +176,8 @@ int demodParadox(bool verbose, bool oldChksum) {
 
     if (errors) {
         PrintAndLogEx(DEBUG, "Total Manchester Errors... %u", errors);
+        free(bits);
+        return PM3_ESOFT;
     }
 
     setDemodBuff(bits, size, idx);
@@ -500,10 +504,14 @@ int detectParadox(uint8_t *dest, size_t *size, int *wave_start_idx) {
     if (*size < 96) return -3;
 
     // 00001111 bit pattern represent start of frame, 01 pattern represents a 0 and 10 represents a 1
+    size_t orig_size = *size;
     size_t idx = 0;
     uint8_t preamble[] = {0, 0, 0, 0, 1, 1, 1, 1};
     if (!preambleSearch(dest, preamble, sizeof(preamble), size, &idx))
         return -4; //preamble not found
+
+    // whole frame in the demodulated bits?
+    if (idx + 96 > orig_size) return -5;
 
     return (int)idx;
 }
