@@ -3640,22 +3640,6 @@ void MifareCSetBlock(uint32_t arg0, uint32_t arg1, uint8_t *datain) {
             mifare_classic_halt(NULL);
         }
 
-        if (workFlags & MAGIC_GDM_ALT_WUPC) {
-            ReaderTransmitBitsPar(wupGDM1, 7, NULL, NULL);
-            if ((ReaderReceive(receivedAnswer, sizeof(receivedAnswer), receivedAnswerPar) == 0) || (receivedAnswer[0] != 0x0a)) {
-                if (g_dbglevel >= DBG_INFO) Dbprintf("wupGDM1 error");
-                errormsg = MAGIC_WUPC;
-                break;
-            }
-
-            ReaderTransmit(wupGDM2, sizeof(wupC2), NULL);
-            if ((ReaderReceive(receivedAnswer, sizeof(receivedAnswer), receivedAnswerPar) == 0) || (receivedAnswer[0] != 0x0a)) {
-                if (g_dbglevel >= DBG_INFO) Dbprintf("wupGDM2 error");
-                errormsg = MAGIC_WUPC;
-                break;
-            }
-        }
-
         // write block
         if (workFlags & MAGIC_WUPC) {
             ReaderTransmitBitsPar(wupC1, 7, NULL, NULL);
@@ -3742,22 +3726,6 @@ void MifareCGetBlock(uint32_t arg0, uint32_t arg1, uint8_t *datain) {
 
     //loop doesn't loop just breaks out if error or done
     while (true) {
-        if (workFlags & MAGIC_GDM_ALT_WUPC) {
-            ReaderTransmitBitsPar(wupGDM1, 7, NULL, NULL);
-            if ((ReaderReceive(receivedAnswer, sizeof(receivedAnswer), receivedAnswerPar) == 0) || (receivedAnswer[0] != 0x0a)) {
-                if (g_dbglevel >= DBG_ERROR) Dbprintf("wupGDM1 error");
-                errormsg = MAGIC_WUPC;
-                break;
-            }
-
-            ReaderTransmit(wupGDM2, sizeof(wupC2), NULL);
-            if ((ReaderReceive(receivedAnswer, sizeof(receivedAnswer), receivedAnswerPar) == 0) || (receivedAnswer[0] != 0x0a)) {
-                if (g_dbglevel >= DBG_ERROR) Dbprintf("wupGDM2 error");
-                errormsg = MAGIC_WUPC;
-                break;
-            }
-        }
-
         if (workFlags & MAGIC_WUPC) {
             ReaderTransmitBitsPar(wupC1, 7, NULL, NULL);
             if ((ReaderReceive(receivedAnswer, sizeof(receivedAnswer), receivedAnswerPar) == 0)  || (receivedAnswer[0] != 0x0a)) {
