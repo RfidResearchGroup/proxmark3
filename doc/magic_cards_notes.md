@@ -1213,7 +1213,7 @@ Sectors 2-15
 | `gdmsetuid` | Set 4-byte / 7-byte UID, or F3 perso (`--f3d`) |
 | `gdmwipe` | Wipe to a known clean 4-byte template (`-a` for 4K) |
 | `gdmsetsig` | Write EV1 signature (hidden blocks 5/6), enable sigsec, write default signature key sector |
-| `gdmgetsc` | Read one sector (0-15, 17) |
+| `gdmgetsc` | Read one sector (0-15, 17), with `--2k` / `--4k` 0-31 / 0-39 |
 | `gdmview` | View card memory, 1K, 1K+, 2K or 4K |
 | `gdmsave` | Save card memory to a dump file (bin/json) or emulator memory, 1K, 1K+, 2K or 4K |
 

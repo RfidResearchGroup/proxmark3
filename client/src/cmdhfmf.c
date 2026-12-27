@@ -13122,15 +13122,18 @@ static int CmdHF14AGen4_GDM_GetSc(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf gdmgetsc",
                   "Get sector data from a GDM card.\n"
-                  "Sector 17 is the MFC EV1 signature sector, read from hidden blocks 4-7.\n"
+                  "Without `--2k` / `--4k` sector 17 is the MFC EV1 signature sector, read from hidden blocks 4-7.\n"
                   "With no wakeup flag it auto-detects the card's access mode (gen1a, gdm alt, or WUPA magic auth).",
                   "hf mf gdmgetsc -s 0\n"
-                  "hf mf gdmgetsc -s 17 -v"
+                  "hf mf gdmgetsc -s 17 -v\n"
+                  "hf mf gdmgetsc -s 39 --4k"
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_int1("s", "sec", "<dec>", "sector number (0-15, 17)"),
+        arg_int1("s", "sec", "<dec>", "sector number (0-15, 17; 2K 0-31; 4K 0-39)"),
         arg_lit0("v", "verbose", "verbose output"),
+        arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
+        arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
         arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
         arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
@@ -13141,21 +13144,40 @@ static int CmdHF14AGen4_GDM_GetSc(const char *Cmd) {
 
     int sec = arg_get_int_def(ctx, 1, 0);
     bool verbose = arg_get_lit(ctx, 2);
+    bool m2 = arg_get_lit(ctx, 3);
+    bool m4 = arg_get_lit(ctx, 4);
     int keylen = 0;
     uint8_t key[6] = {0};
-    CLIGetHexWithReturn(ctx, 3, key, &keylen);
-    bool gdm = arg_get_lit(ctx, 4);
-    bool gen1a = arg_get_lit(ctx, 5);
-    bool wupa = arg_get_lit(ctx, 6);
+    CLIGetHexWithReturn(ctx, 5, key, &keylen);
+    bool gdm = arg_get_lit(ctx, 6);
+    bool gen1a = arg_get_lit(ctx, 7);
+    bool wupa = arg_get_lit(ctx, 8);
     CLIParserFree(ctx);
 
-    if (sec == 16) {
-        PrintAndLogEx(WARNING, "GDM cards have no sector 16");
+    if (m2 && m4) {
+        PrintAndLogEx(WARNING, "Only specify one MIFARE Type");
         return PM3_EINVARG;
     }
 
-    if (sec < 0 || sec >= MIFARE_1K_EV1_MAXSECTOR) {
+    // 0 = 1K or 1K+
+    int max_sec = m4 ? MIFARE_4K_MAXSECTOR : (m2 ? MIFARE_2K_MAXSECTOR : 0);
+
+    if (max_sec == 0 && sec == 16) {
+        PrintAndLogEx(WARNING, "GDM cards have no sector 16");
+        PrintAndLogEx(HINT, "Hint: For a 2K or 4K card use `" _YELLOW_("--2k") "` / `" _YELLOW_("--4k") "`");
+        return PM3_EINVARG;
+    }
+
+    if (max_sec == 0 && (sec < 0 || sec >= MIFARE_1K_EV1_MAXSECTOR)) {
         PrintAndLogEx(WARNING, "Sector number must be 0-15 or 17");
+        if (sec > 17) {
+            PrintAndLogEx(HINT, "Hint: For a 2K or 4K card use `" _YELLOW_("--2k") "` / `" _YELLOW_("--4k") "`");
+        }
+        return PM3_EINVARG;
+    }
+
+    if (sec < 0 || (max_sec && sec >= max_sec)) {
+        PrintAndLogEx(WARNING, "Sector number must be 0-%d", max_sec - 1);
         return PM3_EINVARG;
     }
 
@@ -13165,16 +13187,21 @@ static int CmdHF14AGen4_GDM_GetSc(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    bool hidden = (sec == 17);
+    bool hidden = (max_sec == 0 && sec == 17);
     uint8_t read_cmd = hidden ? MIFARE_MAGIC_GDM_READBLOCK : ISO14443A_CMD_READBLOCK;
     uint8_t first = mfFirstBlockOfSector(sec);
+    uint8_t blocks = mfNumBlocksPerSector(sec);
     int src = hidden ? GDM_SIGSEC_HIDBLOCK : first;
 
-    uint8_t data[4][MFBLOCK_SIZE] = {{0}};
+    uint8_t data[16][MFBLOCK_SIZE] = {{0}};
     int idx = gdm_pick_wakeup(read_cmd, src, attempts, n_attempts, data[0]);
     if (idx < 0) {
         PrintAndLogEx(FAILED, "Failed to read %s " _YELLOW_("%d"), hidden ? "hidden block" : "block", src);
-        gdm_print_read_hint(attempts, n_attempts);
+        if (max_sec && first >= MIFARE_1K_MAXBLOCK) {
+            PrintAndLogEx(HINT, "Hint: The card may be smaller than %s", m4 ? "4K" : "2K");
+        } else {
+            gdm_print_read_hint(attempts, n_attempts);
+        }
         return PM3_EFAILED;
     }
 
@@ -13182,7 +13209,7 @@ static int CmdHF14AGen4_GDM_GetSc(const char *Cmd) {
         PrintAndLogEx(INFO, "Auto-detected wakeup: " _YELLOW_("%s"), gdm_wakeup_name(&attempts[idx]));
     }
 
-    for (int i = 1; i < 4; i++) {
+    for (int i = 1; i < blocks; i++) {
         if (gdm_try_read_retry(read_cmd, src + i, &attempts[idx], data[i]) != PM3_SUCCESS) {
             PrintAndLogEx(FAILED, "Failed to read %s " _YELLOW_("%d"), hidden ? "hidden block" : "block", src + i);
             return PM3_EFAILED;
@@ -13196,17 +13223,17 @@ static int CmdHF14AGen4_GDM_GetSc(const char *Cmd) {
         }
     }
 
-    if (gdm_key_hidden(&attempts[idx], data[3])) {
+    if (gdm_key_hidden(&attempts[idx], data[blocks - 1])) {
         PrintAndLogEx(WARNING, "Magic auth does not return key A, it is read as 0");
     }
 
     mf_print_sector_hdr(sec);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < blocks; i++) {
         mf_print_block_one(first + i, data[i], verbose);
     }
 
     if (verbose) {
-        decode_print_st(first + 3, data[3]);
+        decode_print_st(first + blocks - 1, data[blocks - 1]);
     } else {
         PrintAndLogEx(NORMAL, "");
     }
