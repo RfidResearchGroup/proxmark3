@@ -224,7 +224,9 @@ static int CmdSecurakeyReader(const char *Cmd) {
     }
 
     do {
-        lf_read(false, 8000);
+        // detectSecurakey() needs two preambles 96 bits apart. 9000 samples (225 bits at RF/40)
+        // holds two preambles wherever the first frame starts.
+        lf_read(false, 9000);
         demodSecurakey(!cm);
     } while (cm && (kbd_enter_pressed() == false));
 
