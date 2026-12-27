@@ -255,6 +255,7 @@ typedef struct {
     uint16_t to;
     uint16_t balance;
     uint16_t serial;
+    uint8_t gate;
     uint8_t region;
 } suica_trip_t;
 
@@ -279,6 +280,7 @@ static void suica_read_trip(const uint8_t *d, suica_trip_t *t) {
     t->from = MemBeToUint2byte(d + 6);
     t->to = MemBeToUint2byte(d + 8);
     t->balance = MemLeToUint2byte(d + 10);
+    t->gate = d[3];
     t->serial = MemBeToUint2byte(d + 13);
     t->region = d[15];
 }
@@ -294,6 +296,32 @@ static void suica_station_str(char *out, size_t outlen, const char *table, uint1
 // Metrodroid keys: rail area (region bits 7..6) << 16 | line << 8 | station, bus line << 8 | stop, low bytes only
 static void suica_rail_str(char *out, size_t outlen, uint8_t region, uint16_t code) {
     suica_station_str(out, outlen, "suica_rail", code, ((uint32_t)(region >> 6) << 16) | code);
+}
+
+// byte 3, entry / exit kind per TransitICScanner jpIC; NULL for 00 and unknown codes
+static const char *suica_gate_name(uint8_t g) {
+    switch (g) {
+        case 0x01:
+            return "entry";
+        case 0x02:
+            return "exit";
+        case 0x03:
+            return "pass entry";
+        case 0x04:
+            return "pass exit";
+        case 0x0E:
+            return "booth exit";
+        case 0x0F:
+            return "bus";
+        case 0x12:
+            return "fare adjustment";
+        case 0x17:
+            return "transfer";
+        case 0x21:
+            return "bus transfer";
+        default:
+            return NULL;
+    }
 }
 
 static void suica_bus_str(char *out, size_t outlen, uint16_t line, uint16_t stop) {
@@ -326,6 +354,18 @@ static void suica_print_trip(uint16_t idx, const suica_trip_t *t, const suica_tr
                 snprintf(where, sizeof(where), "%s -> %s", from, to);
             }
         }
+    }
+
+    if (t->gate != 0x00) {
+        const char *g = suica_gate_name(t->gate);
+        size_t n = strlen(where);
+        char kind[24];
+        if (g != NULL) {
+            snprintf(kind, sizeof(kind), "%s", g);
+        } else {
+            snprintf(kind, sizeof(kind), "gate %02X", t->gate);
+        }
+        snprintf(where + n, sizeof(where) - n, "%s%s", (n > 0) ? ", " : "", kind);
     }
 
     char fare[24] = "";
@@ -514,6 +554,9 @@ int suica_selftest(void) {
     ok &= transit_check_str("bus stop", buf, "line 1204 stop 00C8 ( Nakasuji-eki )");
     ok &= transit_check("balance", t0.balance, 1234);
     ok &= transit_check("serial", t0.serial, 300);
+    ok &= transit_check_str("gate exit", suica_gate_name(0x02), "exit");
+    ok &= transit_check_str("gate bus transfer", suica_gate_name(0x21), "bus transfer");
+    ok &= transit_check("gate 05 unknown", suica_gate_name(0x05) == NULL, 1);
     ok &= transit_check("fare from older record", t1.balance - t0.balance, 166);
     ok &= transit_check("empty record unused", t2.used, 0);
 

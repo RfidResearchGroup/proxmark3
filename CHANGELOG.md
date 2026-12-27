@@ -4,6 +4,12 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Removed `--gdm` from `hf mf c*` - they are for gen1a/b cards, use `hf mf gdm*` for GDM cards (@0x6r1an0y)
+- Changed `hf felica dump` - Japan IC history shows the entry / exit kind (@iceman1001)
+- Changed `hf ksx6924 info` - accepts short purse info, shows the T-money transaction id (@iceman1001)
+- Changed `smart pcsc` - a removed contactless card is now reported to the host (@tototo31)
+- Fixed `hf 14a simaid` - `-x` was ignored without a UID and turned a 7 byte UID into 10 bytes (@iceman1001)
+- Changed `hf ksx6924` - selects the ADF named by the Config DF, shows the card brand (@iceman1001)
+- Added `nfc decode` - NXP car key records `nxp.com:kll` and `nxp.com:myprofile` (@linuxgemini)
 - Fixed `lf t55xx wipe` - `--r0` to `--r3` were ignored (@iceman1001)
 - Fixed `hf xerox dump` - `--dense` was ignored and `--ns` turned on dense output (@iceman1001)
 - Changed `hf gp transit` - T-Union shows the card issuer, 397 entry table (@iceman1001)

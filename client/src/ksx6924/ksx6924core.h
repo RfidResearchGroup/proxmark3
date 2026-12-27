@@ -51,6 +51,7 @@ struct ksx6924_purse_info {
     uint8_t tcode;
     uint8_t ccode;
     uint8_t rfu[8];
+    uint8_t len;     // bytes the card sent, fields past it are zero
 };
 
 // Convenience structure for representing purse information.  Actual on-card
@@ -93,7 +94,20 @@ bool KSX6924ParsePurseInfo(
 // Prints out a ksx6924_purse_info
 void KSX6924PrintPurseInfo(const struct ksx6924_purse_info *purseInfo);
 
-// Selects the KS X 6924 application, returns all information
+#define KSX6924_AID_MAX 16
+#define KSX6924_PURSE_MIN_LEN 31    // cardType .. balMax
+
+// Brand name of a main ADF AID, defaultValue when unknown
+const char *KSX6924LookupBrand(const uint8_t *aid, size_t aid_len, const char *defaultValue);
+
+// Config DF FCI: main ADF from tag 4F, balance command header from tag 11
+// (balance_hdr left as is when absent); true when an ADF was found
+bool KSX6924ParseConfigFCI(const uint8_t *fci, size_t fci_len, uint8_t *adf, size_t *adf_len, uint8_t *balance_hdr);
+
+// AID of the last selected ADF, 0 when none
+size_t KSX6924SelectedADF(const uint8_t **aid);
+
+// Selects the Config DF, then the main ADF it names, else D4100000030001
 int KSX6924Select(
     bool ActivateField, bool LeaveFieldON,
     uint8_t *Result, size_t MaxResultLen, size_t *ResultLen, uint16_t *sw);

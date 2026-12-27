@@ -52,6 +52,11 @@
 #define NDEF_ANDROID_PROVISION   "application/com.android.managedprovisioning"
 #define NDEF_IMAGE               "image/"
 
+#define NDEF_NXP_KLL                "nxp.com:kll"
+#define NDEF_NXP_KLL_MIN_LEN        22
+#define NDEF_NXP_MYPROFILE          "nxp.com:myprofile"
+#define NDEF_NXP_MYPROFILE_MIN_LEN  476
+
 
 static const char *TypeNameFormat_s[] = {
     "Empty Record",
@@ -1578,6 +1583,90 @@ static int ndefDecodeMime_image(NDEFHeader_t *ndef) {
     return PM3_SUCCESS;
 }
 
+static void ndef_print_position(double lat, double lon) {
+    // written so that NaN is rejected too
+    if ((lat >= -90.0 && lat <= 90.0) && (lon >= -180.0 && lon <= 180.0)) {
+        PrintAndLogEx(INFO, "    Position........ " _GREEN_("%.6f, %.6f"), lat, lon);
+    } else {
+        PrintAndLogEx(INFO, "    Position........ " _RED_("invalid"));
+    }
+}
+
+static double ndef_le_double(const uint8_t *d) {
+    uint64_t raw = MemLeToUint8byte(d);
+    double val = 0;
+    memcpy(&val, &raw, sizeof(val));
+    return val;
+}
+
+// NXP KEyLink Lite car key. Layout not from a public spec, seen in a vendor app
+static void ndefDecodeNxpKll(const NDEFHeader_t *ndef) {
+    if (ndef->PayloadLen < NDEF_NXP_KLL_MIN_LEN) {
+        PrintAndLogEx(WARNING, "payload too short for a car key record");
+        return;
+    }
+
+    const uint8_t *p = ndef->Payload;
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, _CYAN_("NXP KEyLink Lite car key"));
+    PrintAndLogEx(INFO, "    Mileage......... " _GREEN_("%u") " km", MemLeToUint4byte(p));
+    ndef_print_position(ndef_le_double(p + 4), ndef_le_double(p + 12));
+
+    switch (p[20]) {
+        case 0:
+            PrintAndLogEx(INFO, "    Lock status..... " _GREEN_("unlocked"));
+            break;
+        case 1:
+            PrintAndLogEx(INFO, "    Lock status..... " _GREEN_("locked"));
+            break;
+        default:
+            PrintAndLogEx(INFO, "    Lock status..... unknown ( 0x%02X )", p[20]);
+            break;
+    }
+
+    if (p[21] <= 100) {
+        PrintAndLogEx(INFO, "    Tank level...... " _GREEN_("%u") " %%", p[21]);
+    } else {
+        PrintAndLogEx(INFO, "    Tank level...... unknown ( 0x%02X )", p[21]);
+    }
+}
+
+// NXP car key profile. Layout not from a public spec, seen in a vendor app
+static void ndefDecodeNxpMyProfile(const NDEFHeader_t *ndef) {
+    if (ndef->PayloadLen < NDEF_NXP_MYPROFILE_MIN_LEN) {
+        PrintAndLogEx(WARNING, "payload too short for a car key record");
+        return;
+    }
+
+    static const char *doors_s[] = {"locked", "unlocked", "trunk", "special function"};
+
+    const uint8_t *p = ndef->Payload;
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, _CYAN_("NXP car key profile"));
+    PrintAndLogEx(INFO, "    Mileage......... " _GREEN_("%u") " km", MemBeToUint3byte(p + 40));
+    PrintAndLogEx(INFO, "    Tank level...... " _GREEN_("%u") " l", p[43]);
+    // 15 mV units
+    PrintAndLogEx(INFO, "    Battery......... " _GREEN_("%.2f") " V", MemBeToUint2byte(p + 44) * 0.015);
+
+    uint8_t month = p[51] & 0x0F;
+    if (p[48] < 60 && p[49] < 24 && p[50] >= 1 && p[50] <= 31 && month >= 1 && month <= 12) {
+        PrintAndLogEx(INFO, "    Date............ " _GREEN_("%04u-%02u-%02u %02u:%02u"), MemBeToUint2byte(p + 52), month, p[50], p[49], p[48]);
+    } else {
+        PrintAndLogEx(INFO, "    Date............ " _RED_("invalid"));
+    }
+
+    if (p[451] < ARRAYLEN(doors_s)) {
+        PrintAndLogEx(INFO, "    Doors........... " _GREEN_("%s"), doors_s[p[451]]);
+    } else {
+        PrintAndLogEx(INFO, "    Doors........... unknown ( 0x%02X )", p[451]);
+    }
+
+    // signed, 2^31 is 180 degrees
+    double lon = (int32_t)MemLeToUint4byte(p + 468) * 180.0 / 2147483648.0;
+    double lat = (int32_t)MemLeToUint4byte(p + 472) * 180.0 / 2147483648.0;
+    ndef_print_position(lat, lon);
+}
+
 // https://raw.githubusercontent.com/haldean/ndef/master/docs/NFCForum-TS-RTD_1.0.pdf
 static int ndefDecodeExternal_record(NDEFHeader_t *ndef) {
 
@@ -1617,6 +1706,12 @@ static int ndefDecodeExternal_record(NDEFHeader_t *ndef) {
         PrintAndLogEx(NORMAL, "");
         PrintAndLogEx(SUCCESS, _GREEN_("Ekaart detected") " - Trying ASN1 decode...");
         asn1_print(ndef->Payload, ndef->PayloadLen, " ");
+    }
+
+    if (ndef_type_is(ndef, NDEF_NXP_KLL)) {
+        ndefDecodeNxpKll(ndef);
+    } else if (ndef_type_is(ndef, NDEF_NXP_MYPROFILE)) {
+        ndefDecodeNxpMyProfile(ndef);
     }
     return PM3_SUCCESS;
 }

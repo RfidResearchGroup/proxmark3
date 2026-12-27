@@ -2112,7 +2112,6 @@ typedef struct {
 #define FLAG_ATQA_IN_DATA 0x0002
 #define FLAG_SAK_IN_DATA 0x0004
 #define FLAG_ATS_IN_DATA 0x0008
-#define FLAG_ENUMERATE_AID 0x0010
 
 // internal constants, use the function macros instead
 #define FLAG_MASK_UID 0x0030
@@ -2178,6 +2177,8 @@ typedef struct {
 #define FLAG_MF_ALLOW_OOB_AUTH 0x1000
 // hf 14a sim: I-blocks go to the client
 #define FLAG_SIM_APDU 0x2000
+// hf 14a simaid: print the AIDs the reader selects
+#define FLAG_ENUMERATE_AID 0x4000
 
 #define MODE_SIM_CSN 0
 #define MODE_EXIT_AFTER_MAC 1

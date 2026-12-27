@@ -1362,6 +1362,10 @@ static int CmdSmartBruteforceSFI(const char *Cmd) {
 
 // 2 byte length + up to 0xFFFF payload
 #define VPCD_FRAME_SIZE (2 + 0xFFFF)
+#define VPCD_CTRL_ATR    0x04
+#define VPCD_PRESENCE_MS 300
+#define VPCD_NAK_TRIES   3
+#define VPCD_R_NAK       0xB2
 
 // read exactly len bytes from the vpcd socket
 static int vpcd_recv(mbedtls_net_context *ctx, uint8_t *buf, int len) {
@@ -1502,6 +1506,74 @@ static int CmdSmartCCID(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// ISO-DEP R(NAK): any block means the card is still in the field
+static bool vpcd_nak(bool iso14b, uint8_t pcb) {
+    if (iso14b) {
+        uint8_t buf[sizeof(iso14b_raw_cmd_t) + 1] = {0};
+        iso14b_raw_cmd_t *packet = (iso14b_raw_cmd_t *)buf;
+        packet->flags = (ISO14B_RAW | ISO14B_APPEND_CRC);
+        packet->rawlen = 1;
+        packet->raw[0] = pcb;
+
+        clearCommandBuffer();
+        SendCommandNG(CMD_HF_ISO14443B_COMMAND, buf, sizeof(buf));
+
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_HF_ISO14443B_COMMAND, &resp, 1000) == false) {
+            return false;
+        }
+        return (resp.status == PM3_SUCCESS && resp.length >= 3);
+    }
+
+    clearCommandBuffer();
+    SendIso14aReader(ISO14A_RAW | ISO14A_APPEND_CRC | ISO14A_NO_DISCONNECT, &pcb, 1);
+
+    PacketResponseNG resp;
+    uint16_t len = 0;
+    if (WaitForIso14aReply(&resp, 1000, &len, NULL) == false) {
+        return false;
+    }
+    return (len >= 3);
+}
+
+static bool vpcd_isodep_alive(bool iso14b, uint8_t *nak_pcb) {
+    for (int i = 0; i < VPCD_NAK_TRIES; i++) {
+        if (vpcd_nak(iso14b, *nak_pcb)) {
+            return true;
+        }
+
+        // Block number may have drifted after chaining; try the other PCB
+        *nak_pcb ^= 0x01;
+    }
+    return false;
+}
+
+// last_seen: when the card last answered, it is not probed again within VPCD_PRESENCE_MS
+static bool vpcd_card_alive(Iso7816CommandChannel card_type, isodep_state_t cl_proto, uint8_t *nak_pcb, uint64_t *last_seen) {
+    // a contact card can only be probed with an APDU, which its applet would see
+    if (card_type == CC_CONTACT) {
+        return true;
+    }
+
+    if ((msclock() - *last_seen) < VPCD_PRESENCE_MS) {
+        return true;
+    }
+
+    if (vpcd_isodep_alive((cl_proto == ISODEP_NFCB), nak_pcb) == false) {
+        return false;
+    }
+    *last_seen = msclock();
+    return true;
+}
+
+static void vpcd_drop_card(mbedtls_net_context *netCtx, bool *have_card, bool *field_activated) {
+    *have_card = false;
+    *field_activated = false;
+    mbedtls_net_close(netCtx);
+    DropField();
+    PrintAndLogEx(INFO, "Card lost");
+}
+
 static int CmdPCSC(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "smart pcsc",
@@ -1569,6 +1641,8 @@ static int CmdPCSC(const char *Cmd) {
     Iso7816CommandChannel card_type = CC_CONTACT;
     isodep_state_t cl_proto = ISODEP_INACTIVE;
     bool field_activated = false;
+    uint64_t last_seen = 0;
+    uint8_t nak_pcb = VPCD_R_NAK;
 
     // main loop
     do {
@@ -1577,6 +1651,9 @@ static int CmdPCSC(const char *Cmd) {
             int bytes_read = mbedtls_net_recv_timeout(&netCtx, cmdbuf, 1, 100);
 
             if (bytes_read == MBEDTLS_ERR_SSL_TIMEOUT || bytes_read == MBEDTLS_ERR_SSL_WANT_READ) {
+                if (vpcd_card_alive(card_type, cl_proto, &nak_pcb, &last_seen) == false) {
+                    vpcd_drop_card(&netCtx, &have_card, &field_activated);
+                }
                 continue;
             }
 
@@ -1593,9 +1670,14 @@ static int CmdPCSC(const char *Cmd) {
                     continue;
                 }
 
-                if (frame_len == 1 && cmdbuf[2] == 0x04) { // vpcd GET ATR
+                if (frame_len == 1 && cmdbuf[2] == VPCD_CTRL_ATR) { // vpcd GET ATR
                     uint8_t atr[256] = {0};
                     int atrLen = 0;
+
+                    if (vpcd_card_alive(card_type, cl_proto, &nak_pcb, &last_seen) == false) {
+                        vpcd_drop_card(&netCtx, &have_card, &field_activated);
+                        continue;
+                    }
 
                     switch (card_type) {
                         case CC_CONTACT: {
@@ -1654,8 +1736,7 @@ static int CmdPCSC(const char *Cmd) {
                             }
 
                             if (ExchangeAPDUSC(false, cmdbuf + 2, frame_len, !field_activated, true, apduRes, VPCD_FRAME_SIZE - 2, &apduResLen) != PM3_SUCCESS) {
-                                have_card = false;
-                                mbedtls_net_close(&netCtx);
+                                vpcd_drop_card(&netCtx, &have_card, &field_activated);
                                 continue;
                             }
                             break;
@@ -1664,18 +1745,18 @@ static int CmdPCSC(const char *Cmd) {
 
                             if (cl_proto == ISODEP_NFCA) {
                                 if (ExchangeAPDU14a(cmdbuf + 2, frame_len, !field_activated, true, apduRes, VPCD_FRAME_SIZE - 2, &apduResLen) != PM3_SUCCESS) {
-                                    have_card = false;
-                                    mbedtls_net_close(&netCtx);
+                                    vpcd_drop_card(&netCtx, &have_card, &field_activated);
                                     continue;
                                 }
+                                nak_pcb ^= 0x01;
                             }
                             if (cl_proto == ISODEP_NFCB) {
 
                                 if (exchange_14b_apdu(cmdbuf + 2, frame_len, !field_activated, true, apduRes, VPCD_FRAME_SIZE - 2, &apduResLen, 0))   {
-                                    have_card = false;
-                                    mbedtls_net_close(&netCtx);
+                                    vpcd_drop_card(&netCtx, &have_card, &field_activated);
                                     continue;
                                 }
+                                nak_pcb ^= 0x01;
                             }
                             if (cl_proto == ISODEP_NFCV) {
                                 // Not implemented
@@ -1689,6 +1770,7 @@ static int CmdPCSC(const char *Cmd) {
                     }
 
                     field_activated = true;
+                    last_seen = msclock();
 
                     if (verbose) {
                         PrintAndLogEx(INFO, "<< %s", sprint_hex(apduRes, apduResLen));
@@ -1727,6 +1809,8 @@ static int CmdPCSC(const char *Cmd) {
 
             if (have_card) {
                 field_activated = false;
+                last_seen = msclock();
+                nak_pcb = VPCD_R_NAK;
                 if (mbedtls_net_connect(&netCtx, (char *) host, (char *) port, MBEDTLS_NET_PROTO_TCP)) {
                     PrintAndLogEx(FAILED, "Failed to connect to vpcd socket. Ensure you have vpcd installed and running");
                     mbedtls_net_close(&netCtx);
