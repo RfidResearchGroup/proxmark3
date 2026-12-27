@@ -27,6 +27,7 @@
 #include "mifarehost.h"      // mf_eml_set_mem_xt
 #include "comms.h"           // g_conn
 #include "cmdhw.h"           // GetFromDevice
+#include "protocols.h"       // MFDES_VALUE_OPT_*
 
 uint8_t desfire_em_gen_from_version(const uint8_t *versionhw, uint8_t len) {
 
@@ -188,10 +189,6 @@ static void desfire_em_fill_file(desfire_em_file_t *dst, const desfire_dump_file
     if (src->read_ok == false) {
         dst->flags |= DESFIRE_EM_FILE_UNKNOWN;
     }
-    if (src->limitedcredit) {
-        dst->flags |= DESFIRE_EM_FILE_LIMCREDIT;
-    }
-
     switch (src->type) {
         case 0x00:
         case 0x01:
@@ -201,6 +198,14 @@ static void desfire_em_fill_file(desfire_em_file_t *dst, const desfire_dump_file
             dst->u.value.lower = src->lowerlimit;
             dst->u.value.upper = src->upperlimit;
             dst->u.value.value = src->value;
+            // limitedcredit holds the card's whole option byte
+            if (src->limitedcredit & MFDES_VALUE_OPT_LIMITED_CREDIT) {
+                dst->flags |= DESFIRE_EM_FILE_LIMCREDIT;
+            }
+
+            if (src->limitedcredit & MFDES_VALUE_OPT_FREE_GETVALUE) {
+                dst->flags |= DESFIRE_EM_FILE_FREEGETVAL;
+            }
             break;
         case 0x03:
         case 0x04:
@@ -595,7 +600,8 @@ int desfire_em_unpack_ex(const uint8_t *img, size_t imglen, desfire_dump_t *dump
         f->isofid = s->isofid;
         f->accessrights = s->rights;
         f->commmode = s->flags & DESFIRE_EM_FILE_COMM_MASK;
-        f->limitedcredit = ((s->flags & DESFIRE_EM_FILE_LIMCREDIT) != 0);
+        f->limitedcredit = ((s->flags & DESFIRE_EM_FILE_LIMCREDIT) ? MFDES_VALUE_OPT_LIMITED_CREDIT : 0) |
+                           ((s->flags & DESFIRE_EM_FILE_FREEGETVAL) ? MFDES_VALUE_OPT_FREE_GETVALUE : 0);
         f->settings_ok = true;
         f->read_ok = ((s->flags & DESFIRE_EM_FILE_UNKNOWN) == 0);
 

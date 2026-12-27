@@ -2691,7 +2691,8 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
                             buf[n++] = (vals[v] >> 16) & 0xFF;
                             buf[n++] = (vals[v] >> 24) & 0xFF;
                         }
-                        buf[n++] = (f->flags & DESFIRE_EM_FILE_LIMCREDIT) ? 1 : 0;
+                        buf[n++] = ((f->flags & DESFIRE_EM_FILE_LIMCREDIT) ? MFDES_VALUE_OPT_LIMITED_CREDIT : 0) |
+                                   ((f->flags & DESFIRE_EM_FILE_FREEGETVAL) ? MFDES_VALUE_OPT_FREE_GETVALUE : 0);
                         break;
                     }
                     case 0x03:
