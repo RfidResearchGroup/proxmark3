@@ -22,6 +22,7 @@
 #include "common.h"
 
 int CmdHFIctel(const char *Cmd);
+bool detect_ictel(void);
 // prints info only for a positively identified card
 int info_ictel(bool verbose);
 

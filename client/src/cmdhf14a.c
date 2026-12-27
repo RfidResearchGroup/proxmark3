@@ -29,6 +29,7 @@
 #include "cliparser.h"
 #include "cmdhfmf.h"
 #include "cmdhfmfu.h"
+#include "cmdhfictel.h"          // detect_ictel
 #include "iso7816/iso7816core.h"
 #include "emv/emvcore.h"
 #include "ui.h"
@@ -1124,7 +1125,13 @@ static int CmdHF14AInfo(const char *Cmd) {
 
     CLIParserFree(ctx);
 
-    infoHF14A(verbose, do_nack_test, do_aid_search, true);
+    int sel_state = infoHF14A(verbose, do_nack_test, do_aid_search, true);
+
+    // ISO14443-A timeslot, the NTT IC telephone card
+    if (sel_state == 5 && detect_ictel()) {
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf ictel info") "`");
+        PrintAndLogEx(NORMAL, "");
+    }
     return PM3_SUCCESS;
 }
 
