@@ -1143,7 +1143,7 @@ int lfsim_upload_gb(uint16_t *samples) {
     // flag =
     //    b0  0
     //        1 clear bigbuff
-    payload_up.flag = 0x1;
+    payload_up.flag = LF_UPLOAD_SIM_CLEAR;
 
     // No fast-push here: this upload is NG + synchronous WaitForResponse per chunk,
     // and the block_after_ACK handshake (comms.c) desyncs over the higher-latency

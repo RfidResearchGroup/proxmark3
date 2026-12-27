@@ -224,20 +224,17 @@ static int CmdHFKSX6924Info(const char *Cmd) {
         }
     }
 
+    // balance and history are read even without purse info
     if (fci_tag.tag != 0xb0) {
         PrintAndLogEx(FAILED, "Couldn't find tag B0 (KS X 6924 purse info) in FCI");
-        goto end;
+    } else {
+        struct ksx6924_purse_info purseInfo;
+        if (KSX6924ParsePurseInfo(p, fci_tag.len, &purseInfo)) {
+            KSX6924PrintPurseInfo(&purseInfo);
+        } else {
+            PrintAndLogEx(FAILED, "Error parsing KS X 6924 purse info");
+        }
     }
-
-    struct ksx6924_purse_info purseInfo;
-    bool ret = KSX6924ParsePurseInfo(p, fci_tag.len, &purseInfo);
-
-    if (!ret) {
-        PrintAndLogEx(FAILED, "Error parsing KS X 6924 purse info");
-        goto end;
-    }
-
-    KSX6924PrintPurseInfo(&purseInfo);
 
     get_and_print_balance();
 

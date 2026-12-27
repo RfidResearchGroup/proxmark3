@@ -1376,11 +1376,11 @@ int CmdHF14ASniff(const char *Cmd) {
     uint8_t param = 0;
 
     if (arg_get_lit(ctx, 1)) {
-        param |= 0x01;
+        param |= SNIFF_14A_TRIG_CARD;
     }
 
     if (arg_get_lit(ctx, 2)) {
-        param |= 0x02;
+        param |= SNIFF_14A_TRIG_READER;
     }
 
     bool interactive = arg_get_lit(ctx, 3);

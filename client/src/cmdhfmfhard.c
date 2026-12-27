@@ -1743,9 +1743,9 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
         }
 
         uint32_t flags = 0;
-        flags |= initialize ? 0x0001 : 0;
-        flags |= slow ? 0x0002 : 0;
-        flags |= field_off ? 0x0004 : 0;
+        flags |= initialize ? MF_ACQ_INIT : 0;
+        flags |= slow ? MF_ACQ_SLOW : 0;
+        flags |= field_off ? MF_ACQ_FIELD_OFF : 0;
         mf_acquire_nonces_t payload = {
             .blockno = blockNo,
             .keytype = keyType,

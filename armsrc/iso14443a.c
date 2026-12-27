@@ -895,7 +895,7 @@ int RAMFUNC SniffIso14443a(uint8_t param) {
     // a good trigger condition to get started is probably when we see a
     // response from the tag.
     // triggered == false -- to wait first for card
-    bool triggered = !(param & 0x03);
+    bool triggered = !(param & SNIFF_14A_TRIG_MASK);
 
     uint32_t rx_samples = 0;
     uint32_t overrun_skips = 0;
@@ -982,7 +982,7 @@ int RAMFUNC SniffIso14443a(uint8_t param) {
                     LED_C_ON();
 
                     // check - if there is a short 7bit request from reader
-                    if ((!triggered) && (param & 0x02) && (Uart.len == 1) && (Uart.bitCount == 7)) {
+                    if ((!triggered) && (param & SNIFF_14A_TRIG_READER) && (Uart.len == 1) && (Uart.bitCount == 7)) {
                         triggered = true;
                     }
 
@@ -997,7 +997,7 @@ int RAMFUNC SniffIso14443a(uint8_t param) {
                         }
                     }
                     // HID Config Card jam: respond to A0 D4 00 00 00 in-band
-                    if ((param & 0x04) && Uart.len >= 8) {
+                    if ((param & SNIFF_14A_HID_JAM) && Uart.len >= 8) {
                         if (hid_config_card_jam(receivedCmd, Uart.len, (uint8_t *)dma->buf))
                             data = dma->buf;
                     }
@@ -1028,7 +1028,7 @@ int RAMFUNC SniffIso14443a(uint8_t param) {
                                   Demod.parity,
                                   false)) break;
 
-                    if ((!triggered) && (param & 0x01)) {
+                    if ((!triggered) && (param & SNIFF_14A_TRIG_CARD)) {
                         triggered = true;
                     }
 

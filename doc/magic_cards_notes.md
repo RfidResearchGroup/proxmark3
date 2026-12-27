@@ -1159,7 +1159,7 @@ To enable an option, set it to 5A.
   | `00`   | Gen1a            | `40` (7 bit frame), then `43` | `--gen1a`   |
   | `85`   | GDM / alt / Gen4 | `20` (7 bit frame), then `23` | `--gdm`     |
 
-  Using the wrong style for a tag returns a `wupC1` / `wupGDM1` error - that means style mismatch, not a broken command.
+  Using the wrong style for a tag returns a `wupC1` / `wupGDM1` error - that means style mismatch, not a broken command. The `hf mf c*` commands only use the Gen1a style.
 
 * Block use of Key B if readable by ACL: Per the MF1ICS50 datasheet, if Key B is readable by the ACL, using it shall give a Cmd Error 04. This option controls whether it happens or not.
 * CUID mode:                             Allow direct write to block 0, instead of giving Cmd Error 04.

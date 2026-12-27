@@ -504,10 +504,10 @@ static int CmdHFHIDConfigSniff(const char *Cmd) {
     uint8_t param = 0;
 
     if (arg_get_lit(ctx, 1))
-        param |= 0x01;
+        param |= SNIFF_14A_TRIG_CARD;
 
     if (arg_get_lit(ctx, 2))
-        param |= 0x02;
+        param |= SNIFF_14A_TRIG_READER;
 
     bool interactive = arg_get_lit(ctx, 3);
     bool jam = arg_get_lit(ctx, 4);
@@ -538,7 +538,7 @@ static int CmdHFHIDConfigSniff(const char *Cmd) {
     }
 
     if (jam) {
-        param |= 0x04;
+        param |= SNIFF_14A_HID_JAM;
         // sprint_hex_inrow uses a single static buffer; copy the APDU string before
         // calling it again for the response.
         char apdu_str[HID_JAM_MAX_APDU * 2 + 1];

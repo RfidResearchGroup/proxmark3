@@ -2023,9 +2023,9 @@ void SniffHitag2(bool ledcontrol, uint8_t threshold) {
 // Hitag 2 simulation
 void SimulateHitag2(uint8_t threshold, uint16_t twait, uint8_t flags, uint8_t sof, uint8_t duty, bool ledcontrol) {
 
-    hitag_tag_set_mod_polarity((flags & 1) != 0);
+    hitag_tag_set_mod_polarity((flags & HITAG_SIM_INVERT) != 0);
     hitag_tag_set_mod_duty(duty);
-    s_no_alternation = ((flags & 2) != 0);
+    s_no_alternation = ((flags & HITAG_SIM_NOALT) != 0);
     s_alt_phase = false;
 
     // flags bit5: toggle mode.  lo_edge_detect.v drives ssp_frame from
@@ -2056,18 +2056,18 @@ void SimulateHitag2(uint8_t threshold, uint16_t twait, uint8_t flags, uint8_t so
     // to a real reader over the receive path that is known to work here.
     // `lf hitag sniff` uses the ADC sniff path instead and captures nothing on
     // this rig, so it is no use as a reference.
-    const bool listen_only = ((flags & 64) != 0);
+    const bool listen_only = ((flags & HITAG_SIM_DIAG_LISTEN) != 0);
 
     // flags bit4: modulate on the 10k leg alone.  A genuine fob dips our antenna's
     // envelope to ~105 of ~148; both legs together take it to 0.
-    const uint16_t weak = ((flags & 16) != 0) ? FPGA_LF_WEAK_LOAD : 0;
+    const uint16_t weak = ((flags & HITAG_SIM_DIAG_WEAK) != 0) ? FPGA_LF_WEAK_LOAD : 0;
 
     // flags bit7: let the edge detector work on a small tracked span, so the
     // reader's frame is still sliced while our envelope is recovering.  Holding
     // the envelope follower instead (FPGA_LF_EDGE_DETECT_HOLD_TRACKER) was tried
     // and measured to change nothing: the trouble is not the follower's stored
     // min and max, it is that the signal itself is ramping.
-    const uint16_t sensitive = ((flags & 128) != 0) ? FPGA_LF_EDGE_DETECT_SENSITIVE : 0;
+    const uint16_t sensitive = ((flags & HITAG_SIM_DIAG_SENSITIVE) != 0) ? FPGA_LF_EDGE_DETECT_SENSITIVE : 0;
 
     start_auth_answered = false;
     last_start_auth = 0;
@@ -2357,7 +2357,7 @@ void SimulateHitag2(uint8_t threshold, uint16_t twait, uint8_t flags, uint8_t so
 
     // TEMP flags bit2: hold the coil load on and do nothing else, so the effect of
     // our modulation can be measured directly from the reader's ADC statistics.
-    if ((flags & 4) != 0) {
+    if ((flags & HITAG_SIM_DIAG_HOLD) != 0) {
         // Toggle the load at the Hitag 2 Manchester half-bit rate, continuously.
         //
         // Holding it statically was the wrong diagnostic: the reader's LOPKD path
@@ -2998,7 +2998,7 @@ meas_done:
                 // the answer runs 1184 T0, so start straight away and let the
                 // 1536 T0 capture cover it.
                 d_listen5++;
-                if (((flags & 8) != 0) && (rxlen == 5) && (s_adc_valid == false)) {
+                if (((flags & HITAG_SIM_DIAG_ENVELOPE) != 0) && (rxlen == 5) && (s_adc_valid == false)) {
                     FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_ADC | weak);
                     for (uint32_t i = 0; i < ADCSNAP; i++) {
                         uint8_t mn = 255, mx = 0;
@@ -3072,7 +3072,7 @@ meas_done:
                 // the envelope itself: min and max over each group of samples, so
                 // both the level and the reader's modulation depth are visible.
                 // It costs the window we are blind in anyway.
-                if ((flags & 8) != 0) {
+                if ((flags & HITAG_SIM_DIAG_ENVELOPE) != 0) {
                     FpgaWriteConfWord(FPGA_MAJOR_MODE_LF_ADC | weak);
                     for (uint32_t i = 0; i < ADCSNAP; i++) {
                         uint8_t mn = 255, mx = 0;
@@ -3136,7 +3136,7 @@ meas_done:
                 // CLKEN|SWTRG.  StartLoEdgeCapture() additionally re-routes
                 // SSC_FRAME to the timer input and rewrites TC_CMR, so if the
                 // answer disturbed any of that, only the full form restores it.
-                if ((flags & 64) != 0) {
+                if ((flags & HITAG_SIM_DIAG_LISTEN) != 0) {
                     StartLoEdgeCapture();
                 } else {
                     EnableLoEdgeCapture();

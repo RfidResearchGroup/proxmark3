@@ -1890,16 +1890,16 @@ static void T55xx_SendCMD(uint32_t data, uint32_t pwd, uint16_t arg) {
     xxx1 xxxxxxxx 0x100 brute force (Y/N)
     111x xxxxxxxx 0xE00 block to write (0-7)
     */
-    bool t55_send_pwdmode     = (arg & 0x1);
-    bool t55_send_page        = ((arg >> 1) & 0x1);
-    bool t55_send_testmode    = ((arg >> 2) & 0x1);
-    bool t55_send_regreadmode = ((arg >> 5) & 0x1);
-    bool t55_send_readcmd     = ((arg >> 6) & 0x1);
-    bool t55_send_reset       = ((arg >> 7) & 0x1);
-    bool t55_brute_mem        = ((arg >> 8) & 0x1);
+    bool t55_send_pwdmode     = (arg & T55XX_FLAG_PWD);
+    bool t55_send_page        = (arg & T55XX_FLAG_PAGE1);
+    bool t55_send_testmode    = (arg & T55XX_FLAG_TESTMODE);
+    bool t55_send_regreadmode = (arg & T55XX_FLAG_REGREAD);
+    bool t55_send_readcmd     = (arg & T55XX_FLAG_READ);
+    bool t55_send_reset       = (arg & T55XX_FLAG_RESET);
+    bool t55_brute_mem        = (arg & T55XX_FLAG_BRUTE);
 
-    uint8_t downlink_mode     = (arg >> 3) & 0x03;
-    uint8_t block_no          = (arg >> 9) & 0x07;
+    uint8_t downlink_mode     = (arg >> T55XX_FLAG_DLMODE_SHIFT) & 0x03;
+    uint8_t block_no          = (arg >> T55XX_FLAG_BLOCK_SHIFT) & 0x07;
 
     // no startup delay when in bruteforce command
     uint8_t start_wait = (t55_brute_mem) ? 0 : 4;
@@ -1990,8 +1990,8 @@ static void T55xx_SendCMD(uint32_t data, uint32_t pwd, uint16_t arg) {
 // Send T5577 reset command then read stream (see if we can identify the start of the stream)
 void T55xxResetRead(uint8_t flags, bool ledcontrol) {
 
-    uint8_t downlink_mode = ((flags >> 3) & 3);
-    uint8_t arg           = 0x80 | (downlink_mode << 3);
+    uint8_t downlink_mode = ((flags >> T55XX_FLAG_DLMODE_SHIFT) & 3);
+    uint8_t arg           = T55XX_FLAG_RESET | (downlink_mode << T55XX_FLAG_DLMODE_SHIFT);
 
     if (ledcontrol) LED_A_ON();
 
@@ -2067,12 +2067,12 @@ void T55xxWriteBlock(uint8_t *data, bool ledcontrol) {
     t55xx_write_block_t *c = (t55xx_write_block_t *)data;
     // c->data, c->blockno, c->pwd, c->flags
 
-    bool testMode = ((c->flags & 0x04) == 0x04);
+    bool testMode = ((c->flags & T55XX_FLAG_TESTMODE) == T55XX_FLAG_TESTMODE);
 
-    c->flags &= (0xff ^ 0x40); // Called for a write, so ensure it is clear/0
+    c->flags &= (0xff ^ T55XX_FLAG_READ); // Called for a write, so ensure it is clear/0
 
     if (ledcontrol) LED_A_ON();
-    T55xx_SendCMD(c->data, c->pwd, c->flags | (c->blockno << 9));
+    T55xx_SendCMD(c->data, c->pwd, c->flags | (c->blockno << T55XX_FLAG_BLOCK_SHIFT));
 
     // Perform write (nominal is 5.6 ms for T55x7 and 18ms for E5550,
     // so wait a little more)
@@ -2183,11 +2183,11 @@ void T55xxReadBlock(uint8_t page, bool pwd_mode, bool brute_mem, uint8_t block, 
     xxxx 1xxxxxxx 0x0080 reset
     xxx1 xxxxxxxx 0x0100 brute / leave field on
     */
-    uint16_t flags        = 0x0040; // read packet
-    if (pwd_mode)  flags |= 0x0001;
-    if (page)      flags |= 0x0002;
-    flags                |= (downlink_mode & 3) << 3;
-    if (brute_mem) flags |= 0x0100;
+    uint16_t flags        = T55XX_FLAG_READ; // read packet
+    if (pwd_mode)  flags |= T55XX_FLAG_PWD;
+    if (page)      flags |= T55XX_FLAG_PAGE1;
+    flags                |= (downlink_mode & 3) << T55XX_FLAG_DLMODE_SHIFT;
+    if (brute_mem) flags |= T55XX_FLAG_BRUTE;
 
     sample_config old_config;
     sample_config *curr_config = getSamplingConfig();
@@ -2206,7 +2206,7 @@ void T55xxReadBlock(uint8_t page, bool pwd_mode, bool brute_mem, uint8_t block, 
     //-- flags |= 0x40;
 
     // RegRead Mode true block = 0xff, so read without an address
-    if (block == 0xff) flags |= 0x20;
+    if (block == 0xff) flags |= T55XX_FLAG_REGREAD;
 
     //make sure block is at max 7
     block &= 0x7;
@@ -2214,7 +2214,7 @@ void T55xxReadBlock(uint8_t page, bool pwd_mode, bool brute_mem, uint8_t block, 
     //clear buffer now so it does not interfere with timing later
     BigBuf_Clear_keep_EM();
 
-    T55xx_SendCMD(0,  pwd, flags | (block << 9));  //, true);
+    T55xx_SendCMD(0,  pwd, flags | (block << T55XX_FLAG_BLOCK_SHIFT));  //, true);
 
     // Turn field on to read the response
     // 137*8 seems to get to the start of data pretty well...
@@ -2250,7 +2250,7 @@ void T55xx_ChkPwds(uint8_t flags, bool ledcontrol) {
 #endif
 
     // First get baseline and setup LF mode.
-    uint8_t downlink_mode = (flags >> 3) & 0x03;
+    uint8_t downlink_mode = (flags >> T55XX_FLAG_DLMODE_SHIFT) & 0x03;
     uint64_t b1, baseline_faulty = 0;
 
     DbpString("Determine baseline...");
@@ -2364,7 +2364,7 @@ OUT:
 
 void T55xxWakeUp(uint32_t pwd, uint8_t flags, bool ledcontrol) {
 
-    flags |= 0x01 | 0x40 | 0x20; //Password | Read Call (no data) | reg_read no block
+    flags |= T55XX_FLAG_PWD | T55XX_FLAG_READ | T55XX_FLAG_REGREAD; //Password | Read Call (no data) | reg_read no block
     if (ledcontrol) LED_B_ON();
 
     T55xx_SendCMD(0, pwd, flags);

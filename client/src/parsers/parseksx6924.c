@@ -24,6 +24,7 @@
 #include <string.h>
 
 #include "commonutil.h"         // MemBeToUint4byte
+#include "ksx6924/ksx6924core.h"  // KSX6924ParseConfigFCI
 #include "parsetransit.h"
 #include "ui.h"                 // PrintAndLogEx
 
@@ -89,8 +90,8 @@ static void ksx6924_print_tmoney(const ksx6924_records_t *balances) {
         ksx6924_time_str(when, sizeof(when), r + 26);
         transit_money_str(amount, sizeof(amount), ksx6924_amount(r), 0, "KRW");
         transit_money_str(bal, sizeof(bal), (int64_t)MemBeToUint4byte(r + 2), 0, "KRW");
-        transit_print_kv(label, _YELLOW_("%s") "  type %u%s, %s, balance %s", when, r[0],
-                         (r[0] == KSX6924_TYPE_TOPUP) ? " ( top up )" : "", amount, bal);
+        transit_print_kv(label, _YELLOW_("%s") "  type %u%s, %s, balance %s, txn %u", when, r[0],
+                         (r[0] == KSX6924_TYPE_TOPUP) ? " ( top up )" : "", amount, bal, MemBeToUint4byte(r + 6));
     }
     if (n == 0) {
         transit_print_kv("Trips", "none");
@@ -179,6 +180,7 @@ int ksx6924_selftest(void) {
     ok &= transit_check_str("trip time", when, "2016-12-11 11:26:27");
     ok &= transit_check("trip fare", (uint64_t)ksx6924_amount(trip), 13500);
     ok &= transit_check("trip balance", MemBeToUint4byte(trip + 2), 17650);
+    ok &= transit_check("trip txn id", MemBeToUint4byte(trip + 6), 8);
     ok &= transit_check("top up amount", (uint64_t)(-ksx6924_amount(topup)), 46000);
     ok &= transit_check("top up has no time", ksx6924_time_str(when, sizeof(when), topup + 26), false);
     ok &= transit_check("top up shown", ksx6924_tmoney_used(topup), true);
@@ -210,6 +212,42 @@ int ksx6924_selftest(void) {
     ok &= transit_check_str("Snapper time", when, "2019-03-04 08:15:30");
     ok &= transit_check("Snapper fare", (uint64_t)ksx6924_amount(sbal), 250);
     ok &= transit_check("parse Snapper", ksx6924_print_history(&st, &sb), PM3_SUCCESS);
+
+    // Config DF FCI naming the Cashbee ADF and balance command 90 4C 00 01, Le 4
+    static const uint8_t cfg[] = {
+        0x6F, 0x21, 0x84, 0x07, 0xA0, 0x00, 0x00, 0x04, 0x52, 0x00, 0x01,
+        0xA5, 0x16, 0x4F, 0x07, 0xD4, 0x10, 0x00, 0x00, 0x14, 0x00, 0x01, 0x11, 0x05, 0x90, 0x4C, 0x00, 0x01, 0x04,
+        0x9F, 0x10, 0x03, 0x84, 0x00, 0x34
+    };
+    uint8_t adf[KSX6924_AID_MAX] = {0};
+    size_t adf_len = 0;
+    uint8_t hdr[4] = {0x90, 0x4C, 0x00, 0x00};
+    ok &= transit_check("Config DF ADF found", KSX6924ParseConfigFCI(cfg, sizeof(cfg), adf, &adf_len, hdr), true);
+    ok &= transit_check_str("Config DF ADF brand", KSX6924LookupBrand(adf, adf_len, "none"), "Cashbee / EZL");
+    ok &= transit_check("Config DF balance P2", hdr[3], 0x01);
+    uint8_t files[KSX6924_FILES_MAX * 3];
+    size_t nfiles = KSX6924ParseConfigFiles(cfg, sizeof(cfg), files, KSX6924_FILES_MAX);
+    ok &= transit_check("Config DF files", nfiles, 1);
+    char fs[64];
+    KSX6924ConfigFilesStr(fs, sizeof(fs), files, nfiles);
+    ok &= transit_check_str("Config DF file", fs, "SFI 04 type 4 max 52");
+
+    // FCI without tag 4F falls back to the default ADF
+    static const uint8_t cfg_no_adf[] = {0x6F, 0x09, 0x84, 0x07, 0xA0, 0x00, 0x00, 0x04, 0x52, 0x00, 0x01};
+    ok &= transit_check("no tag 4F", KSX6924ParseConfigFCI(cfg_no_adf, sizeof(cfg_no_adf), adf, &adf_len, hdr), false);
+    ok &= transit_check_str("unknown ADF brand", KSX6924LookupBrand(cfg + 4, 7, "none"), "none");
+
+    // B0 cut after balMax still parses, shorter is refused
+    static uint8_t b0[47];
+    memset(b0, 0, sizeof(b0));
+    b0[3] = 0x01;
+    memcpy(b0 + 27, "\x00\x07\xA1\x20", 4);
+    struct ksx6924_purse_info pi;
+    ok &= transit_check("B0 full", KSX6924ParsePurseInfo(b0, sizeof(b0), &pi), true);
+    ok &= transit_check("B0 31 bytes", KSX6924ParsePurseInfo(b0, KSX6924_PURSE_MIN_LEN, &pi), true);
+    ok &= transit_check("B0 31 bytes balMax", pi.balMax, 500000);
+    ok &= transit_check("B0 31 bytes len", pi.len, KSX6924_PURSE_MIN_LEN);
+    ok &= transit_check("B0 30 bytes", KSX6924ParsePurseInfo(b0, KSX6924_PURSE_MIN_LEN - 1, &pi), false);
 
     return transit_selftest_result("KS X 6924", ok);
 }

@@ -628,14 +628,14 @@ out:
  */
 int sam_picopass_get_pacs(PacketCommandNG *c) {
     const uint8_t flags = c->data.asBytes[0];
-    const bool disconnectAfter = !!(flags & BITMASK(0));
-    const bool skipDetect = !!(flags & BITMASK(1));
-    const bool breakOnNrMac = !!(flags & BITMASK(2));
-    const bool preventEpurseUpdate = !!(flags & BITMASK(3));
-    const bool shallow_mod = !!(flags & BITMASK(4));
-    const bool info = !!(flags & BITMASK(5));
-    const bool emulate_from_file = !!(flags & BITMASK(6));
-    const bool ext_reply = !!(flags & BITMASK(7));
+    const bool disconnectAfter = !!(flags & SAM_PICOPASS_DISCONNECT);
+    const bool skipDetect = !!(flags & SAM_PICOPASS_SKIP_DETECT);
+    const bool breakOnNrMac = !!(flags & SAM_PICOPASS_BREAK_NRMAC);
+    const bool preventEpurseUpdate = !!(flags & SAM_PICOPASS_PREVENT_EPURSE);
+    const bool shallow_mod = !!(flags & SAM_PICOPASS_SHALLOW_MOD);
+    const bool info = !!(flags & SAM_PICOPASS_INFO);
+    const bool emulate_from_file = !!(flags & SAM_PICOPASS_FROM_EMUL);
+    const bool ext_reply = !!(flags & SAM_PICOPASS_EXT_REPLY);
 
     uint8_t *cmd = c->data.asBytes + 1;
     uint16_t cmd_len = c->length - 1;

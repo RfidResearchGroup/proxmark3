@@ -79,7 +79,7 @@ typedef struct {
 #define HID_JAM_MAX_RESP  32
 
 typedef struct {
-    uint8_t param;                      // sniff flags: 0x01=card-triggered, 0x02=reader-triggered, 0x04=jam
+    uint8_t param;                      // SNIFF_14A_* flags
     uint8_t apdu[HID_JAM_MAX_APDU];    // APDU to jam (raw bytes after PCB/CID stripped)
     uint8_t apdu_len;                   // 0 = use default (A0 D4 00 00 00)
     uint8_t resp[HID_JAM_MAX_RESP];    // jam response payload (raw APDU, without PCB/CID/CRC)

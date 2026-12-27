@@ -38,6 +38,7 @@
 #include "util.h"
 #include "comms.h"         // clearCommandBuffer
 #include "commonutil.h"    // ntohl (pm3 version)
+#include "emv/tlv.h"
 #include "protocols.h"     // ISO7816 APDU return codes
 
 // Date type. This is the actual on-card format.
@@ -188,6 +189,13 @@ MAKE_ENUM_CONST(TMoneyCCode, uint8_t,
 
 static const char *KSX6924_UNKNOWN = "Unknown";
 
+// last selected main ADF, balance command header from Config DF tag 11
+static uint8_t ksx6924_adf[KSX6924_AID_MAX];
+static size_t ksx6924_adf_len;
+static uint8_t ksx6924_balance_hdr[4] = {0x90, 0x4C, 0x00, 0x00};
+static uint8_t ksx6924_files[KSX6924_FILES_MAX * 3];
+static size_t ksx6924_files_count;
+
 /**
  * Converts a single byte in binary-coded decimal format to an integer.
  *
@@ -267,13 +275,18 @@ bool KSX6924ParsePurseInfo(const uint8_t *purseInfo, size_t purseLen, struct ksx
 
     memset(ret, 0, sizeof(struct ksx6924_purse_info));
 
-    if (purseLen != sizeof(_ksx6924_internal_purse_info_t)) {
+    if (purseLen < KSX6924_PURSE_MIN_LEN) {
         // Invalid size!
-        PrintAndLogEx(FAILED, "Expected %zu bytes, got %zu\n", sizeof(_ksx6924_internal_purse_info_t), purseLen);
+        PrintAndLogEx(FAILED, "Expected at least %u bytes, got %zu\n", KSX6924_PURSE_MIN_LEN, purseLen);
         return false;
     }
 
-    const _ksx6924_internal_purse_info_t *internalPurseInfo = (const _ksx6924_internal_purse_info_t *)purseInfo;
+    // shorter purse info leaves the trailing fields zero
+    _ksx6924_internal_purse_info_t purse;
+    memset(&purse, 0, sizeof(purse));
+    ret->len = (uint8_t)MIN(purseLen, sizeof(purse));
+    memcpy(&purse, purseInfo, ret->len);
+    const _ksx6924_internal_purse_info_t *internalPurseInfo = &purse;
 
     // Simple copies
     ret->cardType = internalPurseInfo->cardType;
@@ -330,6 +343,15 @@ void KSX6924PrintPurseInfo(const struct ksx6924_purse_info *purseInfo) {
 
     PrintAndLogEx(INFO, "--- " _CYAN_("KS X 6924 Purse Info") " ---------------------------");
     PrintAndLogEx(INFO, "");
+    if (ksx6924_adf_len > 0) {
+        PrintAndLogEx(INFO, "  ADF (application) ..................... %s ( %s )", sprint_hex_inrow(ksx6924_adf, ksx6924_adf_len),
+                      KSX6924LookupBrand(ksx6924_adf, ksx6924_adf_len, KSX6924_UNKNOWN));
+    }
+    if (ksx6924_files_count > 0) {
+        char files[KSX6924_FILES_MAX * 32];
+        KSX6924ConfigFilesStr(files, sizeof(files), ksx6924_files, ksx6924_files_count);
+        PrintAndLogEx(INFO, "  Config DF files ....................... %s", files);
+    }
     PrintAndLogEx(INFO, "  cardType .............................. %02x ( %s )", purseInfo->cardType,
                   KSX6924LookupCardType(purseInfo->cardType, KSX6924_UNKNOWN));
     PrintAndLogEx(INFO, "  alg (encryption algorithm) ............ %02x ( %s )", purseInfo->alg,
@@ -352,38 +374,157 @@ void KSX6924PrintPurseInfo(const struct ksx6924_purse_info *purseInfo) {
     PrintAndLogEx(INFO, "  disRate (discount type) ............... %02x ( %s )", purseInfo->disRate,
                   KSX6924LookupTMoneyDisRate(purseInfo->disRate, KSX6924_UNKNOWN));
     PrintAndLogEx(INFO, "  balMax (in won/cents) ................. %" PRIu32, purseInfo->balMax);
-    PrintAndLogEx(INFO, "  bra (branch code) ..................... %04x", purseInfo->bra);
-    PrintAndLogEx(INFO, "  mmax (one-time transaction limit) ..... %" PRIu32, purseInfo->mmax);
-    PrintAndLogEx(INFO, "  tcode (telecom carrier ID) ............ %02x ( %s )", purseInfo->tcode,
-                  KSX6924LookupTMoneyTCode(purseInfo->tcode, KSX6924_UNKNOWN));
-    PrintAndLogEx(INFO, "  ccode (credit card company ID) ........ %02x ( %s )", purseInfo->ccode,
-                  KSX6924LookupTMoneyCCode(purseInfo->ccode, KSX6924_UNKNOWN));
-    PrintAndLogEx(INFO, "  rfu (reserved) ........................ %s", sprint_hex(purseInfo->rfu, sizeof(purseInfo->rfu)));
+    // fields past balMax only when the card sent them
+    if (purseInfo->len >= 33) {
+        PrintAndLogEx(INFO, "  bra (branch code) ..................... %04x", purseInfo->bra);
+    }
+    if (purseInfo->len >= 37) {
+        PrintAndLogEx(INFO, "  mmax (one-time transaction limit) ..... %" PRIu32, purseInfo->mmax);
+    }
+    if (purseInfo->len >= 38) {
+        PrintAndLogEx(INFO, "  tcode (telecom carrier ID) ............ %02x ( %s )", purseInfo->tcode,
+                      KSX6924LookupTMoneyTCode(purseInfo->tcode, KSX6924_UNKNOWN));
+    }
+    if (purseInfo->len >= 39) {
+        PrintAndLogEx(INFO, "  ccode (credit card company ID) ........ %02x ( %s )", purseInfo->ccode,
+                      KSX6924LookupTMoneyCCode(purseInfo->ccode, KSX6924_UNKNOWN));
+    }
+    if (purseInfo->len >= 47) {
+        PrintAndLogEx(INFO, "  rfu (reserved) ........................ %s", sprint_hex(purseInfo->rfu, sizeof(purseInfo->rfu)));
+    }
     PrintAndLogEx(INFO, "");
 }
 
+// Config DF, its FCI names the main ADF (tag 4F) and the balance command (tag 11)
+static const uint8_t ksx6924_config_df[] = {0xA0, 0x00, 0x00, 0x04, 0x52, 0x00, 0x01};
+
+// T-Money + Snapper, used when the Config DF names no ADF
+static const uint8_t ksx6924_default_adf[] = {0xD4, 0x10, 0x00, 0x00, 0x03, 0x00, 0x01};
+
+static const struct {
+    uint8_t aid[7];
+    const char *brand;
+} ksx6924_brands[] = {
+    { {0xD4, 0x10, 0x00, 0x00, 0x03, 0x00, 0x01}, "T-money" },
+    { {0xD4, 0x10, 0x00, 0x00, 0x03, 0x00, 0x02}, "T-money" },
+    { {0xD4, 0x10, 0x00, 0x00, 0x03, 0x10, 0x10}, "T-money" },
+    { {0xD4, 0x10, 0x00, 0x00, 0x14, 0x00, 0x01}, "Cashbee / EZL" },
+    { {0xD4, 0x10, 0x00, 0x00, 0x03, 0x13, 0x10}, "Cashbee / EZL" },
+    { {0xD4, 0x10, 0x00, 0x00, 0x03, 0x12, 0x10}, "Cashbee / EZL" },
+    { {0xD4, 0x10, 0x00, 0x00, 0x06, 0x00, 0x01}, "Rail+" },
+    { {0xD4, 0x10, 0x65, 0x09, 0x90, 0x00, 0x20}, "K-Cash" },
+    { {0xD4, 0x10, 0x00, 0x00, 0x30, 0x00, 0x01}, "Moiba" },
+};
+
+const char *KSX6924LookupBrand(const uint8_t *aid, size_t aid_len, const char *defaultValue) {
+    for (size_t i = 0; aid != NULL && aid_len == sizeof(ksx6924_brands[0].aid) && i < ARRAYLEN(ksx6924_brands); i++) {
+        if (memcmp(aid, ksx6924_brands[i].aid, aid_len) == 0) {
+            return ksx6924_brands[i].brand;
+        }
+    }
+    return defaultValue;
+}
+
+bool KSX6924ParseConfigFCI(const uint8_t *fci, size_t fci_len, uint8_t *adf, size_t *adf_len, uint8_t *balance_hdr) {
+    *adf_len = 0;
+    struct tlvdb *root = tlvdb_parse_multi(fci, fci_len);
+    if (root == NULL) {
+        return false;
+    }
+
+    const struct tlvdb *t = tlvdb_find_full(root, 0x4F);
+    const struct tlv *v = (t != NULL) ? tlvdb_get_tlv(t) : NULL;
+    if (v != NULL && v->len >= 5 && v->len <= KSX6924_AID_MAX) {
+        memcpy(adf, v->value, v->len);
+        *adf_len = v->len;
+    }
+
+    // CLA INS P1 P2 Le
+    t = tlvdb_find_full(root, 0x11);
+    v = (t != NULL) ? tlvdb_get_tlv(t) : NULL;
+    if (v != NULL && v->len == 5) {
+        memcpy(balance_hdr, v->value, 4);
+    }
+    tlvdb_free(root);
+    return (*adf_len > 0);
+}
+
+size_t KSX6924ParseConfigFiles(const uint8_t *fci, size_t fci_len, uint8_t *files, size_t max_files) {
+    struct tlvdb *root = tlvdb_parse_multi(fci, fci_len);
+    if (root == NULL) {
+        return 0;
+    }
+
+    size_t n = 0;
+    const struct tlvdb *t = tlvdb_find_full(root, 0x9F10);
+    const struct tlv *v = (t != NULL) ? tlvdb_get_tlv(t) : NULL;
+    if (v != NULL && (v->len % 3) == 0) {
+        n = MIN(v->len / 3, max_files);
+        memcpy(files, v->value, n * 3);
+    }
+    tlvdb_free(root);
+    return n;
+}
+
+void KSX6924ConfigFilesStr(char *out, size_t outlen, const uint8_t *files, size_t count) {
+    size_t pos = 0;
+    out[0] = '\0';
+    for (size_t i = 0; i < count && pos < outlen; i++) {
+        const uint8_t *f = files + (i * 3);
+        int n = snprintf(out + pos, outlen - pos, "%sSFI %02X type %u max %u", (i > 0) ? ", " : "",
+                         f[0] & 0x1F, f[0] >> 5, MemBeToUint2byte(f + 1));
+        if (n < 0) {
+            break;
+        }
+        pos += (size_t)n;
+    }
+}
+
+size_t KSX6924SelectedADF(const uint8_t **aid) {
+    *aid = ksx6924_adf;
+    return ksx6924_adf_len;
+}
+
 /**
- * Selects the KS X 6924 Application, D4100000030001, and returns the response
- * data.
+ * Selects the KS X 6924 Application named by the Config DF, else
+ * D4100000030001, and returns the response data.
  */
 int KSX6924Select(bool ActivateField, bool LeaveFieldON, uint8_t *Result, size_t MaxResultLen, size_t *ResultLen, uint16_t *sw) {
 
-    // T-Money + Snapper
-    uint8_t aid[] = {0xD4, 0x10, 0x00, 0x00, 0x03, 0x00, 0x01};
+    ksx6924_adf_len = 0;
+    ksx6924_files_count = 0;
+    ksx6924_balance_hdr[0] = 0x90;
+    ksx6924_balance_hdr[1] = 0x4C;
+    ksx6924_balance_hdr[2] = 0x00;
+    ksx6924_balance_hdr[3] = 0x00;
 
-    // Cashbee
-    //uint8_t aid[] = {0xD4, 0x10, 0x00, 0x00, 0x14, 0x00, 0x01};
-    return EMVSelect(CC_CONTACTLESS,
-                     ActivateField,
-                     LeaveFieldON,
-                     aid,
-                     sizeof(aid),
-                     Result,
-                     MaxResultLen,
-                     ResultLen,
-                     sw,
-                     NULL
-                    );
+    uint8_t aid[KSX6924_AID_MAX] = {0};
+    size_t aid_len = 0;
+    int res = EMVSelect(CC_CONTACTLESS, ActivateField, true, (uint8_t *)ksx6924_config_df, sizeof(ksx6924_config_df),
+                        Result, MaxResultLen, ResultLen, sw, NULL);
+    if (res && res != PM3_EAPDU_FAIL) {
+        if (LeaveFieldON == false) {
+            DropField();
+        }
+        return res;
+    }
+
+    if (*sw == ISO7816_OK) {
+        KSX6924ParseConfigFCI(Result, *ResultLen, aid, &aid_len, ksx6924_balance_hdr);
+        ksx6924_files_count = KSX6924ParseConfigFiles(Result, *ResultLen, ksx6924_files, KSX6924_FILES_MAX);
+    }
+
+    if (aid_len == 0) {
+        memcpy(aid, ksx6924_default_adf, sizeof(ksx6924_default_adf));
+        aid_len = sizeof(ksx6924_default_adf);
+    }
+
+    res = EMVSelect(CC_CONTACTLESS, false, LeaveFieldON, aid, aid_len, Result, MaxResultLen, ResultLen, sw, NULL);
+    if (res == PM3_SUCCESS && *sw == ISO7816_OK) {
+        memcpy(ksx6924_adf, aid, aid_len);
+        ksx6924_adf_len = aid_len;
+    }
+    return res;
 }
 
 /**
@@ -436,7 +577,9 @@ bool KSX6924GetBalance(uint32_t *result) {
     uint16_t sw = 0;
     size_t rlen = 0;
 
-    int res = FIDOExchange((sAPDU_t) {0x90, 0x4c, 0x00, 0x00, 4, data}, arr, sizeof(arr), &rlen, &sw);
+    // header from Config DF tag 11, default 90 4C 00 00
+    sAPDU_t apdu = {ksx6924_balance_hdr[0], ksx6924_balance_hdr[1], ksx6924_balance_hdr[2], ksx6924_balance_hdr[3], 4, data};
+    int res = FIDOExchange(apdu, arr, sizeof(arr), &rlen, &sw);
 
     if (res) {
         return false;
