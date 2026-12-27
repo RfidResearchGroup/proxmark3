@@ -29,6 +29,7 @@
 #include "cliparser.h"
 #include "cmdhfmf.h"
 #include "cmdhfmfu.h"
+#include "cmdhfictel.h"          // detect_ictel
 #include "iso7816/iso7816core.h"
 #include "emv/emvcore.h"
 #include "ui.h"
@@ -262,6 +263,7 @@ static const hintAIDList_t hintAIDList[] = {
 static uint16_t gs_frame_len = 0;
 static uint8_t gs_frames_num = 0;
 static uint16_t atsFSC[] = {16, 24, 32, 40, 48, 64, 96, 128, 256};
+static int gs_held_types = MTNONE;  // MTEMV / HID_SEOS hints the last infoHF14A held back
 static int gs_info_types = MTNONE;  // info commands the last infoHF14A card hints at, MTCLASSIC / MTULTRALIGHT / MTDESFIRE
 
 int hf14a_getversion_data(iso14a_card_select_t *card, uint64_t select_status, version_hw_t *hw) {
@@ -1124,7 +1126,13 @@ static int CmdHF14AInfo(const char *Cmd) {
 
     CLIParserFree(ctx);
 
-    infoHF14A(verbose, do_nack_test, do_aid_search, true);
+    int sel_state = infoHF14A(verbose, do_nack_test, do_aid_search, true, true);
+
+    // ISO14443-A timeslot, the NTT IC telephone card
+    if (sel_state == 5 && detect_ictel()) {
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf ictel info") "`");
+        PrintAndLogEx(NORMAL, "");
+    }
     return PM3_SUCCESS;
 }
 
@@ -3209,10 +3217,26 @@ int hf14a_last_info_types(void) {
     return gs_info_types;
 }
 
+static void print_app_hints(int types) {
+    if ((types & MTEMV) == MTEMV) {
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("emv reader") "`");
+    }
+
+    if ((types & HID_SEOS) == HID_SEOS) {
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf seos info") "`");
+    }
+}
+
+void hf14a_print_held_hints(void) {
+    print_app_hints(gs_held_types);
+}
+
 // info_hints: false holds back the hf mf / mfu / mfdes info hints, see hf14a_last_info_types()
-int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hints) {
+// app_hints: false holds back the EMV / SEOS hints if it returns 1, see hf14a_print_held_hints()
+int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hints, bool app_hints) {
 
     gs_info_types = MTNONE;
+    gs_held_types = MTNONE;
 
     uint8_t dbg_curr = DBG_NONE;
     if (getDeviceDebugLevel(&dbg_curr) != PM3_SUCCESS) {
@@ -3721,7 +3745,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
             PrintAndLogEx(INFO, "proprietary iso18092 card found");
         } else {
 
-            PrintAndLogEx(INFO, "");
+            PrintAndLogEx(NORMAL, "");
             PrintAndLogEx(INFO, "Proprietary non iso14443-4 card found");
             PrintAndLogEx(INFO, "RATS not supported");
             if ((card.sak & 0x20) == 0x20) {
@@ -3752,25 +3776,9 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
     }
 
     if (isMifareClassic || isMifareMini) {
-        res = detect_classic_static_nonce();
-        if (res == NONCE_STATIC) {
-            PrintAndLogEx(SUCCESS, "Static nonce....... " _YELLOW_("yes"));
-        }
-
-        if (res == NONCE_NORMAL) {
-            // not static
-            res = detect_classic_prng();
-            if (res == 1) {
-                PrintAndLogEx(SUCCESS, "Prng detection..... " _GREEN_("weak"));
-            } else if (res == 0) {
-                PrintAndLogEx(SUCCESS, "Prng detection..... " _YELLOW_("hard"));
-            } else {
-                PrintAndLogEx(FAILED, "Prng detection...... " _RED_("fail"));
-            }
-
-            if (do_nack_test) {
-                detect_classic_nackbug(false);
-            }
+        // nonce / prng details are in hf mf info
+        if (do_nack_test && (detect_classic_static_nonce() == NONCE_NORMAL)) {
+            detect_classic_nackbug(false);
         }
 
         uint8_t signature[32] = {0};
@@ -3784,7 +3792,15 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
         return PM3_EFAILED;
     }
 
-    PrintAndLogEx(NORMAL, "");
+    int app_types = (isEMV ? MTEMV : 0) | (isSEOS ? HID_SEOS : 0);
+    if (app_hints == false && select_status == 1) {
+        gs_held_types = app_types;
+    }
+
+    if (gs_held_types == MTNONE) {
+        PrintAndLogEx(NORMAL, "");
+    }
+
     if (isMifareUltralight) {
 
         if (((isMagic & MAGIC_FLAG_GEN_1A) == MAGIC_FLAG_GEN_1A) || ((isMagic & MAGIC_FLAG_GEN_1B) == MAGIC_FLAG_GEN_1B)) {
@@ -3829,12 +3845,8 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
         }
     }
 
-    if (isEMV) {
-        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("emv reader") "`");
-    }
-
-    if (isSEOS) {
-        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf seos info") "`");
+    if (gs_held_types == MTNONE) {
+        print_app_hints(app_types);
     }
 
     if (isFUDAN) {
@@ -3908,6 +3920,7 @@ static bool hint_aid_match_select_response(const hintAIDList_t *entry, const uin
     return byte_strstr(select_response, select_response_len, (const uint8_t *)entry->select_response_match, entry->select_response_match_length) != -1;
 }
 
+// returns number of selectable applications, blocked ones not counted
 int infoHF14A4Applications(bool verbose) {
     // unregistered proprietary AID, "F0 PM3DECOY"
     static const uint8_t decoy_aid[] = { 0xF0, 0x50, 0x4D, 0x33, 0x44, 0x45, 0x43, 0x4F, 0x59 };
@@ -3930,6 +3943,7 @@ int infoHF14A4Applications(bool verbose) {
 
     bool cardFound[ARRAYLEN(hintAIDList)] = {0};
     int found = 0;
+    int selectable = 0;
     bool reselect = false;
     for (int i = 0; i < ARRAYLEN(hintAIDList); i++) {
         sw = 0;
@@ -3964,6 +3978,7 @@ int infoHF14A4Applications(bool verbose) {
                 if (verbose)
                     PrintAndLogEx(SUCCESS, "Application " _CYAN_("%s") " ( " _GREEN_("ok") " )", hintAIDList[i].desc);
                 cardFound[i] = true;
+                selectable++;
             } else if (verbose) {
                 PrintAndLogEx(WARNING, "Application " _CYAN_("%s") " ( " _RED_("blocked") " )", hintAIDList[i].desc);
             }
@@ -3996,7 +4011,7 @@ int infoHF14A4Applications(bool verbose) {
     }
 
     DropField();
-    return found;
+    return selectable;
 }
 
 static uint32_t inc_sw_error_occurrence(uint16_t sw, uint32_t *all_sw) {

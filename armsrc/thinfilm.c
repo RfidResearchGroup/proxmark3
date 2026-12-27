@@ -121,15 +121,19 @@ int SniffThinFilm(void) {
     int dataLen;
 
     // loop and listen
-    while (BUTTON_PRESS() == false) {
-
-        WDT_HIT();
-        LED_A_ON();
+    LED_A_ON();
+    for (;;) {
 
         if (checker == 0) {
+            // button and watchdog only here, the loop has ~226 cycles per sample byte on PM3
+            WDT_HIT();
+            if (BUTTON_PRESS()) {
+                break;
+            }
+
             // USB only while no frame is being decoded
             if (demod->state == DEMOD_14A_UNSYNCD) {
-                if ((usb_read_ng_has_buffered_data() || data_available_fast()) && data_available()) {
+                if (data_available()) {
                     break;
                 }
                 checker = 12000;
@@ -183,8 +187,6 @@ int SniffThinFilm(void) {
         if (FPGA_SSC_DMA_RX_Secondary_Done()) {
             FPGA_SSC_DMA_RX_Refresh_Secondary(dma->buf, DMA_BUFFER_SIZE);
         }
-
-        LED_A_OFF();
 
         // Need two samples to feed the Manchester decoder
         if (rx_samples & 0x01) {

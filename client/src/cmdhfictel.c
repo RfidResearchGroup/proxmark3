@@ -363,14 +363,11 @@ int CmdHFIctel(const char *Cmd) {
     return CmdsParse(CommandTable, Cmd);
 }
 
-int info_ictel(bool verbose) {
-    ictel_card_t card;
-    memset(&card, 0, sizeof(card));
-    int res = ictel_select(&card);
+// field left on when found
+static int ictel_identify(ictel_card_t *card) {
+    memset(card, 0, sizeof(ictel_card_t));
+    int res = ictel_select(card);
     if (res != PM3_SUCCESS) {
-        if (verbose) {
-            PrintAndLogEx(WARNING, "No NTT IC telephone card found");
-        }
         return res;
     }
 
@@ -378,14 +375,34 @@ int info_ictel(bool verbose) {
     uint8_t status = 0;
     uint8_t data[ICTEL_BLOCK_SIZE] = {0};
     res = ictel_read_block(ICTEL_UID_BLOCK, &status, data);
-    if (res != PM3_SUCCESS || status != ICTEL_STATUS_OK || memcmp(data, card.uid, sizeof(card.uid)) != 0) {
+    if (res != PM3_SUCCESS || status != ICTEL_STATUS_OK || memcmp(data, card->uid, sizeof(card->uid)) != 0) {
         DropField();
+        return PM3_ESOFT;
+    }
+    return PM3_SUCCESS;
+}
+
+bool detect_ictel(void) {
+    ictel_card_t card;
+    if (ictel_identify(&card) != PM3_SUCCESS) {
+        return false;
+    }
+    DropField();
+    return true;
+}
+
+int info_ictel(bool verbose) {
+    ictel_card_t card;
+    int res = ictel_identify(&card);
+    if (res != PM3_SUCCESS) {
         if (verbose) {
             PrintAndLogEx(WARNING, "No NTT IC telephone card found");
         }
-        return PM3_ESOFT;
+        return res;
     }
 
+    uint8_t status = 0;
+    uint8_t data[ICTEL_BLOCK_SIZE] = {0};
     uint8_t maker_status = 0;
     uint8_t maker[ICTEL_BLOCK_SIZE] = {0};
     int maker_res = ictel_read_block(ICTEL_MAKER_BLOCK, &maker_status, maker);

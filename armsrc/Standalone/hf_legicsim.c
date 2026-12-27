@@ -63,7 +63,7 @@ static bool fill_eml_from_file(char *dumpfile) {
     //check dumpfile size
     uint32_t size = size_in_spiffs(dumpfile);
     if (size != DUMP_SIZE) {
-        Dbprintf(_RED_("File Size: %dB  The dump file size is incorrect! Only support Legic Prime MIM1024! Please check it."));
+        Dbprintf(_RED_("File Size: %uB  The dump file size is incorrect! Only support Legic Prime MIM1024! Please check it."), size);
         BigBuf_free();
         return false;
     }

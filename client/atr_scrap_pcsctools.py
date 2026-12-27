@@ -63,6 +63,7 @@ void atqbToEmulatedAtr(uint8_t *atqb, uint8_t cid, uint8_t *atr, int *atrLen);
 const static atr_t AtrTable[] = {
     { "3BDF18FFC080B1FE751F033078464646462026204963656D616E1D", "Cardhelper by 0xFFFF and Iceman" },
     { "3B90969181B1FE551FC7D4", "IClass SE Processor (Other) https://www.hidglobal.com/products/embedded-modules/iclass-se/sio-processor"},
+    { "3B8B80010031C164095822360090004B", "Yettel Bank (Bank)" },
 """
 
 C_FOOTER="""    {NULL, "n/a"}

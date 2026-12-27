@@ -392,6 +392,8 @@ static int usage_hf14_keybrute(void) {
 
 int mfc_ev1_print_signature(uint8_t *uid, uint8_t uidlen, uint8_t *signature, int signature_len) {
     int index = originality_check_verify(uid, uidlen, signature, signature_len, PK_MFC);
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, "--- " _CYAN_("Tag Signature"));
     return originality_check_print(signature, signature_len, index);
 }
 
@@ -14435,8 +14437,8 @@ static int CmdHF14AMfInfo(const char *Cmd) {
                 PrintAndLogEx(SUCCESS, "NXP MF1ICS5007");
             } else if (card.sak == 0x08 && memcmp(blockdata + 5, "\x88\x04\x00\xc0", 4) == 0) {
                 PrintAndLogEx(SUCCESS, "NXP MF1ICS5035");
-            } else {
-                PrintAndLogEx(SUCCESS, "n/a");
+            } else if (transit_ids.count == 0) {
+                PrintAndLogEx(INFO, "n/a");
             }
 
         if (keycnt > 1 && e_sector != NULL && e_sector[1].foundKey[MF_KEY_A] && (e_sector[1].Key[MF_KEY_A] == 0x2A2C13CC242A)) {
@@ -14445,7 +14447,7 @@ static int CmdHF14AMfInfo(const char *Cmd) {
         }
 
     } else if (transit_ids.count == 0) {
-        PrintAndLogEx(INFO, "<n/a>");
+        PrintAndLogEx(INFO, "n/a");
     }
 
     transit_print_idents(&transit_ids);
@@ -14454,7 +14456,7 @@ static int CmdHF14AMfInfo(const char *Cmd) {
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Magic Tag Information"));
     if (magic == MAGIC_FLAG_NONE) {
-        PrintAndLogEx(INFO, "<n/a>");
+        PrintAndLogEx(INFO, "n/a");
     } else {
         mf_magic_print(magic);
     }
@@ -14467,18 +14469,18 @@ static int CmdHF14AMfInfo(const char *Cmd) {
 
     res = detect_classic_static_nonce();
     if (res == NONCE_STATIC) {
-        PrintAndLogEx(SUCCESS, "Static nonce... " _YELLOW_("yes"));
+        PrintAndLogEx(SUCCESS, "Static nonce....... " _YELLOW_("yes"));
     }
 
     if (res == NONCE_NORMAL) {
         // not static
         res = detect_classic_prng();
         if (res == 1) {
-            PrintAndLogEx(SUCCESS, "Prng....... " _GREEN_("weak"));
+            PrintAndLogEx(SUCCESS, "Prng............... " _GREEN_("weak"));
         } else if (res == 0) {
-            PrintAndLogEx(SUCCESS, "Prng....... " _YELLOW_("hard"));
+            PrintAndLogEx(SUCCESS, "Prng............... " _YELLOW_("hard"));
         } else {
-            PrintAndLogEx(FAILED, "Prng........ " _RED_("fail"));
+            PrintAndLogEx(FAILED, "Prng............... " _RED_("fail"));
         }
 
         bool tested_static_nonce = false;
@@ -14488,10 +14490,10 @@ static int CmdHF14AMfInfo(const char *Cmd) {
         if (keylen == MIFARE_KEY_SIZE) {
             res = detect_classic_static_encrypted_nonce(blockn, keytype, key);
             if (res == NONCE_STATIC) {
-                PrintAndLogEx(SUCCESS, "Static nonce... " _YELLOW_("yes"));
+                PrintAndLogEx(SUCCESS, "Static nonce....... " _YELLOW_("yes"));
                 fKeyType = 0xFF; // dont detect twice
             } else if (res == NONCE_SUPERSTATIC) {
-                PrintAndLogEx(SUCCESS, "Static nonce... " _YELLOW_("yes, even when nested"));
+                PrintAndLogEx(SUCCESS, "Static nonce....... " _YELLOW_("yes, even when nested"));
                 fKeyType = 0xFF; // dont detect twice
             } else if (res == NONCE_STATIC_ENC) {
                 PrintAndLogEx(SUCCESS, "Static enc nonce... " _RED_("yes"));
@@ -14504,9 +14506,9 @@ static int CmdHF14AMfInfo(const char *Cmd) {
         if (fKeyType != 0xFF) {
             res = detect_classic_static_encrypted_nonce(0, fKeyType, fkey);
             if (res == NONCE_STATIC) {
-                PrintAndLogEx(SUCCESS, "Static nonce... " _YELLOW_("yes"));
+                PrintAndLogEx(SUCCESS, "Static nonce....... " _YELLOW_("yes"));
             } else if (res == NONCE_SUPERSTATIC) {
-                PrintAndLogEx(SUCCESS, "Static nonce... " _YELLOW_("yes, even when nested"));
+                PrintAndLogEx(SUCCESS, "Static nonce....... " _YELLOW_("yes, even when nested"));
             } else if (res == NONCE_STATIC_ENC) {
                 PrintAndLogEx(SUCCESS, "Static enc nonce... " _RED_("yes"));
             }
