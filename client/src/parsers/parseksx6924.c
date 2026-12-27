@@ -90,8 +90,8 @@ static void ksx6924_print_tmoney(const ksx6924_records_t *balances) {
         ksx6924_time_str(when, sizeof(when), r + 26);
         transit_money_str(amount, sizeof(amount), ksx6924_amount(r), 0, "KRW");
         transit_money_str(bal, sizeof(bal), (int64_t)MemBeToUint4byte(r + 2), 0, "KRW");
-        transit_print_kv(label, _YELLOW_("%s") "  type %u%s, %s, balance %s", when, r[0],
-                         (r[0] == KSX6924_TYPE_TOPUP) ? " ( top up )" : "", amount, bal);
+        transit_print_kv(label, _YELLOW_("%s") "  type %u%s, %s, balance %s, txn %u", when, r[0],
+                         (r[0] == KSX6924_TYPE_TOPUP) ? " ( top up )" : "", amount, bal, MemBeToUint4byte(r + 6));
     }
     if (n == 0) {
         transit_print_kv("Trips", "none");
@@ -180,6 +180,7 @@ int ksx6924_selftest(void) {
     ok &= transit_check_str("trip time", when, "2016-12-11 11:26:27");
     ok &= transit_check("trip fare", (uint64_t)ksx6924_amount(trip), 13500);
     ok &= transit_check("trip balance", MemBeToUint4byte(trip + 2), 17650);
+    ok &= transit_check("trip txn id", MemBeToUint4byte(trip + 6), 8);
     ok &= transit_check("top up amount", (uint64_t)(-ksx6924_amount(topup)), 46000);
     ok &= transit_check("top up has no time", ksx6924_time_str(when, sizeof(when), topup + 26), false);
     ok &= transit_check("top up shown", ksx6924_tmoney_used(topup), true);
@@ -228,6 +229,18 @@ int ksx6924_selftest(void) {
     static const uint8_t cfg_no_adf[] = {0x6F, 0x09, 0x84, 0x07, 0xA0, 0x00, 0x00, 0x04, 0x52, 0x00, 0x01};
     ok &= transit_check("no tag 4F", KSX6924ParseConfigFCI(cfg_no_adf, sizeof(cfg_no_adf), adf, &adf_len, hdr), false);
     ok &= transit_check_str("unknown ADF brand", KSX6924LookupBrand(cfg + 4, 7, "none"), "none");
+
+    // B0 cut after balMax still parses, shorter is refused
+    static uint8_t b0[47];
+    memset(b0, 0, sizeof(b0));
+    b0[3] = 0x01;
+    memcpy(b0 + 27, "\x00\x07\xA1\x20", 4);
+    struct ksx6924_purse_info pi;
+    ok &= transit_check("B0 full", KSX6924ParsePurseInfo(b0, sizeof(b0), &pi), true);
+    ok &= transit_check("B0 31 bytes", KSX6924ParsePurseInfo(b0, KSX6924_PURSE_MIN_LEN, &pi), true);
+    ok &= transit_check("B0 31 bytes balMax", pi.balMax, 500000);
+    ok &= transit_check("B0 31 bytes len", pi.len, KSX6924_PURSE_MIN_LEN);
+    ok &= transit_check("B0 30 bytes", KSX6924ParsePurseInfo(b0, KSX6924_PURSE_MIN_LEN - 1, &pi), false);
 
     return transit_selftest_result("KS X 6924", ok);
 }

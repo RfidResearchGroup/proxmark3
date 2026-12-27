@@ -51,6 +51,7 @@ struct ksx6924_purse_info {
     uint8_t tcode;
     uint8_t ccode;
     uint8_t rfu[8];
+    uint8_t len;     // bytes the card sent, fields past it are zero
 };
 
 // Convenience structure for representing purse information.  Actual on-card
@@ -94,6 +95,7 @@ bool KSX6924ParsePurseInfo(
 void KSX6924PrintPurseInfo(const struct ksx6924_purse_info *purseInfo);
 
 #define KSX6924_AID_MAX 16
+#define KSX6924_PURSE_MIN_LEN 31    // cardType .. balMax
 
 // Brand name of a main ADF AID, defaultValue when unknown
 const char *KSX6924LookupBrand(const uint8_t *aid, size_t aid_len, const char *defaultValue);

@@ -273,13 +273,18 @@ bool KSX6924ParsePurseInfo(const uint8_t *purseInfo, size_t purseLen, struct ksx
 
     memset(ret, 0, sizeof(struct ksx6924_purse_info));
 
-    if (purseLen != sizeof(_ksx6924_internal_purse_info_t)) {
+    if (purseLen < KSX6924_PURSE_MIN_LEN) {
         // Invalid size!
-        PrintAndLogEx(FAILED, "Expected %zu bytes, got %zu\n", sizeof(_ksx6924_internal_purse_info_t), purseLen);
+        PrintAndLogEx(FAILED, "Expected at least %u bytes, got %zu\n", KSX6924_PURSE_MIN_LEN, purseLen);
         return false;
     }
 
-    const _ksx6924_internal_purse_info_t *internalPurseInfo = (const _ksx6924_internal_purse_info_t *)purseInfo;
+    // shorter purse info leaves the trailing fields zero
+    _ksx6924_internal_purse_info_t purse;
+    memset(&purse, 0, sizeof(purse));
+    ret->len = (uint8_t)MIN(purseLen, sizeof(purse));
+    memcpy(&purse, purseInfo, ret->len);
+    const _ksx6924_internal_purse_info_t *internalPurseInfo = &purse;
 
     // Simple copies
     ret->cardType = internalPurseInfo->cardType;
@@ -362,13 +367,24 @@ void KSX6924PrintPurseInfo(const struct ksx6924_purse_info *purseInfo) {
     PrintAndLogEx(INFO, "  disRate (discount type) ............... %02x ( %s )", purseInfo->disRate,
                   KSX6924LookupTMoneyDisRate(purseInfo->disRate, KSX6924_UNKNOWN));
     PrintAndLogEx(INFO, "  balMax (in won/cents) ................. %" PRIu32, purseInfo->balMax);
-    PrintAndLogEx(INFO, "  bra (branch code) ..................... %04x", purseInfo->bra);
-    PrintAndLogEx(INFO, "  mmax (one-time transaction limit) ..... %" PRIu32, purseInfo->mmax);
-    PrintAndLogEx(INFO, "  tcode (telecom carrier ID) ............ %02x ( %s )", purseInfo->tcode,
-                  KSX6924LookupTMoneyTCode(purseInfo->tcode, KSX6924_UNKNOWN));
-    PrintAndLogEx(INFO, "  ccode (credit card company ID) ........ %02x ( %s )", purseInfo->ccode,
-                  KSX6924LookupTMoneyCCode(purseInfo->ccode, KSX6924_UNKNOWN));
-    PrintAndLogEx(INFO, "  rfu (reserved) ........................ %s", sprint_hex(purseInfo->rfu, sizeof(purseInfo->rfu)));
+    // fields past balMax only when the card sent them
+    if (purseInfo->len >= 33) {
+        PrintAndLogEx(INFO, "  bra (branch code) ..................... %04x", purseInfo->bra);
+    }
+    if (purseInfo->len >= 37) {
+        PrintAndLogEx(INFO, "  mmax (one-time transaction limit) ..... %" PRIu32, purseInfo->mmax);
+    }
+    if (purseInfo->len >= 38) {
+        PrintAndLogEx(INFO, "  tcode (telecom carrier ID) ............ %02x ( %s )", purseInfo->tcode,
+                      KSX6924LookupTMoneyTCode(purseInfo->tcode, KSX6924_UNKNOWN));
+    }
+    if (purseInfo->len >= 39) {
+        PrintAndLogEx(INFO, "  ccode (credit card company ID) ........ %02x ( %s )", purseInfo->ccode,
+                      KSX6924LookupTMoneyCCode(purseInfo->ccode, KSX6924_UNKNOWN));
+    }
+    if (purseInfo->len >= 47) {
+        PrintAndLogEx(INFO, "  rfu (reserved) ........................ %s", sprint_hex(purseInfo->rfu, sizeof(purseInfo->rfu)));
+    }
     PrintAndLogEx(INFO, "");
 }
 
