@@ -7357,19 +7357,23 @@ static int CmdT55xxView(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf t55xx view",
                   "Print a T55xx dump file (bin/eml/json)\n",
-                  "lf t55xx view -f lf-t55xx-00000000-11111111-22222222-33333333-dump.bin"
+                  "lf t55xx view -f lf-t55xx-00000000-11111111-22222222-33333333-dump.bin\n"
+                  "lf t55xx view -f lf-t55xx-00000000-11111111-22222222-33333333-dump.bin -v\n"
+                  "lf t55xx view -f lf-t55xx-6001805A-11111111-22222222-33333333-dump.bin -v --q5"
                  );
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "Specify a filename for dump file"),
-        arg_lit0("v", "verbose", "verbose output"),
+        arg_lit0("v", "verbose", "verbose output, decode the configuration block"),
+        arg_lit0(NULL, "q5", "with -v, decode block 0 as T5555/Q5 config"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
     int fnlen = 0;
     char filename[FILE_PATH_SIZE];
     CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
-    // bool verbose = arg_get_lit(ctx, 2);
+    bool verbose = arg_get_lit(ctx, 2);
+    bool q5 = arg_get_lit(ctx, 3);
     CLIParserFree(ctx);
 
     if (fnlen == 0) {
@@ -7416,6 +7420,13 @@ static int CmdT55xxView(const char *Cmd) {
         pd++;
     }
     PrintAndLogEx(NORMAL, "");
+
+    if (verbose) {
+        char cmd[32] = {0};
+        snprintf(cmd, sizeof(cmd), "-c %08X%s", MemBeToUint4byte((const uint8_t *)dump), (q5) ? " --q5" : "");
+        CmdT55xxInfo(cmd);
+    }
+
     free(dump);
     return PM3_SUCCESS;
 }
