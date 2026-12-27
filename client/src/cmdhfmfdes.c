@@ -6822,7 +6822,7 @@ static int CmdHF14ADesDeleteFile(const char *Cmd) {
 // option bit makes GetValue free whatever the rights say.
 // Measured on DESFire EV2 hw, `ev1` and `ev2` secure channels.
 static DesfireCommunicationMode DesfireValueOpCommMode(DesfireContext_t *dctx, const FileSettings_t *fsettings, uint8_t vop) {
-    if (vop == MFDES_GET_VALUE && (fsettings->limitedCredit & 0x02) != 0)
+    if (vop == MFDES_GET_VALUE && (fsettings->limitedCredit & MFDES_VALUE_OPT_FREE_GETVALUE) != 0)
         return DCMPlain;
 
     if (vop == MFDES_CREDIT) {

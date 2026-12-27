@@ -3093,9 +3093,9 @@ void DesfirePrintFileSettingsExtended(FileSettings_t *fsettings) {
         case 0x02: {
             PrintAndLogEx(SUCCESS, "Lower limit     : %d [0x%x]", fsettings->lowerLimit, fsettings->lowerLimit);
             PrintAndLogEx(SUCCESS, "Upper limit     : %d [0x%x]", fsettings->upperLimit, fsettings->upperLimit);
-            bool limited_credit_enabled = ((fsettings->limitedCredit & 0x01) != 0);
+            bool limited_credit_enabled = ((fsettings->limitedCredit & MFDES_VALUE_OPT_LIMITED_CREDIT) != 0);
             PrintAndLogEx(SUCCESS, "Limited credit  : [%d - %s] %d (0x%08X)", fsettings->limitedCredit, (limited_credit_enabled) ? "enabled" : "disabled", fsettings->value, fsettings->value);
-            PrintAndLogEx(SUCCESS, "GetValue access : %s", ((fsettings->limitedCredit & 0x02) != 0) ? "Free" : "Not Free");
+            PrintAndLogEx(SUCCESS, "GetValue access : %s", ((fsettings->limitedCredit & MFDES_VALUE_OPT_FREE_GETVALUE) != 0) ? "Free" : "Not Free");
             break;
         }
         case 0x03:

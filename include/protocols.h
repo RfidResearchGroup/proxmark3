@@ -672,6 +672,10 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 #define ISO7816_UNKNOWN                         0x6F00 // No precise diagnosis
 
 
+// MIFARE DESFire value file option byte
+#define MFDES_VALUE_OPT_LIMITED_CREDIT   0x01
+#define MFDES_VALUE_OPT_FREE_GETVALUE    0x02
+
 // MIFARE DESFire command set:
 #define MFDES_AUTHENTICATE               0x0A  // AUTHENTICATE_NATIVE
 #define MFDES_AUTHENTICATE_ISO           0x1A  // AUTHENTICATE_STANDARD

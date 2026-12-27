@@ -1785,10 +1785,10 @@ static uint8_t desfire_sim_file_create(desfire_sim_state_t *st, uint8_t fileno, 
             f->u.value.lower = lower;
             f->u.value.upper = upper;
             f->u.value.value = value;
-            if (options & 0x01) {
+            if (options & MFDES_VALUE_OPT_LIMITED_CREDIT) {
                 f->flags |= DESFIRE_EM_FILE_LIMCREDIT;
             }
-            if (options & 0x02) {
+            if (options & MFDES_VALUE_OPT_FREE_GETVALUE) {
                 f->flags |= DESFIRE_EM_FILE_FREEGETVAL;
             }
             break;
