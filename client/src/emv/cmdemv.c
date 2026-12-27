@@ -3929,6 +3929,7 @@ static int CmdEMVScan(const char *Cmd) {
         root = json_object();
     }
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
 
     // drop field at start
@@ -3943,6 +3944,7 @@ static int CmdEMVScan(const char *Cmd) {
         iso14a_card_select_t card;
         if (Hf14443_4aGetCardData(&card) != PM3_SUCCESS) {
             json_decref(root);
+            SetAPDULogging(restore_apdu_logging);
             return PM3_ERFTRANS;
         }
 
@@ -3959,6 +3961,7 @@ static int CmdEMVScan(const char *Cmd) {
         if (!card.atr_len) {
             PrintAndLogEx(ERR, "Can't get ATR from a smart card.");
             json_decref(root);
+            SetAPDULogging(restore_apdu_logging);
             return PM3_ERFTRANS;
         }
 
@@ -4003,6 +4006,7 @@ static int CmdEMVScan(const char *Cmd) {
             tlvdb_free(tlvSelect);
             json_decref(root);
             DropFieldEx(channel);
+            SetAPDULogging(restore_apdu_logging);
             return PM3_ERFTRANS;
         }
 
@@ -4020,6 +4024,7 @@ static int CmdEMVScan(const char *Cmd) {
         PrintAndLogEx(INFO, "Can't select AID. EMV AID not found, exiting...");
         json_decref(root);
         DropFieldEx(channel);
+        SetAPDULogging(restore_apdu_logging);
         return PM3_ERFTRANS;
     }
 
@@ -4040,6 +4045,7 @@ static int CmdEMVScan(const char *Cmd) {
         tlvdb_free(tlvRoot);
         json_decref(root);
         DropFieldEx(channel);
+        SetAPDULogging(restore_apdu_logging);
         return PM3_ERFTRANS;
     }
 
@@ -4066,7 +4072,7 @@ static int CmdEMVScan(const char *Cmd) {
         tlvdb_free(tlvRoot);
         json_decref(root);
         DropFieldEx(channel);
-        SetAPDULogging(false);
+        SetAPDULogging(restore_apdu_logging);
         return res;
     }
 
@@ -4077,6 +4083,7 @@ static int CmdEMVScan(const char *Cmd) {
         tlvdb_free(tlvRoot);
         json_decref(root);
         DropFieldEx(channel);
+        SetAPDULogging(restore_apdu_logging);
         return PM3_ESOFT;
     }
 
@@ -4088,6 +4095,7 @@ static int CmdEMVScan(const char *Cmd) {
         free(pdol_data_tlv);
         json_decref(root);
         DropFieldEx(channel);
+        SetAPDULogging(restore_apdu_logging);
         return PM3_ESOFT;
     }
     PrintAndLogEx(INFO, "PDOL data[%zu]: %s", pdol_data_tlv_data_len, sprint_hex(pdol_data_tlv_data, pdol_data_tlv_data_len));
@@ -4103,6 +4111,7 @@ static int CmdEMVScan(const char *Cmd) {
         tlvdb_free(tlvRoot);
         json_decref(root);
         DropFieldEx(channel);
+        SetAPDULogging(restore_apdu_logging);
         return PM3_ERFTRANS;
     }
     ProcessGPOResponseFormat1(tlvRoot, buf, len, decodeTLV);
@@ -4226,7 +4235,7 @@ static int CmdEMVScan(const char *Cmd) {
     tlvdb_free(tlvRoot);
 
     DropFieldEx(channel);
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
 
     if (MergeJSON == false) {
         // create unique new name
