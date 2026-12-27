@@ -763,7 +763,7 @@ RAMFUNC int ManchesterDecoding_Thinfilm(uint8_t bit, uint32_t non_real_time) {
                 Demod.highCnt = 0;
             }
 
-        } else {
+        } else if (Demod.twoBits != 0x0000) {  // all zero matches no start pattern
             Demod.syncBit = 0xFFFF;            // not set
             if ((Demod.twoBits & 0x7700) == 0x7000) Demod.syncBit = 7;
             else if ((Demod.twoBits & 0x3B80) == 0x3800) Demod.syncBit = 6;
