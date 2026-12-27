@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `data rawdemod --p1` / `--p2` with a clock, and `lf t55xx read` / `dump` on PSK tags - a block with one bit value throughout reads without invented leading bits (@mfcarroll)
 - Fixed `lf pac reader`, `lf presco reader`, `lf securakey reader` - read wherever the first frame starts in the sample (@mfcarroll)
 - Fixed `lf t55xx detect` - finds a T5577 whose block 0 has a master key other than 0, 6 or 9 (@mfcarroll)
 - Added `hf 15 rdbl/rdmulti --ext` - 2 byte block numbers for ST M24LR, `hf 15 info` shows their memory size (@linuxgemini)
