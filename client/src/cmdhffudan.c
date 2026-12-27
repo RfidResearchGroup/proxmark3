@@ -434,31 +434,84 @@ static int CmdHFFudanWrBl(const char *Cmd) {
 static int CmdHFFudanRdBl(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fudan rdbl",
-                  "Read fudan block",
-                  "hf fudan rdbl --blk 0 -k FFFFFFFFFFFF\n"
+                  "Read fudan block, unauthenticated like `hf fudan dump`",
+                  "hf fudan rdbl --blk 0\n"
                   "hf fudan rdbl --blk 3 -v\n"
                  );
     void *argtable[] = {
         arg_param_begin,
         arg_int1(NULL, "blk", "<dec>", "block number"),
-        arg_str0("k", "key", "<hex>", "key, 6 hex bytes"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
     int b = arg_get_int_def(ctx, 1, 0);
-
-    int keylen = 0;
-    uint8_t key[6] = {0};
-    CLIGetHexWithReturn(ctx, 2, key, &keylen);
-//    bool verbose = arg_get_lit(ctx, 3);
+    bool verbose = arg_get_lit(ctx, 2);
     CLIParserFree(ctx);
 
-    if (b > 255) {
+    if (b < 0 || b > 255) {
+        PrintAndLogEx(WARNING, "block number must be 0..255, got " _YELLOW_("%d"), b);
         return PM3_EINVARG;
     }
 
-    PrintAndLogEx(SUCCESS, "Not implemented yet. Feel free to contribute!");
+    // leaves the field on
+    iso14a_card_select_t card;
+    if (fudan_get_type(&card, verbose) != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "failed to select a fudan card");
+        DropField();
+        return PM3_ESOFT;
+    }
+
+    if (fudan_detected(&card) == FUDAN_NONE) {
+        PrintAndLogEx(FAILED, "failed to detect a fudan card");
+        DropField();
+        return PM3_ESOFT;
+    }
+
+    uint8_t cmd[4] = {ISO14443A_CMD_READBLOCK, (uint8_t)b, 0x00, 0x00};
+    AddCrc14A(cmd, 2);
+
+    uint16_t flags = (ISO14A_NO_SELECT | ISO14A_NO_DISCONNECT | ISO14A_NO_RATS | ISO14A_RAW);
+    int res = PM3_ETIMEOUT;
+    uint8_t data[MAX_FUDAN_BLOCK_SIZE] = {0};
+    for (uint8_t tries = 0; tries < FUDAN_BLOCK_READ_RETRY; tries++) {
+
+        clearCommandBuffer();
+        SendIso14aReaderEx(flags, cmd, sizeof(cmd), sizeof(cmd), 0, 0, 0);
+
+        PacketResponseNG resp;
+        uint16_t len = 0;
+        if (WaitForIso14aReply(&resp, 1500, &len, NULL) == false) {
+            continue;
+        }
+
+        if (len < MAX_FUDAN_BLOCK_SIZE) {
+            res = PM3_EWRONGANSWER;
+            continue;
+        }
+
+        memcpy(data, resp.data.asBytes, sizeof(data));
+        res = PM3_SUCCESS;
+        break;
+    }
+    DropField();
+
+    if (res == PM3_ETIMEOUT) {
+        PrintAndLogEx(WARNING, "command execution time out when trying to read block %d", b);
+        return res;
+    }
+
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "could not read block %d", b);
+        return res;
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, "----+-------------+-----------------");
+    PrintAndLogEx(INFO, "blk | data        | ascii");
+    PrintAndLogEx(INFO, "----+-------------+-----------------");
+    PrintAndLogEx(INFO, "%3d | %s ", b, sprint_hex_ascii(data, sizeof(data)));
+    PrintAndLogEx(INFO, "----+-------------+-----------------");
     PrintAndLogEx(NORMAL, "");
     return PM3_SUCCESS;
 }
