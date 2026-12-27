@@ -665,9 +665,10 @@ static int CmdHFGPAids(const char *Cmd) {
     // the card is reset, any open secure channel is gone
     gp_session_clear();
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(apdu_log);
     int res = gp_find_aids(wired ? CC_CONTACT : CC_CONTACTLESS, prefix, prefix_len, quick, verbose);
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
     return res;
 }
 
@@ -1592,9 +1593,10 @@ static int CmdHFGPInfo(const char *Cmd) {
     // the card is reset, any open secure channel is gone
     gp_session_clear();
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(apdu_log);
     int res = gp_info(wired ? CC_CONTACT : CC_CONTACTLESS, verbose);
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
     return res;
 }
 
@@ -1628,9 +1630,10 @@ static int CmdHFGPCrs(const char *Cmd) {
     // the card is reset, any open secure channel is gone
     gp_session_clear();
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(apdu_log);
     int res = gp_crs_list(wired ? CC_CONTACT : CC_CONTACTLESS, aid, aid_len, verbose);
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
     return res;
 }
 
@@ -1666,9 +1669,10 @@ static int CmdHFGPTransitInfo(const char *Cmd) {
     // the card is reset, any open secure channel is gone
     gp_session_clear();
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(apdu_log);
     int res = gp_china_read(CC_CONTACTLESS, d);
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
     if (res == PM3_SUCCESS) {
         gp_china_print(d, verbose);
     }
@@ -1711,9 +1715,10 @@ static int CmdHFGPTransitDump(const char *Cmd) {
     // the card is reset, any open secure channel is gone
     gp_session_clear();
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(apdu_log);
     int res = gp_china_read(CC_CONTACTLESS, d);
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
     if (res != PM3_SUCCESS) {
         free(d);
         return res;
@@ -2677,9 +2682,10 @@ static int CmdHFGPAuth(const char *Cmd) {
         }
     }
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(apdu_log);
     ret = gp_open_session(wired ? CC_CONTACT : CC_CONTACTLESS, &p);
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
 
 out:
     mbedtls_platform_zeroize(keys, sizeof(keys));

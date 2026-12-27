@@ -276,10 +276,11 @@ static int CmdHFCepasInfo(const char *Cmd) {
         return PM3_EMALLOC;
     }
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(apdu_log);
     int res = cepas_read_card(card, false);
     DropField();
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
 
     if (res == PM3_SUCCESS) {
         cepas_print_card(card);
@@ -320,10 +321,11 @@ static int CmdHFCepasDump(const char *Cmd) {
         return PM3_EMALLOC;
     }
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(apdu_log);
     int res = cepas_read_card(card, true);
     DropField();
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
 
     if (res != PM3_SUCCESS) {
         free(card);
