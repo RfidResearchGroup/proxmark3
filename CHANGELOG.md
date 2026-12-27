@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf pac reader`, `lf presco reader`, `lf securakey reader` - read wherever the first frame starts in the sample (@mfcarroll)
 - Fixed standalone modes `HF_LEGICSIM` and `HF_MFCSIM` - the dump file size error prints the size of the file (@mfcarroll)
 - Changed `hf search` - EMV / SEOS hints follow the AID search, no duplicates (@iceman1001)
 - Changed ATR list - updated from pcsc-tools, added Yettel Bank (@iceman1001)
