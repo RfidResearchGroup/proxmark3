@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed `hf search` - EMV / SEOS hints follow the AID search, no duplicates (@iceman1001)
+- Changed ATR list - updated from pcsc-tools, added Yettel Bank (@iceman1001)
 - Changed `hf 14a info` - hints at `hf ictel info` for a NTT IC telephone card (@iceman1001)
 - Changed `hf search -v`, `auto` - PM5 runs `hf ictel info` for a NTT IC telephone card (@iceman1001)
 - Changed `hf 14a info` - no PRNG / static nonce test, see `hf mf info` (@iceman1001)
