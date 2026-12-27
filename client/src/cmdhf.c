@@ -111,6 +111,7 @@ int CmdHFSearch(const char *Cmd) {
     bool pm5_info = (verbose && IfPm5());
 
     uint8_t success[COUNT_OF_PROTOCOLS] = {0};
+    bool is_ictel = false;
 
     PROMPT_CLEARLINE;
     PrintAndLogEx(INPLACE, "Searching for ThinFilm tag...");
@@ -145,18 +146,24 @@ int CmdHFSearch(const char *Cmd) {
     PROMPT_CLEARLINE;
     PrintAndLogEx(INPLACE, "Searching for ISO14443-A tag...");
     if (IfPm3Iso14443a()) {
-        int sel_state = infoHF14A(false, false, false, (pm5_info == false));
+        int sel_state = infoHF14A(false, false, false, (pm5_info == false), false);
         if (sel_state > 0) {
-            PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("ISO 14443-A tag") " found\n");
+            PrintAndLogEx(SUCCESS, "Valid " _GREEN_("ISO 14443-A tag") " found\n");
             success[ISO_14443A] = true;
             res = PM3_SUCCESS;
 
-            if (sel_state == 1)
-                infoHF14A4Applications(verbose);
+            // the AID search knows better than the ATQA / SAK guess
+            if (sel_state == 1 && infoHF14A4Applications(verbose) == 0) {
+                hf14a_print_held_hints();
+            }
 
             // ISO14443-A timeslot, the NTT IC telephone card
-            if (sel_state == 5 && info_ictel(false) == PM3_SUCCESS) {
-                PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf ictel") "` commands\n");
+            if (sel_state == 5) {
+                if (pm5_info) {
+                    is_ictel = detect_ictel();
+                } else if (info_ictel(false) == PM3_SUCCESS) {
+                    PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf ictel") "` commands\n");
+                }
             }
         }
     }
@@ -296,6 +303,8 @@ int CmdHFSearch(const char *Cmd) {
                 info_cmd = "hf mfu info";
             } else if (success[ISO_14443A] && types == MTDESFIRE) {
                 info_cmd = "hf mfdes info";
+            } else if (is_ictel) {
+                info_cmd = "hf ictel info";
             } else if (success[ISO_14443B]) {
                 info_cmd = "hf 14b info";
             } else if (success[ISO_15693]) {
@@ -319,6 +328,10 @@ int CmdHFSearch(const char *Cmd) {
 
         if ((types & MTCLASSIC) == MTCLASSIC) {
             PrintAndLogEx(HINT, "Hint: Try " _YELLOW_("`hf mf info`"));
+        }
+
+        if (is_ictel) {
+            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf ictel info") "`");
         }
     }
 

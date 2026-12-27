@@ -763,7 +763,7 @@ RAMFUNC int ManchesterDecoding_Thinfilm(uint8_t bit, uint32_t non_real_time) {
                 Demod.highCnt = 0;
             }
 
-        } else {
+        } else if (Demod.twoBits != 0x0000) {  // all zero matches no start pattern
             Demod.syncBit = 0xFFFF;            // not set
             if ((Demod.twoBits & 0x7700) == 0x7000) Demod.syncBit = 7;
             else if ((Demod.twoBits & 0x3B80) == 0x3800) Demod.syncBit = 6;
@@ -921,7 +921,7 @@ int RAMFUNC SniffIso14443a(uint8_t param) {
 
             // USB only while neither side is mid-frame
             if ((Uart.state == STATE_14A_UNSYNCD) && (Demod.state == DEMOD_14A_UNSYNCD)) {
-                if ((usb_read_ng_has_buffered_data() || data_available_fast()) && data_available()) {
+                if (data_available()) {
                     break;
                 }
                 checker = 12000;
@@ -3354,6 +3354,7 @@ static void TransmitFor14443a(const uint8_t *cmd, uint16_t len, uint32_t *timing
             *timing = (GetCountSspClk() + 8) & 0xfffffff8;
         } else {
             PrepareDelayedTransfer(*timing & 0x00000007);        // Delay transfer (fine tuning - up to 7 MF clock ticks)
+            len = get_tosend()->max;                             // the delay adds a byte
         }
 
         while (GetCountSspClk() < (*timing & 0xfffffff8)) {};    // Delay transfer (multiple of 8 MF clock ticks)
@@ -5723,7 +5724,7 @@ void ReaderMifare(bool first_try, uint8_t block, uint8_t keytype) {
         WDT_HIT();
 
         // Test if the action was cancelled
-        if (checkbtn_cnt == 1000) {
+        if (checkbtn_cnt == 10) {  // a round is ~79 ms, mostly waiting for sync_time
             if (BUTTON_PRESS() || data_available()) {
                 isOK = 5;
                 return_status = PM3_EOPABORTED;

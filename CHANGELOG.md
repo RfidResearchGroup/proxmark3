@@ -4,6 +4,17 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed `tools/shell.nix` - added git, use Lua 5.4 so the system Lua is picked up (@Jabb0)
+- Fixed standalone modes `HF_LEGICSIM` and `HF_MFCSIM` - the dump file size error prints the size of the file (@mfcarroll)
+- Changed `hf search` - EMV / SEOS hints follow the AID search, no duplicates (@iceman1001)
+- Changed ATR list - updated from pcsc-tools, added Yettel Bank (@iceman1001)
+- Changed `hf 14a info` - hints at `hf ictel info` for a NTT IC telephone card (@iceman1001)
+- Changed `hf search -v`, `auto` - PM5 runs `hf ictel info` for a NTT IC telephone card (@iceman1001)
+- Changed `hf 14a info` - no PRNG / static nonce test, see `hf mf info` (@iceman1001)
+- Changed `hf 14a info`, `hf mf info` - header row for the MIFARE Classic EV1 signature (@iceman1001)
+- Fixed `hf mf darkside` - PM5 hung on half of all block / key type combinations, <Enter> now stops it within a second (@iceman1001)
+- Fixed `hf 14a sniff`, `hf 14b sniff`, `hf thinfilm sniff` - PM3 no longer hangs until button press when the client goes away mid-sniff (@iceman1001)
+- Changed `hf 14b sniff` - sniff loop runs from RAM on PM3, headroom <5% -> 32%, costs 1.2 KB BigBuf (@iceman1001)
+- Changed `hf thinfilm sniff` - sniff loop headroom on PM3 ~1% -> ~26%, same changes as `hf 14a sniff` (@iceman1001)
 - Fixed `hf gp`, `hf cepas` - APDU logging setting restored on exit (@iceman1001)
 - Fixed `trace save` and `.bin` dumps - the trace and dump save paths were ignored (@founder4)
 - Fixed `emv` commands - APDU logging setting restored on exit (@iceman1001)
