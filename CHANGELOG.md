@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed standalone modes `HF_LEGICSIM` and `HF_MFCSIM` - the dump file size error prints the size of the file (@mfcarroll)
+- Fixed `emv search` - retry a missing SELECT reply once and stop if the card still does not answer (@adrian-stepien)
 - Changed `hf search` - EMV / SEOS hints follow the AID search, no duplicates (@iceman1001)
 - Changed ATR list - updated from pcsc-tools, added Yettel Bank (@iceman1001)
 - Changed `hf 14a info` - hints at `hf ictel info` for a NTT IC telephone card (@iceman1001)
