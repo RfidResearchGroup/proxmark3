@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf 14a sniff` - dropped ~5% of samples on PM3 since LTO, iso14443a.o now built without it (thx pm3py fork) (@iceman1001)
 - Changed `hf 15 info` - NTAG 5 variant, ICODE SLIX-N, NXP customer ID (@linuxgemini)
 - Changed `hf fudan rdbl` - reads a block, same unauthenticated read as `hf fudan dump` (@iceman1001)
 - Changed `lf t55xx view` - `-v` decodes the configuration block, `--q5` for T5555/Q5 (@iceman1001)

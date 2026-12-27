@@ -311,7 +311,8 @@ include ../common_arm/Makefile.common
 # Link-time optimisation. Code is generated at link time, hence the codegen flags there.
 # Kept out: ARM mode objects, the version object, and string.c (memcpy/memset may be called by LTO codegen)
 # Chosen per object through $@: a target-specific variable would reach every object via version_pm3.c
-NOLTOOBJ = $(ARMOBJ) $(VERSIONOBJ) $(OBJDIR)/string.o
+# iso14443a.o: under LTO the 14a sniff loop overruns ~212 times / 10 s idle on RDV4, 0 without (14b needs LTO, keep it)
+NOLTOOBJ = $(ARMOBJ) $(VERSIONOBJ) $(OBJDIR)/string.o $(OBJDIR)/iso14443a.o
 CROSS_CFLAGS += $(if $(filter $@,$(NOLTOOBJ)),-fno-lto,-flto=auto)
 CROSS_LDFLAGS += -flto=auto -Os -mthumb -mthumb-interwork -fno-builtin -fno-common -ffunction-sections -fdata-sections
 
