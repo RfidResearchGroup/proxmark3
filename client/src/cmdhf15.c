@@ -416,10 +416,10 @@ static int iso15_info_error_handling(uint8_t *d, uint16_t n) {
 // the info flags announce: flags, info flags, UID, those fields, CRC
 static uint16_t iso15_sysinfo_min_len(uint8_t info_flags) {
     return 2 + ISO15693_UID_LENGTH + 2
-           + ((info_flags & 0x01) ? 1 : 0)
-           + ((info_flags & 0x02) ? 1 : 0)
-           + ((info_flags & 0x04) ? 2 : 0)
-           + ((info_flags & 0x08) ? 1 : 0);
+           + ((info_flags & ISO15693_SYSINFO_DSFID) ? 1 : 0)
+           + ((info_flags & ISO15693_SYSINFO_AFI) ? 1 : 0)
+           + ((info_flags & ISO15693_SYSINFO_MEMSIZE) ? 2 : 0)
+           + ((info_flags & ISO15693_SYSINFO_ICREF) ? 1 : 0);
 }
 
 // true when the layout fits iso15_tag_t, see ISO15693_TAG_MAX_* in iso15.h.
@@ -1358,30 +1358,30 @@ static int CmdHF15Info(const char *Cmd) {
     PrintAndLogEx(SUCCESS, "SYSINFO... %s", sprint_hex(d, resp.length - 2));
 
     // optional fields follow the UID in flag order, only when their flag is set
-    uint8_t afi_pos = 10 + (d[1] & 0x01);
-    uint8_t mem_pos = afi_pos + ((d[1] & 0x02) ? 1 : 0);
-    uint8_t icref_pos = mem_pos + ((d[1] & 0x04) ? 2 : 0);
+    uint8_t afi_pos = 10 + ((d[1] & ISO15693_SYSINFO_DSFID) ? 1 : 0);
+    uint8_t mem_pos = afi_pos + ((d[1] & ISO15693_SYSINFO_AFI) ? 1 : 0);
+    uint8_t icref_pos = mem_pos + ((d[1] & ISO15693_SYSINFO_MEMSIZE) ? 2 : 0);
 
     // DSFID
-    if (d[1] & 0x01)
+    if (d[1] & ISO15693_SYSINFO_DSFID)
         PrintAndLogEx(SUCCESS, "DSFID..... 0x%02X", d[10]);
     else
         PrintAndLogEx(SUCCESS, "DSFID not supported");
 
     // AFI
-    if (d[1] & 0x02)
+    if (d[1] & ISO15693_SYSINFO_AFI)
         PrintAndLogEx(SUCCESS, "AFI....... 0x%02X%s", d[afi_pos], (d[afi_pos] == 0x30) ? " ( Secura Key e*Tag )" : "");
     else
         PrintAndLogEx(SUCCESS, "AFI not supported");
 
     // IC reference
-    if (d[1] & 0x08)
+    if (d[1] & ISO15693_SYSINFO_ICREF)
         PrintAndLogEx(SUCCESS, "IC ref.... 0x%02X", d[icref_pos]);
     else
         PrintAndLogEx(SUCCESS, "IC ref not supported");
 
     // memory
-    if (d[1] & 0x04) {
+    if (d[1] & ISO15693_SYSINFO_MEMSIZE) {
         PrintAndLogEx(SUCCESS, "Tag memory layout (vendor dependent)");
         uint16_t blocks = d[mem_pos] + 1;
         uint8_t size = (d[mem_pos + 1] & 0x1F);
@@ -2693,17 +2693,17 @@ static int CmdHF15Dump(const char *Cmd) {
         memcpy(tag->uid, d + 2, 8);
 
         // optional fields follow the UID in flag order, only when their flag is set
-        if (d[1] & 0x01) {
+        if (d[1] & ISO15693_SYSINFO_DSFID) {
             tag->dsfid = d[dCpt++];
         } else {
             tag->dsfid = dsfid;
         }
 
-        if (d[1] & 0x02) {
+        if (d[1] & ISO15693_SYSINFO_AFI) {
             tag->afi = d[dCpt++];
         }
 
-        if (d[1] & 0x04) {
+        if (d[1] & ISO15693_SYSINFO_MEMSIZE) {
             tag->pagesCount = d[dCpt] + 1;
             // block size in b5-b1, b8-b6 RFU
             tag->bytesPerPage = (d[dCpt + 1] & 0x1F) + 1;
@@ -2715,7 +2715,7 @@ static int CmdHF15Dump(const char *Cmd) {
             tag->pagesCount = MIN(128, ISO15693_TAG_MAX_SIZE / blocksize);
         }
 
-        if (d[1] & 0x08) {
+        if (d[1] & ISO15693_SYSINFO_ICREF) {
             tag->ic = d[dCpt];
         }
 
@@ -4431,16 +4431,16 @@ static int CmdHF15SlixProtectPage(const char *Cmd) {
         PrintAndLogEx(WARNING, "page protection flags must be between 0 and 3");
         return PM3_ESOFT;
     }
-    payload.prot_status = (uint8_t)(hi << 4) | (uint8_t)lo;
+    payload.prot_status = (uint8_t)(hi << ISO15693_SLIX_PROT_HI_SHIFT) | (uint8_t)lo;
 
     PrintAndLogEx(INFO, "Trying to set page protection pointer to " _YELLOW_("%d"), payload.divide_ptr);
     PrintAndLogEx(INFO, _YELLOW_("LO") " page access %s%s"
-                  , (payload.prot_status & 0x01) ? _RED_("r") : _GREEN_("r")
-                  , (payload.prot_status & 0x02) ? _RED_("w") : _GREEN_("w")
+                  , (payload.prot_status & ISO15693_SLIX_PROT_READ) ? _RED_("r") : _GREEN_("r")
+                  , (payload.prot_status & ISO15693_SLIX_PROT_WRITE) ? _RED_("w") : _GREEN_("w")
                  );
     PrintAndLogEx(INFO, _YELLOW_("HI") " page access %s%s"
-                  , (payload.prot_status & 0x10) ? _RED_("r") : _GREEN_("r")
-                  , (payload.prot_status & 0x20) ? _RED_("w") : _GREEN_("w"));
+                  , (payload.prot_status & (ISO15693_SLIX_PROT_READ << ISO15693_SLIX_PROT_HI_SHIFT)) ? _RED_("r") : _GREEN_("r")
+                  , (payload.prot_status & (ISO15693_SLIX_PROT_WRITE << ISO15693_SLIX_PROT_HI_SHIFT)) ? _RED_("w") : _GREEN_("w"));
 
     PacketResponseNG resp;
     clearCommandBuffer();

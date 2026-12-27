@@ -511,6 +511,17 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 #define ISO15693_STAYQUIET_PERSISTENT        0xBC
 #define ISO15693_READ_SIGNATURE              0xBD
 
+// GET SYSTEM INFO info flags, optional fields in the answer
+#define ISO15693_SYSINFO_DSFID               0x01
+#define ISO15693_SYSINFO_AFI                 0x02
+#define ISO15693_SYSINFO_MEMSIZE             0x04
+#define ISO15693_SYSINFO_ICREF               0x08
+
+// SLIX PROTECT PAGE access conditions, low page. High page is << 4
+#define ISO15693_SLIX_PROT_READ              0x01
+#define ISO15693_SLIX_PROT_WRITE             0x02
+#define ISO15693_SLIX_PROT_HI_SHIFT          4
+
 //
 #define ISO15693_MAGIC_WRITE                 0xE0
 
