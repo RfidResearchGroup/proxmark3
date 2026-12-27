@@ -4661,6 +4661,173 @@ cleanup:
     return result;
 }
 
+#define FELICA_DES_READ_MAX_BLOCKS 14U
+
+// MAC chain from [LEN, code, 0..], each plaintext block keys the next DES step
+static void felica_des_mac(uint8_t len, uint8_t code, const uint8_t *plain, size_t plain_len, uint8_t mac[8]) {
+    uint8_t m[8] = {len, code, 0, 0, 0, 0, 0, 0};
+    for (size_t i = 0; i + 8 <= plain_len; i += 8) {
+        uint8_t next[8] = {0};
+        des_encrypt(next, m, plain + i);
+        memcpy(m, next, sizeof(m));
+        mbedtls_platform_zeroize(next, sizeof(next));
+    }
+    memcpy(mac, m, sizeof(m));
+    mbedtls_platform_zeroize(m, sizeof(m));
+}
+
+// frame = LEN code E_R2( TN TID payload pad MAC ), uses TN + 1
+static int felica_des_sm_wrap(felica_des_session_t *s, uint8_t code, const uint8_t *payload, size_t payload_len,
+                              uint8_t *frame, size_t frame_size, size_t *frame_len) {
+    size_t body_len = 8 + payload_len;
+    if (body_len % 8) {
+        body_len += 8 - (body_len % 8);
+    }
+
+    const size_t total = body_len + 8;
+    if (2 + total > 0xFF || 2 + total > frame_size) {
+        return PM3_EINVARG;
+    }
+
+    uint8_t plain[0x100] = {0};
+    const uint16_t tn = (uint16_t)(s->tn + 1);
+    plain[0] = (uint8_t)tn;
+    plain[1] = (uint8_t)(tn >> 8);
+    memcpy(plain + 2, s->tid, sizeof(s->tid));
+    memcpy(plain + 8, payload, payload_len);
+    const uint8_t pad = (uint8_t)(body_len - 8 - payload_len);
+    memset(plain + 8 + payload_len, pad, pad);
+    felica_des_mac((uint8_t)(2 + total), code, plain, body_len, plain + body_len);
+
+    uint8_t iv[8] = {0};
+    mbedtls_des_context context;
+    mbedtls_des_init(&context);
+    int res = PM3_SUCCESS;
+    if (mbedtls_des_setkey_enc(&context, s->key) != 0 ||
+            mbedtls_des_crypt_cbc(&context, MBEDTLS_DES_ENCRYPT, total, iv, plain, frame + 2) != 0) {
+        res = PM3_ESOFT;
+    }
+    mbedtls_des_free(&context);
+    mbedtls_platform_zeroize(plain, sizeof(plain));
+
+    if (res == PM3_SUCCESS) {
+        frame[0] = (uint8_t)(2 + total);
+        frame[1] = code;
+        *frame_len = 2 + total;
+        s->tn = tn;
+    }
+    return res;
+}
+
+// frame = LEN code ciphertext. out gets the data after TN TID, pad included
+static int felica_des_sm_unwrap(felica_des_session_t *s, uint8_t code, const uint8_t *frame, size_t frame_len,
+                                uint8_t *out, size_t out_size, size_t *out_len) {
+    if (frame_len < 2 || frame[0] > frame_len || frame[1] != code) {
+        return PM3_ESOFT;
+    }
+
+    if (frame[0] < 18) {
+        return PM3_ESOFT;
+    }
+
+    const size_t ct_len = frame[0] - 2U;
+    if ((ct_len % 8) || ct_len - 16 > out_size) {
+        return PM3_ESOFT;
+    }
+
+    uint8_t plain[0x100] = {0};
+    uint8_t mac[8] = {0};
+    uint8_t iv[8] = {0};
+    mbedtls_des_context context;
+    mbedtls_des_init(&context);
+    int res = PM3_SUCCESS;
+    if (mbedtls_des_setkey_dec(&context, s->key) != 0 ||
+            mbedtls_des_crypt_cbc(&context, MBEDTLS_DES_DECRYPT, ct_len, iv, frame + 2, plain) != 0) {
+        res = PM3_ESOFT;
+        goto out;
+    }
+
+    felica_des_mac(frame[0], code, plain, ct_len - 8, mac);
+    const uint16_t tn = (uint16_t)(plain[0] | (plain[1] << 8));
+    if (memcmp(mac, plain + ct_len - 8, sizeof(mac)) != 0 ||
+            memcmp(plain + 2, s->tid, sizeof(s->tid)) != 0 || tn <= s->tn) {
+        res = PM3_ESOFT;
+        goto out;
+    }
+
+    s->tn = tn;
+    memcpy(out, plain + 8, ct_len - 16);
+    *out_len = ct_len - 16;
+
+out:
+    mbedtls_des_free(&context);
+    mbedtls_platform_zeroize(plain, sizeof(plain));
+    mbedtls_platform_zeroize(mac, sizeof(mac));
+    return res;
+}
+
+// Read (0x14) in a DES session. blocks gets count * 16 bytes, sf the two status flags
+static int felica_des_read_blocks(uint8_t flags, felica_des_session_t *s, uint8_t service_index,
+                                  uint16_t first_block, uint8_t count, uint8_t *blocks, uint8_t sf[2]) {
+    if (count == 0 || count > FELICA_DES_READ_MAX_BLOCKS || service_index > 0x0F) {
+        return PM3_EINVARG;
+    }
+
+    uint8_t payload[1 + (FELICA_DES_READ_MAX_BLOCKS * 3)] = {0};
+    size_t plen = 0;
+    payload[plen++] = count;
+    for (uint8_t i = 0; i < count; i++) {
+        const uint16_t blk = (uint16_t)(first_block + i);
+        if (blk > 0xFF) {
+            payload[plen++] = service_index;
+            payload[plen++] = (uint8_t)blk;
+            payload[plen++] = (uint8_t)(blk >> 8);
+        } else {
+            payload[plen++] = 0x80 | service_index;
+            payload[plen++] = (uint8_t)blk;
+        }
+    }
+
+    uint8_t frame[0x100] = {0};
+    size_t frame_len = 0;
+    int res = felica_des_sm_wrap(s, FELICA_READ_SECURE_REQ, payload, plen, frame, sizeof(frame), &frame_len);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    // no retries, a resent frame reuses its transaction number
+    PacketResponseNG resp;
+    res = send_felica_payload_with_retries(flags, (uint16_t)frame_len, frame, false, FELICA_READ_SECURE_RES,
+                                           FELICA_DEFAULT_TIMEOUT_MS, 0, 0, false, &resp, "read");
+    mbedtls_platform_zeroize(frame, sizeof(frame));
+    if (res != PM3_SUCCESS || resp.length < sizeof(felica_frame_response_noidm_t)) {
+        return PM3_ERFTRANS;
+    }
+
+    // skip the two sync bytes
+    uint8_t plain[0x100] = {0};
+    size_t plain_len = 0;
+    res = felica_des_sm_unwrap(s, FELICA_READ_SECURE_RES, resp.data.asBytes + 2, resp.length - 2,
+                               plain, sizeof(plain), &plain_len);
+    if (res != PM3_SUCCESS || plain_len < 2) {
+        PrintAndLogEx(FAILED, "Read response failed MAC / transaction check");
+        mbedtls_platform_zeroize(plain, sizeof(plain));
+        return PM3_ESOFT;
+    }
+
+    sf[0] = plain[0];
+    sf[1] = plain[1];
+    if (sf[0] == 0x00) {
+        if (plain_len < 3U + (count * FELICA_BLK_SIZE) || plain[2] != count) {
+            res = PM3_ESOFT;
+        } else {
+            memcpy(blocks, plain + 3, count * FELICA_BLK_SIZE);
+        }
+    }
+    mbedtls_platform_zeroize(plain, sizeof(plain));
+    return res;
+}
+
 static void felica_auth_collect_matching_node_keys(const felica_auth_key_store_t *store, uint16_t system_code,
                                                    const felica_node_t *versions, size_t version_count,
                                                    felica_auth_node_key_t *keys, size_t *key_count_out) {
@@ -7873,6 +8040,163 @@ static int CmdHFFelicaWritePlain(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+static int felica_parse_code_list(const char *name, CLIParserContext *ctx, int idx, uint16_t *codes, size_t *count) {
+    uint8_t buf[FELICA_AUTH_MAX_CODES * 2] = {0};
+    int len = 0;
+    if (CLIParamHexToBuf(arg_get_str(ctx, idx), buf, sizeof(buf), &len) || (len % 2)) {
+        PrintAndLogEx(ERR, "%s must be a list of 2 byte codes", name);
+        return PM3_EINVARG;
+    }
+
+    for (int i = 0; i < len; i += 2) {
+        codes[i / 2] = (uint16_t)((buf[i] << 8) | buf[i + 1]);
+    }
+    *count = (size_t)len / 2;
+    return PM3_SUCCESS;
+}
+
+static int CmdHFFelicaRead(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf felica read",
+                  "Read block data from an authentication-required service.\n"
+                  "Runs DES mutual authentication (Auth1 / Auth2), then Read (0x14) in the session.\n"
+                  "Codes are given in card byte order, like `hf felica auth1`.\n"
+                  _RED_("INCOMPLETE / EXPERIMENTAL COMMAND!!!"),
+                  "hf felica read --scl 0811 --gsk 0011223344556677 --usk 8899AABBCCDDEEFF\n"
+                  "hf felica read --acl 0000 --scl 08110C11 --si 1 -b 0 -n 4 --gsk 0011223344556677 --usk 8899AABBCCDDEEFF\n"
+                 );
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0(NULL, "idm", "<hex>", "set custom IDm"),
+        arg_str0(NULL, "acl", "<hex>", "area code list, 2 bytes each (def 0000)"),
+        arg_str1(NULL, "scl", "<hex>", "service code list, 2 bytes each"),
+        arg_str1(NULL, "gsk", "<hex>", "group service key, 8 bytes"),
+        arg_str1(NULL, "usk", "<hex>", "user service key, 8 bytes"),
+        arg_u64_0(NULL, "si", "<dec>", "index of the service to read in --scl (def 0)"),
+        arg_u64_0("b", "blk", "<dec>", "first block number (def 0)"),
+        arg_u64_0("n", "count", "<dec>", "number of blocks, 1-14 (def 1)"),
+        arg_lit0("v", "verbose", "verbose output"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+
+    uint8_t idm[8] = {0};
+    int ilen = 0;
+    int res = CLIParamHexToBuf(arg_get_str(ctx, 1), idm, sizeof(idm), &ilen);
+    if (res) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+
+    uint16_t areas[FELICA_AUTH_MAX_CODES] = {0};
+    size_t area_count = 0;
+    uint16_t services[FELICA_AUTH_MAX_CODES] = {0};
+    size_t service_count = 0;
+    if (felica_parse_code_list("Area code list", ctx, 2, areas, &area_count) != PM3_SUCCESS ||
+            felica_parse_code_list("Service code list", ctx, 3, services, &service_count) != PM3_SUCCESS) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+
+    uint8_t gsk[8] = {0};
+    int gsklen = 0;
+    res = CLIParamHexToBuf(arg_get_str(ctx, 4), gsk, sizeof(gsk), &gsklen);
+    if (res) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+
+    uint8_t usk[8] = {0};
+    int usklen = 0;
+    res = CLIParamHexToBuf(arg_get_str(ctx, 5), usk, sizeof(usk), &usklen);
+    if (res) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+
+    uint64_t si = arg_get_u64_def(ctx, 6, 0);
+    uint64_t blk = arg_get_u64_def(ctx, 7, 0);
+    uint64_t count = arg_get_u64_def(ctx, 8, 1);
+    bool verbose = arg_get_lit(ctx, 9);
+    CLIParserFree(ctx);
+
+    if (gsklen != 8 || usklen != 8) {
+        PrintAndLogEx(ERR, "Need group and user service keys, 8 bytes each");
+        return PM3_EINVARG;
+    }
+
+    if (area_count == 0) {
+        area_count = 1;
+    }
+
+    if (service_count == 0 || area_count + service_count > FELICA_AUTH_MAX_CODES) {
+        PrintAndLogEx(ERR, "Need 1 to %u area and service codes in total", FELICA_AUTH_MAX_CODES);
+        return PM3_EINVARG;
+    }
+
+    if (si >= service_count || si > 0x0F) {
+        PrintAndLogEx(ERR, "Service index must point into --scl, 0-15");
+        return PM3_EINVARG;
+    }
+
+    if (count == 0 || count > FELICA_DES_READ_MAX_BLOCKS || blk + count - 1 > 0xFFFF) {
+        PrintAndLogEx(ERR, "Block count must be 1-%u, block numbers up to FFFF", FELICA_DES_READ_MAX_BLOCKS);
+        return PM3_EINVARG;
+    }
+
+    uint8_t resolved_idm[8] = {0};
+    res = felica_select_target_keep_field(idm, (size_t)ilen, resolved_idm);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    uint8_t flags = 0;
+    felica_drop_connect_flag(&flags);
+
+    felica_des_session_t session = {0};
+    uint8_t idi[8] = {0};
+    uint8_t pmi[8] = {0};
+    felica_auth_candidate_result_t ar = felica_auth_try_candidate(flags, resolved_idm, areas, area_count,
+                                        services, service_count, gsk, usk,
+                                        idi, pmi, &session, verbose);
+    mbedtls_platform_zeroize(gsk, sizeof(gsk));
+    mbedtls_platform_zeroize(usk, sizeof(usk));
+    if (ar != FELICA_AUTH_SUCCESS) {
+        PrintAndLogEx(FAILED, "Authentication ( " _RED_("fail") " )%s",
+                      ar == FELICA_AUTH_CREDENTIAL_MISS ? ", wrong keys or codes" : "");
+        DropField();
+        return PM3_ESOFT;
+    }
+
+    PrintAndLogEx(SUCCESS, "Authentication ( " _GREEN_("ok") " )");
+    if (verbose) {
+        PrintAndLogEx(INFO, "IDi... %s", sprint_hex_inrow(idi, sizeof(idi)));
+        PrintAndLogEx(INFO, "PMi... %s", sprint_hex_inrow(pmi, sizeof(pmi)));
+    }
+
+    uint8_t blocks[FELICA_DES_READ_MAX_BLOCKS * FELICA_BLK_SIZE] = {0};
+    uint8_t sf[2] = {0};
+    res = felica_des_read_blocks(flags, &session, (uint8_t)si, (uint16_t)blk, (uint8_t)count, blocks, sf);
+    mbedtls_platform_zeroize(&session, sizeof(session));
+    DropField();
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "Read ( " _RED_("fail") " )");
+        return res;
+    }
+
+    if (sf[0] != 0x00) {
+        PrintAndLogEx(FAILED, "Status flag 1... %02X; Status flag 2... %02X", sf[0], sf[1]);
+        return PM3_ESOFT;
+    }
+
+    PrintAndLogEx(INFO, "block | data  ");
+    PrintAndLogEx(INFO, "------+----------------------------------------");
+    for (uint64_t i = 0; i < count; i++) {
+        PrintAndLogEx(INFO, "  %04X | %s", (uint16_t)(blk + i), sprint_hex(blocks + (i * FELICA_BLK_SIZE), FELICA_BLK_SIZE));
+    }
+    return PM3_SUCCESS;
+}
+
 /**
  * Command parser for rdunencrypted.
  * @param Cmd input data of the user.
@@ -11009,7 +11333,7 @@ static command_t CommandTable[] = {
     {"rqsyscode",       CmdHFFelicaRequestSystemCode,     IfPm3Felica,     "acquire System Code registered to the card."},
     {"auth1",           CmdHFFelicaAuthentication1,       IfPm3Felica,     "authenticate a card. Start mutual authentication with Auth1"},
     {"auth2",           CmdHFFelicaAuthentication2,       IfPm3Felica,     "allow a card to authenticate a Reader/Writer. Complete mutual authentication"},
-    //{"read",          CmdHFFelicaNotImplementedYet,     IfPm3Felica,     "read Block Data from authentication-required Service."},
+    {"read",            CmdHFFelicaRead,                  IfPm3Felica,     "read Block Data from authentication-required Service (DES)."},
     //{"write",         CmdHFFelicaNotImplementedYet,     IfPm3Felica,     "write Block Data to an authentication-required Service."},
     {"rqservicev2",     CmdHFFelicaRequestServiceV2,      IfPm3Felica,     "verify the existence of Area or Service, and to acquire Key Version."},
     {"getsysstatus",    CmdHFFelicaGetSystemStatus,       IfPm3Felica,     "acquire the setup information in System."},

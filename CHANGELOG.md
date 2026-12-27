@@ -5,6 +5,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 ## [unreleased][unreleased]
 - Fixed `hf 14a sniff` - dropped ~5% of samples on PM3 since LTO, iso14443a.o now built without it (thx pm3py fork) (@iceman1001)
 - Changed `hf 15 info` - NTAG 5 variant, ICODE SLIX-N, NXP customer ID (@linuxgemini)
+- Added `hf felica read` - DES authenticated read (0x14) of protected service blocks (@iceman1001)
 - Changed `hf fudan rdbl` - reads a block, same unauthenticated read as `hf fudan dump` (@iceman1001)
 - Changed `lf t55xx view` - `-v` decodes the configuration block, `--q5` for T5555/Q5 (@iceman1001)
 - Changed `lf t55xx resetread` - removed `-1`, it never used the graph buffer (@iceman1001)
