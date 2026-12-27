@@ -158,8 +158,7 @@ static int CmdPrescoReader(const char *Cmd) {
     }
 
     do {
-        // detectPresco() needs two preambles 128 bits apart. 14000 samples (about 437 bits at RF/32)
-        // holds two preambles wherever the first frame starts.
+        // room for two preambles
         lf_read(false, 14000);
         demodPresco(!cm);
     } while (cm && (kbd_enter_pressed() == false));

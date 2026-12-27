@@ -212,8 +212,7 @@ static int CmdPacReader(const char *Cmd) {
     }
 
     do {
-        // detectPac() needs two preambles 128 bits apart. 10000 samples (about 312 bits at RF/32)
-        // holds two preambles wherever the first frame starts.
+        // room for two preambles
         lf_read(false, 10000);
         demodPac(!cm);
     } while (cm && (kbd_enter_pressed() == false));
