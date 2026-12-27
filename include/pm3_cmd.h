@@ -475,6 +475,12 @@ typedef struct {
     bool EM;
 } PACKED lf_hidsim_t;
 
+// CMD_HF_ISO14443A_SNIFF payload byte, and hid_sniff_payload_t param
+#define SNIFF_14A_TRIG_CARD     0x01    // start on first card answer
+#define SNIFF_14A_TRIG_READER   0x02    // start on first 7-bit reader request
+#define SNIFF_14A_TRIG_MASK     (SNIFF_14A_TRIG_CARD | SNIFF_14A_TRIG_READER)
+#define SNIFF_14A_HID_JAM       0x04    // only with CMD_HF_HIDCONFIG_SNIFF
+
 // First payload byte of CMD_HF_SAM_SEOS and CMD_HF_SAM_MFC
 #define SAM_ISO14A_DISCONNECT       (1 << 0)    // field off when done
 #define SAM_ISO14A_SKIP_DETECT      (1 << 1)

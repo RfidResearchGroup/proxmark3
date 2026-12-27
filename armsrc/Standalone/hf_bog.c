@@ -112,7 +112,7 @@ static void RAMFUNC SniffAndStore(uint8_t param) {
     // a good trigger condition to get started is probably when we see a
     // response from the tag.
     // triggered == false -- to wait first for card
-    bool triggered = !(param & 0x03);
+    bool triggered = !(param & SNIFF_14A_TRIG_MASK);
 
     uint32_t my_rsamples = 0;
 
@@ -156,7 +156,7 @@ static void RAMFUNC SniffAndStore(uint8_t param) {
                     LED_C_ON();
 
                     // check - if there is a short 7bit request from reader
-                    if ((!triggered) && (param & 0x02) && (uart->len == 1) && (uart->bitCount == 7))
+                    if ((!triggered) && (param & SNIFF_14A_TRIG_READER) && (uart->len == 1) && (uart->bitCount == 7))
                         triggered = true;
 
                     if (triggered) {
@@ -195,7 +195,7 @@ static void RAMFUNC SniffAndStore(uint8_t param) {
                                   demod->endTime * 16 - DELAY_TAG_AIR2ARM_AS_SNIFFER, demod->parity, false))
                         break;
 
-                    if ((!triggered) && (param & 0x01))
+                    if ((!triggered) && (param & SNIFF_14A_TRIG_CARD))
                         triggered = true;
 
                     // ready to receive another response.
