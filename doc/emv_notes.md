@@ -127,7 +127,9 @@ For contactless reads, `emv reader` tries applications listed directly in PPSE i
 
 The reader reports invalid AFL entries and failed records, reads the remaining ranges and returns an error for an incomplete read. Files with SFI 1–10 require one record template (`70`). Files with SFI 11–30 may contain several TLVs or proprietary data. Use `--analyze` or `-v` to inspect the data collected and `-a` to see the APDUs.
 
-`emv scan` - scans card and saves all records to json file. Can be executed with or without tags disassembly. 
+`emv scan` saves a JSON file after GPO succeeds and all advertised records have been read. A failed read leaves an existing `--merge` file untouched. A contactless application that returns its data in GPO may have no records.
+
+Use `--extract` to decode individual TLVs. For proprietary files (SFI 11–30), `Data.raw` preserves records that contain several TLVs or no decodable TLV.
 
 `emv roca` - extract public keys from cards (part of `emv scan`)
 
