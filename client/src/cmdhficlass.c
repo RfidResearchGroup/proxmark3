@@ -8159,35 +8159,35 @@ static int CmdHFiClassSAMExtract(const char *Cmd) {
 
     uint8_t flags = 0;
     if (disconnect_after) {
-        flags |= BITMASK(0);
+        flags |= SAM_PICOPASS_DISCONNECT;
     }
 
     if (skip_detect) {
-        flags |= BITMASK(1);
+        flags |= SAM_PICOPASS_SKIP_DETECT;
     }
 
     if (break_nrmac) {
-        flags |= BITMASK(2);
+        flags |= SAM_PICOPASS_BREAK_NRMAC;
     }
 
     if (prevent) {
-        flags |= BITMASK(3);
+        flags |= SAM_PICOPASS_PREVENT_EPURSE;
     }
 
     if (shallow_mod) {
-        flags |= BITMASK(4);
+        flags |= SAM_PICOPASS_SHALLOW_MOD;
     }
 
     if (info) {
-        flags |= BITMASK(5);
+        flags |= SAM_PICOPASS_INFO;
     }
 
     if (emulate_from_file) {
-        flags |= BITMASK(6);
+        flags |= SAM_PICOPASS_FROM_EMUL;
     }
 
     // extended reply with CSN and SIO
-    flags |= BITMASK(7);
+    flags |= SAM_PICOPASS_EXT_REPLY;
 
     uint8_t data[PM3_CMD_DATA_SIZE] = {0};
     data[0] = flags;

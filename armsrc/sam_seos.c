@@ -232,9 +232,9 @@ out:
  */
 int sam_seos_get_pacs(PacketCommandNG *c) {
     const uint8_t flags = c->data.asBytes[0];
-    const bool disconnectAfter = !!(flags & BITMASK(0));
-    const bool skipDetect = !!(flags & BITMASK(1));
-    const bool extReply = !!(flags & BITMASK(2));
+    const bool disconnectAfter = !!(flags & SAM_ISO14A_DISCONNECT);
+    const bool skipDetect = !!(flags & SAM_ISO14A_SKIP_DETECT);
+    const bool extReply = !!(flags & SAM_ISO14A_EXT_REPLY);
 
     uint8_t *cmd = c->data.asBytes + 1;
     uint16_t cmd_len = c->length - 1;

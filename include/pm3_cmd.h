@@ -475,8 +475,23 @@ typedef struct {
     bool EM;
 } PACKED lf_hidsim_t;
 
-// Extended PACS reply of CMD_HF_SAM_PICOPASS (flag bit 7), CMD_HF_SAM_SEOS and
-// CMD_HF_SAM_MFC (flag bit 2). Followed by sio_len SIO bytes, then sam_len
+// First payload byte of CMD_HF_SAM_SEOS and CMD_HF_SAM_MFC
+#define SAM_ISO14A_DISCONNECT       (1 << 0)    // field off when done
+#define SAM_ISO14A_SKIP_DETECT      (1 << 1)
+#define SAM_ISO14A_EXT_REPLY        (1 << 2)
+
+// First payload byte of CMD_HF_SAM_PICOPASS
+#define SAM_PICOPASS_DISCONNECT     (1 << 0)    // field off when done
+#define SAM_PICOPASS_SKIP_DETECT    (1 << 1)
+#define SAM_PICOPASS_BREAK_NRMAC    (1 << 2)
+#define SAM_PICOPASS_PREVENT_EPURSE (1 << 3)    // no e-purse update
+#define SAM_PICOPASS_SHALLOW_MOD    (1 << 4)
+#define SAM_PICOPASS_INFO           (1 << 5)
+#define SAM_PICOPASS_FROM_EMUL      (1 << 6)    // card content from emulator memory
+#define SAM_PICOPASS_EXT_REPLY      (1 << 7)
+
+// Extended PACS reply of CMD_HF_SAM_PICOPASS, CMD_HF_SAM_SEOS and
+// CMD_HF_SAM_MFC, asked for with the EXT_REPLY flag. Followed by sio_len SIO bytes, then sam_len
 // bytes of SAM response. Only sent for a plain PACS request.
 #define SAM_EXT_REPLY_MAGIC   0xE5
 #define SAM_EXT_SIO_MAX       128
