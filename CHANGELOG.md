@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf mf gdmview`, `hf mf gdmsave` - read 2K and 4K cards with `--2k` / `--4k` (@iceman1001)
 - Changed `emv reader` - PAN line also shows the raw tag 5A hex (@iceman1001)
 - Fixed `emv reader` - display variable-length PANs without the trailing F in tag 5A (@adrian-stepien)
 - Changed firmware - named flags in HF_COLIN, em4x50, PM5 gauge and PM5 flash (@iceman1001)

@@ -12894,7 +12894,7 @@ static const uint8_t MF_SIGNATURE_S16_KEYS[MFBLOCK_SIZE] = {
 };
 
 typedef struct {
-    uint8_t dump[MIFARE_1K_EV1_MAX_BYTES];
+    uint8_t dump[MIFARE_4K_MAX_BYTES];
     uint16_t block_cnt;
     uint8_t uid[7];
     uint8_t uidlen;     // 0 = card could not be selected
@@ -12930,8 +12930,8 @@ static bool gdm_key_hidden(const gdm_wakeup_t *w, const uint8_t *trailer) {
 }
 
 // Read the whole card, laid out like a `hf mf dump` file.
-// 1K+ (72 blocks) if the config enables the signature sector, otherwise 1K.
-static int gdm_read_card(bool gdm, bool gen1a, bool wupa, const uint8_t *key, int keylen, gdm_card_mem_t *mem) {
+// block_cnt 0: 1K+ (72 blocks) if the config enables the signature sector, otherwise 1K.
+static int gdm_read_card(bool gdm, bool gen1a, bool wupa, const uint8_t *key, int keylen, uint16_t block_cnt, gdm_card_mem_t *mem) {
     memset(mem, 0, sizeof(gdm_card_mem_t));
 
     gdm_wakeup_t attempts[3];
@@ -12952,11 +12952,13 @@ static int gdm_read_card(bool gdm, bool gen1a, bool wupa, const uint8_t *key, in
         PrintAndLogEx(INFO, "Auto-detected wakeup: " _YELLOW_("%s"), gdm_wakeup_name(w));
     }
 
-    mem->block_cnt = MIFARE_1K_MAXBLOCK;
+    mem->block_cnt = (block_cnt) ? block_cnt : MIFARE_1K_MAXBLOCK;
     uint8_t cfg[MFBLOCK_SIZE] = {0};
     if (gdm_try_read_retry(MIFARE_MAGIC_GDM_READ_CFG, 0, w, cfg) == PM3_SUCCESS) {
         mem->uid_is_static = (gdm_uid_source_from_config(cfg[9]) != GDM_UID_SOURCE_RANDOM);
-        if (cfg[13] == 0x5A) {
+        if (cfg[13] == 0x5A && block_cnt) {
+            PrintAndLogEx(INFO, "Config enables the signature sector, it is not read in a 2K/4K dump");
+        } else if (cfg[13] == 0x5A) {
             // ZUID and UFUID have no hidden blocks, whatever their config says
             uint8_t data[MFBLOCK_SIZE] = {0};
             if (gdm_try_read_retry(MIFARE_MAGIC_GDM_READBLOCK, GDM_SIGSEC_HIDBLOCK, w, data) == PM3_SUCCESS) {
@@ -12969,21 +12971,29 @@ static int gdm_read_card(bool gdm, bool gen1a, bool wupa, const uint8_t *key, in
                 PrintAndLogEx(WARNING, "Config enables the signature sector, but the card has no hidden blocks. Reading 1K");
             }
         }
+    } else if (block_cnt) {
+        PrintAndLogEx(WARNING, "Failed to read config");
     } else {
         PrintAndLogEx(WARNING, "Failed to read config, assuming a 1K without signature sector");
     }
 
     bool has_sigsec = (mem->block_cnt == MIFARE_1K_EV1_MAXBLOCK);
-    PrintAndLogEx(SUCCESS, "Reading GDM MIFARE Classic " _GREEN_("%s") " card memory", has_sigsec ? "1K+" : "1K");
+    const char *size_s = has_sigsec ? "1K+" : "1K";
+    if (mem->block_cnt == MIFARE_2K_MAXBLOCK) {
+        size_s = "2K";
+    } else if (mem->block_cnt == MIFARE_4K_MAXBLOCK) {
+        size_s = "4K";
+    }
+    PrintAndLogEx(SUCCESS, "Reading GDM MIFARE Classic " _GREEN_("%s") " card memory", size_s);
     PrintAndLogEx(INFO, "." NOLF);
 
     for (uint16_t i = 1; i < mem->block_cnt; i++) {
-        // sector 16
-        if (i >= MIFARE_1K_MAXBLOCK && i < GDM_SIGSEC_BLOCK) {
+        // sector 16 of a 1K+
+        if (has_sigsec && i >= MIFARE_1K_MAXBLOCK && i < GDM_SIGSEC_BLOCK) {
             continue;
         }
 
-        bool hidden = (i >= GDM_SIGSEC_BLOCK);
+        bool hidden = has_sigsec && (i >= GDM_SIGSEC_BLOCK);
         uint8_t read_cmd = hidden ? MIFARE_MAGIC_GDM_READBLOCK : ISO14443A_CMD_READBLOCK;
         int blk = hidden ? (i - GDM_SIGSEC_BLOCK + GDM_SIGSEC_HIDBLOCK) : i;
 
@@ -12991,7 +13001,11 @@ static int gdm_read_card(bool gdm, bool gen1a, bool wupa, const uint8_t *key, in
         if (gdm_try_read_retry(read_cmd, blk, w, data) != PM3_SUCCESS) {
             PrintAndLogEx(NORMAL, "");
             PrintAndLogEx(FAILED, "Failed to read %s " _YELLOW_("%d"), hidden ? "hidden block" : "block", blk);
-            gdm_print_read_hint(w, 1);
+            if (block_cnt && i >= MIFARE_1K_MAXBLOCK) {
+                PrintAndLogEx(HINT, "Hint: The card may be smaller than %s", size_s);
+            } else {
+                gdm_print_read_hint(w, 1);
+            }
             return PM3_EFAILED;
         }
 
@@ -13142,14 +13156,17 @@ static int CmdHF14AGen4_GDM_View(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf gdmview",
                   "View GDM card memory.\n"
-                  "Shows 1K, or 1K+ if the MFC EV1 signature sector is enabled in the config.\n"
+                  "Shows 1K, or 1K+ if the MFC EV1 signature sector is enabled in the config. 2K and 4K need `--2k` / `--4k`.\n"
                   "With no wakeup flag it auto-detects the card's access mode (gen1a, gdm alt, or WUPA magic auth).",
                   "hf mf gdmview\n"
-                  "hf mf gdmview -v --gen1a"
+                  "hf mf gdmview -v --gen1a\n"
+                  "hf mf gdmview --4k"
                  );
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("v", "verbose", "verbose output"),
+        arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
+        arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
         arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
         arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
@@ -13159,16 +13176,25 @@ static int CmdHF14AGen4_GDM_View(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
     bool verbose = arg_get_lit(ctx, 1);
+    bool m2 = arg_get_lit(ctx, 2);
+    bool m4 = arg_get_lit(ctx, 3);
     int keylen = 0;
     uint8_t key[6] = {0};
-    CLIGetHexWithReturn(ctx, 2, key, &keylen);
-    bool gdm = arg_get_lit(ctx, 3);
-    bool gen1a = arg_get_lit(ctx, 4);
-    bool wupa = arg_get_lit(ctx, 5);
+    CLIGetHexWithReturn(ctx, 4, key, &keylen);
+    bool gdm = arg_get_lit(ctx, 5);
+    bool gen1a = arg_get_lit(ctx, 6);
+    bool wupa = arg_get_lit(ctx, 7);
     CLIParserFree(ctx);
 
+    if (m2 && m4) {
+        PrintAndLogEx(WARNING, "Only specify one MIFARE Type");
+        return PM3_EINVARG;
+    }
+
+    uint16_t block_cnt = m4 ? MIFARE_4K_MAXBLOCK : (m2 ? MIFARE_2K_MAXBLOCK : 0);
+
     gdm_card_mem_t mem;
-    int res = gdm_read_card(gdm, gen1a, wupa, key, keylen, &mem);
+    int res = gdm_read_card(gdm, gen1a, wupa, key, keylen, block_cnt, &mem);
     if (res != PM3_SUCCESS) {
         return res;
     }
@@ -13179,17 +13205,20 @@ static int CmdHF14AGen4_GDM_Save(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf gdmsave",
                   "Save GDM card memory to file (bin/json) or into emulator memory.\n"
-                  "Saves 1K, or 1K+ if the MFC EV1 signature sector is enabled in the config.\n"
+                  "Saves 1K, or 1K+ if the MFC EV1 signature sector is enabled in the config. 2K and 4K need `--2k` / `--4k`.\n"
                   "Block 0 is saved with the UID the card selects with. The config is not saved.\n"
                   "With no wakeup flag it auto-detects the card's access mode (gen1a, gdm alt, or WUPA magic auth).",
                   "hf mf gdmsave\n"
                   "hf mf gdmsave -f mydump --gen1a\n"
-                  "hf mf gdmsave --emu"
+                  "hf mf gdmsave --emu\n"
+                  "hf mf gdmsave --4k"
                  );
     void *argtable[] = {
         arg_param_begin,
         arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
         arg_lit0(NULL, "emu", "to emulator memory"),
+        arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
+        arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
         arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
         arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
@@ -13202,16 +13231,25 @@ static int CmdHF14AGen4_GDM_Save(const char *Cmd) {
     char filename[FILE_PATH_SIZE] = {0};
     CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
     bool fill_emulator = arg_get_lit(ctx, 2);
+    bool m2 = arg_get_lit(ctx, 3);
+    bool m4 = arg_get_lit(ctx, 4);
     int keylen = 0;
     uint8_t key[6] = {0};
-    CLIGetHexWithReturn(ctx, 3, key, &keylen);
-    bool gdm = arg_get_lit(ctx, 4);
-    bool gen1a = arg_get_lit(ctx, 5);
-    bool wupa = arg_get_lit(ctx, 6);
+    CLIGetHexWithReturn(ctx, 5, key, &keylen);
+    bool gdm = arg_get_lit(ctx, 6);
+    bool gen1a = arg_get_lit(ctx, 7);
+    bool wupa = arg_get_lit(ctx, 8);
     CLIParserFree(ctx);
 
+    if (m2 && m4) {
+        PrintAndLogEx(WARNING, "Only specify one MIFARE Type");
+        return PM3_EINVARG;
+    }
+
+    uint16_t block_cnt = m4 ? MIFARE_4K_MAXBLOCK : (m2 ? MIFARE_2K_MAXBLOCK : 0);
+
     gdm_card_mem_t mem;
-    int res = gdm_read_card(gdm, gen1a, wupa, key, keylen, &mem);
+    int res = gdm_read_card(gdm, gen1a, wupa, key, keylen, block_cnt, &mem);
     if (res != PM3_SUCCESS) {
         return res;
     }
