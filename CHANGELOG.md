@@ -15,6 +15,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `tools/shell.nix` - added git, use Lua 5.4 so the system Lua is picked up (@Jabb0)
 - Fixed standalone modes `HF_LEGICSIM` and `HF_MFCSIM` - the dump file size error prints the size of the file (@mfcarroll)
 - Fixed `emv search` - retry a missing SELECT reply once and stop if the card still does not answer (@adrian-stepien)
+- Changed `emv reader` - keep the first successful SELECT when choosing a contactless application from PPSE (@adrian-stepien)
 - Added `hf protectimus info/otp/settime/timetravel/list` - Protectimus SLIM NFC TOTP tokens (@iceman1001)
 - Fixed `hf_14a_protectimus_nfc.lua` - firmware minor version (@iceman1001)
 - Changed `hf search` - EMV / SEOS hints follow the AID search, no duplicates (@iceman1001)
