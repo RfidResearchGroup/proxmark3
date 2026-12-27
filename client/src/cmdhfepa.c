@@ -236,27 +236,20 @@ static int CmdHFEPAPACEReplay(const char *Cmd) {
 static int CmdHFEPAPACESimulate(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf epa sim",
-                  "Simulate PACE protocol with given password pwd of type pty.\n"
-                  "The crypto is performed on pc or proxmark",
-                  "hf epa sim --pwd 112233445566\n"
-                  "hf epa sim --pc --pty 1 --pwd 112233445566"
+                  "Simulate PACE protocol with given password pwd",
+                  "hf epa sim --pwd 112233445566"
                  );
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit1(NULL, "pc",           "perform crypto on PC"),
-        arg_str1(NULL, "pty", "<hex>", "type of password"),
         arg_str1("p",  "pwd", "<hex>", "password"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
 
-//    bool use_pc = arg_get_lit(ctx, 1);
-//  uint8_t pwd_type = 0;
-
     int plen = 0;
     uint8_t pwd[6] = {0};
-    CLIGetHexWithReturn(ctx, 3, pwd, &plen);
+    CLIGetHexWithReturn(ctx, 1, pwd, &plen);
 
     CLIParserFree(ctx);
 
