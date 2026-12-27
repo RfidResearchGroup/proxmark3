@@ -151,6 +151,8 @@ Don't omit this to make a PR look purely human-written.
 
 ## What not to do
 
+- Don't bundle several changes in one PR. One fix or feature per PR; split when
+  a reviewer asks.
 - Don't add `-Werror`-suppressing flags or `#pragma` warning silences to make
   a warning disappear — fix the underlying issue.
 - Don't introduce a dependency in one client build file without mirroring it
