@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `lf t55xx resetread` - removed `-1`, it never used the graph buffer (@iceman1001)
 - Fixed `hf 14b` - select without connect hung the device, now replies field is off (@founder4)
 - Changed `hf epa sim` - removed `--pc` and `--pty`, required but never used (@iceman1001)
 - Fixed `lf nexwatch sim` - `--psk2` simulates a tag cloned with `--psk2` (@iceman1001)

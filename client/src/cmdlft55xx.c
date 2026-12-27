@@ -5377,19 +5377,18 @@ static int CmdResetRead(const char *Cmd) {
                   "lf t55xx resetread"
                  );
 
-    // 1 (help) + 0(one user specified params) + (5 T55XX_DLMODE_SINGLE)
-    void *argtable[2 + 5] = {
+    // 1 (help) + (5 T55XX_DLMODE_SINGLE)
+    void *argtable[1 + 5] = {
         arg_param_begin,
-        arg_lit0("1", NULL, "extract using data from graphbuffer"),
     };
-    uint8_t idx = 2;
+    uint8_t idx = 1;
     arg_add_t55xx_downloadlink(argtable, &idx, T55XX_DLMODE_SINGLE, config.downlink_mode);
     CLIExecWithReturn(ctx, Cmd, argtable, true);
 
-    bool r0 = arg_get_lit(ctx, 2);
-    bool r1 = arg_get_lit(ctx, 3);
-    bool r2 = arg_get_lit(ctx, 4);
-    bool r3 = arg_get_lit(ctx, 5);
+    bool r0 = arg_get_lit(ctx, 1);
+    bool r1 = arg_get_lit(ctx, 2);
+    bool r2 = arg_get_lit(ctx, 3);
+    bool r3 = arg_get_lit(ctx, 4);
     CLIParserFree(ctx);
 
     if ((r0 + r1 + r2 + r3) > 1) {
