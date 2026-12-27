@@ -2753,7 +2753,7 @@ out:
  * DMA Buffer - ISO14443B_DMA_BUFFER_SIZE
  * Demodulated samples received - all the rest
  */
-void SniffIso14443b(void) {
+void RAMFUNC SniffIso14443b(void) {
 
     LEDsoff();
     LED_A_ON();
