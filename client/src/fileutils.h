@@ -139,7 +139,7 @@ typedef struct {
 
     desfire_dump_app_t picc;    // AID 000000,  written as Applications.000000
 
-    bool applist_refused;       // the card did not give its application list
+    bool applist_refused;       // the card refused its application list
 
     // real applications only,  the PICC is not counted here
     uint8_t appcount;

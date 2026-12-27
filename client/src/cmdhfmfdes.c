@@ -9231,8 +9231,8 @@ static int CmdHF14ADesDump(const char *Cmd) {
     dump->picc.keysettings = PICCInfo.keySettings;
     dump->picc.numkeysraw = PICCInfo.numKeysRaw;
     dump->picc.numkeys = PICCInfo.numberOfKeys;
-    dump->picc.settings_ok = (PICCInfo.numKeysRaw != 0);
-    dump->applist_refused = (PICCInfo.appListRead == false);
+    dump->picc.settings_ok = PICCInfo.keySettingsRead;
+    dump->applist_refused = PICCInfo.appListRefused;
 
     // the PICC only hands out the version of key 0
     dump->picc.keys.version[0] = PICCInfo.keyVersion0;
@@ -9284,7 +9284,7 @@ static int CmdHF14ADesDump(const char *Cmd) {
 
         dump->appcount = appcount;
 
-        if (dump->applist_refused) {
+        if (PICCInfo.appListRead == false) {
             PrintAndLogEx(WARNING, "Can't get list of applications on tag, only PICC level data to dump");
         } else if (appcount == 0) {
             PrintAndLogEx(INFO, "No applications on the card, only PICC level data to dump");
@@ -10213,10 +10213,12 @@ static int CmdHF14ADesView(const char *Cmd) {
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Applications") " ------------------------------");
-    PrintAndLogEx(SUCCESS, "%u application(s) plus the PICC level", dump->appcount);
 
     if (dump->applist_refused) {
+        PrintAndLogEx(SUCCESS, _YELLOW_("n/a") " application(s) plus the PICC level");
         PrintAndLogEx(WARNING, "The card did not give its application list, there may be more");
+    } else {
+        PrintAndLogEx(SUCCESS, "%u application(s) plus the PICC level", dump->appcount);
     }
 
     DesfireViewPrintApp(&dump->picc);

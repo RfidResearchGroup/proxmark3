@@ -4,7 +4,9 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hf mfdes info`, `lsapp`, `mad`, `dump` - an application list the card refuses is shown as n/a, not as 0 (@matrix)
-- Fixed `hf mfdes mad`, `dump` - free memory was 0 after a refused application list, `dump` saved key settings as 00 (@matrix)
+- Fixed `hf mfdes mad`, `dump` - free memory was 0 after a refused application list (@matrix)
+- Fixed `hf mfdes dump` - key settings and key version the card did not give were saved as 00 (@matrix)
+- Fixed `hf mfdes dump`, `view` - a refused application list was saved as an empty card and shown as 0 applications (@matrix)
 - Fixed `tools/dfc_converter.py` - a dump without key settings stopped with a KeyError, now with a conversion error (@matrix)
 - Fixed `hf gp`, `hf cepas` - APDU logging setting restored on exit (@iceman1001)
 - Fixed `trace save` and `.bin` dumps - the trace and dump save paths were ignored (@founder4)

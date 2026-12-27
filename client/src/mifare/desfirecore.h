@@ -195,11 +195,13 @@ typedef AppListElm_t AppListS[64];
 
 typedef struct {
     bool appListRead;       // appCount is only valid when set
+    bool appListRefused;    // the card refused the list (PM3_EAPDU_FAIL)
     uint8_t appListStatus;  // card status when it refused the list
     size_t appCount;
     uint32_t freemem;
     AuthCommandsChk_t authCmdCheck;
 
+    bool keySettingsRead;
     uint8_t keySettings;
     uint8_t numKeysRaw;
     uint8_t numberOfKeys; // from numKeysRaw

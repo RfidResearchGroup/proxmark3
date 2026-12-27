@@ -103,7 +103,7 @@ Everything under `$.Card` describes the PICC itself.
 | `VersionProd` | hex, 14 bytes | third `GetVersion` frame: UID and production details |
 | `Signature` | hex, 56 bytes | NXP originality signature, absent when the card refused it |
 | `FreeMem` | int | bytes reported by `GetFreeMem`, absent when the card refused it |
-| `AppListRefused` | bool | `true` when the card did not give its application list, absent otherwise |
+| `AppListRefused` | bool | `true` when the card refused its application list, absent otherwise |
 
 Absent means the field is not written at all. Do not read a missing field as a
 zero.
