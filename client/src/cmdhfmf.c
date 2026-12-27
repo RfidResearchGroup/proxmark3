@@ -7205,6 +7205,7 @@ static int CmdHF14AMfCLoad(const char *Cmd) {
             // write to card
             if (mf_chinese_set_block(b, buf8, NULL, flags)) {
                 PrintAndLogEx(WARNING, "Can't set magic card block: %d", b);
+                PrintAndLogEx(HINT, "Hint: For GDM cards use `" _YELLOW_("hf mf gdmload --emu") "`");
                 return PM3_ESOFT;
             }
             PrintAndLogEx(NORMAL, "." NOLF);
