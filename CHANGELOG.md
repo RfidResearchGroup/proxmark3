@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf felica dump` - Japan IC history shows the entry / exit kind (@iceman1001)
 - Changed `hf ksx6924 info` - accepts short purse info, shows the T-money transaction id (@iceman1001)
 - Changed `smart pcsc` - a removed contactless card is now reported to the host (@tototo31)
 - Fixed `hf 14a simaid` - `-x` was ignored without a UID and turned a 7 byte UID into 10 bytes (@iceman1001)
