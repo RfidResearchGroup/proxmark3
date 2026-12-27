@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf 15 rdbl/rdmulti --ext` - 2 byte block numbers for ST M24LR, `hf 15 info` shows their memory size (@linuxgemini)
 - Fixed `hf mfdes dump`, `info`, `mad` - no dump of a card that stopped answering, n/a for a key version the card did not give (@iceman1001)
 - Fixed `hf mfdes info`, `lsapp`, `mad`, `dump` - an application list the card refuses is shown as n/a, not as 0 (@matrix)
 - Fixed `hf mfdes mad`, `dump` - free memory was 0 after a refused application list (@matrix)
