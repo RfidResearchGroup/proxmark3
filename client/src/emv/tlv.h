@@ -53,6 +53,7 @@ struct tlvdb *tlvdb_external(tlv_tag_t tag, size_t len, const unsigned char *val
 struct tlvdb *tlvdb_parse(const unsigned char *buf, size_t len);
 struct tlvdb *tlvdb_parse_emv(const unsigned char *buf, size_t len);
 struct tlvdb *tlvdb_parse_multi(const unsigned char *buf, size_t len);
+struct tlvdb *tlvdb_parse_multi_emv(const unsigned char *buf, size_t len);
 
 bool tlvdb_parse_root(struct tlvdb_root *root);
 bool tlvdb_parse_root_multi(struct tlvdb_root *root);

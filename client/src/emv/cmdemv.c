@@ -1619,7 +1619,7 @@ static int emv_extract_log_info(uint8_t *response, size_t reslen, uint8_t *lid, 
     if (!response || !reslen || !lid || !lrecs)
         return PM3_EINVARG;
 
-    struct tlvdb *t = tlvdb_parse_multi(response, reslen);
+    struct tlvdb *t = tlvdb_parse_multi_emv(response, reslen);
     if (t == NULL) {
         PrintAndLogEx(INFO, "root null");
         return PM3_EINVARG;
@@ -1791,7 +1791,7 @@ static int emv_parse_track2(const uint8_t *d, size_t n, bool verbose) {
 
 static int emv_parse_card_details(uint8_t *response, size_t reslen, bool verbose) {
 
-    struct tlvdb *root = tlvdb_parse_multi(response, reslen);
+    struct tlvdb *root = tlvdb_parse_multi_emv(response, reslen);
     if (root == NULL) {
         return PM3_EINVARG;
     }
@@ -2055,7 +2055,7 @@ static int CmdEMVSelect(const char *Cmd) {
     }
 
     if (decodeTLV)
-        TLVPrintFromBuffer(buf, len);
+        EMVPrintFromBuffer(buf, len);
 
     SetAPDULogging(restore_apdu_logging);
     return PM3_SUCCESS;
@@ -2140,6 +2140,22 @@ static int CmdEMVSmartToNFC(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// Another directory or the AID list can help only if the card answered.
+static bool emv_try_other_directory(int res) {
+    return res == PM3_EAPDU_FAIL || res == PM3_ENODATA || res == PM3_EWRONGANSWER;
+}
+
+static void emv_search_error(int res) {
+    if (res == PM3_ENODATA)
+        PrintAndLogEx(FAILED, "No matching application found");
+    else if (res == PM3_ECARDEXCHANGE || res == PM3_ETIMEOUT || res == PM3_ESOFT || res == PM3_ERFTRANS)
+        PrintAndLogEx(FAILED, "Could not communicate with the card during application search");
+    else if (res != PM3_EOPABORTED)
+        PrintAndLogEx(FAILED, "Application search failed");
+
+    PrintAndLogEx(DEBUG, "Application search returned %d", res);
+}
+
 static int CmdEMVSearch(const char *Cmd) {
 
     CLIParserContext *ctx;
@@ -2180,26 +2196,31 @@ static int CmdEMVSearch(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    if (channel == CC_CONTACT && IfPm3Smartcard() == false) {
+        PrintAndLogEx(ERR, "PM3 does not have SMARTCARD support");
+        return PM3_EDEVNOTSUPP;
+    }
+
     bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
 
     const char *al = "Applets list";
     struct tlvdb *t = tlvdb_fixed(1, strlen(al), (const unsigned char *)al);
 
-    if (EMVSearch(channel, activateField, leaveSignalON, decodeTLV, t, false)) {
-
-        PrintAndLogEx(FAILED, "Search failed, no answer from the card");
+    int res = EMVSearch(channel, activateField, leaveSignalON, decodeTLV, t, false);
+    if (res != PM3_SUCCESS) {
+        emv_search_error(res);
 
         // Without activation the ARM never reads the ATR, so it does not know
         // which protocols the card offers and cannot redirect a T=0 request to
         // a T=1 only card. That used to end here without a word.
-        if ((channel == CC_CONTACT) && (activateField == false)) {
+        if (res != PM3_ENODATA && res != PM3_EOPABORTED && (channel == CC_CONTACT) && (activateField == false)) {
             PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("emv search -w -s") "`");
         }
 
         tlvdb_free(t);
         SetAPDULogging(restore_apdu_logging);
-        return PM3_ERFTRANS;
+        return res;
     }
 
     PrintAndLogEx(SUCCESS, "Search completed.");
@@ -2289,7 +2310,7 @@ static int CmdEMVPPSE(const char *Cmd) {
         PrintAndLogEx(WARNING, "The card returned no FCI data for the selected payment directory");
     } else {
         PrintAndLogEx(INFO, "Payment directory FCI:");
-        if (!TLVPrintFromBuffer(buf, len))
+        if (!EMVPrintFromBuffer(buf, len))
             PrintAndLogEx(INFO, "Raw response: %s", sprint_hex_inrow(buf, len));
         emv_parse_card_details(buf, len, decodeTLV);
     }
@@ -2663,7 +2684,7 @@ static int emv_challenge_prepare(Iso7816CommandChannel channel) {
     size_t aid_len = 0, length = 0;
     uint16_t sw = 0;
     int res = EMVSearchPSE(channel, true, true, channel == CC_CONTACT ? 1 : 2, false, applications, true);
-    if (res) res = EMVSearch(channel, true, true, false, applications, false);
+    if (emv_try_other_directory(res)) res = EMVSearch(channel, true, true, false, applications, false);
     if (!res) res = EMVSelectApplication(applications, aid, &aid_len);
     if (!res && !aid_len) res = PM3_ESOFT;
     if (!res) {
@@ -3248,10 +3269,15 @@ static int CmdEMVExec(const char *Cmd) {
         res = EMVSearchPSE(channel, activateField, true, psenum, decodeTLV, tlvSelect, true);
 
         // check PPSE instead of PSE and vice versa
-        if (res) {
+        if (emv_try_other_directory(res)) {
             PrintAndLogEx(INFO, "EMV transaction: primary directory unavailable; trying %s",
                           psenum == 1 ? "PPSE" : "PSE");
             res = EMVSearchPSE(channel, false, true, psenum == 1 ? 2 : 1, decodeTLV, tlvSelect, false);
+        }
+
+        if (res && !emv_try_other_directory(res)) {
+            emv_search_error(res);
+            dreturn(res);
         }
 
         // check PPSE and select application id
@@ -3265,8 +3291,10 @@ static int CmdEMVExec(const char *Cmd) {
     if (!AIDlen) {
         PrintAndLogEx(INFO, "EMV transaction: searching known payment AIDs");
         SetAPDULogging(show_apdu);
-        if (EMVSearch(channel, activateField, true, decodeTLV, tlvSelect, false)) {
-            dreturn(PM3_ERFTRANS);
+        res = EMVSearch(channel, activateField, true, decodeTLV, tlvSelect, false);
+        if (res) {
+            emv_search_error(res);
+            dreturn(res);
         }
 
         // check search and select application id
@@ -3295,7 +3323,7 @@ static int CmdEMVExec(const char *Cmd) {
     }
 
     if (decodeTLV) {
-        TLVPrintFromBuffer(buf, len);
+        EMVPrintFromBuffer(buf, len);
     }
     PrintAndLogEx(SUCCESS, "Application selected; received %zu FCI data byte(s)", len);
 
@@ -3995,11 +4023,11 @@ static int CmdEMVScan(const char *Cmd) {
 
     if (!res && sw == ISO7816_OK) {
         if (decodeTLV)
-            TLVPrintFromBuffer(buf, len);
+            EMVPrintFromBuffer(buf, len);
 
         JsonSaveBufAsHex(root, "$.PPSE.AID", (uint8_t *)"2PAY.SYS.DDF01", 14);
 
-        struct tlvdb *fci = tlvdb_parse_multi(buf, len);
+        struct tlvdb *fci = tlvdb_parse_multi_emv(buf, len);
         if (extractTLVElements)
             JsonSaveTLVTree(root, root, "$.PPSE.FCITemplate", fci);
         else
@@ -4016,14 +4044,18 @@ static int CmdEMVScan(const char *Cmd) {
     } else {
         // EMV SEARCH with AID list
         SetAPDULogging(false);
-        PrintAndLogEx(INFO, "AID search.");
-        if (EMVSearch(channel, false, true, decodeTLV, tlvSelect, false)) {
-            PrintAndLogEx(ERR, "Can't found any of EMV AID, exiting...");
+        if (emv_try_other_directory(res)) {
+            PrintAndLogEx(INFO, "AID search.");
+            res = EMVSearch(channel, false, true, decodeTLV, tlvSelect, false);
+        }
+
+        if (res) {
+            emv_search_error(res);
             tlvdb_free(tlvSelect);
             json_decref(root);
             DropFieldEx(channel);
             SetAPDULogging(restore_apdu_logging);
-            return PM3_ERFTRANS;
+            return res;
         }
 
         // check search and select application id
@@ -4066,14 +4098,14 @@ static int CmdEMVScan(const char *Cmd) {
     }
 
     if (decodeTLV)
-        TLVPrintFromBuffer(buf, len);
+        EMVPrintFromBuffer(buf, len);
 
     // save mode
     if (tlvdb_get(tlvRoot, 0x9f38, NULL)) {
         JsonSaveStr(root, "$.Application.Mode", TransactionTypeStr[TrType]);
     }
 
-    struct tlvdb *fci = tlvdb_parse_multi(buf, len);
+    struct tlvdb *fci = tlvdb_parse_multi_emv(buf, len);
     if (extractTLVElements)
         JsonSaveTLVTree(root, root, "$.Application.FCITemplate", fci);
     else
@@ -4582,15 +4614,26 @@ static int emv_analysis_tests(void) {
         {"6f0a8405a0000000038701026f0a8405a000000004870102", 0x03},
         {"6f038701016f0a8405a000000004870102", 0x04},
         {"6f0b8405a000000003870201016f0a8405a000000004870102", 0x04},
+        {"6f00", 0},
+        {"6f068404a0000000", 0},
+        {"6f138411a000000003101000000000000000000000", 0},
+        {"6f078405a0000000036f0a8405a000000004870101", 0x04},
+        {"6f04870201008405a000000003", 0},
+        {"6f09a5078405a000000003", 0},
+        {"6f00006f0b8405a00000000400870101", 0x04},
     };
     for (size_t i = 0; i < ARRAYLEN(selection); i++) {
         uint8_t data[128], aid[16];
         int len = 0;
         size_t aid_len = 0;
         bool decoded = param_gethex_to_eol(selection[i].hex, 0, data, sizeof(data), &len) == 0;
-        struct tlvdb *db = decoded ? tlvdb_parse_multi(data, len) : NULL;
-        bool passed = db && EMVSelectApplication(db, aid, &aid_len) == PM3_SUCCESS &&
-                      aid_len == 5 && aid[4] == selection[i].selected;
+        struct tlvdb *db = decoded ? tlvdb_parse_multi_emv(data, len) : NULL;
+        int res = EMVSelectApplication(db, aid, &aid_len);
+        bool passed;
+        if (selection[i].selected)
+            passed = res == PM3_SUCCESS && aid_len == 5 && aid[4] == selection[i].selected;
+        else
+            passed = db && res == PM3_ESOFT && aid_len == 0;
         tlvdb_free(db);
         failures += !passed;
         PrintAndLogEx(passed ? SUCCESS : FAILED, "Application selection test %zu ( %s )", i + 1, passed ? "ok" : "fail");
@@ -4687,6 +4730,18 @@ static int emv_test_tlv(void) {
     valid = valid && second && second->len == 1 && second->value[0] == 'B';
     tlvdb_free(db);
     db = tlvdb_parse(padded, sizeof(padded));
+    valid = valid && !db;
+    tlvdb_free(db);
+
+    static const uint8_t siblings[] = {0, 0x6f, 4, 0, 0x50, 1, 'A', 0, 0x51, 1, 'B', 0};
+    db = tlvdb_parse_multi_emv(siblings, sizeof(siblings));
+    second = tlvdb_get_tlv(tlvdb_find_next(db, 0x51));
+    valid = valid && tlvdb_get_inchild(db, 0x50, NULL) && second && second->len == 1 && second->value[0] == 'B';
+    tlvdb_free(db);
+    db = tlvdb_parse_emv(siblings, sizeof(siblings));
+    valid = valid && !db;
+    tlvdb_free(db);
+    db = tlvdb_parse_multi(siblings, sizeof(siblings));
     valid = valid && !db;
     tlvdb_free(db);
     PrintAndLogEx(valid ? SUCCESS : FAILED, "EMV tag encoding and replacement %s", valid ? "passed" : "failed");
@@ -4966,13 +5021,17 @@ static int CmdEMVRoca(const char *Cmd) {
         TLVPrintAIDlistFromSelectTLV(tlvSelect);
     } else {
         // EMV SEARCH with AID list
-        PrintAndLogEx(INFO, "starting AID search");
-        if (EMVSearch(channel, false, true, false, tlvSelect, false)) {
-            PrintAndLogEx(ERR, "Can't found any of EMV AID, exiting");
+        if (emv_try_other_directory(res)) {
+            PrintAndLogEx(INFO, "starting AID search");
+            res = EMVSearch(channel, false, true, false, tlvSelect, false);
+        }
+
+        if (res) {
+            emv_search_error(res);
             tlvdb_free(tlvSelect);
             DropFieldEx(channel);
             SetAPDULogging(restore_apdu_logging);
-            return PM3_ERFTRANS;
+            return res;
         }
 
         // check search and select application id
@@ -5273,25 +5332,35 @@ static int CmdEMVReader(const char *Cmd) {
         // directory we guessed at is ordinary, and the AID sweep below is the
         // real fallback, so its failure is the one worth reporting.
         res = EMVSearchPSE(channel, true, true, psenum, false, tlvSelect, true);
-        if (res) {
+        if (emv_try_other_directory(res)) {
             res = EMVSearchPSE(channel, false, true, (psenum == 1) ? 2 : 1, false, tlvSelect, true);
         }
 
-        if (res) {
+        if (emv_try_other_directory(res)) {
             // EMV SEARCH with AID list
             DropFieldEx(channel);
-            if (EMVSearch(channel, true, true, verbose, tlvSelect, verbose)) {
+            res = EMVSearch(channel, true, true, verbose, tlvSelect, verbose);
+        }
+
+        if (res) {
+            if (res == PM3_ENODATA)
                 PrintAndLogEx(FAILED, "No EMV application found (no PSE, no PPSE, no known AID)");
-                if (channel == CC_CONTACT) {
-                    smart_card_atr_t atr;
-                    if (smart_select(false, &atr) == false) {
-                        PrintAndLogEx(HINT, "Hint: Is a card in the slot? Try `" _YELLOW_("smart info") "`");
-                    }
+            else
+                emv_search_error(res);
+
+            if (channel == CC_CONTACT && res != PM3_EOPABORTED) {
+                smart_card_atr_t atr;
+                if (smart_select(false, &atr) == false) {
+                    PrintAndLogEx(HINT, "Hint: Is a card in the slot? Try `" _YELLOW_("smart info") "`");
                 }
-                tlvdb_free(tlvSelect);
-                DropFieldEx(channel);
-                continue;
             }
+
+            tlvdb_free(tlvSelect);
+            DropFieldEx(channel);
+            if (res == PM3_EOPABORTED)
+                break;
+
+            continue;
         }
 
         if (verbose) {
@@ -5299,10 +5368,10 @@ static int CmdEMVReader(const char *Cmd) {
         }
 
         // select application
-        EMVSelectApplication(tlvSelect, AID, &AIDlen);
+        res = EMVSelectApplication(tlvSelect, AID, &AIDlen);
         tlvdb_free(tlvSelect);
 
-        if (AIDlen == 0) {
+        if (res || !AIDlen) {
             DropFieldEx(channel);
             continue;
         }
