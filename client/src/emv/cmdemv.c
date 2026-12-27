@@ -3922,6 +3922,7 @@ static int CmdEMVScan(const char *Cmd) {
 
         if (!json_is_object(root)) {
             PrintAndLogEx(ERR, "Invalid json format. root must be an object");
+            json_decref(root);
             return PM3_EFILE;
         }
     } else {
@@ -3941,6 +3942,7 @@ static int CmdEMVScan(const char *Cmd) {
 
         iso14a_card_select_t card;
         if (Hf14443_4aGetCardData(&card) != PM3_SUCCESS) {
+            json_decref(root);
             return PM3_ERFTRANS;
         }
 
@@ -3956,6 +3958,7 @@ static int CmdEMVScan(const char *Cmd) {
         smart_select(true, &card);
         if (!card.atr_len) {
             PrintAndLogEx(ERR, "Can't get ATR from a smart card.");
+            json_decref(root);
             return PM3_ERFTRANS;
         }
 
@@ -3998,6 +4001,7 @@ static int CmdEMVScan(const char *Cmd) {
         if (EMVSearch(channel, false, true, decodeTLV, tlvSelect, false)) {
             PrintAndLogEx(ERR, "Can't found any of EMV AID, exiting...");
             tlvdb_free(tlvSelect);
+            json_decref(root);
             DropFieldEx(channel);
             return PM3_ERFTRANS;
         }
@@ -4014,6 +4018,7 @@ static int CmdEMVScan(const char *Cmd) {
 
     if (!AIDlen) {
         PrintAndLogEx(INFO, "Can't select AID. EMV AID not found, exiting...");
+        json_decref(root);
         DropFieldEx(channel);
         return PM3_ERFTRANS;
     }
@@ -4033,6 +4038,7 @@ static int CmdEMVScan(const char *Cmd) {
     if (res) {
         PrintAndLogEx(ERR, "Can't select AID (%d), exiting...", res);
         tlvdb_free(tlvRoot);
+        json_decref(root);
         DropFieldEx(channel);
         return PM3_ERFTRANS;
     }
@@ -4069,6 +4075,7 @@ static int CmdEMVScan(const char *Cmd) {
     if (!pdol_data_tlv) {
         PrintAndLogEx(ERR, "Can't create PDOL TLV");
         tlvdb_free(tlvRoot);
+        json_decref(root);
         DropFieldEx(channel);
         return PM3_ESOFT;
     }
@@ -4079,6 +4086,7 @@ static int CmdEMVScan(const char *Cmd) {
         PrintAndLogEx(ERR, "Can't create PDOL data");
         tlvdb_free(tlvRoot);
         free(pdol_data_tlv);
+        json_decref(root);
         DropFieldEx(channel);
         return PM3_ESOFT;
     }
@@ -4093,6 +4101,7 @@ static int CmdEMVScan(const char *Cmd) {
     if (res) {
         PrintAndLogEx(ERR, "GPO error(%d): %4x, exiting...", res, sw);
         tlvdb_free(tlvRoot);
+        json_decref(root);
         DropFieldEx(channel);
         return PM3_ERFTRANS;
     }
@@ -4240,6 +4249,7 @@ static int CmdEMVScan(const char *Cmd) {
     res = json_dump_file(root, (char *)filename, JSON_INDENT(2));
     if (res) {
         PrintAndLogEx(ERR, "Can't save the file: %s", filename);
+        json_decref(root);
         return PM3_EFILE;
     }
 
