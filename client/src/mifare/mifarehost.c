@@ -327,11 +327,11 @@ static int mf_check_keys_fast_impl(uint8_t sectorsCnt, uint8_t firstChunk, uint8
         }
     }
 
-    if ((singleSectorParams >> 15) & 1) {
+    if (singleSectorParams & MFC_CHKKEYS_FAST_SINGLE_SECTOR) {
 
         if (curr_keys) {
             uint8_t block_no = singleSectorParams & 0xFF;
-            uint8_t key_type = (singleSectorParams >> 8) & 1;
+            uint8_t key_type = (singleSectorParams >> MFC_CHKKEYS_FAST_KEYTYPE_SHIFT) & 1;
             uint8_t sector_no = mfSectorNum(block_no);
             if (sector_no < sectorsCnt) {
                 e_sector[sector_no].Key[key_type] = bytes_to_num(resp.data.asBytes, MIFARE_KEY_SIZE);
@@ -444,7 +444,7 @@ int mf_acquire_nested_nonces(uint8_t blockNo, uint8_t keyType, const uint8_t *ke
         .keytype = keyType,
         .trg_blockno = trgBlockNo,
         .trg_keytype = trgKeyType,
-        .flags = (init ? 0x0001 : 0) | (field_off ? 0x0004 : 0) | ((uint32_t)pairs << 8),
+        .flags = (init ? MF_ACQ_INIT : 0) | (field_off ? MF_ACQ_FIELD_OFF : 0) | ((uint32_t)pairs << MF_ACQ_PAIRS_SHIFT),
     };
     memcpy(payload.key, key, sizeof(payload.key));
 
@@ -1619,7 +1619,7 @@ int detect_classic_static_encrypted_nonce_ex(uint8_t block_no, uint8_t key_type,
     cdata.key_type_nested = key_type_nested;
     memcpy(cdata.key_nested, key_nested, MIFARE_KEY_SIZE);
     cdata.nr_nonces = nr_nested;
-    cdata.resets = hardreset << 1 | reset;
+    cdata.resets = (reset ? MF_STATIC_ENC_RESET : 0) | (hardreset ? MF_STATIC_ENC_HARDRESET : 0);
     cdata.addread = addread;
     cdata.addauth = addauth;
     cdata.incblk2 = incblk2;

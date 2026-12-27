@@ -975,6 +975,16 @@ typedef struct {
     uint8_t key[6];
 } PACKED mf_readsector_t;
 
+// mf_acquire_nonces_t flags, CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES
+#define MF_ACQ_INIT                 0x0001
+#define MF_ACQ_SLOW                 0x0002
+#define MF_ACQ_FIELD_OFF            0x0004
+#define MF_ACQ_PAIRS_SHIFT          8       // bits 8-15 most nonce pairs (0 = full reply, else NAK stops)
+
+// mf_acquire_nonces_t flags, CMD_HF_MIFARE_ACQ_STATIC_ENCRYPTED_NONCES. Not both
+#define MF_ACQ_STATIC_WITH_DATA     0x0001
+#define MF_ACQ_STATIC_NO_BACKDOOR   0x0002
+
 // Request for the two nonce acquisition commands:
 //   CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES, ACQ_STATIC_ENCRYPTED_NONCES
 // Replaces oldargs that bit-packed block/keytype pairs into 16 bit halves.
@@ -985,7 +995,7 @@ typedef struct {
     uint8_t keytype;
     uint8_t trg_blockno;
     uint8_t trg_keytype;
-    uint32_t flags;             // ACQ_ENCRYPTED: 1 init, 2 slow, 4 field off, bits 8-15 most nonce pairs (0 = full reply, else NAK stops)
+    uint32_t flags;             // MF_ACQ_* or MF_ACQ_STATIC_*, depending on the command
     uint8_t key[6];
 } PACKED mf_acquire_nonces_t;
 
@@ -1006,6 +1016,10 @@ typedef struct {
 // num_nonces is always even.
 #define MFC_NONCE_PAIR_SIZE 9
 #define MFC_MAX_NONCE_PAIRS ((PM3_CMD_DATA_SIZE - sizeof(mf_nonces_resp_t)) / MFC_NONCE_PAIR_SIZE)
+
+// mf_chkkeys_fast_t singlesector_params, low byte = block number
+#define MFC_CHKKEYS_FAST_KEYTYPE_SHIFT  8
+#define MFC_CHKKEYS_FAST_SINGLE_SECTOR  (1 << 15)   // params are valid, check this one only
 
 // CMD_HF_MIFARE_CHKKEYS_FAST payload.
 // Replaces three bit-packed oldargs:
@@ -1212,7 +1226,11 @@ typedef struct {
     uint8_t key[6];
 } PACKED mf_setmod_t;
 
-// For CMD_HF_MIFARE_STATIC_ENCRYPTED_NONCE, resets b0: reset, b1: hard reset
+// mf_static_enc_nonce_t resets
+#define MF_STATIC_ENC_RESET         0x01
+#define MF_STATIC_ENC_HARDRESET     0x02
+
+// For CMD_HF_MIFARE_STATIC_ENCRYPTED_NONCE
 typedef struct {
     uint8_t block_no;
     uint8_t key_type;
@@ -1221,7 +1239,7 @@ typedef struct {
     uint8_t key_type_nested;
     uint8_t key_nested[6];
     uint8_t nr_nonces;
-    uint8_t resets;
+    uint8_t resets;             // MF_STATIC_ENC_*
     uint8_t addread;
     uint8_t addauth;
     uint8_t incblk2;

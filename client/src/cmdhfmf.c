@@ -5043,7 +5043,7 @@ static int CmdHF14AMfChk_fast(const char *Cmd) {
 
     uint16_t singleSectorParams = 0;
     if (blockn != -1) {
-        singleSectorParams = (blockn & 0xFF) | keytype << 8 | 1 << 15;
+        singleSectorParams = (blockn & 0xFF) | (keytype << MFC_CHKKEYS_FAST_KEYTYPE_SHIFT) | MFC_CHKKEYS_FAST_SINGLE_SECTOR;
     }
     if (use_flashmemory) {
         PrintAndLogEx(SUCCESS, "Using dictionary in flash memory");
@@ -14596,7 +14596,8 @@ static int CmdHF14AMfISEN(const char *Cmd) {
 
     if (collect_fm11rf08s) {
         uint64_t t1 = msclock();
-        uint32_t flags = collect_fm11rf08s_with_data | (collect_fm11rf08s_without_backdoor << 1);
+        uint32_t flags = (collect_fm11rf08s_with_data ? MF_ACQ_STATIC_WITH_DATA : 0) |
+                         (collect_fm11rf08s_without_backdoor ? MF_ACQ_STATIC_NO_BACKDOOR : 0);
         mf_acquire_nonces_t snpayload = {
             .blockno = blockn,
             .keytype = keytype,

@@ -1039,12 +1039,12 @@ void MifareAcquireEncryptedNonces(const mf_acquire_nonces_t *payload) {
     uint8_t keyType = payload->keytype;
     uint8_t targetBlockNo = payload->trg_blockno;
     uint8_t targetKeyType = payload->trg_keytype;
-    bool initialize = flags & 0x0001;
-    bool slow = flags & 0x0002;
-    bool field_off = flags & 0x0004;
+    bool initialize = flags & MF_ACQ_INIT;
+    bool slow = flags & MF_ACQ_SLOW;
+    bool field_off = flags & MF_ACQ_FIELD_OFF;
     bool have_uid = false;
 
-    uint16_t max_pairs = (flags >> 8) & 0xFF;
+    uint16_t max_pairs = (flags >> MF_ACQ_PAIRS_SHIFT) & 0xFF;
     // a few pairs asked: the target NAKing the nested auth ends it with PM3_EWRONGANSWER
     bool nak_stop = (max_pairs != 0);
     uint8_t nak_cnt = 0;
@@ -1214,8 +1214,8 @@ int MifareAcquireStaticEncryptedNonces(uint32_t flags, const uint8_t *key, bool 
     // buf: working buffer to prepare those "blocks"
     uint8_t buf[MIFARE_BLOCK_SIZE] = {0x00};
     uint64_t ui64Key = bytes_to_num(key, 6);
-    bool with_data = flags & 1;
-    bool without_backdoor = (flags >> 1) & 1;
+    bool with_data = flags & MF_ACQ_STATIC_WITH_DATA;
+    bool without_backdoor = flags & MF_ACQ_STATIC_NO_BACKDOOR;
     if (with_data && without_backdoor) {
         return PM3_EINVARG;
     }
@@ -2256,8 +2256,8 @@ void MifareChkKeys_fast(const mf_chkkeys_fast_t *payload) {
     uint16_t keyCount = payload->key_count;
     const uint8_t *datain = payload->keys;
     uint8_t status = 0;
-    bool singleSectorMode = (singleSectorParams >> 15) & 1;
-    uint8_t keytype = (singleSectorParams >> 8) & 1;
+    bool singleSectorMode = singleSectorParams & MFC_CHKKEYS_FAST_SINGLE_SECTOR;
+    uint8_t keytype = (singleSectorParams >> MFC_CHKKEYS_FAST_KEYTYPE_SHIFT) & 1;
     uint8_t blockn = singleSectorParams & 0xFF;
 
     struct Crypto1State mpcs = {0, 0};

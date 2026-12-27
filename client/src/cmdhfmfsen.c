@@ -786,7 +786,7 @@ static int fm11_collect_nonces_ex(const uint8_t *key, uint32_t flags, uint8_t fi
         nonces->par_err[sec][1] = snonces[(((sec * 2) + 1) * 8) + 2];
     }
 
-    if ((flags & 1) == 0) {
+    if ((flags & MF_ACQ_STATIC_WITH_DATA) == 0) {
         return PM3_SUCCESS;
     }
 
@@ -807,7 +807,7 @@ static int fm11_collect_nonces_ex(const uint8_t *key, uint32_t flags, uint8_t fi
 }
 
 int fm11_collect_nonces(const uint8_t *key, iso14a_card_select_t *card, iso14a_fm11rf08s_nonces_with_data_t *nonces) {
-    return fm11_collect_nonces_ex(key, 1, 0, MF_KEY_A, card, nonces);
+    return fm11_collect_nonces_ex(key, MF_ACQ_STATIC_WITH_DATA, 0, MF_KEY_A, card, nonces);
 }
 
 static int fm11_try_initial_key_for_nonces(const fm11_initial_key_t *initial, iso14a_card_select_t *card,
@@ -825,7 +825,7 @@ static int fm11_try_initial_key_for_nonces(const fm11_initial_key_t *initial, is
     snprintf(activity, sizeof(activity), "Collect nonce evidence via block %u key %c %s",
              initial->block_no, initial->key_type ? 'B' : 'A', sprint_hex_inrow(active_key, MIFARE_KEY_SIZE));
     fm11_sen_progress(0, activity, 0, 0);
-    return fm11_collect_nonces_ex(active_key, 2, initial->block_no, initial->key_type, card, nonces);
+    return fm11_collect_nonces_ex(active_key, MF_ACQ_STATIC_NO_BACKDOOR, initial->block_no, initial->key_type, card, nonces);
 }
 
 static int fm11_collect_nonces_from_default_key_fallback(const fm11_keylist_t *defaults, iso14a_card_select_t *card,
@@ -2749,7 +2749,7 @@ static int fm11_verify_candidates(uint8_t real_sec, uint8_t key_type, const fm11
         int res = PM3_ESOFT;
         if (real_sec < FM11RF08S_NORMAL_SECTORS) {
             sector_t e_sector[FM11RF08S_NORMAL_SECTORS] = {0};
-            uint16_t single_sector_params = (block_no & 0xFF) | (key_type << 8) | (1 << 15);
+            uint16_t single_sector_params = (block_no & 0xFF) | (key_type << MFC_CHKKEYS_FAST_KEYTYPE_SHIFT) | MFC_CHKKEYS_FAST_SINGLE_SECTOR;
             res = mf_check_keys_fast_ex(FM11RF08S_NORMAL_SECTORS, idx == 0, (idx + chunk) >= list->count,
                                         1, chunk, key_block, e_sector, false, false, true, single_sector_params);
             if (res == PM3_SUCCESS && e_sector[real_sec].foundKey[key_type]) {
