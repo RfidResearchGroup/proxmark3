@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `tools/shell.nix` - added git, use Lua 5.4 so the system Lua is picked up (@Jabb0)
 - Fixed `hf gp`, `hf cepas` - APDU logging setting restored on exit (@iceman1001)
 - Fixed `trace save` and `.bin` dumps - the trace and dump save paths were ignored (@founder4)
 - Fixed `emv` commands - APDU logging setting restored on exit (@iceman1001)
