@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `emv scan` - memory leaks on error paths, PSE search printed wrong SFI (@adrian-stepien)
 - Changed `hf felica dump` - reads protected services with matching DES keysets, `--no-auth` skips (@iceman1001)
 - Changed `hf felica auth1`, `auth2`, `read` - shared DES session via `-k`, like the AES commands (@iceman1001)
 - Fixed `hf 14a sniff` - dropped ~5% of samples on PM3 since LTO, iso14443a.o now built without it (thx pm3py fork) (@iceman1001)
