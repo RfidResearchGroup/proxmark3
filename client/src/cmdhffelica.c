@@ -4085,6 +4085,14 @@ typedef enum {
     FELICA_AUTH_HARD_FAILURE,
 } felica_auth_candidate_result_t;
 
+// DES session after Authentication2, Read / Write run in it
+typedef struct {
+    uint8_t idm[8];
+    uint8_t key[8];     // session key, R2
+    uint8_t tid[6];     // transaction id, R1[2..8]
+    uint16_t tn;        // last transaction number
+} felica_des_session_t;
+
 static bool felica_code_from_hex(const char *hex, uint16_t *out) {
     uint8_t bytes[2] = {0};
     size_t parsed = 0;
@@ -4527,7 +4535,7 @@ static int felica_auth_send_authentication2_once(uint8_t flags, const uint8_t id
 
 static bool felica_auth_validate_authentication2(const uint8_t ciphertext[32], const uint8_t session_key[8],
                                                  const uint8_t expected_transaction_id[6],
-                                                 uint8_t idi[8], uint8_t pmi[8]) {
+                                                 uint8_t idi[8], uint8_t pmi[8], uint16_t *tn) {
     uint8_t plaintext[FELICA_AUTH2_CIPHERTEXT_LEN] = {0};
     uint8_t iv[8] = {0};
     mbedtls_des_context context;
@@ -4556,6 +4564,9 @@ static bool felica_auth_validate_authentication2(const uint8_t ciphertext[32], c
     if (valid) {
         memcpy(idi, plaintext + 8, 8);
         memcpy(pmi, plaintext + 16, 8);
+        if (tn) {
+            *tn = (uint16_t)(plaintext[0] | (plaintext[1] << 8));
+        }
     }
 
     mbedtls_platform_zeroize(current, sizeof(current));
@@ -4572,7 +4583,7 @@ static felica_auth_candidate_result_t felica_auth_try_candidate(uint8_t flags, c
         const uint16_t *areas_be, size_t area_count,
         const uint16_t *nodes_be, size_t node_count,
         const uint8_t group_key[8], const uint8_t user_key[8],
-        uint8_t idi[8], uint8_t pmi[8], bool verbose) {
+        uint8_t idi[8], uint8_t pmi[8], felica_des_session_t *session, bool verbose) {
     uint8_t random1[8] = {0};
     uint8_t l[8] = {0};
     uint8_t alpha[8] = {0};
@@ -4620,8 +4631,15 @@ static felica_auth_candidate_result_t felica_auth_try_candidate(uint8_t flags, c
             result = FELICA_AUTH_HARD_FAILURE;
             goto cleanup;
         }
-        if (felica_auth_validate_authentication2(ciphertext, random2, random1 + 2, idi, pmi)) {
+        uint16_t tn = 0;
+        if (felica_auth_validate_authentication2(ciphertext, random2, random1 + 2, idi, pmi, &tn)) {
             if (verbose) PrintAndLogEx(INFO, "[auth]     auth2: " _GREEN_("SUCCESS"));
+            if (session) {
+                memcpy(session->idm, idm, sizeof(session->idm));
+                memcpy(session->key, random2, sizeof(session->key));
+                memcpy(session->tid, random1 + 2, sizeof(session->tid));
+                session->tn = tn;
+            }
             result = FELICA_AUTH_SUCCESS;
             goto cleanup;
         }
@@ -4703,7 +4721,7 @@ static felica_auth_candidate_result_t felica_auth_try_node_pair(uint8_t flags, c
                 *attempted = true;
                 const felica_auth_candidate_result_t result =
                     felica_auth_try_candidate(flags, idm, areas, ARRAYLEN(areas), nodes, ARRAYLEN(nodes),
-                                              group_key, user_key, idi, pmi, verbose);
+                                              group_key, user_key, idi, pmi, NULL, verbose);
                 mbedtls_platform_zeroize(group_key, sizeof(group_key));
                 mbedtls_platform_zeroize(user_key, sizeof(user_key));
                 if (result != FELICA_AUTH_CREDENTIAL_MISS) {
@@ -4855,7 +4873,7 @@ static felica_auth_candidate_result_t felica_auth_try_group_user_keys(const feli
             *attempted = true;
             const felica_auth_candidate_result_t result =
                 felica_auth_try_candidate(flags, idm, areas, area_count, nodes, node_count,
-                                          group_key, user_key, idi, pmi, verbose);
+                                          group_key, user_key, idi, pmi, NULL, verbose);
             mbedtls_platform_zeroize(group_key, sizeof(group_key));
             mbedtls_platform_zeroize(user_key, sizeof(user_key));
             mbedtls_platform_zeroize(areas, sizeof(areas));
@@ -6908,7 +6926,7 @@ static int CmdHFFelicaAuthentication2(const char *Cmd) {
 
     uint8_t idi[8] = {0};
     uint8_t pmi[8] = {0};
-    if (felica_auth_validate_authentication2(resp.data.asBytes + offset, p3c, felica_auth_rc + 2, idi, pmi) == false) {
+    if (felica_auth_validate_authentication2(resp.data.asBytes + offset, p3c, felica_auth_rc + 2, idi, pmi, NULL) == false) {
         PrintAndLogEx(ERR, "Auth2 response MAC or transaction id mismatch");
         return PM3_ESOFT;
     }
