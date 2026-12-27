@@ -1663,12 +1663,13 @@ static bool emv_format_application_pan(const struct tlv *pan, char *formatted, s
     if (!pan || !pan->len || pan->len > 10)
         return false;
 
-    // Tag 5A is compressed numeric. Only the last half-byte can be padding.
+    // Tag 5A is compressed numeric, padded with trailing F
     uint8_t digits[21] = {0};
     hex_to_buffer(digits, pan->value, pan->len, pan->len, 0, 0, true);
     size_t len = pan->len * 2;
-    if (digits[len - 1] == 'F')
+    while (len && digits[len - 1] == 'F')
         len--;
+
     return emv_format_pan((char *)digits, len, formatted, size);
 }
 
@@ -1872,9 +1873,11 @@ static int emv_parse_card_details(uint8_t *response, size_t reslen, bool verbose
 
     // Application Primary Account Number (PAN)
     const struct tlv *apan = tlvdb_get_tlv(tlvdb_find_full(root, 0x5A));
-    char pan[24];
-    if (emv_format_application_pan(apan, pan, sizeof(pan)))
-        PrintAndLogEx(INFO, "PAN.................. " _GREEN_("%s"), pan);
+    if (apan && apan->len) {
+        char pan[24] = {0};
+        bool valid = emv_format_application_pan(apan, pan, sizeof(pan));
+        PrintAndLogEx(INFO, "PAN.................. " _GREEN_("%s") " ( %s )", valid ? pan : "n/a", sprint_hex_inrow(apan->value, apan->len));
+    }
 
     // Application Primary Account Number (PAN) sequence number
     struct tlvdb *apansq_full = tlvdb_find_full(root, 0x5F34);
@@ -4420,7 +4423,9 @@ static int emv_parser_tests(void) {
         {"5a08012345678901234f", "0123 4567 8901 234"},
         {"5a080123456789012345", "0123 4567 8901 2345"},
         {"5a0a0123456789012345678f", "0123 4567 8901 2345 678"},
-        {"5a0801234567890123ff", NULL},
+        {"5a0801234567890123ff", "0123 4567 8901 23"},
+        {"5a081234567890123fff", "1234 5678 9012 3"},
+        {"5a08ffffffffffffffff", NULL},
         {"5a08012345a789012345", NULL},
         {"5a0a01234567890123456789", NULL},
     };
