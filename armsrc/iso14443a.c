@@ -427,6 +427,12 @@ RAMFUNC bool MillerDecoding(uint8_t bit, uint32_t non_real_time) {
     Uart.fourBits = (Uart.fourBits << 8) | bit;
 
     if (Uart.state == STATE_14A_UNSYNCD) {                                           // not yet synced
+
+        // every start pattern below needs bits 16-19 set and a clear bit in 7-14
+        if (((Uart.fourBits & 0x000F0000) != 0x000F0000) || ((Uart.fourBits & 0x00007F80) == 0x00007F80)) {
+            return false;
+        }
+
         Uart.syncBit = 9999;                                                 // not set
 
         // 00x11111 2|3 ticks pause followed by 6|5 ticks unmodulated         Sequence Z (a "0" or "start of communication")
@@ -646,7 +652,7 @@ static RAMFUNC int ManchesterDecodingEx(uint8_t bit, uint16_t offset, uint32_t n
             } else {
                 Demod.highCnt = 0;
             }
-        } else {
+        } else if (Demod.twoBits != 0x0000) {  // all zero matches no start pattern
             Demod.syncBit = 0xFFFF;            // not set
             if ((Demod.twoBits & 0x7700) == 0x7000) Demod.syncBit = 7;
             else if ((Demod.twoBits & 0x3B80) == 0x3800) Demod.syncBit = 6;
@@ -903,11 +909,16 @@ int RAMFUNC SniffIso14443a(uint8_t param) {
     uint16_t checker = 12000;
 
     // loop and listen
-    while (BUTTON_PRESS() == false) {
-        WDT_HIT();
-        LED_A_ON();
+    LED_A_ON();
+    for (;;) {
 
         if (checker == 0) {
+            // button and watchdog only here, the loop has ~226 cycles per sample byte on PM3
+            WDT_HIT();
+            if (BUTTON_PRESS()) {
+                break;
+            }
+
             // USB only while neither side is mid-frame
             if ((Uart.state == STATE_14A_UNSYNCD) && (Demod.state == DEMOD_14A_UNSYNCD)) {
                 if ((usb_read_ng_has_buffered_data() || data_available_fast()) && data_available()) {
@@ -966,8 +977,6 @@ int RAMFUNC SniffIso14443a(uint8_t param) {
         if (FPGA_SSC_DMA_RX_Secondary_Done()) {
             FPGA_SSC_DMA_RX_Refresh_Secondary(dma->buf, DMA_BUFFER_SIZE);
         }
-
-        LED_A_OFF();
 
         // Need two samples to feed Miller and Manchester-Decoder
         if (rx_samples & 0x01) {

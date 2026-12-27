@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `emv` commands - APDU logging setting restored on exit (@iceman1001)
+- Changed `hf 14a sniff` - sniff loop 218 -> 147 cycles per sample byte on PM3, 35% headroom (@iceman1001)
 - Fixed `emv scan` - APDU logging setting restored on exit (@iceman1001)
 - Changed `lf paradox demod`, `reader` - checksum ok/fail on the card line, reader returns the result (@iceman1001)
 - Fixed `emv scan` - memory leaks on error paths, PSE search printed wrong SFI (@adrian-stepien)
