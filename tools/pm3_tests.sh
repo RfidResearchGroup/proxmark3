@@ -531,6 +531,9 @@ while true; do
       if ! CheckExecute "nfc decode lock control"                "$CLIENTBIN -c 'nfc decode -d 0103A01044FE'" "number of bytes that each dynamic lock bit locks\.\.\. 16"; then break; fi
       if ! CheckExecute "nfc decode lock control size 0"         "$CLIENTBIN -c 'nfc decode -d 0103A00044FE'" "Lock Area size in bits\.{10} 256 \( 32 bytes \)"; then break; fi
       if ! CheckExecute "nfc decode memory control"              "$CLIENTBIN -c 'nfc decode -d 0203A03044FE'" "Reserved area size in bytes\.{5} 48"; then break; fi
+      # synthetic car key records, not read from a real key
+      if ! CheckExecute "nfc decode nxp car key"                 "$CLIENTBIN -c 'nfc decode -d d40b166e78702e636f6d3a6b6c6c39300000a8c64b37891148406666666666262740014b'" "Position\.{8} 48\.137000, 11\.575000"; then break; fi
+      if ! CheckExecute "nfc decode nxp car key bad position"    "$CLIENTBIN -c 'nfc decode -d d40b166e78702e636f6d3a6b6c6c39300000000000000000f87f6666666666262740014b'" "Position\.{8} invalid"; then break; fi
 
       if ! CheckExecute "wiegand list usage"              "$CLIENTBIN -c 'wiegand list -h'" "wiegand list \[-h\]"; then break; fi
       if ! CheckExecute "wiegand encode new"              "$CLIENTBIN -c 'wiegand encode -w H10301 --fc 123 --cn 4567 --new'" "New PACS\\.{9} 0x 06BD88EB80"; then break; fi
