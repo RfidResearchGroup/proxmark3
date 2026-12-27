@@ -5,6 +5,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 ## [unreleased][unreleased]
 - Changed `emv reader` - PAN line also shows the raw tag 5A hex (@iceman1001)
 - Fixed `emv reader` - display variable-length PANs without the trailing F in tag 5A (@adrian-stepien)
+- Changed firmware - named flags in HF_COLIN, em4x50, PM5 gauge and PM5 flash (@iceman1001)
 - Changed client - named flags in ndef, st25ta, gst, legic, secc and aliro (@iceman1001)
 - Changed `hf mfdes` - named value file option flags (@iceman1001)
 - Changed `hf 15` - named system info and SLIX page protection flags (@iceman1001)

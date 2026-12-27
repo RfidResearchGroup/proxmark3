@@ -64,6 +64,8 @@
 #define BWM_GAUGE_FCC        0x0E   // mAh, FullChargeCapacity (health: FCC/design cap)
 #define BWM_GAUGE_CURRENT    0x10   // signed mA
 #define BWM_GAUGE_SOC        0x1C   // %
+#define BQ_FLAG_CFGUPDATE    0x0010   // Flags() bits
+#define BQ_FLAG_ITPOR        0x0020   // gauge was reset, on ROM defaults
 #define BQ_CTRL_CHEM_ID      0x0008   // Control() subcommands (SLUUCD5)
 #define BQ_CTRL_CHEM_B       0x0031   // select chem ID 1202
 #define BQ_CHEM_ID_4V2       0x1202   // 4.2 V profile
@@ -495,9 +497,9 @@ bool bwm_gauge_provision_capacity(uint16_t cap_mah) {
         if (bq_flags(&flags) == false) {
             return false;
         }
-    } while (((flags & 0x0010) == 0) && (++tries < 40));   // wait for CFGUPDATE (Flags bit 4), ~2 s
+    } while (((flags & BQ_FLAG_CFGUPDATE) == 0) && (++tries < 40));   // wait for CFGUPDATE (Flags bit 4), ~2 s
 
-    if ((flags & 0x0010) == 0) {
+    if ((flags & BQ_FLAG_CFGUPDATE) == 0) {
         return false;
     }
 
@@ -530,8 +532,8 @@ bool bwm_gauge_provision_capacity(uint16_t cap_mah) {
     if (!bq_control(0x0042)) return false;                    // SOFT_RESET (exit CFGUPDATE)
     tries = 0;
     do { WaitMS(50); if (!bq_flags(&flags)) return false; }
-    while (((flags & 0x0010) != 0) && (++tries < 40));
-    if ((flags & 0x0010) != 0) {
+    while (((flags & BQ_FLAG_CFGUPDATE) != 0) && (++tries < 40));
+    if ((flags & BQ_FLAG_CFGUPDATE) != 0) {
         return false;
     }
 
@@ -550,7 +552,7 @@ static void bwm_gauge_boot_check(void) {
         return;
     }
 
-    bool gauge_reset = ((flags & 0x0020) != 0);   // ITPOR
+    bool gauge_reset = ((flags & BQ_FLAG_ITPOR) != 0);   // ITPOR
     if ((gauge_reset == false) && (chem == BQ_CHEM_ID_4V2) && (term == BQ_TERMINATE_MV)) {
         return;
     }

@@ -201,6 +201,8 @@ static bool Flash_WriteStatReg(uint8_t reg, uint8_t *in, uint8_t length) {
     return write_wait_tx_done(in, length);
 }
 
+#define FLASH_STAT2_QE  (1 << 1)    // Quad Enable, S9
+
 // Flash quad line communication enable
 // Some chips already enable QE bit default. such as: W25Q64FVSSIQ, the Q suffix is QE bit enable default.
 static bool Flash_QE_Enable(void) {
@@ -208,9 +210,9 @@ static bool Flash_QE_Enable(void) {
     if (!Flash_ReadStat1(&status[0])) return false;
     if (!Flash_ReadStat2(&status[1])) return false;
     // Check if the QE bit has been enabled. On some winbond chips with Q as the suffix, this bit defaults to 1.
-    if ((status[1] & 0x02) != 0) return true;
+    if ((status[1] & FLASH_STAT2_QE) != 0) return true;
     // Set 'Quad Enable (QE)'(S9 bit) to 1.
-    status[1] |= 1 << 1;
+    status[1] |= FLASH_STAT2_QE;
     // QE bit is a non-volatile Status Register bits, a standard Write Enable (06h) instruction must previously have
     // been executed for the device to accept the Write Status Register instruction (Status Register bit WEL must equal 1).
     if (!Flash_WriteEnable()) return false;

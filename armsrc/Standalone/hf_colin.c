@@ -31,6 +31,7 @@
 #include "BigBuf.h"
 #include "iso14443a.h"
 #include "mifareutil.h"
+#include "protocols.h"  // MAGIC_*
 #include "mifaresim.h"
 #include "vtsend.h"
 #include "spiffs.h"
@@ -918,7 +919,7 @@ static void __attribute__((noinline)) saMifareMakeTag(void) {
         emlGetMem_xt(mblock, blockNum, 1, MIFARE_BLOCK_SIZE);
         // switch on field and send magic sequence
         if (blockNum == 0)
-            flags = 0x08 + 0x02;
+            flags = MAGIC_INIT | MAGIC_WUPC;
 
         // just write
         if (blockNum == 1)
@@ -926,9 +927,9 @@ static void __attribute__((noinline)) saMifareMakeTag(void) {
 
         // Done. Magic Halt and switch off field.
         if (blockNum == 16 * 4 - 1)
-            flags = 0x04 + 0x10;
+            flags = MAGIC_HALT | MAGIC_OFF;
 
-        if (saMifareCSetBlock(0, flags & 0xFE, blockNum, mblock)) {
+        if (saMifareCSetBlock(0, flags & ~MAGIC_UID, blockNum, mblock)) {
             cjSetCursFRight();
             if (colin_currfline > 53) {
                 colin_currfline = 54;
@@ -984,7 +985,7 @@ static int saMifareCSetBlock(uint32_t arg0, uint32_t arg1, uint32_t arg2, const 
     uint8_t receivedAnswerPar[MAX_MIFARE_PARITY_SIZE];
 
     // reset FPGA and LED
-    if (workFlags & 0x08) {
+    if (workFlags & MAGIC_INIT) {
         iso14443a_setup(FPGA_HF_ISO14443A_READER_LISTEN);
         //  clear_trace();
         set_tracing(false);
@@ -994,7 +995,7 @@ static int saMifareCSetBlock(uint32_t arg0, uint32_t arg1, uint32_t arg2, const 
         cjSetCursLeft();
 
         // get UID from chip
-        if (workFlags & 0x01) {
+        if (workFlags & MAGIC_UID) {
             if (iso14443a_select_card(colin_cjuid, &colin_p_card, &colin_cjcuid, true, 0, true) == 0) {
                 DbprintfEx(FLAG_NEWLINE, "Can't select card");
                 break;
@@ -1028,7 +1029,7 @@ static int saMifareCSetBlock(uint32_t arg0, uint32_t arg1, uint32_t arg2, const 
 
         // chaud
         // write block
-        if (workFlags & 0x02) {
+        if (workFlags & MAGIC_WUPC) {
             ReaderTransmitBitsPar(wupC1, 7, 0, NULL);
             if ((ReaderReceive(receivedAnswer, sizeof(receivedAnswer), receivedAnswerPar) == 0) || (receivedAnswer[0] != 0x0a)) {
                 DbprintfEx(FLAG_NEWLINE, "wupC1 error");
@@ -1056,7 +1057,7 @@ static int saMifareCSetBlock(uint32_t arg0, uint32_t arg1, uint32_t arg2, const 
             break;
         };
 
-        if (workFlags & 0x04) {
+        if (workFlags & MAGIC_HALT) {
             if (mifare_classic_halt(NULL)) {
                 cjSetCursFRight();
 
@@ -1069,7 +1070,7 @@ static int saMifareCSetBlock(uint32_t arg0, uint32_t arg1, uint32_t arg2, const 
         break;
     }
 
-    if ((workFlags & 0x10) || (!isOK)) {
+    if ((workFlags & MAGIC_OFF) || (!isOK)) {
         FpgaWriteConfWord(FPGA_MAJOR_MODE_OFF);
     }
 

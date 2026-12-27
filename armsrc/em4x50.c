@@ -1246,12 +1246,11 @@ void em4x50_writepwd(const em4x50_data_t *etd, bool ledcontrol) {
 
 // wait for ssc clk edge change to high, clk is from cross_lo
 // mode:
-//  1: wait to high
-//  2: wait to low
-//  3: wait to high & low
+#define EM4X50_EDGE_HIGH    0x01    // wait to high
+#define EM4X50_EDGE_LOW     0x02    // wait to low, both: high & low
 static void em4x50_sim_wait_edge(const int mode) {
     uint32_t ticks_start;
-    if (mode & 0x01) {
+    if (mode & EM4X50_EDGE_HIGH) {
         ticks_start = GET_TICKS; // reset start time value
         do {
             if (GetTicksDelta(ticks_start) > EM4X50_T_SIMULATION_TIMEOUT_EDGE) {
@@ -1260,7 +1259,7 @@ static void em4x50_sim_wait_edge(const int mode) {
             }
         } while (!Gpio_SSC_CLK_Read()); // wait to high
     }
-    if (mode & 0x02) {
+    if (mode & EM4X50_EDGE_LOW) {
         ticks_start = GET_TICKS; // reset start time value
         do {
             if (GetTicksDelta(ticks_start) > EM4X50_T_SIMULATION_TIMEOUT_EDGE) {
@@ -1276,14 +1275,14 @@ static void em4x50_sim_send_bit(uint8_t bit) {
 
     for (int t = 0; t < EM4X50_T_TAG_FULL_PERIOD; t++) {
 
-        em4x50_sim_wait_edge(1);
+        em4x50_sim_wait_edge(EM4X50_EDGE_HIGH);
 
         if (bit)
             OPEN_COIL();
         else
             SHORT_COIL();
 
-        em4x50_sim_wait_edge(2);
+        em4x50_sim_wait_edge(EM4X50_EDGE_LOW);
 
         if (t == EM4X50_T_TAG_HALF_PERIOD)
             bit ^= 1;
@@ -1340,7 +1339,7 @@ static void em4x50_sim_send_word(uint32_t word) {
 static void wait_cycles(int maxperiods) {
     int period = 0;
     while (period < maxperiods) {
-        em4x50_sim_wait_edge(3);
+        em4x50_sim_wait_edge(EM4X50_EDGE_HIGH | EM4X50_EDGE_LOW);
         period++;
     }
 }
