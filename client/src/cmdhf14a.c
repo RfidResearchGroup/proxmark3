@@ -3721,7 +3721,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
             PrintAndLogEx(INFO, "proprietary iso18092 card found");
         } else {
 
-            PrintAndLogEx(INFO, "");
+            PrintAndLogEx(NORMAL, "");
             PrintAndLogEx(INFO, "Proprietary non iso14443-4 card found");
             PrintAndLogEx(INFO, "RATS not supported");
             if ((card.sak & 0x20) == 0x20) {
@@ -3752,25 +3752,9 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
     }
 
     if (isMifareClassic || isMifareMini) {
-        res = detect_classic_static_nonce();
-        if (res == NONCE_STATIC) {
-            PrintAndLogEx(SUCCESS, "Static nonce....... " _YELLOW_("yes"));
-        }
-
-        if (res == NONCE_NORMAL) {
-            // not static
-            res = detect_classic_prng();
-            if (res == 1) {
-                PrintAndLogEx(SUCCESS, "Prng detection..... " _GREEN_("weak"));
-            } else if (res == 0) {
-                PrintAndLogEx(SUCCESS, "Prng detection..... " _YELLOW_("hard"));
-            } else {
-                PrintAndLogEx(FAILED, "Prng detection...... " _RED_("fail"));
-            }
-
-            if (do_nack_test) {
-                detect_classic_nackbug(false);
-            }
+        // nonce / prng details are in hf mf info
+        if (do_nack_test && (detect_classic_static_nonce() == NONCE_NORMAL)) {
+            detect_classic_nackbug(false);
         }
 
         uint8_t signature[32] = {0};
