@@ -3421,6 +3421,15 @@ void SendRawCommand14443B(iso14b_raw_cmd_t *p) {
         }
     }
 
+    // if field is off...
+    const uint16_t needs_field = ISO14B_SELECT_STD | ISO14B_SELECT_SR | ISO14B_SELECT_XRX | ISO14B_SELECT_CTS |
+                                 ISO14B_SELECT_PICOPASS | ISO14B_SELECT_PRIME | ISO14B_APDU | ISO14B_RAW;
+    if ((p->flags & needs_field) && (s_field_on == false)) {
+        DbpString("Field is off");
+        reply_ng(CMD_HF_ISO14443B_COMMAND, PM3_ERFTRANS, NULL, 0);
+        goto out;
+    }
+
     if ((p->flags & ISO14B_SET_TIMEOUT) == ISO14B_SET_TIMEOUT) {
         iso14b_set_timeout(p->timeout);
     }
@@ -3486,18 +3495,6 @@ void SendRawCommand14443B(iso14b_raw_cmd_t *p) {
         status = iso14443b_select_prime_card(prime);
         reply_ng(CMD_HF_ISO14443B_COMMAND, status, (uint8_t *)prime, sendlen);
         if (status != PM3_SUCCESS) goto out;
-    }
-
-    // if field is off...
-    if (
-        ((p->flags & ISO14B_APDU) == ISO14B_APDU) ||
-        ((p->flags & ISO14B_RAW) == ISO14B_RAW)
-    ) {
-        if (s_field_on == false) {
-            DbpString("Field is off");
-            reply_ng(CMD_HF_ISO14443B_COMMAND, PM3_ERFTRANS, NULL, 0);
-            goto out;
-        }
     }
 
     if ((p->flags & ISO14B_APDU) == ISO14B_APDU) {
