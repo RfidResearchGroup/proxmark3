@@ -2806,8 +2806,12 @@ static int CmdHF14aDesMAD(const char *Cmd) {
         PrintAndLogEx(SUCCESS, "Free memory...... " _GREEN_("%d") " bytes", PICCInfo.freemem);
     }
 
-    if ((PICCInfo.keySettings & (1 << 1)) == 0) {
+    bool need_cmk = (PICCInfo.keySettingsRead && (PICCInfo.keySettings & (1 << 1)) == 0);
+    if (need_cmk) {
         PrintAndLogEx(WARNING, "Directory list access with CMK... ( " _RED_("Enabled") " )");
+    }
+
+    if (need_cmk || PICCInfo.appListStatus == MFDES_E_AUTHENTICATION_ERROR) {
         PrintAndLogEx(HINT, "Hint: Try to read MAD with Card Master Key (CMK)");
     }
 
@@ -9221,6 +9225,15 @@ static int CmdHF14ADesDump(const char *Cmd) {
     PICCInfo_t PICCInfo = {0};
     AppListS AppList = {{0}};
     DesfireFillAppList(&dctx, &PICCInfo, AppList, false, false, true);
+
+    // no answer, don't save it as an empty card
+    if (PICCInfo.appListRead == false && PICCInfo.appListRefused == false) {
+        PrintAndLogEx(ERR, "Lost the card while reading the application list, nothing saved");
+        DropField();
+        free(keyfile);
+        free(dump);
+        return PM3_ECARDEXCHANGE;
+    }
 
     // DesfireFillPICCInfo() reports a refused GetFreeMem as 0xffffffff
     dump->freemem_ok = (PICCInfo.freemem != 0xffffffff);

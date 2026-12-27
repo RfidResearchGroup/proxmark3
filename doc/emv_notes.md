@@ -117,6 +117,8 @@ select           Select applet
 
 All main commands are parts of EMV specification. Commands than not described there:
 
+`emv search` skips AIDs rejected by the card. A missing or short contactless SELECT reply gets one retry. If the card still does not answer, the search stops. An application needs a DF name (`84`, 5 to 16 bytes) directly inside its SELECT response template (`6F`). If no usable application is found, the command returns `PM3_ENODATA` and prints `No matching application found`.
+
 `emv reader -v` checks each transaction log record against the log format (`9F4F`). If a record is too short, the reader reports its number and skips it.
 
 `emv scan` - scans card and saves all records to json file. Can be executed with or without tags disassembly. 
