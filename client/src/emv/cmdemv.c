@@ -1659,6 +1659,19 @@ static bool emv_format_pan(const char *pan, size_t pan_len, char *formatted, siz
     return true;
 }
 
+static bool emv_format_application_pan(const struct tlv *pan, char *formatted, size_t size) {
+    if (!pan || !pan->len || pan->len > 10)
+        return false;
+
+    // Tag 5A is compressed numeric. Only the last half-byte can be padding.
+    uint8_t digits[21] = {0};
+    hex_to_buffer(digits, pan->value, pan->len, pan->len, 0, 0, true);
+    size_t len = pan->len * 2;
+    if (digits[len - 1] == 'F')
+        len--;
+    return emv_format_pan((char *)digits, len, formatted, size);
+}
+
 static int emv_parse_track1(const uint8_t *d, size_t n, bool verbose) {
     if (d == NULL || n < 10) {
         return PM3_EINVARG;
@@ -1858,22 +1871,10 @@ static int emv_parse_card_details(uint8_t *response, size_t reslen, bool verbose
     }
 
     // Application Primary Account Number (PAN)
-    struct tlvdb *apan_full = tlvdb_find_full(root, 0x5A);
-    if (apan_full != NULL) {
-        const struct tlv *apan_tlv = tlvdb_get_tlv(apan_full);
-        if (apan_tlv->len == 8) {
-            PrintAndLogEx(INFO, "PAN.................. " _GREEN_("%02x%02x %02x%02x %02x%02x %02x%02x"),
-                          apan_tlv->value[0],
-                          apan_tlv->value[1],
-                          apan_tlv->value[2],
-                          apan_tlv->value[3],
-                          apan_tlv->value[4],
-                          apan_tlv->value[5],
-                          apan_tlv->value[6],
-                          apan_tlv->value[7]
-                         );
-        }
-    }
+    const struct tlv *apan = tlvdb_get_tlv(tlvdb_find_full(root, 0x5A));
+    char pan[24];
+    if (emv_format_application_pan(apan, pan, sizeof(pan)))
+        PrintAndLogEx(INFO, "PAN.................. " _GREEN_("%s"), pan);
 
     // Application Primary Account Number (PAN) sequence number
     struct tlvdb *apansq_full = tlvdb_find_full(root, 0x5F34);
@@ -4411,6 +4412,26 @@ static int emv_parser_tests(void) {
             tlvdb_free(db);
         }
         sample[i] = original;
+    }
+    static const struct {
+        const char *hex;
+        const char *expected;
+    } pans[] = {
+        {"5a08012345678901234f", "0123 4567 8901 234"},
+        {"5a080123456789012345", "0123 4567 8901 2345"},
+        {"5a0a0123456789012345678f", "0123 4567 8901 2345 678"},
+        {"5a0801234567890123ff", NULL},
+        {"5a08012345a789012345", NULL},
+        {"5a0a01234567890123456789", NULL},
+    };
+    for (size_t i = 0; i < ARRAYLEN(pans); i++) {
+        struct tlvdb *db = emv_test_parse(pans[i].hex);
+        char pan[24];
+        bool valid = emv_format_application_pan(tlvdb_get_tlv(db), pan, sizeof(pan));
+        bool passed = db && (pans[i].expected ? valid && !strcmp(pan, pans[i].expected) : !valid);
+        failures += !passed;
+        PrintAndLogEx(passed ? SUCCESS : FAILED, "Application PAN test %zu ( %s )", i + 1, passed ? "ok" : "fail");
+        tlvdb_free(db);
     }
     static const struct {tlv_tag_t tag; size_t length; uint8_t value[3]; const char *summary;} display[] = {
         {0x9f36, 2, {0, 0x2f}, "47 (hex 002F)"},

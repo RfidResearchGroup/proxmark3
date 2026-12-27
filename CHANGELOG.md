@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `emv reader` - display variable-length PANs without the trailing F in tag 5A (@adrian-stepien)
 - Removed `--gdm` from `hf mf c*` - they are for gen1a/b cards, use `hf mf gdm*` for GDM cards (@0x6r1an0y)
 - Changed `lf hitag sim`, `lf sim` - named flags for the simulation payloads (@iceman1001)
 - Changed `lf t55xx` - named downlink command flags, shared by client and firmware (@iceman1001)
