@@ -3551,11 +3551,19 @@ int EmGetCmdTimeout(uint8_t *received, uint16_t received_max_len, uint16_t *len,
         // test if the field exists
         if (AdcRssiDataReady(ADC_RSSI_CH_HF)) {
 
-            analogCnt++;
-
-            analogAVG += AdcRssiDataRead(ADC_RSSI_CH_HF);
+            uint16_t rssi = (uint16_t)AdcRssiDataRead(ADC_RSSI_CH_HF);
+            uint32_t field_mv = AdcRssiDataToMilliVolt(rssi, ADC_RSSI_CH_HF);
 
             AdcRssiConversionStart();
+
+            // no carrier: a card loses its power at once, it does not wait 4 ms
+            if (field_mv < MF_NOFIELDV) {
+                return 2;
+            }
+
+            analogCnt++;
+
+            analogAVG += rssi;
 
             if (analogCnt >= 32) {
 
