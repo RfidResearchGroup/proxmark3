@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf ksx6924` - selects the ADF named by the Config DF, shows the card brand (@iceman1001)
 - Added `nfc decode` - NXP car key records `nxp.com:kll` and `nxp.com:myprofile` (@linuxgemini)
 - Fixed `lf t55xx wipe` - `--r0` to `--r3` were ignored (@iceman1001)
 - Fixed `hf xerox dump` - `--dense` was ignored and `--ns` turned on dense output (@iceman1001)

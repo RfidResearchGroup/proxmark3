@@ -24,6 +24,7 @@
 #include <string.h>
 
 #include "commonutil.h"         // MemBeToUint4byte
+#include "ksx6924/ksx6924core.h"  // KSX6924ParseConfigFCI
 #include "parsetransit.h"
 #include "ui.h"                 // PrintAndLogEx
 
@@ -210,6 +211,23 @@ int ksx6924_selftest(void) {
     ok &= transit_check_str("Snapper time", when, "2019-03-04 08:15:30");
     ok &= transit_check("Snapper fare", (uint64_t)ksx6924_amount(sbal), 250);
     ok &= transit_check("parse Snapper", ksx6924_print_history(&st, &sb), PM3_SUCCESS);
+
+    // Config DF FCI naming the Cashbee ADF and balance command 90 4C 00 01, Le 4
+    static const uint8_t cfg[] = {
+        0x6F, 0x21, 0x84, 0x07, 0xA0, 0x00, 0x00, 0x04, 0x52, 0x00, 0x01,
+        0xA5, 0x16, 0x4F, 0x07, 0xD4, 0x10, 0x00, 0x00, 0x14, 0x00, 0x01, 0x11, 0x05, 0x90, 0x4C, 0x00, 0x01, 0x04,
+        0x9F, 0x10, 0x03, 0x84, 0x00, 0x34
+    };
+    uint8_t adf[KSX6924_AID_MAX] = {0};
+    size_t adf_len = 0;
+    uint8_t hdr[4] = {0x90, 0x4C, 0x00, 0x00};
+    ok &= transit_check("Config DF ADF found", KSX6924ParseConfigFCI(cfg, sizeof(cfg), adf, &adf_len, hdr), true);
+    ok &= transit_check_str("Config DF ADF brand", KSX6924LookupBrand(adf, adf_len, "none"), "Cashbee / EZL");
+    ok &= transit_check("Config DF balance P2", hdr[3], 0x01);
+    // FCI without tag 4F falls back to the default ADF
+    static const uint8_t cfg_no_adf[] = {0x6F, 0x09, 0x84, 0x07, 0xA0, 0x00, 0x00, 0x04, 0x52, 0x00, 0x01};
+    ok &= transit_check("no tag 4F", KSX6924ParseConfigFCI(cfg_no_adf, sizeof(cfg_no_adf), adf, &adf_len, hdr), false);
+    ok &= transit_check_str("unknown ADF brand", KSX6924LookupBrand(cfg + 4, 7, "none"), "none");
 
     return transit_selftest_result("KS X 6924", ok);
 }
