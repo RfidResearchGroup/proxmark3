@@ -1519,6 +1519,7 @@ static int CmdEMVGetData(const char *Cmd) {
     uint16_t tag = tag_len == 1 ? tag_data[0] : ((uint16_t)tag_data[0] << 8) | tag_data[1];
 
     Iso7816PrintChannel(channel);
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
     uint8_t response[APDU_RES_LEN] = {0};
     size_t response_len = 0;
@@ -1531,7 +1532,7 @@ static int CmdEMVGetData(const char *Cmd) {
         if (decode_tlv) TLVPrintFromBuffer(response, response_len);
     }
     PrintEMVAPDUHint(channel, res, sw);
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
     return res;
 }
 
@@ -1564,6 +1565,7 @@ static int CmdEMVExternalAuthenticate(const char *Cmd) {
     }
 
     Iso7816PrintChannel(channel);
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
     uint8_t response[APDU_RES_LEN] = {0};
     size_t response_len = 0;
@@ -1573,7 +1575,7 @@ static int CmdEMVExternalAuthenticate(const char *Cmd) {
     PrintAndLogEx(sw == ISO7816_OK ? SUCCESS : WARNING, "APDU status: %04x - %s",
                   sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
     PrintEMVAPDUHint(channel, res, sw);
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
     return res;
 }
 
@@ -2020,6 +2022,7 @@ static int CmdEMVSelect(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
 
     // exec
@@ -2047,14 +2050,14 @@ static int CmdEMVSelect(const char *Cmd) {
                 }
             }
         }
-        SetAPDULogging(false);
+        SetAPDULogging(restore_apdu_logging);
         return res;
     }
 
     if (decodeTLV)
         TLVPrintFromBuffer(buf, len);
 
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
     return PM3_SUCCESS;
 }
 
@@ -2100,6 +2103,7 @@ static int CmdEMVSmartToNFC(const char *Cmd) {
     CLIParserFree(ctx);
 
     // todo for PR: check this is relevant for us.
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
 
     hf14a_emv_sim_t payload;
@@ -2113,6 +2117,7 @@ static int CmdEMVSmartToNFC(const char *Cmd) {
     if (IS_FLAG_UID_IN_EMUL(flags)) {
         PrintAndLogEx(WARNING, "Invalid parameter for UID");
         CLIParserFree(ctx);
+        SetAPDULogging(restore_apdu_logging);
         return PM3_EINVARG;
     }
 
@@ -2131,7 +2136,7 @@ static int CmdEMVSmartToNFC(const char *Cmd) {
 
     PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " to abort simulation");
 
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
     return PM3_SUCCESS;
 }
 
@@ -2175,6 +2180,7 @@ static int CmdEMVSearch(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
 
     const char *al = "Applets list";
@@ -2192,7 +2198,7 @@ static int CmdEMVSearch(const char *Cmd) {
         }
 
         tlvdb_free(t);
-        SetAPDULogging(false);
+        SetAPDULogging(restore_apdu_logging);
         return PM3_ERFTRANS;
     }
 
@@ -2205,7 +2211,7 @@ static int CmdEMVSearch(const char *Cmd) {
 
     tlvdb_free(t);
 
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
     return PM3_SUCCESS;
 }
 
@@ -2257,6 +2263,7 @@ static int CmdEMVPPSE(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
 
     // exec
@@ -2272,7 +2279,7 @@ static int CmdEMVPPSE(const char *Cmd) {
 
     if (res) {
         PrintEMVAPDUHint(channel, res, sw);
-        SetAPDULogging(false);
+        SetAPDULogging(restore_apdu_logging);
         return res;
     }
 
@@ -2287,7 +2294,7 @@ static int CmdEMVPPSE(const char *Cmd) {
         emv_parse_card_details(buf, len, decodeTLV);
     }
 
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
     return PM3_SUCCESS;
 }
 
@@ -2337,6 +2344,7 @@ static int CmdEMVGPO(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
 
     // Init TLV tree
@@ -2355,7 +2363,7 @@ static int CmdEMVGPO(const char *Cmd) {
         if (ParamLoadDefaults(tlvRoot) != PM3_SUCCESS) {
             tlvdb_free(tlvRoot);
             DropFieldEx(channel);
-            SetAPDULogging(false);
+            SetAPDULogging(restore_apdu_logging);
             return PM3_ESOFT;
         }
 
@@ -2370,7 +2378,7 @@ static int CmdEMVGPO(const char *Cmd) {
             PrintAndLogEx(ERR, "Can't create PDOL TLV.");
             tlvdb_free(tmp_ext);
             tlvdb_free(tlvRoot);
-            SetAPDULogging(false);
+            SetAPDULogging(restore_apdu_logging);
             return PM3_ESOFT;
         }
     } else {
@@ -2389,7 +2397,7 @@ static int CmdEMVGPO(const char *Cmd) {
         if (pdol_data_tlv != &data_tlv) {
             free(pdol_data_tlv);
         }
-        SetAPDULogging(false);
+        SetAPDULogging(restore_apdu_logging);
         return PM3_ESOFT;
     }
     PrintAndLogEx(INFO, "PDOL data[%zu]: %s", pdol_data_tlv_data_len, sprint_hex(pdol_data_tlv_data, pdol_data_tlv_data_len));
@@ -2410,13 +2418,15 @@ static int CmdEMVGPO(const char *Cmd) {
     if (sw)
         PrintAndLogEx(INFO, "APDU response status: %04x - %s", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
 
-    if (res)
+    if (res) {
+        SetAPDULogging(restore_apdu_logging);
         return res;
+    }
 
     if (decodeTLV)
         TLVPrintFromBuffer(buf, len);
 
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
     return PM3_SUCCESS;
 }
 
@@ -2466,6 +2476,7 @@ static int CmdEMVReadRecord(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
 
     // exec
@@ -2473,7 +2484,7 @@ static int CmdEMVReadRecord(const char *Cmd) {
     size_t len = 0;
     uint16_t sw = 0;
     int res = EMVReadRecord(channel, leaveSignalON, data[0], data[1], buf, sizeof(buf), &len, &sw, NULL);
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
 
     if (sw)
         PrintAndLogEx(sw == ISO7816_OK ? SUCCESS : WARNING,
@@ -2568,6 +2579,7 @@ static int CmdEMVAC(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
 
     // Init TLV tree
@@ -2587,7 +2599,7 @@ static int CmdEMVAC(const char *Cmd) {
         if (ParamLoadDefaults(tlvRoot) != PM3_SUCCESS) {
             tlvdb_free(tlvRoot);
             DropFieldEx(channel);
-            SetAPDULogging(false);
+            SetAPDULogging(restore_apdu_logging);
             return PM3_ESOFT;
         }
 
@@ -2602,7 +2614,7 @@ static int CmdEMVAC(const char *Cmd) {
             PrintAndLogEx(ERR, "Can't create CDOL TLV.");
             tlvdb_free(tmp_ext);
             tlvdb_free(tlvRoot);
-            SetAPDULogging(false);
+            SetAPDULogging(restore_apdu_logging);
             return PM3_ESOFT;
         }
     } else {
@@ -2619,7 +2631,7 @@ static int CmdEMVAC(const char *Cmd) {
     size_t len = 0;
     uint16_t sw = 0;
     int res = EMVAC(channel, leaveSignalON, termDecision, (uint8_t *)cdol_data_tlv->value, cdol_data_tlv->len, buf, sizeof(buf), &len, &sw, tlvRoot);
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
 
     if (cdol_data_tlv != &data_tlv)
         free(cdol_data_tlv);
@@ -2718,12 +2730,13 @@ static int CmdEMVGenerateChallenge(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
 
     if (prepare) {
         int prepared = emv_challenge_prepare(channel);
         if (prepared) {
-            SetAPDULogging(false);
+            SetAPDULogging(restore_apdu_logging);
             return prepared;
         }
     }
@@ -2733,7 +2746,7 @@ static int CmdEMVGenerateChallenge(const char *Cmd) {
     size_t len = 0;
     uint16_t sw = 0;
     int res = EMVGenerateChallenge(channel, leaveSignalON, buf, sizeof(buf), &len, &sw, NULL);
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
 
     if (sw)
         PrintAndLogEx(sw == ISO7816_OK ? SUCCESS : WARNING,
@@ -2804,6 +2817,7 @@ static int CmdEMVInternalAuthenticate(const char *Cmd) {
         return PM3_EINVARG;
     }
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
 
     // Init TLV tree
@@ -2823,7 +2837,7 @@ static int CmdEMVInternalAuthenticate(const char *Cmd) {
         if (ParamLoadDefaults(tlvRoot) != PM3_SUCCESS) {
             tlvdb_free(tlvRoot);
             DropFieldEx(channel);
-            SetAPDULogging(false);
+            SetAPDULogging(restore_apdu_logging);
             return PM3_ESOFT;
         }
 
@@ -2838,7 +2852,7 @@ static int CmdEMVInternalAuthenticate(const char *Cmd) {
             PrintAndLogEx(ERR, "Can't create DDOL TLV.");
             tlvdb_free(tmp_ext);
             tlvdb_free(tlvRoot);
-            SetAPDULogging(false);
+            SetAPDULogging(restore_apdu_logging);
             return PM3_ESOFT;
         }
     } else {
@@ -2857,7 +2871,7 @@ static int CmdEMVInternalAuthenticate(const char *Cmd) {
     int res = EMVInternalAuthenticate(channel, leaveSignalON,
                                       (uint8_t *)ddol_data_tlv->value, ddol_data_tlv->len,
                                       buf, sizeof(buf), &len, &sw, NULL);
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
 
     if (ddol_data_tlv != &data_tlv)
         free(ddol_data_tlv);
@@ -2882,7 +2896,7 @@ static int CmdEMVInternalAuthenticate(const char *Cmd) {
     tlvdb_free(tlvSelect); \
     tlvdb_free(tlvRoot); \
     DropFieldEx( channel ); \
-    SetAPDULogging(false); \
+    SetAPDULogging(restore_apdu_logging); \
     return n; \
     }
 
@@ -3104,6 +3118,7 @@ static int CmdEMVComplete(const char *Cmd) {
     uint8_t response[APDU_RES_LEN];
     size_t length = 0;
     uint16_t sw = 0;
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(logging);
     int res = EMVCompleteTransaction(CC_CONTACT, emv_pending.transaction, issuer, emv_pending.atc,
                                      unavailable, approve, response, sizeof(response), &length, &sw);
@@ -3117,7 +3132,7 @@ static int CmdEMVComplete(const char *Cmd) {
     PrintAndLogEx(res == PM3_SUCCESS ? SUCCESS : WARNING, "Contact completion result %d, SW %04X", res, sw);
     tlvdb_free(issuer);
     emv_pending_clear();
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
     return res;
 }
 
@@ -3203,6 +3218,7 @@ static int CmdEMVExec(const char *Cmd) {
         }
     }
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
 
     uint8_t buf[APDU_RES_LEN] = {0};
@@ -3487,7 +3503,7 @@ static int CmdEMVExec(const char *Cmd) {
         emv_pending.started = time(NULL);
         free(pdol_data_tlv);
         tlvdb_free(tlvSelect);
-        SetAPDULogging(false);
+        SetAPDULogging(restore_apdu_logging);
         TLVPrintFromBuffer(buf, len);
         PrintAndLogEx(INFO, "ARQC pending: keep the card inserted and use emv complete in this client session");
         return PM3_SUCCESS;
@@ -3807,7 +3823,7 @@ static int CmdEMVExec(const char *Cmd) {
     tlvdb_free(tlvRoot);
 
     PrintAndLogEx(SUCCESS, "EMV transaction completed");
-    SetAPDULogging(false);
+    SetAPDULogging(restore_apdu_logging);
     return PM3_SUCCESS;
 }
 
@@ -4925,6 +4941,7 @@ static int CmdEMVRoca(const char *Cmd) {
     // select card
     uint8_t psenum = (channel == CC_CONTACT) ? 1 : 2;
 
+    bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
 
     uint8_t AID[APDU_AID_LEN] = {0};
@@ -4954,7 +4971,7 @@ static int CmdEMVRoca(const char *Cmd) {
             PrintAndLogEx(ERR, "Can't found any of EMV AID, exiting");
             tlvdb_free(tlvSelect);
             DropFieldEx(channel);
-            SetAPDULogging(false);
+            SetAPDULogging(restore_apdu_logging);
             return PM3_ERFTRANS;
         }
 
@@ -4971,6 +4988,7 @@ static int CmdEMVRoca(const char *Cmd) {
     if (!AIDlen) {
         PrintAndLogEx(INFO, "Can't select AID or EMV AID not found, exiting");
         DropFieldEx(channel);
+        SetAPDULogging(restore_apdu_logging);
         return PM3_ERFTRANS;
     }
 
@@ -4986,6 +5004,7 @@ static int CmdEMVRoca(const char *Cmd) {
         PrintAndLogEx(ERR, "Can't select AID (%d), exiting", res);
         tlvdb_free(tlvRoot);
         DropFieldEx(channel);
+        SetAPDULogging(restore_apdu_logging);
         return PM3_ERFTRANS;
     }
 
@@ -4994,6 +5013,7 @@ static int CmdEMVRoca(const char *Cmd) {
     if (res != PM3_SUCCESS) {
         tlvdb_free(tlvRoot);
         DropFieldEx(channel);
+        SetAPDULogging(restore_apdu_logging);
         return res;
     }
 
@@ -5003,6 +5023,7 @@ static int CmdEMVRoca(const char *Cmd) {
         PrintAndLogEx(ERR, "Can't create PDOL TLV");
         tlvdb_free(tlvRoot);
         DropFieldEx(channel);
+        SetAPDULogging(restore_apdu_logging);
         return PM3_ESOFT;
     }
 
@@ -5013,6 +5034,7 @@ static int CmdEMVRoca(const char *Cmd) {
         tlvdb_free(tlvRoot);
         DropFieldEx(channel);
         free(pdol_data_tlv);
+        SetAPDULogging(restore_apdu_logging);
         return PM3_ESOFT;
     }
     PrintAndLogEx(INFO, "PDOL data[%zu]: %s", pdol_data_tlv_data_len, sprint_hex(pdol_data_tlv_data, pdol_data_tlv_data_len));
@@ -5027,6 +5049,7 @@ static int CmdEMVRoca(const char *Cmd) {
         PrintAndLogEx(ERR, "GPO error(%d): %4x, exiting", res, sw);
         tlvdb_free(tlvRoot);
         DropFieldEx(channel);
+        SetAPDULogging(restore_apdu_logging);
         return PM3_ERFTRANS;
     }
     ProcessGPOResponseFormat1(tlvRoot, buf, len, false);
@@ -5151,9 +5174,9 @@ out:
     emv_pk_free(icc_pk);
     emv_pk_free(issuer_pk);
     emv_pk_free(ca_pk);
-    SetAPDULogging(false);
     tlvdb_free(tlvRoot);
     DropFieldEx(channel);
+    SetAPDULogging(restore_apdu_logging);
     return ret;
 }
 
