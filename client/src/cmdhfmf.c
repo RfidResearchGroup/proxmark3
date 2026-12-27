@@ -11909,7 +11909,7 @@ static void gdm_build_uid4_block(const uint8_t *uid, uint8_t *block) {
     block[6] = 0x04;
 }
 
-static void gdm_build_uid7_hidden_block(const uint8_t *uid, uint8_t *block) {
+static void gdm_build_uid7_hidden_block(const uint8_t *uid, uint8_t sak, uint8_t *block) {
     memset(block, 0, MFBLOCK_SIZE);
     block[0] = 0x88;
     memcpy(&block[1], uid, 3);
@@ -11917,7 +11917,7 @@ static void gdm_build_uid7_hidden_block(const uint8_t *uid, uint8_t *block) {
     block[5] = 0x04;
     memcpy(&block[6], &uid[3], 4);
     block[10] = block[6] ^ block[7] ^ block[8] ^ block[9];
-    block[11] = 0x08;
+    block[11] = sak;
 }
 
 static void gdm_build_uid7_block0(const uint8_t *uid, uint8_t *block) {
@@ -12030,14 +12030,14 @@ static int gdm_verify_selected_uid(const uint8_t *expected, uint8_t expected_len
 }
 
 // Switch the card to a new UID and config. The new UID source is written and verified before
-// the config selects it. block0 is the final real block 0, not used for F3.
+// the config selects it. block0 is the final real block 0, not used for F3. sak is for the 7-byte UID.
 static int gdm_commit_uid(const gdm_wakeup_t *w, gdm_uid_source_t old_source, gdm_uid_source_t new_source,
-                          const uint8_t *uid, uint8_t uidlen, const uint8_t *block0,
+                          const uint8_t *uid, uint8_t uidlen, uint8_t sak, const uint8_t *block0,
                           const uint8_t *old_config, const uint8_t *new_config) {
     uint8_t uid4_block[MFBLOCK_SIZE] = {0};
     uint8_t uid7_hidden[MFBLOCK_SIZE] = {0};
     if (new_source == GDM_UID_SOURCE_HIDDEN0) {
-        gdm_build_uid7_hidden_block(uid, uid7_hidden);
+        gdm_build_uid7_hidden_block(uid, sak, uid7_hidden);
     } else if (new_source == GDM_UID_SOURCE_HIDDEN1) {
         gdm_build_uid4_block(uid, uid4_block);
     }
@@ -12253,7 +12253,7 @@ static int CmdHF14AGen4_GDM_SetUid(const char *Cmd) {
         new_config[9] = 0x5A;
     }
 
-    return gdm_commit_uid(&gw, old_source, new_source, uid, uidlen, block0, config, new_config);
+    return gdm_commit_uid(&gw, old_source, new_source, uid, uidlen, 0x08, block0, config, new_config);
 }
 
 static int gdm_wipe_write_block(const gdm_wakeup_t *w, uint8_t write_cmd, uint8_t block_no, const uint8_t *data) {
@@ -12458,6 +12458,36 @@ static int CmdHF14AGen4_GDM_Wipe(const char *Cmd) {
 #define GDM_SIGSEC_BLOCK    68
 #define GDM_SIGSEC_HIDBLOCK 4
 
+static const char *gdm_size_name(uint16_t block_cnt) {
+    switch (block_cnt) {
+        case MIFARE_1K_EV1_MAXBLOCK:
+            return "1K+";
+        case MIFARE_2K_MAXBLOCK:
+            return "2K";
+        case MIFARE_4K_MAXBLOCK:
+            return "4K";
+        default:
+            return "1K";
+    }
+}
+
+// A smaller card may not answer above its last block, or wrap around to block 0
+static bool gdm_has_blocks(const gdm_wakeup_t *w, uint16_t block_cnt) {
+    uint8_t b0[MFBLOCK_SIZE] = {0};
+    if (gdm_try_read_retry(ISO14443A_CMD_READBLOCK, 0, w, b0) != PM3_SUCCESS) {
+        return false;
+    }
+
+    for (uint16_t b = MIFARE_1K_MAXBLOCK; b <= block_cnt; b += MIFARE_1K_MAXBLOCK) {
+        uint8_t data[MFBLOCK_SIZE] = {0};
+        if (gdm_try_read_retry(ISO14443A_CMD_READBLOCK, MIN(b, block_cnt - 1), w, data) != PM3_SUCCESS ||
+                memcmp(data, b0, MFBLOCK_SIZE) == 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // Length of the UID in block 0 of a dump, 0 if it has neither a valid 4 nor 7 byte layout.
 static uint8_t gdm_dump_uidlen(const uint8_t *b0) {
     // 4b: UID, BCC, SAK, ATQA.  7b: UID, SAK, ATQA
@@ -12505,7 +12535,7 @@ static int gdm_check_dump(const uint8_t *dump, uint16_t block_cnt, bool force) {
     int bad = 0;
     for (uint16_t i = 0; i < block_cnt; i++) {
         // sector 16 is not written
-        if (mfIsSectorTrailer(i) == false || i == 67) {
+        if (mfIsSectorTrailer(i) == false || (has_sigsec && i == 67)) {
             continue;
         }
 
@@ -12546,19 +12576,22 @@ static int gdm_check_dump(const uint8_t *dump, uint16_t block_cnt, bool force) {
 static int CmdHF14AGen4_GDM_Load(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf gdmload",
-                  "Load a 1K or 1K+ (MFC EV1 with signature sector) dump to a GDM card, from file (bin/eml/json)\n"
+                  "Load a 1K, 1K+ (MFC EV1 with signature sector), 2K or 4K dump to a GDM card, from file (bin/eml/json)\n"
                   "or from emulator memory. Also sets the 4 or 7 byte UID mode and the signature sector to match.\n"
                   "With no wakeup flag it auto-detects a backdoor (gen1a or gdm alt); a WUPA-only card is rejected.",
                   "hf mf gdmload -f hf-mf-01020304-dump.bin\n"
                   "hf mf gdmload -f hf-mf-01020304-dump.bin -u 11223344   -> with another UID\n"
                   "hf mf gdmload --emu\n"
-                  "hf mf gdmload --emu --1k+"
+                  "hf mf gdmload --emu --1k+\n"
+                  "hf mf gdmload --emu --4k"
                  );
     void *argtable[] = {
         arg_param_begin,
         arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
         arg_lit0(NULL, "emu", "from emulator memory"),
         arg_lit0(NULL, "1k+", "emulator memory has a 1K+ (def 1K). A file is recognised by its size"),
+        arg_lit0(NULL, "2k", "emulator memory has a 2K"),
+        arg_lit0(NULL, "4k", "emulator memory has a 4K"),
         arg_str0("u", "uid", "<hex>", "use this UID (4 or 7 hex bytes) and a default block 0 instead of block 0 in the dump"),
         arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
         arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
@@ -12572,14 +12605,16 @@ static int CmdHF14AGen4_GDM_Load(const char *Cmd) {
     CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
     bool from_emu = arg_get_lit(ctx, 2);
     bool emu_1kplus = arg_get_lit(ctx, 3);
+    bool emu_2k = arg_get_lit(ctx, 4);
+    bool emu_4k = arg_get_lit(ctx, 5);
 
     int uidlen = 0;
     uint8_t uid[10] = {0};
-    CLIGetHexWithReturn(ctx, 4, uid, &uidlen);
+    CLIGetHexWithReturn(ctx, 6, uid, &uidlen);
 
-    bool gdm = arg_get_lit(ctx, 5);
-    bool gen1a = arg_get_lit(ctx, 6);
-    bool force = arg_get_lit(ctx, 7);
+    bool gdm = arg_get_lit(ctx, 7);
+    bool gen1a = arg_get_lit(ctx, 8);
+    bool force = arg_get_lit(ctx, 9);
     CLIParserFree(ctx);
 
     if (from_emu == (fnlen != 0)) {
@@ -12587,8 +12622,13 @@ static int CmdHF14AGen4_GDM_Load(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    if (emu_1kplus && from_emu == false) {
-        PrintAndLogEx(WARNING, "`--1k+` can only be used with `--emu`");
+    if ((emu_1kplus + emu_2k + emu_4k) > 1) {
+        PrintAndLogEx(WARNING, "Only specify one MIFARE Type");
+        return PM3_EINVARG;
+    }
+
+    if ((emu_1kplus || emu_2k || emu_4k) && from_emu == false) {
+        PrintAndLogEx(WARNING, "`--1k+`, `--2k` and `--4k` can only be used with `--emu`");
         return PM3_EINVARG;
     }
 
@@ -12598,8 +12638,15 @@ static int CmdHF14AGen4_GDM_Load(const char *Cmd) {
     }
 
     // Get the dump
-    uint8_t dump[MIFARE_1K_EV1_MAX_BYTES] = {0};
-    uint16_t block_cnt = emu_1kplus ? MIFARE_1K_EV1_MAXBLOCK : MIFARE_1K_MAXBLOCK;
+    uint8_t dump[MIFARE_4K_MAX_BYTES] = {0};
+    uint16_t block_cnt = MIFARE_1K_MAXBLOCK;
+    if (emu_1kplus) {
+        block_cnt = MIFARE_1K_EV1_MAXBLOCK;
+    } else if (emu_2k) {
+        block_cnt = MIFARE_2K_MAXBLOCK;
+    } else if (emu_4k) {
+        block_cnt = MIFARE_4K_MAXBLOCK;
+    }
     int res;
     if (from_emu) {
         for (uint16_t i = 0; i < block_cnt; i++) {
@@ -12611,15 +12658,14 @@ static int CmdHF14AGen4_GDM_Load(const char *Cmd) {
     } else {
         uint8_t *data = NULL;
         size_t bytes_read = 0;
-        // allow 4K here, to tell why it is refused
         res = pm3_load_dump(filename, (void **)&data, &bytes_read, MIFARE_4K_MAX_BYTES);
         if (res != PM3_SUCCESS) {
             return res;
         }
 
-        if (bytes_read != MIFARE_1K_MAX_BYTES && bytes_read != MIFARE_1K_EV1_MAX_BYTES) {
-            PrintAndLogEx(FAILED, "Only 1K (%d bytes) and 1K+ (%d bytes) dumps can be loaded, got %zu bytes",
-                          MIFARE_1K_MAX_BYTES, MIFARE_1K_EV1_MAX_BYTES, bytes_read);
+        if (bytes_read != MIFARE_1K_MAX_BYTES && bytes_read != MIFARE_1K_EV1_MAX_BYTES &&
+                bytes_read != MIFARE_2K_MAX_BYTES && bytes_read != MIFARE_4K_MAX_BYTES) {
+            PrintAndLogEx(FAILED, "Only 1K, 1K+, 2K and 4K dumps can be loaded, got %zu bytes", bytes_read);
             free(data);
             return PM3_EFILE;
         }
@@ -12628,6 +12674,8 @@ static int CmdHF14AGen4_GDM_Load(const char *Cmd) {
         free(data);
     }
     bool has_sigsec = (block_cnt == MIFARE_1K_EV1_MAXBLOCK);
+    bool is_4k = (block_cnt == MIFARE_4K_MAXBLOCK);
+    bool own_uid = (uidlen != 0);
 
     // Get the UID
     if (uidlen == 4) {
@@ -12642,11 +12690,23 @@ static int CmdHF14AGen4_GDM_Load(const char *Cmd) {
             return PM3_EINVARG;
         }
         memcpy(uid, dump, uidlen);
+    }
 
-        uint8_t sak = (uidlen == 7) ? dump[7] : dump[5];
-        if (sak != 0x08 && sak != 0x88) {
-            PrintAndLogEx(WARNING, "Block 0 has SAK " _YELLOW_("%02X") ", the card will answer 08", sak);
+    // SAK the card answers with. MIFARE Classic 2K has 19, Plus 2K has 08
+    uint8_t *b0_sak = dump + ((uidlen == 7) ? 7 : 5);
+    uint8_t sak = is_4k ? 0x18 : 0x08;
+    if (block_cnt == MIFARE_2K_MAXBLOCK && (*b0_sak & 0x7F) == 0x19) {
+        sak = 0x19;
+    }
+
+    if (own_uid) {
+        // the default block 0 is a 1K
+        *b0_sak = (uidlen == 7) ? (sak | 0x80) : sak;
+        if (is_4k) {
+            dump[(uidlen == 7) ? 8 : 6] = (uidlen == 7) ? 0x42 : 0x02;
         }
+    } else if ((*b0_sak & 0x7F) != sak) {
+        PrintAndLogEx(WARNING, "Block 0 has SAK " _YELLOW_("%02X") ", the card will answer %02X", *b0_sak, sak);
     }
 
     res = gdm_check_dump(dump, block_cnt, force);
@@ -12684,7 +12744,13 @@ static int CmdHF14AGen4_GDM_Load(const char *Cmd) {
     if (has_hidden == false && (uid_hidden || has_sigsec || config[13] == 0x5A)) {
         PrintAndLogEx(FAILED, "Could not read the hidden blocks, they are needed for the %s. Nothing was written",
                       uid_hidden ? "UID" : "signature sector");
-        PrintAndLogEx(HINT, "Hint: ZUID and UFUID cards can only be loaded with a 1K dump with a 4 byte UID");
+        PrintAndLogEx(HINT, "Hint: ZUID and UFUID cards can only be loaded with a 4 byte UID and no signature sector");
+        return PM3_EFAILED;
+    }
+
+    if (block_cnt > MIFARE_1K_EV1_MAXBLOCK && gdm_has_blocks(&w, block_cnt) == false) {
+        PrintAndLogEx(FAILED, "The card does not have %u blocks. Nothing was written", block_cnt);
+        PrintAndLogEx(HINT, "Hint: Check the card size with `" _YELLOW_("hf mf gdmview --%s") "`", is_4k ? "4k" : "2k");
         return PM3_EFAILED;
     }
 
@@ -12705,17 +12771,17 @@ static int CmdHF14AGen4_GDM_Load(const char *Cmd) {
         PrintAndLogEx(INFO, "Shadow mode disabled");
     }
 
-    PrintAndLogEx(SUCCESS, "Loading " _GREEN_("%s") " dump with UID " _GREEN_("%s"), has_sigsec ? "1K+" : "1K", sprint_hex(uid, uidlen));
+    PrintAndLogEx(SUCCESS, "Loading " _GREEN_("%s") " dump with UID " _GREEN_("%s"), gdm_size_name(block_cnt), sprint_hex(uid, uidlen));
     PrintAndLogEx(INFO, "." NOLF);
 
     // Block 0 comes last, it is part of the UID change
     for (uint16_t i = 1; i < block_cnt; i++) {
-        // sector 16
-        if (i >= MIFARE_1K_MAXBLOCK && i < GDM_SIGSEC_BLOCK) {
+        // sector 16 of a 1K+
+        if (has_sigsec && i >= MIFARE_1K_MAXBLOCK && i < GDM_SIGSEC_BLOCK) {
             continue;
         }
 
-        bool hidden = (i >= GDM_SIGSEC_BLOCK);
+        bool hidden = has_sigsec && (i >= GDM_SIGSEC_BLOCK);
         uint8_t blk = hidden ? (i - GDM_SIGSEC_BLOCK + GDM_SIGSEC_HIDBLOCK) : i;
         res = gdm_load_block(&w, hidden, blk, dump + (i * MFBLOCK_SIZE));
         if (res != PM3_SUCCESS) {
@@ -12742,12 +12808,12 @@ static int CmdHF14AGen4_GDM_Load(const char *Cmd) {
     }
 
     // SAK of a 4 byte UID. Not taken from block 0, genuine cards have 88 there and answer 08
-    if (config[15] != 0x08) {
-        new_config[15] = 0x08;
-        PrintAndLogEx(INFO, "SAK will be changed from %02X to 08", config[15]);
+    if (config[15] != sak) {
+        new_config[15] = sak;
+        PrintAndLogEx(INFO, "SAK will be changed from %02X to %02X", config[15], sak);
     }
 
-    res = gdm_commit_uid(&w, old_source, new_source, uid, uidlen, dump, config, new_config);
+    res = gdm_commit_uid(&w, old_source, new_source, uid, uidlen, sak, dump, config, new_config);
     if (res != PM3_SUCCESS) {
         PrintAndLogEx(WARNING, "Blocks are loaded, but the UID or config is " _RED_("not complete"));
         PrintAndLogEx(HINT, "Hint: Check the card with `" _YELLOW_("hf mf gdmgetcfg") "` first. If the config is valid, run gdmload again");
@@ -12978,12 +13044,7 @@ static int gdm_read_card(bool gdm, bool gen1a, bool wupa, const uint8_t *key, in
     }
 
     bool has_sigsec = (mem->block_cnt == MIFARE_1K_EV1_MAXBLOCK);
-    const char *size_s = has_sigsec ? "1K+" : "1K";
-    if (mem->block_cnt == MIFARE_2K_MAXBLOCK) {
-        size_s = "2K";
-    } else if (mem->block_cnt == MIFARE_4K_MAXBLOCK) {
-        size_s = "4K";
-    }
+    const char *size_s = gdm_size_name(mem->block_cnt);
     PrintAndLogEx(SUCCESS, "Reading GDM MIFARE Classic " _GREEN_("%s") " card memory", size_s);
     PrintAndLogEx(INFO, "." NOLF);
 

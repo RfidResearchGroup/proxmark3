@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf mf gdmload` - loads 2K and 4K dumps (@iceman1001)
 - Changed `hf mf gdmview`, `hf mf gdmsave` - read 2K and 4K cards with `--2k` / `--4k` (@iceman1001)
 - Fixed `hf mfdes` sim - value file free GetValue option kept from the dump (@iceman1001)
 - Changed `emv reader` - PAN line also shows the raw tag 5A hex (@iceman1001)
