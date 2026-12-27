@@ -103,6 +103,7 @@ Everything under `$.Card` describes the PICC itself.
 | `VersionProd` | hex, 14 bytes | third `GetVersion` frame: UID and production details |
 | `Signature` | hex, 56 bytes | NXP originality signature, absent when the card refused it |
 | `FreeMem` | int | bytes reported by `GetFreeMem`, absent when the card refused it |
+| `AppListRefused` | bool | `true` when the card refused its application list, absent otherwise |
 
 Absent means the field is not written at all. Do not read a missing field as a
 zero.
@@ -162,7 +163,7 @@ key in this file always says which application it opens.
 |---|---|---|
 | `ISOFileID` | hex, 2 bytes | ISO DF ID, absent when the application has none |
 | `DFName` | hex, 1-16 bytes | ISO DF name, absent when the application has none |
-| `KeySettings` | hex, 1 byte | |
+| `KeySettings` | hex, 1 byte | absent, like `NumKeysRaw`, `NumKeys` and `KeyType`, when the card did not give them |
 | `NumKeysRaw` | hex, 1 byte | raw key-count byte, carries the key type in the top bits and the ISO-file-id flag in bit 5 |
 | `NumKeys` | int | key count decoded from `NumKeysRaw` |
 | `KeyType` | token | `des`, `2tdea`, `3tdea` or `aes`. One per application -- every key in an application shares it |

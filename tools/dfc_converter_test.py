@@ -35,6 +35,16 @@ class DfcConverterTest(unittest.TestCase):
             with self.assertRaisesRegex(dfc_converter.ConversionError, "must be"):
                 dfc_converter.convert(path, path.with_suffix(".json"))
 
+    def test_rejects_missing_key_settings(self):
+        text = (FIXTURES / "H10301-FC69-CN420-factory.dfc").read_text(encoding="ascii")
+
+        for aid in dfc_converter.dfc_to_json(text)["Applications"]:
+            with self.subTest(aid=aid):
+                image = dfc_converter.dfc_to_json(text)
+                del image["Applications"][aid]["KeySettings"]
+                with self.assertRaisesRegex(dfc_converter.ConversionError, f"Applications.{aid}: KeySettings"):
+                    dfc_converter.json_to_dfc(image)
+
 
 if __name__ == "__main__":
     unittest.main()

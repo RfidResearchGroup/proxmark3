@@ -191,7 +191,7 @@ function readInfo(show_output)
         -- extract the token info from the response
         local hardware_schema = tonumber(data:sub(11, 12))
         local firmware_version_major = tonumber(data:sub(13, 14))
-        local firmware_version_minor = tonumber(data:sub(13, 14))
+        local firmware_version_minor = data:sub(15, 16)
         local hardware_rtc = tonumber(data:sub(19, 20))
         local otp_interval = tonumber(data:sub(23, 24))
 

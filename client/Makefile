@@ -804,6 +804,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdhfmfsen.c \
         cmdhfmfu.c \
         cmdhfntag424.c \
+        cmdhfprotectimus.c \
         cmdhfsaflok.c \
         cmdhfseos.c \
         cmdhfst.c \

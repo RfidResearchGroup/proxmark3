@@ -51,6 +51,7 @@ enum CardPSVendor {
 enum CardPSVendor GetCardPSVendor(uint8_t *AID, size_t AIDlen);
 
 bool TLVPrintFromBuffer(uint8_t *data, int datalen);
+bool EMVPrintFromBuffer(const uint8_t *data, size_t datalen);
 void TLVPrintFromTLV(struct tlvdb *tlv);
 void TLVPrintFromTLVLev(struct tlvdb *tlv, int level);
 void TLVPrintAIDlistFromSelectTLV(struct tlvdb *tlv);

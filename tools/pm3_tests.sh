@@ -844,6 +844,11 @@ while true; do
       if ! CheckExecute "lf T55 detect noralsy clone st"    "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_blk0_noralsy_st.pm3; lf t55xx detect -1; lf t55xx info -1'" "00088068 - "; then break; fi
       # the capture starts in the last few waves of a bit. The block must decode without an extra bit in front
       if ! CheckExecute "lf T55 fsk2a first run"            "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_page1_blk1_fsk2a_rf50.pm3; data rawdemod --fs -c 50 -i --hi 10 --lo 8'" "11100000001110010000000011010000"; then break; fi
+      # a T5577 written with master key 1
+      if ! CheckExecute "lf T55 detect fsk2a key 1"         "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_blk0_fsk2a_rf50_key1.pm3; lf t55xx detect -1; lf t55xx info -1'" "101070E0 - "; then break; fi
+      # Q5 tags broadcasting data blocks, not block 0. A word in them with a key other than 0, 6 or 9 must not pass as block 0
+      if ! CheckExecute "lf T55 detect q5 fsk2 stream"      "$CLIENTBIN -c 'data load -f traces/lf_Q5_mod-fsk2.pm3; lf t55xx detect -1'" "Could not detect modulation"; then break; fi
+      if ! CheckExecute "lf T55 detect q5 psk1 stream"      "$CLIENTBIN -c 'data load -f traces/lf_Q5_mod-psk1-64-8.pm3; lf t55xx detect -1'" "Could not detect modulation"; then break; fi
       # the Seq. terminator line detect prints. Ask hits take it from DetectST, fsk hits from a copy of block 0 33 to 36 bits away
       if ! CheckExecute "lf T55 detect ask st flag no"      "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_blk0_ask_rf32.pm3; lf t55xx detect -1'" "Seq\. terminator\.\.\. No"; then break; fi
       if ! CheckExecute "lf T55 detect ask st flag yes"     "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_blk0_ask_rf32_st.pm3; lf t55xx detect -1'" "Seq\. terminator\.\.\. Yes"; then break; fi
@@ -857,6 +862,7 @@ while true; do
       echo -e "\n${C_BLUE}Testing HF:${C_NC}"
       if ! CheckExecute "hf mf offline text"               "$CLIENTBIN -c 'hf mf'" "content from tag dump file"; then break; fi
       if ! CheckExecute "hf ictel offline text"            "$CLIENTBIN -c 'hf ictel'" "List ISO-14443A timeslot history"; then break; fi
+      if ! CheckExecute "hf protectimus offline text"      "$CLIENTBIN -c 'hf protectimus'" "List ISO-14443A history"; then break; fi
       if ! CheckExecute slow retry ignore "hf mf hardnested long test"  "$CLIENTBIN -c 'hf mf hardnested -t --tk 000000000000'" "found:"; then break; fi
       if ! CheckExecute slow "hf iclass loclass long test" "$CLIENTBIN -c 'hf iclass loclass --long'" "verified \( ok \)"; then break; fi
       if ! CheckExecute slow "emv long test"               "$CLIENTBIN -c 'emv test -l'" "Tests \( ok"; then break; fi

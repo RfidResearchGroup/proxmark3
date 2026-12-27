@@ -2,6 +2,7 @@ with import <nixpkgs> { };
 
 mkShell {
   nativeBuildInputs = [
+    git
     pkg-config
     gcc-arm-embedded
     udevCheckHook
@@ -13,7 +14,7 @@ mkShell {
     lz4
     zlib
     whereami
-    lua
+    lua5_4
     bluez5
     python3
     qt6Packages.qtbase

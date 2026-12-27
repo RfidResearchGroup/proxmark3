@@ -29,6 +29,7 @@
 #include "crc16.h"
 #include "crapto1/crapto1.h"
 #include "iso14b.h"
+#include "iso15693tools.h"    // ISO15_REQ_PROTOCOL_EXT
 #include "protocols.h"
 #include "cmdhficlass.h"
 #include "cmdhfcalypso.h"
@@ -966,11 +967,15 @@ void annotateIso15693(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize) {
                 return;
             case ISO15693_READBLOCK: {
 
-                uint8_t block = 0;
+                uint16_t block = 0;
                 if (cmdsize == 5)
                     block = cmd[2];
                 else if (cmdsize == 5 + 8) // with UID
                     block = cmd[2 + 8];
+                else if ((cmd[0] & ISO15_REQ_PROTOCOL_EXT) && cmdsize == 6) // 2 byte block number
+                    block = MemLeToUint2byte(cmd + 2);
+                else if ((cmd[0] & ISO15_REQ_PROTOCOL_EXT) && cmdsize == 6 + 8) // with UID
+                    block = MemLeToUint2byte(cmd + 2 + 8);
 
                 snprintf(exp, size, "READBLOCK(%d)", block);
                 return;
@@ -992,6 +997,12 @@ void annotateIso15693(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize) {
                     snprintf(exp, size, "READ_MULTI_BLOCK(%d-%d)", cmd[2], (cmd[2] + cmd[3]));
                 } else if (cmdsize == 6 + 8) { // with UID
                     snprintf(exp, size, "READ_MULTI_BLOCK(%d-%d)", cmd[10], (cmd[10] + cmd[11]));
+                } else if ((cmd[0] & ISO15_REQ_PROTOCOL_EXT) && cmdsize == 7) { // 2 byte block number
+                    uint16_t block = MemLeToUint2byte(cmd + 2);
+                    snprintf(exp, size, "READ_MULTI_BLOCK(%d-%d)", block, block + cmd[4]);
+                } else if ((cmd[0] & ISO15_REQ_PROTOCOL_EXT) && cmdsize == 7 + 8) { // with UID
+                    uint16_t block = MemLeToUint2byte(cmd + 2 + 8);
+                    snprintf(exp, size, "READ_MULTI_BLOCK(%d-%d)", block, block + cmd[12]);
                 } else {
                     snprintf(exp, size, "READ_MULTI_BLOCK");
                 }

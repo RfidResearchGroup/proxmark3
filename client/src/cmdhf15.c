@@ -50,6 +50,9 @@
 #define Logic1                  Iso15693Logic1
 #define FrameEOF                Iso15693FrameEOF
 
+// ST M24LR, one READ MULTIPLE request must stay inside a sector
+#define ISO15_EXT_SECTOR_BLOCKS 32
+
 #ifndef ISO15_ERROR_HANDLING_RESPONSE
 #define ISO15_ERROR_HANDLING_RESPONSE { \
     if (resp.status == PM3_ETEAROFF) { \
@@ -1315,6 +1318,51 @@ static int StCheckSig(uint8_t *uid, bool fast) {
     return originality_check_print(signature, signature_len, index);
 }
 
+// GET SYSTEM INFORMATION with the protocol extension flag, for ST M24LR and other
+// tags with 2 byte block numbers. uid in wire order, NULL for unaddressed.
+// true when resp holds a good answer with the 3 byte memory field
+static bool iso15_get_ext_sysinfo(uint8_t flags, const uint8_t *uid, bool fast, PacketResponseNG *resp) {
+
+    uint8_t approxlen = 2 + ISO15693_UID_LENGTH + 2;
+    iso15_raw_cmd_t *packet = (iso15_raw_cmd_t *)calloc(1, sizeof(iso15_raw_cmd_t) + approxlen);
+    if (packet == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        return false;
+    }
+
+    packet->raw[packet->rawlen++] = flags | ISO15_REQ_PROTOCOL_EXT;
+    packet->raw[packet->rawlen++] = ISO15693_GET_SYSTEM_INFO;
+    if (uid) {
+        memcpy(packet->raw + packet->rawlen, uid, ISO15693_UID_LENGTH);
+        packet->rawlen += ISO15693_UID_LENGTH;
+    }
+    AddCrc15(packet->raw, packet->rawlen);
+    packet->rawlen += 2;
+
+    packet->flags = (ISO15_CONNECT | ISO15_READ_RESPONSE);
+    if (fast) {
+        packet->flags |= ISO15_HIGH_SPEED;
+    }
+
+    clearCommandBuffer();
+    SendCommandNG(CMD_HF_ISO15693_COMMAND, (uint8_t *)packet, ISO15_RAW_LEN(packet->rawlen));
+    free(packet);
+
+    if (WaitForResponseTimeout(CMD_HF_ISO15693_COMMAND, resp, 2000) == false) {
+        PrintAndLogEx(DEBUG, "iso15693 timeout");
+        return false;
+    }
+
+    const uint8_t *d = resp->data.asBytes;
+    if (resp->status != PM3_SUCCESS || resp->length < 4 || CheckCrc15(d, resp->length) == false) {
+        return false;
+    }
+    if ((d[0] & ISO15_RES_ERROR) || ((d[1] & ISO15693_SYSINFO_MEMSIZE) == 0)) {
+        return false;
+    }
+    return (resp->length >= iso15_sysinfo_min_len(d[1]) + 1);
+}
+
 /**
  * Commandline handling: HF15 CMD SYSINFO
  * get system information from tag/VICC
@@ -1417,6 +1465,24 @@ static int CmdHF15Info(const char *Cmd) {
         return PM3_ETIMEOUT;
     }
 
+    // ST tags with 2 byte block numbers answer with an error, or leave out the memory size
+    bool ext = false;
+    if (resp.status != PM3_ETEAROFF) {
+        const uint8_t *r = resp.data.asBytes;
+        bool good = (resp.length >= 4) && CheckCrc15(r, resp.length) && ((r[0] & ISO15_RES_ERROR) == 0);
+        bool has_uid = good && (resp.length >= iso15_sysinfo_min_len(r[1]));
+        const uint8_t *tag_uid = (uidlen == ISO15693_UID_LENGTH) ? uid : ((has_uid) ? r + 2 : NULL);
+
+        if (tag_uid && (tag_uid[6] == 0x02) && ((good == false) || ((r[1] & ISO15693_SYSINFO_MEMSIZE) == 0))) {
+            PacketResponseNG ext_resp;
+            uint8_t ext_flags = arg_get_raw_flag(uidlen, unaddressed, scan, add_option);
+            if (iso15_get_ext_sysinfo(ext_flags, (unaddressed) ? NULL : uid, fast, &ext_resp)) {
+                memcpy(&resp, &ext_resp, sizeof(resp));
+                ext = true;
+            }
+        }
+    }
+
     if (resp.length < 2) {
         PrintAndLogEx(WARNING, "iso15693 card doesn't answer to systeminfo command (%d)", resp.length);
         return PM3_EWRONGANSWER;
@@ -1459,7 +1525,8 @@ static int CmdHF15Info(const char *Cmd) {
     // optional fields follow the UID in flag order, only when their flag is set
     uint8_t afi_pos = 10 + ((d[1] & ISO15693_SYSINFO_DSFID) ? 1 : 0);
     uint8_t mem_pos = afi_pos + ((d[1] & ISO15693_SYSINFO_AFI) ? 1 : 0);
-    uint8_t icref_pos = mem_pos + ((d[1] & ISO15693_SYSINFO_MEMSIZE) ? 2 : 0);
+    uint8_t mem_len = (ext) ? 3 : 2;
+    uint8_t icref_pos = mem_pos + ((d[1] & ISO15693_SYSINFO_MEMSIZE) ? mem_len : 0);
 
     // DSFID
     if (d[1] & ISO15693_SYSINFO_DSFID)
@@ -1482,10 +1549,13 @@ static int CmdHF15Info(const char *Cmd) {
     // memory
     if (d[1] & ISO15693_SYSINFO_MEMSIZE) {
         PrintAndLogEx(SUCCESS, "Tag memory layout (vendor dependent)");
-        uint16_t blocks = d[mem_pos] + 1;
-        uint8_t size = (d[mem_pos + 1] & 0x1F);
+        uint32_t blocks = ((ext) ? MemLeToUint2byte(d + mem_pos) : d[mem_pos]) + 1;
+        uint8_t size = (d[mem_pos + mem_len - 1] & 0x1F);
         PrintAndLogEx(SUCCESS, "    " _YELLOW_("%u") " ( or " _YELLOW_("%u") " ) bytes/blocks x " _YELLOW_("%u") " blocks", size + 1, size, blocks);
         PrintAndLogEx(SUCCESS, "    " _YELLOW_("%u") " total bytes", ((size + 1) * blocks));
+        if (ext) {
+            PrintAndLogEx(HINT, "Hint: Tag uses 2 byte block numbers, try `" _YELLOW_("hf 15 rdbl --ext") "`");
+        }
     } else {
         PrintAndLogEx(SUCCESS, "    n/a");
     }
@@ -2570,14 +2640,16 @@ static int CmdHF15WriteDsfid(const char *Cmd) {
 
 // GET_MULTIPLE_BLOCK_SECURITY_STATUS, for tags that leave the lock status out of READ
 // uid in wire order, NULL for unaddressed. Silent, callers report a failure
-static int hf_15_read_secstatus(uint8_t pm3flags, uint8_t flags, const uint8_t *uid, uint8_t blockno, uint16_t blockcnt, uint8_t *locks) {
+static int hf_15_read_secstatus(uint8_t pm3flags, uint8_t flags, const uint8_t *uid, uint16_t blockno, uint16_t blockcnt, uint8_t *locks) {
 
-    if ((blockcnt < 1) || ((blockno + blockcnt) > 256)) {
+    // first block and count are 2 bytes each with the protocol extension flag
+    bool ext = ((flags & ISO15_REQ_PROTOCOL_EXT) == ISO15_REQ_PROTOCOL_EXT);
+    if ((blockcnt < 1) || ((blockno + blockcnt) > ((ext) ? 0x10000 : 0x100))) {
         return PM3_EINVARG;
     }
 
     // flags, cmd, uid, first block, count, crc
-    uint16_t approxlen = 2 + ISO15693_UID_LENGTH + 2 + 2;
+    uint16_t approxlen = 2 + ISO15693_UID_LENGTH + 4 + 2;
     iso15_raw_cmd_t *packet = (iso15_raw_cmd_t *)calloc(1, sizeof(iso15_raw_cmd_t) + approxlen);
     if (packet == NULL) {
         PrintAndLogEx(WARNING, "Failed to allocate memory");
@@ -2592,9 +2664,15 @@ static int hf_15_read_secstatus(uint8_t pm3flags, uint8_t flags, const uint8_t *
         packet->rawlen += ISO15693_UID_LENGTH;
     }
 
-    packet->raw[packet->rawlen++] = blockno;
+    packet->raw[packet->rawlen++] = (uint8_t)blockno;
+    if (ext) {
+        packet->raw[packet->rawlen++] = (uint8_t)(blockno >> 8);
+    }
     // 0 means 1 block
     packet->raw[packet->rawlen++] = (uint8_t)(blockcnt - 1);
+    if (ext) {
+        packet->raw[packet->rawlen++] = (uint8_t)((blockcnt - 1) >> 8);
+    }
 
     AddCrc15(packet->raw, packet->rawlen);
     packet->rawlen += 2;
@@ -3188,15 +3266,17 @@ static int CmdHF15Readmulti(const char *Cmd) {
     CLIParserInit(&ctx, "hf 15 rdmulti",
                   "Read multiple pages on a ISO-15693 tag ",
                   "hf 15 rdmulti -* -b 1 --cnt 6                   -> read 6 blocks\n"
-                  "hf 15 rdmulti -u E011223344556677 -b 12 --cnt 3 -> read three blocks"
+                  "hf 15 rdmulti -u E011223344556677 -b 12 --cnt 3 -> read three blocks\n"
+                  "hf 15 rdmulti -* -b 256 --cnt 4 --ext           -> 2 byte block number, ST M24LR"
                  );
 
-    void *argtable[6 + 5] = {0};
+    void *argtable[6 + 6] = {0};
     uint8_t arglen = arg_add_default(argtable);
-    argtable[arglen++] = arg_int1("b", NULL, "<dec>", "first page number (0-255)");
+    argtable[arglen++] = arg_int1("b", NULL, "<dec>", "first page number (0-255, 0-65535 with --ext)");
     argtable[arglen++] = arg_int1(NULL, "cnt", "<dec>", "number of pages (1-6)");
     argtable[arglen++] = arg_int0(NULL, "bs", "<dec>", "block size (def 4)");
     argtable[arglen++] = arg_lit0("v", "verbose", "verbose output");
+    argtable[arglen++] = arg_lit0(NULL, "ext", "protocol extension, 2 byte block number");
     argtable[arglen++] = arg_param_end;
 
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -3215,11 +3295,14 @@ static int CmdHF15Readmulti(const char *Cmd) {
     int blockcnt = arg_get_int_def(ctx, 7, 0);
     int blocksize = arg_get_int_def(ctx, 8, 4);
     bool verbose = arg_get_lit(ctx, 9);
+    bool ext = arg_get_lit(ctx, 10);
     CLIParserFree(ctx);
 
+    int maxblock = (ext) ? 0xFFFF : 0xFF;
+
     // sanity checks
-    if ((blockno < 0) || (blockno > 255)) {
-        PrintAndLogEx(WARNING, "Page number must be 0-255, got ( " _RED_("%d") " )", blockno);
+    if ((blockno < 0) || (blockno > maxblock)) {
+        PrintAndLogEx(WARNING, "Page number must be 0-%d, got ( " _RED_("%d") " )", maxblock, blockno);
         return PM3_EINVARG;
     }
 
@@ -3228,8 +3311,14 @@ static int CmdHF15Readmulti(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    if ((blockno + blockcnt) > 256) {
-        PrintAndLogEx(WARNING, "Last page must be 255 or less, got ( " _RED_("%d") " )", blockno + blockcnt - 1);
+    if ((blockno + blockcnt - 1) > maxblock) {
+        PrintAndLogEx(WARNING, "Last page must be %d or less, got ( " _RED_("%d") " )", maxblock, blockno + blockcnt - 1);
+        return PM3_EINVARG;
+    }
+
+    // the tag answers with an error when a request crosses a sector
+    if (ext && ((blockno / ISO15_EXT_SECTOR_BLOCKS) != ((blockno + blockcnt - 1) / ISO15_EXT_SECTOR_BLOCKS))) {
+        PrintAndLogEx(WARNING, "Pages must be in the same %d page sector", ISO15_EXT_SECTOR_BLOCKS);
         return PM3_EINVARG;
     }
 
@@ -3263,7 +3352,7 @@ static int CmdHF15Readmulti(const char *Cmd) {
     }
 
     // request to be sent to device/card
-    uint8_t approxlen = 2 + 8 + 2 + 2;
+    uint8_t approxlen = 2 + 8 + 3 + 2;
     iso15_raw_cmd_t *packet = (iso15_raw_cmd_t *)calloc(1, sizeof(iso15_raw_cmd_t) + approxlen);
     if (packet == NULL) {
         PrintAndLogEx(WARNING, "Failed to allocate memory");
@@ -3271,7 +3360,8 @@ static int CmdHF15Readmulti(const char *Cmd) {
     }
 
     // ISO15693 Protocol params
-    packet->raw[packet->rawlen++] = arg_get_raw_flag(uidlen, unaddressed, scan, add_option);
+    uint8_t req_flags = arg_get_raw_flag(uidlen, unaddressed, scan, add_option) | ((ext) ? ISO15_REQ_PROTOCOL_EXT : 0);
+    packet->raw[packet->rawlen++] = req_flags;
     packet->raw[packet->rawlen++] = ISO15693_READ_MULTI_BLOCK;
 
     if (unaddressed == false) {
@@ -3303,7 +3393,10 @@ static int CmdHF15Readmulti(const char *Cmd) {
         blockcnt--;
     }
 
-    packet->raw[packet->rawlen++] = blockno;
+    packet->raw[packet->rawlen++] = (uint8_t)blockno;
+    if (ext) {
+        packet->raw[packet->rawlen++] = (uint8_t)(blockno >> 8);
+    }
     packet->raw[packet->rawlen++] = blockcnt;
 
     // crc
@@ -3375,8 +3468,7 @@ static int CmdHF15Readmulti(const char *Cmd) {
         if (fast) {
             pm3flags |= ISO15_HIGH_SPEED;
         }
-        uint8_t flags = arg_get_raw_flag(uidlen, unaddressed, scan, add_option);
-        lock_ok = (hf_15_read_secstatus(pm3flags, flags, (unaddressed) ? NULL : uid, blockno, blockcnt + 1, locks) == PM3_SUCCESS);
+        lock_ok = (hf_15_read_secstatus(pm3flags, req_flags, (unaddressed) ? NULL : uid, blockno, blockcnt + 1, locks) == PM3_SUCCESS);
     }
 
     // skip status byte
@@ -3392,8 +3484,8 @@ static int CmdHF15Readmulti(const char *Cmd) {
         PrintAndLogEx(INFO, "Tag sent no lock status, read it with security status command");
     }
 
-    PrintAndLogEx(INFO, " #       | data         |lck| ascii");
-    PrintAndLogEx(INFO, "---------+--------------+---+----------");
+    PrintAndLogEx(INFO, "  #        | data         |lck| ascii");
+    PrintAndLogEx(INFO, "-----------+--------------+---+----------");
 
     for (int i = start; i < stop; i += stride) {
 
@@ -3408,7 +3500,7 @@ static int CmdHF15Readmulti(const char *Cmd) {
             snprintf(lck, sizeof(lck), "%d", lock);
         }
 
-        PrintAndLogEx(INFO, "%3d/0x%02X | %s | %s | %s", currblock, currblock, sprint_hex(d + i + lcklen, blocksize), lck, sprint_ascii(d + i + lcklen, blocksize));
+        PrintAndLogEx(INFO, "%4d/0x%03X | %s | %s | %s", currblock, currblock, sprint_hex(d + i + lcklen, blocksize), lck, sprint_ascii(d + i + lcklen, blocksize));
 
         currblock++;
     }
@@ -3425,14 +3517,16 @@ static int CmdHF15Readblock(const char *Cmd) {
     CLIParserInit(&ctx, "hf 15 rdbl",
                   "Read page on ISO-15693 tag",
                   "hf 15 rdbl -* -b 12\n"
-                  "hf 15 rdbl -u E011223344556677 -b 12"
+                  "hf 15 rdbl -u E011223344556677 -b 12\n"
+                  "hf 15 rdbl -* -b 2047 --ext            -> 2 byte block number, ST M24LR"
                  );
 
-    void *argtable[6 + 4] = {0};
+    void *argtable[6 + 5] = {0};
     uint8_t arglen = arg_add_default(argtable);
-    argtable[arglen++] = arg_int1("b", "blk", "<dec>", "page number (0-255)");
+    argtable[arglen++] = arg_int1("b", "blk", "<dec>", "page number (0-255, 0-65535 with --ext)");
     argtable[arglen++] = arg_int0(NULL, "bs", "<dec>", "block size (def 4)");
     argtable[arglen++] = arg_lit0("v", "verbose", "verbose output");
+    argtable[arglen++] = arg_lit0(NULL, "ext", "protocol extension, 2 byte block number");
     argtable[arglen++] = arg_param_end;
 
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -3451,11 +3545,14 @@ static int CmdHF15Readblock(const char *Cmd) {
     int blocksize = arg_get_int_def(ctx, 7, 4);
 
     bool verbose = arg_get_lit(ctx, 8);
+    bool ext = arg_get_lit(ctx, 9);
     CLIParserFree(ctx);
 
+    int maxblock = (ext) ? 0xFFFF : 0xFF;
+
     // sanity checks
-    if ((blockno < 0) || (blockno > 255)) {
-        PrintAndLogEx(WARNING, "Page number must be 0-255, got ( " _RED_("%d") " )", blockno);
+    if ((blockno < 0) || (blockno > maxblock)) {
+        PrintAndLogEx(WARNING, "Page number must be 0-%d, got ( " _RED_("%d") " )", maxblock, blockno);
         return PM3_EINVARG;
     }
 
@@ -3483,7 +3580,7 @@ static int CmdHF15Readblock(const char *Cmd) {
     }
 
     // request to be sent to device/card (room for READ_MULTI_BLOCK fallback: blk + cnt)
-    uint16_t approxlen = 2 + ISO15693_UID_LENGTH + 2 + 2;
+    uint16_t approxlen = 2 + ISO15693_UID_LENGTH + 3 + 2;
     iso15_raw_cmd_t *packet = (iso15_raw_cmd_t *)calloc(1, sizeof(iso15_raw_cmd_t) + approxlen);
     if (packet == NULL) {
         PrintAndLogEx(WARNING, "Failed to allocate memory");
@@ -3491,7 +3588,8 @@ static int CmdHF15Readblock(const char *Cmd) {
     }
 
     // ISO15693 Protocol params
-    packet->raw[packet->rawlen++] = arg_get_raw_flag(uidlen, unaddressed, scan, add_option);
+    uint8_t req_flags = arg_get_raw_flag(uidlen, unaddressed, scan, add_option) | ((ext) ? ISO15_REQ_PROTOCOL_EXT : 0);
+    packet->raw[packet->rawlen++] = req_flags;
     packet->raw[packet->rawlen++] = ISO15693_READBLOCK;
 
     if (unaddressed == false) {
@@ -3520,6 +3618,9 @@ static int CmdHF15Readblock(const char *Cmd) {
 
     // block no
     packet->raw[packet->rawlen++] = (uint8_t)blockno;
+    if (ext) {
+        packet->raw[packet->rawlen++] = (uint8_t)(blockno >> 8);
+    }
     uint16_t cmdlen = packet->rawlen;
 
     // crc
@@ -3598,8 +3699,7 @@ static int CmdHF15Readblock(const char *Cmd) {
         if (fast) {
             pm3flags |= ISO15_HIGH_SPEED;
         }
-        uint8_t flags = arg_get_raw_flag(uidlen, unaddressed, scan, add_option);
-        lock_ok = (hf_15_read_secstatus(pm3flags, flags, (unaddressed) ? NULL : uid, blockno, 1, &lock) == PM3_SUCCESS);
+        lock_ok = (hf_15_read_secstatus(pm3flags, req_flags, (unaddressed) ? NULL : uid, blockno, 1, &lock) == PM3_SUCCESS);
     }
 
     // print response
@@ -3620,7 +3720,7 @@ static int CmdHF15Readblock(const char *Cmd) {
         PrintAndLogEx(INFO, "Tag sent no lock status, read it with security status command");
     }
 
-    PrintAndLogEx(INFO, "#%3d        |lck| ascii", blockno);
+    PrintAndLogEx(INFO, "#%4d       |lck| ascii", blockno);
     PrintAndLogEx(INFO, "------------+---+------");
     PrintAndLogEx(INFO, "%s| %s | %s"
                   , sprint_hex(d + offset, datalen)
