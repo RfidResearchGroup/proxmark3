@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf 14a sniff`, `hf 14b sniff`, `hf thinfilm sniff` - PM3 no longer hangs until button press when the client goes away mid-sniff (@iceman1001)
 - Changed `hf 14b sniff` - sniff loop runs from RAM on PM3, headroom <5% -> 32%, costs 1.2 KB BigBuf (@iceman1001)
 - Changed `hf thinfilm sniff` - sniff loop headroom on PM3 ~1% -> ~26%, same changes as `hf 14a sniff` (@iceman1001)
 - Fixed `hf gp`, `hf cepas` - APDU logging setting restored on exit (@iceman1001)

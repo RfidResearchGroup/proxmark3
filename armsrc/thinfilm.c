@@ -133,7 +133,7 @@ int SniffThinFilm(void) {
 
             // USB only while no frame is being decoded
             if (demod->state == DEMOD_14A_UNSYNCD) {
-                if ((usb_read_ng_has_buffered_data() || data_available_fast()) && data_available()) {
+                if (data_available()) {
                     break;
                 }
                 checker = 12000;

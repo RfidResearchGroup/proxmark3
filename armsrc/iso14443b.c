@@ -2841,7 +2841,7 @@ void RAMFUNC SniffIso14443b(void) {
                 // USB only while neither side is mid-frame
                 if (BUTTON_PRESS() ||
                         ((Uart.state == STATE_14B_UNSYNCD) && (Demod.state == DEMOD_UNSYNCD) &&
-                         (usb_read_ng_has_buffered_data() || data_available_fast()) && data_available())) {
+                         data_available())) {
                     DbpString("Sniff stopped");
                     break;
                 }

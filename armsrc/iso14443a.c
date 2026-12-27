@@ -921,7 +921,7 @@ int RAMFUNC SniffIso14443a(uint8_t param) {
 
             // USB only while neither side is mid-frame
             if ((Uart.state == STATE_14A_UNSYNCD) && (Demod.state == DEMOD_14A_UNSYNCD)) {
-                if ((usb_read_ng_has_buffered_data() || data_available_fast()) && data_available()) {
+                if (data_available()) {
                     break;
                 }
                 checker = 12000;
