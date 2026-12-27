@@ -6306,7 +6306,7 @@ int pm3_save_dump(const char *fn, uint8_t *d, size_t n, JSONFileType jsft) {
         return PM3_EINVARG;
     }
 
-    int res = saveFile(fn, ".bin", d, n);
+    int res = saveFileEx(fn, ".bin", d, n, spDump);
     int res_json = saveFileJSON(fn, jsft, d, n, NULL);
     return (res != PM3_SUCCESS) ? res : res_json;
 }
@@ -6320,7 +6320,7 @@ int pm3_save_dump_cb(const char *fn, uint8_t *d, size_t n, JSONFileType jsft, vo
         return PM3_EINVARG;
     }
 
-    int res = saveFile(fn, ".bin", d, n);
+    int res = saveFileEx(fn, ".bin", d, n, spDump);
     int res_json = saveFileJSON(fn, jsft, d, n, callback);
     return (res != PM3_SUCCESS) ? res : res_json;
 }
