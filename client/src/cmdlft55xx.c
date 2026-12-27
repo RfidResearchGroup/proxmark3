@@ -2719,6 +2719,35 @@ static void t55xx_nrz_sweep(t55xx_conf_block_t *tests, uint8_t *hits, uint8_t do
     }
 }
 
+// Most tags have master key 0, or 6 or 9 for extended mode.  Any other key counts as rare.
+static bool block0_has_rare_key(uint32_t word) {
+    const uint8_t key = (word >> 28) & 0x0F;
+    return (key != 0x0 && key != 0x6 && key != 0x9);
+}
+
+// Detect tries one capture inverted and as PSK2 too, and such a try can find a word with a rare key.  If another
+// try found a Q5, or a T5577 with key 0, 6 or 9, this drops the rare key hits, except one equal to wanted_conf.
+static uint8_t t55xx_drop_rare_key_hits(t55xx_conf_block_t *tests, uint8_t hits, uint32_t wanted_conf) {
+
+    bool ordinary = false;
+    for (uint8_t i = 0; i < hits; i++) {
+        ordinary |= (tests[i].Q5 || block0_has_rare_key(tests[i].block0) == false);
+    }
+
+    if (ordinary == false) {
+        return hits;
+    }
+
+    uint8_t kept = 0;
+    for (uint8_t i = 0; i < hits; i++) {
+        const bool wanted = (wanted_conf > 0 && tests[i].block0 == wanted_conf);
+        if (tests[i].Q5 || wanted || block0_has_rare_key(tests[i].block0) == false) {
+            tests[kept++] = tests[i];
+        }
+    }
+    return kept;
+}
+
 bool t55xxTryDetectModulationEx(uint8_t downlink_mode, bool print_config, uint32_t wanted_conf, uint64_t pwd) {
 
     // A hit replaces config.pwd, so the safety check skip could apply to a password lf t55xx detect never confirmed.
@@ -2928,6 +2957,8 @@ bool t55xxTryDetectModulationEx(uint8_t downlink_mode, bool print_config, uint32
     for (int i = 0; i < hits; i++) {
         t55xx_hit_block0_biphase(&tests[i]);
     }
+
+    hits = t55xx_drop_rare_key_hits(tests, hits, wanted_conf);
 
     if (hits == 1) {
         config.modulation = tests[0].modulation;
@@ -3464,10 +3495,7 @@ static bool t55xx_block0_plausible(uint32_t block0, uint8_t mode, uint8_t clk, i
         return false;
     }
 
-    // The master key is 0, or 6 or 9 to select extended mode
-    if (safer != 0x0 && safer != 0x6 && safer != 0x9) {
-        return false;
-    }
+    // Any master key is valid. Keys 6 and 9 allow extended mode, and every other key selects basic mode.
 
     int bitRate      = (block0 >> 18) & 0x3F;   //bit rate (includes extended mode part of rate)
     uint8_t extend   = (block0 >> 17) & 0x01;   //bit 15 extended mode
@@ -3617,9 +3645,31 @@ static bool t55xx_resolve_block0_rotation(uint8_t nblk) {
     return true;
 }
 
+// Words from a regular read's data blocks can pass every other check.  A word with a rare key therefore needs a copy
+// 32 bits before or after it, or 33 to 36 bits away if its ST bit is set.
+static bool block0_rare_key_repeats(const t55_windows_t *w, uint16_t idx) {
+
+    const uint32_t word = w->val[idx];
+
+    if (w->stride[idx]) {
+        return true;
+    }
+
+    // in a short capture the first copy the scan reaches may have its partner only behind it
+    if (idx >= 32 && w->val[idx - 32] == word) {
+        return true;
+    }
+
+    if ((word & T55x7_ST_TERMINATOR) == 0) {
+        return false;
+    }
+
+    return (block0_st_copy((uint8_t)idx, 1) == 1 || block0_st_copy((uint8_t)idx, -1) == 1);
+}
+
 static bool test_scan(uint8_t mode, uint8_t *offset, int *fndBitRate, uint8_t clk,
                       uint16_t start, uint16_t end, const t55_windows_t *w,
-                      uint16_t need, bool need_stride) {
+                      uint16_t need, bool need_stride, bool rare_key) {
 
     for (uint16_t idx = start; idx <= end; idx++) {
 
@@ -3630,6 +3680,14 @@ static bool test_scan(uint8_t mode, uint8_t *offset, int *fndBitRate, uint8_t cl
         }
 
         if (w->count[idx] < need || (need_stride && w->stride[idx] == false)) {
+            continue;
+        }
+
+        if (block0_has_rare_key(w->val[idx]) != rare_key) {
+            continue;
+        }
+
+        if (rare_key && block0_rare_key_repeats(w, idx) == false) {
             continue;
         }
 
@@ -3707,7 +3765,7 @@ bool test(uint8_t mode, uint8_t *offset, int *fndBitRate, uint8_t clk, bool *Q5)
     const bool stride_pass[2] = { true, false };
 
     for (uint8_t r = 0; r < 2; r++) {
-        if (test_scan(mode, offset, fndBitRate, clk, start, limit, &w, need, stride_pass[r])) {
+        if (test_scan(mode, offset, fndBitRate, clk, start, limit, &w, need, stride_pass[r], false)) {
 
             // basic mode keeps bits 24, 30 and 31 at 0 (ATA5577C Figure 4-2). A reading that sets one
             // is a rotation of a Q5 block 0 when one fits the same stream
@@ -3737,6 +3795,14 @@ bool test(uint8_t mode, uint8_t *offset, int *fndBitRate, uint8_t clk, bool *Q5)
     if (testQ5(mode, offset, fndBitRate, clk)) {
         *Q5 = true;
         return true;
+    }
+
+    // Last, because a rotation of a block 0 with key 0, 6 or 9, or of a Q5 block 0, can read as one with a rare key
+    for (uint8_t r = 0; r < 2; r++) {
+        if (test_scan(mode, offset, fndBitRate, clk, start, limit, &w, need, stride_pass[r], true)) {
+            *Q5 = false;
+            return true;
+        }
     }
     return false;
 }

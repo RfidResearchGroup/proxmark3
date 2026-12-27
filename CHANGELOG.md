@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `lf t55xx detect` - finds a T5577 whose block 0 has a master key other than 0, 6 or 9 (@mfcarroll)
 - Fixed `hf mfdes info`, `lsapp`, `mad`, `dump` - an application list the card refuses is shown as n/a, not as 0 (@matrix)
 - Fixed `hf mfdes mad`, `dump` - free memory was 0 after a refused application list (@matrix)
 - Fixed `hf mfdes dump` - key settings and key version the card did not give were saved as 00 (@matrix)
