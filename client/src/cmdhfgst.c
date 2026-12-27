@@ -59,6 +59,10 @@
 #define GST_MAX_FEATURES_LEN 16
 #define GST_MAX_GET_DATA_CHAINED_RETRIES 10
 
+// record bundle flags
+#define GST_BUNDLE_ENCRYPTED    0x01
+#define GST_BUNDLE_COMPRESSED   0x02
+
 static const uint8_t GST_OSE_AID[] = {'O', 'S', 'E', '.', 'V', 'A', 'S', '.', '0', '1'};
 static const uint8_t GST_SMART_TAP_V2_AID[] = {0xA0, 0x00, 0x00, 0x04, 0x76, 0xD0, 0x00, 0x01, 0x11};
 
@@ -731,7 +735,7 @@ static void gst_print_bundle_flags(uint8_t mask) {
     gst_print_feature_bit(bits, mask, 1, "Payload compressed", "Payload not compressed");
     gst_print_feature_bit(bits, mask, 0, "Payload encrypted", "Payload not encrypted");
 
-    const uint8_t reserved = (uint8_t)(mask & 0xFC);
+    const uint8_t reserved = (uint8_t)(mask & ~(GST_BUNDLE_ENCRYPTED | GST_BUNDLE_COMPRESSED));
     if (reserved != 0) {
         PrintAndLogEx(WARNING, "Reserved bundle bits....... " _YELLOW_("0x%02X"), reserved);
     }
@@ -2109,7 +2113,7 @@ static int gst_read(const gst_read_config_t *cfg) {
     const uint8_t *payload_to_parse = bundle_payload;
     size_t payload_to_parse_len = bundle_payload_len;
 
-    if (bundle_flags & 0x01) {
+    if (bundle_flags & GST_BUNDLE_ENCRYPTED) {
         status = gst_decrypt_payload(bundle_payload, bundle_payload_len,
                                      cfg->collector_id,
                                      reader_nonce,
@@ -2127,7 +2131,7 @@ static int gst_read(const gst_read_config_t *cfg) {
         payload_to_parse_len = decrypted_payload_len;
     }
 
-    if (bundle_flags & 0x02) {
+    if (bundle_flags & GST_BUNDLE_COMPRESSED) {
 #ifdef HAVE_ZLIB
         status = gst_decompress_payload_zlib(payload_to_parse, payload_to_parse_len,
                                              &decompressed_payload, &decompressed_payload_len);

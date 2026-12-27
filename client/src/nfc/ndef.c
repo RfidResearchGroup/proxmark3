@@ -162,12 +162,12 @@ static int ndefDecodeHeader(uint8_t *data, size_t datalen, NDEFHeader_t *header)
     header->Payload = NULL;
     header->ID = NULL;
 
-    header->MessageBegin    = data[0] & 0x80;
-    header->MessageEnd      = data[0] & 0x40;
-    header->ChunkFlag       = data[0] & 0x20;
-    header->ShortRecordBit  = data[0] & 0x10;
-    header->IDLenPresent    = data[0] & 0x08;
-    header->TypeNameFormat  = data[0] & 0x07;
+    header->MessageBegin    = data[0] & NDEF_HDR_MB;
+    header->MessageEnd      = data[0] & NDEF_HDR_ME;
+    header->ChunkFlag       = data[0] & NDEF_HDR_CF;
+    header->ShortRecordBit  = data[0] & NDEF_HDR_SR;
+    header->IDLenPresent    = data[0] & NDEF_HDR_IL;
+    header->TypeNameFormat  = data[0] & NDEF_HDR_TNF_MASK;
     header->len             = 1 + 1 + (header->ShortRecordBit ? 1 : 4) + (header->IDLenPresent ? 1 : 0); // header + typelen + payloadlen + idlen
     if (header->len > datalen)
         return PM3_ESOFT;

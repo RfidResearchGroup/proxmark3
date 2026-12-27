@@ -13,6 +13,11 @@
 #include "fileutils.h"          // loadFileJSONroot, JsonLoadBufAsHex
 #include "secc_cmd.h"           // hid_sim_payload_t, hid_sniff_payload_t
 
+// SCP02 i-parameter bits (GP Card Spec)
+#define SCP02_I_3_KEYS          0x01    // 3 Secure Channel Keys, else 1 key
+#define SCP02_I_RANDOM_CHAL     0x10    // pseudo-random card challenge, else sequential counter
+#define SCP02_I_RMAC            0x40    // R-MAC supported
+
 // ---------------------------------------------------------------------------
 // hf secc cardinfo - BER-TLV / OID helpers (file-scope only)
 // ---------------------------------------------------------------------------
@@ -165,10 +170,6 @@ static int CmdHFHIDConfigCardInfo(const char *Cmd) {
 
     // tag 0x64: Secure Channel Protocol
     // OID 1.2.840.114283.4.SCP.i -> SCPxx, i=0xii
-    // SCP02 i-parameter bits (GP Card Spec):
-    //   bit 0 (0x01): 1 = 3 Secure Channel Keys, 0 = 1 key
-    //   bit 4 (0x10): 1 = pseudo-random card challenge, 0 = sequential counter
-    //   bit 6 (0x40): 1 = R-MAC supported, 0 = not supported
     size_t t64_len = 0;
     const uint8_t *t64 = secc_tlv_find(tag73, tag73_len, 0x64, &t64_len);
     if (t64) {
@@ -179,11 +180,11 @@ static int CmdHFHIDConfigCardInfo(const char *Cmd) {
             uint32_t i_param  = arcs[6];
             snprintf(scp_str, sizeof(scp_str), "SCP%02u, i=0x%02X", scp_type, i_param);
             snprintf(keystr, sizeof(keystr), "%s",
-                     (i_param & 0x01) ? "3 independent session keys" : "1 shared key");
+                     (i_param & SCP02_I_3_KEYS) ? "3 independent session keys" : "1 shared key");
             snprintf(challenge_str, sizeof(challenge_str), "%s",
-                     (i_param & 0x10) ? "Pseudo-random (RNG)" : "Sequential counter");
+                     (i_param & SCP02_I_RANDOM_CHAL) ? "Pseudo-random (RNG)" : "Sequential counter");
             snprintf(rmac_str, sizeof(rmac_str), "%s",
-                     (i_param & 0x40) ? "Supported but optional" : "Not supported");
+                     (i_param & SCP02_I_RMAC) ? "Supported but optional" : "Not supported");
         }
     }
 

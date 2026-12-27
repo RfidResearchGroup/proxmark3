@@ -35,6 +35,11 @@ static int CmdHelp(const char *Cmd);
 #define LEGIC_PRIME_MIM256  256
 #define LEGIC_PRIME_MIM1024 1024
 #define LEGIC_BLOCK_SIZE    8
+
+// segment header flags, high nibble of the second byte
+#define LEGIC_SEG_VALID     0x4
+#define LEGIC_SEG_LAST      0x8
+
 #define LEGIC_PACKET_SIZE   (g_conn.max_cmd_data_size - sizeof(legic_packet_t))
 
 static bool legic_xor(uint8_t *data, uint16_t cardsize) {
@@ -554,8 +559,8 @@ static int decode_and_print_memory(uint16_t card_size, const uint8_t *input_buff
             PrintAndLogEx(SUCCESS, "Segment len... %u  Flag: 0x%X (valid:%01u last:%01u)",
                           segment_len,
                           segment_flag,
-                          (segment_flag & 0x4) >> 2,
-                          (segment_flag & 0x8) >> 3
+                          (segment_flag & LEGIC_SEG_VALID) ? 1 : 0,
+                          (segment_flag & LEGIC_SEG_LAST) ? 1 : 0
                          );
             PrintAndLogEx(SUCCESS, "              WRP: %02u WRC: %02u RD: %01u CRC: 0x%02X ( %s )",
                           wrp,
@@ -628,7 +633,7 @@ static int decode_and_print_memory(uint16_t card_size, const uint8_t *input_buff
                 i += remain_seg_payload_len;
             }
             // end with last segment
-            if (segment_flag & 0x8)
+            if (segment_flag & LEGIC_SEG_LAST)
                 goto out;
 
         } // end for loop

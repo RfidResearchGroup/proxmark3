@@ -351,9 +351,9 @@ static int st25ta_ndef_records_len(const uint8_t *data, size_t data_len, size_t 
 
         uint8_t flags = data[offset];
         uint8_t type_len = data[offset + 1];
-        bool short_record = (flags & 0x10) != 0;
-        bool id_length_present = (flags & 0x08) != 0;
-        bool message_end = (flags & 0x40) != 0;
+        bool short_record = (flags & NDEF_HDR_SR) != 0;
+        bool id_length_present = (flags & NDEF_HDR_IL) != 0;
+        bool message_end = (flags & NDEF_HDR_ME) != 0;
         size_t header_len = short_record ? 3 : 6;
         uint32_t payload_len = 0;
 

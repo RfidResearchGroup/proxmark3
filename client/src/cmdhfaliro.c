@@ -64,6 +64,7 @@ static const uint8_t ALIRO_READER_STATUS_STATE_UNSECURE[] = {0x01, 0x01}; // UNS
 static const char ALIRO_DEFAULT_STEP_UP_SCOPE[] = "matter1";
 
 #define ALIRO_MAX_BUFFER 2048
+#define ALIRO_AUTH0_PARAM_FAST 0x01    // expedited-fast phase requested
 #define ALIRO_MAX_TLV 512
 #define ALIRO_MAX_STEP_UP_SCOPES 16
 #define ALIRO_MAX_STEP_UP_SCOPE_LEN 128
@@ -1399,7 +1400,7 @@ static int aliro_read_do_auth0(aliro_read_state_t *state,
     *fast_flow_complete = false;
     memset(&state->fast_result, 0, sizeof(state->fast_result));
     bool auth0_fast_requested = (flow == ALIRO_FLOW_FAST) || (kpersistent_len == 32);
-    state->auth0_command_parameters = auth0_fast_requested ? 0x01 : 0x00;
+    state->auth0_command_parameters = auth0_fast_requested ? ALIRO_AUTH0_PARAM_FAST : 0x00;
 
     uint8_t auth0_data[ALIRO_MAX_BUFFER] = {0};
     size_t auth0_data_len = 0;

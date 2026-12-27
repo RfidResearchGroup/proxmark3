@@ -24,6 +24,14 @@
 
 #define NDEF_MFC_AID    0xE103
 
+// NDEF record header byte
+#define NDEF_HDR_MB         0x80    // message begin
+#define NDEF_HDR_ME         0x40    // message end
+#define NDEF_HDR_CF         0x20    // chunked
+#define NDEF_HDR_SR         0x10    // short record
+#define NDEF_HDR_IL         0x08    // ID length present
+#define NDEF_HDR_TNF_MASK   0x07
+
 typedef enum {
     tnfEmptyRecord          = 0x00,
     tnfWellKnownRecord      = 0x01,
