@@ -3876,7 +3876,7 @@ static void PacketReceived(PacketCommandNG *packet) {
 
             FpgaDownloadAndGo(FPGA_BITSTREAM_LF);
 
-            if ((payload->flag & 0x1) == 0x1) {
+            if ((payload->flag & LF_UPLOAD_SIM_CLEAR) == LF_UPLOAD_SIM_CLEAR) {
                 BigBuf_Clear_ext(false);
                 BigBuf_free();
             }

@@ -610,7 +610,9 @@ typedef struct {
 } PACKED lf_simulate_t;
 PM3_STATIC_ASSERT(sizeof(lf_simulate_t) == 4, lf_simulate_t);
 
-// For CMD_LF_UPLOAD_SIM_SAMPLES, flag b0: clear BigBuf first. Sent as header + used data only
+#define LF_UPLOAD_SIM_CLEAR     0x01    // clear BigBuf first
+
+// For CMD_LF_UPLOAD_SIM_SAMPLES, flag LF_UPLOAD_SIM_*. Sent as header + used data only
 typedef struct {
     uint8_t flag;
     uint16_t offset;
@@ -948,10 +950,20 @@ typedef struct {
     uint8_t blocks[PCF7931_READ_MAX_BLOCKS][16];
 } PACKED pcf7931_read_t;
 
+// hitag_sim_t flags, only used by CMD_LF_HITAG_SIMULATE
+#define HITAG_SIM_INVERT        0x01    // invert load modulation polarity
+#define HITAG_SIM_NOALT         0x02    // answer every START_AUTH, not every second
+#define HITAG_SIM_DIAG_HOLD     0x04    // hold coil load on
+#define HITAG_SIM_DIAG_ENVELOPE 0x08    // sample the envelope while deaf
+#define HITAG_SIM_DIAG_WEAK     0x10    // modulate on the 10k leg alone
+#define HITAG_SIM_DIAG_SLOPE    0x20    // now default, no effect
+#define HITAG_SIM_DIAG_LISTEN   0x40    // never answer
+#define HITAG_SIM_DIAG_SENSITIVE 0x80   // small tracked span in the edge detector
+
 // CMD_LF_HITAGS_SIMULATE / CMD_LF_HITAGU_SIMULATE payload
 typedef struct {
     uint8_t tag_mem_supplied;
-    uint8_t flags;              // bit0: invert load modulation polarity
+    uint8_t flags;              // HITAG_SIM_*
     uint16_t threshold;
     uint16_t twait;             // tag response delay in T0, 0 = firmware default
     uint8_t sof;                // SOF bits in the tag answer, 0 = firmware default (5)

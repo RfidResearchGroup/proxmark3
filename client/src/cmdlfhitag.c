@@ -2090,7 +2090,8 @@ static int CmdLFHitagSim(const char *Cmd) {
         // nothing at all while still looking like they had been applied - two
         // no-alternation measurements were taken that way before it was noticed.
         // The named options set the same bits, so they simply agree.
-        .flags = (uint8_t)((invert ? 1 : 0) | (noalt ? 2 : 0) | (hold ? 4 : 0) | (diag & 0xFF)),
+        .flags = (uint8_t)((invert ? HITAG_SIM_INVERT : 0) | (noalt ? HITAG_SIM_NOALT : 0) |
+                           (hold ? HITAG_SIM_DIAG_HOLD : 0) | (diag & 0xFF)),
         .threshold = (uint16_t)threshold,
         .twait = (uint16_t)twait,
         .sof = (uint8_t)sof,
