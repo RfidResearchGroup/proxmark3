@@ -225,6 +225,13 @@ int ksx6924_selftest(void) {
     ok &= transit_check("Config DF ADF found", KSX6924ParseConfigFCI(cfg, sizeof(cfg), adf, &adf_len, hdr), true);
     ok &= transit_check_str("Config DF ADF brand", KSX6924LookupBrand(adf, adf_len, "none"), "Cashbee / EZL");
     ok &= transit_check("Config DF balance P2", hdr[3], 0x01);
+    uint8_t files[KSX6924_FILES_MAX * 3];
+    size_t nfiles = KSX6924ParseConfigFiles(cfg, sizeof(cfg), files, KSX6924_FILES_MAX);
+    ok &= transit_check("Config DF files", nfiles, 1);
+    char fs[64];
+    KSX6924ConfigFilesStr(fs, sizeof(fs), files, nfiles);
+    ok &= transit_check_str("Config DF file", fs, "SFI 04 type 4 max 52");
+
     // FCI without tag 4F falls back to the default ADF
     static const uint8_t cfg_no_adf[] = {0x6F, 0x09, 0x84, 0x07, 0xA0, 0x00, 0x00, 0x04, 0x52, 0x00, 0x01};
     ok &= transit_check("no tag 4F", KSX6924ParseConfigFCI(cfg_no_adf, sizeof(cfg_no_adf), adf, &adf_len, hdr), false);

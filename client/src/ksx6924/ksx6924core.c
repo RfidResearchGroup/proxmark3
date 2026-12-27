@@ -193,6 +193,8 @@ static const char *KSX6924_UNKNOWN = "Unknown";
 static uint8_t ksx6924_adf[KSX6924_AID_MAX];
 static size_t ksx6924_adf_len;
 static uint8_t ksx6924_balance_hdr[4] = {0x90, 0x4C, 0x00, 0x00};
+static uint8_t ksx6924_files[KSX6924_FILES_MAX * 3];
+static size_t ksx6924_files_count;
 
 /**
  * Converts a single byte in binary-coded decimal format to an integer.
@@ -345,6 +347,11 @@ void KSX6924PrintPurseInfo(const struct ksx6924_purse_info *purseInfo) {
         PrintAndLogEx(INFO, "  ADF (application) ..................... %s ( %s )", sprint_hex_inrow(ksx6924_adf, ksx6924_adf_len),
                       KSX6924LookupBrand(ksx6924_adf, ksx6924_adf_len, KSX6924_UNKNOWN));
     }
+    if (ksx6924_files_count > 0) {
+        char files[KSX6924_FILES_MAX * 32];
+        KSX6924ConfigFilesStr(files, sizeof(files), ksx6924_files, ksx6924_files_count);
+        PrintAndLogEx(INFO, "  Config DF files ....................... %s", files);
+    }
     PrintAndLogEx(INFO, "  cardType .............................. %02x ( %s )", purseInfo->cardType,
                   KSX6924LookupCardType(purseInfo->cardType, KSX6924_UNKNOWN));
     PrintAndLogEx(INFO, "  alg (encryption algorithm) ............ %02x ( %s )", purseInfo->alg,
@@ -442,6 +449,37 @@ bool KSX6924ParseConfigFCI(const uint8_t *fci, size_t fci_len, uint8_t *adf, siz
     return (*adf_len > 0);
 }
 
+size_t KSX6924ParseConfigFiles(const uint8_t *fci, size_t fci_len, uint8_t *files, size_t max_files) {
+    struct tlvdb *root = tlvdb_parse_multi(fci, fci_len);
+    if (root == NULL) {
+        return 0;
+    }
+
+    size_t n = 0;
+    const struct tlvdb *t = tlvdb_find_full(root, 0x9F10);
+    const struct tlv *v = (t != NULL) ? tlvdb_get_tlv(t) : NULL;
+    if (v != NULL && (v->len % 3) == 0) {
+        n = MIN(v->len / 3, max_files);
+        memcpy(files, v->value, n * 3);
+    }
+    tlvdb_free(root);
+    return n;
+}
+
+void KSX6924ConfigFilesStr(char *out, size_t outlen, const uint8_t *files, size_t count) {
+    size_t pos = 0;
+    out[0] = '\0';
+    for (size_t i = 0; i < count && pos < outlen; i++) {
+        const uint8_t *f = files + (i * 3);
+        int n = snprintf(out + pos, outlen - pos, "%sSFI %02X type %u max %u", (i > 0) ? ", " : "",
+                         f[0] & 0x1F, f[0] >> 5, MemBeToUint2byte(f + 1));
+        if (n < 0) {
+            break;
+        }
+        pos += (size_t)n;
+    }
+}
+
 size_t KSX6924SelectedADF(const uint8_t **aid) {
     *aid = ksx6924_adf;
     return ksx6924_adf_len;
@@ -454,6 +492,7 @@ size_t KSX6924SelectedADF(const uint8_t **aid) {
 int KSX6924Select(bool ActivateField, bool LeaveFieldON, uint8_t *Result, size_t MaxResultLen, size_t *ResultLen, uint16_t *sw) {
 
     ksx6924_adf_len = 0;
+    ksx6924_files_count = 0;
     ksx6924_balance_hdr[0] = 0x90;
     ksx6924_balance_hdr[1] = 0x4C;
     ksx6924_balance_hdr[2] = 0x00;
@@ -472,6 +511,7 @@ int KSX6924Select(bool ActivateField, bool LeaveFieldON, uint8_t *Result, size_t
 
     if (*sw == ISO7816_OK) {
         KSX6924ParseConfigFCI(Result, *ResultLen, aid, &aid_len, ksx6924_balance_hdr);
+        ksx6924_files_count = KSX6924ParseConfigFiles(Result, *ResultLen, ksx6924_files, KSX6924_FILES_MAX);
     }
 
     if (aid_len == 0) {

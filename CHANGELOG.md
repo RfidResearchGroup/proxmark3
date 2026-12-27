@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Removed `--gdm` from `hf mf c*` - they are for gen1a/b cards, use `hf mf gdm*` for GDM cards (@0x6r1an0y)
+- Changed `hf ksx6924 info` - shows the Config DF file list, tag 9F10 (@iceman1001)
 - Changed `hf felica dump` - Japan IC history shows the entry / exit kind (@iceman1001)
 - Changed `hf ksx6924 info` - accepts short purse info, shows the T-money transaction id (@iceman1001)
 - Changed `smart pcsc` - a removed contactless card is now reported to the host (@tototo31)
