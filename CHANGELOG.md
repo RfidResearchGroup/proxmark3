@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf gp`, `hf cepas` - APDU logging setting restored on exit (@iceman1001)
 - Fixed `trace save` and `.bin` dumps - the trace and dump save paths were ignored (@founder4)
 - Fixed `emv` commands - APDU logging setting restored on exit (@iceman1001)
 - Changed `hf 14a sniff` - sniff loop 218 -> 147 cycles per sample byte on PM3, 35% headroom (@iceman1001)
