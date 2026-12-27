@@ -3484,8 +3484,8 @@ static int CmdHF15Readmulti(const char *Cmd) {
         PrintAndLogEx(INFO, "Tag sent no lock status, read it with security status command");
     }
 
-    PrintAndLogEx(INFO, " #       | data         |lck| ascii");
-    PrintAndLogEx(INFO, "---------+--------------+---+----------");
+    PrintAndLogEx(INFO, "  #         | data         |lck| ascii");
+    PrintAndLogEx(INFO, "-----------+--------------+---+----------");
 
     for (int i = start; i < stop; i += stride) {
 
@@ -3500,7 +3500,7 @@ static int CmdHF15Readmulti(const char *Cmd) {
             snprintf(lck, sizeof(lck), "%d", lock);
         }
 
-        PrintAndLogEx(INFO, "%3d/0x%02X | %s | %s | %s", currblock, currblock, sprint_hex(d + i + lcklen, blocksize), lck, sprint_ascii(d + i + lcklen, blocksize));
+        PrintAndLogEx(INFO, "%4d/0x%03X | %s | %s | %s", currblock, currblock, sprint_hex(d + i + lcklen, blocksize), lck, sprint_ascii(d + i + lcklen, blocksize));
 
         currblock++;
     }
@@ -3720,7 +3720,7 @@ static int CmdHF15Readblock(const char *Cmd) {
         PrintAndLogEx(INFO, "Tag sent no lock status, read it with security status command");
     }
 
-    PrintAndLogEx(INFO, "#%3d        |lck| ascii", blockno);
+    PrintAndLogEx(INFO, "#%4d       |lck| ascii", blockno);
     PrintAndLogEx(INFO, "------------+---+------");
     PrintAndLogEx(INFO, "%s| %s | %s"
                   , sprint_hex(d + offset, datalen)
