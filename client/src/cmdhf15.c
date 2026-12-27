@@ -3484,7 +3484,7 @@ static int CmdHF15Readmulti(const char *Cmd) {
         PrintAndLogEx(INFO, "Tag sent no lock status, read it with security status command");
     }
 
-    PrintAndLogEx(INFO, "  #         | data         |lck| ascii");
+    PrintAndLogEx(INFO, "  #        | data         |lck| ascii");
     PrintAndLogEx(INFO, "-----------+--------------+---+----------");
 
     for (int i = start; i < stop; i += stride) {
