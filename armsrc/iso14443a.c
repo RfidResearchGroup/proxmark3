@@ -188,6 +188,22 @@ Default HF 14a config is set to:
 */
 static hf14a_config_t hf14aconfig = { 0, 0, 0, 0, 0, 0, {{0}, 0, 0, 0} };
 
+// uidlen 0 = not locked
+static iso14a_enum_card_t uid_lock = {0};
+
+void iso14a_set_uid_lock(const iso14a_enum_card_t *card) {
+    if (card == NULL) {
+        memset(&uid_lock, 0, sizeof(uid_lock));
+    } else {
+        memcpy(&uid_lock, card, sizeof(uid_lock));
+    }
+}
+
+// NULL if not locked
+const iso14a_enum_card_t *iso14a_get_uid_lock(void) {
+    return (uid_lock.uidlen) ? &uid_lock : NULL;
+}
+
 static iso14a_polling_parameters_t hf14a_polling_parameters = {
     .frames = { {{ ISO14443A_CMD_WUPA }, 1, 7, 0 }},
     .frame_count = 1,
@@ -4499,6 +4515,13 @@ int GetATQA(uint8_t *resp, uint16_t resp_len, uint8_t *resp_par, const iso14a_po
 }
 
 
+static void iso14a_send_halt(void) {
+    uint8_t hlta[4] = { ISO14443A_CMD_HALT, 0x00 };
+    AddCrc14A(hlta, 2);
+    ReaderTransmit(hlta, sizeof(hlta), NULL);
+    SpinDelay(2);   // no answer within 1 ms means halted
+}
+
 int iso14443a_select_card(uint8_t *uid_ptr, iso14a_card_select_t *p_card, uint32_t *cuid_ptr, bool anticollision, uint8_t num_cascades, bool no_rats) {
     return iso14443a_select_cardEx(uid_ptr, p_card, cuid_ptr, anticollision, num_cascades, no_rats, NULL, false);
 }
@@ -4514,6 +4537,7 @@ int iso14443a_select_card_for_magic(uint8_t *uid_ptr, iso14a_card_select_t *p_ca
 // if anticollision is false, then the UID must be provided in uid_ptr[]
 // and num_cascades must be set (1: 4 Byte UID, 2: 7 Byte UID, 3: 10 Byte UID)
 // requests ATS unless no_rats is true
+// a UID lock replaces the anticollision
 int iso14443a_select_cardEx(uint8_t *uid_ptr, iso14a_card_select_t *p_card, uint32_t *cuid_ptr,
                             bool anticollision, uint8_t num_cascades, bool no_rats,
                             const iso14a_polling_parameters_t *polling_parameters, bool force_rats) {
@@ -4528,6 +4552,15 @@ int iso14443a_select_cardEx(uint8_t *uid_ptr, iso14a_card_select_t *p_card, uint
         p_card->uidlen = 0;
         memset(p_card->uid, 0, 10);
         p_card->ats_len = 0;
+    }
+
+    const iso14a_enum_card_t *lock = anticollision ? iso14a_get_uid_lock() : NULL;
+    const uint8_t *known_uid = uid_ptr;
+    if (lock) {
+        known_uid = lock->uid;
+        num_cascades = lock->uidlen / 3;
+        // an already active card does not answer the next WUPA, the others do
+        iso14a_send_halt();
     }
 
     /*
@@ -4552,10 +4585,15 @@ int iso14443a_select_cardEx(uint8_t *uid_ptr, iso14a_card_select_t *p_card, uint
     if (p_card) {
         p_card->atqa[0] = resp[0];
         p_card->atqa[1] = resp[1];
+
+        // resp is the ATQA of all cards on top of each other
+        if (lock && (lock->atqa[0] || lock->atqa[1])) {
+            memcpy(p_card->atqa, lock->atqa, sizeof(p_card->atqa));
+        }
     }
 
     // 11RF005SH or 11RF005M, Read UID again
-    if (p_card && p_card->atqa[1] == 0x00) {
+    if (lock == NULL && p_card && p_card->atqa[1] == 0x00) {
 
         if ((p_card->atqa[0] == 0x03) || (p_card->atqa[0] == 0x05)) {
 
@@ -4593,7 +4631,7 @@ int iso14443a_select_cardEx(uint8_t *uid_ptr, iso14a_card_select_t *p_card, uint
 
     if (hf14aconfig.forceanticol == 0) {
         // check for proprietary anticollision:
-        if ((resp[0] & 0x1F) == 0) {
+        if (lock == NULL && (resp[0] & 0x1F) == 0) {
             return 3;
         }
 
@@ -4611,7 +4649,7 @@ int iso14443a_select_cardEx(uint8_t *uid_ptr, iso14a_card_select_t *p_card, uint
         uint8_t uid_resp[5] = {0}; // UID + original BCC
         sel_uid[0] = sel_all[0] = 0x93 + cascade_level * 2;
 
-        if (anticollision) {
+        if (anticollision && lock == NULL) {
 
             // SELECT_ALL
             ReaderTransmit(sel_all, sizeof(sel_all), NULL);
@@ -4663,9 +4701,9 @@ int iso14443a_select_cardEx(uint8_t *uid_ptr, iso14a_card_select_t *p_card, uint
         } else {
             if (cascade_level < num_cascades - 1) {
                 uid_resp[0] = MIFARE_SELECT_CT;
-                memcpy(uid_resp + 1, uid_ptr + cascade_level * 3, 3);
+                memcpy(uid_resp + 1, known_uid + cascade_level * 3, 3);
             } else {
-                memcpy(uid_resp, uid_ptr + cascade_level * 3, 4);
+                memcpy(uid_resp, known_uid + cascade_level * 3, 4);
             }
         }
         size_t uid_resp_len = 4;
@@ -4677,7 +4715,7 @@ int iso14443a_select_cardEx(uint8_t *uid_ptr, iso14a_card_select_t *p_card, uint
         // Construct SELECT UID command
         sel_uid[1] = 0x70;                                              // transmitting a full UID (1 Byte cmd, 1 Byte NVB, 4 Byte UID, 1 Byte BCC, 2 Bytes CRC)
 
-        if (anticollision) {
+        if (anticollision && lock == NULL) {
 
             memcpy(sel_uid + 2, uid_resp, 5);                               // the UID received during anticollision with original BCC
             uint8_t bcc = sel_uid[2] ^ sel_uid[3] ^ sel_uid[4] ^ sel_uid[5]; // calculate BCC
@@ -5275,7 +5313,33 @@ static void enum_walk(uint8_t level, uint8_t casc[][3], const uint8_t choices[IS
     }
 }
 
+// Halt all other tags, then only this one answers a REQA.
+static void enum_read_atqa(iso14a_enum_t *out, uint8_t idx) {
+    uint8_t resp[16] = {0};
+
+    hf_field_off();
+    SpinDelay(10);
+    iso14443a_setup(FPGA_HF_ISO14443A_READER_LISTEN);
+
+    for (uint8_t i = 0; i < out->count; i++) {
+        if (i == idx) {
+            continue;
+        }
+
+        if (iso14443a_fast_select_card(out->cards[i].uid, out->cards[i].uidlen / 3) == 0) {
+            return;
+        }
+        iso14a_send_halt();
+    }
+
+    if (GetATQA(resp, sizeof(resp), parity_array, &REQA_POLLING_PARAMETERS) == 2 && Demod.collisionPos == 0) {
+        memcpy(out->cards[idx].atqa, resp, sizeof(out->cards[idx].atqa));
+    }
+}
+
 void EnumerateIso14443a(bool verbose) {
+
+    iso14a_set_uid_lock(NULL);
 
     enum_verbose = verbose;
     enum_abort = false;
@@ -5313,6 +5377,12 @@ void EnumerateIso14443a(bool verbose) {
     if (result.count >= ISO14A_ENUM_MAXTAGS) result.flags |= ISO14A_ENUM_TRUNCATED;
     if (converged == false && (result.flags & ISO14A_ENUM_TRUNCATED) == 0) {
         result.flags |= ISO14A_ENUM_UNSTABLE;
+    }
+
+    if (result.count > 1 && enum_abort == false && (result.flags & ISO14A_ENUM_UNSTABLE) == 0) {
+        for (uint8_t i = 0; i < result.count; i++) {
+            enum_read_atqa(&result, i);
+        }
     }
 
     FpgaDisableTracing();

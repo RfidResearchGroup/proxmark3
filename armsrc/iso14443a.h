@@ -138,6 +138,8 @@ typedef enum {
 void printHf14aConfig(void);
 void setHf14aConfig(const hf14a_config_t *hc);
 hf14a_config_t *getHf14aConfig(void);
+void iso14a_set_uid_lock(const iso14a_enum_card_t *card);
+const iso14a_enum_card_t *iso14a_get_uid_lock(void);
 void iso14a_set_timeout(uint32_t timeout);
 uint32_t iso14a_get_timeout(void);
 // Rebase absolute reader-transfer schedule after a caller restarts the SSP clock counter.

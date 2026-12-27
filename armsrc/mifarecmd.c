@@ -3828,6 +3828,54 @@ static bool mf_detect_otp2(void) {
     return true;
 }
 
+// Magic wakeups carry no UID, any card in the field can answer.
+// With a UID lock, block 0 tells if it was the locked card.  Resets the field.
+static bool mf_wup_is_locked_card(uint8_t *wup1, uint8_t *wup2, uint8_t wup2_len) {
+    const iso14a_enum_card_t *lock = iso14a_get_uid_lock();
+    if (lock == NULL) {
+        return true;
+    }
+
+    uint8_t resp[MAX_MIFARE_FRAME_SIZE] = {0x00};
+    uint8_t par[MAX_MIFARE_PARITY_SIZE] = {0x00};
+    uint8_t rdbl00[4] = {ISO14443A_CMD_READBLOCK, 0x00, 0x02, 0xa8};
+    bool found = false;
+
+    // second try without wup2, gen1b does not know it
+    for (uint8_t i = 0; i < 2 && found == false; i++) {
+        mf_reset_card();
+        ReaderTransmitBitsPar(wup1, 7, NULL, NULL);
+        if (ReaderReceive(resp, sizeof(resp), par) == 0) {
+            continue;
+        }
+
+        if (i == 0) {
+            ReaderTransmit(wup2, wup2_len, NULL);
+            if (ReaderReceive(resp, sizeof(resp), par) == 0 || resp[0] != 0x0A) {
+                continue;
+            }
+        }
+
+        ReaderTransmit(rdbl00, sizeof(rdbl00), NULL);
+        if (ReaderReceive(resp, sizeof(resp), par) != 18 || CheckCrc14A(resp, 18) == false) {
+            continue;
+        }
+
+        found = (memcmp(resp, lock->uid, MIN(lock->uidlen, 7)) == 0);
+
+        // Ultralight has BCC0 after the third UID byte
+        if (found == false && lock->uidlen == 7) {
+            found = (memcmp(resp, lock->uid, 3) == 0) && (memcmp(resp + 4, lock->uid + 3, 4) == 0);
+        }
+    }
+
+    mf_reset_card();
+    if (found == false && g_dbglevel >= DBG_INFO) {
+        DbpString("Magic wakeup not answered by this card, ignored");
+    }
+    return found;
+}
+
 void MifareCIdent(bool is_mfc, uint8_t keytype, uint8_t *key) {
     // variables
     uint8_t rec[1] = {0x00};
@@ -3861,7 +3909,13 @@ void MifareCIdent(bool is_mfc, uint8_t keytype, uint8_t *key) {
 
     // Generation 1 test
     ReaderTransmitBitsPar(wupC1, 7, NULL, NULL);
-    if (ReaderReceive(rec, 1, recpar) && (rec[0] == 0x0A)) {
+    if (ReaderReceive(rec, 1, recpar) && (rec[0] == 0x0A) && mf_wup_is_locked_card(wupC1, wupC2, sizeof(wupC2))) {
+
+        if (iso14a_get_uid_lock()) {
+            // the check above reset the card
+            ReaderTransmitBitsPar(wupC1, 7, NULL, NULL);
+            ReaderReceive(rec, 1, recpar);
+        }
 
         flag = MAGIC_FLAG_GEN_1A;
         ReaderTransmit(wupC2, sizeof(wupC2), NULL);
@@ -4049,7 +4103,7 @@ void MifareCIdent(bool is_mfc, uint8_t keytype, uint8_t *key) {
 
     // GDM alt magic wakeup (20)
     ReaderTransmitBitsPar(wupGDM1, 7, NULL, NULL);
-    if (ReaderReceive(rec, 1, recpar) && (rec[0] == 0x0a)) {
+    if (ReaderReceive(rec, 1, recpar) && (rec[0] == 0x0a) && mf_wup_is_locked_card(wupGDM1, wupGDM2, sizeof(wupGDM2))) {
         flag |= MAGIC_FLAG_GDM_WUP_20;
     }
 

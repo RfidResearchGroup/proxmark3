@@ -866,25 +866,10 @@ static int hf14a_timeslot_select(bool disconnect_after, bool verbose, bool print
     return res;
 }
 
-static int CmdHF14AEnum(const char *Cmd) {
-    CLIParserContext *ctx;
-    CLIParserInit(&ctx, "hf 14a enum",
-                  "Enumerate every ISO14443-A tag in the field at once (multi-tag anticollision).\n"
-                  "Place two or more tags on the antenna and each UID is listed.",
-                  "hf 14a enum\n"
-                  "hf 14a enum -v    -> also print each pass and tag found");
-
-    void *argtable[] = {
-        arg_param_begin,
-        arg_lit0("v", "verbose", "verbose output"),
-        arg_param_end
-    };
-    CLIExecWithReturn(ctx, Cmd, argtable, true);
-    uint8_t verbose = arg_get_lit(ctx, 1) ? 1 : 0;
-    CLIParserFree(ctx);
-
+static int hf14a_enum(bool verbose, iso14a_enum_t *out) {
+    uint8_t payload = verbose;
     clearCommandBuffer();
-    SendCommandNG(CMD_HF_ISO14443A_ENUM, &verbose, sizeof(verbose));
+    SendCommandNG(CMD_HF_ISO14443A_ENUM, &payload, sizeof(payload));
 
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_HF_ISO14443A_ENUM, &resp, 20000) == false) {
@@ -908,28 +893,77 @@ static int CmdHF14AEnum(const char *Cmd) {
         return PM3_ESOFT;
     }
 
-    if (r->flags & ISO14A_ENUM_UNSTABLE) {
-        PrintAndLogEx(WARNING, "UID set did not stabilize - a randomized-UID or colliding tag may be present; UIDs below are unreliable");
-    }
+    memset(out, 0, sizeof(iso14a_enum_t));
+    memcpy(out, r, resp.length);
+    return PM3_SUCCESS;
+}
 
-    if (r->count == 0) {
-        PrintAndLogEx(INFO, "no tags found");
-        if (r->flags & ISO14A_ENUM_TRUNCATED) {
-            PrintAndLogEx(WARNING, "enumeration stopped at its walk limit");
-        }
-        return PM3_SUCCESS;
-    }
+// solid background, neighbours differ. End with AEND
+static const char *hf14a_tag_color(uint8_t idx) {
+    return (idx & 1) ? "\x1b[43m" ANSI_BLACK : "\x1b[44;1m" ANSI_BRIGHT_WHITE;
+}
 
-    PrintAndLogEx(SUCCESS, "found " _GREEN_("%u") " tag(s) in the field", r->count);
+static void hf14a_print_enum(const iso14a_enum_t *r) {
+    PrintAndLogEx(SUCCESS, "Found " _YELLOW_("%u") " tag%s in the field", r->count, (r->count == 1) ? "" : "s");
     for (uint8_t i = 0; i < r->count; i++) {
-        iso14a_enum_card_t *c = &r->cards[i];
-        PrintAndLogEx(SUCCESS, "  %u | UID " _GREEN_("%s") " | SAK " _GREEN_("%02X"),
-                      i + 1, sprint_hex(c->uid, c->uidlen), c->sak);
+        const iso14a_enum_card_t *c = &r->cards[i];
+        PrintAndLogEx(SUCCESS, " %s %u " AEND " | UID " _GREEN_("%s") " | SAK " _GREEN_("%02X"),
+                      hf14a_tag_color(i), i + 1, sprint_hex(c->uid, c->uidlen), c->sak);
     }
 
     if (r->flags & ISO14A_ENUM_TRUNCATED) {
         PrintAndLogEx(WARNING, "enumeration stopped early (%u tag cap or walk limit) - more may be present", ISO14A_ENUM_MAXTAGS);
     }
+}
+
+// NULL unlocks
+static int hf14a_lock_uid(iso14a_enum_card_t *card) {
+    clearCommandBuffer();
+    SendCommandNG(CMD_HF_ISO14443A_LOCK_UID, (uint8_t *)card, (card) ? sizeof(iso14a_enum_card_t) : 0);
+    PacketResponseNG resp;
+    if (WaitForResponseTimeout(CMD_HF_ISO14443A_LOCK_UID, &resp, 2000) == false) {
+        PrintAndLogEx(WARNING, "timeout while waiting for reply");
+        return PM3_ETIMEOUT;
+    }
+    return resp.status;
+}
+
+static int CmdHF14AEnum(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf 14a enum",
+                  "Enumerate every ISO14443-A tag in the field at once (multi-tag anticollision).\n"
+                  "Place two or more tags on the antenna and each UID is listed.",
+                  "hf 14a enum\n"
+                  "hf 14a enum -v    -> also print each pass and tag found");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_lit0("v", "verbose", "verbose output"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    bool verbose = arg_get_lit(ctx, 1);
+    CLIParserFree(ctx);
+
+    iso14a_enum_t r;
+    int res = hf14a_enum(verbose, &r);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if (r.flags & ISO14A_ENUM_UNSTABLE) {
+        PrintAndLogEx(WARNING, "UID set did not stabilize - a randomized-UID or colliding tag may be present; UIDs below are unreliable");
+    }
+
+    if (r.count == 0) {
+        PrintAndLogEx(INFO, "no tags found");
+        if (r.flags & ISO14A_ENUM_TRUNCATED) {
+            PrintAndLogEx(WARNING, "enumeration stopped at its walk limit");
+        }
+        return PM3_SUCCESS;
+    }
+
+    hf14a_print_enum(&r);
     return PM3_SUCCESS;
 }
 
@@ -1101,6 +1135,40 @@ plot:
         return res;
 }
 
+static int hf14a_info_all(iso14a_enum_t *tags, bool verbose, bool do_nack_test, bool do_aid_search) {
+    PrintAndLogEx(NORMAL, "");
+    hf14a_print_enum(tags);
+
+    int res = PM3_SUCCESS;
+    for (uint8_t i = 0; i < tags->count; i++) {
+        iso14a_enum_card_t *c = &tags->cards[i];
+
+        res = hf14a_lock_uid(c);
+        if (res != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "failed to lock on to tag %u", i + 1);
+            break;
+        }
+
+        if (i == 0) {
+            PrintAndLogEx(NORMAL, "");
+        }
+        char title[80] = {0};
+        snprintf(title, sizeof(title), "Tag %u / %u  |  UID %s", i + 1, tags->count, sprint_hex_inrow(c->uid, c->uidlen));
+        PrintAndLogEx(INFO, "%s  %-64s" AEND, hf14a_tag_color(i), title);
+
+        int sel_state = infoHF14A(verbose, do_nack_test, do_aid_search, true, true);
+        if (sel_state <= 0 || sel_state == 5) {
+            PrintAndLogEx(WARNING, "no answer from UID %s", sprint_hex(c->uid, c->uidlen));
+            if (c->uidlen == 4 && c->uid[0] == 0x08) {
+                PrintAndLogEx(INFO, "random UID, changes when the field is reset. Test this tag alone");
+            }
+        }
+    }
+
+    int unlock = hf14a_lock_uid(NULL);
+    return (res == PM3_SUCCESS) ? unlock : res;
+}
+
 static int CmdHF14AInfo(const char *Cmd) {
     bool verbose = true;
     bool do_nack_test = false;
@@ -1108,7 +1176,8 @@ static int CmdHF14AInfo(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14a info",
-                  "This command makes more extensive tests against a ISO14443a tag in order to collect information",
+                  "This command makes more extensive tests against a ISO14443a tag in order to collect information\n"
+                  "Supports up to eight tags in the field at the same time, each one is tested in turn",
                   "hf 14a info -nsv -> shows full information about the card\n");
 
     void *argtable[] = {
@@ -1125,6 +1194,17 @@ static int CmdHF14AInfo(const char *Cmd) {
     do_aid_search = arg_get_lit(ctx, 3);
 
     CLIParserFree(ctx);
+
+    iso14a_enum_t tags;
+    int res = hf14a_enum(false, &tags);
+    if (res == PM3_EOPABORTED) {
+        return res;
+    }
+
+    // a tag with a new UID on every wakeup looks like many tags
+    if (res == PM3_SUCCESS && tags.count > 1 && (tags.flags & ISO14A_ENUM_UNSTABLE) == 0) {
+        return hf14a_info_all(&tags, verbose, do_nack_test, do_aid_search);
+    }
 
     int sel_state = infoHF14A(verbose, do_nack_test, do_aid_search, true, true);
 
