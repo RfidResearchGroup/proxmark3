@@ -3,6 +3,11 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mfdes info`, `lsapp`, `mad`, `dump` - an application list the card refuses is shown as n/a, not as 0 (@matrix)
+- Fixed `hf mfdes mad`, `dump` - free memory was 0 after a refused application list (@matrix)
+- Fixed `hf mfdes dump` - key settings and key version the card did not give were saved as 00 (@matrix)
+- Fixed `hf mfdes dump`, `view` - a refused application list was saved as an empty card and shown as 0 applications (@matrix)
+- Fixed `tools/dfc_converter.py` - a dump without key settings stopped with a KeyError, now with a conversion error (@matrix)
 - Changed `tools/shell.nix` - added git, use Lua 5.4 so the system Lua is picked up (@Jabb0)
 - Fixed standalone modes `HF_LEGICSIM` and `HF_MFCSIM` - the dump file size error prints the size of the file (@mfcarroll)
 - Changed `hf search` - EMV / SEOS hints follow the AID search, no duplicates (@iceman1001)
