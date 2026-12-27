@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `emv` commands - APDU logging setting restored on exit (@iceman1001)
 - Fixed `emv scan` - APDU logging setting restored on exit (@iceman1001)
 - Changed `lf paradox demod`, `reader` - checksum ok/fail on the card line, reader returns the result (@iceman1001)
 - Fixed `emv scan` - memory leaks on error paths, PSE search printed wrong SFI (@adrian-stepien)
