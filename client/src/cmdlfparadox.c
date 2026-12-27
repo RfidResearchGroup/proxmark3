@@ -242,7 +242,8 @@ int demodParadox(bool verbose, bool oldChksum) {
     }
 
     free(bits);
-    return PM3_SUCCESS;
+    // the card is printed, but a CRC error is not a valid read
+    return (chksum == crc) ? PM3_SUCCESS : PM3_ESOFT;
 }
 
 static int CmdParadoxDemod(const char *Cmd) {

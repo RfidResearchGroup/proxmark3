@@ -2520,7 +2520,7 @@ search_graph:
             goto out;
         }
     }
-    // paradox only checks its preamble and Manchester, a CRC error still decodes
+    // paradox prints a card with a CRC error, so WatchNET and ICT come first
     if (demodParadox(true, false) == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "\nValid " _GREEN_("Paradox ID") " found!");
         if (search_cont) {
