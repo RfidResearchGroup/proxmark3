@@ -104,6 +104,14 @@ const char *KSX6924LookupBrand(const uint8_t *aid, size_t aid_len, const char *d
 // (balance_hdr left as is when absent); true when an ADF was found
 bool KSX6924ParseConfigFCI(const uint8_t *fci, size_t fci_len, uint8_t *adf, size_t *adf_len, uint8_t *balance_hdr);
 
+#define KSX6924_FILES_MAX 16
+
+// Config DF tag 9F10, 3 bytes per file: type << 5 | SFI, max length; returns the file count
+size_t KSX6924ParseConfigFiles(const uint8_t *fci, size_t fci_len, uint8_t *files, size_t max_files);
+
+// "SFI 04 type 4 max 52, ..." for count files as KSX6924ParseConfigFiles wrote them
+void KSX6924ConfigFilesStr(char *out, size_t outlen, const uint8_t *files, size_t count);
+
 // AID of the last selected ADF, 0 when none
 size_t KSX6924SelectedADF(const uint8_t **aid);
 
