@@ -139,7 +139,7 @@ static const AIDList_t AIDlist [] = {
     { CV_OTHER, "A0000008381010" },              // SL Resekort - Swedish domestic transportation card with payment
 };
 
-enum CardPSVendor GetCardPSVendor(uint8_t *AID, size_t AIDlen) {
+enum CardPSVendor GetCardPSVendor(const uint8_t *AID, size_t AIDlen) {
     char buf[100] = {0};
     if (AIDlen < 1)
         return CV_NA;
@@ -1286,11 +1286,28 @@ static struct tlvdb *emv_selected_fci(const struct tlv *aid, const uint8_t *data
 
     struct tlvdb *name = tlvdb_find(fci->children, 0x84);
     if (fci->tag.tag != 0x6f || !name || tlvdb_find_next(name, 0x84) ||
-            name->tag.len < aid->len || memcmp(name->tag.value, aid->value, aid->len)) {
+            name->tag.len < aid->len || name->tag.len > 16 || memcmp(name->tag.value, aid->value, aid->len)) {
         tlvdb_free(fci);
         return NULL;
     }
     return fci;
+}
+
+// Book B 3.3.2.5 C and Tables 3-5/3-6. An absent, empty or zero ID uses the ADF name.
+bool EMVIsVisaKernel3(struct tlvdb *entry, struct tlvdb *fci) {
+    if (!entry || entry->tag.tag != 0x61 || !fci || fci->tag.tag != 0x6f)
+        return false;
+    const struct tlv *aid = emv_application_aid(fci);
+    if (!aid || GetCardPSVendor(aid->value, aid->len) != CV_VISA)
+        return false;
+
+    struct tlvdb *kernel = tlvdb_find(entry->children, 0x9f2a);
+    if (!kernel)
+        return true;
+    if (tlvdb_find_next(kernel, 0x9f2a) || kernel->tag.len == 2 || kernel->tag.len > 8)
+        return false;
+    return !kernel->tag.len || kernel->tag.value[0] == 3 ||
+           (kernel->tag.len == 1 && kernel->tag.value[0] == 0);
 }
 
 static int emv_select_ppse_entry(struct tlvdb *entries, struct tlvdb *applications, emv_ppse_selection_t *selection) {
@@ -1317,6 +1334,7 @@ static int emv_select_ppse_entry(struct tlvdb *entries, struct tlvdb *applicatio
             continue;
         tlvdb_add(applications, fci);
         selection->len = len;
+        selection->visa_kernel3 = EMVIsVisaKernel3(entry, fci);
         return PM3_SUCCESS;
     }
     return PM3_ENODATA;
@@ -1349,6 +1367,14 @@ int EMVSelectionSelfTests(void) {
     const struct tlv requested = {0x4f, sizeof(aid), aid};
     struct tlvdb *fci = emv_selected_fci(&requested, padded, sizeof(padded));
     bool valid = fci != NULL;
+    tlvdb_free(fci);
+    static const uint8_t full[] = {0x6f, 9, 0x84, 7, 0xf0, 0, 0, 0, 2, 0x10, 0x10};
+    fci = emv_selected_fci(&requested, full, sizeof(full));
+    valid = valid && fci;
+    tlvdb_free(fci);
+    static const uint8_t overlong[21] = {0x6f, 19, 0x84, 17, 0xf0, 0, 0, 0, 2};
+    fci = emv_selected_fci(&requested, overlong, sizeof(overlong));
+    valid = valid && !fci;
     tlvdb_free(fci);
     static const uint8_t other[] = {0x6f, 7, 0x84, 5, 0xf0, 0, 0, 0, 3};
     fci = emv_selected_fci(&requested, other, sizeof(other));

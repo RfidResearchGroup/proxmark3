@@ -2947,6 +2947,43 @@ static int CmdEMVInternalAuthenticate(const char *Cmd) {
     return n; \
     }
 
+// The profiles differ in TTQ and, for CDA, byte 3 of Terminal Capabilities.
+static size_t emv_reader_profiles(Iso7816CommandChannel channel, bool visa_kernel3, const struct tlv *pdol,
+                                  TransactionType_t profiles[TT_END]) {
+    bool ttq = false;
+    bool capabilities = false;
+    if (pdol) {
+        const uint8_t *data = pdol->value;
+        size_t left = pdol->len;
+        while (left) {
+            struct tlv entry;
+            if (!dol_read_entry(&data, &left, &entry))
+                return 0;
+            if (entry.tag == 0x9f66) {
+                if (ttq || entry.len != 4)
+                    visa_kernel3 = false;
+                ttq = ttq || entry.len != 0;
+            }
+            if (entry.tag == 0x9f33 && entry.len >= 3)
+                capabilities = true;
+        }
+    }
+
+    size_t count = 0;
+    bool qvsdc_first = channel == CC_CONTACTLESS && visa_kernel3 && ttq;
+    if (qvsdc_first)
+        profiles[count++] = TT_QVSDCMCHIP;
+    profiles[count++] = TT_MSD;
+    if (channel == CC_CONTACT || ttq) {
+        profiles[count++] = TT_VSDC;
+        if (!qvsdc_first)
+            profiles[count++] = TT_QVSDCMCHIP;
+    }
+    if (channel == CC_CONTACT || capabilities)
+        profiles[count++] = TT_CDA;
+    return count;
+}
+
 static int InitTransactionParameters(struct tlvdb *tlvRoot, bool paramLoadJSON, enum TransactionType TrType, bool GenACGPO) {
 
     int res = ParamLoadDefaults(tlvRoot);
@@ -4841,6 +4878,70 @@ static int emv_test_tlv(void) {
     return valid ? PM3_SUCCESS : PM3_EWRONGANSWER;
 }
 
+static int emv_test_reader_profiles(void) {
+    // SELECT returns a full DF name even when PPSE lists only a prefix.
+    static const char visa_entry[] = "61094f07a0000000031010";
+    static const char visa_ttq[] = "6f118407a0000000031010a5069f38039f6604";
+    static const char mc_caps[] = "6f118407a0000000041010a5069f38039f3303";
+    static const struct {
+        const char *name;
+        Iso7816CommandChannel channel;
+        const char *entry;
+        const char *fci;
+        const char *expected[TT_END + 1];  // Encoded tag 83 for each attempt.
+    } cases[] = {
+        {"Visa", CC_CONTACTLESS, visa_entry, visa_ttq, {"830426000000", "830486000000", "830446000000"}},
+        {"Visa prefix", CC_CONTACTLESS, "61074f05a000000003", visa_ttq, {"830426000000", "830486000000", "830446000000"}},
+        {"Visa prefix, Kernel 3", CC_CONTACTLESS, "610b4f05a0000000039f2a0103", visa_ttq, {"830426000000", "830486000000", "830446000000"}},
+        {"Visa prefix, Kernel 2", CC_CONTACTLESS, "610b4f05a0000000039f2a0102", visa_ttq, {"830486000000", "830446000000", "830426000000"}},
+        {
+            "Mastercard, Kernel 3", CC_CONTACTLESS, "610b4f05a0000000049f2a0103", "6f118407a0000000041010a5069f38039f6604",
+            {"830486000000", "830446000000", "830426000000"}
+        },
+        {"Zero kernel ID", CC_CONTACTLESS, "610d4f07a00000000310109f2a0100", visa_ttq, {"830426000000", "830486000000", "830446000000"}},
+        {"Empty kernel ID", CC_CONTACTLESS, "610c4f07a00000000310109f2a00", visa_ttq, {"830426000000", "830486000000", "830446000000"}},
+        {"Extended Kernel 3 ID", CC_CONTACTLESS, "610f4f07a00000000310109f2a03030000", visa_ttq, {"830426000000", "830486000000", "830446000000"}},
+        {"Invalid kernel ID length", CC_CONTACTLESS, "610e4f07a00000000310109f2a020300", visa_ttq, {"830486000000", "830446000000", "830426000000"}},
+        {"No PPSE entry", CC_CONTACTLESS, NULL, visa_ttq, {"830486000000", "830446000000", "830426000000"}},
+        {"Capabilities only", CC_CONTACTLESS, "61094f07a0000000041010", mc_caps, {"83032008C0", "83032008C8"}},
+        {"Contact, capabilities only", CC_CONTACT, NULL, mc_caps, {"83032008C0", "83032008C0", "83032008C0", "83032008C8"}},
+        {
+            "Capabilities then TTQ", CC_CONTACTLESS, visa_entry, "6f148407a0000000031010a5099f38069f33039f6604",
+            {"83072008C026000000", "83072008C086000000", "83072008C046000000", "83072008C826000000"}
+        },
+        {"Short TTQ", CC_CONTACTLESS, visa_entry, "6f118407a0000000031010a5069f38039f6602", {"83028600", "83024600", "83022600"}},
+        {"No PDOL", CC_CONTACTLESS, visa_entry, "6f098407a0000000031010", {"8300"}},
+        {"Truncated PDOL", CC_CONTACTLESS, visa_entry, "6f108407a0000000031010a5059f38029f66", {NULL}},
+    };
+
+    size_t failures = 0;
+    for (size_t i = 0; i < ARRAYLEN(cases); i++) {
+        struct tlvdb *entry = cases[i].entry ? emv_test_parse(cases[i].entry) : NULL;
+        struct tlvdb *db = emv_test_parse(cases[i].fci);
+        const struct tlv *pdol = tlvdb_get(db, EMV_PDOL, NULL);
+        TransactionType_t profiles[TT_END];
+        size_t count = emv_reader_profiles(cases[i].channel, EMVIsVisaKernel3(entry, db), pdol, profiles);
+        bool ok = db && (!cases[i].entry || entry) && !cases[i].expected[count];
+        for (size_t j = 0; ok && j < count; j++) {
+            int res = InitTransactionParameters(db, false, profiles[j], false);
+            struct tlv *data = res ? NULL : dol_process(pdol, db, 0x83);
+            size_t len;
+            uint8_t *encoded = tlv_encode(data, &len);
+            ok = encoded && cases[i].expected[j] && !strcmp(sprint_hex_inrow(encoded, len), cases[i].expected[j]);
+            free(encoded);
+            free(data);
+        }
+        tlvdb_free(db);
+        tlvdb_free(entry);
+        if (!ok) {
+            failures++;
+            PrintAndLogEx(FAILED, "GPO profile test failed (%s)", cases[i].name);
+        }
+    }
+    PrintAndLogEx(failures ? FAILED : SUCCESS, "GPO profile tests: %zu cases, %zu failures", ARRAYLEN(cases), failures);
+    return failures ? PM3_ESOFT : PM3_SUCCESS;
+}
+
 static int emv_test_dol(void) {
     // A 128-byte field must not consume the next tag as a BER length.
     static const uint8_t fields[] = {0x9f, 0x4e, 0x80, 0x9f, 0x02, 3, 0x5a, 4};
@@ -4998,6 +5099,7 @@ static int CmdEMVTest(const char *Cmd) {
     CLIParserFree(ctx);
 
     int res = emv_test_tlv();
+    if (emv_test_reader_profiles() != PM3_SUCCESS) res = PM3_ESOFT;
     if (emv_test_dol() != PM3_SUCCESS) res = PM3_ESOFT;
     if (emv_test_gpo_records() != PM3_SUCCESS) res = PM3_ESOFT;
     if (emv_test_log_record() != PM3_SUCCESS) res = PM3_ESOFT;
@@ -5412,14 +5514,22 @@ out:
     return ret;
 }
 
-static int emv_reader_gpo(Iso7816CommandChannel channel, struct tlvdb *root, const struct tlv **afl, bool verbose) {
+static int emv_reader_gpo(Iso7816CommandChannel channel, struct tlvdb *root, const struct tlv **afl, bool visa_kernel3, bool verbose) {
     uint8_t buf[APDU_RES_LEN];
     size_t len = 0;
     uint16_t sw = 0;
     const struct tlv *pdol = tlvdb_get(root, EMV_PDOL, NULL);
     int res = PM3_EAPDU_FAIL;
 
-    for (TransactionType_t tt = TT_MSD; tt < TT_END; tt++) {
+    TransactionType_t profiles[TT_END];
+    size_t count = emv_reader_profiles(channel, visa_kernel3, pdol, profiles);
+    if (!count) {
+        PrintAndLogEx(FAILED, "Invalid PDOL (9F38)");
+        return PM3_EWRONGANSWER;
+    }
+
+    for (size_t i = 0; i < count; i++) {
+        TransactionType_t tt = profiles[i];
         // create transaction parameters
         res = InitTransactionParameters(root, false, tt, false);
         if (res)
@@ -5754,7 +5864,7 @@ static int CmdEMVReader(const char *Cmd) {
             }
         }
 
-        res = emv_reader_gpo(channel, tlvRoot, &AFL, verbose);
+        res = emv_reader_gpo(channel, tlvRoot, &AFL, ppse.visa_kernel3, verbose);
         if (res == PM3_EMALLOC)
             PrintAndLogEx(FAILED, "Out of memory while preparing or decoding GPO");
         if (!res && AFL && AFL->len) {
