@@ -1619,7 +1619,7 @@ static int emv_extract_log_info(uint8_t *response, size_t reslen, uint8_t *lid, 
     if (!response || !reslen || !lid || !lrecs)
         return PM3_EINVARG;
 
-    struct tlvdb *t = tlvdb_parse_multi(response, reslen);
+    struct tlvdb *t = tlvdb_parse_multi_emv(response, reslen);
     if (t == NULL) {
         PrintAndLogEx(INFO, "root null");
         return PM3_EINVARG;
@@ -1791,7 +1791,7 @@ static int emv_parse_track2(const uint8_t *d, size_t n, bool verbose) {
 
 static int emv_parse_card_details(uint8_t *response, size_t reslen, bool verbose) {
 
-    struct tlvdb *root = tlvdb_parse_multi(response, reslen);
+    struct tlvdb *root = tlvdb_parse_multi_emv(response, reslen);
     if (root == NULL) {
         return PM3_EINVARG;
     }
@@ -2055,7 +2055,7 @@ static int CmdEMVSelect(const char *Cmd) {
     }
 
     if (decodeTLV)
-        TLVPrintFromBuffer(buf, len);
+        EMVPrintFromBuffer(buf, len);
 
     SetAPDULogging(restore_apdu_logging);
     return PM3_SUCCESS;
@@ -2289,7 +2289,7 @@ static int CmdEMVPPSE(const char *Cmd) {
         PrintAndLogEx(WARNING, "The card returned no FCI data for the selected payment directory");
     } else {
         PrintAndLogEx(INFO, "Payment directory FCI:");
-        if (!TLVPrintFromBuffer(buf, len))
+        if (!EMVPrintFromBuffer(buf, len))
             PrintAndLogEx(INFO, "Raw response: %s", sprint_hex_inrow(buf, len));
         emv_parse_card_details(buf, len, decodeTLV);
     }
@@ -4687,6 +4687,18 @@ static int emv_test_tlv(void) {
     valid = valid && second && second->len == 1 && second->value[0] == 'B';
     tlvdb_free(db);
     db = tlvdb_parse(padded, sizeof(padded));
+    valid = valid && !db;
+    tlvdb_free(db);
+
+    static const uint8_t siblings[] = {0, 0x6f, 4, 0, 0x50, 1, 'A', 0, 0x51, 1, 'B', 0};
+    db = tlvdb_parse_multi_emv(siblings, sizeof(siblings));
+    second = tlvdb_get_tlv(tlvdb_find_next(db, 0x51));
+    valid = valid && tlvdb_get_inchild(db, 0x50, NULL) && second && second->len == 1 && second->value[0] == 'B';
+    tlvdb_free(db);
+    db = tlvdb_parse_emv(siblings, sizeof(siblings));
+    valid = valid && !db;
+    tlvdb_free(db);
+    db = tlvdb_parse_multi(siblings, sizeof(siblings));
     valid = valid && !db;
     tlvdb_free(db);
     PrintAndLogEx(valid ? SUCCESS : FAILED, "EMV tag encoding and replacement %s", valid ? "passed" : "failed");

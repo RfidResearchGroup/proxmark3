@@ -167,7 +167,7 @@ static bool tlvdb_parse_children(struct tlvdb *parent, bool padded) {
     return true;
 }
 
-static struct tlvdb *tlvdb_parse_single(const unsigned char *buf, size_t len, bool padded) {
+static struct tlvdb *tlvdb_parse_buffer(const unsigned char *buf, size_t len, bool padded, bool multi) {
     struct tlvdb_root *root;
     if (!len || !buf || len > SIZE_MAX - sizeof(*root))
         return NULL;
@@ -183,67 +183,39 @@ static struct tlvdb *tlvdb_parse_single(const unsigned char *buf, size_t len, bo
     if (padded)
         tlvdb_skip_padding(&value, &left);
 
-    bool parsed = tlvdb_parse_one(&root->db, NULL, &value, &left, padded);
-    if (padded)
-        tlvdb_skip_padding(&value, &left);
-    if (parsed && left == 0)
-        return &root->db;
+    struct tlvdb *db = &root->db;
+    while (tlvdb_parse_one(db, NULL, &value, &left, padded)) {
+        if (padded)
+            tlvdb_skip_padding(&value, &left);
+        if (!left)
+            return &root->db;
+        if (!multi)
+            break;
+
+        db->next = calloc(1, sizeof(*db));
+        if (!db->next)
+            break;
+        db = db->next;
+    }
 
     tlvdb_root_free(root);
     return NULL;
 }
 
 struct tlvdb *tlvdb_parse(const unsigned char *buf, size_t len) {
-    return tlvdb_parse_single(buf, len, false);
+    return tlvdb_parse_buffer(buf, len, false, false);
 }
 
 struct tlvdb *tlvdb_parse_emv(const unsigned char *buf, size_t len) {
-    return tlvdb_parse_single(buf, len, true);
+    return tlvdb_parse_buffer(buf, len, true, false);
 }
 
 struct tlvdb *tlvdb_parse_multi(const unsigned char *buf, size_t len) {
-    struct tlvdb_root *root;
-    const unsigned char *tmp;
-    size_t left;
+    return tlvdb_parse_buffer(buf, len, false, true);
+}
 
-    if (len == 0 || buf == NULL || len > SIZE_MAX - sizeof(*root)) {
-        return NULL;
-    }
-
-    root = calloc(1, sizeof(*root) + len);
-    if (root == NULL) {
-        return NULL;
-    }
-
-    root->len = len;
-    memcpy(root->buf, buf, len);
-
-    tmp = root->buf;
-    left = len;
-
-    if (tlvdb_parse_one(&root->db, NULL, &tmp, &left, false) == false) {
-        goto err;
-    }
-
-    while (left != 0) {
-        struct tlvdb *db = calloc(1, sizeof(*db));
-        if (db == NULL) {
-            goto err;
-        }
-
-        if (tlvdb_parse_one(db, NULL, &tmp, &left, false) == false) {
-            free(db);
-            goto err;
-        }
-
-        tlvdb_add(&root->db, db);
-    }
-
-    return &root->db;
-
-err:
-    tlvdb_root_free(root);
-    return NULL;
+struct tlvdb *tlvdb_parse_multi_emv(const unsigned char *buf, size_t len) {
+    return tlvdb_parse_buffer(buf, len, true, true);
 }
 
 bool tlvdb_parse_root(struct tlvdb_root *root) {

@@ -162,8 +162,7 @@ static void emv_print_cb(void *data, const struct tlv *tlv, int level, bool is_l
     }
 }
 
-bool TLVPrintFromBuffer(uint8_t *data, int datalen) {
-    struct tlvdb *t = tlvdb_parse_multi(data, datalen);
+static bool tlv_print_and_free(struct tlvdb *t) {
     if (t) {
         PrintAndLogEx(INFO, "-------------------- " _CYAN_("TLV decoded") " --------------------");
 
@@ -174,6 +173,14 @@ bool TLVPrintFromBuffer(uint8_t *data, int datalen) {
         PrintAndLogEx(WARNING, "TLV ERROR: Can't parse response as TLV tree.");
     }
     return false;
+}
+
+bool TLVPrintFromBuffer(uint8_t *data, int datalen) {
+    return tlv_print_and_free(tlvdb_parse_multi(data, datalen));
+}
+
+bool EMVPrintFromBuffer(const uint8_t *data, size_t datalen) {
+    return tlv_print_and_free(tlvdb_parse_multi_emv(data, datalen));
 }
 
 void TLVPrintFromTLVLev(struct tlvdb *tlv, int level) {
@@ -1028,7 +1035,7 @@ int EMVSelect(Iso7816CommandChannel channel, bool ActivateField, bool LeaveField
                                   AID, AIDLen, Result, MaxResultLen, ResultLen, sw);
     if (!LeaveFieldON) DropFieldEx(channel);
     if (!res && tlv && *ResultLen) {
-        struct tlvdb *t = tlvdb_parse_multi(Result, *ResultLen);
+        struct tlvdb *t = tlvdb_parse_multi_emv(Result, *ResultLen);
         if (t) tlvdb_add(tlv, t);
     }
     return res;
