@@ -3354,6 +3354,7 @@ static void TransmitFor14443a(const uint8_t *cmd, uint16_t len, uint32_t *timing
             *timing = (GetCountSspClk() + 8) & 0xfffffff8;
         } else {
             PrepareDelayedTransfer(*timing & 0x00000007);        // Delay transfer (fine tuning - up to 7 MF clock ticks)
+            len = get_tosend()->max;                             // the delay adds a byte
         }
 
         while (GetCountSspClk() < (*timing & 0xfffffff8)) {};    // Delay transfer (multiple of 8 MF clock ticks)
@@ -5723,7 +5724,7 @@ void ReaderMifare(bool first_try, uint8_t block, uint8_t keytype) {
         WDT_HIT();
 
         // Test if the action was cancelled
-        if (checkbtn_cnt == 1000) {
+        if (checkbtn_cnt == 10) {  // a round is ~79 ms, mostly waiting for sync_time
             if (BUTTON_PRESS() || data_available()) {
                 isOK = 5;
                 return_status = PM3_EOPABORTED;
