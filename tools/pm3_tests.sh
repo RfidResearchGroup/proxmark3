@@ -767,7 +767,7 @@ while true; do
                                                                      "PAC/Stanley - Card: CD4F5552, Raw: FF2049906D8511C593155B56D5B2649F"; then break; fi
       if ! CheckExecute "lf T55 paradox test"               "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_paradox.pm3; lf search -1'" "Paradox ID found"; then break; fi
       if ! CheckExecute "lf T55 paradox test 2"             "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_paradox.pm3; lf paradox demod'" \
-                                                                     "Paradox - ID: 004209dea FC: 96 Card: 40426, Checksum: b2, Raw: 0f55555695596a6a9999a59a"; then break; fi
+                                                                     "Paradox - ID: 004209dea FC: 96 Card: 40426, Checksum: b2 \\( ok \\), Raw: 0f55555695596a6a9999a59a"; then break; fi
       # trimmed inside the only frame that has a preamble
       if ! CheckExecute "lf T55 paradox cut frame"          "$CLIENTBIN -c 'data setdebugmode -1; data load -f traces/lf_ATA5577_paradox.pm3; data rtrim -i 6000; lf paradox demod'" "Paradox frame is cut off"; then break; fi
       if ! CheckExecute "lf T55 presco test"                "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_presco.pm3; lf search -1'" "Presco ID found"; then break; fi

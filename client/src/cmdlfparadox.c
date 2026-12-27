@@ -221,16 +221,17 @@ int demodParadox(bool verbose, bool oldChksum) {
 
     uint32_t blocks[4] = {0};
     uint8_t crc = GetParadoxBits(fc, cardnum, blocks);
-    if (chksum != crc)
-        PrintAndLogEx(ERR, "CRC Error! Calculated CRC is " _GREEN_("%d") " but card CRC is " _RED_("%d") ".", crc, chksum);
+    if (chksum != crc) {
+        PrintAndLogEx(DEBUG, "DEBUG: Paradox checksum %02x, expected %02x", chksum, crc);
+    }
 
-
-    PrintAndLogEx(SUCCESS, "Paradox - ID: " _GREEN_("%x%08x") " FC: " _GREEN_("%d") " Card: " _GREEN_("%d") ", Checksum: %02x, Raw: %08x%08x%08x",
+    PrintAndLogEx((chksum == crc) ? SUCCESS : WARNING, "Paradox - ID: " _GREEN_("%x%08x") " FC: " _GREEN_("%d") " Card: " _GREEN_("%d") ", Checksum: %02x ( %s ), Raw: %08x%08x%08x",
                   hi >> 10,
                   (hi & 0x3) << 26 | (lo >> 10),
                   fc,
                   cardnum,
                   chksum,
+                  (chksum == crc) ? _GREEN_("ok") : _RED_("fail"),
                   rawHi2,
                   rawHi,
                   rawLo
@@ -287,12 +288,15 @@ static int CmdParadoxReader(const char *Cmd) {
         PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to exit");
     }
 
+    int ret;
     do {
-        lf_read(false, 10000);
-        demodParadox(!cm, old);
+        ret = lf_read(false, 10000);
+        if (ret == PM3_SUCCESS) {
+            ret = demodParadox(!cm, old);
+        }
     } while (cm && (kbd_enter_pressed() == false));
 
-    return PM3_SUCCESS;
+    return cm ? PM3_SUCCESS : ret;
 }
 
 static int CmdParadoxClone(const char *Cmd) {
