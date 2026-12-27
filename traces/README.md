@@ -70,6 +70,10 @@
 |lf_sniff_ht2-BC3B8810-frosch-reader.pm3  |Sniffing of Hitag2 being read by a Frosch Hitag reader|
 |lf_sniff_ht2-BC3B8810-rfidler-reader.pm3 |Sniffing of Hitag2 being read by a RFIDler|
 |lf_ht2_pwd_sniff.trace                   |Sniffing of a genuine Hitag2 in password mode being read by a Paxton reader|
+|lf_sniff_t55xx_resetread_r0.pm3          |`lf t55xx resetread --r0` downlink sniffed by a second RDV4, no tag. Fixed bit length (#4219)|
+|lf_sniff_t55xx_resetread_r1.pm3          |`lf t55xx resetread --r1` downlink, long leading reference|
+|lf_sniff_t55xx_resetread_r2.pm3          |`lf t55xx resetread --r2` downlink, leading zero|
+|lf_sniff_t55xx_resetread_r3.pm3          |`lf t55xx resetread --r3` downlink, 1 of 4. same pulses as r0 for the reset opcode|
 
 ## COTAG traces
 
