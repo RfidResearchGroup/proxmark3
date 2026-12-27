@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf 15 info` - NTAG 5 variant, ICODE SLIX-N, NXP customer ID (@linuxgemini)
 - Changed `hf fudan rdbl` - reads a block, same unauthenticated read as `hf fudan dump` (@iceman1001)
 - Changed `lf t55xx view` - `-v` decodes the configuration block, `--q5` for T5555/Q5 (@iceman1001)
 - Changed `lf t55xx resetread` - removed `-1`, it never used the graph buffer (@iceman1001)
