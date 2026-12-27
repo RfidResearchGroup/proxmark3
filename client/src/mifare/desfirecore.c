@@ -2130,14 +2130,10 @@ int DesfireReadAIDList(DesfireContext_t *dctx, PICCInfo_t *PICCInfo, uint8_t *re
     if (res == PM3_SUCCESS) {
         PICCInfo->appCount = *resplen / 3;
         PICCInfo->appListRead = true;
-    } else if (res == PM3_EAPDU_FAIL) {
+    } else if (res == PM3_EAPDU_FAIL && dctx->lastRespCode != 0xFF && dctx->lastRespCode != MFDES_ADDITIONAL_FRAME) {
+        // a timeout is PM3_EAPDU_FAIL too, without a final card status
         PICCInfo->appListRefused = true;
         PICCInfo->appListStatus = dctx->lastRespCode;
-        uint16_t sw = DESFIRE_GET_ISO_STATUS(dctx->lastRespCode);
-        PrintAndLogEx(DEBUG, "Desfire GetAIDList command " _RED_("error") ". Result: %d, card said " _RED_("0x%02X") " %s"
-                      , res
-                      , dctx->lastRespCode
-                      , DesfireGetErrorString(PM3_EAPDU_FAIL, &sw));
     }
 
     return res;
@@ -2150,7 +2146,7 @@ int DesfireFillAppList(DesfireContext_t *dctx, PICCInfo_t *PICCInfo, AppListS ap
     int res = DesfireReadAIDList(dctx, PICCInfo, buf, &buflen);
 
     // the card refused the list, the PICC level may still be readable
-    if (res == PM3_EAPDU_FAIL) {
+    if (PICCInfo->appListRefused) {
         DesfireFillPICCInfo(dctx, PICCInfo, deepmode);
         DropField();
         return PM3_ESOFT;
@@ -2333,7 +2329,11 @@ void DesfirePrintPICCInfo(DesfireContext_t *dctx, PICCInfo_t *PICCInfo) {
             DesfirePrintCardKeyType(PICCInfo->numKeysRaw >> 6);
         }
         PrintAndLogEx(SUCCESS, "Key cnt.... " _YELLOW_("%d"), PICCInfo->numKeysRaw & 0x0F);
-        PrintAndLogEx(SUCCESS, "PICC key "_YELLOW_("0") " version: %d (0x%02x)", PICCInfo->keyVersion0, PICCInfo->keyVersion0);
+        if (PICCInfo->keyVersion0Read) {
+            PrintAndLogEx(SUCCESS, "PICC key "_YELLOW_("0") " version: %d (0x%02x)", PICCInfo->keyVersion0, PICCInfo->keyVersion0);
+        } else {
+            PrintAndLogEx(SUCCESS, "PICC key "_YELLOW_("0") " version: " _YELLOW_("n/a"));
+        }
     }
 }
 
