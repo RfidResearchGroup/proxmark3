@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf felica dump` - reads protected services with matching DES keysets, `--no-auth` skips (@iceman1001)
 - Changed `hf felica auth1`, `auth2`, `read` - shared DES session via `-k`, like the AES commands (@iceman1001)
 - Fixed `hf 14a sniff` - dropped ~5% of samples on PM3 since LTO, iso14443a.o now built without it (thx pm3py fork) (@iceman1001)
 - Changed `hf 15 info` - NTAG 5 variant, ICODE SLIX-N, NXP customer ID (@linuxgemini)

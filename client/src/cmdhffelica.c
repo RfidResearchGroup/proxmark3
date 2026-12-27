@@ -6596,6 +6596,189 @@ static void felica_dump_print_key_versions(const felica_dump_system_t *system) {
     }
 }
 
+static felica_dump_node_t *felica_dump_find_service(felica_dump_system_t *system, uint16_t code_be) {
+    for (size_t i = 0; i < system->node_count; i++) {
+        felica_dump_node_t *node = &system->nodes[i];
+        if (node->type == FELICA_NODE_TYPE_SERVICE && node->node_code_le == BSWAP_16(code_be)) {
+            return node;
+        }
+    }
+    return NULL;
+}
+
+// reads blocks 00.. in the DES session until the card refuses one
+static int felica_dump_read_auth_service(felica_dump_node_t *node, uint8_t service_index) {
+    PrintAndLogEx(INFO, "Service %04X ( " _GREEN_("authenticated") " )", BSWAP_16(node->node_code_le));
+    PrintAndLogEx(INFO, " block | data  ");
+    PrintAndLogEx(INFO, "-------+----------------------------------------");
+
+    for (uint16_t block = 0x00; block <= 0xFF; block++) {
+        if (kbd_enter_pressed()) {
+            return PM3_EOPABORTED;
+        }
+
+        // n, 2 byte block list element
+        const uint8_t plain[] = {1, (uint8_t)(0x80 | service_index), (uint8_t)block};
+        uint8_t out[0x100] = {0};
+        size_t out_len = 0;
+        if (felica_des_secure_exchange(FELICA_READ_SECURE_REQ, plain, sizeof(plain), true, false,
+                                       out, sizeof(out), &out_len, "read") != PM3_SUCCESS) {
+            return PM3_ERFTRANS;
+        }
+
+        // SF1 SF2 n data
+        if (out_len < 3 + FELICA_BLK_SIZE || out[0] != 0x00 || out[2] != 1) {
+            break;
+        }
+
+        PrintAndLogEx(INFO, "  %04X | %s  ", block, sprint_hex(out + 3, FELICA_BLK_SIZE));
+        int ret = felica_dump_node_add_block(node, block, out + 3);
+        if (ret != PM3_SUCCESS) {
+            return ret;
+        }
+    }
+    return PM3_SUCCESS;
+}
+
+// polls the system and authenticates, the session is kept on success
+static felica_auth_candidate_result_t felica_dump_auth_keyset(uint8_t flags, uint16_t system_code, uint32_t retry_count,
+        const uint16_t *areas, size_t area_count,
+        const uint16_t *nodes, size_t node_count,
+        const uint8_t group_key[8], const uint8_t user_key[8], uint8_t idi[8]) {
+    uint8_t idm[8] = {0};
+    uint8_t pmm[8] = {0};
+    uint8_t pmi[8] = {0};
+    felica_des_session_end(true);
+    if (send_polling(flags, system_code, FELICA_POLLING_REQUEST_NO_DATA,
+                     FELICA_POLLING_TIMEOUT_MS, retry_count, false, idm, pmm, NULL) != PM3_SUCCESS) {
+        return FELICA_AUTH_HARD_FAILURE;
+    }
+
+    felica_auth_candidate_result_t ar = felica_auth_try_candidate(flags, idm, areas, area_count, nodes, node_count,
+                                        group_key, user_key, idi, pmi, &felica_des_session, false);
+    if (ar != FELICA_AUTH_SUCCESS) {
+        felica_des_session_end(true);
+        return ar;
+    }
+
+    felica_des_session.auth1_ok = true;
+    felica_des_session.auth2_ok = true;
+    felica_des_session.field_kept = true;
+    return ar;
+}
+
+// group/user keysets of the key store, read the services they cover that the public pass could not
+static int felica_dump_auth_system(const felica_auth_key_store_t *store, felica_dump_system_t *system,
+                                   felica_card_capabilities_t *caps, uint32_t retry_count, uint32_t *auth_service_count) {
+    uint8_t flags = FELICA_NO_DISCONNECT | FELICA_APPEND_CRC | FELICA_RAW;
+    uint16_t codes[FELICA_AUTH_MAX_NODES] = {0};
+    size_t code_count = 0;
+    felica_node_t versions[FELICA_AUTH_MAX_NODES] = {0};
+    bool have_versions = false;
+
+    json_t *keysets = json_object_get_ci(store->group_user_root, FELICA_AUTH_GROUP_USER_KEY_FILE.records_key);
+    size_t index = 0;
+    json_t *record = NULL;
+    json_array_foreach(keysets, index, record) {
+        if (felica_auth_record_matches_system(record, system->system_code) == false) {
+            continue;
+        }
+
+        uint16_t areas[FELICA_AUTH_MAX_CODES] = {0};
+        uint16_t nodes[FELICA_AUTH_MAX_CODES] = {0};
+        size_t area_count = 0;
+        size_t node_count = 0;
+        if (felica_auth_parse_code_array(json_object_get_ci(record, "areas"), areas, ARRAYLEN(areas), &area_count) == false ||
+                felica_auth_parse_code_array(json_object_get_ci(record, "nodes"), nodes, ARRAYLEN(nodes), &node_count) == false) {
+            continue;
+        }
+
+        // services still without data, a block list element holds a 4 bit service index
+        bool wanted = false;
+        for (size_t i = 0; i < node_count && i < 16; i++) {
+            const felica_dump_node_t *node = felica_dump_find_service(system, nodes[i]);
+            wanted |= (node && node->block_count == 0);
+        }
+
+        if (wanted == false) {
+            continue;
+        }
+
+        if (have_versions == false) {
+            uint8_t idm[8] = {0};
+            uint8_t pmm[8] = {0};
+            felica_auth_collect_codes(store, system->system_code, codes, &code_count);
+            if (send_polling(flags, system->system_code, FELICA_POLLING_REQUEST_NO_DATA,
+                             FELICA_POLLING_TIMEOUT_MS, retry_count, false, idm, pmm, NULL) != PM3_SUCCESS ||
+                    felica_collect_key_versions(flags, idm, codes, code_count, versions, caps) != PM3_SUCCESS) {
+                PrintAndLogEx(WARNING, "Unable to read key versions of system " _YELLOW_("%04X") " for authentication", system->system_code);
+                return PM3_SUCCESS;
+            }
+            have_versions = true;
+        }
+
+        if (felica_auth_group_versions_match(json_object_get_ci(record, "versions"), versions, code_count, false) == false) {
+            continue;
+        }
+
+        uint8_t group_key[8] = {0};
+        uint8_t user_key[8] = {0};
+        json_string_hex(json_object_get_ci(record, "group_key"), group_key, sizeof(group_key));
+        json_string_hex(json_object_get_ci(record, "user_key"), user_key, sizeof(user_key));
+
+        bool authenticated = false;
+        bool reported = false;
+        int ret = PM3_SUCCESS;
+        for (size_t i = 0; i < node_count && i < 16 && ret == PM3_SUCCESS; i++) {
+            felica_dump_node_t *node = felica_dump_find_service(system, nodes[i]);
+            if (node == NULL || node->block_count != 0) {
+                continue;
+            }
+
+            if (authenticated == false) {
+                uint8_t idi[8] = {0};
+                felica_auth_candidate_result_t ar = felica_dump_auth_keyset(flags, system->system_code, retry_count,
+                                                                            areas, area_count, nodes, node_count,
+                                                                            group_key, user_key, idi);
+                if (reported == false) {
+                    PrintAndLogEx(NORMAL, "");
+                    if (ar == FELICA_AUTH_SUCCESS) {
+                        PrintAndLogEx(SUCCESS, "Keyset #%zu, system " _YELLOW_("%04X") " ( " _GREEN_("ok") " ) IDi " _YELLOW_("%s"),
+                                      index, system->system_code, sprint_hex_inrow(idi, sizeof(idi)));
+                    } else {
+                        PrintAndLogEx(INFO, "Keyset #%zu, system " _YELLOW_("%04X") " ( " _RED_("fail") " )", index, system->system_code);
+                    }
+                    reported = true;
+                }
+
+                if (ar != FELICA_AUTH_SUCCESS) {
+                    break;
+                }
+                authenticated = true;
+            }
+
+            ret = felica_dump_read_auth_service(node, (uint8_t)i);
+            if (node->block_count) {
+                (*auth_service_count)++;
+            }
+
+            // session lost at the end of a service, authenticate again for the next one
+            if (ret == PM3_ERFTRANS && node->block_count) {
+                authenticated = false;
+                ret = PM3_SUCCESS;
+            }
+        }
+
+        mbedtls_platform_zeroize(group_key, sizeof(group_key));
+        mbedtls_platform_zeroize(user_key, sizeof(user_key));
+        felica_des_session_end(true);
+        if (ret == PM3_EOPABORTED || ret == PM3_EMALLOC) {
+            return ret;
+        }
+    }
+    return PM3_SUCCESS;
+}
+
 static int felica_dump_discovery_visitor(const felica_discovered_node_t *node, void *ctx) {
     if (node == NULL || ctx == NULL) {
         return PM3_EINVARG;
@@ -8573,16 +8756,18 @@ static int CmdHFFelicaDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf felica dump",
                   "Dump all existing Area Code and Service Code.\n"
-                  "Only works on services that do not require authentication yet.\n",
+                  "Services that need authentication are read with the DES group/user keysets\n"
+                  "in `felica/group_user_keys.json` when their key versions match the card.\n",
                   "hf felica dump\n"
                   "hf felica dump --retry 5\n"
+                  "hf felica dump --no-auth\n"
                   "hf felica dump --idm 11100910C11BC407\n"
                   "hf felica dump -f my-felica-dump\n"
                   "hf felica dump --ns\n"
                   "hf felica dump --selftest");
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0(NULL, "no-auth", "read public services"),
+        arg_lit0(NULL, "no-auth", "read public services only, skip the keysets"),
         arg_u64_0("r", "retry", "<dec>", "number of retries"),
         arg_str0(NULL, "idm", "<hex>", "use custom IDm"),
         arg_str0("f", "file", "<fn>", "Specify a filename for JSON dump file"),
@@ -8592,6 +8777,7 @@ static int CmdHFFelicaDump(const char *Cmd) {
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
+    bool no_auth = arg_get_lit(ctx, 1);
     uint32_t retry_count = arg_get_u32_def(ctx, 2, FELICA_DEFAULT_RETRY_COUNT);
     uint8_t idm[8] = {0};
     int ilen = 0;
@@ -8616,8 +8802,6 @@ static int CmdHFFelicaDump(const char *Cmd) {
         PrintAndLogEx(WARNING, "Only offline mode is available, use `" _YELLOW_("--selftest") "`");
         return PM3_ENOTTY;
     }
-
-    // bool no_auth = arg_get_lit(ctx, 1);
 
     const uint64_t dump_started_ms = msclock();
     res = felica_select_target_keep_field(idm, (size_t)ilen, idm);
@@ -8686,6 +8870,22 @@ static int CmdHFFelicaDump(const char *Cmd) {
         }
     }
 
+    uint32_t total_auth_service_count = 0;
+    if (no_auth == false) {
+        felica_auth_key_store_t auth_keys = {0};
+        felica_auth_key_store_load(&auth_keys, false);
+        for (size_t i = 0; i < dump_system_count; i++) {
+            res = felica_dump_auth_system(&auth_keys, &dump_systems[i], &caps, retry_count, &total_auth_service_count);
+            if (res != PM3_SUCCESS) {
+                felica_auth_key_store_free(&auth_keys);
+                DropField();
+                felica_dump_systems_free(dump_systems, dump_system_count);
+                return res;
+            }
+        }
+        felica_auth_key_store_free(&auth_keys);
+    }
+
     DropField();
 
     if (dump_system_count == 0) {
@@ -8719,10 +8919,10 @@ static int CmdHFFelicaDump(const char *Cmd) {
     felica_dump_systems_free(dump_systems, dump_system_count);
 
     const uint64_t dump_duration_ms = msclock() - dump_started_ms;
-    PrintAndLogEx(SUCCESS, "Card dump complete in %" PRIu64 ".%03" PRIu64 " seconds. Dumped %u/%u system(s), discovered %" PRIu32 " node(s), visited %" PRIu32 " service(s), dumped %" PRIu32 " public service(s).",
+    PrintAndLogEx(SUCCESS, "Card dump complete in %" PRIu64 ".%03" PRIu64 " seconds. Dumped %u/%u system(s), discovered %" PRIu32 " node(s), visited %" PRIu32 " service(s), dumped %" PRIu32 " public, %" PRIu32 " authenticated service(s).",
                   dump_duration_ms / 1000U, dump_duration_ms % 1000U,
                   (unsigned int)dump_system_count, (unsigned int)discovered_systems.count,
-                  total_discovered_nodes, total_service_count, total_public_service_count);
+                  total_discovered_nodes, total_service_count, total_public_service_count, total_auth_service_count);
 
     return PM3_SUCCESS;
 }
