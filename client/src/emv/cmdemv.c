@@ -5338,8 +5338,10 @@ static int CmdEMVReader(const char *Cmd) {
         else
             res = EMVSearchPSE(channel, true, true, psenum, false, tlvSelect, true);
 
+        bool from_pse = false;
         if (emv_try_other_directory(res)) {
             res = EMVSearchPSE(channel, false, true, (psenum == 1) ? 2 : 1, false, tlvSelect, true);
+            from_pse = channel == CC_CONTACTLESS && res == PM3_SUCCESS;
         }
 
         if (emv_try_other_directory(res)) {
@@ -5403,6 +5405,13 @@ static int CmdEMVReader(const char *Cmd) {
                 tlvdb_free(tlvRoot);
                 DropFieldEx(channel);
                 continue;
+            }
+
+            if (from_pse && ppse.rejected_sw) {
+                uint8_t rejected[sizeof(ppse.rejected_aid) * 2 + 1] = {0};
+                hex_to_buffer(rejected, ppse.rejected_aid, ppse.rejected_len, sizeof(ppse.rejected_aid), 0, 0, true);
+                PrintAndLogEx(WARNING, "PPSE application %s rejected SELECT (%04X). Selected %s from PSE",
+                              rejected, ppse.rejected_sw, sprint_hex_inrow(AID, AIDlen));
             }
         }
 

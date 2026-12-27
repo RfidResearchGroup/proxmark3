@@ -1284,8 +1284,14 @@ static int emv_select_ppse_entry(struct tlvdb *entries, struct tlvdb *applicatio
         uint16_t sw = 0;
         int res = EMVSelectWithRetry(CC_CONTACTLESS, false, (uint8_t *)aid->value, aid->len,
                                      selection->fci, sizeof(selection->fci), &len, &sw, NULL);
-        if (res == PM3_EAPDU_FAIL)
+        if (res == PM3_EAPDU_FAIL) {
+            if (!selection->rejected_sw) {
+                memcpy(selection->rejected_aid, aid->value, aid->len);
+                selection->rejected_len = aid->len;
+                selection->rejected_sw = sw;
+            }
             continue;
+        }
         if (res)
             return res;
 

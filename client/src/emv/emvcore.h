@@ -73,6 +73,9 @@ int EMVCompleteTransaction(Iso7816CommandChannel channel, struct tlvdb *transact
 typedef struct {
     uint8_t fci[APDU_RES_LEN];
     size_t len;
+    uint8_t rejected_aid[16];
+    size_t rejected_len;
+    uint16_t rejected_sw;
 } emv_ppse_selection_t;
 
 int EMVSelectPPSE(struct tlvdb *applications, emv_ppse_selection_t *selection);
