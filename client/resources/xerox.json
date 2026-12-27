@@ -8191,7 +8191,7 @@
     "yield": "21000",
     "region_zone": "AP",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8202,7 +8202,7 @@
     "yield": "36000",
     "region_zone": "AP",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8213,7 +8213,7 @@
     "yield": "270",
     "region_zone": "AP",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8224,7 +8224,7 @@
     "yield": "21000",
     "region_zone": "AP",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8235,7 +8235,7 @@
     "yield": "21000",
     "region_zone": "AP",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8246,7 +8246,7 @@
     "yield": "21000",
     "region_zone": "CHN",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8257,7 +8257,7 @@
     "yield": "36000",
     "region_zone": "CHN",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8268,7 +8268,7 @@
     "yield": "270",
     "region_zone": "CHN",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8279,7 +8279,7 @@
     "yield": "21000",
     "region_zone": "CHN",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8290,7 +8290,7 @@
     "yield": "21000",
     "region_zone": "CHN",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8301,7 +8301,7 @@
     "yield": "21000",
     "region_zone": "IN",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8312,7 +8312,7 @@
     "yield": "36000",
     "region_zone": "IN",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8323,7 +8323,7 @@
     "yield": "270",
     "region_zone": "IN",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8334,7 +8334,7 @@
     "yield": "21000",
     "region_zone": "IN",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8345,7 +8345,7 @@
     "yield": "21000",
     "region_zone": "IN",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8356,7 +8356,7 @@
     "yield": "21000",
     "region_zone": "METERED",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8367,7 +8367,7 @@
     "yield": "36000",
     "region_zone": "METERED",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8378,7 +8378,7 @@
     "yield": "21000",
     "region_zone": "METERED",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8389,7 +8389,7 @@
     "yield": "21000",
     "region_zone": "METERED",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8400,7 +8400,7 @@
     "yield": "21000",
     "region_zone": "JPN",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8411,7 +8411,7 @@
     "yield": "36000",
     "region_zone": "JPN",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8422,7 +8422,7 @@
     "yield": "270",
     "region_zone": "JPN",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8433,7 +8433,7 @@
     "yield": "21000",
     "region_zone": "JPN",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
@@ -8444,7 +8444,7 @@
     "yield": "21000",
     "region_zone": "JPN",
     "metered_sold": "",
-    "iot_codename": "",
+    "iot_codename": "Botan+",
     "chip_type": ""
   },
   {
