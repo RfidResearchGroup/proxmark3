@@ -34,6 +34,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hf 14a sniff`, `hf 14b sniff`, `hf thinfilm sniff` - PM3 no longer hangs until button press when the client goes away mid-sniff (@iceman1001)
 - Changed `hf 14b sniff` - sniff loop runs from RAM on PM3, headroom <5% -> 32%, costs 1.2 KB BigBuf (@iceman1001)
 - Changed `hf thinfilm sniff` - sniff loop headroom on PM3 ~1% -> ~26%, same changes as `hf 14a sniff` (@iceman1001)
+- Fixed `emv reader` - report GPO and record failures, keep reading the remaining records and return an error for incomplete reads (@adrian-stepien)
 - Fixed `hf gp`, `hf cepas` - APDU logging setting restored on exit (@iceman1001)
 - Fixed `trace save` and `.bin` dumps - the trace and dump save paths were ignored (@founder4)
 - Fixed `emv` commands - APDU logging setting restored on exit (@iceman1001)
