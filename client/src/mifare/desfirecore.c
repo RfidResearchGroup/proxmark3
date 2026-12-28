@@ -2415,7 +2415,10 @@ static int DesfireCommandEx(DesfireContext_t *dctx, uint8_t cmd, uint8_t *data, 
         return res;
     }
 
-    if (respcode != MFDES_S_OPERATION_OK) {
+    // a commit with nothing to commit is not an error, lastRespCode tells them apart
+    bool nochanges = (cmd == MFDES_COMMIT_TRANSACTION && respcode == MFDES_S_NO_CHANGES);
+
+    if (respcode != MFDES_S_OPERATION_OK && nochanges == false) {
         // Keep and print which status the card returned. Every card error
         // collapses to PM3_EAPDU_FAIL on the way out, so without this the
         // difference between 0x1C ILLEGAL_COMMAND_CODE, 0xCA COMMAND_ABORTED and
