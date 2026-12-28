@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mfu restore` - writes all user pages and nothing else. It could lock a tag or kill an ST25TN for good (@linuxgemini)
 - Fixed `hf mfu` - a lost answer to GET_VERSION gave the wrong tag type (@linuxgemini)
 - Added `hf geldkarte` - balance and logs of German GeldKarte / girogo cards (@linuxgemini)
 - Fixed `aidlist.json` - SL reseskort (Stockholm) entry: vendor, name and description as the card reports them (@Lillecarl)
