@@ -3,7 +3,15 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
-- Fixed `hf mf fchk --mem`, `lf t55xx chk --fm`, `hw status` - dictionaries in flash were not found after an upload, and the saved `lf t55xx deviceconfig` was never loaded at boot (@founder4)
+- Fixed `lf t55xx deviceconfig` - now loades at boot (@founder4)
+- Added `piv info --pin` - printed data, fingerprints and photo, `-i` shows the photo (@iceman1001)
+- Added `piv dump` - saves the photo as an image file (@iceman1001)
+- Added `piv info` - checks the Security Object, that the certificates belong to the card, and for ROCA weak keys (@iceman1001)
+- Fixed `mem wipe` - PM5 always erased page 0, the start of the SPIFFS files, instead of the given page (@founder4)
+- Added `piv authsign --pin` - sign with the keys that need a PIN (@iceman1001)
+- Added `sim025.bin` - v4.67, SIM module reads the full ATR of cards that pause inside it. Replaces `sim024.bin` (@antiklesys)
+- Fixed `smart raw`, `piv -w`, `emv -w` - no longer fail when the trace is full (@iceman1001)
+- Fixed RDV4 SIM module link - back to the slower I2C timing, the module was missed now and then (@iceman1001)
 - Added `piv dump`, `piv verify` - save objects and certificates to file, show PIN tries left or check a PIN (@iceman1001)
 - Changed `piv info`, `piv scan`, `piv getdata` - tell what a denied container needs, and if the card takes a PIN contactless (@iceman1001)
 - Added `piv info`, `piv getdata`, `piv scan` - print the certificates (@iceman1001)
@@ -49,6 +57,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed standalone modes `HF_LEGICSIM` and `HF_MFCSIM` - the dump file size error prints the size of the file (@mfcarroll)
 - Fixed `emv search` - retry a missing SELECT reply once and stop if the card still does not answer (@adrian-stepien)
 - Changed `emv reader` - keep the first successful SELECT when choosing a contactless application from PPSE (@adrian-stepien)
+- Changed `emv reader` - try qVSDC first on Visa Kernel 3 and skip redundant contactless GPO profiles (@adrian-stepien)
 - Added `hf protectimus info/otp/settime/timetravel/list` - Protectimus SLIM NFC TOTP tokens (@iceman1001)
 - Fixed `hf_14a_protectimus_nfc.lua` - firmware minor version (@iceman1001)
 - Changed `hf search` - EMV / SEOS hints follow the AID search, no duplicates (@iceman1001)
@@ -61,6 +70,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hf 14a sniff`, `hf 14b sniff`, `hf thinfilm sniff` - PM3 no longer hangs until button press when the client goes away mid-sniff (@iceman1001)
 - Changed `hf 14b sniff` - sniff loop runs from RAM on PM3, headroom <5% -> 32%, costs 1.2 KB BigBuf (@iceman1001)
 - Changed `hf thinfilm sniff` - sniff loop headroom on PM3 ~1% -> ~26%, same changes as `hf 14a sniff` (@iceman1001)
+- Fixed `emv scan` - reject incomplete reads before saving or merging a JSON file (@adrian-stepien)
 - Fixed `emv reader` - report GPO and record failures, keep reading the remaining records and return an error for incomplete reads (@adrian-stepien)
 - Fixed `hf gp`, `hf cepas` - APDU logging setting restored on exit (@iceman1001)
 - Fixed `trace save` and `.bin` dumps - the trace and dump save paths were ignored (@founder4)

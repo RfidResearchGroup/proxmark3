@@ -2947,6 +2947,43 @@ static int CmdEMVInternalAuthenticate(const char *Cmd) {
     return n; \
     }
 
+// The profiles differ in TTQ and, for CDA, byte 3 of Terminal Capabilities.
+static size_t emv_reader_profiles(Iso7816CommandChannel channel, bool visa_kernel3, const struct tlv *pdol,
+                                  TransactionType_t profiles[TT_END]) {
+    bool ttq = false;
+    bool capabilities = false;
+    if (pdol) {
+        const uint8_t *data = pdol->value;
+        size_t left = pdol->len;
+        while (left) {
+            struct tlv entry;
+            if (!dol_read_entry(&data, &left, &entry))
+                return 0;
+            if (entry.tag == 0x9f66) {
+                if (ttq || entry.len != 4)
+                    visa_kernel3 = false;
+                ttq = ttq || entry.len != 0;
+            }
+            if (entry.tag == 0x9f33 && entry.len >= 3)
+                capabilities = true;
+        }
+    }
+
+    size_t count = 0;
+    bool qvsdc_first = channel == CC_CONTACTLESS && visa_kernel3 && ttq;
+    if (qvsdc_first)
+        profiles[count++] = TT_QVSDCMCHIP;
+    profiles[count++] = TT_MSD;
+    if (channel == CC_CONTACT || ttq) {
+        profiles[count++] = TT_VSDC;
+        if (!qvsdc_first)
+            profiles[count++] = TT_QVSDCMCHIP;
+    }
+    if (channel == CC_CONTACT || capabilities)
+        profiles[count++] = TT_CDA;
+    return count;
+}
+
 static int InitTransactionParameters(struct tlvdb *tlvRoot, bool paramLoadJSON, enum TransactionType TrType, bool GenACGPO) {
 
     int res = ParamLoadDefaults(tlvRoot);
@@ -3946,6 +3983,179 @@ static int CmdEMVExec(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+static int emv_encode_pdol(const struct tlv *pdol, struct tlvdb *root, uint8_t **encoded, size_t *len) {
+    struct tlv *data = dol_process(pdol, root, 0x83);
+    if (!data) {
+        size_t requested;
+        if (dol_get_length(pdol, &requested))
+            return PM3_EMALLOC;
+        PrintAndLogEx(FAILED, "Invalid PDOL (9F38)");
+        return PM3_EWRONGANSWER;
+    }
+
+    *encoded = tlv_encode(data, len);
+    free(data);
+    if (!*encoded)
+        return PM3_EMALLOC;
+
+    // Short GPO APDU: four header bytes, Lc, tag 83 and Le.
+    if (*len > UINT8_MAX || *len + 6 > APDU_RES_LEN) {
+        PrintAndLogEx(FAILED, "PDOL data too long for GPO (%zu bytes encoded)", *len);
+        free(*encoded);
+        *encoded = NULL;
+        return PM3_EOVFLOW;
+    }
+    return PM3_SUCCESS;
+}
+
+static int emv_read_application_record(Iso7816CommandChannel channel, uint8_t sfi, uint8_t n,
+                                       uint8_t *buf, size_t *len, struct tlvdb **record) {
+    uint16_t sw = 0;
+    int res = EMVReadRecord(channel, true, sfi, n, buf, APDU_RES_LEN, len, &sw, NULL);
+    if (res) {
+        if (res == PM3_EOVFLOW)
+            PrintAndLogEx(FAILED, "READ RECORD SFI %u record %u response too long", sfi, n);
+        else if (sw)
+            PrintAndLogEx(FAILED, "READ RECORD SFI %u record %u failed: %04X - %s", sfi, n, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        else
+            PrintAndLogEx(FAILED, "READ RECORD SFI %u record %u failed without a status word", sfi, n);
+        return res;
+    }
+    if (!emv_parse_record(sfi, buf, *len, record)) {
+        PrintAndLogEx(FAILED, "Invalid record at SFI %u record %u: %s", sfi, n,
+                      *len ? "expected a single 70 template" : "empty response");
+        return PM3_EWRONGANSWER;
+    }
+    return PM3_SUCCESS;
+}
+
+static void emv_gpo_error(int res, uint16_t sw) {
+    if (res == PM3_EOVFLOW)
+        PrintAndLogEx(FAILED, "GPO response too long");
+    else if (sw)
+        PrintAndLogEx(FAILED, "GPO failed: %04X - %s", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+    else
+        PrintAndLogEx(FAILED, "GPO failed without a status word");
+}
+
+static int emv_save_response(json_t *root, json_t *obj, const char *path, struct tlvdb *response, bool extract) {
+    if (!response) {
+        PrintAndLogEx(FAILED, "Missing or invalid TLV response for %s", path);
+        return PM3_EWRONGANSWER;
+    }
+    json_t *dest = json_path_get(obj, path);
+    if (dest && !json_is_object(dest)) {
+        PrintAndLogEx(ERR, "Invalid JSON: %s must be an object", path);
+        return PM3_EFILE;
+    }
+    int res = extract ? JsonSaveTLVTree(root, obj, path, response) :
+              JsonSaveTLVTreeElm(obj, path, response, true, true, false);
+    return res ? PM3_EFILE : PM3_SUCCESS;
+}
+
+static int emv_save_gpo(json_t *root, struct tlvdb *gpo, const struct tlv *afl, bool extract) {
+    // Format 1 carries AIP/AFL implicitly inside tag 80. Keep the original GPO in the file.
+    bool format1 = gpo->tag.tag == 0x80;
+    struct tlvdb *fields = format1 ? tlvdb_elm_get_next(gpo) : tlvdb_elm_get_children(gpo);
+    if (emv_save_response(root, root, "$.Application.GPO", gpo, extract && !format1) ||
+            JsonSaveTLVValue(root, "$.ApplicationData.AIP", tlvdb_find(fields, 0x82)) ||
+            (afl && JsonSaveTLVValue(root, "$.ApplicationData.AFL", tlvdb_find(fields, 0x94))))
+        return PM3_EFILE;
+    return PM3_SUCCESS;
+}
+
+static int emv_save_record(json_t *root, json_t *obj, struct tlvdb *record, uint8_t *data, size_t len, bool extract) {
+    if (record && !tlvdb_elm_get_next(record))
+        return emv_save_response(root, obj, "$.Data", record, extract);
+
+    // A proprietary record need not have a single outer TLV.
+    if (JsonSaveBufAsHex(obj, "$.Data.raw", data, len))
+        return PM3_EFILE;
+    if (extract && record) {
+        json_t *fields = json_array();
+        if (!fields || json_object_set_new(json_object_get(obj, "Data"), "Childs", fields))
+            return PM3_EFILE;
+        if (JsonSaveTLVTree(root, fields, "$", record))
+            return PM3_EFILE;
+    }
+    return PM3_SUCCESS;
+}
+
+static int emv_scan_records(Iso7816CommandChannel channel, const struct tlv *afl, struct tlvdb *tlvRoot,
+                            json_t *root, bool extract, bool decodeTLV) {
+    if (!afl || !afl->len)
+        return PM3_SUCCESS;
+
+    for (size_t i = 0; i < afl->len; i += 4) {
+        if (emv_afl_entry_errors(afl->value + i)) {
+            PrintAndLogEx(FAILED, "Invalid AFL entry %zu (%s)", i / 4 + 1, sprint_hex_inrow(afl->value + i, 4));
+            return PM3_EWRONGANSWER;
+        }
+    }
+
+    json_t *app = json_object_get(root, "Application");
+    json_t *records = json_object_get(app, "Records");
+    if (!records) {
+        records = json_array();
+        if (!records || json_object_set_new(app, "Records", records))
+            return PM3_EFILE;
+    }
+    if (!json_is_array(records)) {
+        PrintAndLogEx(ERR, "Invalid JSON: Application.Records must be an array");
+        return PM3_EFILE;
+    }
+
+    uint8_t buf[APDU_RES_LEN];
+    uint8_t ODAI_list[4096];
+    size_t ODAI_listlen = 0;
+    PrintAndLogEx(INFO, "Read records from AFL");
+    for (size_t i = 0; i < afl->len; i += 4) {
+        const uint8_t *entry = afl->value + i;
+        uint8_t sfi = entry[0] >> 3;
+        PrintAndLogEx(INFO, "   SFI[%02x] start:%02x end:%02x offline:%02x", sfi, entry[1], entry[2], entry[3]);
+        for (unsigned n = entry[1]; n <= entry[2]; n++) {
+            PrintAndLogEx(INFO, "     SFI[%02x] %u", sfi, n);
+            size_t len = 0;
+            struct tlvdb *record = NULL;
+            int res = emv_read_application_record(channel, sfi, n, buf, &len, &record);
+            if (res)
+                return res;
+            tlvdb_add(tlvRoot, record);
+
+            // Build Input list for Offline Data Authentication
+            // EMV 4.3 book3 10.3, page 96
+            if (n - entry[1] < entry[3] && !AppendODARecord(ODAI_list, sizeof(ODAI_list), &ODAI_listlen, sfi, buf, len))
+                PrintAndLogEx(WARNING, "SFI[%02x] record could not be safely added to Offline Data Authentication input", sfi);
+
+            if (decodeTLV) {
+                if (record)
+                    TLVPrintFromTLV(record);
+                else
+                    PrintAndLogEx(INFO, "Proprietary data: %s", sprint_hex_inrow(buf, len));
+                PrintAndLogEx(NORMAL, "");
+            }
+
+            json_t *obj = json_object();
+            if (!obj || json_array_append_new(records, obj) ||
+                    JsonSaveHex(obj, "SFI", sfi, 1) || JsonSaveHex(obj, "RecordNum", n, 1) ||
+                    JsonSaveHex(obj, "Offline", entry[3], 1) || emv_save_record(root, obj, record, buf, len, extract)) {
+                PrintAndLogEx(ERR, "Can't export SFI %u record %u", sfi, n);
+                return PM3_EFILE;
+            }
+        }
+    }
+
+    // copy Input list for Offline Data Authentication
+    if (ODAI_listlen) {
+        struct tlvdb *oda = tlvdb_fixed(0x21, ODAI_listlen, ODAI_list); // not a standard tag
+        if (!oda)
+            return PM3_EMALLOC;
+        tlvdb_add(tlvRoot, oda);
+        PrintAndLogEx(INFO, "Input list for Offline Data Authentication added to TLV [%zu bytes]", ODAI_listlen);
+    }
+    return PM3_SUCCESS;
+}
+
 static int CmdEMVScan(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "emv scan",
@@ -4038,8 +4248,6 @@ static int CmdEMVScan(const char *Cmd) {
     size_t AIDlen = 0;
     uint8_t buf[APDU_RES_LEN] = {0};
     size_t len = 0;
-    uint8_t ODAI_list[4096];
-    size_t ODAI_listlen = 0;
     uint16_t sw = 0;
     int res;
 
@@ -4062,15 +4270,22 @@ static int CmdEMVScan(const char *Cmd) {
         }
     } else {
         root = json_object();
+        if (!root)
+            return PM3_EMALLOC;
     }
 
+    struct tlvdb *tlvRoot = NULL;
+    struct tlvdb *tlvSelect = NULL;
     bool restore_apdu_logging = GetAPDULogging();
     SetAPDULogging(show_apdu);
 
     // drop field at start
     DropFieldEx(channel);
 
-    JsonSaveStr(root, "$.File.Created", "proxmark3 `emv scan`");
+    if (JsonSaveStr(root, "$.File.Created", "proxmark3 `emv scan`")) {
+        res = PM3_EFILE;
+        goto out;
+    }
 
     if (channel == CC_CONTACTLESS) {
         // iso 14443 select
@@ -4078,35 +4293,42 @@ static int CmdEMVScan(const char *Cmd) {
 
         iso14a_card_select_t card;
         if (Hf14443_4aGetCardData(&card) != PM3_SUCCESS) {
-            json_decref(root);
-            SetAPDULogging(restore_apdu_logging);
-            return PM3_ERFTRANS;
+            res = PM3_ERFTRANS;
+            goto out;
         }
 
-        JsonSaveStr(root, "$.Card.Contactless.Communication", "iso14443-4a");
-        JsonSaveBufAsHex(root, "$.Card.Contactless.UID", (uint8_t *)&card.uid, card.uidlen);
-        JsonSaveHex(root, "$.Card.Contactless.ATQA", card.atqa[0] + (card.atqa[1] << 2), 2);
-        JsonSaveHex(root, "$.Card.Contactless.SAK", card.sak, 0);
-        JsonSaveBufAsHex(root, "$.Card.Contactless.ATS", (uint8_t *)card.ats, card.ats_len);
+        if (JsonSaveStr(root, "$.Card.Contactless.Communication", "iso14443-4a") ||
+                JsonSaveBufAsHex(root, "$.Card.Contactless.UID", card.uid, card.uidlen) ||
+                JsonSaveHex(root, "$.Card.Contactless.ATQA", card.atqa[0] + (card.atqa[1] << 2), 2) ||
+                JsonSaveHex(root, "$.Card.Contactless.SAK", card.sak, 0) ||
+                JsonSaveBufAsHex(root, "$.Card.Contactless.ATS", card.ats, card.ats_len)) {
+            res = PM3_EFILE;
+            goto out;
+        }
     } else {
         PrintAndLogEx(INFO, "GET ATR");
 
-        smart_card_atr_t card;
-        smart_select(true, &card);
-        if (!card.atr_len) {
+        smart_card_atr_t card = {0};
+        if (!smart_select(true, &card) || !card.atr_len) {
             PrintAndLogEx(ERR, "Can't get ATR from a smart card.");
-            json_decref(root);
-            SetAPDULogging(restore_apdu_logging);
-            return PM3_ERFTRANS;
+            res = PM3_ERFTRANS;
+            goto out;
         }
 
-        JsonSaveStr(root, "$.Card.Contact.Communication", "iso7816");
-        JsonSaveBufAsHex(root, "$.Card.Contact.ATR", (uint8_t *)card.atr, card.atr_len);
+        if (JsonSaveStr(root, "$.Card.Contact.Communication", "iso7816") ||
+                JsonSaveBufAsHex(root, "$.Card.Contact.ATR", card.atr, card.atr_len)) {
+            res = PM3_EFILE;
+            goto out;
+        }
     }
 
     // init applets list tree
     const char *al = "Applets list";
-    struct tlvdb *tlvSelect = tlvdb_fixed(1, strlen(al), (const unsigned char *)al);
+    tlvSelect = tlvdb_fixed(1, strlen(al), (const unsigned char *)al);
+    if (!tlvSelect) {
+        res = PM3_EMALLOC;
+        goto out;
+    }
 
     // EMV PPSE
     PrintAndLogEx(INFO, "PPSE");
@@ -4116,15 +4338,17 @@ static int CmdEMVScan(const char *Cmd) {
         if (decodeTLV)
             EMVPrintFromBuffer(buf, len);
 
-        JsonSaveBufAsHex(root, "$.PPSE.AID", (uint8_t *)"2PAY.SYS.DDF01", 14);
-
         struct tlvdb *fci = tlvdb_parse_multi_emv(buf, len);
-        if (extractTLVElements)
-            JsonSaveTLVTree(root, root, "$.PPSE.FCITemplate", fci);
-        else
-            JsonSaveTLVTreeElm(root, "$.PPSE.FCITemplate", fci, true, true, false);
-        JsonSaveTLVValue(root, "$.Application.KernelID", tlvdb_find_full(fci, 0x9f2a));
-        tlvdb_free(fci);
+        if (fci) {
+            struct tlvdb *kernel = tlvdb_find_full(fci, 0x9f2a);
+            if (JsonSaveBufAsHex(root, "$.PPSE.AID", (uint8_t *)"2PAY.SYS.DDF01", 14) ||
+                    emv_save_response(root, root, "$.PPSE.FCITemplate", fci, extractTLVElements) ||
+                    (kernel && JsonSaveTLVValue(root, "$.Application.KernelID", kernel)))
+                res = PM3_EFILE;
+            tlvdb_free(fci);
+            if (res)
+                goto out;
+        }
     }
 
     res = EMVSearchPSE(channel, false, true, psenum, decodeTLV, tlvSelect, false);
@@ -4142,11 +4366,7 @@ static int CmdEMVScan(const char *Cmd) {
 
         if (res) {
             emv_search_error(res);
-            tlvdb_free(tlvSelect);
-            json_decref(root);
-            DropFieldEx(channel);
-            SetAPDULogging(restore_apdu_logging);
-            return res;
+            goto out;
         }
 
         // check search and select application id
@@ -4157,210 +4377,91 @@ static int CmdEMVScan(const char *Cmd) {
     SetAPDULogging(show_apdu);
     EMVSelectApplication(tlvSelect, AID, &AIDlen);
 
-    tlvdb_free(tlvSelect);
-
     if (!AIDlen) {
         PrintAndLogEx(INFO, "Can't select AID. EMV AID not found, exiting...");
-        json_decref(root);
-        DropFieldEx(channel);
-        SetAPDULogging(restore_apdu_logging);
-        return PM3_ERFTRANS;
+        res = PM3_ERFTRANS;
+        goto out;
     }
 
-    JsonSaveBufAsHex(root, "$.Application.AID", AID, AIDlen);
+    if (JsonSaveBufAsHex(root, "$.Application.AID", AID, AIDlen)) {
+        res = PM3_EFILE;
+        goto out;
+    }
 
     // Init TLV tree
     const char *alr = "Root terminal TLV tree";
-    struct tlvdb *tlvRoot = tlvdb_fixed(1, strlen(alr), (const unsigned char *)alr);
+    tlvRoot = tlvdb_fixed(1, strlen(alr), (const unsigned char *)alr);
+
+    if (!tlvRoot) {
+        res = PM3_EMALLOC;
+        goto out;
+    }
 
     // EMV SELECT applet
-
     PrintAndLogEx(INFO, "Selecting AID: " _GREEN_("%s"), sprint_hex_inrow(AID, AIDlen));
     SetAPDULogging(show_apdu);
     res = EMVSelect(channel, false, true, AID, AIDlen, buf, sizeof(buf), &len, &sw, tlvRoot);
 
     if (res) {
         PrintAndLogEx(ERR, "Can't select AID (%d), exiting...", res);
-        tlvdb_free(tlvRoot);
-        json_decref(root);
-        DropFieldEx(channel);
-        SetAPDULogging(restore_apdu_logging);
-        return PM3_ERFTRANS;
+        res = PM3_ERFTRANS;
+        goto out;
     }
 
     if (decodeTLV)
         EMVPrintFromBuffer(buf, len);
 
     // save mode
-    if (tlvdb_get(tlvRoot, 0x9f38, NULL)) {
-        JsonSaveStr(root, "$.Application.Mode", TransactionTypeStr[TrType]);
+    if (tlvdb_get(tlvRoot, EMV_PDOL, NULL) && JsonSaveStr(root, "$.Application.Mode", TransactionTypeStr[TrType])) {
+        res = PM3_EFILE;
+        goto out;
     }
 
-    struct tlvdb *fci = tlvdb_parse_multi_emv(buf, len);
-    if (extractTLVElements)
-        JsonSaveTLVTree(root, root, "$.Application.FCITemplate", fci);
-    else
-        JsonSaveTLVTreeElm(root, "$.Application.FCITemplate", fci, true, true, false);
-
-    tlvdb_free(fci);
+    res = emv_save_response(root, root, "$.Application.FCITemplate", tlvdb_elm_get_next(tlvRoot), extractTLVElements);
+    if (res)
+        goto out;
 
     // create transaction parameters
     PrintAndLogEx(INFO, "Init transaction parameters");
     res = InitTransactionParameters(tlvRoot, paramLoadJSON, TrType, GenACGPO);
-    if (res != PM3_SUCCESS) {
-        tlvdb_free(tlvRoot);
-        json_decref(root);
-        DropFieldEx(channel);
-        SetAPDULogging(restore_apdu_logging);
-        return res;
-    }
+    if (res)
+        goto out;
 
     PrintAndLogEx(INFO, "Calc PDOL");
-    struct tlv *pdol_data_tlv = dol_process(tlvdb_get(tlvRoot, 0x9f38, NULL), tlvRoot, 0x83);
-    if (!pdol_data_tlv) {
-        PrintAndLogEx(ERR, "Can't create PDOL TLV");
-        tlvdb_free(tlvRoot);
-        json_decref(root);
-        DropFieldEx(channel);
-        SetAPDULogging(restore_apdu_logging);
-        return PM3_ESOFT;
-    }
-
-    size_t pdol_data_tlv_data_len;
-    unsigned char *pdol_data_tlv_data = tlv_encode(pdol_data_tlv, &pdol_data_tlv_data_len);
-    if (!pdol_data_tlv_data) {
-        PrintAndLogEx(ERR, "Can't create PDOL data");
-        tlvdb_free(tlvRoot);
-        free(pdol_data_tlv);
-        json_decref(root);
-        DropFieldEx(channel);
-        SetAPDULogging(restore_apdu_logging);
-        return PM3_ESOFT;
-    }
-    PrintAndLogEx(INFO, "PDOL data[%zu]: %s", pdol_data_tlv_data_len, sprint_hex(pdol_data_tlv_data, pdol_data_tlv_data_len));
+    size_t encoded_len;
+    uint8_t *encoded;
+    res = emv_encode_pdol(tlvdb_get(tlvRoot, EMV_PDOL, NULL), tlvRoot, &encoded, &encoded_len);
+    if (res)
+        goto out;
+    PrintAndLogEx(INFO, "PDOL data[%zu]: %s", encoded_len, sprint_hex(encoded, encoded_len));
 
     PrintAndLogEx(INFO, "GPO");
-    res = EMVGPO(channel, true, pdol_data_tlv_data, pdol_data_tlv_data_len, buf, sizeof(buf), &len, &sw, tlvRoot);
-
-    free(pdol_data_tlv_data);
-    free(pdol_data_tlv);
-
+    res = EMVGPO(channel, true, encoded, encoded_len, buf, sizeof(buf), &len, &sw, NULL);
+    free(encoded);
     if (res) {
-        PrintAndLogEx(ERR, "GPO error(%d): %4x, exiting...", res, sw);
-        tlvdb_free(tlvRoot);
-        json_decref(root);
-        DropFieldEx(channel);
-        SetAPDULogging(restore_apdu_logging);
-        return PM3_ERFTRANS;
-    }
-    ProcessGPOResponseFormat1(tlvRoot, buf, len, decodeTLV);
-
-    struct tlvdb *gpofci = tlvdb_parse_multi(buf, len);
-    if (gpofci) {
-        if (extractTLVElements)
-            JsonSaveTLVTree(root, root, "$.Application.GPO", gpofci);
-        else
-            JsonSaveTLVTreeElm(root, "$.Application.GPO", gpofci, true, true, false);
-    } else {
-        PrintAndLogEx(WARNING, "GPO response is not valid BER-TLV; skipping its decoded JSON tree");
+        emv_gpo_error(res, sw);
+        goto out;
     }
 
-    // Format 1 carries AIP/AFL implicitly inside tag 80, so use the normalized
-    // transaction tree populated by ProcessGPOResponseFormat1.
-    JsonSaveTLVValue(root, "$.ApplicationData.AIP", tlvdb_find_full(tlvRoot, 0x82));
-    JsonSaveTLVValue(root, "$.ApplicationData.AFL", tlvdb_find_full(tlvRoot, 0x94));
-
-    tlvdb_free(gpofci);
-
-    PrintAndLogEx(INFO, "Read records from AFL");
-    const struct tlv *AFL = tlvdb_get(tlvRoot, 0x94, NULL);
-
-    while (AFL && AFL->len) {
-        if (AFL->len % 4) {
-            PrintAndLogEx(ERR, "Wrong AFL length: %zu", AFL->len);
-            break;
-        }
-
-        json_t *sfijson = json_path_get(root, "$.Application.Records");
-        if (!sfijson) {
-            json_t *app = json_path_get(root, "$.Application");
-            json_object_set_new(app, "Records", json_array());
-
-            sfijson = json_path_get(root, "$.Application.Records");
-        }
-
-        if (!json_is_array(sfijson)) {
-            PrintAndLogEx(ERR, "Internal logic error. `$.Application.Records` is not an array.");
-            break;
-        }
-
-        for (int i = 0; i < AFL->len / 4; i++) {
-            uint8_t SFI = AFL->value[i * 4 + 0] >> 3;
-            uint8_t SFIstart = AFL->value[i * 4 + 1];
-            uint8_t SFIend = AFL->value[i * 4 + 2];
-            uint8_t SFIoffline = AFL->value[i * 4 + 3];
-            uint8_t SFIofflineTotal = SFIoffline;
-
-            PrintAndLogEx(INFO, "   SFI[%02x] start:%02x end:%02x offline:%02x", SFI, SFIstart, SFIend, SFIoffline);
-            if ((AFL->value[i * 4] & 0x07) || SFI == 0 || SFI == 31 || SFIstart == 0 ||
-                    SFIstart > SFIend || SFIoffline > SFIend - SFIstart + 1) {
-                PrintAndLogEx(ERR, "SFI ERROR! Skipped...");
-                continue;
-            }
-
-            for (int n = SFIstart; n <= SFIend; n++) {
-                PrintAndLogEx(INFO, "     SFI[%02x] %d", SFI, n);
-
-                res = EMVReadRecord(channel, true, SFI, n, buf, sizeof(buf), &len, &sw, tlvRoot);
-                if (res) {
-                    PrintAndLogEx(ERR, "SFI[%02x]. APDU error %4x", SFI, sw);
-                    continue;
-                }
-
-                // Build Input list for Offline Data Authentication
-                // EMV 4.3 book3 10.3, page 96
-                if (SFIoffline) {
-                    if (!AppendODARecord(ODAI_list, sizeof(ODAI_list), &ODAI_listlen, SFI, buf, len))
-                        PrintAndLogEx(WARNING, "SFI[%02x] record could not be safely added to Offline Data Authentication input", SFI);
-                    SFIoffline--;
-                }
-
-                if (decodeTLV) {
-                    TLVPrintFromBuffer(buf, len);
-                    PrintAndLogEx(NORMAL, "");
-                }
-
-                json_t *jsonelm = json_object();
-                json_array_append_new(sfijson, jsonelm);
-
-                JsonSaveHex(jsonelm, "SFI", SFI, 1);
-                JsonSaveHex(jsonelm, "RecordNum", n, 1);
-                JsonSaveHex(jsonelm, "Offline", SFIofflineTotal, 1);
-
-                struct tlvdb *rsfi = tlvdb_parse_multi(buf, len);
-                if (!rsfi) {
-                    PrintAndLogEx(WARNING, "SFI[%02x] record %d is not valid BER-TLV; skipping its decoded JSON tree", SFI, n);
-                } else if (extractTLVElements) {
-                    JsonSaveTLVTree(root, jsonelm, "$.Data", rsfi);
-                } else {
-                    JsonSaveTLVTreeElm(jsonelm, "$.Data", rsfi, true, true, false);
-                }
-                tlvdb_free(rsfi);
-            }
-        }
-        break;
+    struct tlvdb *gpo = tlvdb_parse_emv(buf, len);
+    const struct tlv *afl;
+    const char *reason;
+    res = emv_decode_gpo(channel, gpo, &afl, &reason);
+    tlvdb_add(tlvRoot, gpo);
+    if (res) {
+        if (reason)
+            PrintAndLogEx(FAILED, "Invalid GPO response: %s", reason);
+        goto out;
     }
+    if (decodeTLV)
+        TLVPrintFromTLV(gpo);
 
-    // copy Input list for Offline Data Authentication
-    if (ODAI_listlen) {
-        struct tlvdb *oda = tlvdb_fixed(0x21, ODAI_listlen, ODAI_list); // not a standard tag
-        if (oda) {
-            tlvdb_add(tlvRoot, oda);
-            PrintAndLogEx(INFO, "Input list for Offline Data Authentication added to TLV [%zu bytes]", ODAI_listlen);
-        } else {
-            PrintAndLogEx(ERR, "Could not allocate Offline Data Authentication input TLV");
-        }
-    }
+    res = emv_save_gpo(root, gpo, afl, extractTLVElements);
+    if (res)
+        goto out;
+    res = emv_scan_records(channel, afl, tlvRoot, root, extractTLVElements, decodeTLV);
+    if (res)
+        goto out;
 
     // getting certificates
     if (tlvdb_get(tlvRoot, 0x90, NULL)) {
@@ -4370,11 +4471,19 @@ static int CmdEMVScan(const char *Cmd) {
         PKISetStrictExecution(true);
     }
 
+out:
     // free tlv object
+    tlvdb_free(tlvSelect);
     tlvdb_free(tlvRoot);
 
     DropFieldEx(channel);
     SetAPDULogging(restore_apdu_logging);
+
+    if (res) {
+        json_decref(root);
+        PrintAndLogEx(FAILED, "Could not complete scan. File not saved.");
+        return res;
+    }
 
     if (MergeJSON == false) {
         // create unique new name
@@ -4841,6 +4950,70 @@ static int emv_test_tlv(void) {
     return valid ? PM3_SUCCESS : PM3_EWRONGANSWER;
 }
 
+static int emv_test_reader_profiles(void) {
+    // SELECT returns a full DF name even when PPSE lists only a prefix.
+    static const char visa_entry[] = "61094f07a0000000031010";
+    static const char visa_ttq[] = "6f118407a0000000031010a5069f38039f6604";
+    static const char mc_caps[] = "6f118407a0000000041010a5069f38039f3303";
+    static const struct {
+        const char *name;
+        Iso7816CommandChannel channel;
+        const char *entry;
+        const char *fci;
+        const char *expected[TT_END + 1];  // Encoded tag 83 for each attempt.
+    } cases[] = {
+        {"Visa", CC_CONTACTLESS, visa_entry, visa_ttq, {"830426000000", "830486000000", "830446000000"}},
+        {"Visa prefix", CC_CONTACTLESS, "61074f05a000000003", visa_ttq, {"830426000000", "830486000000", "830446000000"}},
+        {"Visa prefix, Kernel 3", CC_CONTACTLESS, "610b4f05a0000000039f2a0103", visa_ttq, {"830426000000", "830486000000", "830446000000"}},
+        {"Visa prefix, Kernel 2", CC_CONTACTLESS, "610b4f05a0000000039f2a0102", visa_ttq, {"830486000000", "830446000000", "830426000000"}},
+        {
+            "Mastercard, Kernel 3", CC_CONTACTLESS, "610b4f05a0000000049f2a0103", "6f118407a0000000041010a5069f38039f6604",
+            {"830486000000", "830446000000", "830426000000"}
+        },
+        {"Zero kernel ID", CC_CONTACTLESS, "610d4f07a00000000310109f2a0100", visa_ttq, {"830426000000", "830486000000", "830446000000"}},
+        {"Empty kernel ID", CC_CONTACTLESS, "610c4f07a00000000310109f2a00", visa_ttq, {"830426000000", "830486000000", "830446000000"}},
+        {"Extended Kernel 3 ID", CC_CONTACTLESS, "610f4f07a00000000310109f2a03030000", visa_ttq, {"830426000000", "830486000000", "830446000000"}},
+        {"Invalid kernel ID length", CC_CONTACTLESS, "610e4f07a00000000310109f2a020300", visa_ttq, {"830486000000", "830446000000", "830426000000"}},
+        {"No PPSE entry", CC_CONTACTLESS, NULL, visa_ttq, {"830486000000", "830446000000", "830426000000"}},
+        {"Capabilities only", CC_CONTACTLESS, "61094f07a0000000041010", mc_caps, {"83032008C0", "83032008C8"}},
+        {"Contact, capabilities only", CC_CONTACT, NULL, mc_caps, {"83032008C0", "83032008C0", "83032008C0", "83032008C8"}},
+        {
+            "Capabilities then TTQ", CC_CONTACTLESS, visa_entry, "6f148407a0000000031010a5099f38069f33039f6604",
+            {"83072008C026000000", "83072008C086000000", "83072008C046000000", "83072008C826000000"}
+        },
+        {"Short TTQ", CC_CONTACTLESS, visa_entry, "6f118407a0000000031010a5069f38039f6602", {"83028600", "83024600", "83022600"}},
+        {"No PDOL", CC_CONTACTLESS, visa_entry, "6f098407a0000000031010", {"8300"}},
+        {"Truncated PDOL", CC_CONTACTLESS, visa_entry, "6f108407a0000000031010a5059f38029f66", {NULL}},
+    };
+
+    size_t failures = 0;
+    for (size_t i = 0; i < ARRAYLEN(cases); i++) {
+        struct tlvdb *entry = cases[i].entry ? emv_test_parse(cases[i].entry) : NULL;
+        struct tlvdb *db = emv_test_parse(cases[i].fci);
+        const struct tlv *pdol = tlvdb_get(db, EMV_PDOL, NULL);
+        TransactionType_t profiles[TT_END];
+        size_t count = emv_reader_profiles(cases[i].channel, EMVIsVisaKernel3(entry, db), pdol, profiles);
+        bool ok = db && (!cases[i].entry || entry) && !cases[i].expected[count];
+        for (size_t j = 0; ok && j < count; j++) {
+            int res = InitTransactionParameters(db, false, profiles[j], false);
+            struct tlv *data = res ? NULL : dol_process(pdol, db, 0x83);
+            size_t len;
+            uint8_t *encoded = tlv_encode(data, &len);
+            ok = encoded && cases[i].expected[j] && !strcmp(sprint_hex_inrow(encoded, len), cases[i].expected[j]);
+            free(encoded);
+            free(data);
+        }
+        tlvdb_free(db);
+        tlvdb_free(entry);
+        if (!ok) {
+            failures++;
+            PrintAndLogEx(FAILED, "GPO profile test failed (%s)", cases[i].name);
+        }
+    }
+    PrintAndLogEx(failures ? FAILED : SUCCESS, "GPO profile tests: %zu cases, %zu failures", ARRAYLEN(cases), failures);
+    return failures ? PM3_ESOFT : PM3_SUCCESS;
+}
+
 static int emv_test_dol(void) {
     // A 128-byte field must not consume the next tag as a BER length.
     static const uint8_t fields[] = {0x9f, 0x4e, 0x80, 0x9f, 0x02, 3, 0x5a, 4};
@@ -4941,6 +5114,88 @@ static int emv_test_gpo_records(void) {
     return failures || failed_records ? PM3_ESOFT : PM3_SUCCESS;
 }
 
+static bool emv_test_json_field(json_t *root, const char *path, const char *expected) {
+    json_t *field = json_path_get(root, path);
+    if (!expected)
+        return !field;
+    const char *value = json_string_value(field);
+    return value && !strcmp(value, expected);
+}
+
+static bool emv_test_record_export(json_t *root, bool extract) {
+    // These proprietary fields must stay inline, even when their tags match the GPO.
+    uint8_t data[] = {0x82, 2, 1, 1, 0x94, 4, 8, 1, 6, 0};
+    uint8_t saved[sizeof(data)];
+    size_t len;
+    struct tlvdb *record = NULL;
+    json_t *obj = json_object();
+    bool ok = obj && emv_parse_record(11, data, sizeof(data), &record) &&
+              !emv_save_record(root, obj, record, data, sizeof(data), extract) &&
+              !JsonLoadBufAsHex(obj, "$.Data.raw", saved, sizeof(saved), &len) &&
+              len == sizeof(data) && !memcmp(data, saved, len);
+    if (ok && extract) {
+        json_t *fields = json_path_get(obj, "$.Data.Childs");
+        ok = json_array_size(fields) == 2 &&
+             emv_test_json_field(fields, "$[0].appdata", NULL) &&
+             emv_test_json_field(fields, "$[0].tag", "82") &&
+             emv_test_json_field(fields, "$[0].value", "01 01") &&
+             emv_test_json_field(fields, "$[1].appdata", NULL) &&
+             emv_test_json_field(fields, "$[1].tag", "94") &&
+             emv_test_json_field(fields, "$[1].value", "08 01 06 00");
+    }
+    tlvdb_free(record);
+    json_decref(obj);
+    return ok;
+}
+
+static int emv_test_scan_export(void) {
+    // Contactless captures reduced to AIP and AFL, plus a format 1 response.
+    static const struct {
+        const char *gpo;
+        const char *aip;
+        const char *afl;
+    } cases[] = {
+        {"770482022000", "20 00", NULL},
+        {"770e82021b8094080801010010010501", "1B 80", "08 01 01 00 10 01 05 01"},
+        {"8006002058010100", "00 20", "58 01 01 00"},
+    };
+
+    size_t failures = 0;
+    for (size_t i = 0; i < ARRAYLEN(cases); i++) {
+        struct tlvdb *gpo = emv_test_parse_ex(cases[i].gpo, true);
+        const struct tlv *afl;
+        const char *error;
+        int res = emv_decode_gpo(CC_CONTACTLESS, gpo, &afl, &error);
+        for (int extract = 0; extract <= 1; extract++) {
+            json_t *root = json_object();
+            bool ok = !res && root && !emv_save_gpo(root, gpo, afl, extract);
+            if (ok && extract && gpo->tag.tag == 0x77) {
+                json_t *fields = json_path_get(root, "$.Application.GPO.Childs");
+                ok = json_array_size(fields) == (cases[i].afl ? 2 : 1) &&
+                     emv_test_json_field(fields, "$[0].appdata", "AIP") &&
+                     (!cases[i].afl || emv_test_json_field(fields, "$[1].appdata", "AFL"));
+            } else if (ok) {
+                uint8_t saved[APDU_RES_LEN];
+                size_t len;
+                ok = !JsonLoadBufAsHex(root, "$.Application.GPO.value", saved, sizeof(saved), &len) &&
+                     len == gpo->tag.len && !memcmp(saved, gpo->tag.value, len);
+            }
+            if (ok && gpo->tag.tag == 0x80)
+                ok = emv_test_record_export(root, extract);
+            ok = ok && emv_test_json_field(root, "$.ApplicationData.AIP", cases[i].aip) &&
+                 emv_test_json_field(root, "$.ApplicationData.AFL", cases[i].afl);
+            if (!ok) {
+                PrintAndLogEx(FAILED, "Scan export failed for GPO %s (%s)", cases[i].gpo, extract ? "extract" : "raw");
+                failures++;
+            }
+            json_decref(root);
+        }
+        tlvdb_free(gpo);
+    }
+    PrintAndLogEx(failures ? FAILED : SUCCESS, "Scan export tests: %zu cases, %zu failures", 2 * ARRAYLEN(cases), failures);
+    return failures ? PM3_ESOFT : PM3_SUCCESS;
+}
+
 static int emv_test_log_record(void) {
     uint8_t reply[] = {0x9f, 0x4f, 5, 0x9a, 3, 0x9f, 0x02, 6};
     static const uint8_t data[] = {0x26, 0x01, 0x02, 0, 0, 0, 0, 5, 0};
@@ -4998,8 +5253,10 @@ static int CmdEMVTest(const char *Cmd) {
     CLIParserFree(ctx);
 
     int res = emv_test_tlv();
+    if (emv_test_reader_profiles() != PM3_SUCCESS) res = PM3_ESOFT;
     if (emv_test_dol() != PM3_SUCCESS) res = PM3_ESOFT;
     if (emv_test_gpo_records() != PM3_SUCCESS) res = PM3_ESOFT;
+    if (emv_test_scan_export() != PM3_SUCCESS) res = PM3_ESOFT;
     if (emv_test_log_record() != PM3_SUCCESS) res = PM3_ESOFT;
     if (emv_analysis_tests() != PM3_SUCCESS) res = PM3_ESOFT;
     if (emv_cvm_tests()) res = PM3_ESOFT;
@@ -5412,40 +5669,32 @@ out:
     return ret;
 }
 
-static int emv_reader_gpo(Iso7816CommandChannel channel, struct tlvdb *root, const struct tlv **afl, bool verbose) {
+static int emv_reader_gpo(Iso7816CommandChannel channel, struct tlvdb *root, const struct tlv **afl, bool visa_kernel3, bool verbose) {
     uint8_t buf[APDU_RES_LEN];
     size_t len = 0;
     uint16_t sw = 0;
     const struct tlv *pdol = tlvdb_get(root, EMV_PDOL, NULL);
     int res = PM3_EAPDU_FAIL;
 
-    for (TransactionType_t tt = TT_MSD; tt < TT_END; tt++) {
+    TransactionType_t profiles[TT_END];
+    size_t count = emv_reader_profiles(channel, visa_kernel3, pdol, profiles);
+    if (!count) {
+        PrintAndLogEx(FAILED, "Invalid PDOL (9F38)");
+        return PM3_EWRONGANSWER;
+    }
+
+    for (size_t i = 0; i < count; i++) {
+        TransactionType_t tt = profiles[i];
         // create transaction parameters
         res = InitTransactionParameters(root, false, tt, false);
         if (res)
             return res;
 
-        struct tlv *data = dol_process(pdol, root, 0x83);
-        if (!data) {
-            size_t requested;
-            if (dol_get_length(pdol, &requested))
-                return PM3_EMALLOC;
-            PrintAndLogEx(FAILED, "Invalid PDOL (9F38)");
-            return PM3_EWRONGANSWER;
-        }
-
-        size_t encoded_len = 0;
-        uint8_t *encoded = tlv_encode(data, &encoded_len);
-        free(data);
-        if (!encoded)
-            return PM3_EMALLOC;
-
-        // Short GPO APDU: four header bytes, Lc, tag 83 and Le.
-        if (encoded_len > UINT8_MAX || encoded_len + 6 > APDU_RES_LEN) {
-            PrintAndLogEx(FAILED, "PDOL data too long for GPO (%zu bytes encoded)", encoded_len);
-            free(encoded);
-            return PM3_EOVFLOW;
-        }
+        size_t encoded_len;
+        uint8_t *encoded;
+        res = emv_encode_pdol(pdol, root, &encoded, &encoded_len);
+        if (res)
+            return res;
 
         if (verbose)
             PrintAndLogEx(INFO, "Trying GPO profile %s with PDOL %s", TransactionTypeStr[tt], sprint_hex_inrow(encoded, encoded_len));
@@ -5464,10 +5713,7 @@ static int emv_reader_gpo(Iso7816CommandChannel channel, struct tlvdb *root, con
     }
 
     if (res) {
-        if (sw)
-            PrintAndLogEx(FAILED, "GPO failed: %04X - %s", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-        else
-            PrintAndLogEx(FAILED, "GPO failed without a status word");
+        emv_gpo_error(res, sw);
         return res;
     }
 
@@ -5504,19 +5750,8 @@ static int emv_read_records(Iso7816CommandChannel channel, const struct tlv *afl
 
         for (unsigned n = entry[1]; n <= entry[2]; n++) {
             size_t len = 0;
-            uint16_t sw = 0;
-            int res = EMVReadRecord(channel, true, sfi, n, buf, sizeof(buf), &len, &sw, NULL);
             struct tlvdb *record = NULL;
-            if (res) {
-                if (sw)
-                    PrintAndLogEx(FAILED, "READ RECORD SFI %u record %u failed: %04X - %s", sfi, n, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-                else
-                    PrintAndLogEx(FAILED, "READ RECORD SFI %u record %u failed without a status word", sfi, n);
-            } else if (!emv_parse_record(sfi, buf, len, &record)) {
-                PrintAndLogEx(FAILED, "Invalid record at SFI %u record %u: %s", sfi, n,
-                              len ? "expected a single 70 template" : "empty response");
-                res = PM3_EWRONGANSWER;
-            }
+            int res = emv_read_application_record(channel, sfi, n, buf, &len, &record);
             if (res) {
                 if (!result)
                     result = res;
@@ -5754,7 +5989,7 @@ static int CmdEMVReader(const char *Cmd) {
             }
         }
 
-        res = emv_reader_gpo(channel, tlvRoot, &AFL, verbose);
+        res = emv_reader_gpo(channel, tlvRoot, &AFL, ppse.visa_kernel3, verbose);
         if (res == PM3_EMALLOC)
             PrintAndLogEx(FAILED, "Out of memory while preparing or decoding GPO");
         if (!res && AFL && AFL->len) {

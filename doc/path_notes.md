@@ -64,7 +64,7 @@ The recovery / firmware files will be copied to
 ```
 
 * Proxmark3 firmware: `bootrom.elf`, `fullimage.elf`, `recovery.bin` (used for JTAG)
-* SIM firmware: `sim024.bin`, `sim024.sha512.txt`
+* SIM firmware: `sim025.bin`, `sim025.sha512.txt`
 
 
 ## Traces
