@@ -89,17 +89,20 @@ exit:
 
 static void asn1_print_cb(void *data, const struct tlv *tlv, int level, bool is_leaf) {
     bool candump = true;
+    level += *(const int *)data;
     asn1_tag_dump(tlv, level, &candump);
     if (is_leaf && candump) {
         print_buffer(tlv->value, tlv->len, level + 1);
     }
 }
 
+// every 4 characters of indent is one level
 int asn1_print(uint8_t *asn1buf, size_t asn1buflen, const char *indent) {
 
+    int base_level = (indent != NULL) ? strlen(indent) / 4 : 0;
     struct tlvdb *t = tlvdb_parse_multi(asn1buf, asn1buflen);
     if (t) {
-        tlvdb_visit(t, asn1_print_cb, NULL, 0);
+        tlvdb_visit(t, asn1_print_cb, &base_level, 0);
         tlvdb_free(t);
     } else {
         PrintAndLogEx(ERR, "Can't parse data as TLV tree");

@@ -730,6 +730,16 @@ static bool desfire_sim_right_ok(const desfire_sim_state_t *st, uint8_t right, b
     return false;
 }
 
+// Bit 1 of the key settings opens the directory, without it the master key does.
+static bool desfire_sim_dir_ok(const desfire_sim_state_t *st) {
+
+    if (st->apps[st->selected].keysettings & 0x02) {
+        return true;
+    }
+
+    return (st->authenticated && st->auth_keyno == 0);
+}
+
 // The mode a file operation actually runs in.
 //
 // Measured on a DESFire EV2 2K, and the same on the ev1 channel: the PICC
@@ -1546,6 +1556,23 @@ static void desfire_sim_mark_dirty(desfire_sim_state_t *st, const desfire_em_fil
     w->flags |= DESFIRE_EM_FILE_DIRTY;
 }
 
+// A value changes in place and its shadow keeps the committed one, so
+// dropping an uncommitted value puts that back.
+static void desfire_sim_file_drop(desfire_em_file_t *f) {
+
+    if ((f->flags & (DESFIRE_EM_FILE_DIRTY | DESFIRE_EM_FILE_RECCOUNT)) == 0) {
+        return;
+    }
+
+    if (f->type == 0x02) {
+        uint32_t v = 0;
+        memcpy(&v, desfire_sim_wbase() + f->shadow_off, sizeof(v));
+        f->u.value.value = v;
+    }
+
+    f->flags &= (uint8_t)~(DESFIRE_EM_FILE_DIRTY | DESFIRE_EM_FILE_RECCOUNT);
+}
+
 // CommitTransaction: every dirty file's shadow becomes the committed data.
 static void desfire_sim_commit(desfire_sim_state_t *st) {
 
@@ -1554,12 +1581,29 @@ static void desfire_sim_commit(desfire_sim_state_t *st) {
     for (uint16_t i = 0; i < st->hdr->filecount; i++) {
 
         desfire_em_file_t *f = (desfire_em_file_t *)&st->files[i];
-        if (f->app != st->selected || (f->flags & DESFIRE_EM_FILE_DIRTY) == 0) {
+        if (f->app != st->selected || (f->flags & (DESFIRE_EM_FILE_DIRTY | DESFIRE_EM_FILE_RECCOUNT)) == 0) {
             continue;
         }
 
-        memcpy(base + f->dataoff, base + f->shadow_off, f->datalen);
-        f->flags &= ~DESFIRE_EM_FILE_DIRTY;
+        if (f->flags & DESFIRE_EM_FILE_DIRTY) {
+            memcpy(base + f->dataoff, base + f->shadow_off, f->datalen);
+        }
+
+        // a record file's count changes only on commit -- M075031 4.6.7, 4.6.9
+        if (f->flags & DESFIRE_EM_FILE_RECCOUNT) {
+
+            uint32_t cur = 0;
+
+            if (f->flags & DESFIRE_EM_FILE_DIRTY) {
+                cur = f->u.record.currecords + 1;
+            }
+
+            if (cur <= f->u.record.maxrecords) {
+                f->u.record.currecords = cur;
+            }
+        }
+
+        f->flags &= (uint8_t)~(DESFIRE_EM_FILE_DIRTY | DESFIRE_EM_FILE_RECCOUNT);
     }
 }
 
@@ -1569,9 +1613,24 @@ static void desfire_sim_abort(desfire_sim_state_t *st) {
     for (uint16_t i = 0; i < st->hdr->filecount; i++) {
         desfire_em_file_t *f = (desfire_em_file_t *)&st->files[i];
         if (f->app == st->selected) {
-            f->flags &= ~DESFIRE_EM_FILE_DIRTY;
+            desfire_sim_file_drop(f);
         }
     }
+}
+
+// Commit and Abort status: 0x0C when nothing changed (M075031 3.4)
+static uint8_t desfire_sim_transaction_status(const desfire_sim_state_t *st) {
+
+    for (uint16_t i = 0; i < st->hdr->filecount; i++) {
+
+        const desfire_em_file_t *f = &st->files[i];
+
+        if (f->app == st->selected && (f->flags & (DESFIRE_EM_FILE_DIRTY | DESFIRE_EM_FILE_RECCOUNT))) {
+            return MFDES_S_OPERATION_OK;
+        }
+    }
+
+    return MFDES_S_NO_CHANGES;
 }
 
 // The value a value file currently holds, taking an uncommitted change into
@@ -1583,7 +1642,16 @@ static uint32_t desfire_sim_value_get(const desfire_sim_state_t *st, const desfi
 
 static void desfire_sim_value_set(desfire_sim_state_t *st, const desfire_em_file_t *f, uint32_t v) {
     desfire_em_file_t *w = (desfire_em_file_t *)f;
+    bool backed = desfire_sim_file_is_backed(f);
+    bool first = ((f->flags & DESFIRE_EM_FILE_DIRTY) == 0);
     desfire_sim_mark_dirty(st, f);
+
+    // the first change keeps the committed value in the shadow
+    if (backed && first) {
+        uint32_t old = f->u.value.value;
+        memcpy(desfire_sim_wbase() + f->shadow_off, &old, sizeof(old));
+    }
+
     w->u.value.value = v;
 }
 
@@ -2036,6 +2104,11 @@ static uint16_t desfire_sim_write_apply(desfire_sim_state_t *st, uint8_t cmd,
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
             }
 
+            // a ClearRecordFile waits for commit -- M075031 4.6.7, Light table 110
+            if ((f->flags & (DESFIRE_EM_FILE_RECCOUNT | DESFIRE_EM_FILE_DIRTY)) == DESFIRE_EM_FILE_RECCOUNT) {
+                return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
+            }
+
             uint32_t off = buf[1] | (buf[2] << 8) | (buf[3] << 16);
             uint32_t n = buf[4] | (buf[5] << 8) | (buf[6] << 16);
             uint32_t rs = f->u.record.recordsize;
@@ -2061,9 +2134,8 @@ static uint16_t desfire_sim_write_apply(desfire_sim_state_t *st, uint8_t cmd,
             desfire_sim_mark_dirty(st, f);
             memcpy(base + desfire_sim_write_region(f) + (slot * rs) + off, buf + 7, n);
 
-            if (cur < max) {
-                ((desfire_em_file_t *)f)->u.record.currecords = cur + 1;
-            }
+            // counted on commit, until then more writes go to this record
+            ((desfire_em_file_t *)f)->flags |= DESFIRE_EM_FILE_RECCOUNT;
             return desfire_sim_maced(st, out, MFDES_S_OPERATION_OK, NULL, 0);
         }
 
@@ -2071,6 +2143,11 @@ static uint16_t desfire_sim_write_apply(desfire_sim_state_t *st, uint8_t cmd,
         case MFDES_UPDATE_RECORD2: {
 
             if (f->type != 0x03 && f->type != 0x04) {
+                return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
+            }
+
+            // a ClearRecordFile waits for commit -- Light table 113
+            if ((f->flags & (DESFIRE_EM_FILE_RECCOUNT | DESFIRE_EM_FILE_DIRTY)) == DESFIRE_EM_FILE_RECCOUNT) {
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
             }
 
@@ -2384,6 +2461,12 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
             }
 
+            bool listed = desfire_sim_dir_ok(st);
+
+            if (listed == false) {
+                return desfire_sim_status(out, MFDES_E_AUTHENTICATION_ERROR);
+            }
+
             uint8_t buf[DESFIRE_SIM_MAX_RESP] = {0};
             uint8_t next = 1;
             bool more = false;
@@ -2436,6 +2519,12 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
             // PICC level only
             if (st->selected != 0) {
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
+            }
+
+            bool listed = desfire_sim_dir_ok(st);
+
+            if (listed == false) {
+                return desfire_sim_status(out, MFDES_E_AUTHENTICATION_ERROR);
             }
 
             uint8_t buf[DESFIRE_SIM_MAX_RESP] = {0};
@@ -2623,6 +2712,13 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
         }
 
         case MFDES_GET_KEY_SETTINGS: {
+
+            bool listed = desfire_sim_dir_ok(st);
+
+            if (listed == false) {
+                return desfire_sim_status(out, MFDES_E_AUTHENTICATION_ERROR);
+            }
+
             const desfire_em_app_t *a = &st->apps[st->selected];
             uint8_t buf[2] = { a->keysettings, a->numkeysraw };
             return desfire_sim_maced(st, out, MFDES_S_OPERATION_OK, buf, sizeof(buf));
@@ -2632,6 +2728,12 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
 
             if (st->selected == 0) {
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
+            }
+
+            bool listed = desfire_sim_dir_ok(st);
+
+            if (listed == false) {
+                return desfire_sim_status(out, MFDES_E_AUTHENTICATION_ERROR);
             }
 
             uint8_t buf[DESFIRE_SIM_MAX_RESP] = {0};
@@ -2652,6 +2754,13 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
 
             if (inlen < 1) {
                 return desfire_sim_status(out, MFDES_E_LENGTH);
+            }
+
+            bool listed = desfire_sim_dir_ok(st);
+
+            // files are an application's: its key settings decide, not the PICC's
+            if (st->selected != 0 && listed == false) {
+                return desfire_sim_status(out, MFDES_E_AUTHENTICATION_ERROR);
             }
 
             for (uint16_t i = 0; i < hdr->filecount; i++) {
@@ -3373,8 +3482,9 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
             if (st->selected == 0) {
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
             }
+            uint8_t status = desfire_sim_transaction_status(st);
             desfire_sim_commit(st);
-            return desfire_sim_maced(st, out, MFDES_S_OPERATION_OK, NULL, 0);
+            return desfire_sim_maced(st, out, status, NULL, 0);
         }
 
         case MFDES_ABORT_TRANSACTION: {
@@ -3382,8 +3492,9 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
             if (st->selected == 0) {
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
             }
+            uint8_t status = desfire_sim_transaction_status(st);
             desfire_sim_abort(st);
-            return desfire_sim_maced(st, out, MFDES_S_OPERATION_OK, NULL, 0);
+            return desfire_sim_maced(st, out, status, NULL, 0);
         }
 
         case MFDES_CLEAR_RECORD_FILE: {
@@ -3406,8 +3517,9 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
             }
 
             // the records only go once the transaction is committed
-            desfire_sim_mark_dirty(st, f);
-            ((desfire_em_file_t *)f)->u.record.currecords = 0;
+            desfire_em_file_t *w = (desfire_em_file_t *)f;
+            w->flags &= (uint8_t)~DESFIRE_EM_FILE_DIRTY;    // uncommitted writes go with them
+            w->flags |= DESFIRE_EM_FILE_RECCOUNT;
             return desfire_sim_maced(st, out, MFDES_S_OPERATION_OK, NULL, 0);
         }
 
@@ -3553,6 +3665,11 @@ static void desfire_sim_reset(void) {
     s_st.chain_step = 0;
     s_st.chain_file = -1;
     desfire_sim_auth_clear(&s_st);
+
+    // uncommitted writes do not survive a reset
+    for (uint16_t i = 0; i < s_st.hdr->filecount; i++) {
+        desfire_sim_file_drop((desfire_em_file_t *)&s_st.files[i]);
+    }
 }
 
 // Run one command and apply the rule that outlives it: "The CMAC is not

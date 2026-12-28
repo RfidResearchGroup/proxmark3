@@ -37,6 +37,7 @@
 #include "flash.h"
 #include "cmdfpga.h"       // pm5_fpga_upgrade_if_outdated
 #include "cmdbwm.h"        // pm5_bwm_upgrade_if_outdated
+#include "cmdpm5.h"        // pm5_beep_done
 #include "preferences.h"
 #include "commonutil.h"
 #include "cmdscript.h"
@@ -664,6 +665,7 @@ check_script:
                 }
                 // process cmd
                 g_pendingPrompt = false;
+                uint64_t t1 = msclock();
                 mainret = CommandReceived(cmd);
 
                 // exit or quit
@@ -676,6 +678,8 @@ check_script:
                     mainret = PM3_SUCCESS;
                     break;
                 }
+
+                pm5_beep_done(mainret, msclock() - t1);
             }
 
             free(cmd);

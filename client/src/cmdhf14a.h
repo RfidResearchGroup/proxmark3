@@ -64,6 +64,7 @@ typedef enum {
     MTULTRALIGHT_C = 2048,
     MTDUOX = 4096,
     MTNTAG = 8192,
+    MTPIV = 16384,
 } nxp_mifare_type_t;
 
 void SendIso14aReaderEx(uint32_t flags, const uint8_t *data, uint16_t datalen, uint16_t len,

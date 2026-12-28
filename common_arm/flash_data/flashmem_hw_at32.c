@@ -486,7 +486,7 @@ bool Flash_Erase64k(uint8_t block) {
     w25q_cmd_config.instruction_code = BLOCK64ERASE;
     w25q_cmd_config.instruction_length = QSPI_CMD_INSLEN_1_BYTE;
 
-    w25q_cmd_config.address_code = block;
+    w25q_cmd_config.address_code = (uint32_t)block << 16;
     w25q_cmd_config.address_length = QSPI_CMD_ADRLEN_3_BYTE;
 
     w25q_cmd_config.data_counter = 0;

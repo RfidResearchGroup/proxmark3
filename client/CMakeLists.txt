@@ -562,6 +562,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseandalucia.c
         ${PM3_ROOT}/client/src/parsers/parsebambu.c
         ${PM3_ROOT}/client/src/parsers/parsebanapass.c
+        ${PM3_ROOT}/client/src/parsers/parsebangkokmrt.c
         ${PM3_ROOT}/client/src/parsers/parsebilheteunico.c
         ${PM3_ROOT}/client/src/parsers/parsebip.c
         ${PM3_ROOT}/client/src/parsers/parsebmwkey.c
@@ -607,6 +608,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parsemrtul.c
         ${PM3_ROOT}/client/src/parsers/parsemyki.c
         ${PM3_ROOT}/client/src/parsers/parsenanaco.c
+        ${PM3_ROOT}/client/src/parsers/parsenatbieb.c
         ${PM3_ROOT}/client/src/parsers/parsenextfare.c
         ${PM3_ROOT}/client/src/parsers/parsenextfareul.c
         ${PM3_ROOT}/client/src/parsers/parsenol.c

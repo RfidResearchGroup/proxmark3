@@ -23,4 +23,7 @@
 
 int CmdPm5(const char *Cmd);
 
+// Beep for a command that took elapsed_ms. Does nothing if off, too quick or no PM5
+void pm5_beep_done(int result, uint64_t elapsed_ms);
+
 #endif

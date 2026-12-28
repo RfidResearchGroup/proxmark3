@@ -1139,6 +1139,8 @@ int DetectPSKClock(uint8_t *dest, size_t size, int clock, size_t *firstPhaseShif
     size_t i = findModStart(dest, size, *fc);
 
     firstFullWave = pskFindFirstPhaseShift(dest, size, curPhase, i, *fc, &fullWaveLen);
+    // stays 0 for a trace without a phase shift. The 160 below is only where the clock search starts
+    *firstPhaseShift = firstFullWave;
     if (firstFullWave == 0) {
         // no phase shift detected - could be all 1's or 0's - doesn't matter where we start
         // so skip a little to ensure we are past any Start Signal
@@ -1146,7 +1148,6 @@ int DetectPSKClock(uint8_t *dest, size_t size, int clock, size_t *firstPhaseShif
         fullWaveLen = 0;
     }
 
-    *firstPhaseShift = firstFullWave;
     if (g_debugMode == 2) prnt("DEBUG PSK: firstFullWave: %zu, waveLen: %d", firstFullWave, fullWaveLen);
 
     // Avoid autodetect if user selected a clock

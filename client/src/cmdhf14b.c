@@ -2803,18 +2803,10 @@ int select_card_14443b_4(bool disconnect, iso14b_card_select_t *card) {
 }
 
 static int handle_14b_apdu(bool chainingin, uint8_t *datain, int datainlen,
-                           bool activateField, uint8_t *dataout, int maxdataoutlen,
+                           uint8_t *dataout, int maxdataoutlen,
                            int *dataoutlen, bool *chainingout, int user_timeout) {
 
     *chainingout = false;
-
-    if (activateField) {
-        // select with no disconnect and set frameLength
-        int selres = select_card_14443b_4(false, NULL);
-        if (selres != PM3_SUCCESS) {
-            return selres;
-        }
-    }
 
     iso14b_raw_cmd_t *packet = (iso14b_raw_cmd_t *)calloc(1, sizeof(iso14b_raw_cmd_t) + datainlen);
     if (packet == NULL) {
@@ -2908,6 +2900,14 @@ int exchange_14b_apdu(uint8_t *datain, int datainlen, bool activate_field,
     bool chaining = false;
     int res;
 
+    if (activate_field) {
+        // select with no disconnect, sets apdu_frame_length for the chaining below
+        res = select_card_14443b_4(false, NULL);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+    }
+
     // FSC unknown or above 256 (FSCI > 8)
     int frame_len = (apdu_frame_length) ? apdu_frame_length : 256;
 
@@ -2916,14 +2916,13 @@ int exchange_14b_apdu(uint8_t *datain, int datainlen, bool activate_field,
             ((apdu_frame_length && (datainlen > apdu_frame_length - 3)) || (datainlen > g_conn.max_cmd_data_size - 3))) {
 
         int clen = 0;
-        bool v_activate_field = activate_field;
 
         do {
             int vlen = MIN(frame_len - 3, datainlen - clen);
             bool chainBlockNotLast = ((clen + vlen) < datainlen);
 
             *dataoutlen = 0;
-            res = handle_14b_apdu(chainBlockNotLast, &datain[clen], vlen, v_activate_field, dataout, maxdataoutlen, dataoutlen, &chaining, user_timeout);
+            res = handle_14b_apdu(chainBlockNotLast, &datain[clen], vlen, dataout, maxdataoutlen, dataoutlen, &chaining, user_timeout);
             if (res) {
                 if (leave_signal_on == false) {
                     switch_off_field_14b();
@@ -2943,7 +2942,6 @@ int exchange_14b_apdu(uint8_t *datain, int datainlen, bool activate_field,
             }
 
             clen += vlen;
-            v_activate_field = false;
             if (*dataoutlen) {
                 if (clen != datainlen) {
                     PrintAndLogEx(ERR, "APDU: I-block/R-block sequence error. Data len=%d, Sent=%d, Last packet len=%d", datainlen, clen, *dataoutlen);
@@ -2953,7 +2951,7 @@ int exchange_14b_apdu(uint8_t *datain, int datainlen, bool activate_field,
         } while (clen < datainlen);
 
     } else {
-        res = handle_14b_apdu(false, datain, datainlen, activate_field, dataout, maxdataoutlen, dataoutlen, &chaining, user_timeout);
+        res = handle_14b_apdu(false, datain, datainlen, dataout, maxdataoutlen, dataoutlen, &chaining, user_timeout);
         if (res != PM3_SUCCESS) {
             if (leave_signal_on == false) {
                 switch_off_field_14b();
@@ -2964,7 +2962,7 @@ int exchange_14b_apdu(uint8_t *datain, int datainlen, bool activate_field,
 
     while (chaining) {
         // I-block with chaining
-        res = handle_14b_apdu(false, NULL, 0, false, &dataout[*dataoutlen], maxdataoutlen, dataoutlen, &chaining, user_timeout);
+        res = handle_14b_apdu(false, NULL, 0, &dataout[*dataoutlen], maxdataoutlen, dataoutlen, &chaining, user_timeout);
         if (res != PM3_SUCCESS) {
             if (leave_signal_on == false) {
                 switch_off_field_14b();

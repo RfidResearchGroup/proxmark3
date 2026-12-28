@@ -6,6 +6,8 @@ text file. Available on PM5 with or without BWM. Use matching client and firmwar
 ## Contents
 
 - [Usage](#usage)
+- [Included melodies](#included-melodies)
+- [Beep when a command is done](#beep-when-a-command-is-done)
 - [Limits](#limits)
 - [RTTTL format](#rtttl-format)
 - [Firmware API](#firmware-api)
@@ -21,6 +23,40 @@ pm5 rtttl --file "melody.rtttl"
 
 Specify exactly one of `--data` or `--file`. Quote file paths containing spaces.
 See `pm5 rtttl --help` for command options.
+
+## Included melodies
+
+These files are in `client/resources/`. The client searches that folder, so the
+file name is enough:
+
+```text
+pm5 rtttl --file rickroll.rtttl
+```
+
+| File | Sound |
+|---|---|
+| `beep_done.rtttl` | Three quick rising notes |
+| `beep_fail.rtttl` | Two low buzzes |
+| `rickroll.rtttl` | Chorus of "Never Gonna Give You Up", 17 seconds |
+
+## Beep when a command is done
+
+The client can play a beep when a slow command is done. The setting is off by
+default, is saved in the preferences file and needs a connected PM5:
+
+```text
+prefs set beep --on
+prefs set beep --off
+prefs get beep
+```
+
+- Only commands that took 5 seconds or more give a beep.
+- `beep_done.rtttl` plays on success, `beep_fail.rtttl` when the command returns
+  an error. Some commands return success even when they found nothing.
+- A command that reports it was aborted by the user gives no beep.
+- A Lua or Python script counts as one command.
+
+To change the sounds, edit the two files.
 
 ## Limits
 

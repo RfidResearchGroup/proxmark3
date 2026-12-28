@@ -46,6 +46,9 @@
 // How long to wait for the device to answer a single command line.
 #define PM5_ICSD_TIMEOUT_MS 5000
 
+// Commands quicker than this give no beep
+#define PM5_BEEP_MIN_MS 5000
+
 // USB ID of the Nikola T. Lab iCS Decoder, its CH341 serial chip
 #define PM5_ICSD_NIKOLA_VID 0x1A86
 #define PM5_ICSD_NIKOLA_PID 0x5523
@@ -1035,6 +1038,46 @@ static int CmdRtttl(const char *Cmd) {
     }
     PrintAndLogEx(SUCCESS, "RTTTL playback complete");
     return PM3_SUCCESS;
+}
+
+void pm5_beep_done(int result, uint64_t elapsed_ms) {
+    if (g_session.beep == false || elapsed_ms < PM5_BEEP_MIN_MS) {
+        return;
+    }
+
+    // the user stopped it, no need to call for attention
+    if (result == PM3_EOPABORTED) {
+        return;
+    }
+
+    if (g_session.pm3_present == false || IfPm5() == false || IsCommunicationThreadDead()) {
+        return;
+    }
+
+    const char *filename = (result == PM3_SUCCESS) ? "beep_done.rtttl" : "beep_fail.rtttl";
+    uint8_t *data = NULL;
+    size_t length = 0;
+    if (loadFile_safeEx(filename, "", (void **)&data, &length, false) != PM3_SUCCESS) {
+        return;
+    }
+
+    rtttl_parser_t parser;
+    if (rtttl_init(&parser, (const char *)data, length) != RTTTL_OK || length + 1U > g_conn.max_cmd_data_size) {
+        PrintAndLogEx(WARNING, "Can't play `" _YELLOW_("%s") "`", filename);
+        free(data);
+        return;
+    }
+
+    uint8_t text[RTTTL_MAX_TEXT_SIZE + 1U] = {0};
+    memcpy(text, data, length);
+    free(data);
+
+    clearCommandBuffer();
+    SendCommandNG(CMD_PM5_RTTTL, text, length + 1U);
+
+    // no kbd_enter_pressed here, it would eat typed ahead commands
+    PacketResponseNG resp;
+    WaitForResponseTimeoutW(CMD_PM5_RTTTL, &resp, parser.total_duration_ms + 2000U, false);
 }
 
 static int CmdPowerSave(const char *Cmd) {
