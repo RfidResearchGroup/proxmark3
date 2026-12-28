@@ -38,6 +38,7 @@ Check column "offline" for their availability.
 |command                  |offline |description
 |-------                  |------- |-----------
 |`prefs get barmode      `|Y       |`Get bar mode preference`
+|`prefs get beep         `|N       |`Get command done beep preference`
 |`prefs get client.debug `|Y       |`Get client debug level preference`
 |`prefs get client.delay `|Y       |`Get client execution delay preference`
 |`prefs get client.timeout`|Y       |`Get client execution delay preference`
@@ -59,6 +60,7 @@ Check column "offline" for their availability.
 |-------                  |------- |-----------
 |`prefs set help         `|Y       |`This help`
 |`prefs set barmode      `|Y       |`Set bar mode`
+|`prefs set beep         `|N       |`Set PM5 beep when a slow command is done`
 |`prefs set client.debug `|Y       |`Set client debug level`
 |`prefs set client.delay `|Y       |`Set client execution delay`
 |`prefs set client.timeout`|Y       |`Set client communication timeout`
@@ -406,6 +408,7 @@ Check column "offline" for their availability.
 |`hf felica rqsyscode    `|N       |`acquire System Code registered to the card.`
 |`hf felica auth1        `|N       |`authenticate a card. Start mutual authentication with Auth1`
 |`hf felica auth2        `|N       |`allow a card to authenticate a Reader/Writer. Complete mutual authentication`
+|`hf felica read         `|N       |`read Block Data from authentication-required Service (DES).`
 |`hf felica rqservicev2  `|N       |`verify the existence of Area or Service, and to acquire Key Version.`
 |`hf felica getsysstatus `|N       |`acquire the setup information in System.`
 |`hf felica rqspecver    `|N       |`acquire the version of card OS.`
@@ -780,6 +783,7 @@ Check column "offline" for their availability.
 |`hf mf gdmsetblk        `|N       |`Write public block to GDM card`
 |`hf mf gdmgethidblk     `|N       |`Read hidden block from GDM card`
 |`hf mf gdmsethidblk     `|N       |`Write hidden block to GDM card`
+|`hf mf gdmload          `|N       |`Load dump to GDM card`
 |`hf mf gdmsetuid        `|N       |`Set UID on GDM card`
 |`hf mf gdmwipe          `|N       |`Wipe GDM card to a clean template`
 |`hf mf gdmsetsig        `|N       |`Set MFC EV1 signature on GDM card`
@@ -945,6 +949,20 @@ Check column "offline" for their availability.
 |`hf ntag424 changekey   `|N       |`Change key`
 |`hf ntag424 gettt       `|N       |`Get Tag Tamper status`
 |`hf ntag424 setconfig   `|N       |`Set PICC configuration option`
+
+
+### hf protectimus
+
+ { Protectimus SLIM NFC TOTP tokens... }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`hf protectimus help    `|Y       |`This help`
+|`hf protectimus list    `|Y       |`List ISO-14443A history`
+|`hf protectimus info    `|N       |`Token information`
+|`hf protectimus otp     `|N       |`Read the current one-time password`
+|`hf protectimus settime `|N       |`Set the token clock`
+|`hf protectimus timetravel`|N       |`Read the one-time password of another time`
 
 
 ### hf saflok

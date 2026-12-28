@@ -136,6 +136,7 @@ int preferences_load(void) {
     g_session.overlay.w = g_session.plot.w;
     g_session.overlay_sliders = true;
     g_session.show_hints = true;
+    g_session.beep = false;
     g_session.dense_output = false;
 
     g_session.bar_mode = STYLE_VALUE;
@@ -280,6 +281,8 @@ void preferences_save_callback(json_t *root) {
     JsonSaveBoolean(root, "show.hints", g_session.show_hints);
 
     JsonSaveBoolean(root, "output.dense", g_session.dense_output);
+
+    JsonSaveBoolean(root, "output.beep", g_session.beep);
 
     JsonSaveBoolean(root, "os.supports.colors", g_session.supports_colors);
 
@@ -430,6 +433,9 @@ void preferences_load_callback(json_t *root) {
 
     if (json_unpack_ex(root, &up_error, 0, "{s:b}", "output.dense", &b1) == 0)
         g_session.dense_output = (bool)b1;
+
+    if (json_unpack_ex(root, &up_error, 0, "{s:b}", "output.beep", &b1) == 0)
+        g_session.beep = (bool)b1;
 
     if (json_unpack_ex(root, &up_error, 0, "{s:b}", "os.supports.colors", &b1) == 0)
         g_session.supports_colors = (bool)b1;
@@ -656,6 +662,13 @@ static void showHintsState(prefShowOpt_t opt) {
     PrintAndLogEx(INFO, "   %s hints................... %s"
                   , pref_show_status_msg(opt)
                   , (g_session.show_hints) ? pref_show_value(opt, "on") : pref_show_value(opt, "off")
+                 );
+}
+
+static void showBeepState(prefShowOpt_t opt) {
+    PrintAndLogEx(INFO, "   %s beep.................... %s"
+                  , pref_show_status_msg(opt)
+                  , (g_session.beep) ? pref_show_value(opt, "on") : pref_show_value(opt, "off")
                  );
 }
 
@@ -1190,6 +1203,51 @@ static int setCmdHint(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+static int setCmdBeep(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "prefs set beep",
+                  "Set persistent preference of a beep on the PM5 buzzer when a slow command is done.\n"
+                  "Plays `beep_done.rtttl` on success and `beep_fail.rtttl` on error",
+                  "prefs set beep --on"
+                 );
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_lit0(NULL, "off", "no beep"),
+        arg_lit0(NULL, "on", "beep when a slow command is done"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    bool use_off = arg_get_lit(ctx, 1);
+    bool use_on = arg_get_lit(ctx, 2);
+    CLIParserFree(ctx);
+
+    if ((use_off + use_on) > 1) {
+        PrintAndLogEx(FAILED, "Can only set one option");
+        return PM3_EINVARG;
+    }
+
+    bool new_value = g_session.beep;
+    if (use_off) {
+        new_value = false;
+    }
+
+    if (use_on) {
+        new_value = true;
+    }
+
+    if (g_session.beep != new_value) {
+        showBeepState(prefShowOLD);
+        g_session.beep = new_value;
+        showBeepState(prefShowNEW);
+        preferences_save();
+    } else {
+        showBeepState(prefShowNone);
+    }
+
+    return PM3_SUCCESS;
+}
+
 static int setCmdPlotSliders(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "prefs set plotsliders",
@@ -1497,6 +1555,22 @@ static int getCmdHint(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+static int getCmdBeep(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "prefs get beep",
+                  "Get preference of a beep on the PM5 buzzer when a slow command is done",
+                  "prefs get beep"
+                 );
+    void *argtable[] = {
+        arg_param_begin,
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    CLIParserFree(ctx);
+    showBeepState(prefShowNone);
+    return PM3_SUCCESS;
+}
+
 static int getCmdColor(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "prefs get color",
@@ -1663,6 +1737,7 @@ static int getCmdMqtt(const char *Cmd) {
 
 static command_t CommandTableGet[] = {
     {"barmode",          getCmdBarMode,       AlwaysAvailable, "Get bar mode preference"},
+    {"beep",             getCmdBeep,          IfPm5,           "Get command done beep preference"},
     {"client.debug",     getCmdDebug,         AlwaysAvailable, "Get client debug level preference"},
     {"client.delay",     getCmdExeDelay,      AlwaysAvailable, "Get client execution delay preference"},
     {"client.timeout",   getCmdClientTimeout, AlwaysAvailable, "Get client execution delay preference"},
@@ -1681,6 +1756,7 @@ static command_t CommandTableGet[] = {
 static command_t CommandTableSet[] = {
     {"help",             setCmdHelp,          AlwaysAvailable, "This help"},
     {"barmode",          setCmdBarMode,       AlwaysAvailable, "Set bar mode"},
+    {"beep",             setCmdBeep,          IfPm5,           "Set PM5 beep when a slow command is done"},
     {"client.debug",     setCmdDebug,         AlwaysAvailable, "Set client debug level"},
     {"client.delay",     setCmdExeDelay,      AlwaysAvailable, "Set client execution delay"},
     {"client.timeout",   setCmdClientTimeout, AlwaysAvailable, "Set client communication timeout"},
@@ -1745,6 +1821,9 @@ static int CmdPrefShow(const char *Cmd) {
     PrintAndLogEx(INFO, "Current settings");
     showEmojiState(prefShowNone);
     showHintsState(prefShowNone);
+    if (IfPm5()) {
+        showBeepState(prefShowNone);
+    }
     showColorState(prefShowNone);
     showPlotPosState();
     showOverlayPosState();

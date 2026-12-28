@@ -1764,48 +1764,8 @@ int SelectCard14443A_4(bool disconnect, bool verbose, iso14a_card_select_t *card
     return SelectCard14443A_4_WithParameters(disconnect, verbose, card, NULL);
 }
 
-static int CmdExchangeAPDU(bool chainingin, const uint8_t *datain, int datainlen, bool activateField, uint8_t *dataout, int maxdataoutlen, int *dataoutlen, bool *chainingout) {
+static int CmdExchangeAPDU(bool chainingin, const uint8_t *datain, int datainlen, size_t timeout, uint8_t *dataout, int maxdataoutlen, int *dataoutlen, bool *chainingout) {
     *chainingout = false;
-
-    size_t timeout = 1500;
-    if (activateField) {
-        // select with no disconnect and set gs_frame_len
-        iso14a_card_select_t card;
-        int selres = SelectCard14443A_4(false, true, &card);
-        if (selres != PM3_SUCCESS) {
-            return selres;
-        }
-
-        // Extract FWI and SFGI from ATS and increase timeout by the indicated values
-        // for most cards these values are trivially small so will make no practical
-        // difference but some "cards" like hf_cardhopper overwrite these to their
-        // maximum values resulting in ~5 seconds each which can cause timeouts if we
-        // just ignore it
-        if (((card.ats[1] & 0x20) == 0x20) && card.ats_len > 2) {
-            // TB is present in ATS
-
-            uint8_t tb;
-            if ((card.ats[1] & 0x10) == 0x10 && card.ats_len > 3) {
-                // TA is also present, so TB at ats[3]
-                tb = card.ats[3];
-            } else {
-                // TA is not present, so TB is at ats[2]
-                tb = card.ats[2];
-            }
-
-            uint8_t fwi = (tb & 0xF0) >> 4;
-            if (fwi != 0x0F) {
-                uint32_t fwt = 256 * 16 * (1 << fwi);
-                timeout += fwt;
-            }
-
-            uint8_t sfgi = tb & 0x0F;
-            if (sfgi != 0x0F) {
-                uint32_t sgft = 256 * 16 * (1 << sfgi);
-                timeout += sgft;
-            }
-        }
-    }
 
     uint16_t cmdc = (ISO14A_APDU | ISO14A_NO_DISCONNECT);
     if (chainingin) {
@@ -1896,6 +1856,49 @@ int ExchangeAPDU14a(const uint8_t *datain, int datainlen, bool activateField, bo
     bool chaining = false;
     int res;
 
+    size_t timeout = 1500;
+    if (activateField) {
+        // select with no disconnect, sets gs_frame_len for the chaining below
+        iso14a_card_select_t card;
+        res = SelectCard14443A_4(false, true, &card);
+        if (res != PM3_SUCCESS) {
+            if (leaveSignalON == false) {
+                DropField();
+            }
+            return res;
+        }
+
+        // Extract FWI and SFGI from ATS and increase timeout by the indicated values
+        // for most cards these values are trivially small so will make no practical
+        // difference but some "cards" like hf_cardhopper overwrite these to their
+        // maximum values resulting in ~5 seconds each which can cause timeouts if we
+        // just ignore it
+        if (((card.ats[1] & 0x20) == 0x20) && card.ats_len > 2) {
+            // TB is present in ATS
+
+            uint8_t tb;
+            if ((card.ats[1] & 0x10) == 0x10 && card.ats_len > 3) {
+                // TA is also present, so TB at ats[3]
+                tb = card.ats[3];
+            } else {
+                // TA is not present, so TB is at ats[2]
+                tb = card.ats[2];
+            }
+
+            uint8_t fwi = (tb & 0xF0) >> 4;
+            if (fwi != 0x0F) {
+                uint32_t fwt = 256 * 16 * (1 << fwi);
+                timeout += fwt;
+            }
+
+            uint8_t sfgi = tb & 0x0F;
+            if (sfgi != 0x0F) {
+                uint32_t sgft = 256 * 16 * (1 << sfgi);
+                timeout += sgft;
+            }
+        }
+    }
+
     // FSC unknown or above 256 (FSCI > 8)
     int frame_len = (gs_frame_len) ? gs_frame_len : 256;
 
@@ -1905,14 +1908,12 @@ int ExchangeAPDU14a(const uint8_t *datain, int datainlen, bool activateField, bo
 
         int clen = 0;
 
-        bool vActivateField = activateField;
-
         do {
             int vlen = MIN(frame_len - 3, datainlen - clen);
             bool chainBlockNotLast = ((clen + vlen) < datainlen);
 
             *dataoutlen = 0;
-            res = CmdExchangeAPDU(chainBlockNotLast, &datain[clen], vlen, vActivateField, dataout, maxdataoutlen, dataoutlen, &chaining);
+            res = CmdExchangeAPDU(chainBlockNotLast, &datain[clen], vlen, timeout, dataout, maxdataoutlen, dataoutlen, &chaining);
             if (res != PM3_SUCCESS) {
                 if (leaveSignalON == false) {
                     DropField();
@@ -1930,7 +1931,6 @@ int ExchangeAPDU14a(const uint8_t *datain, int datainlen, bool activateField, bo
             }
 
             clen += vlen;
-            vActivateField = false;
             if (*dataoutlen) {
                 if (clen != datainlen) {
                     PrintAndLogEx(ERR, "APDU: I-block/R-block sequence error. Data len=%d, Sent=%d, Last packet len=%d", datainlen, clen, *dataoutlen);
@@ -1941,7 +1941,7 @@ int ExchangeAPDU14a(const uint8_t *datain, int datainlen, bool activateField, bo
         } while (clen < datainlen);
 
     } else {
-        res = CmdExchangeAPDU(false, datain, datainlen, activateField, dataout, maxdataoutlen, dataoutlen, &chaining);
+        res = CmdExchangeAPDU(false, datain, datainlen, timeout, dataout, maxdataoutlen, dataoutlen, &chaining);
         if (res != PM3_SUCCESS) {
             if (leaveSignalON == false) {
                 DropField();
@@ -1952,7 +1952,7 @@ int ExchangeAPDU14a(const uint8_t *datain, int datainlen, bool activateField, bo
 
     while (chaining) {
         // I-block with chaining
-        res = CmdExchangeAPDU(false, NULL, 0, false, &dataout[*dataoutlen], maxdataoutlen, dataoutlen, &chaining);
+        res = CmdExchangeAPDU(false, NULL, 0, timeout, &dataout[*dataoutlen], maxdataoutlen, dataoutlen, &chaining);
         if (res != PM3_SUCCESS) {
             if (leaveSignalON == false) {
                 DropField();
