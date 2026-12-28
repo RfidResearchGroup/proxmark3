@@ -188,6 +188,7 @@ typedef struct {
 #define DESFIRE_EM_FILE_FREEGETVAL  (1 << 4)    // value file, free GetValue
 #define DESFIRE_EM_FILE_DELETED     (1 << 5)    // tombstone
 #define DESFIRE_EM_FILE_DIRTY       (1 << 6)    // uncommitted writes live in the shadow
+#define DESFIRE_EM_FILE_RECCOUNT    (1 << 7)    // record file, count changes on commit: +1 with DIRTY, 0 without
 
 typedef struct {
     uint8_t  app;               // index into the application table
