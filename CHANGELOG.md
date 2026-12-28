@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `smart raw`, `piv -w`, `emv -w` - no longer fail when the trace is full (@iceman1001)
 - Fixed RDV4 SIM module link - back to the slower I2C timing, the module was missed now and then (@iceman1001)
 - Added `piv dump`, `piv verify` - save objects and certificates to file, show PIN tries left or check a PIN (@iceman1001)
 - Changed `piv info`, `piv scan`, `piv getdata` - tell what a denied container needs, and if the card takes a PIN contactless (@iceman1001)

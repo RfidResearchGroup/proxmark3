@@ -1886,7 +1886,7 @@ int ExchangeAPDUSC(bool verbose, uint8_t *datain, int datainlen, bool activateCa
     }
     payload->flags = (s_sc_protocol | SC_LOG);
     if (activateCard) {
-        payload->flags |= (SC_SELECT | SC_CONNECT);
+        payload->flags |= (SC_SELECT | SC_CONNECT | SC_CLEARLOG);
     }
     payload->len = datainlen;
     payload->wait_delay = 0;
