@@ -93,6 +93,8 @@ extern bool g_tearoff_enabled;
 
 // reader voltage field detector
 #define MF_MINFIELDV      4000
+// no carrier: a PM3 reads up to 300 mV, a PM5 up to 630 mV
+#define MF_NOFIELDV       1000
 
 #ifndef MIN
 # define MIN(a, b) (((a) < (b)) ? (a) : (b))

@@ -4,6 +4,11 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `data rawdemod --p1` / `--p2` with a clock, and `lf t55xx read` / `dump` on PSK tags - a block with one bit value throughout reads without invented leading bits (@mfcarroll)
+- Fixed `hf mfdes sim`, `hf mf sim` - after the reader field was off for a few ms the next command got no answer (@matrix)
+- Fixed `hf mfdes sim` - application and file lists need the master key when the key settings say so (@matrix)
+- Fixed `hf mfdes sim` - AbortTransaction and the field going off drop an uncommitted Credit, Debit or LimitedCredit (@matrix)
+- Changed `hf 14a info` - several tags in the field are listed and tested one by one (@iceman1001)
+- Changed `hf 14a enum` - tag count in yellow, singular / plural text (@iceman1001)
 - Fixed `lf pac reader`, `lf presco reader`, `lf securakey reader` - read wherever the first frame starts in the sample (@mfcarroll)
 - Fixed `lf t55xx detect` - finds a T5577 whose block 0 has a master key other than 0, 6 or 9 (@mfcarroll)
 - Added `hf 15 rdbl/rdmulti --ext` - 2 byte block numbers for ST M24LR, `hf 15 info` shows their memory size (@linuxgemini)
@@ -16,6 +21,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Changed `tools/shell.nix` - added git, use Lua 5.4 so the system Lua is picked up (@Jabb0)
 - Fixed standalone modes `HF_LEGICSIM` and `HF_MFCSIM` - the dump file size error prints the size of the file (@mfcarroll)
 - Fixed `emv search` - retry a missing SELECT reply once and stop if the card still does not answer (@adrian-stepien)
+- Changed `emv reader` - keep the first successful SELECT when choosing a contactless application from PPSE (@adrian-stepien)
 - Added `hf protectimus info/otp/settime/timetravel/list` - Protectimus SLIM NFC TOTP tokens (@iceman1001)
 - Fixed `hf_14a_protectimus_nfc.lua` - firmware minor version (@iceman1001)
 - Changed `hf search` - EMV / SEOS hints follow the AID search, no duplicates (@iceman1001)

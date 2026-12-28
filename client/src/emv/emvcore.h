@@ -62,6 +62,7 @@ struct tlvdb *GetdCVVRawFromTrack2(const struct tlv *track2);
 // exchange
 int EMVExchange(Iso7816CommandChannel channel, bool LeaveFieldON, sAPDU_t apdu, uint8_t *Result, size_t MaxResultLen, size_t *ResultLen, uint16_t *sw, struct tlvdb *tlv);
 int EMVTransportSelfTests(void);
+int EMVSelectionSelfTests(void);
 int EMVChallengeSelfTests(void);
 int EMVCompletionSelfTests(void);
 int EMVCompleteTransaction(Iso7816CommandChannel channel, struct tlvdb *transaction,
@@ -69,6 +70,15 @@ int EMVCompleteTransaction(Iso7816CommandChannel channel, struct tlvdb *transact
                            uint8_t *response, size_t capacity, size_t *length, uint16_t *sw);
 
 // search application
+typedef struct {
+    uint8_t fci[APDU_RES_LEN];
+    size_t len;
+    uint8_t rejected_aid[16];
+    size_t rejected_len;
+    uint16_t rejected_sw;
+} emv_ppse_selection_t;
+
+int EMVSelectPPSE(struct tlvdb *applications, emv_ppse_selection_t *selection);
 int EMVSearchPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFieldON, uint8_t PSENum, bool decodeTLV, struct tlvdb *tlv, bool quiet);
 int EMVSearch(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFieldON, bool decodeTLV, struct tlvdb *tlv, bool verbose);
 int EMVSelectPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFieldON, uint8_t PSENum, uint8_t *Result, size_t MaxResultLen, size_t *ResultLen, uint16_t *sw);

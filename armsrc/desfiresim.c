@@ -730,6 +730,16 @@ static bool desfire_sim_right_ok(const desfire_sim_state_t *st, uint8_t right, b
     return false;
 }
 
+// Bit 1 of the key settings opens the directory, without it the master key does.
+static bool desfire_sim_dir_ok(const desfire_sim_state_t *st) {
+
+    if (st->apps[st->selected].keysettings & 0x02) {
+        return true;
+    }
+
+    return (st->authenticated && st->auth_keyno == 0);
+}
+
 // The mode a file operation actually runs in.
 //
 // Measured on a DESFire EV2 2K, and the same on the ev1 channel: the PICC
@@ -1546,6 +1556,20 @@ static void desfire_sim_mark_dirty(desfire_sim_state_t *st, const desfire_em_fil
     w->flags |= DESFIRE_EM_FILE_DIRTY;
 }
 
+// A value changes in place and its shadow keeps the committed one, so
+// dropping an uncommitted value puts that back.
+static void desfire_sim_value_drop(desfire_em_file_t *f) {
+
+    if (f->type != 0x02 || (f->flags & DESFIRE_EM_FILE_DIRTY) == 0) {
+        return;
+    }
+
+    uint32_t v = 0;
+    memcpy(&v, desfire_sim_wbase() + f->shadow_off, sizeof(v));
+    f->u.value.value = v;
+    f->flags &= (uint8_t)~DESFIRE_EM_FILE_DIRTY;
+}
+
 // CommitTransaction: every dirty file's shadow becomes the committed data.
 static void desfire_sim_commit(desfire_sim_state_t *st) {
 
@@ -1569,6 +1593,7 @@ static void desfire_sim_abort(desfire_sim_state_t *st) {
     for (uint16_t i = 0; i < st->hdr->filecount; i++) {
         desfire_em_file_t *f = (desfire_em_file_t *)&st->files[i];
         if (f->app == st->selected) {
+            desfire_sim_value_drop(f);
             f->flags &= ~DESFIRE_EM_FILE_DIRTY;
         }
     }
@@ -1583,7 +1608,16 @@ static uint32_t desfire_sim_value_get(const desfire_sim_state_t *st, const desfi
 
 static void desfire_sim_value_set(desfire_sim_state_t *st, const desfire_em_file_t *f, uint32_t v) {
     desfire_em_file_t *w = (desfire_em_file_t *)f;
+    bool backed = desfire_sim_file_is_backed(f);
+    bool first = ((f->flags & DESFIRE_EM_FILE_DIRTY) == 0);
     desfire_sim_mark_dirty(st, f);
+
+    // the first change keeps the committed value in the shadow
+    if (backed && first) {
+        uint32_t old = f->u.value.value;
+        memcpy(desfire_sim_wbase() + f->shadow_off, &old, sizeof(old));
+    }
+
     w->u.value.value = v;
 }
 
@@ -2384,6 +2418,12 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
             }
 
+            bool listed = desfire_sim_dir_ok(st);
+
+            if (listed == false) {
+                return desfire_sim_status(out, MFDES_E_AUTHENTICATION_ERROR);
+            }
+
             uint8_t buf[DESFIRE_SIM_MAX_RESP] = {0};
             uint8_t next = 1;
             bool more = false;
@@ -2436,6 +2476,12 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
             // PICC level only
             if (st->selected != 0) {
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
+            }
+
+            bool listed = desfire_sim_dir_ok(st);
+
+            if (listed == false) {
+                return desfire_sim_status(out, MFDES_E_AUTHENTICATION_ERROR);
             }
 
             uint8_t buf[DESFIRE_SIM_MAX_RESP] = {0};
@@ -2623,6 +2669,13 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
         }
 
         case MFDES_GET_KEY_SETTINGS: {
+
+            bool listed = desfire_sim_dir_ok(st);
+
+            if (listed == false) {
+                return desfire_sim_status(out, MFDES_E_AUTHENTICATION_ERROR);
+            }
+
             const desfire_em_app_t *a = &st->apps[st->selected];
             uint8_t buf[2] = { a->keysettings, a->numkeysraw };
             return desfire_sim_maced(st, out, MFDES_S_OPERATION_OK, buf, sizeof(buf));
@@ -2632,6 +2685,12 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
 
             if (st->selected == 0) {
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
+            }
+
+            bool listed = desfire_sim_dir_ok(st);
+
+            if (listed == false) {
+                return desfire_sim_status(out, MFDES_E_AUTHENTICATION_ERROR);
             }
 
             uint8_t buf[DESFIRE_SIM_MAX_RESP] = {0};
@@ -2652,6 +2711,13 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
 
             if (inlen < 1) {
                 return desfire_sim_status(out, MFDES_E_LENGTH);
+            }
+
+            bool listed = desfire_sim_dir_ok(st);
+
+            // files are an application's: its key settings decide, not the PICC's
+            if (st->selected != 0 && listed == false) {
+                return desfire_sim_status(out, MFDES_E_AUTHENTICATION_ERROR);
             }
 
             for (uint16_t i = 0; i < hdr->filecount; i++) {
@@ -3553,6 +3619,11 @@ static void desfire_sim_reset(void) {
     s_st.chain_step = 0;
     s_st.chain_file = -1;
     desfire_sim_auth_clear(&s_st);
+
+    // an uncommitted value does not survive a reset
+    for (uint16_t i = 0; i < s_st.hdr->filecount; i++) {
+        desfire_sim_value_drop((desfire_em_file_t *)&s_st.files[i]);
+    }
 }
 
 // Run one command and apply the rule that outlives it: "The CMAC is not
