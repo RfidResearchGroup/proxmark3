@@ -35,6 +35,7 @@
 #include <mbedtls/oid.h>
 #include <mbedtls/x509_crt.h>
 #include <ctype.h>
+#include <jansson.h>
 #include <time.h>
 #include "protocols.h"
 
@@ -57,6 +58,9 @@ struct piv_container {
     const char *name;
     bool pin;  // reading needs the PIN, SP800-73-5 part 1, table 2
 };
+
+#define PIV_PIN_LEN         8
+#define PIV_SW_PIN_BLOCKED  0x6983
 
 #define PIV_TAG_ID(x) ((const uint8_t *)(x))
 #define PIV_CONTAINER_FINISH { (~0), NULL, 0, PIV_INVALID, NULL, false }
@@ -1922,17 +1926,479 @@ static int CmdPIVScan(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// SP800-73-5 part 2, 3.2.1.  Without a PIN it asks for the tries left, which costs none
+static int piv_verify_apdu(Iso7816CommandChannel channel, const char *pin, uint16_t *sw) {
+    uint8_t data[PIV_PIN_LEN] = {0};
+    uint8_t buf[APDU_RES_LEN] = {0};
+    size_t len = 0;
+    sAPDU_t apdu = {0x00, 0x20, 0x00, 0x80, 0x00, NULL};
+
+    if (pin != NULL) {
+        memset(data, 0xFF, sizeof(data));
+        memcpy(data, pin, MIN(strlen(pin), sizeof(data)));
+        apdu.Lc = sizeof(data);
+        apdu.data = data;
+    }
+
+    *sw = 0;
+    // T=0 has no 4 byte command, P3 is sent as 00
+    bool p3 = (pin == NULL && channel == CC_CONTACT && GetSmartcardProtocolT1() == false);
+    int res = Iso7816ExchangeEx(channel, false, true, apdu, p3, 0, buf, sizeof(buf), &len, sw);
+    if (p3 && *sw == 0x6700) {
+        // a T=1 card
+        res = Iso7816ExchangeEx(channel, false, true, apdu, false, 0, buf, sizeof(buf), &len, sw);
+    }
+    // with APDU logging on, an error status is returned as an error
+    return (*sw != 0) ? PM3_SUCCESS : res;
+}
+
+// tries is -1 when the PIN is already verified
+static int piv_pin_tries(Iso7816CommandChannel channel, int *tries) {
+    uint16_t sw = 0;
+    int res = piv_verify_apdu(channel, NULL, &sw);
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "No answer when asking for the PIN tries left");
+        return res;
+    }
+
+    if (sw == ISO7816_OK) {
+        *tries = -1;
+        return PM3_SUCCESS;
+    }
+
+    if ((sw & 0xFFF0) == 0x63C0) {
+        *tries = sw & 0x0F;
+        return PM3_SUCCESS;
+    }
+
+    if (sw == PIV_SW_PIN_BLOCKED) {
+        *tries = 0;
+        return PM3_SUCCESS;
+    }
+
+    if (channel == CC_CONTACTLESS) {
+        PrintAndLogEx(FAILED, "Card takes no PIN here, needs " _YELLOW_("%s"), piv_contact_name());
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("-w") "` for the contact interface");
+    } else {
+        PrintAndLogEx(FAILED, "Card takes no PIN");
+    }
+    PrintAndLogEx(DEBUG, "VERIFY status %04X - %s", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
+    return PM3_EFAILED;
+}
+
+static void piv_print_tries(int tries) {
+    if (tries < 0) {
+        PrintAndLogEx(SUCCESS, "PIN tries left.... n/a ( " _GREEN_("already verified") " )");
+    } else if (tries == 0) {
+        PrintAndLogEx(SUCCESS, "PIN tries left.... 0 ( " _RED_("blocked") " )");
+    } else {
+        PrintAndLogEx(SUCCESS, "PIN tries left.... " _YELLOW_("%d"), tries);
+    }
+}
+
+static bool piv_pin_valid(const char *pin) {
+    size_t n = strlen(pin);
+    bool ok = (n >= 6 && n <= PIV_PIN_LEN);
+    for (size_t i = 0; i < n; i++) {
+        ok &= (isdigit((unsigned char)pin[i]) != 0);
+    }
+
+    if (ok == false) {
+        PrintAndLogEx(ERR, "PIN must be 6 to 8 digits");
+    }
+    return ok;
+}
+
+// Sends the PIN once.  Never uses the last try
+static int piv_enter_pin(Iso7816CommandChannel channel, const char *pin) {
+    int tries = 0;
+    int res = piv_pin_tries(channel, &tries);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    if (tries == 0 || tries == 1) {
+        piv_print_tries(tries);
+        PrintAndLogEx(FAILED, "PIN not sent%s", (tries == 1) ? ", a wrong one would block the card" : "");
+        return PM3_EFAILED;
+    }
+
+    uint16_t sw = 0;
+    res = piv_verify_apdu(channel, pin, &sw);
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "No answer to the PIN");
+        return res;
+    }
+
+    if (sw == ISO7816_OK) {
+        PrintAndLogEx(SUCCESS, "PIN............... ( " _GREEN_("ok") " )");
+        return PM3_SUCCESS;
+    }
+
+    PrintAndLogEx(FAILED, "PIN............... ( " _RED_("fail") " )");
+    if ((sw & 0xFFF0) == 0x63C0) {
+        piv_print_tries(sw & 0x0F);
+    } else if (sw == PIV_SW_PIN_BLOCKED) {
+        piv_print_tries(0);
+    }
+    PrintAndLogEx(DEBUG, "VERIFY status %04X - %s", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
+    return PM3_EFAILED;
+}
+
+static int CmdPIVVerify(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "piv verify",
+                  "Show how many PIN tries are left, or check a PIN.\n"
+                  "Each wrong PIN costs one try. The last try is never used",
+                  "piv verify -w                -> show tries left, costs no try\n"
+                  "piv verify -w --pin 123456   -> check the PIN\n");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0(NULL,  "pin",     "<dec>", "PIN, 6 to 8 digits"),
+        arg_lit0("kK",  "keep",    "Keep field for next command"),
+        arg_lit0("aA",  "apdu",    "Show APDU requests and responses"),
+        arg_lit0("wW",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_str0(NULL,  "aid", "<hex>", "Applet ID to select. By default A0000003080000100 will be used"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    char pin[32] = {0};
+    int pin_len = 0;
+    if (CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)pin, sizeof(pin) - 1, &pin_len)) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+    bool leaveSignalON = arg_get_lit(ctx, 2);
+    bool APDULogging = arg_get_lit(ctx, 3);
+    Iso7816CommandChannel channel = arg_get_lit(ctx, 4) ? CC_CONTACT : CC_CONTACTLESS;
+
+    uint8_t applet_id[APDU_AID_LEN] = {0};
+    int aid_len = 0;
+    CLIGetHexWithReturn(ctx, 5, applet_id, &aid_len);
+    CLIParserFree(ctx);
+
+    if (pin_len > 0 && piv_pin_valid(pin) == false) {
+        return PM3_EINVARG;
+    }
+
+    if (aid_len == 0) {
+        memcpy(applet_id, PIV_APPLET, sizeof(PIV_APPLET));
+        aid_len = sizeof(PIV_APPLET);
+    }
+
+    SetAPDULogging(APDULogging);
+
+    uint8_t buf[APDU_RES_LEN] = {0};
+    size_t len = 0;
+    int res = piv_select_applet(channel, true, true, true, applet_id, aid_len, buf, sizeof(buf), &len);
+    if (res == PM3_SUCCESS) {
+        if (pin_len > 0) {
+            res = piv_enter_pin(channel, pin);
+        } else {
+            int tries = 0;
+            res = piv_pin_tries(channel, &tries);
+            if (res == PM3_SUCCESS) {
+                piv_print_tries(tries);
+            }
+        }
+    }
+
+    if (leaveSignalON == false) {
+        DropFieldEx(channel);
+    }
+    return res;
+}
+
+static char *piv_hex_dup(const uint8_t *data, size_t len) {
+    char *hex = calloc((len * 2) + 1, sizeof(char));
+    if (hex != NULL) {
+        hex_to_buffer((uint8_t *)hex, data, len, len * 2, 0, 0, true);
+    }
+    return hex;
+}
+
+static bool piv_json_hex(json_t *obj, const char *key, const uint8_t *data, size_t len) {
+    char *hex = piv_hex_dup(data, len);
+    if (hex == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        return false;
+    }
+    int res = json_object_set_new(obj, key, json_string(hex));
+    free(hex);
+    return (res == 0);
+}
+
+// "9E" for the certificate of key 9E, the tag in hex for other containers
+static void piv_cert_file_id(const struct piv_container *cid, char *out, size_t out_len) {
+    for (int key_id = 0x82; key_id <= 0x9E; key_id++) {
+        uint8_t tag[3] = {0};
+        if (cid->len == 3 && piv_key_cert_tag(key_id, tag) && memcmp(tag, cid->tlv_tag, 3) == 0) {
+            snprintf(out, out_len, "%02X", key_id);
+            return;
+        }
+    }
+    snprintf(out, out_len, "%s", sprint_hex_inrow(cid->tlv_tag, cid->len));
+}
+
+static void piv_save_certs(const char *basename, const struct piv_container *cid, const uint8_t *buf, size_t len) {
+    char fn[FILE_PATH_SIZE] = {0};
+    struct tlv data = {0};
+    struct tlv t = {0};
+    if (piv_find_tlv(buf, len, 0x53, &data) == false) {
+        return;
+    }
+
+    if (piv_find_tlv(data.value, data.len, 0x70, &t) && t.len > 0) {
+        char id[16] = {0};
+        piv_cert_file_id(cid, id, sizeof(id));
+        snprintf(fn, sizeof(fn), "%s-cert-%s", basename, id);
+
+        struct tlv info = {0};
+        bool gzip = piv_find_tlv(data.value, data.len, 0x71, &info) && info.len == 1 && (info.value[0] & 0x01);
+        saveFileEx(fn, gzip ? ".der.gz" : ".der", t.value, t.len, spDump);
+
+    } else if (piv_find_tlv(data.value, data.len, 0x3E, &t) && t.len > 0) {
+        mbedtls_x509_crt crt;
+        mbedtls_x509_crt_init(&crt);
+        const mbedtls_x509_crt *signer = NULL;
+        piv_chuid_verify(&data, &t, &crt, &signer);
+        if (signer != NULL) {
+            snprintf(fn, sizeof(fn), "%s-cert-chuid-signer", basename);
+            saveFileEx(fn, ".der", signer->raw.p, signer->raw.len, spDump);
+        }
+        mbedtls_x509_crt_free(&crt);
+    }
+}
+
+// GUID of the CHUID, or the FASC-N on older cards without one
+static void piv_dump_basename(const uint8_t *buf, size_t len, char *out, size_t out_len) {
+    static const uint8_t zero[16] = {0};
+    struct tlv chuid = {0};
+    struct tlv t = {0};
+    if (piv_find_tlv(buf, len, 0x53, &chuid) == false) {
+        return;
+    }
+
+    char fascn[41] = {0};
+    if (piv_find_tlv(chuid.value, chuid.len, 0x34, &t) && t.len == 16 && memcmp(t.value, zero, 16) != 0) {
+        snprintf(out, out_len, "piv-%s", sprint_hex_inrow(t.value, t.len));
+    } else if (piv_find_tlv(chuid.value, chuid.len, 0x30, &t) && piv_decode_fascn(t.value, t.len, fascn)) {
+        snprintf(out, out_len, "piv-%.4s-%.4s-%.6s", fascn + 1, fascn + 6, fascn + 11);
+    }
+}
+
+// chip factory data from the card manager, deselects the PIV applet
+static void piv_dump_cplc(Iso7816CommandChannel channel, json_t *root) {
+    uint8_t buf[APDU_RES_LEN] = {0};
+    size_t len = 0;
+    uint16_t sw = 0;
+    sAPDU_t select = {0x00, ISO7816_SELECT_FILE, 0x04, 0x00, 0x00, NULL};
+    int res = Iso7816ExchangeEx(channel, false, true, select, true, 0, buf, sizeof(buf), &len, &sw);
+    if (res != PM3_SUCCESS || (sw != ISO7816_OK && (sw >> 8) != 0x61)) {
+        PrintAndLogEx(DEBUG, "no card manager, status %04X", sw);
+        return;
+    }
+
+    sAPDU_t get_cplc = {0x80, 0xCA, 0x9F, 0x7F, 0x00, NULL};
+    res = Iso7816ExchangeEx(channel, false, true, get_cplc, true, 0, buf, sizeof(buf), &len, &sw);
+    if (res != PM3_SUCCESS || sw != ISO7816_OK) {
+        PrintAndLogEx(DEBUG, "no CPLC, status %04X", sw);
+        return;
+    }
+    piv_json_hex(root, "CPLC", buf, len);
+    PrintAndLogEx(SUCCESS, " CPLC   | %5zu | Chip factory data", len);
+}
+
+static int CmdPIVDump(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "piv dump",
+                  "Save all readable data objects of a PIV card to a JSON file, and its certificates to DER files.\n"
+                  "No PIN is sent unless you give one",
+                  "piv dump\n"
+                  "piv dump -w           -> use the contact interface, reads more\n"
+                  "piv dump -w --pin 123456   -> also reads the objects that need a PIN\n"
+                  "piv dump -f mycard    -> mycard.json, mycard-cert-9E.der ...\n");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0("f",   "file",    "<fn>",  "Specify a filename for dump file (def: from the card GUID)"),
+        arg_lit0(NULL,  "ns",      "no save to file"),
+        arg_lit0("kK",  "keep",    "Keep field for next command"),
+        arg_lit0("aA",  "apdu",    "Show APDU requests and responses"),
+        arg_lit0("wW",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_str0(NULL,  "aid", "<hex>", "Applet ID to select. By default A0000003080000100 will be used"),
+        arg_str0(NULL,  "pin",     "<dec>", "PIN, 6 to 8 digits"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    // room for the certificate suffix
+    char basename[FILE_PATH_SIZE - 32] = {0};
+    int fnlen = 0;
+    if (CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)basename, sizeof(basename) - 1, &fnlen)) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+    bool nosave = arg_get_lit(ctx, 2);
+    bool leaveSignalON = arg_get_lit(ctx, 3);
+    bool APDULogging = arg_get_lit(ctx, 4);
+    Iso7816CommandChannel channel = arg_get_lit(ctx, 5) ? CC_CONTACT : CC_CONTACTLESS;
+
+    uint8_t applet_id[APDU_AID_LEN] = {0};
+    int aid_len = 0;
+    CLIGetHexWithReturn(ctx, 6, applet_id, &aid_len);
+
+    char pin[32] = {0};
+    int pin_len = 0;
+    if (CLIParamStrToBuf(arg_get_str(ctx, 7), (uint8_t *)pin, sizeof(pin) - 1, &pin_len)) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+    CLIParserFree(ctx);
+
+    if (pin_len > 0 && piv_pin_valid(pin) == false) {
+        return PM3_EINVARG;
+    }
+
+    if (aid_len == 0) {
+        memcpy(applet_id, PIV_APPLET, sizeof(PIV_APPLET));
+        aid_len = sizeof(PIV_APPLET);
+    }
+
+    SetAPDULogging(APDULogging);
+
+    uint8_t buf[APDU_RES_LEN] = {0};
+    size_t len = 0;
+    int res = piv_select_applet(channel, true, true, true, applet_id, aid_len, buf, sizeof(buf), &len);
+    if (res == PM3_SUCCESS && pin_len > 0) {
+        res = piv_enter_pin(channel, pin);
+    }
+
+    if (res != PM3_SUCCESS) {
+        if (leaveSignalON == false) {
+            DropFieldEx(channel);
+        }
+        return res;
+    }
+
+    json_t *root = json_object();
+    json_t *objects = json_object();
+    json_object_set_new(root, "Created", json_string("proxmark3"));
+    json_object_set_new(root, "FileType", json_string("piv"));
+    json_object_set_new(root, "Interface", json_string((channel == CC_CONTACT) ? "contact" : "contactless"));
+    piv_json_hex(root, "Select", buf, len);
+    json_object_set_new(root, "Objects", objects);
+
+    struct tlvdb_root *found[ARRAYLEN(PIV_CONTAINERS)] = {NULL};
+    int denied = 0;
+    int denied_pin = 0;
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, " Object | Bytes | Name");
+    PrintAndLogEx(INFO, "--------+-------+----------------------------------------------");
+    for (int i = 0; PIV_CONTAINERS[i].len != 0; i++) {
+        const struct piv_container *cid = &PIV_CONTAINERS[i];
+        uint16_t sw = 0;
+        res = PivGetData(channel, cid->tlv_tag, cid->len, false, &found[i], &sw);
+        if (res != PM3_SUCCESS) {
+            break;
+        }
+
+        if (sw == ISO7816_SECURITY_STATUS_NOT_SATISFIED) {
+            denied++;
+            denied_pin += cid->pin ? 1 : 0;
+        }
+
+        // some cards answer with an empty container
+        if (sw != ISO7816_OK || found[i]->len <= 2) {
+            tlvdb_root_free(found[i]);
+            found[i] = NULL;
+            continue;
+        }
+
+        char tag[8] = {0};
+        snprintf(tag, sizeof(tag), "%s", sprint_hex_inrow(cid->tlv_tag, cid->len));
+        PrintAndLogEx(SUCCESS, " " _GREEN_("%-6s") " | %5zu | %s", tag, found[i]->len, cid->name);
+
+        json_t *obj = json_object();
+        json_object_set_new(obj, "Name", json_string(cid->name));
+        piv_json_hex(obj, "Data", found[i]->buf, found[i]->len);
+        json_object_set_new(objects, tag, obj);
+
+        if (basename[0] == '\0' && strcmp(tag, "5FC102") == 0) {
+            piv_dump_basename(found[i]->buf, found[i]->len, basename, sizeof(basename));
+        }
+    }
+
+    if (res == PM3_SUCCESS) {
+        piv_dump_cplc(channel, root);
+    }
+
+    if (leaveSignalON == false) {
+        DropFieldEx(channel);
+    }
+    PrintAndLogEx(NORMAL, "");
+
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "Lost the card, dump is not complete");
+    }
+
+    if (denied > 0) {
+        if (channel == CC_CONTACT) {
+            PrintAndLogEx(INFO, "Access denied to " _YELLOW_("%d") " objects, they need a PIN", denied);
+            if (pin_len == 0) {
+                PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("piv dump -w --pin <pin>") "`");
+            }
+        } else {
+            PrintAndLogEx(INFO, "Access denied to " _YELLOW_("%d") " objects, they need the contact interface, " _YELLOW_("%d") " also a PIN", denied, denied_pin);
+            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("piv dump -w") "`");
+        }
+    }
+
+    if (nosave) {
+        PrintAndLogEx(INFO, "Called with no save option");
+    } else if (json_object_size(objects) > 0) {
+        char fn[FILE_PATH_SIZE] = {0};
+        bool auto_name = (fnlen == 0);
+        if (basename[0] == '\0') {
+            snprintf(basename, sizeof(basename), "piv");
+        }
+        snprintf(fn, sizeof(fn), "%s%s", basename, auto_name ? "-dump" : "");
+        int save_res = saveFileJSONroot(fn, root, JSON_INDENT(2), true);
+        if (res == PM3_SUCCESS) {
+            res = save_res;
+        }
+
+        for (int i = 0; PIV_CONTAINERS[i].len != 0; i++) {
+            if (found[i] != NULL) {
+                piv_save_certs(basename, &PIV_CONTAINERS[i], found[i]->buf, found[i]->len);
+            }
+        }
+    }
+
+    for (size_t i = 0; i < ARRAYLEN(found); i++) {
+        tlvdb_root_free(found[i]);
+    }
+    json_decref(root);
+    PrintAndLogEx(NORMAL, "");
+    return res;
+}
+
 static int CmdPIVList(const char *Cmd) {
     return CmdTraceListAlias(Cmd, "piv", "7816");
 }
 
 static command_t CommandTable[] =  {
     {"help",        CmdHelp,                        AlwaysAvailable, "This help"},
+    {"dump",        CmdPIVDump,                     IfPm3Iso14443,   "Save the data objects and certificates to file"},
     {"info",        CmdPIVInfo,                     IfPm3Iso14443,   "Tag information"},
     {"select",      CmdPIVSelect,                   IfPm3Iso14443,   "Select the PIV applet"},
     {"getdata",     CmdPIVGetData,                  IfPm3Iso14443,   "Gets a container on a PIV card"},
     {"authsign",    CmdPIVAuthenticateSign,         IfPm3Iso14443,   "Authenticate with the card"},
     {"scan",        CmdPIVScan,                     IfPm3Iso14443,   "Scan PIV card for known containers"},
+    {"verify",      CmdPIVVerify,                   IfPm3Iso14443,   "Show PIN tries left, or check a PIN"},
     {"list",        CmdPIVList,                     AlwaysAvailable, "List ISO7816 history"},
     {NULL, NULL, NULL, NULL}
 };

@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `piv dump`, `piv verify` - save objects and certificates to file, show PIN tries left or check a PIN (@iceman1001)
 - Changed `piv info`, `piv scan`, `piv getdata` - tell what a denied container needs, and if the card takes a PIN contactless (@iceman1001)
 - Added `piv info`, `piv getdata`, `piv scan` - print the certificates (@iceman1001)
 - Fixed `piv` TLV output - certificates are indented under their container (@iceman1001)
