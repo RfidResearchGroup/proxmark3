@@ -41,15 +41,17 @@ bool is_valid_natbieb_card(const uint8_t *dump, size_t dumplen) {
     return (b != NULL) && (b[0] == NATBIEB_FORMAT) && transit_mfc_keyset_match_dump(&natbieb_keyset, dump, dumplen);
 }
 
-// ASCII field without trailing spaces, out needs len + 1 bytes
+// ASCII field up to the first NUL, without trailing spaces, out needs len + 1 bytes
 static void natbieb_text(char *out, const uint8_t *in, size_t len) {
-    for (size_t i = 0; i < len; i++) {
-        out[i] = (in[i] >= 0x20 && in[i] < 0x7F) ? (char)in[i] : '.';
+    size_t n = 0;
+    while (n < len && in[n] != 0x00) {
+        out[n] = (in[n] >= 0x20 && in[n] < 0x7F) ? (char)in[n] : '.';
+        n++;
     }
-    out[len] = 0;
-    while (len > 0 && out[len - 1] == ' ') {
-        out[--len] = 0;
+    while (n > 0 && out[n - 1] == ' ') {
+        n--;
     }
+    out[n] = 0;
 }
 
 int natbieb_parser_parse(const uint8_t *dump, size_t dumplen) {
@@ -95,7 +97,9 @@ int natbieb_selftest(void) {
     char s[17];
     natbieb_text(s, dump + (6 * 16), 16);
     ok &= transit_check_str("pass number", s, "1234567890");
-    natbieb_text(s, dump + (7 * 16) + 6, 4);
+    natbieb_text(s, (const uint8_t *)"1234\x00\x00\x00\x00", 8);
+    ok &= transit_check_str("NUL padded", s, "1234");
+    natbieb_text(s, (const uint8_t *)"\x01\x1B\x7F\xFF", 4);
     ok &= transit_check_str("not printable", s, "....");
     ok &= transit_check("parse", natbieb_parser_parse(dump, sizeof(dump)), PM3_SUCCESS);
     ok &= transit_check("short dump", is_valid_natbieb_card(dump, 80), 0);
