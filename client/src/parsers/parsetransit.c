@@ -87,6 +87,7 @@
 #include "parsemobib.h"
 #include "parsemrtul.h"
 #include "parsemyki.h"
+#include "parsenatbieb.h"
 #include "parsenextfare.h"
 #include "parsenextfareul.h"
 #include "parsenol.h"
@@ -741,6 +742,7 @@ static const transit_mfc_parser_t mfc_parsers[] = {
     {"Bilhete Unico", "Sao Paulo, Brazil", is_valid_bilhete_card, bilhete_parser_parse, bilhete_selftest, NULL, NULL},
     {"Bip!", "Santiago, Chile", is_valid_bip_card, bip_parser_parse, bip_selftest, &bip_keyset, NULL},
     {"Bonobus", "Cadiz, Spain", is_valid_bonobus_card, bonobus_parser_parse, bonobus_selftest, &bonobus_keyset, NULL},
+    {"Dutch library pass", "public libraries, Netherlands", is_valid_natbieb_card, natbieb_parser_parse, natbieb_selftest, &natbieb_keyset, NULL},
     {"Disney Infinity", "Toy figure", is_valid_disneyinfinity_card, disneyinfinity_parser_parse, disneyinfinity_selftest, NULL, NULL},
     {"CharlieCard", "MBTA, Boston", is_valid_charlie_card, charlie_parser_parse, charlie_selftest, &charlie_keyset, NULL},
     {"EasyCard", "Taipei, Taiwan", is_valid_easycard_card, easycard_parser_parse, easycard_selftest, NULL, easycard_identify},
