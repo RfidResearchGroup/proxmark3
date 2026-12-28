@@ -9417,7 +9417,8 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
 
     uint8_t card_mem_size = 0;
 
-    uint64_t tagtype = GetHF14AMfU_Type();
+    uint8_t version[8] = {0};
+    uint64_t tagtype = mfu_get_type(version);
     if (tagtype == MFU_TT_UL_ERROR) {
         return PM3_ESOFT;
     }
@@ -9442,6 +9443,22 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
             card_mem_size = UL_MEMORY_ARRAY[idx] + 1;
             break;
         }
+    }
+
+    // stop after the lock bytes, or after cfg 1, cfg 2, PWD and PACK if the tag has a password
+    uint8_t stop_page = mfu_get_lock_page(version);
+    if (stop_page) {
+        stop_page += (tagtype & (MFU_NTAG_I2C_PLUS | MFU_NTAG_223)) ? 5 : 1;
+    } else if (tagtype & (MFU_TT_NTAG | MFU_TT_ST25TN512 | MFU_TT_ST25TN01K)) {
+        // unlisted NTAG or clone, zeros in its AUTH0 would protect it. Page 0x30 can kill an ST25TN
+        stop_page = mfu_get_user_end(version, card_mem_size);
+    } else if ((tagtype & MFU_TT_UL_EV1) && (version[6] == 0x0E)) {
+        // unlisted EV1 variant or clone with 128 bytes
+        card_mem_size = MAX_ULEV1b_BLOCKS + 1;
+    }
+
+    if (stop_page) {
+        card_mem_size = stop_page;
     }
 
     ul_print_type(tagtype, 0);
@@ -9537,8 +9554,7 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
         if ((tagtype & (MFU_TT_UL_EV1_48 | MFU_TT_UL_EV1_128 | MFU_TT_UL_EV1 | MFU_TT_UL_NANO_40 |
                         MFU_TT_NTAG_210u | MFU_TT_NTAG_213 | MFU_TT_NTAG_213_F | MFU_TT_NTAG_213_C |
                         MFU_TT_NTAG_213_TT | MFU_TT_NTAG_215 | MFU_TT_NTAG_216 | MFU_TT_NTAG_216_F |
-                        MFU_TT_NTAG_223_DNA | MFU_TT_NTAG_223_DNA_SD |
-                        MFU_TT_NTAG_I2C_1K | MFU_TT_NTAG_I2C_2K | MFU_TT_NTAG_I2C_1K_PLUS | MFU_TT_NTAG_I2C_2K_PLUS
+                        MFU_TT_NTAG_210 | MFU_TT_NTAG_212 | MFU_NTAG_223 | MFU_NTAG_I2C_PLUS
                        ))) {
 
 
@@ -9547,6 +9563,9 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
                 // strong modulation mode disabled
                 // pages don't need authentication
                 uint8_t cfg1[MFU_BLOCK_SIZE] = {0x00, 0x00, 0x00, 0xFF};
+                if (tagtype & MFU_NTAG_223) {
+                    cfg1[3] = MAX_NTAG_223_DNA + 1;
+                }
                 memcpy(data, cfg1, sizeof(cfg1));
             }
 
@@ -9559,6 +9578,11 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
                 // write access is protected with password
                 // 05, Virtual Card Type Identifier is default
                 uint8_t cfg2[MFU_BLOCK_SIZE] = {0x00, 0x05, 0x00, 0x00};
+                if (tagtype & (MFU_TT_NTAG_210 | MFU_TT_NTAG_212 | MFU_NTAG_I2C_PLUS | MFU_NTAG_223)) {
+                    // no VCTID. PROT is set on a new NTAG 223 DNA
+                    cfg2[0] = (tagtype & MFU_NTAG_223) ? 0x80 : 0x00;
+                    cfg2[1] = 0x00;
+                }
                 memcpy(data, cfg2, sizeof(cfg2));
             }
 
@@ -9681,6 +9705,10 @@ ulaes:
         }
     }
 
+
+    if (stop_page) {
+        PrintAndLogEx(INFO, "Pages from 0x%02X on not wiped", stop_page);
+    }
 
     PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf mfu dump --ns") "` to verify");
     PrintAndLogEx(NORMAL, "");
