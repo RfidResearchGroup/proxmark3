@@ -484,7 +484,7 @@ static void piv_tag_dump(const struct tlv *tlv, tlv_tag_t parent, int level) {
             }
             break;
         case PIV_TAG_CERT:
-            piv_print_cert(tlv->value, tlv->len, level + 2);
+            piv_print_cert(tlv->value, tlv->len, level + 1);
             break;
         case PIV_TAG_FASCN:
             PrintAndLogEx(NORMAL, " '" _YELLOW_("%s")"'", sprint_hex_inrow(tlv->value, tlv->len));
