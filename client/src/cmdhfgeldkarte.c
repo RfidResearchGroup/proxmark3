@@ -58,16 +58,19 @@ static geldkarte_record_t *geldkarte_record(geldkarte_card_t *card, const geldka
     return (geldkarte_record_t *)((uint8_t *)card + f->offset) + idx;
 }
 
+// PM3_ENODATA when the card answers with a status word, like 6A83 after the last record
 static int geldkarte_read_record(Iso7816CommandChannel channel, uint8_t sfi, uint8_t rec, geldkarte_record_t *r) {
     uint8_t buf[APDU_RES_LEN] = {0};
     size_t len = 0;
     uint16_t sw = 0;
     sAPDU_t apdu = {0x00, 0xB2, rec, (uint8_t)((sfi << 3) | 0x04), 0, NULL};
     int res = Iso7816ExchangeEx(channel, false, true, apdu, true, 0, buf, sizeof(buf), &len, &sw);
-    if (res != PM3_SUCCESS) {
-        return res;
+    if (sw == 0) {
+        PrintAndLogEx(DEBUG, "SFI %02X record %u, no answer ( %d )", sfi, rec, res);
+        return PM3_ECARDEXCHANGE;
     }
     if (sw != ISO7816_OK || len == 0) {
+        PrintAndLogEx(DEBUG, "SFI %02X record %u, status %04X", sfi, rec, sw);
         return PM3_ENODATA;
     }
     r->len = MIN(len, sizeof(r->data));
@@ -94,8 +97,13 @@ static int geldkarte_read_card(Iso7816CommandChannel channel, geldkarte_card_t *
     for (size_t i = 0; i < ARRAYLEN(geldkarte_files); i++) {
         const geldkarte_file_t *f = &geldkarte_files[i];
         for (uint8_t n = 0; n < f->count; n++) {
-            if (geldkarte_read_record(channel, f->sfi, n + 1, geldkarte_record(card, f, n)) != PM3_SUCCESS) {
+            res = geldkarte_read_record(channel, f->sfi, n + 1, geldkarte_record(card, f, n));
+            if (res == PM3_ENODATA) {
                 break;
+            }
+            if (res != PM3_SUCCESS) {
+                PrintAndLogEx(ERR, "Exchange failed at %s record %u, try again", f->name, n + 1);
+                return res;
             }
         }
     }

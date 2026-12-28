@@ -96,17 +96,18 @@ typedef struct {
     uint8_t amount;
     uint8_t date;
     uint8_t datelen;            // 4 for YYYYMMDD, 3 for YYMMDD, hhmm follows
+    uint8_t merchant;           // last byte of the merchant card number, 0 for none
 } geldkarte_log_t;
 
 static const geldkarte_log_t geldkarte_load_log[] = {
-    {30, 0, 4, 24, 4},
+    {30, 0, 4, 24, 4, 0},
 };
 
 // Sources differ, the first layout with a valid date is used
 static const geldkarte_log_t geldkarte_payment_log[] = {
-    {35, 0, 5, 29, 4},          // specification 2.2
-    {36, 36, 5, 29, 3},         // libchipcard blog_24
-    {34, 0, 17, 28, 4},         // android-nfc-paycardreader
+    {35, 0, 5, 29, 4, 17},      // specification 2.2
+    {36, 36, 5, 29, 3, 17},     // libchipcard blog_24
+    {34, 0, 17, 28, 4, 12},     // android-nfc-paycardreader
 };
 
 // False when the date is not possible
@@ -136,15 +137,38 @@ static int geldkarte_first_year(const uint8_t *id) {
     return (y >= 90) ? 1900 + y : 2000 + y;
 }
 
-// NULL when no layout fits
-static const geldkarte_log_t *geldkarte_log_layout(const geldkarte_record_t *r, const geldkarte_log_t *logs, size_t count, int minyear, char *when, size_t whenlen) {
-    for (size_t i = 0; i < count; i++) {
-        const geldkarte_log_t *l = &logs[i];
-        if (r->len >= l->minlen && (l->maxlen == 0 || r->len <= l->maxlen) && geldkarte_time_str(when, whenlen, r->data + l->date, l->datelen, minyear)) {
-            return l;
+// Record 1 is personalised with a status byte, in the load log also with byte 4, the repeat counter
+static bool geldkarte_is_unused(const geldkarte_record_t *r) {
+    for (uint8_t i = 1; i < r->len; i++) {
+        if (r->data[i] != 0x00 && i != 3) {
+            return false;
         }
     }
-    return NULL;
+    return true;
+}
+
+// NULL when no layout fits
+static const geldkarte_log_t *geldkarte_log_layout(const geldkarte_record_t *r, const geldkarte_log_t *logs, size_t count, int minyear, char *when, size_t whenlen) {
+    const geldkarte_log_t *no_clock = NULL;
+    for (size_t i = 0; i < count; i++) {
+        const geldkarte_log_t *l = &logs[i];
+        if (r->len < l->minlen || (l->maxlen && r->len > l->maxlen)) {
+            continue;
+        }
+        if (geldkarte_time_str(when, whenlen, r->data + l->date, l->datelen, minyear)) {
+            return l;
+        }
+        // Date and time are zeros when the terminal has no clock. The merchant card number
+        // ends with a D digit, without it the first layout is used
+        if (transit_is_zero(r->data + l->date, l->datelen + 2) &&
+                (no_clock == NULL || (r->data[l->merchant] & 0x0F) == 0x0D)) {
+            no_clock = l;
+        }
+    }
+    if (no_clock != NULL) {
+        snprintf(when, whenlen, "n/a");
+    }
+    return no_clock;
 }
 
 // Bits 6-5 command, 4-2 variant, 1 secure messaging, 0 all files written
@@ -166,24 +190,23 @@ static void geldkarte_print_log(const char *title, const geldkarte_record_t *rec
     transit_print_section(title);
     for (size_t i = 0; i < count; i++) {
         const geldkarte_record_t *r = &recs[i];
-        // the first byte has an init value in unused records
-        if (r->len < 2 || transit_is_zero(r->data + 1, r->len - 1)) {
+        if (geldkarte_is_unused(r)) {
             continue;
         }
         char when[32], amount[32], status[64];
         const geldkarte_log_t *l = geldkarte_log_layout(r, logs, nlogs, geldkarte_first_year(id), when, sizeof(when));
         if (l == NULL) {
-            // unused or not known
             PrintAndLogEx(INFO, "  no valid date, raw %s", sprint_hex_inrow(r->data, r->len));
         } else {
             geldkarte_amount_str(amount, sizeof(amount), r->data + l->amount, id);
             geldkarte_status_str(status, sizeof(status), r->data[0]);
-            PrintAndLogEx(SUCCESS, "  %s  %12s  %s ( %02X )", when, amount, status, r->data[0]);
+            PrintAndLogEx(SUCCESS, "  %-16s  %12s  %s ( %02X )", when, amount, status, r->data[0]);
         }
         n++;
     }
     if (n == 0) {
-        PrintAndLogEx(INFO, "  none");
+        // record 1 always exists, else the file could not be read
+        PrintAndLogEx(INFO, "  %s", (recs[0].len) ? "none" : TRANSIT_NA);
     }
 }
 
@@ -204,7 +227,7 @@ int geldkarte_parser_parse(const geldkarte_card_t *card) {
 
     if (card->issuer.len >= GELDKARTE_ISSUER_MIN) {
         const uint8_t *d = card->issuer.data;
-        transit_print_kv("Card type", "%s", (d[0] == 0x00) ? "linked to an account" : (d[0] == 0xFF) ? "value card, no account" : "unknown");
+        transit_print_kv("Card type", "%s", (d[0] == 0x00) ? "linked to an account" : (d[0] == 0xFF) ? "value card, no account" : TRANSIT_NA);
         transit_print_kv("Bank code (BLZ)", "%s", sprint_hex_inrow(d + 1, 4));
     }
 
@@ -267,12 +290,30 @@ int geldkarte_selftest(void) {
     // unused record
     p[3].len = 37;
     p[3].data[0] = 0x71;
+    // no clock in the terminal, the merchant card number ends with D
+    p[4].len = 37;
+    p[4].data[0] = 0x51;
+    p[4].data[6] = 0x05;
+    p[4].data[17] = 0x1D;
+    p[5].len = 37;
+    p[5].data[0] = 0x51;
+    p[5].data[12] = 0x1D;
+    p[5].data[18] = 0x06;
+    p[6].len = 37;
+    p[6].data[0] = 0x51;
+    p[6].data[6] = 0x07;
 
     geldkarte_record_t *l = &card.loads[0];
     l->len = 33;
     l->data[0] = 0x97;
     l->data[5] = 0x20;
     memcpy(l->data + 24, when, sizeof(when));
+    l[1] = l[0];
+    memset(l[1].data + 24, 0, sizeof(when));
+    // record 1 of a card that was never loaded
+    l[2].len = 33;
+    l[2].data[0] = 0x13;
+    l[2].data[3] = 0x01;
 
     char s[48];
     ok &= transit_check("detected", is_valid_geldkarte_card(&card), 1);
@@ -291,13 +332,30 @@ int geldkarte_selftest(void) {
     ok &= transit_check("empty time", geldkarte_time_str(s, sizeof(s), p[3].data + 29, 4, 1990), 0);
     // contactless layout, 2020-05-12 21:05 also reads as 2005-12-21 one byte later
     static const uint8_t when2020[] = {0x20, 0x20, 0x05, 0x12, 0x21, 0x05, 0x30};
-    p[4].len = 37;
-    p[4].data[0] = 0xD1;
-    memcpy(p[4].data + 28, when2020, sizeof(when2020));
-    const geldkarte_log_t *v = geldkarte_log_layout(&p[4], geldkarte_payment_log, ARRAYLEN(geldkarte_payment_log), geldkarte_first_year(id), s, sizeof(s));
+    p[7].len = 37;
+    p[7].data[0] = 0xD1;
+    memcpy(p[7].data + 28, when2020, sizeof(when2020));
+    const geldkarte_log_t *v = geldkarte_log_layout(&p[7], geldkarte_payment_log, ARRAYLEN(geldkarte_payment_log), geldkarte_first_year(id), s, sizeof(s));
     ok &= transit_check("ambiguous date layout", v == &geldkarte_payment_log[2], 1);
     ok &= transit_check_str("ambiguous date", s, "2020-05-12 21:05");
-    memset(&p[4], 0, sizeof(p[4]));
+    memset(&p[7], 0, sizeof(p[7]));
+
+    static const char *const no_clock[] = {"5.00 EUR", "6.00 EUR", "7.00 EUR"};
+    for (size_t i = 0; i < ARRAYLEN(no_clock); i++) {
+        v = geldkarte_log_layout(&p[4 + i], geldkarte_payment_log, ARRAYLEN(geldkarte_payment_log), geldkarte_first_year(id), s, sizeof(s));
+        ok &= transit_check("no clock layout", v == &geldkarte_payment_log[(i == 1) ? 2 : 0], 1);
+        ok &= transit_check_str("no clock", s, "n/a");
+        if (v != NULL) {
+            geldkarte_amount_str(s, sizeof(s), p[4 + i].data + v->amount, id);
+            ok &= transit_check_str("no clock amount", s, no_clock[i]);
+        }
+    }
+    v = geldkarte_log_layout(&l[1], geldkarte_load_log, ARRAYLEN(geldkarte_load_log), geldkarte_first_year(id), s, sizeof(s));
+    ok &= transit_check("load without clock", v == &geldkarte_load_log[0], 1);
+    ok &= transit_check_str("load without clock", s, "n/a");
+    ok &= transit_check("unused payment", geldkarte_is_unused(&p[3]), 1);
+    ok &= transit_check("never loaded", geldkarte_is_unused(&l[2]), 1);
+    ok &= transit_check("used load", geldkarte_is_unused(&l[1]), 0);
     geldkarte_status_str(s, sizeof(s), 0x97);
     ok &= transit_check_str("load status", s, "loaded, secure messaging, limits changed");
     geldkarte_status_str(s, sizeof(s), 0xF1);
