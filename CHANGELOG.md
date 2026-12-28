@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf 14a info` - identifies PIV cards by their ATS (@iceman1001)
 - Fixed `piv scan`, `piv getdata`, `piv authsign` - stop when the card rejects the applet (@iceman1001)
 - Fixed `piv select` - no longer says "not a PIV card" when the field is off (@iceman1001)
 - Fixed `hf search` - PIV cards now get a hint to the `piv` commands (@iceman1001)

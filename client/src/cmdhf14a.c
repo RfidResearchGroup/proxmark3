@@ -263,7 +263,7 @@ static const hintAIDList_t hintAIDList[] = {
 static uint16_t gs_frame_len = 0;
 static uint8_t gs_frames_num = 0;
 static uint16_t atsFSC[] = {16, 24, 32, 40, 48, 64, 96, 128, 256};
-static int gs_held_types = MTNONE;  // MTEMV / HID_SEOS hints the last infoHF14A held back
+static int gs_held_types = MTNONE;  // MTEMV / HID_SEOS / MTPIV hints the last infoHF14A held back
 static int gs_info_types = MTNONE;  // info commands the last infoHF14A card hints at, MTCLASSIC / MTULTRALIGHT / MTDESFIRE
 
 int hf14a_getversion_data(iso14a_card_select_t *card, uint64_t select_status, version_hw_t *hw) {
@@ -2437,6 +2437,22 @@ static bool is_seos_ats(const uint8_t *ats, uint8_t ats_len) {
             (memcmp(ats, "\x05\x78\x77\x94\x02\x6D\xC8", 7) == 0));
 }
 
+// known PIV historical bytes, see atrs.h. Length includes CRC
+static bool is_piv_ats_hist(const uint8_t *hist, uint8_t hist_len) {
+    if (hist == NULL) {
+        return false;
+    }
+
+    // IDEMIA Cosmo V8.0 / V8.1
+    if (hist_len == 8) {
+        return (memcmp(hist, "\x80\x31\xC1\x52\x11\x18", 6) == 0) ||
+               (memcmp(hist, "\x80\x31\xC1\x52\x41\x1A", 6) == 0);
+    }
+
+    // NIST test card, carries the PIV AID
+    return (hist_len >= 12) && (memcmp(hist, "\x73\xCC\x91\xCB\xF9\xA0\x00\x00\x03\x08", 10) == 0);
+}
+
 // Based on NXP AN10833 Rev 3.8 and NXP AN10834 Rev 4.2
 int detect_nxp_card(uint8_t sak, uint16_t atqa, uint64_t select_status,
                     uint8_t ats_hist_len, uint8_t *ats_hist,
@@ -3052,12 +3068,18 @@ static int detect_nxp_card_print(uint8_t sak, uint16_t atqa, uint64_t select_sta
 
                                     } else {
 
-                                        if ((atqa == 0x0001) || (atqa == 0x0004) || is_seos_ats(ats, ats_len)) {
+                                        bool is_piv = is_piv_ats_hist(ats_hist, ats_hist_len);
+                                        if (is_piv) {
+                                            printTag("PIV");
+                                            type |= MTPIV;
+                                        }
+
+                                        if (is_piv == false && ((atqa == 0x0001) || (atqa == 0x0004) || is_seos_ats(ats, ats_len))) {
                                             printTag("HID SEOS (smartmx / javacard)");
                                             type |= HID_SEOS;
                                         }
 
-                                        if (atqa == 0x0004 || atqa == 0x0048) {
+                                        if (is_piv == false && (atqa == 0x0004 || atqa == 0x0048)) {
                                             printTag("EMV");
                                             type |= MTEMV;
                                         }
@@ -3339,6 +3361,10 @@ static void print_app_hints(int types) {
     if ((types & HID_SEOS) == HID_SEOS) {
         PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf seos info") "`");
     }
+
+    if ((types & MTPIV) == MTPIV) {
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("piv scan -s") "`");
+    }
 }
 
 void hf14a_print_held_hints(void) {
@@ -3346,7 +3372,7 @@ void hf14a_print_held_hints(void) {
 }
 
 // info_hints: false holds back the hf mf / mfu / mfdes info hints, see hf14a_last_info_types()
-// app_hints: false holds back the EMV / SEOS hints if it returns 1, see hf14a_print_held_hints()
+// app_hints: false holds back the EMV / SEOS / PIV hints if it returns 1, see hf14a_print_held_hints()
 int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hints, bool app_hints) {
 
     gs_info_types = MTNONE;
@@ -3906,7 +3932,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
         return PM3_EFAILED;
     }
 
-    int app_types = (isEMV ? MTEMV : 0) | (isSEOS ? HID_SEOS : 0);
+    int app_types = (isEMV ? MTEMV : 0) | (isSEOS ? HID_SEOS : 0) | (nxptype & MTPIV);
     if (app_hints == false && select_status == 1) {
         gs_held_types = app_types;
     }
