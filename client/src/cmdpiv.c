@@ -67,6 +67,7 @@ struct piv_container {
 #define PIV_CID_CHUID       0x3000
 #define PIV_CID_SECURITY    0x9000
 #define PIV_CID_KEY_HISTORY 0x6060
+#define PIV_CID_PHOTO       0x6030
 
 #define PIV_TAG_ID(x) ((const uint8_t *)(x))
 #define PIV_CONTAINER_FINISH { (~0), NULL, 0, PIV_INVALID, NULL, false }
@@ -2671,6 +2672,86 @@ static void piv_cert_file_id(const struct piv_container *cid, char *out, size_t 
     snprintf(out, out_len, "%s", sprint_hex_inrow(cid->tlv_tag, cid->len));
 }
 
+// CBEFF header, SP800-76-2 table 14
+#define PIV_CBEFF_LEN       88
+
+// biometric object, all fields point into it
+struct piv_biometric {
+    const uint8_t *header;
+    struct tlv record;      // INCITS 378 or 385
+    struct tlv cms;         // signs header and record
+};
+
+static bool piv_parse_biometric(const struct tlv *obj, struct piv_biometric *bio) {
+    struct tlv t = {0};
+    if (piv_find_tlv(obj->value, obj->len, 0xBC, &t) == false || t.len < PIV_CBEFF_LEN) {
+        return false;
+    }
+
+    size_t record_len = MemBeToUint4byte(t.value + 2);
+    size_t cms_len = MemBeToUint2byte(t.value + 6);
+    size_t left = t.len - PIV_CBEFF_LEN;
+    if (record_len > left || cms_len > left - record_len) {
+        return false;
+    }
+
+    bio->header = t.value;
+    bio->record.value = t.value + PIV_CBEFF_LEN;
+    bio->record.len = record_len;
+    bio->cms.value = bio->record.value + record_len;
+    bio->cms.len = cms_len;
+    return true;
+}
+
+// JPEG or JPEG 2000 of the first face in an INCITS 385 record. Returns the file type, NULL if there is none
+static const char *piv_photo_image(const struct tlv *record, struct tlv *image) {
+    const uint8_t *p = record->value;
+    if (record->len < 46 || memcmp(p, "FAC", 4) != 0) {
+        return NULL;
+    }
+
+    // record header 14, face information 20, feature points 8 each, image information 12
+    size_t block_len = MemBeToUint4byte(p + 14);
+    size_t pos = 14 + 20 + (MemBeToUint2byte(p + 18) * 8) + 12;
+    if (block_len > record->len - 14 || pos + 12 > 14 + block_len) {
+        return NULL;
+    }
+    image->value = p + pos;
+    image->len = 14 + block_len - pos;
+
+    if (memcmp(image->value, "\xFF\xD8\xFF", 3) == 0) {
+        return ".jpg";
+    }
+
+    if (memcmp(image->value, "\xFF\x4F\xFF\x51", 4) == 0) {
+        return ".j2k";
+    }
+
+    if (memcmp(image->value, "\x00\x00\x00\x0C\x6A\x50", 6) == 0) {
+        return ".jp2";
+    }
+    return NULL;
+}
+
+static void piv_save_photo(const char *basename, const uint8_t *buf, size_t len) {
+    struct tlv data = {0};
+    struct piv_biometric bio = {0};
+    if (piv_find_tlv(buf, len, 0x53, &data) == false || piv_parse_biometric(&data, &bio) == false) {
+        return;
+    }
+
+    struct tlv image = {0};
+    const char *ext = piv_photo_image(&bio.record, &image);
+    if (ext == NULL) {
+        PrintAndLogEx(DEBUG, "no JPEG image in the photo object");
+        return;
+    }
+
+    char fn[FILE_PATH_SIZE] = {0};
+    snprintf(fn, sizeof(fn), "%s-photo", basename);
+    saveFileEx(fn, ext, image.value, image.len, spDump);
+}
+
 static void piv_save_certs(const char *basename, const struct piv_container *cid, const uint8_t *buf, size_t len) {
     char fn[FILE_PATH_SIZE] = {0};
     struct tlv data = {0};
@@ -2743,7 +2824,8 @@ static void piv_dump_cplc(Iso7816CommandChannel channel, json_t *root) {
 static int CmdPIVDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "piv dump",
-                  "Save all readable data objects of a PIV card to a JSON file, and its certificates to DER files.\n"
+                  "Save all readable data objects of a PIV card to a JSON file, its certificates to DER files\n"
+                  "and the photo to a JPEG file.\n"
                   "No PIN is sent unless you give one",
                   "piv dump\n"
                   "piv dump -w           -> use the contact interface, reads more\n"
@@ -2901,7 +2983,13 @@ static int CmdPIVDump(const char *Cmd) {
         }
 
         for (int i = 0; PIV_CONTAINERS[i].len != 0; i++) {
-            if (found[i] != NULL) {
+            if (found[i] == NULL) {
+                continue;
+            }
+
+            if (PIV_CONTAINERS[i].id == PIV_CID_PHOTO) {
+                piv_save_photo(basename, found[i]->buf, found[i]->len);
+            } else {
                 piv_save_certs(basename, &PIV_CONTAINERS[i], found[i]->buf, found[i]->len);
             }
         }
