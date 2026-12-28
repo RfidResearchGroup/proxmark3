@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `piv info --pin` - printed data, fingerprints and photo, `-i` shows the photo (@iceman1001)
 - Added `piv dump` - saves the photo as an image file (@iceman1001)
 - Added `piv info` - checks the Security Object, that the certificates belong to the card, and for ROCA weak keys (@iceman1001)
 - Fixed `mem wipe` - PM5 always erased page 0, the start of the SPIFFS files, instead of the given page (@founder4)

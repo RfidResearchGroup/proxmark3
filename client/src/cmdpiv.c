@@ -29,6 +29,7 @@
 #include "proxmark3.h"
 #include "cmdhf14a.h"
 #include "fileutils.h"
+#include "proxgui.h"      // ShowPictureWindow
 #include "crypto/asn1utils.h"
 #include "crypto/libpcrypto.h"
 #include <mbedtls/asn1.h>
@@ -68,6 +69,8 @@ struct piv_container {
 #define PIV_CID_SECURITY    0x9000
 #define PIV_CID_KEY_HISTORY 0x6060
 #define PIV_CID_PHOTO       0x6030
+#define PIV_CID_FINGERPRINT 0x6010
+#define PIV_CID_PRINTED     0x3001
 
 #define PIV_TAG_ID(x) ((const uint8_t *)(x))
 #define PIV_CONTAINER_FINISH { (~0), NULL, 0, PIV_INVALID, NULL, false }
@@ -1992,6 +1995,67 @@ static void piv_info_keys(struct piv_objects *objs, mbedtls_x509_crt *auth) {
     }
 }
 
+// CBEFF header, SP800-76-2 table 14
+#define PIV_CBEFF_LEN       88
+
+// biometric object, all fields point into it
+struct piv_biometric {
+    const uint8_t *header;
+    struct tlv record;      // INCITS 378 or 385
+    struct tlv cms;         // signs header and record
+};
+
+static bool piv_parse_biometric(const struct tlv *obj, struct piv_biometric *bio) {
+    struct tlv t = {0};
+    if (piv_find_tlv(obj->value, obj->len, 0xBC, &t) == false || t.len < PIV_CBEFF_LEN) {
+        return false;
+    }
+
+    size_t record_len = MemBeToUint4byte(t.value + 2);
+    size_t cms_len = MemBeToUint2byte(t.value + 6);
+    size_t left = t.len - PIV_CBEFF_LEN;
+    if (record_len > left || cms_len > left - record_len) {
+        return false;
+    }
+
+    bio->header = t.value;
+    bio->record.value = t.value + PIV_CBEFF_LEN;
+    bio->record.len = record_len;
+    bio->cms.value = bio->record.value + record_len;
+    bio->cms.len = cms_len;
+    return true;
+}
+
+// JPEG or JPEG 2000 of the first face in an INCITS 385 record. Returns the file type, NULL if there is none
+static const char *piv_photo_image(const struct tlv *record, struct tlv *image) {
+    const uint8_t *p = record->value;
+    if (record->len < 46 || memcmp(p, "FAC", 4) != 0) {
+        return NULL;
+    }
+
+    // record header 14, face information 20, feature points 8 each, image information 12
+    size_t block_len = MemBeToUint4byte(p + 14);
+    size_t pos = 14 + 20 + (MemBeToUint2byte(p + 18) * 8) + 12;
+    if (block_len > record->len - 14 || pos + 12 > 14 + block_len) {
+        return NULL;
+    }
+    image->value = p + pos;
+    image->len = 14 + block_len - pos;
+
+    if (memcmp(image->value, "\xFF\xD8\xFF", 3) == 0) {
+        return ".jpg";
+    }
+
+    if (memcmp(image->value, "\xFF\x4F\xFF\x51", 4) == 0) {
+        return ".j2k";
+    }
+
+    if (memcmp(image->value, "\x00\x00\x00\x0C\x6A\x50", 6) == 0) {
+        return ".jp2";
+    }
+    return NULL;
+}
+
 // Key History Object, on card and off card count. Optional, most cards have none
 static void piv_info_key_history(struct piv_objects *objs) {
     struct tlv hist = {0};
@@ -2104,13 +2168,113 @@ static void piv_info_pin_policy(Iso7816CommandChannel channel) {
     }
 }
 
+static void piv_info_printed(struct piv_objects *objs) {
+    static const struct {
+        tlv_tag_t tag;
+        const char *label;
+    } rows[] = {
+        {0x01, "Name.............."},
+        {0x02, "Affiliation......."},
+        {0x04, "Printed expiry...."},
+        {0x05, "Card serial......."},
+        {0x06, "Issuer............"},
+        {0x07, "Organization......"},
+        {0x08, "Organization 2...."},
+    };
+
+    struct tlv printed = {0};
+    if (piv_get_object(objs, PIV_CID_PRINTED, &printed) == false) {
+        PrintAndLogEx(SUCCESS, "Printed info...... n/a");
+        return;
+    }
+
+    for (size_t i = 0; i < ARRAYLEN(rows); i++) {
+        struct tlv t = {0};
+        if (piv_find_tlv(printed.value, printed.len, rows[i].tag, &t) == false) {
+            continue;
+        }
+
+        // padded with spaces
+        while (t.len > 0 && t.value[t.len - 1] == ' ') {
+            t.len--;
+        }
+
+        if (t.len > 0) {
+            PrintAndLogEx(SUCCESS, "%s " _YELLOW_("%s"), rows[i].label, sprint_ascii(t.value, t.len));
+        }
+    }
+}
+
+// crt has the CHUID signer, the biometric objects leave out the certificate when it is the same
+static int piv_biometric_verify(const struct piv_biometric *bio, mbedtls_x509_crt *crt) {
+    if (bio->cms.len == 0) {
+        return PM3_ENODATA;
+    }
+    const mbedtls_x509_crt *signer = NULL;
+    return piv_cms_verify(bio->cms.value, bio->cms.len, bio->header, PIV_CBEFF_LEN + bio->record.len, crt, &signer);
+}
+
+static void piv_info_photo(struct piv_objects *objs, mbedtls_x509_crt *crt, bool show_images) {
+    struct tlv obj = {0};
+    struct tlv image = {0};
+    struct piv_biometric bio = {0};
+    const char *ext = NULL;
+    if (piv_get_object(objs, PIV_CID_PHOTO, &obj) && piv_parse_biometric(&obj, &bio)) {
+        ext = piv_photo_image(&bio.record, &image);
+    }
+
+    if (ext == NULL) {
+        PrintAndLogEx(SUCCESS, "Photo............. n/a");
+        return;
+    }
+
+    PrintAndLogEx(SUCCESS, "Photo............. " _YELLOW_("%s, %zu bytes") " ( %s )"
+                  , (strcmp(ext, ".jpg") == 0) ? "JPEG" : "JPEG 2000", image.len, piv_verdict(piv_biometric_verify(&bio, crt)));
+    if (show_images) {
+        ShowPictureWindow("PIV - Cardholder Facial Image", (uint8_t *)image.value, (int)image.len);
+    }
+}
+
+// INCITS 378 templates, minutiae only, no image
+static void piv_info_fingerprints(struct piv_objects *objs, mbedtls_x509_crt *crt) {
+    static const char *fingers[] = {
+        "n/a", "right thumb", "right index", "right middle", "right ring", "right little",
+        "left thumb", "left index", "left middle", "left ring", "left little"
+    };
+
+    struct tlv obj = {0};
+    struct piv_biometric bio = {0};
+    if (piv_get_object(objs, PIV_CID_FINGERPRINT, &obj) == false || piv_parse_biometric(&obj, &bio) == false ||
+            bio.record.len < 26 || memcmp(bio.record.value, "FMR", 4) != 0) {
+        PrintAndLogEx(SUCCESS, "Fingerprint....... n/a");
+        return;
+    }
+
+    int verdict = piv_biometric_verify(&bio, crt);
+    const uint8_t *p = bio.record.value;
+    size_t pos = 26;
+    // finger, view and impression, quality, minutiae count, 6 bytes each, extended data
+    for (int views = p[24]; views > 0 && pos + 4 <= bio.record.len; views--) {
+        const uint8_t *v = p + pos;
+        PrintAndLogEx(SUCCESS, "Fingerprint....... " _YELLOW_("%s, %u minutiae, quality %u") " ( %s )"
+                      , (v[0] < ARRAYLEN(fingers)) ? fingers[v[0]] : fingers[0], v[3], v[2], piv_verdict(verdict));
+        pos += 4 + (v[3] * 6);
+        if (pos + 2 > bio.record.len) {
+            break;
+        }
+        pos += 2 + MemBeToUint2byte(p + pos);
+    }
+}
+
 static int CmdPIVInfo(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "piv info",
-                  "Show who issued a PIV card, and check that it is genuine. No PIN is sent.\n"
+                  "Show who issued a PIV card, and check that it is genuine.\n"
+                  "With the PIN it also shows the printed data, photo and fingerprints. No PIN is sent unless you give one.\n"
                   "The signatures are checked with the certificates on the card, the issuer of those is not checked",
                   "piv info\n"
-                  "piv info -w   -> use the contact interface\n");
+                  "piv info -w   -> use the contact interface\n"
+                  "piv info -w --pin 123456 -i   -> also show the objects that need a PIN, and the photo\n");
 
     void *argtable[] = {
         arg_param_begin,
@@ -2118,6 +2282,8 @@ static int CmdPIVInfo(const char *Cmd) {
         arg_lit0("aA",  "apdu",    "Show APDU requests and responses"),
         arg_lit0("wW",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
         arg_str0(NULL,  "aid", "<hex>", "Applet ID to select. By default A0000003080000100 will be used"),
+        arg_str0(NULL,  "pin",     "<dec>", "PIN, 6 to 8 digits"),
+        arg_lit0("i",   "images",  "Show the photo, needs the PIN"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -2129,7 +2295,24 @@ static int CmdPIVInfo(const char *Cmd) {
     uint8_t applet_id[APDU_AID_LEN] = {0};
     int aid_len = 0;
     CLIGetHexWithReturn(ctx, 4, applet_id, &aid_len);
+
+    char pin[32] = {0};
+    int pin_len = 0;
+    if (CLIParamStrToBuf(arg_get_str(ctx, 5), (uint8_t *)pin, sizeof(pin) - 1, &pin_len)) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
+    bool show_images = arg_get_lit(ctx, 6);
     CLIParserFree(ctx);
+
+    if (pin_len > 0 && piv_pin_valid(pin) == false) {
+        return PM3_EINVARG;
+    }
+
+    if (show_images && pin_len == 0) {
+        PrintAndLogEx(ERR, "The photo needs a PIN, use " _YELLOW_("--pin"));
+        return PM3_EINVARG;
+    }
 
     if (aid_len == 0) {
         memcpy(applet_id, PIV_APPLET, sizeof(PIV_APPLET));
@@ -2141,6 +2324,10 @@ static int CmdPIVInfo(const char *Cmd) {
     uint8_t buf[APDU_RES_LEN] = {0};
     size_t len = 0;
     int res = piv_select_applet(channel, true, true, true, applet_id, aid_len, buf, sizeof(buf), &len);
+    if (res == PM3_SUCCESS && pin_len > 0) {
+        res = piv_enter_pin(channel, pin);
+    }
+
     if (res == PM3_SUCCESS) {
         struct tlv apt = {0};
         struct tlv label = {0};
@@ -2164,6 +2351,11 @@ static int CmdPIVInfo(const char *Cmd) {
         piv_info_keys(&objs, have_auth ? &auth_crt : NULL);
         piv_info_key_history(&objs);
         piv_info_pin_policy(channel);
+        if (pin_len > 0) {
+            piv_info_printed(&objs);
+            piv_info_photo(&objs, &chuid_crt, show_images);
+            piv_info_fingerprints(&objs, &chuid_crt);
+        }
 
         if (have_auth) {
             piv_print_cert_info("Card authentication certificate", &auth_crt);
@@ -2173,6 +2365,9 @@ static int CmdPIVInfo(const char *Cmd) {
             piv_print_cert_info("CHUID signer certificate", signer);
         }
         PrintAndLogEx(NORMAL, "");
+        if (pin_len == 0 && channel == CC_CONTACT) {
+            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("piv info -w --pin <pin>") "` for printed data, photo and fingerprints");
+        }
         piv_free_objects(&objs);
         mbedtls_x509_crt_free(&chuid_crt);
         mbedtls_x509_crt_free(&auth_crt);
@@ -2670,67 +2865,6 @@ static void piv_cert_file_id(const struct piv_container *cid, char *out, size_t 
         }
     }
     snprintf(out, out_len, "%s", sprint_hex_inrow(cid->tlv_tag, cid->len));
-}
-
-// CBEFF header, SP800-76-2 table 14
-#define PIV_CBEFF_LEN       88
-
-// biometric object, all fields point into it
-struct piv_biometric {
-    const uint8_t *header;
-    struct tlv record;      // INCITS 378 or 385
-    struct tlv cms;         // signs header and record
-};
-
-static bool piv_parse_biometric(const struct tlv *obj, struct piv_biometric *bio) {
-    struct tlv t = {0};
-    if (piv_find_tlv(obj->value, obj->len, 0xBC, &t) == false || t.len < PIV_CBEFF_LEN) {
-        return false;
-    }
-
-    size_t record_len = MemBeToUint4byte(t.value + 2);
-    size_t cms_len = MemBeToUint2byte(t.value + 6);
-    size_t left = t.len - PIV_CBEFF_LEN;
-    if (record_len > left || cms_len > left - record_len) {
-        return false;
-    }
-
-    bio->header = t.value;
-    bio->record.value = t.value + PIV_CBEFF_LEN;
-    bio->record.len = record_len;
-    bio->cms.value = bio->record.value + record_len;
-    bio->cms.len = cms_len;
-    return true;
-}
-
-// JPEG or JPEG 2000 of the first face in an INCITS 385 record. Returns the file type, NULL if there is none
-static const char *piv_photo_image(const struct tlv *record, struct tlv *image) {
-    const uint8_t *p = record->value;
-    if (record->len < 46 || memcmp(p, "FAC", 4) != 0) {
-        return NULL;
-    }
-
-    // record header 14, face information 20, feature points 8 each, image information 12
-    size_t block_len = MemBeToUint4byte(p + 14);
-    size_t pos = 14 + 20 + (MemBeToUint2byte(p + 18) * 8) + 12;
-    if (block_len > record->len - 14 || pos + 12 > 14 + block_len) {
-        return NULL;
-    }
-    image->value = p + pos;
-    image->len = 14 + block_len - pos;
-
-    if (memcmp(image->value, "\xFF\xD8\xFF", 3) == 0) {
-        return ".jpg";
-    }
-
-    if (memcmp(image->value, "\xFF\x4F\xFF\x51", 4) == 0) {
-        return ".j2k";
-    }
-
-    if (memcmp(image->value, "\x00\x00\x00\x0C\x6A\x50", 6) == 0) {
-        return ".jp2";
-    }
-    return NULL;
 }
 
 static void piv_save_photo(const char *basename, const uint8_t *buf, size_t len) {
