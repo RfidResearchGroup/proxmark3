@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `data rawdemod --p1` / `--p2` with a clock, and `lf t55xx read` / `dump` on PSK tags - a block with one bit value throughout reads without invented leading bits (@mfcarroll)
 - Fixed `hf mfdes sim`, `hf mf sim` - after the reader field was off for a few ms the next command got no answer (@matrix)
 - Fixed `hf mfdes sim` - application and file lists need the master key when the key settings say so (@matrix)
 - Fixed `hf mfdes sim` - AbortTransaction and the field going off drop an uncommitted Credit, Debit or LimitedCredit (@matrix)
