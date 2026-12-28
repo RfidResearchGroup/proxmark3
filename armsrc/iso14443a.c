@@ -5379,6 +5379,67 @@ static void enum_read_atqa(iso14a_enum_t *out, uint8_t idx) {
     }
 }
 
+// Annex C timeslot frames: CRC-B, no parity. Returns length without CRC, 0 on error.
+static uint16_t enum_timeslot_exchange(uint8_t *cmd, uint16_t len, uint8_t *resp, uint16_t resp_len) {
+    AddCrc14B(cmd, len);
+    SpinDelayUsPrecision(1100);
+    ReaderTransmitBitsPar(cmd, (len + 2) * 8, NULL, NULL);
+    uint16_t n = ReaderReceiveEx(resp, resp_len, parity_array, true);
+    if (n < 3 || check_crc(CRC_14443_B, resp, n) == false) {
+        return 0;
+    }
+    return n - 2;
+}
+
+// Timeslot tags ignore REQA / WUPA and only answer REQA_t. Finds one tag.
+static void enum_find_timeslot(iso14a_enum_t *out) {
+    uint8_t resp[40] = {0};
+
+    for (uint8_t i = 0; i < 3 && out->count < ISO14A_ENUM_MAXTAGS; i++) {
+        hf_field_off();
+        SpinDelay(10);
+        iso14443a_setup(FPGA_HF_ISO14443A_READER_LISTEN);
+
+        uint8_t reqa_t[1] = { 0x35 };
+        iso14a_set_timeout(79);
+        ReaderTransmitBitsPar(reqa_t, 7, NULL, NULL);
+        if (ReaderReceiveEx(resp, sizeof(resp), parity_array, true) == 0) {
+            return;
+        }
+        uint8_t atqa_t = resp[0];
+
+        iso14a_set_timeout(547);
+        uint8_t req_id[5] = { 0x08, 0x44, 0x00 };
+        if (enum_timeslot_exchange(req_id, 3, resp, sizeof(resp)) != 9 || resp[0] != 0x06) {
+            continue;
+        }
+
+        uint8_t sel_t[11] = { 0x40 };   // CID_t 0
+        memcpy(sel_t + 1, resp + 1, 8);
+        uint16_t len = enum_timeslot_exchange(sel_t, 9, resp, sizeof(resp));
+        // SAK_T is one byte or an ATR
+        if (len == 0 || (len > 1 && resp[0] != 0x3B)) {
+            continue;
+        }
+
+        iso14a_enum_card_t *slot = &out->cards[out->count++];
+        memcpy(slot->uid, sel_t + 1, 8);
+        slot->uidlen = 8;
+        slot->sak = resp[0];
+        slot->atqa[0] = atqa_t;
+        slot->type = ISO14A_ENUM_TYPE_TIMESLOT;
+
+        if (out->count >= ISO14A_ENUM_MAXTAGS) {
+            out->flags |= ISO14A_ENUM_TRUNCATED;
+        }
+
+        if (enum_verbose || g_dbglevel >= DBG_INFO) {
+            Dbprintf("enum: tag %u timeslot SAK_T %02x", out->count, slot->sak);
+        }
+        return;
+    }
+}
+
 void EnumerateIso14443a(bool verbose) {
 
     iso14a_set_uid_lock(NULL);
@@ -5429,6 +5490,10 @@ void EnumerateIso14443a(bool verbose) {
         for (uint8_t i = 0; i < result.count; i++) {
             enum_read_atqa(&result, i);
         }
+    }
+
+    if (enum_abort == false) {
+        enum_find_timeslot(&result);
     }
 
     FpgaDisableTracing();

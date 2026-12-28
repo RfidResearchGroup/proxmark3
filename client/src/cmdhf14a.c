@@ -905,11 +905,21 @@ static const char *hf14a_tag_color(uint8_t idx) {
 
 static void hf14a_print_enum(const iso14a_enum_t *r) {
     PrintAndLogEx(SUCCESS, "Found " _YELLOW_("%u") " tag%s in the field", r->count, (r->count == 1) ? "" : "s");
+    PrintAndLogEx(INFO, "----+----------------------+-----+-----------");
+    PrintAndLogEx(INFO, "  # | UID                  | SAK | Type");
+    PrintAndLogEx(INFO, "----+----------------------+-----+-----------");
     for (uint8_t i = 0; i < r->count; i++) {
         const iso14a_enum_card_t *c = &r->cards[i];
-        PrintAndLogEx(SUCCESS, " %s %u " AEND " | UID " _GREEN_("%s") " | SAK " _GREEN_("%02X"),
-                      hf14a_tag_color(i), i + 1, sprint_hex(c->uid, c->uidlen), c->sak);
+        bool is_timeslot = (c->type == ISO14A_ENUM_TYPE_TIMESLOT);
+        char sak[3] = {0};
+        if (is_timeslot == false) {
+            snprintf(sak, sizeof(sak), "%02X", c->sak);
+        }
+        PrintAndLogEx(INFO, " %s %u " AEND "| " _GREEN_("%-20s") " | " _GREEN_("%-3s") " | %s",
+                      hf14a_tag_color(i), i + 1, sprint_hex_inrow(c->uid, c->uidlen), sak,
+                      (is_timeslot) ? "timeslot" : "ISO14443-A");
     }
+    PrintAndLogEx(INFO, "----+----------------------+-----+-----------");
 
     if (r->flags & ISO14A_ENUM_TRUNCATED) {
         PrintAndLogEx(WARNING, "enumeration stopped early (%u tag cap or walk limit) - more may be present", ISO14A_ENUM_MAXTAGS);
@@ -1135,6 +1145,14 @@ plot:
         return res;
 }
 
+// ISO14443-A timeslot, the NTT IC telephone card
+static void hf14a_timeslot_hint(void) {
+    if (detect_ictel()) {
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf ictel info") "`");
+        PrintAndLogEx(NORMAL, "");
+    }
+}
+
 static int hf14a_info_all(iso14a_enum_t *tags, bool verbose, bool do_nack_test, bool do_aid_search) {
     PrintAndLogEx(NORMAL, "");
     hf14a_print_enum(tags);
@@ -1143,10 +1161,14 @@ static int hf14a_info_all(iso14a_enum_t *tags, bool verbose, bool do_nack_test, 
     for (uint8_t i = 0; i < tags->count; i++) {
         iso14a_enum_card_t *c = &tags->cards[i];
 
-        res = hf14a_lock_uid(c);
-        if (res != PM3_SUCCESS) {
-            PrintAndLogEx(FAILED, "failed to lock on to tag %u", i + 1);
-            break;
+        // timeslot tags have their own select
+        bool is_timeslot = (c->type == ISO14A_ENUM_TYPE_TIMESLOT);
+        if (is_timeslot == false) {
+            res = hf14a_lock_uid(c);
+            if (res != PM3_SUCCESS) {
+                PrintAndLogEx(FAILED, "failed to lock on to tag %u", i + 1);
+                break;
+            }
         }
 
         if (i == 0) {
@@ -1155,6 +1177,20 @@ static int hf14a_info_all(iso14a_enum_t *tags, bool verbose, bool do_nack_test, 
         char title[80] = {0};
         snprintf(title, sizeof(title), "Tag %u / %u  |  UID %s", i + 1, tags->count, sprint_hex_inrow(c->uid, c->uidlen));
         PrintAndLogEx(INFO, "%s  %-64s" AEND, hf14a_tag_color(i), title);
+
+        if (is_timeslot) {
+            int ts = PM3_ETIMEOUT;
+            for (uint8_t j = 0; j < 3 && ts != PM3_SUCCESS; j++) {
+                ts = hf14a_timeslot_select(true, true, true);
+            }
+
+            if (ts == PM3_SUCCESS) {
+                hf14a_timeslot_hint();
+            } else {
+                PrintAndLogEx(WARNING, "no answer from UID %s", sprint_hex(c->uid, c->uidlen));
+            }
+            continue;
+        }
 
         int sel_state = infoHF14A(verbose, do_nack_test, do_aid_search, true, true);
         if (sel_state <= 0 || sel_state == 5) {
@@ -1208,10 +1244,8 @@ static int CmdHF14AInfo(const char *Cmd) {
 
     int sel_state = infoHF14A(verbose, do_nack_test, do_aid_search, true, true);
 
-    // ISO14443-A timeslot, the NTT IC telephone card
-    if (sel_state == 5 && detect_ictel()) {
-        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf ictel info") "`");
-        PrintAndLogEx(NORMAL, "");
+    if (sel_state == 5) {
+        hf14a_timeslot_hint();
     }
     return PM3_SUCCESS;
 }

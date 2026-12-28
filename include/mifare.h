@@ -75,7 +75,11 @@ typedef struct {
     uint8_t uidlen;
     uint8_t sak;
     uint8_t atqa[2];    // 00 00 if not read, only done with several tags
+    uint8_t type;       // ISO14A_ENUM_TYPE_*
 } PACKED iso14a_enum_card_t;
+
+#define ISO14A_ENUM_TYPE_STD      0
+#define ISO14A_ENUM_TYPE_TIMESLOT 1   // 8 byte UID, sak = first byte of SAK_T, atqa[0] = ATQA_T
 
 #define ISO14A_ENUM_MAXTAGS 8
 
