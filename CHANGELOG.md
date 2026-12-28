@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `beep_fail.rtttl` - PM5 beep for a slow command that failed (@iceman1001)
 - Added `prefs set beep --on/--off` - PM5 beeps when a slow command is done (@iceman1001)
 - Added `rickroll.rtttl` - a tune for `pm5 rtttl -f` (@iceman1001)
 - Added `hf mf info`, `hf mf view` - Bangkok MRT card with balance (@linuxgemini)

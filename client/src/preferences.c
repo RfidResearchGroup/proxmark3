@@ -1207,7 +1207,7 @@ static int setCmdBeep(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "prefs set beep",
                   "Set persistent preference of a beep on the PM5 buzzer when a slow command is done.\n"
-                  "Plays `beep_done.rtttl`",
+                  "Plays `beep_done.rtttl` on success and `beep_fail.rtttl` on error",
                   "prefs set beep --on"
                  );
 

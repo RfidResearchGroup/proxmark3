@@ -1054,7 +1054,7 @@ void pm5_beep_done(int result, uint64_t elapsed_ms) {
         return;
     }
 
-    const char *filename = "beep_done.rtttl";
+    const char *filename = (result == PM3_SUCCESS) ? "beep_done.rtttl" : "beep_fail.rtttl";
     uint8_t *data = NULL;
     size_t length = 0;
     if (loadFile_safeEx(filename, "", (void **)&data, &length, false) != PM3_SUCCESS) {
