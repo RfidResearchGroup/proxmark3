@@ -1556,6 +1556,20 @@ static void desfire_sim_mark_dirty(desfire_sim_state_t *st, const desfire_em_fil
     w->flags |= DESFIRE_EM_FILE_DIRTY;
 }
 
+// A value changes in place and its shadow keeps the committed one, so
+// dropping an uncommitted value puts that back.
+static void desfire_sim_value_drop(desfire_em_file_t *f) {
+
+    if (f->type != 0x02 || (f->flags & DESFIRE_EM_FILE_DIRTY) == 0) {
+        return;
+    }
+
+    uint32_t v = 0;
+    memcpy(&v, desfire_sim_wbase() + f->shadow_off, sizeof(v));
+    f->u.value.value = v;
+    f->flags &= (uint8_t)~DESFIRE_EM_FILE_DIRTY;
+}
+
 // CommitTransaction: every dirty file's shadow becomes the committed data.
 static void desfire_sim_commit(desfire_sim_state_t *st) {
 
@@ -1579,6 +1593,7 @@ static void desfire_sim_abort(desfire_sim_state_t *st) {
     for (uint16_t i = 0; i < st->hdr->filecount; i++) {
         desfire_em_file_t *f = (desfire_em_file_t *)&st->files[i];
         if (f->app == st->selected) {
+            desfire_sim_value_drop(f);
             f->flags &= ~DESFIRE_EM_FILE_DIRTY;
         }
     }
@@ -1593,7 +1608,16 @@ static uint32_t desfire_sim_value_get(const desfire_sim_state_t *st, const desfi
 
 static void desfire_sim_value_set(desfire_sim_state_t *st, const desfire_em_file_t *f, uint32_t v) {
     desfire_em_file_t *w = (desfire_em_file_t *)f;
+    bool backed = desfire_sim_file_is_backed(f);
+    bool first = ((f->flags & DESFIRE_EM_FILE_DIRTY) == 0);
     desfire_sim_mark_dirty(st, f);
+
+    // the first change keeps the committed value in the shadow
+    if (backed && first) {
+        uint32_t old = f->u.value.value;
+        memcpy(desfire_sim_wbase() + f->shadow_off, &old, sizeof(old));
+    }
+
     w->u.value.value = v;
 }
 
@@ -3595,6 +3619,11 @@ static void desfire_sim_reset(void) {
     s_st.chain_step = 0;
     s_st.chain_file = -1;
     desfire_sim_auth_clear(&s_st);
+
+    // an uncommitted value does not survive a reset
+    for (uint16_t i = 0; i < s_st.hdr->filecount; i++) {
+        desfire_sim_value_drop((desfire_em_file_t *)&s_st.files[i]);
+    }
 }
 
 // Run one command and apply the rule that outlives it: "The CMAC is not

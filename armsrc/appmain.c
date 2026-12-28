@@ -2725,6 +2725,22 @@ static void PacketReceived(PacketCommandNG *packet) {
             setHf14aConfig(&c);
             break;
         }
+        case CMD_HF_ISO14443A_LOCK_UID: {
+            if (packet->length == 0) {
+                iso14a_set_uid_lock(NULL);
+                reply_ng(CMD_HF_ISO14443A_LOCK_UID, PM3_SUCCESS, NULL, 0);
+                break;
+            }
+            iso14a_enum_card_t *payload = (iso14a_enum_card_t *)packet->data.asBytes;
+            if (packet->length != sizeof(iso14a_enum_card_t) ||
+                    (payload->uidlen != 4 && payload->uidlen != 7 && payload->uidlen != 10)) {
+                reply_ng(CMD_HF_ISO14443A_LOCK_UID, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            iso14a_set_uid_lock(payload);
+            reply_ng(CMD_HF_ISO14443A_LOCK_UID, PM3_SUCCESS, NULL, 0);
+            break;
+        }
 #ifdef PM5
         case CMD_HF_ISO14443A_GET_THRESHOLDS: {
             if (packet->length != 0) {
@@ -4513,6 +4529,10 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_CAPABILITIES: {
+#ifdef WITH_ISO14443a
+            // a new client session starts unlocked
+            iso14a_set_uid_lock(NULL);
+#endif
             SendCapabilities();
             break;
         }
