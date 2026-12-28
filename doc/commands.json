@@ -17502,6 +17502,28 @@
             ],
             "usage": "piv authsign [-hskatw] [--aid <hex>] [--nonce <hex>] [--slot <dec|0xhex>] [--alg <dec|0xhex>]"
         },
+        "piv dump": {
+            "command": "piv dump",
+            "description": "Save all readable data objects of a PIV card to a JSON file, and its certificates to DER files. No PIN is sent unless you give one",
+            "notes": [
+                "piv dump",
+                "piv dump -w -> use the contact interface, reads more",
+                "piv dump -w --pin 123456 -> also reads the objects that need a PIN",
+                "piv dump -f mycard -> mycard.json, mycard-cert-9E.der ..."
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file (def: from the card GUID)",
+                "--ns no save to file",
+                "-k, -K, --keep Keep field for next command",
+                "-a, -A, --apdu Show APDU requests and responses",
+                "-w, -W, --wired Send data via contact (iso7816) interface. (def: Contactless interface)",
+                "--aid <hex> Applet ID to select. By default A0000003080000100 will be used",
+                "--pin <dec> PIN, 6 to 8 digits"
+            ],
+            "usage": "piv dump [-hkaw] [-f <fn>] [--ns] [--aid <hex>] [--pin <dec>]"
+        },
         "piv getdata": {
             "command": "piv getdata",
             "description": "Get a data container of a given tag",
@@ -17597,6 +17619,24 @@
                 "--aid <hex> Applet ID to select. By default A0000003080000100 will be used"
             ],
             "usage": "piv select [-hskatw] [--aid <hex>]"
+        },
+        "piv verify": {
+            "command": "piv verify",
+            "description": "Show how many PIN tries are left, or check a PIN. Each wrong PIN costs one try. The last try is never used",
+            "notes": [
+                "piv verify -w -> show tries left, costs no try",
+                "piv verify -w --pin 123456 -> check the PIN"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--pin <dec> PIN, 6 to 8 digits",
+                "-k, -K, --keep Keep field for next command",
+                "-a, -A, --apdu Show APDU requests and responses",
+                "-w, -W, --wired Send data via contact (iso7816) interface. (def: Contactless interface)",
+                "--aid <hex> Applet ID to select. By default A0000003080000100 will be used"
+            ],
+            "usage": "piv verify [-hkaw] [--pin <dec>] [--aid <hex>]"
         },
         "pm5 ant": {
             "command": "pm5 ant",
@@ -18774,7 +18814,7 @@
             "command": "smart upgrade",
             "description": "[=] -------------------------------------------------------------------- [!] WARNING - sim module firmware upgrade [!] A dangerous command, do wrong and you could brick the sim module [=] -------------------------------------------------------------------- Upgrade RDV4 sim module firmware",
             "notes": [
-                "smart upgrade -f sim024.bin"
+                "smart upgrade -f sim025.bin"
             ],
             "offline": false,
             "options": [
@@ -19089,8 +19129,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 1067,
+        "commands_extracted": 1069,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-28T09:53:21+00:00"
+        "extracted_on": "2026-12-28T15:37:32+00:00"
     }
 }

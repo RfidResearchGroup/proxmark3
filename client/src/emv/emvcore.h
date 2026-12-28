@@ -48,7 +48,7 @@ enum CardPSVendor {
     CV_DINERS,
     CV_OTHER,
 };
-enum CardPSVendor GetCardPSVendor(uint8_t *AID, size_t AIDlen);
+enum CardPSVendor GetCardPSVendor(const uint8_t *AID, size_t AIDlen);
 
 bool TLVPrintFromBuffer(uint8_t *data, int datalen);
 bool EMVPrintFromBuffer(const uint8_t *data, size_t datalen);
@@ -73,11 +73,13 @@ int EMVCompleteTransaction(Iso7816CommandChannel channel, struct tlvdb *transact
 typedef struct {
     uint8_t fci[APDU_RES_LEN];
     size_t len;
+    bool visa_kernel3;
     uint8_t rejected_aid[16];
     size_t rejected_len;
     uint16_t rejected_sw;
 } emv_ppse_selection_t;
 
+bool EMVIsVisaKernel3(struct tlvdb *entry, struct tlvdb *fci);
 int EMVSelectPPSE(struct tlvdb *applications, emv_ppse_selection_t *selection);
 int EMVSearchPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFieldON, uint8_t PSENum, bool decodeTLV, struct tlvdb *tlv, bool quiet);
 int EMVSearch(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFieldON, bool decodeTLV, struct tlvdb *tlv, bool verbose);

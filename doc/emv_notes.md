@@ -121,13 +121,19 @@ All main commands are parts of EMV specification. Commands than not described th
 
 For contactless reads, `emv reader` tries applications listed directly in PPSE in priority order and keeps the first matching SELECT reply. If SELECT fails and the reader selects an application from PSE instead, it shows the first rejected AID, the status word and the selected AID.
 
+For Visa Kernel 3, `emv reader` tries qVSDC first when the application requests four bytes of Terminal Transaction Qualifiers (TTQ, `9F66`). It identifies Visa from the full DF name (`84`) returned by SELECT and checks the kernel ID (`9F2A`) in the matching PPSE entry. This also works when PPSE lists only an AID prefix. A PSE fallback keeps the usual profile order.
+
+On contactless cards the reader skips profiles that change none of the requested data. The CDA profile changes byte three of Terminal Capabilities (`9F33`).
+
 `emv reader -v` checks each transaction log record against the log format (`9F4F`). If a record is too short, the reader reports its number and skips it.
 
 `emv reader` tries another profile only when the card rejects GET PROCESSING OPTIONS (GPO). A successful GPO ends profile selection. A contactless application can return its data in GPO without advertising records. A contact application needs an Application File Locator (AFL).
 
 The reader reports invalid AFL entries and failed records, reads the remaining ranges and returns an error for an incomplete read. Files with SFI 1–10 require one record template (`70`). Files with SFI 11–30 may contain several TLVs or proprietary data. Use `--analyze` or `-v` to inspect the data collected and `-a` to see the APDUs.
 
-`emv scan` - scans card and saves all records to json file. Can be executed with or without tags disassembly. 
+`emv scan` saves a JSON file after GPO succeeds and all advertised records have been read. A failed read leaves an existing `--merge` file untouched. A contactless application that returns its data in GPO may have no records.
+
+Use `--extract` to decode individual TLVs. For proprietary files (SFI 11–30), `Data.raw` preserves records that contain several TLVs or no decodable TLV.
 
 `emv roca` - extract public keys from cards (part of `emv scan`)
 

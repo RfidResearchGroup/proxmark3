@@ -430,6 +430,12 @@ void SmartCardRaw(const smart_card_raw_t *p) {
     // SC_CONNECT does not reset the adapter.
     StartTicks();
 
+    smartcard_command_t flags = p->flags;
+
+    // before the allocation, a full trace leaves no room for it
+    if ((flags & SC_CLEARLOG) == SC_CLEARLOG)
+        clear_trace();
+
     uint16_t len = 0;
     uint8_t *resp = BigBuf_calloc(ISO7816_MAX_FRAME);
     if (resp == NULL) {
@@ -437,10 +443,6 @@ void SmartCardRaw(const smart_card_raw_t *p) {
         LEDsoff();
         return;
     }
-    smartcard_command_t flags = p->flags;
-
-    if ((flags & SC_CLEARLOG) == SC_CLEARLOG)
-        clear_trace();
 
     if ((flags & SC_LOG) == SC_LOG)
         set_tracing(true);
