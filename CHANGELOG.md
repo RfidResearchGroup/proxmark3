@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Added `hf geldkarte` - balance and logs of German GeldKarte / girogo cards (@linuxgemini)
+- Fixed `piv info` - stops when the card is lost, instead of a timeout for each object (@iceman1001)
 - Fixed ISO14443-4 on type A - noise while a slow card is working no longer loses its answer (@iceman1001)
 - Fixed `aidlist.json` - SL reseskort (Stockholm) entry: vendor, name and description as the card reports them (@Lillecarl)
 - Fixed `hf mfu info` - configuration of NTAG I2C plus and NTAG 22x DNA is read from the right pages, their password try limit is respected (@linuxgemini)
