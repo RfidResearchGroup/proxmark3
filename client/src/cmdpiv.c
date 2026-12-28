@@ -29,6 +29,8 @@
 #include "cmdhf14a.h"
 #include "fileutils.h"
 #include "crypto/asn1utils.h"
+#include "crypto/libpcrypto.h"
+#include <mbedtls/x509_crt.h>
 #include "protocols.h"
 
 static int CmdHelp(const char *Cmd);
@@ -665,43 +667,347 @@ static int PivGetDataByTagAndPrint(Iso7816CommandChannel channel, const uint8_t 
     return PivGetDataByCidAndPrint(channel, &(PIV_CONTAINERS[idx]), decodeTLV, verbose);
 }
 
-static int PivAuthenticateSign(Iso7816CommandChannel channel, uint8_t alg_id, uint8_t key_id, uint8_t nonce[], size_t nonce_len, void **result, bool decodeTLV, bool verbose) {
-    const size_t MAX_NONCE_LEN = 0x7a;
-    if (nonce_len > MAX_NONCE_LEN) {
-        if (verbose == true) {
-            PrintAndLogEx(WARNING, "Nonce cannot exceed %zu bytes. Got %zu bytes.", MAX_NONCE_LEN, nonce_len);
+// command chaining, 240 bytes fits a 256 byte frame
+#define PIV_CHAIN_LEN     240
+#define PIV_MAX_NONCE_LEN 256
+#define PIV_MAX_SIG_LEN   256
+
+#define PIV_ALG_RSA1024   0x06
+#define PIV_ALG_RSA2048   0x07
+#define PIV_ALG_P256      0x11
+#define PIV_ALG_P384      0x14
+
+static const char *piv_alg_name(uint8_t alg_id) {
+    for (size_t i = 0; PIV_CRYPTO_ALG[i].name != NULL; i++) {
+        if (PIV_CRYPTO_ALG[i].value == alg_id) {
+            return PIV_CRYPTO_ALG[i].name;
         }
+    }
+    return "n/a";
+}
+
+static bool piv_alg_is_rsa(uint8_t alg_id) {
+    return (alg_id == PIV_ALG_RSA1024) || (alg_id == PIV_ALG_RSA2048);
+}
+
+static const char *piv_key_name(uint8_t key_id) {
+    switch (key_id) {
+        case 0x9A:
+            return "PIV Authentication";
+        case 0x9C:
+            return "Digital Signature";
+        case 0x9D:
+            return "Key Management";
+        case 0x9E:
+            return "Card Authentication";
+        default:
+            return (key_id >= 0x82 && key_id <= 0x95) ? "Retired Key Management" : "n/a";
+    }
+}
+
+// container tag of the certificate for a key, false if the key has none
+static bool piv_key_cert_tag(uint8_t key_id, uint8_t tag[3]) {
+    tag[0] = 0x5F;
+    tag[1] = 0xC1;
+    switch (key_id) {
+        case 0x9A:
+            tag[2] = 0x05;
+            return true;
+        case 0x9C:
+            tag[2] = 0x0A;
+            return true;
+        case 0x9D:
+            tag[2] = 0x0B;
+            return true;
+        case 0x9E:
+            tag[2] = 0x01;
+            return true;
+        default:
+            tag[2] = 0x0D + (key_id - 0x82);
+            return (key_id >= 0x82 && key_id <= 0x95);
+    }
+}
+
+// value of the first `tag` in a flat list of TLVs
+static bool piv_find_tlv(const uint8_t *buf, size_t len, tlv_tag_t tag, struct tlv *out) {
+    while (len > 0) {
+        if ((tlv_parse_tl(&buf, &len, out) == false) || (out->len > len)) {
+            return false;
+        }
+
+        if (out->tag == tag) {
+            out->value = buf;
+            return true;
+        }
+        buf += out->len;
+        len -= out->len;
+    }
+    return false;
+}
+
+// crt must be initialized
+static int piv_read_cert(Iso7816CommandChannel channel, uint8_t key_id, mbedtls_x509_crt *crt) {
+    uint8_t tag[3] = {0};
+    if (piv_key_cert_tag(key_id, tag) == false) {
         return PM3_EINVARG;
     }
-    uint8_t apdu_buf[APDU_RES_LEN] = {0x7c, nonce_len + 4, 0x82, 0x00, 0x81, nonce_len};
-    memcpy(&apdu_buf[6], nonce, nonce_len);
-    sAPDU_t apdu = {
-        0x00, 0x87, alg_id, key_id,
-        6 + nonce_len, apdu_buf
-    };
 
+    struct tlvdb_root *root = NULL;
     uint16_t sw = 0;
-    uint8_t buf[APDU_RES_LEN] = {0};
-    size_t len = 0;
-    int res = Iso7816ExchangeEx(channel, false, true, apdu, false, 0, buf, APDU_RES_LEN, &len, &sw);
+    int res = PivGetData(channel, tag, sizeof(tag), false, &root, &sw);
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "Sending APDU failed with code %" PRId32, res);
         return res;
     }
+
+    res = PM3_ESOFT;
+    struct tlv data = {0};
+    struct tlv cert = {0};
+    struct tlv info = {0};
     if (sw != ISO7816_OK) {
-        if (verbose == true) {
-            PrintAndLogEx(INFO, "Unexpected APDU response status: %04" PRIx16 " - %s", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-        }
-        return PM3_EFAILED;
-    }
-    if (verbose == true) {
-        if (decodeTLV == true) {
-            PrintTLVFromBuffer(buf, len);
+        PrintAndLogEx(DEBUG, "certificate for key %02X, status %04X", key_id, sw);
+    } else if ((piv_find_tlv(root->buf, root->len, 0x53, &data) == false) ||
+               (piv_find_tlv(data.value, data.len, 0x70, &cert) == false)) {
+        PrintAndLogEx(DEBUG, "certificate for key %02X, bad container", key_id);
+    } else if (piv_find_tlv(data.value, data.len, 0x71, &info) && info.len == 1 && (info.value[0] & 0x01)) {
+        PrintAndLogEx(DEBUG, "certificate for key %02X, GZIP compressed is not supported", key_id);
+    } else {
+        int err = mbedtls_x509_crt_parse_der(crt, cert.value, cert.len);
+        if (err == 0) {
+            res = PM3_SUCCESS;
         } else {
-            print_buffer(buf, len, 0);
+            PrintAndLogEx(DEBUG, "certificate for key %02X, parse error -0x%04x", key_id, -err);
         }
     }
-    return PM3_SUCCESS;
+    tlvdb_root_free(root);
+    return res;
+}
+
+// PIV algorithm id of the key in the certificate, -1 if not supported
+static int piv_cert_alg(const mbedtls_x509_crt *crt) {
+    size_t bits = mbedtls_pk_get_bitlen(&crt->pk);
+
+    mbedtls_pk_type_t type = mbedtls_pk_get_type(&crt->pk);
+
+    if (type == MBEDTLS_PK_RSA) {
+        return (bits == 1024) ? PIV_ALG_RSA1024 : (bits == 2048) ? PIV_ALG_RSA2048 : -1;
+    }
+
+    if (type == MBEDTLS_PK_ECKEY) {
+        return (bits == 256) ? PIV_ALG_P256 : (bits == 384) ? PIV_ALG_P384 : -1;
+    }
+    return -1;
+}
+
+static size_t piv_put_tl(uint8_t *buf, uint8_t tag, size_t len) {
+    size_t n = 0;
+    buf[n++] = tag;
+    if (len > 0xFF) {
+        buf[n++] = 0x82;
+        buf[n++] = (len >> 8) & 0xFF;
+    } else if (len > 0x7F) {
+        buf[n++] = 0x81;
+    }
+    buf[n++] = len & 0xFF;
+    return n;
+}
+
+// PKCS#1 v1.5 block with the SHA-256 of the nonce
+static void piv_rsa_pad(const uint8_t hash[32], uint8_t *block, size_t block_len) {
+    static const uint8_t digest_info[] = {
+        0x30, 0x31, 0x30, 0x0D, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01,
+        0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20
+    };
+    size_t pos = block_len - 32 - sizeof(digest_info);
+
+    memset(block, 0xFF, block_len);
+    block[0] = 0x00;
+    block[1] = 0x01;
+    block[pos - 1] = 0x00;
+    memcpy(block + pos, digest_info, sizeof(digest_info));
+    memcpy(block + pos + sizeof(digest_info), hash, 32);
+}
+
+// GENERAL AUTHENTICATE, chained both ways. sw is set even if the return value is an error
+static int piv_general_authenticate(Iso7816CommandChannel channel, uint8_t alg_id, uint8_t key_id,
+                                    uint8_t *data, size_t data_len,
+                                    uint8_t *result, size_t max_result_len, size_t *result_len, uint16_t *sw) {
+    uint8_t buf[APDU_RES_LEN] = {0};
+    size_t len = 0;
+    size_t pos = 0;
+    *result_len = 0;
+    *sw = 0;
+
+    while (pos < data_len) {
+        size_t n = MIN(data_len - pos, PIV_CHAIN_LEN);
+        bool last = (pos + n == data_len);
+        sAPDU_t apdu = {last ? 0x00 : 0x10, 0x87, alg_id, key_id, n, data + pos};
+
+        int res = Iso7816ExchangeEx(channel, false, true, apdu, (last && channel == CC_CONTACTLESS), 0, buf, sizeof(buf), &len, sw);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+
+        if (last == false && *sw != ISO7816_OK) {
+            return PM3_EFAILED;
+        }
+        pos += n;
+    }
+
+    while (true) {
+        if (*result_len + len > max_result_len) {
+            return PM3_EOVFLOW;
+        }
+        memcpy(result + *result_len, buf, len);
+        *result_len += len;
+
+        if ((*sw >> 8) != 0x61) {
+            break;
+        }
+
+        sAPDU_t apdu = {0x00, ISO7816_GET_RESPONSE, 0x00, 0x00, 0x00, NULL};
+        int res = Iso7816ExchangeEx(channel, false, true, apdu, true, *sw & 0xFF, buf, sizeof(buf), &len, sw);
+        if (res != PM3_SUCCESS) {
+            return res;
+        }
+    }
+    return (*sw == ISO7816_OK) ? PM3_SUCCESS : PM3_EFAILED;
+}
+
+static void piv_print_auth_error(uint8_t alg_id, uint8_t key_id, bool alg_from_user, bool have_cert, uint16_t sw) {
+    switch (sw) {
+        case 0x0000:
+            PrintAndLogEx(FAILED, "No answer from card");
+            break;
+        case ISO7816_SECURITY_STATUS_NOT_SATISFIED:
+            PrintAndLogEx(FAILED, "Key " _YELLOW_("%02X") " needs a PIN or the contact interface", key_id);
+            break;
+        case 0x6A80:
+        case 0x6A86:
+        case 0x6A88:
+            if (alg_from_user == false && have_cert == false) {
+                PrintAndLogEx(FAILED, "Can't read the certificate of key " _YELLOW_("%02X") ", key type is a guess", key_id);
+                PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("--alg 0x07") "` for RSA 2048 bit");
+                break;
+            }
+
+            PrintAndLogEx(FAILED, "Card has no " _YELLOW_("%s") " key in slot " _YELLOW_("%02X"), piv_alg_name(alg_id), key_id);
+            if (alg_from_user) {
+                PrintAndLogEx(HINT, "Hint: Try without `" _YELLOW_("--alg") "` to use the key type in the certificate");
+            }
+            break;
+        default:
+            PrintAndLogEx(FAILED, "Card refused to sign, %04X - %s", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+            break;
+    }
+}
+
+// alg_id -1 takes the key type from the certificate. nonce_len 0 makes a random nonce
+static int PivAuthenticateSign(Iso7816CommandChannel channel, int alg_id, uint8_t key_id, uint8_t nonce[PIV_MAX_NONCE_LEN], size_t nonce_len, bool decodeTLV) {
+    mbedtls_x509_crt crt;
+    mbedtls_x509_crt_init(&crt);
+
+    bool alg_from_user = (alg_id >= 0);
+    bool have_cert = false;
+    const char *alg_source = "user";
+    if (alg_from_user == false) {
+        have_cert = (piv_read_cert(channel, key_id, &crt) == PM3_SUCCESS);
+        alg_id = have_cert ? piv_cert_alg(&crt) : -1;
+        alg_source = "certificate";
+        if (alg_id < 0) {
+            alg_id = PIV_ALG_P256;
+            alg_source = "default";
+        }
+    }
+
+    bool is_rsa = piv_alg_is_rsa(alg_id);
+    int res = PM3_SUCCESS;
+    if (nonce_len == 0) {
+        nonce_len = (alg_id == PIV_ALG_P384) ? 48 : 32;
+        res = pcrypto_rng_fill_oneshot(nonce, nonce_len, "piv authsign");
+        if (res != PM3_SUCCESS) {
+            PrintAndLogEx(FAILED, "Failed to make a random nonce");
+            goto out;
+        }
+    }
+
+    // RSA signs a padded hash, ECC gets the nonce as is
+    uint8_t hash[32] = {0};
+    uint8_t block[256] = {0};
+    const uint8_t *challenge = nonce;
+    size_t challenge_len = nonce_len;
+    if (is_rsa) {
+        challenge = block;
+        challenge_len = (alg_id == PIV_ALG_RSA1024) ? 128 : 256;
+        sha256hash(nonce, nonce_len, hash);
+        piv_rsa_pad(hash, block, challenge_len);
+    }
+
+    // 7C { 82 00, 81 challenge }
+    uint8_t tl[4] = {0};
+    size_t tl_len = piv_put_tl(tl, 0x81, challenge_len);
+    uint8_t data[PIV_MAX_NONCE_LEN + 16] = {0};
+    size_t data_len = piv_put_tl(data, 0x7C, 2 + tl_len + challenge_len);
+    data[data_len++] = 0x82;
+    data[data_len++] = 0x00;
+    memcpy(data + data_len, tl, tl_len);
+    data_len += tl_len;
+    memcpy(data + data_len, challenge, challenge_len);
+    data_len += challenge_len;
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(SUCCESS, "Key......... " _YELLOW_("%02X") " - %s", key_id, piv_key_name(key_id));
+    PrintAndLogEx(SUCCESS, "Algorithm... " _YELLOW_("%s") " ( %s )", piv_alg_name(alg_id), alg_source);
+    PrintAndLogEx(SUCCESS, "Nonce....... %s", sprint_hex_inrow(nonce, nonce_len));
+
+    uint8_t buf[PIV_MAX_SIG_LEN + 16] = {0};
+    size_t len = 0;
+    uint16_t sw = 0;
+    res = piv_general_authenticate(channel, alg_id, key_id, data, data_len, buf, sizeof(buf), &len, &sw);
+    if (res != PM3_SUCCESS) {
+        piv_print_auth_error(alg_id, key_id, alg_from_user, have_cert, sw);
+        goto out;
+    }
+
+    struct tlv tmpl = {0};
+    struct tlv sig = {0};
+    if ((piv_find_tlv(buf, len, 0x7C, &tmpl) == false) || (piv_find_tlv(tmpl.value, tmpl.len, 0x82, &sig) == false)) {
+        PrintAndLogEx(FAILED, "No signature in the answer: %s", sprint_hex_inrow(buf, len));
+        res = PM3_ESOFT;
+        goto out;
+    }
+
+    // read after signing, key 9C wants the PIN check right before it
+    if (alg_from_user) {
+        have_cert = (piv_read_cert(channel, key_id, &crt) == PM3_SUCCESS);
+    }
+
+    if (have_cert) {
+        int err = mbedtls_pk_verify(&crt.pk
+                                    , is_rsa ? MBEDTLS_MD_SHA256 : MBEDTLS_MD_NONE
+                                    , is_rsa ? hash : nonce
+                                    , is_rsa ? sizeof(hash) : nonce_len
+                                    , sig.value, sig.len);
+        if (err == 0) {
+            PrintAndLogEx(SUCCESS, "Signature... %zu bytes ( " _GREEN_("ok") " )", sig.len);
+        } else {
+            PrintAndLogEx(FAILED, "Signature... %zu bytes ( " _RED_("fail") " )", sig.len);
+            PrintAndLogEx(DEBUG, "signature does not match the certificate, -0x%04x", -err);
+            res = PM3_EFAILED;
+        }
+    } else {
+        PrintAndLogEx(SUCCESS, "Signature... %zu bytes ( " _YELLOW_("not verified") " )", sig.len);
+    }
+
+    if (decodeTLV) {
+        PrintTLVFromBuffer(buf, len);
+    } else {
+        print_buffer(sig.value, sig.len, 1);
+    }
+
+out:
+    PrintAndLogEx(NORMAL, "");
+    mbedtls_x509_crt_free(&crt);
+    return res;
 }
 
 static int PivSelect(Iso7816CommandChannel channel, bool activateField, bool leaveFieldOn, bool decodeTLV, bool silent, uint8_t applet[], size_t appletLen) {
@@ -853,8 +1159,11 @@ static int CmdPIVGetData(const char *Cmd) {
 static int CmdPIVAuthenticateSign(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "piv authsign",
-                  "Send a nonce and ask the PIV card to sign it",
-                  "piv authsign -sk --nonce 01020304   -> select card, select applet, sign the nonce 01020304\n");
+                  "Send a nonce, ask the PIV card to sign it and verify the signature with the certificate on the card.\n"
+                  "RSA keys sign the SHA-256 of the nonce, ECC keys sign the nonce as is",
+                  "piv authsign -s                     -> card authentication key, random nonce\n"
+                  "piv authsign -sk --nonce 01020304   -> select card, select applet, sign the nonce 01020304\n"
+                  "piv authsign -s --slot 0x9A         -> use the PIV authentication key\n");
 
     void *argtable[] = {
         arg_param_begin,
@@ -864,9 +1173,9 @@ static int CmdPIVAuthenticateSign(const char *Cmd) {
         arg_lit0("tT",  "tlv",     "TLV decode results"),
         arg_lit0("wW",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
         arg_str0(NULL,  "aid", "<hex>", "Applet ID to select. By default A0000003080000100 will be used"),
-        arg_str1(NULL,  "nonce", "<hex>", "Nonce to sign."),
-        arg_int0(NULL,  "slot", "<dec id>", "Slot number. Default will be 0x9E (card auth cert)."),
-        arg_int0(NULL,  "alg", "<dec>", "Algorithm to use to sign. Example values: 06=RSA-1024, 07=RSA-2048, 17=ECC-P256 (default), 20=ECC-P384"),
+        arg_str0(NULL,  "nonce", "<hex>", "Nonce to sign, max 256 bytes (def: random)"),
+        arg_int0(NULL,  "slot", "<dec|0xhex>", "Key slot, 0x9A, 0x9C, 0x9D, 0x9E (def: 0x9E, card auth)"),
+        arg_int0(NULL,  "alg", "<dec|0xhex>", "Algorithm, 0x06=RSA-1024, 0x07=RSA-2048, 0x11=ECC-P256, 0x14=ECC-P384 (def: from certificate)"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -888,25 +1197,32 @@ static int CmdPIVAuthenticateSign(const char *Cmd) {
         aid_len = sizeof(PIV_APPLET);
     }
 
-    uint8_t nonce[APDU_RES_LEN] = {0};
+    uint8_t nonce[PIV_MAX_NONCE_LEN] = {0};
     int nonce_len = 0;
     CLIGetHexWithReturn(ctx, 7, nonce, &nonce_len);
 
     int key_slot = arg_get_int_def(ctx, 8, 0x9e);
-    int alg_id = arg_get_int_def(ctx, 9, 0x11);
+    int alg_id = arg_get_int_def(ctx, 9, -1);
 
     CLIParserFree(ctx);
 
-    if (key_slot > 0xff) {
+    if (key_slot < 0 || key_slot > 0xff) {
         PrintAndLogEx(FAILED, "Key slot must fit on 1 byte.");
         return PM3_EINVARG;
     }
+
     if (alg_id > 0xff) {
         PrintAndLogEx(FAILED, "Algorithm ID must fit on 1 byte");
         return PM3_EINVARG;
     }
 
     SetAPDULogging(APDULogging);
+
+    if (activateField == false && channel == CC_CONTACTLESS && GetISODEPState() == ISODEP_INACTIVE) {
+        PrintAndLogEx(FAILED, "Field is off");
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("piv authsign -s") "`");
+        return PM3_EIO;
+    }
 
     int res = 0;
     if (activateField == true) {
@@ -918,7 +1234,7 @@ static int CmdPIVAuthenticateSign(const char *Cmd) {
             return res;
         }
     }
-    res = PivAuthenticateSign(channel, (uint8_t)(alg_id & 0xff), (uint8_t)(key_slot & 0xff), nonce, nonce_len, NULL, decodeTLV, true);
+    res = PivAuthenticateSign(channel, alg_id, (uint8_t)key_slot, nonce, nonce_len, decodeTLV);
     if (leaveSignalON == false) {
         DropFieldEx(channel);
     }
