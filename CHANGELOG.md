@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `rickroll.rtttl` - a tune for `pm5 rtttl -f` (@iceman1001)
 - Added `hf mf info`, `hf mf view` - Bangkok MRT card with balance (@linuxgemini)
 - Fixed `hf 14a apdu` - the first long APDU of a client is chained, it got no answer (@iceman1001)
 - Fixed `hf 14b apdu` - the first long APDU of a client is chained, it got no answer (@iceman1001)
