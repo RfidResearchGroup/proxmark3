@@ -4,6 +4,13 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hf mfdes sim` - CommitTransaction and AbortTransaction answer 0C (NO_CHANGES) when nothing changed, not 00 (@matrix)
+- Added `hf mf info`, `hf mf view` - Dutch public library pass (@linuxgemini)
+- Added `beep_fail.rtttl` - PM5 beep for a slow command that failed (@iceman1001)
+- Added `prefs set beep --on/--off` - PM5 beeps when a slow command is done (@iceman1001)
+- Added `rickroll.rtttl` - a tune for `pm5 rtttl -f` (@iceman1001)
+- Added `hf mf info`, `hf mf view` - Bangkok MRT card with balance (@linuxgemini)
+- Fixed `hf 14a apdu` - the first long APDU of a client is chained, it got no answer (@iceman1001)
+- Fixed `hf 14b apdu` - the first long APDU of a client is chained, it got no answer (@iceman1001)
 - Fixed `hf 14a list` - rows with a CRC marked `A ok` / `B ok` line up, timeslot frames (@iceman1001)
 - Fixed `hf mfdes sim` - the field going off drops uncommitted writes to backup files (@iceman1001)
 - Changed `emv reader` - directory messages name PSE or PPSE, and the record that failed (@adrian-stepien)

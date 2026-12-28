@@ -1032,7 +1032,7 @@ void SimulateIso14443bTag(const uint8_t *pupi, uint8_t flags) {
 
     // ... if not PUPI/UID is supplied we always respond with ATQB, PUPI = 820de174, Application Data = 0x20381922,
     // supports only 106kBit/s in both directions, max frame size = 32Bytes,
-    // supports ISO14443-4, FWI=8 (77ms), NAD supported, CID not supported:
+    // supports ISO14443-4, FWI=8 (77ms), NAD not supported, CID supported:
     uint8_t respATQB[] = {
         0x50,
         0x82, 0x0d, 0xe1, 0x74,
