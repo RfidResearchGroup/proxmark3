@@ -730,6 +730,16 @@ static bool desfire_sim_right_ok(const desfire_sim_state_t *st, uint8_t right, b
     return false;
 }
 
+// Bit 1 of the key settings opens the directory, without it the master key does.
+static bool desfire_sim_dir_ok(const desfire_sim_state_t *st) {
+
+    if (st->apps[st->selected].keysettings & 0x02) {
+        return true;
+    }
+
+    return (st->authenticated && st->auth_keyno == 0);
+}
+
 // The mode a file operation actually runs in.
 //
 // Measured on a DESFire EV2 2K, and the same on the ev1 channel: the PICC
@@ -2408,6 +2418,12 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
             }
 
+            bool listed = desfire_sim_dir_ok(st);
+
+            if (listed == false) {
+                return desfire_sim_status(out, MFDES_E_AUTHENTICATION_ERROR);
+            }
+
             uint8_t buf[DESFIRE_SIM_MAX_RESP] = {0};
             uint8_t next = 1;
             bool more = false;
@@ -2460,6 +2476,12 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
             // PICC level only
             if (st->selected != 0) {
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
+            }
+
+            bool listed = desfire_sim_dir_ok(st);
+
+            if (listed == false) {
+                return desfire_sim_status(out, MFDES_E_AUTHENTICATION_ERROR);
             }
 
             uint8_t buf[DESFIRE_SIM_MAX_RESP] = {0};
@@ -2647,6 +2669,13 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
         }
 
         case MFDES_GET_KEY_SETTINGS: {
+
+            bool listed = desfire_sim_dir_ok(st);
+
+            if (listed == false) {
+                return desfire_sim_status(out, MFDES_E_AUTHENTICATION_ERROR);
+            }
+
             const desfire_em_app_t *a = &st->apps[st->selected];
             uint8_t buf[2] = { a->keysettings, a->numkeysraw };
             return desfire_sim_maced(st, out, MFDES_S_OPERATION_OK, buf, sizeof(buf));
@@ -2656,6 +2685,12 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
 
             if (st->selected == 0) {
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
+            }
+
+            bool listed = desfire_sim_dir_ok(st);
+
+            if (listed == false) {
+                return desfire_sim_status(out, MFDES_E_AUTHENTICATION_ERROR);
             }
 
             uint8_t buf[DESFIRE_SIM_MAX_RESP] = {0};
@@ -2676,6 +2711,13 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
 
             if (inlen < 1) {
                 return desfire_sim_status(out, MFDES_E_LENGTH);
+            }
+
+            bool listed = desfire_sim_dir_ok(st);
+
+            // files are an application's: its key settings decide, not the PICC's
+            if (st->selected != 0 && listed == false) {
+                return desfire_sim_status(out, MFDES_E_AUTHENTICATION_ERROR);
             }
 
             for (uint16_t i = 0; i < hdr->filecount; i++) {
