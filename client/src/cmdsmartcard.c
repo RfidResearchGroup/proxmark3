@@ -621,7 +621,7 @@ static int CmdSmartUpgrade(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "smart upgrade",
                   "Upgrade RDV4 sim module firmware",
-                  "smart upgrade -f sim024.bin"
+                  "smart upgrade -f sim025.bin"
                  );
 
     void *argtable[] = {
