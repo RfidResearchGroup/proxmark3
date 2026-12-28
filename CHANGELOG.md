@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mfdes sim`, `hf mf sim` - after the reader field was off for a few ms the next command got no answer (@matrix)
 - Fixed `hf mfdes sim` - application and file lists need the master key when the key settings say so (@matrix)
 - Fixed `hf mfdes sim` - AbortTransaction and the field going off drop an uncommitted Credit, Debit or LimitedCredit (@matrix)
 - Changed `hf 14a info` - several tags in the field are listed and tested one by one (@iceman1001)

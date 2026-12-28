@@ -611,12 +611,15 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
                 cve_flipper = 0;
             }
             LEDsoff();
+            bool was_on = (cardSTATE != MFEMUL_NOFIELD);
             cardSTATE = MFEMUL_NOFIELD;
             probe_7bit = false;
 
-            if (g_dbglevel >= DBG_EXTENDED) {
+            // once, not at every check of the field
+            if (was_on && g_dbglevel >= DBG_EXTENDED) {
                 Dbprintf("cardSTATE = MFEMUL_NOFIELD");
             }
+
             continue;
 
         } else if (res == 1) { // button pressed
