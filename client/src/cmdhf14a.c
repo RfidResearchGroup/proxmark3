@@ -264,7 +264,7 @@ static uint16_t gs_frame_len = 0;
 static uint8_t gs_frames_num = 0;
 static uint16_t atsFSC[] = {16, 24, 32, 40, 48, 64, 96, 128, 256};
 static int gs_held_types = MTNONE;  // MTEMV / HID_SEOS / MTPIV hints the last infoHF14A held back
-static int gs_info_types = MTNONE;  // info commands the last infoHF14A card hints at, MTCLASSIC / MTULTRALIGHT / MTDESFIRE
+static int gs_info_types = MTNONE;  // info commands the last infoHF14A card hints at, MTCLASSIC / MTULTRALIGHT / MTDESFIRE / MTPIV
 
 int hf14a_getversion_data(iso14a_card_select_t *card, uint64_t select_status, version_hw_t *hw) {
 
@@ -4119,6 +4119,9 @@ int infoHF14A4Applications(bool verbose) {
                     PrintAndLogEx(SUCCESS, "Application " _CYAN_("%s") " ( " _GREEN_("ok") " )", hintAIDList[i].desc);
                 cardFound[i] = true;
                 selectable++;
+                if (strcmp(hintAIDList[i].hint, "piv") == 0) {
+                    gs_info_types |= MTPIV;
+                }
             } else if (verbose) {
                 PrintAndLogEx(WARNING, "Application " _CYAN_("%s") " ( " _RED_("blocked") " )", hintAIDList[i].desc);
             }

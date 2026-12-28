@@ -304,6 +304,8 @@ int CmdHFSearch(const char *Cmd) {
                 info_cmd = "hf mfu info";
             } else if (success[ISO_14443A] && types == MTDESFIRE) {
                 info_cmd = "hf mfdes info";
+            } else if (success[ISO_14443A] && types == MTPIV) {
+                info_cmd = "piv info";
             } else if (is_ictel) {
                 info_cmd = "hf ictel info";
             } else if (success[ISO_14443B]) {

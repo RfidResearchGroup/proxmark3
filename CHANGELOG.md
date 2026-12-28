@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf search -v` - runs `piv info` on PIV cards on the PM5 (@iceman1001)
 - Fixed `piv` TLV output - hex tags, right names, no doubled lines, checks lengths (@iceman1001)
 - Added `piv info` - card holder numbers, expiry, issuer signature and card authentication check (@iceman1001)
 - Changed `piv authsign` - supports RSA keys, takes the key type from the certificate and verifies the signature (@iceman1001)
