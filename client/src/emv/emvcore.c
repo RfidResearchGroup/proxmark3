@@ -1278,6 +1278,7 @@ static struct tlvdb *emv_next_ppse_entry(struct tlvdb *entries, struct tlvdb *pr
     return best;
 }
 
+// The card may answer a partial AID with its full DF name.
 static struct tlvdb *emv_selected_fci(const struct tlv *aid, const uint8_t *data, size_t len) {
     struct tlvdb *fci = tlvdb_parse_emv(data, len);
     if (!fci)
@@ -1285,7 +1286,7 @@ static struct tlvdb *emv_selected_fci(const struct tlv *aid, const uint8_t *data
 
     struct tlvdb *name = tlvdb_find(fci->children, 0x84);
     if (fci->tag.tag != 0x6f || !name || tlvdb_find_next(name, 0x84) ||
-            name->tag.len != aid->len || memcmp(name->tag.value, aid->value, aid->len)) {
+            name->tag.len < aid->len || memcmp(name->tag.value, aid->value, aid->len)) {
         tlvdb_free(fci);
         return NULL;
     }
