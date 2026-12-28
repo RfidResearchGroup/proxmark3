@@ -410,8 +410,13 @@ static void remove_from_spiffs(const char *filename) {
 uint32_t size_in_spiffs(const char *filename) {
     spiffs_close_cached();
     spiffs_stat s;
-    if (SPIFFS_stat(&fs, filename, &s) < 0) {
-        Dbprintf("spiffs stat `%s` failed, errno %i", filename, SPIFFS_errno(&fs));
+    // an upload leaves the file system unmounted
+    int changed = rdv40_spiffs_lazy_mount();
+    int rc = SPIFFS_stat(&fs, filename, &s);
+    int err = SPIFFS_errno(&fs);
+    rdv40_spiffs_lazy_mount_rollback(changed);
+    if (rc < 0) {
+        Dbprintf("spiffs stat `%s` failed, errno %i", filename, err);
         return 0;
     }
     return s.size;
@@ -439,7 +444,9 @@ static rdv40_spiffs_fsinfo info_of_spiffs(void) {
 int exists_in_spiffs(const char *filename) {
     spiffs_close_cached();
     spiffs_stat stat;
+    int changed = rdv40_spiffs_lazy_mount();
     int rc = SPIFFS_stat(&fs, filename, &stat);
+    rdv40_spiffs_lazy_mount_rollback(changed);
     return (rc == SPIFFS_OK);
 }
 
