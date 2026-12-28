@@ -374,6 +374,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/cmdhffmcos.c
         ${PM3_ROOT}/client/src/cmdhffudan.c
         ${PM3_ROOT}/client/src/cmdhfgallagher.c
+        ${PM3_ROOT}/client/src/cmdhfgeldkarte.c
         ${PM3_ROOT}/client/src/cmdhfgoodisplay.c
         ${PM3_ROOT}/client/src/cmdhfgp.c
         ${PM3_ROOT}/client/src/cmdhfgst.c
@@ -511,6 +512,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseezlink.c
         ${PM3_ROOT}/client/src/parsers/parsefcf.c
         ${PM3_ROOT}/client/src/parsers/parsegautrain.c
+        ${PM3_ROOT}/client/src/parsers/parsegeldkarte.c
         ${PM3_ROOT}/client/src/parsers/parsehi.c
         ${PM3_ROOT}/client/src/parsers/parseholo.c
         ${PM3_ROOT}/client/src/parsers/parsehotel.c

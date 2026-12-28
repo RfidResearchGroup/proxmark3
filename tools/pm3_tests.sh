@@ -498,6 +498,7 @@ while true; do
       if ! CheckExecute "transit felica selftest"   "$CLIENTBIN -c 'hf felica dump --selftest'" "Transit selftest \\( ok \\)"; then break; fi
       if ! CheckExecute "transit calypso selftest"  "$CLIENTBIN -c 'hf calypso info --selftest'" "Transit selftest \\( ok \\)"; then break; fi
       if ! CheckExecute "transit cepas selftest"    "$CLIENTBIN -c 'hf cepas view --selftest'" "EZ-Link selftest \\( ok \\)"; then break; fi
+      if ! CheckExecute "geldkarte selftest"        "$CLIENTBIN -c 'hf geldkarte view --selftest'" "GeldKarte selftest \\( ok \\)"; then break; fi
       if ! CheckExecute "transit ksx6924 selftest"  "$CLIENTBIN -c 'hf ksx6924 info --selftest'" "KS X 6924 selftest \\( ok \\)"; then break; fi
       if ! CheckExecute "transit china selftest"    "$CLIENTBIN -c 'hf gp transit view --selftest'" "Transit selftest \\( ok \\)"; then break; fi
       if ! CheckExecute "analyse regex selftest"  "$CLIENTBIN -c 'analyse regex --test'" "Tests \( ok \)"; then break; fi
