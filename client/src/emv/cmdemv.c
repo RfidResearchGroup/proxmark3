@@ -4832,6 +4832,7 @@ static int CmdEMVTest(const char *Cmd) {
     if (emv_cvm_tests()) res = PM3_ESOFT;
     if (emv_parser_tests()) res = PM3_ESOFT;
     if (EMVTransportSelfTests()) res = PM3_ESOFT;
+    if (EMVSelectionSelfTests()) res = PM3_ESOFT;
     if (EMVChallengeSelfTests()) res = PM3_ESOFT;
     if (EMVCompletionSelfTests()) res = PM3_ESOFT;
     if (res != PM3_SUCCESS || analysis_only)
@@ -5331,9 +5332,16 @@ static int CmdEMVReader(const char *Cmd) {
         // the fallback reuses it. Both stay quiet: a card without the
         // directory we guessed at is ordinary, and the AID sweep below is the
         // real fallback, so its failure is the one worth reporting.
-        res = EMVSearchPSE(channel, true, true, psenum, false, tlvSelect, true);
+        emv_ppse_selection_t ppse = {0};
+        if (channel == CC_CONTACTLESS)
+            res = EMVSelectPPSE(tlvSelect, &ppse);
+        else
+            res = EMVSearchPSE(channel, true, true, psenum, false, tlvSelect, true);
+
+        bool from_pse = false;
         if (emv_try_other_directory(res)) {
             res = EMVSearchPSE(channel, false, true, (psenum == 1) ? 2 : 1, false, tlvSelect, true);
+            from_pse = channel == CC_CONTACTLESS && res == PM3_SUCCESS;
         }
 
         if (emv_try_other_directory(res)) {
@@ -5369,28 +5377,42 @@ static int CmdEMVReader(const char *Cmd) {
 
         // select application
         res = EMVSelectApplication(tlvSelect, AID, &AIDlen);
-        tlvdb_free(tlvSelect);
-
         if (res || !AIDlen) {
+            tlvdb_free(tlvSelect);
             DropFieldEx(channel);
             continue;
         }
 
         // Init TLV tree
-        const char *alr = "Root";
-        struct tlvdb *tlvRoot = tlvdb_fixed(1, strlen(alr), (const unsigned char *)alr);
-        if (tlvRoot == NULL) {
-            res = PM3_EMALLOC;
-            break;
-        }
+        struct tlvdb *tlvRoot = tlvSelect;
+        if (ppse.len) {
+            // The winning application is still selected.
+            len = ppse.len;
+            memcpy(buf, ppse.fci, len);
+        } else {
+            tlvdb_free(tlvSelect);
+            const char *alr = "Root";
+            tlvRoot = tlvdb_fixed(1, strlen(alr), (const unsigned char *)alr);
+            if (!tlvRoot) {
+                res = PM3_EMALLOC;
+                break;
+            }
 
-        // EMV SELECT applet
-        res = EMVSelect(channel, false, true, AID, AIDlen, buf, sizeof(buf), &len, &sw, tlvRoot);
-        if (res) {
-            PrintAndLogEx(WARNING, "AID selection failed: %04x - %s", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
-            tlvdb_free(tlvRoot);
-            DropFieldEx(channel);
-            continue;
+            // EMV SELECT applet
+            res = EMVSelect(channel, false, true, AID, AIDlen, buf, sizeof(buf), &len, &sw, tlvRoot);
+            if (res) {
+                PrintAndLogEx(WARNING, "AID selection failed: %04x - %s", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+                tlvdb_free(tlvRoot);
+                DropFieldEx(channel);
+                continue;
+            }
+
+            if (from_pse && ppse.rejected_sw) {
+                uint8_t rejected[sizeof(ppse.rejected_aid) * 2 + 1] = {0};
+                hex_to_buffer(rejected, ppse.rejected_aid, ppse.rejected_len, sizeof(ppse.rejected_aid), 0, 0, true);
+                PrintAndLogEx(WARNING, "PPSE application %s rejected SELECT (%04X). Selected %s from PSE",
+                              rejected, ppse.rejected_sw, sprint_hex_inrow(AID, AIDlen));
+            }
         }
 
         card_read = true;
