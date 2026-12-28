@@ -4971,6 +4971,33 @@ static bool iso14_block_valid(const uint8_t *data, uint16_t len) {
     return (len >= 3 && CheckCrc14A(data, len));
 }
 
+// Receive a block.  Anything shorter than one is noise while the PICC is still
+// busy, and a frame sent to it then can kill its answer.  Keep listening for
+// the rest of the waiting time.
+static uint16_t iso14_receive(uint8_t *data, uint16_t data_len) {
+
+    const uint32_t fwt = iso14a_get_timeout();
+    const uint32_t start = GetTickCount();
+    uint16_t len;
+
+    while (true) {
+        len = ReaderReceive(data, data_len, parity_array);
+        if (len == 0 || len >= 3) {
+            break;
+        }
+
+        uint32_t waited = GetTickCountDelta(start) * 106; // ms to 128/fc
+        if (waited >= fwt) {
+            len = 0;
+            break;
+        }
+        iso14a_set_timeout(fwt - waited);
+    }
+
+    iso14a_set_timeout(fwt);
+    return len;
+}
+
 // Is this block an answer to the block we just sent?  The PICC echoes our
 // block number, so a mismatch is a frame from another step of the exchange and
 // must not be handed to the caller as data.  S-blocks carry no block number.
@@ -5011,14 +5038,14 @@ static int iso14_recover(const uint8_t *block, uint16_t block_len, uint8_t *data
         AddCrc14A(nak, 1);
         ReaderTransmit(nak, sizeof(nak), NULL);
 
-        uint16_t len = ReaderReceive(data, data_len, parity_array);
+        uint16_t len = iso14_receive(data, data_len);
         if (iso14_answer_valid(data, len)) {
             return len;
         }
 
         ReaderTransmit(block, block_len, NULL);
 
-        len = ReaderReceive(data, data_len, parity_array);
+        len = iso14_receive(data, data_len);
         if (iso14_answer_valid(data, len)) {
             return len;
         }
@@ -5062,7 +5089,7 @@ int iso14_apdu(uint8_t *cmd, uint16_t cmd_len, bool send_chaining, void *data, u
     }
 
     uint8_t *data_bytes = (uint8_t *) data;
-    uint16_t len = ReaderReceive(data, data_len, parity_array);
+    uint16_t len = iso14_receive(data_bytes, data_len);
 
     if (iso14_block_valid(data_bytes, len) == false) {
         int rc = iso14_recover(real_cmd, real_cmd_len, data_bytes, data_len);
@@ -5099,7 +5126,7 @@ int iso14_apdu(uint8_t *cmd, uint16_t cmd_len, bool send_chaining, void *data, u
         ReaderTransmit(data_bytes, len, NULL);
 
         // retrieve the result again (with increased timeout)
-        len = ReaderReceive(data_bytes, data_len, parity_array);
+        len = iso14_receive(data_bytes, data_len);
 
         if (iso14_block_valid(data_bytes, len) == false) {
             int rc = iso14_recover(real_cmd, real_cmd_len, data_bytes, data_len);
