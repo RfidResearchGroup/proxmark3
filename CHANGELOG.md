@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `piv select` - no longer says "not a PIV card" when the field is off (@iceman1001)
 - Fixed `hf search` - PIV cards now get a hint to the `piv` commands (@iceman1001)
 - Fixed `hf mfdes write --commit` - no error when the card has nothing to commit (@iceman1001)
 - Fixed `hf mfdes sim` - CommitTransaction and AbortTransaction answer 0C (NO_CHANGES) when nothing changed, not 00 (@matrix)

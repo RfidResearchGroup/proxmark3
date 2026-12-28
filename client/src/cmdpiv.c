@@ -714,7 +714,16 @@ static int PivSelect(Iso7816CommandChannel channel, bool activateField, bool lea
         PrintAndLogEx(INFO, "APDU response status: %04" PRIx16 " - %s", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
     }
 
-    if (res != PM3_SUCCESS || sw != ISO7816_OK) {
+    if (res != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "Applet selection failed");
+
+        if (activateField == false) {
+            PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("-s") "` to activate the field");
+        }
+        return res;
+    }
+
+    if (sw != ISO7816_OK) {
         PrintAndLogEx(FAILED, "Applet selection failed. Card is not a PIV card.");
         return res;
     }
