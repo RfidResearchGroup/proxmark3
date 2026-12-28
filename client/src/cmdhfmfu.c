@@ -2706,7 +2706,8 @@ static int mfu_write_block(const uint8_t *data, uint8_t datalen, uint8_t keytype
     return resp.status;
 }
 
-uint64_t GetHF14AMfU_Type(void) {
+// tag_version is left alone if the tag has no version bytes
+static uint64_t mfu_get_type(uint8_t *tag_version) {
 
     uint64_t tagtype = MFU_TT_UNKNOWN;
     iso14a_card_select_t card;
@@ -2772,6 +2773,18 @@ uint64_t GetHF14AMfU_Type(void) {
         uint8_t version[10] = {0x00};
         int len  = ulev1_getVersion(version, sizeof(version), false);
         DropField();
+
+        // A lost answer looks like a tag without version bytes, an EV1 128 would become a NTAG203
+        for (uint8_t i = 0; (i < 3) && (len < 0); i++) {
+            if (ul_select(&card)) {
+                len = ulev1_getVersion(version, sizeof(version), false);
+                DropField();
+            }
+        }
+
+        if (len == sizeof(version)) {
+            memcpy(tag_version, version, 8);
+        }
 
         switch (len) {
             case 0x0A: {
@@ -2936,6 +2949,12 @@ uint64_t GetHF14AMfU_Type(void) {
 
     return tagtype;
 }
+
+uint64_t GetHF14AMfU_Type(void) {
+    uint8_t version[8] = {0};
+    return mfu_get_type(version);
+}
+
 //
 //  extended tag information
 //

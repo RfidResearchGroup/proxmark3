@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mfu` - a lost answer to GET_VERSION gave the wrong tag type (@linuxgemini)
 - Added `hf geldkarte` - balance and logs of German GeldKarte / girogo cards (@linuxgemini)
 - Fixed `aidlist.json` - SL reseskort (Stockholm) entry: vendor, name and description as the card reports them (@Lillecarl)
 - Fixed `hf mfu info` - configuration of NTAG I2C plus and NTAG 22x DNA is read from the right pages, their password try limit is respected (@linuxgemini)
