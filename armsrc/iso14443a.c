@@ -5151,6 +5151,7 @@ static void reply_iso14a_raw(iso14a_raw_resp_t *response, uint8_t *respbuf, uint
 static bool enum_verbose;
 static bool enum_abort;
 static uint16_t enum_walks;
+static const iso14a_polling_parameters_t *enum_poll = &WUPA_POLLING_PARAMETERS;
 
 // WUPA re-wakes all tags, then fully select each resolved prior level so the
 // next SELECT_ALL targets cascade `level`. WUPA (not a field drop) keeps the
@@ -5158,7 +5159,10 @@ static uint16_t enum_walks;
 static bool enum_reset_to_level(uint8_t level, uint8_t casc[][3]) {
     uint8_t resp[16] = {0};
 
-    if (GetATQA(resp, sizeof(resp), parity_array, &WUPA_POLLING_PARAMETERS) == 0) {
+    // a tag in READY or ACTIVE goes silent on a WUPA, park them all first
+    iso14a_send_halt();
+
+    if (GetATQA(resp, sizeof(resp), parity_array, enum_poll) == 0) {
         return false;
     }
 
@@ -5321,6 +5325,36 @@ static void enum_walk(uint8_t level, uint8_t casc[][3], const uint8_t choices[IS
     }
 }
 
+// Strong tags drown the collisions of weak ones. Halt all known tags and
+// search with REQA until nobody answers.
+static void enum_find_hidden(iso14a_enum_t *out) {
+    uint8_t resp[16] = {0};
+
+    for (uint8_t i = 0; i < out->count; i++) {
+        iso14a_send_halt();
+        if (iso14443a_fast_select_card(out->cards[i].uid, out->cards[i].uidlen / 3)) {
+            iso14a_send_halt();
+        }
+    }
+
+    enum_poll = &REQA_POLLING_PARAMETERS;
+    uint8_t misses = 0;
+    while (out->count < ISO14A_ENUM_MAXTAGS && misses < 3 && enum_abort == false) {
+        iso14a_send_halt();
+        if (GetATQA(resp, sizeof(resp), parity_array, enum_poll) == 0) {
+            break;
+        }
+
+        uint8_t before = out->count;
+        uint8_t casc[3][3] = {{0}};
+        uint8_t choices[ISO14A_ENUM_MAX_CHOICES] = {0};
+        enum_walks = 0;
+        enum_walk(0, casc, choices, 0, out);
+        misses = (out->count == before) ? misses + 1 : 0;
+    }
+    enum_poll = &WUPA_POLLING_PARAMETERS;
+}
+
 // Halt all other tags, then only this one answers a REQA.
 static void enum_read_atqa(iso14a_enum_t *out, uint8_t idx) {
     uint8_t resp[16] = {0};
@@ -5380,6 +5414,10 @@ void EnumerateIso14443a(bool verbose) {
             converged = true;
             break;
         }
+    }
+
+    if (converged && result.count) {
+        enum_find_hidden(&result);
     }
 
     if (result.count >= ISO14A_ENUM_MAXTAGS) result.flags |= ISO14A_ENUM_TRUNCATED;
