@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Added `hf mf info`, `hf mf view` - Bangkok MRT card with balance (@linuxgemini)
+- Fixed `hf 14a apdu` - the first long APDU of a client is chained, it got no answer (@iceman1001)
 - Fixed `hf 14b apdu` - the first long APDU of a client is chained, it got no answer (@iceman1001)
 - Fixed `hf 14a list` - rows with a CRC marked `A ok` / `B ok` line up, timeslot frames (@iceman1001)
 - Fixed `hf mfdes sim` - the field going off drops uncommitted writes to backup files (@iceman1001)
