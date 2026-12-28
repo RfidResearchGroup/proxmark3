@@ -121,6 +121,10 @@ All main commands are parts of EMV specification. Commands than not described th
 
 For contactless reads, `emv reader` tries applications listed directly in PPSE in priority order and keeps the first matching SELECT reply. If SELECT fails and the reader selects an application from PSE instead, it shows the first rejected AID, the status word and the selected AID.
 
+For Visa Kernel 3, `emv reader` tries qVSDC first when the application requests four bytes of Terminal Transaction Qualifiers (TTQ, `9F66`). It identifies Visa from the full DF name (`84`) returned by SELECT and checks the kernel ID (`9F2A`) in the matching PPSE entry. This also works when PPSE lists only an AID prefix. A PSE fallback keeps the usual profile order.
+
+On contactless cards the reader skips profiles that change none of the requested data. The CDA profile changes byte three of Terminal Capabilities (`9F33`).
+
 `emv reader -v` checks each transaction log record against the log format (`9F4F`). If a record is too short, the reader reports its number and skips it.
 
 `emv reader` tries another profile only when the card rejects GET PROCESSING OPTIONS (GPO). A successful GPO ends profile selection. A contactless application can return its data in GPO without advertising records. A contact application needs an Application File Locator (AFL).
