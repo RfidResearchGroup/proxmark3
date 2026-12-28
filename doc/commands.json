@@ -17481,9 +17481,11 @@
         },
         "piv authsign": {
             "command": "piv authsign",
-            "description": "Send a nonce and ask the PIV card to sign it",
+            "description": "Send a nonce, ask the PIV card to sign it and verify the signature with the certificate on the card. RSA keys sign the SHA-256 of the nonce, ECC keys sign the nonce as is",
             "notes": [
-                "piv authsign -sk --nonce 01020304 -> select card, select applet, sign the nonce 01020304"
+                "piv authsign -s -> card authentication key, random nonce",
+                "piv authsign -sk --nonce 01020304 -> select card, select applet, sign the nonce 01020304",
+                "piv authsign -s --slot 0x9A -> use the PIV authentication key"
             ],
             "offline": false,
             "options": [
@@ -17494,11 +17496,11 @@
                 "-t, -T, --tlv TLV decode results",
                 "-w, -W, --wired Send data via contact (iso7816) interface. (def: Contactless interface)",
                 "--aid <hex> Applet ID to select. By default A0000003080000100 will be used",
-                "--nonce <hex> Nonce to sign.",
-                "--slot <dec id> Slot number. Default will be 0x9E (card auth cert).",
-                "--alg <dec> Algorithm to use to sign. Example values: 06=RSA-1024, 07=RSA-2048, 17=ECC-P256 (default), 20=ECC-P384"
+                "--nonce <hex> Nonce to sign, max 256 bytes (def: random)",
+                "--slot <dec|0xhex> Key slot, 0x9A, 0x9C, 0x9D, 0x9E (def: 0x9E, card auth)",
+                "--alg <dec|0xhex> Algorithm, 0x06=RSA-1024, 0x07=RSA-2048, 0x11=ECC-P256, 0x14=ECC-P384 (def: from certificate)"
             ],
-            "usage": "piv authsign [-hskatw] [--aid <hex>] --nonce <hex> [--slot <dec id>] [--alg <dec>]"
+            "usage": "piv authsign [-hskatw] [--aid <hex>] [--nonce <hex>] [--slot <dec|0xhex>] [--alg <dec|0xhex>]"
         },
         "piv getdata": {
             "command": "piv getdata",
@@ -17519,6 +17521,23 @@
                 "<hex> Tag ID to read, between 1 and 3 bytes."
             ],
             "usage": "piv getdata [-hskatw] [--aid <hex>] <hex>"
+        },
+        "piv info": {
+            "command": "piv info",
+            "description": "Show who issued a PIV card, and check that it is genuine. No PIN is sent. The signatures are checked with the certificates on the card, the issuer of those is not checked",
+            "notes": [
+                "piv info",
+                "piv info -w -> use the contact interface"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-k, -K, --keep Keep field for next command",
+                "-a, -A, --apdu Show APDU requests and responses",
+                "-w, -W, --wired Send data via contact (iso7816) interface. (def: Contactless interface)",
+                "--aid <hex> Applet ID to select. By default A0000003080000100 will be used"
+            ],
+            "usage": "piv info [-hkaw] [--aid <hex>]"
         },
         "piv list": {
             "command": "piv list",
@@ -19070,8 +19089,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 1066,
+        "commands_extracted": 1067,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-28T02:46:40+00:00"
+        "extracted_on": "2026-12-28T09:53:21+00:00"
     }
 }

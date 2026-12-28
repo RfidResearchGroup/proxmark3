@@ -1954,6 +1954,7 @@ Check column "offline" for their availability.
 |command                  |offline |description
 |-------                  |------- |-----------
 |`piv help               `|Y       |`This help`
+|`piv info               `|N       |`Tag information`
 |`piv select             `|N       |`Select the PIV applet`
 |`piv getdata            `|N       |`Gets a container on a PIV card`
 |`piv authsign           `|N       |`Authenticate with the card`
