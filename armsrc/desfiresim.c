@@ -1558,15 +1558,18 @@ static void desfire_sim_mark_dirty(desfire_sim_state_t *st, const desfire_em_fil
 
 // A value changes in place and its shadow keeps the committed one, so
 // dropping an uncommitted value puts that back.
-static void desfire_sim_value_drop(desfire_em_file_t *f) {
+static void desfire_sim_file_drop(desfire_em_file_t *f) {
 
-    if (f->type != 0x02 || (f->flags & DESFIRE_EM_FILE_DIRTY) == 0) {
+    if ((f->flags & DESFIRE_EM_FILE_DIRTY) == 0) {
         return;
     }
 
-    uint32_t v = 0;
-    memcpy(&v, desfire_sim_wbase() + f->shadow_off, sizeof(v));
-    f->u.value.value = v;
+    if (f->type == 0x02) {
+        uint32_t v = 0;
+        memcpy(&v, desfire_sim_wbase() + f->shadow_off, sizeof(v));
+        f->u.value.value = v;
+    }
+
     f->flags &= (uint8_t)~DESFIRE_EM_FILE_DIRTY;
 }
 
@@ -1593,8 +1596,7 @@ static void desfire_sim_abort(desfire_sim_state_t *st) {
     for (uint16_t i = 0; i < st->hdr->filecount; i++) {
         desfire_em_file_t *f = (desfire_em_file_t *)&st->files[i];
         if (f->app == st->selected) {
-            desfire_sim_value_drop(f);
-            f->flags &= ~DESFIRE_EM_FILE_DIRTY;
+            desfire_sim_file_drop(f);
         }
     }
 }
@@ -3620,9 +3622,9 @@ static void desfire_sim_reset(void) {
     s_st.chain_file = -1;
     desfire_sim_auth_clear(&s_st);
 
-    // an uncommitted value does not survive a reset
+    // uncommitted writes do not survive a reset
     for (uint16_t i = 0; i < s_st.hdr->filecount; i++) {
-        desfire_sim_value_drop((desfire_em_file_t *)&s_st.files[i]);
+        desfire_sim_file_drop((desfire_em_file_t *)&s_st.files[i]);
     }
 }
 
