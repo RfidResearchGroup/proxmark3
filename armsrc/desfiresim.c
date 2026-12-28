@@ -1601,6 +1601,21 @@ static void desfire_sim_abort(desfire_sim_state_t *st) {
     }
 }
 
+// Commit and Abort status: 0x0C when nothing changed (M075031 3.4)
+static uint8_t desfire_sim_transaction_status(const desfire_sim_state_t *st) {
+
+    for (uint16_t i = 0; i < st->hdr->filecount; i++) {
+
+        const desfire_em_file_t *f = &st->files[i];
+
+        if (f->app == st->selected && (f->flags & DESFIRE_EM_FILE_DIRTY)) {
+            return MFDES_S_OPERATION_OK;
+        }
+    }
+
+    return MFDES_S_NO_CHANGES;
+}
+
 // The value a value file currently holds, taking an uncommitted change into
 // account -- a Debit followed by GetValue in the same transaction reads back
 // the new value, EV1 9.5.6.
@@ -3441,8 +3456,9 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
             if (st->selected == 0) {
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
             }
+            uint8_t status = desfire_sim_transaction_status(st);
             desfire_sim_commit(st);
-            return desfire_sim_maced(st, out, MFDES_S_OPERATION_OK, NULL, 0);
+            return desfire_sim_maced(st, out, status, NULL, 0);
         }
 
         case MFDES_ABORT_TRANSACTION: {
@@ -3450,8 +3466,9 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
             if (st->selected == 0) {
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
             }
+            uint8_t status = desfire_sim_transaction_status(st);
             desfire_sim_abort(st);
-            return desfire_sim_maced(st, out, MFDES_S_OPERATION_OK, NULL, 0);
+            return desfire_sim_maced(st, out, status, NULL, 0);
         }
 
         case MFDES_CLEAR_RECORD_FILE: {

@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mfdes sim` - CommitTransaction and AbortTransaction answer 0C (NO_CHANGES) when nothing changed, not 00 (@matrix)
 - Fixed `hf 14a list` - rows with a CRC marked `A ok` / `B ok` line up, timeslot frames (@iceman1001)
 - Fixed `hf mfdes sim` - the field going off drops uncommitted writes to backup files (@iceman1001)
 - Changed `emv reader` - directory messages name PSE or PPSE, and the record that failed (@adrian-stepien)
