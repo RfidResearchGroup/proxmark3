@@ -38,6 +38,7 @@
 #include <mbedtls/x509_crt.h>
 #include <ctype.h>
 #include <jansson.h>
+#include <math.h>
 #include <time.h>
 #include "protocols.h"
 
@@ -2056,6 +2057,122 @@ static const char *piv_photo_image(const struct tlv *record, struct tlv *image) 
     return NULL;
 }
 
+static const char *piv_finger_name(uint8_t finger) {
+    static const char *names[] = {
+        "n/a", "right thumb", "right index", "right middle", "right ring", "right little",
+        "left thumb", "left index", "left middle", "left ring", "left little"
+    };
+    return (finger < ARRAYLEN(names)) ? names[finger] : names[0];
+}
+
+// Next finger of an INCITS 378 record, NULL after the last. Start with pos 0
+// finger, view and impression, quality, minutiae count, then 6 bytes for each
+static const uint8_t *piv_next_finger(const struct tlv *record, size_t *pos) {
+    const uint8_t *p = record->value;
+    if (*pos == 0) {
+        if (record->len < 26 || memcmp(p, "FMR", 4) != 0) {
+            return NULL;
+        }
+        *pos = 26;
+    }
+
+    size_t left = record->len - *pos;
+    if (left < 4 || left < 4 + (p[*pos + 3] * 6) + 2) {
+        return NULL;
+    }
+
+    const uint8_t *finger = p + *pos;
+    size_t len = 4 + (finger[3] * 6);
+    len += 2 + MemBeToUint2byte(finger + len);
+    *pos += MIN(len, left);
+    return finger;
+}
+
+#define PIV_BMP_COLORS      4
+#define PIV_BMP_HEADER_LEN  (14 + 40 + (PIV_BMP_COLORS * 4))
+
+static void piv_draw_dot(uint8_t *pixels, int width, int height, int x, int y, uint8_t color) {
+    for (int dy = 0; dy < 2; dy++) {
+        for (int dx = 0; dx < 2; dx++) {
+            if (x + dx >= 0 && x + dx < width && y + dy >= 0 && y + dy < height) {
+                pixels[((y + dy) * width) + x + dx] = color;
+            }
+        }
+    }
+}
+
+// The card has no fingerprint image, only the minutiae. Draws them as a BMP,
+// ridge endings red, bifurcations blue, others grey, the line is the ridge direction
+static uint8_t *piv_draw_finger(const struct tlv *record, const uint8_t *finger, size_t *bmp_len) {
+    static const uint8_t palette[PIV_BMP_COLORS * 4] = {
+        // blue, green, red, 0
+        0xFF, 0xFF, 0xFF, 0x00,
+        0x20, 0x20, 0xD0, 0x00,
+        0xD0, 0x60, 0x10, 0x00,
+        0x80, 0x80, 0x80, 0x00
+    };
+    const int radius = 5;
+    const int line = 18;
+    const double deg = M_PI / 180;
+
+    int width = MemBeToUint2byte(record->value + 16);
+    int height = MemBeToUint2byte(record->value + 18);
+    if (width == 0 || height == 0 || width > 4096 || height > 4096) {
+        PrintAndLogEx(DEBUG, "fingerprint size %d x %d is not supported", width, height);
+        return NULL;
+    }
+
+    size_t stride = (width + 3) & ~3;
+    *bmp_len = PIV_BMP_HEADER_LEN + (stride * height);
+    uint8_t *bmp = calloc(*bmp_len, sizeof(uint8_t));
+    uint8_t *pixels = calloc((size_t)width * height, sizeof(uint8_t));
+    if (bmp == NULL || pixels == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        free(bmp);
+        free(pixels);
+        return NULL;
+    }
+
+    for (int i = 0; i < finger[3]; i++) {
+        // type 2 bits, x 14 bits, reserved 2 bits, y 14 bits, angle in 2 degrees, quality
+        const uint8_t *m = finger + 4 + (i * 6);
+        int x = MemBeToUint2byte(m) & 0x3FFF;
+        int y = MemBeToUint2byte(m + 2) & 0x3FFF;
+        uint8_t type = m[0] >> 6;
+        uint8_t color = (type == 1 || type == 2) ? type : 3;
+
+        for (int a = 0; a < 360; a += 5) {
+            piv_draw_dot(pixels, width, height, x + (int)lround(radius * cos(a * deg)), y - (int)lround(radius * sin(a * deg)), color);
+        }
+
+        // counterclockwise from the right
+        double angle = m[4] * 2 * deg;
+        for (int r = radius; r <= line; r++) {
+            piv_draw_dot(pixels, width, height, x + (int)lround(r * cos(angle)), y - (int)lround(r * sin(angle)), color);
+        }
+    }
+
+    bmp[0] = 'B';
+    bmp[1] = 'M';
+    Uint4byteToMemLe(bmp + 2, *bmp_len);
+    Uint4byteToMemLe(bmp + 10, PIV_BMP_HEADER_LEN);
+    Uint4byteToMemLe(bmp + 14, 40);
+    Uint4byteToMemLe(bmp + 18, width);
+    Uint4byteToMemLe(bmp + 22, height);
+    bmp[26] = 1;    // planes
+    bmp[28] = 8;    // bits per pixel
+    Uint4byteToMemLe(bmp + 34, stride * height);
+    Uint4byteToMemLe(bmp + 46, PIV_BMP_COLORS);
+    memcpy(bmp + 54, palette, sizeof(palette));
+
+    // bottom row first
+    for (int y = 0; y < height; y++) {
+        memcpy(bmp + PIV_BMP_HEADER_LEN + ((height - 1 - y) * stride), pixels + ((size_t)y * width), width);
+    }
+    free(pixels);
+    return bmp;
+}
+
 // Key History Object, on card and off card count. Optional, most cards have none
 static void piv_info_key_history(struct piv_objects *objs) {
     struct tlv hist = {0};
@@ -2235,34 +2352,37 @@ static void piv_info_photo(struct piv_objects *objs, mbedtls_x509_crt *crt, bool
     }
 }
 
-// INCITS 378 templates, minutiae only, no image
-static void piv_info_fingerprints(struct piv_objects *objs, mbedtls_x509_crt *crt) {
-    static const char *fingers[] = {
-        "n/a", "right thumb", "right index", "right middle", "right ring", "right little",
-        "left thumb", "left index", "left middle", "left ring", "left little"
-    };
-
+static void piv_info_fingerprints(struct piv_objects *objs, mbedtls_x509_crt *crt, bool show_images) {
     struct tlv obj = {0};
     struct piv_biometric bio = {0};
-    if (piv_get_object(objs, PIV_CID_FINGERPRINT, &obj) == false || piv_parse_biometric(&obj, &bio) == false ||
-            bio.record.len < 26 || memcmp(bio.record.value, "FMR", 4) != 0) {
+    size_t pos = 0;
+    const uint8_t *finger = NULL;
+    if (piv_get_object(objs, PIV_CID_FINGERPRINT, &obj) && piv_parse_biometric(&obj, &bio)) {
+        finger = piv_next_finger(&bio.record, &pos);
+    }
+
+    if (finger == NULL) {
         PrintAndLogEx(SUCCESS, "Fingerprint....... n/a");
         return;
     }
 
     int verdict = piv_biometric_verify(&bio, crt);
-    const uint8_t *p = bio.record.value;
-    size_t pos = 26;
-    // finger, view and impression, quality, minutiae count, 6 bytes each, extended data
-    for (int views = p[24]; views > 0 && pos + 4 <= bio.record.len; views--) {
-        const uint8_t *v = p + pos;
+    for (; finger != NULL; finger = piv_next_finger(&bio.record, &pos)) {
+        const char *name = piv_finger_name(finger[0]);
         PrintAndLogEx(SUCCESS, "Fingerprint....... " _YELLOW_("%s, %u minutiae, quality %u") " ( %s )"
-                      , (v[0] < ARRAYLEN(fingers)) ? fingers[v[0]] : fingers[0], v[3], v[2], piv_verdict(verdict));
-        pos += 4 + (v[3] * 6);
-        if (pos + 2 > bio.record.len) {
-            break;
+                      , name, finger[3], finger[2], piv_verdict(verdict));
+        if (show_images == false) {
+            continue;
         }
-        pos += 2 + MemBeToUint2byte(p + pos);
+
+        size_t bmp_len = 0;
+        uint8_t *bmp = piv_draw_finger(&bio.record, finger, &bmp_len);
+        if (bmp != NULL) {
+            char title[40] = {0};
+            snprintf(title, sizeof(title), "PIV - Minutiae %s", name);
+            ShowPictureWindow(title, bmp, (int)bmp_len);
+            free(bmp);
+        }
     }
 }
 
@@ -2274,7 +2394,7 @@ static int CmdPIVInfo(const char *Cmd) {
                   "The signatures are checked with the certificates on the card, the issuer of those is not checked",
                   "piv info\n"
                   "piv info -w   -> use the contact interface\n"
-                  "piv info -w --pin 123456 -i   -> also show the objects that need a PIN, and the photo\n");
+                  "piv info -w --pin 123456 -i   -> also show the objects that need a PIN, and the pictures\n");
 
     void *argtable[] = {
         arg_param_begin,
@@ -2283,7 +2403,7 @@ static int CmdPIVInfo(const char *Cmd) {
         arg_lit0("wW",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
         arg_str0(NULL,  "aid", "<hex>", "Applet ID to select. By default A0000003080000100 will be used"),
         arg_str0(NULL,  "pin",     "<dec>", "PIN, 6 to 8 digits"),
-        arg_lit0("i",   "images",  "Show the photo, needs the PIN"),
+        arg_lit0("i",   "images",  "Show the photo and fingerprint minutiae, needs the PIN"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -2310,7 +2430,7 @@ static int CmdPIVInfo(const char *Cmd) {
     }
 
     if (show_images && pin_len == 0) {
-        PrintAndLogEx(ERR, "The photo needs a PIN, use " _YELLOW_("--pin"));
+        PrintAndLogEx(ERR, "The pictures need a PIN, use " _YELLOW_("--pin"));
         return PM3_EINVARG;
     }
 
@@ -2354,7 +2474,7 @@ static int CmdPIVInfo(const char *Cmd) {
         if (pin_len > 0) {
             piv_info_printed(&objs);
             piv_info_photo(&objs, &chuid_crt, show_images);
-            piv_info_fingerprints(&objs, &chuid_crt);
+            piv_info_fingerprints(&objs, &chuid_crt, show_images);
         }
 
         if (have_auth) {
@@ -2886,6 +3006,29 @@ static void piv_save_photo(const char *basename, const uint8_t *buf, size_t len)
     saveFileEx(fn, ext, image.value, image.len, spDump);
 }
 
+static void piv_save_fingerprints(const char *basename, const uint8_t *buf, size_t len) {
+    struct tlv data = {0};
+    struct piv_biometric bio = {0};
+    if (piv_find_tlv(buf, len, 0x53, &data) == false || piv_parse_biometric(&data, &bio) == false) {
+        return;
+    }
+
+    size_t pos = 0;
+    int n = 1;
+    const uint8_t *finger = NULL;
+    while ((finger = piv_next_finger(&bio.record, &pos)) != NULL) {
+        size_t bmp_len = 0;
+        uint8_t *bmp = piv_draw_finger(&bio.record, finger, &bmp_len);
+        if (bmp != NULL) {
+            char fn[FILE_PATH_SIZE] = {0};
+            snprintf(fn, sizeof(fn), "%s-finger-%d", basename, n);
+            saveFileEx(fn, ".bmp", bmp, bmp_len, spDump);
+            free(bmp);
+        }
+        n++;
+    }
+}
+
 static void piv_save_certs(const char *basename, const struct piv_container *cid, const uint8_t *buf, size_t len) {
     char fn[FILE_PATH_SIZE] = {0};
     struct tlv data = {0};
@@ -2959,7 +3102,7 @@ static int CmdPIVDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "piv dump",
                   "Save all readable data objects of a PIV card to a JSON file, its certificates to DER files\n"
-                  "and the photo to a JPEG file.\n"
+                  "and the photo and fingerprint minutiae to image files.\n"
                   "No PIN is sent unless you give one",
                   "piv dump\n"
                   "piv dump -w           -> use the contact interface, reads more\n"
@@ -3123,6 +3266,8 @@ static int CmdPIVDump(const char *Cmd) {
 
             if (PIV_CONTAINERS[i].id == PIV_CID_PHOTO) {
                 piv_save_photo(basename, found[i]->buf, found[i]->len);
+            } else if (PIV_CONTAINERS[i].id == PIV_CID_FINGERPRINT) {
+                piv_save_fingerprints(basename, found[i]->buf, found[i]->len);
             } else {
                 piv_save_certs(basename, &PIV_CONTAINERS[i], found[i]->buf, found[i]->len);
             }
