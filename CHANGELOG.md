@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf mf info`, `hf mf view` - Dutch public library pass (@linuxgemini)
 - Added `hf mf info`, `hf mf view` - Bangkok MRT card with balance (@linuxgemini)
 - Fixed `hf 14a list` - rows with a CRC marked `A ok` / `B ok` line up, timeslot frames (@iceman1001)
 - Fixed `hf mfdes sim` - the field going off drops uncommitted writes to backup files (@iceman1001)
