@@ -2501,10 +2501,10 @@
     },
     {
         "AID": "A0000008381010",
-        "Vendor": "SL ",
+        "Vendor": "SL (Storstockholms Lokaltrafik)",
         "Country": "Sweden",
-        "Name": "SL Resekort",
-        "Description": "transport card",
+        "Name": "SL reseskort",
+        "Description": "Stockholm transit card, EMV-style closed loop with its own PAN range. The FCI labels it SL reseskort; GPO wants a 1-byte PDOL (9F52). A transaction log (9F4D: SFI 11, 30 records) is readable without keys",
         "Type": "transport"
     },
     {
