@@ -33,6 +33,7 @@
 #include "parseaic.h"
 #include "parseaime.h"
 #include "parsebanapass.h"
+#include "parsebangkokmrt.h"
 #include "parsebambu.h"
 #include "parsedisneyinfinity.h"
 #include "parseskylanders.h"
@@ -735,6 +736,7 @@ static const transit_mfc_parser_t mfc_parsers[] = {
     {"Aime", "SEGA arcade card", is_valid_aime_card, aime_parser_parse, aime_selftest, &aime_keyset, NULL},
     {"Andalucia", "Consorcio de Transportes, Andalucia, Spain", is_valid_andalucia_card, andalucia_parser_parse, andalucia_selftest, &andalucia_keyset, NULL},
     {"Banapass", "Bandai Namco arcade card", is_valid_banapass_card, banapass_parser_parse, banapass_selftest, &banapass_keyset, NULL},
+    {"Bangkok MRT", "Bangkok, Thailand", is_valid_bangkokmrt_card, bangkokmrt_parser_parse, bangkokmrt_selftest, &bangkokmrt_keyset, NULL},
     {"Bambu Lab", "Filament spool tag", is_valid_bambu_card, bambu_parser_parse, bambu_selftest, NULL, NULL},
     {"Bilhete Unico", "Sao Paulo, Brazil", is_valid_bilhete_card, bilhete_parser_parse, bilhete_selftest, NULL, NULL},
     {"Bip!", "Santiago, Chile", is_valid_bip_card, bip_parser_parse, bip_selftest, &bip_keyset, NULL},
