@@ -501,6 +501,11 @@ static int emv_directory_record_result(int res, uint16_t sw) {
     return res == PM3_EAPDU_FAIL ? PM3_SUCCESS : res;
 }
 
+static bool emv_directory_sfi(struct tlvdb *fci, uint8_t *sfi) {
+    struct tlvdb *file = tlvdb_find_path(fci, (tlv_tag_t[]) {0x6f, 0xa5, 0x88, 0x00});
+    return tlv_get_uint8(tlvdb_get_tlv(file), sfi) && *sfi >= 1 && *sfi <= 30;
+}
+
 static struct tlvdb *emv_directory_entries(struct tlvdb *fci, int res) {
     if (res)
         return NULL;
@@ -666,6 +671,7 @@ int EMVTransportSelfTests(void) {
         int expected;
     } directory[] = {
         {PM3_SUCCESS, ISO7816_OK, PM3_SUCCESS},
+        {PM3_EOVFLOW, ISO7816_OK, PM3_EOVFLOW},
         {PM3_EAPDU_FAIL, 0x6a83, PM3_SUCCESS},
         {PM3_EAPDU_FAIL, 0x6a82, PM3_SUCCESS},
         {PM3_EAPDU_FAIL, 0, PM3_ECARDEXCHANGE},
@@ -685,7 +691,17 @@ int EMVTransportSelfTests(void) {
     }
     tlvdb_free(fci);
 
-    size_t total = ARRAYLEN(cases) + 2 + ARRAYLEN(selections) + ARRAYLEN(probes) + ARRAYLEN(directory);
+    // 1PAY fallback after a rejected PPSE application. Tag 88 points to SFI 1.
+    static const uint8_t pse[] = "\x6f\x1a\x84\x0e" "1PAY.SYS.DDF01"
+                                 "\xa5\x08\x88\x01\x01\x5f\x2d\x02" "en";
+    fci = tlvdb_parse_multi_emv(pse, sizeof(pse) - 1);
+    uint8_t sfi;
+    bool pse_file = emv_directory_sfi(fci, &sfi) && sfi == 1 && !emv_directory_entries(fci, PM3_SUCCESS);
+    failures += !pse_file;
+    PrintAndLogEx(pse_file ? SUCCESS : FAILED, "PSE directory file ( %s )", pse_file ? "ok" : "fail");
+    tlvdb_free(fci);
+
+    size_t total = ARRAYLEN(cases) + 2 + ARRAYLEN(selections) + ARRAYLEN(probes) + ARRAYLEN(directory) + 1;
     PrintAndLogEx(failures ? FAILED : SUCCESS, "Transport tests: %zu cases, %zu failures", total, failures);
     return failures ? PM3_ESOFT : PM3_SUCCESS;
 }
@@ -1245,7 +1261,7 @@ int EMVSearchPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFi
     if (!res) {
         if (sw != ISO7816_OK) {
             if (quiet == false) {
-                PrintAndLogEx(FAILED, "Select PSE error. APDU error: %04x.", sw);
+                PrintAndLogEx(FAILED, "Select %s error. APDU error: %04x.", PSE_or_PPSE, sw);
             }
             return 1;
         }
@@ -1254,12 +1270,11 @@ int EMVSearchPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFi
         if (t) {
             bool fileFound = false;
             // PSE/PPSE with SFI
-            struct tlvdb *tsfi = tlvdb_find_path(t, (tlv_tag_t[]) {0x6f, 0xa5, 0x88, 0x00});
             uint8_t sfin;
-            if (tlv_get_uint8(tlvdb_get_tlv(tsfi), &sfin) && sfin >= 1 && sfin <= 30) {
+            if (emv_directory_sfi(t, &sfin)) {
                 uint8_t sfidata[0x11][APDU_RES_LEN];
                 size_t sfidatalen[0x11] = {0};
-                PrintAndLogEx(INFO, "* PPSE get SFI: 0x%02x.", sfin);
+                PrintAndLogEx(INFO, "* %s get SFI: 0x%02x.", PSE_or_PPSE, sfin);
 
                 for (uint8_t ui = 0x01; ui <= 0x10; ui++) {
                     PrintAndLogEx(INFO, "* * Get SFI: 0x%02x. num: 0x%02x", sfin, ui);
@@ -1270,15 +1285,21 @@ int EMVSearchPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFi
                     // end of records
                     if (!res && sw == 0x6a83) {
                         sfidatalen[ui] = 0;
-                        PrintAndLogEx(INFO, "* * PPSE get SFI. End of records.");
+                        PrintAndLogEx(INFO, "* * %s get SFI. End of records.", PSE_or_PPSE);
                         break;
                     }
 
                     // error catch!
                     if (res || sw != ISO7816_OK) {
                         sfidatalen[ui] = 0;
-                        if (sw)
-                            PrintAndLogEx(FAILED, "PPSE get Error. APDU error: %04x.", sw);
+                        if (!res) {
+                            PrintAndLogEx(quiet ? DEBUG : WARNING, "%s READ RECORD SFI %u record %u failed: %04X - %s",
+                                          PSE_or_PPSE, sfin, ui, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+                        } else {
+                            if (!quiet)
+                                PrintAndLogEx(FAILED, "%s READ RECORD SFI %u record %u failed", PSE_or_PPSE, sfin, ui);
+                            PrintAndLogEx(DEBUG, "%s READ RECORD SFI %u record %u returned %d", PSE_or_PPSE, sfin, ui, res);
+                        }
                         break;
                     }
 
@@ -1291,15 +1312,12 @@ int EMVSearchPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFi
                     if (sfidatalen[ui]) {
 
                         struct tlvdb *tsfi_a = tlvdb_parse_multi_emv(sfidata[ui], sfidatalen[ui]);
-                        if (tsfi_a) {
-                            struct tlvdb *tsfitmp = tlvdb_find_path(tsfi_a, (tlv_tag_t[]) {0x70, 0x61, 0x00});
-                            if (!tsfitmp) {
-                                PrintAndLogEx(FAILED, "SFI 0x%02x doesn't have any records.", sfin);
-                                tlvdb_free(tsfi_a);
-                                continue;
-                            }
+                        struct tlvdb *tsfitmp = tlvdb_find_path(tsfi_a, (tlv_tag_t[]) {0x70, 0x61, 0x00});
+                        if (tsfitmp) {
                             res = EMVCheckAID(channel, decodeTLV, tsfitmp, tlv);
                             fileFound = true;
+                        } else {
+                            PrintAndLogEx(quiet ? DEBUG : WARNING, "%s SFI %u record %u has no directory entry", PSE_or_PPSE, sfin, ui);
                         }
                         tlvdb_free(tsfi_a);
                     }
@@ -1314,7 +1332,7 @@ int EMVSearchPSE(Iso7816CommandChannel channel, bool ActivateField, bool LeaveFi
             }
 
             if (!res && !fileFound)
-                PrintAndLogEx(FAILED, "%s doesn't have any records.", PSE_or_PPSE);
+                PrintAndLogEx(quiet ? DEBUG : FAILED, "%s doesn't have any records.", PSE_or_PPSE);
 
             if (!res && !emv_has_application(tlv))
                 res = PM3_ENODATA;
