@@ -3363,7 +3363,7 @@ static void print_app_hints(int types) {
     }
 
     if ((types & MTPIV) == MTPIV) {
-        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("piv scan -s") "`");
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("piv info") "`");
     }
 }
 

@@ -30,7 +30,12 @@
 #include "fileutils.h"
 #include "crypto/asn1utils.h"
 #include "crypto/libpcrypto.h"
+#include <mbedtls/asn1.h>
+#include <mbedtls/md.h>
+#include <mbedtls/oid.h>
 #include <mbedtls/x509_crt.h>
+#include <ctype.h>
+#include <time.h>
 #include "protocols.h"
 
 static int CmdHelp(const char *Cmd);
@@ -901,6 +906,71 @@ static void piv_print_auth_error(uint8_t alg_id, uint8_t key_id, bool alg_from_u
     }
 }
 
+// Signs the nonce. RSA signs a padded SHA-256 of it, ECC gets it as is.
+// sig points into buf. sw is set even if the return value is an error
+static int piv_sign(Iso7816CommandChannel channel, uint8_t alg_id, uint8_t key_id,
+                    uint8_t *nonce, size_t nonce_len,
+                    uint8_t *buf, size_t max_len, size_t *len, struct tlv *sig, uint16_t *sw) {
+    uint8_t block[256] = {0};
+    const uint8_t *challenge = nonce;
+    size_t challenge_len = nonce_len;
+    if (piv_alg_is_rsa(alg_id)) {
+        uint8_t hash[32] = {0};
+        sha256hash(nonce, nonce_len, hash);
+        challenge = block;
+        challenge_len = (alg_id == PIV_ALG_RSA1024) ? 128 : 256;
+        piv_rsa_pad(hash, block, challenge_len);
+    }
+
+    // 7C { 82 00, 81 challenge }
+    uint8_t tl[4] = {0};
+    size_t tl_len = piv_put_tl(tl, 0x81, challenge_len);
+    uint8_t data[PIV_MAX_NONCE_LEN + 16] = {0};
+    size_t data_len = piv_put_tl(data, 0x7C, 2 + tl_len + challenge_len);
+    data[data_len++] = 0x82;
+    data[data_len++] = 0x00;
+    memcpy(data + data_len, tl, tl_len);
+    data_len += tl_len;
+    memcpy(data + data_len, challenge, challenge_len);
+    data_len += challenge_len;
+
+    int res = piv_general_authenticate(channel, alg_id, key_id, data, data_len, buf, max_len, len, sw);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+
+    struct tlv tmpl = {0};
+    if ((piv_find_tlv(buf, *len, 0x7C, &tmpl) == false) || (piv_find_tlv(tmpl.value, tmpl.len, 0x82, sig) == false)) {
+        return PM3_ESOFT;
+    }
+    return PM3_SUCCESS;
+}
+
+static int piv_verify(mbedtls_x509_crt *crt, uint8_t alg_id, uint8_t *nonce, size_t nonce_len, const struct tlv *sig) {
+    int err = 0;
+    if (piv_alg_is_rsa(alg_id)) {
+        uint8_t hash[32] = {0};
+        sha256hash(nonce, nonce_len, hash);
+        err = mbedtls_pk_verify(&crt->pk, MBEDTLS_MD_SHA256, hash, sizeof(hash), sig->value, sig->len);
+    } else {
+        err = mbedtls_pk_verify(&crt->pk, MBEDTLS_MD_NONE, nonce, nonce_len, sig->value, sig->len);
+    }
+
+    if (err) {
+        PrintAndLogEx(DEBUG, "signature does not match the certificate, -0x%04x", -err);
+        return PM3_EFAILED;
+    }
+    return PM3_SUCCESS;
+}
+
+// PM3_SUCCESS ok, PM3_EFAILED fail, anything else could not be checked
+static const char *piv_verdict(int res) {
+    if (res == PM3_SUCCESS) {
+        return _GREEN_("ok");
+    }
+    return (res == PM3_EFAILED) ? _RED_("fail") : _YELLOW_("not verified");
+}
+
 // alg_id -1 takes the key type from the certificate. nonce_len 0 makes a random nonce
 static int PivAuthenticateSign(Iso7816CommandChannel channel, int alg_id, uint8_t key_id, uint8_t nonce[PIV_MAX_NONCE_LEN], size_t nonce_len, bool decodeTLV) {
     mbedtls_x509_crt crt;
@@ -919,7 +989,6 @@ static int PivAuthenticateSign(Iso7816CommandChannel channel, int alg_id, uint8_
         }
     }
 
-    bool is_rsa = piv_alg_is_rsa(alg_id);
     int res = PM3_SUCCESS;
     if (nonce_len == 0) {
         nonce_len = (alg_id == PIV_ALG_P384) ? 48 : 32;
@@ -930,30 +999,6 @@ static int PivAuthenticateSign(Iso7816CommandChannel channel, int alg_id, uint8_
         }
     }
 
-    // RSA signs a padded hash, ECC gets the nonce as is
-    uint8_t hash[32] = {0};
-    uint8_t block[256] = {0};
-    const uint8_t *challenge = nonce;
-    size_t challenge_len = nonce_len;
-    if (is_rsa) {
-        challenge = block;
-        challenge_len = (alg_id == PIV_ALG_RSA1024) ? 128 : 256;
-        sha256hash(nonce, nonce_len, hash);
-        piv_rsa_pad(hash, block, challenge_len);
-    }
-
-    // 7C { 82 00, 81 challenge }
-    uint8_t tl[4] = {0};
-    size_t tl_len = piv_put_tl(tl, 0x81, challenge_len);
-    uint8_t data[PIV_MAX_NONCE_LEN + 16] = {0};
-    size_t data_len = piv_put_tl(data, 0x7C, 2 + tl_len + challenge_len);
-    data[data_len++] = 0x82;
-    data[data_len++] = 0x00;
-    memcpy(data + data_len, tl, tl_len);
-    data_len += tl_len;
-    memcpy(data + data_len, challenge, challenge_len);
-    data_len += challenge_len;
-
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(SUCCESS, "Key......... " _YELLOW_("%02X") " - %s", key_id, piv_key_name(key_id));
     PrintAndLogEx(SUCCESS, "Algorithm... " _YELLOW_("%s") " ( %s )", piv_alg_name(alg_id), alg_source);
@@ -962,17 +1007,15 @@ static int PivAuthenticateSign(Iso7816CommandChannel channel, int alg_id, uint8_
     uint8_t buf[PIV_MAX_SIG_LEN + 16] = {0};
     size_t len = 0;
     uint16_t sw = 0;
-    res = piv_general_authenticate(channel, alg_id, key_id, data, data_len, buf, sizeof(buf), &len, &sw);
-    if (res != PM3_SUCCESS) {
-        piv_print_auth_error(alg_id, key_id, alg_from_user, have_cert, sw);
+    struct tlv sig = {0};
+    res = piv_sign(channel, alg_id, key_id, nonce, nonce_len, buf, sizeof(buf), &len, &sig, &sw);
+    if (res == PM3_ESOFT && sw == ISO7816_OK) {
+        PrintAndLogEx(FAILED, "No signature in the answer: %s", sprint_hex_inrow(buf, len));
         goto out;
     }
 
-    struct tlv tmpl = {0};
-    struct tlv sig = {0};
-    if ((piv_find_tlv(buf, len, 0x7C, &tmpl) == false) || (piv_find_tlv(tmpl.value, tmpl.len, 0x82, &sig) == false)) {
-        PrintAndLogEx(FAILED, "No signature in the answer: %s", sprint_hex_inrow(buf, len));
-        res = PM3_ESOFT;
+    if (res != PM3_SUCCESS) {
+        piv_print_auth_error(alg_id, key_id, alg_from_user, have_cert, sw);
         goto out;
     }
 
@@ -981,21 +1024,10 @@ static int PivAuthenticateSign(Iso7816CommandChannel channel, int alg_id, uint8_
         have_cert = (piv_read_cert(channel, key_id, &crt) == PM3_SUCCESS);
     }
 
-    if (have_cert) {
-        int err = mbedtls_pk_verify(&crt.pk
-                                    , is_rsa ? MBEDTLS_MD_SHA256 : MBEDTLS_MD_NONE
-                                    , is_rsa ? hash : nonce
-                                    , is_rsa ? sizeof(hash) : nonce_len
-                                    , sig.value, sig.len);
-        if (err == 0) {
-            PrintAndLogEx(SUCCESS, "Signature... %zu bytes ( " _GREEN_("ok") " )", sig.len);
-        } else {
-            PrintAndLogEx(FAILED, "Signature... %zu bytes ( " _RED_("fail") " )", sig.len);
-            PrintAndLogEx(DEBUG, "signature does not match the certificate, -0x%04x", -err);
-            res = PM3_EFAILED;
-        }
-    } else {
-        PrintAndLogEx(SUCCESS, "Signature... %zu bytes ( " _YELLOW_("not verified") " )", sig.len);
+    int verdict = have_cert ? piv_verify(&crt, alg_id, nonce, nonce_len, &sig) : PM3_ENODATA;
+    PrintAndLogEx((verdict == PM3_EFAILED) ? FAILED : SUCCESS, "Signature... %zu bytes ( %s )", sig.len, piv_verdict(verdict));
+    if (verdict == PM3_EFAILED) {
+        res = PM3_EFAILED;
     }
 
     if (decodeTLV) {
@@ -1010,12 +1042,10 @@ out:
     return res;
 }
 
-static int PivSelect(Iso7816CommandChannel channel, bool activateField, bool leaveFieldOn, bool decodeTLV, bool silent, uint8_t applet[], size_t appletLen) {
-    uint8_t buf[APDU_RES_LEN] = {0};
-    size_t len = 0;
+static int piv_select_applet(Iso7816CommandChannel channel, bool activateField, bool leaveFieldOn, bool silent, uint8_t applet[], size_t appletLen, uint8_t *buf, size_t max_len, size_t *len) {
     uint16_t sw = 0;
 
-    int res = Iso7816Select(channel, activateField, leaveFieldOn, applet, appletLen, buf, sizeof(buf), &len, &sw);
+    int res = Iso7816Select(channel, activateField, leaveFieldOn, applet, appletLen, buf, max_len, len, &sw);
     if ((sw != 0) && (silent == false)) {
         PrintAndLogEx(INFO, "APDU response status: %04" PRIx16 " - %s", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
     }
@@ -1033,6 +1063,17 @@ static int PivSelect(Iso7816CommandChannel channel, bool activateField, bool lea
         PrintAndLogEx(FAILED, "Applet selection failed. Card is not a PIV card.");
         return PM3_EFAILED;
     }
+    return PM3_SUCCESS;
+}
+
+static int PivSelect(Iso7816CommandChannel channel, bool activateField, bool leaveFieldOn, bool decodeTLV, bool silent, uint8_t applet[], size_t appletLen) {
+    uint8_t buf[APDU_RES_LEN] = {0};
+    size_t len = 0;
+
+    int res = piv_select_applet(channel, activateField, leaveFieldOn, silent, applet, appletLen, buf, sizeof(buf), &len);
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
 
     if (silent == false) {
         if (decodeTLV == true) {
@@ -1042,6 +1083,471 @@ static int PivSelect(Iso7816CommandChannel channel, bool activateField, bool lea
         }
     }
     return PM3_SUCCESS;
+}
+
+// FASC-N, 40 symbols of 4 bits LSB first and odd parity. SP800-73 / TIG SCEPACS
+// SS agency(4) FS system(4) FS credential(6) FS CS FS ICI FS person(10) OC OI(4) POA ES LRC
+static bool piv_decode_fascn(const uint8_t *data, size_t len, char digits[41]) {
+    static const char symbols[] = "0123456789?S?F?E";
+    static const char layout[] = "SnnnnFnnnnFnnnnnnFnFnFnnnnnnnnnnnnnnnnE";
+
+    if (len != 25) {
+        return false;
+    }
+
+    uint8_t lrc = 0;
+    for (int i = 0; i < 40; i++) {
+        uint8_t value = 0;
+        uint8_t ones = 0;
+        for (int j = 0; j < 5; j++) {
+            int pos = (i * 5) + j;
+            uint8_t bit = (data[pos >> 3] >> (7 - (pos & 7))) & 1;
+            ones += bit;
+            if (j < 4) {
+                value |= bit << j;
+            }
+        }
+
+        if ((ones & 1) == 0) {
+            return false;
+        }
+
+        // includes the LRC itself, ends at 0
+        lrc ^= value;
+        if (i == 39) {
+            break;
+        }
+
+        char c = symbols[value];
+        digits[i] = c;
+        if ((layout[i] == 'n') ? (value > 9) : (c != layout[i])) {
+            return false;
+        }
+    }
+    digits[39] = '\0';
+    return (lrc == 0);
+}
+
+static bool piv_asn1_skip(uint8_t **p, const uint8_t *end, int tag) {
+    size_t len = 0;
+    if (mbedtls_asn1_get_tag(p, end, &len, tag) != 0) {
+        return false;
+    }
+    *p += len;
+    return true;
+}
+
+static void piv_cert_cn(const mbedtls_x509_crt *crt, char *out, size_t out_len) {
+    for (const mbedtls_x509_name *name = &crt->subject; name != NULL; name = name->next) {
+        if (MBEDTLS_OID_CMP(MBEDTLS_OID_AT_CN, &name->oid) == 0) {
+            size_t n = MIN(name->val.len, out_len - 1);
+            for (size_t i = 0; i < n; i++) {
+                out[i] = isprint(name->val.p[i]) ? name->val.p[i] : '.';
+            }
+            out[n] = '\0';
+            return;
+        }
+    }
+}
+
+// Detached CMS SignedData (RFC 5652), first signer, certificate taken from the CMS.
+// The certificate chain is not checked.
+// PM3_SUCCESS ok, PM3_EFAILED bad signature, PM3_ESOFT could not be checked
+static int piv_cms_verify(const uint8_t *cms, size_t cms_len, const uint8_t *content, size_t content_len, char *signer, size_t signer_len) {
+    const int SEQ = MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE;
+    const int SET = MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SET;
+    const int CTX = MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_CONTEXT_SPECIFIC;
+
+    uint8_t *p = (uint8_t *)cms;
+    const uint8_t *end = cms + cms_len;
+    size_t len = 0;
+
+    // ContentInfo, SignedData, up to the certificates
+    if (mbedtls_asn1_get_tag(&p, end, &len, SEQ) ||
+            (piv_asn1_skip(&p, end, MBEDTLS_ASN1_OID) == false) ||
+            mbedtls_asn1_get_tag(&p, end, &len, CTX) ||
+            mbedtls_asn1_get_tag(&p, end, &len, SEQ) ||
+            (piv_asn1_skip(&p, end, MBEDTLS_ASN1_INTEGER) == false) ||
+            (piv_asn1_skip(&p, end, SET) == false) ||
+            (piv_asn1_skip(&p, end, SEQ) == false) ||
+            mbedtls_asn1_get_tag(&p, end, &len, CTX)) {
+        return PM3_ESOFT;
+    }
+
+    int res = PM3_ESOFT;
+    mbedtls_x509_crt crt;
+    mbedtls_x509_crt_init(&crt);
+
+    const uint8_t *certs_end = p + len;
+    while (p < certs_end) {
+        uint8_t *start = p;
+        if (piv_asn1_skip(&p, certs_end, SEQ) == false) {
+            goto out;
+        }
+
+        if (mbedtls_x509_crt_parse_der(&crt, start, p - start) != 0) {
+            PrintAndLogEx(DEBUG, "can't parse a certificate in the CMS");
+        }
+    }
+
+    if (crt.version == 0) {
+        goto out;
+    }
+    piv_cert_cn(&crt, signer, signer_len);
+
+    // CRLs
+    if (p < end && *p == (CTX | 1)) {
+        if (piv_asn1_skip(&p, end, CTX | 1) == false) {
+            goto out;
+        }
+    }
+
+    // SignerInfo, the signer id is a SEQUENCE or [0]
+    if (mbedtls_asn1_get_tag(&p, end, &len, SET) ||
+            mbedtls_asn1_get_tag(&p, end, &len, SEQ) ||
+            (piv_asn1_skip(&p, end, MBEDTLS_ASN1_INTEGER) == false) ||
+            (p >= end) || (piv_asn1_skip(&p, end, *p) == false)) {
+        goto out;
+    }
+
+    mbedtls_asn1_buf oid = {0};
+    mbedtls_asn1_buf params = {0};
+    mbedtls_md_type_t md = MBEDTLS_MD_NONE;
+    if (mbedtls_asn1_get_alg(&p, end, &oid, &params) || mbedtls_oid_get_md_alg(&oid, &md)) {
+        goto out;
+    }
+
+    const mbedtls_md_info_t *md_info = mbedtls_md_info_from_type(md);
+    if (md_info == NULL) {
+        goto out;
+    }
+
+    uint8_t hash[MBEDTLS_MD_MAX_SIZE] = {0};
+    mbedtls_md(md_info, content, content_len, hash);
+
+    const uint8_t *attrs = NULL;
+    size_t attrs_len = 0;
+    if (p < end && *p == CTX) {
+        attrs = p;
+        if (mbedtls_asn1_get_tag(&p, end, &len, CTX)) {
+            goto out;
+        }
+
+        const uint8_t *attrs_end = p + len;
+        attrs_len = attrs_end - attrs;
+
+        bool have_digest = false;
+        while (p < attrs_end) {
+            if (mbedtls_asn1_get_tag(&p, attrs_end, &len, SEQ)) {
+                goto out;
+            }
+
+            uint8_t *next = p + len;
+            if (mbedtls_asn1_get_tag(&p, next, &len, MBEDTLS_ASN1_OID)) {
+                goto out;
+            }
+
+            // messageDigest, 1.2.840.113549.1.9.4
+            bool is_digest = (len == 9) && (memcmp(p, "\x2A\x86\x48\x86\xF7\x0D\x01\x09\x04", 9) == 0);
+            p += len;
+            if (is_digest) {
+                if (mbedtls_asn1_get_tag(&p, next, &len, SET) || mbedtls_asn1_get_tag(&p, next, &len, MBEDTLS_ASN1_OCTET_STRING)) {
+                    goto out;
+                }
+
+                if (len != mbedtls_md_get_size(md_info) || memcmp(p, hash, len) != 0) {
+                    PrintAndLogEx(DEBUG, "CMS message digest does not match the content");
+                    res = PM3_EFAILED;
+                    goto out;
+                }
+                have_digest = true;
+            }
+            p = next;
+        }
+
+        if (have_digest == false) {
+            goto out;
+        }
+    }
+
+    mbedtls_md_type_t sig_md = md;
+    mbedtls_pk_type_t sig_pk = MBEDTLS_PK_NONE;
+    if (mbedtls_asn1_get_alg(&p, end, &oid, &params)) {
+        goto out;
+    }
+
+    if (mbedtls_oid_get_sig_alg(&oid, &sig_md, &sig_pk) && mbedtls_oid_get_pk_alg(&oid, &sig_pk)) {
+        PrintAndLogEx(DEBUG, "unknown CMS signature algorithm");
+        goto out;
+    }
+
+    if (sig_pk != MBEDTLS_PK_RSA && sig_pk != MBEDTLS_PK_ECDSA) {
+        PrintAndLogEx(DEBUG, "CMS signature algorithm is not supported");
+        goto out;
+    }
+
+    // the attributes are signed as a SET, not as [0]
+    md_info = mbedtls_md_info_from_type(sig_md);
+    if (md_info == NULL) {
+        goto out;
+    }
+
+    mbedtls_md_context_t ctx;
+    mbedtls_md_init(&ctx);
+    int err = mbedtls_md_setup(&ctx, md_info, 0);
+    if (err == 0) {
+        const uint8_t set_tag = SET;
+        mbedtls_md_starts(&ctx);
+        if (attrs != NULL) {
+            mbedtls_md_update(&ctx, &set_tag, 1);
+            mbedtls_md_update(&ctx, attrs + 1, attrs_len - 1);
+        } else {
+            mbedtls_md_update(&ctx, content, content_len);
+        }
+        mbedtls_md_finish(&ctx, hash);
+    }
+    mbedtls_md_free(&ctx);
+
+    if (err || mbedtls_asn1_get_tag(&p, end, &len, MBEDTLS_ASN1_OCTET_STRING)) {
+        goto out;
+    }
+
+    res = PM3_EFAILED;
+    for (mbedtls_x509_crt *c = &crt; c != NULL; c = c->next) {
+        if (mbedtls_pk_can_do(&c->pk, sig_pk) && mbedtls_pk_verify(&c->pk, sig_md, hash, 0, p, len) == 0) {
+            piv_cert_cn(c, signer, signer_len);
+            res = PM3_SUCCESS;
+            break;
+        }
+    }
+
+out:
+    mbedtls_x509_crt_free(&crt);
+    return res;
+}
+
+// The CHUID signature covers all its TLVs but the signature itself, tag 3E
+static int piv_chuid_verify(const struct tlv *chuid, const struct tlv *cms, char *signer, size_t signer_len) {
+    uint8_t *content = calloc(chuid->len, sizeof(uint8_t));
+    if (content == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        return PM3_EMALLOC;
+    }
+
+    size_t content_len = 0;
+    const uint8_t *p = chuid->value;
+    size_t left = chuid->len;
+    while (left > 0) {
+        const uint8_t *start = p;
+        struct tlv t = {0};
+        if (tlv_parse_tl(&p, &left, &t) == false || t.len > left) {
+            free(content);
+            return PM3_ESOFT;
+        }
+        p += t.len;
+        left -= t.len;
+
+        if (t.tag != 0x3E) {
+            memcpy(content + content_len, start, p - start);
+            content_len += p - start;
+        }
+    }
+
+    int res = piv_cms_verify(cms->value, cms->len, content, content_len, signer, signer_len);
+    free(content);
+    return res;
+}
+
+static void piv_print_expiry(const struct tlv *date) {
+    int ymd = 0;
+    bool valid = (date->len == 8);
+    for (size_t i = 0; valid && i < date->len; i++) {
+        valid = isdigit(date->value[i]);
+        ymd = (ymd * 10) + (date->value[i] - '0');
+    }
+
+    if (valid == false) {
+        PrintAndLogEx(SUCCESS, "Expires........... n/a");
+        return;
+    }
+
+    time_t now = time(NULL);
+    const struct tm *tm = localtime(&now);
+    int today = (tm != NULL) ? ((tm->tm_year + 1900) * 10000) + ((tm->tm_mon + 1) * 100) + tm->tm_mday : 0;
+    PrintAndLogEx(SUCCESS, "Expires........... " _YELLOW_("%04d-%02d-%02d") " ( %s )"
+                  , ymd / 10000, (ymd / 100) % 100, ymd % 100
+                  , (ymd < today) ? _RED_("expired") : _GREEN_("ok")
+                 );
+}
+
+static void piv_info_chuid(Iso7816CommandChannel channel) {
+    struct tlvdb_root *root = NULL;
+    struct tlv chuid = {0};
+    struct tlv t = {0};
+    uint16_t sw = 0;
+
+    int res = PivGetData(channel, PIV_TAG_ID("\x5F\xC1\x02"), 3, false, &root, &sw);
+    if (res != PM3_SUCCESS || sw != ISO7816_OK || (piv_find_tlv(root->buf, root->len, 0x53, &chuid) == false)) {
+        PrintAndLogEx(DEBUG, "no CHUID, status %04X", sw);
+        chuid.value = NULL;
+        chuid.len = 0;
+    }
+
+    char fascn[41] = {0};
+    if (piv_find_tlv(chuid.value, chuid.len, 0x30, &t) == false) {
+        PrintAndLogEx(SUCCESS, "FASC-N............ n/a");
+    } else if (piv_decode_fascn(t.value, t.len, fascn)) {
+        PrintAndLogEx(SUCCESS, "FASC-N............ " _YELLOW_("%.4s-%.4s-%.6s"), fascn + 1, fascn + 6, fascn + 11);
+        PrintAndLogEx(SUCCESS, "Person ID......... " _YELLOW_("%.10s"), fascn + 22);
+    } else {
+        PrintAndLogEx(SUCCESS, "FASC-N............ %s ( " _RED_("invalid") " )", sprint_hex_inrow(t.value, t.len));
+    }
+
+    if (piv_find_tlv(chuid.value, chuid.len, 0x34, &t) && t.len == 16) {
+        const uint8_t *g = t.value;
+        PrintAndLogEx(SUCCESS, "GUID.............. " _YELLOW_("%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x")
+                      , g[0], g[1], g[2], g[3], g[4], g[5], g[6], g[7]
+                      , g[8], g[9], g[10], g[11], g[12], g[13], g[14], g[15]
+                     );
+    } else {
+        PrintAndLogEx(SUCCESS, "GUID.............. n/a");
+    }
+
+    if (piv_find_tlv(chuid.value, chuid.len, 0x35, &t) == false) {
+        t.len = 0;
+    }
+    piv_print_expiry(&t);
+
+    if (piv_find_tlv(chuid.value, chuid.len, 0x3E, &t) && t.len > 0) {
+        char signer[65] = "n/a";
+        int verdict = piv_chuid_verify(&chuid, &t, signer, sizeof(signer));
+        PrintAndLogEx(SUCCESS, "CHUID signer...... " _YELLOW_("%s") " ( %s )", signer, piv_verdict(verdict));
+    } else {
+        PrintAndLogEx(SUCCESS, "CHUID signer...... n/a");
+    }
+
+    tlvdb_root_free(root);
+}
+
+static void piv_info_card_auth(Iso7816CommandChannel channel) {
+    const uint8_t key_id = 0x9E;
+    mbedtls_x509_crt crt;
+    mbedtls_x509_crt_init(&crt);
+
+    if (piv_read_cert(channel, key_id, &crt) != PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "Card auth key..... n/a");
+        mbedtls_x509_crt_free(&crt);
+        return;
+    }
+
+    int alg_id = piv_cert_alg(&crt);
+    if (alg_id < 0) {
+        PrintAndLogEx(SUCCESS, "Card auth key..... " _YELLOW_("%s %zu bit") " ( %s )"
+                      , mbedtls_pk_get_name(&crt.pk), mbedtls_pk_get_bitlen(&crt.pk), piv_verdict(PM3_ENOTIMPL));
+        mbedtls_x509_crt_free(&crt);
+        return;
+    }
+
+    uint8_t nonce[48] = {0};
+    size_t nonce_len = (alg_id == PIV_ALG_P384) ? 48 : 32;
+    int verdict = pcrypto_rng_fill_oneshot(nonce, nonce_len, "piv info");
+    if (verdict == PM3_SUCCESS) {
+        uint8_t buf[PIV_MAX_SIG_LEN + 16] = {0};
+        size_t len = 0;
+        uint16_t sw = 0;
+        struct tlv sig = {0};
+        if (piv_sign(channel, alg_id, key_id, nonce, nonce_len, buf, sizeof(buf), &len, &sig, &sw) == PM3_SUCCESS) {
+            verdict = piv_verify(&crt, alg_id, nonce, nonce_len, &sig);
+        } else {
+            PrintAndLogEx(DEBUG, "card did not sign, status %04X", sw);
+            verdict = PM3_ESOFT;
+        }
+    }
+    PrintAndLogEx(SUCCESS, "Card auth key..... " _YELLOW_("%s") " ( %s )", piv_alg_name(alg_id), piv_verdict(verdict));
+    mbedtls_x509_crt_free(&crt);
+}
+
+// PIN usage policy of the discovery object, SP800-73-4 part 1, 3.3.2
+static void piv_info_pin_policy(Iso7816CommandChannel channel) {
+    struct tlvdb_root *root = NULL;
+    struct tlv disc = {0};
+    struct tlv t = {0};
+    uint16_t sw = 0;
+
+    int res = PivGetData(channel, PIV_TAG_ID("\x7E"), 1, false, &root, &sw);
+    if (res == PM3_SUCCESS && sw == ISO7816_OK &&
+            piv_find_tlv(root->buf, root->len, 0x7E, &disc) &&
+            piv_find_tlv(disc.value, disc.len, 0x5F2F, &t) && t.len == 2) {
+
+        PrintAndLogEx(SUCCESS, "PIN policy........ " _YELLOW_("%s%s%s%s")
+                      , (t.value[0] & 0x40) ? "PIV PIN" : "n/a"
+                      , (t.value[0] & 0x20) ? ", global PIN" : ""
+                      , (t.value[0] & 0x10) ? ", fingerprint" : ""
+                      , (t.value[0] & 0x08) ? ", contactless" : ""
+                     );
+    } else {
+        PrintAndLogEx(DEBUG, "no discovery object, status %04X", sw);
+        PrintAndLogEx(SUCCESS, "PIN policy........ n/a");
+    }
+    tlvdb_root_free(root);
+}
+
+static int CmdPIVInfo(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "piv info",
+                  "Show who issued a PIV card, and check that it is genuine. No PIN is sent.\n"
+                  "The signatures are checked with the certificates on the card, the issuer of those is not checked",
+                  "piv info\n"
+                  "piv info -w   -> use the contact interface\n");
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_lit0("kK",  "keep",    "Keep field for next command"),
+        arg_lit0("aA",  "apdu",    "Show APDU requests and responses"),
+        arg_lit0("wW",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_str0(NULL,  "aid", "<hex>", "Applet ID to select. By default A0000003080000100 will be used"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    bool leaveSignalON = arg_get_lit(ctx, 1);
+    bool APDULogging = arg_get_lit(ctx, 2);
+    Iso7816CommandChannel channel = arg_get_lit(ctx, 3) ? CC_CONTACT : CC_CONTACTLESS;
+
+    uint8_t applet_id[APDU_AID_LEN] = {0};
+    int aid_len = 0;
+    CLIGetHexWithReturn(ctx, 4, applet_id, &aid_len);
+    CLIParserFree(ctx);
+
+    if (aid_len == 0) {
+        memcpy(applet_id, PIV_APPLET, sizeof(PIV_APPLET));
+        aid_len = sizeof(PIV_APPLET);
+    }
+
+    SetAPDULogging(APDULogging);
+
+    uint8_t buf[APDU_RES_LEN] = {0};
+    size_t len = 0;
+    int res = piv_select_applet(channel, true, true, true, applet_id, aid_len, buf, sizeof(buf), &len);
+    if (res == PM3_SUCCESS) {
+        struct tlv apt = {0};
+        struct tlv label = {0};
+        PrintAndLogEx(NORMAL, "");
+        if (piv_find_tlv(buf, len, 0x61, &apt) && piv_find_tlv(apt.value, apt.len, 0x50, &label)) {
+            PrintAndLogEx(SUCCESS, "Label............. " _YELLOW_("%s"), sprint_ascii(label.value, label.len));
+        } else {
+            PrintAndLogEx(SUCCESS, "Label............. n/a");
+        }
+        piv_info_chuid(channel);
+        piv_info_card_auth(channel);
+        piv_info_pin_policy(channel);
+        PrintAndLogEx(NORMAL, "");
+    }
+
+    if (leaveSignalON == false) {
+        DropFieldEx(channel);
+    }
+    return res;
 }
 
 static int CmdPIVSelect(const char *Cmd) {
@@ -1310,6 +1816,7 @@ static int CmdPIVList(const char *Cmd) {
 
 static command_t CommandTable[] =  {
     {"help",        CmdHelp,                        AlwaysAvailable, "This help"},
+    {"info",        CmdPIVInfo,                     IfPm3Iso14443,   "Tag information"},
     {"select",      CmdPIVSelect,                   IfPm3Iso14443,   "Select the PIV applet"},
     {"getdata",     CmdPIVGetData,                  IfPm3Iso14443,   "Gets a container on a PIV card"},
     {"authsign",    CmdPIVAuthenticateSign,         IfPm3Iso14443,   "Authenticate with the card"},
