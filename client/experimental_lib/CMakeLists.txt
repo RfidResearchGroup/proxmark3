@@ -558,6 +558,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/parsers/parseravkav.c
         ${PM3_ROOT}/client/src/parsers/parserenfe.c
         ${PM3_ROOT}/client/src/parsers/parsericaricami.c
+        ${PM3_ROOT}/client/src/parsers/parsesalto.c
         ${PM3_ROOT}/client/src/parsers/parseselecta.c
         ${PM3_ROOT}/client/src/parsers/parseskylanders.c
         ${PM3_ROOT}/client/src/parsers/parsesmartrider.c

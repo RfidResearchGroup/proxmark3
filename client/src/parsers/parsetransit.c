@@ -102,6 +102,7 @@
 #include "parseravkav.h"
 #include "parserenfe.h"
 #include "parsericaricami.h"
+#include "parsesalto.h"
 #include "parseselecta.h"
 #include "parsesmartrider.h"
 #include "parsesocialmoscow.h"
@@ -768,6 +769,7 @@ static const transit_mfc_parser_t mfc_parsers[] = {
     {"Podorozhnik", "Saint Petersburg, Russia", is_valid_plantain_card, plantain_parser_parse, plantain_selftest, &plantain_keyset, NULL},
     {"RENFE Regular", "Renfe, Spain", is_valid_renfe_regular_card, renfe_regular_parser_parse, renfe_regular_selftest, &renfe_regular_keyset, NULL},
     {"RENFE Suma 10", "Renfe Cercanias, Spain", is_valid_renfe_card, renfe_parser_parse, renfe_selftest, &renfe_keyset, NULL},
+    {"SALTO", "access control", is_valid_salto_card, salto_parser_parse, salto_selftest, &salto_keyset, NULL},
     {"SevPPK", "Northern suburban rail, Russia", is_valid_sevppk_card, sevppk_parser_parse, sevppk_selftest, &sevppk_keyset, NULL},
     {"SKPPK", "North Caucasus suburban rail, Russia", is_valid_skppk_card, skppk_parser_parse, skppk_selftest, &skppk_keyset, NULL},
     {"SZPPK", "North-West suburban rail, Russia", is_valid_szppk_card, szppk_parser_parse, szppk_selftest, &szppk_keyset, NULL},
