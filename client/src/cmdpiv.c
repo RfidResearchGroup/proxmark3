@@ -600,6 +600,8 @@ static int PivGetData(Iso7816CommandChannel channel, const uint8_t tag[], size_t
 }
 
 static void piv_print_container_certs(const struct tlvdb_root *root);
+static bool piv_pin_valid(const char *pin);
+static int piv_enter_pin(Iso7816CommandChannel channel, const char *pin);
 
 // the selected card offers VCI, the encrypted contactless mode of SP800-73.  Not supported here
 static bool s_card_has_vci = false;
@@ -875,13 +877,21 @@ static int piv_general_authenticate(Iso7816CommandChannel channel, uint8_t alg_i
     return (*sw == ISO7816_OK) ? PM3_SUCCESS : PM3_EFAILED;
 }
 
-static void piv_print_auth_error(uint8_t alg_id, uint8_t key_id, bool alg_from_user, bool have_cert, uint16_t sw) {
+static void piv_print_auth_error(Iso7816CommandChannel channel, uint8_t alg_id, uint8_t key_id, bool alg_from_user, bool have_cert, bool have_pin, uint16_t sw) {
     switch (sw) {
         case 0x0000:
             PrintAndLogEx(FAILED, "No answer from card");
             break;
         case ISO7816_SECURITY_STATUS_NOT_SATISFIED:
-            PrintAndLogEx(FAILED, "Key " _YELLOW_("%02X") " needs a PIN or the contact interface", key_id);
+            if (channel == CC_CONTACTLESS) {
+                PrintAndLogEx(FAILED, "Key " _YELLOW_("%02X") " needs a PIN or the contact interface", key_id);
+                break;
+            }
+
+            PrintAndLogEx(FAILED, "Key " _YELLOW_("%02X") " needs a PIN", key_id);
+            if (have_pin == false) {
+                PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("piv authsign -sw --slot 0x%02X --pin <pin>") "`", key_id);
+            }
             break;
         case 0x6A80:
         case 0x6A86:
@@ -968,8 +978,8 @@ static const char *piv_verdict(int res) {
     return (res == PM3_EFAILED) ? _RED_("fail") : _YELLOW_("not verified");
 }
 
-// alg_id -1 takes the key type from the certificate. nonce_len 0 makes a random nonce
-static int PivAuthenticateSign(Iso7816CommandChannel channel, int alg_id, uint8_t key_id, uint8_t nonce[PIV_MAX_NONCE_LEN], size_t nonce_len, bool decodeTLV) {
+// alg_id -1 takes the key type from the certificate. nonce_len 0 makes a random nonce. pin can be NULL
+static int PivAuthenticateSign(Iso7816CommandChannel channel, int alg_id, uint8_t key_id, uint8_t nonce[PIV_MAX_NONCE_LEN], size_t nonce_len, const char *pin, bool decodeTLV) {
     mbedtls_x509_crt crt;
     mbedtls_x509_crt_init(&crt);
 
@@ -996,6 +1006,14 @@ static int PivAuthenticateSign(Iso7816CommandChannel channel, int alg_id, uint8_
         }
     }
 
+    // key 9C wants the PIN check right before signing, no other command in between
+    if (pin != NULL) {
+        res = piv_enter_pin(channel, pin);
+        if (res != PM3_SUCCESS) {
+            goto out;
+        }
+    }
+
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(SUCCESS, "Key......... " _YELLOW_("%02X") " - %s", key_id, piv_key_name(key_id));
     PrintAndLogEx(SUCCESS, "Algorithm... " _YELLOW_("%s") " ( %s )", piv_alg_name(alg_id), alg_source);
@@ -1012,7 +1030,7 @@ static int PivAuthenticateSign(Iso7816CommandChannel channel, int alg_id, uint8_
     }
 
     if (res != PM3_SUCCESS) {
-        piv_print_auth_error(alg_id, key_id, alg_from_user, have_cert, sw);
+        piv_print_auth_error(channel, alg_id, key_id, alg_from_user, have_cert, (pin != NULL), sw);
         goto out;
     }
 
@@ -1785,7 +1803,8 @@ static int CmdPIVAuthenticateSign(const char *Cmd) {
                   "RSA keys sign the SHA-256 of the nonce, ECC keys sign the nonce as is",
                   "piv authsign -s                     -> card authentication key, random nonce\n"
                   "piv authsign -sk --nonce 01020304   -> select card, select applet, sign the nonce 01020304\n"
-                  "piv authsign -s --slot 0x9A         -> use the PIV authentication key\n");
+                  "piv authsign -s --slot 0x9A         -> use the PIV authentication key\n"
+                  "piv authsign -sw --slot 0x9C --pin 123456   -> use the digital signature key, needs the PIN\n");
 
     void *argtable[] = {
         arg_param_begin,
@@ -1798,6 +1817,7 @@ static int CmdPIVAuthenticateSign(const char *Cmd) {
         arg_str0(NULL,  "nonce", "<hex>", "Nonce to sign, max 256 bytes (def: random)"),
         arg_int0(NULL,  "slot", "<dec|0xhex>", "Key slot, 0x9A, 0x9C, 0x9D, 0x9E (def: 0x9E, card auth)"),
         arg_int0(NULL,  "alg", "<dec|0xhex>", "Algorithm, 0x06=RSA-1024, 0x07=RSA-2048, 0x11=ECC-P256, 0x14=ECC-P384 (def: from certificate)"),
+        arg_str0(NULL,  "pin", "<dec>", "PIN, 6 to 8 digits"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1826,7 +1846,17 @@ static int CmdPIVAuthenticateSign(const char *Cmd) {
     int key_slot = arg_get_int_def(ctx, 8, 0x9e);
     int alg_id = arg_get_int_def(ctx, 9, -1);
 
+    char pin[32] = {0};
+    int pin_len = 0;
+    if (CLIParamStrToBuf(arg_get_str(ctx, 10), (uint8_t *)pin, sizeof(pin) - 1, &pin_len)) {
+        CLIParserFree(ctx);
+        return PM3_EINVARG;
+    }
     CLIParserFree(ctx);
+
+    if (pin_len > 0 && piv_pin_valid(pin) == false) {
+        return PM3_EINVARG;
+    }
 
     if (key_slot < 0 || key_slot > 0xff) {
         PrintAndLogEx(FAILED, "Key slot must fit on 1 byte.");
@@ -1856,7 +1886,7 @@ static int CmdPIVAuthenticateSign(const char *Cmd) {
             return res;
         }
     }
-    res = PivAuthenticateSign(channel, alg_id, (uint8_t)key_slot, nonce, nonce_len, decodeTLV);
+    res = PivAuthenticateSign(channel, alg_id, (uint8_t)key_slot, nonce, nonce_len, (pin_len > 0) ? pin : NULL, decodeTLV);
     if (leaveSignalON == false) {
         DropFieldEx(channel);
     }
