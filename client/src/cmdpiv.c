@@ -725,7 +725,7 @@ static int PivSelect(Iso7816CommandChannel channel, bool activateField, bool lea
 
     if (sw != ISO7816_OK) {
         PrintAndLogEx(FAILED, "Applet selection failed. Card is not a PIV card.");
-        return res;
+        return PM3_EFAILED;
     }
 
     if (silent == false) {
