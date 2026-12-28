@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mfdes sim` - WriteRecord and ClearRecordFile take effect only at CommitTransaction (@matrix)
 - Fixed `lf t55xx deviceconfig` - now loades at boot (@founder4)
 - Added `piv info --pin` - printed data, fingerprints and photo, `-i` shows the photo (@iceman1001)
 - Added `piv dump` - saves the photo as an image file (@iceman1001)
