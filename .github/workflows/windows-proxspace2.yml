@@ -24,9 +24,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  PS2_VERSION: 2026.12.13.9
+  PS2_VERSION: 2026.12.28.17
   # of ProxSpace2-<version>.tar.zst
-  PS2_SHA256: e21a84c7dd576b89773fa71eec16575fea7f49053cdeaee51a0b60b9fc1aac5e
+  PS2_SHA256: c6b3153b1f7995f227995e9ae86d860b18d047e42654b432fbc268e8576210c7
   # the ccache cache would not outlive the job
   PS2_CCACHE: 0
 

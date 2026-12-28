@@ -170,22 +170,25 @@ int JsonSaveTLVElm(json_t *elm, const char *path, struct tlv *tlvelm, bool saveN
                     PrintAndLogEx(ERR, "ERROR: can't set json path: %s", error.text);
                     return 2;
                 }
+                obj = json_path_get(elm, path);
             }
         }
 
+        if (!json_is_object(obj))
+            return 1;
         if (saveAppDataLink) {
             const char *AppDataName = GetApplicationDataName(tlvelm->tag);
-            if (AppDataName)
-                JsonSaveStr(obj, "appdata", AppDataName);
+            if (!AppDataName || JsonSaveStr(obj, "appdata", AppDataName))
+                return 1;
         } else {
             const char *name = emv_get_tag_name(tlvelm);
-            if (saveName && name && strlen(name) > 0 && strncmp(name, "Unknown", 7))
-                JsonSaveStr(obj, "name", emv_get_tag_name(tlvelm));
-            JsonSaveHex(obj, "tag", tlvelm->tag, 0);
-            if (saveValue) {
-                JsonSaveHex(obj, "length", tlvelm->len, 0);
-                JsonSaveBufAsHex(obj, "value", (uint8_t *)tlvelm->value, tlvelm->len);
-            };
+            if (saveName && name && *name && strncmp(name, "Unknown", 7) && JsonSaveStr(obj, "name", name))
+                return 1;
+            if (JsonSaveHex(obj, "tag", tlvelm->tag, 0))
+                return 1;
+            if (saveValue && (JsonSaveHex(obj, "length", tlvelm->len, 0) ||
+                              JsonSaveBufAsHex(obj, "value", (uint8_t *)tlvelm->value, tlvelm->len)))
+                return 1;
         }
     }
 
@@ -200,24 +203,29 @@ int JsonSaveTLVTree(json_t *root, json_t *elm, const char *path, struct tlvdb *t
     struct tlvdb *tlvp = tlvdbelm;
     while (tlvp) {
         const struct tlv *tlvpelm = tlvdb_get_tlv(tlvp);
-        const char *AppDataName = NULL;
-        if (tlvpelm)
-            AppDataName = GetApplicationDataName(tlvpelm->tag);
+        const char *AppDataName = GetApplicationDataName(tlvpelm->tag);
+        // Keep 82 and 94 in records inline. Only GPO supplies the application's AIP and AFL.
+        if ((tlvpelm->tag == 0x82 || tlvpelm->tag == 0x94) && elm != json_path_get(root, "$.Application.GPO.Childs"))
+            AppDataName = NULL;
 
         if (AppDataName) {
             char appdatalink[200] = {0};
             snprintf(appdatalink, sizeof(appdatalink), "$.ApplicationData.%s", AppDataName);
-            JsonSaveBufAsHex(root, appdatalink, (uint8_t *)tlvpelm->value, tlvpelm->len);
+            if (JsonSaveBufAsHex(root, appdatalink, (uint8_t *)tlvpelm->value, tlvpelm->len))
+                return 1;
         }
 
         json_t *pelm = json_path_get(elm, path);
         if (pelm && json_is_array(pelm)) {
             json_t *appendelm = json_object();
-            json_array_append_new(pelm, appendelm);
-            JsonSaveTLVTreeElm(appendelm, "$", tlvp, !AppDataName, !tlvdb_elm_get_children(tlvp), AppDataName);
+            if (!appendelm || json_array_append_new(pelm, appendelm))
+                return 1;
+            if (JsonSaveTLVTreeElm(appendelm, "$", tlvp, !AppDataName, !tlvdb_elm_get_children(tlvp), AppDataName))
+                return 1;
             pelm = appendelm;
         } else {
-            JsonSaveTLVTreeElm(elm, path, tlvp, !AppDataName, !tlvdb_elm_get_children(tlvp), AppDataName);
+            if (JsonSaveTLVTreeElm(elm, path, tlvp, !AppDataName, !tlvdb_elm_get_children(tlvp), AppDataName))
+                return 1;
             pelm = json_path_get(elm, path);
         }
 
@@ -229,19 +237,20 @@ int JsonSaveTLVTree(json_t *root, json_t *elm, const char *path, struct tlvdb *t
             // check children element and add it if not found
             json_t *chjson = json_path_get(pelm, "$.Childs");
             if (!chjson) {
-                json_object_set_new(pelm, "Childs", json_array());
-
+                if (json_object_set_new(pelm, "Childs", json_array()))
+                    return 1;
                 chjson = json_path_get(pelm, "$.Childs");
             }
 
             // check
             if (!json_is_array(chjson)) {
                 PrintAndLogEx(ERR, "E->Internal logic error. `$.Childs` is not an array.");
-                break;
+                return 1;
             }
 
             // Recursion
-            JsonSaveTLVTree(root, chjson, "$", tlvdb_elm_get_children(tlvp));
+            if (JsonSaveTLVTree(root, chjson, "$", tlvdb_elm_get_children(tlvp)))
+                return 1;
         }
 
         tlvp = tlvdb_elm_get_next(tlvp);

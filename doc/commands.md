@@ -1954,11 +1954,13 @@ Check column "offline" for their availability.
 |command                  |offline |description
 |-------                  |------- |-----------
 |`piv help               `|Y       |`This help`
+|`piv dump               `|N       |`Save the data objects and certificates to file`
 |`piv info               `|N       |`Tag information`
 |`piv select             `|N       |`Select the PIV applet`
 |`piv getdata            `|N       |`Gets a container on a PIV card`
 |`piv authsign           `|N       |`Authenticate with the card`
 |`piv scan               `|N       |`Scan PIV card for known containers`
+|`piv verify             `|N       |`Show PIN tries left, or check a PIN`
 |`piv list               `|Y       |`List ISO7816 history`
 
 
