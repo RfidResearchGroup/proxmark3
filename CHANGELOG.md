@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `piv info` - checks the Security Object, that the certificates belong to the card, and for ROCA weak keys (@iceman1001)
 - Fixed `mem wipe` - PM5 always erased page 0, the start of the SPIFFS files, instead of the given page (@founder4)
 - Added `piv authsign --pin` - sign with the keys that need a PIN (@iceman1001)
 - Added `sim025.bin` - v4.67, SIM module reads the full ATR of cards that pause inside it. Replaces `sim024.bin` (@antiklesys)
