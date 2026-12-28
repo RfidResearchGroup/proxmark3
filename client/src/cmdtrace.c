@@ -937,7 +937,7 @@ static uint32_t printTraceLine(uint32_t tracepos, uint32_t traceLen, uint8_t *tr
             (*(pos2 + 1)) = '\0';
         } else {
 
-            if (crcStatus == TRACE_CRC_FAIL || crcStatus == TRACE_CRC_OK) {
+            if (crcStatus != TRACE_CRC_NONE) {
 
                 char *pos1 = line[(data_len - 2) / TRACE_MAX_HEX_BYTES];
                 int delta = (data_len - 2) % TRACE_MAX_HEX_BYTES ? 1 : 0;
@@ -1205,7 +1205,7 @@ static uint32_t printTraceLine(uint32_t tracepos, uint32_t traceLen, uint8_t *tr
             int64_t time2 = (int64_t)end_of_transmission_timestamp - first_hdr->timestamp;
 
             // ansi codes addes extra chars that needs to be taken in consideration.
-            if (last_line && (memcmp(crc, "\x20\x20\x20\x20", 4) != 0) && g_session.supports_colors && markCRCBytes) {
+            if (last_line && (crcStatus != TRACE_CRC_NONE) && g_session.supports_colors && markCRCBytes) {
                 str_padder = 85;
             }
             str_padder += sw_escapes[j];
@@ -1259,7 +1259,7 @@ static uint32_t printTraceLine(uint32_t tracepos, uint32_t traceLen, uint8_t *tr
         } else {
 
 
-            if (last_line && (memcmp(crc, "\x20\x20\x20\x20", 4) != 0) && g_session.supports_colors && markCRCBytes) {
+            if (last_line && (crcStatus != TRACE_CRC_NONE) && g_session.supports_colors && markCRCBytes) {
                 str_padder = 85;
                 // odd case of multiline,  and last single byte on empty row has been colorised...
                 if (strlen(line[j]) < 14) {
