@@ -83,6 +83,15 @@
 // FM11NT082C, E2..FB hold dyn lock, AUTH0, config and key
 #define MFU_FM11NT082C_USER_LAST 0xE1
 
+// NTAG I2C plus and NTAG 22x DNA, more pages follow the configuration
+#define MFU_NTAG_I2C_PLUS           (MFU_TT_NTAG_I2C_1K_PLUS | MFU_TT_NTAG_I2C_2K_PLUS)
+#define MFU_NTAG_223                (MFU_TT_NTAG_223_DNA | MFU_TT_NTAG_223_DNA_SD)
+#define MFU_NTAG_224                (MFU_TT_NTAG_224_DNA | MFU_TT_NTAG_224_DNA_SD)
+#define MFU_NTAG_I2C_PLUS_CFG_PAGE  0xE3
+#define MFU_NTAG_I2C_PLUS_PROT_LAST 0xEB
+#define MFU_NTAG_223_CFG_PAGE       0x29
+#define MFU_NTAG_224_CFG_PAGE       0x39
+
 #define MFU_DEFAULT_KEY_DIC "mfulc_default_keys.dic"
 
 // The Capability Container sits in block 3, the NDEF data area starts at block 4
@@ -1698,6 +1707,115 @@ static int ulev1_print_configuration(uint64_t tagtype, uint8_t *data, uint8_t st
     return PM3_SUCCESS;
 }
 
+// First configuration page, it holds AUTH0. 0 if there is none or the layout is unknown
+static uint8_t mfu_get_config_page(uint64_t tagtype, const uint8_t *version) {
+
+    if (tagtype & MFU_NTAG_I2C_PLUS) {
+        return MFU_NTAG_I2C_PLUS_CFG_PAGE;
+    }
+
+    if (tagtype & MFU_NTAG_223) {
+        return MFU_NTAG_223_CFG_PAGE;
+    }
+
+    if (tagtype & MFU_NTAG_224) {
+        return MFU_NTAG_224_CFG_PAGE;
+    }
+
+    // NTAG 210u and the first NTAG I2C have no password, none is known for the Nano
+    if (tagtype & (MFU_TT_UL_NANO_40 | MFU_TT_NTAG_210u | MFU_TT_NTAG_I2C_1K | MFU_TT_NTAG_I2C_2K)) {
+        return 0;
+    }
+
+    // unlisted EV1 variant or clone, go by the storage size it reports
+    if (tagtype & MFU_TT_UL_EV1) {
+        if (version[6] == 0x0B) {
+            return MAX_ULEV1a_BLOCKS - 3;
+        }
+        return (version[6] == 0x0E) ? MAX_ULEV1b_BLOCKS - 3 : 0;
+    }
+
+    // the last four pages
+    for (size_t i = 1; i < ARRAYLEN(UL_TYPES_ARRAY); i++) {
+        if ((tagtype & UL_TYPES_ARRAY[i]) == UL_TYPES_ARRAY[i]) {
+            return UL_MEMORY_ARRAY[i] - 3;
+        }
+    }
+    return 0;
+}
+
+// Testing known passwords is only safe without a limit, past it the memory stays locked for good.
+// A clone can report one chip and have the layout of another, so check every place a limit can be in
+static bool mfu_pwd_test_ok(uint64_t tagtype, const uint8_t *conf) {
+
+    // NTAG 224 DNA has an AES key, no password
+    if ((conf[4] & 0x07) || (tagtype & MFU_NTAG_224)) {
+        return false;
+    }
+
+    if (tagtype & (MFU_NTAG_I2C_PLUS | MFU_NTAG_223 | MFU_TT_UL_EV1)) {
+
+        // AUTH_LIM of NTAG 22x
+        if (conf[6] || (conf[7] & 0x03)) {
+            return false;
+        }
+
+        // PWD and PACK read as zeros, blank user memory is all zeros
+        static const uint8_t zeros[8] = {0};
+        if (memcmp(conf + 8, zeros, 6) != 0 || memcmp(conf, zeros, 8) == 0) {
+            PrintAndLogEx(DEBUG, "Not a plausible configuration, known passwords not tested");
+            return false;
+        }
+    }
+    return true;
+}
+
+// NTAG I2C plus and NTAG 22x DNA. AUTH0, PROT, PWD and PACK as on NTAG 21x, the other fields differ
+static void ntag_print_configuration(uint64_t tagtype, const uint8_t *data, uint8_t page) {
+
+    const bool is_i2c = (tagtype & MFU_NTAG_I2C_PLUS);
+    const bool is_aes = (tagtype & MFU_NTAG_224);
+    const char *auth = (is_aes) ? "authentication" : "password";
+
+    // AUTH0 outside first..last turns the protection off. NTAG I2C plus has its limit as a power of two
+    uint8_t auth0 = data[3];
+    uint8_t first = (is_aes) ? 3 : 0;
+    uint8_t last = MFU_NTAG_I2C_PLUS_PROT_LAST;
+    uint16_t authlim = (data[4] & 0x07) ? 1 << (data[4] & 0x07) : 0;
+    if (is_i2c == false) {
+        auth0 &= 0x7F;
+        last = (is_aes) ? MAX_NTAG_224_DNA : MAX_NTAG_223_DNA;
+        authlim = ((data[7] & 0x03) << 8) | data[6];
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, "--- " _CYAN_("Tag Configuration"));
+    PrintAndLogEx(INFO, "  cfg0 [%u/0x%02X]: " _YELLOW_("%s"), page, page, sprint_hex_inrow(data, 4));
+    if (auth0 >= first && auth0 <= last) {
+        PrintAndLogEx(INFO, "                    - page %u and above need authentication", auth0);
+    } else {
+        PrintAndLogEx(INFO, "                    - pages don't need authentication");
+    }
+
+    PrintAndLogEx(INFO, "  cfg1 [%u/0x%02X]: " _YELLOW_("%s"), page + 1, page + 1, sprint_hex_inrow(data + 4, 4));
+    if (authlim == 0) {
+        PrintAndLogEx(INFO, "                    - " _GREEN_("Unlimited %s attempts"), auth);
+    } else {
+        PrintAndLogEx(INFO, "                    - Max number of %s attempts is " _YELLOW_("%u"), auth, authlim);
+    }
+
+    if (is_i2c == false) {
+        PrintAndLogEx(INFO, "                    - NFC counter %s", (data[4] & 0x10) ? "enabled" : "disabled");
+        PrintAndLogEx(INFO, "                    - user configuration %s", (data[4] & 0x40) ? "permanently locked" : "writeable");
+    }
+    PrintAndLogEx(INFO, "                    - %s access is protected with %s", (data[4] & 0x80) ? "read and write" : "write", auth);
+
+    if (is_aes == false) {
+        PrintAndLogEx(INFO, "  PWD  [%u/0x%02X]: %s ( cannot be read )", page + 2, page + 2, sprint_hex_inrow(data + 8, 4));
+        PrintAndLogEx(INFO, "  PACK [%u/0x%02X]: %s     ( cannot be read )", page + 3, page + 3, sprint_hex_inrow(data + 12, 2));
+    }
+}
+
 static int ulev1_print_counters(uint64_t tagtype, bool use_schann) {
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Tag Counters"));
@@ -2869,7 +2987,7 @@ static int CmdHF14AMfUInfo(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    uint8_t authlim = 0xff;
+    bool pwd_test = false;
     uint8_t data[16] = {0x00};
     bool fm11_default_key = false;
     iso14a_card_select_t card;
@@ -3127,12 +3245,7 @@ static int CmdHF14AMfUInfo(const char *Cmd) {
         // UL-AES config doesn't sit in the last four pages,  those are the AES keys.
         // Its config pages are read further down
         if ((tagtype & MFU_TT_UL_AES) != MFU_TT_UL_AES) {
-            for (uint8_t i = 1; i < ARRAYLEN(UL_TYPES_ARRAY); i++) {
-                if ((tagtype & UL_TYPES_ARRAY[i]) == UL_TYPES_ARRAY[i]) {
-                    startconfigblock = UL_MEMORY_ARRAY[i] - 3;
-                    break;
-                }
-            }
+            startconfigblock = mfu_get_config_page(tagtype, version);
         }
 
         if (startconfigblock) { // if we know where the config block is...
@@ -3143,13 +3256,17 @@ static int CmdHF14AMfUInfo(const char *Cmd) {
                 return PM3_ESOFT;
             } else if (status == 16) {
                 // save AUTHENTICATION LIMITS for later:
-                authlim = (ulev1_conf[4] & 0x07);
+                pwd_test = mfu_pwd_test_ok(tagtype, ulev1_conf);
                 // add pwd / pack if used from cli
                 if (has_auth_key) {
                     memcpy(ulev1_conf + 8, auth_key_ptr, 4);
                     memcpy(ulev1_conf + 12, pack, 2);
                 }
-                ulev1_print_configuration(tagtype, ulev1_conf, startconfigblock);
+                if (tagtype & (MFU_NTAG_I2C_PLUS | MFU_NTAG_223 | MFU_NTAG_224)) {
+                    ntag_print_configuration(tagtype, ulev1_conf, startconfigblock);
+                } else {
+                    ulev1_print_configuration(tagtype, ulev1_conf, startconfigblock);
+                }
             }
         }
 
@@ -3197,7 +3314,7 @@ static int CmdHF14AMfUInfo(const char *Cmd) {
         // 0 = limitless.
         // 1-7 = limit. No automatic tries then.
         // hasAuthKey,  if we was called with key, skip test.
-        if ((authlim == 0) && (has_auth_key == false)) {
+        if (pwd_test && (has_auth_key == false)) {
             PrintAndLogEx(NORMAL, "");
             PrintAndLogEx(SUCCESS, "--- " _CYAN_("Known EV1/NTAG passwords"));
 
