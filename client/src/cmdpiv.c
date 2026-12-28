@@ -1626,12 +1626,17 @@ static void piv_print_oids(const char *label, const mbedtls_x509_sequence *list)
             }
         }
 
-        size_t need = strlen(name) + ((n > 0) ? 2 : 0);
-        if (n + need >= sizeof(line)) {
+        size_t len = strlen(name);
+        if (n + 2 + len >= sizeof(line)) {
             break;
         }
-        snprintf(line + n, sizeof(line) - n, "%s%s", (n > 0) ? ", " : "", name);
-        n += need;
+
+        if (n > 0) {
+            memcpy(line + n, ", ", 2);
+            n += 2;
+        }
+        memcpy(line + n, name, len);
+        n += len;
     }
 
     if (n > 0) {
