@@ -54,7 +54,7 @@ static const geldkarte_file_t geldkarte_files[] = {
     {"Payments", 0x1D, GELDKARTE_PAYMENTS, offsetof(geldkarte_card_t, payments)},
 };
 
-static geldkarte_record_t *geldkarte_record(geldkarte_card_t *card, const geldkarte_file_t *f, uint8_t idx) {
+static geldkarte_record_t *geldkarte_record(geldkarte_card_t *card, const geldkarte_file_t *f, size_t idx) {
     return (geldkarte_record_t *)((uint8_t *)card + f->offset) + idx;
 }
 
@@ -136,7 +136,7 @@ static int geldkarte_from_json(json_t *root, geldkarte_card_t *card) {
     for (size_t i = 0; i < ARRAYLEN(geldkarte_files); i++) {
         const geldkarte_file_t *f = &geldkarte_files[i];
         json_t *list = json_object_get(root, f->name);
-        for (uint8_t n = 0; n < f->count && n < json_array_size(list); n++) {
+        for (size_t n = 0; n < f->count && n < json_array_size(list); n++) {
             const char *hex = json_string_value(json_array_get(list, n));
             geldkarte_record_t *r = geldkarte_record(card, f, n);
             if (hex == NULL || strlen(hex) > sizeof(r->data) * 2) {
