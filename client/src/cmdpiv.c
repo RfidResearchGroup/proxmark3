@@ -184,24 +184,28 @@ static const struct piv_tag piv_tags[] = {
 
     { 0x50,     "Application Label",                                           PIV_TAG_PRINTSTR, NULL },
     { 0x53,     "Discretionary data (or template)",                            PIV_TAG_TLV,      NULL },
-    { 0x5f2f,   "PIN Usage Policy",                                            PIV_TAG_HEXDUMP,  NULL },
+    { 0x5f2f,  "PIN Usage Policy",                                          PIV_TAG_STRING,   NULL },
     { 0x5f50,   "Issuer URL",                                                  PIV_TAG_PRINTSTR, NULL },
 
-    { 0x61,     "Application Property Template",                               PIV_TAG_GENERIC,  NULL },
+    { 0x61,    "Application Property Template",                             PIV_TAG_TLV,      NULL },
 
     { 0x70,     "Certificate",                                                 PIV_TAG_CERT,     NULL },
     { 0x71,     "CertInfo",                                                    PIV_TAG_ENUM,     PIV_CERT_INFO },
     { 0x72,     "MSCUID [deprecated]",                                         PIV_TAG_HEXDUMP,  NULL },
-    { 0x79,     "Coexistent tag allocation authority",                         PIV_TAG_HEXDUMP,  NULL },
+    { 0x79,    "Coexistent tag allocation authority",                       PIV_TAG_TLV,      NULL },
+    { 0x7c,    "Dynamic Authentication Template",                           PIV_TAG_TLV,      NULL },
+    { 0x7e,    "Discovery Object",                                          PIV_TAG_TLV,      NULL },
     { 0x7f21,   "Intermediate CVC",                                            PIV_TAG_HEXDUMP,  NULL },
-    { 0x7f60,   "Biometric Information Template",                              PIV_TAG_GENERIC,  NULL },
+    { 0x7f60,  "Biometric Information Template",                            PIV_TAG_TLV,      NULL },
+    { 0x7f61,  "Biometric Information Templates Group Template",            PIV_TAG_TLV,      NULL },
     { 0x7f66,   "Extended length buffer information",                          PIV_TAG_INTARRAY, PIV_EXTLEN_INFO },
 
-    { 0x80,     "Cryptographic algorithm identifier",                          PIV_TAG_ENUM,     PIV_CRYPTO_ALG },
+    { 0x80,    "Cryptographic algorithm identifier",                        PIV_TAG_ENUM,     PIV_CRYPTO_ALG },
+    { 0x82,    "Response",                                                  PIV_TAG_HEXDUMP,  NULL },
 
     { 0x99,     "Pairing Code",                                                PIV_TAG_PRINTSTR, NULL },
 
-    { 0xac,     "Cryptographic algorithms supported",                          PIV_TAG_GENERIC,  NULL },
+    { 0xac,    "Cryptographic algorithms supported",                        PIV_TAG_TLV,      NULL },
 
     { 0xb4,     "Security Object Buffer (deprecated)",                         PIV_TAG_GENERIC,  NULL },
     { 0xba,     "Mapping of DG to Container ID",                               PIV_TAG_HEXDUMP,  NULL },
@@ -229,6 +233,11 @@ static const struct piv_tag piv_tags[] = {
     { 0xfe,     "Error Detection Code",                                        PIV_TAG_GENERIC,  NULL },
 };
 
+// 02 has another meaning inside 7F61
+static const struct piv_tag piv_tag_bit_count = {
+    0x02,       "Number of templates",                                         PIV_TAG_NUMERIC,  NULL
+};
+
 struct guid {
     uint32_t part1;
     uint16_t part2;
@@ -252,8 +261,7 @@ static void parse_guid(const uint8_t *data, struct guid *guid) {
     }
 }
 
-static void piv_print_cb(void *data, const struct tlv *tlv, int level, bool is_leaf);
-static bool piv_tag_dump(const struct tlv *tlv, int level);
+static void piv_print_tlvs(const uint8_t *buf, size_t len, tlv_tag_t parent, int level);
 
 static int piv_sort_tag(tlv_tag_t tag) {
     return (int)(tag >= 0x100 ? tag : tag << 8);
@@ -273,6 +281,11 @@ static const struct piv_tag *piv_get_tag(const struct tlv *tlv) {
 }
 
 static void piv_tag_dump_yyyymmdd(const struct tlv *tlv, const struct piv_tag *tag, int level) {
+    if (tlv->len != 8) {
+        PrintAndLogEx(NORMAL, " " _RED_("<Invalid>"));
+        return;
+    }
+
     bool is_printable = true;
     for (size_t i = 0; i < tlv->len; i++) {
         if ((tlv->value[i] < 0x30) || (tlv->value[i] > 0x39)) {
@@ -281,13 +294,13 @@ static void piv_tag_dump_yyyymmdd(const struct tlv *tlv, const struct piv_tag *t
         }
     }
     if (is_printable) {
-        PrintAndLogEx(NORMAL, " " _YELLOW_("%c%c%c%c.%c%c.%c%c"),
+        PrintAndLogEx(NORMAL, " " _YELLOW_("%c%c%c%c-%c%c-%c%c"),
                       tlv->value[0], tlv->value[1], tlv->value[2], tlv->value[3],
                       tlv->value[4], tlv->value[5],
                       tlv->value[6], tlv->value[7]
                      );
     } else {
-        PrintAndLogEx(NORMAL, " " _YELLOW_("%04lu.%02lu.%02lu"),
+        PrintAndLogEx(NORMAL, " " _YELLOW_("%04lu-%02lu-%02lu"),
                       tlv_value_numeric(tlv, 0, 4),
                       tlv_value_numeric(tlv, 4, 6),
                       tlv_value_numeric(tlv, 6, 8)
@@ -297,6 +310,11 @@ static void piv_tag_dump_yyyymmdd(const struct tlv *tlv, const struct piv_tag *t
 
 static void piv_tag_dump_enum(const struct tlv *tlv, const struct piv_tag *tag, int level) {
     const struct piv_tag_enum *values = tag->data;
+    if (tlv->len == 0) {
+        PrintAndLogEx(NORMAL, " " _RED_("<Invalid>"));
+        return;
+    }
+
     for (size_t i = 0; values[i].name != NULL; i++) {
         if (values[i].value == tlv->value[0]) {
             PrintAndLogEx(NORMAL, " %" PRIu8 " - '" _YELLOW_("%s")"'",
@@ -305,27 +323,6 @@ static void piv_tag_dump_enum(const struct tlv *tlv, const struct piv_tag *tag, 
         }
     }
     PrintAndLogEx(NORMAL, " %" PRIu8 " - " _RED_("Unknown??"), tlv->value[0]);
-}
-
-static void piv_tag_dump_tlv(const struct tlv *tlv, const struct piv_tag *tag, int level) {
-    // We don't use parsing methods because we need to discard constructed tags
-    const unsigned char *buf = tlv->value;
-    size_t left = tlv->len;
-
-    while (left) {
-        struct tlv sub_tlv;
-        //const struct piv_tag *sub_tag;
-
-        if (!tlv_parse_tl(&buf, &left, &sub_tlv)) {
-            PrintAndLogEx(INFO, "%*sInvalid Tag-Len", (level * 4), " ");
-            continue;
-        }
-        sub_tlv.value = buf;
-        piv_tag_dump(&sub_tlv, level + 1);
-        buf += sub_tlv.len;
-        left -= sub_tlv.len;
-    }
-
 }
 
 static void piv_tag_dump_int_array(const struct tlv *tlv, const struct piv_tag *tag, int level) {
@@ -340,25 +337,26 @@ static void piv_tag_dump_int_array(const struct tlv *tlv, const struct piv_tag *
         max_labels++;
     }
 
+    PrintAndLogEx(NORMAL, "");
     while (left) {
         struct tlv sub_tlv;
         unsigned long v = 0;
-        if (!tlv_parse_tl(&buf, &left, &sub_tlv)) {
-            PrintAndLogEx(INFO, "%*sInvalid Tag-Len", (level * 4), " ");
-            continue;
+        if (tlv_parse_tl(&buf, &left, &sub_tlv) == false || sub_tlv.len > left) {
+            PrintAndLogEx(INFO, "%*s" _RED_("Invalid Tag-Len"), (level * 4), " ");
+            return;
         }
         sub_tlv.value = buf;
         if (index < max_labels) {
-            PrintAndLogEx(INFO, "%*s--%2" PRIx32 "[%02z" PRIx32 "] '%s':" NOLF, (level * 4), " ", sub_tlv.tag, sub_tlv.len, labels[index]);
+            PrintAndLogEx(INFO, "%*s-- %02X [%02zX] '%s': " NOLF, (level * 4), " ", sub_tlv.tag, sub_tlv.len, labels[index]);
         } else {
-            PrintAndLogEx(INFO, "%*s--%2" PRIx32 "[%02z" PRIx32 "] 'Unknown item index %" PRId32 "':" NOLF, (level * 4), " ", sub_tlv.tag, sub_tlv.len, index);
+            PrintAndLogEx(INFO, "%*s-- %02X [%02zX] 'Unknown item index %" PRId32 "': " NOLF, (level * 4), " ", sub_tlv.tag, sub_tlv.len, index);
         }
         if (sub_tlv.len <= sizeof(v)) {
             // We have enough space to convert to integer
             for (int i = 0; i < sub_tlv.len; i++) {
                 v = (v << 8) + sub_tlv.value[i];
             }
-            PrintAndLogEx(NORMAL, _YELLOW_("%lu") " bytes (" _YELLOW_("%lx") ")", v, v);
+            PrintAndLogEx(NORMAL, _YELLOW_("%lu") " bytes", v);
         } else {
             // Number is to big. Just print hex value
             PrintAndLogEx(NORMAL, _YELLOW_("0x%s"), sprint_hex_inrow(sub_tlv.value, sub_tlv.len));
@@ -435,20 +433,16 @@ static void piv_print_fascn(const uint8_t *buf, const size_t len, int level) {
     PrintAndLogEx(NORMAL, " LRC=[" _YELLOW_("%02" PRIx8) "]", lrc);
 }
 
-static bool piv_tag_dump(const struct tlv *tlv, int level) {
-    if (tlv == NULL) {
-        PrintAndLogEx(FAILED, "tlv is NULL");
-        return false;
+static void piv_tag_dump(const struct tlv *tlv, tlv_tag_t parent, int level) {
+    const struct piv_tag *tag = piv_get_tag(tlv);
+    if (parent == 0x7F61 && tlv->tag == 0x02) {
+        tag = &piv_tag_bit_count;
     }
 
-    const struct piv_tag *tag = piv_get_tag(tlv);
-
-    PrintAndLogEx(INFO, "%*s--%2" PRIu32 "[%02z" PRIx32 "] '%s':" NOLF, (level * 4), " ", tlv->tag, tlv->len, tag->name);
+    PrintAndLogEx(INFO, "%*s-- " _GREEN_("%02X") " [%02zX] '%s':" NOLF, (level * 4), " ", tlv->tag, tlv->len, tag->name);
 
     switch (tag->type) {
         case PIV_TAG_GENERIC:
-            PrintAndLogEx(NORMAL, "");
-            break;
         case PIV_TAG_HEXDUMP:
             PrintAndLogEx(NORMAL, "");
             print_buffer(tlv->value, tlv->len, level + 1);
@@ -467,7 +461,7 @@ static bool piv_tag_dump(const struct tlv *tlv, int level) {
             break;
         case PIV_TAG_TLV:
             PrintAndLogEx(NORMAL, "");
-            piv_tag_dump_tlv(tlv, tag, level);
+            piv_print_tlvs(tlv->value, tlv->len, tlv->tag, level + 1);
             break;
         case PIV_TAG_PRINTSTR:
             PrintAndLogEx(NORMAL, " '" NOLF);
@@ -478,15 +472,15 @@ static bool piv_tag_dump(const struct tlv *tlv, int level) {
             break;
         case PIV_TAG_GUID:
             if (tlv->len != 16) {
-                PrintAndLogEx(NORMAL, _RED_("<Invalid>"));
+                PrintAndLogEx(NORMAL, " " _RED_("<Invalid>"));
             } else {
                 struct guid guid = {0};
                 parse_guid(tlv->value, &guid);
-                PrintAndLogEx(NORMAL, " " _YELLOW_("{%08" PRIx32 "-%04" PRIx16 "-%04" PRIx16 "-") NOLF, guid.part1, guid.part2, guid.part3);
-                for (size_t i = 0; i < 8; i++) {
-                    PrintAndLogEx(NORMAL, _YELLOW_("%02" PRIx8) NOLF, guid.data[i]);
-                }
-                PrintAndLogEx(NORMAL, _YELLOW_("}"));
+                PrintAndLogEx(NORMAL, " " _YELLOW_("%08" PRIx32 "-%04" PRIx16 "-%04" PRIx16 "-%02x%02x-%02x%02x%02x%02x%02x%02x")
+                              , guid.part1, guid.part2, guid.part3
+                              , guid.data[0], guid.data[1], guid.data[2], guid.data[3]
+                              , guid.data[4], guid.data[5], guid.data[6], guid.data[7]
+                             );
             }
             break;
         case PIV_TAG_CERT:
@@ -499,43 +493,23 @@ static bool piv_tag_dump(const struct tlv *tlv, int level) {
             }
             break;
         case PIV_TAG_INTARRAY:
-            piv_tag_dump_int_array(tlv, tag, level + 2);
+            piv_tag_dump_int_array(tlv, tag, level + 1);
             break;
-    };
-
-    return true;
-}
-
-static void piv_print_cb(void *data, const struct tlv *tlv, int level, bool is_leaf) {
-    piv_tag_dump(tlv, level);
-    if (is_leaf) {
-        print_buffer(tlv->value, tlv->len, level);
     }
 }
 
-static void PrintTLV(const struct tlvdb *tlvdb) {
-    if (tlvdb) {
-        tlvdb_visit(tlvdb, piv_print_cb, NULL, 0);
+static void piv_print_tlvs(const uint8_t *buf, size_t len, tlv_tag_t parent, int level) {
+    while (len > 0) {
+        struct tlv tlv = {0};
+        if (tlv_parse_tl(&buf, &len, &tlv) == false || tlv.len > len) {
+            PrintAndLogEx(INFO, "%*s" _RED_("Invalid Tag-Len"), (level * 4), " ");
+            return;
+        }
+        tlv.value = buf;
+        piv_tag_dump(&tlv, parent, level);
+        buf += tlv.len;
+        len -= tlv.len;
     }
-}
-
-static void PrintTLVFromBuffer(const uint8_t *buf, size_t len) {
-    if (buf == NULL || len == 0) {
-        return;
-    }
-    struct tlvdb_root *root = calloc(1, sizeof(*root) + len);
-    if (root == NULL) {
-        PrintAndLogEx(WARNING, "Failed to allocate memory");
-        return;
-    }
-    root->len = len;
-    memcpy(root->buf, buf, len);
-    if (tlvdb_parse_root_multi(root) == true) {
-        PrintTLV(&(root->db));
-    } else {
-        PrintAndLogEx(WARNING, "TLV ERROR: Can't parse buffer as TLV tree.");
-    }
-    tlvdb_root_free(root);
 }
 
 static int PivGetData(Iso7816CommandChannel channel, const uint8_t tag[], size_t tag_len, bool verbose, struct tlvdb_root **result, uint16_t *sw) {
@@ -635,7 +609,7 @@ static int PivGetDataByCidAndPrint(Iso7816CommandChannel channel, const struct p
         switch (sw) {
             case ISO7816_OK:
                 if (decodeTLV == true) {
-                    PrintTLV(&(root->db));
+                    piv_print_tlvs(root->buf, root->len, 0, 0);
                 } else {
                     print_buffer(root->buf, root->len, 0);
                 }
@@ -1031,7 +1005,7 @@ static int PivAuthenticateSign(Iso7816CommandChannel channel, int alg_id, uint8_
     }
 
     if (decodeTLV) {
-        PrintTLVFromBuffer(buf, len);
+        piv_print_tlvs(buf, len, 0, 0);
     } else {
         print_buffer(sig.value, sig.len, 1);
     }
@@ -1077,7 +1051,7 @@ static int PivSelect(Iso7816CommandChannel channel, bool activateField, bool lea
 
     if (silent == false) {
         if (decodeTLV == true) {
-            PrintTLVFromBuffer(buf, len);
+            piv_print_tlvs(buf, len, 0, 0);
         } else {
             print_buffer(buf, len, 0);
         }
