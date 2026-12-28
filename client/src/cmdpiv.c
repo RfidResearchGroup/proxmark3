@@ -55,50 +55,51 @@ struct piv_container {
     size_t len;  // length of the hex-form if the tag (i.e. twice the byte size) for pretty printing
     enum piv_condition_t cond;
     const char *name;
+    bool pin;  // reading needs the PIN, SP800-73-5 part 1, table 2
 };
 
 #define PIV_TAG_ID(x) ((const uint8_t *)(x))
-#define PIV_CONTAINER_FINISH { (~0), NULL, 0, PIV_INVALID, NULL }
+#define PIV_CONTAINER_FINISH { (~0), NULL, 0, PIV_INVALID, NULL, false }
 
 // Source: SP800-73-4, Annex A
 // https://nvlpubs.nist.gov/nistpubs/specialpublications/nist.sp.800-73-4.pdf
 static const struct piv_container PIV_CONTAINERS[] = {
-    {0xDB00, PIV_TAG_ID("\x5F\xC1\x07"), 3, PIV_MANDATORY,   "Card Capability Container"},
-    {0x3000, PIV_TAG_ID("\x5F\xC1\x02"), 3, PIV_MANDATORY,   "Card Holder Unique Identifier"},
-    {0x0101, PIV_TAG_ID("\x5F\xC1\x05"), 3, PIV_MANDATORY,   "X.509 Certificate for PIV Authentication (key ref 9A)"},
-    {0x6010, PIV_TAG_ID("\x5F\xC1\x03"), 3, PIV_MANDATORY,   "Cardholder Fingerprints"},
-    {0x9000, PIV_TAG_ID("\x5F\xC1\x06"), 3, PIV_MANDATORY,   "Security Object"},
-    {0x6030, PIV_TAG_ID("\x5F\xC1\x08"), 3, PIV_MANDATORY,   "Cardholder Facial Image"},
-    {0x0500, PIV_TAG_ID("\x5F\xC1\x01"), 3, PIV_MANDATORY,   "X.509 Certificate for Card Authentication (key ref 9E)"},
-    {0x0100, PIV_TAG_ID("\x5F\xC1\x0A"), 3, PIV_CONDITIONAL, "X.509 Certificate for Digital Signature (key ref 9C)"},
-    {0x0102, PIV_TAG_ID("\x5F\xC1\x0B"), 3, PIV_CONDITIONAL, "X.509 Certificate for Key Management (key ref 9D)"},
-    {0x3001, PIV_TAG_ID("\x5F\xC1\x09"), 3, PIV_OPTIONAL,    "Printed Information"},
-    {0x6050, PIV_TAG_ID("\x7E"), 1, PIV_OPTIONAL,    "Discovery Object"},
-    {0x6060, PIV_TAG_ID("\x5F\xC1\x0C"), 3, PIV_OPTIONAL,    "Key History Object"},
-    {0x1001, PIV_TAG_ID("\x5F\xC1\x0D"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 1 (key ref 82)"},
-    {0x1002, PIV_TAG_ID("\x5F\xC1\x0E"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 2 (key ref 83)"},
-    {0x1003, PIV_TAG_ID("\x5F\xC1\x0F"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 3 (key ref 84)"},
-    {0x1004, PIV_TAG_ID("\x5F\xC1\x10"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 4 (key ref 85)"},
-    {0x1005, PIV_TAG_ID("\x5F\xC1\x11"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 5 (key ref 86)"},
-    {0x1006, PIV_TAG_ID("\x5F\xC1\x12"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 6 (key ref 87)"},
-    {0x1007, PIV_TAG_ID("\x5F\xC1\x13"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 7 (key ref 88)"},
-    {0x1008, PIV_TAG_ID("\x5F\xC1\x14"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 8 (key ref 89)"},
-    {0x1009, PIV_TAG_ID("\x5F\xC1\x15"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 9 (key ref 8A)"},
-    {0x100A, PIV_TAG_ID("\x5F\xC1\x16"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 10 (key ref 8B)"},
-    {0x100B, PIV_TAG_ID("\x5F\xC1\x17"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 11 (key ref 8C)"},
-    {0x100C, PIV_TAG_ID("\x5F\xC1\x18"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 12 (key ref 8D)"},
-    {0x100D, PIV_TAG_ID("\x5F\xC1\x19"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 13 (key ref 8E)"},
-    {0x100E, PIV_TAG_ID("\x5F\xC1\x1A"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 14 (key ref 8F)"},
-    {0x100F, PIV_TAG_ID("\x5F\xC1\x1B"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 15 (key ref 90)"},
-    {0x1010, PIV_TAG_ID("\x5F\xC1\x1C"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 16 (key ref 91)"},
-    {0x1011, PIV_TAG_ID("\x5F\xC1\x1D"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 17 (key ref 92)"},
-    {0x1012, PIV_TAG_ID("\x5F\xC1\x1E"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 18 (key ref 93)"},
-    {0x1013, PIV_TAG_ID("\x5F\xC1\x1F"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 19 (key ref 94)"},
-    {0x1014, PIV_TAG_ID("\x5F\xC1\x20"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 20 (key ref 95)"},
-    {0x1015, PIV_TAG_ID("\x5F\xC1\x21"), 3, PIV_OPTIONAL,    "Cardholder Iris Images"},
-    {0x1016, PIV_TAG_ID("\x7F\x61"), 2, PIV_OPTIONAL,    "Biometric Information Templates Group Template"},
-    {0x1017, PIV_TAG_ID("\x5F\xC1\x22"), 3, PIV_OPTIONAL,    "Secure Messaging Certificate Signer"},
-    {0x1018, PIV_TAG_ID("\x5F\xC1\x23"), 3, PIV_OPTIONAL,    "Pairing Code Reference Data Container"},
+    {0xDB00, PIV_TAG_ID("\x5F\xC1\x07"), 3, PIV_MANDATORY,   "Card Capability Container", false},
+    {0x3000, PIV_TAG_ID("\x5F\xC1\x02"), 3, PIV_MANDATORY,   "Card Holder Unique Identifier", false},
+    {0x0101, PIV_TAG_ID("\x5F\xC1\x05"), 3, PIV_MANDATORY,   "X.509 Certificate for PIV Authentication (key ref 9A)", false},
+    {0x6010, PIV_TAG_ID("\x5F\xC1\x03"), 3, PIV_MANDATORY,   "Cardholder Fingerprints", true},
+    {0x9000, PIV_TAG_ID("\x5F\xC1\x06"), 3, PIV_MANDATORY,   "Security Object", false},
+    {0x6030, PIV_TAG_ID("\x5F\xC1\x08"), 3, PIV_MANDATORY,   "Cardholder Facial Image", true},
+    {0x0500, PIV_TAG_ID("\x5F\xC1\x01"), 3, PIV_MANDATORY,   "X.509 Certificate for Card Authentication (key ref 9E)", false},
+    {0x0100, PIV_TAG_ID("\x5F\xC1\x0A"), 3, PIV_CONDITIONAL, "X.509 Certificate for Digital Signature (key ref 9C)", false},
+    {0x0102, PIV_TAG_ID("\x5F\xC1\x0B"), 3, PIV_CONDITIONAL, "X.509 Certificate for Key Management (key ref 9D)", false},
+    {0x3001, PIV_TAG_ID("\x5F\xC1\x09"), 3, PIV_OPTIONAL,    "Printed Information", true},
+    {0x6050, PIV_TAG_ID("\x7E"), 1, PIV_OPTIONAL,    "Discovery Object", false},
+    {0x6060, PIV_TAG_ID("\x5F\xC1\x0C"), 3, PIV_OPTIONAL,    "Key History Object", false},
+    {0x1001, PIV_TAG_ID("\x5F\xC1\x0D"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 1 (key ref 82)", false},
+    {0x1002, PIV_TAG_ID("\x5F\xC1\x0E"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 2 (key ref 83)", false},
+    {0x1003, PIV_TAG_ID("\x5F\xC1\x0F"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 3 (key ref 84)", false},
+    {0x1004, PIV_TAG_ID("\x5F\xC1\x10"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 4 (key ref 85)", false},
+    {0x1005, PIV_TAG_ID("\x5F\xC1\x11"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 5 (key ref 86)", false},
+    {0x1006, PIV_TAG_ID("\x5F\xC1\x12"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 6 (key ref 87)", false},
+    {0x1007, PIV_TAG_ID("\x5F\xC1\x13"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 7 (key ref 88)", false},
+    {0x1008, PIV_TAG_ID("\x5F\xC1\x14"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 8 (key ref 89)", false},
+    {0x1009, PIV_TAG_ID("\x5F\xC1\x15"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 9 (key ref 8A)", false},
+    {0x100A, PIV_TAG_ID("\x5F\xC1\x16"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 10 (key ref 8B)", false},
+    {0x100B, PIV_TAG_ID("\x5F\xC1\x17"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 11 (key ref 8C)", false},
+    {0x100C, PIV_TAG_ID("\x5F\xC1\x18"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 12 (key ref 8D)", false},
+    {0x100D, PIV_TAG_ID("\x5F\xC1\x19"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 13 (key ref 8E)", false},
+    {0x100E, PIV_TAG_ID("\x5F\xC1\x1A"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 14 (key ref 8F)", false},
+    {0x100F, PIV_TAG_ID("\x5F\xC1\x1B"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 15 (key ref 90)", false},
+    {0x1010, PIV_TAG_ID("\x5F\xC1\x1C"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 16 (key ref 91)", false},
+    {0x1011, PIV_TAG_ID("\x5F\xC1\x1D"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 17 (key ref 92)", false},
+    {0x1012, PIV_TAG_ID("\x5F\xC1\x1E"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 18 (key ref 93)", false},
+    {0x1013, PIV_TAG_ID("\x5F\xC1\x1F"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 19 (key ref 94)", false},
+    {0x1014, PIV_TAG_ID("\x5F\xC1\x20"), 3, PIV_OPTIONAL,    "Retired X.509 Certificate for Key Management 20 (key ref 95)", false},
+    {0x1015, PIV_TAG_ID("\x5F\xC1\x21"), 3, PIV_OPTIONAL,    "Cardholder Iris Images", true},
+    {0x1016, PIV_TAG_ID("\x7F\x61"), 2, PIV_OPTIONAL,    "Biometric Information Templates Group Template", false},
+    {0x1017, PIV_TAG_ID("\x5F\xC1\x22"), 3, PIV_OPTIONAL,    "Secure Messaging Certificate Signer", false},
+    {0x1018, PIV_TAG_ID("\x5F\xC1\x23"), 3, PIV_OPTIONAL,    "Pairing Code Reference Data Container", true},
     PIV_CONTAINER_FINISH,
 };
 
@@ -596,6 +597,21 @@ static int PivGetData(Iso7816CommandChannel channel, const uint8_t tag[], size_t
 
 static void piv_print_container_certs(const struct tlvdb_root *root);
 
+// the selected card offers VCI, the encrypted contactless mode of SP800-73.  Not supported here
+static bool s_card_has_vci = false;
+
+static const char *piv_contact_name(void) {
+    return s_card_has_vci ? "the contact interface or VCI" : "the contact interface";
+}
+
+static void piv_print_missing_access(Iso7816CommandChannel channel, const struct piv_container *cid) {
+    if (channel == CC_CONTACT) {
+        PrintAndLogEx(WARNING, "Access denied, needs " _YELLOW_("a PIN"));
+    } else {
+        PrintAndLogEx(WARNING, "Access denied, needs " _YELLOW_("%s%s"), piv_contact_name(), cid->pin ? ", and a PIN" : "");
+    }
+}
+
 static int PivGetDataByCidAndPrint(Iso7816CommandChannel channel, const struct piv_container *cid, bool decodeTLV, bool verbose) {
     struct tlvdb_root *root = NULL;
 
@@ -603,7 +619,7 @@ static int PivGetDataByCidAndPrint(Iso7816CommandChannel channel, const struct p
         return PM3_SUCCESS;
     }
 
-    PrintAndLogEx(INFO, "Getting %s [" _GREEN_("%s") "]", cid->name, sprint_hex_inrow(cid->tlv_tag, cid->len));
+    PrintAndLogEx(INFO, "Getting %s [ " _GREEN_("%s") " ]", cid->name, sprint_hex_inrow(cid->tlv_tag, cid->len));
 
     uint16_t sw = 0;
 
@@ -621,7 +637,7 @@ static int PivGetDataByCidAndPrint(Iso7816CommandChannel channel, const struct p
                 PrintAndLogEx(FAILED, "Container not found.");
                 break;
             case ISO7816_SECURITY_STATUS_NOT_SATISFIED:
-                PrintAndLogEx(WARNING, "Security conditions not met.");
+                piv_print_missing_access(channel, cid);
                 break;
             default:
                 if (verbose == true) {
@@ -643,7 +659,7 @@ static int PivGetDataByTagAndPrint(Iso7816CommandChannel channel, const uint8_t 
         }
     }
     if (PIV_CONTAINERS[idx].len == 0) {
-        struct piv_container cid = {0x00, tag, tag_len, PIV_OPTIONAL, "Getting unknown contained ID"};
+        struct piv_container cid = {0x00, tag, tag_len, PIV_OPTIONAL, "unknown container", false};
         return PivGetDataByCidAndPrint(channel, &cid, decodeTLV, verbose);
     }
     return PivGetDataByCidAndPrint(channel, &(PIV_CONTAINERS[idx]), decodeTLV, verbose);
@@ -1019,8 +1035,49 @@ out:
     return res;
 }
 
+// first byte of the PIN usage policy, SP800-73-5 part 1, 3.3.2
+static bool piv_read_pin_policy(Iso7816CommandChannel channel, uint8_t *policy) {
+    struct tlvdb_root *root = NULL;
+    struct tlv disc = {0};
+    struct tlv t = {0};
+    uint16_t sw = 0;
+
+    int res = PivGetData(channel, PIV_TAG_ID("\x7E"), 1, false, &root, &sw);
+    bool ok = (res == PM3_SUCCESS && sw == ISO7816_OK &&
+               piv_find_tlv(root->buf, root->len, 0x7E, &disc) &&
+               piv_find_tlv(disc.value, disc.len, 0x5F2F, &t) && t.len == 2);
+    if (ok) {
+        *policy = t.value[0];
+    } else {
+        PrintAndLogEx(DEBUG, "no discovery object, status %04X", sw);
+    }
+    tlvdb_root_free(root);
+    return ok;
+}
+
+// secure messaging cipher suite in the select answer, SP800-73-5 part 2, table 5
+static bool piv_has_secure_messaging(const uint8_t *buf, size_t len) {
+    struct tlv apt = {0};
+    struct tlv algs = {0};
+    if (piv_find_tlv(buf, len, 0x61, &apt) == false || piv_find_tlv(apt.value, apt.len, 0xAC, &algs) == false) {
+        return false;
+    }
+
+    const uint8_t *p = algs.value;
+    const uint8_t *end = algs.value + algs.len;
+    struct tlv t = {0};
+    while (piv_find_tlv(p, end - p, 0x80, &t)) {
+        if (t.len == 1 && (t.value[0] == 0x27 || t.value[0] == 0x2E)) {
+            return true;
+        }
+        p = t.value + t.len;
+    }
+    return false;
+}
+
 static int piv_select_applet(Iso7816CommandChannel channel, bool activateField, bool leaveFieldOn, bool silent, uint8_t applet[], size_t appletLen, uint8_t *buf, size_t max_len, size_t *len) {
     uint16_t sw = 0;
+    s_card_has_vci = false;
 
     int res = Iso7816Select(channel, activateField, leaveFieldOn, applet, appletLen, buf, max_len, len, &sw);
     if ((sw != 0) && (silent == false)) {
@@ -1039,6 +1096,11 @@ static int piv_select_applet(Iso7816CommandChannel channel, bool activateField, 
     if (sw != ISO7816_OK) {
         PrintAndLogEx(FAILED, "Applet selection failed. Card is not a PIV card.");
         return PM3_EFAILED;
+    }
+
+    uint8_t policy = 0;
+    if (leaveFieldOn && piv_has_secure_messaging(buf, *len) && piv_read_pin_policy(channel, &policy)) {
+        s_card_has_vci = ((policy & 0x08) == 0x08);
     }
     return PM3_SUCCESS;
 }
@@ -1505,27 +1567,24 @@ static bool piv_info_card_auth(Iso7816CommandChannel channel, mbedtls_x509_crt *
 
 // PIN usage policy of the discovery object, SP800-73-4 part 1, 3.3.2
 static void piv_info_pin_policy(Iso7816CommandChannel channel) {
-    struct tlvdb_root *root = NULL;
-    struct tlv disc = {0};
-    struct tlv t = {0};
-    uint16_t sw = 0;
-
-    int res = PivGetData(channel, PIV_TAG_ID("\x7E"), 1, false, &root, &sw);
-    if (res == PM3_SUCCESS && sw == ISO7816_OK &&
-            piv_find_tlv(root->buf, root->len, 0x7E, &disc) &&
-            piv_find_tlv(disc.value, disc.len, 0x5F2F, &t) && t.len == 2) {
-
-        PrintAndLogEx(SUCCESS, "PIN policy........ " _YELLOW_("%s%s%s%s")
-                      , (t.value[0] & 0x40) ? "PIV PIN" : "n/a"
-                      , (t.value[0] & 0x20) ? ", global PIN" : ""
-                      , (t.value[0] & 0x10) ? ", fingerprint" : ""
-                      , (t.value[0] & 0x08) ? ", contactless" : ""
-                     );
-    } else {
-        PrintAndLogEx(DEBUG, "no discovery object, status %04X", sw);
+    uint8_t policy = 0;
+    if (piv_read_pin_policy(channel, &policy) == false) {
         PrintAndLogEx(SUCCESS, "PIN policy........ n/a");
+        PrintAndLogEx(SUCCESS, "Contactless PIN... n/a");
+        return;
     }
-    tlvdb_root_free(root);
+
+    PrintAndLogEx(SUCCESS, "PIN policy........ " _YELLOW_("%s%s%s")
+                  , (policy & 0x40) ? "PIV PIN" : "n/a"
+                  , (policy & 0x20) ? ", global PIN" : ""
+                  , (policy & 0x10) ? ", fingerprint" : ""
+                 );
+
+    if (s_card_has_vci) {
+        PrintAndLogEx(SUCCESS, "Contactless PIN... " _YELLOW_("yes") " ( VCI%s )", (policy & 0x04) ? "" : ", needs pairing code");
+    } else {
+        PrintAndLogEx(SUCCESS, "Contactless PIN... " _YELLOW_("no"));
+    }
 }
 
 static int CmdPIVInfo(const char *Cmd) {
