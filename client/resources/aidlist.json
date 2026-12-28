@@ -2501,10 +2501,10 @@
     },
     {
         "AID": "A0000008381010",
-        "Vendor": "SL ",
+        "Vendor": "SL (Storstockholms Lokaltrafik)",
         "Country": "Sweden",
-        "Name": "SL Resekort",
-        "Description": "transport card",
+        "Name": "SL reseskort",
+        "Description": "Stockholm transit card, EMV-style closed loop",
         "Type": "transport"
     },
     {

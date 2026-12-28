@@ -4,6 +4,11 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Added `hf geldkarte` - balance and logs of German GeldKarte / girogo cards (@linuxgemini)
+- Fixed `aidlist.json` - SL reseskort (Stockholm) entry: vendor, name and description as the card reports them (@Lillecarl)
+- Fixed `hf mfu info` - configuration of NTAG I2C plus and NTAG 22x DNA is read from the right pages, their password try limit is respected (@linuxgemini)
+- Fixed `hf mfdes sim` - WriteRecord and ClearRecordFile take effect only at CommitTransaction (@matrix)
+- Fixed `lf t55xx deviceconfig` - now loads at boot (@founder4)
+- Added `piv info -i`, `piv dump` - pictures of the fingerprint minutiae (@iceman1001)
 - Added `piv info --pin` - printed data, fingerprints and photo, `-i` shows the photo (@iceman1001)
 - Added `piv dump` - saves the photo as an image file (@iceman1001)
 - Added `piv info` - checks the Security Object, that the certificates belong to the card, and for ROCA weak keys (@iceman1001)

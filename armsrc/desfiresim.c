@@ -1560,7 +1560,7 @@ static void desfire_sim_mark_dirty(desfire_sim_state_t *st, const desfire_em_fil
 // dropping an uncommitted value puts that back.
 static void desfire_sim_file_drop(desfire_em_file_t *f) {
 
-    if ((f->flags & DESFIRE_EM_FILE_DIRTY) == 0) {
+    if ((f->flags & (DESFIRE_EM_FILE_DIRTY | DESFIRE_EM_FILE_RECCOUNT)) == 0) {
         return;
     }
 
@@ -1570,7 +1570,7 @@ static void desfire_sim_file_drop(desfire_em_file_t *f) {
         f->u.value.value = v;
     }
 
-    f->flags &= (uint8_t)~DESFIRE_EM_FILE_DIRTY;
+    f->flags &= (uint8_t)~(DESFIRE_EM_FILE_DIRTY | DESFIRE_EM_FILE_RECCOUNT);
 }
 
 // CommitTransaction: every dirty file's shadow becomes the committed data.
@@ -1581,12 +1581,29 @@ static void desfire_sim_commit(desfire_sim_state_t *st) {
     for (uint16_t i = 0; i < st->hdr->filecount; i++) {
 
         desfire_em_file_t *f = (desfire_em_file_t *)&st->files[i];
-        if (f->app != st->selected || (f->flags & DESFIRE_EM_FILE_DIRTY) == 0) {
+        if (f->app != st->selected || (f->flags & (DESFIRE_EM_FILE_DIRTY | DESFIRE_EM_FILE_RECCOUNT)) == 0) {
             continue;
         }
 
-        memcpy(base + f->dataoff, base + f->shadow_off, f->datalen);
-        f->flags &= ~DESFIRE_EM_FILE_DIRTY;
+        if (f->flags & DESFIRE_EM_FILE_DIRTY) {
+            memcpy(base + f->dataoff, base + f->shadow_off, f->datalen);
+        }
+
+        // a record file's count changes only on commit -- M075031 4.6.7, 4.6.9
+        if (f->flags & DESFIRE_EM_FILE_RECCOUNT) {
+
+            uint32_t cur = 0;
+
+            if (f->flags & DESFIRE_EM_FILE_DIRTY) {
+                cur = f->u.record.currecords + 1;
+            }
+
+            if (cur <= f->u.record.maxrecords) {
+                f->u.record.currecords = cur;
+            }
+        }
+
+        f->flags &= (uint8_t)~(DESFIRE_EM_FILE_DIRTY | DESFIRE_EM_FILE_RECCOUNT);
     }
 }
 
@@ -1608,7 +1625,7 @@ static uint8_t desfire_sim_transaction_status(const desfire_sim_state_t *st) {
 
         const desfire_em_file_t *f = &st->files[i];
 
-        if (f->app == st->selected && (f->flags & DESFIRE_EM_FILE_DIRTY)) {
+        if (f->app == st->selected && (f->flags & (DESFIRE_EM_FILE_DIRTY | DESFIRE_EM_FILE_RECCOUNT))) {
             return MFDES_S_OPERATION_OK;
         }
     }
@@ -2087,6 +2104,11 @@ static uint16_t desfire_sim_write_apply(desfire_sim_state_t *st, uint8_t cmd,
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
             }
 
+            // a ClearRecordFile waits for commit -- M075031 4.6.7, Light table 110
+            if ((f->flags & (DESFIRE_EM_FILE_RECCOUNT | DESFIRE_EM_FILE_DIRTY)) == DESFIRE_EM_FILE_RECCOUNT) {
+                return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
+            }
+
             uint32_t off = buf[1] | (buf[2] << 8) | (buf[3] << 16);
             uint32_t n = buf[4] | (buf[5] << 8) | (buf[6] << 16);
             uint32_t rs = f->u.record.recordsize;
@@ -2112,9 +2134,8 @@ static uint16_t desfire_sim_write_apply(desfire_sim_state_t *st, uint8_t cmd,
             desfire_sim_mark_dirty(st, f);
             memcpy(base + desfire_sim_write_region(f) + (slot * rs) + off, buf + 7, n);
 
-            if (cur < max) {
-                ((desfire_em_file_t *)f)->u.record.currecords = cur + 1;
-            }
+            // counted on commit, until then more writes go to this record
+            ((desfire_em_file_t *)f)->flags |= DESFIRE_EM_FILE_RECCOUNT;
             return desfire_sim_maced(st, out, MFDES_S_OPERATION_OK, NULL, 0);
         }
 
@@ -2122,6 +2143,11 @@ static uint16_t desfire_sim_write_apply(desfire_sim_state_t *st, uint8_t cmd,
         case MFDES_UPDATE_RECORD2: {
 
             if (f->type != 0x03 && f->type != 0x04) {
+                return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
+            }
+
+            // a ClearRecordFile waits for commit -- Light table 113
+            if ((f->flags & (DESFIRE_EM_FILE_RECCOUNT | DESFIRE_EM_FILE_DIRTY)) == DESFIRE_EM_FILE_RECCOUNT) {
                 return desfire_sim_status(out, MFDES_E_PERMISSION_DENIED);
             }
 
@@ -3491,8 +3517,9 @@ static uint16_t desfire_sim_command(desfire_sim_state_t *st, uint8_t cmd, const 
             }
 
             // the records only go once the transaction is committed
-            desfire_sim_mark_dirty(st, f);
-            ((desfire_em_file_t *)f)->u.record.currecords = 0;
+            desfire_em_file_t *w = (desfire_em_file_t *)f;
+            w->flags &= (uint8_t)~DESFIRE_EM_FILE_DIRTY;    // uncommitted writes go with them
+            w->flags |= DESFIRE_EM_FILE_RECCOUNT;
             return desfire_sim_maced(st, out, MFDES_S_OPERATION_OK, NULL, 0);
         }
 

@@ -17485,7 +17485,8 @@
             "notes": [
                 "piv authsign -s -> card authentication key, random nonce",
                 "piv authsign -sk --nonce 01020304 -> select card, select applet, sign the nonce 01020304",
-                "piv authsign -s --slot 0x9A -> use the PIV authentication key"
+                "piv authsign -s --slot 0x9A -> use the PIV authentication key",
+                "piv authsign -sw --slot 0x9C --pin 123456 -> use the digital signature key, needs the PIN"
             ],
             "offline": false,
             "options": [
@@ -17498,13 +17499,14 @@
                 "--aid <hex> Applet ID to select. By default A0000003080000100 will be used",
                 "--nonce <hex> Nonce to sign, max 256 bytes (def: random)",
                 "--slot <dec|0xhex> Key slot, 0x9A, 0x9C, 0x9D, 0x9E (def: 0x9E, card auth)",
-                "--alg <dec|0xhex> Algorithm, 0x06=RSA-1024, 0x07=RSA-2048, 0x11=ECC-P256, 0x14=ECC-P384 (def: from certificate)"
+                "--alg <dec|0xhex> Algorithm, 0x06=RSA-1024, 0x07=RSA-2048, 0x11=ECC-P256, 0x14=ECC-P384 (def: from certificate)",
+                "--pin <dec> PIN, 6 to 8 digits"
             ],
-            "usage": "piv authsign [-hskatw] [--aid <hex>] [--nonce <hex>] [--slot <dec|0xhex>] [--alg <dec|0xhex>]"
+            "usage": "piv authsign [-hskatw] [--aid <hex>] [--nonce <hex>] [--slot <dec|0xhex>] [--alg <dec|0xhex>] [--pin <dec>]"
         },
         "piv dump": {
             "command": "piv dump",
-            "description": "Save all readable data objects of a PIV card to a JSON file, and its certificates to DER files. No PIN is sent unless you give one",
+            "description": "Save all readable data objects of a PIV card to a JSON file, its certificates to DER files and the photo and fingerprint minutiae to image files. No PIN is sent unless you give one",
             "notes": [
                 "piv dump",
                 "piv dump -w -> use the contact interface, reads more",
@@ -17546,10 +17548,11 @@
         },
         "piv info": {
             "command": "piv info",
-            "description": "Show who issued a PIV card, and check that it is genuine. No PIN is sent. The signatures are checked with the certificates on the card, the issuer of those is not checked",
+            "description": "Show who issued a PIV card, and check that it is genuine. With the PIN it also shows the printed data, photo and fingerprints. No PIN is sent unless you give one. The signatures are checked with the certificates on the card, the issuer of those is not checked",
             "notes": [
                 "piv info",
-                "piv info -w -> use the contact interface"
+                "piv info -w -> use the contact interface",
+                "piv info -w --pin 123456 -i -> also show the objects that need a PIN, and the pictures"
             ],
             "offline": false,
             "options": [
@@ -17557,9 +17560,11 @@
                 "-k, -K, --keep Keep field for next command",
                 "-a, -A, --apdu Show APDU requests and responses",
                 "-w, -W, --wired Send data via contact (iso7816) interface. (def: Contactless interface)",
-                "--aid <hex> Applet ID to select. By default A0000003080000100 will be used"
+                "--aid <hex> Applet ID to select. By default A0000003080000100 will be used",
+                "--pin <dec> PIN, 6 to 8 digits",
+                "-i, --images Show the photo and fingerprint minutiae, needs the PIN"
             ],
-            "usage": "piv info [-hkaw] [--aid <hex>]"
+            "usage": "piv info [-hkawi] [--aid <hex>] [--pin <dec>]"
         },
         "piv list": {
             "command": "piv list",
@@ -19131,6 +19136,6 @@
     "metadata": {
         "commands_extracted": 1069,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-28T15:37:32+00:00"
+        "extracted_on": "2026-12-28T16:03:48+00:00"
     }
 }
