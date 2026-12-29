@@ -591,7 +591,16 @@ set_target_properties(fullimage.stage1.elf PROPERTIES # The 'fullimage.stage1.el
 )
 target_link_options(fullimage.stage1.elf PRIVATE -Wl,-Map=${PROJECT_BINARY_DIR}/${PROJECT_NAME}.map) # output map file
 
+get_filename_component(MCU_EXT "${LDSCRIPT}" LAST_EXT)
 foreach (stage fullimage.stage0.elf fullimage.stage1.elf)
+    if ("${APP_CFLAGS}" MATCHES "WITH_COMPRESSION")
+        target_link_options(${stage} PRIVATE -Wl,--defsym=__pack_data__=1)
+    endif ()
+    set_property(TARGET ${stage} APPEND PROPERTY LINK_DEPENDS
+            ${LDSCRIPT} ${CMAKE_CURRENT_LIST_DIR}/ldscript.osimage.sections
+            ${CMAKE_CURRENT_LIST_DIR}/ldscript.osimage.phdrs
+            ${CMAKE_CURRENT_LIST_DIR}/../common_arm/ldscript.common
+            ${CMAKE_CURRENT_LIST_DIR}/../common_arm/ldscript.defs${MCU_EXT})
     target_link_options(${stage} PRIVATE -L ${CMAKE_CURRENT_LIST_DIR} -T ${LDSCRIPT} ${CROSS_LDFLAGS})
     target_link_options(${stage} PRIVATE -flto=auto -Os -mthumb -mthumb-interwork -fno-builtin -fno-common -ffunction-sections -fdata-sections)
     target_link_libraries(${stage} ${LIBS})
@@ -642,11 +651,20 @@ add_custom_command(
 
 # ---------------- 8. Pack data bin and gen fullimage.elf ----------------
 if ("${APP_CFLAGS}" MATCHES "WITH_COMPRESSION|WITH_COMPRESSION=1")
+    # ld -R needs the stage1 symbols until objcopy strips the final ELF.
+    string(TOUPPER "${CMAKE_BUILD_TYPE}" config)
+    if ("${CMAKE_EXE_LINKER_FLAGS} ${CMAKE_EXE_LINKER_FLAGS_${config}}" MATCHES "(^|[ \t,])(-s|--strip-all)([ \t,]|$)")
+        target_link_options(fullimage.stage1.elf PRIVATE -Wl,--strip-debug)
+    endif ()
+    set(PACKED_SCRIPT ${CMAKE_CURRENT_LIST_DIR}/ldscript.osimage.packed)
     add_custom_command(
             OUTPUT ${FINAL_ELF}
-            # COMMAND ${CMAKE_COMMAND} -E echo "[=] LD(8) fullimage.elf (with compression)"
+            BYPRODUCTS ${OBJDIR}/fullimage.data.check.o
+            COMMAND ${CMAKE_COMMAND} -E rm -f ${FINAL_ELF} ${OUTPUT_S19} ${OUTPUT_FINAL_HEX} ${OUTPUT_FINAL_BIN}
+            COMMAND ${CMAKE_LINKER} -s -T ${PACKED_SCRIPT} -R ${STAGE1_ELF}
+                    -b binary ${DATA_BIN_Z} -o ${OBJDIR}/fullimage.data.check.o
             COMMAND ${CMAKE_OBJCOPY} -O elf32-littlearm --strip-all --remove-section .logtext --update-section .data=${DATA_BIN_Z} ${STAGE1_ELF} ${FINAL_ELF}
-            DEPENDS ${STAGE1_ELF} ${DATA_BIN_Z}
+            DEPENDS ${STAGE1_ELF} ${DATA_BIN_Z} ${PACKED_SCRIPT}
             COMMENT "Put the compressed '.data' section to 'fullimage.stage1.elf' for build 'fullimage.elf'"
             VERBATIM
     )
