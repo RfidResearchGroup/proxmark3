@@ -1757,16 +1757,23 @@ static int CmdBreak(const char *Cmd) {
     CLIParserInit(&ctx, "hw break",
                   "send break loop package",
                   "hw break\n"
+                  "hw break --off     -> also turn off the antenna field\n"
                  );
 
     void *argtable[] = {
         arg_param_begin,
+        arg_lit0(NULL, "off", "turn off the antenna field"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
+    bool field_off = arg_get_lit(ctx, 1);
     CLIParserFree(ctx);
     clearCommandBuffer();
     SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+
+    if (field_off) {
+        SendCommandNG(CMD_FPGA_MAJOR_MODE_OFF, NULL, 0);
+    }
     return PM3_SUCCESS;
 }
 
