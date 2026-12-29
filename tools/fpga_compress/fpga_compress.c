@@ -43,45 +43,6 @@ static void usage(void) {
     fprintf(stdout, "          Compress the ARM .logtext section (firmware log strings) for the .logblob section\n\n");
 }
 
-static int logtext_file(const char *infile_name, const char *outfile_name) {
-    FILE *infile = fopen(infile_name, "rb");
-    if (infile == NULL) {
-        fprintf(stderr, "Error. Cannot open input file %s\n\n", infile_name);
-        return (EXIT_FAILURE);
-    }
-    fseek(infile, 0, SEEK_END);
-    long insize = ftell(infile);
-    fseek(infile, 0, SEEK_SET);
-    uint8_t *text = (insize > 0) ? malloc(insize) : NULL;
-    if (text == NULL || fread(text, 1, insize, infile) != (size_t)insize) {
-        fprintf(stderr, "Error. Cannot read input file %s\n\n", infile_name);
-        free(text);
-        fclose(infile);
-        return (EXIT_FAILURE);
-    }
-    fclose(infile);
-
-    uint8_t *blob = NULL;
-    size_t blobsize = logtext_compress(text, insize, &blob);
-    free(text);
-    if (blobsize == 0) {
-        return (EXIT_FAILURE);
-    }
-
-    FILE *outfile = fopen(outfile_name, "wb");
-    if (outfile == NULL || fwrite(blob, 1, blobsize, outfile) != blobsize) {
-        fprintf(stderr, "Error. Cannot write output file %s\n\n", outfile_name);
-        free(blob);
-        if (outfile) {
-            fclose(outfile);
-        }
-        return (EXIT_FAILURE);
-    }
-    free(blob);
-    fclose(outfile);
-    return (EXIT_SUCCESS);
-}
-
 // Read a whole file, at most max_size bytes. Returns a malloc'ed buffer or NULL
 static uint8_t *read_whole_file(FILE *infile, uint32_t max_size, uint32_t *size) {
     if (fseek(infile, 0L, SEEK_END) != 0) {
@@ -104,6 +65,40 @@ static uint8_t *read_whole_file(FILE *infile, uint32_t max_size, uint32_t *size)
     }
     *size = (uint32_t)len;
     return buf;
+}
+
+static int logtext_file(const char *infile_name, const char *outfile_name) {
+    FILE *infile = fopen(infile_name, "rb");
+    if (infile == NULL) {
+        fprintf(stderr, "Error. Cannot open input file %s\n\n", infile_name);
+        return (EXIT_FAILURE);
+    }
+    uint32_t insize;
+    uint8_t *text = read_whole_file(infile, UINT16_MAX, &insize);
+    fclose(infile);
+    if (text == NULL) {
+        fprintf(stderr, "Error. Cannot read log text from %s (expected 1..65535 bytes)\n", infile_name);
+        return (EXIT_FAILURE);
+    }
+
+    uint8_t *blob = NULL;
+    size_t blobsize = logtext_compress(text, insize, &blob);
+    free(text);
+    if (blobsize == 0) {
+        return (EXIT_FAILURE);
+    }
+
+    FILE *outfile = fopen(outfile_name, "wb");
+    bool written = outfile && fwrite(blob, 1, blobsize, outfile) == blobsize;
+    free(blob);
+    if (outfile && fclose(outfile) != 0) {
+        written = false;
+    }
+    if (!written) {
+        fprintf(stderr, "Error. Cannot write output file %s\n\n", outfile_name);
+        return (EXIT_FAILURE);
+    }
+    return (EXIT_SUCCESS);
 }
 
 // Compress data as one LZ4 stream of [int length][block] records, each block at most

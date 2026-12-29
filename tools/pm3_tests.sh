@@ -259,6 +259,28 @@ function CheckExecute() {
   return $RESULT
 }
 
+# -l checks every string with the firmware decoder. Span multiple blocks.
+function TestLogtext() (
+  local tmp msg
+  set -o pipefail
+  tmp=$(mktemp -d) || return 1
+  trap 'rm -f "$tmp/messages" "$tmp/blob"; rmdir "$tmp"' EXIT
+  # Short local repeats favour a small dictionary, long cross-block repeats a large one.
+  printf 'repeated message %03d\0\0' {1..64} > "$tmp/messages"
+  "$FPGACPMPRESSBIN" -l "$tmp/messages" "$tmp/blob" | grep -F '(7% budget)' || return 1
+  msg=$(printf '%03d' {1..150})
+  printf '%s\0' "$msg" "$msg" "$msg" > "$tmp/messages"
+  "$FPGACPMPRESSBIN" -l "$tmp/messages" "$tmp/blob" | grep -F '(11% budget)' || return 1
+  # A whole message, including the NUL, must fit in one 512-byte block.
+  printf '%0511d\0' 0 > "$tmp/messages"
+  "$FPGACPMPRESSBIN" -l "$tmp/messages" "$tmp/blob" || return 1
+  printf '%0512d\0' 0 > "$tmp/messages"
+  "$FPGACPMPRESSBIN" -l "$tmp/messages" "$tmp/blob" 2>/dev/null && return 1
+  printf 'missing terminator' > "$tmp/messages"
+  "$FPGACPMPRESSBIN" -l "$tmp/messages" "$tmp/blob" 2>/dev/null && return 1
+  head -c 4 "$tmp/blob"
+)
+
 echo -e "\n${C_BLUE}Iceman Proxmark3 test tool ${C_NC}\n"
 
 echo -n "work directory: "
@@ -319,6 +341,7 @@ while true; do
     if $TESTALL || $TESTFPGACOMPRESS; then
       echo -e "\n${C_BLUE}Testing fpgacompress:${C_NC} ${FPGACPMPRESSBIN:=./tools/fpga_compress/fpga_compress}"
       if ! CheckFileExist "fpgacompress exists"            "$FPGACPMPRESSBIN"; then break; fi
+      if ! CheckExecute "firmware log text round trip"     "TestLogtext" "^L4D1$"; then break; fi
     fi
     if $TESTALL || $TESTMFKEY; then
       echo -e "\n${C_BLUE}Testing mfkey:${C_NC} ${MFKEY32V2BIN:=./tools/mfc/card_reader/mfkey32v2} ${MFKEY32NESTEDBIN:=./tools/mfc/card_reader/mfkey32nested} ${MFKEY64BIN:=./tools/mfc/card_reader/mfkey64}"
