@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed - a HF field kept on with `-k` is switched off when a command needs another FPGA image, like `lf read` (@iceman1001)
 - Added `hw break --off` - also turns off the antenna field (@iceman1001)
 - Fixed `hf felica` - RDV4 hung with the field on, when a new client used a field kept on with `-k` (@iceman1001)
 - Changed `hf mfdes info`, `getversion` - show the chip factory of DESFire EV3 (@linuxgemini)
