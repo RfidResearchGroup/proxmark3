@@ -6221,7 +6221,7 @@ void DetectNACKbug(void) {
         WDT_HIT();
 
         // Test if the action was cancelled
-        if (checkbtn_cnt == 1000) {
+        if (checkbtn_cnt == 10) {  // a round is ~79 ms, mostly waiting for sync_time
             if (BUTTON_PRESS() || data_available()) {
                 status = PM3_EOPABORTED;
                 break;
