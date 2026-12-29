@@ -893,7 +893,7 @@ bool emv_tag_value_summary(const struct tlv *tlv, char *summary, size_t capacity
     } else if (tlv->tag == 0x50 || tlv->tag == 0x5f20 || tlv->tag == 0x5f2d ||
                tlv->tag == 0x9f12 || tlv->tag == 0x9f4e || tlv->tag == 0x8a) {
         char string[25];
-        for (size_t i = 0; i < tlv->len; i++)
+        for (size_t i = 0; i < tlv->len && i < sizeof(string); i++)
             string[i] = tlv->value[i] >= 0x20 && tlv->value[i] <= 0x7e ? tlv->value[i] : '.';
         string[tlv->len] = 0;
         written = snprintf(summary, capacity, "\"%s\" (hex %s)", string, raw);
