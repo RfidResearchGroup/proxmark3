@@ -920,6 +920,7 @@ SRCS =  mifare/aiddesfire.c \
         hitagpro_core.c \
         jansson_path.c \
         jsonutils.c \
+        iso3166.c \
         iso4217.c \
         iso7816/apduinfo.c \
         iso7816/iso7816core.c \

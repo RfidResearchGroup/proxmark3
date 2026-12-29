@@ -544,6 +544,7 @@ set (TARGET_SOURCES
         ${PM3_ROOT}/client/src/hidsio.c
         ${PM3_ROOT}/client/src/hitagaes_core.c
         ${PM3_ROOT}/client/src/hitagpro_core.c
+        ${PM3_ROOT}/client/src/iso3166.c
         ${PM3_ROOT}/client/src/iso4217.c
         ${PM3_ROOT}/client/src/jansson_path.c
         ${PM3_ROOT}/client/src/jsonutils.c

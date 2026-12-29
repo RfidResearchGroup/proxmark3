@@ -761,7 +761,7 @@ static bool piv_find_tlv(const uint8_t *buf, size_t len, tlv_tag_t tag, struct t
     return false;
 }
 
-// crt must be initialized
+// PM3_ECARDEXCHANGE if the card is lost. crt must be initialized
 static int piv_read_cert(Iso7816CommandChannel channel, uint8_t key_id, mbedtls_x509_crt *crt) {
     uint8_t tag[3] = {0};
     if (piv_key_cert_tag(key_id, tag) == false) {
@@ -772,7 +772,7 @@ static int piv_read_cert(Iso7816CommandChannel channel, uint8_t key_id, mbedtls_
     uint16_t sw = 0;
     int res = PivGetData(channel, tag, sizeof(tag), false, &root, &sw);
     if (res != PM3_SUCCESS) {
-        return res;
+        return (sw == 0) ? PM3_ECARDEXCHANGE : PM3_ESOFT;
     }
 
     res = PM3_ESOFT;
@@ -1069,8 +1069,8 @@ out:
     return res;
 }
 
-// first byte of the PIN usage policy, SP800-73-5 part 1, 3.3.2
-static bool piv_read_pin_policy(Iso7816CommandChannel channel, uint8_t *policy) {
+// first byte of the PIN usage policy, SP800-73-5 part 1, 3.3.2. PM3_ECARDEXCHANGE if the card is lost
+static int piv_read_pin_policy(Iso7816CommandChannel channel, uint8_t *policy) {
     struct tlvdb_root *root = NULL;
     struct tlv disc = {0};
     struct tlv t = {0};
@@ -1086,7 +1086,11 @@ static bool piv_read_pin_policy(Iso7816CommandChannel channel, uint8_t *policy) 
         PrintAndLogEx(DEBUG, "no discovery object, status %04X", sw);
     }
     tlvdb_root_free(root);
-    return ok;
+
+    if (res != PM3_SUCCESS && sw == 0) {
+        return PM3_ECARDEXCHANGE;
+    }
+    return ok ? PM3_SUCCESS : PM3_ESOFT;
 }
 
 // secure messaging cipher suite in the select answer, SP800-73-5 part 2, table 5
@@ -1133,7 +1137,7 @@ static int piv_select_applet(Iso7816CommandChannel channel, bool activateField, 
     }
 
     uint8_t policy = 0;
-    if (leaveFieldOn && piv_has_secure_messaging(buf, *len) && piv_read_pin_policy(channel, &policy)) {
+    if (leaveFieldOn && piv_has_secure_messaging(buf, *len) && piv_read_pin_policy(channel, &policy) == PM3_SUCCESS) {
         s_card_has_vci = ((policy & 0x08) == 0x08);
     }
     return PM3_SUCCESS;
@@ -1626,12 +1630,17 @@ static void piv_print_oids(const char *label, const mbedtls_x509_sequence *list)
             }
         }
 
-        size_t need = strlen(name) + ((n > 0) ? 2 : 0);
-        if (n + need >= sizeof(line)) {
+        size_t len = strlen(name);
+        if (n + 2 + len >= sizeof(line)) {
             break;
         }
-        snprintf(line + n, sizeof(line) - n, "%s%s", (n > 0) ? ", " : "", name);
-        n += need;
+
+        if (n > 0) {
+            memcpy(line + n, ", ", 2);
+            n += 2;
+        }
+        memcpy(line + n, name, len);
+        n += len;
     }
 
     if (n > 0) {
@@ -1771,6 +1780,7 @@ struct piv_objects {
     Iso7816CommandChannel channel;
     struct tlvdb_root *root[ARRAYLEN(PIV_CONTAINERS)];
     bool tried[ARRAYLEN(PIV_CONTAINERS)];
+    bool lost;  // the card stopped answering
 };
 
 // content of the object with container id cid. False and an empty content if it can't be read
@@ -1782,12 +1792,13 @@ static bool piv_get_object(struct piv_objects *objs, uint32_t cid, struct tlv *c
             continue;
         }
 
-        if (objs->tried[i] == false) {
+        if (objs->tried[i] == false && objs->lost == false) {
             objs->tried[i] = true;
             uint16_t sw = 0;
             int res = PivGetData(objs->channel, c->tlv_tag, c->len, false, &objs->root[i], &sw);
             if (res != PM3_SUCCESS || sw != ISO7816_OK) {
                 PrintAndLogEx(DEBUG, "no %s, status %04X", c->name, sw);
+                objs->lost = (res != PM3_SUCCESS && sw == 0);
                 tlvdb_root_free(objs->root[i]);
                 objs->root[i] = NULL;
             }
@@ -1822,6 +1833,9 @@ static void piv_info_security_object(struct piv_objects *objs, mbedtls_x509_crt 
     struct tlv cms = {0};
     struct tlv content = {0};
     if (piv_get_object(objs, PIV_CID_SECURITY, &so) == false) {
+        if (objs->lost) {
+            return;
+        }
         PrintAndLogEx(SUCCESS, "Security object... n/a");
         return;
     }
@@ -1887,6 +1901,10 @@ static void piv_info_security_object(struct piv_objects *objs, mbedtls_x509_crt 
         }
     }
 
+    if (objs->lost) {
+        return;
+    }
+
     if (changed_n > 0) {
         verdict = PM3_EFAILED;
     }
@@ -1906,6 +1924,10 @@ static void piv_add_key(char *list, size_t size, uint8_t key_id) {
 // Checks over the certificates of the card keys.  auth is the one of key 9E, NULL if it has none
 static void piv_info_keys(struct piv_objects *objs, mbedtls_x509_crt *auth) {
     static const uint8_t keys[] = {0x9A, 0x9C, 0x9D, 0x9E};
+    if (objs->lost) {
+        return;
+    }
+
     struct tlv chuid = {0};
     struct tlv fascn = {0};
     struct tlv guid = {0};
@@ -1932,8 +1954,17 @@ static void piv_info_keys(struct piv_objects *objs, mbedtls_x509_crt *auth) {
         mbedtls_x509_crt tmp;
         mbedtls_x509_crt_init(&tmp);
         const mbedtls_x509_crt *crt = (keys[i] == 0x9E) ? auth : &tmp;
-        if (crt == &tmp && piv_read_cert(objs->channel, keys[i], &tmp) != PM3_SUCCESS) {
-            crt = NULL;
+        if (crt == &tmp) {
+            int res = piv_read_cert(objs->channel, keys[i], &tmp);
+            if (res != PM3_SUCCESS) {
+                crt = NULL;
+            }
+
+            if (res == PM3_ECARDEXCHANGE) {
+                objs->lost = true;
+                mbedtls_x509_crt_free(&tmp);
+                return;
+            }
         }
 
         if (crt == NULL) {
@@ -2190,6 +2221,9 @@ static void piv_info_chuid(struct piv_objects *objs, mbedtls_x509_crt *crt, cons
     struct tlv chuid = {0};
     struct tlv t = {0};
     piv_get_object(objs, PIV_CID_CHUID, &chuid);
+    if (objs->lost) {
+        return;
+    }
 
     char fascn[41] = {0};
     if (piv_find_tlv(chuid.value, chuid.len, 0x30, &t) == false) {
@@ -2229,10 +2263,20 @@ static void piv_info_chuid(struct piv_objects *objs, mbedtls_x509_crt *crt, cons
 }
 
 // crt must be initialized
-static bool piv_info_card_auth(Iso7816CommandChannel channel, mbedtls_x509_crt *crt) {
+static bool piv_info_card_auth(struct piv_objects *objs, mbedtls_x509_crt *crt) {
+    if (objs->lost) {
+        return false;
+    }
+
     const uint8_t key_id = 0x9E;
 
-    if (piv_read_cert(channel, key_id, crt) != PM3_SUCCESS) {
+    int res = piv_read_cert(objs->channel, key_id, crt);
+    if (res == PM3_ECARDEXCHANGE) {
+        objs->lost = true;
+        return false;
+    }
+
+    if (res != PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "Card auth key..... n/a");
         return false;
     }
@@ -2252,11 +2296,12 @@ static bool piv_info_card_auth(Iso7816CommandChannel channel, mbedtls_x509_crt *
         size_t len = 0;
         uint16_t sw = 0;
         struct tlv sig = {0};
-        if (piv_sign(channel, alg_id, key_id, nonce, nonce_len, buf, sizeof(buf), &len, &sig, &sw) == PM3_SUCCESS) {
+        if (piv_sign(objs->channel, alg_id, key_id, nonce, nonce_len, buf, sizeof(buf), &len, &sig, &sw) == PM3_SUCCESS) {
             verdict = piv_verify(crt, alg_id, nonce, nonce_len, &sig);
         } else {
             PrintAndLogEx(DEBUG, "card did not sign, status %04X", sw);
             verdict = PM3_ESOFT;
+            objs->lost = (sw == 0);
         }
     }
     PrintAndLogEx(SUCCESS, "Card auth key..... " _YELLOW_("%s") " ( %s )", piv_alg_name(alg_id), piv_verdict(verdict));
@@ -2264,9 +2309,19 @@ static bool piv_info_card_auth(Iso7816CommandChannel channel, mbedtls_x509_crt *
 }
 
 // PIN usage policy of the discovery object, SP800-73-4 part 1, 3.3.2
-static void piv_info_pin_policy(Iso7816CommandChannel channel) {
+static void piv_info_pin_policy(struct piv_objects *objs) {
+    if (objs->lost) {
+        return;
+    }
+
     uint8_t policy = 0;
-    if (piv_read_pin_policy(channel, &policy) == false) {
+    int res = piv_read_pin_policy(objs->channel, &policy);
+    if (res == PM3_ECARDEXCHANGE) {
+        objs->lost = true;
+        return;
+    }
+
+    if (res != PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "PIN policy........ n/a");
         PrintAndLogEx(SUCCESS, "Contactless PIN... n/a");
         return;
@@ -2301,6 +2356,9 @@ static void piv_info_printed(struct piv_objects *objs) {
 
     struct tlv printed = {0};
     if (piv_get_object(objs, PIV_CID_PRINTED, &printed) == false) {
+        if (objs->lost) {
+            return;
+        }
         PrintAndLogEx(SUCCESS, "Printed info...... n/a");
         return;
     }
@@ -2340,6 +2398,10 @@ static void piv_info_photo(struct piv_objects *objs, mbedtls_x509_crt *crt, bool
         ext = piv_photo_image(&bio.record, &image);
     }
 
+    if (objs->lost) {
+        return;
+    }
+
     if (ext == NULL) {
         PrintAndLogEx(SUCCESS, "Photo............. n/a");
         return;
@@ -2359,6 +2421,10 @@ static void piv_info_fingerprints(struct piv_objects *objs, mbedtls_x509_crt *cr
     const uint8_t *finger = NULL;
     if (piv_get_object(objs, PIV_CID_FINGERPRINT, &obj) && piv_parse_biometric(&obj, &bio)) {
         finger = piv_next_finger(&bio.record, &pos);
+    }
+
+    if (objs->lost) {
+        return;
     }
 
     if (finger == NULL) {
@@ -2467,10 +2533,10 @@ static int CmdPIVInfo(const char *Cmd) {
         struct piv_objects objs = {.channel = channel};
         piv_info_chuid(&objs, &chuid_crt, &signer);
         piv_info_security_object(&objs, &chuid_crt);
-        bool have_auth = piv_info_card_auth(channel, &auth_crt);
+        bool have_auth = piv_info_card_auth(&objs, &auth_crt);
         piv_info_keys(&objs, have_auth ? &auth_crt : NULL);
         piv_info_key_history(&objs);
-        piv_info_pin_policy(channel);
+        piv_info_pin_policy(&objs);
         if (pin_len > 0) {
             piv_info_printed(&objs);
             piv_info_photo(&objs, &chuid_crt, show_images);
@@ -2485,7 +2551,10 @@ static int CmdPIVInfo(const char *Cmd) {
             piv_print_cert_info("CHUID signer certificate", signer);
         }
         PrintAndLogEx(NORMAL, "");
-        if (pin_len == 0 && channel == CC_CONTACT) {
+        if (objs.lost) {
+            PrintAndLogEx(FAILED, "Lost the card, info is not complete");
+            res = PM3_ECARDEXCHANGE;
+        } else if (pin_len == 0 && channel == CC_CONTACT) {
             PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("piv info -w --pin <pin>") "` for printed data, photo and fingerprints");
         }
         piv_free_objects(&objs);

@@ -982,6 +982,8 @@ static bool DesfirePrintVersionInfo(const mfdes_info_res_t *info, nxp_cardtype_t
 
     if (major == 2 && minor == 0)
         PrintAndLogEx(INFO, "\t2.0 - DESFire Ev2, Originality check, proximity check, EAL5");
+    if (major == 2 && minor == 1)
+        PrintAndLogEx(INFO, "\t2.1 - DESFire Ev2, Originality check, proximity check, EAL5");
     if (major == 2 && minor == 2)
         PrintAndLogEx(INFO, "\t2.2 - DESFire Ev2 XL, Originality check, proximity check, EAL5");
 

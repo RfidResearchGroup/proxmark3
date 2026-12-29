@@ -4,7 +4,12 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `nfc decode` - a signature record of version 2 with ECDSA crashed the client (@founder4)
+- Fixed `hf mfu restore`, `hf mfu wipe` - a wrong key is only tried once, not on every page. That could lock the tag for good (@linuxgemini)
+- Changed Calypso ICC info - names all ISO 3166 countries (@iceman1001)
+- Fixed `hf mfdes info` - version line for DESFire EV2 with software version 2.1 (@iceman1001)
 - Added `hf geldkarte` - balance and logs of German GeldKarte / girogo cards (@linuxgemini)
+- Fixed `piv info` - stops when the card is lost, instead of a timeout for each object (@iceman1001)
+- Fixed ISO14443-4 on type A - noise while a slow card is working no longer loses its answer (@iceman1001)
 - Fixed `aidlist.json` - SL reseskort (Stockholm) entry: vendor, name and description as the card reports them (@Lillecarl)
 - Fixed `hf mfu info` - configuration of NTAG I2C plus and NTAG 22x DNA is read from the right pages, their password try limit is respected (@linuxgemini)
 - Fixed `hf mfdes sim` - WriteRecord and ClearRecordFile take effect only at CommitTransaction (@matrix)
