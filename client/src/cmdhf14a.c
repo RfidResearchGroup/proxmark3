@@ -264,6 +264,8 @@ static const hintAIDList_t hintAIDList[] = {
 static uint16_t gs_frame_len = 0;
 static uint8_t gs_frames_num = 0;
 static uint16_t atsFSC[] = {16, 24, 32, 40, 48, 64, 96, 128, 256};
+// FSCI 9 - C, only printed. Our own frames stay at 256 or less
+static const uint16_t atsFSCext[] = {512, 1024, 2048, 4096};
 static int gs_held_types = MTNONE;  // MTEMV / HID_SEOS / MTPIV hints the last infoHF14A held back
 static int gs_info_types = MTNONE;  // info commands the last infoHF14A card hints at, MTCLASSIC / MTULTRALIGHT / MTDESFIRE / MTPIV
 
@@ -3718,16 +3720,23 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                 ta1 = (card.ats[1] & 0x10) == 0x10;
                 tb1 = (card.ats[1] & 0x20) == 0x20;
                 tc1 = (card.ats[1] & 0x40) == 0x40;
-                int16_t fsci = card.ats[1] & 0x0f;
+                uint8_t fsci = card.ats[1] & 0x0f;
+
+                char fsc[8] = "RFU";
+                if (fsci < ARRAYLEN(atsFSC)) {
+                    snprintf(fsc, sizeof(fsc), "%u", atsFSC[fsci]);
+                } else if (fsci - ARRAYLEN(atsFSC) < ARRAYLEN(atsFSCext)) {
+                    snprintf(fsc, sizeof(fsc), "%u", atsFSCext[fsci - ARRAYLEN(atsFSC)]);
+                }
 
                 PrintAndLogEx(INFO, "     ..." _YELLOW_("%02X") "............  T0    TA1 is%s present, TB1 is%s present, "
-                              "TC1 is%s present, FSCI is %d (FSC = %d)",
+                              "TC1 is%s present, FSCI is %u (FSC = %s)",
                               card.ats[1],
                               (ta1 ? "" : _RED_(" NOT")),
                               (tb1 ? "" : _RED_(" NOT")),
                               (tc1 ? "" : _RED_(" NOT")),
                               fsci,
-                              fsci < ARRAYLEN(atsFSC) ? atsFSC[fsci] : -1
+                              fsc
                              );
             }
             int pos = 2;
