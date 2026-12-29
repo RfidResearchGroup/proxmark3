@@ -80,6 +80,8 @@ typedef struct {
     uint8_t *Type;
     uint8_t *Payload;
     uint8_t *ID;
+    uint8_t *SignedData;    // records in front of a signature record, NULL if unknown
+    size_t SignedLen;
 } NDEFHeader_t;
 
 int NDEFDecodeAndPrint(uint8_t *ndef, size_t ndefLen, bool verbose);
