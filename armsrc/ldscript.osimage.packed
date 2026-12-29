@@ -1,0 +1,5 @@
+/* Stage 1 supplies the limit. The binary input includes the LZ4 length header. */
+OUTPUT_FORMAT("elf32-littlearm")
+SECTIONS { .data : { *(.data) } }
+ASSERT(SIZEOF(.data) > 4, "Packed .data has no LZ4 payload")
+ASSERT(SIZEOF(.data) <= __data_flash_max__, "Packed .data exceeds flash")
