@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf 14a info` - historical bytes: a cut off compact TLV no longer decodes memory after the ATS, application identifier is tag F (@iceman1001)
+- Changed `hf 14a info` - historical bytes: values and tags not in our lists are shown instead of skipped (@iceman1001)
 - Fixed `hf 14a info` - bank cards are no longer shown as SEOS too (@iceman1001)
 - Added `hf 14a info`, `hf 14b info` - detect passports and ID cards (@iceman1001)
 - Fixed `hf 15 slixwritepwd` - old password is required, no longer sends random bytes without it, type in any case (@iceman1001)

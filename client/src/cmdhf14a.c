@@ -3183,10 +3183,16 @@ static void get_compact_tlv(uint8_t *d, uint8_t n) {
         uint8_t len = NIBBLE_LOW(d[0]);
         const char *country = NULL;
 
+        // the tag byte counts too
+        if (len >= n) {
+            PrintAndLogEx(INFO, "    " _YELLOW_("%s") "   Incomplete, length runs past the end", sprint_hex_inrow(d, n));
+            break;
+        }
+
         switch (tag) {
             case 1:
                 // three BCD digits, then optional national data
-                country = (len > 1 && n > len) ? getCountryNameBCD((d[1] << 4) | (d[2] >> 4)) : NULL;
+                country = (len > 1) ? getCountryNameBCD((d[1] << 4) | (d[2] >> 4)) : NULL;
                 if (country != NULL) {
                     PrintAndLogEx(INFO, "    %1x%1x  " _YELLOW_("%s") "   Country code in (ISO 3166-1) - " _YELLOW_("%s"), tag, len, sprint_hex_inrow(d + 1, len), country);
                 } else {
@@ -3239,13 +3245,13 @@ static void get_compact_tlv(uint8_t *d, uint8_t n) {
             case 8:
                 PrintAndLogEx(INFO, "    %1x%1x ... " _YELLOW_("%s") "   Status indicator", tag, len, sprint_hex_inrow(d + 1, len));
                 break;
-            case 0xE:
+            case 0xF:
                 PrintAndLogEx(INFO, "    %1x%1x ... " _YELLOW_("%s") "   Application identifier", tag, len, sprint_hex_inrow(d + 1, len));
                 break;
+            default:
+                PrintAndLogEx(INFO, "    %1x%1x  " _YELLOW_("%s") "   Tag not defined in ISO 7816-4", tag, len, (len) ? sprint_hex_inrow(d + 1, len) : "");
+                break;
         }
-
-        if (len > n)
-            break;
 
         n -= (1 + len);
         d += (1 + len);
@@ -3873,6 +3879,9 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                     PrintAndLogEx(SUCCESS, "    C1.....................   Mifare or (multiple) virtual cards of various type");
                     PrintAndLogEx(SUCCESS, "       %02X..................   length is " _YELLOW_("%d") " bytes", card.ats[pos + 1], card.ats[pos + 1]);
                     switch (card.ats[pos + 2] & 0xf0) {
+                        case 0x00:
+                            PrintAndLogEx(SUCCESS, "          0x...............   (Multiple) virtual cards");
+                            break;
                         case 0x10:
                             PrintAndLogEx(SUCCESS, "          1x...............   MIFARE DESFire");
                             isMifareDESFire = true;
@@ -3884,6 +3893,9 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                             isMifarePlus = true;
                             isMifareDESFire = false;
                             isMifareClassic = false;
+                            break;
+                        default:
+                            PrintAndLogEx(SUCCESS, "          %1Xx...............   Chip type RFU", NIBBLE_HIGH(card.ats[pos + 2]));
                             break;
                     }
                     switch (card.ats[pos + 2] & 0x0f) {
@@ -3902,6 +3914,12 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                         case 0x04:
                             PrintAndLogEx(SUCCESS, "          x4...............   8 kByte");
                             break;
+                        case 0x0F:
+                            PrintAndLogEx(SUCCESS, "          xF...............   Memory size unspecified");
+                            break;
+                        default:
+                            PrintAndLogEx(SUCCESS, "          x%1X...............   Memory size RFU", NIBBLE_LOW(card.ats[pos + 2]));
+                            break;
                     }
                     switch (card.ats[pos + 3] & 0xf0) {
                         case 0x00:
@@ -3909,6 +3927,9 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                             break;
                         case 0x20:
                             PrintAndLogEx(SUCCESS, "             2x............   Released");
+                            break;
+                        default:
+                            PrintAndLogEx(SUCCESS, "             %1Xx............   Chip status RFU", NIBBLE_HIGH(card.ats[pos + 3]));
                             break;
                     }
                     switch (card.ats[pos + 3] & 0x0f) {
@@ -3921,6 +3942,12 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                         case 0x02:
                             PrintAndLogEx(SUCCESS, "             x2............   Generation 3");
                             break;
+                        case 0x0F:
+                            PrintAndLogEx(SUCCESS, "             xF............   Generation unspecified");
+                            break;
+                        default:
+                            PrintAndLogEx(SUCCESS, "             x%1X............   Generation RFU", NIBBLE_LOW(card.ats[pos + 3]));
+                            break;
                     }
                     switch (card.ats[pos + 4] & 0x0f) {
                         case 0x00:
@@ -3929,8 +3956,20 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                         case 0x01:
                             PrintAndLogEx(SUCCESS, "                x1.........   VCS, VCSL, and SVC supported");
                             break;
+                        case 0x02:
+                            PrintAndLogEx(SUCCESS, "                x2.........   Only VCSL supported, SL3 only card");
+                            break;
+                        case 0x03:
+                            PrintAndLogEx(SUCCESS, "                x3.........   VCS, VCSL, and SVC supported, SL3 only card");
+                            break;
                         case 0x0E:
                             PrintAndLogEx(SUCCESS, "                xE.........   no VCS command supported");
+                            break;
+                        case 0x0F:
+                            PrintAndLogEx(SUCCESS, "                xF.........   VCS support unspecified");
+                            break;
+                        default:
+                            PrintAndLogEx(SUCCESS, "                x%1X.........   VCS support RFU", NIBBLE_LOW(card.ats[pos + 4]));
                             break;
                     }
                 } else {
