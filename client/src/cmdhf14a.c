@@ -37,6 +37,7 @@
 #include "util_posix.h"          // msclock
 #include "aidsearch.h"
 #include "cmdhf.h"               // handle HF plot
+#include "cmdhfemrtd.h"          // detect_emrtd
 #include "cliparser.h"
 #include "protocols.h"           // definitions of ISO14A/7816 protocol, MAGIC_GEN_1A
 #include "iso7816/apduinfo.h"    // GetAPDUCodeDescription
@@ -3374,6 +3375,10 @@ static void print_app_hints(int types) {
     if ((types & MTPIV) == MTPIV) {
         PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("piv info") "`");
     }
+
+    if ((types & MTEMRTD) == MTEMRTD) {
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf emrtd info") "`");
+    }
 }
 
 void hf14a_print_held_hints(void) {
@@ -3495,7 +3500,23 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
     bool isGoodisplay = false;
     int nxptype = MTNONE;
 
-    if (card.uidlen <= 4) {
+    // hf search has its own AID search, app_hints is false there
+    bool isEMRTD = app_hints && (select_status == 1) && (card.sak == 0x20) && (card.ats_len > 0) &&
+                   (version_hw_available == false) &&
+                   (is_seos_ats(card.ats, card.ats_len) == false) &&
+                   (is_piv_ats_hist(card.ats + ats_hist_pos, card.ats_len - ats_hist_pos) == false) &&
+                   detect_emrtd(false);
+
+    if (isEMRTD) {
+
+        isMifareClassic = false;
+        if (card.uidlen > 4) {
+            PrintAndLogEx(SUCCESS, "      " _YELLOW_("%s"), getTagInfo(card.uid[0]));
+        }
+        PrintAndLogEx(SUCCESS, "Possible types:");
+        printTag("eMRTD, passport or ID card");
+
+    } else if (card.uidlen <= 4) {
 
         PrintAndLogEx(SUCCESS, "Possible types:");
         nxptype = detect_nxp_card_print(card.sak, ((card.atqa[1] << 8) + card.atqa[0]),
@@ -3948,7 +3969,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
         return PM3_EFAILED;
     }
 
-    int app_types = (isEMV ? MTEMV : 0) | (isSEOS ? HID_SEOS : 0) | (nxptype & MTPIV);
+    int app_types = (isEMV ? MTEMV : 0) | (isSEOS ? HID_SEOS : 0) | (isEMRTD ? MTEMRTD : 0) | (nxptype & MTPIV);
     if (app_hints == false && select_status == 1) {
         gs_held_types = app_types;
     }

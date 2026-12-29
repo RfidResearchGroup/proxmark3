@@ -60,6 +60,7 @@ typedef struct emrtd_auth_s {
 } emrtd_auth_t;
 
 int CmdHFeMRTD(const char *Cmd);
+bool detect_emrtd(bool use14b);
 
 int dumpHF_EMRTD(const emrtd_auth_t *auth, const char *path);
 int infoHF_EMRTD(const emrtd_auth_t *auth, bool only_fast);

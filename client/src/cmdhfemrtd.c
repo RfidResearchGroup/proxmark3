@@ -23,6 +23,8 @@
 #include "fileutils.h"              // saveFile
 #include "cmdparser.h"              // command_t
 #include "cmdtrace.h"               // CmdTraceList
+#include "cmdhf14a.h"               // SelectCard14443A_4
+#include "cmdhf14b.h"               // select_card_14443b_4
 #include "cliparser.h"              // CLIParserContext etc
 #include "protocols.h"              // definitions of ISO14A/7816 protocol
 #include "iso7816/apduinfo.h"       // GetAPDUCodeDescription
@@ -2549,6 +2551,52 @@ static int emrtd_print_ef_cardaccess_info(uint8_t *data, size_t datalen) {
 
     emrtd_print_cardaccess(&ca);
     return PM3_SUCCESS;
+}
+
+// EF_CardAccess starts with a SecurityInfo, OID below bsi-de protocols smartcard
+static bool emrtd_has_cardaccess(void) {
+    static const uint8_t oid[] = { 0x04, 0x00, 0x7F, 0x00, 0x07, 0x02, 0x02 };
+    uint8_t data[PM3_CMD_DATA_SIZE] = {0};
+    size_t datalen = 0;
+
+    if (emrtd_select_file_by_ef(dg_table[EF_CardAccess].fileid) == false) {
+        return false;
+    }
+
+    if (_emrtd_read_binary(0, 16, data, sizeof(data), &datalen) == false) {
+        return false;
+    }
+
+    for (size_t i = 0; i + sizeof(oid) <= datalen; i++) {
+        if (memcmp(data + i, oid, sizeof(oid)) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Passport or ID card with the eMRTD application, or with EF_CardAccess if it is hidden until PACE.
+// Selects the card itself, field is off after
+bool detect_emrtd(bool use14b) {
+    int res = use14b ? select_card_14443b_4(false, NULL) : SelectCard14443A_4(false, false, NULL);
+    if (res != PM3_SUCCESS) {
+        DropField();
+        return false;
+    }
+
+    uint8_t aid[] = EMRTD_AID_MRTD;
+    // unregistered proprietary AID, some cards answer 9000 to any AID
+    uint8_t decoy[] = { 0xF0, 0x50, 0x4D, 0x33, 0x44, 0x45, 0x43, 0x4F, 0x59 };
+
+    bool found = false;
+    if (emrtd_select_file_by_name(sizeof(aid), aid)) {
+        found = (emrtd_select_file_by_name(sizeof(decoy), decoy) == false);
+    } else {
+        found = emrtd_has_cardaccess();
+    }
+
+    DropField();
+    return found;
 }
 
 int infoHF_EMRTD(const emrtd_auth_t *auth, bool only_fast) {
