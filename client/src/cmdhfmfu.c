@@ -996,6 +996,9 @@ static int ul_print_default(uint8_t *data, uint8_t *real_uid) {
             case 0xC6:
                 PrintAndLogEx(SUCCESS, "   IC type: SLE 66R32P 5120 Bytes");
                 break; //512 pages /2 sectors
+            default:
+                PrintAndLogEx(SUCCESS, "   IC type: n/a ( %02X )", data[8]);
+                break;
         }
     }
     if (mful_uid_layout) {
