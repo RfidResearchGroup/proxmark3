@@ -4512,25 +4512,25 @@ static int CmdHF15SlixWritePassword(const char *Cmd) {
     CLIParserInit(&ctx, "hf 15 slixwritepwd",
                   "Write a password on a SLIX family ISO-15693 tag.n"
                   "Some tags do not support all different password types.",
-                  "hf 15 slixwritepwd -t READ -o 00000000 -n 12131415");
+                  "hf 15 slixwritepwd -t read -o 00000000 -n 12131415");
 
     void *argtable[] = {
         arg_param_begin,
         arg_str1("t", "type", "<read|write|privacy|destroy|easafi>", "which password field to write to"),
-        arg_str0("o", "old", "<hex>", "old password (if present), 4 hex bytes"),
+        arg_str1("o", "old", "<hex>", "old password, 4 hex bytes"),
         arg_str1("n", "new", "<hex>", "new password, 4 hex bytes"),
         arg_param_end
     };
 
     CLIExecWithReturn(ctx, Cmd, argtable, false);
 
-    iso15_slix_write_pwd_t payload;
+    iso15_slix_write_pwd_t payload = {0};
     int pwdlen = 0;
 
     CLIGetHexWithReturn(ctx, 2, payload.old_pwd, &pwdlen);
 
-    if (pwdlen > 0 && pwdlen != 4) {
-        PrintAndLogEx(WARNING, "old password must be 4 hex bytes if provided");
+    if (pwdlen != 4) {
+        PrintAndLogEx(WARNING, "old password must be 4 hex bytes");
         CLIParserFree(ctx);
         return PM3_ESOFT;
     }
@@ -4544,30 +4544,29 @@ static int CmdHF15SlixWritePassword(const char *Cmd) {
     }
 
     int vlen = 0;
-    char value[10];
+    char value[10] = {0};
     CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)value, sizeof(value), &vlen);
     CLIParserFree(ctx);
+    str_lower(value);
 
-    if (vlen > 0) {
-        if (strcmp(value, "read") == 0) {
-            PrintAndLogEx(SUCCESS, "Selected read pass");
-            payload.pwd_id = 0x01;
-        } else if (strcmp(value, "write") == 0) {
-            PrintAndLogEx(SUCCESS, "Selected write pass");
-            payload.pwd_id = 0x02;
-        } else if (strcmp(value, "privacy") == 0) {
-            PrintAndLogEx(SUCCESS, "Selected privacy pass");
-            payload.pwd_id = 0x04;
-        } else if (strcmp(value, "destroy") == 0) {
-            PrintAndLogEx(SUCCESS, "Selected destroy pass");
-            payload.pwd_id = 0x08;
-        } else if (strcmp(value, "easafi") == 0) {
-            PrintAndLogEx(SUCCESS, "Selected easafi pass");
-            payload.pwd_id = 0x10;
-        } else {
-            PrintAndLogEx(ERR, "t argument must be 'read', 'write', 'privacy', 'destroy', or 'easafi'");
-            return PM3_EINVARG;
-        }
+    if (strcmp(value, "read") == 0) {
+        PrintAndLogEx(SUCCESS, "Selected read pass");
+        payload.pwd_id = 0x01;
+    } else if (strcmp(value, "write") == 0) {
+        PrintAndLogEx(SUCCESS, "Selected write pass");
+        payload.pwd_id = 0x02;
+    } else if (strcmp(value, "privacy") == 0) {
+        PrintAndLogEx(SUCCESS, "Selected privacy pass");
+        payload.pwd_id = 0x04;
+    } else if (strcmp(value, "destroy") == 0) {
+        PrintAndLogEx(SUCCESS, "Selected destroy pass");
+        payload.pwd_id = 0x08;
+    } else if (strcmp(value, "easafi") == 0) {
+        PrintAndLogEx(SUCCESS, "Selected easafi pass");
+        payload.pwd_id = 0x10;
+    } else {
+        PrintAndLogEx(ERR, "t argument must be 'read', 'write', 'privacy', 'destroy', or 'easafi'");
+        return PM3_EINVARG;
     }
 
     PrintAndLogEx(INFO, "Trying to write " _YELLOW_("%s") " as " _YELLOW_("%s") " password", sprint_hex_inrow(payload.new_pwd, sizeof(payload.new_pwd)), value);
@@ -4606,7 +4605,7 @@ static int CmdHF15SlixProtectPage(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 15 slixprotectpage",
                   "Defines protection pointer address of user mem and access cond. for pages",
-                  "hf 15 slixprotectpage -w deadbeef -p 3 -h 3");
+                  "hf 15 slixprotectpage -w deadbeef -p 3 --lo 0 --hi 3");
 
     void *argtable[] = {
         arg_param_begin,

@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf 15 slixwritepwd` - old password is required, no longer sends random bytes without it, type in any case (@iceman1001)
 - Fixed `hf 15` AFI, EAS, privacy, password and page protection commands - an unexpected device error is no longer silent (@iceman1001)
 - Changed `hf mfdes info` - a software version not in the list is reported instead of skipped (@iceman1001)
 - Fixed `hf mfu wipe` - NTAG210/212, NTAG I2C plus, NTAG 223 DNA and unlisted clones were left write protected (@linuxgemini)
