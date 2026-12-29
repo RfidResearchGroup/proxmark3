@@ -2,7 +2,8 @@
 All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
-
+## [unreleased][unreleased]
+- Fixed `hf felica` - RDV4 hung with the field on, when a new client used a field kept on with `-k` (@iceman1001)
 - Changed `hf mfdes info`, `getversion` - show the chip factory of DESFire EV3 (@linuxgemini)
 - Added `hf gp info` - JCOP version, mask, patch and platform ID of NXP JavaCards (@linuxgemini)
 - Fixed downloads from the device - a lost chunk is reported instead of leaving a hole of zeros in the data (@founder4)
