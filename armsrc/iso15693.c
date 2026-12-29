@@ -2434,11 +2434,9 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
 
         // Shorten 0 terminated msgs
         // (Some times received commands are prolonged with a random number of 0 bytes...)
-        while (cmd[cmd_len - 1] == 0) {
+        // a good CRC can end in 00 too
+        while (cmd_len > 3 && cmd[cmd_len - 1] == 0 && CheckCrc15(cmd, cmd_len) == false) {
             cmd_len--;
-            if (cmd_len <= 3) {
-                break;
-            }
         }
 
         if (g_dbglevel >= DBG_DEBUG) {
