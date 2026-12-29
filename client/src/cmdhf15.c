@@ -383,6 +383,30 @@ static void printTagInfo_15(const uint8_t *uid) {
 
 }
 
+// AFI. Card families from ISO/IEC 15693-3, the others from the register of ISO/IEC 15961-2
+static const char *iso15_afi_str(uint8_t afi) {
+
+    static const char *families[] = {
+        "Closed system", "Transport", "Financial", "Identification", "Telecommunication",
+        "Medical", "Multimedia", "Gaming", "Data storage"
+    };
+
+    switch (afi) {
+        case 0x00:
+            return "Not configured";
+        case 0x07:
+            return "Closed system, e.g. library item in stock";
+        case 0x30:
+            return "Identification, Secura Key e*Tag";
+        case 0xBB:
+            return "Blood and tissue products, ISBT 128";
+        case 0xC2:
+            return "Library item on loan";
+        default:
+            return ((afi >> 4) < ARRAYLEN(families)) ? families[afi >> 4] : "n/a";
+    }
+}
+
 // return a clear-text message to an errorcode
 static const char *TagErrorStr(uint8_t error) {
     switch (error) {
@@ -881,6 +905,12 @@ static int CmdHF15Samples(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// EAS ALARM answer, the same in the data sheets of ICODE SLI, SLIX, SLIX-S, SLIX-L, SLIX2 and NTAG 5
+static const uint8_t nxp_eas_sequence[] = {
+    0x2F, 0xB3, 0x62, 0x70, 0xD5, 0xA7, 0x90, 0x7F, 0xE8, 0xB1, 0x80, 0x38, 0xD2, 0x81, 0x49, 0x76,
+    0x82, 0xDA, 0x9A, 0x86, 0x6F, 0xAF, 0x8B, 0xB0, 0xF1, 0x9C, 0xD1, 0x12, 0xA5, 0x72, 0x37, 0xEF
+};
+
 static int NxpTestEAS(const uint8_t *uid, bool fast) {
 
     if (uid == NULL) {
@@ -947,8 +977,10 @@ static int NxpTestEAS(const uint8_t *uid, bool fast) {
         return PM3_EWRONGANSWER;
     }
 
+    bool is_nxp = (memcmp(d + 1, nxp_eas_sequence, sizeof(nxp_eas_sequence)) == 0);
+
     PrintAndLogEx(INFO, "  EAS (Electronic Article Surveillance) is active.");
-    PrintAndLogEx(INFO, "  EAS sequence...");
+    PrintAndLogEx(INFO, "  EAS sequence... ( %s )", (is_nxp) ? _GREEN_("ok") : _RED_("not an NXP sequence, maybe a clone"));
     PrintAndLogEx(INFO, "  %s", sprint_hex(d + 1, 16));
     PrintAndLogEx(INFO, "  %s", sprint_hex(d + 1 + 16, 16));
     return PM3_SUCCESS;
@@ -1563,7 +1595,7 @@ static int CmdHF15Info(const char *Cmd) {
 
     // AFI
     if (d[1] & ISO15693_SYSINFO_AFI)
-        PrintAndLogEx(SUCCESS, "AFI....... 0x%02X%s", d[afi_pos], (d[afi_pos] == 0x30) ? " ( Secura Key e*Tag )" : "");
+        PrintAndLogEx(SUCCESS, "AFI....... 0x%02X ( %s )", d[afi_pos], iso15_afi_str(d[afi_pos]));
     else
         PrintAndLogEx(SUCCESS, "AFI not supported");
 
@@ -2247,7 +2279,7 @@ static void print_tag_15693(iso15_tag_t *tag, bool dense_output, bool verbose) {
         PrintAndLogEx(SUCCESS, "UID....... " _GREEN_("%s"), iso15693_sprintUID(NULL, tag->uid));
         printTagInfo_15(tag->uid);
         PrintAndLogEx(SUCCESS, "DSFID..... 0x%02X", tag->dsfid);
-        PrintAndLogEx(SUCCESS, "AFI....... 0x%02X%s", tag->afi, (tag->afi == 0x30) ? " ( Secura Key e*Tag )" : "");
+        PrintAndLogEx(SUCCESS, "AFI....... 0x%02X ( %s )", tag->afi, iso15_afi_str(tag->afi));
         PrintAndLogEx(SUCCESS, "IC ref.... 0x%02X", tag->ic);
         PrintAndLogEx(SUCCESS, "Tag memory layout (vendor dependent)");
         PrintAndLogEx(SUCCESS, "    " _YELLOW_("%u") " bytes / blocks x " _YELLOW_("%u") " blocks", tag->bytesPerPage, tag->pagesCount);
