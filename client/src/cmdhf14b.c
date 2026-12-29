@@ -40,6 +40,7 @@
 #include "iclass_cmd.h"         // picopass defines
 #include "cmdhficlass.h"        // print_iclass_info
 #include "cmdhf.h"              // handle HF plot
+#include "cmdhfemrtd.h"         // detect_emrtd
 #include "atrs.h"               // atqbToEmulatedAtr
 #include "pla.h"                // ECP parsing
 #include "parsers/parsemykey.h" // MyKey / COGES
@@ -1382,6 +1383,15 @@ static int CmdHF14BRaw(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// ATQB says if the card supports ISO14443-4
+static void hf14b_print_emrtd_hint(const uint8_t *atqb) {
+    if ((atqb[5] & 0x01) && detect_emrtd(true)) {
+        PrintAndLogEx(SUCCESS, "Possible types:");
+        PrintAndLogEx(SUCCESS, "   " _YELLOW_("eMRTD, passport or ID card"));
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf emrtd info") "`");
+    }
+}
+
 // 14b get and print Full Info (as much as we know)
 static bool HF14B_Std_Info(bool verbose, bool do_aid_search) {
     // 14b get and print UID only (general info)
@@ -1414,6 +1424,7 @@ static bool HF14B_Std_Info(bool verbose, bool do_aid_search) {
             PrintAndLogEx(SUCCESS, " ATQB   : %s", sprint_hex(card.atqb, sizeof(card.atqb)));
             PrintAndLogEx(SUCCESS, " CHIPID : %02X", card.chipid);
             print_atqb_resp(card.atqb, card.cid);
+            hf14b_print_emrtd_hint(card.atqb);
 
             if (do_aid_search) {
                 hf14b_aid_search(verbose);
@@ -1813,7 +1824,7 @@ static bool HF14B_st_reader(bool verbose, uint32_t field) {
     return false;
 }
 
-static bool HF14B_std_reader(bool verbose, uint32_t field) {
+static bool HF14B_std_reader(bool verbose, uint32_t field, uint8_t *atqb) {
     iso14b_raw_cmd_t packet = {
         .flags = (field | ISO14B_SELECT_STD),
         .timeout = 0,
@@ -1845,6 +1856,7 @@ static bool HF14B_std_reader(bool verbose, uint32_t field) {
             PrintAndLogEx(SUCCESS, " ATQB   : %s", sprint_hex(card.atqb, sizeof(card.atqb)));
             PrintAndLogEx(SUCCESS, " CHIPID : %02X", card.chipid);
             print_atqb_resp(card.atqb, card.cid);
+            memcpy(atqb, card.atqb, sizeof(card.atqb));
             return true;
         }
         case PM3_ELENGTH: {
@@ -3688,10 +3700,11 @@ int readHF14B(bool loop, bool verbose, bool read_plot) {
     int res = PM3_SUCCESS;
     do {
         found = false;
+        uint8_t atqb[7] = {0};
 
         // all probes share one field: the first connects, it is dropped below
         // try std 14b (atqb)
-        found |= HF14B_std_reader(verbose, ISO14B_CONNECT);
+        found |= HF14B_std_reader(verbose, ISO14B_CONNECT, atqb);
         if (found)
             goto plot;
 
@@ -3722,6 +3735,11 @@ int readHF14B(bool loop, bool verbose, bool read_plot) {
             goto plot;
 plot:
         switch_off_field_14b();
+
+        // atqb is only set for a std 14b card
+        if (loop == false) {
+            hf14b_print_emrtd_hint(atqb);
+        }
 
         if (read_plot) {
             res = handle_hf_plot(verbose);
