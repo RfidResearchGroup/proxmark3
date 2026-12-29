@@ -45,6 +45,7 @@
 
 #define GP_SW_MORE_DATA     0x6310
 #define GP_CRS_MAX_ROUNDS   32
+#define GP_OS_JCOP          0x4791
 
 static const uint8_t gp_crs_aid[] = {0xA0, 0x00, 0x00, 0x01, 0x51, 0x43, 0x52, 0x53, 0x00};
 
@@ -742,6 +743,13 @@ static int gp_get_data(Iso7816CommandChannel channel, uint16_t tag, uint8_t *res
     return (*sw == ISO7816_OK) ? PM3_SUCCESS : PM3_ESOFT;
 }
 
+#define GP_JCOP2_ID_LEN     19
+
+typedef struct {
+    tlv_tag_t tag;
+    const char *label;
+} gp_jcop_tag_t;
+
 static void gp_print_unavailable(const char *what, uint16_t sw) {
     PrintAndLogEx(INFO, "%s not available ( %04X - %s )", what, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
 }
@@ -782,6 +790,12 @@ static const gp_factory_t gp_ic_fabricators[] = {
     {0x4790, "NXP", NULL},
     {0x4820, "SSMC, NXP joint venture", NULL},
     {0x5048, "NXP", NULL},
+};
+
+// 1981 is in the security target of Gemalto MultiApp V5.0. 4791 is not from a public spec, seen in a vendor app
+static const gp_factory_t gp_os_ids[] = {
+    {0x1981, "Gemalto", NULL},
+    {GP_OS_JCOP, "NXP JCOP", NULL},
 };
 
 static const gp_factory_t gp_module_fabricators[] = {
@@ -853,7 +867,7 @@ static void gp_print_cplc(const uint8_t *p, size_t len, bool verbose) {
     PrintAndLogEx(INFO, "--- " _CYAN_("CPLC") " ---------------------------------");
     gp_print_factory("IC fabricator.........", p, gp_ic_fabricators, ARRAYLEN(gp_ic_fabricators), verbose);
     PrintAndLogEx(SUCCESS, "  IC type............... %02X%02X", p[2], p[3]);
-    PrintAndLogEx(SUCCESS, "  OS ID................. %02X%02X", p[4], p[5]);
+    gp_print_factory("OS ID.................", p + 4, gp_os_ids, ARRAYLEN(gp_os_ids), verbose);
     gp_print_cplc_date("OS release date.......", p + 6);
     PrintAndLogEx(SUCCESS, "  OS release level...... %02X%02X", p[8], p[9]);
     gp_print_cplc_date("IC fabrication date...", p + 10);
@@ -1034,6 +1048,132 @@ static void gp_print_ident(const char *label, const uint8_t *resp, size_t resp_l
     }
 }
 
+// JCOP runs on NXP chips. With an unknown OS ID, an NXP or unknown chip is worth a try
+static bool gp_maybe_jcop(uint16_t ic_fabricator, uint16_t os_id) {
+    if (gp_find_factory(gp_os_ids, ARRAYLEN(gp_os_ids), os_id)) {
+        return (os_id == GP_OS_JCOP);
+    }
+    const gp_factory_t *f = gp_find_factory(gp_ic_fabricators, ARRAYLEN(gp_ic_fabricators), ic_fabricator);
+    return (f == NULL) || (strstr(f->name, "NXP") != NULL);
+}
+
+// masks in the certification reports BSI-DSZ-CC-0674, 0675, 0783, 0784 and NSCIB-CC-13-37761
+static const char *gp_jcop2_version_str(uint8_t mask) {
+    switch (mask) {
+        case 51:
+        case 52:
+            return "2.4.1 R3";
+        case 59:
+        case 60:
+        case 61:
+            return "2.4.2 R2";
+        case 64:
+        case 66:
+            return "2.4.2 R3";
+        default:
+            return "n/a";
+    }
+}
+
+// JCOP 2, see BSI-DSZ-CC-0784-2013 table 3
+// FabKey ID, patch ID, target ID, mask ID, custom mask ID[4], mask name[6], fused, ROM info length, ROM info[3], FIPS
+static void gp_print_jcop2(const uint8_t *d, size_t len) {
+    PrintAndLogEx(SUCCESS, "  Version............... " _YELLOW_("%s"), gp_jcop2_version_str(d[3]));
+    PrintAndLogEx(SUCCESS, "  Mask ID............... %u ( %s )", d[3], sprint_ascii(d + 8, 6));
+    PrintAndLogEx(SUCCESS, "  Custom mask ID........ %s", sprint_hex_inrow(d + 4, 4));
+    // FabKey ID has 3 nibbles, the last one is in the patch ID byte
+    PrintAndLogEx(SUCCESS, "  Patch ID.............. %u", d[1] & 0x0F);
+    PrintAndLogEx(SUCCESS, "  FabKey ID............. %02X%X", d[0], d[1] >> 4);
+    PrintAndLogEx(SUCCESS, "  ROM info.............. %s", sprint_hex_inrow(d + 16, 3));
+    PrintAndLogEx(SUCCESS, "  Fused................. %s", (d[14] == 0x01) ? "yes" : _GREEN_("no"));
+    if (len > GP_JCOP2_ID_LEN) {
+        PrintAndLogEx(SUCCESS, "  FIPS mode............. %s", (d[GP_JCOP2_ID_LEN] == 0x01) ? "yes" : "no");
+    }
+}
+
+// JCOP 3, see ANSSI-CC-2017/43 security target table 8. JCOP 4, see NIST CMVP 3746, 4679 and NXP se05x_GetInfo.c
+static void gp_print_jcop3(const uint8_t *id, size_t id_len) {
+
+    static const gp_jcop_tag_t tags[] = {
+        {0x08, "  ROM ID................ "},
+        {0x0A, "  OS core ID............ "},
+        {0x02, "  Patch ID.............. "},
+        {0x04, "  Custom mask ID........ "},
+        {0x01, "  Configuration ID...... "},
+        {0x06, "  Enabled modules....... "},
+    };
+
+    const uint8_t *v = NULL;
+    size_t vlen = 0;
+
+    // 16 characters, JCOP 4 adds a fingerprint of 8 bytes
+    if (gp_tlv_find(id, id_len, 0x03, &v, &vlen)) {
+        gp_print_text("Platform ID........... ", v, MIN(vlen, 16), 2);
+        if (vlen > 16) {
+            PrintAndLogEx(SUCCESS, "  Platform fingerprint.. %s", sprint_hex_inrow(v + 16, vlen - 16));
+        }
+    }
+
+    for (size_t i = 0; i < ARRAYLEN(tags); i++) {
+        if (gp_tlv_find(id, id_len, tags[i].tag, &v, &vlen)) {
+            PrintAndLogEx(SUCCESS, "%s%s", tags[i].label, sprint_hex_inrow(v, vlen));
+        }
+    }
+
+    if (gp_tlv_find(id, id_len, 0x05, &v, &vlen) && vlen == 1) {
+        PrintAndLogEx(SUCCESS, "  FIPS mode............. %s", (v[0] == 0x01) ? "yes" : "no");
+    }
+    if (gp_tlv_find(id, id_len, 0x07, &v, &vlen) && vlen == 1) {
+        PrintAndLogEx(SUCCESS, "  Transport state....... %s", (v[0] & 0x02) ? _GREEN_("yes") : "no");
+    }
+}
+
+static void gp_jcop_identify(Iso7816CommandChannel channel, bool is_jcop, bool verbose) {
+    uint8_t resp[APDU_RES_LEN] = {0};
+    size_t resp_len = 0;
+    uint16_t sw = 0;
+
+    // JCOP 3 and 4
+    uint8_t df28[] = {0xDF, 0x28};
+    sAPDU_t get = {0x80, 0xCA, 0x00, 0xFE, sizeof(df28), df28};
+    Iso7816ExchangeEx(channel, false, true, get, true, 0, resp, sizeof(resp), &resp_len, &sw);
+    if (sw == 0) {
+        return;
+    }
+
+    const uint8_t *fe = NULL, *id = NULL;
+    size_t fe_len = 0, id_len = 0;
+    bool jcop3 = (sw == ISO7816_OK) &&
+                 gp_tlv_find(resp, resp_len, 0xFE, &fe, &fe_len) &&
+                 gp_tlv_find(fe, fe_len, 0xDF28, &id, &id_len);
+
+    // JCOP 2, the data comes with 6A82
+    bool jcop2 = false;
+    if (jcop3 == false) {
+        uint8_t aid[] = {0xA0, 0x00, 0x00, 0x01, 0x67, 0x41, 0x30, 0x00, 0xFF};
+        Iso7816Select(channel, false, true, aid, sizeof(aid), resp, sizeof(resp), &resp_len, &sw);
+        jcop2 = (sw == ISO7816_FILE_NOT_FOUND) && (resp_len >= GP_JCOP2_ID_LEN) && (resp[15] == 3);
+    }
+
+    if (jcop2 == false && jcop3 == false && is_jcop == false) {
+        return;
+    }
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(INFO, "--- " _CYAN_("JCOP") " ---------------------------------");
+    if (jcop3) {
+        gp_print_jcop3(id, id_len);
+    } else if (jcop2) {
+        gp_print_jcop2(resp, resp_len);
+    } else {
+        gp_print_unavailable("  Identify", sw);
+    }
+
+    if (verbose && (jcop2 || jcop3)) {
+        PrintAndLogEx(INFO, "  Identify.............. %s", sprint_hex_inrow(resp, resp_len));
+    }
+}
+
 int gp_info(Iso7816CommandChannel channel, bool verbose) {
     uint8_t resp[APDU_RES_LEN] = {0};
     size_t resp_len = 0;
@@ -1110,10 +1250,15 @@ int gp_info(Iso7816CommandChannel channel, bool verbose) {
         gp_print_unavailable("Card Recognition Data", sw);
     }
 
+    bool maybe_jcop = true, is_jcop = false;
     PrintAndLogEx(NORMAL, "");
     if (gp_get_data(channel, 0x9F7F, resp, sizeof(resp), &resp_len, &sw) == PM3_SUCCESS) {
         v = gp_unwrap(resp, resp_len, 0x9F7F, &vlen);
         gp_print_cplc(v, vlen, verbose);
+        if (vlen >= 6) {
+            maybe_jcop = gp_maybe_jcop(MemBeToUint2byte(v), MemBeToUint2byte(v + 4));
+            is_jcop = (MemBeToUint2byte(v + 4) == GP_OS_JCOP);
+        }
     } else {
         gp_print_unavailable("CPLC", sw);
     }
@@ -1142,6 +1287,11 @@ int gp_info(Iso7816CommandChannel channel, bool verbose) {
         PrintAndLogEx(SUCCESS, "  SCP sequence counter.. %s", sprint_hex_inrow(v, vlen));
     } else {
         gp_print_unavailable("  SCP sequence counter", sw);
+    }
+
+    // last one, it can leave the security domain
+    if (maybe_jcop) {
+        gp_jcop_identify(channel, is_jcop, verbose);
     }
 
     DropFieldEx(channel);
@@ -1572,6 +1722,7 @@ static int CmdHFGPInfo(const char *Cmd) {
                   "Read GlobalPlatform card information without authentication.\n"
                   "Selects the Issuer Security Domain and reads Card Recognition Data, CPLC,\n"
                   "Key Information Template, IIN, CIN and the SCP sequence counter.\n"
+                  "On NXP chips also the JCOP identification.\n"
                   "Sends no INITIALIZE UPDATE / EXTERNAL AUTHENTICATE, so no retry counter is used.",
                   "hf gp info\n"
                   "hf gp info -w     -> use contact interface");

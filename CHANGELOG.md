@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf gp info` - JCOP version, mask, patch and platform ID of NXP JavaCards (@linuxgemini)
 - Fixed downloads from the device - a lost chunk is reported instead of leaving a hole of zeros in the data (@founder4)
 - Changed CMake client builds - the stringop-overflow warning is on again (@iceman1001)
 - Fixed `hf 15 sim` - long answers are sent in time, on RDV4 they were late from 12 blocks and lost when over about 500 bytes (@iceman1001)
