@@ -13,9 +13,10 @@
 //
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
-// KS X 6924 trip log parser: T-money (Seoul) and Snapper (Wellington)
+// KS X 6924 trip log parser: T-money (Seoul), Snapper (Wellington) and Cashbee
 //
 // Layout from Metrodroid (GPLv3) transit/tmoney and transit/snapper.
+// Cashbee layout worked out from one card.
 //-----------------------------------------------------------------------------
 
 #ifndef PARSEKSX6924_H__
@@ -25,7 +26,7 @@
 
 #define KSX6924_SFI_TRIPS       3
 #define KSX6924_SFI_BALANCES    4
-#define KSX6924_MAX_RECORDS     16
+#define KSX6924_MAX_RECORDS     20
 #define KSX6924_RECORD_MAX      64
 
 // records of one SFI, as read; len 0 marks an unread slot
@@ -38,7 +39,10 @@ typedef struct {
 // Snapper keeps 46 byte balance records with bytes 26..45 unused
 bool ksx6924_is_snapper(const ksx6924_records_t *balances);
 
-// Prints the trip log; trips (SFI 3) is only used by Snapper and may be NULL
+// Cashbee keeps 26 byte balance records, without a time
+bool ksx6924_is_cashbee(const ksx6924_records_t *balances);
+
+// Prints the trip log; trips (SFI 3) is only used by Snapper and Cashbee and may be NULL
 int ksx6924_print_history(const ksx6924_records_t *trips, const ksx6924_records_t *balances);
 int ksx6924_selftest(void);
 

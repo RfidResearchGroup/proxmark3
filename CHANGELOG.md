@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf ksx6924 info` - Cashbee trip and purse history, reads up to 20 records (@zinongli)
+- Fixed `hf ksx6924` - Cashbee cards with zero padding in the Config DF were not recognised (@zinongli)
 - Added `hf felica ndefread`, `nfc type3 read` - read NDEF from NFC Forum Type 3 tags (@linuxgemini)
 - Fixed `hf mf nack` - pressing Enter or the button stops the device within a second (@iceman1001)
 - Fixed `hf 15 sim` - quiet and selected end when the field is lost, a new simulation starts ready (@iceman1001)

@@ -427,7 +427,7 @@ const char *KSX6924LookupBrand(const uint8_t *aid, size_t aid_len, const char *d
 
 bool KSX6924ParseConfigFCI(const uint8_t *fci, size_t fci_len, uint8_t *adf, size_t *adf_len, uint8_t *balance_hdr) {
     *adf_len = 0;
-    struct tlvdb *root = tlvdb_parse_multi(fci, fci_len);
+    struct tlvdb *root = tlvdb_parse_multi_emv(fci, fci_len);
     if (root == NULL) {
         return false;
     }
@@ -450,7 +450,7 @@ bool KSX6924ParseConfigFCI(const uint8_t *fci, size_t fci_len, uint8_t *adf, siz
 }
 
 size_t KSX6924ParseConfigFiles(const uint8_t *fci, size_t fci_len, uint8_t *files, size_t max_files) {
-    struct tlvdb *root = tlvdb_parse_multi(fci, fci_len);
+    struct tlvdb *root = tlvdb_parse_multi_emv(fci, fci_len);
     if (root == NULL) {
         return 0;
     }
