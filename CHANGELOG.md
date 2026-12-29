@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `nfc decode` - signature records: certificates and URIs of version 2 were printed wrong, and wrong lengths read outside the record (@founder4)
 - Changed `hf 15 info` - an unknown EAS sequence is no longer called a clone (@iceman1001)
 - Added `hf mfu restore` - repair hint if a magic tag is left with a wrong BCC (@iceman1001)
 - Changed `hf 15 info`, `hf 15 view` - AFI names, the EAS sequence is compared with the NXP one (@linuxgemini)
