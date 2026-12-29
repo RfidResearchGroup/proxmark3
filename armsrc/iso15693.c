@@ -2962,9 +2962,8 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
                 //TransmitTo15693ReaderFSK(ts->buf,ts->max, &response_time, 0, !tag->expectFast);
             } else {
                 TransmitTo15693Reader(ts->buf, ts->max, &response_time, 0, !tag->expectFast);
+                LogTrace_ISO15693(recv, recvLen, response_time * 32, (response_time * 32) + (ts->max * 32 * 64), NULL, false);
             }
-
-            LogTrace_ISO15693(recv, recvLen, response_time * 32, (response_time * 32) + (ts->max * 32 * 64), NULL, false);
         }
     }
 
