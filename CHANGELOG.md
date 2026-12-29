@@ -4,6 +4,16 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `nfc decode` - signature records: certificates and URIs of version 2 were printed wrong, and wrong lengths read outside the record (@founder4)
+- Added `hf ksx6924 info` - Cashbee trip and purse history, reads up to 20 records (@zinongli)
+- Fixed `hf ksx6924` - Cashbee cards with zero padding in the Config DF were not recognised (@zinongli)
+- Added `hf felica ndefread`, `nfc type3 read` - read NDEF from NFC Forum Type 3 tags (@linuxgemini)
+- Fixed `hf mf nack` - pressing Enter or the button stops the device within a second (@iceman1001)
+- Fixed `hf 15 sim` - quiet and selected end when the field is lost, a new simulation starts ready (@iceman1001)
+- Fixed `hf 15 sim` - addressed write of a 32 byte block was dropped (@iceman1001)
+- Fixed `hf 15 sim` - stays selected after a request with the select flag (@iceman1001)
+- Fixed `hf 15 sim` - a locked block can no longer be written (@iceman1001)
+- Fixed `hf 15 sim`, `hf 15 sniff` - 1 out of 256 requests were decoded one too high per byte (@iceman1001)
+- Fixed `hf 15 sim` - requests with a CRC ending in 00 were never answered (@iceman1001)
 - Changed `hf 15 info` - an unknown EAS sequence is no longer called a clone (@iceman1001)
 - Added `hf mfu restore` - repair hint if a magic tag is left with a wrong BCC (@iceman1001)
 - Changed `hf 15 info`, `hf 15 view` - AFI names, the EAS sequence is compared with the NXP one (@linuxgemini)
