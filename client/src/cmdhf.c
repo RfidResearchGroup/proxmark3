@@ -36,6 +36,7 @@
 #include "cmdhfcepas.h"     // CEPAS e-purse cards
 #include "cmdhfcipurse.h"   // CIPURSE transport cards
 #include "cmdhfcryptorf.h"  // CryptoRF
+#include "cmdhfeasycard.h"  // EasyCard
 #include "cmdhfepa.h"       // German Identification Card
 #include "cmdhfemrtd.h"     // eMRTD
 #include "cmdhffelica.h"    // ISO18092 / FeliCa
@@ -1036,6 +1037,7 @@ static command_t CommandTable[] = {
     {"cepas",       CmdHFCepas,       AlwaysAvailable, "{ CEPAS e-purse cards (EZ-Link)...    }"},
 //    {"cryptorf",    CmdHFCryptoRF,    AlwaysAvailable, "{ CryptoRF RFIDs...                   }"},
     {"cipurse",     CmdHFCipurse,     AlwaysAvailable, "{ Cipurse transport Cards...          }"},
+    {"easycard",    CmdHFEasycard,    AlwaysAvailable, "{ EasyCard e-purse cards (Taiwan)... }"},
     {"epa",         CmdHFEPA,         AlwaysAvailable, "{ German Identification Card...       }"},
     {"emrtd",       CmdHFeMRTD,       AlwaysAvailable, "{ Machine Readable Travel Document... }"},
     {"felica",      CmdHFFelica,      AlwaysAvailable, "{ ISO18092 / FeliCa RFIDs...          }"},

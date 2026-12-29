@@ -777,6 +777,7 @@ SRCS =  mifare/aiddesfire.c \
         cmdhfcalypso.c \
         cmdhfcepas.c \
         cmdhfcryptorf.c \
+        cmdhfeasycard.c \
         cmdhfepa.c \
         cmdhfemrtd.c \
         cmdhffelica.c \
