@@ -2795,7 +2795,8 @@ static int mfu_write_block(const uint8_t *data, uint8_t datalen, uint8_t keytype
 }
 
 // tag_version is left alone if the tag has no version bytes
-static uint64_t mfu_get_type(uint8_t *tag_version) {
+// retries, when GET_VERSION gets no answer. More for writes that depend on the type
+static uint64_t mfu_get_type(uint8_t *tag_version, uint8_t retries) {
 
     uint64_t tagtype = MFU_TT_UNKNOWN;
     iso14a_card_select_t card;
@@ -2863,7 +2864,7 @@ static uint64_t mfu_get_type(uint8_t *tag_version) {
         DropField();
 
         // A lost answer looks like a tag without version bytes, an EV1 128 would become a NTAG203
-        for (uint8_t i = 0; (i < 3) && (len < 0); i++) {
+        for (uint8_t i = 0; (i < retries) && (len < 0); i++) {
             if (ul_select(&card)) {
                 len = ulev1_getVersion(version, sizeof(version), false);
                 DropField();
@@ -3040,7 +3041,7 @@ static uint64_t mfu_get_type(uint8_t *tag_version) {
 
 uint64_t GetHF14AMfU_Type(void) {
     uint8_t version[8] = {0};
-    return mfu_get_type(version);
+    return mfu_get_type(version, 1);
 }
 
 //
@@ -4717,7 +4718,7 @@ static int CmdHF14AMfURestore(const char *Cmd) {
     }
 
     uint8_t version[8] = {0};
-    uint64_t tagtype = mfu_get_type(version);
+    uint64_t tagtype = mfu_get_type(version, 3);
     if (tagtype == MFU_TT_UL_ERROR) {
         free(dump);
         return PM3_ESOFT;
@@ -8720,7 +8721,8 @@ int CmdHF14MfuNDEFFormat(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    uint64_t tagtype = GetHF14AMfU_Type();
+    uint8_t version[8] = {0};
+    uint64_t tagtype = mfu_get_type(version, 3);
     if (tagtype == MFU_TT_UL_ERROR) {
         PrintAndLogEx(WARNING, "No Ultralight / NTAG based tag found");
         return PM3_ESOFT;
@@ -9452,7 +9454,7 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
     uint8_t card_mem_size = 0;
 
     uint8_t version[8] = {0};
-    uint64_t tagtype = mfu_get_type(version);
+    uint64_t tagtype = mfu_get_type(version, 3);
     if (tagtype == MFU_TT_UL_ERROR) {
         return PM3_ESOFT;
     }
