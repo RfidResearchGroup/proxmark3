@@ -99,6 +99,9 @@
 // ISO15693_READER_TIMEOUT (1558us) to speed up empty slots. Bump up if tags get missed.
 #define ISO15693_INVENTORY_SLOT_TIMEOUT    160  // 160/212kHz = 755us (~2.3x t1)
 
+// simulation: the field is lost after 14 low readings, one per 16 DMA bytes (302us), 4.2 ms
+#define ISO15693_SIM_NO_FIELD              14
+
 // iceman: This defines below exists in the header file,  just here for my easy reading
 // Delays in SSP_CLK ticks.
 // SSP_CLK runs at 13,56MHz / 32 = 423.75kHz when simulating a tag
@@ -1569,6 +1572,7 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
 // spinning, waiting for a well-framed command, until either we get one
 // (returns len) or someone presses the pushbutton on the board (returns -1).
 // -2 on host data (allow_usb_interrupt), -4 when the DMA cannot start.
+// field_lost (may be NULL) is set when the field was gone for 4 ms, it keeps waiting.
 //
 // Assume that we're called with the SSC (to the FPGA) and ADC path set
 // correctly.
@@ -1576,8 +1580,10 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
 // RAMFUNC: from flash it needs ~24 us per DMA byte, the FPGA sends one every 18.9 us
 //-----------------------------------------------------------------------------
 
-int RAMFUNC GetIso15693CommandFromReader(uint8_t *received, size_t max_len, uint32_t *eof_time, bool allow_usb_interrupt) {
+int RAMFUNC GetIso15693CommandFromReader(uint8_t *received, size_t max_len, uint32_t *eof_time, bool allow_usb_interrupt, bool *field_lost) {
     int samples = 0;
+    uint8_t idle = 0;
+    uint8_t no_field = 0;
     bool gotFrame = false;
 
     // the decoder data structure — use stack, not BigBuf, to avoid a per-call
@@ -1591,6 +1597,10 @@ int RAMFUNC GetIso15693CommandFromReader(uint8_t *received, size_t max_len, uint
 
     LED_D_OFF();
     FpgaWriteConfWord(FPGA_MAJOR_MODE_HF_SIMULATOR | FPGA_HF_SIMULATOR_NO_MODULATION);
+
+    if (field_lost != NULL) {
+        AdcSetupRssiChannel(ADC_RSSI_CH_HF);
+    }
 
     // clear receive register and wait for next transfer
     uint32_t temp = FPGA_SSC_RX_Value();
@@ -1655,6 +1665,19 @@ int RAMFUNC GetIso15693CommandFromReader(uint8_t *received, size_t max_len, uint
             // samples of 1 only move UNSYNCD to AWAIT_1ST_FALLING_EDGE_OF_SOF
             dr->state = STATE_READER_AWAIT_1ST_FALLING_EDGE_OF_SOF;
             samples += 8;
+
+            // the samples look the same without a field, its voltage does not
+            if (field_lost != NULL && (++idle & 0x0F) == 0 && AdcRssiDataReady(ADC_RSSI_CH_HF)) {
+                uint32_t field_mv = AdcRssiDataToMilliVolt(AdcRssiDataRead(ADC_RSSI_CH_HF), ADC_RSSI_CH_HF);
+                AdcRssiConversionStart();
+
+                if (field_mv >= MF_NOFIELDV) {
+                    no_field = 0;
+                } else if (++no_field >= ISO15693_SIM_NO_FIELD) {
+                    no_field = 0;
+                    *field_lost = true;
+                }
+            }
         } else if (b == 0x00 && dr->state <= STATE_READER_AWAIT_1ST_FALLING_EDGE_OF_SOF) {
             // no carrier: eight samples of 0 end in UNSYNCD from both states
             dr->state = STATE_READER_UNSYNCD;
@@ -2360,6 +2383,9 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
         return;
     }
 
+    // emulator memory keeps the state of the last simulation
+    tag->state = TAG_STATE_NO_FIELD;
+
     LED_A_ON();
 
     if (g_dbglevel >= DBG_DEBUG) {
@@ -2421,7 +2447,14 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
 
         // Listen to reader
         uint32_t reader_eof_time = 0;
-        int cmd_len = GetIso15693CommandFromReader(cmd, sizeof(cmd), &reader_eof_time, true);
+        bool field_lost = false;
+        int cmd_len = GetIso15693CommandFromReader(cmd, sizeof(cmd), &reader_eof_time, true, &field_lost);
+
+        // a card without power forgets quiet and selected
+        if (field_lost) {
+            tag->state = TAG_STATE_READY;
+        }
+
         if (cmd_len < 0) {
             // -2: host command while waiting for the reader
             button_pressed = (cmd_len != -2);
