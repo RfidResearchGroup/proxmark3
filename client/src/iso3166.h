@@ -21,5 +21,6 @@
 #include <stdint.h>
 
 const char *getCountryName(uint16_t code);
+const char *getCountryNameBCD(uint16_t bcd);
 
 #endif

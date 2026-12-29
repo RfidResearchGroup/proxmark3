@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "commonutil.h"
+#include "iso3166.h"
 #include "ui.h"
 #include "dol.h"
 
@@ -532,7 +533,17 @@ static void emv_tag_dump_string(const struct tlv *tlv, const struct emv_tag *tag
 
 static void emv_tag_dump_numeric(const struct tlv *tlv, const struct emv_tag *tag, int level) {
     PrintAndLogEx(INFO, "%*s" NOLF, (level * 4), " ");
-    PrintAndLogEx(NORMAL, "    Numeric value " _YELLOW_("%lu"), tlv_value_numeric(tlv, 0, tlv->len * 2));
+
+    const char *country = NULL;
+    if ((tlv->tag == 0x5f28 || tlv->tag == 0x9f1a) && tlv->len == 2) {
+        country = getCountryNameBCD(MemBeToUint2byte(tlv->value));
+    }
+
+    if (country != NULL) {
+        PrintAndLogEx(NORMAL, "    Numeric value " _YELLOW_("%lu") " ( " _YELLOW_("%s") " )", tlv_value_numeric(tlv, 0, tlv->len * 2), country);
+    } else {
+        PrintAndLogEx(NORMAL, "    Numeric value " _YELLOW_("%lu"), tlv_value_numeric(tlv, 0, tlv->len * 2));
+    }
 }
 
 static void emv_tag_dump_yymmdd(const struct tlv *tlv, const struct emv_tag *tag, int level) {

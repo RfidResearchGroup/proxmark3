@@ -44,6 +44,7 @@
 #include "cmdnfc.h"              // print_type4_cc_info
 #include "fileutils.h"           // saveFile
 #include "atrs.h"                // getATRinfo
+#include "iso3166.h"             // country lookup
 #include "desfire.h"             // desfire enums
 #include "mifare/desfirecore.h"  // desfire context
 #include "mifare/mifaredefault.h"
@@ -3177,11 +3178,17 @@ static void get_compact_tlv(uint8_t *d, uint8_t n) {
     while (n > 0) {
         uint8_t tag = NIBBLE_HIGH(d[0]);
         uint8_t len = NIBBLE_LOW(d[0]);
+        const char *country = NULL;
 
         switch (tag) {
             case 1:
-                PrintAndLogEx(INFO, "    %1x%1x  " _YELLOW_("%s") "   Country code in (ISO 3166-1)", tag, len, sprint_hex_inrow(d + 1, len));
-                // iso3166 script in cmdlffdb.c is buggy,  Åland, Australia not showing.  getline issues
+                // three BCD digits, then optional national data
+                country = (len > 1 && n > len) ? getCountryNameBCD((d[1] << 4) | (d[2] >> 4)) : NULL;
+                if (country != NULL) {
+                    PrintAndLogEx(INFO, "    %1x%1x  " _YELLOW_("%s") "   Country code in (ISO 3166-1) - " _YELLOW_("%s"), tag, len, sprint_hex_inrow(d + 1, len), country);
+                } else {
+                    PrintAndLogEx(INFO, "    %1x%1x  " _YELLOW_("%s") "   Country code in (ISO 3166-1)", tag, len, sprint_hex_inrow(d + 1, len));
+                }
                 break;
             case 2:
                 PrintAndLogEx(INFO, "    %1x%1x  " _YELLOW_("%s") "   Issuer identification number (ISO 7812-1)", tag, len, sprint_hex_inrow(d + 1, len));

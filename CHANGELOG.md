@@ -8,6 +8,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hf mfu` - a lost answer to GET_VERSION gave the wrong tag type (@linuxgemini)
 - Fixed `nfc decode` - a signature record of version 2 with ECDSA crashed the client (@founder4)
 - Fixed `hf mfu restore`, `hf mfu wipe` - a wrong key is only tried once, not on every page. That could lock the tag for good (@linuxgemini)
+- Changed `hf 14a info`, `emv` - show the country name for ISO 3166 codes (@iceman1001)
 - Changed Calypso ICC info - names all ISO 3166 countries (@iceman1001)
 - Fixed `hf mfdes info` - version line for DESFire EV2 with software version 2.1 (@iceman1001)
 - Added `hf geldkarte` - balance and logs of German GeldKarte / girogo cards (@linuxgemini)

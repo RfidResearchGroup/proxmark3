@@ -286,3 +286,16 @@ const char *getCountryName(uint16_t code) {
     }
     return NULL;
 }
+
+// code as BCD, 0x0840 = 840.  Returns NULL if the code is unknown or not BCD
+const char *getCountryNameBCD(uint16_t bcd) {
+    uint16_t code = 0;
+    for (int shift = 12; shift >= 0; shift -= 4) {
+        uint8_t digit = (bcd >> shift) & 0x0F;
+        if (digit > 9) {
+            return NULL;
+        }
+        code = (code * 10) + digit;
+    }
+    return getCountryName(code);
+}
