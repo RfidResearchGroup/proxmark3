@@ -474,7 +474,7 @@ static int CmdSmartRaw(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "smart raw",
                   "Sends raw bytes to card",
-                  "smart raw --t0 -s -d 00a404000e315041592e5359532e4444463031   -> `1PAY.SYS.DDF01` PPSE directory with get ATR\n"
+                  "smart raw --t0 -s -d 00a404000e315041592e5359532e4444463031   -> `1PAY.SYS.DDF01` PSE directory with get ATR\n"
                   "smart raw --t0 -d 00a404000e325041592e5359532e4444463031      -> `2PAY.SYS.DDF01` PPSE directory\n"
                   "smart raw --t0 -t -d 00a4040007a0000000041010                 -> Mastercard\n"
                   "smart raw --t0 -t -d 00a4040007a0000000031010                 -> Visa\n"
