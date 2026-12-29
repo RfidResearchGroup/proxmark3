@@ -542,17 +542,23 @@ void CIPURSEPrintFileAttrEx(uint8_t *attr, size_t len, bool isDGI) {
             else
                 PrintAndLogEx(INFO, "Type... MF");
         } else {
-            if ((attr[1] & 0xe0) == 0x00)
-                PrintAndLogEx(INFO, "Type... Unknown");
-
-            if ((attr[1] & 0xe0) == 0x20)
-                PrintAndLogEx(INFO, "Type... CIPURSE L");
-
-            if ((attr[1] & 0xe0) == 0x40)
-                PrintAndLogEx(INFO, "Type... CIPURSE S");
-
-            if ((attr[1] & 0xe0) == 0x60)
-                PrintAndLogEx(INFO, "Type... CIPURSE T");
+            switch (attr[1] & 0xe0) {
+                case 0x00:
+                    PrintAndLogEx(INFO, "Type... Unknown");
+                    break;
+                case 0x20:
+                    PrintAndLogEx(INFO, "Type... CIPURSE L");
+                    break;
+                case 0x40:
+                    PrintAndLogEx(INFO, "Type... CIPURSE S");
+                    break;
+                case 0x60:
+                    PrintAndLogEx(INFO, "Type... CIPURSE T");
+                    break;
+                default:
+                    PrintAndLogEx(INFO, "Type... n/a ( 0x%02x )", attr[1]);
+                    break;
+            }
 
             if ((attr[1] & 0x02) == 0x00)
                 PrintAndLogEx(INFO, "Autoselect on PxSE select OFF");
