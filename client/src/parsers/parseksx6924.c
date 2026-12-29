@@ -232,6 +232,19 @@ int ksx6924_selftest(void) {
     KSX6924ConfigFilesStr(fs, sizeof(fs), files, nfiles);
     ok &= transit_check_str("Config DF file", fs, "SFI 04 type 4 max 52");
 
+    // Cashbee Config DF, zero padding inside tag BF0C
+    static const uint8_t cfg_padded[] = {
+        0x6F, 0x2C, 0x84, 0x07, 0xA0, 0x00, 0x00, 0x04, 0x52, 0x00, 0x01,
+        0xA5, 0x21, 0x11, 0x05, 0x90, 0x5C, 0x00, 0x00, 0x04, 0x4F, 0x07, 0xD4, 0x10, 0x00, 0x00, 0x14, 0x00, 0x01,
+        0x9F, 0x10, 0x03, 0xE3, 0x00, 0x34, 0xBF, 0x0C, 0x08, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    };
+    memset(adf, 0, sizeof(adf));
+    adf_len = 0;
+    ok &= transit_check("padded Config DF ADF found", KSX6924ParseConfigFCI(cfg_padded, sizeof(cfg_padded), adf, &adf_len, hdr), true);
+    ok &= transit_check_str("padded Config DF ADF brand", KSX6924LookupBrand(adf, adf_len, "none"), "Cashbee / EZL");
+    ok &= transit_check("padded Config DF balance INS", hdr[1], 0x5C);
+    ok &= transit_check("padded Config DF files", KSX6924ParseConfigFiles(cfg_padded, sizeof(cfg_padded), files, KSX6924_FILES_MAX), 1);
+
     // FCI without tag 4F falls back to the default ADF
     static const uint8_t cfg_no_adf[] = {0x6F, 0x09, 0x84, 0x07, 0xA0, 0x00, 0x00, 0x04, 0x52, 0x00, 0x01};
     ok &= transit_check("no tag 4F", KSX6924ParseConfigFCI(cfg_no_adf, sizeof(cfg_no_adf), adf, &adf_len, hdr), false);
