@@ -4510,7 +4510,7 @@ static int CmdHF15SlixEnable(const char *Cmd) {
 static int CmdHF15SlixWritePassword(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 15 slixwritepwd",
-                  "Write a password on a SLIX family ISO-15693 tag.n"
+                  "Write a password on a SLIX family ISO-15693 tag.\n"
                   "Some tags do not support all different password types.",
                   "hf 15 slixwritepwd -t read -o 00000000 -n 12131415");
 
