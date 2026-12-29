@@ -792,9 +792,12 @@ static const gp_factory_t gp_ic_fabricators[] = {
     {0x5048, "NXP", NULL},
 };
 
-// 1981 is in the security target of Gemalto MultiApp V5.0. 4791 is not from a public spec, seen in a vendor app
+// 1291 is in NIST CMVP 1843, 1981 in the security target of Gemalto MultiApp V5.0
+// 2391 and 4791 are not from a public spec, seen in a vendor app. A card with 2391 has ACOS in its ATS
 static const gp_factory_t gp_os_ids[] = {
+    {0x1291, "Gemalto TOP", NULL},
     {0x1981, "Gemalto", NULL},
+    {0x2391, "Austria Card ACOS", NULL},
     {GP_OS_JCOP, "NXP JCOP", NULL},
 };
 
@@ -1174,6 +1177,40 @@ static void gp_jcop_identify(Iso7816CommandChannel channel, bool is_jcop, bool v
     }
 }
 
+// prints the CPLC, it also tells if asking for JCOP makes sense
+static void gp_info_cplc(const uint8_t *resp, size_t resp_len, bool verbose, bool *maybe_jcop, bool *is_jcop) {
+    size_t vlen = 0;
+    const uint8_t *v = gp_unwrap(resp, resp_len, 0x9F7F, &vlen);
+    gp_print_cplc(v, vlen, verbose);
+    if (vlen >= 6) {
+        *maybe_jcop = gp_maybe_jcop(MemBeToUint2byte(v), MemBeToUint2byte(v + 4));
+        *is_jcop = (MemBeToUint2byte(v + 4) == GP_OS_JCOP);
+    }
+}
+
+// no security domain, but some cards still give the CPLC
+static int gp_info_no_sd(Iso7816CommandChannel channel, uint16_t select_sw, bool verbose) {
+    uint8_t resp[APDU_RES_LEN] = {0};
+    size_t resp_len = 0;
+    uint16_t sw = 0;
+
+    if (select_sw == 0 || gp_get_data(channel, 0x9F7F, resp, sizeof(resp), &resp_len, &sw) != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "Security domain not found ( %04X )", select_sw);
+        return PM3_ESOFT;
+    }
+
+    PrintAndLogEx(WARNING, "Security domain not found ( %04X ), data below is from the default applet", select_sw);
+    PrintAndLogEx(NORMAL, "");
+
+    bool maybe_jcop = false, is_jcop = false;
+    gp_info_cplc(resp, resp_len, verbose, &maybe_jcop, &is_jcop);
+    if (maybe_jcop) {
+        gp_jcop_identify(channel, is_jcop, verbose);
+    }
+    PrintAndLogEx(NORMAL, "");
+    return PM3_SUCCESS;
+}
+
 int gp_info(Iso7816CommandChannel channel, bool verbose) {
     uint8_t resp[APDU_RES_LEN] = {0};
     size_t resp_len = 0;
@@ -1204,9 +1241,9 @@ int gp_info(Iso7816CommandChannel channel, bool verbose) {
         sAPDU_t def = {0x00, 0xA4, 0x04, 0x00, 0, NULL};
         res = Iso7816ExchangeEx(channel, false, true, def, true, 0, resp, sizeof(resp), &resp_len, &sw);
         if ((res != PM3_SUCCESS && sw == 0) || sw != ISO7816_OK) {
-            PrintAndLogEx(FAILED, "Security domain not found ( %04X )", sw);
+            res = gp_info_no_sd(channel, sw, verbose);
             DropFieldEx(channel);
-            return PM3_ESOFT;
+            return res;
         }
         PrintAndLogEx(WARNING, "ISD not selectable by AID, data below is from the default applet");
     }
@@ -1253,12 +1290,7 @@ int gp_info(Iso7816CommandChannel channel, bool verbose) {
     bool maybe_jcop = true, is_jcop = false;
     PrintAndLogEx(NORMAL, "");
     if (gp_get_data(channel, 0x9F7F, resp, sizeof(resp), &resp_len, &sw) == PM3_SUCCESS) {
-        v = gp_unwrap(resp, resp_len, 0x9F7F, &vlen);
-        gp_print_cplc(v, vlen, verbose);
-        if (vlen >= 6) {
-            maybe_jcop = gp_maybe_jcop(MemBeToUint2byte(v), MemBeToUint2byte(v + 4));
-            is_jcop = (MemBeToUint2byte(v + 4) == GP_OS_JCOP);
-        }
+        gp_info_cplc(resp, resp_len, verbose, &maybe_jcop, &is_jcop);
     } else {
         gp_print_unavailable("CPLC", sw);
     }
