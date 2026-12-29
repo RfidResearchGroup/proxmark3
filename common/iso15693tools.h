@@ -57,6 +57,7 @@
 #define ISO15_ERROR_BLOCK_LOCKED         0x12 // cannot be changed
 #define ISO15_ERROR_BLOCK_WRITE          0x13 // Writing was unsuccessful
 #define ISO15_ERROR_BLOCL_WRITELOCK      0x14 // Locking was unsuccessful
+#define ISO15_ERROR_BLOCK_PROTECTED      0x15 // Read-protected
 
 //-----------------------------------------------------------------------------
 // Map a sequence of octets (~layer 2 command) into the set of bits to feed

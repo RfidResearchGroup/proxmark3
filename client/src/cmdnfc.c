@@ -22,6 +22,7 @@
 #include "cmdparser.h"
 #include "cmdhf14a.h"
 #include "cmdhf14b.h"
+#include "cmdhf15.h"
 #include "cmdhfmf.h"
 #include "cmdhfmfp.h"
 #include "cmdhfmfu.h"
@@ -462,9 +463,8 @@ static int CmdNFCType4BHelp(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
-/*
 static int CmdNFCType5Read(const char *Cmd) {
-    return CmdHF15XXX(Cmd);
+    return CmdHF15NdefRead(Cmd);
 }
 
 static int CmdNFCType5Help(const char *Cmd);
@@ -490,7 +490,6 @@ static int CmdNFCType5Help(const char *Cmd) {
     CmdsHelp(CommandNFCType5Table);
     return PM3_SUCCESS;
 }
-*/
 
 static int CmdNFCMFCRead(const char *Cmd) {
     return CmdHFMFNDEFRead(Cmd);
@@ -575,7 +574,7 @@ static command_t CommandTable[] = {
 //    {"type3",       CmdNFCType3,      AlwaysAvailable, "{ NFC Forum Tag Type 3...             }"},
     {"type4a",      CmdNFCType4A,     AlwaysAvailable, "{ NFC Forum Tag Type 4 ISO14443A...   }"},
     {"type4b",      CmdNFCType4B,     AlwaysAvailable, "{ NFC Forum Tag Type 4 ISO14443B...   }"},
-//    {"type5",       CmdNFCType5,      AlwaysAvailable, "{ NFC Forum Tag Type 5...             }"},
+    {"type5",       CmdNFCType5,      AlwaysAvailable, "{ NFC Forum Tag Type 5...             }"},
     {"mf",          CmdNFCMF,         AlwaysAvailable, "{ NFC Type MIFARE Classic/Plus Tag... }"},
     {"barcode",     CmdNFCBarcode,    AlwaysAvailable, "{ NFC Barcode Tag...                  }"},
 //    {"--------",    CmdHelp,          AlwaysAvailable, "--------------------- " _CYAN_("NFC peer-to-peer") " ------------"},

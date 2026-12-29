@@ -4,6 +4,9 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed `hf 15 info`, `hf 15 view` - AFI names, the EAS sequence is compared with the NXP one (@linuxgemini)
+- Added `hf 15 ndefread`, `nfc type5 read` - read NDEF from NFC Forum Type 5 tags (@linuxgemini)
+- Fixed `hf mfu restore` - magic tags with direct write were left unreadable (wrong BCC) when the UID changed (@linuxgemini)
+- Changed `hf mfu info` - shows the ASCII mirror of all NTAG types that have one, fixed its values for NTAG213F/216F and NTAG 213 TT (@linuxgemini)
 - Changed `hf cipurse` file attributes - an application type not in our list is shown as n/a with its byte (@iceman1001)
 - Changed `hf mfu info` - an Infineon my-d chip type not in our list is shown as n/a with its byte (@iceman1001)
 - Changed `hf 14a info` - a bare 9000 at the end of the historical bytes is shown as a status word (@iceman1001)
