@@ -437,7 +437,7 @@ static int ndefDecodeSig2(uint8_t *sig, size_t siglen) {
                 PrintAndLogEx(SUCCESS, "\t\tr: %s", sprint_hex(&sig[indx], slen));
                 PrintAndLogEx(SUCCESS, "\t\ts: %s", sprint_hex(&sig[indx + slen], slen));
 
-                ndef_print_signature(NULL, 0, NULL, 0);
+                ndef_print_signature(NULL, 0, &sig[indx], intsiglen);
             }
         } else {
             PrintAndLogEx(INFO, "\tsignature: unknown type");

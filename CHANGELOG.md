@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `nfc decode` - a signature record of version 2 with ECDSA crashed the client (@founder4)
 - Fixed `hf mfu restore`, `hf mfu wipe` - a wrong key is only tried once, not on every page. That could lock the tag for good (@linuxgemini)
 - Changed Calypso ICC info - names all ISO 3166 countries (@iceman1001)
 - Fixed `hf mfdes info` - version line for DESFire EV2 with software version 2.1 (@iceman1001)
