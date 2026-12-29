@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf gp info` - JCOP version, mask, patch and platform ID of NXP JavaCards (@linuxgemini)
 - Fixed `nfc decode` - signature records: certificates and URIs of version 2 were printed wrong, and wrong lengths read outside the record (@founder4)
 - Added `hf ksx6924 info` - Cashbee trip and purse history, reads up to 20 records (@zinongli)
 - Fixed `hf ksx6924` - Cashbee cards with zero padding in the Config DF were not recognised (@zinongli)
