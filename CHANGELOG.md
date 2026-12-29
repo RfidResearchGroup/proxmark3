@@ -3,6 +3,9 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mfu wipe` - NTAG210/212, NTAG I2C plus, NTAG 223 DNA and unlisted clones were left write protected (@linuxgemini)
+- Fixed `hf mfu restore` - writes all user pages and nothing else. It could lock a tag or kill an ST25TN for good (@linuxgemini)
+- Fixed `hf mfu` - a lost answer to GET_VERSION gave the wrong tag type (@linuxgemini)
 - Fixed `nfc decode` - a signature record of version 2 with ECDSA crashed the client (@founder4)
 - Fixed `hf mfu restore`, `hf mfu wipe` - a wrong key is only tried once, not on every page. That could lock the tag for good (@linuxgemini)
 - Changed Calypso ICC info - names all ISO 3166 countries (@iceman1001)

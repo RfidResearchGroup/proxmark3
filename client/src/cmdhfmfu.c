@@ -1767,6 +1767,71 @@ static uint8_t mfu_get_config_page(uint64_t tagtype, const uint8_t *version) {
     return 0;
 }
 
+// NTAG I2C and NTAG 22x DNA have registers, keys or a counter limit after their configuration.
+// Page with their dynamic lock bytes, the user memory ends before it. 0 for all other tags
+static uint8_t mfu_get_lock_page(const uint8_t *version) {
+
+    // NTAG, from any vendor
+    if (version[2] != 0x04) {
+        return 0;
+    }
+
+    // all NTAG I2C
+    if (version[3] == 0x05) {
+        return MFU_NTAG_I2C_PLUS_CFG_PAGE - 1;
+    }
+
+    if (version[4] == 0x04) {
+        return MFU_NTAG_223_CFG_PAGE - 1;
+    }
+    return (version[4] == 0x05) ? MFU_NTAG_224_CFG_PAGE - 1 : 0;
+}
+
+// First page after the user memory, by the version bytes of a tag or a dump. 0 if it isn't known
+static uint8_t mfu_get_user_end(const uint8_t *version, uint16_t pages) {
+
+    uint8_t lock_page = mfu_get_lock_page(version);
+    if (lock_page) {
+        return lock_page;
+    }
+
+    // no version bytes, go by the number of pages. The key pages are missing in an UL-C dump without key
+    if (version[6] == 0x00) {
+        switch (pages) {
+            case MAX_UL_BLOCKS + 1:
+                return 0x10;
+            // unknown tag, it has page 0x2C but not 0x30
+            case 0:
+            case MAX_NTAG_203 + 1:
+            case MAX_NTAG_213 + 1:
+            case MAX_ULC_BLOCKS + 1:
+            case MFU_ULC_KEY0_PAGE:
+                return 0x28;
+            case MAX_ST25TN01K + 1:
+                return 0x2C;
+            default:
+                return 0;
+        }
+    }
+
+    // storage size. There are bigger EV1 types, but their layout isn't known
+    const bool is_ul = (version[2] == 0x03);
+    switch (version[6]) {
+        case 0x0B:
+            return 0x10;
+        case 0x0E:
+            return 0x24;
+        case 0x0F:
+            return 0x28;
+        case 0x11:
+            return (is_ul || version[5]) ? 0 : 0x82;
+        case 0x13:
+            return (is_ul || version[4] == 0) ? 0 : 0xE2;
+        default:
+            return 0;
+    }
+}
+
 // Testing known passwords is only safe without a limit, past it the memory stays locked for good.
 // A clone can report one chip and have the layout of another, so check every place a limit can be in
 static bool mfu_pwd_test_ok(uint64_t tagtype, const uint8_t *conf) {
@@ -2729,7 +2794,8 @@ static int mfu_write_block(const uint8_t *data, uint8_t datalen, uint8_t keytype
     return resp.status;
 }
 
-uint64_t GetHF14AMfU_Type(void) {
+// tag_version is left alone if the tag has no version bytes
+static uint64_t mfu_get_type(uint8_t *tag_version) {
 
     uint64_t tagtype = MFU_TT_UNKNOWN;
     iso14a_card_select_t card;
@@ -2795,6 +2861,18 @@ uint64_t GetHF14AMfU_Type(void) {
         uint8_t version[10] = {0x00};
         int len  = ulev1_getVersion(version, sizeof(version), false);
         DropField();
+
+        // A lost answer looks like a tag without version bytes, an EV1 128 would become a NTAG203
+        for (uint8_t i = 0; (i < 3) && (len < 0); i++) {
+            if (ul_select(&card)) {
+                len = ulev1_getVersion(version, sizeof(version), false);
+                DropField();
+            }
+        }
+
+        if (len == sizeof(version)) {
+            memcpy(tag_version, version, 8);
+        }
 
         switch (len) {
             case 0x0A: {
@@ -2959,6 +3037,12 @@ uint64_t GetHF14AMfU_Type(void) {
 
     return tagtype;
 }
+
+uint64_t GetHF14AMfU_Type(void) {
+    uint8_t version[8] = {0};
+    return mfu_get_type(version);
+}
+
 //
 //  extended tag information
 //
@@ -4552,6 +4636,7 @@ static int CmdHF14AMfURestore(const char *Cmd) {
         arg_lit0("v", "verbose", "verbose output"),
         arg_lit0("z", "dense", "dense dump output style"),
         arg_lit0(NULL, "schann", "use secure channel. Must have key"),
+        arg_lit0(NULL, "force", "ignore that the tag is smaller or another type"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -4572,6 +4657,7 @@ static int CmdHF14AMfURestore(const char *Cmd) {
     bool verbose = arg_get_lit(ctx, 7);
     bool dense_output = (g_session.dense_output || arg_get_lit(ctx, 8));
     bool use_schann = arg_get_lit(ctx, 9);
+    bool force = arg_get_lit(ctx, 10);
     CLIParserFree(ctx);
 
     bool has_key = false;
@@ -4630,7 +4716,8 @@ static int CmdHF14AMfURestore(const char *Cmd) {
         return PM3_ESOFT;
     }
 
-    uint64_t tagtype = GetHF14AMfU_Type();
+    uint8_t version[8] = {0};
+    uint64_t tagtype = mfu_get_type(version);
     if (tagtype == MFU_TT_UL_ERROR) {
         free(dump);
         return PM3_ESOFT;
@@ -4782,13 +4869,59 @@ static int CmdHF14AMfURestore(const char *Cmd) {
         }
     }
 
+    uint16_t tag_pages = 0;
+    for (size_t i = 1; i < ARRAYLEN(UL_TYPES_ARRAY); i++) {
+        if ((tagtype & UL_TYPES_ARRAY[i]) == UL_TYPES_ARRAY[i]) {
+            tag_pages = UL_MEMORY_ARRAY[i] + 1;
+            break;
+        }
+    }
+
+    // a plain dump has no version bytes, but it's the same type if it has as many pages as the tag.
+    // The table has no real number for unlisted types
+    if ((mem->version[6] == 0) && (pages == tag_pages) && ((tagtype & (MFU_TT_NTAG | MFU_TT_UL_EV1)) == 0)) {
+        memcpy(mem->version, version, sizeof(mem->version));
+    }
+
+    // end of the user memory in the dump and on the tag, they can differ
+    uint8_t lock_page = mfu_get_lock_page(mem->version);
+    uint8_t dump_end = mfu_get_user_end(mem->version, pages);
+    uint8_t tag_end = mfu_get_user_end(version, tag_pages);
+
+    const bool no_version = (mem->version[6] == 0);
+    const bool is_ulc_dump = no_version && (pages == MAX_ULC_BLOCKS + 1 || pages == MFU_ULC_KEY0_PAGE);
+    const bool is_st25tn_dump = no_version && (pages == MAX_ST25TN01K + 1);
+
+    // partial dump of a tag without version bytes
+    if (dump_end == 0 && no_version && version[6] == 0 && pages < tag_pages) {
+        dump_end = tag_end;
+    }
+
+    // same product, version and size. The vendor and the capacitance don't matter
+    bool same_type = (mem->version[2] == version[2]) && (memcmp(mem->version + 4, version + 4, 3) == 0);
+    if (is_ulc_dump) {
+        same_type = ((tagtype & MFU_TT_UL_C) == MFU_TT_UL_C);
+    } else if (no_version) {
+        same_type = (version[6] == 0) && (pages == tag_pages);
+    }
+
+    // a magic tag can be another type than it tells, and have more memory
+    if (tagtype & (MFU_TT_MAGIC | MFU_TT_MAGIC_2)) {
+        force = true;
+    }
+
+    // a write to page 0x30 can kill an ST25TN for good
+    if (tagtype & (MFU_TT_ST25TN512 | MFU_TT_ST25TN01K)) {
+        force = false;
+    }
+
     PrintAndLogEx(INFO, "Restoring data blocks.");
     PrintAndLogEx(INFO, "." NOLF);
     // write all other data
     // Skip block 0,1,2,3 (only magic tags can write to them)
     // Skip last 5 blocks usually is configuration
     uint8_t first_page = 4;
-    uint8_t last_page = pages - 5;
+    uint8_t last_page = (pages > 5) ? pages - 5 : 0;
 
     if (is_ulaes) {
         // UL-AES user memory stops before the lock, config and key pages
@@ -4802,6 +4935,13 @@ static int CmdHF14AMfURestore(const char *Cmd) {
         if (pages < last_page) {
             last_page = pages;
         }
+    } else if (dump_end) {
+        last_page = MIN(dump_end, pages);
+    }
+
+    uint8_t dump_last_page = last_page;
+    if (tag_end && (force == false)) {
+        last_page = MIN(tag_end, last_page);
     }
 
     for (uint8_t b = first_page; b < last_page; b++) {
@@ -4816,6 +4956,10 @@ static int CmdHF14AMfURestore(const char *Cmd) {
         fflush(stdout);
     }
     PrintAndLogEx(NORMAL, "");
+
+    if (last_page < dump_last_page) {
+        PrintAndLogEx(WARNING, "Dump is bigger than the tag, pages 0x%02X..0x%02X not restored", last_page, dump_last_page - 1);
+    }
 
     // write special data last
     if (write_special) {
@@ -4837,6 +4981,13 @@ static int CmdHF14AMfURestore(const char *Cmd) {
 
         // otp, uid, lock. Config pages are left alone, AUTH0 and dyn lock are one way
         uint8_t fm11nt082c_blocks[] = {3, 0, 1, 2};
+
+        // otp, uid, lock, dynlockbits, cfg0, cfg1. PWD and PACK read as zeros
+        uint8_t ntag_blocks[] = {3, 0, 1, 2, lock_page, lock_page + 1, lock_page + 2};
+
+        // otp, uid, lock, AUTH1, AUTH0, lock. The last ones can lock AUTH0 / AUTH1
+        // The counter is one way, and only a part of the key would be written
+        uint8_t ulc_blocks[] = {3, 0, 1, 2, 0x2B, 0x2A, 0x28};
         uint8_t *pblocks = blocks;
         uint8_t blockcnt = ARRAYLEN(blocks);
         if (is_ulaes) {
@@ -4845,10 +4996,29 @@ static int CmdHF14AMfURestore(const char *Cmd) {
         } else if (is_fm11nt082c) {
             pblocks = fm11nt082c_blocks;
             blockcnt = ARRAYLEN(fm11nt082c_blocks);
+        } else if (lock_page) {
+            pblocks = ntag_blocks;
+            blockcnt = ARRAYLEN(ntag_blocks);
+        } else if (is_ulc_dump) {
+            pblocks = ulc_blocks;
+            blockcnt = ARRAYLEN(ulc_blocks);
+        }
+
+        // otp and lock are one way, and the CC of a NTAG has its size
+        if ((same_type == false) && (force == false)) {
+            PrintAndLogEx(WARNING, "Dump does not match the tag, special blocks not restored");
+            blockcnt = 0;
+        } else if (is_st25tn_dump) {
+            // only otp, uid and lock, not the kill password and page
+            blockcnt = 4;
         }
 
         for (uint8_t i = 0; i < blockcnt; i++) {
             uint8_t b = pblocks[i];
+            // not in a partial dump
+            if (b >= pages) {
+                continue;
+            }
             memcpy(packetw.data, mem->data + (b * 4), 4);
             packetw.block_no = b;
             clearCommandBuffer();
@@ -4868,6 +5038,25 @@ static int CmdHF14AMfURestore(const char *Cmd) {
 
     if (is_fm11nt082c) {
         PrintAndLogEx(INFO, "Config pages 0x%02X..0x%02X not restored", MFU_FM11NT082C_USER_LAST + 1, MAX_FM11NT082C);
+    }
+
+    if (lock_page) {
+        // lock bytes, cfg0 and cfg1 are special blocks
+        uint8_t rest_page = lock_page + ((write_special) ? 3 : 0);
+        if (rest_page < pages) {
+            PrintAndLogEx(INFO, "Config pages 0x%02X..0x%02X not restored", rest_page, pages - 1);
+        }
+    }
+
+    if (is_st25tn_dump) {
+        PrintAndLogEx(INFO, "Config pages 0x2C..0x%02X not restored", pages - 1);
+    }
+
+    if (is_ulc_dump && write_special) {
+        PrintAndLogEx(INFO, "Counter page 0x29 and key pages 0x2C..0x2F not restored");
+    } else if (is_ulc_dump) {
+        PrintAndLogEx(INFO, "Config pages 0x28..0x2F not restored");
+        PrintAndLogEx(HINT, "Hint: Set the key with `" _YELLOW_("hf mfu setkey") "` before you restore the config with `" _YELLOW_("-s") "`");
     }
 
     PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf mfu dump --ns") "` to verify");
@@ -9262,7 +9451,8 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
 
     uint8_t card_mem_size = 0;
 
-    uint64_t tagtype = GetHF14AMfU_Type();
+    uint8_t version[8] = {0};
+    uint64_t tagtype = mfu_get_type(version);
     if (tagtype == MFU_TT_UL_ERROR) {
         return PM3_ESOFT;
     }
@@ -9287,6 +9477,22 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
             card_mem_size = UL_MEMORY_ARRAY[idx] + 1;
             break;
         }
+    }
+
+    // stop after the lock bytes, or after cfg 1, cfg 2, PWD and PACK if the tag has a password
+    uint8_t stop_page = mfu_get_lock_page(version);
+    if (stop_page) {
+        stop_page += (tagtype & (MFU_NTAG_I2C_PLUS | MFU_NTAG_223)) ? 5 : 1;
+    } else if (tagtype & (MFU_TT_NTAG | MFU_TT_ST25TN512 | MFU_TT_ST25TN01K)) {
+        // unlisted NTAG or clone, zeros in its AUTH0 would protect it. Page 0x30 can kill an ST25TN
+        stop_page = mfu_get_user_end(version, card_mem_size);
+    } else if ((tagtype & MFU_TT_UL_EV1) && (version[6] == 0x0E)) {
+        // unlisted EV1 variant or clone with 128 bytes
+        card_mem_size = MAX_ULEV1b_BLOCKS + 1;
+    }
+
+    if (stop_page) {
+        card_mem_size = stop_page;
     }
 
     ul_print_type(tagtype, 0);
@@ -9386,8 +9592,7 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
         if ((tagtype & (MFU_TT_UL_EV1_48 | MFU_TT_UL_EV1_128 | MFU_TT_UL_EV1 | MFU_TT_UL_NANO_40 |
                         MFU_TT_NTAG_210u | MFU_TT_NTAG_213 | MFU_TT_NTAG_213_F | MFU_TT_NTAG_213_C |
                         MFU_TT_NTAG_213_TT | MFU_TT_NTAG_215 | MFU_TT_NTAG_216 | MFU_TT_NTAG_216_F |
-                        MFU_TT_NTAG_223_DNA | MFU_TT_NTAG_223_DNA_SD |
-                        MFU_TT_NTAG_I2C_1K | MFU_TT_NTAG_I2C_2K | MFU_TT_NTAG_I2C_1K_PLUS | MFU_TT_NTAG_I2C_2K_PLUS
+                        MFU_TT_NTAG_210 | MFU_TT_NTAG_212 | MFU_NTAG_223 | MFU_NTAG_I2C_PLUS
                        ))) {
 
 
@@ -9396,6 +9601,9 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
                 // strong modulation mode disabled
                 // pages don't need authentication
                 uint8_t cfg1[MFU_BLOCK_SIZE] = {0x00, 0x00, 0x00, 0xFF};
+                if (tagtype & MFU_NTAG_223) {
+                    cfg1[3] = MAX_NTAG_223_DNA + 1;
+                }
                 memcpy(data, cfg1, sizeof(cfg1));
             }
 
@@ -9408,6 +9616,11 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
                 // write access is protected with password
                 // 05, Virtual Card Type Identifier is default
                 uint8_t cfg2[MFU_BLOCK_SIZE] = {0x00, 0x05, 0x00, 0x00};
+                if (tagtype & (MFU_TT_NTAG_210 | MFU_TT_NTAG_212 | MFU_NTAG_I2C_PLUS | MFU_NTAG_223)) {
+                    // no VCTID. PROT is set on a new NTAG 223 DNA
+                    cfg2[0] = (tagtype & MFU_NTAG_223) ? 0x80 : 0x00;
+                    cfg2[1] = 0x00;
+                }
                 memcpy(data, cfg2, sizeof(cfg2));
             }
 
@@ -9530,6 +9743,10 @@ ulaes:
         }
     }
 
+
+    if (stop_page) {
+        PrintAndLogEx(INFO, "Pages from 0x%02X on not wiped", stop_page);
+    }
 
     PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf mfu dump --ns") "` to verify");
     PrintAndLogEx(NORMAL, "");
