@@ -2663,6 +2663,8 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
                     pageNum = cmd[cmdCpt++];
                     if (pageNum >= tag->pagesCount) {
                         error = ISO15_ERROR_BLOCK_UNAVAILABLE;
+                    } else if (tag->locks[pageNum]) {
+                        error = ISO15_ERROR_BLOCK_LOCKED;
                     } else {
 
                         for (uint8_t i = 0 ; i < tag->bytesPerPage ; i++) {
