@@ -2518,6 +2518,10 @@ static int CmdHF15WriteAfi(const char *Cmd) {
             PrintAndLogEx(SUCCESS, "Wrote AFI 0x%02X ( " _GREEN_("ok") " )", payload.afi);
             break;
         }
+        default: {
+            PrintAndLogEx(FAILED, "Writing AFI failed ( %d )", resp.status);
+            break;
+        }
     }
     return resp.status;
 }
@@ -4312,6 +4316,10 @@ static int CmdHF15SlixEASEnable(const char *Cmd) {
             PrintAndLogEx(SUCCESS, "EAS mode is enabled ( " _GREEN_("ok") " ) ");
             break;
         }
+        default: {
+            PrintAndLogEx(FAILED, "Enabling EAS mode failed ( %d )", resp.status);
+            break;
+        }
     }
     return resp.status;
 }
@@ -4377,6 +4385,10 @@ static int CmdHF15SlixEASDisable(const char *Cmd) {
             PrintAndLogEx(SUCCESS, "EAS mode is disabled ( " _GREEN_("ok") " ) ");
             break;
         }
+        default: {
+            PrintAndLogEx(FAILED, "Disabling EAS mode failed ( %d )", resp.status);
+            break;
+        }
     }
     return resp.status;
 }
@@ -4430,6 +4442,10 @@ static int CmdHF15SlixDisable(const char *Cmd) {
             PrintAndLogEx(SUCCESS, "Privacy mode is disabled ( " _GREEN_("ok") " ) ");
             break;
         }
+        default: {
+            PrintAndLogEx(FAILED, "Disabling privacy mode failed ( %d )", resp.status);
+            break;
+        }
     }
     return resp.status;
 }
@@ -4481,6 +4497,10 @@ static int CmdHF15SlixEnable(const char *Cmd) {
         }
         case PM3_SUCCESS: {
             PrintAndLogEx(SUCCESS, "Privacy mode is enabled ( " _GREEN_("ok") " ) ");
+            break;
+        }
+        default: {
+            PrintAndLogEx(FAILED, "Enabling privacy mode failed ( %d )", resp.status);
             break;
         }
     }
@@ -4574,6 +4594,10 @@ static int CmdHF15SlixWritePassword(const char *Cmd) {
             PrintAndLogEx(SUCCESS, "Password written ( " _GREEN_("ok") " ) ");
             break;
         }
+        default: {
+            PrintAndLogEx(FAILED, "Writing password failed ( %d )", resp.status);
+            break;
+        }
     }
     return resp.status;
 }
@@ -4663,6 +4687,10 @@ static int CmdHF15SlixProtectPage(const char *Cmd) {
             PrintAndLogEx(SUCCESS, "Page protection written ( " _GREEN_("ok") " ) ");
             break;
         }
+        default: {
+            PrintAndLogEx(FAILED, "Writing page protection failed ( %d )", resp.status);
+            break;
+        }
     }
     return resp.status;
 }
@@ -4724,6 +4752,10 @@ static int CmdHF15AFIPassProtect(const char *Cmd) {
         }
         case PM3_SUCCESS: {
             PrintAndLogEx(SUCCESS, "AFI password protected ( " _GREEN_("ok") " ) ");
+            break;
+        }
+        default: {
+            PrintAndLogEx(FAILED, "Enabling AFI password protection failed ( %d )", resp.status);
             break;
         }
     }
@@ -4788,6 +4820,10 @@ static int CmdHF15EASPassProtect(const char *Cmd) {
         }
         case PM3_SUCCESS: {
             PrintAndLogEx(SUCCESS, "EAS password protected ( " _GREEN_("ok") " ) ");
+            break;
+        }
+        default: {
+            PrintAndLogEx(FAILED, "Enabling EAS password protection failed ( %d )", resp.status);
             break;
         }
     }
