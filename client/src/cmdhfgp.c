@@ -1085,7 +1085,7 @@ static void gp_print_jcop2(const uint8_t *d, size_t len) {
     PrintAndLogEx(SUCCESS, "  Patch ID.............. %u", d[1] & 0x0F);
     PrintAndLogEx(SUCCESS, "  FabKey ID............. %02X%X", d[0], d[1] >> 4);
     PrintAndLogEx(SUCCESS, "  ROM info.............. %s", sprint_hex_inrow(d + 16, 3));
-    PrintAndLogEx(SUCCESS, "  Fused................. %s", (d[14] == 0x01) ? "yes" : _RED_("no"));
+    PrintAndLogEx(SUCCESS, "  Fused................. %s", (d[14] == 0x01) ? "yes" : _GREEN_("no"));
     if (len > GP_JCOP2_ID_LEN) {
         PrintAndLogEx(SUCCESS, "  FIPS mode............. %s", (d[GP_JCOP2_ID_LEN] == 0x01) ? "yes" : "no");
     }
@@ -1124,7 +1124,7 @@ static void gp_print_jcop3(const uint8_t *id, size_t id_len) {
         PrintAndLogEx(SUCCESS, "  FIPS mode............. %s", (v[0] == 0x01) ? "yes" : "no");
     }
     if (gp_tlv_find(id, id_len, 0x07, &v, &vlen) && vlen == 1) {
-        PrintAndLogEx(SUCCESS, "  Transport state....... %s", (v[0] & 0x02) ? _RED_("yes") : "no");
+        PrintAndLogEx(SUCCESS, "  Transport state....... %s", (v[0] & 0x02) ? _GREEN_("yes") : "no");
     }
 }
 
