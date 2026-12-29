@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf felica litedump` - the last block, A0, was never shown (@iceman1001)
 - Fixed `hf felica litedump` - blocks the card refuses are shown as refused, not with bytes of earlier answers (@iceman1001)
 - Fixed PM5 button - double-click on USB hung the device, a bounce or a long abort press could power off or start standalone (@iceman1001)
 - Changed - a HF field kept on with `-k` is switched off when another protocol starts, like 14b after 14a (@iceman1001)

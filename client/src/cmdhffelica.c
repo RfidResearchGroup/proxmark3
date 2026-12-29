@@ -11024,7 +11024,7 @@ static void printSep(void) {
 #define FELICA_LITE_DUMP_REC_LEN (3 + FELICA_BLK_SIZE)
 
 static uint16_t PrintFliteBlock(uint16_t tracepos, uint8_t *trace, uint16_t tracelen) {
-    if (tracepos + FELICA_LITE_DUMP_REC_LEN >= tracelen)
+    if (tracepos + FELICA_LITE_DUMP_REC_LEN > tracelen)
         return tracelen;
 
     trace += tracepos;
