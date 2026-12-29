@@ -980,7 +980,7 @@ static int NxpTestEAS(const uint8_t *uid, bool fast) {
     bool is_nxp = (memcmp(d + 1, nxp_eas_sequence, sizeof(nxp_eas_sequence)) == 0);
 
     PrintAndLogEx(INFO, "  EAS (Electronic Article Surveillance) is active.");
-    PrintAndLogEx(INFO, "  EAS sequence... ( %s )", (is_nxp) ? _GREEN_("ok") : _RED_("not an NXP sequence, maybe a clone"));
+    PrintAndLogEx(INFO, "  EAS sequence... ( %s )", (is_nxp) ? _GREEN_("ok") : _YELLOW_("not the known NXP sequence"));
     PrintAndLogEx(INFO, "  %s", sprint_hex(d + 1, 16));
     PrintAndLogEx(INFO, "  %s", sprint_hex(d + 1 + 16, 16));
     return PM3_SUCCESS;
