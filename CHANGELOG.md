@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed CMake client builds - the stringop-overflow warning is on again (@iceman1001)
 - Fixed client build with GCC older than 12 - fortify level 2 instead of 3 (@iceman1001)
 - Fixed `nfc decode` - version 2 signature records are verified against the signed records (@iceman1001)
 - Fixed `nfc decode` - signature records: certificates and URIs of version 2 were printed wrong, and wrong lengths read outside the record (@founder4)
