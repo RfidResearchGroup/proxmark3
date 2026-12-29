@@ -40,6 +40,7 @@
 #include "jansson.h"
 #include "jsonutils.h"
 #include "parsers/parsetransit.h"  // transit card parsers
+#include "nfc/ndef.h"    // NDEFRecordsDecodeAndPrint
 
 
 #define FELICA_BLK_SIZE 16
@@ -3331,6 +3332,13 @@ static int info_felica(bool verbose, bool no_ic_optimizations) {
             PrintAndLogEx(NORMAL, "");
             transit_print_idents(&transit_ids);
             transit_print_ident_hints(&transit_ids, NULL);
+        }
+
+        for (size_t i = 0; i < ncodes; i++) {
+            if (codes[i] == FELICA_SYSTEM_CODE_NFC_TYPE3) {
+                PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf felica ndefread") "`");
+                break;
+            }
         }
     }
 
@@ -11414,12 +11422,155 @@ static int CmdHFFelicaCmdRaw(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// NFC Forum Type 3 Tag, block 0 is the attribute block, see TI SLOA227B 5.2.2.3
+// version, max blocks per read, max blocks per write, NDEF blocks[2], unused[4], write flag, RW flag,
+// message length[3], checksum[2]
+static uint16_t felica_ndef_checksum(const uint8_t *attr) {
+    uint16_t sum = 0;
+    for (int i = 0; i < 14; i++) {
+        sum += attr[i];
+    }
+    return sum;
+}
+
+static void felica_print_ndef_attributes(const uint8_t *attr) {
+    const char *rwflag = (attr[10] == 0x00) ? "read only" : ((attr[10] == 0x01) ? "read/write" : "RFU");
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(SUCCESS, "Attribute block: " _YELLOW_("%s"), sprint_hex_inrow(attr, FELICA_BLK_SIZE));
+    PrintAndLogEx(SUCCESS, "  %02X: version %u.%u", attr[0], attr[0] >> 4, attr[0] & 0x0F);
+    PrintAndLogEx(SUCCESS, "  %02X: max blocks per read", attr[1]);
+    PrintAndLogEx(SUCCESS, "  %02X: max blocks per write", attr[2]);
+    PrintAndLogEx(SUCCESS, "  %02X%02X: NDEF Memory Size: %u bytes", attr[3], attr[4], MemBeToUint2byte(attr + 3) * FELICA_BLK_SIZE);
+    PrintAndLogEx(SUCCESS, "  %02X: last write %s", attr[9], (attr[9] == 0x00) ? "finished" : _RED_("not finished"));
+    PrintAndLogEx(SUCCESS, "  %02X: %s", attr[10], rwflag);
+    PrintAndLogEx(SUCCESS, "  %02X%02X%02X: NDEF message length: %u bytes", attr[11], attr[12], attr[13], MemBeToUint3byte(attr + 11));
+    PrintAndLogEx(SUCCESS, "  %02X%02X: checksum ( %s )", attr[14], attr[15], (felica_ndef_checksum(attr) == MemBeToUint2byte(attr + 14)) ? _GREEN_("ok") : _RED_("fail"));
+}
+
+static int felica_read_ndef_block(uint8_t flags, const uint8_t *idm, uint16_t blockno, uint8_t *data) {
+    // block numbers above 255 need a 3 byte element
+    uint8_t ble[3] = {(blockno > 0xFF) ? 0x00 : 0x80, blockno & 0xFF, blockno >> 8};
+    size_t n = 0;
+    return felica_read_service_block_for_node(flags, idm, FELICA_SERVICE_ATTRIBUTE_RANDOM_RO_WITHOUT_KEY,
+                                              ble, (blockno > 0xFF) ? 3 : 2, data, FELICA_BLK_SIZE, &n);
+}
+
+int CmdHFFelicaNdefRead(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf felica ndefread",
+                  "Print NFC Data Exchange Format (NDEF) from an NFC Forum Type 3 tag",
+                  "hf felica ndefread\n"
+                  "hf felica ndefread -v                -> show the attribute block too\n"
+                  "hf felica ndefread -f myfilename     -> save raw NDEF to file"
+                 );
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0("f", "file", "<fn>", "Save raw NDEF to file"),
+        arg_lit0("v", "verbose", "Verbose output"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    int fnlen = 0;
+    char filename[FILE_PATH_SIZE] = {0};
+    CLIParamStrToBuf(arg_get_str(ctx, 1), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
+    bool verbose = arg_get_lit(ctx, 2);
+    CLIParserFree(ctx);
+
+    uint8_t flags = FELICA_NO_SELECT | FELICA_NO_DISCONNECT | FELICA_APPEND_CRC | FELICA_RAW;
+    uint8_t idm[8] = {0};
+    if (send_polling(flags | FELICA_CONNECT | FELICA_CLEARTRACE, FELICA_SYSTEM_CODE_NFC_TYPE3, FELICA_POLLING_REQUEST_NO_DATA,
+                     FELICA_DEFAULT_TIMEOUT_MS, FELICA_OPTIONAL_CMD_RETRIES, false, idm, NULL, NULL) != PM3_SUCCESS) {
+        DropField();
+        PrintAndLogEx(WARNING, "No FeliCa tag with NDEF system " _YELLOW_("%04X") " found", FELICA_SYSTEM_CODE_NFC_TYPE3);
+        return PM3_ESOFT;
+    }
+
+    uint8_t attr[FELICA_BLK_SIZE] = {0};
+    int res = felica_read_ndef_block(flags, idm, 0, attr);
+    if (res != PM3_SUCCESS) {
+        DropField();
+        PrintAndLogEx(ERR, "Error: can't read the attribute block");
+        return res;
+    }
+
+    if (verbose) {
+        felica_print_ndef_attributes(attr);
+    }
+
+    if ((attr[0] >> 4) != 1) {
+        DropField();
+        PrintAndLogEx(ERR, "Error: tag didn't contain a NDEF attribute block, version 1");
+        return PM3_ESOFT;
+    }
+
+    if (felica_ndef_checksum(attr) != MemBeToUint2byte(attr + 14)) {
+        PrintAndLogEx(WARNING, "Attribute block checksum ( " _RED_("fail") " )");
+    }
+
+    if (attr[9] != 0x00) {
+        PrintAndLogEx(WARNING, "The last write was not finished, the message can be damaged");
+    }
+
+    uint32_t len = MemBeToUint3byte(attr + 11);
+    uint32_t blocks = (len + FELICA_BLK_SIZE - 1) / FELICA_BLK_SIZE;
+    if (blocks > MemBeToUint2byte(attr + 3)) {
+        PrintAndLogEx(WARNING, "NDEF message is bigger than the NDEF memory size");
+    }
+
+    if (len == 0) {
+        DropField();
+        PrintAndLogEx(INFO, "No NDEF message");
+        return PM3_SUCCESS;
+    }
+
+    if (blocks > 0xFFFF) {
+        DropField();
+        PrintAndLogEx(ERR, "Error: NDEF message length %u is not possible", len);
+        return PM3_EOVFLOW;
+    }
+
+    uint8_t *mem = calloc((blocks * FELICA_BLK_SIZE) + 1, sizeof(uint8_t));
+    if (mem == NULL) {
+        DropField();
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        return PM3_EMALLOC;
+    }
+
+    for (uint32_t i = 0; i < blocks; i++) {
+
+        if (kbd_enter_pressed()) {
+            PrintAndLogEx(INFO, "Aborted by user");
+            res = PM3_EOPABORTED;
+            break;
+        }
+
+        // the message starts in block 1
+        res = felica_read_ndef_block(flags, idm, i + 1, mem + (i * FELICA_BLK_SIZE));
+        if (res != PM3_SUCCESS) {
+            PrintAndLogEx(ERR, "Error: can't read block %u", i + 1);
+            break;
+        }
+    }
+    DropField();
+
+    if (res == PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "Found NDEF message ( " _YELLOW_("%u") " bytes )", len);
+        res = NDEFRecordsDecodeAndPrint(mem, len, verbose);
+        pm3_save_dump(filename, mem, len, jsfNDEF);
+    }
+
+    free(mem);
+    return res;
+}
+
 static command_t CommandTable[] = {
     {"-----------",     CmdHelp,                          AlwaysAvailable, "----------------------- " _CYAN_("General") " -----------------------"},
     {"help",            CmdHelp,                          AlwaysAvailable, "This help"},
     {"list",            CmdHFFelicaList,                  AlwaysAvailable, "List ISO 18092/FeliCa history"},
     {"-----------",     CmdHelp,                          AlwaysAvailable, "----------------------- " _CYAN_("Operations") " -----------------------"},
     {"info",            CmdHFFelicaInfo,                  IfPm3Felica,     "Tag information"},
+    {"ndefread",        CmdHFFelicaNdefRead,              IfPm3Felica,     "Read NDEF from an NFC Forum Type 3 tag"},
     {"raw",             CmdHFFelicaCmdRaw,                IfPm3Felica,     "Send raw hex data to tag"},
     {"rdbl",            CmdHFFelicaReadPlain,             IfPm3Felica,     "read block data from authentication-not-required Service."},
     {"reader",          CmdHFFelicaReader,                IfPm3Felica,     "Act like an ISO18092/FeliCa reader"},
