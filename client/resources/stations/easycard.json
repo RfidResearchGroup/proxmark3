@@ -375,6 +375,11 @@
         "local_name": "忠孝新生"
     },
     {
+        "id": "0000005A",
+        "name": "Zhongxiao Fuxing",
+        "local_name": "忠孝復興"
+    },
+    {
         "id": "0000005B",
         "name": "Zhongxiao Dunhua",
         "local_name": "忠孝敦化"
@@ -410,6 +415,11 @@
         "local_name": "南港"
     },
     {
+        "id": "00000062",
+        "name": "Taipei Nangang Exhibition Center",
+        "local_name": "南港展覽館"
+    },
+    {
         "id": "00000063",
         "name": "Xiangshan",
         "local_name": "象山"
@@ -425,6 +435,11 @@
         "local_name": "信義安和"
     },
     {
+        "id": "00000066",
+        "name": "Daan",
+        "local_name": "大安"
+    },
+    {
         "id": "00000067",
         "name": "Daan Park",
         "local_name": "大安森林公園"
@@ -433,6 +448,21 @@
         "id": "00000069",
         "name": "Beimen",
         "local_name": "北門"
+    },
+    {
+        "id": "0000006A",
+        "name": "Zhongshan",
+        "local_name": "中山"
+    },
+    {
+        "id": "0000006B",
+        "name": "Songjiang Nanjing",
+        "local_name": "松江南京"
+    },
+    {
+        "id": "0000006C",
+        "name": "Nanjing Fuxing",
+        "local_name": "南京復興"
     },
     {
         "id": "0000006D",
@@ -490,6 +520,11 @@
         "local_name": "大橋頭"
     },
     {
+        "id": "00000081",
+        "name": "Minquan W. Rd.",
+        "local_name": "民權西路"
+    },
+    {
         "id": "00000082",
         "name": "Zhongshan Elementary School",
         "local_name": "中山國小"
@@ -503,6 +538,11 @@
         "id": "00000084",
         "name": "Songjiang Nanjing",
         "local_name": "松江南京"
+    },
+    {
+        "id": "00000085",
+        "name": "Zhongxiao Xinsheng",
+        "local_name": "忠孝新生"
     },
     {
         "id": "00000086",
@@ -543,5 +583,1593 @@
         "id": "000000B4",
         "name": "Danfeng",
         "local_name": "丹鳳"
+    },
+    {
+        "id": "00640001",
+        "name": "Keelung",
+        "local_name": "基隆"
+    },
+    {
+        "id": "00640002",
+        "name": "Sankeng",
+        "local_name": "三坑"
+    },
+    {
+        "id": "00640003",
+        "name": "Badu",
+        "local_name": "八堵"
+    },
+    {
+        "id": "00640004",
+        "name": "Qidu",
+        "local_name": "七堵"
+    },
+    {
+        "id": "00640005",
+        "name": "Wudu",
+        "local_name": "五堵"
+    },
+    {
+        "id": "00640006",
+        "name": "Xizhi",
+        "local_name": "汐止"
+    },
+    {
+        "id": "00640007",
+        "name": "Nangang",
+        "local_name": "南港"
+    },
+    {
+        "id": "00640008",
+        "name": "Songshan",
+        "local_name": "松山"
+    },
+    {
+        "id": "00640009",
+        "name": "Taipei",
+        "local_name": "臺北"
+    },
+    {
+        "id": "0064000A",
+        "name": "Wanhua",
+        "local_name": "萬華"
+    },
+    {
+        "id": "0064000B",
+        "name": "Banqiao",
+        "local_name": "板橋"
+    },
+    {
+        "id": "0064000C",
+        "name": "Shulin",
+        "local_name": "樹林"
+    },
+    {
+        "id": "0064000D",
+        "name": "Shanjia",
+        "local_name": "山佳"
+    },
+    {
+        "id": "0064000E",
+        "name": "Yingge",
+        "local_name": "鶯歌"
+    },
+    {
+        "id": "0064000F",
+        "name": "Taoyuan",
+        "local_name": "桃園"
+    },
+    {
+        "id": "00640010",
+        "name": "Neili",
+        "local_name": "內壢"
+    },
+    {
+        "id": "00640011",
+        "name": "Zhongli",
+        "local_name": "中壢"
+    },
+    {
+        "id": "00640012",
+        "name": "Baifu",
+        "local_name": "百福"
+    },
+    {
+        "id": "00640013",
+        "name": "Xike",
+        "local_name": "汐科"
+    },
+    {
+        "id": "00640014",
+        "name": "Puxin",
+        "local_name": "埔心"
+    },
+    {
+        "id": "00640015",
+        "name": "Yangmei",
+        "local_name": "楊梅"
+    },
+    {
+        "id": "00640016",
+        "name": "Fugang",
+        "local_name": "富岡"
+    },
+    {
+        "id": "00640017",
+        "name": "Hukou",
+        "local_name": "湖口"
+    },
+    {
+        "id": "00640018",
+        "name": "Xinfeng",
+        "local_name": "新豐"
+    },
+    {
+        "id": "00640019",
+        "name": "Zhubei",
+        "local_name": "竹北"
+    },
+    {
+        "id": "0064001A",
+        "name": "Hsinchu",
+        "local_name": "新竹"
+    },
+    {
+        "id": "0064001B",
+        "name": "Ruifang",
+        "local_name": "瑞芳"
+    },
+    {
+        "id": "0064001C",
+        "name": "Sijiaoting",
+        "local_name": "四腳亭"
+    },
+    {
+        "id": "0064001D",
+        "name": "Nuannuan",
+        "local_name": "暖暖"
+    },
+    {
+        "id": "0064001E",
+        "name": "Fuzhou",
+        "local_name": "浮洲"
+    },
+    {
+        "id": "0064001F",
+        "name": "South Shulin",
+        "local_name": "南樹林"
+    },
+    {
+        "id": "00640020",
+        "name": "North Hsinchu",
+        "local_name": "北新竹"
+    },
+    {
+        "id": "00640021",
+        "name": "Xiangshan",
+        "local_name": "香山"
+    },
+    {
+        "id": "00640022",
+        "name": "Qiding",
+        "local_name": "崎頂"
+    },
+    {
+        "id": "00640023",
+        "name": "Zhunan",
+        "local_name": "竹南"
+    },
+    {
+        "id": "00640024",
+        "name": "Zaoqiao",
+        "local_name": "造橋"
+    },
+    {
+        "id": "00640025",
+        "name": "Fengfu",
+        "local_name": "豐富"
+    },
+    {
+        "id": "00640026",
+        "name": "Miaoli",
+        "local_name": "苗栗"
+    },
+    {
+        "id": "00640027",
+        "name": "Nanshi",
+        "local_name": "南勢"
+    },
+    {
+        "id": "00640028",
+        "name": "Tongluo",
+        "local_name": "銅鑼"
+    },
+    {
+        "id": "00640029",
+        "name": "Sanyi",
+        "local_name": "三義"
+    },
+    {
+        "id": "0064002A",
+        "name": "Tai'an",
+        "local_name": "泰安"
+    },
+    {
+        "id": "0064002B",
+        "name": "Houli",
+        "local_name": "后里"
+    },
+    {
+        "id": "0064002C",
+        "name": "Fengyuan",
+        "local_name": "豐原"
+    },
+    {
+        "id": "0064002D",
+        "name": "Tanzi",
+        "local_name": "潭子"
+    },
+    {
+        "id": "0064002E",
+        "name": "Taiyuan",
+        "local_name": "太原"
+    },
+    {
+        "id": "0064002F",
+        "name": "Taichung",
+        "local_name": "臺中"
+    },
+    {
+        "id": "00640030",
+        "name": "Daqing",
+        "local_name": "大慶"
+    },
+    {
+        "id": "00640031",
+        "name": "Wuri",
+        "local_name": "烏日"
+    },
+    {
+        "id": "00640032",
+        "name": "Xinwuri",
+        "local_name": "新烏日"
+    },
+    {
+        "id": "00640033",
+        "name": "Chenggong",
+        "local_name": "成功"
+    },
+    {
+        "id": "00640034",
+        "name": "Qianjia",
+        "local_name": "千甲"
+    },
+    {
+        "id": "00640035",
+        "name": "Xinzhuang",
+        "local_name": "新莊"
+    },
+    {
+        "id": "00640036",
+        "name": "Liujia",
+        "local_name": "六家"
+    },
+    {
+        "id": "00640037",
+        "name": "Beihu",
+        "local_name": "北湖"
+    },
+    {
+        "id": "00640038",
+        "name": "Shen'ao",
+        "local_name": "深澳"
+    },
+    {
+        "id": "00640039",
+        "name": "Ronghua",
+        "local_name": "榮華"
+    },
+    {
+        "id": "0064003A",
+        "name": "Haikeguan",
+        "local_name": "海科館"
+    },
+    {
+        "id": "0064003B",
+        "name": "Pingzhen",
+        "local_name": "平鎮"
+    },
+    {
+        "id": "0064003C",
+        "name": "Sanxingqiao",
+        "local_name": "三姓橋"
+    },
+    {
+        "id": "00640044",
+        "name": "Changhua",
+        "local_name": "彰化"
+    },
+    {
+        "id": "00640045",
+        "name": "Huatan",
+        "local_name": "花壇"
+    },
+    {
+        "id": "00640046",
+        "name": "Dacun",
+        "local_name": "大村"
+    },
+    {
+        "id": "00640047",
+        "name": "Yuanlin",
+        "local_name": "員林"
+    },
+    {
+        "id": "00640048",
+        "name": "Yongjing",
+        "local_name": "永靖"
+    },
+    {
+        "id": "00640049",
+        "name": "Shetou",
+        "local_name": "社頭"
+    },
+    {
+        "id": "0064004A",
+        "name": "Tianzhong",
+        "local_name": "田中"
+    },
+    {
+        "id": "0064004B",
+        "name": "Ershui",
+        "local_name": "二水"
+    },
+    {
+        "id": "0064004C",
+        "name": "Linnei",
+        "local_name": "林內"
+    },
+    {
+        "id": "0064004D",
+        "name": "Shiliu",
+        "local_name": "石榴"
+    },
+    {
+        "id": "0064004E",
+        "name": "Douliu",
+        "local_name": "斗六"
+    },
+    {
+        "id": "0064004F",
+        "name": "Dounan",
+        "local_name": "斗南"
+    },
+    {
+        "id": "00640050",
+        "name": "Shigui",
+        "local_name": "石龜"
+    },
+    {
+        "id": "00640051",
+        "name": "Dalin",
+        "local_name": "大林"
+    },
+    {
+        "id": "00640052",
+        "name": "Minxiong",
+        "local_name": "民雄"
+    },
+    {
+        "id": "00640053",
+        "name": "Jiabei",
+        "local_name": "嘉北"
+    },
+    {
+        "id": "00640054",
+        "name": "Chiayi",
+        "local_name": "嘉義"
+    },
+    {
+        "id": "00640055",
+        "name": "Shuishang",
+        "local_name": "水上"
+    },
+    {
+        "id": "00640056",
+        "name": "Nanjing",
+        "local_name": "南靖"
+    },
+    {
+        "id": "00640057",
+        "name": "Houbi",
+        "local_name": "後壁"
+    },
+    {
+        "id": "00640058",
+        "name": "Xinying",
+        "local_name": "新營"
+    },
+    {
+        "id": "00640059",
+        "name": "Liuying",
+        "local_name": "柳營"
+    },
+    {
+        "id": "0064005A",
+        "name": "Linfengying",
+        "local_name": "林鳳營"
+    },
+    {
+        "id": "0064005B",
+        "name": "Longtian",
+        "local_name": "隆田"
+    },
+    {
+        "id": "0064005C",
+        "name": "Balin",
+        "local_name": "拔林"
+    },
+    {
+        "id": "0064005D",
+        "name": "Shanhua",
+        "local_name": "善化"
+    },
+    {
+        "id": "0064005E",
+        "name": "Nanke",
+        "local_name": "南科"
+    },
+    {
+        "id": "0064005F",
+        "name": "Xinshi",
+        "local_name": "新市"
+    },
+    {
+        "id": "00640060",
+        "name": "Yongkang",
+        "local_name": "永康"
+    },
+    {
+        "id": "00640061",
+        "name": "Daqiao",
+        "local_name": "大橋"
+    },
+    {
+        "id": "00640062",
+        "name": "Tainan",
+        "local_name": "臺南"
+    },
+    {
+        "id": "00640063",
+        "name": "Bao'an",
+        "local_name": "保安"
+    },
+    {
+        "id": "00640064",
+        "name": "Rende",
+        "local_name": "仁德"
+    },
+    {
+        "id": "00640065",
+        "name": "Zhongzhou",
+        "local_name": "中洲"
+    },
+    {
+        "id": "00640066",
+        "name": "Dahu",
+        "local_name": "大湖"
+    },
+    {
+        "id": "00640067",
+        "name": "Luzhu",
+        "local_name": "路竹"
+    },
+    {
+        "id": "00640068",
+        "name": "Gangshan",
+        "local_name": "岡山"
+    },
+    {
+        "id": "00640069",
+        "name": "Qiaotou",
+        "local_name": "橋頭"
+    },
+    {
+        "id": "0064006A",
+        "name": "Nanzi",
+        "local_name": "楠梓"
+    },
+    {
+        "id": "0064006B",
+        "name": "Xinzuoying",
+        "local_name": "新左營"
+    },
+    {
+        "id": "0064006C",
+        "name": "Zuoying",
+        "local_name": "左營"
+    },
+    {
+        "id": "0064006D",
+        "name": "Kaohsiung",
+        "local_name": "高雄"
+    },
+    {
+        "id": "0064006E",
+        "local_name": "工博館"
+    },
+    {
+        "id": "0064006F",
+        "name": "Fongshan",
+        "local_name": "鳳山"
+    },
+    {
+        "id": "00640070",
+        "name": "Houzhuang",
+        "local_name": "後庄"
+    },
+    {
+        "id": "00640071",
+        "name": "Jiuqutang",
+        "local_name": "九曲堂"
+    },
+    {
+        "id": "00640072",
+        "name": "Liukuaicuo",
+        "local_name": "六塊厝"
+    },
+    {
+        "id": "00640073",
+        "name": "Pingtung",
+        "local_name": "屏東"
+    },
+    {
+        "id": "00640074",
+        "name": "Guilai",
+        "local_name": "歸來"
+    },
+    {
+        "id": "00640075",
+        "name": "Linluo",
+        "local_name": "麟洛"
+    },
+    {
+        "id": "00640076",
+        "name": "Xishi",
+        "local_name": "西勢"
+    },
+    {
+        "id": "00640077",
+        "name": "Zhutian",
+        "local_name": "竹田"
+    },
+    {
+        "id": "00640078",
+        "name": "Chaozhou",
+        "local_name": "潮州"
+    },
+    {
+        "id": "00640079",
+        "name": "Kanding",
+        "local_name": "崁頂"
+    },
+    {
+        "id": "0064007A",
+        "name": "Nanzhou",
+        "local_name": "南州"
+    },
+    {
+        "id": "0064007B",
+        "name": "Zhen'an",
+        "local_name": "鎮安"
+    },
+    {
+        "id": "0064007C",
+        "name": "Linbian",
+        "local_name": "林邊"
+    },
+    {
+        "id": "0064007D",
+        "name": "Jiadong",
+        "local_name": "佳冬"
+    },
+    {
+        "id": "0064007E",
+        "name": "Donghai",
+        "local_name": "東海"
+    },
+    {
+        "id": "0064007F",
+        "name": "Fangliao",
+        "local_name": "枋寮"
+    },
+    {
+        "id": "00640080",
+        "name": "Jialu",
+        "local_name": "加祿"
+    },
+    {
+        "id": "00640081",
+        "name": "Neishi",
+        "local_name": "內獅"
+    },
+    {
+        "id": "00640082",
+        "name": "Fangshan",
+        "local_name": "枋山"
+    },
+    {
+        "id": "00640083",
+        "name": "Fangye",
+        "local_name": "枋野"
+    },
+    {
+        "id": "00640084",
+        "local_name": "中央隧道"
+    },
+    {
+        "id": "00640085",
+        "name": "Guzhuang",
+        "local_name": "古莊"
+    },
+    {
+        "id": "00640086",
+        "name": "Dawu",
+        "local_name": "大武"
+    },
+    {
+        "id": "00640087",
+        "name": "Fusan",
+        "local_name": "富山"
+    },
+    {
+        "id": "00640088",
+        "name": "Longxi",
+        "local_name": "瀧溪"
+    },
+    {
+        "id": "00640089",
+        "name": "Duoliang",
+        "local_name": "多良"
+    },
+    {
+        "id": "0064008A",
+        "name": "Jinlun",
+        "local_name": "金崙"
+    },
+    {
+        "id": "0064008B",
+        "name": "Xianglan",
+        "local_name": "香蘭"
+    },
+    {
+        "id": "0064008C",
+        "name": "Taimali",
+        "local_name": "太麻里"
+    },
+    {
+        "id": "0064008D",
+        "name": "Sanhe",
+        "local_name": "三和"
+    },
+    {
+        "id": "0064008F",
+        "name": "Zhiben",
+        "local_name": "知本"
+    },
+    {
+        "id": "00640090",
+        "name": "Kangle",
+        "local_name": "康樂"
+    },
+    {
+        "id": "00640091",
+        "name": "Taitung",
+        "local_name": "臺東"
+    },
+    {
+        "id": "00640094",
+        "name": "Shanli",
+        "local_name": "山里"
+    },
+    {
+        "id": "00640095",
+        "name": "Luye",
+        "local_name": "鹿野"
+    },
+    {
+        "id": "00640096",
+        "name": "Ruiyuan",
+        "local_name": "瑞源"
+    },
+    {
+        "id": "00640097",
+        "name": "Ruihe",
+        "local_name": "瑞和"
+    },
+    {
+        "id": "00640098",
+        "name": "Yuemei",
+        "local_name": "月美"
+    },
+    {
+        "id": "00640099",
+        "name": "Guanshan",
+        "local_name": "關山"
+    },
+    {
+        "id": "0064009A",
+        "name": "Haiduan",
+        "local_name": "海端"
+    },
+    {
+        "id": "0064009B",
+        "name": "Chishang",
+        "local_name": "池上"
+    },
+    {
+        "id": "0064009C",
+        "name": "Fuli",
+        "local_name": "富里"
+    },
+    {
+        "id": "0064009D",
+        "name": "Dongzhu",
+        "local_name": "東竹"
+    },
+    {
+        "id": "0064009E",
+        "name": "Dongli",
+        "local_name": "東里"
+    },
+    {
+        "id": "0064009F",
+        "name": "Antong",
+        "local_name": "安通"
+    },
+    {
+        "id": "006400A0",
+        "name": "Yuli",
+        "local_name": "玉里"
+    },
+    {
+        "id": "006400A1",
+        "name": "Sanmin",
+        "local_name": "三民"
+    },
+    {
+        "id": "006400A2",
+        "name": "Ruisui",
+        "local_name": "瑞穗"
+    },
+    {
+        "id": "006400A3",
+        "name": "Ruibei",
+        "local_name": "瑞北"
+    },
+    {
+        "id": "006400A4",
+        "name": "Fuyuan",
+        "local_name": "富源"
+    },
+    {
+        "id": "006400A5",
+        "name": "Dafu",
+        "local_name": "大富"
+    },
+    {
+        "id": "006400A6",
+        "name": "Guangfu",
+        "local_name": "光復"
+    },
+    {
+        "id": "006400A7",
+        "name": "Wanrong",
+        "local_name": "萬榮"
+    },
+    {
+        "id": "006400A8",
+        "name": "Fenglin",
+        "local_name": "鳳林"
+    },
+    {
+        "id": "006400A9",
+        "name": "Nanping",
+        "local_name": "南平"
+    },
+    {
+        "id": "006400AA",
+        "name": "Xikou",
+        "local_name": "溪口"
+    },
+    {
+        "id": "006400AB",
+        "name": "Fengtian",
+        "local_name": "豐田"
+    },
+    {
+        "id": "006400AC",
+        "name": "Shoufeng",
+        "local_name": "壽豐"
+    },
+    {
+        "id": "006400AD",
+        "name": "Pinghe",
+        "local_name": "平和"
+    },
+    {
+        "id": "006400AE",
+        "name": "Zhixue",
+        "local_name": "志學"
+    },
+    {
+        "id": "006400AF",
+        "name": "Ji'an",
+        "local_name": "吉安"
+    },
+    {
+        "id": "006400B0",
+        "name": "Hualien",
+        "local_name": "花蓮"
+    },
+    {
+        "id": "006400B1",
+        "name": "Beipu",
+        "local_name": "北埔"
+    },
+    {
+        "id": "006400B2",
+        "name": "Jingmei",
+        "local_name": "景美"
+    },
+    {
+        "id": "006400B3",
+        "name": "Xincheng",
+        "local_name": "新城"
+    },
+    {
+        "id": "006400B4",
+        "name": "Chongde",
+        "local_name": "崇德"
+    },
+    {
+        "id": "006400B5",
+        "name": "Heren",
+        "local_name": "和仁"
+    },
+    {
+        "id": "006400B6",
+        "name": "Heping",
+        "local_name": "和平"
+    },
+    {
+        "id": "006400B7",
+        "name": "Hanben",
+        "local_name": "漢本"
+    },
+    {
+        "id": "006400B8",
+        "name": "Wuta",
+        "local_name": "武塔"
+    },
+    {
+        "id": "006400B9",
+        "name": "Nan'ao",
+        "local_name": "南澳"
+    },
+    {
+        "id": "006400BA",
+        "name": "Dong'ao",
+        "local_name": "東澳"
+    },
+    {
+        "id": "006400BB",
+        "name": "Yongle",
+        "local_name": "永樂"
+    },
+    {
+        "id": "006400BC",
+        "name": "Yongchun",
+        "local_name": "永春"
+    },
+    {
+        "id": "006400BD",
+        "name": "Su'aoxin",
+        "local_name": "蘇澳新"
+    },
+    {
+        "id": "006400BE",
+        "name": "Xinma",
+        "local_name": "新馬"
+    },
+    {
+        "id": "006400BF",
+        "name": "Dongshan",
+        "local_name": "冬山"
+    },
+    {
+        "id": "006400C0",
+        "name": "Luodong",
+        "local_name": "羅東"
+    },
+    {
+        "id": "006400C1",
+        "name": "Zhongli",
+        "local_name": "中里"
+    },
+    {
+        "id": "006400C2",
+        "name": "Erjie",
+        "local_name": "二結"
+    },
+    {
+        "id": "006400C3",
+        "name": "Yilan",
+        "local_name": "宜蘭"
+    },
+    {
+        "id": "006400C4",
+        "name": "Sicheng",
+        "local_name": "四城"
+    },
+    {
+        "id": "006400C5",
+        "name": "Jiaoxi",
+        "local_name": "礁溪"
+    },
+    {
+        "id": "006400C6",
+        "name": "Dingpu",
+        "local_name": "頂埔"
+    },
+    {
+        "id": "006400C7",
+        "name": "Toucheng",
+        "local_name": "頭城"
+    },
+    {
+        "id": "006400C8",
+        "name": "Wai'ao",
+        "local_name": "外澳"
+    },
+    {
+        "id": "006400C9",
+        "name": "Guishan",
+        "local_name": "龜山"
+    },
+    {
+        "id": "006400CA",
+        "name": "Daxi",
+        "local_name": "大溪"
+    },
+    {
+        "id": "006400CB",
+        "name": "Dali",
+        "local_name": "大里"
+    },
+    {
+        "id": "006400CC",
+        "name": "Shicheng",
+        "local_name": "石城"
+    },
+    {
+        "id": "006400CD",
+        "name": "Fulong",
+        "local_name": "福隆"
+    },
+    {
+        "id": "006400CE",
+        "name": "Gongliao",
+        "local_name": "貢寮"
+    },
+    {
+        "id": "006400CF",
+        "name": "Shuangxi",
+        "local_name": "雙溪"
+    },
+    {
+        "id": "006400D0",
+        "name": "Mudan",
+        "local_name": "牡丹"
+    },
+    {
+        "id": "006400D1",
+        "name": "Sandiaoling",
+        "local_name": "三貂嶺"
+    },
+    {
+        "id": "006400D2",
+        "name": "Houtong",
+        "local_name": "猴硐"
+    },
+    {
+        "id": "006400D6",
+        "name": "Zhunan",
+        "local_name": "竹南"
+    },
+    {
+        "id": "006400D7",
+        "name": "Tanwen",
+        "local_name": "談文"
+    },
+    {
+        "id": "006400D8",
+        "name": "Dashan",
+        "local_name": "大山"
+    },
+    {
+        "id": "006400D9",
+        "name": "Houlong",
+        "local_name": "後龍"
+    },
+    {
+        "id": "006400DA",
+        "name": "Longgang",
+        "local_name": "龍港"
+    },
+    {
+        "id": "006400DB",
+        "name": "Baishatun",
+        "local_name": "白沙屯"
+    },
+    {
+        "id": "006400DC",
+        "name": "Xinpu",
+        "local_name": "新埔"
+    },
+    {
+        "id": "006400DD",
+        "name": "Tongxiao",
+        "local_name": "通霄"
+    },
+    {
+        "id": "006400DE",
+        "name": "Yuanli",
+        "local_name": "苑裡"
+    },
+    {
+        "id": "006400DF",
+        "name": "Rinan",
+        "local_name": "日南"
+    },
+    {
+        "id": "006400E0",
+        "name": "Dajia",
+        "local_name": "大甲"
+    },
+    {
+        "id": "006400E1",
+        "name": "Taichung Port",
+        "local_name": "臺中港"
+    },
+    {
+        "id": "006400E2",
+        "name": "Qingshui",
+        "local_name": "清水"
+    },
+    {
+        "id": "006400E3",
+        "name": "Shalu",
+        "local_name": "沙鹿"
+    },
+    {
+        "id": "006400E4",
+        "name": "Longjing",
+        "local_name": "龍井"
+    },
+    {
+        "id": "006400E5",
+        "name": "Dadu",
+        "local_name": "大肚"
+    },
+    {
+        "id": "006400E6",
+        "name": "Zhuifen",
+        "local_name": "追分"
+    },
+    {
+        "id": "006400E7",
+        "name": "Zhuzhong",
+        "local_name": "竹中"
+    },
+    {
+        "id": "006400E8",
+        "name": "Shangyuan",
+        "local_name": "上員"
+    },
+    {
+        "id": "006400E9",
+        "name": "Zhudong",
+        "local_name": "竹東"
+    },
+    {
+        "id": "006400EA",
+        "name": "Hengshan",
+        "local_name": "橫山"
+    },
+    {
+        "id": "006400EB",
+        "name": "Jiuzantou",
+        "local_name": "九讚頭"
+    },
+    {
+        "id": "006400EC",
+        "name": "Hexing",
+        "local_name": "合興"
+    },
+    {
+        "id": "006400ED",
+        "name": "Fugui",
+        "local_name": "富貴"
+    },
+    {
+        "id": "006400EE",
+        "name": "Neiwan",
+        "local_name": "內灣"
+    },
+    {
+        "id": "006400EF",
+        "name": "Yuanquan",
+        "local_name": "源泉"
+    },
+    {
+        "id": "006400F0",
+        "name": "Zhuoshui",
+        "local_name": "濁水"
+    },
+    {
+        "id": "006400F1",
+        "name": "Longquan",
+        "local_name": "龍泉"
+    },
+    {
+        "id": "006400F2",
+        "name": "Jiji",
+        "local_name": "集集"
+    },
+    {
+        "id": "006400F3",
+        "name": "Shuili",
+        "local_name": "水里"
+    },
+    {
+        "id": "006400F4",
+        "name": "Checheng",
+        "local_name": "車埕"
+    },
+    {
+        "id": "006400F5",
+        "name": "Dahua",
+        "local_name": "大華"
+    },
+    {
+        "id": "006400F6",
+        "name": "Shifen",
+        "local_name": "十分"
+    },
+    {
+        "id": "006400F7",
+        "name": "Wanggu",
+        "local_name": "望古"
+    },
+    {
+        "id": "006400F8",
+        "name": "Lingjiao",
+        "local_name": "嶺腳"
+    },
+    {
+        "id": "006400F9",
+        "name": "Pingxi",
+        "local_name": "平溪"
+    },
+    {
+        "id": "006400FA",
+        "name": "Jingtong",
+        "local_name": "菁桐"
+    },
+    {
+        "id": "006400FB",
+        "name": "Su'ao",
+        "local_name": "蘇澳"
+    },
+    {
+        "id": "006400FC",
+        "name": "Chang Jung Christian University",
+        "local_name": "長榮大學"
+    },
+    {
+        "id": "006400FD",
+        "name": "Shalun",
+        "local_name": "沙崙"
+    },
+    {
+        "id": "00660001",
+        "name": "Nangang",
+        "local_name": "南港"
+    },
+    {
+        "id": "00660002",
+        "name": "Taipei",
+        "local_name": "台北"
+    },
+    {
+        "id": "00660003",
+        "name": "Banqiao",
+        "local_name": "板橋"
+    },
+    {
+        "id": "00660004",
+        "name": "Taoyuan",
+        "local_name": "桃園"
+    },
+    {
+        "id": "00660005",
+        "name": "Hsinchu",
+        "local_name": "新竹"
+    },
+    {
+        "id": "00660006",
+        "name": "Miaoli",
+        "local_name": "苗栗"
+    },
+    {
+        "id": "00660007",
+        "name": "Taichung",
+        "local_name": "台中"
+    },
+    {
+        "id": "00660008",
+        "name": "Changhua",
+        "local_name": "彰化"
+    },
+    {
+        "id": "00660009",
+        "name": "Yunlin",
+        "local_name": "雲林"
+    },
+    {
+        "id": "0066000A",
+        "name": "Chiayi",
+        "local_name": "嘉義"
+    },
+    {
+        "id": "0066000B",
+        "name": "Tainan",
+        "local_name": "台南"
+    },
+    {
+        "id": "0066000C",
+        "name": "Zuoying",
+        "local_name": "左營"
+    },
+    {
+        "id": "00670001",
+        "name": "Taipei Main Station",
+        "local_name": "台北車站"
+    },
+    {
+        "id": "00670002",
+        "name": "Sanchong",
+        "local_name": "三重"
+    },
+    {
+        "id": "00670003",
+        "name": "New Taipei Industrial Park",
+        "local_name": "新北產業園區"
+    },
+    {
+        "id": "00670004",
+        "name": "Xinzhuang Fuduxin",
+        "local_name": "新莊副都心"
+    },
+    {
+        "id": "00670005",
+        "name": "Taishan",
+        "local_name": "泰山"
+    },
+    {
+        "id": "00670006",
+        "name": "Taishan Guihe",
+        "local_name": "泰山貴和"
+    },
+    {
+        "id": "00670007",
+        "name": "National Taiwan Sport University",
+        "local_name": "體育大學"
+    },
+    {
+        "id": "00670008",
+        "name": "Chang Gung Memorial Hospital",
+        "local_name": "長庚醫院"
+    },
+    {
+        "id": "00670009",
+        "name": "Linkou",
+        "local_name": "林口"
+    },
+    {
+        "id": "0067000A",
+        "name": "Shanbi",
+        "local_name": "山鼻"
+    },
+    {
+        "id": "0067000B",
+        "name": "Kengkou",
+        "local_name": "坑口"
+    },
+    {
+        "id": "0067000C",
+        "name": "Airport Terminal 1",
+        "local_name": "機場第一航廈"
+    },
+    {
+        "id": "0067000D",
+        "name": "Airport Terminal 2",
+        "local_name": "機場第二航廈"
+    },
+    {
+        "id": "0067000E",
+        "name": "Airport Terminal 3",
+        "local_name": "機場第三航廈"
+    },
+    {
+        "id": "0067000F",
+        "name": "Dayuan",
+        "local_name": "大園"
+    },
+    {
+        "id": "00670010",
+        "name": "Hengshan",
+        "local_name": "橫山"
+    },
+    {
+        "id": "00670011",
+        "name": "Linghang",
+        "local_name": "領航"
+    },
+    {
+        "id": "00670012",
+        "name": "Taoyuan HSR Station",
+        "local_name": "高鐵桃園站"
+    },
+    {
+        "id": "00670013",
+        "name": "Taoyuan Sports Park",
+        "local_name": "桃園體育園區"
+    },
+    {
+        "id": "00670014",
+        "name": "Xingnan",
+        "local_name": "興南"
+    },
+    {
+        "id": "00670015",
+        "name": "Huanbei",
+        "local_name": "環北"
+    },
+    {
+        "id": "00670016",
+        "name": "Laojie River",
+        "local_name": "老街溪"
+    },
+    {
+        "id": "00670017",
+        "name": "Zhongli",
+        "local_name": "中壢"
+    },
+    {
+        "id": "006700C9",
+        "name": "Airport Hotel",
+        "local_name": "機場旅館"
+    },
+    {
+        "id": "006B0001",
+        "name": "Kaohsiung Medical University Gangshan Hospital",
+        "local_name": "岡山高醫"
+    },
+    {
+        "id": "006B0002",
+        "name": "Ciaotou",
+        "local_name": "橋頭火車站"
+    },
+    {
+        "id": "006B0003",
+        "name": "Ciaotou Sugar Refinery",
+        "local_name": "橋頭糖廠"
+    },
+    {
+        "id": "006B0004",
+        "name": "Cingpu",
+        "local_name": "青埔"
+    },
+    {
+        "id": "006B0005",
+        "name": "Metropolitan Park",
+        "local_name": "都會公園"
+    },
+    {
+        "id": "006B0006",
+        "name": "Houjing",
+        "local_name": "後勁"
+    },
+    {
+        "id": "006B0007",
+        "name": "Nanzih Technology Industrial Park",
+        "local_name": "楠梓科技園區"
+    },
+    {
+        "id": "006B0008",
+        "name": "Oil Refinery Elementary School",
+        "local_name": "油廠國小"
+    },
+    {
+        "id": "006B0009",
+        "name": "World Games",
+        "local_name": "世運"
+    },
+    {
+        "id": "006B000A",
+        "name": "Zuoying",
+        "local_name": "左營"
+    },
+    {
+        "id": "006B000B",
+        "name": "Ecological District",
+        "local_name": "生態園區"
+    },
+    {
+        "id": "006B000C",
+        "name": "Kaohsiung Arena",
+        "local_name": "巨蛋"
+    },
+    {
+        "id": "006B000D",
+        "name": "Aozihdi",
+        "local_name": "凹子底"
+    },
+    {
+        "id": "006B000E",
+        "name": "Houyi",
+        "local_name": "後驛"
+    },
+    {
+        "id": "006B000F",
+        "name": "Kaohsiung Main Station",
+        "local_name": "高雄車站"
+    },
+    {
+        "id": "006B0010",
+        "name": "Formosa Boulevard",
+        "local_name": "美麗島"
+    },
+    {
+        "id": "006B0011",
+        "name": "Central Park",
+        "local_name": "中央公園"
+    },
+    {
+        "id": "006B0012",
+        "name": "Sanduo Shopping District",
+        "local_name": "三多商圈"
+    },
+    {
+        "id": "006B0013",
+        "name": "Shihjia",
+        "local_name": "獅甲"
+    },
+    {
+        "id": "006B0014",
+        "name": "Kaisyuan",
+        "local_name": "凱旋"
+    },
+    {
+        "id": "006B0015",
+        "name": "Cianjhen Senior High School",
+        "local_name": "前鎮高中"
+    },
+    {
+        "id": "006B0016",
+        "name": "Caoya",
+        "local_name": "草衙"
+    },
+    {
+        "id": "006B0017",
+        "name": "Kaohsiung International Airport",
+        "local_name": "高雄國際機場"
+    },
+    {
+        "id": "006B0018",
+        "name": "Siaogang",
+        "local_name": "小港"
+    },
+    {
+        "id": "006B0019",
+        "name": "Hamasen",
+        "local_name": "哈瑪星"
+    },
+    {
+        "id": "006B001A",
+        "name": "Yanchengpu",
+        "local_name": "鹽埕埔"
+    },
+    {
+        "id": "006B001B",
+        "name": "Cianjin",
+        "local_name": "前金"
+    },
+    {
+        "id": "006B001C",
+        "name": "Formosa Boulevard",
+        "local_name": "美麗島"
+    },
+    {
+        "id": "006B001D",
+        "name": "Sinyi Elementary School",
+        "local_name": "信義國小"
+    },
+    {
+        "id": "006B001E",
+        "name": "Cultural Center",
+        "local_name": "文化中心"
+    },
+    {
+        "id": "006B001F",
+        "name": "Wukuaicuo",
+        "local_name": "五塊厝"
+    },
+    {
+        "id": "006B0020",
+        "name": "Lingya Sports Park",
+        "local_name": "苓雅運動園區"
+    },
+    {
+        "id": "006B0021",
+        "name": "Weiwuying",
+        "local_name": "衛武營"
+    },
+    {
+        "id": "006B0022",
+        "name": "Fongshan West",
+        "local_name": "鳳山西站"
+    },
+    {
+        "id": "006B0023",
+        "name": "Fongshan",
+        "local_name": "鳳山"
+    },
+    {
+        "id": "006B0024",
+        "name": "Dadong",
+        "local_name": "大東"
+    },
+    {
+        "id": "006B0025",
+        "name": "Fongshan Junior High School",
+        "local_name": "鳳山國中"
+    },
+    {
+        "id": "006B0026",
+        "name": "Daliao",
+        "local_name": "大寮"
+    },
+    {
+        "id": "00C800BF",
+        "name": "Taipei Zoo",
+        "local_name": "動物園"
+    },
+    {
+        "id": "00C800C1",
+        "name": "Taipei Zoo South",
+        "local_name": "動物園內"
+    },
+    {
+        "id": "00C800C3",
+        "name": "Zhinan Temple",
+        "local_name": "指南宮"
+    },
+    {
+        "id": "00C800C4",
+        "name": "Maokong",
+        "local_name": "貓空"
     }
 ]

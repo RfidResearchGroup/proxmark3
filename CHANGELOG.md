@@ -25,6 +25,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Fixed `hf 15 sim` - a locked block can no longer be written (@iceman1001)
 - Fixed `hf 15 sim`, `hf 15 sniff` - 1 out of 256 requests were decoded one too high per byte (@iceman1001)
 - Fixed `hf 15 sim` - requests with a CRC ending in 00 were never answered (@iceman1001)
+- Added `hf easycard` - balance and transactions of EasyCard SuperCards, Taiwan (@zinongli)
 - Changed `hf 15 info` - an unknown EAS sequence is no longer called a clone (@iceman1001)
 - Added `hf mfu restore` - repair hint if a magic tag is left with a wrong BCC (@iceman1001)
 - Changed `hf 15 info`, `hf 15 view` - AFI names, the EAS sequence is compared with the NXP one (@linuxgemini)
