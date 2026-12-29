@@ -4975,10 +4975,30 @@ static int CmdHF14AMfURestore(const char *Cmd) {
             blockcnt = 4;
         }
 
+        // A magic tag sends the BCC from its memory, nobody can select it if that is wrong.
+        // NTAG I2C has another layout, without BCC
+        const uint8_t *d = mem->data;
+        bool bad_bcc = (d[3] != (0x88 ^ d[0] ^ d[1] ^ d[2])) || (d[8] != (d[4] ^ d[5] ^ d[6] ^ d[7]));
+        bad_bcc = bad_bcc && (tagtype & (MFU_TT_MAGIC | MFU_TT_MAGIC_2));
+        if (bad_bcc) {
+            PrintAndLogEx(WARNING, "No BCC in the dump, uid and lock bytes not restored");
+        }
+
+        // It is also wrong between block 1 write and block 2 write, ignore that
+        hf14a_config_t config;
+        res = hf14a_getconfig(&config);
+        if (res != PM3_SUCCESS) {
+            free(dump);
+            return res;
+        }
+        int8_t oldconfig_bcc = config.forcebcc;
+        config.forcebcc = 2;
+        hf14a_setconfig(&config, false);
+
         for (uint8_t i = 0; i < blockcnt; i++) {
             uint8_t b = pblocks[i];
             // not in a partial dump
-            if (b >= pages) {
+            if (b >= pages || (bad_bcc && b < 3)) {
                 continue;
             }
             memcpy(packetw.data, mem->data + (b * 4), 4);
@@ -4988,6 +5008,10 @@ static int CmdHF14AMfURestore(const char *Cmd) {
             wait4response(CMD_HF_MIFAREU_WRITEBL, b);
             PrintAndLogEx(INFO, "special block written " _YELLOW_("%u") " - %s", b, sprint_hex(packetw.data, 4));
         }
+
+        // restore BCC config
+        config.forcebcc = oldconfig_bcc;
+        hf14a_setconfig(&config, false);
     }
 
     DropField();
