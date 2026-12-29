@@ -5624,6 +5624,14 @@ void ReaderIso14443a(PacketCommandNG *c) {
             }
         }
     }
+
+    if (((param & ISO14A_CONNECT) != ISO14A_CONNECT) && g_hf_field_active) {
+        FpgaWriteConfWord(FPGA_MAJOR_MODE_HF_ISO14443A | FPGA_HF_ISO14443A_READER_LISTEN);
+        if (restore_countsspclk(8)) {
+            iso14a_rebase_transfer_time();
+        }
+    }
+
     uint32_t save_iso14a_timeout = 0;
     if ((param & ISO14A_SET_TIMEOUT) == ISO14A_SET_TIMEOUT) {
         save_iso14a_timeout = iso14a_get_timeout();

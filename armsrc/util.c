@@ -20,6 +20,7 @@
 
 #include "proxmark3_arm.h"
 #include "ticks_apis.h"
+#include "fpga_apis.h"
 #include "commonutil.h"
 #include "dbprint.h"
 #include "string.h"
@@ -443,4 +444,33 @@ void switch_clock_to_countsspclk(void) {
     StopTicks();
     StartCountSspClk();
     trace_restart_timeline();
+}
+
+// For a field kept on between commands. On AT91 the flash and smartcard code take over
+// the timers of GetCountSspClk(), a client start does that too.
+// bits = size of an SSC frame, one tick each. Returns true if the counter was restarted.
+bool restore_countsspclk(uint8_t bits) {
+#ifdef PM5
+    (void)bits;
+    return false;
+#else
+    (void)FPGA_SSC_RX_Value();
+    FPGA_SSC_RX_READY_WAIT();
+    (void)FPGA_SSC_RX_Value();
+    uint32_t start = GetCountSspClk();
+
+    for (uint8_t i = 0; i < 4; i++) {
+        FPGA_SSC_RX_READY_WAIT();
+        (void)FPGA_SSC_RX_Value();
+    }
+    uint32_t ticks = GetCountSspClk() - start;
+
+    // four frames, one frame off is reading jitter
+    if ((ticks >= bits * 3) && (ticks <= bits * 5)) {
+        return false;
+    }
+
+    switch_clock_to_countsspclk();
+    return true;
+#endif
 }
