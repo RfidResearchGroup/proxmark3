@@ -316,6 +316,24 @@ static int ndef_print_signature(uint8_t *data, uint8_t data_len, uint8_t *signat
     return PM3_SUCCESS;
 }
 
+// Reads a 2 byte length, false when the record ends before the data it announces
+static bool ndef_sig_get_len(const uint8_t *sig, size_t siglen, size_t *indx, uint16_t *len) {
+
+    if (*indx + 2 > siglen) {
+        PrintAndLogEx(FAILED, "\tSignature record is cut short");
+        return false;
+    }
+
+    *len = MemBeToUint2byte(sig + *indx);
+    *indx += 2;
+
+    if (*len > siglen - *indx) {
+        PrintAndLogEx(FAILED, "\tSignature record is cut short");
+        return false;
+    }
+    return true;
+}
+
 static int ndefDecodeSig1(uint8_t *sig, size_t siglen) {
 
     size_t indx = 1;
@@ -328,13 +346,18 @@ static int ndefDecodeSig1(uint8_t *sig, size_t siglen) {
 
     if (sigType == 0 && sigURI == false) {
         PrintAndLogEx(INFO, "\tRecord should be considered a start marker");
+        if (indx == siglen) {
+            return PM3_SUCCESS;
+        }
     }
     if (sigType == 0 && sigURI) {
         PrintAndLogEx(INFO, _RED_("\tSignature record is invalid"));
     }
 
-    uint16_t intsiglen = MemBeToUint2byte(sig + indx);
-    indx += 2;
+    uint16_t intsiglen = 0;
+    if (ndef_sig_get_len(sig, siglen, &indx, &intsiglen) == false) {
+        return PM3_ESOFT;
+    }
 
     // ecdsa 0x04
     if (sigType == stECDSA_P192 || sigType == stECDSA_P256) {
@@ -363,11 +386,18 @@ static int ndefDecodeSig1(uint8_t *sig, size_t siglen) {
 
     if (sigURI) {
 
-        uint16_t intsigurilen = MemBeToUint2byte(sig + indx);
-        indx += 2;
+        uint16_t intsigurilen = 0;
+        if (ndef_sig_get_len(sig, siglen, &indx, &intsigurilen) == false) {
+            return PM3_ESOFT;
+        }
 
         PrintAndLogEx(SUCCESS, "\tSignature URI... " _YELLOW_("%.*s"), (int)intsigurilen, &sig[indx]);
         indx += intsigurilen;
+    }
+
+    if (indx == siglen) {
+        PrintAndLogEx(FAILED, "\tSignature record is cut short");
+        return PM3_ESOFT;
     }
 
     // CERTIFICATE SECTION
@@ -386,8 +416,10 @@ static int ndefDecodeSig1(uint8_t *sig, size_t siglen) {
 
     // print certificates
     for (uint8_t i = 0; i < certCount; i++) {
-        uint16_t intcertlen = MemBeToUint2byte(sig + indx);
-        indx += 2;
+        uint16_t intcertlen = 0;
+        if (ndef_sig_get_len(sig, siglen, &indx, &intcertlen) == false) {
+            return PM3_ESOFT;
+        }
 
         PrintAndLogEx(INFO, "");
         PrintAndLogEx(SUCCESS, "\tCertificate %u [%u]...", i + 1, intcertlen);
@@ -397,9 +429,11 @@ static int ndefDecodeSig1(uint8_t *sig, size_t siglen) {
     }
 
     // print certificate uri
-    if ((indx <= siglen) && certURI) {
-        uint16_t inturilen = MemBeToUint2byte(sig + indx);
-        indx += 2;
+    if (certURI) {
+        uint16_t inturilen = 0;
+        if (ndef_sig_get_len(sig, siglen, &indx, &inturilen) == false) {
+            return PM3_ESOFT;
+        }
         PrintAndLogEx(SUCCESS, "\tCertificate URI... " _YELLOW_("%.*s"), (int)inturilen, &sig[indx]);
     }
 
@@ -421,15 +455,16 @@ static int ndefDecodeSig2(uint8_t *sig, size_t siglen) {
     PrintAndLogEx(SUCCESS, "\tsignature uri :\t\t%s", (sigURI ? "present" : "not present"));
     PrintAndLogEx(SUCCESS, "\thash type :\t\t%s", ((hashType == 0x02) ? _GREEN_("SHA-256") : _RED_("unknown")));
 
-    size_t intsiglen = (sig[indx] << 8) + sig[indx + 1];
-    indx += 2;
+    uint16_t intsiglen = 0;
+    if (ndef_sig_get_len(sig, siglen, &indx, &intsiglen) == false) {
+        return PM3_ESOFT;
+    }
 
     if (sigURI) {
-        indx += 2;
-        PrintAndLogEx(SUCCESS, "\tsignature uri [%zu]: %.*s", intsiglen, (int)intsiglen, &sig[indx]);
+        PrintAndLogEx(SUCCESS, "\tsignature uri [%u]: %.*s", intsiglen, (int)intsiglen, &sig[indx]);
         indx += intsiglen;
     } else {
-        PrintAndLogEx(SUCCESS, "\tsignature [%zu]: %s", intsiglen, sprint_hex_inrow(&sig[indx], intsiglen));
+        PrintAndLogEx(SUCCESS, "\tsignature [%u]: %s", intsiglen, sprint_hex_inrow(&sig[indx], intsiglen));
         if (sigType == stECDSA_P192 || sigType == stECDSA_P256) {
             int slen = intsiglen / 2;
             if (slen == 24 || slen == 32) {
@@ -445,6 +480,11 @@ static int ndefDecodeSig2(uint8_t *sig, size_t siglen) {
         indx += intsiglen;
     }
 
+    if (indx == siglen) {
+        PrintAndLogEx(FAILED, "\tSignature record is cut short");
+        return PM3_ESOFT;
+    }
+
     uint8_t certFormat = (sig[indx] >> 4) & 0x07;
     uint8_t certCount = sig[indx] & 0x0f;
     bool certURI = sig[indx] & 0x80;
@@ -455,24 +495,34 @@ static int ndefDecodeSig2(uint8_t *sig, size_t siglen) {
     // print certificates
     indx++;
     for (int i = 0; i < certCount; i++) {
-        size_t intcertlen = (sig[indx + 1] << 8) + sig[indx + 2];
-        indx += 2;
+        uint16_t intcertlen = 0;
+        if (ndef_sig_get_len(sig, siglen, &indx, &intcertlen) == false) {
+            return PM3_ESOFT;
+        }
 
-        PrintAndLogEx(SUCCESS, "\tcertificate %d [%zu]: %s", i + 1, intcertlen, sprint_hex_inrow(&sig[indx], intcertlen));
+        PrintAndLogEx(SUCCESS, "\tcertificate %d [%u]: %s", i + 1, intcertlen, sprint_hex_inrow(&sig[indx], intcertlen));
         indx += intcertlen;
     }
 
     // have certificate uri
-    if ((indx <= siglen) && certURI) {
-        size_t inturilen = (sig[indx] << 8) + sig[indx + 1];
-        indx += 2;
-        PrintAndLogEx(SUCCESS, "\tcertificate uri [%zu]: %.*s", inturilen, (int)inturilen, &sig[indx]);
+    if (certURI) {
+        uint16_t inturilen = 0;
+        if (ndef_sig_get_len(sig, siglen, &indx, &inturilen) == false) {
+            return PM3_ESOFT;
+        }
+        PrintAndLogEx(SUCCESS, "\tcertificate uri [%u]: %.*s", inturilen, (int)inturilen, &sig[indx]);
     }
 
     return PM3_SUCCESS;
 }
 
 static int ndefDecodeSig(uint8_t *sig, size_t siglen) {
+    // version and type, version 2 also has the hash type
+    if (siglen < 2 || (sig[0] == 0x20 && siglen < 3)) {
+        PrintAndLogEx(FAILED, "\tSignature record is cut short");
+        return PM3_ESOFT;
+    }
+
     PrintAndLogEx(SUCCESS, "\tVersion... " _GREEN_("0x%02x"), sig[0]);
     if (sig[0] != 0x01 && sig[0] != 0x20) {
         PrintAndLogEx(ERR, _RED_("Version unknown"));
