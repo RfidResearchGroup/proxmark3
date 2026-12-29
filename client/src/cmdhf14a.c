@@ -3183,6 +3183,12 @@ static void get_compact_tlv(uint8_t *d, uint8_t n) {
         uint8_t len = NIBBLE_LOW(d[0]);
         const char *country = NULL;
 
+        // not TLV
+        if (n == 2 && d[0] == 0x90 && d[1] == 0x00) {
+            PrintAndLogEx(INFO, "    " _YELLOW_("%s") "   Status word", sprint_hex_inrow(d, n));
+            break;
+        }
+
         // the tag byte counts too
         if (len >= n) {
             PrintAndLogEx(INFO, "    " _YELLOW_("%s") "   Incomplete, length runs past the end", sprint_hex_inrow(d, n));
@@ -3927,6 +3933,9 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                             break;
                         case 0x20:
                             PrintAndLogEx(SUCCESS, "             2x............   Released");
+                            break;
+                        case 0x30:
+                            PrintAndLogEx(SUCCESS, "             3x............   Chip status n/a, used by MIFARE Plus SE");
                             break;
                         default:
                             PrintAndLogEx(SUCCESS, "             %1Xx............   Chip status RFU", NIBBLE_HIGH(card.ats[pos + 3]));
