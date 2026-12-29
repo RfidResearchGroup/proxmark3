@@ -369,7 +369,7 @@ int easycard_chip_selftest(void) {
         {{0x02, 0x00, 0x00, 0x5A, 0x00}, "Taipei Metro, Zhongxiao Fuxing \xE5\xBF\xA0\xE5\xAD\x9D\xE5\xBE\xA9\xE8\x88\x88"},
         {{0x64, 0x00, 0x00, 0x1A, 0x00}, "Taiwan Railway, Hsinchu \xE6\x96\xB0\xE7\xAB\xB9"},
         {{0x66, 0x00, 0x00, 0x05, 0x00}, "Taiwan High Speed Rail, Hsinchu \xE6\x96\xB0\xE7\xAB\xB9"},
-        {{0x6B, 0x00, 0x00, 0x20, 0x00}, "Kaohsiung Metro, \xE6\x8A\x80\xE6\x93\x8A\xE9\xA4\xA8"},  // no English name
+        {{0x6B, 0x00, 0x00, 0x20, 0x00}, "Kaohsiung Metro, Lingya Sports Park \xE8\x8B\x93\xE9\x9B\x85\xE9\x81\x8B\xE5\x8B\x95\xE5\x9C\x92\xE5\x8D\x80"},
         {{0x02, 0x00, 0x00, 0xE7, 0x03}, "Taipei Metro station 999"},
         {{0x39, 0x30, 0x00, 0x00, 0x00}, "operator 12345"},
         {{0x04, 0x00, 0x00, 0x07, 0x00}, "operator 4 location 7"},
