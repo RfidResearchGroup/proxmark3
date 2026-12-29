@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf ksx6924 info` - Cashbee trip and purse history, reads up to 20 records (@zinongli)
 - Fixed `hf ksx6924` - Cashbee cards with zero padding in the Config DF were not recognised (@zinongli)
 - Changed `hf 15 info` - an unknown EAS sequence is no longer called a clone (@iceman1001)
 - Added `hf mfu restore` - repair hint if a magic tag is left with a wrong BCC (@iceman1001)
