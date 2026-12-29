@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf 14a info` - bank cards are no longer shown as SEOS too (@iceman1001)
 - Added `hf 14a info`, `hf 14b info` - detect passports and ID cards (@iceman1001)
 - Fixed `hf 15 slixwritepwd` - old password is required, no longer sends random bytes without it, type in any case (@iceman1001)
 - Fixed `hf 15` AFI, EAS, privacy, password and page protection commands - an unexpected device error is no longer silent (@iceman1001)
