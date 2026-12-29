@@ -1328,7 +1328,7 @@ static int RAMFUNC Handle15693SampleFromReader(bool bit, DecodeReader_t *reader)
                 } else {
                     reader->posCount = 1;
                     if (reader->Coding == CODING_1_OUT_OF_256) {
-                        reader->bitCount = 1;
+                        reader->bitCount = 0;
                         reader->byteCount = 0;
                         reader->sum1 = 1;
                         LED_B_ON();
