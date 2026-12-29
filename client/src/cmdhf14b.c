@@ -1914,7 +1914,7 @@ static bool HF14B_ask_ct_reader(bool verbose, uint32_t field) {
     return false;
 }
 
-static bool HF14B_picopass_reader(bool verbose, uint32_t field) {
+static bool HF14B_picopass_reader(bool loop, bool verbose, uint32_t field) {
 
     iso14b_raw_cmd_t packet = {
         .flags = (field | ISO14B_SELECT_PICOPASS),
@@ -1940,7 +1940,9 @@ static bool HF14B_picopass_reader(bool verbose, uint32_t field) {
                 return false;
             }
             memcpy(card, resp.data.asBytes, sizeof(picopass_hdr_t));
-            PrintAndLogEx(NORMAL, "");
+            if (loop == false) {
+                PrintAndLogEx(NORMAL, "");
+            }
             PrintAndLogEx(SUCCESS, "iCLASS / Picopass CSN: " _GREEN_("%s"), sprint_hex(card->csn, sizeof(card->csn)));
             free(card);
             return true;
@@ -3714,7 +3716,7 @@ int readHF14B(bool loop, bool verbose, bool read_plot) {
             goto plot;
 
         // Picopass
-        found |= HF14B_picopass_reader(verbose, 0);
+        found |= HF14B_picopass_reader(loop, verbose, 0);
         if (found)
             goto plot;
 
