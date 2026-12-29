@@ -23,6 +23,7 @@
 #include "cmdhf14a.h"
 #include "cmdhf14b.h"
 #include "cmdhf15.h"
+#include "cmdhffelica.h"
 #include "cmdhfmf.h"
 #include "cmdhfmfp.h"
 #include "cmdhfmfu.h"
@@ -361,9 +362,8 @@ static int CmdNFCType2Help(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
-/*
 static int CmdNFCType3Read(const char *Cmd) {
-    return CmdHFFelicaXXX(Cmd);
+    return CmdHFFelicaNdefRead(Cmd);
 }
 
 static int CmdNFCType3Help(const char *Cmd);
@@ -389,7 +389,6 @@ static int CmdNFCType3Help(const char *Cmd) {
     CmdsHelp(CommandNFCType3Table);
     return PM3_SUCCESS;
 }
-*/
 
 static int CmdNFCType4ARead(const char *Cmd) {
     return CmdHF14ANdefRead(Cmd);
@@ -571,7 +570,7 @@ static command_t CommandTable[] = {
     {"--------",    CmdHelp,          AlwaysAvailable, "--------------------- " _CYAN_("NFC Tags") " --------------------"},
     {"type1",       CmdNFCType1,      AlwaysAvailable, "{ NFC Forum Tag Type 1...             }"},
     {"type2",       CmdNFCType2,      AlwaysAvailable, "{ NFC Forum Tag Type 2...             }"},
-//    {"type3",       CmdNFCType3,      AlwaysAvailable, "{ NFC Forum Tag Type 3...             }"},
+    {"type3",       CmdNFCType3,      AlwaysAvailable, "{ NFC Forum Tag Type 3...             }"},
     {"type4a",      CmdNFCType4A,     AlwaysAvailable, "{ NFC Forum Tag Type 4 ISO14443A...   }"},
     {"type4b",      CmdNFCType4B,     AlwaysAvailable, "{ NFC Forum Tag Type 4 ISO14443B...   }"},
     {"type5",       CmdNFCType5,      AlwaysAvailable, "{ NFC Forum Tag Type 5...             }"},
