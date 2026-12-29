@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf mfu restore` - repair hint if a magic tag is left with a wrong BCC (@iceman1001)
 - Changed `hf 15 info`, `hf 15 view` - AFI names, the EAS sequence is compared with the NXP one (@linuxgemini)
 - Added `hf 15 ndefread`, `nfc type5 read` - read NDEF from NFC Forum Type 5 tags (@linuxgemini)
 - Fixed `hf mfu restore` - magic tags with direct write were left unreadable (wrong BCC) when the UID changed (@linuxgemini)

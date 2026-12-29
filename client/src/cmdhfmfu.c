@@ -4413,16 +4413,18 @@ static int CmdHF14AMfUDump(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
-static void wait4response(uint32_t cmd, uint8_t b) {
+static bool wait4response(uint32_t cmd, uint8_t b) {
     PacketResponseNG resp;
     if (WaitForResponseTimeout(cmd, &resp, 1500) == false) {
         PrintAndLogEx(WARNING, "command execution time out");
-        return;
+        return false;
     }
 
     if (resp.status != PM3_SUCCESS) {
         PrintAndLogEx(WARNING, "failed to write block " _YELLOW_("%d"), b);
+        return false;
     }
+    return true;
 }
 
 //
@@ -4995,6 +4997,7 @@ static int CmdHF14AMfURestore(const char *Cmd) {
         config.forcebcc = 2;
         hf14a_setconfig(&config, false);
 
+        bool failed[3] = {false};
         for (uint8_t i = 0; i < blockcnt; i++) {
             uint8_t b = pblocks[i];
             // not in a partial dump
@@ -5005,13 +5008,25 @@ static int CmdHF14AMfURestore(const char *Cmd) {
             packetw.block_no = b;
             clearCommandBuffer();
             SendCommandNG(CMD_HF_MIFAREU_WRITEBL, (uint8_t *)&packetw, sizeof(packetw));
-            wait4response(CMD_HF_MIFAREU_WRITEBL, b);
+            bool ok = wait4response(CMD_HF_MIFAREU_WRITEBL, b);
+            if (b < ARRAYLEN(failed)) {
+                failed[b] = (ok == false);
+            }
             PrintAndLogEx(INFO, "special block written " _YELLOW_("%u") " - %s", b, sprint_hex(packetw.data, 4));
         }
 
         // restore BCC config
         config.forcebcc = oldconfig_bcc;
         hf14a_setconfig(&config, false);
+
+        // only one of UID part 2 and BCC1 was written
+        if ((failed[1] != failed[2]) && (tagtype & (MFU_TT_MAGIC | MFU_TT_MAGIC_2))) {
+            uint8_t b = (failed[1]) ? 1 : 2;
+            PrintAndLogEx(HINT, "Hint: If the tag can't be selected now, repair it with");
+            PrintAndLogEx(HINT, "      `" _YELLOW_("hf 14a config --bcc ignore") "`");
+            PrintAndLogEx(HINT, "      `" _YELLOW_("hf mfu wrbl -b %u -d %s") "`", b, sprint_hex_inrow(mem->data + (b * 4), 4));
+            PrintAndLogEx(HINT, "      `" _YELLOW_("hf 14a config --bcc std") "`");
+        }
     }
 
     DropField();
