@@ -87,6 +87,9 @@
 #define MFU_NTAG_I2C_PLUS           (MFU_TT_NTAG_I2C_1K_PLUS | MFU_TT_NTAG_I2C_2K_PLUS)
 #define MFU_NTAG_223                (MFU_TT_NTAG_223_DNA | MFU_TT_NTAG_223_DNA_SD)
 #define MFU_NTAG_224                (MFU_TT_NTAG_224_DNA | MFU_TT_NTAG_224_DNA_SD)
+#define MFU_NTAG_ASCII_MIRROR       (MFU_TT_NTAG_210 | MFU_TT_NTAG_212 | MFU_TT_NTAG_213 | MFU_TT_NTAG_213_C | \
+                                     MFU_TT_NTAG_213_F | MFU_TT_NTAG_213_TT | MFU_TT_NTAG_215 | MFU_TT_NTAG_216 | \
+                                     MFU_TT_NTAG_216_F | MFU_NTAG_223 | MFU_NTAG_224)
 #define MFU_NTAG_I2C_PLUS_CFG_PAGE  0xE3
 #define MFU_NTAG_I2C_PLUS_PROT_LAST 0xEB
 #define MFU_NTAG_223_CFG_PAGE       0x29
@@ -1478,6 +1481,71 @@ static int ulaes_print_configuration(uint8_t *data, uint8_t start_page) {
     return PM3_SUCCESS;
 }
 
+// UID, NFC counter and so on as text in the user memory, with an "x" between them
+static void ntag_print_ascii_mirror(uint64_t tagtype, const uint8_t *cfg, uint8_t cfg_page) {
+
+    if ((tagtype & MFU_NTAG_ASCII_MIRROR) == 0) {
+        return;
+    }
+
+    // bit 0 is the UID, bit 1 the NFC counter and bit 2 the tamper message. The last two are for NTAG 22x DNA
+    static const struct {
+        const char *desc;
+        uint8_t len;
+    } mirrors[] = {
+        {"no ASCII mirror", 0},
+        {"UID ASCII mirror", 14},
+        {"NFC counter ASCII mirror", 6},
+        {"UID and NFC counter ASCII mirror", 21},
+        {"tag tamper ASCII mirror", 8},
+        {"UID and tag tamper ASCII mirror", 23},
+        {"NFC counter and tag tamper ASCII mirror", 15},
+        {"UID, NFC counter, and tag tamper ASCII mirror", 30},
+        {"UID, NFC counter, and SUNCMAC ASCII mirror", 38},
+        {"UID, NFC counter, tag tamper, and SUNCMAC ASCII mirror", 49},
+    };
+
+    uint8_t mirror_conf = (cfg[0] >> 6);
+    uint8_t mirror_byte = (cfg[0] >> 4) & 0x03;
+    uint8_t mirror_page = cfg[2];
+
+    if (tagtype & MFU_TT_NTAG_213_TT) {
+        //NTAG213TT has different ASCII mirroring options and config bytes interpretation from other ulev1 class tags
+        mirror_conf = (cfg[0] >> 5);
+        mirror_byte = (cfg[0] >> 3) & 0x03;
+    } else if (tagtype & (MFU_TT_NTAG_210 | MFU_TT_NTAG_212)) {
+        // only the UID, the page switches it on
+        mirror_conf = (mirror_page > 3) ? 1 : 0;
+    } else if (tagtype & (MFU_NTAG_223 | MFU_NTAG_224)) {
+        // all or nothing, only the SD types have a tamper status
+        mirror_conf = (cfg[0] & 0x80) ? 8 : 0;
+        if (mirror_conf && (tagtype & (MFU_TT_NTAG_223_DNA_SD | MFU_TT_NTAG_224_DNA_SD))) {
+            mirror_conf = 9;
+        }
+    }
+
+    PrintAndLogEx(INFO, "                    - %s", mirrors[mirror_conf].desc);
+
+    if (mirror_conf) {
+        // the tag leaves out the NFC counter if it is disabled
+        uint8_t shown = mirror_conf;
+        if ((mirror_conf < 8) && ((cfg[4] & 0x10) == 0)) {
+            shown &= ~0x02;
+        }
+
+        // valid mirror start page and byte position within start page.
+        // The dynamic lock bytes are between user memory and configuration, NTAG210 has none
+        const int user_end = (tagtype & MFU_TT_NTAG_210) ? cfg_page : cfg_page - 1;
+        const char *status = _GREEN_("ok");
+        if (shown == 0) {
+            status = _YELLOW_("NFC counter disabled");
+        } else if ((mirror_page < 4) || ((mirror_page * 4) + mirror_byte + mirrors[shown].len > user_end * 4)) {
+            status = _YELLOW_("Invalid value");
+        }
+        PrintAndLogEx(INFO, "                    - mirror start page %02X | byte pos %02X - %s", mirror_page, mirror_byte, status);
+    }
+}
+
 static int ulev1_print_configuration(uint64_t tagtype, uint8_t *data, uint8_t startPage) {
 
     PrintAndLogEx(NORMAL, "");
@@ -1494,99 +1562,12 @@ static int ulev1_print_configuration(uint64_t tagtype, uint8_t *data, uint8_t st
 
     PrintAndLogEx(INFO, "  cfg0 [%u/0x%02X]: " _YELLOW_("%s"), startPage, startPage, sprint_hex_inrow(data, 4));
 
-    //NTAG213TT has different ASCII mirroring options and config bytes interpretation from other ulev1 class tags
-    if (tagtype & MFU_TT_NTAG_213_TT) {
-        uint8_t mirror_conf = ((data[0] & 0xE0) >> 5);
-        uint8_t mirror_byte = ((data[0] & 0x18) >> 3);
-        uint8_t mirror_page = data[2];
+    ntag_print_ascii_mirror(tagtype, data, startPage);
 
-        switch (mirror_conf) {
-            case 0:
-                PrintAndLogEx(INFO, "                    - no ASCII mirror");
-                break;
-            case 1:
-                PrintAndLogEx(INFO, "                    - UID ASCII mirror");
-                break;
-            case 2:
-                PrintAndLogEx(INFO, "                    - NFC counter ASCII mirror");
-                break;
-            case 3:
-                PrintAndLogEx(INFO, "                    - UID and NFC counter ASCII mirror");
-                break;
-            case 4:
-                PrintAndLogEx(INFO, "                    - tag tamper ASCII mirror");
-                break;
-            case 5:
-                PrintAndLogEx(INFO, "                    - UID and tag tamper ASCII mirror");
-                break;
-            case 6:
-                PrintAndLogEx(INFO, "                    - NFC counter and tag tamper ASCII mirror");
-                break;
-            case 7:
-                PrintAndLogEx(INFO, "                    - UID, NFC counter, and tag tamper ASCII mirror");
-                break;
-            default:
-                break;
-        }
-
-        if (mirror_conf) {
-            uint8_t mirror_user_mem_start_byte = (4 * (mirror_page - 4)) + mirror_byte;
-            uint8_t bytes_required_for_mirror_data = 0;
-
-            switch (mirror_conf) {
-                case 1:
-                    bytes_required_for_mirror_data = 14;
-                    break;
-                case 2:
-                    bytes_required_for_mirror_data = 6;
-                    break;
-                case 3:
-                    bytes_required_for_mirror_data = 8;
-                    break;
-                case 4:
-                    bytes_required_for_mirror_data = 21;
-                    break;
-                case 5:
-                    bytes_required_for_mirror_data = 23;
-                    break;
-                case 6:
-                    bytes_required_for_mirror_data = 15;
-                    break;
-                case 7:
-                    bytes_required_for_mirror_data = 30;
-                    break;
-                default:
-                    break;
-            }
-            PrintAndLogEx(INFO, "                mirror start page %02X | byte pos %02X - %s"
-                          , mirror_page, mirror_byte
-                          , (mirror_page >= 0x4 && ((mirror_user_mem_start_byte + bytes_required_for_mirror_data) <= 144)) ? _GREEN_("ok") : _YELLOW_("Invalid value")
-                         );
-        }
-
-    } else if (tagtype & (MFU_TT_NTAG_213_F | MFU_TT_NTAG_216_F)) {
-        uint8_t mirror_conf = ((data[0] & 0xC0) >> 6);
-        uint8_t mirror_byte = (data[0] & 0x30);
+    if (tagtype & (MFU_TT_NTAG_213_F | MFU_TT_NTAG_216_F)) {
         bool sleep_en = (data[0] & 0x08);
         strg_mod_en = (data[0] & 0x04);
         uint8_t fdp_conf = (data[0] & 0x03);
-
-        switch (mirror_conf) {
-            case 0:
-                PrintAndLogEx(INFO, "                    - no ASCII mirror");
-                break;
-            case 1:
-                PrintAndLogEx(INFO, "                    - UID ASCII mirror");
-                break;
-            case 2:
-                PrintAndLogEx(INFO, "                    - NFC counter ASCII mirror");
-                break;
-            case 3:
-                PrintAndLogEx(INFO, "                    - UID and NFC counter ASCII mirror");
-                break;
-            default:
-                break;
-        }
 
         PrintAndLogEx(INFO, "                    - SLEEP mode %s", (sleep_en) ? "enabled" : "disabled");
 
@@ -1605,30 +1586,6 @@ static int ulev1_print_configuration(uint64_t tagtype, uint8_t *data, uint8_t st
                 break;
             default:
                 break;
-        }
-        // valid mirror start page and byte position within start page.
-        if (tagtype & MFU_TT_NTAG_213_F) {
-            switch (mirror_conf) {
-                case 1:
-                { PrintAndLogEx(INFO, "         mirror start block %02X | byte pos %02X - %s", data[2], mirror_byte, (data[2] >= 0x4 && data[2] <= 0x24) ? "OK" : "Invalid value"); break;}
-                case 2:
-                { PrintAndLogEx(INFO, "         mirror start block %02X | byte pos %02X - %s", data[2], mirror_byte, (data[2] >= 0x4 && data[2] <= 0x26) ? "OK" : "Invalid value"); break;}
-                case 3:
-                { PrintAndLogEx(INFO, "         mirror start block %02X | byte pos %02X - %s", data[2], mirror_byte, (data[2] >= 0x4 && data[2] <= 0x22) ? "OK" : "Invalid value"); break;}
-                default:
-                    break;
-            }
-        } else if (tagtype & MFU_TT_NTAG_216_F) {
-            switch (mirror_conf) {
-                case 1:
-                { PrintAndLogEx(INFO, "         mirror start block %02X | byte pos %02X - %s", data[2], mirror_byte, (data[2] >= 0x4 && data[2] <= 0xDE) ? "OK" : "Invalid value"); break;}
-                case 2:
-                { PrintAndLogEx(INFO, "         mirror start block %02X | byte pos %02X - %s", data[2], mirror_byte, (data[2] >= 0x4 && data[2] <= 0xE0) ? "OK" : "Invalid value"); break;}
-                case 3:
-                { PrintAndLogEx(INFO, "         mirror start block %02X | byte pos %02X - %s", data[2], mirror_byte, (data[2] >= 0x4 && data[2] <= 0xDC) ? "OK" : "Invalid value"); break;}
-                default:
-                    break;
-            }
         }
     }
     PrintAndLogEx(INFO, "                    - strong modulation mode %s", (strg_mod_en) ? "enabled" : "disabled");
@@ -1882,6 +1839,7 @@ static void ntag_print_configuration(uint64_t tagtype, const uint8_t *data, uint
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Tag Configuration"));
     PrintAndLogEx(INFO, "  cfg0 [%u/0x%02X]: " _YELLOW_("%s"), page, page, sprint_hex_inrow(data, 4));
+    ntag_print_ascii_mirror(tagtype, data, page);
     if (auth0 >= first && auth0 <= last) {
         PrintAndLogEx(INFO, "                    - page %u and above need authentication", auth0);
     } else {
