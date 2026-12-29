@@ -22,6 +22,7 @@
 #include "legic.h"              /* legic_card_select_t struct */
 
 #include "proxmark3_arm.h"
+#include "appmain.h"
 #include "cmd.h"
 #include "BigBuf.h"
 #include "fpga_loader.h"
@@ -288,6 +289,7 @@ static int init_card(uint8_t cardtype, legic_card_select_t *p_card) {
 static void init_reader(void) {
     // configure FPGA
     FpgaDownloadAndGo(FPGA_BITSTREAM_HF);
+    hf_field_claim(FPGA_MAJOR_MODE_HF_READER);
     FpgaWriteConfWord(FPGA_MAJOR_MODE_HF_READER | FPGA_HF_READER_SUBCARRIER_212_KHZ | FPGA_HF_READER_MODE_RECEIVE_IQ);
     SetAdcMuxFor(ADC_MUXSEL_HIPKD);
     LED_A_ON();

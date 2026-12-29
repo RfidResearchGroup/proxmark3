@@ -15,7 +15,7 @@
 //-----------------------------------------------------------------------------
 #include "felica.h"
 #include "proxmark3_arm.h"
-#include "appmain.h"             // g_hf_field_timeout_active
+#include "appmain.h"
 #include "BigBuf.h"
 #include "util.h"
 #include "protocols.h"
@@ -83,7 +83,8 @@ bool felica_field_is_active(void) {
 #else
     const int bitstream = FPGA_BITSTREAM_HF_FELICA;
 #endif
-    return felica_field_active && g_hf_field_timeout_active && (FpgaGetCurrent() == bitstream);
+    return felica_field_active && g_hf_field_timeout_active && (FpgaGetCurrent() == bitstream) &&
+           (FpgaGetHfFieldMode() == FPGA_MAJOR_MODE_HF_ISO18092);
 }
 
 void FelicaFrameReset(felica_frame_t *f) {
@@ -636,6 +637,8 @@ bool iso18092_setup_ex(uint8_t fpga_minor_mode, uint32_t preserve_low_bytes) {
 #else
     FpgaDownloadAndGo(FPGA_BITSTREAM_HF_FELICA);
 #endif
+    hf_field_claim(FPGA_MAJOR_MODE_HF_ISO18092);
+
     // allocate command receive buffer
     BigBuf_free();
     if (preserve_low_bytes) {

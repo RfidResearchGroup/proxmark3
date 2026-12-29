@@ -3422,7 +3422,8 @@ void SendRawCommand14443B(iso14b_raw_cmd_t *p) {
     }
 
     // another command switched the field off or loaded another FPGA image
-    if ((g_hf_field_timeout_active == false) || (FpgaGetCurrent() != FPGA_BITSTREAM_HF)) {
+    if ((g_hf_field_timeout_active == false) || (FpgaGetCurrent() != FPGA_BITSTREAM_HF) ||
+            (FpgaGetHfFieldMode() != FPGA_MAJOR_MODE_HF_READER)) {
         s_field_on = false;
     }
 

@@ -4900,6 +4900,7 @@ void iso14443a_setup_ex(uint8_t fpga_minor_mode, uint16_t settle_ms) {
     // whenever the HF bitstream was not already resident. The decompressor still
     // has BigBuf below the emulator memory to work in.
     FpgaDownloadAndGo_keep_EM(FPGA_BITSTREAM_HF);
+    hf_field_claim(FPGA_MAJOR_MODE_HF_ISO14443A);
     // Set up the synchronous serial port
     FpgaSetupSsc(FPGA_MAJOR_MODE_HF_ISO14443A);
     // connect Demodulated Signal to ADC:
@@ -5623,6 +5624,11 @@ void ReaderIso14443a(PacketCommandNG *c) {
                 goto OUT;
             }
         }
+    }
+
+    // another protocol took the field over
+    if (FpgaGetHfFieldMode() != FPGA_MAJOR_MODE_HF_ISO14443A) {
+        hf_field_off();
     }
 
     if (((param & ISO14A_CONNECT) != ISO14A_CONNECT) && g_hf_field_active) {

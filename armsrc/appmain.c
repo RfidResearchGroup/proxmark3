@@ -423,6 +423,14 @@ void hf_field_off(void) {
     g_hf_field_timeout_active = false;
 }
 
+// A kept field belongs to the protocol that started it, another one starts from field off
+void hf_field_claim(uint16_t major_mode) {
+    if (g_hf_field_timeout_active && (FpgaGetHfFieldMode() != major_mode)) {
+        hf_field_off();
+        SpinDelay(20);
+    }
+}
+
 void send_wtx(uint16_t wtx) {
     if (allow_send_wtx) {
         reply_ng(CMD_WTX, PM3_SUCCESS, (uint8_t *)&wtx, sizeof(wtx));
