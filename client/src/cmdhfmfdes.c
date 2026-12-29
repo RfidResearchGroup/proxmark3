@@ -894,6 +894,23 @@ static int CmdHF14ADesDefault(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+// DESFire EV3 software 3.0, not from a public spec
+static const char *getFactoryStr(const mfdes_info_res_t *info, nxp_cardtype_t cardtype) {
+    if (cardtype != DESFIRE_EV3 || info->versionHW[1] != 0x01 || info->versionSW[3] != 0x03 || info->versionSW[4] != 0x00) {
+        return "";
+    }
+
+    uint8_t fabkey = ((info->details[11] & 0x0F) << 1) | (info->details[12] >> 7);
+    switch (fabkey) {
+        case 0x00:
+            return ", GlobalFoundries Fab 7, Singapore";
+        case 0x01:
+            return ", GlobalFoundries Fab 1, Dresden";
+        default:
+            return "";
+    }
+}
+
 static bool DesfirePrintVersionInfo(const mfdes_info_res_t *info, nxp_cardtype_t *cardtype) {
     if (info == NULL) {
         return false;
@@ -930,7 +947,7 @@ static bool DesfirePrintVersionInfo(const mfdes_info_res_t *info, nxp_cardtype_t
     PrintAndLogEx(INFO, "---------------------------------- " _CYAN_("Tag Information") " ----------------------------------");
     PrintAndLogEx(SUCCESS, "              UID: " _GREEN_("%s"), sprint_hex(info->uid, info->uidlen));
     PrintAndLogEx(SUCCESS, "     Batch number: " _GREEN_("%s"), mifare_prime_get_batch_str(info->details + 7));
-    PrintAndLogEx(SUCCESS, "  Production date: week " _GREEN_("%02x") " / " _GREEN_("20%02x"), info->details[12] & 0x7F, info->details[13]); // bit 7 is FabKey
+    PrintAndLogEx(SUCCESS, "  Production date: week " _GREEN_("%02x") " / " _GREEN_("20%02x") "%s", info->details[12] & 0x7F, info->details[13], getFactoryStr(info, local_cardtype)); // bit 7 is FabKey
 
     if (prodtype != DESFIRE_UNKNOWN_PROD) {
         PrintAndLogEx(SUCCESS, "     Product type: %s", getProductTypeStr(info->versionHW));
@@ -996,6 +1013,9 @@ static bool DesfirePrintVersionInfo(const mfdes_info_res_t *info, nxp_cardtype_t
             break;
         case 0x0300:
             PrintAndLogEx(INFO, "\t3.0 - DESFire Ev3, Originality check, proximity check, badass EAL6");
+            break;
+        case 0x03FE:
+            PrintAndLogEx(INFO, "\t3.254 - DESFire Ev3 sample, Originality check");
             break;
         case 0xA000:
             PrintAndLogEx(INFO, "\tx.x - DUOX, Originality check, proximity check, EAL6++");
