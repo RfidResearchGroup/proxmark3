@@ -1385,7 +1385,7 @@ static int CmdHF14BRaw(const char *Cmd) {
 
 // ATQB says if the card supports ISO14443-4
 static void hf14b_print_emrtd_hint(const uint8_t *atqb) {
-    if ((atqb[5] & 0x01) && detect_emrtd(true)) {
+    if ((atqb[5] & 0x01) && detect_emrtd(true, false)) {
         PrintAndLogEx(SUCCESS, "Possible types:");
         PrintAndLogEx(SUCCESS, "   " _YELLOW_("eMRTD, passport or ID card"));
         PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf emrtd info") "`");

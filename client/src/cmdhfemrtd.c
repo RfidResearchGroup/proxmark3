@@ -2576,8 +2576,8 @@ static bool emrtd_has_cardaccess(void) {
 }
 
 // Passport or ID card with the eMRTD application, or with EF_CardAccess if it is hidden until PACE.
-// Selects the card itself, field is off after
-bool detect_emrtd(bool use14b) {
+// Selects the card itself. keep_field: card stays selected if it is not an eMRTD
+bool detect_emrtd(bool use14b, bool keep_field) {
     int res = use14b ? select_card_14443b_4(false, NULL) : SelectCard14443A_4(false, false, NULL);
     if (res != PM3_SUCCESS) {
         DropField();
@@ -2595,7 +2595,9 @@ bool detect_emrtd(bool use14b) {
         found = emrtd_has_cardaccess();
     }
 
-    DropField();
+    if (found || keep_field == false) {
+        DropField();
+    }
     return found;
 }
 

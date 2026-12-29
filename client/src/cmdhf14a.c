@@ -3385,6 +3385,43 @@ void hf14a_print_held_hints(void) {
     print_app_hints(gs_held_types);
 }
 
+// SEOS or EMV, ATQA and SAK can't tell them apart.
+// Card must be selected, field is off after
+static int detect_seos_emv(void) {
+    static const struct {
+        const char *aid;
+        uint8_t len;
+        int type;
+    } apps[] = {
+        // unregistered proprietary AID, some cards answer 9000 to any AID
+        { "\xF0\x50\x4D\x33\x44\x45\x43\x4F\x59", 9, MTNONE },
+        { "\xA0\x00\x00\x04\x40\x00\x01\x01\x00\x01", 10, HID_SEOS },
+        { "2PAY.SYS.DDF01", 14, MTEMV },
+    };
+
+    int types = MTNONE;
+    for (int i = 0; i < ARRAYLEN(apps); i++) {
+        uint8_t result[1024] = {0};
+        size_t resultlen = 0;
+        uint16_t sw = 0;
+        int res = Iso7816Select(CC_CONTACTLESS, false, true, (uint8_t *)apps[i].aid, apps[i].len, result, sizeof(result), &resultlen, &sw);
+        if (res != PM3_SUCCESS) {
+            break;
+        }
+
+        if (sw == ISO7816_OK) {
+            // answers to all AID, tells us nothing
+            if (apps[i].type == MTNONE) {
+                break;
+            }
+            types |= apps[i].type;
+        }
+    }
+
+    DropField();
+    return types;
+}
+
 // info_hints: false holds back the hf mf / mfu / mfdes info hints, see hf14a_last_info_types()
 // app_hints: false holds back the EMV / SEOS / PIV hints if it returns 1, see hf14a_print_held_hints()
 int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hints, bool app_hints) {
@@ -3501,20 +3538,38 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
     int nxptype = MTNONE;
 
     // hf search has its own AID search, app_hints is false there
-    bool isEMRTD = app_hints && (select_status == 1) && (card.sak == 0x20) && (card.ats_len > 0) &&
-                   (version_hw_available == false) &&
-                   (is_seos_ats(card.ats, card.ats_len) == false) &&
-                   (is_piv_ats_hist(card.ats + ats_hist_pos, card.ats_len - ats_hist_pos) == false) &&
-                   detect_emrtd(false);
+    bool probe = app_hints && (select_status == 1) && (card.sak == 0x20) && (card.ats_len > 0) &&
+                 (version_hw_available == false) &&
+                 (is_seos_ats(card.ats, card.ats_len) == false) &&
+                 (is_piv_ats_hist(card.ats + ats_hist_pos, card.ats_len - ats_hist_pos) == false);
 
-    if (isEMRTD) {
+    int found = MTNONE;
+    if (probe) {
+        found = detect_emrtd(false, true) ? MTEMRTD : detect_seos_emv();
+    }
+
+    if (found != MTNONE) {
 
         isMifareClassic = false;
+        isEMV = ((found & MTEMV) == MTEMV);
+        isSEOS = ((found & HID_SEOS) == HID_SEOS);
+
         if (card.uidlen > 4) {
             PrintAndLogEx(SUCCESS, "      " _YELLOW_("%s"), getTagInfo(card.uid[0]));
         }
         PrintAndLogEx(SUCCESS, "Possible types:");
-        printTag("eMRTD, passport or ID card");
+
+        if ((found & MTEMRTD) == MTEMRTD) {
+            printTag("eMRTD, passport or ID card");
+        }
+
+        if (isSEOS) {
+            printTag("HID SEOS (smartmx / javacard)");
+        }
+
+        if (isEMV) {
+            printTag("EMV");
+        }
 
     } else if (card.uidlen <= 4) {
 
@@ -3969,7 +4024,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
         return PM3_EFAILED;
     }
 
-    int app_types = (isEMV ? MTEMV : 0) | (isSEOS ? HID_SEOS : 0) | (isEMRTD ? MTEMRTD : 0) | (nxptype & MTPIV);
+    int app_types = (isEMV ? MTEMV : 0) | (isSEOS ? HID_SEOS : 0) | (found & MTEMRTD) | (nxptype & MTPIV);
     if (app_hints == false && select_status == 1) {
         gs_held_types = app_types;
     }
