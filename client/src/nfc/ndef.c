@@ -130,7 +130,7 @@ static const char *URI_s[] = {
     "urn:nfc:"                    // 0x23
 };
 
-static int ndefRecordDecodeAndPrint(uint8_t *ndefRecord, size_t ndefRecordLen, bool verbose);
+static int ndefRecordDecodeAndPrint(uint8_t *ndefRecord, size_t ndefRecordLen, uint8_t *signedData, size_t signedLen, bool verbose);
 static int ndefDecodePayload(NDEFHeader_t *ndef, bool verbose);
 
 // the length of the TLV whose L field starts at ndef[*indx], *indx moved past the L field.
@@ -161,6 +161,8 @@ static int ndefDecodeHeader(uint8_t *data, size_t datalen, NDEFHeader_t *header)
     header->Type = NULL;
     header->Payload = NULL;
     header->ID = NULL;
+    header->SignedData = NULL;
+    header->SignedLen = 0;
 
     header->MessageBegin    = data[0] & NDEF_HDR_MB;
     header->MessageEnd      = data[0] & NDEF_HDR_ME;
@@ -261,7 +263,7 @@ typedef struct {
     const char *value;
 } ndef_publickey_t;
 
-static int ndef_print_signature(uint8_t *data, uint8_t data_len, uint8_t *signature, uint8_t sign_len) {
+static int ndef_print_signature(uint8_t *data, size_t data_len, uint8_t *signature, uint8_t sign_len) {
 
     const ndef_publickey_t ndef_public_keys[] = {
         { MBEDTLS_ECP_DP_SECP256R1, 65, "Minecraft Earth", "04760200b60315f31ff7951d0892b87930c34967dfbf57763afc775fc56a22b601f7b8fd9e47519524505322435b07d0782463f39400a39a9dbc06bab2225c082a"},
@@ -296,7 +298,8 @@ static int ndef_print_signature(uint8_t *data, uint8_t data_len, uint8_t *signat
     PrintAndLogEx(INFO, "--- " _CYAN_("NDEF Signature"));
     if (is_valid == false || i == ARRAYLEN(ndef_public_keys)) {
         PrintAndLogEx(INFO, "               NDEF Signature: %s", sprint_hex_inrow(signature, 32));
-        PrintAndLogEx(SUCCESS, "       Signature verification: " _RED_("failed"));
+        // no known key matches, a changed record looks the same as an unknown signer
+        PrintAndLogEx(INFO, "       Signature verification: n/a");
         return PM3_ESOFT;
     }
 
@@ -441,7 +444,7 @@ static int ndefDecodeSig1(uint8_t *sig, size_t siglen) {
 }
 
 // https://github.com/nfcpy/ndeflib/blob/master/src/ndef/signature.py#L292
-static int ndefDecodeSig2(uint8_t *sig, size_t siglen) {
+static int ndefDecodeSig2(uint8_t *sig, size_t siglen, uint8_t *data, size_t datalen) {
     size_t indx = 1;
 
     uint8_t sigType = sig[indx] & 0x7f;
@@ -472,7 +475,7 @@ static int ndefDecodeSig2(uint8_t *sig, size_t siglen) {
                 PrintAndLogEx(SUCCESS, "\t\tr: %s", sprint_hex(&sig[indx], slen));
                 PrintAndLogEx(SUCCESS, "\t\ts: %s", sprint_hex(&sig[indx + slen], slen));
 
-                ndef_print_signature(NULL, 0, &sig[indx], intsiglen);
+                ndef_print_signature(data, datalen, &sig[indx], intsiglen);
             }
         } else {
             PrintAndLogEx(INFO, "\tsignature: unknown type");
@@ -516,7 +519,7 @@ static int ndefDecodeSig2(uint8_t *sig, size_t siglen) {
     return PM3_SUCCESS;
 }
 
-static int ndefDecodeSig(uint8_t *sig, size_t siglen) {
+static int ndefDecodeSig(uint8_t *sig, size_t siglen, uint8_t *data, size_t datalen) {
     // version and type, version 2 also has the hash type
     if (siglen < 2 || (sig[0] == 0x20 && siglen < 3)) {
         PrintAndLogEx(FAILED, "\tSignature record is cut short");
@@ -533,7 +536,7 @@ static int ndefDecodeSig(uint8_t *sig, size_t siglen) {
         return ndefDecodeSig1(sig, siglen);
 
     if (sig[0] == 0x20)
-        return ndefDecodeSig2(sig, siglen);
+        return ndefDecodeSig2(sig, siglen, data, datalen);
 
     return PM3_ESOFT;
 }
@@ -1830,7 +1833,7 @@ static int ndefDecodePayload(NDEFHeader_t *ndef, bool verbose) {
                              );
             } else if (ndef_type_is(ndef, "Sig")) {
                 PrintAndLogEx(INFO, _CYAN_("Signature"));
-                ndefDecodeSig(ndef->Payload, ndef->PayloadLen);
+                ndefDecodeSig(ndef->Payload, ndef->PayloadLen, ndef->SignedData, ndef->SignedLen);
             } else if (ndef_type_is(ndef, "Sp")) {
                 ndefDecodePayloadSmartPoster(ndef->Payload, ndef->PayloadLen, true, verbose);
             } else if (ndef_type_is(ndef, "act") || ndef_type_is(ndef, "s") || ndef_type_is(ndef, "t")) {
@@ -1937,11 +1940,14 @@ static int ndefDecodePayload(NDEFHeader_t *ndef, bool verbose) {
     return PM3_SUCCESS;
 }
 
-static int ndefRecordDecodeAndPrint(uint8_t *ndefRecord, size_t ndefRecordLen, bool verbose) {
+static int ndefRecordDecodeAndPrint(uint8_t *ndefRecord, size_t ndefRecordLen, uint8_t *signedData, size_t signedLen, bool verbose) {
     NDEFHeader_t NDEFHeader = {0};
     int res = ndefDecodeHeader(ndefRecord, ndefRecordLen, &NDEFHeader);
     if (res != PM3_SUCCESS)
         return res;
+
+    NDEFHeader.SignedData = signedData;
+    NDEFHeader.SignedLen = signedLen;
 
     ndefPrintHeader(&NDEFHeader, verbose);
 
@@ -1973,6 +1979,7 @@ static int ndefRecordDecodeAndPrint(uint8_t *ndefRecord, size_t ndefRecordLen, b
 int NDEFRecordsDecodeAndPrint(uint8_t *ndefRecord, size_t ndefRecordLen, bool verbose) {
     bool firstRec = true;
     size_t len = 0;
+    size_t signedStart = 0;
     size_t counter = 0;
 
     while (len < ndefRecordLen) {
@@ -1999,9 +2006,14 @@ int NDEFRecordsDecodeAndPrint(uint8_t *ndefRecord, size_t ndefRecordLen, bool ve
         PrintAndLogEx(NORMAL, "");
         PrintAndLogEx(SUCCESS, _CYAN_("Record") " " _YELLOW_("%zu"), counter);
         PrintAndLogEx(INFO, "-----------------------------------------------------");
-        ndefRecordDecodeAndPrint(&ndefRecord[len], NDEFHeader.RecLen, verbose);
+        ndefRecordDecodeAndPrint(&ndefRecord[len], NDEFHeader.RecLen, &ndefRecord[signedStart], len - signedStart, verbose);
 
         len += NDEFHeader.RecLen;
+
+        // a signature covers the records since the previous signature record
+        if (NDEFHeader.TypeNameFormat == tnfWellKnownRecord && ndef_type_is(&NDEFHeader, "Sig")) {
+            signedStart = len;
+        }
 
         if (NDEFHeader.MessageEnd)
             break;

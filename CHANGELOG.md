@@ -4,10 +4,17 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Added `hf gp info` - JCOP version, mask, patch and platform ID of NXP JavaCards (@linuxgemini)
+- Fixed downloads from the device - a lost chunk is reported instead of leaving a hole of zeros in the data (@founder4)
+- Changed CMake client builds - the stringop-overflow warning is on again (@iceman1001)
+- Fixed `hf 15 sim` - long answers are sent in time, on RDV4 they were late from 12 blocks and lost when over about 500 bytes (@iceman1001)
+- Fixed `hf 15 sim` - the trace showed an answer to two subcarrier requests, none is sent (@iceman1001)
+- Fixed client build with GCC older than 12 - fortify level 2 instead of 3 (@iceman1001)
+- Fixed `nfc decode` - version 2 signature records are verified against the signed records (@iceman1001)
 - Fixed `nfc decode` - signature records: certificates and URIs of version 2 were printed wrong, and wrong lengths read outside the record (@founder4)
 - Added `hf ksx6924 info` - Cashbee trip and purse history, reads up to 20 records (@zinongli)
 - Fixed `hf ksx6924` - Cashbee cards with zero padding in the Config DF were not recognised (@zinongli)
 - Added `hf felica ndefread`, `nfc type3 read` - read NDEF from NFC Forum Type 3 tags (@linuxgemini)
+- Fixed `hf 15 sim`, `hf iclass sim` - on PM5 about one start in eight answered badly or not at all (@iceman1001)
 - Fixed `hf mf nack` - pressing Enter or the button stops the device within a second (@iceman1001)
 - Fixed `hf 15 sim` - quiet and selected end when the field is lost, a new simulation starts ready (@iceman1001)
 - Fixed `hf 15 sim` - addressed write of a 32 byte block was dropped (@iceman1001)

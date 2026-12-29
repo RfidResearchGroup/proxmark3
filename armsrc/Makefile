@@ -316,6 +316,14 @@ NOLTOOBJ = $(ARMOBJ) $(VERSIONOBJ) $(OBJDIR)/string.o $(OBJDIR)/iso14443a.o
 CROSS_CFLAGS += $(if $(filter $@,$(NOLTOOBJ)),-fno-lto,-flto=auto)
 CROSS_LDFLAGS += -flto=auto -Os -mthumb -mthumb-interwork -fno-builtin -fno-common -ffunction-sections -fdata-sections
 
+# Defer only the flash size check of .data when it is stored compressed.
+ifneq (,$(findstring WITH_COMPRESSION,$(APP_CFLAGS)))
+    CROSS_LDFLAGS += -Wl,--defsym=__pack_data__=1
+    PACKED_SCRIPT = ldscript.osimage.packed
+endif
+IMAGE_SCRIPTS = Makefile $(LD_SCRIPT) ldscript.osimage.sections ldscript.osimage.phdrs \
+                ../common_arm/ldscript.common ../common_arm/ldscript.defs$(suffix $(LD_SCRIPT))
+
 INSTALLFW = $(OBJDIR)/fullimage.elf
 ifneq (,$(FWTAG))
     INSTALLFWTAG = $(notdir $(INSTALLFW:%.elf=%-$(FWTAG).elf))
@@ -371,10 +379,10 @@ endif
 
 # Log strings are linked twice: the first pass lays out .logtext, which numbers them,
 # the second adds .logblob, the same strings compressed (common/logtext.h)
-$(OBJDIR)/fullimage.stage0.elf: $(VERSIONOBJ) $(FPGA_ALL_O_DEP) $(THUMBOBJ) $(ARMOBJ) $(ASMOBJ) $(ARMLIB_OBJ)
+$(OBJDIR)/fullimage.stage0.elf: $(VERSIONOBJ) $(FPGA_ALL_O_DEP) $(THUMBOBJ) $(ARMOBJ) $(ASMOBJ) $(ARMLIB_OBJ) $(IMAGE_SCRIPTS)
 	$(info [=] LD $@)
 # Using -T instead of -Wl,-T is needed to prevent the linker from using the default ldscript when using picolibc instead of newlib
-	$(Q)$(CROSS_LD) $(CROSS_LDFLAGS) -T $(LD_SCRIPT) -o $@ $^ $(LIBS)
+	$(Q)$(CROSS_LD) $(CROSS_LDFLAGS) -T $(LD_SCRIPT) -o $@ $(filter-out $(IMAGE_SCRIPTS),$^) $(LIBS)
 
 $(OBJDIR)/fullimage.logtext.bin: $(OBJDIR)/fullimage.stage0.elf
 	$(info [-] GEN $@)
@@ -392,9 +400,9 @@ $(OBJDIR)/fullimage.logblob.o: $(OBJDIR)/fullimage.logblob.bin
 	$(info [-] GEN $@)
 	$(Q)$(CROSS_OBJCOPY) -O elf32-littlearm -I binary -B arm --rename-section .data=.logblob $^ $@
 
-$(OBJDIR)/fullimage.stage1.elf: $(VERSIONOBJ) $(FPGA_ALL_O_DEP) $(THUMBOBJ) $(ARMOBJ) $(ASMOBJ) $(ARMLIB_OBJ) $(OBJDIR)/fullimage.logblob.o
+$(OBJDIR)/fullimage.stage1.elf: $(VERSIONOBJ) $(FPGA_ALL_O_DEP) $(THUMBOBJ) $(ARMOBJ) $(ASMOBJ) $(ARMLIB_OBJ) $(OBJDIR)/fullimage.logblob.o $(IMAGE_SCRIPTS)
 	$(info [=] LD $@)
-	$(Q)$(CROSS_LD) $(CROSS_LDFLAGS) -T $(LD_SCRIPT) -Wl,-Map,$(patsubst %.elf,%.map,$@) -o $@ $^ $(LIBS)
+	$(Q)$(CROSS_LD) $(CROSS_LDFLAGS) -T $(LD_SCRIPT) -Wl,-Map,$(patsubst %.elf,%.map,$@) -o $@ $(filter-out $(IMAGE_SCRIPTS),$^) $(LIBS)
 # the blob only holds for the .logtext layout it was made from
 	$(Q)$(CROSS_OBJCOPY) -O binary --only-section .logtext --set-section-flags .logtext=alloc,load,contents $@ $(OBJDIR)/fullimage.logtext.check.bin
 	$(Q)cmp -s $(OBJDIR)/fullimage.logtext.bin $(OBJDIR)/fullimage.logtext.check.bin || { $(RM) $@; echo "[!] .logtext layout changed between link passes"; exit 1; }
@@ -411,9 +419,11 @@ else
 	$(FPGA_COMPRESSOR) -s $(filter %.bin,$^) $@
 endif
 
-$(OBJDIR)/fullimage.elf: $(OBJDIR)/fullimage.stage1.elf $(OBJDIR)/fullimage.data.bin.z
+$(OBJDIR)/fullimage.elf: $(OBJDIR)/fullimage.stage1.elf $(OBJDIR)/fullimage.data.bin.z $(PACKED_SCRIPT)
 ifneq (,$(findstring WITH_COMPRESSION,$(APP_CFLAGS)))
 	$(info [=] LD $@)
+	$(Q)$(RM) $@ $(OBJDIR)/fullimage.s19
+	$(Q)$(CROSS)ld -s -T $(PACKED_SCRIPT) -R $< -b binary $(OBJDIR)/fullimage.data.bin.z -o $(OBJDIR)/fullimage.data.check.o
 	$(Q)$(CROSS_OBJCOPY) -O elf32-littlearm -I elf32-littlearm --strip-all --remove-section .logtext --update-section .data=$(OBJDIR)/fullimage.data.bin.z $(OBJDIR)/fullimage.stage1.elf $@
 else
 	$(Q)$(CROSS_OBJCOPY) --remove-section .logtext $(OBJDIR)/fullimage.stage1.elf $@
