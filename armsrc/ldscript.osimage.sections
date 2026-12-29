@@ -50,14 +50,19 @@ SECTIONS
         . = ALIGN(8);
     } >osimage :text
 
-    .data : {
+    /* Keep .data in RAM. Its load address follows the last section in flash. */
+    .data_load : { __data_src_start__ = ABSOLUTE(.); } >osimage
+    .data : AT(__data_src_start__) {
         *(.data)
         *(.data.*)
         *(.ramfunc)
         . = ALIGN(4);
-    } >ram AT>osimage :data
+    } >ram :data
 
-    __data_src_start__ = LOADADDR(.data);
+    ASSERT(__data_src_start__ <= _flash_end, "Application exceeds flash before .data")
+    __data_flash_max__ = _flash_end - __data_src_start__;
+    ASSERT(DEFINED(__pack_data__) || SIZEOF(.data) <= __data_flash_max__, "Uncompressed .data exceeds flash")
+
     __data_start__ = ADDR(.data);
     __data_end__ = __data_start__ + SIZEOF(.data);
     __os_size__ = SIZEOF(.text) + SIZEOF(.data) + SIZEOF(.rodata);
