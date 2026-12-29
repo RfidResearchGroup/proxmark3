@@ -44,6 +44,7 @@
 #include "util_posix.h"         // msleep
 #include "iso15.h"              // typedef structs / enum
 #include "crypto/originality.h"
+#include "nfc/ndef.h"           // NDEFDecodeAndPrint
 
 #define FrameSOF                Iso15693FrameSOF
 #define Logic0                  Iso15693Logic0
@@ -52,6 +53,30 @@
 
 // ST M24LR, one READ MULTIPLE request must stay inside a sector
 #define ISO15_EXT_SECTOR_BLOCKS 32
+
+#define ISO15_MAX_BLOCK_SIZE    32
+
+// NFC Forum Type 5 Tag, the capability container (CC) starts in block 0
+// magic, version and access, size / 8, features. If size is 0: RFU, RFU and 2 bytes size / 8
+#define T5T_MAGIC_1             0xE1
+#define T5T_MAGIC_2             0xE2    // 2 byte block numbers
+#define T5T_CC_LEN              4
+#define T5T_CC_LEN_EXT          8
+#define T5T_MAX_SIZE            (0xFFFF * 8)
+
+typedef struct {
+    size_t cclen;       // CC, 4 or 8 bytes
+    size_t size;        // NDEF memory in the CC
+    size_t pos;         // TLV to go on with
+    size_t need;        // bytes of the tag memory
+} t5t_t;
+
+// ways to read one block, in the order they are tried
+typedef enum {
+    RDBL_SINGLE,
+    RDBL_MULTI,         // EM4034
+    RDBL_PROTOCOL_EXT,  // ST M24LR, 2 byte block number
+} iso15_rdbl_t;
 
 #ifndef ISO15_ERROR_HANDLING_RESPONSE
 #define ISO15_ERROR_HANDLING_RESPONSE { \
@@ -379,6 +404,8 @@ static const char *TagErrorStr(uint8_t error) {
             return "The specified block was not successfully programmed.";
         case 0x14:
             return "The specified block was not successfully locked.";
+        case 0x15:
+            return "The specified block is read-protected.";
         default:
             return "Reserved for Future Use or Custom command error.";
     }
@@ -2710,6 +2737,16 @@ static int hf_15_read_secstatus(uint8_t pm3flags, uint8_t flags, const uint8_t *
     return PM3_SUCCESS;
 }
 
+static bool t5t_is_cc(const uint8_t *cc) {
+    // only major version 1 is known
+    return ((cc[0] == T5T_MAGIC_1) || (cc[0] == T5T_MAGIC_2)) && ((cc[1] >> 6) == 1);
+}
+
+// memory is bigger than 4 bytes of CC can tell, ST AN3408
+static bool t5t_is_overflow(const uint8_t *cc) {
+    return (cc[2] == 0xFF) && ((cc[3] & 0x04) == 0x04);
+}
+
 // Reads all memory pages
 // need to write to file
 static int CmdHF15Dump(const char *Cmd) {
@@ -3071,6 +3108,10 @@ static int CmdHF15Dump(const char *Cmd) {
 
     print_tag_15693(tag, dense_output, verbose);
 
+    if (blocknum && t5t_is_cc(tag->data)) {
+        PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 15 ndefread") "`");
+    }
+
     if (no_lock) {
         PrintAndLogEx(INFO, "Tag sent no lock status and has no security status command, lock status not read");
     }
@@ -3102,6 +3143,346 @@ static int CmdHF15Dump(const char *Cmd) {
 
     free(tag);
     return PM3_SUCCESS;
+}
+
+static void t5t_print_cc(const uint8_t *cc, const t5t_t *t5t) {
+
+    static const char *raccess[] = {"granted without any security", "RFU", "proprietary", "RFU"};
+    static const char *waccess[] = {"granted without any security", "RFU", "proprietary", "never"};
+
+    PrintAndLogEx(NORMAL, "");
+    PrintAndLogEx(SUCCESS, "Capability Container: " _YELLOW_("%s"), sprint_hex_inrow(cc, t5t->cclen));
+    PrintAndLogEx(SUCCESS, "  %02X: NDEF Magic Number, %u byte block numbers", cc[0], (cc[0] == T5T_MAGIC_2) ? 2 : 1);
+    PrintAndLogEx(SUCCESS, "  %02X: version %u.%u", cc[1], cc[1] >> 6, (cc[1] >> 4) & 0x03);
+    PrintAndLogEx(SUCCESS, "      Read access %s", raccess[(cc[1] >> 2) & 0x03]);
+    PrintAndLogEx(SUCCESS, "      Write access %s", waccess[cc[1] & 0x03]);
+    if (t5t->cclen == T5T_CC_LEN_EXT) {
+        PrintAndLogEx(SUCCESS, "  %02X%02X: NDEF Memory Size: %zu bytes", cc[6], cc[7], t5t->size);
+    } else {
+        PrintAndLogEx(SUCCESS, "  %02X: NDEF Memory Size: %zu bytes%s", cc[2], t5t->size, t5t_is_overflow(cc) ? " or more" : "");
+    }
+    PrintAndLogEx(SUCCESS, "  %02X: READ MULTIPLE BLOCKS %s", cc[3], (cc[3] & 0x01) ? "supported" : "not supported");
+}
+
+// Looks for the first NDEF message in the TLVs behind the CC, call it again with more memory.
+// PM3_SUCCESS   the message ends at t5t->need
+// PM3_EPARTIAL  at least t5t->need bytes of the memory are needed
+// PM3_ESOFT     no CC
+// PM3_ENODATA   no message
+static int t5t_find_ndef(const uint8_t *mem, size_t memlen, t5t_t *t5t) {
+
+    t5t->need = T5T_CC_LEN;
+    if (memlen < t5t->need) {
+        return PM3_EPARTIAL;
+    }
+
+    if (t5t_is_cc(mem) == false) {
+        return PM3_ESOFT;
+    }
+
+    size_t cclen = T5T_CC_LEN;
+    size_t size = mem[2] * 8;
+    if (size == 0) {
+        cclen = T5T_CC_LEN_EXT;
+        t5t->need = cclen;
+        if (memlen < t5t->need) {
+            return PM3_EPARTIAL;
+        }
+        size = MemBeToUint2byte(mem + 6) * 8;
+    }
+    size_t end = cclen + (t5t_is_overflow(mem) ? T5T_MAX_SIZE : size);
+
+    if (t5t->cclen == 0) {
+        t5t->cclen = cclen;
+        t5t->size = size;
+        t5t->pos = cclen;
+    }
+
+    while (t5t->pos < end) {
+
+        const uint8_t *tlv = mem + t5t->pos;
+
+        t5t->need = t5t->pos + 1;
+        if (memlen < t5t->need) {
+            return PM3_EPARTIAL;
+        }
+
+        // a NULL TLV has no length
+        if (tlv[0] == 0x00) {
+            t5t->pos++;
+            continue;
+        }
+
+        // NDEF message, or lock control, memory control and proprietary in front of it.
+        // Else terminator or no TLV
+        if (tlv[0] != 0x03 && tlv[0] != 0x01 && tlv[0] != 0x02 && tlv[0] != 0xFD) {
+            break;
+        }
+
+        size_t hdr = 2;
+        t5t->need = t5t->pos + hdr;
+        if (memlen < t5t->need) {
+            return PM3_EPARTIAL;
+        }
+
+        size_t len = tlv[1];
+        if (len == 0xFF) {
+            hdr = 4;
+            t5t->need = t5t->pos + hdr;
+            if (memlen < t5t->need) {
+                return PM3_EPARTIAL;
+            }
+            len = MemBeToUint2byte(tlv + 2);
+        }
+
+        t5t->need = t5t->pos + hdr + len;
+        if (tlv[0] == 0x03) {
+            return (memlen < t5t->need) ? PM3_EPARTIAL : PM3_SUCCESS;
+        }
+        t5t->pos = t5t->need;
+    }
+    return PM3_ENODATA;
+}
+
+// One block without lock status, returns its length or an error.
+// uid in wire order, NULL for unaddressed. Block 0 finds out which way the tag knows
+static int hf_15_read_blk(uint8_t pm3flags, uint8_t flags, iso15_rdbl_t *way, const uint8_t *uid, uint32_t blockno, uint8_t *data) {
+
+    if (blockno > 0xFFFF) {
+        return PM3_EOUTOFBOUND;
+    }
+
+    // flags, cmd, uid, block, count, crc
+    uint16_t approxlen = 2 + ISO15693_UID_LENGTH + 2 + 2;
+    iso15_raw_cmd_t *packet = (iso15_raw_cmd_t *)calloc(1, sizeof(iso15_raw_cmd_t) + approxlen);
+    if (packet == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        return PM3_EMALLOC;
+    }
+
+    int res = PM3_ECARDEXCHANGE;
+
+    for (int retry = 0; retry < 3; retry++) {
+
+        packet->flags = pm3flags;
+        packet->rawlen = 0;
+
+        bool ext = (blockno > 0xFF);
+        if (*way == RDBL_PROTOCOL_EXT) {
+            ext = true;
+            packet->raw[packet->rawlen++] = flags | ISO15_REQ_PROTOCOL_EXT;
+            packet->raw[packet->rawlen++] = ISO15693_READBLOCK;
+        } else if (ext) {
+            packet->raw[packet->rawlen++] = flags;
+            packet->raw[packet->rawlen++] = ISO15693_EXT_READBLOCK;
+        } else {
+            packet->raw[packet->rawlen++] = flags;
+            packet->raw[packet->rawlen++] = (*way == RDBL_MULTI) ? ISO15693_READ_MULTI_BLOCK : ISO15693_READBLOCK;
+        }
+
+        if (uid) {
+            memcpy(packet->raw + packet->rawlen, uid, ISO15693_UID_LENGTH);
+            packet->rawlen += ISO15693_UID_LENGTH;
+        }
+
+        packet->raw[packet->rawlen++] = (uint8_t)blockno;
+        if (ext) {
+            packet->raw[packet->rawlen++] = (uint8_t)(blockno >> 8);
+        } else if (*way == RDBL_MULTI) {
+            packet->raw[packet->rawlen++] = 0; // 0 = 1 block
+        }
+
+        AddCrc15(packet->raw, packet->rawlen);
+        packet->rawlen += 2;
+
+        clearCommandBuffer();
+        SendCommandNG(CMD_HF_ISO15693_COMMAND, (uint8_t *)packet, ISO15_RAW_LEN(packet->rawlen));
+
+        // field is on now
+        pm3flags &= ~ISO15_CONNECT;
+
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_HF_ISO15693_COMMAND, &resp, 2000) == false) {
+            PrintAndLogEx(DEBUG, "iso15693 timeout");
+            res = PM3_ETIMEOUT;
+            break;
+        }
+
+        // no answer or a bad one, try again
+        uint8_t *d = resp.data.asBytes;
+        if ((resp.length < 4) || (CheckCrc15(d, resp.length) == false)) {
+            continue;
+        }
+
+        // refused, the tag may know another way
+        if (((d[0] & ISO15_RES_ERROR) == ISO15_RES_ERROR) && (d[1] != ISO15_ERROR_BLOCK_PROTECTED) && (blockno == 0) && (*way != RDBL_PROTOCOL_EXT)) {
+            (*way)++;
+            retry = -1;
+            continue;
+        }
+
+        res = iso15_error_handling_card_response(d, resp.length);
+        if (res == PM3_SUCCESS) {
+            // flags, data, crc
+            res = resp.length - 3;
+            if (res > ISO15_MAX_BLOCK_SIZE) {
+                res = PM3_EWRONGANSWER;
+            } else {
+                memcpy(data, d + 1, res);
+            }
+        }
+        break;
+    }
+
+    free(packet);
+    return res;
+}
+
+int CmdHF15NdefRead(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf 15 ndefread",
+                  "Print NFC Data Exchange Format (NDEF) from an NFC Forum Type 5 tag",
+                  "hf 15 ndefread\n"
+                  "hf 15 ndefread -v                    -> show the capability container too\n"
+                  "hf 15 ndefread -u E011223344556677\n"
+                  "hf 15 ndefread -f myfilename         -> save raw NDEF to file"
+                 );
+
+    void *argtable[] = {
+        arg_param_begin,
+        arg_str0("u", "uid", "<hex>", "full UID (8 hex bytes)"),
+        arg_lit0(NULL, "ua", "unaddressed mode"),
+        arg_lit0("*", NULL, "scan for tag"),
+        arg_lit0("2", NULL, "use slower '1 out of 256' mode"),
+        arg_str0("f", "file", "<fn>", "Save raw NDEF to file"),
+        arg_lit0("v", "verbose", "Verbose output"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+
+    uint8_t uid[ISO15693_UID_LENGTH] = {0};
+    int uidlen = 0;
+    CLIGetHexWithReturn(ctx, 1, uid, &uidlen);
+    bool unaddressed = arg_get_lit(ctx, 2);
+    bool scan = arg_get_lit(ctx, 3);
+    bool fast = (arg_get_lit(ctx, 4) == false);
+
+    int fnlen = 0;
+    char filename[FILE_PATH_SIZE] = {0};
+    CLIParamStrToBuf(arg_get_str(ctx, 5), (uint8_t *)filename, FILE_PATH_SIZE, &fnlen);
+    bool verbose = arg_get_lit(ctx, 6);
+    CLIParserFree(ctx);
+
+    // sanity checks
+    if ((scan + unaddressed + (uidlen > 0)) > 1) {
+        PrintAndLogEx(WARNING, "Select only one option /scan/unaddress/uid");
+        return PM3_EINVARG;
+    }
+
+    if (uidlen != 0 && uidlen != ISO15693_UID_LENGTH) {
+        PrintAndLogEx(WARNING, "UID must include 8 hex bytes, got ( " _RED_("%i") " )", uidlen);
+        return PM3_EINVARG;
+    }
+
+    if (uidlen) {
+        reverse_array(uid, ISO15693_UID_LENGTH);
+    } else if (unaddressed == false) {
+        // default fallback to scan for tag, leaves the field on
+        scan = true;
+        if (getUID_ex(fast, false, false, true, uid, NULL) != PM3_SUCCESS) {
+            DropField();
+            PrintAndLogEx(WARNING, "no tag found");
+            return PM3_ESOFT;
+        }
+    }
+
+    // the last TLV can start at the end, one more block and always NUL terminated
+    uint8_t *mem = calloc(T5T_CC_LEN_EXT + T5T_MAX_SIZE + 4 + 0xFFFF + ISO15_MAX_BLOCK_SIZE + 1, sizeof(uint8_t));
+    if (mem == NULL) {
+        DropField();
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        return PM3_EMALLOC;
+    }
+
+    uint8_t flags = arg_get_raw_flag(uidlen, unaddressed, scan, false);
+    uint8_t pm3flags = (ISO15_READ_RESPONSE | ISO15_NO_DISCONNECT);
+    if (scan == false) {
+        pm3flags |= ISO15_CONNECT;
+    }
+    if (fast) {
+        pm3flags |= ISO15_HIGH_SPEED;
+    }
+
+    iso15_rdbl_t way = RDBL_SINGLE;
+    t5t_t t5t = {0};
+    size_t memlen = 0;
+    int blocksize = 0;
+
+    // read only as many blocks as the NDEF message needs
+    int res = t5t_find_ndef(mem, memlen, &t5t);
+    while (res == PM3_EPARTIAL) {
+
+        if (kbd_enter_pressed()) {
+            PrintAndLogEx(INFO, "Aborted by user");
+            res = PM3_EOPABORTED;
+            break;
+        }
+
+        uint32_t blockno = (blocksize) ? memlen / blocksize : 0;
+        int n = hf_15_read_blk(pm3flags, flags, &way, (unaddressed) ? NULL : uid, blockno, mem + memlen);
+
+        // some tags count the CC in the size, no TLV up to the end of the memory
+        if ((n == PM3_EOUTOFBOUND) && t5t.cclen && (memlen >= t5t.size) && (t5t.need == t5t.pos + 1)) {
+            res = PM3_ENODATA;
+            break;
+        }
+
+        if ((n < 1) || (blocksize && (n != blocksize))) {
+            PrintAndLogEx(ERR, "Error: can't read block %u", blockno);
+            res = (n < 0) ? n : PM3_EWRONGANSWER;
+            break;
+        }
+
+        blocksize = n;
+        memlen += n;
+        pm3flags &= ~ISO15_CONNECT;
+        res = t5t_find_ndef(mem, memlen, &t5t);
+    }
+    DropField();
+
+    if (verbose && t5t.cclen) {
+        t5t_print_cc(mem, &t5t);
+    }
+
+    switch (res) {
+        case PM3_SUCCESS: {
+            if ((t5t.need > t5t.cclen + t5t.size) && (t5t_is_overflow(mem) == false)) {
+                PrintAndLogEx(WARNING, "NDEF message is bigger than the NDEF memory size");
+            }
+
+            // terminator TLV
+            size_t n = t5t.need;
+            if (n < memlen && mem[n] == 0xFE) {
+                n++;
+            }
+            res = NDEFDecodeAndPrint(mem + t5t.cclen, n - t5t.cclen, verbose);
+            pm3_save_dump(filename, mem + t5t.cclen, n - t5t.cclen, jsfNDEF);
+            break;
+        }
+        case PM3_ESOFT: {
+            PrintAndLogEx(ERR, "Error: tag didn't contain a NDEF Container");
+            break;
+        }
+        case PM3_ENODATA: {
+            PrintAndLogEx(INFO, "No NDEF message");
+            break;
+        }
+        default:
+            break;
+    }
+
+    free(mem);
+    return res;
 }
 
 static int CmdHF15List(const char *Cmd) {
@@ -5806,6 +6187,7 @@ static command_t CommandTable[] = {
     {"dump",                CmdHF15Dump,              IfPm3Iso15693,   "Read all memory pages of an ISO-15693 tag, save to file"},
     {"implant",             CmdHF15Implant,           AlwaysAvailable, "Read temperature from NTAG 5 link sensor implant"},
     {"info",                CmdHF15Info,              IfPm3Iso15693,   "Tag information"},
+    {"ndefread",            CmdHF15NdefRead,          IfPm3Iso15693,   "Read NDEF from an NFC Forum Type 5 tag"},
     {"sniff",               CmdHF15Sniff,             IfPm3Iso15693,   "Sniff ISO-15693 traffic"},
     {"raw",                 CmdHF15Raw,               IfPm3Iso15693,   "Send raw hex data to tag"},
     {"rdbl",                CmdHF15Readblock,         IfPm3Iso15693,   "Read a block"},

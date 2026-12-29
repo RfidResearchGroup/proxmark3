@@ -38,6 +38,7 @@
 #endif
 
 int CmdHF15(const char *Cmd);
+int CmdHF15NdefRead(const char *Cmd);
 bool readHF15Uid(bool loop, bool verbose, bool keep_field);
 
 #endif

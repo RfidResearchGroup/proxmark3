@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf 15 ndefread`, `nfc type5 read` - read NDEF from NFC Forum Type 5 tags (@linuxgemini)
 - Fixed `hf mfu restore` - magic tags with direct write were left unreadable (wrong BCC) when the UID changed (@linuxgemini)
 - Changed `hf mfu info` - shows the ASCII mirror of all NTAG types that have one, fixed its values for NTAG213F/216F and NTAG 213 TT (@linuxgemini)
 - Changed `hf cipurse` file attributes - an application type not in our list is shown as n/a with its byte (@iceman1001)
