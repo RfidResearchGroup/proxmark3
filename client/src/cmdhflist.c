@@ -1034,6 +1034,15 @@ void annotateIso15693(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize) {
             case ISO15693_READ_MULTI_SECSTATUS:
                 snprintf(exp, size, "READ_MULTI_SECSTATUS");
                 return;
+            case ISO15693_EXT_READBLOCK: {
+                uint16_t block = 0;
+                if (cmdsize == 6)
+                    block = MemLeToUint2byte(cmd + 2);
+                else if (cmdsize == 6 + 8) // with UID
+                    block = MemLeToUint2byte(cmd + 2 + 8);
+                snprintf(exp, size, "EXT_READBLOCK(%d)", block);
+                return;
+            }
             case ISO15693_INVENTORY_READ:
                 snprintf(exp, size, "INVENTORY_READ");
                 return;

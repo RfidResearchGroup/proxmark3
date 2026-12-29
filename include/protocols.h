@@ -485,6 +485,7 @@ ISO 7816-4 Basic interindustry commands. For command APDU's.
 #define ISO15693_LOCK_DSFID                  0x2A
 #define ISO15693_GET_SYSTEM_INFO             0x2B
 #define ISO15693_READ_MULTI_SECSTATUS        0x2C
+#define ISO15693_EXT_READBLOCK               0x30  // 2 byte block number
 // NXP/Philips custom commands
 #define ISO15693_INVENTORY_READ              0xA0
 #define ISO15693_FAST_INVENTORY_READ         0xA1
