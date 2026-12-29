@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf 15 sim` - stays selected after a request with the select flag (@iceman1001)
 - Fixed `hf 15 sim` - a locked block can no longer be written (@iceman1001)
 - Fixed `hf 15 sim`, `hf 15 sniff` - 1 out of 256 requests were decoded one too high per byte (@iceman1001)
 - Fixed `hf 15 sim` - requests with a CRC ending in 00 were never answered (@iceman1001)

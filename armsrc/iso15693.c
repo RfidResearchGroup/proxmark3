@@ -2560,8 +2560,6 @@ void SimTagIso15693(const uint8_t *uid, uint8_t block_size) {
                     // drop selected request if not selected
                     continue;
                 }
-                // Select flag set if already selected : unselect
-                tag->state = TAG_STATE_READY;
             }
 
             cmdCpt = 2;
