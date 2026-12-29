@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed Calypso ICC info - names all ISO 3166 countries (@iceman1001)
 - Fixed `hf mfdes info` - version line for DESFire EV2 with software version 2.1 (@iceman1001)
 - Added `hf geldkarte` - balance and logs of German GeldKarte / girogo cards (@linuxgemini)
 - Fixed `piv info` - stops when the card is lost, instead of a timeout for each object (@iceman1001)
