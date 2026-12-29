@@ -82,6 +82,7 @@
 |cotag/lf_cotag_active_*_700000.pm3       |Active COTAG tags, card number in name, 700000 samples|
 |cotag/lf_cotag_passive_*_700000.pm3      |Passive COTAG tags, card number in name, 700000 samples|
 |cotag/lf_cotag_passive_bewator_*_700000.pm3|Passive Bewator COTAG tags, card number in name, 700000 samples|
+|cotag/test/lf_cotag_*.pm3                |Low quality COTAG traces for `lf cotag demod` tests (low values, noise, spikes), card number in name|
 |cotag/lf_cotag_reader_3361_act_seq.pm3   |COTAG 3361 reader activation sequences, no tag|
 |cotag/lf_cotag_reader_HD500_act_seq.pm3  |COTAG HD500 reader activation sequences, no tag|
 |cotag/lf_cotag_reader_HD500_with_tag.pm3 |COTAG HD500 reader with a tag present, not decoded by `lf cotag demod` yet|
