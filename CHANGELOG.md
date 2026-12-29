@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf mf hardnested --gpu` - optional GPU/OpenCL backend for the bitsliced brute force, off by default (build with `HARDNESTED_OPENCL`) (@0xMattijs)
 - Added `hw break --off` - also turns off the antenna field (@iceman1001)
 - Fixed `hf felica` - RDV4 hung with the field on, when a new client used a field kept on with `-k` (@iceman1001)
 - Changed `hf mfdes info`, `getversion` - show the chip factory of DESFire EV3 (@linuxgemini)

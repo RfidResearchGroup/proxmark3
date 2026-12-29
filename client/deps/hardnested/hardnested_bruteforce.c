@@ -59,6 +59,7 @@ THE SOFTWARE.
 #include "common.h"
 #include "proxmark3.h"
 #include "cmdhfmfhard.h"
+#include "hardnested_opencl.h"
 #include "hardnested_bf_core.h"
 #include "ui.h"
 #include "util.h"
@@ -170,7 +171,12 @@ crack_states_thread(void *x) {
 #if defined (DEBUG_BRUTE_FORCE)
             PrintAndLogEx(INFO, "Thread " _YELLOW_("%u") " starts working on bucket " _YELLOW_("%u") "\n", thread_id, current_bucket);
 #endif
-            const uint64_t key = crack_states_bitsliced(thread_arg->cuid, thread_arg->best_first_bytes, bucket, &keys_found, &num_keys_tested, nonces_to_bruteforce, bf_test_nonce_2nd_byte, thread_arg->nonces);
+            uint64_t key;
+            if (hardnested_opencl_enabled()) {
+                key = crack_states_bitsliced_opencl(thread_arg->cuid, thread_arg->best_first_bytes, bucket, &keys_found, &num_keys_tested, nonces_to_bruteforce, bf_test_nonce, bf_test_nonce_par, thread_arg->nonces);
+            } else {
+                key = crack_states_bitsliced(thread_arg->cuid, thread_arg->best_first_bytes, bucket, &keys_found, &num_keys_tested, nonces_to_bruteforce, bf_test_nonce_2nd_byte, thread_arg->nonces);
+            }
             if (key != -1) {
                 __atomic_fetch_add(&keys_found, 1, __ATOMIC_SEQ_CST);
                 __atomic_fetch_add(&found_bs_key, key, __ATOMIC_SEQ_CST);

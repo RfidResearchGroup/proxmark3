@@ -28,6 +28,7 @@
 #include "mifare/mifaredefault.h"  // mifare default key array
 #include "cliparser.h"             // argtable
 #include "hardnested_bf_core.h"    // SetSIMDInstr
+#include "hardnested_opencl.h"    // GPU/OpenCL backend (opt-in)
 #include "mifare/mad.h"
 #include "nfc/ndef.h"
 #include "protocols.h"
@@ -3150,6 +3151,7 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
         arg_lit0(NULL, "i2", "AVX2"),
         arg_lit0(NULL, "i5", "AVX512"),
         arg_lit0(NULL, "ie", "NEON"),
+        arg_lit0(NULL, "gpu", "Use the GPU/OpenCL backend (only if built with HARDNESTED_OPENCL)"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -3216,11 +3218,24 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
     bool i2 = arg_get_lit(ctx, 19);
     bool i5 = arg_get_lit(ctx, 20);
     bool ie = arg_get_lit(ctx, 21);
+    bool gpu = arg_get_lit(ctx, 22);
     CLIParserFree(ctx);
 
     // set SIM instructions
     if (mf_set_simd(in, im, is, ia, i2, i5, ie) != PM3_SUCCESS) {
         return PM3_ENOTIMPL;
+    }
+
+    // select GPU/OpenCL backend if requested (opt-in build)
+    if (gpu) {
+        if (hardnested_opencl_available() == false) {
+            PrintAndLogEx(WARNING, "GPU/OpenCL backend not available (build with HARDNESTED_OPENCL and ensure an OpenCL device)");
+            return PM3_ENOTIMPL;
+        }
+        hardnested_set_opencl(true);
+        PrintAndLogEx(INFO, "Using GPU/OpenCL backend for brute force");
+    } else {
+        hardnested_set_opencl(false);
     }
 
     // santiy checks
