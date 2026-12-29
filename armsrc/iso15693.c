@@ -2323,6 +2323,17 @@ void Iso15693InitTag(void) {
     set_tracing(true);
 
     StartCountSspClk();
+
+#if defined PM5
+    // An answer starts when the counter is a multiple of 8. Here the counter is not
+    // lined up with the frames: put that in the middle of one, as on the other devices.
+    // At the end of the frame pulse the answer gets garbled
+    while (Gpio_SSC_FRAME_Read()) {};
+    while (Gpio_SSC_FRAME_Read() == false) {};
+    uint32_t pulse = GetCountSspClk();
+    while (GetCountSspClk() - pulse < 6) {};
+    ResetSspClk();
+#endif
 }
 
 // Simulate an ISO15693 TAG, perform anti-collision and then print any reader commands
