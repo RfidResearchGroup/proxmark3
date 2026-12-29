@@ -1515,6 +1515,8 @@ int detect_classic_nackbug(bool verbose) {
 
         PrintAndLogEx(NORMAL, "." NOLF);
         if (kbd_enter_pressed()) {
+            SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+            PrintAndLogEx(WARNING, "\naborted via keyboard");
             return PM3_EOPABORTED;
         }
 
