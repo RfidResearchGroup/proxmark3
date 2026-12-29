@@ -1653,7 +1653,19 @@ static bool dl_it(uint8_t *dest, uint32_t bytes, PacketResponseNG *response, siz
                 if (show_progress) {
                     PrintAndLogEx(NORMAL, "");
                 }
-                return (response->status == PM3_SUCCESS);
+                if (response->status != PM3_SUCCESS) {
+                    return false;
+                }
+                // A chunk lost on the way (seen over BLE / WiFi) leaves a hole in dest
+                if (response->length >= sizeof(download_done_t)) {
+                    const download_done_t *done = (const download_done_t *)response->data.asBytes;
+                    uint32_t expected = MIN(bytes, done->bytes_sent);
+                    if (bytes_completed < expected) {
+                        PrintAndLogEx(FAILED, "Download incomplete, got " _RED_("%u") " of " _YELLOW_("%u") " bytes", bytes_completed, expected);
+                        return false;
+                    }
+                }
+                return true;
             }
             // CMD_READ_MEM_DOWNLOAD is served by the bootrom, which only speaks
             // OLD frames and still finishes with an anonymous ACK
