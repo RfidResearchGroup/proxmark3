@@ -33,6 +33,7 @@
 #include "emv/emvcore.h"
 #include "emv/tlv.h"
 #include "fileutils.h"
+#include "iso3166.h"
 #include "iso7816/apduinfo.h"
 #include "iso7816/iso7816core.h"
 #include "parsers/parsetransit.h"  // transit card parsers
@@ -1345,19 +1346,6 @@ static bool calypso_bcd_country(const uint8_t *data, uint16_t *country_code) {
     return true;
 }
 
-static const char *calypso_country_name(uint16_t country_code) {
-    switch (country_code) {
-        case 56:
-            return "Belgium";
-        case 156:
-            return "China";
-        case 250:
-            return "France";
-        default:
-            return NULL;
-    }
-}
-
 static bool calypso_get_bits_be(const uint8_t *data, size_t data_len, size_t bit_offset, size_t bit_len, uint32_t *value) {
     if (data == NULL || value == NULL || bit_len == 0 || bit_len > 32 || data_len > SIZE_MAX / 8) {
         return false;
@@ -2528,7 +2516,7 @@ static void calypso_print_icc(const uint8_t *icc, size_t icc_len, bool verbose, 
     PrintAndLogEx(INFO, "--- " _CYAN_("ICC Manufacturing Info") " ------------------");
     PrintAndLogEx(SUCCESS, " ICC serial        : " _GREEN_("%s"), sprint_hex(&icc[CALYPSO_ICC_SERIAL_OFF], CALYPSO_SERIAL_LEN));
     if (country_ok) {
-        const char *country_name = calypso_country_name(country_code);
+        const char *country_name = getCountryName(country_code);
         if (country_name != NULL) {
             PrintAndLogEx(SUCCESS, " Country code      : " _GREEN_("%03u") " (" _YELLOW_("%s") ", BCD " _YELLOW_("%02X%02X") ")", country_code, country_name, icc[0x14], icc[0x15]);
         } else {

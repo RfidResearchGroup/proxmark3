@@ -824,6 +824,29 @@ static int ntagtt_getTamperStatus(uint8_t *response, uint16_t responseLength) {
     return ul_send_cmd_raw(cmd, sizeof(cmd), response, responseLength, false);
 }
 
+// Every page write logs in again, test the key once before a loop of them.
+// A wrong one would use up the limit of failed tries, and then the tag is locked for good
+static bool mfu_test_key(uint64_t tagtype, uint8_t *key, bool use_schann) {
+
+    iso14a_card_select_t card;
+    uint8_t pack[4] = {0};
+    bool ok = false;
+
+    if (tagtype & (MFU_TT_UL_C | MFU_TT_UL_AES)) {
+        ok = (ul_auth_select(&card, tagtype, true, key, pack, sizeof(pack), use_schann) == PM3_SUCCESS);
+    } else if (ul_select(&card)) {
+        // PACK and CRC, everything else is a failed login for the page writes too
+        ok = (ulev1_requestAuthentication(key, pack, sizeof(pack)) == sizeof(pack));
+    }
+    DropField();
+
+    if (ok == false) {
+        PrintAndLogEx(FAILED, "Login failed, stopping here");
+        PrintAndLogEx(HINT, "Hint: Check the key and the position of the tag");
+    }
+    return ok;
+}
+
 static int ulev1_getVersion(uint8_t *response, uint16_t responseLength, bool schann) {
     uint8_t cmd[] = {MIFARE_ULEV1_VERSION};
     return ul_send_cmd_raw(cmd, sizeof(cmd), response, responseLength, schann);
@@ -4773,6 +4796,11 @@ static int CmdHF14AMfURestore(const char *Cmd) {
             packetw.keylen = 4;
         }
         memcpy(packetw.key, auth_key_ptr, ak_len);
+
+        if (mfu_test_key(tagtype, packetw.key, use_schann) == false) {
+            free(dump);
+            return PM3_ESOFT;
+        }
     }
 
     // write version, signature, pack
@@ -4802,6 +4830,12 @@ static int CmdHF14AMfURestore(const char *Cmd) {
             packetw.keytype = 2;
             packetw.keylen = 4;
             memcpy(packetw.key, packetw.data, 4);
+
+            // only magic tags have taken it
+            if (mfu_test_key(tagtype, packetw.key, use_schann) == false) {
+                free(dump);
+                return PM3_ESOFT;
+            }
         }
 
         // pack
@@ -9487,6 +9521,10 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
         } else {
             keytype = 2; // UL_EV1/NTAG auth
         }
+    }
+
+    if (keytype && (mfu_test_key(tagtype, auth_key_ptr, use_schann) == false)) {
+        return PM3_ESOFT;
     }
 
     PrintAndLogEx(INFO, "Start wiping...");
