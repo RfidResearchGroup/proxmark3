@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed PM5 BWM firmware - BLE pairing without the passkey is rejected instead of leaving an unusable bond, needs the next BWM firmware (@Musashii-kun)
+- Changed PM5 BWM firmware - remembers up to 3 paired BLE devices instead of 1, needs the next BWM firmware (@iceman1001)
 - Fixed `mem spiffs info`, `tree`, `test` - wait for the device, the output was cut or came during the next command (@founder4)
 - Fixed `pm5 bwm name --set` - over BLE or WiFi it cut the link to the PM5 until a hardware reset (@founder4)
 - Changed `hf gp info` - shows the CPLC also if no security domain can be selected, more OS names (@linuxgemini)
