@@ -109,6 +109,7 @@
 
 #ifdef WITH_BWM_FORWARD
 static bool s_bwm_ota_reboot_pending;
+static bool s_bwm_name_reboot_pending;
 #endif
 
 #ifdef WITH_PM5_AUTOOFF
@@ -4633,8 +4634,8 @@ static void PacketReceived(PacketCommandNG *packet) {
         case CMD_HARDWARE_RESET: {
 #ifdef WITH_BWM_FORWARD
             bwm_fwd_prepare_reset();
-            if (s_bwm_ota_reboot_pending) {
-                // not sent = the ESP stays on the old image until a power cycle
+            if (s_bwm_ota_reboot_pending || s_bwm_name_reboot_pending) {
+                // not sent = the ESP stays on the old image / name until a power cycle
                 for (int i = 0; i < 5; i++) {
                     if (bwm_esp_reboot() == PM3_SUCCESS) {
                         break;
@@ -5006,11 +5007,8 @@ static void PacketReceived(PacketCommandNG *packet) {
                     break;
                 }
                 int res = bwm_esp_set_ble_name(packet->data.asBytes + 1, nlen);
-                if (res == PM3_SUCCESS) {
-                    // Best-effort: the name is already saved to NVS, so even if the
-                    // reboot ack is lost it applies on the next BLE startup anyway.
-                    (void)bwm_esp_reboot();
-                }
+                // Keep the reply link up until the client requests a reset.
+                s_bwm_name_reboot_pending |= (res == PM3_SUCCESS);
                 reply_ng(CMD_PM5_BWM_BLE_NAME, res, NULL, 0);
             } else {
                 reply_ng(CMD_PM5_BWM_BLE_NAME, PM3_EINVARG, NULL, 0);

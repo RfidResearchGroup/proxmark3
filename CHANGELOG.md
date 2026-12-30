@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `pm5 bwm name --set` - over BLE or WiFi it cut the link to the PM5 until a hardware reset (@founder4)
 - Changed `hf gp info` - shows the CPLC also if no security domain can be selected, more OS names (@linuxgemini)
 - Fixed `emv analyze`, `emv exec`, `emv scan` - Mastercard and JCB cards were shown with the Visa meaning of AIP byte 2 bit 8 and tags 9F6C and 9F6E, and got a false MSD warning (@founder4)
 - Fixed files in flash - uploads and logs failed with "filesystem full" while there was room left (@founder4)
