@@ -893,10 +893,9 @@ static int CmdBwmName(const char *Cmd) {
     }
     PrintAndLogEx(SUCCESS, "BLE name............ " _YELLOW_("%s") " ( stored )", name);
 
-    // The ESP applies the name at BLE start-up, so it reboots (device-side) to pick
-    // it up. That reboot leaves the AT32<->ESP link desynced (the ESP comes back at
-    // its boot-default baud, and the AT32 only re-negotiates on its own reset), so
-    // reset the PM5 to re-sync. This drops the client link - reconnect afterwards.
+    // The ESP applies the name at BLE start-up, so the PM5 reboots it as part of its
+    // own reset: the ESP comes back at its boot-default baud, and the AT32 only
+    // re-negotiates on a reset. This drops the client link - reconnect afterwards.
     PrintAndLogEx(INFO, "Resetting the PM5 to apply the new name and re-sync the BWM link...");
     clearCommandBuffer();
     SendCommandNG(CMD_HARDWARE_RESET, NULL, 0);

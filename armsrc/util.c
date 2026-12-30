@@ -20,6 +20,7 @@
 
 #include "proxmark3_arm.h"
 #include "ticks_apis.h"
+#include "fpga_apis.h"
 #include "commonutil.h"
 #include "dbprint.h"
 #include "string.h"
@@ -272,6 +273,9 @@ void button_wait_released(void) {
 }
 #endif
 
+// a press or release shorter than this is contact bounce
+#define BUTTON_DEBOUNCE_MS  10
+
 // Determine if a button is double clicked, single clicked,
 // not clicked, or held down (for ms || 1sec)
 // In general, don't use this function unless you expect a
@@ -287,6 +291,7 @@ int BUTTON_CLICKED(int ms) {
     ms = ms ? ms : 1000; // use ms param if valid.
 
     int letoff = 0;
+    int stable = 0; // ms the button has been in its new state
     for (;;) {
 
         // Using a very short delay period to count how long has passed is much safer than using other methods,
@@ -298,15 +303,19 @@ int BUTTON_CLICKED(int ms) {
         if (!letoff) {
             // We just let it off!
             if (BUTTON_PRESS() == false) {
-                letoff = 1;
-                standalone_hold_reset();
+                if (++stable >= BUTTON_DEBOUNCE_MS) {
+                    letoff = 1;
+                    stable = 0;
+                    standalone_hold_reset();
 
-                // reset our timer for 500ms next press waiting
-                ms = 500;
+                    // reset our timer for 500ms next press waiting
+                    ms = 500;
+                }
             }
 
             // Still haven't let it off
             else {
+                stable = 0;
                 standalone_hold_tick();
                 // Have we held down a full second?
                 if (ms <= 0)
@@ -315,15 +324,19 @@ int BUTTON_CLICKED(int ms) {
         }
 
         // We already let off, did we click again?
-        else
+        else if (BUTTON_PRESS()) {
             // Sweet, double click!
-            if (BUTTON_PRESS())
+            if (++stable >= BUTTON_DEBOUNCE_MS)
                 return BUTTON_DOUBLE_CLICK;
+        }
 
         // Have we ran out of time to double click?
-            else if (ms <= 0)
+        else {
+            stable = 0;
+            if (ms <= 0)
                 // At least we did a single click
                 return BUTTON_SINGLE_CLICK;
+        }
 
         WDT_HIT();
     }
@@ -443,4 +456,33 @@ void switch_clock_to_countsspclk(void) {
     StopTicks();
     StartCountSspClk();
     trace_restart_timeline();
+}
+
+// For a field kept on between commands. On AT91 the flash and smartcard code take over
+// the timers of GetCountSspClk(), a client start does that too.
+// bits = size of an SSC frame, one tick each. Returns true if the counter was restarted.
+bool restore_countsspclk(uint8_t bits) {
+#ifdef PM5
+    (void)bits;
+    return false;
+#else
+    (void)FPGA_SSC_RX_Value();
+    FPGA_SSC_RX_READY_WAIT();
+    (void)FPGA_SSC_RX_Value();
+    uint32_t start = GetCountSspClk();
+
+    for (uint8_t i = 0; i < 4; i++) {
+        FPGA_SSC_RX_READY_WAIT();
+        (void)FPGA_SSC_RX_Value();
+    }
+    uint32_t ticks = GetCountSspClk() - start;
+
+    // four frames, one frame off is reading jitter
+    if ((ticks >= bits * 3) && (ticks <= bits * 5)) {
+        return false;
+    }
+
+    switch_clock_to_countsspclk();
+    return true;
+#endif
 }
