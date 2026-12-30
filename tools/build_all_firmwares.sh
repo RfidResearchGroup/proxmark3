@@ -36,6 +36,7 @@ STANDALONE_MODES+=(HF_14ASNIFF HF_14BSNIFF HF_15CLONEUID HF_15SIM HF_15SNIFF HF_
 STANDALONE_MODES+=(DANKARMULTI)
 STANDALONE_MODES_REQ_BT=(HF_CARDHOPPER HF_REBLAY)
 STANDALONE_MODES_REQ_SMARTCARD=()
+STANDALONE_MODES_PM5=(GDB_GATEWAY)
 STANDALONE_MODES_REQ_FLASH=(LF_HIDFCBRUTE LF_ICEHID LF_NEXID LF_THAREXDE HF_BOG HF_COLIN HF_ICECLASS HF_LEGIC_RDV4 HF_LEGICSIM HF_MFCSIM HF_ST25_TEAROFF)
 
 # PM3GENERIC 256kb, no flash, need to skip some parts to reduce size
@@ -88,5 +89,41 @@ for mode in "${STANDALONE_MODES[@]}"; do
   make $MKFLAGS PLATFORM=PM3RDV4 PLATFORM_EXTRAS=BTADDON STANDALONE=$mode fullimage || exit 1
   chmod 644 armsrc/obj/fullimage.elf
   mv armsrc/obj/fullimage.elf "$DEST/PM3RDV4_BTADDON_${mode/_/}.elf"
+  ! $STATS || ( LANG=C arm-none-eabi-size armsrc/obj/[hl]f_*.o |grep -v "filename" >> standalones_stats.txt )
+done
+
+# PM5 has its own bootrom
+
+make $MKFLAGS PLATFORM=PM5 PLATFORM_EXTRAS= bootrom || exit 1
+chmod 644 bootrom/obj/bootrom.elf
+mv bootrom/obj/bootrom.elf "$DEST/PM5BOOTROM.elf"
+
+# PM5
+
+make $MKFLAGS PLATFORM=PM5 PLATFORM_EXTRAS= STANDALONE= fullimage || exit 1
+chmod 644 armsrc/obj/fullimage.elf
+mv armsrc/obj/fullimage.elf "$DEST/PM5.elf"
+$STATS && ( echo "PM5:" >> standalones_stats.txt )
+$STATS && ( echo "   text	   data	    bss	    dec	    hex	filename" >> standalones_stats.txt )
+for mode in "${STANDALONE_MODES[@]}" "${STANDALONE_MODES_PM5[@]}"; do
+  [[ " ${STANDALONE_MODES_REQ_BT[*]} " =~ " $mode " ]] && continue
+  make $MKFLAGS PLATFORM=PM5 PLATFORM_EXTRAS= STANDALONE=$mode fullimage || exit 1
+  chmod 644 armsrc/obj/fullimage.elf
+  mv armsrc/obj/fullimage.elf "$DEST/PM5_${mode/_/}.elf"
+  ! $STATS || ( LANG=C arm-none-eabi-size armsrc/obj/[hl]f_*.o |grep -v "filename" >> standalones_stats.txt )
+done
+
+# PM5 + BWM
+
+make $MKFLAGS PLATFORM=PM5 PLATFORM_EXTRAS=BWM STANDALONE= fullimage || exit 1
+chmod 644 armsrc/obj/fullimage.elf
+mv armsrc/obj/fullimage.elf "$DEST/PM5_BWM.elf"
+$STATS && ( echo "PM5 + BWM:" >> standalones_stats.txt )
+$STATS && ( echo "   text	   data	    bss	    dec	    hex	filename" >> standalones_stats.txt )
+for mode in "${STANDALONE_MODES[@]}" "${STANDALONE_MODES_PM5[@]}"; do
+  [[ " ${STANDALONE_MODES_REQ_BT[*]} " =~ " $mode " ]] && continue
+  make $MKFLAGS PLATFORM=PM5 PLATFORM_EXTRAS=BWM STANDALONE=$mode fullimage || exit 1
+  chmod 644 armsrc/obj/fullimage.elf
+  mv armsrc/obj/fullimage.elf "$DEST/PM5_BWM_${mode/_/}.elf"
   ! $STATS || ( LANG=C arm-none-eabi-size armsrc/obj/[hl]f_*.o |grep -v "filename" >> standalones_stats.txt )
 done
