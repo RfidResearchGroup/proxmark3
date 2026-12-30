@@ -9794,7 +9794,7 @@
             "notes": [
                 "This requires Card Master Key (9000) or Card Configuration Key (9001).",
                 "Configuration block info can be found below.",
-                "* Block B000 (00; CMK): Max amount of commands without MAC (byte 0), as well as plain mode access (unknown).",
+                "* Block B000 (00; CMK): Max amount of commands without MAC (byte 0), as well as plain mode access ( unknown ).",
                 "* Block B001 (01; CCK): Installation identifier for Virtual Card. Please consult NXP for data.",
                 "* Block B002 (02; CCK): ATS data.",
                 "* Block B003 (03; CCK): Use Random ID in SL3, decide whether proximity check is mandatory.",
@@ -19303,6 +19303,6 @@
     "metadata": {
         "commands_extracted": 1079,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-30T02:24:58+00:00"
+        "extracted_on": "2026-12-30T04:22:11+00:00"
     }
 }
