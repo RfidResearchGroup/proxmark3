@@ -369,6 +369,9 @@ bool g_hf_field_timeout_active = false;
 extern uint32_t _stack_start[], _stack_end[];
 common_area_t g_common_area __attribute__((section(".commonarea")));
 static int button_status = BUTTON_NO_CLICK;
+#ifdef PM5
+static bool s_button_used = false;   // this press already ended a command or a standalone mode
+#endif
 static bool allow_send_wtx = false;
 static uint32_t g_hf_field_activity_timeout_ms = 0;
 #if defined(PM5) && defined(WITH_ISO14443a)
@@ -418,6 +421,14 @@ void hf_field_off(void) {
     LEDsoff();
     g_hf_field_active = false;
     g_hf_field_timeout_active = false;
+}
+
+// A kept field belongs to the protocol that started it, another one starts from field off
+void hf_field_claim(uint16_t major_mode) {
+    if (g_hf_field_timeout_active && (FpgaGetHfFieldMode() != major_mode)) {
+        hf_field_off();
+        SpinDelay(20);
+    }
 }
 
 void send_wtx(uint16_t wtx) {
@@ -5405,6 +5416,7 @@ void __attribute__((noreturn)) AppMain(void) {
 #endif
 
 #ifdef PM5
+    gpio_vusb_setup();       // the button power-off reads it, BWM or not
     pm5_power_init();
 #endif
 
@@ -5454,6 +5466,7 @@ void __attribute__((noreturn)) AppMain(void) {
 #endif
             PacketReceived(&rx);
 #ifdef PM5
+            s_button_used = BUTTON_PRESS();
             pm5_power_unboost();
 #endif
 #ifdef WITH_PM5_AUTOOFF
@@ -5481,6 +5494,12 @@ void __attribute__((noreturn)) AppMain(void) {
 #ifdef PM5
         // CLICKED also reports double-click
         button_status = BUTTON_CLICKED(1000);
+        if (button_status == BUTTON_NO_CLICK) {
+            s_button_used = false;
+        } else if (s_button_used) {
+            // no standalone or power-off from it, `hw tune` still sees a click
+            button_status = BUTTON_SINGLE_CLICK;
+        }
 #else
         button_status = BUTTON_HELD(1000);
 #endif
@@ -5502,12 +5521,16 @@ void __attribute__((noreturn)) AppMain(void) {
             RunMod();
             standalone_set_active(false);
 #ifdef PM5
+            s_button_used = BUTTON_PRESS();
             pm5_power_unboost();
 #endif
             allow_send_wtx = true;
         }
 #ifdef PM5
-        else if (button_status == BUTTON_DOUBLE_CLICK) { // TODO DXL Test long press to device shutdown
+        else if (button_status == BUTTON_DOUBLE_CLICK && Gpio_VUSB_Read()) {
+            // USB keeps the board powered, there is no power-off
+            s_button_used = true;
+        } else if (button_status == BUTTON_DOUBLE_CLICK) { // TODO DXL Test long press to device shutdown
 
             /*
             StartTicks();
@@ -5553,7 +5576,7 @@ void __attribute__((noreturn)) AppMain(void) {
                 }
             }
             LEDsoff();
-            if (idx == 10) {
+            if (idx == 10 && Gpio_VUSB_Read() == false) {
                 SpinDelay(100);
                 LED_A_INV();
                 SpinDelay(100);

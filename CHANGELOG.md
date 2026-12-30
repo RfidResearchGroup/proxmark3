@@ -4,6 +4,12 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed files in flash - uploads and logs failed with "filesystem full" while there was room left (@founder4)
+- Fixed `hf felica litedump` - the last block, A0, was never shown (@iceman1001)
+- Fixed `hf felica litedump` - blocks the card refuses are shown as refused, not with bytes of earlier answers (@iceman1001)
+- Fixed PM5 button - double-click on USB hung the device, a bounce or a long abort press could power off or start standalone (@iceman1001)
+- Changed - a HF field kept on with `-k` is switched off when another protocol starts, like 14b after 14a (@iceman1001)
+- Changed - a HF field kept on with `-k` is switched off when a command needs another FPGA image, like `lf read` (@iceman1001)
+- Fixed `hf 14a`, `hf 14b`, `hf 15` - RDV4 hung with the field on, when a new client or another command came between commands with `-k` (@iceman1001)
 - Added `hw break --off` - also turns off the antenna field (@iceman1001)
 - Fixed `hf felica` - RDV4 hung with the field on, when a new client used a field kept on with `-k` (@iceman1001)
 - Changed `hf mfdes info`, `getversion` - show the chip factory of DESFire EV3 (@linuxgemini)
