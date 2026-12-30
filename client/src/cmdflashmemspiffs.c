@@ -70,6 +70,15 @@ static int32_t spiffs_resp_err(const PacketResponseNG *resp) {
     return (resp->length >= sizeof(int32_t)) ? (int32_t)resp->data.asDwords[0] : 0;
 }
 
+// the device prints the text itself, its reply comes after the last line
+static int spiffs_wait_done(uint16_t cmd) {
+    if (WaitForResponseTimeout(cmd, NULL, 2000) == false) {
+        PrintAndLogEx(WARNING, "timeout while waiting for reply");
+        return PM3_ETIMEOUT;
+    }
+    return PM3_SUCCESS;
+}
+
 int flashmem_spiffs_load(const char *destfn, const uint8_t *data, size_t datalen) {
 
     int ret_val = PM3_SUCCESS;
@@ -264,7 +273,7 @@ static int CmdFlashMemSpiFFSTest(const char *Cmd) {
     CLIParserFree(ctx);
     clearCommandBuffer();
     SendCommandNG(CMD_SPIFFS_TEST, NULL, 0);
-    return PM3_SUCCESS;
+    return spiffs_wait_done(CMD_SPIFFS_TEST);
 }
 
 static int CmdFlashMemSpiFFSCheck(const char *Cmd) {
@@ -300,7 +309,7 @@ static int CmdFlashMemSpiFFSTree(const char *Cmd) {
     PrintAndLogEx(INFO, "--- " _CYAN_("Flash Memory tree (SPIFFS)") " -----------------");
     clearCommandBuffer();
     SendCommandNG(CMD_SPIFFS_PRINT_TREE, NULL, 0);
-    return PM3_SUCCESS;
+    return spiffs_wait_done(CMD_SPIFFS_PRINT_TREE);
 }
 
 static int CmdFlashMemSpiFFSInfo(const char *Cmd) {
@@ -319,7 +328,7 @@ static int CmdFlashMemSpiFFSInfo(const char *Cmd) {
     PrintAndLogEx(INFO, "--- " _CYAN_("Flash Memory info (SPIFFS)") " -----------------");
     clearCommandBuffer();
     SendCommandNG(CMD_SPIFFS_PRINT_FSINFO, NULL, 0);
-    return PM3_SUCCESS;
+    return spiffs_wait_done(CMD_SPIFFS_PRINT_FSINFO);
 }
 
 static int CmdFlashMemSpiFFSRemove(const char *Cmd) {
