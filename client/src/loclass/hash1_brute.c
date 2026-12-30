@@ -66,7 +66,7 @@ static void calc_score(uint8_t *csn, uint8_t *k) {
         for (i = 0 ; i < score; i++) {
             PrintAndLogEx(NORMAL, "%d," NOLF, uniq_vals[i]);
         }
-        PrintAndLogEx(NORMAL, "\tbadscore: %d (%02x)" NOLF, badscore, badval);
+        PrintAndLogEx(NORMAL, "\tbadscore: %d ( %02x )" NOLF, badscore, badval);
         PrintAndLogEx(NORMAL, "");
     }
 }

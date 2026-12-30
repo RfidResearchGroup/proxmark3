@@ -215,7 +215,7 @@ static int fullsim_mode(void) {
     int res = rdv40_spiffs_read_as_filetype(HF_ICLASS_FULLSIM_ORIG_BIN, emul, fsize, RDV40_SPIFFS_SAFETY_SAFE);
     rdv40_spiffs_lazy_unmount();
     if (res == SPIFFS_OK) {
-        Dbprintf("loaded " _GREEN_(HF_ICLASS_FULLSIM_ORIG_BIN) " (%u bytes)", fsize);
+        Dbprintf("loaded " _GREEN_(HF_ICLASS_FULLSIM_ORIG_BIN) " ( %u bytes )", fsize);
     }
 
     iclass_simulate(ICLASS_SIM_MODE_FULL, 0, false, false, NULL, NULL, NULL);
@@ -589,7 +589,7 @@ static int dump_sim_mode(void) {
     int res = rdv40_spiffs_read_as_filetype(HF_ICALSSS_READSIM_TEMP_BIN, emul, fsize, RDV40_SPIFFS_SAFETY_SAFE);
     rdv40_spiffs_lazy_unmount();
     if (res == SPIFFS_OK) {
-        Dbprintf("loaded " _GREEN_(HF_ICALSSS_READSIM_TEMP_BIN) " (%u bytes)", fsize);
+        Dbprintf("loaded " _GREEN_(HF_ICALSSS_READSIM_TEMP_BIN) " ( %u bytes )", fsize);
     }
 
     Dbprintf("simming " _GREEN_(HF_ICALSSS_READSIM_TEMP_BIN));
@@ -622,7 +622,7 @@ static int config_sim_mode(void) {
         rdv40_spiffs_lazy_unmount();
 
         if (res == SPIFFS_OK) {
-            Dbprintf("loaded " _GREEN_("%s") " (%u bytes) to emulator memory", cc_files[i], fsize);
+            Dbprintf("loaded " _GREEN_("%s") " ( %u bytes ) to emulator memory", cc_files[i], fsize);
             iclass_simulate(ICLASS_SIM_MODE_FULL, 0, false, false, NULL, NULL, NULL);
         }
     }
@@ -632,7 +632,7 @@ static int config_sim_mode(void) {
 }
 
 void ModInfo(void) {
-    DbpString("  HF iCLASS mode -  aka iceCLASS (iceman)");
+    DbpString("  HF iCLASS mode -  aka iceCLASS ( iceman )");
 }
 
 void RunMod(void) {

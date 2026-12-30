@@ -122,7 +122,7 @@ void RunMod(void) {
                 profile = &profiles[slot];
                 LEDsoff();
                 LED(1 << slot, 0);
-                Dbprintf("[=] Slot %c: NEDAP (%ub), %s", 'A' + slot, profile->id_len * 8, (profile->keys != NULL) ? "Kchall/Kresp" : "identity only");
+                Dbprintf("[=] Slot %c: NEDAP ( %ub ), %s", 'A' + slot, profile->id_len * 8, (profile->keys != NULL) ? "Kchall/Kresp" : "identity only");
                 if (profile->keys != NULL) {
                     nedap_profile_to_sim(profile, &request);
                     ret = NedapSimulate(&request, false);
@@ -154,7 +154,7 @@ void RunMod(void) {
     }
 
     if ((ret != PM3_SUCCESS) && (ret != PM3_EOPABORTED)) {
-        Dbprintf("Nedap simulation failed (%d)", ret);
+        Dbprintf("Nedap simulation failed ( %d )", ret);
     }
 #ifdef WITH_FLASH
     mbedtls_platform_zeroize(data, sizeof(data));

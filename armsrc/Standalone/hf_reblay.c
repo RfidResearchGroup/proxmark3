@@ -33,7 +33,7 @@
 #include "usart.h" // Bluetooth reading & writing
 
 void ModInfo(void) {
-    DbpString("  HF - Relaying ISO/14443A data over Bluetooth - (Salvador Mendoza)");
+    DbpString("  HF - Relaying ISO/14443A data over Bluetooth - ( Salvador Mendoza )");
 }
 /* This standalone implements two different modes: reading & emulating, to switch between them
 * just press the button.

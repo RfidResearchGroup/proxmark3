@@ -641,7 +641,7 @@ static int CmdHFTexkomReader(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("1", NULL, "Use data from Graphbuffer (offline mode)"),
+        arg_lit0("1", NULL, "Use data from Graphbuffer ( offline mode )"),
         arg_lit0("v",  "verbose",  "Verbose output"),
         arg_lit0("@", NULL, "optional - continuous reader mode"),
         arg_param_end
@@ -831,7 +831,7 @@ static int CmdHFTexkomReader(const char *Cmd) {
 
             } else {
                 PrintAndLogEx(INFO, "Type............... unknown");
-                PrintAndLogEx(INFO, "UID................ %s (maybe)", sprint_hex(&tcode[3], 4));
+                PrintAndLogEx(INFO, "UID................ %s ( maybe )", sprint_hex(&tcode[3], 4));
             }
         } else {
             PrintAndLogEx(ERR, "Code have no preamble FFFF... %s", sprint_hex(tcode, 8));
@@ -863,7 +863,7 @@ static int CmdHFTexkomSim(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("v",  "verbose",  "Verbose output"),
-        arg_lit0("t",  "tk17",     "Use TK-17 modulation (TK-13 by default)"),
+        arg_lit0("t",  "tk17",     "Use TK-17 modulation ( TK-13 by default )"),
         arg_str0(NULL, "raw",      "<hex 8 bytes>", "Raw data for texkom card, 8 bytes. Manual modulation select."),
         arg_str0(NULL, "id",       "<hex 4 bytes>", "Raw data for texkom card, 8 bytes. Manual modulation select."),
         arg_int0(NULL, "timeout",  "<dec, ms>", "Simulation timeout in the ms. If not specified or 0 - infinite. Command can be skipped by pressing the button"),
@@ -925,7 +925,7 @@ static int CmdHFTexkomSim(const char *Cmd) {
         PacketResponseNG resp;
         if (WaitForResponseTimeout(CMD_HF_TEXKOM_SIMULATE, &resp, 3000) == false) {
             if (verbose) {
-                PrintAndLogEx(WARNING, "(hf texkom simulate) command execution time out");
+                PrintAndLogEx(WARNING, "( hf texkom simulate ) command execution time out");
             }
             return PM3_ETIMEOUT;
         }

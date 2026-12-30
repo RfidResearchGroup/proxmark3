@@ -398,11 +398,11 @@ static int CmdHFMFPInfo(const char *Cmd) {
         uint16_t ATQA = card.atqa[0] + (card.atqa[1] << 8);
 
         if (ATQA & 0x0004) {
-            PrintAndLogEx(INFO, "Size..... " _GREEN_("2K") " (%s UID)", (ATQA & 0x0040) ? "7" : "4");
+            PrintAndLogEx(INFO, "Size..... " _GREEN_("2K") " ( %s UID )", (ATQA & 0x0040) ? "7" : "4");
             isPlus = true;
         }
         if (ATQA & 0x0002) {
-            PrintAndLogEx(INFO, "Size..... " _GREEN_("4K") " (%s UID)", (ATQA & 0x0040) ? "7" : "4");
+            PrintAndLogEx(INFO, "Size..... " _GREEN_("4K") " ( %s UID )", (ATQA & 0x0040) ? "7" : "4");
             isPlus = true;
         }
 
@@ -482,7 +482,7 @@ static int CmdHFMFPInfo(const char *Cmd) {
 
         if (isPlus) {
             // How do we detect SL0 / SL1 / SL2 / SL3 modes?!?
-            PrintAndLogEx(INFO, "--- " _CYAN_("Security Level (SL)"));
+            PrintAndLogEx(INFO, "--- " _CYAN_("Security Level") " ( " _CYAN_("SL") " )");
 
             if (SLmode != 0xFF)
                 PrintAndLogEx(SUCCESS, "SL mode... " _YELLOW_("SL%d"), SLmode);
@@ -494,7 +494,7 @@ static int CmdHFMFPInfo(const char *Cmd) {
                     PrintAndLogEx(INFO, "SL 0: initial delivery configuration, used for card personalization");
                     break;
                 case 1:
-                    PrintAndLogEx(INFO, "SL 1: backwards functional compatibility mode (with MIFARE Classic 1K / 4K) with an optional AES authentication");
+                    PrintAndLogEx(INFO, "SL 1: backwards functional compatibility mode ( with MIFARE Classic 1K / 4K ) with an optional AES authentication");
                     break;
                 case 2:
                     PrintAndLogEx(INFO, "SL 2: 3-Pass Authentication based on AES followed by MIFARE CRYPTO1 authentication, communication secured by MIFARE CRYPTO1");
@@ -520,15 +520,15 @@ static int CmdHFMFPWritePerso(const char *Cmd) {
                   "Executes Write Perso command. Can be used in SL0 mode only.",
                   "Use this command to program AES keys, as well as personalize other data on the tag.\n"
                   "You can program:\n"
-                  "* Address 00 [00-FF]: Memory blocks (as well as ACLs and Crypto1 keys)\n"
+                  "* Address 00 [00-FF]: Memory blocks ( as well as ACLs and Crypto1 keys )\n"
                   "* Address 40 [00-40]: AES sector keys\n"
                   "* Address 90 [00-04]: AES administrative keys\n"
                   "* Address A0 [00, 01, 80, 81]: Virtual Card keys\n"
-                  "* Address B0 [00-03]: Configuration data (DO NOT TOUCH B003)\n"
+                  "* Address B0 [00-03]: Configuration data ( DO NOT TOUCH B003 )\n"
                   "Examples:\n"
-                  "hf mfp wrp --adr 4000 --data 000102030405060708090a0b0c0d0e0f  -> write key (00..0f) to key number 4000 \n"
+                  "hf mfp wrp --adr 4000 --data 000102030405060708090a0b0c0d0e0f  -> write key ( 00..0f ) to key number 4000 \n"
                   "hf mfp wrp --adr 4000                                          -> write default key(0xff..0xff) to key number 4000\n"
-                  "hf mfp wrp --adr b000 -d FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF      -> allow 255 commands without MAC in configuration block (B000)\n"
+                  "hf mfp wrp --adr b000 -d FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF      -> allow 255 commands without MAC in configuration block ( B000 )\n"
                   "hf mfp wrp --adr 0003 -d 1234561234567F078869B0B1B2B3B4B5      -> write crypto1 keys A: 123456123456 and B: B0B1B2B3B4B5 to block 3\n");
 
     void *argtable[] = {
@@ -595,7 +595,7 @@ static int CmdHFMFPInitPerso(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfp initp",
                   "Executes Write Perso command for all card's keys. Can be used in SL0 mode only.",
-                  "hf mfp initp --key 000102030405060708090a0b0c0d0e0f  -> fill all the keys with key (00..0f)\n"
+                  "hf mfp initp --key 000102030405060708090a0b0c0d0e0f  -> fill all the keys with key ( 00..0f )\n"
                   "hf mfp initp -vv                                     -> fill all the keys with default key(0xff..0xff) and show all the data exchange"
                  );
 
@@ -716,7 +716,7 @@ static int CmdHFMFPCommitPerso(const char *Cmd) {
 static int CmdHFMFPAcl(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfp acl",
-                  "Print decoded MIFARE Plus access rights (ACL), \n"
+                  "Print decoded MIFARE Plus access rights ( ACL ), \n"
                   "  A = key A\n"
                   "  B = key B\n"
                   "  AB = both key A and B\n"
@@ -746,7 +746,7 @@ static int CmdHFMFPAcl(const char *Cmd) {
 
     // look up common default ACL bytes and print a fingerprint line about it.
     if (memcmp(acl, "\x0F\xFF\x07\x80", 4) == 0) {
-        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " (transport configuration)", sprint_hex(acl, sizeof(acl)));
+        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " ( transport configuration )", sprint_hex(acl, sizeof(acl)));
     } else {
         PrintAndLogEx(INFO, "ACL... " _GREEN_("%s"), sprint_hex(acl, sizeof(acl)));
     }
@@ -875,8 +875,8 @@ static int CmdHFMFPRdbl(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("v",  "verbose", "Verbose output"),
-        arg_int0("n",  "count", "<dec>", "Blocks count (def: 1)"),
-        arg_lit0("b",  "keyb", "Use key B (def: keyA)"),
+        arg_int0("n",  "count", "<dec>", "Blocks count ( def: 1 )"),
+        arg_lit0("b",  "keyb", "Use key B ( def: keyA )"),
         arg_lit0("p", "plain", "Do not use encrypted communication mode between reader and card"),
         arg_lit0(NULL, "nmc", "Do not append MAC to command"),
         arg_lit0(NULL, "nmr", "Do not expect MAC in reply"),
@@ -998,7 +998,7 @@ static int CmdHFMFPRdsc(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("v",  "verbose", "Verbose output"),
-        arg_lit0("b",  "keyb",    "Use key B (def: keyA)"),
+        arg_lit0("b",  "keyb",    "Use key B ( def: keyA )"),
         arg_lit0("p", "plain", "Do not use encrypted communication mode between reader and card"),
         arg_lit0(NULL, "nmc", "Do not append MAC to command"),
         arg_lit0(NULL, "nmr", "Do not expect MAC in reply"),
@@ -1105,7 +1105,7 @@ static int mfp_analyse_st_block(uint8_t blockno, uint8_t *block, bool force) {
         return PM3_SUCCESS;
     }
 
-    PrintAndLogEx(INFO, "Sector trailer (ST) write detected");
+    PrintAndLogEx(INFO, "Sector trailer ( ST ) write detected");
 
     // ensure access right isn't messed up.
     if (mfValidateAccessConditions(block + 6) == false || ((block[5] >> 4) != ((~block[5]) & 0xF))) {
@@ -1154,7 +1154,7 @@ static int CmdHFMFPWrbl(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("v",  "verbose", "Verbose output"),
-        arg_lit0("b",  "keyb",    "Use key B (def: keyA)"),
+        arg_lit0("b",  "keyb",    "Use key B ( def: keyA )"),
         arg_int1(NULL, "blk",     "<0..255>", "Block number"),
         arg_lit0("p", "plain", "Do not use encrypted transmission"),
         arg_lit0(NULL, "nmr", "Do not expect MAC in response"),
@@ -1399,12 +1399,12 @@ static int CmdHFMFPChConf(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfp chconf",
                   "Change the configuration on a Mifare Plus tag. DANGER!",
-                  "This requires Card Master Key (9000) or Card Configuration Key (9001).\n"
+                  "This requires Card Master Key ( 9000 ) or Card Configuration Key ( 9001 ).\n"
                   "Configuration block info can be found below.\n"
-                  "* Block B000 (00; CMK): Max amount of commands without MAC (byte 0), as well as plain mode access (unknown).\n"
-                  "* Block B001 (01; CCK): Installation identifier for Virtual Card. Please consult NXP for data.\n"
-                  "* Block B002 (02; CCK): ATS data.\n"
-                  "* Block B003 (03; CCK): Use Random ID in SL3, decide whether proximity check is mandatory.\n  * DO NOT WRITE THIS BLOCK UNDER ANY CIRCUMSTANCES! Risk of bricking.\n"
+                  "* Block B000 ( 00; CMK ): Max amount of commands without MAC ( byte 0 ), as well as plain mode access ( unknown ).\n"
+                  "* Block B001 ( 01; CCK ): Installation identifier for Virtual Card. Please consult NXP for data.\n"
+                  "* Block B002 ( 02; CCK ): ATS data.\n"
+                  "* Block B003 ( 03; CCK ): Use Random ID in SL3, decide whether proximity check is mandatory.\n  * DO NOT WRITE THIS BLOCK UNDER ANY CIRCUMSTANCES! Risk of bricking.\n"
                   "More configuration tips to follow. Check JMY600 Series IC Card Module.\n"
                   "hf mfp chconf -c 00 -d 10ffffffffffffffffffffffffffffff --key A0A1A2A3A4A5A6A7A0A1A2A3A4A5A6A7 -> Allow 16 commands without MAC in a single transaction."
                  );
@@ -1535,7 +1535,7 @@ static void mfp_chk_progress(mfp_chk_progress_t *p, uint32_t add) {
     uint8_t pct = (uint8_t)((MIN(p->done, p->total) * 100) / p->total);
     if (pct != p->pct) {
         p->pct = pct;
-        PrintAndLogEx(INPLACE, "Checking keys... " _YELLOW_("%3u") " %%", pct);
+        PrintAndLogEx(INPLACE, "Checking keys... " _YELLOW_("%3u") "%%", pct);
     }
 }
 
@@ -1780,15 +1780,15 @@ static int CmdHFMFPChk(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("a",  "keya",      "Check only key A (def: check all keys)"),
-        arg_lit0("b",  "keyb",      "Check only key B (def: check all keys)"),
+        arg_lit0("a",  "keya",      "Check only key A ( def: check all keys )"),
+        arg_lit0("b",  "keyb",      "Check only key B ( def: check all keys )"),
         arg_int0("s",  "startsec",  "<0..255>", "Start sector number"),
         arg_int0("e",  "endsec",    "<0..255>", "End sector number"),
-        arg_str0("k",  "key",       "<hex>", "Key for checking (HEX 16 bytes)"),
+        arg_str0("k",  "key",       "<hex>", "Key for checking ( HEX 16 bytes )"),
         arg_str0("f", "file", "<fn>", "Dictionary file with default keys"),
-        arg_lit0(NULL, "pattern1b", "Check all 1-byte combinations of key (0000...0000, 0101...0101, 0202...0202, ...)"),
-        arg_lit0(NULL, "pattern2b", "Check all 2-byte combinations of key (0000...0000, 0001...0001, 0002...0002, ...)"),
-        arg_str0(NULL, "startp2b",  "<pattern>", "Start key (2-byte HEX) for 2-byte search (use with `--pattern2b`)"),
+        arg_lit0(NULL, "pattern1b", "Check all 1-byte combinations of key ( 0000...0000, 0101...0101, 0202...0202, ... )"),
+        arg_lit0(NULL, "pattern2b", "Check all 2-byte combinations of key ( 0000...0000, 0001...0001, 0002...0002, ... )"),
+        arg_str0(NULL, "startp2b",  "<pattern>", "Start key ( 2-byte HEX ) for 2-byte search ( use with `--pattern2b` )"),
         arg_lit0(NULL, "dump",      "Dump found keys to JSON file"),
         arg_lit0(NULL, "no-default",  "Skip check default keys"),
         arg_lit0("v",  "verbose",   "Verbose output"),
@@ -2118,9 +2118,9 @@ static int mfp_read_sector_sl1(uint8_t sectorNo, uint8_t keyType, const uint8_t 
 static int CmdHFMFPDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfp dump",
-                  "Dump MIFARE Plus tag to file (bin/json)\n"
-                  "Reads sectors using keys from `hf mfp chk --dump` (AES/SL3)\n"
-                  "and/or `hf mf chk` key file (CRYPTO1/SL1) for mixed-mode cards.\n"
+                  "Dump MIFARE Plus tag to file ( bin/json )\n"
+                  "Reads sectors using keys from `hf mfp chk --dump` ( AES/SL3 )\n"
+                  "and/or `hf mf chk` key file ( CRYPTO1/SL1 ) for mixed-mode cards.\n"
                   "Key files are auto-detected by UID if not specified.\n"
                   "If no <name> given, UID will be used as filename",
                   "hf mfp dump\n"
@@ -2131,10 +2131,10 @@ static int CmdHFMFPDump(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str0("f",  "file",     "<fn>",  "Specify a filename for dump file"),
-        arg_str0(NULL, "keys",     "<fn>",  "AES key file from `hf mfp chk --dump` (JSON)"),
-        arg_str0("k",  "key",      "<hex>", "AES key for all sectors (16 hex bytes)"),
-        arg_str0(NULL, "mfc-keys", "<fn>",  "MFC key file for SL1 sectors (.bin from `hf mf chk`)"),
-        arg_lit0(NULL, "1k",      "Chip is 1KB in size (Mifare Plus SE)"),
+        arg_str0(NULL, "keys",     "<fn>",  "AES key file from `hf mfp chk --dump` ( JSON )"),
+        arg_str0("k",  "key",      "<hex>", "AES key for all sectors ( 16 hex bytes )"),
+        arg_str0(NULL, "mfc-keys", "<fn>",  "MFC key file for SL1 sectors ( .bin from `hf mf chk` )"),
+        arg_lit0(NULL, "1k",      "Chip is 1KB in size ( Mifare Plus SE )"),
         arg_lit0(NULL, "ns",           "No save to file"),
         arg_lit0("v",  "verbose",      "Verbose output"),
         arg_param_end
@@ -2194,7 +2194,7 @@ static int CmdHFMFPDump(const char *Cmd) {
     PrintAndLogEx(INFO, "UID......... " _GREEN_("%s"), sprint_hex(card.uid, card.uidlen));
     PrintAndLogEx(INFO, "ATQA........ " _GREEN_("%02X %02X"), card.atqa[1], card.atqa[0]);
     PrintAndLogEx(INFO, "SAK......... " _GREEN_("%02X"), card.sak);
-    PrintAndLogEx(INFO, "Sectors..... " _GREEN_("%u") " (%s)", numSectors, (numSectors == MIFARE_4K_MAXSECTOR) ? "4K" : (numSectors == MIFARE_1K_MAXSECTOR) ? "1K" : "2K");
+    PrintAndLogEx(INFO, "Sectors..... " _GREEN_("%u") " ( %s )", numSectors, (numSectors == MIFARE_4K_MAXSECTOR) ? "4K" : (numSectors == MIFARE_1K_MAXSECTOR) ? "1K" : "2K");
     PrintAndLogEx(NORMAL, "");
 
     // ========================================
@@ -2279,7 +2279,7 @@ static int CmdHFMFPDump(const char *Cmd) {
                 if (mfcFoundKeys[MF_KEY_A][s][0]) cnt++;
                 if (mfcFoundKeys[MF_KEY_B][s][0]) cnt++;
             }
-            PrintAndLogEx(SUCCESS, "Loaded " _GREEN_("%d") " MFC (CRYPTO1) keys from key file", cnt);
+            PrintAndLogEx(SUCCESS, "Loaded " _GREEN_("%d") " MFC ( CRYPTO1 ) keys from key file", cnt);
         }
     }
     free(mfc_fptr);
@@ -2576,7 +2576,7 @@ chunkCycleClean2:
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(NORMAL, "");
-    PrintAndLogEx(INFO, "Successfully read " _GREEN_("%d") " / %d sectors  (SL3: %d, SL1: %d)", sectorsRead, numSectors, sl3Count, sl1Count);
+    PrintAndLogEx(INFO, "Successfully read " _GREEN_("%d") " / %d sectors  ( SL3: %d, SL1: %d )", sectorsRead, numSectors, sl3Count, sl1Count);
     PrintAndLogEx(NORMAL, "");
 
     DropField();
@@ -2693,7 +2693,7 @@ static int CmdHFMFPMAD(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfp mad",
-                  "Checks and prints MIFARE Application Directory (MAD)",
+                  "Checks and prints MIFARE Application Directory ( MAD )",
                   "hf mfp mad\n"
                   "hf mfp mad --aid e103 -k d3f7d3f7d3f7d3f7d3f7d3f7d3f7d3f7  -> read and print NDEF data from MAD aid"
                  );
@@ -2703,8 +2703,8 @@ static int CmdHFMFPMAD(const char *Cmd) {
         arg_lit0("v",  "verbose",  "Verbose output"),
         arg_str0(NULL, "aid",      "<hex>", "Print all sectors with aid"),
         arg_str0("k",  "key",      "<hex>", "Key for printing sectors"),
-        arg_lit0("b",  "keyb",     "Use key B for access printing sectors (def: key A)"),
-        arg_lit0(NULL, "be",       "(optional: BigEndian)"),
+        arg_lit0("b",  "keyb",     "Use key B for access printing sectors ( def: key A )"),
+        arg_lit0(NULL, "be",       "( optional: BigEndian )"),
         arg_lit0(NULL, "dch",      "Decode Card Holder information"),
         arg_lit0(NULL, "override", "override failed crc check"),
         arg_param_end
@@ -2835,7 +2835,7 @@ static int CmdHFMFPMAD(const char *Cmd) {
 static int CmdHFMFPNDEFFormat(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfp ndefformat",
-                  "format MIFARE Plus Tag as a NFC tag with Data Exchange Format (NDEF)\n"
+                  "format MIFARE Plus Tag as a NFC tag with Data Exchange Format ( NDEF )\n"
                   "If no <name> given, UID will be used as filename. \n"
                   "It will try default keys and MAD keys to detect if tag is already formatted in order to write.\n"
                   "\n"
@@ -2866,7 +2866,7 @@ int CmdHFMFPNDEFRead(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfp ndefread",
-                  "Prints NFC Data Exchange Format (NDEF)",
+                  "Prints NFC Data Exchange Format ( NDEF )",
                   "hf mfp ndefread \n"
                   "hf mfp ndefread -vv                                            -> shows NDEF parsed and raw data\n"
                   "hf mfp ndefread -f myfilename                                  -> save raw NDEF to file\n"
@@ -2878,7 +2878,7 @@ int CmdHFMFPNDEFRead(const char *Cmd) {
         arg_litn("v",  "verbose",  0, 2, "verbose output"),
         arg_str0(NULL, "aid",      "<aid>", "replace default aid for NDEF"),
         arg_str0("k",  "key",      "<key>", "replace default key for NDEF"),
-        arg_lit0("b",  "keyb",     "use key B for access sectors (by default: key A)"),
+        arg_lit0("b",  "keyb",     "use key B for access sectors ( by default: key A )"),
         arg_str0("f",  "file", "<fn>", "save raw NDEF to file"),
         arg_lit0(NULL, "override", "override failed crc check"),
         arg_param_end
@@ -3075,7 +3075,7 @@ static command_t CommandTable[] = {
     {"chkey",       CmdHFMFPChKey,           IfPm3Iso14443a,  "Change key on card"},
     {"chconf",      CmdHFMFPChConf,          IfPm3Iso14443a,  "Change config on card"},
     {"-----------", CmdHelp,                 IfPm3Iso14443a,  "---------------- " _CYAN_("personalization") " -------------------"},
-    {"commitp",     CmdHFMFPCommitPerso,     IfPm3Iso14443a,  "Configure security layer (SL1/SL3 mode)"},
+    {"commitp",     CmdHFMFPCommitPerso,     IfPm3Iso14443a,  "Configure security layer ( SL1/SL3 mode )"},
     {"initp",       CmdHFMFPInitPerso,       IfPm3Iso14443a,  "Fill all the card's keys in SL0 mode"},
     {"wrp",         CmdHFMFPWritePerso,      IfPm3Iso14443a,  "Write Perso command"},
     {"-----------", CmdHelp,                 IfPm3Iso14443a,  "---------------------- " _CYAN_("ndef") " ------------------------"},

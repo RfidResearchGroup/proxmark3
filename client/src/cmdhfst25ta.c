@@ -225,7 +225,7 @@ static int infoHFST25TA(void) {
 
     uint16_t sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting NDEF aid failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Selecting NDEF aid failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -245,7 +245,7 @@ static int infoHFST25TA(void) {
 
     sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting CC file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Selecting CC file failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -261,7 +261,7 @@ static int infoHFST25TA(void) {
 
     sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "reading CC file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "reading CC file failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -281,7 +281,7 @@ static int infoHFST25TA(void) {
 
     sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting system file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Selecting system file failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -299,7 +299,7 @@ static int infoHFST25TA(void) {
 
     sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "reading system file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "reading system file failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -581,7 +581,7 @@ static int CmdHFST25TAELoad(const char *Cmd) {
         return res;
     }
 
-    PrintAndLogEx(SUCCESS, "Uploaded ST25TA NDEF response to emulator memory (" _YELLOW_("%u") " bytes)", ndef_len);
+    PrintAndLogEx(SUCCESS, "Uploaded ST25TA NDEF response to emulator memory ( " _YELLOW_("%u") " bytes )", ndef_len);
     if (uidlen == 7) {
         PrintAndLogEx(SUCCESS, "Stored UID " _YELLOW_("%s"), sprint_hex_inrow(uid, uidlen));
     }
@@ -741,7 +741,7 @@ int CmdHFST25TANdefRead(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf st25ta ndefread",
-                  "Read NFC Data Exchange Format (NDEF) file on ST25TA",
+                  "Read NFC Data Exchange Format ( NDEF ) file on ST25TA",
                   "hf st25ta ndefread -p 82E80053D4CA5C0B656D852CC696C8A1\n"
                   "hf st25ta ndefread -f myfilename -> save raw NDEF to file"
                  );
@@ -831,7 +831,7 @@ int CmdHFST25TANdefRead(const char *Cmd) {
 
             sw = get_sw(response, resplen);
             if (sw != ISO7816_OK) {
-                PrintAndLogEx(ERR, "Verify password failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+                PrintAndLogEx(ERR, "Verify password failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
                 DropField();
                 return PM3_ESOFT;
             }
@@ -874,16 +874,16 @@ static int CmdHFST25TAProtect(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf st25ta protect",
-                  "Change read or write protection for NFC Data Exchange Format (NDEF) file on ST25TA",
+                  "Change read or write protection for NFC Data Exchange Format ( NDEF ) file on ST25TA",
                   "hf st25ta protect -p 82E80053D4CA5C0B656D852CC696C8A1 -r -e -> enable read protection\n"
                   "hf st25ta protect -p 82E80053D4CA5C0B656D852CC696C8A1 -w -d -> disable write protection\n");
 
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("e",  "enable",            "enable protection"),
-        arg_lit0("d",  "disable",           "disable protection (default)"),
+        arg_lit0("d",  "disable",           "disable protection ( default )"),
         arg_lit0("r",  "read",              "change read protection"),
-        arg_lit0("w",  "write",             "change write protection (default)"),
+        arg_lit0("w",  "write",             "change write protection ( default )"),
         arg_str1("p",  "password", "<hex>", "16 byte write password"),
         arg_param_end
     };
@@ -946,7 +946,7 @@ static int CmdHFST25TAProtect(const char *Cmd) {
 
     uint16_t sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting NDEF aid failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Selecting NDEF aid failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -966,7 +966,7 @@ static int CmdHFST25TAProtect(const char *Cmd) {
 
     sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting NDEF file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Selecting NDEF file failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -985,7 +985,7 @@ static int CmdHFST25TAProtect(const char *Cmd) {
 
     sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Verify password failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Verify password failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -1004,7 +1004,7 @@ static int CmdHFST25TAProtect(const char *Cmd) {
 
     sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "changing protection failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "changing protection failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -1028,13 +1028,13 @@ static int CmdHFST25TAPwd(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf st25ta pwd",
-                  "Change read or write password for NFC Data Exchange Format (NDEF) file on ST25TA",
+                  "Change read or write password for NFC Data Exchange Format ( NDEF ) file on ST25TA",
                   "hf st25ta pwd -p 82E80053D4CA5C0B656D852CC696C8A1 -r -n 00000000000000000000000000000000 -> change read password\n"
                   "hf st25ta pwd -p 82E80053D4CA5C0B656D852CC696C8A1 -w -n 00000000000000000000000000000000 -> change write password\n");
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("r", "read",              "change the read password (default)"),
+        arg_lit0("r", "read",              "change the read password ( default )"),
         arg_lit0("w", "write",             "change the write password"),
         arg_str1("p", "password", "<hex>", "current 16 byte write password"),
         arg_str1("n", "new",      "<hex>", "new 16 byte password"),
@@ -1090,7 +1090,7 @@ static int CmdHFST25TAPwd(const char *Cmd) {
 
     uint16_t sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting NDEF aid failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Selecting NDEF aid failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -1110,7 +1110,7 @@ static int CmdHFST25TAPwd(const char *Cmd) {
 
     sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting NDEF file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Selecting NDEF file failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -1129,7 +1129,7 @@ static int CmdHFST25TAPwd(const char *Cmd) {
 
     sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Verify password failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Verify password failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -1150,7 +1150,7 @@ static int CmdHFST25TAPwd(const char *Cmd) {
 
     sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "password change failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "password change failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }

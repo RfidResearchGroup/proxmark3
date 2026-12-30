@@ -606,7 +606,7 @@ static void des_checkParity(uint8_t *key) {
     if (fails) {
         PrintAndLogEx(FAILED, "parity fails...  " _RED_("%d"), fails);
     } else {
-        PrintAndLogEx(SUCCESS, "    Key syntax is with parity bits inside each byte (%s)", _GREEN_("ok"));
+        PrintAndLogEx(SUCCESS, "    Key syntax is with parity bits inside each byte ( %s )", _GREEN_("ok"));
     }
 }
 
@@ -709,7 +709,7 @@ static int testCryptedCSN(uint64_t crypted_csn, uint64_t expected) {
     PrintAndLogEx(DEBUG, "");
     PrintAndLogEx(DEBUG, "    {csn}      %"PRIx64, crypted_csn);
     PrintAndLogEx(DEBUG, "    {csn-revz} %"PRIx64, crypted_csn_swapped);
-    PrintAndLogEx(DEBUG, "    hash0      %"PRIx64 "   (%s)", resultbyte, (resultbyte == expected) ? _GREEN_("ok") : _RED_("fail"));
+    PrintAndLogEx(DEBUG, "    hash0      %"PRIx64 "   ( %s )", resultbyte, (resultbyte == expected) ? _GREEN_("ok") : _RED_("fail"));
 
     if (resultbyte != expected) {
         PrintAndLogEx(DEBUG, "    expected       " _YELLOW_("%"PRIx64),  expected);
@@ -733,7 +733,7 @@ static int testDES2(uint8_t *key, uint64_t csn, uint64_t expected) {
     uint64_t crypt_csn = bytes_to_num(result, 8);
 
     PrintAndLogEx(DEBUG, "   {csn}    %"PRIx64, crypt_csn);
-    PrintAndLogEx(DEBUG, "   expected %"PRIx64 "    (%s)", expected, (expected == crypt_csn) ? _GREEN_("ok") : _RED_("fail"));
+    PrintAndLogEx(DEBUG, "   expected %"PRIx64 "    ( %s )", expected, (expected == crypt_csn) ? _GREEN_("ok") : _RED_("fail"));
 
     if (expected != crypt_csn) {
         return PM3_ESOFT;

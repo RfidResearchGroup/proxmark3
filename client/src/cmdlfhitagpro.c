@@ -306,7 +306,7 @@ static int htpro_get_key(CLIParserContext *ctx, int kidx, int fidx, uint8_t key[
         return PM3_SUCCESS;
     }
     if (klen != HTPRO_KEY_LEN) {
-        PrintAndLogEx(WARNING, "key must be 16 bytes (32 hex digits), got %d", klen);
+        PrintAndLogEx(WARNING, "key must be 16 bytes ( 32 hex digits ), got %d", klen);
         return PM3_EINVARG;
     }
     htpro_key_from_typed(typed, key);
@@ -314,7 +314,7 @@ static int htpro_get_key(CLIParserContext *ctx, int kidx, int fidx, uint8_t key[
     return PM3_SUCCESS;
 }
 
-#define HTPRO_KEY_HELP "AES key, 32 hex digits as typed in the reference tool (Edit0..Edit3); used byte-reversed"
+#define HTPRO_KEY_HELP "AES key, 32 hex digits as typed in the reference tool ( Edit0..Edit3 ); used byte-reversed"
 
 static void htpro_print_page(int page, const uint8_t *d) {
     PrintAndLogEx(SUCCESS, " %d | %s | %s", page, sprint_hex(d, HTPRO_PAGE_LEN), sprint_ascii(d, HTPRO_PAGE_LEN));
@@ -324,7 +324,7 @@ static void htpro_print_page(int page, const uint8_t *d) {
 static int CmdLFHitagProReader(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag pro reader",
-                  "Act like a Hitag PRO reader (GET_UID).",
+                  "Act like a Hitag PRO reader ( GET_UID ).",
                   "lf hitag pro reader\n"
                   "lf hitag pro reader -v");
     void *argtable[] = {
@@ -346,7 +346,7 @@ static int CmdLFHitagProReader(const char *Cmd) {
     }
 
     PrintAndLogEx(SUCCESS, "UID.... " _GREEN_("%s"), sprint_hex_inrow(hp.uid, HTPRO_UID_LEN));
-    PrintAndLogEx(SUCCESS, "Chip... %s (type nibble 0x%02X)", htpro_chip_str(hp.uid[3]), hp.uid[3] & 0xF0);
+    PrintAndLogEx(SUCCESS, "Chip... %s ( type nibble 0x%02X )", htpro_chip_str(hp.uid[3]), hp.uid[3] & 0xF0);
     if (verbose) {
         PrintAndLogEx(INFO, "SOF.... %u bits", l.sof);
     }
@@ -363,7 +363,7 @@ int read_htpro_uid(void) {
         return PM3_ESOFT;
     }
     PrintAndLogEx(SUCCESS, "UID....... " _GREEN_("%s"), sprint_hex_inrow(hp.uid, HTPRO_UID_LEN));
-    PrintAndLogEx(SUCCESS, "TYPE...... " _GREEN_("%s") " (type nibble 0x%02X)", htpro_chip_str(hp.uid[3]), hp.uid[3] & 0xF0);
+    PrintAndLogEx(SUCCESS, "TYPE...... " _GREEN_("%s") " ( type nibble 0x%02X )", htpro_chip_str(hp.uid[3]), hp.uid[3] & 0xF0);
     return PM3_SUCCESS;
 }
 
@@ -486,7 +486,7 @@ static int CmdLFHitagProInfo(const char *Cmd) {
         PrintAndLogEx(NORMAL, "");
         PrintAndLogEx(INFO, "--- " _CYAN_("Tag Information") " ---------------------------");
         PrintAndLogEx(SUCCESS, "UID.... " _GREEN_("%s"), sprint_hex_inrow(hp.uid, HTPRO_UID_LEN));
-        PrintAndLogEx(SUCCESS, "Chip... %s (type nibble 0x%02X)", htpro_chip_str(hp.uid[3]), hp.uid[3] & 0xF0);
+        PrintAndLogEx(SUCCESS, "Chip... %s ( type nibble 0x%02X )", htpro_chip_str(hp.uid[3]), hp.uid[3] & 0xF0);
     }
     if (res != HTPRO_OK) {
         return htpro_res2pm3(res);
@@ -522,7 +522,7 @@ static int htpro_open_block(htpro_ctx_t *hp, htpro_live_t *l, uint8_t seg, uint8
 static int CmdLFHitagProRdbl(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag pro rdbl",
-                  "Read a 32-byte block (8 pages) of a segment, plain or authenticated.\n"
+                  "Read a 32-byte block ( 8 pages ) of a segment, plain or authenticated.\n"
                   "Key: " HTPRO_KEY_HELP ".",
                   "lf hitag pro rdbl -s 4 -b 0\n"
                   "lf hitag pro rdbl -s 0 -b 0 -k 00112233445566778899AABBCCDDEEFF   -> AES key FFEEDDCC..1100");
@@ -530,7 +530,7 @@ static int CmdLFHitagProRdbl(const char *Cmd) {
         arg_param_begin,
         arg_int1("s", "seg", "<0-7>", "segment"),
         arg_int1("b", "blk", "<0-31>", "block in segment"),
-        arg_str0("k", "key", "<hex>", "AES key, 32 hex digits (see above)"),
+        arg_str0("k", "key", "<hex>", "AES key, 32 hex digits ( see above )"),
         arg_str0(NULL, "kf", "<fn>", "key file, 16 bytes or 32 hex digits, same order as -k"),
         arg_lit0("v", "verbose", "verbose"),
         arg_param_end
@@ -569,7 +569,7 @@ static int CmdLFHitagProRdbl(const char *Cmd) {
 
     if (n) {
         PrintAndLogEx(NORMAL, "");
-        PrintAndLogEx(INFO, "block %d:%d (%s)", seg, blk, have_key ? "authenticated" : "plain");
+        PrintAndLogEx(INFO, "block %d:%d ( %s )", seg, blk, have_key ? "authenticated" : "plain");
         PrintAndLogEx(INFO, " p | data        | ascii");
         PrintAndLogEx(INFO, "---+-------------+------");
         for (int p = 0; p < n; p++) {
@@ -582,7 +582,7 @@ static int CmdLFHitagProRdbl(const char *Cmd) {
 static int CmdLFHitagProRdpg(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag pro rdpg",
-                  "Read one page, from a block (-s -b -p) or from the configuration area (--cfg -p).\n"
+                  "Read one page, from a block ( -s -b -p ) or from the configuration area ( --cfg -p ).\n"
                   "Key: " HTPRO_KEY_HELP ".",
                   "lf hitag pro rdpg -s 4 -b 1 -p 2\n"
                   "lf hitag pro rdpg --cfg -p 4\n"
@@ -593,7 +593,7 @@ static int CmdLFHitagProRdpg(const char *Cmd) {
         arg_int0("b", "blk", "<0-31>", "block in segment"),
         arg_int1("p", "page", "<0-7>", "page"),
         arg_lit0(NULL, "cfg", "configuration area, pages 0..4"),
-        arg_str0("k", "key", "<hex>", "AES key, 32 hex digits (see above)"),
+        arg_str0("k", "key", "<hex>", "AES key, 32 hex digits ( see above )"),
         arg_str0(NULL, "kf", "<fn>", "key file, same order as -k"),
         arg_lit0("v", "verbose", "verbose"),
         arg_param_end
@@ -655,8 +655,8 @@ static int CmdLFHitagProRdpg(const char *Cmd) {
 static int CmdLFHitagProWrpg(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag pro wrpg",
-                  "Write one page, in a block (-s -b -p) or in the configuration area (--cfg -p).\n"
-                  "Writing configuration pages, or segment 0 block 0 (key pages 1..4), can lock the\n"
+                  "Write one page, in a block ( -s -b -p ) or in the configuration area ( --cfg -p ).\n"
+                  "Writing configuration pages, or segment 0 block 0 ( key pages 1..4 ), can lock the\n"
                   "tag or change its key permanently; those need --force.\n"
                   "Key: " HTPRO_KEY_HELP ".",
                   "lf hitag pro wrpg -s 4 -b 1 -p 3 -d 11223344\n"
@@ -668,7 +668,7 @@ static int CmdLFHitagProWrpg(const char *Cmd) {
         arg_int1("p", "page", "<0-7>", "page"),
         arg_str1("d", "data", "<hex>", "4 bytes, first byte sent first"),
         arg_lit0(NULL, "cfg", "configuration area page 0..4"),
-        arg_str0("k", "key", "<hex>", "AES key, 32 hex digits (see above)"),
+        arg_str0("k", "key", "<hex>", "AES key, 32 hex digits ( see above )"),
         arg_str0(NULL, "kf", "<fn>", "key file, same order as -k"),
         arg_lit0(NULL, "force", "confirm a write to config or key pages"),
         arg_lit0("v", "verbose", "verbose"),
@@ -712,7 +712,7 @@ static int CmdLFHitagProWrpg(const char *Cmd) {
     if (dangerous) {
         PrintAndLogEx(WARNING, "%s", use_cfg ?
                       "Writing a configuration page changes segment sizes / access rights; bit 7 may lock them permanently" :
-                      "Segment 0 block 0 holds the AES key (pages 1..4); a wrong value locks you out");
+                      "Segment 0 block 0 holds the AES key ( pages 1..4 ); a wrong value locks you out");
         if (force == false) {
             PrintAndLogEx(WARNING, "Not written. Add " _YELLOW_("--force") " to confirm");
             return PM3_EINVARG;
@@ -756,7 +756,7 @@ static int CmdLFHitagProAuth(const char *Cmd) {
                   "lf hitag pro auth --kf mykey.txt -v");
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key", "<hex>", "AES key, 32 hex digits (see above)"),
+        arg_str0("k", "key", "<hex>", "AES key, 32 hex digits ( see above )"),
         arg_str0(NULL, "kf", "<fn>", "key file, same order as -k"),
         arg_lit0("v", "verbose", "verbose"),
         arg_param_end
@@ -810,16 +810,16 @@ static int CmdLFHitagProDump(const char *Cmd) {
     CLIParserInit(&ctx, "lf hitag pro dump",
                   "Read configuration and every readable block, save to file.\n"
                   "Segments with READ = Plain or Plain+Ciph are read plain; Ciphered ones need a key.\n"
-                  "Saves .bin: UID (4), config pages 0..4 (20), then each segment's blocks in order,\n"
+                  "Saves .bin: UID ( 4 ), config pages 0..4 ( 20 ), then each segment's blocks in order,\n"
                   "32 bytes each, as many as its size byte says.  Unread blocks are zero.\n"
-                  "Saves .json: Card.UID, Card.Key (as -k, null without a key), config pages,\n"
+                  "Saves .json: Card.UID, Card.Key ( as -k, null without a key ), config pages,\n"
                   "then segments / blocks / pages; pages of blocks not read are null.\n"
                   "Key: " HTPRO_KEY_HELP ".",
                   "lf hitag pro dump\n"
                   "lf hitag pro dump -k 00112233445566778899AABBCCDDEEFF -f mytag");
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key", "<hex>", "AES key, 32 hex digits (see above)"),
+        arg_str0("k", "key", "<hex>", "AES key, 32 hex digits ( see above )"),
         arg_str0(NULL, "kf", "<fn>", "key file, same order as -k"),
         arg_str0("f", "file", "<fn>", "save filename"),
         arg_lit0("v", "verbose", "verbose"),
@@ -912,7 +912,7 @@ static int CmdLFHitagProDump(const char *Cmd) {
     }
     htpro_live_end(&l);
 
-    PrintAndLogEx(INFO, "blocks read %d, skipped %d (denied or no key), failed %d", nread, nskip, nfail);
+    PrintAndLogEx(INFO, "blocks read %d, skipped %d ( denied or no key ), failed %d", nread, nskip, nfail);
 
     htpro_print_bmw((const uint8_t (*)[HTPRO_PAGE_LEN])cfg, dump + 4 + sizeof(cfg), total, s_htpro_unread);
 
@@ -929,7 +929,7 @@ static int CmdLFHitagProDump(const char *Cmd) {
 static int CmdLFHitagProView(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag pro view",
-                  "Print a Hitag PRO dump file (.bin or .json), as saved by `lf hitag pro dump`.\n"
+                  "Print a Hitag PRO dump file ( .bin or .json ), as saved by `lf hitag pro dump`.\n"
                   "Blocks not read are shown as --------.  A .bin does not record them, there only\n"
                   "READ = Denied segments are known, and ciphered ones read without a key are zero.\n"
                   "A BMW/MINI key record in the dump is decoded; --selftest checks that decoder.",
@@ -1021,7 +1021,7 @@ static int CmdLFHitagProView(const char *Cmd) {
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(SUCCESS, "UID.... " _GREEN_("%s"), sprint_hex_inrow(dump, HTPRO_UID_LEN));
-    PrintAndLogEx(SUCCESS, "Chip... %s (type nibble 0x%02X)", htpro_chip_str(dump[3]), dump[3] & 0xF0);
+    PrintAndLogEx(SUCCESS, "Chip... %s ( type nibble 0x%02X )", htpro_chip_str(dump[3]), dump[3] & 0xF0);
     if (meta == false) {
         PrintAndLogEx(SUCCESS, "Key.... not in file");
     } else if (keylen) {
@@ -1062,26 +1062,26 @@ static int CmdLFHitagProView(const char *Cmd) {
 static int CmdLFHitagProConfig(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag pro config",
-                  "Show or set the RF timing used by the Hitag PRO commands (client session only).\n"
+                  "Show or set the RF timing used by the Hitag PRO commands ( client session only ).\n"
                   "All values are in carrier periods T0 = 8 us unless noted.  The RF layer is an\n"
-                  "assumption (HITAG2-like BPLM / Manchester); tune these against a real tag.",
+                  "assumption ( HITAG2-like BPLM / Manchester ); tune these against a real tag.",
                   "lf hitag pro config\n"
                   "lf hitag pro config --t0 22 --t1 30\n"
                   "lf hitag pro config --hb 32 --sof 3\n"
                   "lf hitag pro config --reset");
     void *argtable[] = {
         arg_param_begin,
-        arg_int0(NULL, "tlow", "<dec>", "reader field gap (4..10)"),
-        arg_int0(NULL, "t0", "<dec>", "BPLM '0' bit length (18..22)"),
-        arg_int0(NULL, "t1", "<dec>", "BPLM '1' bit length (26..32)"),
+        arg_int0(NULL, "tlow", "<dec>", "reader field gap ( 4..10 )"),
+        arg_int0(NULL, "t0", "<dec>", "BPLM '0' bit length ( 18..22 )"),
+        arg_int0(NULL, "t1", "<dec>", "BPLM '1' bit length ( 26..32 )"),
         arg_int0(NULL, "tstop", "<dec>", "field on after the EOF gap"),
-        arg_int0(NULL, "hb", "<dec>", "tag half-bit: 8 / 16 / 32 (8, 4, 2 kbit/s)"),
+        arg_int0(NULL, "hb", "<dec>", "tag half-bit: 8 / 16 / 32 ( 8, 4, 2 kbit/s )"),
         arg_int0(NULL, "treset", "<ms>", "field off before power-up, ms"),
         arg_int0(NULL, "tpow", "<dec>", "field on to first command"),
         arg_int0(NULL, "twtx", "<dec>", "quiet before each command"),
         arg_int0(NULL, "twrx", "<dec>", "reader EOF to start of sampling"),
         arg_int0(NULL, "trxto", "<dec>", "max wait for the tag's first edge"),
-        arg_int0(NULL, "sof", "<dec>", "tag SOF length in bits, 0 = auto (GET_UID CRC)"),
+        arg_int0(NULL, "sof", "<dec>", "tag SOF length in bits, 0 = auto ( GET_UID CRC )"),
         arg_lit0(NULL, "reset", "restore defaults"),
         arg_param_end
     };
@@ -1123,11 +1123,11 @@ static int CmdLFHitagProConfig(const char *Cmd) {
     s_timing = t;
     s_sof_cfg = sof;
 
-    PrintAndLogEx(INFO, "--- " _CYAN_("Hitag PRO RF timing") " (T0 = 8 us, all assumptions) ---");
+    PrintAndLogEx(INFO, "--- " _CYAN_("Hitag PRO RF timing") " ( T0 = 8 us, all assumptions ) ---");
     PrintAndLogEx(INFO, " reader gap......... %3u", t.t_low);
     PrintAndLogEx(INFO, " '0' / '1' bit...... %3u / %u", t.t_0, t.t_1);
     PrintAndLogEx(INFO, " EOF stop........... %3u", t.t_stop);
-    PrintAndLogEx(INFO, " tag half-bit....... %3u  (%u bit/s)", t.halfbit, 125000 / (2 * t.halfbit));
+    PrintAndLogEx(INFO, " tag half-bit....... %3u  ( %u bit/s )", t.halfbit, 125000 / (2 * t.halfbit));
     PrintAndLogEx(INFO, " field reset........ %3u ms", t.t_reset_ms);
     PrintAndLogEx(INFO, " power-up........... %3u", t.t_powerup);
     PrintAndLogEx(INFO, " wait before TX..... %3u", t.t_wait_tx);
@@ -1136,7 +1136,7 @@ static int CmdLFHitagProConfig(const char *Cmd) {
     if (s_sof_cfg) {
         PrintAndLogEx(INFO, " tag SOF............ %3u bits", s_sof_cfg);
     } else {
-        PrintAndLogEx(INFO, " tag SOF............ auto (last found: %u)", s_sof_found ? s_sof_found : HTPRO_SOF_BITS);
+        PrintAndLogEx(INFO, " tag SOF............ auto ( last found: %u )", s_sof_found ? s_sof_found : HTPRO_SOF_BITS);
     }
     return PM3_SUCCESS;
 }
@@ -1293,7 +1293,7 @@ static int CmdLFHitagProSelftest(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag pro selftest",
                   "Offline self test of the Hitag PRO protocol core, no device needed:\n"
-                  "AES-128 (FIPS-197 C.1), CRC-8, and the reference frames bit-exact,\n"
+                  "AES-128 ( FIPS-197 C.1 ), CRC-8, and the reference frames bit-exact,\n"
                   "including the full AES authentication and session.  Each group has a\n"
                   "perturbed negative case that must fail.",
                   "lf hitag pro selftest");
@@ -1332,7 +1332,7 @@ static int CmdLFHitagProSelftest(const char *Cmd) {
 
     // reference frames
     int rc = -1;
-    PrintAndLogEx(INFO, "-- reference frames (UID 4A3B2C1D, test key, rand seed 0x12345678)");
+    PrintAndLogEx(INFO, "-- reference frames ( UID 4A3B2C1D, test key, rand seed 0x12345678 )");
     HT_CHK(htpro_run_vectors(htpro_test_typed, false, 0, false, false, &rc) == 0 && rc == 0,
            "all TX frames bit-exact, RX decoded, AES_AUTH rc 0");
 
@@ -1370,7 +1370,7 @@ static command_t CommandTable[] = {
     {"info",        CmdLFHitagProInfo,      IfPm3Hitag,      "Read and decode configuration"},
     {"auth",        CmdLFHitagProAuth,      IfPm3Hitag,      "Test an AES key"},
     {"-----------", CmdHelp,                IfPm3Hitag,      "----------- " _CYAN_("Operations") " -----------"},
-    {"rdbl",        CmdLFHitagProRdbl,      IfPm3Hitag,      "Read a block (8 pages)"},
+    {"rdbl",        CmdLFHitagProRdbl,      IfPm3Hitag,      "Read a block ( 8 pages )"},
     {"rdpg",        CmdLFHitagProRdpg,      IfPm3Hitag,      "Read a page"},
     {"wrpg",        CmdLFHitagProWrpg,      IfPm3Hitag,      "Write a page"},
     {"dump",        CmdLFHitagProDump,      IfPm3Hitag,      "Dump to file"},

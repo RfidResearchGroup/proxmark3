@@ -148,7 +148,7 @@ static int NedapDecode(const uint8_t *data, size_t size) {
 
     // parity 1 check
     if (nedap_parity(data) != (data[7] & 0x01)) {
-        PrintAndLogEx(ERR, "Bad parity (%1u)", data[7] & 0x01);
+        PrintAndLogEx(ERR, "Bad parity ( %1u )", data[7] & 0x01);
         ret = PM3_ESOFT;
     }
 
@@ -167,13 +167,13 @@ static int NedapDecode(const uint8_t *data, size_t size) {
     bool isValid = (checksum == checksum2);
 
     if (isValid == false) {
-        PrintAndLogEx(ERR, "Checksum : %s (calc 0x%04X != 0x%04X)", _RED_("fail"), checksum, checksum2);
+        PrintAndLogEx(ERR, "Checksum : %s ( calc 0x%04X != 0x%04X )", _RED_("fail"), checksum, checksum2);
         ret = PM3_ESOFT;
     }
 
     // validation
     if (NedapIdentityFields(buffer, &fields)) {
-        PrintAndLogEx(SUCCESS, "NEDAP (%s) - ID: " _YELLOW_("%0*u") " subtype: " _YELLOW_("%1u")" customer code: " _YELLOW_("%u / 0x%03X") " Raw: " _YELLOW_("%s")
+        PrintAndLogEx(SUCCESS, "NEDAP ( %s ) - ID: " _YELLOW_("%0*u") " subtype: " _YELLOW_("%1u")" customer code: " _YELLOW_("%u / 0x%03X") " Raw: " _YELLOW_("%s")
                       , (size == 128) ? "128b" : "64b"
                       , fields.six_digits ? 6 : 5
                       , fields.card_number
@@ -187,7 +187,7 @@ static int NedapDecode(const uint8_t *data, size_t size) {
         }
 
     } else {
-        PrintAndLogEx(ERR, "Invalid idx (0:%02x - 1:%02x - 2:%02x - 3:%02x - 4:%02x - 5:%02x)", fields.indices[0], fields.indices[1], fields.indices[2], fields.indices[3], fields.indices[4], fields.indices[5]);
+        PrintAndLogEx(ERR, "Invalid idx ( 0:%02x - 1:%02x - 2:%02x - 3:%02x - 4:%02x - 5:%02x )", fields.indices[0], fields.indices[1], fields.indices[2], fields.indices[3], fields.indices[4], fields.indices[5]);
         ret = PM3_ESOFT;
     }
 
@@ -205,7 +205,7 @@ static int NedapDecode(const uint8_t *data, size_t size) {
         checksum = crc16_xmodem(buffer, sizeof(buffer));
         isValid = (checksum == checksum2);
         if (isValid == false) {
-            PrintAndLogEx(ERR, "Second checksum : %s (calc 0x%04X != 0x%04X)", _RED_("fail"), checksum, checksum2);
+            PrintAndLogEx(ERR, "Second checksum : %s ( calc 0x%04X != 0x%04X )", _RED_("fail"), checksum, checksum2);
             ret = PM3_ESOFT;
         }
 
@@ -229,13 +229,13 @@ static int NedapDecode(const uint8_t *data, size_t size) {
             if ((fixed0 == FIXED_71) && (fixed1 == FIXED_40))
                 PrintAndLogEx(DEBUG, "Fixed part {0 = 0x%02x, 1 = 0x%02x}", fixed0, fixed1);
             else
-                PrintAndLogEx(DEBUG, "Bad fixed: {0 = 0x%02x (%02x), 1 = 0x%02x (%02x)}", fixed0, FIXED_71, fixed1, FIXED_40);
+                PrintAndLogEx(DEBUG, "Bad fixed: {0 = 0x%02x ( %02x ), 1 = 0x%02x ( %02x )}", fixed0, FIXED_71, fixed1, FIXED_40);
 
             if (isValid) {
                 PrintAndLogEx(DEBUG, "Second checksum ( %s ) 0x%04X", _GREEN_("ok"), checksum);
             }
         } else {
-            PrintAndLogEx(ERR, "Bad digits (0:%1x - 1:%1x - 2:%1x - 3:%1x - 4:%1x - 5:%1x)", r0, r1, r2, r3, r4, r5);
+            PrintAndLogEx(ERR, "Bad digits ( 0:%1x - 1:%1x - 2:%1x - 3:%1x - 4:%1x - 5:%1x )", r0, r1, r2, r3, r4, r5);
             return PM3_ESOFT;
         }
     }
@@ -333,10 +333,10 @@ static int CmdLFNedapClone(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "st", "<dec>", "optional - sub type (0-15, default 5)"),
-        arg_u64_1(NULL, "cc", "<dec>", "customer code (0-255 for subtypes 8-11, otherwise 0-4095)"),
-        arg_u64_1(NULL, "id", "<dec>", "ID (0-999999 for subtypes 8-11, otherwise 0-99999)"),
-        arg_lit0("l", "long", "optional - long (128), default to short (64)"),
+        arg_u64_0(NULL, "st", "<dec>", "optional - sub type ( 0-15, default 5 )"),
+        arg_u64_1(NULL, "cc", "<dec>", "customer code ( 0-255 for subtypes 8-11, otherwise 0-4095 )"),
+        arg_u64_1(NULL, "id", "<dec>", "ID ( 0-999999 for subtypes 8-11, otherwise 0-99999 )"),
+        arg_lit0("l", "long", "optional - long ( 128 ), default to short ( 64 )"),
         arg_lit0(NULL, "q5", "optional - specify writing to Q5/T5555 tag"),
         arg_lit0(NULL, "em", "optional - specify writing to EM4305/4469 tag"),
         arg_param_end
@@ -375,7 +375,7 @@ static int CmdLFNedapClone(const char *Cmd) {
     uint8_t sub_type = (uint8_t)subtype_arg;
     uint16_t customer_code = (uint16_t)customer_arg;
     uint32_t id = (uint32_t)id_arg;
-    PrintAndLogEx(SUCCESS, "NEDAP (%s) - ID: " _GREEN_("%0*u") " subtype: " _GREEN_("%1u") " customer code: " _GREEN_("%u / 0x%03X")
+    PrintAndLogEx(SUCCESS, "NEDAP ( %s ) - ID: " _GREEN_("%0*u") " subtype: " _GREEN_("%1u") " customer code: " _GREEN_("%u / 0x%03X")
                   , is_long ? "128b" : "64b"
                   , six_digits ? 6 : 5
                   , id
@@ -501,11 +501,11 @@ static int NedapParseProfile(const char *Cmd, bool create, uint8_t data[sizeof((
 
     void *argtable[11] = {
         arg_param_begin,
-        arg_u64_0(NULL, "st", "<dec>", "optional - sub type (0-15, default 5)"),
-        arg_u64_0(NULL, "cc", "<dec>", "customer code (0-255 for subtypes 8-11, otherwise 0-4095)"),
-        arg_u64_0(NULL, "id", "<dec>", "ID (0-999999 for subtypes 8-11, otherwise 0-99999)"),
-        arg_lit0("l", "long", "optional - long (128), default to short (64)"),
-        arg_str0(NULL, "key,km", "<hex>", "master key (8 or 16 bytes); excludes --kchall/--kresp"),
+        arg_u64_0(NULL, "st", "<dec>", "optional - sub type ( 0-15, default 5 )"),
+        arg_u64_0(NULL, "cc", "<dec>", "customer code ( 0-255 for subtypes 8-11, otherwise 0-4095 )"),
+        arg_u64_0(NULL, "id", "<dec>", "ID ( 0-999999 for subtypes 8-11, otherwise 0-99999 )"),
+        arg_lit0("l", "long", "optional - long ( 128 ), default to short ( 64 )"),
+        arg_str0(NULL, "key,km", "<hex>", "master key ( 8 or 16 bytes ); excludes --kchall/--kresp"),
         arg_str0(NULL, "kchall", "<hex>", "8-byte card challenge key; requires --kresp, excludes --km/--key"),
         arg_str0(NULL, "kresp", "<hex>", "8-byte card response key; requires --kchall"),
         arg_str0("f", "file", "<file>", create ? "output profile file; excludes --no-flash" : "input profile file; excludes identity and key arguments")
@@ -518,7 +518,7 @@ static int NedapParseProfile(const char *Cmd, bool create, uint8_t data[sizeof((
 
     CLIParserInit(&ctx, create ? "lf nedap create" : "lf nedap sim",
                   create ?
-                  "Create a Nedap profile for simulation or standalone use (offline).\n"
+                  "Create a Nedap profile for simulation or standalone use ( offline ).\n"
                   "Choose --file for a binary profile or --no-flash for a C initializer.\n"
                   "Use --km to derive card keys, or provide both --kchall and --kresp.\n"
                   "Only card keys are stored in the profile." :
@@ -614,7 +614,7 @@ static int CmdLFNedapCreate(const char *Cmd) {
 
     if (ret == PM3_SUCCESS) {
         if (filename[0] == '\0') {
-            PrintAndLogEx(NORMAL, "    {.id = (const uint8_t[]){" NOLF);
+            PrintAndLogEx(NORMAL, "    {.id = ( const uint8_t[] ){" NOLF);
             NedapPrintCBytes(profile.id, profile.id_len);
             PrintAndLogEx(NORMAL, "}, .id_len = %u, .keys = " NOLF, profile.id_len);
             if (profile.keys != NULL) {
@@ -733,7 +733,7 @@ static void NedapAuthPrint(const lf_nedap_auth_t *request, const lf_nedap_auth_r
 
     if (result->id_len != 0) {
         if (verbose2) {
-            PrintAndLogEx(INFO, "<< Identity bits (biphase inverted RF/64, %u bits, MSB first):", result->id_len * 8);
+            PrintAndLogEx(INFO, "<< Identity bits ( biphase inverted RF/64, %u bits, MSB first ):", result->id_len * 8);
             PrintAndLogEx(INFO, "<<   %s", sprint_bin(result->id, result->id_len));
         }
         PrintAndLogEx(INFO, "RF identity   : %s", sprint_hex_inrow(result->id, result->id_len));
@@ -752,7 +752,7 @@ static void NedapAuthPrint(const lf_nedap_auth_t *request, const lf_nedap_auth_r
             PrintAndLogEx(INFO, "Kresp         : %s", sprint_hex_inrow(calculation->kresp, 8));
         }
         if (verbose || (request->ctrl != 0)) {
-            PrintAndLogEx(INFO, "Ctrl          : %u (RF prefix %02X)", request->ctrl, nedap_xs_prefix(request->ctrl));
+            PrintAndLogEx(INFO, "Ctrl          : %u ( RF prefix %02X )", request->ctrl, nedap_xs_prefix(request->ctrl));
         }
         if (verbose) {
             PrintAndLogEx(INFO, "XS RF profile: 9A NRZ/128, gap %u, %02X||Chall Manchester/32, response biphase inverted/32", NEDAP_XS_GAP_CYCLES, nedap_xs_prefix(request->ctrl));
@@ -772,14 +772,14 @@ static void NedapAuthPrint(const lf_nedap_auth_t *request, const lf_nedap_auth_r
     }
     if (verbose2 && (result->flags & NEDAP_AUTH_TRANSMITTED)) {
         memcpy(tx_data + 1, result->chall, sizeof(result->chall));
-        PrintAndLogEx(INFO, ">> TX (MSB first):");
+        PrintAndLogEx(INFO, ">> TX ( MSB first ):");
         PrintAndLogEx(INFO, ">>   Preamble, NRZ RF/128: %s", sprint_bin(&tx_preamble, sizeof(tx_preamble)));
         PrintAndLogEx(INFO, ">>   Gap: full field for %u carrier cycles", NEDAP_XS_GAP_CYCLES);
         PrintAndLogEx(INFO, ">>   %02X||Chall, Manchester RF/32: %s", tx_data[0], sprint_bin(tx_data, sizeof(tx_data)));
     }
     if (result->flags & NEDAP_AUTH_RECEIVED) {
         if (verbose2) {
-            PrintAndLogEx(INFO, "<< RX bits (biphase inverted RF/32, MSB first; final 32 sync zeros):");
+            PrintAndLogEx(INFO, "<< RX bits ( biphase inverted RF/32, MSB first; final 32 sync zeros ):");
             PrintAndLogEx(INFO, "<<   00000000000000000000000000000000 | 1 | %s | 0000", sprint_bin(result->resp, sizeof(result->resp)));
         }
         PrintAndLogEx(INFO, "Resp          : %s", sprint_hex_inrow(result->resp, sizeof(result->resp)));
@@ -795,11 +795,11 @@ static void NedapAuthPrint(const lf_nedap_auth_t *request, const lf_nedap_auth_r
             PrintAndLogEx(WARNING, "Response mismatch");
         }
     } else if (result->id_len == 0) {
-        PrintAndLogEx(WARNING, "No complete identity acquired (status %d)", status);
+        PrintAndLogEx(WARNING, "No complete identity acquired ( status %d )", status);
     } else if (!(result->flags & NEDAP_AUTH_TRANSMITTED)) {
-        PrintAndLogEx(WARNING, "ARM exchange stopped before TX completed (status %d)", status);
+        PrintAndLogEx(WARNING, "ARM exchange stopped before TX completed ( status %d )", status);
     } else {
-        PrintAndLogEx(WARNING, "No complete RF/32 frame (status %d)", status);
+        PrintAndLogEx(WARNING, "No complete RF/32 frame ( status %d )", status);
     }
 }
 
@@ -822,7 +822,7 @@ static int NedapAuthRun(lf_nedap_auth_t *request, bool capture, bool verbose, bo
         return response.status;
     }
     if ((response.status != PM3_SUCCESS) && (response.length == 0)) {
-        PrintAndLogEx(WARNING, "AUTH failed (status %d)", response.status);
+        PrintAndLogEx(WARNING, "AUTH failed ( status %d )", response.status);
         return response.status;
     }
     if (response.length != sizeof(result)) {
@@ -885,7 +885,7 @@ static int CmdLFNedapAuth(const char *Cmd) {
                   "Without keys, --chall is required; receive the response without verification.\n"
                   "Use --delay to adjust the start of 9A after the selected identity boundary.\n"
                   "The default delay is 3780 carrier cycles for both identity lengths.\n"
-                  "Use --ctrl for a logical control nibble (0..15, default 0).\n"
+                  "Use --ctrl for a logical control nibble ( 0..15, default 0 ).\n"
                   "Use -v for keys and RF framing, -vv for binary streams, --capture for ADC samples.",
                   "lf nedap auth --chall 0123456789ABCDEF --ctrl 0 -vv\n"
                   "lf nedap auth --km 0123456789ABCDEF -vv\n"
@@ -897,14 +897,14 @@ static int CmdLFNedapAuth(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key,km", "<hex>", "Km: 8 bytes (Km1=Km2) or 16 bytes (Km1||Km2)"),
+        arg_str0("k", "key,km", "<hex>", "Km: 8 bytes ( Km1=Km2 ) or 16 bytes ( Km1||Km2 )"),
         arg_str0(NULL, "kchall", "<hex>", "8-byte card challenge key; requires --kresp, excludes --km/--key"),
         arg_str0(NULL, "kresp", "<hex>", "8-byte card response key; requires --kchall"),
         arg_str0(NULL, "rnd", "<hex>", "8-byte RandR; requires a key; otherwise random with a key"),
         arg_str0(NULL, "chall", "<hex>", "8-byte challenge to send directly, with or without keys; excludes --rnd"),
         arg_lit0(NULL, "capture", "download the response ADC samples into GraphBuffer"),
         arg_litn("v", "verbose", 0, 2, "-v: keys, intermediate values and RF framing; -vv: also binary RF streams"),
-        arg_int0(NULL, "delay", "<cycles>", "TX delay after selected ID, default 3780 (0..32768)"),
+        arg_int0(NULL, "delay", "<cycles>", "TX delay after selected ID, default 3780 ( 0..32768 )"),
         arg_lit0(NULL, "id64", "receive only the first 64 identity bits"),
         arg_int0(NULL, "ctrl", "<0..15>", "logical control nibble, default 0; RF prefix = ctrl << 2"),
         arg_param_end
@@ -1547,7 +1547,7 @@ static int NedapSniffStream(nedap_sniff_t *sniff) {
     if (ret == PM3_EOVFLOW) {
         PrintAndLogEx(WARNING, "Raw capture overflow: host processing could not keep up; only samples before the loss were decoded");
     } else if (ret != PM3_SUCCESS) {
-        PrintAndLogEx(WARNING, "Raw capture stopped (%d)", ret);
+        PrintAndLogEx(WARNING, "Raw capture stopped ( %d )", ret);
     }
     return ret;
 }
@@ -1602,7 +1602,7 @@ static int CmdLFNedapSniff(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("1", NULL, "decode the current GraphBuffer without capturing"),
-        arg_u64_0("s", "samples", "<dec>", "sample limit (default: 500000; incompatible with -1 and -@)"),
+        arg_u64_0("s", "samples", "<dec>", "sample limit ( default: 500000; incompatible with -1 and -@ )"),
         arg_lit0("v", "verbose", "show sample positions and RF encodings"),
         arg_lit0("@", NULL, "capture continuously until Enter or the device button"),
         arg_param_end

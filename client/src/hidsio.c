@@ -235,7 +235,7 @@ int hid_sam_print_pacs(const uint8_t *d, size_t len, hid_sam_cred_t *cred, bool 
         if (len < 8 || elm[0] != 0x80) {
             PrintAndLogEx(WARNING, "No PACS/SIO access-bits returned by the SAM");
             if (len >= 9 && elm[0] == 0x82 && elm[1] == 0x01) {
-                PrintAndLogEx(INFO, "SAM content status: " _YELLOW_("0x%02X") " (no physicalAccessBits field)", elm[2]);
+                PrintAndLogEx(INFO, "SAM content status: " _YELLOW_("0x%02X") " ( no physicalAccessBits field )", elm[2]);
             }
             if (verbose) {
                 print_hex(d, len);

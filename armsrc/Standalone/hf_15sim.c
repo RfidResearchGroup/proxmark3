@@ -196,11 +196,11 @@ void RunMod(void) {
 #ifndef WITH_FLASH
     // Keep stuff in BigBuf for USB/BT dumping
     if (trace_len > 0)
-        Dbprintf("[!] Trace length (bytes) = %u", trace_len);
+        Dbprintf("[!] Trace length ( bytes ) = %u", trace_len);
 #else
     // Write stuff to spiffs logfile
     if (trace_len > 0) {
-        Dbprintf("[!] Trace length (bytes) = %u", trace_len);
+        Dbprintf("[!] Trace length ( bytes ) = %u", trace_len);
 
         uint8_t *trace_buffer = BigBuf_get_addr();
         if (!exists_in_spiffs(HF_15693SIM_LOGFILE)) {

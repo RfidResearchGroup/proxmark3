@@ -98,7 +98,7 @@ $ ./pm3 -c 'hw version' | grep -i usercode
 
 ```
 $ ./pm3 -c 'hw status' | grep -i firmware
-[#]   Firmware............ V10 on ESP32-C2, link 1.5 Mbps, BLE advertising
+[#]   Firmware............ V11 on ESP32-C2, link 1.5 Mbps, BLE advertising
 ```
 
   * You're looking for the first entry after Firmware to be V10 OR LATER.

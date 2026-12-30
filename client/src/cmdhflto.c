@@ -136,7 +136,7 @@ static int lto_send_cmd_raw(uint8_t *cmd, uint8_t len, uint8_t *response, uint16
             memcpy(response, resp.data.asBytes, *response_len);
         }
     } else {
-        if (verbose) PrintAndLogEx(WARNING, "Wrong response length (%d != %u)", *response_len, rlen_127);
+        if (verbose) PrintAndLogEx(WARNING, "Wrong response length ( %d != %u )", *response_len, rlen_127);
         return PM3_ESOFT;
     }
 
@@ -653,7 +653,7 @@ static int CmdHfLTOWriteBlock(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1("d", "data", "<hex>", "32 bytes of data to write (64 hex symbols, no spaces)"),
+        arg_str1("d", "data", "<hex>", "32 bytes of data to write ( 64 hex symbols, no spaces )"),
         arg_int1(NULL, "blk", "<dec>", "The  block number to write to as an integer"),
         arg_param_end
     };

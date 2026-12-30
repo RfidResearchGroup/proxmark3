@@ -62,18 +62,18 @@ static int smart_loadjson(const char *preferredName, json_t **root) {
     int retval = PM3_SUCCESS;
     *root = json_load_file(path, 0, &error);
     if (!*root) {
-        PrintAndLogEx(ERR, "json (%s) error on line %d: %s", path, error.line, error.text);
+        PrintAndLogEx(ERR, "json ( %s ) error on line %d: %s", path, error.line, error.text);
         retval = PM3_ESOFT;
         goto out;
     }
 
     if (!json_is_array(*root)) {
-        PrintAndLogEx(ERR, "Invalid json (%s) format. root must be an array.", path);
+        PrintAndLogEx(ERR, "Invalid json ( %s ) format. root must be an array.", path);
         retval = PM3_ESOFT;
         goto out;
     }
 
-    PrintAndLogEx(SUCCESS, "Loaded file (%s) OK.", path);
+    PrintAndLogEx(SUCCESS, "Loaded file ( %s ) OK.", path);
 out:
     free(path);
     return retval;
@@ -170,23 +170,23 @@ static void PrintATR(uint8_t *atr, size_t atrlen) {
     bool protocol_T15_present = false;
 
     if (T0 & 0x10) {
-        PrintAndLogEx(INFO, "    - TA1 (Maximum clock frequency, proposed bit duration) [ 0x%02x ]", atr[2 + T1len]);
+        PrintAndLogEx(INFO, "    - TA1 ( Maximum clock frequency, proposed bit duration ) [ 0x%02x ]", atr[2 + T1len]);
         T1len++;
     }
 
     if (T0 & 0x20) {
-        PrintAndLogEx(INFO, "    - TB1 (Deprecated: VPP requirements) [ 0x%02x ]", atr[2 + T1len]);
+        PrintAndLogEx(INFO, "    - TB1 ( Deprecated: VPP requirements ) [ 0x%02x ]", atr[2 + T1len]);
         T1len++;
     }
 
     if (T0 & 0x40) {
-        PrintAndLogEx(INFO, "    - TC1 (Extra delay between bytes required by card) [ 0x%02x ]", atr[2 + T1len]);
+        PrintAndLogEx(INFO, "    - TC1 ( Extra delay between bytes required by card ) [ 0x%02x ]", atr[2 + T1len]);
         T1len++;
     }
 
     if (T0 & 0x80) {
         uint8_t TD1 = atr[2 + T1len];
-        PrintAndLogEx(INFO, "    - TD1 (First offered transmission protocol, presence of TA2..TD2) [ 0x%02x ] Protocol " _GREEN_("T%d"), TD1, TD1 & 0x0f);
+        PrintAndLogEx(INFO, "    - TD1 ( First offered transmission protocol, presence of TA2..TD2 ) [ 0x%02x ] Protocol " _GREEN_("T%d"), TD1, TD1 & 0x0f);
         protocol_T0_present = false;
         if ((TD1 & 0x0f) == 0) {
             protocol_T0_present = true;
@@ -198,20 +198,20 @@ static void PrintATR(uint8_t *atr, size_t atrlen) {
         T1len++;
 
         if (TD1 & 0x10) {
-            PrintAndLogEx(INFO, "    - TA2 (Specific protocol and parameters to be used after the ATR) [ 0x%02x ]", atr[2 + T1len + TD1len]);
+            PrintAndLogEx(INFO, "    - TA2 ( Specific protocol and parameters to be used after the ATR ) [ 0x%02x ]", atr[2 + T1len + TD1len]);
             TD1len++;
         }
         if (TD1 & 0x20) {
-            PrintAndLogEx(INFO, "    - TB2 (Deprecated: VPP precise voltage requirement) [ 0x%02x ]", atr[2 + T1len + TD1len]);
+            PrintAndLogEx(INFO, "    - TB2 ( Deprecated: VPP precise voltage requirement ) [ 0x%02x ]", atr[2 + T1len + TD1len]);
             TD1len++;
         }
         if (TD1 & 0x40) {
-            PrintAndLogEx(INFO, "    - TC2 (Maximum waiting time for protocol T=0) [ 0x%02x ]", atr[2 + T1len + TD1len]);
+            PrintAndLogEx(INFO, "    - TC2 ( Maximum waiting time for protocol T=0 ) [ 0x%02x ]", atr[2 + T1len + TD1len]);
             TD1len++;
         }
         if (TD1 & 0x80) {
             uint8_t TDi = atr[2 + T1len + TD1len];
-            PrintAndLogEx(INFO, "    - TD2 (A supported protocol or more global parameters, presence of TA3..TD3) [ 0x%02x ] Protocol " _GREEN_("T%d"), TDi, TDi & 0x0f);
+            PrintAndLogEx(INFO, "    - TD2 ( A supported protocol or more global parameters, presence of TA3..TD3 ) [ 0x%02x ] Protocol " _GREEN_("T%d"), TDi, TDi & 0x0f);
             if ((TDi & 0x0f) == 0) {
                 protocol_T0_present = true;
             }
@@ -376,7 +376,7 @@ static int smart_responseEx(uint8_t *out, int maxoutlen, bool verbose, uint8_t c
         }
         int ofs = totallen;
         maxoutlen -= totallen;
-        PrintAndLogEx(DEBUG, "Keeping data (%d bytes): %s", ofs, sprint_hex(out, ofs));
+        PrintAndLogEx(DEBUG, "Keeping data ( %d bytes ): %s", ofs, sprint_hex(out, ofs));
 
         int len = out[datalen - 1];
         if (len == 0 || len > MAX_APDU_SIZE) {
@@ -479,18 +479,18 @@ static int CmdSmartRaw(const char *Cmd) {
                   "smart raw --t0 -t -d 00a4040007a0000000041010                 -> Mastercard\n"
                   "smart raw --t0 -t -d 00a4040007a0000000031010                 -> Visa\n"
                   "smart raw --t1 -s -d 00a404000e325041592e5359532e444446303100 -> PPSE over T=1\n"
-                  "                                                                      (T=1 carries the whole APDU, so case 4 needs its Le)"
+                  "                                                                      ( T=1 carries the whole APDU, so case 4 needs its Le )"
                  );
 
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("r", NULL, "do not read response"),
-        arg_lit0("a", NULL, "active smartcard without select (reset sc module)"),
-        arg_lit0("s", NULL, "active smartcard with select (get ATR)"),
+        arg_lit0("a", NULL, "active smartcard without select ( reset sc module )"),
+        arg_lit0("s", NULL, "active smartcard with select ( get ATR )"),
         arg_lit0("t", "tlv", "executes TLV decoder if it possible"),
         arg_lit0(NULL, "t0", "use protocol T=0"),
-        arg_lit0(NULL, "t1", "use protocol T=1 (needs SIM module fw v4.51+)"),
-        arg_int0(NULL, "timeout", "<ms>", "Timeout in MS waiting for SIM to respond. (def 337ms)"),
+        arg_lit0(NULL, "t1", "use protocol T=1 ( needs SIM module fw v4.51+ )"),
+        arg_int0(NULL, "timeout", "<ms>", "Timeout in MS waiting for SIM to respond. ( def 337ms )"),
         arg_str1("d", "data", "<hex>", "bytes to send"),
         arg_param_end
     };
@@ -791,7 +791,7 @@ static int CmdSmartInfo(const char *Cmd) {
 
     // print D/F (brom byte TA1 or defaults)
     PrintAndLogEx(NORMAL, "");
-    PrintAndLogEx(INFO, "D/F (TA1)");
+    PrintAndLogEx(INFO, "D/F ( TA1 )");
     int Di = GetATRDi(card.atr, card.atr_len);
     int Fi = GetATRFi(card.atr, card.atr_len);
     float F = GetATRF(card.atr, card.atr_len);
@@ -805,7 +805,7 @@ static int CmdSmartInfo(const char *Cmd) {
     if (Di && Fi) {
         PrintAndLogEx(INFO, "\t- Cycles/ETU %d", Fi / Di);
         PrintAndLogEx(INFO, "\t- %.1f bits/sec at 4 MHz", (float)4000000 / (Fi / Di));
-        PrintAndLogEx(INFO, "\t- %.1f bits/sec at Fmax (%.1fMHz)", (F * 1000000) / (Fi / Di), F);
+        PrintAndLogEx(INFO, "\t- %.1f bits/sec at Fmax ( %.1fMHz )", (F * 1000000) / (Fi / Di), F);
     } else {
         PrintAndLogEx(WARNING, "\t- Di or Fi is RFU.");
     };
@@ -903,7 +903,7 @@ static int CmdSmartPPS(const char *Cmd) {
         arg_param_begin,
         arg_lit0(NULL, "t0", "select protocol T=0"),
         arg_lit0(NULL, "t1", "select protocol T=1"),
-        arg_str0(NULL, "ta1", "<hex>", "also negotiate this TA1 (FI << 4 | DI)"),
+        arg_str0(NULL, "ta1", "<hex>", "also negotiate this TA1 ( FI << 4 | DI )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1410,7 +1410,7 @@ static int CmdSmartCCID(const char *Cmd) {
                   "as a new device instead of showing a name the OS cached.\n"
                   "\n"
                   "Windows binds any CCID device. On Linux and macOS the CCID driver\n"
-                  "(libccid) only binds VID:PIDs listed in its Info.plist, so add this\n"
+                  "( libccid ) only binds VID:PIDs listed in its Info.plist, so add this\n"
                   "reader's VID:PID there and restart pcscd.\n"
                   "\n"
                   "By default the card is treated as a HID SAM: T=1 profile and a warm-up\n"
@@ -1424,10 +1424,10 @@ static int CmdSmartCCID(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("m", "manuf", "<str>", "manufacturer string (def: Proxmark3)"),
-        arg_str0("p", "product", "<str>", "product string (def: SAM Reader)"),
-        arg_str0(NULL, "vid", "<hex>", "USB vendor id, 2 bytes (def: 9AC4)"),
-        arg_str0(NULL, "pid", "<hex>", "USB product id, 2 bytes (def: derived from the names)"),
+        arg_str0("m", "manuf", "<str>", "manufacturer string ( def: Proxmark3 )"),
+        arg_str0("p", "product", "<str>", "product string ( def: SAM Reader )"),
+        arg_str0(NULL, "vid", "<hex>", "USB vendor id, 2 bytes ( def: 9AC4 )"),
+        arg_str0(NULL, "pid", "<hex>", "USB product id, 2 bytes ( def: derived from the names )"),
         arg_lit0(NULL, "generic", "plain contact card, no SAM handling"),
         arg_param_end
     };
@@ -1586,8 +1586,8 @@ static int CmdPCSC(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "host", "<str>", "vpcd socket host (default: localhost)"),
-        arg_str0("p", "port", "<int>", "vpcd socket port (default: 35963)"),
+        arg_str0(NULL, "host", "<str>", "vpcd socket host ( default: localhost )"),
+        arg_str0("p", "port", "<int>", "vpcd socket port ( default: 35963 )"),
         arg_lit0("v", "verbose", "display APDU transactions between OS and card"),
         arg_lit0("a", NULL, "use ISO 14443A contactless interface"),
         arg_lit0("b", NULL, "use ISO 14443B contactless interface"),

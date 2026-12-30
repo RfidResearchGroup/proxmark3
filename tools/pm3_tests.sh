@@ -259,6 +259,28 @@ function CheckExecute() {
   return $RESULT
 }
 
+# -l checks every string with the firmware decoder. Span multiple blocks.
+function TestLogtext() (
+  local tmp msg
+  set -o pipefail
+  tmp=$(mktemp -d) || return 1
+  trap 'rm -f "$tmp/messages" "$tmp/blob"; rmdir "$tmp"' EXIT
+  # Short local repeats favour a small dictionary, long cross-block repeats a large one.
+  printf 'repeated message %03d\0\0' {1..64} > "$tmp/messages"
+  "$FPGACPMPRESSBIN" -l "$tmp/messages" "$tmp/blob" | grep -F '( 7% budget )' || return 1
+  msg=$(printf '%03d' {1..150})
+  printf '%s\0' "$msg" "$msg" "$msg" > "$tmp/messages"
+  "$FPGACPMPRESSBIN" -l "$tmp/messages" "$tmp/blob" | grep -F '( 11% budget )' || return 1
+  # A whole message, including the NUL, must fit in one 512-byte block.
+  printf '%0511d\0' 0 > "$tmp/messages"
+  "$FPGACPMPRESSBIN" -l "$tmp/messages" "$tmp/blob" || return 1
+  printf '%0512d\0' 0 > "$tmp/messages"
+  "$FPGACPMPRESSBIN" -l "$tmp/messages" "$tmp/blob" 2>/dev/null && return 1
+  printf 'missing terminator' > "$tmp/messages"
+  "$FPGACPMPRESSBIN" -l "$tmp/messages" "$tmp/blob" 2>/dev/null && return 1
+  head -c 4 "$tmp/blob"
+)
+
 echo -e "\n${C_BLUE}Iceman Proxmark3 test tool ${C_NC}\n"
 
 echo -n "work directory: "
@@ -319,6 +341,7 @@ while true; do
     if $TESTALL || $TESTFPGACOMPRESS; then
       echo -e "\n${C_BLUE}Testing fpgacompress:${C_NC} ${FPGACPMPRESSBIN:=./tools/fpga_compress/fpga_compress}"
       if ! CheckFileExist "fpgacompress exists"            "$FPGACPMPRESSBIN"; then break; fi
+      if ! CheckExecute "firmware log text round trip"     "TestLogtext" "^L4D1$"; then break; fi
     fi
     if $TESTALL || $TESTMFKEY; then
       echo -e "\n${C_BLUE}Testing mfkey:${C_NC} ${MFKEY32V2BIN:=./tools/mfc/card_reader/mfkey32v2} ${MFKEY32NESTEDBIN:=./tools/mfc/card_reader/mfkey32nested} ${MFKEY64BIN:=./tools/mfc/card_reader/mfkey64}"
@@ -549,13 +572,13 @@ while true; do
       if ! CheckExecute "wiegand encode bin"              "$CLIENTBIN -c 'wiegand encode --bin 1'" "Wiegand raw\\.{4} 03"; then break; fi
       if ! CheckExecute "wiegand encode new bin"          "$CLIENTBIN -c 'wiegand encode --bin 1 --new'" "New PACS\\.{9} 0x 0780"; then break; fi
       if ! CheckExecute "wiegand encode new bin hdr"      "$CLIENTBIN -c 'wiegand encode --bin 1 --new --verbose'" "New PACS"; then break; fi
-      if ! CheckExecute "wiegand encode new bin pad"      "$CLIENTBIN -c 'wiegand encode --bin 1 --new --verbose'" "With Sentinel\\.{4} 0b 00000011 \\(8-bit\\)"; then break; fi
+      if ! CheckExecute "wiegand encode new bin pad"      "$CLIENTBIN -c 'wiegand encode --bin 1 --new --verbose'" "With Sentinel\\.{4} 0b 00000011 \\( 8-bit \\)"; then break; fi
       if ! CheckExecute "wiegand encode new bin raw"      "$CLIENTBIN -c 'wiegand encode --bin 1 --new --verbose'" "Wiegand --raw\\.{4} 0x 03"; then break; fi
-      if ! CheckExecute "wiegand encode new bin bin"      "$CLIENTBIN -c 'wiegand encode --bin 1 --new --verbose'" "Without Sentinel\\. 0b 1 \\(1-bit\\)"; then break; fi
+      if ! CheckExecute "wiegand encode new bin bin"      "$CLIENTBIN -c 'wiegand encode --bin 1 --new --verbose'" "Without Sentinel\\. 0b 1 \\( 1-bit \\)"; then break; fi
       if ! CheckExecute "wiegand encode bin 96-bit"         "PAT=\$(printf '01%.0s' {1..48}); $CLIENTBIN -c \"wiegand encode --bin \$PAT\"" "Wiegand raw\\.{4} 01555555555555555555555555"; then break; fi
       if ! CheckExecute "wiegand encode new bin 96-bit"     "PAT=\$(printf '01%.0s' {1..48}); $CLIENTBIN -c \"wiegand encode --bin \$PAT --new\"" "New PACS\\.{9} 0x 00555555555555555555555555"; then break; fi
       if ! CheckExecute "wiegand decode tecom26"          "$CLIENTBIN -c 'wiegand decode --bin 10001011000000000100001100'" "Tecom 26-bit +FC: 22  CN: 134  parity"; then break; fi
-      if ! CheckExecute "wiegand encode new bin 96-bit pad" "PAT=\$(printf '01%.0s' {1..48}); $CLIENTBIN -c \"wiegand encode --bin \$PAT --new --verbose\"" "With Sentinel\\.{4} 0b 00000001010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101 \\(104-bit\\)"; then break; fi
+      if ! CheckExecute "wiegand encode new bin 96-bit pad" "PAT=\$(printf '01%.0s' {1..48}); $CLIENTBIN -c \"wiegand encode --bin \$PAT --new --verbose\"" "With Sentinel\\.{4} 0b 00000001010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101 \\( 104-bit \\)"; then break; fi
       if ! CheckExecute "wiegand encode new bin 96-bit raw" "PAT=\$(printf '01%.0s' {1..48}); $CLIENTBIN -c \"wiegand encode --bin \$PAT --new --verbose\"" "Wiegand --raw\\.{4} 0x 01555555555555555555555555"; then break; fi
       if ! CheckExecute "wiegand encode new 48-bit"       "$CLIENTBIN -c 'wiegand encode -w C1k48s --fc 42069 --cn 42069 --new'" "New PACS\\.{9} 0x 0000A4550148AB"; then break; fi
       if ! CheckExecute "wiegand decode raw over 96-bit"  "$CLIENTBIN -c 'wiegand decode --raw 01555555555555555555555555' 2>&1" "Raw hex decode supports up to 96 Wiegand bits"; then break; fi
@@ -688,7 +711,7 @@ while true; do
       if ! CheckExecute "lf INDALA test"             "$CLIENTBIN -c 'data load -f traces/lf_Indala-504278295.pm3;lf search -1'" "Indala ID found"; then break; fi
       if ! CheckExecute "lf INDALA weak test"        "$CLIENTBIN -c 'data load -f traces/lf_Indala-a00000008f49d2a1-weak.pm3;lf search -1'" "Raw: a00000008f49d2a1"; then break; fi
       if ! CheckExecute "lf INDALA weak test 2"      "$CLIENTBIN -c 'data load -f traces/lf_Indala-a00000008f49d2a1-weak.pm3; lf indala demod'" \
-                                                              "Indala \(len 64\)  Raw: a00000008f49d2a1"; then break; fi
+                                                              "Indala \( len 64 \)  Raw: a00000008f49d2a1"; then break; fi
       if ! CheckExecute "lf PSK reject test"         "$CLIENTBIN -c 'data load -f traces/lf_NRZ_RF64_fc2-ripple_synthetic.pm3;lf search -1'" "No known 125/134 kHz tags found"; then break; fi
       if ! CheckExecute "lf KERI test"               "$CLIENTBIN -c 'data load -f traces/lf_Keri.pm3;lf search -1'" "Pyramid ID found"; then break; fi
       if ! CheckExecute "lf NEXWATCH test"           "$CLIENTBIN -c 'data load -f traces/lf_NEXWATCH_Quadrakey-521512301.pm3;lf search -1 '" "NexWatch ID found"; then break; fi
@@ -734,7 +757,7 @@ while true; do
                                                                      "Fmt 26 FC: 123 Card: 1337 Parity: 11"; then break; fi
       if ! CheckExecute "lf T55 indala_224 test"            "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_indala_224.pm3; lf search -1'" "Indala ID found"; then break; fi
       if ! CheckExecute "lf T55 indala_224 test 2"          "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_indala_224.pm3; lf indala demod'" \
-                                                                     "Indala \(len 224\)  Raw: 80000001b23523a6c2e31eba3cbee4afb3c6ad1fcf649393928c14e5"; then break; fi
+                                                                     "Indala \( len 224 \)  Raw: 80000001b23523a6c2e31eba3cbee4afb3c6ad1fcf649393928c14e5"; then break; fi
       if ! CheckExecute "lf T55 io test"                    "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_io.pm3; lf search -1'" "IO Prox ID found"; then break; fi
       if ! CheckExecute "lf T55 io test 2"                  "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_io.pm3; lf io demod'" \
                                                                      "IO Prox - XSF\(01\)01:01337, Raw: 007840603059cf3f \( ok \)"; then break; fi
@@ -756,17 +779,17 @@ while true; do
                                                                      "Motorola - fmt: 26 FC: 258 Card: 2, Raw: A0000000A0002021"; then break; fi
       if ! CheckExecute "lf T55 nedap test"                 "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_nedap.pm3; lf search -1'" "NEDAP ID found"; then break; fi
       if ! CheckExecute "lf T55 nedap test 2"               "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_nedap.pm3; lf nedap demod'" \
-                                                                     "NEDAP \(64b\) - ID: 12345 subtype: 1 customer code: 291 / 0x123 Raw: FF82246508209953"; then break; fi
+                                                                     "NEDAP \( 64b \) - ID: 12345 subtype: 1 customer code: 291 / 0x123 Raw: FF82246508209953"; then break; fi
       if ! CheckExecute "lf T55 nedap sniff test"           "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_nedap.pm3; lf nedap sniff -1'" "id:12345"; then break; fi
       if ! CheckExecute "lf T55 nexwatch test"              "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_nexwatch.pm3; lf search -1'" "NexWatch ID found"; then break; fi
       if ! CheckExecute "lf T55 nexwatch test 2"            "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_nexwatch.pm3; lf nexwatch demod'" \
                                                                      "Raw : 5600000000213C9F8F150C00"; then break; fi
       if ! CheckExecute "lf T55 nexwatch_nexkey test"       "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_nexwatch_nexkey.pm3; lf search -1'" "NexWatch ID found"; then break; fi
       if ! CheckExecute "lf T55 nexwatch_nexkey test 2"     "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_nexwatch_nexkey.pm3; lf nexwatch demod'" \
-                                                                     "88bit id : 521512301 \(0x1f15a56d\)"; then break; fi
+                                                                     "88bit id : 521512301 \( 0x1f15a56d \)"; then break; fi
       if ! CheckExecute "lf T55 nexwatch_quadrakey test"    "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_nexwatch_quadrakey.pm3; lf search -1'" "NexWatch ID found"; then break; fi
       if ! CheckExecute "lf T55 nexwatch_quadrakey test 2"  "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_nexwatch_quadrakey.pm3; lf nexwatch demod'" \
-                                                                     "88bit id : 521512301 \(0x1f15a56d\)"; then break; fi
+                                                                     "88bit id : 521512301 \( 0x1f15a56d \)"; then break; fi
       if ! CheckExecute "lf T55 noralsy test"               "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_noralsy.pm3; lf search -1'" "Noralsy ID found"; then break; fi
       if ! CheckExecute "lf T55 noralsy test 2"             "$CLIENTBIN -c 'data load -f traces/lf_ATA5577_noralsy.pm3; lf noralsy demod'" \
                                                                      "Noralsy - Card: 112233, Year: 2000, Raw: BB0214FF0110002233070000"; then break; fi
@@ -797,9 +820,9 @@ while true; do
                                                                      "WatchNET - len: 55 FC: 100 CN: 1234 - Wiegand: 4000c8000009a4 parity \( ok \)"; then break; fi
       if ! CheckExecute "lf watchnet reject test"           "$CLIENTBIN -c 'lf watchnet demod --raw 000000000000000000000000' 2>&1" "Invalid WatchNET raw data"; then break; fi
       if ! CheckExecute "lf ict 24x raw test"               "$CLIENTBIN -c 'lf ict demod --raw f656595a5a6566696a9596999aa5a6a9aa5556595a65666900000000'" \
-                                                                     "ICT - Type: ICT 24X, Decoded \(94 bits\): 11233456789abcdef0123456"; then break; fi
+                                                                     "ICT - Type: ICT 24X, Decoded \( 94 bits \): 11233456789abcdef0123456"; then break; fi
       if ! CheckExecute "lf ict gt081 raw test"             "$CLIENTBIN -c 'lf ict demod --raw f5565996999699969996999699969996999696600000000000000000'" \
-                                                                     "ICT - Type: ICT GT 081, Decoded \(78 bits\): 0129a9a9a9a9a9a9a994"; then break; fi
+                                                                     "ICT - Type: ICT GT 081, Decoded \( 78 bits \): 0129a9a9a9a9a9a9a994"; then break; fi
       if ! CheckExecute "lf ict reject test"                "$CLIENTBIN -c 'lf ict demod --raw 00000000000000000000000000000000000000000000000000000000' 2>&1" \
                                                                      "Invalid LF ICT preamble/postamble"; then break; fi
       if ! CheckExecute "lf keri nxt raw test"              "$CLIENTBIN -c 'lf keri demod --raw 0001010101010101123456789ABCDEF0'" \

@@ -265,7 +265,7 @@ static int CmdPacClone(const char *Cmd) {
     }
 
     if (cnlen && cnlen < 8) {
-        PrintAndLogEx(FAILED, "Card ID must be 8 or 9 hex digits (%d)", cnlen);
+        PrintAndLogEx(FAILED, "Card ID must be 8 or 9 hex digits ( %d )", cnlen);
         return PM3_EINVARG;
     }
 
@@ -350,7 +350,7 @@ static int CmdPacSim(const char *Cmd) {
     }
 
     if (cnlen && cnlen < 8) {
-        PrintAndLogEx(FAILED, "Card ID must be 8 or 9 hex digits (%d)", cnlen);
+        PrintAndLogEx(FAILED, "Card ID must be 8 or 9 hex digits ( %d )", cnlen);
         return PM3_EINVARG;
     }
 

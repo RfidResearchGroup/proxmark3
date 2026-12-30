@@ -444,7 +444,7 @@ static void hitag2_handle_reader_command(uint8_t *rx, const size_t rxlen, uint8_
 
             // Verify complement of sector index
             if (sector != ((rx[0] >> 3) & 0x07)) {
-                DBG DbpString("Transmission error (read/write)");
+                DBG DbpString("Transmission error ( read/write )");
                 return;
             }
 
@@ -947,7 +947,7 @@ static bool hitag2_write_page(uint8_t *rx, const size_t rxlen, uint8_t *tx, size
                 bSuccessful = true;
             } else {
                 bSuccessful = false;
-                Dbprintf("hitag2_write_page: unexpected rx data (%d) after page write", rxlen);
+                Dbprintf("hitag2_write_page: unexpected rx data ( %d ) after page write", rxlen);
             }
             return false;
         }
@@ -2365,7 +2365,7 @@ void SimulateHitag2(uint8_t threshold, uint16_t twait, uint8_t flags, uint8_t so
         // by 3-4 counts) while a toggling one produces a large swing.  EM410x sim
         // toggles, and swings the same reader's ADC rail to rail from this coil,
         // so this shows whether our toggling is comparable.
-        DBG DbpString("Hitag 2: toggling coil load at RF/32 (diagnostic)");
+        DBG DbpString("Hitag 2: toggling coil load at RF/32 ( diagnostic )");
         while ((BUTTON_PRESS() == false) && (data_available() == false)) {
             WDT_HIT();
             for (uint32_t half = 0; half < HITAG_T_TAG_HALF_PERIOD; half++) {
@@ -3220,7 +3220,7 @@ meas_done:
         }
     }
 
-    DBG Dbprintf("TXSTAT frames=%u samples=%u bails=%u (a full answer = 1184 samples)",
+    DBG Dbprintf("TXSTAT frames=%u samples=%u bails=%u ( a full answer = 1184 samples )",
                  (unsigned)g_tx_frames, (unsigned)g_tx_samples, (unsigned)g_tx_bails);
     // The step distribution goes in THRSTAT rather than a line of its own.
     //

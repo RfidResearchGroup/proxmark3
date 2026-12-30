@@ -384,11 +384,11 @@ static void hitags_config_print(hitags_config_t config) {
 
     PrintAndLogEx(INFO, " TTF mode......... %s",
     (const char *[]) {
-        "TTF Mode disabled (= RTF Mode)",
+        "TTF Mode disabled ( = RTF Mode )",
         "Page 4, Page 5",
         "Page 4, Page 5, Page 6, Page 7",
         "Page 4",
-        "TTF Mode disabled (= RTF Mode)",
+        "TTF Mode disabled ( = RTF Mode )",
         "Page 4, Page 5, Page 6",
         "Page 4, Page 5, Page 6, Page 7, Page 8",
         "Page 4, Page 5, Page 6, Page 7, Page 8, Page 9, Page 10, Page 11",
@@ -406,10 +406,10 @@ static int CmdLFHitagSRead(const char *Cmd) {
                   "   0 - Standard 00110\n"
                   "   1 - Advanced 11000\n"
                   "   2 - Advanced 11001\n"
-                  "   3 - Fast Advanced 11010 (def)\n\n"
+                  "   3 - Fast Advanced 11010 ( def )\n\n"
                   "  Crypto mode: \n"
                   "    - key format ISK high + ISK low\n"
-                  "    - default key 4F4E4D494B52 (ONMIKR)\n\n"
+                  "    - default key 4F4E4D494B52 ( ONMIKR )\n\n"
                   "  8268/8310 password mode: \n"
                   "    - default password BBDD3399\n",
                   "  lf hitag hts rdbl -p 1                         -> Hitag S/8211, plain mode\n"
@@ -425,9 +425,9 @@ static int CmdLFHitagSRead(const char *Cmd) {
         arg_str0(NULL, "nrar", "<hex>", "nonce / answer writer, 8 hex bytes"),
         arg_lit0(NULL, "crypto", "crypto mode"),
         arg_str0("k", "key", "<hex>", "pwd or key, 4 or 6 hex bytes"),
-        arg_int0("m", "mode", "<0|1|2|3>", "response protocol mode (def 3)"),
+        arg_int0("m", "mode", "<0|1|2|3>", "response protocol mode ( def 3 )"),
         arg_int0("p", "page", "<dec>", "page address to read from"),
-        arg_int0("c", "count", "<dec>", "how many pages to read. '0' reads all pages up to the end page (def: 1)"),
+        arg_int0("c", "count", "<dec>", "how many pages to read. '0' reads all pages up to the end page ( def: 1 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -609,7 +609,7 @@ static int CmdLFHitagSDump(const char *Cmd) {
                   "Read all Hitag S memory and save to file\n"
                   " Crypto mode: \n"
                   "    - key format ISK high + ISK low\n"
-                  "    - default key 4F4E4D494B52 (ONMIKR)\n\n"
+                  "    - default key 4F4E4D494B52 ( ONMIKR )\n\n"
                   "  8268/8310 password mode: \n"
                   "    - default password BBDD3399\n",
                   "lf hitag hts dump --82xx                 -> use def pwd\n"
@@ -625,7 +625,7 @@ static int CmdLFHitagSDump(const char *Cmd) {
         arg_str0(NULL, "nrar", "<hex>", "nonce / answer writer, 8 hex bytes"),
         arg_lit0(NULL, "crypto", "crypto mode"),
         arg_str0("k", "key", "<hex>", "pwd or key, 4 or 6 hex bytes"),
-        arg_int0("m", "mode", "<dec>", "response protocol mode. 0 (Standard 00110), 1 (Advanced 11000), 2 (Advanced 11001), 3 (Fast Advanced 11010) (def: 3)"),
+        arg_int0("m", "mode", "<dec>", "response protocol mode. 0 ( Standard 00110 ), 1 ( Advanced 11000 ), 2 ( Advanced 11001 ), 3 ( Fast Advanced 11010 ) ( def: 3 )"),
         arg_str0("f", "file", "<fn>", "specify file name"),
         arg_lit0(NULL, "ns", "no save to file"),
         arg_param_end
@@ -705,7 +705,7 @@ static int CmdLFHitagSRestore(const char *Cmd) {
                   "Restore a dump file onto Hitag S tag\n"
                   " Crypto mode: \n"
                   "    - key format ISK high + ISK low\n"
-                  "    - default key 4F4E4D494B52 (ONMIKR)\n\n"
+                  "    - default key 4F4E4D494B52 ( ONMIKR )\n\n"
                   "  8268/8310 password mode: \n"
                   "    - default password BBDD3399\n",
                   "lf hitag hts restore -f myfile --82xx                 -> use def pwd\n"
@@ -721,7 +721,7 @@ static int CmdLFHitagSRestore(const char *Cmd) {
         arg_str0(NULL, "nrar", "<hex>", "nonce / answer writer, 8 hex bytes"),
         arg_lit0(NULL, "crypto", "crypto mode"),
         arg_str0("k", "key", "<hex>", "pwd or key, 4 or 6 hex bytes"),
-        arg_int0("m", "mode", "<dec>", "response protocol mode. 0 (Standard 00110), 1 (Advanced 11000), 2 (Advanced 11001), 3 (Fast Advanced 11010) (def: 3)"),
+        arg_int0("m", "mode", "<dec>", "response protocol mode. 0 ( Standard 00110 ), 1 ( Advanced 11000 ), 2 ( Advanced 11001 ), 3 ( Fast Advanced 11010 ) ( def: 3 )"),
         arg_str0("f", "file", "<fn>", "specify file name"),
         arg_param_end
     };
@@ -930,7 +930,7 @@ static int CmdLFHitagSWrite(const char *Cmd) {
                   "Write a page in Hitag S memory.\n"
                   "  Crypto mode: \n"
                   "    - key format ISK high + ISK low\n"
-                  "    - default key 4F4E4D494B52 (ONMIKR)\n\n"
+                  "    - default key 4F4E4D494B52 ( ONMIKR )\n\n"
                   "  8268/8310 password mode: \n"
                   "    - default password BBDD3399\n",
                   "  lf hitag hts wrbl -p 6 -d 01020304                         -> Hitag S/8211, plain mode\n"
@@ -947,7 +947,7 @@ static int CmdLFHitagSWrite(const char *Cmd) {
         arg_str0(NULL, "nrar", "<hex>", "nonce / answer writer, 8 hex bytes"),
         arg_lit0(NULL, "crypto", "crypto mode"),
         arg_str0("k", "key", "<hex>", "pwd or key, 4 or 6 hex bytes"),
-        arg_int0("m", "mode", "<dec>", "response protocol mode. 0 (Standard 00110), 1 (Advanced 11000), 2 (Advanced 11001), 3 (Fast Advanced 11010) (def: 3)"),
+        arg_int0("m", "mode", "<dec>", "response protocol mode. 0 ( Standard 00110 ), 1 ( Advanced 11000 ), 2 ( Advanced 11001 ), 3 ( Fast Advanced 11010 ) ( def: 3 )"),
         arg_int1("p", "page", "<dec>", "page address to write to"),
         arg_str1("d", "data", "<hex>", "data, 4 hex bytes"),
         arg_param_end
@@ -1055,7 +1055,7 @@ static int CmdLFHitagSSim(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("8", "82xx", "simulate 8268/8310"),
-        arg_int0("t", "threshold", "<dec>", "set edge detect threshold (def: 127)"),
+        arg_int0("t", "threshold", "<dec>", "set edge detect threshold ( def: 127 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);

@@ -153,7 +153,7 @@ static int easycard_read(bool apdu_log, easycard_chip_t *card) {
 static int CmdHFEasycardInfo(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf easycard info",
-                  "Read balance and transactions of an EasyCard with a CPU chip, like the SuperCard (Taiwan).\n"
+                  "Read balance and transactions of an EasyCard with a CPU chip, like the SuperCard ( Taiwan ).\n"
                   "The output holds personal data.",
                   "hf easycard info\n"
                   "hf easycard info -a     -> show APDUs");
@@ -174,7 +174,7 @@ static int CmdHFEasycardInfo(const char *Cmd) {
 static int CmdHFEasycardDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf easycard dump",
-                  "Read an EasyCard with a CPU chip (Taiwan) and save the records to a json file.\n"
+                  "Read an EasyCard with a CPU chip ( Taiwan ) and save the records to a json file.\n"
                   "If no <name> given, the card number will be used as filename.\n"
                   "The file holds personal data.",
                   "hf easycard dump\n"

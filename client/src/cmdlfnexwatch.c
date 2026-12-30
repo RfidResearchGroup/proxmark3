@@ -144,7 +144,7 @@ int demodNexWatch(bool verbose) {
     } else {
         nexwatch_magic_bruteforce(cn, calc_parity, chk);
     }
-    PrintAndLogEx(SUCCESS, "        88bit id : " _YELLOW_("%"PRIu32) " ("  _YELLOW_("0x%08"PRIx32)")", cn, cn);
+    PrintAndLogEx(SUCCESS, "        88bit id : " _YELLOW_("%"PRIu32) " ( "  _YELLOW_("0x%08"PRIx32)" )", cn, cn);
     PrintAndLogEx(SUCCESS, "            mode : %x", mode);
 
 
@@ -232,7 +232,7 @@ static int CmdNexWatchClone(const char *Cmd) {
     CLIParserInit(&ctx, "lf nexwatch clone",
                   "clone a Nexwatch tag to a T55x7, Q5/T5555 or EM4305/4469 tag.\n"
                   "You can use raw hex values or create a credential based on id, mode\n"
-                  "and type of credential (Nexkey / Quadrakey / Honeywell)",
+                  "and type of credential ( Nexkey / Quadrakey / Honeywell )",
                   "lf nexwatch clone --raw 5600000000213C9F8F150C00\n"
                   "lf nexwatch clone --cn 521512301 -m 1 --nc    -> Nexkey credential\n"
                   "lf nexwatch clone --cn 521512301 -m 1 --qc    -> Quadrakey credential\n"
@@ -243,7 +243,7 @@ static int CmdNexWatchClone(const char *Cmd) {
         arg_param_begin,
         arg_str0("r", "raw", "<hex>", "raw hex data. 12 bytes"),
         arg_u64_0(NULL, "cn", "<dec>", "card id"),
-        arg_u64_0("m", "mode", "<dec>", "mode (decimal) (0-15, defaults to 1)"),
+        arg_u64_0("m", "mode", "<dec>", "mode ( decimal ) ( 0-15, defaults to 1 )"),
         arg_lit0(NULL, "nc", "Nexkey credential"),
         arg_lit0(NULL, "qc", "Quadrakey credential"),
         arg_lit0(NULL, "hc", "Honeywell credential"),
@@ -421,7 +421,7 @@ static int CmdNexWatchSim(const char *Cmd) {
                   "Enables simulation of NexWatch card with specified card number.\n"
                   "Simulation runs until the button is pressed or another USB command is issued.\n"
                   "You can use raw hex values or create a credential based on id, mode\n"
-                  "and type of credential (Nexkey / Quadrakey / Honeywell)",
+                  "and type of credential ( Nexkey / Quadrakey / Honeywell )",
                   "lf nexwatch sim --raw 5600000000213C9F8F150C00\n"
                   "lf nexwatch sim --cn 521512301 -m 1 --nc    -> Nexkey credential\n"
                   "lf nexwatch sim --cn 521512301 -m 1 --qc    -> Quadrakey credential\n"
@@ -433,7 +433,7 @@ static int CmdNexWatchSim(const char *Cmd) {
         arg_param_begin,
         arg_str0("r", "raw", "<hex>", "raw hex data. 12 bytes"),
         arg_u64_0(NULL, "cn", "<dec>", "card id"),
-        arg_u64_0("m", "mode", "<dec>", "mode (decimal) (0-15, defaults to 1)"),
+        arg_u64_0("m", "mode", "<dec>", "mode ( decimal ) ( 0-15, defaults to 1 )"),
         arg_lit0(NULL, "nc", "Nexkey credential"),
         arg_lit0(NULL, "qc", "Quadrakey credential"),
         arg_lit0(NULL, "hc", "Honeywell credential"),
@@ -588,7 +588,7 @@ static int CmdNexWatchSim(const char *Cmd) {
 
 static command_t CommandTable[] = {
     {"help",   CmdHelp,           AlwaysAvailable, "This help"},
-    {"demod",  CmdNexWatchDemod,  AlwaysAvailable, "demodulate a NexWatch tag (nexkey, quadrakey) from the GraphBuffer"},
+    {"demod",  CmdNexWatchDemod,  AlwaysAvailable, "demodulate a NexWatch tag ( nexkey, quadrakey ) from the GraphBuffer"},
     {"reader", CmdNexWatchReader, IfPm3Lf,         "attempt to read and extract tag data"},
     {"clone",  CmdNexWatchClone,  IfPm3Lf,         "clone NexWatch tag to T55x7, Q5/T5555 or EM4305/4469"},
     {"sim",    CmdNexWatchSim,    IfPm3Lf,         "simulate NexWatch tag"},

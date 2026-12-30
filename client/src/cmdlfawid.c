@@ -71,43 +71,43 @@ static int verify_values(uint32_t *fmtlen, uint32_t *fc, uint32_t *cn) {
         case 50:
             if ((*fc & 0xFFFF) != *fc) {
                 *fc &= 0xFFFF;
-                PrintAndLogEx(INFO, "Facility-Code Truncated to 16-bits (AWID50): %u", *fc);
+                PrintAndLogEx(INFO, "Facility-Code Truncated to 16-bits ( AWID50 ): %u", *fc);
             }
             break;
         case 37:
             if ((*fc & 0x1FFF) != *fc) {
                 *fc &= 0x1FFF;
-                PrintAndLogEx(INFO, "Facility-Code Truncated to 13-bits (AWID37): %u", *fc);
+                PrintAndLogEx(INFO, "Facility-Code Truncated to 13-bits ( AWID37 ): %u", *fc);
             }
             if ((*cn & 0x3FFFF) != *cn) {
                 *cn &= 0x3FFFF;
-                PrintAndLogEx(INFO, "Card Number Truncated to 18-bits (AWID37): %u", *cn);
+                PrintAndLogEx(INFO, "Card Number Truncated to 18-bits ( AWID37 ): %u", *cn);
             }
             break;
         case 40:
             if ((*fc & 0x3F) != *fc) {
                 *fc &= 0x3F;
-                PrintAndLogEx(INFO, "Facility-Code Truncated to 6-bits (AWID40/HCC40): %u", *fc);
+                PrintAndLogEx(INFO, "Facility-Code Truncated to 6-bits ( AWID40/HCC40 ): %u", *fc);
             }
             break;
         case 34:
             if ((*fc & 0xFF) != *fc) {
                 *fc &= 0xFF;
-                PrintAndLogEx(INFO, "Facility-Code Truncated to 8-bits (AWID34): %u", *fc);
+                PrintAndLogEx(INFO, "Facility-Code Truncated to 8-bits ( AWID34 ): %u", *fc);
             }
             if ((*cn & 0xFFFFFF) != *cn) {
                 *cn &= 0xFFFFFF;
-                PrintAndLogEx(INFO, "Card Number Truncated to 24-bits (AWID34): %u", *cn);
+                PrintAndLogEx(INFO, "Card Number Truncated to 24-bits ( AWID34 ): %u", *cn);
             }
             break;
         case 26:
             if ((*fc & 0xFF) != *fc) {
                 *fc &= 0xFF;
-                PrintAndLogEx(INFO, "Facility-Code Truncated to 8-bits (AWID26): %u", *fc);
+                PrintAndLogEx(INFO, "Facility-Code Truncated to 8-bits ( AWID26 ): %u", *fc);
             }
             if ((*cn & 0xFFFF) != *cn) {
                 *cn &= 0xFFFF;
-                PrintAndLogEx(INFO, "Card Number Truncated to 16-bits (AWID26): %u", *cn);
+                PrintAndLogEx(INFO, "Card Number Truncated to 16-bits ( AWID26 ): %u", *cn);
             }
             break;
         default:
@@ -272,11 +272,11 @@ static int awid_decode_bits(const uint8_t *bits, size_t len) {
                 cardnum = bytebits_to_byte(work + 8 + (fmtLen - 17), 16);
                 code1 = bytebits_to_byte(work + 8, fmtLen - 32);
                 code2 = bytebits_to_byte(work + 8 + (fmtLen - 32), 32);
-                PrintAndLogEx(SUCCESS, "AWID - len: " _GREEN_("%d") " -unknown- (%u) - Wiegand: " _GREEN_("%x%08x") ", Raw: %08x%08x%08x", fmtLen, cardnum, code1, code2, rawHi2, rawHi, rawLo);
+                PrintAndLogEx(SUCCESS, "AWID - len: " _GREEN_("%d") " -unknown- ( %u ) - Wiegand: " _GREEN_("%x%08x") ", Raw: %08x%08x%08x", fmtLen, cardnum, code1, code2, rawHi2, rawHi, rawLo);
             } else {
                 cardnum = bytebits_to_byte(work + 8 + (fmtLen - 17), 16);
                 code1 = bytebits_to_byte(work + 8, fmtLen);
-                PrintAndLogEx(SUCCESS, "AWID - len: " _GREEN_("%d") " -unknown- (%u) - Wiegand: " _GREEN_("%x") ", Raw: %08x%08x%08x", fmtLen, cardnum, code1, rawHi2, rawHi, rawLo);
+                PrintAndLogEx(SUCCESS, "AWID - len: " _GREEN_("%d") " -unknown- ( %u ) - Wiegand: " _GREEN_("%x") ", Raw: %08x%08x%08x", fmtLen, cardnum, code1, rawHi2, rawHi, rawLo);
             }
             break;
     }
@@ -349,7 +349,7 @@ static int CmdAWIDDemod(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("r", "raw", "<hex>", "raw hex bytes (12 bytes)"),
+        arg_str0("r", "raw", "<hex>", "raw hex bytes ( 12 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -364,7 +364,7 @@ static int CmdAWIDDemod(const char *Cmd) {
 
     if (raw_len > 0) {
         if (raw_len != 12) {
-            PrintAndLogEx(FAILED, "Raw data must be 12 bytes (96-bit), got " _YELLOW_("%d"), raw_len);
+            PrintAndLogEx(FAILED, "Raw data must be 12 bytes ( 96-bit ), got " _YELLOW_("%d"), raw_len);
             return PM3_EINVARG;
         }
         uint8_t bits[96] = {0};
@@ -608,13 +608,13 @@ static int CmdAWIDBrute(const char *Cmd) {
         case 50:
             if ((fc & 0xFFFF) != fc) {
                 fc &= 0xFFFF;
-                PrintAndLogEx(INFO, "Facility-code truncated to 16-bits (AWID50): %u", fc);
+                PrintAndLogEx(INFO, "Facility-code truncated to 16-bits ( AWID50 ): %u", fc);
             }
             break;
         default:
             if ((fc & 0xFF) != fc) {
                 fc &= 0xFF;
-                PrintAndLogEx(INFO, "Facility-code truncated to 8-bits (AWID26): %u", fc);
+                PrintAndLogEx(INFO, "Facility-code truncated to 8-bits ( AWID26 ): %u", fc);
             }
             break;
     }

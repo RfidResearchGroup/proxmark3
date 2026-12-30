@@ -1188,7 +1188,7 @@ int GetIso15693AnswerFromTag(uint8_t *response, uint16_t max_len, uint16_t timeo
 
                 if (dtf->len > dtf->max_len) {
                     ret = PM3_EOVFLOW;
-                    Dbprintf("overflow (%d > %d)", dtf->len, dtf->max_len);
+                    Dbprintf("overflow ( %d > %d )", dtf->len, dtf->max_len);
                 }
                 break;
             }
@@ -1197,7 +1197,7 @@ int GetIso15693AnswerFromTag(uint8_t *response, uint16_t max_len, uint16_t timeo
             if (samples > timeout && dtf->state < STATE_FSK_RECEIVING_DATA_484) {
                 if (dtf->signal_activity) {
                     ret = PM3_EPARTIAL;
-                    if (g_dbglevel >= DBG_DEBUG) Dbprintf("ISO15693 FSK: signal activity detected but decode failed (collision hint)");
+                    if (g_dbglevel >= DBG_DEBUG) Dbprintf("ISO15693 FSK: signal activity detected but decode failed ( collision hint )");
                 } else {
                     ret = PM3_ETIMEOUT;
                 }
@@ -1216,7 +1216,7 @@ int GetIso15693AnswerFromTag(uint8_t *response, uint16_t max_len, uint16_t timeo
 
                 if (dt->len > dt->max_len) {
                     ret = PM3_EOVFLOW;
-                    Dbprintf("overflow (%d > %d)", dt->len, dt->max_len);
+                    Dbprintf("overflow ( %d > %d )", dt->len, dt->max_len);
                 }
                 break;
             }
@@ -1225,7 +1225,7 @@ int GetIso15693AnswerFromTag(uint8_t *response, uint16_t max_len, uint16_t timeo
             if (samples > timeout && dt->state < STATE_TAG_RECEIVING_DATA) {
                 if (dt->signal_activity) {
                     ret = PM3_EPARTIAL;
-                    if (g_dbglevel >= DBG_DEBUG) Dbprintf("ISO15693: signal activity detected but decode failed (collision hint)");
+                    if (g_dbglevel >= DBG_DEBUG) Dbprintf("ISO15693: signal activity detected but decode failed ( collision hint )");
                 } else {
                     ret = PM3_ETIMEOUT;
                 }
@@ -3131,11 +3131,15 @@ void SendRawCommand15693(iso15_raw_cmd_t *packet) {
     bool init = ((packet->flags & ISO15_CONNECT) == ISO15_CONNECT);
 
     // without ISO15_CONNECT the reader must be up already, kept by ISO15_NO_DISCONNECT
-    if (init == false && FpgaGetCurrent() != FPGA_BITSTREAM_HF_15) {
+    if (init == false && (FpgaGetCurrent() != FPGA_BITSTREAM_HF_15 || g_hf_field_timeout_active == false)) {
         if (g_dbglevel >= DBG_ERROR) DbpString("ISO15693 reader is not active");
         reply_ng(CMD_HF_ISO15693_COMMAND, PM3_EINIT, NULL, 0);
         LED_A_OFF();
         return;
+    }
+
+    if (init == false) {
+        restore_countsspclk(16);
     }
 
     // Detect 16-slot inventory mode from protocol flags

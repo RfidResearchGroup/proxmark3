@@ -67,12 +67,12 @@ void write_to_spiffs(const char *filename, const uint8_t *src, uint32_t size);
 // SPIFFS_OK, or the SPIFFS errno of the last write / append / rename / remove / copy
 int rdv40_spiffs_op_status(void);
 void read_from_spiffs(const char *filename, uint8_t *dst, uint32_t size);
-void test_spiffs(void);
-void rdv40_spiffs_safe_print_tree(void);
+int test_spiffs(void);
+int rdv40_spiffs_safe_print_tree(void);
 int rdv40_spiffs_unmount(void);
 int rdv40_spiffs_mount(void);
 int rdv40_spiffs_is_symlink(const char *s);
-void rdv40_spiffs_safe_print_fsinfo(void);
+int rdv40_spiffs_safe_print_fsinfo(void);
 int rdv40_spiffs_make_symlink(const char *linkdest, const char *filename, RDV40SpiFFSSafetyLevel level);
 void append_to_spiffs(const char *filename, const uint8_t *src, uint32_t size);
 int rdv40_spiffs_copy(const char *src_filename, const char *dst_filename, RDV40SpiFFSSafetyLevel level);

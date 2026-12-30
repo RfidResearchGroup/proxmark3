@@ -55,19 +55,19 @@ static void em4x50_print_result(const em4x50_word_t *words, int fwr, int lwr) {
         const char *s;
         switch (i) {
             case EM4X50_DEVICE_PASSWORD:
-                s = _YELLOW_("password ( WO )");
+                s = _YELLOW_("password") " ( " _YELLOW_("WO") " )";
                 break;
             case EM4X50_PROTECTION:
-                s = _YELLOW_("protection cfg ( locked )");
+                s = _YELLOW_("protection cfg") " ( " _YELLOW_("locked") " )";
                 break;
             case EM4X50_CONTROL:
-                s = _YELLOW_("control cfg ( locked )");
+                s = _YELLOW_("control cfg") " ( " _YELLOW_("locked") " )";
                 break;
             case EM4X50_DEVICE_SERIAL:
-                s = _YELLOW_("serial number ( RO )");
+                s = _YELLOW_("serial number") " ( " _YELLOW_("RO") " )";
                 break;
             case EM4X50_DEVICE_ID:
-                s = _YELLOW_("device id ( RO )");
+                s = _YELLOW_("device id") " ( " _YELLOW_("RO") " )";
                 break;
             default:
                 s = "user data";
@@ -201,7 +201,7 @@ static int em4x50_seteml(const uint8_t *src, uint32_t offset, uint32_t numofbyte
 static int CmdEM4x50ELoad(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf em 4x50 eload",
-                  "Loads EM4x50 tag dump (bin/eml/json) into emulator memory on device",
+                  "Loads EM4x50 tag dump ( bin/eml/json ) into emulator memory on device",
                   "lf em 4x50 eload -f mydump.bin\n"
                  );
 
@@ -386,7 +386,7 @@ static int CmdEM4x50Brute(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "mode", "<str>", "Bruteforce mode (range|charset|smart)"),
+        arg_str1(NULL, "mode", "<str>", "Bruteforce mode ( range|charset|smart )"),
         arg_str0(NULL, "begin", "<hex>",   "Range mode - start of the key range"),
         arg_str0(NULL, "end", "<hex>",   "Range mode - end of the key range"),
         arg_lit0(NULL, "digits",  "Charset mode - include ASCII codes for digits"),
@@ -654,7 +654,7 @@ int em4x50_read(em4x50_data_t *etd, em4x50_word_t *out) {
     SendCommandNG(CMD_LF_EM4X50_READ, (uint8_t *)&edata, sizeof(edata));
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_LF_EM4X50_READ, &resp, EM4X50_TIMEOUT_READ) == false) {
-        PrintAndLogEx(WARNING, "(em4x50) timeout while waiting for reply");
+        PrintAndLogEx(WARNING, "( em4x50 ) timeout while waiting for reply");
         return PM3_ETIMEOUT;
     }
 
@@ -849,7 +849,7 @@ static int CmdEM4x50Reader(const char *Cmd) {
 static int CmdEM4x50Dump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf em 4x50 dump",
-                  "Reads all blocks/words from EM4x50 tag and saves dump in (bin/json) format",
+                  "Reads all blocks/words from EM4x50 tag and saves dump in ( bin/json ) format",
                   "lf em 4x50 dump\n"
                   "lf em 4x50 dump -f mydump\n"
                   "lf em 4x50 dump -p 12345678\n"
@@ -1191,7 +1191,7 @@ static int CmdEM4x50Wipe(const char *Cmd) {
 static int CmdEM4x50Restore(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf em 4x50 restore",
-                  "Restores data from dumpfile (bin/eml/json) onto a EM4x50 tag.\n"
+                  "Restores data from dumpfile ( bin/eml/json ) onto a EM4x50 tag.\n"
                   "if used with -u,  the filetemplate `lf-4x50-UID-dump.bin` is used as filename",
                   "lf em 4x50 restore -u 1b5aff5c           -> uses lf-4x50-1B5AFF5C-dump.bin\n"
                   "lf em 4x50 restore -f mydump.eml\n"

@@ -63,7 +63,7 @@ relay_socket_t relay_listen_accept(uint16_t port, relay_socket_t *listen_sock) {
 
     SOCKET sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (sock == INVALID_SOCKET) {
-        PrintAndLogEx(ERR, "Failed to create socket (WSA %d)", WSAGetLastError());
+        PrintAndLogEx(ERR, "Failed to create socket ( WSA %d )", WSAGetLastError());
         return RELAY_SOCKET_INVALID;
     }
 
@@ -77,13 +77,13 @@ relay_socket_t relay_listen_accept(uint16_t port, relay_socket_t *listen_sock) {
     addr.sin_addr.s_addr = INADDR_ANY;
 
     if (bind(sock, (struct sockaddr *)&addr, sizeof(addr)) == SOCKET_ERROR) {
-        PrintAndLogEx(ERR, "Failed to bind to port " _RED_("%u") " (WSA %d)", port, WSAGetLastError());
+        PrintAndLogEx(ERR, "Failed to bind to port " _RED_("%u") " ( WSA %d )", port, WSAGetLastError());
         closesocket(sock);
         return RELAY_SOCKET_INVALID;
     }
 
     if (listen(sock, 1) == SOCKET_ERROR) {
-        PrintAndLogEx(ERR, "Failed to listen on socket (WSA %d)", WSAGetLastError());
+        PrintAndLogEx(ERR, "Failed to listen on socket ( WSA %d )", WSAGetLastError());
         closesocket(sock);
         return RELAY_SOCKET_INVALID;
     }
@@ -92,7 +92,7 @@ relay_socket_t relay_listen_accept(uint16_t port, relay_socket_t *listen_sock) {
 
     SOCKET client = accept(sock, NULL, NULL);
     if (client == INVALID_SOCKET) {
-        PrintAndLogEx(ERR, "Failed to accept connection (WSA %d)", WSAGetLastError());
+        PrintAndLogEx(ERR, "Failed to accept connection ( WSA %d )", WSAGetLastError());
         closesocket(sock);
         return RELAY_SOCKET_INVALID;
     }
@@ -112,7 +112,7 @@ relay_socket_t relay_connect(const char *ip, uint16_t port) {
 
     SOCKET sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (sock == INVALID_SOCKET) {
-        PrintAndLogEx(ERR, "Failed to create socket (WSA %d)", WSAGetLastError());
+        PrintAndLogEx(ERR, "Failed to create socket ( WSA %d )", WSAGetLastError());
         return RELAY_SOCKET_INVALID;
     }
 
@@ -128,7 +128,7 @@ relay_socket_t relay_connect(const char *ip, uint16_t port) {
     }
 
     if (connect(sock, (struct sockaddr *)&addr, sizeof(addr)) == SOCKET_ERROR) {
-        PrintAndLogEx(ERR, "Connection error to %s:%u (WSA %d)", ip, port, WSAGetLastError());
+        PrintAndLogEx(ERR, "Connection error to %s:%u ( WSA %d )", ip, port, WSAGetLastError());
         closesocket(sock);
         return RELAY_SOCKET_INVALID;
     }

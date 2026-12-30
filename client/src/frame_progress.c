@@ -336,7 +336,7 @@ static int render_progress_bar(char *dst, int pct, int bar_width) {
     }
 
     // closing bracket + percentage
-    len += sprintf(dst + len, AEND ANSI_BAR_BRACKET "] " AEND ANSI_BAR_PCT "%3d%%" AEND, pct);
+    len += sprintf(dst + len, AEND ANSI_BAR_BRACKET "] " AEND ANSI_BAR_PCT "%3d" AEND "%%", pct);
     dst[len] = '\0';
     return len;
 }

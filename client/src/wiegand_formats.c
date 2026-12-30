@@ -1956,7 +1956,7 @@ int HIDDumpPACSBits(const uint8_t *const data, const uint8_t length, bool verbos
             memcpy(mfcbin + 1, binstr, binstrlen);
             binstr_2_bytes(mfcpayload + (sizeof(mfcpayload) - ((binstrlen + 1 + 7) / 8)), &mfchexlen, mfcbin);
 
-            PrintAndLogEx(INFO, "Downgrade to " _YELLOW_("MIFARE Classic") " (Pm3 simulation)");
+            PrintAndLogEx(INFO, "Downgrade to " _YELLOW_("MIFARE Classic") " ( Pm3 simulation )");
             PrintAndLogEx(SUCCESS, "    hf mf eclr;");
             PrintAndLogEx(SUCCESS, "    hf mf esetblk --blk 0 -d 049DBA42A23E80884400C82000000000;");
             PrintAndLogEx(SUCCESS, "    hf mf esetblk --blk 1 -d 1B014D48000000000000000000000000;");

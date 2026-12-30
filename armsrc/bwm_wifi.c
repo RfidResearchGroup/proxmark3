@@ -172,7 +172,7 @@ static int step(uint16_t cmd, const uint8_t *req, uint16_t rl,
                 uint8_t *resp, uint16_t *resp_len, uint32_t to, const char *what) {
     int r = bwm_cmd(cmd, req, rl, resp, resp_len, to);
     if (r != PM3_SUCCESS) {
-        Dbprintf("[bwm-wifi] %s failed (%d)", what, r);
+        Dbprintf("[bwm-wifi] %s failed ( %d )", what, r);
     }
     return r;
 }
@@ -256,7 +256,7 @@ int bwm_wifi_forward_up(const char *ssid, const char *password,
         if (wr[0] == 0) {
             Dbprintf("[bwm-wifi] joined but no IP after DHCP wait");
         } else if (wr[0] == 1) {
-            Dbprintf("[bwm-wifi] could not join: %s (reason %u)", bwm_wifi_reason_str(wr[1]), wr[1]);
+            Dbprintf("[bwm-wifi] could not join: %s ( reason %u )", bwm_wifi_reason_str(wr[1]), wr[1]);
             return PM3_EFAILED;
         } else {
             Dbprintf("[bwm-wifi] join timed out, no IP");

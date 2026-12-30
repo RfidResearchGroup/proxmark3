@@ -104,10 +104,10 @@ int mf_dark_side(uint8_t blockno, uint8_t key_type, uint64_t *key) {
 
                     switch (package->isOK) {
                         case 2:
-                            PrintAndLogEx(FAILED, "Card is not vulnerable to Darkside attack (doesn't send NACK on authentication requests).");
+                            PrintAndLogEx(FAILED, "Card is not vulnerable to Darkside attack ( doesn't send NACK on authentication requests ).");
                             break;
                         case 3:
-                            PrintAndLogEx(FAILED, "Card is not vulnerable to Darkside attack (its random number generator is not predictable).");
+                            PrintAndLogEx(FAILED, "Card is not vulnerable to Darkside attack ( its random number generator is not predictable ).");
                             break;
                         case 4:
                             PrintAndLogEx(FAILED, "Card is not vulnerable to Darkside attack (its random number generator seems to be based on the wellknown");
@@ -146,7 +146,7 @@ int mf_dark_side(uint8_t blockno, uint8_t key_type, uint64_t *key) {
         uint32_t keycount = nonce2key(uid, nt, nr, ar, par_list, ks_list, &keylist);
 
         if (keycount == 0) {
-            PrintAndLogEx(FAILED, "Key not found (lfsr_common_prefix list is null). Nt = %08x", nt);
+            PrintAndLogEx(FAILED, "Key not found ( lfsr_common_prefix list is null ). Nt = %08x", nt);
             PrintAndLogEx(FAILED, "This is expected to happen in 25%% of all cases.");
             PrintAndLogEx(FAILED, "Trying again with a different reader nonce...");
             continue;
@@ -1239,7 +1239,7 @@ int mf_chinese_wipe(uint8_t *uid, const uint8_t *atqa, const uint8_t *sak) {
         }
 
         if (res) {
-            PrintAndLogEx(ERR, "error setting block %d (%d)", blockNo, res);
+            PrintAndLogEx(ERR, "error setting block %d ( %d )", blockNo, res);
             return res;
         }
     }
@@ -1566,7 +1566,7 @@ int detect_classic_nackbug(bool verbose) {
                     return PM3_SUCCESS;
                 }
                 default: {
-                    PrintAndLogEx(ERR, "errorcode from device  (" _RED_("%u") " )", ok);
+                    PrintAndLogEx(ERR, "errorcode from device  ( " _RED_("%u") " )", ok);
                     return PM3_EUNDEF;
                 }
             }
@@ -1790,11 +1790,11 @@ void mf_magic_print(uint16_t isMagic) {
     }
 
     if ((isMagic & MAGIC_FLAG_SUPER_GEN1) == MAGIC_FLAG_SUPER_GEN1) {
-        PrintAndLogEx(SUCCESS, "Magic capabilities... " _GREEN_("Super card ( ") _CYAN_("Gen 1") _GREEN_(" )"));
+        PrintAndLogEx(SUCCESS, "Magic capabilities... " _GREEN_("Super card") " ( " _CYAN_("Gen 1") " )");
     }
 
     if ((isMagic & MAGIC_FLAG_SUPER_GEN2) == MAGIC_FLAG_SUPER_GEN2) {
-        PrintAndLogEx(SUCCESS, "Magic capabilities... " _GREEN_("Super card ( ") _CYAN_("Gen 2") _GREEN_(" )"));
+        PrintAndLogEx(SUCCESS, "Magic capabilities... " _GREEN_("Super card") " ( " _CYAN_("Gen 2") " )");
     }
 
     if ((isMagic & MAGIC_FLAG_NTAG21X) == MAGIC_FLAG_NTAG21X) {

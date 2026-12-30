@@ -70,6 +70,20 @@ static int32_t spiffs_resp_err(const PacketResponseNG *resp) {
     return (resp->length >= sizeof(int32_t)) ? (int32_t)resp->data.asDwords[0] : 0;
 }
 
+// the device prints the text itself, its reply carries the result
+static int spiffs_wait_done(uint16_t cmd) {
+    PacketResponseNG resp;
+    if (WaitForResponseTimeout(cmd, &resp, 2000) == false) {
+        PrintAndLogEx(WARNING, "timeout while waiting for reply");
+        return PM3_ETIMEOUT;
+    }
+    if (resp.status != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "operation failed on device");
+        return resp.status;
+    }
+    return PM3_SUCCESS;
+}
+
 int flashmem_spiffs_load(const char *destfn, const uint8_t *data, size_t datalen) {
 
     int ret_val = PM3_SUCCESS;
@@ -145,7 +159,7 @@ int flashmem_spiffs_load(const char *destfn, const uint8_t *data, size_t datalen
             if (show_progress) {
                 PrintAndLogEx(NORMAL, "");
             }
-            PrintAndLogEx(FAILED, "device refused the write at " _YELLOW_("%u") " / " _YELLOW_("%zu") " bytes, %s (spiffs errno %d)", bytes_sent, datalen, spiffs_err_str(serr), serr);
+            PrintAndLogEx(FAILED, "device refused the write at " _YELLOW_("%u") " / " _YELLOW_("%zu") " bytes, %s ( spiffs errno %d )", bytes_sent, datalen, spiffs_err_str(serr), serr);
             if (serr == SPIFFS_ERR_FULL_RDV) {
                 PrintAndLogEx(HINT, "Hint: filesystem is full, try `" _YELLOW_("mem spiffs tree") "` and remove what you don't need");
             }
@@ -157,7 +171,7 @@ int flashmem_spiffs_load(const char *destfn, const uint8_t *data, size_t datalen
         bytes_sent += bytes_in_packet;
 
         if (show_progress && ((msclock() - last_update > 100) || (bytes_remaining == 0))) {
-            PrintAndLogEx(INPLACE, "Sent " _YELLOW_("%u") " / " _YELLOW_("%zu") " bytes  (" _YELLOW_("%u") "%%)"
+            PrintAndLogEx(INPLACE, "Sent " _YELLOW_("%u") " / " _YELLOW_("%zu") " bytes ( " _YELLOW_("%u") "%% )"
                           , bytes_sent
                           , datalen
                           , (uint32_t)((bytes_sent * 100) / datalen)
@@ -204,7 +218,7 @@ int flashmem_spiffs_download(char *fn, uint8_t fnlen, void **pdest, size_t *dest
     }
 
     uint32_t start_index = 0;
-    PrintAndLogEx(INFO, "downloading "_YELLOW_("%u") " bytes from `" _YELLOW_("%s") "` (spiffs)", len, fn);
+    PrintAndLogEx(INFO, "downloading "_YELLOW_("%u") " bytes from `" _YELLOW_("%s") "` ( spiffs )", len, fn);
 
     if (GetFromDevice(SPIFFS, *pdest, len, start_index, (uint8_t *)fn, fnlen, NULL, -1, true) == 0) {
         PrintAndLogEx(FAILED, "error, downloading from spiffs");
@@ -264,7 +278,7 @@ static int CmdFlashMemSpiFFSTest(const char *Cmd) {
     CLIParserFree(ctx);
     clearCommandBuffer();
     SendCommandNG(CMD_SPIFFS_TEST, NULL, 0);
-    return PM3_SUCCESS;
+    return spiffs_wait_done(CMD_SPIFFS_TEST);
 }
 
 static int CmdFlashMemSpiFFSCheck(const char *Cmd) {
@@ -297,10 +311,10 @@ static int CmdFlashMemSpiFFSTree(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
     CLIParserFree(ctx);
 
-    PrintAndLogEx(INFO, "--- " _CYAN_("Flash Memory tree (SPIFFS)") " -----------------");
+    PrintAndLogEx(INFO, "--- " _CYAN_("Flash Memory tree") " ( " _CYAN_("SPIFFS") " )" " -----------------");
     clearCommandBuffer();
     SendCommandNG(CMD_SPIFFS_PRINT_TREE, NULL, 0);
-    return PM3_SUCCESS;
+    return spiffs_wait_done(CMD_SPIFFS_PRINT_TREE);
 }
 
 static int CmdFlashMemSpiFFSInfo(const char *Cmd) {
@@ -316,10 +330,10 @@ static int CmdFlashMemSpiFFSInfo(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
     CLIParserFree(ctx);
 
-    PrintAndLogEx(INFO, "--- " _CYAN_("Flash Memory info (SPIFFS)") " -----------------");
+    PrintAndLogEx(INFO, "--- " _CYAN_("Flash Memory info") " ( " _CYAN_("SPIFFS") " )" " -----------------");
     clearCommandBuffer();
     SendCommandNG(CMD_SPIFFS_PRINT_FSINFO, NULL, 0);
-    return PM3_SUCCESS;
+    return spiffs_wait_done(CMD_SPIFFS_PRINT_FSINFO);
 }
 
 static int CmdFlashMemSpiFFSRemove(const char *Cmd) {
@@ -359,7 +373,7 @@ static int CmdFlashMemSpiFFSRemove(const char *Cmd) {
 
     if (resp.status != PM3_SUCCESS) {
         int32_t serr = spiffs_resp_err(&resp);
-        PrintAndLogEx(FAILED, "failed to remove `" _YELLOW_("%s") "`, %s (spiffs errno %d)", filename, spiffs_err_str(serr), serr);
+        PrintAndLogEx(FAILED, "failed to remove `" _YELLOW_("%s") "`, %s ( spiffs errno %d )", filename, spiffs_err_str(serr), serr);
         return PM3_EFLASH;
     }
 
@@ -411,7 +425,7 @@ static int CmdFlashMemSpiFFSRename(const char *Cmd) {
 
     if (resp.status != PM3_SUCCESS) {
         int32_t serr = spiffs_resp_err(&resp);
-        PrintAndLogEx(FAILED, "failed to rename `" _YELLOW_("%s") "`, %s (spiffs errno %d)", src, spiffs_err_str(serr), serr);
+        PrintAndLogEx(FAILED, "failed to rename `" _YELLOW_("%s") "`, %s ( spiffs errno %d )", src, spiffs_err_str(serr), serr);
         return PM3_EFLASH;
     }
 
@@ -424,7 +438,7 @@ static int CmdFlashMemSpiFFSCopy(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "mem spiffs copy",
-                  "Copy a file to another (destructively) in SPIFFS file system",
+                  "Copy a file to another ( destructively ) in SPIFFS file system",
                   "mem spiffs copy -s aaa.bin -d aaa_cpy.bin"
                  );
 
@@ -463,7 +477,7 @@ static int CmdFlashMemSpiFFSCopy(const char *Cmd) {
 
     if (resp.status != PM3_SUCCESS) {
         int32_t serr = spiffs_resp_err(&resp);
-        PrintAndLogEx(FAILED, "failed to copy `" _YELLOW_("%s") "`, %s (spiffs errno %d)", src, spiffs_err_str(serr), serr);
+        PrintAndLogEx(FAILED, "failed to copy `" _YELLOW_("%s") "`, %s ( spiffs errno %d )", src, spiffs_err_str(serr), serr);
         return PM3_EFLASH;
     }
 
@@ -519,7 +533,7 @@ static int CmdFlashMemSpiFFSDump(const char *Cmd) {
 
     // download from device
     uint32_t start_index = 0;
-    PrintAndLogEx(INFO, "downloading "_YELLOW_("%u") " bytes from `" _YELLOW_("%s") "` (spiffs)", len, src);
+    PrintAndLogEx(INFO, "downloading "_YELLOW_("%u") " bytes from `" _YELLOW_("%s") "` ( spiffs )", len, src);
     if (GetFromDevice(SPIFFS, dump, len, start_index, (uint8_t *)src, slen, NULL, -1, true) == false) {
         PrintAndLogEx(FAILED, "error, downloading from spiffs");
         free(dump);
@@ -590,7 +604,7 @@ static int CmdFlashMemSpiFFSFormat(const char *Cmd) {
 
     if (resp.status != PM3_SUCCESS) {
         int32_t serr = spiffs_resp_err(&resp);
-        PrintAndLogEx(FAILED, "format failed, %s (spiffs errno %d)", spiffs_err_str(serr), serr);
+        PrintAndLogEx(FAILED, "format failed, %s ( spiffs errno %d )", spiffs_err_str(serr), serr);
         return resp.status;
     }
 
@@ -686,7 +700,7 @@ static int CmdFlashMemSpiFFSView(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "SPIFFS file to view"),
-        arg_int0("c", "cols", "<dec>", "column breaks (def 16)"),
+        arg_int0("c", "cols", "<dec>", "column breaks ( def 16 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -717,7 +731,7 @@ static command_t CommandTable[] = {
     {"help",        CmdHelp,                  AlwaysAvailable, "This help"},
     {"test",        CmdFlashMemSpiFFSTest,    IfPm3Flash,      "Perform SPIFFS Operations tests"},
     {"-----------", CmdHelp,                  IfPm3Flash, "------------------- " _CYAN_("Operations") " -------------------"},
-    {"copy",        CmdFlashMemSpiFFSCopy,    IfPm3Flash, "Copy a file to another (destructively) in SPIFFS file system"},
+    {"copy",        CmdFlashMemSpiFFSCopy,    IfPm3Flash, "Copy a file to another ( destructively ) in SPIFFS file system"},
     {"check",       CmdFlashMemSpiFFSCheck,   IfPm3Flash, "Check/try to defrag faulty/fragmented file system"},
     {"dump",        CmdFlashMemSpiFFSDump,    IfPm3Flash, "Dump a file from SPIFFS file system"},
     {"format",      CmdFlashMemSpiFFSFormat,  IfPm3Flash, "Erase and recreate SPIFFS file system   * " _RED_("dangerous") " *" },

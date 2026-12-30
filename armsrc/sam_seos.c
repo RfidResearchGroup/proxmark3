@@ -130,7 +130,7 @@ static int sam_send_request_iso14a(const uint8_t *const request, const uint8_t r
             // uint16_t and was relayed on as a 253 byte answer.
             if (nfc_res < 2) {
                 if (g_dbglevel >= DBG_ERROR) {
-                    Dbprintf("SEOS relay: card exchange failed (%d)", nfc_res);
+                    Dbprintf("SEOS relay: card exchange failed ( %d )", nfc_res);
                 }
                 res = PM3_ECARDEXCHANGE;
                 goto out;

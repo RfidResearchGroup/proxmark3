@@ -941,7 +941,7 @@ int do_iclass_simulation(int simulationMode, uint8_t *reader_mac_buf) {
 
                     if (g_dbglevel ==  DBG_EXTENDED) {
                         Dbprintf("CSN: %02x %02x %02x %02x %02x %02x %02x %02x", csn[0], csn[1], csn[2], csn[3], csn[4], csn[5], csn[6], csn[7]);
-                        Dbprintf("RDR:  (len=%02d): %02x %02x %02x %02x %02x %02x %02x %02x %02x", len,
+                        Dbprintf("RDR:  ( len=%02d ): %02x %02x %02x %02x %02x %02x %02x %02x %02x", len,
                                  receivedCmd[0], receivedCmd[1], receivedCmd[2],
                                  receivedCmd[3], receivedCmd[4], receivedCmd[5],
                                  receivedCmd[6], receivedCmd[7], receivedCmd[8]);
@@ -2208,7 +2208,7 @@ void iClass_Dump(uint8_t *msg) {
         if (res) {
             memcpy(dataout + (8 * i), resp, 8);
         } else {
-            Dbprintf("failed to read block %u ( 0x%02x)", i, i);
+            Dbprintf("failed to read block %u ( 0x%02x )", i, i);
             dumpsuccess = false;
         }
     }
@@ -2873,7 +2873,7 @@ void iClass_TearBlock(iclass_tearblock_req_t *msg) {
 
                 if (erase_phase) {
                     DbpString("");
-                    DbpString(_MAGENTA_("Tearing! Write phase (post erase)"));
+                    DbpString(_MAGENTA_("Tearing! Write phase") " ( " _MAGENTA_("post erase") " )");
                     iclass_cmp_print(data_read_orig, data_read, "Original: ", "Read:     ");
                 } else {
                     DbpString("");
@@ -3013,7 +3013,7 @@ void iClass_TearBlock(iclass_tearblock_req_t *msg) {
             read_ok = true;
             tear_success = true;
             DbpString("");
-            DbpString("tear success (expected values)!");
+            DbpString("tear success ( expected values )!");
         }
 
         loop_count++;
@@ -3512,7 +3512,7 @@ fast_restore:
         revert_retries++;
         if (revert_retries >= 7) { // must always be an odd number!
             DbpString("");
-            DbpString(_CYAN_("Last Written Key (fast): "));
+            DbpString(_CYAN_("Last Written Key") " ( " _CYAN_("fast") " ): ");
             Dbhexdump(8, fast_restore_key, false);
             Dbprintf(_RED_("Attempted to restore original key for %3d times and failed. Stopping. Card is likely unusable."), revert_retries);
         }

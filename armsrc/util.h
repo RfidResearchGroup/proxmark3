@@ -104,6 +104,7 @@ void standalone_set_active(bool active);
 
 void switch_clock_to_ticks(void);
 void switch_clock_to_countsspclk(void);
+bool restore_countsspclk(uint8_t bits);
 
 bool data_available(void);
 bool data_available_fast(void);

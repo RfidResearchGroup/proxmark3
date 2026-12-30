@@ -292,7 +292,7 @@ static bool load_tags_from_flash(st25tb_data_t collection[MAX_SAVED_TAGS]) {
     // Verify file size
     uint32_t size = size_in_spiffs(HF_ST25TB_MULTI_SR_FILE);
     if (size != sizeof(g_stored_tags)) {
-        Dbprintf(_RED_("Flash file size mismatch (expected %zu, got %u). Wiping old file."),
+        Dbprintf(_RED_("Flash file size mismatch") " ( " _RED_("expected %zu, got %u") " )" _RED_(". Wiping old file."),
                  sizeof(g_stored_tags), size);
         // Remove corrupted file
         rdv40_spiffs_remove(HF_ST25TB_MULTI_SR_FILE, RDV40_SPIFFS_SAFETY_SAFE);
@@ -304,7 +304,7 @@ static bool load_tags_from_flash(st25tb_data_t collection[MAX_SAVED_TAGS]) {
                                 size, RDV40_SPIFFS_SAFETY_SAFE);
 
     if (res != SPIFFS_OK) {
-        Dbprintf(_RED_("Failed to read tag collection from flash (err %d)"), res);
+        Dbprintf(_RED_("Failed to read tag collection from flash") " ( " _RED_("err %d") " )", res);
         // Mark all as invalid if read failed
         for (int i = 0; i < MAX_SAVED_TAGS; i++)
             collection[i].data_valid = false;
@@ -480,7 +480,7 @@ static bool st25tb_tag_restore(const st25tb_data_t *stored_data_slot) {
 
     // Verify UID match before restoring
     if (tag_uid != stored_data_slot->uid) {
-        Dbprintf("Restore failed: UID mismatch (Tag: %llX, Slot: %llX)", tag_uid, stored_data_slot->uid);
+        Dbprintf("Restore failed: UID mismatch ( Tag: %llX, Slot: %llX )", tag_uid, stored_data_slot->uid);
         RF_SWTICH_OFF();
         return false;
     }
@@ -529,7 +529,7 @@ static bool st25tb_tag_restore(const st25tb_data_t *stored_data_slot) {
                     break;
                 }
             } else {
-                Dbprintf("Counter block %d already has the target value (0x%08X). Skipping write.",
+                Dbprintf("Counter block %d already has the target value ( 0x%08X ). Skipping write.",
                          block_address, stored_value);
             }
         } else {
@@ -750,7 +750,7 @@ static int8_t st25tb_tear_off_consolidate_block(const uint8_t block_address, uin
     result = st25tb_tear_off_retry_write_verify(block_address, consolidation_value - 1,
                                                 TEAR_OFF_WRITE_RETRY_COUNT, 0, read_back_value);
     if (result != 0) {
-        Dbprintf("Consolidation failed at step 1 (write 0x%08X)", consolidation_value - 1);
+        Dbprintf("Consolidation failed at step 1 ( write 0x%08X )", consolidation_value - 1);
         return -1;
     }
 
@@ -759,7 +759,7 @@ static int8_t st25tb_tear_off_consolidate_block(const uint8_t block_address, uin
         result = st25tb_tear_off_retry_write_verify(block_address, consolidation_value - 2,
                                                     TEAR_OFF_WRITE_RETRY_COUNT, 0, read_back_value);
         if (result != 0) {
-            Dbprintf("Consolidation failed at step 2 (write 0x%08X)", consolidation_value - 2);
+            Dbprintf("Consolidation failed at step 2 ( write 0x%08X )", consolidation_value - 2);
             return -1;
         }
     }
@@ -773,11 +773,11 @@ static int8_t st25tb_tear_off_consolidate_block(const uint8_t block_address, uin
                                                      TEAR_OFF_CONSOLIDATE_WAIT_READ_COUNT,
                                                      TEAR_OFF_CONSOLIDATE_WAIT_MS, read_back_value);
             if (result != 0) {
-                Dbprintf("Consolidation failed stability check (long wait)");
+                Dbprintf("Consolidation failed stability check ( long wait )");
                 return -1;
             }
         } else {
-            Dbprintf("Consolidation failed stability check (short wait)");
+            Dbprintf("Consolidation failed stability check ( short wait )");
             return -1;
         }
     }
@@ -907,7 +907,7 @@ static int8_t st25tb_tear_off_write_counter(uint8_t block_address, uint32_t targ
     for (;;) {
         // Safety check: ensure we don't go below the safety threshold
         if (tear_off_value < safety_value) {
-            Dbprintf("Stopped. Safety threshold reached (next value 0x%08X < safety 0x%08X)",
+            Dbprintf("Stopped. Safety threshold reached ( next value 0x%08X < safety 0x%08X )",
                      tear_off_value, safety_value);
             return -1;
         }
@@ -1013,7 +1013,7 @@ static void run_learn_function(void) {
         // Store tag data in collection
         memcpy(&g_stored_tags[slot_index], &temp_tag_data, sizeof(st25tb_data_t));
         g_stored_tags[slot_index].data_valid = true;
-        Dbprintf("Stored tag in Slot %d. (UID: %llX)", slot_index, temp_tag_data.uid);
+        Dbprintf("Stored tag in Slot %d. ( UID: %llX )", slot_index, temp_tag_data.uid);
 
         // Save collection to flash
         if (save_tags_to_flash(g_stored_tags)) {
@@ -1038,7 +1038,7 @@ static void run_restore_function(void) {
         int slot = find_tag_by_uid(tag_uid);
 
         if (slot != -1) {
-            Dbprintf("Found matching tag in Slot %d (UID: %llX). Restoring...", slot, tag_uid);
+            Dbprintf("Found matching tag in Slot %d ( UID: %llX ). Restoring...", slot, tag_uid);
 
             current_state = STATE_BUSY; // Indicate busy during restore attempt
             update_leds_mode(g_current_mode);
@@ -1135,10 +1135,10 @@ void RunMod(void) {
         // --- Update Display (only if mode changed) ---
         if (mode_display_update) {
             if (g_current_mode == MODE_LEARN) {
-                Dbprintf("Mode: " _YELLOW_("Learn") ". (Cnt: %d/%d)",
+                Dbprintf("Mode: " _YELLOW_("Learn") ". ( Cnt: %d/%d )",
                          g_valid_tag_count, MAX_SAVED_TAGS);
             } else {
-                Dbprintf("Mode: " _BLUE_("Restore") ". (Cnt: %d/%d)",
+                Dbprintf("Mode: " _BLUE_("Restore") ". ( Cnt: %d/%d )",
                          g_valid_tag_count, MAX_SAVED_TAGS);
             }
             mode_display_update = false;

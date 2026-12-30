@@ -690,7 +690,7 @@ int saveFileVCD(const char *preferredName, const char *scope, const char **chan_
         free(fileName);
         return PM3_EFILE;
     }
-    PrintAndLogEx(SUCCESS, "Saved " _YELLOW_("%u") " samples to VCD file `" _YELLOW_("%s") "` (view in PulseView/GTKWave)", n, fileName);
+    PrintAndLogEx(SUCCESS, "Saved " _YELLOW_("%u") " samples to VCD file `" _YELLOW_("%s") "` ( view in PulseView/GTKWave )", n, fileName);
     free(fileName);
     return PM3_SUCCESS;
 }
@@ -3076,7 +3076,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         // load blocks (i) from 0..N, but check sptr against total data length, not `i`
         for (int i = 0; sptr < maxdatalen; i++) {
             if (sptr + MFBLOCK_SIZE > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -3110,7 +3110,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         // load blocks (i) from 0..N, but check sptr against total data length, not `i`
         for (int i = 0; sptr < maxdatalen; i++) {
             if (sptr + MFBLOCK_SIZE > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -3135,7 +3135,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         size_t sptr = 0;
         for (int i = 0; i < maxdatalen; i++) {
             if (sptr + 4 > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -3170,7 +3170,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         size_t sptr = 0;
         for (int i = 0; i < 256; i++) {
             if (sptr + 4 > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -3209,7 +3209,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         size_t sptr = 0;
         for (int i = 0; i < (maxdatalen / 4); i++) {
             if (sptr + 4 > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -3329,7 +3329,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         size_t sptr = 0;
         for (int i = 0; i < (maxdatalen / PICOPASS_BLOCK_SIZE); i++) {
             if (sptr + PICOPASS_BLOCK_SIZE > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -3350,7 +3350,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         size_t sptr = 0;
         for (int i = 0; i < (maxdatalen / 4); i++) {
             if (sptr + 4 > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -3371,7 +3371,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         size_t sptr = 0;
         for (int i = 0; i < (maxdatalen / 4); i++) {
             if (sptr + 4 > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -3392,7 +3392,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         size_t sptr = 0;
         for (int i = 0; i < (maxdatalen / 4); i++) {
             if (sptr + 4 > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -3413,7 +3413,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         size_t sptr = 0;
         for (int i = 0; i < (maxdatalen / 4); i++) {
             if (sptr + 4 > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -3443,7 +3443,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
                         );
 
         if (*datalen > ISO15693_TAG_MAX_SIZE) {
-            PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen"
+            PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen"
                           , ISO15693_TAG_MAX_SIZE
                           , ISO15693_TAG_MAX_SIZE
                           , *datalen
@@ -3454,7 +3454,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         }
         tag->pagesCount = *datalen / 4;
         if (tag->pagesCount > ISO15693_TAG_MAX_PAGES) {
-            PrintAndLogEx(ERR, "loadFileJSONex: maxpagecount=%d (%04x)   pagecount=%u (%04x) -- exceeded maxpagecount"
+            PrintAndLogEx(ERR, "loadFileJSONex: maxpagecount=%d ( %04x )   pagecount=%u ( %04x ) -- exceeded maxpagecount"
                           , ISO15693_TAG_MAX_PAGES
                           , ISO15693_TAG_MAX_PAGES
                           , tag->pagesCount
@@ -3478,7 +3478,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
 
         for (uint32_t i = 0; i < (maxdatalen / 4) ; i++) {
             if (((i + 1) * 4) > ISO15693_TAG_MAX_SIZE) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen"
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen"
                               , maxdatalen
                               , maxdatalen
                               , i
@@ -3501,7 +3501,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
 
         tag->pagesCount = sptr / 4;
         if (tag->pagesCount > ISO15693_TAG_MAX_PAGES) {
-            PrintAndLogEx(ERR, "loadFileJSONex: maxpagecount=%d (%04x)   pagecount=%u (%04x) -- exceeded maxpagecount"
+            PrintAndLogEx(ERR, "loadFileJSONex: maxpagecount=%d ( %04x )   pagecount=%u ( %04x ) -- exceeded maxpagecount"
                           , ISO15693_TAG_MAX_PAGES
                           , ISO15693_TAG_MAX_PAGES
                           , tag->pagesCount
@@ -3525,7 +3525,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
 
         for (uint32_t i = 0; i < (maxdatalen / 8) ; i++) {
             if (((i + 1) * 8) > ISO15693_TAG_MAX_SIZE) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen"
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen"
                               , maxdatalen
                               , maxdatalen
                               , i
@@ -3548,7 +3548,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
 
         tag->pagesCount = sptr / 8;
         if (tag->pagesCount > ISO15693_TAG_MAX_PAGES) {
-            PrintAndLogEx(ERR, "loadFileJSONex: maxpagecount=%d (%04x)   pagecount=%u (%04x) -- exceeded maxpagecount"
+            PrintAndLogEx(ERR, "loadFileJSONex: maxpagecount=%d ( %04x )   pagecount=%u ( %04x ) -- exceeded maxpagecount"
                           , ISO15693_TAG_MAX_PAGES
                           , ISO15693_TAG_MAX_PAGES
                           , tag->pagesCount
@@ -3616,7 +3616,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
                 ((tag->pagesCount * tag->bytesPerPage) > ISO15693_TAG_MAX_SIZE) ||
                 (tag->pagesCount == 0) ||
                 (tag->bytesPerPage == 0)) {
-            PrintAndLogEx(ERR, "loadFileJSONex: pagesCount=%u (%04x)    bytesPerPage=%u (%04x) -- invalid tag memory layout"
+            PrintAndLogEx(ERR, "loadFileJSONex: pagesCount=%u ( %04x )  bytesPerPage=%u ( %04x ) -- invalid tag memory layout"
                           , tag->pagesCount
                           , tag->pagesCount
                           , tag->bytesPerPage
@@ -3649,7 +3649,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         for (uint16_t i = 0; i < tag->pagesCount ; i++) {
 
             if (((i + 1) * tag->bytesPerPage) > ISO15693_TAG_MAX_SIZE) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen"
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen"
                               , maxdatalen
                               , maxdatalen
                               , i
@@ -3678,7 +3678,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         size_t sptr = 0;
         for (int i = 0; i < 64; i++) {
             if (sptr + 16 > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -3791,7 +3791,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         for (int i = 0; i < 64; i++) {
 
             if ((sptr + (AES_KEY_LEN * 2)) > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 break;
             }
 
@@ -3997,7 +3997,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         size_t sptr = 0;
         for (int i = 0; i < (maxdatalen / 4); i++) {
             if (sptr + 4 > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -4018,7 +4018,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         size_t sptr = 0;
         for (int i = 0; i < (maxdatalen / 2); i++) {
             if (sptr + 2 > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -4039,7 +4039,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         size_t sptr = 0;
         for (int i = 0; i < (maxdatalen / 32); i++) {
             if (sptr + 32 > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -4060,7 +4060,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         size_t sptr = 0;
         for (int i = 0; i < (maxdatalen / 8); i++) {
             if (sptr + 8 > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -4092,7 +4092,7 @@ int loadFileJSONex(const char *preferredName, void *data, size_t maxdatalen, siz
         size_t sptr = 0;
         for (int i = 0; i < (maxdatalen / 16); i++) {
             if (sptr + 16 > maxdatalen) {
-                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu (%04zx)   block (i)=%4d (%04x)   sptr=%zu (%04zx) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
+                PrintAndLogEx(ERR, "loadFileJSONex: maxdatalen=%zu ( %04zx )   block ( i )=%4d ( %04x )   sptr=%zu ( %04zx ) -- exceeded maxdatalen", maxdatalen, maxdatalen, i, i, sptr, sptr);
                 retval = PM3_EMALLOC;
                 goto out;
             }
@@ -4171,13 +4171,13 @@ int loadFileJSONrootArray(const char *preferredName, void **proot, bool verbose)
 
     *root = json_load_file(path, 0, &error);
     if (!*root) {
-        PrintAndLogEx(ERR, "json (%s) error on line %d: %s", path, error.line, error.text);
+        PrintAndLogEx(ERR, "json ( %s ) error on line %d: %s", path, error.line, error.text);
         retval = PM3_ESOFT;
         goto out;
     }
 
     if (!json_is_array(*root)) {
-        PrintAndLogEx(ERR, "Invalid json (%s) format. root must be an array.", path);
+        PrintAndLogEx(ERR, "Invalid json ( %s ) format. root must be an array.", path);
         json_decref(*root);
         *root = NULL;
         retval = PM3_ESOFT;
@@ -5519,7 +5519,7 @@ static int taginfo_layout(const taginfo_mem_t *m, taginfo_scan_t *sc) {
 
 void taginfo_print_gaps(const taginfo_scan_t *sc) {
     if (sc->unreadable) {
-        PrintAndLogEx(WARNING, "%zu unreadable byte%s (" _YELLOW_("XX") " or " _YELLOW_("--") ") stored as 00", sc->unreadable, (sc->unreadable == 1) ? "" : "s");
+        PrintAndLogEx(WARNING, "%zu unreadable byte%s ( " _YELLOW_("XX") " or " _YELLOW_("--") " ) stored as 00", sc->unreadable, (sc->unreadable == 1) ? "" : "s");
     }
 
     if (sc->missing) {

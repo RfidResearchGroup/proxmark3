@@ -68,7 +68,7 @@ static void append(uint8_t *entry, size_t entry_len) {
 }
 
 void ModInfo(void) {
-    DbpString(_YELLOW_("  LF - HID facility code bruteforce - (ss23)"));
+    DbpString(_YELLOW_("  LF - HID facility code bruteforce -") " ( " _YELLOW_("ss23") " )");
 }
 
 void RunMod(void) {
@@ -150,7 +150,7 @@ void RunMod(void) {
         hid_calculate_checksum_and_set(&high, &low, 1, fc);
 
         // Print actual code to brute
-        Dbprintf("[=] TAG ID: %x%08x (%d) - FC: %u - Card: %u", high, low, (low >> 1) & 0xFFFF, fc, 1);
+        Dbprintf("[=] TAG ID: %x%08x ( %d ) - FC: %u - Card: %u", high, low, (low >> 1) & 0xFFFF, fc, 1);
 
         LED_A_ON();
         LED_D_ON();

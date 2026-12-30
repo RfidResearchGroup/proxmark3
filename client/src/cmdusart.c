@@ -150,12 +150,12 @@ static int usart_bt_testcomm(uint32_t baudrate, uint8_t parity) {
     uint8_t data[PM3_CMD_DATA_SIZE] = {0x00};
     size_t len = 0;
 
-    PrintAndLogEx(SUCCESS, "TX (%3zu):%.*s at %u 8%c1", strlen(string), (int)strlen(string), string, baudrate, parity);
+    PrintAndLogEx(SUCCESS, "TX ( %3zu ):%.*s at %u 8%c1", strlen(string), (int)strlen(string), string, baudrate, parity);
 
     // 1000, such large timeout needed
     ret = usart_txrx((uint8_t *)string, strlen(string), data, &len, 1000);
     if (ret == PM3_SUCCESS) {
-        PrintAndLogEx(SUCCESS, "RX (%3zu):%.*s", len, (int)len, data);
+        PrintAndLogEx(SUCCESS, "RX ( %3zu ):%.*s", len, (int)len, data);
         if (str_startswith((char *)data, "hc01.comV2.0") ||
                 str_startswith((char *)data, "www.hc01.com") ||
                 str_startswith((char *)data, "BT SPP V4.0")) {
@@ -213,7 +213,7 @@ static int CmdUsartBtFactory(const char *Cmd) {
 
     PrintAndLogEx(WARNING, _RED_("WARNING: process only if strictly needed!"));
     PrintAndLogEx(WARNING, "This requires BT turned ON and NOT connected!");
-    PrintAndLogEx(WARNING, "Is the add-on blue light blinking? (Say 'n' if you want to abort) [y/n]");
+    PrintAndLogEx(WARNING, "Is the add-on blue light blinking? ( Say 'n' if you want to abort ) [y/n]");
 
     char input[3];
     if ((fgets(input, sizeof(input), stdin) == NULL) || (strncmp(input, "y\n", sizeof(input)) != 0)) {
@@ -260,11 +260,11 @@ static int CmdUsartBtFactory(const char *Cmd) {
         string = "AT+NAMEPM3_RDV4.0";
     }
 
-    PrintAndLogEx(SUCCESS, "TX (%3zu):%.*s", strlen(string), (int)strlen(string), string);
+    PrintAndLogEx(SUCCESS, "TX ( %3zu ):%.*s", strlen(string), (int)strlen(string), string);
 
     int ret = usart_txrx((uint8_t *)string, strlen(string), data, &len, 1000);
     if (ret == PM3_SUCCESS) {
-        PrintAndLogEx(SUCCESS, "RX (%3zu):%.*s", len, (int)len, data);
+        PrintAndLogEx(SUCCESS, "RX ( %3zu ):%.*s", len, (int)len, data);
         if (strstr((char *)data, "OK")) {
             PrintAndLogEx(SUCCESS, "Name set to " _GREEN_("PM3_RDV4.0"));
         } else {
@@ -280,11 +280,11 @@ static int CmdUsartBtFactory(const char *Cmd) {
     memset(data, 0, sizeof(data));
     len = 0;
     string = "AT+ROLE=S";
-    PrintAndLogEx(SUCCESS, "TX (%3zu):%.*s", strlen(string), (int)strlen(string), string);
+    PrintAndLogEx(SUCCESS, "TX ( %3zu ):%.*s", strlen(string), (int)strlen(string), string);
 
     ret = usart_txrx((uint8_t *)string, strlen(string), data, &len, 1000);
     if (ret == PM3_SUCCESS) {
-        PrintAndLogEx(SUCCESS, "RX (%3zu):%.*s", len, (int)len, data);
+        PrintAndLogEx(SUCCESS, "RX ( %3zu ):%.*s", len, (int)len, data);
         if (strstr((char *)data, "OK")) {
             PrintAndLogEx(SUCCESS, "Role set to " _GREEN_("Slave"));
         } else {
@@ -306,11 +306,11 @@ static int CmdUsartBtFactory(const char *Cmd) {
         string = "AT+PIN1234";
     }
 
-    PrintAndLogEx(SUCCESS, "TX (%3zu):%.*s", strlen(string), (int)strlen(string), string);
+    PrintAndLogEx(SUCCESS, "TX ( %3zu ):%.*s", strlen(string), (int)strlen(string), string);
 
     ret = usart_txrx((uint8_t *)string, strlen(string), data, &len, 1000);
     if (ret == PM3_SUCCESS) {
-        PrintAndLogEx(SUCCESS, "RX (%3zu):%.*s", len, (int)len, data);
+        PrintAndLogEx(SUCCESS, "RX ( %3zu ):%.*s", len, (int)len, data);
         if (strstr((char *)data, "OK")) {
             PrintAndLogEx(SUCCESS, "PIN set to " _GREEN_("1234"));
         } else {
@@ -329,11 +329,11 @@ static int CmdUsartBtFactory(const char *Cmd) {
             memset(data, 0, sizeof(data));
             len = 0;
             string = "AT+PN";
-            PrintAndLogEx(SUCCESS, "TX (%3zu):%.*s", strlen(string), (int)strlen(string), string);
+            PrintAndLogEx(SUCCESS, "TX ( %3zu ):%.*s", strlen(string), (int)strlen(string), string);
 
             ret = usart_txrx((uint8_t *)string, strlen(string), data, &len, 1000);
             if (ret == PM3_SUCCESS) {
-                PrintAndLogEx(SUCCESS, "RX (%3zu):%.*s", len, (int)len, data);
+                PrintAndLogEx(SUCCESS, "RX ( %3zu ):%.*s", len, (int)len, data);
                 if (strcmp((char *)data, "OK None") == 0) {
                     PrintAndLogEx(SUCCESS, "Parity set to " _GREEN_("None"));
                 } else {
@@ -349,11 +349,11 @@ static int CmdUsartBtFactory(const char *Cmd) {
             memset(data, 0, sizeof(data));
             len = 0;
             string = BTADDON_BAUD_AT;
-            PrintAndLogEx(SUCCESS, "TX (%3zu):%.*s", strlen(string), (int)strlen(string), string);
+            PrintAndLogEx(SUCCESS, "TX ( %3zu ):%.*s", strlen(string), (int)strlen(string), string);
 
             ret = usart_txrx((uint8_t *)string, strlen(string), data, &len, 1000);
             if (ret == PM3_SUCCESS) {
-                PrintAndLogEx(SUCCESS, "RX (%3zu):%.*s", len, (int)len, data);
+                PrintAndLogEx(SUCCESS, "RX ( %3zu ):%.*s", len, (int)len, data);
                 if (strcmp((char *)data, "OK" BTADDON_BAUD_NUM) == 0) {
                     PrintAndLogEx(SUCCESS, "Baudrate set to " _GREEN_(BTADDON_BAUD_NUM));
                 } else {
@@ -369,11 +369,11 @@ static int CmdUsartBtFactory(const char *Cmd) {
         memset(data, 0, sizeof(data));
         len = 0;
         string = "AT+BAUD=115200,N";
-        PrintAndLogEx(SUCCESS, "TX (%3zu):%.*s", strlen(string), (int)strlen(string), string);
+        PrintAndLogEx(SUCCESS, "TX ( %3zu ):%.*s", strlen(string), (int)strlen(string), string);
 
         ret = usart_txrx((uint8_t *)string, strlen(string), data, &len, 1000);
         if (ret == PM3_SUCCESS) {
-            PrintAndLogEx(SUCCESS, "RX (%3zu):%.*s", len, (int)len, data);
+            PrintAndLogEx(SUCCESS, "RX ( %3zu ):%.*s", len, (int)len, data);
             if (strstr((char *)data, "OK") != NULL) {
                 PrintAndLogEx(SUCCESS, "Parity set to " _GREEN_("None") " and Baudrate set to " _GREEN_("115200"));
             } else {
@@ -416,7 +416,7 @@ static int CmdUsartBtPin(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1("p", "pin", "<dec>", "Desired PIN number (4 digits)"),
+        arg_str1("p", "pin", "<dec>", "Desired PIN number ( 4 digits )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -547,10 +547,10 @@ static int CmdUsartTXRX(const char *Cmd) {
     CLIParserInit(&ctx, "usart txrx",
                   "Send string over USART and wait for response.\n"
                   "WARNING: if used in USART HOST mode, you can only send AT commands\n"
-                  "to add-on when BT connection is not established (LED needs to be blinking)\n"
+                  "to add-on when BT connection is not established ( LED needs to be blinking )\n"
                   _RED_("Any other usage in USART HOST mode will have side-effects!"),
 
-                  "usart txrx -d \"AT+VERSION\"               -> Talking to BT add-on (when no connection)\n"
+                  "usart txrx -d \"AT+VERSION\"               -> Talking to BT add-on ( when no connection )\n"
                   "usart txrx -t 2000 -d \"AT+SOMESTUFF\\r\\n\" -> Talking to a target requiring longer time and end-of-line chars"
                  );
 
@@ -599,12 +599,12 @@ static int CmdUsartTXRX(const char *Cmd) {
 
     uint8_t data[PM3_CMD_DATA_SIZE] = {0x00};
     size_t len = 0;
-    PrintAndLogEx(SUCCESS, "TX (%3zu):%.*s", strlen(clean), (int)strlen(clean), clean);
+    PrintAndLogEx(SUCCESS, "TX ( %3zu ):%.*s", strlen(clean), (int)strlen(clean), clean);
     int ret = usart_txrx((uint8_t *)clean, strlen(clean), data, &len, waittime);
     if (ret != PM3_SUCCESS)
         return ret;
 
-    PrintAndLogEx(SUCCESS, "RX (%3zu):%.*s", len, (int)len, data);
+    PrintAndLogEx(SUCCESS, "RX ( %3zu ):%.*s", len, (int)len, data);
     return PM3_SUCCESS;
 }
 

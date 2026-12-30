@@ -54,7 +54,7 @@ These run over any active connection — USB, BLE, or WiFi.
 [#]   Charge.............. 83 %  4.07 V  34.7 C  charge done
 [#]   Capacity............ 392 / 473 mAh, health 94 %
 [#] BWM
-[#]   Firmware............ V10 on ESP32-C2, link 1.5 Mbps, BLE off
+[#]   Firmware............ V11 on ESP32-C2, link 1.5 Mbps, BLE off
 [#] Power
 [#]   Power save.......... on, auto-off on USB unplug
 [#]   Flipper............. not attached
@@ -203,10 +203,9 @@ pm5 bwm name --set MyPM5    # set the BLE name to 'MyPM5'
 ```
 
 The name is stored on the BWM in NVS, so it persists across power cycles. The BWM
-applies the advertised name at BLE start-up, so setting a name reboots the BWM to
-make it take effect — this briefly drops a BLE or WiFi connection, so reconnect
-after a few seconds. Over USB the reboot is not noticeable, since the client stays
-connected to the PM5 while only the BWM's ESP restarts.
+applies the advertised name at BLE start-up, so after setting a name the client
+resets the PM5, which reboots the BWM too — this drops the connection (USB, BLE or
+WiFi), so reconnect after a few seconds.
 
 > [!NOTE]
 > If a device is connected over BLE when you change the name, the running

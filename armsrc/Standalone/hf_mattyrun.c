@@ -427,7 +427,7 @@ void RunMod(void) {
             for (uint8_t keyType = 0; keyType < 2 && !err; ++keyType) {
                 for (uint8_t sec = 0; sec < sectorsCnt && !err; ++sec) {
                     uint64_t currentKey = 0;
-                    Dbprintf("[=] Testing sector %3" PRIu8 " (block %3" PRIu8 ") for key %c",
+                    Dbprintf("[=] Testing sector %3" PRIu8 " ( block %3" PRIu8 " ) for key %c",
                              sec, FirstBlockOfSector(sec), (keyType == 0) ? 'A' : 'B');
                     int key = saMifareChkKeys(FirstBlockOfSector(sec), keyType, true,
                                               mfcKeyCount, &mfcKeys[0], &currentKey);
@@ -450,7 +450,7 @@ void RunMod(void) {
                             case (MIFARE_4K_MAXSECTOR + 2):
                                 break;
                             default:
-                                Dbprintf("[" _RED_("!") "] " _RED_("Unexpected number of sectors (%" PRIu8 ")!"),
+                                Dbprintf("[" _RED_("!") "] " _RED_("Unexpected number of sectors ( %" PRIu8 " )!"),
                                          sec);
                                 SpinErr(LED_D, 250, 3);
                                 allKeysFound = false;

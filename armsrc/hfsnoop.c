@@ -209,7 +209,7 @@ int HfSniff(uint32_t samplesToSkip, uint32_t triggersToSkip, uint32_t *len, uint
             skipSniff(mem, *len, skipMode, skipRatio);
 
         if (g_dbglevel >= DBG_INFO) {
-            Dbprintf("Trigger kicked in (%d >= 180)", r);
+            Dbprintf("Trigger kicked in ( %d >= 180 )", r);
             Dbprintf("Collected %u samples", *len);
         }
     }

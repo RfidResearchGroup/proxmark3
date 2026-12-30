@@ -314,7 +314,7 @@ static int print_aiddf_description(json_t *root, uint8_t aid[3], char *fmt, bool
     json_t *elm = find_aiddf_entry(root, aid_num);
 
     if (elm == NULL) {
-        PrintAndLogEx(INFO, fmt, " (unknown)");
+        PrintAndLogEx(INFO, fmt, " ( unknown )");
         return PM3_ENODATA;
     }
     const char *vaid = aiddf_json_get_str(elm, "AID");

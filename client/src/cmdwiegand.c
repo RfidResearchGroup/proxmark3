@@ -58,9 +58,9 @@ static int wiegand_print_new_pacs_verbose(const wiegand_message_t *packed, const
 
     PrintAndLogEx(INFO, "----------------------- " _CYAN_("PACS Encoding") " ------------------------");
     PrintAndLogEx(SUCCESS, "New PACS......... " _GREEN_("0x %s"), sprint_hex_inrow(pacs, pacs_len));
-    PrintAndLogEx(INFO, "With Sentinel.... " _GREEN_("0b %s") " (%zu-bit)", rawbin, strlen(rawbin));
+    PrintAndLogEx(INFO, "With Sentinel.... " _GREEN_("0b %s") " ( %zu-bit )", rawbin, strlen(rawbin));
     PrintAndLogEx(SUCCESS, "Wiegand --raw.... " _YELLOW_("0x %s"), sprint_hex_inrow(raw, raw_len));
-    PrintAndLogEx(INFO, "Without Sentinel. " _GREEN_("0b %s") " (%zu-bit)", binstr, strlen(binstr));
+    PrintAndLogEx(INFO, "Without Sentinel. " _GREEN_("0b %s") " ( %zu-bit )", binstr, strlen(binstr));
     return PM3_SUCCESS;
 }
 
@@ -448,8 +448,8 @@ static int CmdWiegandDowngrade(const char *Cmd) {
 static command_t CommandTable[] = {
     {"help",    CmdHelp,           AlwaysAvailable, "This help"},
     {"list",    CmdWiegandList,    AlwaysAvailable, "List available wiegand formats"},
-    {"encode",  CmdWiegandEncode,  AlwaysAvailable, "Encode to wiegand raw hex (currently for HID Prox)"},
-    {"decode",  CmdWiegandDecode,  AlwaysAvailable, "Convert raw hex to decoded wiegand format (currently for HID Prox)"},
+    {"encode",  CmdWiegandEncode,  AlwaysAvailable, "Encode to wiegand raw hex ( currently for HID Prox )"},
+    {"decode",  CmdWiegandDecode,  AlwaysAvailable, "Convert raw hex to decoded wiegand format ( currently for HID Prox )"},
     {"downgrade", CmdWiegandDowngrade, AlwaysAvailable, "Downgrade a HID credential to iCLASS, MIFARE Classic or HID Prox"},
     {NULL, NULL, NULL, NULL}
 };

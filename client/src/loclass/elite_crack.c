@@ -520,7 +520,7 @@ int calculateMasterKey(uint8_t first16bytes[], uint8_t kcus[]) {
         return PM3_ESOFT;
     }
 
-    PrintAndLogEx(SUCCESS, "--- " _CYAN_("High security custom key (Kcus)") " ---");
+    PrintAndLogEx(SUCCESS, "--- " _CYAN_("High security custom key") " ( " _CYAN_("Kcus") " )" " ---");
     PrintAndLogEx(SUCCESS, "Standard format... %s", sprint_hex_inrow(key64_stdformat, sizeof(key64_stdformat)));
     PrintAndLogEx(SUCCESS, "iCLASS format..... " _GREEN_("%s"), sprint_hex_inrow(key64, sizeof(key64)));
     PrintAndLogEx(SUCCESS, "Key verified ( " _GREEN_("ok") " )");

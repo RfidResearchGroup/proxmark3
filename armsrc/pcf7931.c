@@ -621,7 +621,7 @@ static int RealWritePCF7931(
     }
     uint32_t phase = starts[k] % PCF7931_BLOCK_SAMPLES;
     if (g_dbglevel >= DBG_EXTENDED) {
-        Dbprintf("block %u start sample %u phase %u (expected %u..%u)", k, starts[k], phase, PCF7931_RAW_MIN_START, PCF7931_RAW_MAX_START);
+        Dbprintf("block %u start sample %u phase %u ( expected %u..%u )", k, starts[k], phase, PCF7931_RAW_MIN_START, PCF7931_RAW_MAX_START);
     }
     if (phase < PCF7931_RAW_MIN_START || phase > PCF7931_RAW_MAX_START) {
         return PM3_EFAILED;
@@ -653,7 +653,7 @@ void WritePCF7931(
         Dbprintf("Offsets : %d us on the low pulses width, %d us on the low pulses positions", offsetPulseWidth, offsetPulsePosition);
     }
 
-    Dbprintf("Password (LSB first on each byte): %02x %02x %02x %02x %02x %02x %02x", pass1, pass2, pass3, pass4, pass5, pass6, pass7);
+    Dbprintf("Password ( LSB first on each byte ): %02x %02x %02x %02x %02x %02x %02x", pass1, pass2, pass3, pass4, pass5, pass6, pass7);
     Dbprintf("Block address : %02x", address);
     Dbprintf("Byte address : %02x", byte);
     Dbprintf("Data : %02x", data);

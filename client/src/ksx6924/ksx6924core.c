@@ -344,7 +344,7 @@ void KSX6924PrintPurseInfo(const struct ksx6924_purse_info *purseInfo) {
     PrintAndLogEx(INFO, "--- " _CYAN_("KS X 6924 Purse Info") " ---------------------------");
     PrintAndLogEx(INFO, "");
     if (ksx6924_adf_len > 0) {
-        PrintAndLogEx(INFO, "  ADF (application) ..................... %s ( %s )", sprint_hex_inrow(ksx6924_adf, ksx6924_adf_len),
+        PrintAndLogEx(INFO, "  ADF ( application ) ................... %s ( %s )", sprint_hex_inrow(ksx6924_adf, ksx6924_adf_len),
                       KSX6924LookupBrand(ksx6924_adf, ksx6924_adf_len, KSX6924_UNKNOWN));
     }
     if (ksx6924_files_count > 0) {
@@ -354,12 +354,12 @@ void KSX6924PrintPurseInfo(const struct ksx6924_purse_info *purseInfo) {
     }
     PrintAndLogEx(INFO, "  cardType .............................. %02x ( %s )", purseInfo->cardType,
                   KSX6924LookupCardType(purseInfo->cardType, KSX6924_UNKNOWN));
-    PrintAndLogEx(INFO, "  alg (encryption algorithm) ............ %02x ( %s )", purseInfo->alg,
+    PrintAndLogEx(INFO, "  alg ( encryption algorithm ) .......... %02x ( %s )", purseInfo->alg,
                   KSX6924LookupAlg(purseInfo->alg, KSX6924_UNKNOWN));
-    PrintAndLogEx(INFO, "  vk (keyset version) ................... %02x", purseInfo->vk);
-    PrintAndLogEx(INFO, "  idCenter (issuer ID) .................. %02x ( %s )", purseInfo->idCenter,
+    PrintAndLogEx(INFO, "  vk ( keyset version ) ................. %02x", purseInfo->vk);
+    PrintAndLogEx(INFO, "  idCenter ( issuer ID ) ................ %02x ( %s )", purseInfo->idCenter,
                   KSX6924LookupTMoneyIDCenter(purseInfo->idCenter, KSX6924_UNKNOWN));
-    PrintAndLogEx(INFO, "  CSN (card number) ..................... %s", purseInfo->csn);
+    PrintAndLogEx(INFO, "  CSN ( card number ) ................... %s", purseInfo->csn);
     PrintAndLogEx(INFO, "  idtr (card usage authentication ID) ... %" PRIu64, purseInfo->idtr);
     PrintAndLogEx(INFO, "  issue date ............................ %04i-%02i-%02i",
                   purseInfo->issueDate.year,
@@ -369,28 +369,28 @@ void KSX6924PrintPurseInfo(const struct ksx6924_purse_info *purseInfo) {
                   purseInfo->expiryDate.year,
                   purseInfo->expiryDate.month,
                   purseInfo->expiryDate.day);
-    PrintAndLogEx(INFO, "  user code (ticket type) ............... %02x ( %s )", purseInfo->userCode,
+    PrintAndLogEx(INFO, "  user code ( ticket type ) ............. %02x ( %s )", purseInfo->userCode,
                   KSX6924LookupTMoneyUserCode(purseInfo->userCode, KSX6924_UNKNOWN));
-    PrintAndLogEx(INFO, "  disRate (discount type) ............... %02x ( %s )", purseInfo->disRate,
+    PrintAndLogEx(INFO, "  disRate ( discount type ) ............. %02x ( %s )", purseInfo->disRate,
                   KSX6924LookupTMoneyDisRate(purseInfo->disRate, KSX6924_UNKNOWN));
-    PrintAndLogEx(INFO, "  balMax (in won/cents) ................. %" PRIu32, purseInfo->balMax);
+    PrintAndLogEx(INFO, "  balMax ( in won/cents ) ............... %" PRIu32, purseInfo->balMax);
     // fields past balMax only when the card sent them
     if (purseInfo->len >= 33) {
-        PrintAndLogEx(INFO, "  bra (branch code) ..................... %04x", purseInfo->bra);
+        PrintAndLogEx(INFO, "  bra ( branch code ) ................... %04x", purseInfo->bra);
     }
     if (purseInfo->len >= 37) {
-        PrintAndLogEx(INFO, "  mmax (one-time transaction limit) ..... %" PRIu32, purseInfo->mmax);
+        PrintAndLogEx(INFO, "  mmax ( one-time transaction limit ) ... %" PRIu32, purseInfo->mmax);
     }
     if (purseInfo->len >= 38) {
-        PrintAndLogEx(INFO, "  tcode (telecom carrier ID) ............ %02x ( %s )", purseInfo->tcode,
+        PrintAndLogEx(INFO, "  tcode ( telecom carrier ID ) .......... %02x ( %s )", purseInfo->tcode,
                       KSX6924LookupTMoneyTCode(purseInfo->tcode, KSX6924_UNKNOWN));
     }
     if (purseInfo->len >= 39) {
-        PrintAndLogEx(INFO, "  ccode (credit card company ID) ........ %02x ( %s )", purseInfo->ccode,
+        PrintAndLogEx(INFO, "  ccode ( credit card company ID ) ...... %02x ( %s )", purseInfo->ccode,
                       KSX6924LookupTMoneyCCode(purseInfo->ccode, KSX6924_UNKNOWN));
     }
     if (purseInfo->len >= 47) {
-        PrintAndLogEx(INFO, "  rfu (reserved) ........................ %s", sprint_hex(purseInfo->rfu, sizeof(purseInfo->rfu)));
+        PrintAndLogEx(INFO, "  rfu ( reserved ) ...................... %s", sprint_hex(purseInfo->rfu, sizeof(purseInfo->rfu)));
     }
     PrintAndLogEx(INFO, "");
 }
@@ -676,11 +676,11 @@ void KSX6924PrintInitializeCardResponse(const struct ksx6924_initialize_card_res
 
     PrintAndLogEx(INFO, "--- " _CYAN_("KS X 6924 Initialize Card Response") " ---------------------------");
     PrintAndLogEx(INFO, "");
-    PrintAndLogEx(INFO, "  ALGep (Algorithm Identifier)........ %02x ( %s )", response->ALGep, KSX6924LookupAlg(response->ALGep, KSX6924_UNKNOWN));
-    PrintAndLogEx(INFO, "  VKep (Version of Key) .............. %02x", response->VKep);
+    PrintAndLogEx(INFO, "  ALGep ( Algorithm Identifier )...... %02x ( %s )", response->ALGep, KSX6924LookupAlg(response->ALGep, KSX6924_UNKNOWN));
+    PrintAndLogEx(INFO, "  VKep ( Version of Key ) ............ %02x", response->VKep);
     PrintAndLogEx(INFO, "  BALep (Balance...................... %" PRIu32, response->BALep);
-    PrintAndLogEx(INFO, "  IDcenter (Issuer ID) ............... %02x ( %s )", response->IDcenter, KSX6924LookupTMoneyIDCenter(response->IDcenter, KSX6924_UNKNOWN));
-    PrintAndLogEx(INFO, "  IDep (Card number) ................. %s", response->IDep);
+    PrintAndLogEx(INFO, "  IDcenter ( Issuer ID ) ............. %02x ( %s )", response->IDcenter, KSX6924LookupTMoneyIDCenter(response->IDcenter, KSX6924_UNKNOWN));
+    PrintAndLogEx(INFO, "  IDep ( Card number ) ............... %s", response->IDep);
     PrintAndLogEx(INFO, "  NTep (Number of Transaction + 1) ... %" PRIu32, response->NTep);
     PrintAndLogEx(INFO, "  Sign1 .............................. %s", sprint_hex(response->Sign1, sizeof(response->Sign1)));
     PrintAndLogEx(INFO, "");

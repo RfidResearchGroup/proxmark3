@@ -246,18 +246,18 @@ void RunMod(void) {
     Dbprintf("[=]   Proxmark3 RDV4: Legic Prime 7-Slot Standalone Mode     ");
     Dbprintf("[=] =========================================================");
     Dbprintf("[=] Controls:");
-    Dbprintf("[=]   - Single Click : Cycle to next slot (1 -> 2 -> ... -> 7)");
+    Dbprintf("[=]   - Single Click : Cycle to next slot ( 1 -> 2 -> ... -> 7 )");
     Dbprintf("[=]   - Double Click : Toggle between Scan and Emulation mode");
-    Dbprintf("[=]   - Long Hold    : Exit standalone mode (1 second hold)");
+    Dbprintf("[=]   - Long Hold    : Exit standalone mode ( 1 second hold )");
     Dbprintf("[=] LED Signaling:");
-    Dbprintf("[=]   - LEDs B, C, D : Binary slot number (1 to 7)");
-    Dbprintf("[=]   - Blinking     : Scan Mode (searching for Legic tags)");
-    Dbprintf("[=]   - Solid + LED A: Emulation Mode (tag simulated on HF)");
+    Dbprintf("[=]   - LEDs B, C, D : Binary slot number ( 1 to 7 )");
+    Dbprintf("[=]   - Blinking     : Scan Mode ( searching for Legic tags )");
+    Dbprintf("[=]   - Solid + LED A: Emulation Mode ( tag simulated on HF )");
     Dbprintf("[=] ---------------------------------------------------------");
 
     memset(s_slots, 0, sizeof(s_slots));
 
-    Dbprintf("[=] Checking SPIFFS memory slots (1 to 7)...");
+    Dbprintf("[=] Checking SPIFFS memory slots ( 1 to 7 )...");
     for (uint8_t i = 0; i < LEGIC_SLOT_COUNT; i++) {
         sprintf(s_filename, LEGIC_DUMP_FILENAME_FORMAT, (unsigned int)(i + 1));
 #ifdef WITH_FLASH
@@ -272,14 +272,14 @@ void RunMod(void) {
 
                 rdv40_spiffs_read_as_filetype(s_filename, s_slots[i].uid, sizeof(s_slots[i].uid), RDV40_SPIFFS_SAFETY_SAFE);
 
-                Dbprintf("[=]   Slot %u: [LOADED] %s (%s, %u bytes, UID: %02X %02X %02X %02X)",
+                Dbprintf("[=]   Slot %u: [LOADED] %s ( %s, %u bytes, UID: %02X %02X %02X %02X )",
                          (unsigned int)(i + 1), s_filename, get_tagtype_name(s_slots[i].tagtype), (unsigned int)sz,
                          s_slots[i].uid[0], s_slots[i].uid[1], s_slots[i].uid[2], s_slots[i].uid[3]);
                 continue;
             }
         }
 #endif
-        Dbprintf("[=]   Slot %u: [ EMPTY ] (%s not found)", (unsigned int)(i + 1), s_filename);
+        Dbprintf("[=]   Slot %u: [ EMPTY ] ( %s not found )", (unsigned int)(i + 1), s_filename);
     }
     Dbprintf("[=] ---------------------------------------------------------");
 
@@ -378,7 +378,7 @@ void RunMod(void) {
 
                     Dbprintf(_GREEN_("[+] [TAG DETECTED] Read successful on Slot %u!"), (unsigned int)(current_slot + 1));
                     Dbprintf("[+]   UID : %02X %02X %02X %02X", p_card->uid[0], p_card->uid[1], p_card->uid[2], p_card->uid[3]);
-                    Dbprintf("[+]   Type: %s (0x%02X), Size: %u bytes",
+                    Dbprintf("[+]   Type: %s ( 0x%02X ), Size: %u bytes",
                              get_tagtype_name(ct), (unsigned int)p_card->tagtype, (unsigned int)p_card->cardsize);
 
                     // Signal successful read with rapid all-LED blink
@@ -416,7 +416,7 @@ void RunMod(void) {
             LEDsoff();
             LED(LED_A | slot_leds, 0);
 
-            Dbprintf("[=] >>> Slot %u EMULATION ACTIVE (%s, %u bytes, UID: %02X %02X %02X %02X) <<<",
+            Dbprintf("[=] >>> Slot %u EMULATION ACTIVE ( %s, %u bytes, UID: %02X %02X %02X %02X ) <<<",
                      (unsigned int)(current_slot + 1), get_tagtype_name(tagtype), (unsigned int)cardsize,
                      s_slots[current_slot].uid[0], s_slots[current_slot].uid[1],
                      s_slots[current_slot].uid[2], s_slots[current_slot].uid[3]);
@@ -437,7 +437,7 @@ void RunMod(void) {
                 break;
             }
             if (btn == BUTTON_DOUBLE_CLICK) {
-                Dbprintf("[=] Double click -> Switched Slot %u to SCAN MODE (ready to overwrite)", (unsigned int)(current_slot + 1));
+                Dbprintf("[=] Double click -> Switched Slot %u to SCAN MODE ( ready to overwrite )", (unsigned int)(current_slot + 1));
                 current_mode = MODE_SCAN;
             } else if (btn == BUTTON_SINGLE_CLICK) {
                 current_slot = (current_slot + 1) % LEGIC_SLOT_COUNT;

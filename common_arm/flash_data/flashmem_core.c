@@ -171,7 +171,7 @@ void Flashmem_print_status(void) {
 
     uint8_t uid[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     Flash_UniqueID(uid);
-    Dbprintf("  Unique ID (be).......... " _YELLOW_("0x%02X%02X%02X%02X%02X%02X%02X%02X"),
+    Dbprintf("  Unique ID ( be )........ " _YELLOW_("0x%02X%02X%02X%02X%02X%02X%02X%02X"),
              uid[0], uid[1], uid[2], uid[3],
              uid[4], uid[5], uid[6], uid[7]
             );
@@ -181,7 +181,7 @@ void Flashmem_print_status(void) {
     }
 
     if (g_dbglevel > DBG_DEBUG) {
-        Dbprintf("  Unique ID (le).......... " _YELLOW_("0x%02X%02X%02X%02X%02X%02X%02X%02X"),
+        Dbprintf("  Unique ID ( le )........ " _YELLOW_("0x%02X%02X%02X%02X%02X%02X%02X%02X"),
                  uid[7], uid[6], uid[5], uid[4],
                  uid[3], uid[2], uid[1], uid[0]
                 );
@@ -279,7 +279,7 @@ bool FlashDetect(void) {
         spi_flash_data.jedec_id = (flash_data.device_id << 8) +  flash_data.device_id2;
         ret = true;
     } else {
-        if (g_dbglevel > DBG_DEBUG) Dbprintf("Flash_ReadID failed reading JEDEC (0x9F)");
+        if (g_dbglevel > DBG_DEBUG) Dbprintf("Flash_ReadID failed reading JEDEC ( 0x9F )");
     }
 
     // read using 0x90 (Manufacturer / Device ID)
@@ -290,7 +290,7 @@ bool FlashDetect(void) {
         spi_flash_data.device_id = flash_data.device_id;
         ret = true;
     } else {
-        if (g_dbglevel > DBG_DEBUG) Dbprintf("Flash_ReadID failed reading Mfr/Dev (0x90)");
+        if (g_dbglevel > DBG_DEBUG) Dbprintf("Flash_ReadID failed reading Mfr/Dev ( 0x90 )");
     }
 
     // Check JEDEC data is valid, compare the reported device types and then calculate the number of pages

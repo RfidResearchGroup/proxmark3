@@ -876,7 +876,7 @@ int uart_send(const serial_port sp, const uint8_t *pbtTx, const uint32_t len) {
 
         // Write error
         if (res < 0) {
-            PrintAndLogEx(ERR, "UART:: write error (%d)", res);
+            PrintAndLogEx(ERR, "UART:: write error ( %d )", res);
             return PM3_ENOTTY;
         }
 

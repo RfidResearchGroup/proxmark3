@@ -81,7 +81,7 @@ int pm3_get_flash_pages64k(uint8_t *pages64k) {
     }
 
     if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "fail reading from flash (pages 64k)");
+        PrintAndLogEx(FAILED, "fail reading from flash ( pages 64k )");
         return PM3_EFLASH;
     }
 
@@ -170,7 +170,7 @@ static int pm3_sign_write(uint8_t *signature, uint8_t slen) {
     uint8_t spi_flash_pages = 0;
     int res = pm3_get_flash_pages64k(&spi_flash_pages);
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "failed to get flash pages (%x)", res);
+        PrintAndLogEx(ERR, "failed to get flash pages ( %x )", res);
         return res;
     }
 
@@ -190,7 +190,7 @@ static int pm3_sign_write(uint8_t *signature, uint8_t slen) {
         return PM3_EFAILED;
     } else {
         if (resp.status != PM3_SUCCESS) {
-            PrintAndLogEx(FAILED, "Writing signature ( "_RED_("fail") ")");
+            PrintAndLogEx(FAILED, "Writing signature ( "_RED_("fail") " )");
             return PM3_EFAILED;
         }
     }
@@ -330,11 +330,11 @@ static int CmdFlashMemLoad(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int0("o", "offset", "<dec>", "offset in memory"),
-        arg_lit0("m", "mfc", "upload 6 bytes keys (MIFARE Classic dictionary)"),
-        arg_lit0("i", "iclass", "upload 8 bytes keys (iClass dictionary)"),
-        arg_lit0("t", "t55xx", "upload 4 bytes keys (T55xx dictionary)"),
-        arg_lit0(NULL, "ulc", "upload 16 bytes keys (MIFARE UL-C dictionary)"),
-        arg_lit0(NULL, "aes", "upload 16 bytes keys (MIFARE UL-AES dictionary)"),
+        arg_lit0("m", "mfc", "upload 6 bytes keys ( MIFARE Classic dictionary )"),
+        arg_lit0("i", "iclass", "upload 8 bytes keys ( iClass dictionary )"),
+        arg_lit0("t", "t55xx", "upload 4 bytes keys ( T55xx dictionary )"),
+        arg_lit0(NULL, "ulc", "upload 16 bytes keys ( MIFARE UL-C dictionary )"),
+        arg_lit0(NULL, "aes", "upload 16 bytes keys ( MIFARE UL-AES dictionary )"),
         arg_str1("f", "file", "<fn>", "file name"),
         arg_param_end
     };
@@ -372,7 +372,7 @@ static int CmdFlashMemLoad(const char *Cmd) {
     uint8_t spi_flash_pages = 0;
     int res = pm3_get_flash_pages64k(&spi_flash_pages);
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "Failed to get flash pages count (%x)", res);
+        PrintAndLogEx(ERR, "Failed to get flash pages count ( %x )", res);
         return res;
     }
 
@@ -559,7 +559,7 @@ static int CmdFlashMemDump(const char *Cmd) {
     CLIParserInit(&ctx, "mem dump",
                   "Dumps flash memory on device into a file or view in console",
                   "mem dump -f myfile                           -> download all flashmem to file\n"
-                  "mem dump --view -o 262015 --len 128          -> display 128 bytes from offset 262015 (RSA sig)\n"
+                  "mem dump --view -o 262015 --len 128          -> display 128 bytes from offset 262015 ( RSA sig )\n"
                   "mem dump --view -f myfile -o 241664 --len 58 -> display 58 bytes from offset 241664 and save to file"
                  );
 
@@ -569,7 +569,7 @@ static int CmdFlashMemDump(const char *Cmd) {
         arg_int0("l", "len", "<dec>", "length"),
         arg_lit0("v", "view", "view dump"),
         arg_str0("f", "file", "<fn>", "save filename"),
-        arg_int0("c", "cols", "<dec>", "column breaks (def 32)"),
+        arg_int0("c", "cols", "<dec>", "column breaks ( def 32 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -577,7 +577,7 @@ static int CmdFlashMemDump(const char *Cmd) {
     uint8_t spi_flash_pages = 0;
     int res = pm3_get_flash_pages64k(&spi_flash_pages);
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "failed to get flash pages count (%x)", res);
+        PrintAndLogEx(ERR, "failed to get flash pages count ( %x )", res);
         CLIParserFree(ctx);
         return res;
     }
@@ -643,7 +643,7 @@ static int CmdFlashMemWipe(const char *Cmd) {
     uint8_t spi_flash_pages = 0;
     int res = pm3_get_flash_pages64k(&spi_flash_pages);
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "failed to get flash pages count (%x)", res);
+        PrintAndLogEx(ERR, "failed to get flash pages count ( %x )", res);
         return res;
     }
 

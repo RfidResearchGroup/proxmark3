@@ -109,6 +109,7 @@
 
 #ifdef WITH_BWM_FORWARD
 static bool s_bwm_ota_reboot_pending;
+static bool s_bwm_name_reboot_pending;
 #endif
 
 #ifdef WITH_PM5_AUTOOFF
@@ -369,6 +370,9 @@ bool g_hf_field_timeout_active = false;
 extern uint32_t _stack_start[], _stack_end[];
 common_area_t g_common_area __attribute__((section(".commonarea")));
 static int button_status = BUTTON_NO_CLICK;
+#ifdef PM5
+static bool s_button_used = false;   // this press already ended a command or a standalone mode
+#endif
 static bool allow_send_wtx = false;
 static uint32_t g_hf_field_activity_timeout_ms = 0;
 #if defined(PM5) && defined(WITH_ISO14443a)
@@ -418,6 +422,14 @@ void hf_field_off(void) {
     LEDsoff();
     g_hf_field_active = false;
     g_hf_field_timeout_active = false;
+}
+
+// A kept field belongs to the protocol that started it, another one starts from field off
+void hf_field_claim(uint16_t major_mode) {
+    if (g_hf_field_timeout_active && (FpgaGetHfFieldMode() != major_mode)) {
+        hf_field_off();
+        SpinDelay(20);
+    }
 }
 
 void send_wtx(uint16_t wtx) {
@@ -4023,7 +4035,8 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
 #ifdef WITH_FLASH
         case CMD_SPIFFS_TEST: {
-            test_spiffs();
+            int res = test_spiffs();
+            reply_ng(CMD_SPIFFS_TEST, res, NULL, 0);
             break;
         }
         case CMD_SPIFFS_CHECK: {
@@ -4039,11 +4052,13 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_SPIFFS_PRINT_TREE: {
-            rdv40_spiffs_safe_print_tree();
+            int res = rdv40_spiffs_safe_print_tree();
+            reply_ng(CMD_SPIFFS_PRINT_TREE, res, NULL, 0);
             break;
         }
         case CMD_SPIFFS_PRINT_FSINFO: {
-            rdv40_spiffs_safe_print_fsinfo();
+            int res = rdv40_spiffs_safe_print_fsinfo();
+            reply_ng(CMD_SPIFFS_PRINT_FSINFO, res, NULL, 0);
             break;
         }
         case CMD_SPIFFS_DOWNLOAD: {
@@ -4432,7 +4447,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             bool isok = FlashInit();
             if (isok) {
                 if (g_dbglevel >= DBG_DEBUG) {
-                    Dbprintf("  CMD_FLASHMEM_PAGE64K 0x%02x (%d 64k pages)", spi_flash_pages64k, spi_flash_pages64k);
+                    Dbprintf("  CMD_FLASHMEM_PAGE64K 0x%02x ( %d 64k pages )", spi_flash_pages64k, spi_flash_pages64k);
                 }
                 FlashStop();
             }
@@ -4622,8 +4637,8 @@ static void PacketReceived(PacketCommandNG *packet) {
         case CMD_HARDWARE_RESET: {
 #ifdef WITH_BWM_FORWARD
             bwm_fwd_prepare_reset();
-            if (s_bwm_ota_reboot_pending) {
-                // not sent = the ESP stays on the old image until a power cycle
+            if (s_bwm_ota_reboot_pending || s_bwm_name_reboot_pending) {
+                // not sent = the ESP stays on the old image / name until a power cycle
                 for (int i = 0; i < 5; i++) {
                     if (bwm_esp_reboot() == PM3_SUCCESS) {
                         break;
@@ -4995,11 +5010,8 @@ static void PacketReceived(PacketCommandNG *packet) {
                     break;
                 }
                 int res = bwm_esp_set_ble_name(packet->data.asBytes + 1, nlen);
-                if (res == PM3_SUCCESS) {
-                    // Best-effort: the name is already saved to NVS, so even if the
-                    // reboot ack is lost it applies on the next BLE startup anyway.
-                    (void)bwm_esp_reboot();
-                }
+                // Keep the reply link up until the client requests a reset.
+                s_bwm_name_reboot_pending |= (res == PM3_SUCCESS);
                 reply_ng(CMD_PM5_BWM_BLE_NAME, res, NULL, 0);
             } else {
                 reply_ng(CMD_PM5_BWM_BLE_NAME, PM3_EINVARG, NULL, 0);
@@ -5405,6 +5417,7 @@ void __attribute__((noreturn)) AppMain(void) {
 #endif
 
 #ifdef PM5
+    gpio_vusb_setup();       // the button power-off reads it, BWM or not
     pm5_power_init();
 #endif
 
@@ -5454,6 +5467,7 @@ void __attribute__((noreturn)) AppMain(void) {
 #endif
             PacketReceived(&rx);
 #ifdef PM5
+            s_button_used = BUTTON_PRESS();
             pm5_power_unboost();
 #endif
 #ifdef WITH_PM5_AUTOOFF
@@ -5473,7 +5487,7 @@ void __attribute__((noreturn)) AppMain(void) {
                 last_activity_tick = GetTickCount();
             } else if (GetTickCountDelta(last_activity_tick) >= g_hf_field_activity_timeout_ms) {
                 hf_field_off();
-                Dbprintf("HF field auto-off: inactivity timeout (%u ms). To disable, use 'prefs set hf.field.timeout_sec --sec 0'", g_hf_field_activity_timeout_ms);
+                Dbprintf("HF field auto-off: inactivity timeout ( %u ms ). To disable, use 'prefs set hf.field.timeout_sec --sec 0'", g_hf_field_activity_timeout_ms);
             }
         }
 
@@ -5481,6 +5495,12 @@ void __attribute__((noreturn)) AppMain(void) {
 #ifdef PM5
         // CLICKED also reports double-click
         button_status = BUTTON_CLICKED(1000);
+        if (button_status == BUTTON_NO_CLICK) {
+            s_button_used = false;
+        } else if (s_button_used) {
+            // no standalone or power-off from it, `hw tune` still sees a click
+            button_status = BUTTON_SINGLE_CLICK;
+        }
 #else
         button_status = BUTTON_HELD(1000);
 #endif
@@ -5502,12 +5522,16 @@ void __attribute__((noreturn)) AppMain(void) {
             RunMod();
             standalone_set_active(false);
 #ifdef PM5
+            s_button_used = BUTTON_PRESS();
             pm5_power_unboost();
 #endif
             allow_send_wtx = true;
         }
 #ifdef PM5
-        else if (button_status == BUTTON_DOUBLE_CLICK) { // TODO DXL Test long press to device shutdown
+        else if (button_status == BUTTON_DOUBLE_CLICK && Gpio_VUSB_Read()) {
+            // USB keeps the board powered, there is no power-off
+            s_button_used = true;
+        } else if (button_status == BUTTON_DOUBLE_CLICK) { // TODO DXL Test long press to device shutdown
 
             /*
             StartTicks();
@@ -5553,7 +5577,7 @@ void __attribute__((noreturn)) AppMain(void) {
                 }
             }
             LEDsoff();
-            if (idx == 10) {
+            if (idx == 10 && Gpio_VUSB_Read() == false) {
                 SpinDelay(100);
                 LED_A_INV();
                 SpinDelay(100);

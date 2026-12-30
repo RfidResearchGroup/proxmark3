@@ -203,7 +203,7 @@ static void asn1_tag_dump_bitstring(const struct tlv *tlv, const struct asn1_tag
         bytes_to_bytebits(tlv->value, len, d);
 
     level++;
-    PrintAndLogEx(NORMAL, "  (%zu bit)", n);
+    PrintAndLogEx(NORMAL, "  ( %zu bit )", n);
     PrintAndLogEx(INFO, "%*s" NOLF, 1 + (level * 4), "");
 
     for (int i = 0; i < n; i++) {
@@ -345,17 +345,17 @@ static void asn1_tag_dump_object_id(const struct tlv *tlv, const struct asn1_tag
         const char *ppstr = NULL;
         mbedtls_oid_get_attr_short_name(&asn1_buf, &ppstr);
         if (ppstr && str_nlen(ppstr, 1)) {
-            PrintAndLogEx(NORMAL, " (%s)", ppstr);
+            PrintAndLogEx(NORMAL, " ( %s )", ppstr);
             return;
         }
         mbedtls_oid_get_sig_alg_desc(&asn1_buf, &ppstr);
         if (ppstr && str_nlen(ppstr, 1)) {
-            PrintAndLogEx(NORMAL, " (%s)", ppstr);
+            PrintAndLogEx(NORMAL, " ( %s )", ppstr);
             return;
         }
         mbedtls_oid_get_extended_key_usage(&asn1_buf, &ppstr);
         if (ppstr && str_nlen(ppstr, 1)) {
-            PrintAndLogEx(NORMAL, " (%s)", ppstr);
+            PrintAndLogEx(NORMAL, " ( %s )", ppstr);
             return;
         }
     }

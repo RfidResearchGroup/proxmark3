@@ -31,7 +31,7 @@
 #include "cmd.h"
 
 void ModInfo(void) {
-    DbpString("  HF - IKEA Rothult ST25TA, Standalone Master Key Dump/Emulation (ISO14443) - (Nick Draffen)");
+    DbpString("  HF - IKEA Rothult ST25TA, Standalone Master Key Dump/Emulation ( ISO14443 ) - ( Nick Draffen )");
 }
 
 /* This standalone implements four different modes: reading, simulating, dumping, & emulating.
@@ -66,7 +66,7 @@ void ModInfo(void) {
 
 void RunMod(void) {
     StandAloneMode();
-    DbpString(_YELLOW_(">>") "IKEA Rothult ST25TA Standalone (tcprst) Started " _YELLOW_("<<"));
+    DbpString(_YELLOW_(">>") "IKEA Rothult ST25TA Standalone ( tcprst ) Started " _YELLOW_("<<"));
     FpgaDownloadAndGo(FPGA_BITSTREAM_HF);
 
     uint8_t stuid[7] = {0x00};

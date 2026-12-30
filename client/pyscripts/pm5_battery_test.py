@@ -74,6 +74,8 @@ def parse_args():
 # tolerating a missing/garbled line (comms hiccup) by returning None instead
 # of crashing the run.
 def grab(output, label, unit):
+    # captured text keeps its colour codes
+    output = re.sub(r"\x1b\[[0-9;]*m", "", output)
     for line in output.split("\n"):
         if label in line:
             m = re.search(r"([-\d.]+)\s*" + re.escape(unit), line)
@@ -134,7 +136,7 @@ def main():
                 print(f"[{ts}] +{elapsed:8.1f}s  "
                       f"V={fmt(voltage)} mV  I={fmt(current)} mA  "
                       f"T={fmt(temp)} C  Cap={fmt(capacity)} mAh  "
-                      f"SoC={fmt(soc)} %")
+                      f"SoC={fmt(soc)}%")
 
                 writer.writerow([
                     ts, f"{elapsed:.1f}",

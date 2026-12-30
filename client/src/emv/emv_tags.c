@@ -71,7 +71,7 @@ static const struct emv_tag_bit EMV_AIP[] = {
     { EMV_BIT(1, 3), "Issuer authentication is supported" },
     { EMV_BIT(1, 2), "Reserved for use by the EMV Contactless Specifications" },
     { EMV_BIT(1, 1), "CDA supported (Combined Dynamic Data Authentication / Application Cryptogram Generation)" },
-    { EMV_BIT(2, 8), "MSD is supported (Magnetic Stripe Data)" },
+    { EMV_BIT(2, 8), "EMV mode is supported (Mastercard, JCB) / MSD is supported (Visa, Magnetic Stripe Data)" },
     { EMV_BIT(2, 7), "Reserved for use by the EMV Contactless Specifications" },
     { EMV_BIT(2, 6), "Reserved for use by the EMV Contactless Specifications" },
     { EMV_BIT(2, 1), "Reserved for use by the EMV Contactless Specifications" },
@@ -372,9 +372,9 @@ static const struct emv_tag emv_tags[] = {
     { 0x9f69,   "Card Authentication Related Data (UDOL)",                     EMV_TAG_DOL,      NULL },
     { 0x9f6a,   "Unpredictable Number",                                        EMV_TAG_NUMERIC,  NULL },
     { 0x9f6b,   "Track 2 Data",                                                EMV_TAG_GENERIC,  NULL },
-    { 0x9f6c,   "Card Transaction Qualifiers (CTQ)",                           EMV_TAG_BITMASK,  &EMV_CTQ },
+    { 0x9f6c,   "Mag-stripe Application Version Number (Card) / Card Transaction Qualifiers (CTQ)", EMV_TAG_BITMASK, &EMV_CTQ },
     { 0x9f6d,   "Mag-stripe Application Version Number (Reader)",              EMV_TAG_GENERIC,  NULL },
-    { 0x9f6e,   "Form Factor Indicator",                                       EMV_TAG_GENERIC,  NULL },
+    { 0x9f6e,   "Third Party Data / Form Factor Indicator / Device Information", EMV_TAG_GENERIC,  NULL },
     { 0x9f6f,   "DS Slot Management Control",                                  EMV_TAG_GENERIC,  NULL },
 
     { 0x9f70,   "Protected Data Envelope 1",                                   EMV_TAG_GENERIC,  NULL },
@@ -491,7 +491,7 @@ static void emv_tag_dump_bitmask(const struct tlv *tlv, const struct emv_tag *ta
     for (byte = 1; byte <= tlv->len; byte ++) {
         unsigned char val = tlv->value[byte - 1];
         PrintAndLogEx(INFO, "%*s" NOLF, (level * 4), " ");
-        PrintAndLogEx(NORMAL, "    Byte %u (%02x)", byte, val);
+        PrintAndLogEx(NORMAL, "    Byte %u ( %02x )", byte, val);
 
         for (bit = 8; bit > 0; bit--, val <<= 1) {
             if (val & 0x80) {
@@ -523,7 +523,7 @@ static void emv_tag_dump_dol(const struct tlv *tlv, const struct emv_tag *tag, i
         doltag = emv_get_tag(&doltlv);
 
         PrintAndLogEx(INFO, "%*s" NOLF, (level * 4), " ");
-        PrintAndLogEx(NORMAL, "    Tag %4x len %02zx ('%s')", doltlv.tag, doltlv.len, doltag->name);
+        PrintAndLogEx(NORMAL, "    Tag %4x len %02zx ( '%s' )", doltlv.tag, doltlv.len, doltag->name);
     }
 }
 
@@ -548,7 +548,7 @@ static void emv_tag_dump_numeric(const struct tlv *tlv, const struct emv_tag *ta
 
 static void emv_tag_dump_yymmdd(const struct tlv *tlv, const struct emv_tag *tag, int level) {
     if (tlv->len != 3) {
-        PrintAndLogEx(INFO, "%*s    INVALID length (expected 3)!", (level * 4), " ");
+        PrintAndLogEx(INFO, "%*s    INVALID length ( expected 3 )!", (level * 4), " ");
         return;
     }
     PrintAndLogEx(INFO, "%*s" NOLF, (level * 4), " ");
@@ -578,15 +578,15 @@ static void emv_tag_dump_cvr(const struct tlv *tlv, const struct emv_tag *tag, i
     if (tlv->len >= 2) {
         // AC1
         PrintAndLogEx(INFO, "%*s" NOLF, (level * 4), " ");
-        if ((tlv->value[1] & 0xC0) == 0x00) PrintAndLogEx(NORMAL, "    AC1: AAC (Transaction declined)");
-        if ((tlv->value[1] & 0xC0) == 0x40) PrintAndLogEx(NORMAL, "    AC1: TC (Transaction approved)");
-        if ((tlv->value[1] & 0xC0) == 0x80) PrintAndLogEx(NORMAL, "    AC1: ARQC (Online authorisation requested)");
+        if ((tlv->value[1] & 0xC0) == 0x00) PrintAndLogEx(NORMAL, "    AC1: AAC ( Transaction declined )");
+        if ((tlv->value[1] & 0xC0) == 0x40) PrintAndLogEx(NORMAL, "    AC1: TC ( Transaction approved )");
+        if ((tlv->value[1] & 0xC0) == 0x80) PrintAndLogEx(NORMAL, "    AC1: ARQC ( Online authorisation requested )");
         if ((tlv->value[1] & 0xC0) == 0xC0) PrintAndLogEx(NORMAL, "    AC1: RFU");
         // AC2
         PrintAndLogEx(INFO, "%*s" NOLF, (level * 4), " ");
-        if ((tlv->value[1] & 0x30) == 0x00) PrintAndLogEx(NORMAL, "    AC2: AAC (Transaction declined)");
-        if ((tlv->value[1] & 0x30) == 0x10) PrintAndLogEx(NORMAL, "    AC2: TC (Transaction approved)");
-        if ((tlv->value[1] & 0x30) == 0x20) PrintAndLogEx(NORMAL, "    AC2: not requested (ARQC)");
+        if ((tlv->value[1] & 0x30) == 0x00) PrintAndLogEx(NORMAL, "    AC2: AAC ( Transaction declined )");
+        if ((tlv->value[1] & 0x30) == 0x10) PrintAndLogEx(NORMAL, "    AC2: TC ( Transaction approved )");
+        if ((tlv->value[1] & 0x30) == 0x20) PrintAndLogEx(NORMAL, "    AC2: not requested ( ARQC )");
         if ((tlv->value[1] & 0x30) == 0x30) PrintAndLogEx(NORMAL, "    AC2: RFU");
     }
     if (tlv->len >= 3 && (tlv->value[2] >> 4)) {
@@ -647,11 +647,11 @@ static void emv_tag_dump_cid(const struct tlv *tlv, const struct emv_tag *tag, i
     PrintAndLogEx(INFO, "%*s" NOLF, (level * 4), " ");
 
     if ((tlv->value[0] & EMVAC_AC_MASK) == EMVAC_AAC)
-        PrintAndLogEx(NORMAL, "    AC1: AAC (Transaction declined)");
+        PrintAndLogEx(NORMAL, "    AC1: AAC ( Transaction declined )");
     if ((tlv->value[0] & EMVAC_AC_MASK) == EMVAC_TC)
-        PrintAndLogEx(NORMAL, "    AC1: TC (Transaction approved)");
+        PrintAndLogEx(NORMAL, "    AC1: TC ( Transaction approved )");
     if ((tlv->value[0] & EMVAC_AC_MASK) == EMVAC_ARQC)
-        PrintAndLogEx(NORMAL, "    AC1: ARQC (Online authorisation requested)");
+        PrintAndLogEx(NORMAL, "    AC1: ARQC ( Online authorisation requested )");
     if ((tlv->value[0] & EMVAC_AC_MASK) == EMVAC_AC_MASK)
         PrintAndLogEx(NORMAL, "    AC1: RFU");
 
@@ -821,7 +821,7 @@ static void emv_tag_dump_cvm_list(const struct tlv *tlv, const struct emv_tag *t
 static void emv_tag_dump_cvm_results(const struct tlv *tlv, const struct emv_tag *tag, int level) {
     (void)tag;
     if (tlv->len != 3) {
-        PrintAndLogEx(INFO, "%*s    INVALID length (expected 3)!", (level * 4), " ");
+        PrintAndLogEx(INFO, "%*s    INVALID length ( expected 3 )!", (level * 4), " ");
         return;
     }
 
@@ -841,7 +841,7 @@ static void emv_tag_dump_cvm_results(const struct tlv *tlv, const struct emv_tag
     }
     PrintAndLogEx(INFO, "%*s    Method/condition: %02x %02x", (level * 4), " ",
                   tlv->value[0], tlv->value[1]);
-    PrintAndLogEx(INFO, "%*s    Result: %s (%02x)", (level * 4), " ", result, tlv->value[2]);
+    PrintAndLogEx(INFO, "%*s    Result: %s ( %02x )", (level * 4), " ", result, tlv->value[2]);
 }
 
 static void emv_tag_dump_afl(const struct tlv *tlv, const struct emv_tag *tag, int level) {

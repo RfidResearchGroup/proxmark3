@@ -263,7 +263,7 @@ static int CmdHFCryptoRFReader(const char *Cmd) {
 static int CmdHFCryptoRFDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf cryptorf dump",
-                  "Dump all memory from a CryptoRF tag (512/4096 bit size)",
+                  "Dump all memory from a CryptoRF tag ( 512/4096 bit size )",
                   "hf cryptorf dump\n"
                  );
 
@@ -421,7 +421,7 @@ static int CmdHFCryptoRFELoad(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf cryptorf eload",
-                  "Loads CryptoRF tag dump (bin/eml/json) into emulator memory on device",
+                  "Loads CryptoRF tag dump ( bin/eml/json ) into emulator memory on device",
                   "hf cryptorf eload -f hf-cryptorf-0102030405-dump.bin\n"
                  );
 
@@ -469,7 +469,7 @@ static int CmdHFCryptoRFESave(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf cryptorf esave",
-                  "Save emulator memory to file (bin/json)\n"
+                  "Save emulator memory to file ( bin/json )\n"
                   "if filename is not supplied, UID will be used.",
                   "hf cryptorf esave\n"
                   "hf cryptorf esave -f filename"

@@ -373,7 +373,7 @@ static int CmdLegicMigrate(const char *Cmd) {
 static int decode_and_print_memory(uint16_t card_size, const uint8_t *input_buffer) {
 
     if (!(card_size == LEGIC_PRIME_MIM22 || card_size == LEGIC_PRIME_MIM256 || card_size == LEGIC_PRIME_MIM1024)) {
-        PrintAndLogEx(FAILED, "Bytebuffer is not any known legic card size! (MIM22, MIM256, MIM1024)");
+        PrintAndLogEx(FAILED, "Bytebuffer is not any known legic card size! ( MIM22, MIM256, MIM1024 )");
         return PM3_EFAILED;
     }
 
@@ -415,7 +415,7 @@ static int decode_and_print_memory(uint16_t card_size, const uint8_t *input_buff
     // New unwritten media?
     if (dcf == 0xFFFF) {
 
-        PrintAndLogEx(SUCCESS, "DCF: %d (%02x %02x), Token Type=NM (New Media)",
+        PrintAndLogEx(SUCCESS, "DCF: %d ( %02x %02x ), Token Type=NM ( New Media )",
                       dcf,
                       data[5],
                       data[6]
@@ -446,7 +446,7 @@ static int decode_and_print_memory(uint16_t card_size, const uint8_t *input_buff
             stamp_len = 0xFC - data[6];
         }
 
-        PrintAndLogEx(SUCCESS, "DCF: %d (%02x %02x) Token Type=" _YELLOW_("%s") " (OLE=%01u) OL=%02u FL=%02u",
+        PrintAndLogEx(SUCCESS, "DCF: %d ( %02x %02x ) Token Type=" _YELLOW_("%s") " ( OLE=%01u ) OL=%02u FL=%02u",
                       dcf,
                       data[5],
                       data[6],
@@ -465,7 +465,7 @@ static int decode_and_print_memory(uint16_t card_size, const uint8_t *input_buff
             strncpy(token_type, "IM", sizeof(token_type) - 1);
         }
 
-        PrintAndLogEx(SUCCESS, "DCF: %d (%02x %02x) Token Type = %s (OLE = %01u)",
+        PrintAndLogEx(SUCCESS, "DCF: %d ( %02x %02x ) Token Type = %s ( OLE = %01u )",
                       dcf,
                       data[5],
                       data[6],
@@ -556,7 +556,7 @@ static int decode_and_print_memory(uint16_t card_size, const uint8_t *input_buff
                           data[i + 2] ^ crc,
                           data[i + 3] ^ crc
                          );
-            PrintAndLogEx(SUCCESS, "Segment len... %u  Flag: 0x%X (valid:%01u last:%01u)",
+            PrintAndLogEx(SUCCESS, "Segment len... %u  Flag: 0x%X ( valid:%01u last:%01u )",
                           segment_len,
                           segment_flag,
                           (segment_flag & LEGIC_SEG_VALID) ? 1 : 0,
@@ -776,7 +776,7 @@ static int CmdLegicRdbl(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf legic rdbl",
                   "Read data from a LEGIC Prime tag",
-                  "hf legic rdbl -o 0 -l 16           -> read 16 bytes from offset 0 (system header)\n"
+                  "hf legic rdbl -o 0 -l 16           -> read 16 bytes from offset 0 ( system header )\n"
                   "hf legic rdbl -o 0 -l 4 --iv 55    -> read 4 bytes from offset 0\n"
                   "hf legic rdbl -o 0 -l 256 --iv 55  -> read 256 bytes from offset 0");
 
@@ -835,7 +835,7 @@ static int CmdLegicSim(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0(NULL, "22", "LEGIC Prime MIM22"),
-        arg_lit0(NULL, "256", "LEGIC Prime MIM256 (def)"),
+        arg_lit0(NULL, "256", "LEGIC Prime MIM256 ( def )"),
         arg_lit0(NULL, "1024", "LEGIC Prime MIM1024"),
         arg_str0("f", "file", "<fn>", "Optional dump file to load into emulator memory"),
         arg_param_end
@@ -1024,7 +1024,7 @@ static int CmdLegicWrbl(const char *Cmd) {
 
         dlen = card.cardsize - offset;
         memset(data + offset, fill_buf[0], dlen);
-        PrintAndLogEx(SUCCESS, "Filling from offset %d to end with %02X (%d bytes)", offset, fill_buf[0], dlen);
+        PrintAndLogEx(SUCCESS, "Filling from offset %d to end with %02X ( %d bytes )", offset, fill_buf[0], dlen);
     } else {
         memmove(data + offset, data, dlen);
     }
@@ -1043,8 +1043,8 @@ static int CmdLegicCalcCrc(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1("d", "data", "<hex>", "bytes to calculate crc over"),
-        arg_str0(NULL, "mcc", "<hex>", "MCC hex byte (UID CRC)"),
-        arg_int0("t", "type", "<dec>", "CRC Type (default: 8)"),
+        arg_str0(NULL, "mcc", "<hex>", "MCC hex byte ( UID CRC )"),
+        arg_int0("t", "type", "<dec>", "CRC Type ( default: 8 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -1128,11 +1128,11 @@ int legic_print_type(uint32_t tagtype, uint8_t spaces) {
     char *spacer = spc + (10 - spaces);
 
     if (tagtype == LEGIC_PRIME_MIM22)
-        PrintAndLogEx(SUCCESS, "%sTYPE: " _YELLOW_("MIM%d card (outdated)"), spacer, tagtype);
+        PrintAndLogEx(SUCCESS, "%sTYPE: " _YELLOW_("MIM%d card") " ( " _YELLOW_("outdated") " )", spacer, tagtype);
     else if (tagtype == LEGIC_PRIME_MIM256)
-        PrintAndLogEx(SUCCESS, "%sTYPE: " _YELLOW_("MIM%d card (234 bytes)"), spacer, tagtype);
+        PrintAndLogEx(SUCCESS, "%sTYPE: " _YELLOW_("MIM%d card") " ( " _YELLOW_("234 bytes") " )", spacer, tagtype);
     else if (tagtype == LEGIC_PRIME_MIM1024)
-        PrintAndLogEx(SUCCESS, "%sTYPE: " _YELLOW_("MIM%d card (1002 bytes)"), spacer, tagtype);
+        PrintAndLogEx(SUCCESS, "%sTYPE: " _YELLOW_("MIM%d card") " ( " _YELLOW_("1002 bytes") " )", spacer, tagtype);
     else
         PrintAndLogEx(INFO, "%sTYPE: " _YELLOW_("Unknown %06x"), spacer, tagtype);
     return PM3_SUCCESS;
@@ -1229,8 +1229,8 @@ static int CmdLegicReader(const char *Cmd) {
 static int CmdLegicDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf legic dump",
-                  "Read all memory from LEGIC Prime tags and saves to (bin/json) dump file\n"
-                  "It autodetects card type (MIM22, MIM256, MIM1024)",
+                  "Read all memory from LEGIC Prime tags and saves to ( bin/json ) dump file\n"
+                  "It autodetects card type ( MIM22, MIM256, MIM1024 )",
                   "hf legic dump             --> use UID as filename\n"
                   "hf legic dump -f myfile \n"
                   "hf legic dump --de        --> use UID as filename and deobfuscate data");
@@ -1238,7 +1238,7 @@ static int CmdLegicDump(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str0("f", "file", "<fn>", "Dump filename"),
-        arg_lit0(NULL, "de", "deobfuscate dump data (xor with MCC)"),
+        arg_lit0(NULL, "de", "deobfuscate dump data ( xor with MCC )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1335,14 +1335,14 @@ static int CmdLegicRestore(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf legic restore",
                   "Restore an exact LEGIC Prime dump back to the same card family.\n"
-                  "This writes the dump bytes back as-is (except the first 7 bytes [UID(4) MCC(1) DCF(2)] are preserved from the target card).",
+                  "This writes the dump bytes back as-is ( except the first 7 bytes [UID(4) MCC(1) DCF(2)] are preserved from the target card ).",
                   "hf legic restore -f myfile        --> use user specified filename\n"
                   "hf legic restore -f myfile --ob   --> use UID as filename and obfuscate data");
 
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "Specify a filename to restore"),
-        arg_lit0(NULL, "ob", "obfuscate dump data (xor with MCC)"),
+        arg_lit0(NULL, "ob", "obfuscate dump data ( xor with MCC )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -1571,7 +1571,7 @@ static int CmdLegicELoad(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "Filename to load"),
-        arg_lit0(NULL, "obfuscate", "Obfuscate dump data (xor with MCC)"),
+        arg_lit0(NULL, "obfuscate", "Obfuscate dump data ( xor with MCC )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -1616,7 +1616,7 @@ static int CmdLegicELoad(const char *Cmd) {
 static int CmdLegicESave(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf legic esave",
-                  "Saves a (bin/json) dump file of emulator memory",
+                  "Saves a ( bin/json ) dump file of emulator memory",
                   "hf legic esave                    --> uses UID as filename\n"
                   "hf legic esave -f myfile --22\n"
                   "hf legic esave -f myfile --22 --de\n"
@@ -1626,9 +1626,9 @@ static int CmdLegicESave(const char *Cmd) {
         arg_param_begin,
         arg_str0("f", "file", "<fn>", "Filename to save"),
         arg_lit0(NULL, "22", "LEGIC Prime MIM22"),
-        arg_lit0(NULL, "256", "LEGIC Prime MIM256 (def)"),
+        arg_lit0(NULL, "256", "LEGIC Prime MIM256 ( def )"),
         arg_lit0(NULL, "1024", "LEGIC Prime MIM1024"),
-        arg_lit0(NULL, "de", "De-obfuscate dump data (xor with MCC)"),
+        arg_lit0(NULL, "de", "De-obfuscate dump data ( xor with MCC )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1701,7 +1701,7 @@ static int CmdLegicEView(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0(NULL, "22", "LEGIC Prime MIM22"),
-        arg_lit0(NULL, "256", "LEGIC Prime MIM256 (def)"),
+        arg_lit0(NULL, "256", "LEGIC Prime MIM256 ( def )"),
         arg_lit0(NULL, "1024", "LEGIC Prime MIM1024"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
@@ -1768,7 +1768,7 @@ static int CmdLegicEInfo(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0(NULL, "22", "LEGIC Prime MIM22"),
-        arg_lit0(NULL, "256", "LEGIC Prime MIM256 (def)"),
+        arg_lit0(NULL, "256", "LEGIC Prime MIM256 ( def )"),
         arg_lit0(NULL, "1024", "LEGIC Prime MIM1024"),
         arg_param_end
     };
@@ -1904,7 +1904,7 @@ static int CmdLegicList(const char *Cmd) {
 static int CmdLegicView(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf legic view",
-                  "Print a LEGIC Prime dump file (bin/eml/json)",
+                  "Print a LEGIC Prime dump file ( bin/eml/json )",
                   "hf legic view -f hf-legic-01020304-dump.bin"
                  );
     void *argtable[] = {

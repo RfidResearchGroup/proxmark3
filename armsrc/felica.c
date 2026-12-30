@@ -15,7 +15,7 @@
 //-----------------------------------------------------------------------------
 #include "felica.h"
 #include "proxmark3_arm.h"
-#include "appmain.h"             // g_hf_field_timeout_active
+#include "appmain.h"
 #include "BigBuf.h"
 #include "util.h"
 #include "protocols.h"
@@ -83,19 +83,8 @@ bool felica_field_is_active(void) {
 #else
     const int bitstream = FPGA_BITSTREAM_HF_FELICA;
 #endif
-    return felica_field_active && g_hf_field_timeout_active && (FpgaGetCurrent() == bitstream);
-}
-
-// On AT91 the flash and smartcard code take over the timers of GetCountSspClk(),
-// a client start does that too. One received byte must take 8 ticks.
-static bool felica_ssp_clk_is_counting(void) {
-    (void)FPGA_SSC_RX_Value();
-    FPGA_SSC_RX_READY_WAIT();
-    (void)FPGA_SSC_RX_Value();
-    uint32_t start = GetCountSspClk();
-    FPGA_SSC_RX_READY_WAIT();
-    uint32_t ticks = GetCountSspClk() - start;
-    return (ticks >= FELICA_BITS_PER_BYTE - 1) && (ticks <= FELICA_BITS_PER_BYTE + 1);
+    return felica_field_active && g_hf_field_timeout_active && (FpgaGetCurrent() == bitstream) &&
+           (FpgaGetHfFieldMode() == FPGA_MAJOR_MODE_HF_ISO18092);
 }
 
 void FelicaFrameReset(felica_frame_t *f) {
@@ -594,7 +583,7 @@ bool WaitForFelicaReply(uint16_t maxbytes) {
             if (received != NULL) {
                 if (maxbytes && received->len > maxbytes) {
                     if (g_dbglevel >= DBG_DEBUG) {
-                        Dbprintf("FeliCa RX frame dropped (len %u > max %u)", received->len, maxbytes);
+                        Dbprintf("FeliCa RX frame dropped ( len %u > max %u )", received->len, maxbytes);
                     }
                     FelicaFrameReset(&FelicaFrame);
                     continue;
@@ -648,6 +637,8 @@ bool iso18092_setup_ex(uint8_t fpga_minor_mode, uint32_t preserve_low_bytes) {
 #else
     FpgaDownloadAndGo(FPGA_BITSTREAM_HF_FELICA);
 #endif
+    hf_field_claim(FPGA_MAJOR_MODE_HF_ISO18092);
+
     // allocate command receive buffer
     BigBuf_free();
     if (preserve_low_bytes) {
@@ -757,8 +748,7 @@ void felica_sendraw(const PacketCommandNG *c) {
     // set up reader path when starting from field-off state.
     if (!felica_field_is_active() || (do_connect && !system_select)) {
         iso18092_setup(FPGA_HF_ISO18092_FLAG_READER | FPGA_HF_ISO18092_FLAG_NOMOD);
-    } else if (felica_ssp_clk_is_counting() == false) {
-        StartCountSspClk();
+    } else if (restore_countsspclk(FELICA_BITS_PER_BYTE)) {
         felica_nexttransfertime = 2 * FELICA_212K_CARRIER_TO_TIMER_TICKS(DELAY_ARM2AIR_AS_READER);
     }
 
@@ -804,7 +794,7 @@ void felica_sendraw(const PacketCommandNG *c) {
 
     if ((param & FELICA_RAW) == FELICA_RAW) {
         if (len > FELICA_MAX_DATA_SIZE) {
-            Dbprintf("FeliCa raw payload too long: %u (max %u)", len, FELICA_MAX_DATA_SIZE);
+            Dbprintf("FeliCa raw payload too long: %u ( max %u )", len, FELICA_MAX_DATA_SIZE);
             reply_ng(CMD_HF_FELICA_COMMAND, PM3_ELENGTH, NULL, 0);
             replied = true;
             if (!no_disconnect) {
@@ -835,7 +825,7 @@ void felica_sendraw(const PacketCommandNG *c) {
         }
 
         if (g_dbglevel >= DBG_DEBUG) {
-            Dbprintf("Transmit Frame (no CRC shown):");
+            Dbprintf("Transmit Frame ( no CRC shown ):");
             // 0,1,2, n
             Dbhexdump(len + 1 + 2, buf, 0);
             // total buffer length:   len + 1 len byte + 2 sync bytes + 2 crc bytes

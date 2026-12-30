@@ -6,9 +6,9 @@ import sys
 
 def print_increase(x, y, name):
     if x > y:
-        print("{} increase by: {} (0x{:08X}) bytes ({}%)".format(name, x-y, x-y, (x-y)*100/y))
+        print("{} increase by: {} (0x{:08X}) bytes ( {}% )".format(name, x-y, x-y, (x-y)*100/y))
     else:
-        print("{} decrease by: {} (0x{:08X}) bytes ({}%)".format(name, y-x, y-x, (y-x)*100/x))
+        print("{} decrease by: {} (0x{:08X}) bytes ( {}% )".format(name, y-x, y-x, (y-x)*100/x))
 dbname = "tools/data.json"
 try:
     db = json.load(open(dbname,"r"))

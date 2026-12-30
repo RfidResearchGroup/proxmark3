@@ -77,8 +77,8 @@ static model_t models[] = {
     {"4.2  inch e-paper",              100, 400, 300}, // tested
     {"7.5  inch e-paper",              120, 800, 480},
     {"2.7  inch e-paper",              121, 176, 264}, // tested
-    {"2.13 inch e-paper B (with red)", 106, 104, 212}, // tested
-    {"1.54 inch e-paper B (with red)", 100, 200, 200}, // tested
+    {"2.13 inch e-paper B ( with red )", 106, 104, 212}, // tested
+    {"1.54 inch e-paper B ( with red )", 100, 200, 200}, // tested
     {"7.5  inch e-paper HD",           120, 880, 528},
 };
 
@@ -115,7 +115,7 @@ static int transceive_blocking(uint8_t *txBuf, uint16_t txBufLen, uint8_t *rxBuf
         uint16_t rlen_141 = 0;
         if (WaitForIso14aReply(&resp, 2000, &rlen_141, NULL)) {
             if (rlen_141 > rxBufLen) {
-                PrintAndLogEx(WARNING, "Received %u bytes, rxBuf too small (%u)", rlen_141, rxBufLen);
+                PrintAndLogEx(WARNING, "Received %u bytes, rxBuf too small ( %u )", rlen_141, rxBufLen);
                 memcpy(rxBuf, resp.data.asBytes, rxBufLen);
                 *actLen = rxBufLen;
                 return PM3_ESOFT;
@@ -152,7 +152,7 @@ static int start_drawing_1in54B(uint8_t model_nr, uint8_t *black, uint8_t *red) 
     if (model_nr == M1in54B) {
         step_5[2] = 100;
     }
-    PrintAndLogEx(DEBUG, "1.54_Step9: e-paper config2 (black)");
+    PrintAndLogEx(DEBUG, "1.54_Step9: e-paper config2 ( black )");
     if (model_nr == M1in54B) {      //1.54inch B Keychain
         for (i = 0; i < 50; i++) {
             read_black(i, step_5, model_nr, black);
@@ -161,7 +161,7 @@ static int start_drawing_1in54B(uint8_t model_nr, uint8_t *black, uint8_t *red) 
                 return ret;
             }
             progress = i * 100 / 100;
-            PrintAndLogEx(INPLACE, "Progress: %d %%", progress);
+            PrintAndLogEx(INPLACE, "Progress: %d%%", progress);
         }
     }
     PROMPT_CLEARLINE;
@@ -171,7 +171,7 @@ static int start_drawing_1in54B(uint8_t model_nr, uint8_t *black, uint8_t *red) 
         return ret;
     }
 
-    PrintAndLogEx(DEBUG, "1.54_Step7: e-paper config2 (red)");
+    PrintAndLogEx(DEBUG, "1.54_Step7: e-paper config2 ( red )");
     if (model_nr == M1in54B) {       //1.54inch B Keychain
         for (i = 0; i < 50; i++) {
             read_red(i, step_5, model_nr, red);
@@ -180,7 +180,7 @@ static int start_drawing_1in54B(uint8_t model_nr, uint8_t *black, uint8_t *red) 
                 return ret;
             }
             progress = i * 100 / 100 + 50;
-            PrintAndLogEx(INPLACE, "Progress: %d %%", progress);
+            PrintAndLogEx(INPLACE, "Progress: %d%%", progress);
         }
     }
     PROMPT_CLEARLINE;
@@ -375,7 +375,7 @@ static int start_drawing(uint8_t model_nr, uint8_t *black, uint8_t *red) {
                     return ret;
                 }
                 progress = i * 100 / 250;
-                PrintAndLogEx(INPLACE, "Progress: %d %%", progress);
+                PrintAndLogEx(INPLACE, "Progress: %d%%", progress);
             }
         } else if (model_nr == M2in9) {
             for (uint16_t i = 0; i < 296; i++) {
@@ -385,7 +385,7 @@ static int start_drawing(uint8_t model_nr, uint8_t *black, uint8_t *red) {
                     return ret;
                 }
                 progress = i * 100 / 296;
-                PrintAndLogEx(INPLACE, "Progress: %d %%", progress);
+                PrintAndLogEx(INPLACE, "Progress: %d%%", progress);
             }
         } else if (model_nr == M4in2) {    //4.2inch
             for (uint16_t i = 0; i < 150; i++) {
@@ -395,7 +395,7 @@ static int start_drawing(uint8_t model_nr, uint8_t *black, uint8_t *red) {
                     return ret;
                 }
                 progress = i * 100 / 150;
-                PrintAndLogEx(INPLACE, "Progress: %d %%", progress);
+                PrintAndLogEx(INPLACE, "Progress: %d%%", progress);
             }
         } else if (model_nr == M7in5) {  //7.5inch
             for (uint16_t i = 0; i < 400; i++) {
@@ -405,7 +405,7 @@ static int start_drawing(uint8_t model_nr, uint8_t *black, uint8_t *red) {
                     return ret;
                 }
                 progress = i * 100 / 400;
-                PrintAndLogEx(INPLACE, "Progress: %d %%", progress);
+                PrintAndLogEx(INPLACE, "Progress: %d%%", progress);
                 msleep(6);
             }
         } else if (model_nr == M2in13B) {  //2.13inch B
@@ -416,7 +416,7 @@ static int start_drawing(uint8_t model_nr, uint8_t *black, uint8_t *red) {
                     return ret;
                 }
                 progress = i * 50 / 26;
-                PrintAndLogEx(INPLACE, "Progress: %d %%", progress);
+                PrintAndLogEx(INPLACE, "Progress: %d%%", progress);
             }
         } else if (model_nr == M7in5HD) {  //7.5HD
 
@@ -428,7 +428,7 @@ static int start_drawing(uint8_t model_nr, uint8_t *black, uint8_t *red) {
                     return ret;
                 }
                 progress = i * 100 / 484;
-                PrintAndLogEx(INPLACE, "Progress: %d %%", progress);
+                PrintAndLogEx(INPLACE, "Progress: %d%%", progress);
             }
             memset(&step8[3], 0xff, 120);
             ret = transceive_blocking(step8, 110 + 3, rx, 20, actrxlen, true); // cd 08
@@ -444,7 +444,7 @@ static int start_drawing(uint8_t model_nr, uint8_t *black, uint8_t *red) {
                     return ret;
                 }
                 progress = i * 50 / 48;
-                PrintAndLogEx(INPLACE, "Progress: %d %%", progress);
+                PrintAndLogEx(INPLACE, "Progress: %d%%", progress);
             }
         }
         PROMPT_CLEARLINE;
@@ -469,7 +469,7 @@ static int start_drawing(uint8_t model_nr, uint8_t *black, uint8_t *red) {
                         return ret;
                     }
                     progress = i * 50 / 48 + 50;
-                    PrintAndLogEx(INPLACE, "Progress: %d %%", progress);
+                    PrintAndLogEx(INPLACE, "Progress: %d%%", progress);
                 }
             } else if (model_nr == M2in13B) {
                 for (uint16_t i = 0; i < 26; i++) {
@@ -480,7 +480,7 @@ static int start_drawing(uint8_t model_nr, uint8_t *black, uint8_t *red) {
                         return ret;
                     }
                     progress = i * 50 / 26 + 50;
-                    PrintAndLogEx(INPLACE, "Progress: %d %%", progress);
+                    PrintAndLogEx(INPLACE, "Progress: %d%%", progress);
                 }
             }
             PROMPT_CLEARLINE;

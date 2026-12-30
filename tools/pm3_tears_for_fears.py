@@ -266,7 +266,7 @@ def exploit_weak_bit(b_num, original_value, repeat_read, sleep_over):
             indic = colors.lightblue
 
         print(
-            f"{(occur / repeat_read) * 100} %"
+            f"{(occur / repeat_read) * 100}%"
             f" : {indic}{''.join(map(str,int_to_slist(value)))}{colors.reset}"
             f" : {indic}{str(bin(value))[2:].zfill(32)}{colors.reset}")
 
@@ -479,7 +479,7 @@ def tear_for_fears(b_num, strategy):
                     trigger_flag = False
 
                 print(
-                    f"{(occur / repeat_read) * 100:3.0f} %"
+                    f"{(occur / repeat_read) * 100:3.0f}%"
                     f" : {indic}{''.join(map(str,int_to_slist(value)))}"
                     f"{colors.reset} : {indic}"
                     f"{str(bin(value))[2:].zfill(32)}{colors.reset}",
@@ -537,7 +537,7 @@ def tear_for_fears(b_num, strategy):
                     indic = colors.lightred
 
                 print(
-                    f"{(occur / repeat_read) * 100:3.0f} %"
+                    f"{(occur / repeat_read) * 100:3.0f}%"
                     f" : {indic}{''.join(map(str,int_to_slist(value)))}"
                     f"{colors.reset} : {indic}"
                     f"{str(bin(value))[2:].zfill(32)}{colors.reset}",

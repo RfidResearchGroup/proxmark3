@@ -173,7 +173,7 @@ static bool em4x05_download_samples(void) {
     // 8 bit preamble + 32 bit word response (max clock (128) * 40bits = 5120 samples)
     uint8_t got[6000];
     if (!GetFromDevice(BIG_BUF, got, sizeof(got), 0, NULL, 0, NULL, 2500, false)) {
-        PrintAndLogEx(WARNING, "(em_download_samples) command execution time out");
+        PrintAndLogEx(WARNING, "( em_download_samples ) command execution time out");
         return false;
     }
 
@@ -465,7 +465,7 @@ int em4x05_clone_tag(uint32_t *blockdata, uint8_t numblocks, uint32_t pwd, bool 
 
         res = em4x05_write_word_ext(4 + i, pwd, use_pwd, blockdata[i]);
         if (res != PM3_SUCCESS) {
-            PrintAndLogEx(FAILED, "(em4x05_clone_tag) Time out writing to tag");
+            PrintAndLogEx(FAILED, "( em4x05_clone_tag ) Time out writing to tag");
             return res;
         }
     }
@@ -496,7 +496,7 @@ static int em4x05_login_ext(uint32_t pwd) {
     SendCommandNG(CMD_LF_EM4X_LOGIN, (uint8_t *)&payload, sizeof(payload));
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_LF_EM4X_LOGIN, &resp, 10000) == false) {
-        PrintAndLogEx(WARNING, "(em4x05_login_ext) timeout while waiting for reply");
+        PrintAndLogEx(WARNING, "( em4x05_login_ext ) timeout while waiting for reply");
         return PM3_ETIMEOUT;
     }
 
@@ -519,7 +519,7 @@ int em4x05_read_word_ext(uint8_t addr, uint32_t pwd, bool use_pwd, uint32_t *wor
     SendCommandNG(CMD_LF_EM4X_READWORD, (uint8_t *)&payload, sizeof(payload));
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_LF_EM4X_READWORD, &resp, 10000) == false) {
-        PrintAndLogEx(WARNING, "(em4x05_read_word_ext) timeout while waiting for reply");
+        PrintAndLogEx(WARNING, "( em4x05_read_word_ext ) timeout while waiting for reply");
         return PM3_ETIMEOUT;
     }
 
@@ -1161,8 +1161,8 @@ int CmdEM4x05Dump(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("p", "pwd", "<hex>", "password (00000000)"),
-        arg_str0("f", "file", "<fn>", "override filename prefix (optional).  Default is based on UID/Serial"),
+        arg_str0("p", "pwd", "<hex>", "password ( 00000000 )"),
+        arg_str0("f", "file", "<fn>", "override filename prefix ( optional ).  Default is based on UID/Serial"),
         arg_lit0(NULL, "ns", "no save to file"),
         arg_param_end
     };
@@ -1210,7 +1210,7 @@ int CmdEM4x05Dump(const char *Cmd) {
         if (res == PM3_SUCCESS) {
             PrintAndLogEx(SUCCESS, "Password ( " _GREEN_("ok") " )");
         } else if (res == PM3_EFAILED) {
-            PrintAndLogEx(WARNING, "Password ( " _RED_("fail") "), will try without password");
+            PrintAndLogEx(WARNING, "Password ( " _RED_("fail") " ), will try without password");
             usePwd = false;
         } else {
             em_print_no_tag();
@@ -1355,7 +1355,7 @@ int CmdEM4x05Read(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int1("a", "addr", "<dec>", "memory address to read. (0-15)"),
+        arg_int1("a", "addr", "<dec>", "memory address to read. ( 0-15 )"),
         arg_str0("p", "pwd", "<hex>", "optional - password, 4 bytes hex"),
         arg_param_end
     };
@@ -1402,9 +1402,9 @@ int CmdEM4x05Write(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("a", "addr", "<dec>", "memory address to write to. (0-13)"),
-        arg_str1("d", "data", "<hex>", "data to write (4 hex bytes)"),
-        arg_str0("p", "pwd", "<hex>", "password (4 hex bytes)"),
+        arg_int0("a", "addr", "<dec>", "memory address to write to. ( 0-13 )"),
+        arg_str1("d", "data", "<hex>", "data to write ( 4 hex bytes )"),
+        arg_str0("p", "pwd", "<hex>", "password ( 4 hex bytes )"),
         arg_lit0(NULL, "po", "protect operation"),
         arg_param_end
     };
@@ -1500,7 +1500,7 @@ int CmdEM4x05Wipe(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0(NULL, "4205", "target chip type EM 4205"),
-        arg_lit0(NULL, "4305", "target chip type EM 4305 (default)"),
+        arg_lit0(NULL, "4305", "target chip type EM 4305 ( default )"),
         arg_lit0(NULL, "4369", "target chip type EM 4369"),
         arg_lit0(NULL, "4469", "target chip type EM 4469"),
         arg_str0("p", "pwd", "<hex>", "optional - password, 4 bytes hex"),
@@ -1621,7 +1621,7 @@ static int CmdEM4x05Restore(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "Specify a filename for dump file"),
-        arg_str0("p", "pwd", "<hex>", "current tag password (4 hex bytes)"),
+        arg_str0("p", "pwd", "<hex>", "current tag password ( 4 hex bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -1782,7 +1782,7 @@ int CmdEM4x05Info(const char *Cmd) {
     // read word 4 (config block)
     // needs password if one is set
     if (em4x05_read_word_ext(EM_CONFIG_BLOCK, pwd, use_pwd, &word) != PM3_SUCCESS) {
-        PrintAndLogEx(DEBUG, "(CmdEM4x05Info) failed to read CONFIG BLOCK");
+        PrintAndLogEx(DEBUG, "( CmdEM4x05Info ) failed to read CONFIG BLOCK");
         return PM3_ESOFT;
     }
 
@@ -1958,7 +1958,7 @@ int CmdEM4x05Brute(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str0("s", "start", "<hex>", "Start bruteforce enumeration from this password value"),
-        arg_u64_0("n", NULL, "<dec>", "Stop after having found n candidates. Default: 0 (infinite)"),
+        arg_u64_0("n", NULL, "<dec>", "Stop after having found n candidates. Default: 0 ( infinite )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1984,7 +1984,7 @@ int CmdEM4x05Brute(const char *Cmd) {
     SendCommandNG(CMD_LF_EM4X_BF, (uint8_t *)&payload, sizeof(payload));
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_LF_EM4X_BF, &resp, 1000) == false) {
-        PrintAndLogEx(WARNING, "(EM4x05 Bruteforce) timeout while waiting for reply");
+        PrintAndLogEx(WARNING, "( EM4x05 Bruteforce ) timeout while waiting for reply");
         return PM3_ETIMEOUT;
     }
     PrintAndLogEx(INFO, "Bruteforce is running on device side, press button to interrupt");
@@ -2060,9 +2060,9 @@ int CmdEM4x05Unlock(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int0("n", NULL, NULL, "steps to skip"),
-        arg_int0("s", "start", "<us>", "start scan from delay (us)"),
-        arg_int0("e", "end", "<us>", "end scan at delay (us)"),
-        arg_str0("p", "pwd", "<hex>", "password (def 00000000)"),
+        arg_int0("s", "start", "<us>", "start scan from delay ( us )"),
+        arg_int0("e", "end", "<us>", "end scan at delay ( us )"),
+        arg_str0("p", "pwd", "<hex>", "password ( def 00000000 )"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };

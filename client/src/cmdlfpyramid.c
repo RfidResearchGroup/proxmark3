@@ -96,7 +96,7 @@ static int pyramid_decode_bits(const uint8_t *bits, size_t len, bool is_raw) {
     uint32_t rawHi3 = bytebits_to_byte(work, 32);
 
     if (is_raw && ((rawHi3 >> 16) != 0x0001 || checksum != checkCS)) {
-        PrintAndLogEx(DEBUG, "DEBUG: Error - Pyramid raw preamble/checksum invalid (%02X != %02X)", checksum, checkCS);
+        PrintAndLogEx(DEBUG, "DEBUG: Error - Pyramid raw preamble/checksum invalid ( %02X != %02X )", checksum, checkCS);
         return PM3_ESOFT;
     }
 
@@ -239,7 +239,7 @@ static int CmdPyramidDemod(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("r", "raw", "<hex>", "raw hex bytes (16 bytes)"),
+        arg_str0("r", "raw", "<hex>", "raw hex bytes ( 16 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -254,7 +254,7 @@ static int CmdPyramidDemod(const char *Cmd) {
 
     if (raw_len > 0) {
         if (raw_len != 16) {
-            PrintAndLogEx(FAILED, "Raw data must be 16 bytes (128-bit), got " _YELLOW_("%d"), raw_len);
+            PrintAndLogEx(FAILED, "Raw data must be 16 bytes ( 128-bit ), got " _YELLOW_("%d"), raw_len);
             return PM3_EINVARG;
         }
         uint8_t bits[128] = {0};
@@ -302,7 +302,7 @@ static int CmdPyramidClone(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf pyramid clone",
                   "clone a Farpointe/Pyramid tag to a T55x7, Q5/T5555 or EM4305/4469 tag.\n"
-                  "Supports 26-bit (8-bit FC, 16-bit CN) and 35-bit (17-bit FC, 16-bit CN) formats.",
+                  "Supports 26-bit ( 8-bit FC, 16-bit CN ) and 35-bit ( 17-bit FC, 16-bit CN ) formats.",
                   "lf pyramid clone --fc 123 --cn 11223         -> encode 26-bit for T55x7 tag\n"
                   "lf pyramid clone --raw 00010101010101010101016eb35e5da4 -> idem, raw mode\n"
                   "lf pyramid clone --fmt 35 --fc 1000 --cn 123 -> encode 35-bit for T55x7 tag\n"
@@ -312,12 +312,12 @@ static int CmdPyramidClone(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "fc", "<dec>", "8-bit (26b) or 17-bit (35b) facility code"),
+        arg_u64_0(NULL, "fc", "<dec>", "8-bit ( 26b ) or 17-bit ( 35b ) facility code"),
         arg_u64_0(NULL, "cn", "<dec>", "16-bit card number"),
         arg_lit0(NULL, "q5", "optional - specify writing to Q5/T5555 tag"),
         arg_lit0(NULL, "em", "optional - specify writing to EM4305/4469 tag"),
         arg_str0("r", "raw", "<hex>", "raw hex data. 16 bytes"),
-        arg_u64_0(NULL, "fmt", "<dec>", "format length 26|35 (default 26)"),
+        arg_u64_0(NULL, "fmt", "<dec>", "format length 26|35 ( default 26 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -343,7 +343,7 @@ static int CmdPyramidClone(const char *Cmd) {
     }
 
     if (fmtlen != 26 && fmtlen != 35) {
-        PrintAndLogEx(FAILED, "Invalid format length %u (expected 26 or 35)", fmtlen);
+        PrintAndLogEx(FAILED, "Invalid format length %u ( expected 26 or 35 )", fmtlen);
         return PM3_EINVARG;
     }
 
@@ -371,7 +371,7 @@ static int CmdPyramidClone(const char *Cmd) {
 
         uint32_t fc_max = (fmtlen == 35) ? 0x1FFFF : 0xFF;
         if (fc > fc_max || cn > 0xFFFF) {
-            PrintAndLogEx(FAILED, "Facility code (0..%u) or card number (0..65535) out of range", fc_max);
+            PrintAndLogEx(FAILED, "Facility code ( 0..%u ) or card number ( 0..65535 ) out of range", fc_max);
             return PM3_EINVARG;
         }
     }
@@ -447,7 +447,7 @@ static int CmdPyramidSim(const char *Cmd) {
     CLIParserInit(&ctx, "lf pyramid sim",
                   "Enables simulation of Farpointe/Pyramid card with specified card number.\n"
                   "Simulation runs until the button is pressed or another USB command is issued.\n"
-                  "Supports 26-bit (8-bit FC, 16-bit CN) and 35-bit (17-bit FC, 16-bit CN) formats.",
+                  "Supports 26-bit ( 8-bit FC, 16-bit CN ) and 35-bit ( 17-bit FC, 16-bit CN ) formats.",
                   "lf pyramid sim --fc 123 --cn 1337\n"
                   "lf pyramid sim --fmt 35 --fc 1000 --cn 1337\n"
                   "lf pyramid sim --raw 0001010101010101010440013223921c"
@@ -455,10 +455,10 @@ static int CmdPyramidSim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "fc", "<dec>", "8-bit (26b) or 17-bit (35b) facility code"),
+        arg_u64_0(NULL, "fc", "<dec>", "8-bit ( 26b ) or 17-bit ( 35b ) facility code"),
         arg_u64_0(NULL, "cn", "<dec>", "16-bit card number"),
         arg_str0("r", "raw", "<hex>", "raw hex data. 16 bytes"),
-        arg_u64_0(NULL, "fmt", "<dec>", "format length 26|35 (default 26)"),
+        arg_u64_0(NULL, "fmt", "<dec>", "format length 26|35 ( default 26 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -476,7 +476,7 @@ static int CmdPyramidSim(const char *Cmd) {
     }
 
     if (fmtlen != 26 && fmtlen != 35) {
-        PrintAndLogEx(FAILED, "Invalid format length %u (expected 26 or 35)", fmtlen);
+        PrintAndLogEx(FAILED, "Invalid format length %u ( expected 26 or 35 )", fmtlen);
         return PM3_EINVARG;
     }
 
@@ -504,7 +504,7 @@ static int CmdPyramidSim(const char *Cmd) {
 
         uint32_t fc_max = (fmtlen == 35) ? 0x1FFFF : 0xFF;
         if (fc > fc_max || cn > 0xFFFF) {
-            PrintAndLogEx(FAILED, "Facility code (0..%u) or card number (0..65535) out of range", fc_max);
+            PrintAndLogEx(FAILED, "Facility code ( 0..%u ) or card number ( 0..65535 ) out of range", fc_max);
             return PM3_EINVARG;
         }
     }
@@ -520,7 +520,7 @@ static int CmdPyramidSim(const char *Cmd) {
             PrintAndLogEx(ERR, "Error with tag bitstream generation.");
             return PM3_ESOFT;
         }
-        PrintAndLogEx(SUCCESS, "Simulating Farpointe/Pyramid (%u-bit) - Facility Code: " _YELLOW_("%u") ", CardNumber: " _YELLOW_("%u"), fmtlen, facilitycode, cardnumber);
+        PrintAndLogEx(SUCCESS, "Simulating Farpointe/Pyramid ( %u-bit ) - Facility Code: " _YELLOW_("%u") ", CardNumber: " _YELLOW_("%u"), fmtlen, facilitycode, cardnumber);
     } else {
         PrintAndLogEx(SUCCESS, "Simulating Farpointe/Pyramid - raw " _YELLOW_("%s"), sprint_hex_inrow(raw, sizeof(raw)));
         bytes_to_bytebits(raw, sizeof(raw), bs);

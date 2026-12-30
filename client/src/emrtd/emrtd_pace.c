@@ -293,7 +293,7 @@ int emrtd_retail_mac(const uint8_t *key, const uint8_t *input, size_t inputlen, 
     uint8_t message[EMRTD_RETAIL_MAC_MAXLEN] = { 0x00 };
 
     if (inputlen + 8 > sizeof(message)) {
-        PrintAndLogEx(ERR, "error (emrtd_retail_mac) input out-of-bounds, %zu bytes", inputlen);
+        PrintAndLogEx(ERR, "error ( emrtd_retail_mac ) input out-of-bounds, %zu bytes", inputlen);
         return PM3_EOUTOFBOUND;
     }
 
@@ -450,7 +450,7 @@ int emrtd_sm_mac(const emrtd_session_t *ssn, const uint8_t *input, size_t inputl
     // sent the unpadded input answers 6988, incorrect SM data object).
     uint8_t padded[EMRTD_SM_MAC_MAXLEN] = { 0x00 };
     if ((inputlen + 16) > sizeof(padded)) {
-        PrintAndLogEx(ERR, "error (emrtd_sm_mac) input out-of-bounds, %zu bytes", inputlen);
+        PrintAndLogEx(ERR, "error ( emrtd_sm_mac ) input out-of-bounds, %zu bytes", inputlen);
         return PM3_EOUTOFBOUND;
     }
 
@@ -948,7 +948,7 @@ int emrtd_pace_kdf(emrtd_pace_cipher_t cipher, const uint8_t *k, size_t klen, ui
     uint8_t buf[EMRTD_PACE_SECRET_MAXLEN + 4] = { 0x00 };
 
     if (klen > EMRTD_PACE_SECRET_MAXLEN) {
-        PrintAndLogEx(ERR, "error (emrtd_pace_kdf) secret out-of-bounds, %zu bytes", klen);
+        PrintAndLogEx(ERR, "error ( emrtd_pace_kdf ) secret out-of-bounds, %zu bytes", klen);
         return PM3_EOUTOFBOUND;
     }
 
@@ -1411,7 +1411,7 @@ int emrtd_pace_find_ca_pubkey(const uint8_t *data, size_t datalen, size_t index,
         }
 
         if ((svlen - 1) > EMRTD_EC_POINT_MAXLEN) {
-            PrintAndLogEx(ERR, "error (emrtd_pace_find_ca_pubkey) key out-of-bounds, %zu bytes", svlen - 1);
+            PrintAndLogEx(ERR, "error ( emrtd_pace_find_ca_pubkey ) key out-of-bounds, %zu bytes", svlen - 1);
             return PM3_EOUTOFBOUND;
         }
 
@@ -1503,7 +1503,7 @@ void emrtd_pace_cam_dump(const emrtd_session_t *ssn, const uint8_t *pk_icc, size
     }
 
     PrintAndLogEx(INFO, "CAM plaintext..... %s", sprint_hex_inrow(plain, content));
-    PrintAndLogEx(INFO, "  (first block depends on the IV, the rest does not)");
+    PrintAndLogEx(INFO, "  ( first block depends on the IV, the rest does not )");
 
     // Two readings of what the chip is proving, both testable on the tail alone
     struct {
@@ -1615,7 +1615,7 @@ int emrtd_pace_cam_verify(const emrtd_session_t *ssn, const uint8_t *pk_icc, siz
     }
 
     if ((cam->enc_datalen % 16) != 0) {
-        PrintAndLogEx(ERR, "CAM: encrypted authentication data is not a whole number of blocks (%zu)", cam->enc_datalen);
+        PrintAndLogEx(ERR, "CAM: encrypted authentication data is not a whole number of blocks ( %zu )", cam->enc_datalen);
         return PM3_ESOFT;
     }
 

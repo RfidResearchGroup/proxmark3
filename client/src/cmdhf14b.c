@@ -190,19 +190,19 @@ static void hf14b_aid_search(bool verbose) {
                 if (dfnamelen == vaidlen) {
                     if (memcmp(dfname, vaid, vaidlen) == 0) {
                         if (verbose) {
-                            PrintAndLogEx(INFO, "(DF) Name found and equal to AID");
+                            PrintAndLogEx(INFO, "( DF ) Name found and equal to AID");
                         }
                     } else {
-                        PrintAndLogEx(INFO, "(DF) Name not equal to AID: %s :", sprint_hex(dfname, dfnamelen));
+                        PrintAndLogEx(INFO, "( DF ) Name not equal to AID: %s :", sprint_hex(dfname, dfnamelen));
                         PrintAIDDescriptionBuf(root, dfname, dfnamelen, verbose);
                     }
                 } else {
-                    PrintAndLogEx(INFO, "(DF) Name not equal to AID: %s :", sprint_hex(dfname, dfnamelen));
+                    PrintAndLogEx(INFO, "( DF ) Name not equal to AID: %s :", sprint_hex(dfname, dfnamelen));
                     PrintAIDDescriptionBuf(root, dfname, dfnamelen, verbose);
                 }
             } else {
                 if (verbose) {
-                    PrintAndLogEx(INFO, "(DF) Name not found");
+                    PrintAndLogEx(INFO, "( DF ) Name not found");
                 }
             }
 
@@ -228,7 +228,7 @@ static bool wait_14b_response(bool only_first, uint8_t *datalen, uint8_t *data) 
 
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_HF_ISO14443B_COMMAND, &resp, TIMEOUT) == false) {
-        PrintAndLogEx(WARNING, "timeout while waiting for reply (first)");
+        PrintAndLogEx(WARNING, "timeout while waiting for reply ( first )");
         return false;
     }
 
@@ -477,7 +477,7 @@ static int print_atqb_resp(uint8_t *data, uint8_t cid) {
     PrintAndLogEx(SUCCESS, " Frame Options: NAD is %ssupported", (data[6] & 2) ? "" : "not ");
     PrintAndLogEx(SUCCESS, " Frame Options: CID is %ssupported", (data[6] & 1) ? "" : "not ");
     PrintAndLogEx(SUCCESS, "Tag :");
-    PrintAndLogEx(SUCCESS, "  Max Buf Length: %u (MBLI) %s", cid >> 4, (cid & 0xF0) ? "" : "chained frames not supported");
+    PrintAndLogEx(SUCCESS, "  Max Buf Length: %u ( MBLI ) %s", cid >> 4, (cid & 0xF0) ? "" : "chained frames not supported");
     PrintAndLogEx(SUCCESS, "  CID : %u", cid & 0x0f);
     PrintAndLogEx(NORMAL, "");
 
@@ -815,12 +815,12 @@ static void print_prime_general_info(const iso14b_prime_card_select_t *card) {
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Type B' / Innovatron") " ---------------------");
-    PrintAndLogEx(SUCCESS, " V&T Ad : %02X (card %u, coupler %u)", card->vt_addr, vt_card_addr, vt_coupler_addr);
+    PrintAndLogEx(SUCCESS, " V&T Ad : %02X ( card %u, coupler %u )", card->vt_addr, vt_card_addr, vt_coupler_addr);
     PrintAndLogEx(SUCCESS, " DIV    : " _GREEN_("%s"), sprint_hex(card->div, sizeof(card->div)));
-    PrintAndLogEx(SUCCESS, " VerLog : %02X (%s REPGEN, software version %u)", card->verlog, long_repgen ? "long" : "short", software_version);
+    PrintAndLogEx(SUCCESS, " VerLog : %02X ( %s REPGEN, software version %u )", card->verlog, long_repgen ? "long" : "short", software_version);
 
     if (long_repgen) {
-        PrintAndLogEx(SUCCESS, " Config : %02X (WAIT %s, ATR %s)",
+        PrintAndLogEx(SUCCESS, " Config : %02X ( WAIT %s, ATR %s )",
                       card->config,
                       (card->config & ISO14443B_PRIME_CONFIG_WAIT_SUPPORTED) ? "supported" : "not indicated",
                       (card->config & ISO14443B_PRIME_CONFIG_ATR_PRESENT) ? "present" : "absent");
@@ -1026,12 +1026,12 @@ static int hf14b_setconfig(hf14b_config_t *config, bool verbose) {
 static int CmdHf14BConfig(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14b config",
-                  "Configure 14b settings (use with caution)\n",
+                  "Configure 14b settings ( use with caution )\n",
                   "hf 14b config                      -> Print current configuration\n"
                   "hf 14b config --std                -> Reset default configuration\n"
-                  "hf 14b config --pla <hex>          -> Set polling loop annotation (max 22 bytes)\n"
+                  "hf 14b config --pla <hex>          -> Set polling loop annotation ( max 22 bytes )\n"
                   "hf 14b config --pla off            -> Disable polling loop annotation\n"
-                  "hf 14b config --pla ecp.access     -> Set ECP Access (default)\n"
+                  "hf 14b config --pla ecp.access     -> Set ECP Access ( default )\n"
                   "hf 14b config --pla ecp.transit.emv -> Set ECP Transit for EMV\n");
     void *argtable[] = {
         arg_param_begin,
@@ -1207,7 +1207,7 @@ static int CmdHF14BRaw(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14b raw",
                   "Sends raw bytes to card. Activates field by default",
-                  "hf 14b raw -cks      --data 0200a40400    -> standard select, apdu 0200a4000 (7816)\n"
+                  "hf 14b raw -cks      --data 0200a40400    -> standard select, apdu 0200a4000 ( 7816 )\n"
                   "hf 14b raw -ck --sr  --data 0200a40400    -> SRx select\n"
                   "hf 14b raw -ck --cts --data 0200a40400    -> C-ticket select\n"
                  );
@@ -1565,7 +1565,7 @@ static int select_card_14443b_prime_ex(uint32_t field, iso14b_prime_card_select_
         case PM3_SUCCESS: {
             if (resp.length < sizeof(iso14b_prime_card_select_t)) {
                 if (verbose) {
-                    PrintAndLogEx(FAILED, "ISO 14443-B' card select response too short (%u bytes)", resp.length);
+                    PrintAndLogEx(FAILED, "ISO 14443-B' card select response too short ( %u bytes )", resp.length);
                 }
                 return PM3_ELENGTH;
             }
@@ -2103,7 +2103,7 @@ static int read_ct_dump(iso14b_cts_card_select_t *card, uint8_t *data, uint16_t 
 
         if (status != PM3_SUCCESS) {
             switch_off_field_14b();
-            PrintAndLogEx(FAILED, "failed to read block %u (status %d)", blockno, status);
+            PrintAndLogEx(FAILED, "failed to read block %u ( status %d )", blockno, status);
             return status;
         }
     }
@@ -2117,7 +2117,7 @@ static int read_ct_dump(iso14b_cts_card_select_t *card, uint8_t *data, uint16_t 
 static int read_ct_block_print(int blockno, bool verbose) {
 
     if (blockno < 0 || blockno > ASK_BLOCK_ADDRESS_MASK) {
-        PrintAndLogEx(FAILED, "block number out of range, max %u (0x%02X), got " _RED_("%d"),
+        PrintAndLogEx(FAILED, "block number out of range, max %u ( 0x%02X ), got " _RED_("%d"),
                       ASK_BLOCK_ADDRESS_MASK, ASK_BLOCK_ADDRESS_MASK, blockno);
         return PM3_EINVARG;
     }
@@ -2133,7 +2133,7 @@ static int read_ct_block_print(int blockno, bool verbose) {
     const cts_product_info_t *product_info = get_cts_product_info(card.pc);
     if (blockno >= product_info->block_count) {
         switch_off_field_14b();
-        PrintAndLogEx(FAILED, "block number out of range for %s, max %u (0x%02X), got " _RED_("%d"),
+        PrintAndLogEx(FAILED, "block number out of range for %s, max %u ( 0x%02X ), got " _RED_("%d"),
                       product_info->name, product_info->block_count - 1, product_info->block_count - 1, blockno);
         return PM3_EINVARG;
     }
@@ -2233,8 +2233,8 @@ static int CmdHF14BSriWrbl(const char *Cmd) {
         arg_int0("b", "block",  "<dec>", "block number"),
         arg_str1("d", "data",  "<hex>", "4 hex bytes"),
         arg_lit0(NULL, "512", "target SRI 512 tag"),
-        arg_lit0(NULL, "4k", "target SRIX 4k tag (def)"),
-        arg_lit0(NULL, "sb", "special block write at end of memory (0xFF)"),
+        arg_lit0(NULL, "4k", "target SRIX 4k tag ( def )"),
+        arg_lit0(NULL, "sb", "special block write at end of memory ( 0xFF )"),
         arg_lit0(NULL, "force", "overrides block range checks"),
         arg_param_end
     };
@@ -2270,7 +2270,7 @@ static int CmdHF14BSriWrbl(const char *Cmd) {
     }
 
     if (use_srix4k && blockno > 0x7F) {
-        PrintAndLogEx(FAILED, "block number out of range, max 127 (0x7F), got " _RED_("%u"), blockno);
+        PrintAndLogEx(FAILED, "block number out of range, max 127 ( 0x7F ), got " _RED_("%u"), blockno);
         if (override) {
             PrintAndLogEx(INFO, "overriding block check");
         } else {
@@ -2279,7 +2279,7 @@ static int CmdHF14BSriWrbl(const char *Cmd) {
     }
 
     if (use_sri512 && blockno > 0x0F) {
-        PrintAndLogEx(FAILED, "block number out of range, max 15 (0x0F), got " _RED_("%u"), blockno);
+        PrintAndLogEx(FAILED, "block number out of range, max 15 ( 0x0F ), got " _RED_("%u"), blockno);
         if (override) {
             PrintAndLogEx(INFO, "overriding block check");
         } else {
@@ -2334,7 +2334,7 @@ static int CmdHF14BDump(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("f", "file", "<fn>", "(optional) filename,  if no <name> UID will be used as filename"),
+        arg_str0("f", "file", "<fn>", "( optional ) filename,  if no <name> UID will be used as filename"),
         arg_lit0(NULL, "ns", "no save to file"),
         arg_lit0("z", "dense", "dense dump output style"),
         arg_param_end
@@ -2642,7 +2642,7 @@ static int CmdHF14BRestore(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14b restore",
-                  "Restore data from (bin/eml/json) dump file to tag\n"
+                  "Restore data from ( bin/eml/json ) dump file to tag\n"
                   "If the dump file includes the special block at the end it will be ignored\n",
                   "hf 14b restore --4k -f myfilename\n"
                   "hf 14b restore --512 -f myfilename\n"
@@ -2650,9 +2650,9 @@ static int CmdHF14BRestore(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("f", "file", "<fn>", "(optional) filename,  if no <name> UID will be used as filename"),
+        arg_str0("f", "file", "<fn>", "( optional ) filename,  if no <name> UID will be used as filename"),
         arg_lit0(NULL, "512", "target SRI 512 tag"),
-        arg_lit0(NULL, "4k", "target SRIX 4k tag (def)"),
+        arg_lit0(NULL, "4k", "target SRIX 4k tag ( def )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -3108,7 +3108,7 @@ int exchange_14b_prime_apdu(uint8_t *datain, int datainlen, bool activate_field,
 static int CmdHF14BAPDU(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14b apdu",
-                  "Sends an ISO 7816-4 APDU via ISO 14443-4 block transmission protocol (T=CL).\n"
+                  "Sends an ISO 7816-4 APDU via ISO 14443-4 block transmission protocol ( T=CL ).\n"
                   "works with all apdu types from ISO 7816-4:2013",
                   "hf 14b apdu -s -d 94a40800043f000002\n"
                   "hf 14b apdu -s --decode -d 00A404000E325041592E5359532E444446303100 -> decode apdu\n"
@@ -3250,7 +3250,7 @@ int CmdHF14BNdefRead(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14b ndefread",
-                  "Print NFC Data Exchange Format (NDEF)",
+                  "Print NFC Data Exchange Format ( NDEF )",
                   "hf 14b ndefread\n"
                   "hf 14b ndefread -f myfilename   -> save raw NDEF to file"
                  );
@@ -3328,7 +3328,7 @@ static int CmdHF14BView(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14b view",
-                  "Print a ISO14443-B dump file (bin/eml/json)\n"
+                  "Print a ISO14443-B dump file ( bin/eml/json )\n"
                   "note:\n"
                   "  - command expects the filename to contain a UID\n"
                   "    which is needed to determine card memory type\n"
@@ -3377,7 +3377,7 @@ static int CmdHF14BView(const char *Cmd) {
     uint16_t block_cnt = bytes_read / ST25TB_SR_BLOCK_SIZE;
 
     if (verbose) {
-        PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d (0x%x)", bytes_read, block_cnt, block_cnt);
+        PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d ( 0x%x )", bytes_read, block_cnt, block_cnt);
     }
 
     if (is_ct_dump(dump, bytes_read)) {
@@ -3425,11 +3425,11 @@ static int CmdHF14BSriTearoff(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int1("b", "block",   "<dec>", "block number (typically 5 or 6 for ST25TB counters)"),
-        arg_str1("d", "data",    "<hex>", "target counter value (4 hex bytes, e.g. FFFFFFFE)"),
-        arg_int0(NULL, "adj",    "<dec>", "tear-off timing step in us (default: 25)"),
-        arg_int0(NULL, "safety", "<dec>", "safety threshold value (default: 0x1000)"),
-        arg_int0(NULL, "start",  "<dec>", "initial tear-off delay in us (default: 150)"),
+        arg_int1("b", "block",   "<dec>", "block number ( typically 5 or 6 for ST25TB counters )"),
+        arg_str1("d", "data",    "<hex>", "target counter value ( 4 hex bytes, e.g. FFFFFFFE )"),
+        arg_int0(NULL, "adj",    "<dec>", "tear-off timing step in us ( default: 25 )"),
+        arg_int0(NULL, "safety", "<dec>", "safety threshold value ( default: 0x1000 )"),
+        arg_int0(NULL, "start",  "<dec>", "initial tear-off delay in us ( default: 150 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -3536,7 +3536,7 @@ static int CmdHF14BSetUID(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14b setuid",
-                  "Set UID for magic card (only works with such cards)\n",
+                  "Set UID for magic card ( only works with such cards )\n",
                   "hf 14b setuid -u 11223344\n"
                  );
 
@@ -3614,7 +3614,7 @@ static int CmdHF14BSetUID(const char *Cmd) {
 static command_t CommandTable[] = {
     {"---------", CmdHelp,             AlwaysAvailable, "----------------------- " _CYAN_("General") " -----------------------"},
     {"help",      CmdHelp,             AlwaysAvailable, "This help"},
-    {"config",    CmdHf14BConfig,      IfPm3Iso14443b,  "Configure 14b settings (use with caution)"},
+    {"config",    CmdHf14BConfig,      IfPm3Iso14443b,  "Configure 14b settings ( use with caution )"},
     {"list",      CmdHF14BList,        AlwaysAvailable, "List ISO-14443-B history"},
     {"---------", CmdHelp,             AlwaysAvailable, "----------------------- " _CYAN_("Operations") " -----------------------"},
     {"apdu",      CmdHF14BAPDU,        IfPm3Iso14443b,  "Send ISO 14443-4 APDU to tag"},

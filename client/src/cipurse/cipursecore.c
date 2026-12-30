@@ -419,7 +419,7 @@ void CIPURSEPrintDGI(uint8_t *dgi, size_t dgilen) {
             PrintAndLogEx(INFO, " Additional info.. 0x%02x", dgi[3 + i * 20 + 16]);
             CipurseCGetKVV(aeskey, kvv);
             bool kvvvalid = (memcmp(kvv, &dgi[3 + i * 20 + 17], 3) == 0);
-            PrintAndLogEx(INFO, " KVV.............. %s (%s)", sprint_hex_inrow(&dgi[3 + i * 20 + 17], 3), (kvvvalid) ? _GREEN_("valid") : _RED_("invalid"));
+            PrintAndLogEx(INFO, " KVV.............. %s ( %s )", sprint_hex_inrow(&dgi[3 + i * 20 + 17], 3), (kvvvalid) ? _GREEN_("valid") : _RED_("invalid"));
         }
         PrintAndLogEx(NORMAL, "");
 
@@ -439,7 +439,7 @@ static void CIPURSEPrintKeyAttrib(uint8_t *attr) {
     PrintAndLogEx(INFO, "--- " _CYAN_("Key Attributes") "---------------------");
     PrintAndLogEx(INFO, "Additional info... 0x%02x", attr[0]);
     PrintAndLogEx(INFO, "Key length........ %d", attr[1]);
-    PrintAndLogEx(INFO, "Algorithm ID...... 0x%02x (%s)", attr[2], (attr[2] == 0x09) ? "AES" : "unknown");
+    PrintAndLogEx(INFO, "Algorithm ID...... 0x%02x ( %s )", attr[2], (attr[2] == 0x09) ? "AES" : "unknown");
     PrintAndLogEx(INFO, "Security attr..... 0x%02x", attr[3]);
     CIPURSEPrintKeySecurityAttributes(attr[3]);
     PrintAndLogEx(INFO, "KVV............... 0x%02x%02x%02x", attr[4], attr[5], attr[6]);
@@ -451,7 +451,7 @@ static void CIPURSEPrintKeyAttribDGI(uint8_t *attr) {
     PrintAndLogEx(INFO, "Security attr..... 0x%02x", attr[0]);
     CIPURSEPrintKeySecurityAttributes(attr[0]);
     PrintAndLogEx(INFO, "Key length........ %d", attr[1]);
-    PrintAndLogEx(INFO, "Algorithm ID...... 0x%02x (%s)", attr[2], (attr[2] == 0x09) ? "AES" : "unknown");
+    PrintAndLogEx(INFO, "Algorithm ID...... 0x%02x ( %s )", attr[2], (attr[2] == 0x09) ? "AES" : "unknown");
     PrintAndLogEx(NORMAL, "");
 }
 

@@ -272,7 +272,7 @@ static int CmdElectraClone(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "id", "<hex>", "EM Tag ID number (5 hex bytes)"),
+        arg_str1(NULL, "id", "<hex>", "EM Tag ID number ( 5 hex bytes )"),
         arg_lit0(NULL, "q5", "optional - specify writing to Q5/T5555 tag"),
         arg_lit0(NULL, "em", "optional - specify writing to EM4305/4469 tag"),
         arg_param_end
@@ -287,7 +287,7 @@ static int CmdElectraClone(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (uid_len != 5) {
-        PrintAndLogEx(FAILED, "EM ID must include 5 hex bytes (10 hex symbols), got " _YELLOW_("%u"), uid_len);
+        PrintAndLogEx(FAILED, "EM ID must include 5 hex bytes ( 10 hex symbols ), got " _YELLOW_("%u"), uid_len);
         return PM3_EINVARG;
     }
 
@@ -346,7 +346,7 @@ static int CmdElectraSim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "id", "<hex>", "EM Tag ID number (5 hex bytes)"),
+        arg_str1(NULL, "id", "<hex>", "EM Tag ID number ( 5 hex bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -357,7 +357,7 @@ static int CmdElectraSim(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (uid_len != 5) {
-        PrintAndLogEx(FAILED, "EM ID must include 5 hex bytes (10 hex symbols), got " _YELLOW_("%u"), uid_len);
+        PrintAndLogEx(FAILED, "EM ID must include 5 hex bytes ( 10 hex symbols ), got " _YELLOW_("%u"), uid_len);
         return PM3_EINVARG;
     }
 

@@ -827,9 +827,9 @@ static void fuse_config(const picopass_hdr_t *hdr) {
 
     PrintAndLogEx(INFO, "  Fuses:");
     if (isset(fuses, FUSE_FPERS))
-        PrintAndLogEx(SUCCESS, "    mode......... " _GREEN_("Personalization (programmable)"));
+        PrintAndLogEx(SUCCESS, "    mode......... " _GREEN_("Personalization") " ( " _GREEN_("programmable") " )");
     else
-        PrintAndLogEx(SUCCESS, "    mode......... " _YELLOW_("Application (locked)"));
+        PrintAndLogEx(SUCCESS, "    mode......... " _YELLOW_("Application") " ( " _YELLOW_("locked") " )");
 
     if (isset(fuses, FUSE_CODING1)) {
         PrintAndLogEx(SUCCESS, "    coding...... RFU");
@@ -857,7 +857,7 @@ static void fuse_config(const picopass_hdr_t *hdr) {
     }
 
     if (isset(fuses, FUSE_RA))
-        PrintAndLogEx(SUCCESS, "    RA........... Read access enabled (non-secure mode)");
+        PrintAndLogEx(SUCCESS, "    RA........... Read access enabled ( non-secure mode )");
     else
         PrintAndLogEx(INFO, "    RA........... Read access not enabled");
 
@@ -1023,7 +1023,7 @@ static int CmdHFiClassSniff(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("j",  "jam",    "Jam (prevent) e-purse updates"),
+        arg_lit0("j",  "jam",    "Jam ( prevent ) e-purse updates"),
         arg_param_end
     };
 
@@ -1095,7 +1095,7 @@ static int CmdHFiClassSim(const char *Cmd) {
         }
         PrintAndLogEx(INFO, " simtype: %02x CSN: %s", sim_type, sprint_hex(csn, 8));
     } else if (sim_type == 0 && csn_len == 0) {
-        PrintAndLogEx(ERR, "Simtype 0 requires CSN argument (--csn)");
+        PrintAndLogEx(ERR, "Simtype 0 requires CSN argument ( --csn )");
         CLIParserFree(ctx);
         return PM3_EINVARG;
     }
@@ -1138,7 +1138,7 @@ static int CmdHFiClassSim(const char *Cmd) {
     switch (sim_type) {
 
         case ICLASS_SIM_MODE_READER_ATTACK: {
-            PrintAndLogEx(INFO, "Starting iCLASS sim 2 attack (elite mode)");
+            PrintAndLogEx(INFO, "Starting iCLASS sim 2 attack ( elite mode )");
             PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to abort");
             PacketResponseNG resp;
             clearCommandBuffer();
@@ -1203,7 +1203,7 @@ static int CmdHFiClassSim(const char *Cmd) {
         }
         case ICLASS_SIM_MODE_READER_ATTACK_KEYROLL: {
             // reader in key roll mode,  when it has two keys it alternates when trying to verify.
-            PrintAndLogEx(INFO, "Starting iCLASS sim 4 attack (elite mode, reader in key roll mode)");
+            PrintAndLogEx(INFO, "Starting iCLASS sim 4 attack ( elite mode, reader in key roll mode )");
             PrintAndLogEx(INFO, "Press " _GREEN_("<Enter>") " to abort");
             PacketResponseNG resp;
             clearCommandBuffer();
@@ -1336,20 +1336,20 @@ static int CmdHFiClassTagSim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("w",   "wiegand",  "<format>",  "Wiegand format (default H10301), see `wiegand list`"),
+        arg_str0("w",   "wiegand",  "<format>",  "Wiegand format ( default H10301 ), see `wiegand list`"),
         arg_u64_0(NULL, "fc",       "<dec>",      "Facility code"),
         arg_u64_0(NULL, "cn",       "<dec>",      "Card number"),
         arg_u64_0(NULL, "issue",    "<dec>",      "Issue level"),
-        arg_str0(NULL,  "bin",      "<bin>",      "Binary wiegand string (alternative to --wiegand/--fc/--cn)"),
+        arg_str0(NULL,  "bin",      "<bin>",      "Binary wiegand string ( alternative to --wiegand/--fc/--cn )"),
         arg_str0(NULL,  "kd",       "<hex>",      "Debit master key, 8 hex bytes"),
-        arg_str0(NULL,  "kc",       "<hex>",      "Credit master key, 8 hex bytes (defaults to kd if omitted)"),
-        arg_int0(NULL,  "ki",       "<dec>",      "Debit key index from key manager (replaces --kd)"),
-        arg_int0(NULL,  "ci",       "<dec>",      "Credit key index from key manager (replaces --kc)"),
+        arg_str0(NULL,  "kc",       "<hex>",      "Credit master key, 8 hex bytes ( defaults to kd if omitted )"),
+        arg_int0(NULL,  "ki",       "<dec>",      "Debit key index from key manager ( replaces --kd )"),
+        arg_int0(NULL,  "ci",       "<dec>",      "Credit key index from key manager ( replaces --kc )"),
         arg_lit0(NULL,  "elite",                  "Elite key diversification"),
         arg_lit0(NULL,  "raw",                    "Keys are already diversified, skip diversification"),
-        arg_str0(NULL,  "csn",      "<hex>",      "Custom CSN, 8 hex bytes (auto-generated if omitted)"),
+        arg_str0(NULL,  "csn",      "<hex>",      "Custom CSN, 8 hex bytes ( auto-generated if omitted )"),
         arg_str0(NULL,  "enckey",   "<hex>",      "3DES transport key, 16 hex bytes"),
-        arg_str0(NULL,  "enc",      "<none|des|2k3des>", "credential transport mode (default: 2k3des)"),
+        arg_str0(NULL,  "enc",      "<none|des|2k3des>", "credential transport mode ( default: 2k3des )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -1437,7 +1437,7 @@ static int CmdHFiClassTagSim(const char *Cmd) {
         if (key_nr < 0)
             key_nr = 0;
         if (key_nr >= ICLASS_KEYS_MAX) {
-            PrintAndLogEx(ERR, "Debit key index is out of range (max %d)", ICLASS_KEYS_MAX - 1);
+            PrintAndLogEx(ERR, "Debit key index is out of range ( max %d )", ICLASS_KEYS_MAX - 1);
             return PM3_EINVARG;
         }
         memcpy(kd_master, iClass_Key_Table[key_nr], 8);
@@ -1455,7 +1455,7 @@ static int CmdHFiClassTagSim(const char *Cmd) {
         if (credit_nr < 0)
             credit_nr = 1;
         if (credit_nr >= ICLASS_KEYS_MAX) {
-            PrintAndLogEx(ERR, "Credit key index is out of range (max %d)", ICLASS_KEYS_MAX - 1);
+            PrintAndLogEx(ERR, "Credit key index is out of range ( max %d )", ICLASS_KEYS_MAX - 1);
             return PM3_EINVARG;
         }
         memcpy(kc_master, iClass_Key_Table[credit_nr], 8);
@@ -1627,8 +1627,8 @@ static int CmdHFiClassTagSim(const char *Cmd) {
     PrintAndLogEx(INFO, "CSN......... " _YELLOW_("%s"), sprint_hex(dump, 8));
     PrintAndLogEx(INFO, "Config...... " _YELLOW_("%s"), sprint_hex(dump + 1 * PICOPASS_BLOCK_SIZE, 8));
     PrintAndLogEx(INFO, "Epurse...... " _YELLOW_("%s"), sprint_hex(dump + 2 * PICOPASS_BLOCK_SIZE, 8));
-    PrintAndLogEx(INFO, "KD (div).... " _YELLOW_("%s"), sprint_hex(div_kd, 8));
-    PrintAndLogEx(INFO, "KC (div).... " _YELLOW_("%s"), sprint_hex(div_kc, 8));
+    PrintAndLogEx(INFO, "KD ( div ).. " _YELLOW_("%s"), sprint_hex(div_kd, 8));
+    PrintAndLogEx(INFO, "KC ( div ).. " _YELLOW_("%s"), sprint_hex(div_kc, 8));
     PrintAndLogEx(INFO, "Block 6..... " _YELLOW_("%s"), sprint_hex(dump + 6 * PICOPASS_BLOCK_SIZE, 8));
     PrintAndLogEx(INFO, "Block 7..... " _YELLOW_("%s"), sprint_hex(dump + 7 * PICOPASS_BLOCK_SIZE, 8));
 
@@ -1846,7 +1846,7 @@ static int CmdHFiClassInfo(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0(NULL, "shallow", "use shallow (ASK) reader modulation instead of OOK"),
+        arg_lit0(NULL, "shallow", "use shallow ( ASK ) reader modulation instead of OOK"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1893,7 +1893,7 @@ int read_iclass_csn(bool loop, bool verbose, bool shallow_mod, bool init) {
             if (loop == false) {
 
                 if (r->status == FLAG_ICLASS_NULL) {
-                    if (verbose) PrintAndLogEx(WARNING, "iCLASS / Picopass card select failed ( %d , %d)", r->status, resp.status);
+                    if (verbose) PrintAndLogEx(WARNING, "iCLASS / Picopass card select failed ( %d , %d )", r->status, resp.status);
                     res = PM3_EOPABORTED;
                     break;
                 }
@@ -1938,7 +1938,7 @@ static int CmdHFiClassReader(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("@", NULL, "optional - continuous reader mode"),
-        arg_lit0(NULL, "shallow", "use shallow (ASK) reader modulation instead of OOK"),
+        arg_lit0(NULL, "shallow", "use shallow ( ASK ) reader modulation instead of OOK"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1956,7 +1956,7 @@ static int CmdHFiClassReader(const char *Cmd) {
 static int CmdHFiClassELoad(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf iclass eload",
-                  "Load emulator memory with data from (bin/json) iCLASS dump file",
+                  "Load emulator memory with data from ( bin/json ) iCLASS dump file",
                   "hf iclass eload -f hf-iclass-AA162D30F8FF12F1-dump.json\n"
                   "hf iclass eload -f hf-iclass-AA162D30F8FF12F1-dump.bin -m\n"
                  );
@@ -2058,7 +2058,7 @@ static int CmdHFiClassELoad(const char *Cmd) {
 static int CmdHFiClassESave(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf iclass esave",
-                  "Save emulator memory to file (bin/json)\n"
+                  "Save emulator memory to file ( bin/json )\n"
                   "if filename is not supplied, CSN will be used.",
                   "hf iclass esave\n"
                   "hf iclass esave -f hf-iclass-dump\n"
@@ -2067,7 +2067,7 @@ static int CmdHFiClassESave(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
-        arg_int0("s", "size", "<256|2048>", "number of bytes to save (default 256)"),
+        arg_int0("s", "size", "<256|2048>", "number of bytes to save ( default 256 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -2122,7 +2122,7 @@ static int CmdHFiClassEView(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("s", "size", "<256|2048>", "number of bytes to save (default 256)"),
+        arg_int0("s", "size", "<256|2048>", "number of bytes to save ( default 256 )"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_lit0("z", "dense", "dense dump output style"),
         arg_param_end
@@ -2402,7 +2402,7 @@ static int CmdHFiClassDecrypt(const char *Cmd) {
     // sanity checks
     if (enc_data_len > 0) {
         if (enc_data_len != PICOPASS_BLOCK_SIZE) {
-            PrintAndLogEx(ERR, "Data must be 8 hex bytes (16 HEX symbols)");
+            PrintAndLogEx(ERR, "Data must be 8 hex bytes ( 16 HEX symbols )");
             return PM3_EINVARG;
         }
         have_data = true;
@@ -2410,7 +2410,7 @@ static int CmdHFiClassDecrypt(const char *Cmd) {
 
     if (key_len > 0) {
         if (key_len != 16) {
-            PrintAndLogEx(ERR, "Transport key must be 16 hex bytes (32 HEX characters)");
+            PrintAndLogEx(ERR, "Transport key must be 16 hex bytes ( 32 HEX characters )");
             return PM3_EINVARG;
         }
         have_key = true;
@@ -2651,7 +2651,7 @@ static int CmdHFiClassEncryptBlk(const char *Cmd) {
     CLIGetHexWithReturn(clictx, 1, blk_data, &blk_data_len);
 
     if (blk_data_len != 8) {
-        PrintAndLogEx(ERR, "Block data must be 8 hex bytes (16 HEX symbols)");
+        PrintAndLogEx(ERR, "Block data must be 8 hex bytes ( 16 HEX symbols )");
         CLIParserFree(clictx);
         return PM3_EINVARG;
     }
@@ -2671,7 +2671,7 @@ static int CmdHFiClassEncryptBlk(const char *Cmd) {
 
     if (key_len > 0) {
         if (key_len != 16) {
-            PrintAndLogEx(ERR, "Transport key must be 16 hex bytes (32 HEX characters)");
+            PrintAndLogEx(ERR, "Transport key must be 16 hex bytes ( 32 HEX characters )");
             CLIParserFree(clictx);
             return PM3_EINVARG;
         }
@@ -2747,7 +2747,7 @@ static bool select_only(uint8_t *CSN, uint8_t *CCNR, bool verbose, bool shallow_
     // no tag found or button pressed
     if (r->status == FLAG_ICLASS_NULL || resp.status == PM3_ERFTRANS) {
         if (verbose) {
-            PrintAndLogEx(FAILED, "failed tag-select, aborting...  (%d)", r->status);
+            PrintAndLogEx(FAILED, "failed tag-select, aborting...  ( %d )", r->status);
         }
         return false;
     }
@@ -2813,7 +2813,7 @@ static int iclass_dump_non_secure(bool shallow_mod, uint8_t *tag_data, uint16_t 
     uint8_t app_limit1 = card_app2_limit[type];
 
     PrintAndLogEx(INFO, "Non-secure page mode");
-    PrintAndLogEx(INFO, "Dumping all available memory, block 3 - %u (0x%02x)", app_limit1, app_limit1);
+    PrintAndLogEx(INFO, "Dumping all available memory, block 3 - %u ( 0x%02x )", app_limit1, app_limit1);
 
     iclass_dump_req_t payload = {
         .req.use_raw        = false,
@@ -2899,7 +2899,7 @@ static int CmdHFiClassDump(const char *Cmd) {
         arg_lit0(NULL, "nr", "replay of NR/MAC"),
         arg_lit0("z", "dense", "dense dump output style"),
         arg_lit0(NULL, "force", "force unsecure card read"),
-        arg_lit0(NULL, "shallow", "use shallow (ASK) reader modulation instead of OOK"),
+        arg_lit0(NULL, "shallow", "use shallow ( ASK ) reader modulation instead of OOK"),
         arg_lit0(NULL, "ns", "no save to file"),
         arg_int0(NULL, "page", "<dec>", "which page to dump from"),
         arg_param_end
@@ -2957,7 +2957,7 @@ static int CmdHFiClassDump(const char *Cmd) {
             auth = true;
             have_debit_key = true;
             memcpy(key, iClass_Key_Table[deb_key_nr], 8);
-            PrintAndLogEx(SUCCESS, "Using AA1 (debit) key[%d] " _GREEN_("%s"), deb_key_nr, sprint_hex(iClass_Key_Table[deb_key_nr], 8));
+            PrintAndLogEx(SUCCESS, "Using AA1 ( debit ) key[%d] " _GREEN_("%s"), deb_key_nr, sprint_hex(iClass_Key_Table[deb_key_nr], 8));
         } else {
             PrintAndLogEx(ERR, "Key number is invalid");
             return PM3_EINVARG;
@@ -2983,7 +2983,7 @@ static int CmdHFiClassDump(const char *Cmd) {
             auth = true;
             have_credit_key = true;
             memcpy(credit_key, iClass_Key_Table[credit_key_nr], 8);
-            PrintAndLogEx(SUCCESS, "Using AA2 (credit) key[%d] " _GREEN_("%s"), credit_key_nr, sprint_hex(iClass_Key_Table[credit_key_nr], 8));
+            PrintAndLogEx(SUCCESS, "Using AA2 ( credit ) key[%d] " _GREEN_("%s"), credit_key_nr, sprint_hex(iClass_Key_Table[credit_key_nr], 8));
         } else {
             PrintAndLogEx(ERR, "Key number is invalid");
             return PM3_EINVARG;
@@ -3064,7 +3064,7 @@ static int CmdHFiClassDump(const char *Cmd) {
     }
 
     if (pagemap == PICOPASS_NON_SECURE_PAGEMODE) {
-        PrintAndLogEx(INFO, "Dumping all available memory, block 3 - %u (0x%02x)", app_limit1, app_limit1);
+        PrintAndLogEx(INFO, "Dumping all available memory, block 3 - %u ( 0x%02x )", app_limit1, app_limit1);
         if (auth) {
             PrintAndLogEx(INFO, "No keys needed, ignoring user supplied key");
         }
@@ -3074,13 +3074,13 @@ static int CmdHFiClassDump(const char *Cmd) {
         if (have_debit_key == false) {
             auth = true;
             memcpy(key, iClass_Key_Table[0], 8);
-            PrintAndLogEx(SUCCESS, "Default to AA1 (debit) " _GREEN_("%s"), sprint_hex(key, sizeof(key)));
+            PrintAndLogEx(SUCCESS, "Default to AA1 ( debit ) " _GREEN_("%s"), sprint_hex(key, sizeof(key)));
         }
 
         if (app_limit2 != 0) {
-            PrintAndLogEx(INFO, "Card has at least 2 application areas. AA1 limit %u (0x%02X) AA2 limit %u (0x%02X)", app_limit1, app_limit1, app_limit2, app_limit2);
+            PrintAndLogEx(INFO, "Card has at least 2 application areas. AA1 limit %u ( 0x%02X ) AA2 limit %u ( 0x%02X )", app_limit1, app_limit1, app_limit2, app_limit2);
         } else {
-            PrintAndLogEx(INFO, "Card has 1 application area. AA1 limit %u (0x%02X)", app_limit1, app_limit1);
+            PrintAndLogEx(INFO, "Card has 1 application area. AA1 limit %u ( 0x%02X )", app_limit1, app_limit1);
         }
     }
 
@@ -3131,7 +3131,7 @@ static int CmdHFiClassDump(const char *Cmd) {
             PrintAndLogEx(ERR, "failed to communicate with card");
             return resp.status;
         }
-        PrintAndLogEx(WARNING, "AA1 (debit) authentication failed, dumping AA2 only");
+        PrintAndLogEx(WARNING, "AA1 ( debit ) authentication failed, dumping AA2 only");
     }
 
     const iclass_dump_resp_t *packet = NULL;
@@ -3260,7 +3260,7 @@ write_dump:
     printIclassDumpContents(tag_data, aa1_read ? 1 : app_limit1 + 1, (bytes_got / 8), bytes_got, dense_output);
 
     if (aa1_read == false) {
-        PrintAndLogEx(WARNING, "Kd (block 3) and AA1 blocks 5 - %u not read, saved as " _YELLOW_("FF"), app_limit1);
+        PrintAndLogEx(WARNING, "Kd ( block 3 ) and AA1 blocks 5 - %u not read, saved as " _YELLOW_("FF"), app_limit1);
     }
 
     if (nosave) {
@@ -3337,13 +3337,13 @@ static int CmdHFiClass_WriteBlock(const char *Cmd) {
         arg_int0(NULL, "ki", "<dec>", "Key index to select key from memory 'hf iclass managekeys'"),
         arg_int1(NULL, "blk", "<dec>", "block number"),
         arg_str1("d", "data", "<hex>", "data to write as 8 hex bytes"),
-        arg_str0("m", "mac", "<hex>", "replay mac data (4 hex bytes)"),
+        arg_str0("m", "mac", "<hex>", "replay mac data ( 4 hex bytes )"),
         arg_lit0(NULL, "credit", "key is assumed to be the credit key"),
         arg_lit0(NULL, "elite", "elite computations applied to key"),
         arg_lit0(NULL, "raw", "no computations applied to key"),
         arg_lit0(NULL, "nr", "replay of NR/MAC block write or use privilege escalation if mac is empty"),
         arg_lit0("v", "verbose", "verbose output"),
-        arg_lit0(NULL, "shallow", "use shallow (ASK) reader modulation instead of OOK"),
+        arg_lit0(NULL, "shallow", "use shallow ( ASK ) reader modulation instead of OOK"),
         arg_lit0("@", NULL, "optional - continuous mode"),
         arg_param_end
     };
@@ -3390,7 +3390,7 @@ static int CmdHFiClass_WriteBlock(const char *Cmd) {
     CLIGetHexWithReturn(ctx, 4, data, &data_len);
 
     if (data_len != 8) {
-        PrintAndLogEx(ERR, "Data must be 8 hex bytes (16 hex symbols)");
+        PrintAndLogEx(ERR, "Data must be 8 hex bytes ( 16 hex symbols )");
         CLIParserFree(ctx);
         return PM3_EINVARG;
     }
@@ -3401,7 +3401,7 @@ static int CmdHFiClass_WriteBlock(const char *Cmd) {
 
     if (mac_len) {
         if (mac_len != 4) {
-            PrintAndLogEx(ERR, "MAC must be 4 hex bytes (8 hex symbols)");
+            PrintAndLogEx(ERR, "MAC must be 4 hex bytes ( 8 hex symbols )");
             CLIParserFree(ctx);
             return PM3_EINVARG;
         }
@@ -3456,7 +3456,7 @@ static int CmdHFiClassCreditEpurse(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf iclass creditepurse",
                   "Credit the epurse on an iCLASS tag. The provided key must be the credit key.\n"
-                  "The first two bytes of the epurse are the debit value (big endian) and may be any value except FFFF.\n"
+                  "The first two bytes of the epurse are the debit value ( big endian ) and may be any value except FFFF.\n"
                   "The remaining two bytes of the epurse are the credit value and must be smaller than the previous value.",
                   "hf iclass creditepurse --ki 0 -d FEFFFEFF");
 
@@ -3468,7 +3468,7 @@ static int CmdHFiClassCreditEpurse(const char *Cmd) {
         arg_lit0(NULL, "elite", "elite computations applied to key"),
         arg_lit0(NULL, "raw", "no computations applied to key"),
         arg_lit0("v", "verbose", "verbose output"),
-        arg_lit0(NULL, "shallow", "use shallow (ASK) reader modulation instead of OOK"),
+        arg_lit0(NULL, "shallow", "use shallow ( ASK ) reader modulation instead of OOK"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -3514,7 +3514,7 @@ static int CmdHFiClassCreditEpurse(const char *Cmd) {
     CLIGetHexWithReturn(ctx, 3, data, &data_len);
 
     if (data_len != 4) {
-        PrintAndLogEx(ERR, "Data must be 4 hex bytes (8 hex symbols)");
+        PrintAndLogEx(ERR, "Data must be 4 hex bytes ( 8 hex symbols )");
         CLIParserFree(ctx);
         return PM3_EINVARG;
     }
@@ -3577,7 +3577,7 @@ static int CmdHFiClassCreditEpurse(const char *Cmd) {
 static int CmdHFiClassRestore(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf iclass restore",
-                  "Restore data from dumpfile (bin/eml/json) onto a iCLASS tag",
+                  "Restore data from dumpfile ( bin/eml/json ) onto a iCLASS tag",
                   "hf iclass restore -f hf-iclass-AA162D30F8FF12F1-dump.bin --first 6 --last 18 --ki 0\n"
                   "hf iclass restore -f hf-iclass-AA162D30F8FF12F1-dump.bin --first 6 --last 18 --ki 0 --elite\n"
                   "hf iclass restore -f hf-iclass-AA162D30F8FF12F1-dump.bin --first 6 --last 18 -k 1122334455667788 --elite\n"
@@ -3594,7 +3594,7 @@ static int CmdHFiClassRestore(const char *Cmd) {
         arg_lit0(NULL, "elite", "elite computations applied to key"),
         arg_lit0(NULL, "raw", "no computations applied to key"),
         arg_lit0("v", "verbose", "verbose output"),
-        arg_lit0(NULL, "shallow", "use shallow (ASK) reader modulation instead of OOK"),
+        arg_lit0(NULL, "shallow", "use shallow ( ASK ) reader modulation instead of OOK"),
         arg_lit0(NULL, "nr", "replay of nr mac with privilege escalation"),
         arg_param_end
     };
@@ -3840,7 +3840,7 @@ static int CmdHFiClass_ReadBlock(const char *Cmd) {
         arg_lit0(NULL, "raw", "no computations applied to key"),
         arg_lit0(NULL, "nr", "replay of NR/MAC"),
         arg_lit0("v", "verbose", "verbose output"),
-        arg_lit0(NULL, "shallow", "use shallow (ASK) reader modulation instead of OOK"),
+        arg_lit0(NULL, "shallow", "use shallow ( ASK ) reader modulation instead of OOK"),
         arg_lit0("@", NULL, "optional - continuous mode"),
         arg_param_end
     };
@@ -4095,16 +4095,16 @@ static int CmdHFiClass_TearBlock(const char *Cmd) {
         arg_int0(NULL, "ki", "<dec>", "Key index to select key from memory 'hf iclass managekeys'"),
         arg_int1(NULL, "blk", "<dec>", "block number"),
         arg_str0("d", "data", "<hex>", "data to write as 8 hex bytes"),
-        arg_str0("m", "mac", "<hex>", "replay mac data (4 hex bytes)"),
+        arg_str0("m", "mac", "<hex>", "replay mac data ( 4 hex bytes )"),
         arg_lit0(NULL, "credit", "key is assumed to be the credit key"),
         arg_lit0(NULL, "elite", "elite computations applied to key"),
         arg_lit0(NULL, "raw", "no computations applied to key"),
         arg_lit0(NULL, "nr", "replay of NR/MAC"),
         arg_lit0("v", "verbose", "verbose output"),
-        arg_lit0(NULL, "shallow", "use shallow (ASK) reader modulation instead of OOK"),
-        arg_int1("s", NULL, "<dec>", "tearoff delay start (in us) must be between 1 and 65535 (65ms). Precision is about 1/3 us"),
-        arg_int0("i", NULL, "<dec>", "tearoff delay increment (in us) - default 10"),
-        arg_int0("e", NULL, "<dec>", "tearoff delay end (in us) must be a higher value than the start delay"),
+        arg_lit0(NULL, "shallow", "use shallow ( ASK ) reader modulation instead of OOK"),
+        arg_int1("s", NULL, "<dec>", "tearoff delay start ( in us ) must be between 1 and 65535 ( 65ms ). Precision is about 1/3 us"),
+        arg_int0("i", NULL, "<dec>", "tearoff delay increment ( in us ) - default 10"),
+        arg_int0("e", NULL, "<dec>", "tearoff delay end ( in us ) must be a higher value than the start delay"),
         arg_int0(NULL, "loop", "<dec>", "number of times to loop per tearoff time"),
         arg_int0(NULL, "sleep", "<ms>", "Sleep between each tear"),
         arg_lit0(NULL, "arm", "Runs the commands on device side and tries to stabilize tears"),
@@ -4177,12 +4177,12 @@ static int CmdHFiClass_TearBlock(const char *Cmd) {
     }
 
     if (data_len && data_len != 8) {
-        PrintAndLogEx(ERR, "Data must be 8 hex bytes (16 hex symbols), got " _RED_("%u"), data_len);
+        PrintAndLogEx(ERR, "Data must be 8 hex bytes ( 16 hex symbols ), got " _RED_("%u"), data_len);
         return PM3_EINVARG;
     }
 
     if (mac_len && mac_len != 4) {
-        PrintAndLogEx(ERR, "MAC must be 4 hex bytes (8 hex symbols)");
+        PrintAndLogEx(ERR, "MAC must be 4 hex bytes ( 8 hex symbols )");
         return PM3_EINVARG;
     }
 
@@ -4508,7 +4508,7 @@ static int CmdHFiClass_TearBlock(const char *Cmd) {
 
                     if (erase_phase) {
                         PrintAndLogEx(NORMAL, "");
-                        PrintAndLogEx(SUCCESS, _MAGENTA_("Tearing! Write phase (post erase)"));
+                        PrintAndLogEx(SUCCESS, _MAGENTA_("Tearing! Write phase") " ( " _MAGENTA_("post erase") " )");
                         iclass_cmp_print(data_read_orig, data_read, "Original: ", "Read:     ");
                     } else {
                         PrintAndLogEx(NORMAL, "");
@@ -4665,7 +4665,7 @@ static void iclass_read_interesting_data(uint8_t *key, uint8_t keyType, bool eli
 static int CmdHFiClass_BlackTears(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf iclass blacktears",
-                  "Tear off the iCLASS (new-silicon only) configuration block to set non-secure page mode.\n"
+                  "Tear off the iCLASS ( new-silicon only ) configuration block to set non-secure page mode.\n"
                   "Make sure you know the target card credit key. Typical  `--ki 1` or `--ki 3`\n",
                   "hf iclass blacktears -k 001122334455667B    <--  debit custom key\n"
                   "hf iclass blacktears --credit --ki 1        <-- credit key at index 1"
@@ -4676,14 +4676,14 @@ static int CmdHFiClass_BlackTears(const char *Cmd) {
         arg_str0("k", "key", "<hex>", "Access key as 8 hex bytes"),
         arg_int0(NULL, "ki", "<dec>", "Key index to select key from memory 'hf iclass managekeys'"),
         arg_lit0(NULL, "credit", "key is assumed to be the credit key"),
-        arg_int0("s", NULL, "<dec>", "tearoff delay start (in us) must be between 1 and 65535 (65ms). Precision is about 1/3 us"),
-        arg_int0("i", NULL, "<dec>", "tearoff delay increment (in us) - default 5"),
-        arg_int0("e", NULL, "<dec>", "tearoff delay end (in us) must be a higher value than the start delay"),
+        arg_int0("s", NULL, "<dec>", "tearoff delay start ( in us ) must be between 1 and 65535 ( 65ms ). Precision is about 1/3 us"),
+        arg_int0("i", NULL, "<dec>", "tearoff delay increment ( in us ) - default 5"),
+        arg_int0("e", NULL, "<dec>", "tearoff delay end ( in us ) must be a higher value than the start delay"),
         arg_str0("o", "otp", "<hex>", "Custom OTP value as 2 hex bytes"),
         arg_lit0(NULL, "dns", "Do not stabilize the bits, and return the raw dump of the block after tearoff"),
         arg_lit0(NULL, "raw", "no computations applied to key"),
         arg_lit0("v", "verbose", "verbose output"),
-        arg_lit0(NULL, "shallow", "use shallow (ASK) reader modulation instead of OOK"),
+        arg_lit0(NULL, "shallow", "use shallow ( ASK ) reader modulation instead of OOK"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -5008,7 +5008,7 @@ static int CmdHFiClass_BlackTears(const char *Cmd) {
 
                 if (erase_phase) {
                     PrintAndLogEx(NORMAL, "");
-                    PrintAndLogEx(SUCCESS, _MAGENTA_("Tearing! Write phase (post erase)"));
+                    PrintAndLogEx(SUCCESS, _MAGENTA_("Tearing! Write phase") " ( " _MAGENTA_("post erase") " )");
                     iclass_cmp_print(data_read_orig, data_read, "Original: ", "Read:     ");
                 } else {
                     PrintAndLogEx(NORMAL, "");
@@ -5328,7 +5328,7 @@ static void print_iclass_sio_decoded(uint8_t *sio, size_t sio_len) {
             }
             case 0x83: {
                 // [3] IMPLICIT - Tail present in SR and custom-keyed SE credentials
-                PrintAndLogEx(INFO, "  OID Tail           : " _YELLOW_("%s")" (SR / Custom-Keyed SE)", sprint_hex_inrow(val, len));
+                PrintAndLogEx(INFO, "  OID Tail           : " _YELLOW_("%s")" ( SR / Custom-Keyed SE )", sprint_hex_inrow(val, len));
                 break;
             }
             case 0xA6: {
@@ -5651,7 +5651,7 @@ void printIclassDumpContents(uint8_t *iclass_dump, uint8_t startblock, uint8_t e
 static int CmdHFiClassView(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf iclass view",
-                  "Print a iCLASS tag dump file (bin/eml/json)",
+                  "Print a iCLASS tag dump file ( bin/eml/json )",
                   "hf iclass view -f hf-iclass-AA162D30F8FF12F1-dump.bin\n"
                   "hf iclass view --first 1 -f hf-iclass-AA162D30F8FF12F1-dump.bin\n\n"
                   "If --first is not specified it will default to the first user block\n"
@@ -5660,8 +5660,8 @@ static int CmdHFiClassView(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>",  "Specify a filename for dump file"),
-        arg_int0(NULL, "first", "<dec>", "Begin printing from this block (default first user block)"),
-        arg_int0(NULL, "last", "<dec>", "End printing at this block (default 0, ALL)"),
+        arg_int0(NULL, "first", "<dec>", "Begin printing from this block ( default first user block )"),
+        arg_int0(NULL, "last", "<dec>", "End printing at this block ( default 0, ALL )"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_lit0("z", "dense", "dense dump output style"),
         arg_param_end
@@ -5694,7 +5694,7 @@ static int CmdHFiClassView(const char *Cmd) {
     }
 
     if (verbose) {
-        PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d (0x%x)", bytes_read, (uint16_t)(bytes_read >> 3), (uint16_t)(bytes_read >> 3));
+        PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d ( 0x%x )", bytes_read, (uint16_t)(bytes_read >> 3), (uint16_t)(bytes_read >> 3));
         PrintAndLogEx(INFO, "Printing blocks from: " _YELLOW_("%02d") " to: " _YELLOW_("%02d"), (startblock == 0) ? 6 : startblock, endblock);
     }
 
@@ -5753,7 +5753,7 @@ static void HFiClassCalcNewKey(uint8_t *CSN, uint8_t *OLDKEY, uint8_t *NEWKEY, u
 static int CmdHFiClassCalcNewKey(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf iclass calcnewkey",
-                  "Calculate new keys for updating (blocks 3 & 4)",
+                  "Calculate new keys for updating ( blocks 3 & 4 )",
                   "hf iclass calcnewkey --old 1122334455667788 --new 2233445566778899 --csn deadbeafdeadbeaf --elite2 -> e key to e key given csn\n"
                   "hf iclass calcnewkey --old 1122334455667788 --new 2233445566778899 --elite                         -> std key to e key read csn\n"
                   "hf iclass calcnewkey --old 1122334455667788 --new 2233445566778899                                 -> std to std read csn");
@@ -5764,7 +5764,7 @@ static int CmdHFiClassCalcNewKey(const char *Cmd) {
         arg_int0(NULL, "oki", "<dec>", "Old key index to select key from memory 'hf iclass managekeys'"),
         arg_str0(NULL, "new", "<hex>", "Specify key as 8 hex bytes"),
         arg_int0(NULL, "nki", "<dec>", "New key index to select key from memory 'hf iclass managekeys'"),
-        arg_str0(NULL, "csn", "<hex>", "Specify a Card Serial Number (CSN) to diversify the key (if omitted will attempt to read a CSN)"),
+        arg_str0(NULL, "csn", "<hex>", "Specify a Card Serial Number ( CSN ) to diversify the key ( if omitted will attempt to read a CSN )"),
         arg_lit0(NULL, "elite", "Elite computations applied to new key"),
         arg_lit0(NULL, "elite2", "Elite computations applied to both old and new key"),
         arg_lit0(NULL, "oldelite", "Elite computations applied only to old key"),
@@ -5987,7 +5987,7 @@ static int CmdHFiClassManageKeys(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (operation == 0) {
-        PrintAndLogEx(ERR, "No operation specified (load, save, or print)\n");
+        PrintAndLogEx(ERR, "No operation specified ( load, save, or print )\n");
         return PM3_EINVARG;
     }
     if (operation > 6) {
@@ -6059,8 +6059,8 @@ static int CmdHFiClassCheckKeys(const char *Cmd) {
         arg_str0("f", "file", "<fn>", "Dictionary file with default iclass keys"),
         arg_lit0(NULL, "credit", "key is assumed to be the credit key"),
         arg_lit0(NULL, "elite", "elite computations applied to key"),
-        arg_lit0(NULL, "raw", "no computations applied to key (raw)"),
-        arg_lit0(NULL, "shallow", "use shallow (ASK) reader modulation instead of OOK"),
+        arg_lit0(NULL, "raw", "no computations applied to key ( raw )"),
+        arg_lit0(NULL, "shallow", "use shallow ( ASK ) reader modulation instead of OOK"),
         arg_lit0(NULL, "vb6kdf", "use the VB6 elite KDF instead of a file"),
         arg_param_end
     };
@@ -6503,7 +6503,7 @@ static void *brute_thread(void *args_void) {
         // Show the midpoint of the slice — confirms byte-0 carry is reached inside this thread's range
         uint64_t mid = args->index_start + (args->index_end - args->index_start) / 2;
         generate_key_block_inverted(args->startingKey, mid, div_key);
-        PrintAndLogEx(INFO, "  [index %" PRIu64 " (mid)]: %s", mid, sprint_hex_inrow(div_key, 8));
+        PrintAndLogEx(INFO, "  [index %" PRIu64 " ( mid )]: %s", mid, sprint_hex_inrow(div_key, 8));
 
         pthread_mutex_unlock(args->log_lock);
         return NULL;
@@ -6624,11 +6624,11 @@ static int CmdHFiClassLegBrute_MT(uint8_t epurse[8], uint8_t macs[8], uint8_t ma
     }
     int max_threads = num_CPUs();
     if (thread_count > max_threads) {
-        PrintAndLogEx(INFO, "Capping threads at available CPU count (%d)", max_threads);
+        PrintAndLogEx(INFO, "Capping threads at available CPU count ( %d )", max_threads);
         thread_count = max_threads;
     }
     const bs_backend_t *bs = bs_best_backend();
-    PrintAndLogEx(INFO, "Bruteforcing using " _YELLOW_("%u") " threads, " _YELLOW_("%s") " bitslice (%d lanes)",
+    PrintAndLogEx(INFO, "Bruteforcing using " _YELLOW_("%u") " threads, " _YELLOW_("%s") " bitslice ( %d lanes )",
                   thread_count, bs->name, bs->width);
     PrintAndLogEx(NORMAL, "");
 
@@ -6695,7 +6695,7 @@ static int CmdHFiClassLegBrute_MT(uint8_t epurse[8], uint8_t macs[8], uint8_t ma
 
     if (debug) {
         PrintAndLogEx(NORMAL, "");
-        PrintAndLogEx(INFO, "Index range summary (%d threads, keyspace 2^40 = %" PRIu64 "):", thread_count, (uint64_t)1 << 40);
+        PrintAndLogEx(INFO, "Index range summary ( %d threads, keyspace 2^40 = %" PRIu64 " ):", thread_count, (uint64_t)1 << 40);
         PrintAndLogEx(INFO, "  Thread  start                end                  slice size");
         for (int i = 0; i < thread_count; i++) {
             PrintAndLogEx(INFO, "  [%2d]    %-20" PRIu64 " %-20" PRIu64 " %" PRIu64
@@ -6744,11 +6744,11 @@ static int CmdHFiClassLegBrute(const char *Cmd) {
         arg_param_begin,
         arg_str1(NULL, "epurse", "<hex>", "Specify ePurse as 8 hex bytes"),
         arg_str1(NULL, "macs1", "<hex>", "MACs captured from the reader"),
-        arg_str1(NULL, "macs2", "<hex>", "MACs captured from the reader, different than the first set (with the same csn and epurse value)"),
+        arg_str1(NULL, "macs2", "<hex>", "MACs captured from the reader, different than the first set ( with the same csn and epurse value )"),
         arg_str1(NULL, "pk", "<hex>", "Partial Key from legrec or starting key of keyblock from legbrute"),
         arg_int0(NULL, "index", "<dec>", "Where to start from to retrieve the key, default 0 - value in millions e.g. 1 is 1 million"),
         arg_int0(NULL, "threads", "<dec>", "Number of threads to use, by default it uses the cpu's max threads."),
-        arg_lit0(NULL, "dbg",    "Print first 2 key candidates and midpoint per thread, then exit (use to verify thread partitioning)"),
+        arg_lit0(NULL, "dbg",    "Print first 2 key candidates and midpoint per thread, then exit ( use to verify thread partitioning )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -6884,12 +6884,12 @@ static int CmdHFiClassLegacyRecover(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str0(NULL, "macs", "<hex>", "AA1 Authentication MACs"),
-        arg_int0(NULL, "index", "<dec>", "Where to start from to retrieve the key (def: 0)"),
-        arg_int0(NULL, "loop", "<dec>", "The number of key retrieval cycles to perform, max 10000 (def 100)"),
+        arg_int0(NULL, "index", "<dec>", "Where to start from to retrieve the key ( def: 0 )"),
+        arg_int0(NULL, "loop", "<dec>", "The number of key retrieval cycles to perform, max 10000 ( def 100 )"),
         arg_lit0(NULL, "debug", "Re-enables tracing for debugging. Limits cycles to 1"),
         arg_lit0(NULL, "notest", "Perform real writes on the card"),
         arg_lit0(NULL, "allnight", "Loops the loop for 10 times, recommended loop value of 5000"),
-        arg_lit0(NULL, "fast", "Increases the speed (4.6->7.4 key updates/second), higher risk to brick the card"),
+        arg_lit0(NULL, "fast", "Increases the speed ( 4.6->7.4 key updates/second ), higher risk to brick the card"),
         arg_lit0(NULL, "sl", "Lower card comms delay times, further speeds increases, may cause more errors"),
         arg_lit0(NULL, "est", "Estimates the key updates based on the card's CSN assuming standard key, can be used with --credit option"),
         arg_param_end
@@ -7063,7 +7063,7 @@ static int CmdHFiClassLookUp(const char *Cmd) {
         arg_str0("f",   "file",   "<fn>",  "Dictionary file with default iclass keys"),
         arg_str0(NULL,  "csn",    "<hex>", "Specify CSN as 8 hex bytes"),
         arg_str0(NULL,  "epurse", "<hex>", "Specify ePurse as 8 hex bytes"),
-        arg_str0(NULL,  "macs",   "<hex>", "MACs (NR+MAC from sniffed trace)"),
+        arg_str0(NULL,  "macs",   "<hex>", "MACs ( NR+MAC from sniffed trace )"),
         arg_lit0(NULL,  "elite",           "Elite computations applied to key"),
         arg_lit0(NULL,  "raw",             "no computations applied to key"),
         arg_lit0(NULL,  "vb6rng",          "use the VB6 rng for elite keys instead of a dictionary file"),
@@ -7183,7 +7183,7 @@ static int CmdHFiClassLookUp(const char *Cmd) {
 
         // Search built-in key table (standard + elite) before dictionary
         PrintAndLogEx(NORMAL, "");
-        PrintAndLogEx(INFO, "Searching built-in key table (standard + elite)...");
+        PrintAndLogEx(INFO, "Searching built-in key table ( standard + elite )...");
         bool live_found = false;
         uint8_t found_key[8] = {0};
         if (check_known_default(csn, cap_epurse, nr, mac_r, found_key)) {
@@ -7208,7 +7208,7 @@ static int CmdHFiClassLookUp(const char *Cmd) {
         if (!live_found) {
             uint8_t *live_keyBlock = NULL;
             uint32_t live_keycount = 0;
-            PrintAndLogEx(INFO, "Searching " _YELLOW_("%s") " (standard)...", std_file);
+            PrintAndLogEx(INFO, "Searching " _YELLOW_("%s") " ( standard )...", std_file);
             int res = loadFileDICTIONARY_safe(std_file, (void **)&live_keyBlock, 8, &live_keycount);
             if (res == PM3_SUCCESS && live_keycount > 0) {
                 iclass_prekey_t *live_prekey = calloc(live_keycount, sizeof(iclass_prekey_t));
@@ -7238,7 +7238,7 @@ static int CmdHFiClassLookUp(const char *Cmd) {
         if (!live_found) {
             uint8_t *live_keyBlock = NULL;
             uint32_t live_keycount = 0;
-            PrintAndLogEx(INFO, "Searching " _YELLOW_("%s") " (elite)...", elite_file);
+            PrintAndLogEx(INFO, "Searching " _YELLOW_("%s") " ( elite )...", elite_file);
             int res = loadFileDICTIONARY_safe(elite_file, (void **)&live_keyBlock, 8, &live_keycount);
             if (res == PM3_SUCCESS && live_keycount > 0) {
                 iclass_prekey_t *live_prekey = calloc(live_keycount, sizeof(iclass_prekey_t));
@@ -7267,7 +7267,7 @@ static int CmdHFiClassLookUp(const char *Cmd) {
         return PM3_SUCCESS;
     } else {
         if (csn_len != 8 || epurse_len != 8 || macs_len != 8) {
-            PrintAndLogEx(ERR, "CSN, ePurse and MACs are required (or use --live)");
+            PrintAndLogEx(ERR, "CSN, ePurse and MACs are required ( or use --live )");
             return PM3_EINVARG;
         }
 
@@ -7676,12 +7676,12 @@ static int CmdHFiClassEncode(const char *Cmd) {
     CLIParserInit(&ctx, "hf iclass encode",
                   "Encode binary wiegand to block 7,8,9\n"
                   "Use either --bin or --wiegand/--fc/--cn\n"
-                  "Authenticate with either --ki (key slot index) or -k/--key (raw 8-byte hex key)\n"
+                  "Authenticate with either --ki ( key slot index ) or -k/--key ( raw 8-byte hex key )\n"
                   "When using emulator you have to first load a credential into emulator memory",
-                  "hf iclass encode --bin 10001111100000001010100011 --ki 0            -> FC 31 CN 337 (H10301)\n"
-                  "hf iclass encode -w H10301 --fc 31 --cn 337 --ki 0                  -> FC 31 CN 337 (H10301)\n"
+                  "hf iclass encode --bin 10001111100000001010100011 --ki 0            -> FC 31 CN 337 ( H10301 )\n"
+                  "hf iclass encode -w H10301 --fc 31 --cn 337 --ki 0                  -> FC 31 CN 337 ( H10301 )\n"
                   "hf iclass encode -w H10301 --fc 31 --cn 337 -k 0102030405060708     -> authenticate with  hex key\n"
-                  "hf iclass encode --bin 10001111100000001010100011 --ki 0 --elite    -> FC 31 CN 337 (H10301), writing w elite key\n"
+                  "hf iclass encode --bin 10001111100000001010100011 --ki 0 --elite    -> FC 31 CN 337 ( H10301 ), writing w elite key\n"
                   "hf iclass encode -w H10301 --fc 31 --cn 337 --emu                   -> Writes the ecoded data to emulator memory"
                  );
 
@@ -7689,7 +7689,7 @@ static int CmdHFiClassEncode(const char *Cmd) {
         arg_param_begin,
         arg_str0(NULL, "bin", "<bin>", "Binary string i.e 0001001001"),
         arg_int0(NULL, "ki", "<dec>", "Key index to select key from memory 'hf iclass managekeys'"),
-        arg_str0("k",  "key", "<hex>", "Key as 8 hex bytes (alternative to --ki)"),
+        arg_str0("k",  "key", "<hex>", "Key as 8 hex bytes ( alternative to --ki )"),
         arg_lit0(NULL, "credit", "key is assumed to be the credit key"),
         arg_lit0(NULL, "elite", "elite computations applied to key"),
         arg_lit0(NULL, "raw", "no computations applied to key"),
@@ -7699,8 +7699,8 @@ static int CmdHFiClassEncode(const char *Cmd) {
         arg_u64_0(NULL, "issue", "<dec>", "issue level"),
         arg_str0("w",   "wiegand", "<format>", "see " _YELLOW_("`wiegand list`") " for available formats"),
         arg_lit0(NULL, "emu", "Write to emulation memory instead of card"),
-        arg_lit0(NULL, "shallow", "use shallow (ASK) reader modulation instead of OOK"),
-        arg_lit0("v", NULL, "verbose (print encoded blocks)"),
+        arg_lit0(NULL, "shallow", "use shallow ( ASK ) reader modulation instead of OOK"),
+        arg_lit0("v", NULL, "verbose ( print encoded blocks )"),
         arg_str0(NULL, "enc", "[none|des|2k3des]", "transport encryption mode"),
         arg_param_end
     };
@@ -7729,7 +7729,7 @@ static int CmdHFiClassEncode(const char *Cmd) {
     }
 
     if (raw_key_len > 0 && raw_key_len != 8) {
-        PrintAndLogEx(ERR, "Raw key must be 8 bytes (got %d)", raw_key_len);
+        PrintAndLogEx(ERR, "Raw key must be 8 bytes ( got %d )", raw_key_len);
         CLIParserFree(ctx);
         return PM3_EINVARG;
     }
@@ -7800,7 +7800,7 @@ static int CmdHFiClassEncode(const char *Cmd) {
 
     if (enc_key_len > 0) {
         if (enc_key_len != 16) {
-            PrintAndLogEx(ERR, "Transport key must be 16 hex bytes (32 HEX characters)");
+            PrintAndLogEx(ERR, "Transport key must be 16 hex bytes ( 32 HEX characters )");
             return PM3_EINVARG;
         }
         have_enc_key = true;
@@ -7818,7 +7818,7 @@ static int CmdHFiClassEncode(const char *Cmd) {
 
     for (int i = 0; i < bin_len; i++) {
         if (bin[i] != '0' && bin[i] != '1') {
-            PrintAndLogEx(ERR, "Binary wiegand string must hold only 0 and 1 (got '%c')", bin[i]);
+            PrintAndLogEx(ERR, "Binary wiegand string must hold only 0 and 1 ( got '%c' )", bin[i]);
             return PM3_EINVARG;
         }
     }
@@ -8065,19 +8065,19 @@ static int CmdHFiClassConfigCard(const char *Cmd) {
     if (ccidx > -1 && ccidx < ARRAYLEN(iclass_config_options)) {
         const iclass_config_card_item_t *item = get_config_card_item(ccidx);
         if (strlen(item->desc) == 0) {
-            PrintAndLogEx(ERR, "out of range, %zu (got %u)",  ARRAYLEN(iclass_config_options), ccidx);
+            PrintAndLogEx(ERR, "out of range, %zu ( got %u )",  ARRAYLEN(iclass_config_options), ccidx);
             return PM3_EINVARG;
         }
         if (strstr(item->desc, "ELITE") != NULL && got_kr == false) {
-            PrintAndLogEx(ERR, "please specify ELITE Key (--eki) !");
+            PrintAndLogEx(ERR, "please specify ELITE Key ( --eki ) !");
             return PM3_EINVARG;
         }
         if (strstr(item->desc, "Custom") != NULL && got_mk == false) {
-            PrintAndLogEx(ERR, "please specify New Standard Master Key (--mrki) !");
+            PrintAndLogEx(ERR, "please specify New Standard Master Key ( --mrki ) !");
             return PM3_EINVARG;
         }
         if (strstr(item->desc, "Restore") != NULL && card_kidx == -1) {
-            PrintAndLogEx(ERR, "please specify the Current Reader's Key (--ki) !");
+            PrintAndLogEx(ERR, "please specify the Current Reader's Key ( --ki ) !");
             return PM3_EINVARG;
         }
         generate_config_card(item, keyroll_key, got_kr, card_key, got_eki, elite, got_mk, master_key);
@@ -8111,7 +8111,7 @@ static int CmdHFiClassSAMExtract(const char *Cmd) {
                   "hf iclass sam -p -d a005a103800104  -> get PACS data, prevent epurse update\n"
                   "hf iclass sam --break               -> get Nr-MAC for extracting encrypted SIO\n"
                   "hf iclass sam -f hf-iclass-dump.bin -> emulate card from dump file to SAM\n"
-                  "hf iclass sam --info                -> get SAM version + serial (also warms up the SAM)\n"
+                  "hf iclass sam --info                -> get SAM version + serial ( also warms up the SAM )\n"
                   "hf iclass sam --dg sr               -> get PACS and SIO, save an iCLASS SR dump\n"
                   "hf iclass sam --save --dg prox      -> save credential, print HID Prox clone commands\n"
                  );
@@ -8127,7 +8127,7 @@ static int CmdHFiClassSAMExtract(const char *Cmd) {
         arg_lit0(NULL, "shallow",  "shallow mod"),
         arg_strx0("d", "data", "<hex>", "DER encoded command to send to SAM"),
         arg_lit0("s", "snmp",  "data is in snmp format without headers"),
-        arg_lit0(NULL, "info",  "get SAM infos (version, serial number)"),
+        arg_lit0(NULL, "info",  "get SAM infos ( version, serial number )"),
         arg_str0("f",  "file", "<fn>", "dump file to emulate to SAM instead of a real card"),
         arg_str0(NULL, "dg",   "<legacy|sr|prox|mfc>", "downgrade the credential to"),
         arg_lit0(NULL, "save", "save credential to file"),
@@ -8388,14 +8388,14 @@ static int CmdHFiClassLiberate(const char *Cmd) {
     CLIParserInit(&ctx, "hf iclass liberate",
                   "Detect and liberate MKF or iCopy-X cloned iCLASS cards.\n"
                   "MKF cards: verifies block 18 signature, then zeroes it.\n"
-                  "iCopy-X cards (iCL, iCS, iCE): detects DRM key, then changes KD to default (ki 0).\n",
+                  "iCopy-X cards ( iCL, iCS, iCE ): detects DRM key, then changes KD to default ( ki 0 ).\n",
                   "hf iclass liberate\n"
                   "hf iclass liberate --selftest\n"
                  );
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0(NULL, "shallow", "use shallow (ASK) reader modulation instead of OOK"),
+        arg_lit0(NULL, "shallow", "use shallow ( ASK ) reader modulation instead of OOK"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_lit0(NULL, "selftest", "run MKF detection self-test"),
         arg_param_end
@@ -8487,7 +8487,7 @@ static int CmdHFiClassLiberate(const char *Cmd) {
                 PrintAndLogEx(SUCCESS, "Detected " _GREEN_("%s") ", DRM key %s%s"
                               , icopy_drm[i].name
                               , sprint_hex_inrow(icopy_drm[i].key, PICOPASS_BLOCK_SIZE)
-                              , (icopy_drm[i].elite) ? " (elite)" : ""
+                              , (icopy_drm[i].elite) ? " ( elite )" : ""
                              );
                 card_type = icopy_drm[i].type;
                 memcpy(drm_key, icopy_drm[i].key, PICOPASS_BLOCK_SIZE);
@@ -8575,7 +8575,7 @@ static int CmdHFiClassLiberate(const char *Cmd) {
         }
 
         case CARD_TYPE_UNKNOWN: {
-            PrintAndLogEx(INFO, "Card is neither MKF nor iCopy-X (or authentication failed)");
+            PrintAndLogEx(INFO, "Card is neither MKF nor iCopy-X ( or authentication failed )");
             return PM3_ESOFT;
         }
 
@@ -8623,7 +8623,7 @@ static command_t CommandTable[] = {
     {"eview",       CmdHFiClassEView,           IfPm3Iclass,     "View emulator memory"},
     {"-----------", CmdHelp,                    AlwaysAvailable, "---------------------- " _CYAN_("Utils") " ----------------------"},
     {"configcard",  CmdHFiClassConfigCard,      IfPm3Iclass,     "Reader configuration card generator"},
-    {"calcnewkey",  CmdHFiClassCalcNewKey,      AlwaysAvailable, "Calc diversified keys (blocks 3 & 4) to write new keys"},
+    {"calcnewkey",  CmdHFiClassCalcNewKey,      AlwaysAvailable, "Calc diversified keys ( blocks 3 & 4 ) to write new keys"},
     {"encode",      CmdHFiClassEncode,          AlwaysAvailable, "Encode binary wiegand to block 7"},
     {"encrypt",     CmdHFiClassEncryptBlk,      AlwaysAvailable, "Encrypt given block data"},
     {"decrypt",     CmdHFiClassDecrypt,         AlwaysAvailable, "Decrypt given block data or tag dump file" },
@@ -8742,9 +8742,9 @@ bool print_iclass_info(picopass_hdr_t *hdr, uint8_t status) {
     PrintAndLogEx(SUCCESS, "    Card type.... " _GREEN_("%s"), card_types[cardtype]);
 
     if (memcmp(hdr->csn + 4, "\xFE\xFF\x12\xE0", 4) == 0) {
-        PrintAndLogEx(SUCCESS, "    Card chip.... " _YELLOW_("New silicon (No 14b support)"));
+        PrintAndLogEx(SUCCESS, "    Card chip.... " _YELLOW_("New silicon") " ( " _YELLOW_("No 14b support") " )");
     } else {
-        PrintAndLogEx(SUCCESS, "    Card chip.... " _YELLOW_("Old silicon (14b support)"));
+        PrintAndLogEx(SUCCESS, "    Card chip.... " _YELLOW_("Old silicon") " ( " _YELLOW_("14b support") " )");
     }
     return legacy;
 }

@@ -111,7 +111,7 @@ static int topaz_send_cmd_raw(uint8_t *cmd, uint8_t len, uint8_t *response, uint
             memcpy(response, resp.data.asBytes, *response_len);
         }
     } else {
-        if (verbose) PrintAndLogEx(WARNING, "Wrong response length (%d != %u)", *response_len, rlen_56);
+        if (verbose) PrintAndLogEx(WARNING, "Wrong response length ( %d != %u )", *response_len, rlen_56);
         return PM3_ESOFT;
     }
     return PM3_SUCCESS;
@@ -695,11 +695,11 @@ static void topaz_print_control_TLVs(uint8_t *memory, size_t len) {
     }
 
     if (lock_TLV_present == false) {
-        PrintAndLogEx(SUCCESS, "(No Lock Control TLV present)");
+        PrintAndLogEx(SUCCESS, "( No Lock Control TLV present )");
     }
 
     if (reserved_memory_control_TLV_present == false) {
-        PrintAndLogEx(SUCCESS, "(No Reserved Memory Control TLV present)");
+        PrintAndLogEx(SUCCESS, "( No Reserved Memory Control TLV present )");
     }
 }
 
@@ -926,8 +926,8 @@ static int CmdHFTopazSim(const char *Cmd) {
     CLIParserInit(&ctx, "hf topaz sim",
                   "Simulate a Topaz 96 or Topaz 512 tag from a dump file.\n"
                   "A json, and the bin of an older client, carry the header ROM; another bin or an\n"
-                  "eml is the memory alone and the header ROM is then 11 48 for 120 bytes (Topaz 96)\n"
-                  "or 12 4C for 512 (Topaz 512), unless `--hr` gives it. Writes from the reader go\n"
+                  "eml is the memory alone and the header ROM is then 11 48 for 120 bytes ( Topaz 96 )\n"
+                  "or 12 4C for 512 ( Topaz 512 ), unless `--hr` gives it. Writes from the reader go\n"
                   "to the emulator memory",
                   "hf topaz sim -f hf-topaz-11223344556677-dump.json\n"
                   "hf topaz sim -f hf-topaz-11223344556677-dump.bin --hr 124C");
@@ -935,7 +935,7 @@ static int CmdHFTopazSim(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "Specify a filename for dump file"),
-        arg_str0(NULL, "hr", "<hex>", "Header ROM, HR0 HR1 (2 hex bytes)"),
+        arg_str0(NULL, "hr", "<hex>", "Header ROM, HR0 HR1 ( 2 hex bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -1111,7 +1111,7 @@ static int CmdHFTopazDump(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf topaz dump",
-                  "Dump TOPAZ tag to file (bin/json)\n"
+                  "Dump TOPAZ tag to file ( bin/json )\n"
                   "If no <name> given, UID will be used as filename",
                   "hf topaz dump\n");
 
@@ -1207,7 +1207,7 @@ static int CmdHFTopazDump(const char *Cmd) {
 static int CmdHFTopazView(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf topaz view",
-                  "Print a Topaz tag dump file (bin/eml/json)",
+                  "Print a Topaz tag dump file ( bin/eml/json )",
                   "hf topaz view -f hf-topaz-04010203-dump.bin");
 
     void *argtable[] = {
@@ -1319,7 +1319,7 @@ static int CmdHFTopazWrBl(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int1(NULL, "blk", "<dec>", "Block number"),
-        arg_str1("d", "data", "<hex>", "Block data (8 hex bytes)"),
+        arg_str1("d", "data", "<hex>", "Block data ( 8 hex bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -1343,7 +1343,7 @@ static int CmdHFTopazWrBl(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    PrintAndLogEx(INFO, "Block: %0d (0x%02X) [ %s]", blockno, blockno, sprint_hex(data, dlen));
+    PrintAndLogEx(INFO, "Block: %0d ( 0x%02X ) [ %s]", blockno, blockno, sprint_hex(data, dlen));
 
     int res;
     // no erase for blocks D - F: a Topaz 512 keeps lock and OTP bits in F too

@@ -713,13 +713,13 @@ static json_t *calypso_json_resource_root(calypso_resource_t *resource) {
     json_error_t error;
     resource->root = json_load_file(path, 0, &error);
     if (resource->root == NULL) {
-        PrintAndLogEx(ERR, "json (%s) error on line %d: %s", path, error.line, error.text);
+        PrintAndLogEx(ERR, "json ( %s ) error on line %d: %s", path, error.line, error.text);
         free(path);
         return NULL;
     }
 
     if (json_is_array(resource->root) == false) {
-        PrintAndLogEx(ERR, "Invalid json (%s) format. root must be an array.", path);
+        PrintAndLogEx(ERR, "Invalid json ( %s ) format. root must be an array.", path);
         json_decref(resource->root);
         resource->root = NULL;
     } else {
@@ -1287,7 +1287,7 @@ static bool calypso_has_ascii_hint(const uint8_t *data, size_t len) {
 
 static void calypso_print_hex_ascii_line(const char *label, const uint8_t *data, size_t len) {
     if (calypso_has_ascii_hint(data, len)) {
-        PrintAndLogEx(SUCCESS, "%s" _GREEN_("%s") " (" _YELLOW_("%s") ")", label, sprint_hex(data, len), sprint_ascii(data, len));
+        PrintAndLogEx(SUCCESS, "%s" _GREEN_("%s") " ( " _YELLOW_("%s") " )", label, sprint_hex(data, len), sprint_ascii(data, len));
     } else {
         PrintAndLogEx(SUCCESS, "%s" _GREEN_("%s"), label, sprint_hex(data, len));
     }
@@ -1314,7 +1314,7 @@ static void calypso_print_aid_info(const calypso_select_result_t *selected, bool
     const char *name = match != NULL ? calypso_nonempty(match->name) : NULL;
     const char *vendor = match != NULL ? calypso_nonempty(match->vendor) : NULL;
     if (name != NULL && vendor != NULL) {
-        PrintAndLogEx(SUCCESS, " AID info          : " _YELLOW_("%s") " (" _YELLOW_("%s") ")", name, vendor);
+        PrintAndLogEx(SUCCESS, " AID info          : " _YELLOW_("%s") " ( " _YELLOW_("%s") " )", name, vendor);
     } else if (name != NULL) {
         PrintAndLogEx(SUCCESS, " AID info          : " _YELLOW_("%s"), name);
     } else if (vendor != NULL) {
@@ -1605,7 +1605,7 @@ static bool calypso_get_current_ef_lid(bool verbose, uint16_t *lid) {
         return calypso_fcp_primary_lid(&fcp, lid);
     }
     if (verbose) {
-        PrintAndLogEx(DEBUG, "GET DATA 0062 did not return Calypso FCP (%04X - %s)", response.sw, GetAPDUCodeDescription(response.sw >> 8, response.sw & 0xFF));
+        PrintAndLogEx(DEBUG, "GET DATA 0062 did not return Calypso FCP ( %04X - %s )", response.sw, GetAPDUCodeDescription(response.sw >> 8, response.sw & 0xFF));
     }
     return false;
 }
@@ -1655,7 +1655,7 @@ static int calypso_select_current_file_fcp(bool verbose, calypso_apdu_response_t
     if (calypso_parse_fcp(response->data, response->len, &parsed) == false) {
         response->len = 0;
         if (verbose) {
-            PrintAndLogEx(DEBUG, "Current DF SELECT did not return Calypso FCP (%04X - %s)", response->sw, GetAPDUCodeDescription(response->sw >> 8, response->sw & 0xFF));
+            PrintAndLogEx(DEBUG, "Current DF SELECT did not return Calypso FCP ( %04X - %s )", response->sw, GetAPDUCodeDescription(response->sw >> 8, response->sw & 0xFF));
         }
     } else if (fcp != NULL) {
         *fcp = parsed;
@@ -1683,7 +1683,7 @@ static bool calypso_get_current_file_lid(bool verbose, uint16_t *lid) {
     }
     bool has_lid = calypso_fcp_primary_lid(&fcp, lid);
     if (verbose && has_lid == false && calypso_select_sw_has_file(response.sw) == false) {
-        PrintAndLogEx(DEBUG, "Current DF SELECT did not select a file while reading LID (%04X - %s)", response.sw, GetAPDUCodeDescription(response.sw >> 8, response.sw & 0xFF));
+        PrintAndLogEx(DEBUG, "Current DF SELECT did not select a file while reading LID ( %04X - %s )", response.sw, GetAPDUCodeDescription(response.sw >> 8, response.sw & 0xFF));
     }
     return has_lid;
 }
@@ -1708,7 +1708,7 @@ static int calypso_probe_current_df(const calypso_rf_info_t *rf, bool verbose, c
     bool select_has_file = calypso_select_sw_has_file(select_response.sw);
     if (select_has_file == false) {
         if (verbose) {
-            PrintAndLogEx(DEBUG, "Current DF SELECT did not select a file (%04X - %s)", select_response.sw, GetAPDUCodeDescription(select_response.sw >> 8, select_response.sw & 0xFF));
+            PrintAndLogEx(DEBUG, "Current DF SELECT did not select a file ( %04X - %s )", select_response.sw, GetAPDUCodeDescription(select_response.sw >> 8, select_response.sw & 0xFF));
         }
         return PM3_SUCCESS;
     }
@@ -1724,7 +1724,7 @@ static int calypso_probe_current_df(const calypso_rf_info_t *rf, bool verbose, c
             has_df_lid = calypso_fcp_primary_lid(&fcp, &df_lid);
         }
         if (verbose) {
-            PrintAndLogEx(DEBUG, "Current DF SELECT did not return Calypso FCI (%04X - %s)", select_response.sw, GetAPDUCodeDescription(select_response.sw >> 8, select_response.sw & 0xFF));
+            PrintAndLogEx(DEBUG, "Current DF SELECT did not return Calypso FCI ( %04X - %s )", select_response.sw, GetAPDUCodeDescription(select_response.sw >> 8, select_response.sw & 0xFF));
         }
     }
 
@@ -1745,7 +1745,7 @@ static int calypso_probe_current_df(const calypso_rf_info_t *rf, bool verbose, c
             fci_response = response;
             fci = get_data_fci;
         } else if (verbose) {
-            PrintAndLogEx(DEBUG, "GET DATA 006F did not return Calypso FCI (%04X - %s)", response.sw, GetAPDUCodeDescription(response.sw >> 8, response.sw & 0xFF));
+            PrintAndLogEx(DEBUG, "GET DATA 006F did not return Calypso FCI ( %04X - %s )", response.sw, GetAPDUCodeDescription(response.sw >> 8, response.sw & 0xFF));
         }
     }
 
@@ -2411,19 +2411,19 @@ static void calypso_print_startup(const uint8_t *startup) {
 
     PrintAndLogEx(SUCCESS, " Startup info      : " _YELLOW_("%s"), sprint_hex(startup, CALYPSO_STARTUP_LEN));
     if (session_buffer_size > 0) {
-        PrintAndLogEx(SUCCESS, " Session mod. byte : " _GREEN_("%02X") " (" _YELLOW_("%u-byte command buffer") ")", session_modifications, session_buffer_size);
+        PrintAndLogEx(SUCCESS, " Session mod. byte : " _GREEN_("%02X") " ( " _YELLOW_("%u-byte command buffer") " )", session_modifications, session_buffer_size);
     } else {
         PrintAndLogEx(SUCCESS, " Session mod. byte : " _GREEN_("%02X"), session_modifications);
     }
     if (platform_desc != NULL) {
-        PrintAndLogEx(SUCCESS, " Platform / chip   : " _GREEN_("%02X") " (" _YELLOW_("%s") ")", platform, platform_desc);
+        PrintAndLogEx(SUCCESS, " Platform / chip   : " _GREEN_("%02X") " ( " _YELLOW_("%s") " )", platform, platform_desc);
     } else {
         PrintAndLogEx(SUCCESS, " Platform / chip   : " _GREEN_("%02X"), platform);
     }
-    PrintAndLogEx(SUCCESS, " Application type  : " _GREEN_("%02X") " (" _YELLOW_("%s") ")", application_type, calypso_application_type_desc(application_type));
-    PrintAndLogEx(SUCCESS, " File structure    : " _GREEN_("%02X") " (" _YELLOW_("%s") ")", application_subtype, calypso_file_structure_desc(application_subtype));
+    PrintAndLogEx(SUCCESS, " Application type  : " _GREEN_("%02X") " ( " _YELLOW_("%s") " )", application_type, calypso_application_type_desc(application_type));
+    PrintAndLogEx(SUCCESS, " File structure    : " _GREEN_("%02X") " ( " _YELLOW_("%s") " )", application_subtype, calypso_file_structure_desc(application_subtype));
     if (software_issuer_desc != NULL) {
-        PrintAndLogEx(SUCCESS, " Software issuer   : " _GREEN_("%02X") " (" _YELLOW_("%s") ")", software_issuer, software_issuer_desc);
+        PrintAndLogEx(SUCCESS, " Software issuer   : " _GREEN_("%02X") " ( " _YELLOW_("%s") " )", software_issuer, software_issuer_desc);
     } else {
         PrintAndLogEx(SUCCESS, " Software issuer   : " _GREEN_("%02X"), software_issuer);
     }
@@ -2433,7 +2433,7 @@ static void calypso_print_startup(const uint8_t *startup) {
     if (application_type >= 0x20 && application_type <= 0x3F) {
         PrintAndLogEx(SUCCESS, " Calypso PIN       : %s", (application_type & 0x01) ? _GREEN_("yes") : _YELLOW_("no"));
         PrintAndLogEx(SUCCESS, " Stored value      : %s", (application_type & 0x02) ? _GREEN_("yes") : _YELLOW_("no"));
-        PrintAndLogEx(SUCCESS, " Ratify on deselect: %s", (application_type & 0x04) ? _YELLOW_("no (command required)") : _GREEN_("yes"));
+        PrintAndLogEx(SUCCESS, " Ratify on deselect: %s", (application_type & 0x04) ? _YELLOW_("no") " ( " _YELLOW_("command required") " )" : _GREEN_("yes"));
     } else if (application_type >= 0x40 && application_type <= 0x7F) {
         PrintAndLogEx(INFO, " Application options: " _YELLOW_("Extended Rev 3 range; option bits not decoded"));
     }
@@ -2471,7 +2471,7 @@ static void calypso_print_ticketing_environment(const uint8_t *env, size_t env_l
     if (has_network) {
         const char *network_name = calypso_network_name(network_id);
         if (network_name != NULL) {
-            PrintAndLogEx(SUCCESS, " Network ID        : " _GREEN_("%06X") " (" _YELLOW_("%s") ")", network_id, network_name);
+            PrintAndLogEx(SUCCESS, " Network ID        : " _GREEN_("%06X") " ( " _YELLOW_("%s") " )", network_id, network_name);
         } else {
             PrintAndLogEx(SUCCESS, " Network ID        : " _GREEN_("%06X"), network_id);
         }
@@ -2518,25 +2518,25 @@ static void calypso_print_icc(const uint8_t *icc, size_t icc_len, bool verbose, 
     if (country_ok) {
         const char *country_name = getCountryName(country_code);
         if (country_name != NULL) {
-            PrintAndLogEx(SUCCESS, " Country code      : " _GREEN_("%03u") " (" _YELLOW_("%s") ", BCD " _YELLOW_("%02X%02X") ")", country_code, country_name, icc[0x14], icc[0x15]);
+            PrintAndLogEx(SUCCESS, " Country code      : " _GREEN_("%03u") " ( " _YELLOW_("%s") ", BCD " _YELLOW_("%02X%02X") " )", country_code, country_name, icc[0x14], icc[0x15]);
         } else {
-            PrintAndLogEx(SUCCESS, " Country code      : " _GREEN_("%03u") " (BCD " _YELLOW_("%02X%02X") ")", country_code, icc[0x14], icc[0x15]);
+            PrintAndLogEx(SUCCESS, " Country code      : " _GREEN_("%03u") " ( BCD " _YELLOW_("%02X%02X") " )", country_code, icc[0x14], icc[0x15]);
         }
     } else {
         PrintAndLogEx(SUCCESS, " Country code      : " _YELLOW_("%s"), sprint_hex(&icc[0x14], 2));
     }
     const char *manufacturer_name = calypso_company_name(icc[0x16]);
     if (manufacturer_name != NULL) {
-        PrintAndLogEx(SUCCESS, " Manufacturer ID   : " _GREEN_("%02X") " (" _YELLOW_("%s") ")", icc[0x16], manufacturer_name);
+        PrintAndLogEx(SUCCESS, " Manufacturer ID   : " _GREEN_("%02X") " ( " _YELLOW_("%s") " )", icc[0x16], manufacturer_name);
     } else {
         PrintAndLogEx(SUCCESS, " Manufacturer ID   : " _GREEN_("%02X"), icc[0x16]);
     }
     PrintAndLogEx(SUCCESS, " Manufacturer info : " _GREEN_("%02X"), icc[0x18]);
-    PrintAndLogEx(SUCCESS, " Init date         : " _GREEN_("%04d-%02d-%02d") " (" _YELLOW_("%u days since 1990-01-01") ")", year, month, day, init_days);
+    PrintAndLogEx(SUCCESS, " Init date         : " _GREEN_("%04d-%02d-%02d") " ( " _YELLOW_("%u days since 1990-01-01") " )", year, month, day, init_days);
     if (check_ok) {
-        PrintAndLogEx(SUCCESS, " Check value       : " _GREEN_("%02X") " (%s)", icc[CALYPSO_ICC_CHECK_OFF], _GREEN_("ok"));
+        PrintAndLogEx(SUCCESS, " Check value       : " _GREEN_("%02X") " ( %s )", icc[CALYPSO_ICC_CHECK_OFF], _GREEN_("ok"));
     } else {
-        PrintAndLogEx(SUCCESS, " Check value       : " _YELLOW_("%02X") " (%s, expected " _YELLOW_("%02X") " or " _YELLOW_("%02X") ")", icc[CALYPSO_ICC_CHECK_OFF], _RED_("fail"), expected_check, expected_full_check);
+        PrintAndLogEx(SUCCESS, " Check value       : " _YELLOW_("%02X") " ( %s, expected " _YELLOW_("%02X") " or " _YELLOW_("%02X") " )", icc[CALYPSO_ICC_CHECK_OFF], _RED_("fail"), expected_check, expected_full_check);
     }
 
     if (verbose) {
@@ -2628,7 +2628,7 @@ static void calypso_print_select_info_ex(const calypso_select_result_t *selected
         PrintAndLogEx(SUCCESS, " Card type         : " _YELLOW_("%s"), calypso_product_type_desc(selected->parsed.serial));
     }
     if (selected->response.sw == ISO7816_INVALID_DF) {
-        PrintAndLogEx(WARNING, " Application status: " _YELLOW_("DF invalidated") " (" _YELLOW_("%04X") ")", selected->response.sw);
+        PrintAndLogEx(WARNING, " Application status: " _YELLOW_("DF invalidated") " ( " _YELLOW_("%04X") " )", selected->response.sw);
     }
 
     if (selected->parsed.has_startup) {
@@ -3055,7 +3055,7 @@ static void calypso_dump_brute_status_update(const calypso_dump_lid_candidate_t 
         return;
     }
 
-    PrintAndLogEx(INPLACE, "Bruteforcing range " _YELLOW_("%04X-%04X") " (" _YELLOW_("%04X") ")" _CLR_, range_start, range_end, candidate->lid);
+    PrintAndLogEx(INPLACE, "Bruteforcing range " _YELLOW_("%04X-%04X") " ( " _YELLOW_("%04X") " )" _CLR_, range_start, range_end, candidate->lid);
     if (visible != NULL) {
         *visible = true;
     }
@@ -3136,7 +3136,7 @@ static int calypso_dump_reselect_base(const calypso_select_result_t *selected, c
         }
         if (res != PM3_SUCCESS || calypso_select_sw_has_file(response.sw) == false) {
             if (verbose) {
-                PrintAndLogEx(INFO, " SELECT 3F00 failed (%04X - %s)", response.sw, GetAPDUCodeDescription(response.sw >> 8, response.sw & 0xFF));
+                PrintAndLogEx(INFO, " SELECT 3F00 failed ( %04X - %s )", response.sw, GetAPDUCodeDescription(response.sw >> 8, response.sw & 0xFF));
             }
             return res == PM3_SUCCESS ? PM3_EOPABORTED : res;
         }
@@ -3150,7 +3150,7 @@ static int calypso_dump_reselect_base(const calypso_select_result_t *selected, c
         }
         if (res != PM3_SUCCESS || calypso_select_sw_has_file(response.sw) == false) {
             if (verbose) {
-                PrintAndLogEx(INFO, " SELECT %04X failed while restoring context (%04X - %s)", ctx->path[i], response.sw, GetAPDUCodeDescription(response.sw >> 8, response.sw & 0xFF));
+                PrintAndLogEx(INFO, " SELECT %04X failed while restoring context ( %04X - %s )", ctx->path[i], response.sw, GetAPDUCodeDescription(response.sw >> 8, response.sw & 0xFF));
             }
             return res == PM3_SUCCESS ? PM3_EOPABORTED : res;
         }
@@ -3291,7 +3291,7 @@ static void calypso_dump_print_inline_response(const char *prefix, const char *l
     if (data_len > 0) {
         calypso_dump_print_inline_data(prefix, label, data, data_len);
     } else if (verbose && sw != 0 && calypso_read_sw_is_unavailable(sw) == false) {
-        PrintAndLogEx(INFO, "%s%sunavailable (%04X - %s)", prefix != NULL ? prefix : "", label, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
+        PrintAndLogEx(INFO, "%s%sunavailable ( %04X - %s )", prefix != NULL ? prefix : "", label, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
     }
 }
 
@@ -3343,7 +3343,7 @@ static void calypso_dump_print_root(const calypso_dump_walk_context_t *root, con
 
     const char *root_type = root->is_mf ? "MF" : "DF";
     if (aid != NULL && aid_len > 0) {
-        PrintAndLogEx(INFO, "%s " _GREEN_("%s") " (AID " _YELLOW_("%s") "%s)", root_type, root_lid, sprint_hex_inrow(aid, aid_len),
+        PrintAndLogEx(INFO, "%s " _GREEN_("%s") " ( AID " _YELLOW_("%s") "%s )", root_type, root_lid, sprint_hex_inrow(aid, aid_len),
                       node != NULL && calypso_selection_is_default(&node->selected) ? ", default" : "");
     } else {
         PrintAndLogEx(INFO, "%s " _GREEN_("%s"), root_type, root_lid);
@@ -3544,13 +3544,13 @@ static int calypso_dump_read_ef(const calypso_select_result_t *selected, const c
 
         if (calypso_read_sw_is_unavailable(sw)) {
             if (verbose && found == false && sw != 0) {
-                PrintAndLogEx(INFO, "%srecords       : unavailable (%04X - %s)", detail_prefix, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
+                PrintAndLogEx(INFO, "%srecords       : unavailable ( %04X - %s )", detail_prefix, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
             }
             break;
         }
 
         if (verbose) {
-            PrintAndLogEx(INFO, "%srec %03u: stopped (%04X - %s)", detail_prefix, record, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
+            PrintAndLogEx(INFO, "%srec %03u: stopped ( %04X - %s )", detail_prefix, record, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
         }
         break;
     }
@@ -3758,7 +3758,7 @@ static int calypso_dump_process_context(const calypso_select_result_t *selected,
         if (have_ef_list) {
             PrintAndLogEx(DEBUG, "Dump context EF List %s", sprint_hex(ef_list, ef_list_len));
         } else {
-            PrintAndLogEx(DEBUG, "Dump context EF List unavailable (%04X - %s)", ef_list_sw, GetAPDUCodeDescription(ef_list_sw >> 8, ef_list_sw & 0xFF));
+            PrintAndLogEx(DEBUG, "Dump context EF List unavailable ( %04X - %s )", ef_list_sw, GetAPDUCodeDescription(ef_list_sw >> 8, ef_list_sw & 0xFF));
         }
     }
 
@@ -3803,7 +3803,7 @@ static int calypso_dump_process_context(const calypso_select_result_t *selected,
         if (calypso_select_sw_has_file(select_sw) == false) {
             if (verbose && calypso_read_sw_is_unavailable(select_sw) == false) {
                 calypso_dump_brute_status_clear(&brute_status_visible);
-                PrintAndLogEx(INFO, " %*s%04X unavailable (%04X - %s)", (int)(ctx.depth * 2), "", lid, select_sw, GetAPDUCodeDescription(select_sw >> 8, select_sw & 0xFF));
+                PrintAndLogEx(INFO, " %*s%04X unavailable ( %04X - %s )", (int)(ctx.depth * 2), "", lid, select_sw, GetAPDUCodeDescription(select_sw >> 8, select_sw & 0xFF));
             }
             continue;
         }
@@ -3993,7 +3993,7 @@ static int calypso_dump_select_root_mode(const calypso_select_result_t *selected
     }
 
     if (verbose && sw != ISO7816_FILE_NOT_FOUND && calypso_read_sw_is_unavailable(sw) == false) {
-        PrintAndLogEx(INFO, " SELECT 3F00 unavailable for root reset (%04X - %s)", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
+        PrintAndLogEx(INFO, " SELECT 3F00 unavailable for root reset ( %04X - %s )", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
     }
 
     // If MF is not reachable, reset to the selected AID and discover that DF as the root.
@@ -4437,10 +4437,10 @@ static void calypso_dump_print_profile_map(const calypso_dump_profile_list_t *pr
                 snprintf(lid_text, sizeof(lid_text), "%04X", lid);
             }
             if (aid_len > 0) {
-                PrintAndLogEx(INFO, "  " _YELLOW_("%s") " (LID " _GREEN_("%s") "%s)", sprint_hex_inrow(aid, aid_len), lid_text,
+                PrintAndLogEx(INFO, "  " _YELLOW_("%s") " ( LID " _GREEN_("%s") "%s )", sprint_hex_inrow(aid, aid_len), lid_text,
                               calypso_selection_is_default(&node->selected) ? ", default" : "");
             } else {
-                PrintAndLogEx(INFO, "  " _YELLOW_("AID unknown") " (LID " _GREEN_("%s") "%s)", lid_text,
+                PrintAndLogEx(INFO, "  " _YELLOW_("AID unknown") " ( LID " _GREEN_("%s") "%s )", lid_text,
                               calypso_selection_is_default(&node->selected) ? ", default" : "");
             }
         }
@@ -4588,7 +4588,7 @@ static int CmdHFCalypsoDump(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str0("f", "file", "<fn>", "Specify a filename for JSON dump file"),
-        arg_str0(NULL, "preset", "<known|brute>", "candidate preset (`known` default, `brute` also bruteforces LID candidates)"),
+        arg_str0(NULL, "preset", "<known|brute>", "candidate preset ( `known` default, `brute` also bruteforces LID candidates )"),
         arg_lit0(NULL, "ns", "no save to file"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
@@ -4830,7 +4830,7 @@ static int CmdHFCalypsoProbe(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "aid", "<hex>", "Calypso application AID or AID prefix (5..16 bytes)"),
+        arg_str0(NULL, "aid", "<hex>", "Calypso application AID or AID prefix ( 5..16 bytes )"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };
@@ -4901,7 +4901,7 @@ static int CmdHFCalypsoInfo(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "aid", "<hex>", "Calypso application AID or AID prefix (5..16 bytes)"),
+        arg_str0(NULL, "aid", "<hex>", "Calypso application AID or AID prefix ( 5..16 bytes )"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_lit0(NULL, "selftest", "Run the transit parsers self tests and exit"),
         arg_param_end
@@ -4977,7 +4977,7 @@ static int CmdHFCalypsoInfo(const char *Cmd) {
         calypso_print_icc(icc, icc_len, verbose, fci_serial);
     } else if (verbose) {
         PrintAndLogEx(INFO, "");
-        PrintAndLogEx(INFO, "ICC manufacturing record unavailable (%04X - %s)", icc_sw, GetAPDUCodeDescription(icc_sw >> 8, icc_sw & 0xFF));
+        PrintAndLogEx(INFO, "ICC manufacturing record unavailable ( %04X - %s )", icc_sw, GetAPDUCodeDescription(icc_sw >> 8, icc_sw & 0xFF));
     }
 
     uint8_t ticket_env[APDU_RES_LEN] = {0};
@@ -4989,7 +4989,7 @@ static int CmdHFCalypsoInfo(const char *Cmd) {
         calypso_run_transit_parsers(&selected, (icc_valid || icc_read_ok) ? icc : NULL, icc_len, ticket_env, ticket_env_len);
     } else if (verbose) {
         PrintAndLogEx(INFO, "");
-        PrintAndLogEx(INFO, "Ticketing environment unavailable (%04X - %s)", ticket_env_sw, GetAPDUCodeDescription(ticket_env_sw >> 8, ticket_env_sw & 0xFF));
+        PrintAndLogEx(INFO, "Ticketing environment unavailable ( %04X - %s )", ticket_env_sw, GetAPDUCodeDescription(ticket_env_sw >> 8, ticket_env_sw & 0xFF));
     }
 
     DropField();

@@ -139,7 +139,7 @@ static int mad_cmd_read(const char *Cmd, const char *cmd_name, bool force_classi
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "aid",      "<hex>", "application ID (2 hex bytes)"),
+        arg_str1(NULL, "aid",      "<hex>", "application ID ( 2 hex bytes )"),
         arg_str0("k",  "key",      "<hex>", "key for data sectors"),
         arg_lit0("b",  "keyb",     "use key B"),
         arg_str0(NULL, "madkey",   "<hex>", "key for MAD sectors"),
@@ -222,9 +222,9 @@ static int mad_cmd_write(const char *Cmd, const char *cmd_name, bool force_class
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "aid",      "<hex>", "application ID (2 hex bytes)"),
+        arg_str1(NULL, "aid",      "<hex>", "application ID ( 2 hex bytes )"),
         arg_str0("k",  "key",      "<hex>", "key for data sectors"),
-        arg_lit0("b",  "keyb",     "use key B (def: key A)"),
+        arg_lit0("b",  "keyb",     "use key B ( def: key A )"),
         arg_str0(NULL, "madkey",  "<hex>", "key for MAD sectors"),
         arg_lit0(NULL, "be",       "big-endian AID byte swap"),
         arg_lit0(NULL, "override", "override failed CRC check"),
@@ -278,7 +278,7 @@ static int mad_cmd_write(const char *Cmd, const char *cmd_name, bool force_class
     }
 
     if (wdata_len == 0) {
-        PrintAndLogEx(ERR, "No data to write (use `-d` or `-f`)");
+        PrintAndLogEx(ERR, "No data to write ( use `-d` or `-f` )");
         free(dump);
         return PM3_EINVARG;
     }
@@ -318,9 +318,9 @@ static int mad_cmd_verify(const char *Cmd, const char *cmd_name, bool force_clas
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "aid",      "<hex>", "application ID (2 hex bytes)"),
+        arg_str1(NULL, "aid",      "<hex>", "application ID ( 2 hex bytes )"),
         arg_str0("k",  "key",      "<hex>", "key for data sectors"),
-        arg_lit0("b",  "keyb",     "use key B (def: key A)"),
+        arg_lit0("b",  "keyb",     "use key B ( def: key A )"),
         arg_str0(NULL, "madkey",   "<hex>", "key for MAD sectors"),
         arg_lit0(NULL, "be",       "big-endian AID byte swap"),
         arg_lit0(NULL, "override", "override failed CRC check"),
@@ -375,7 +375,7 @@ static int mad_cmd_verify(const char *Cmd, const char *cmd_name, bool force_clas
     }
 
     if (edata_len == 0) {
-        PrintAndLogEx(ERR, "No expected data (use -d or -f)");
+        PrintAndLogEx(ERR, "No expected data ( use -d or -f )");
         free(dump);
         return PM3_EINVARG;
     }
@@ -452,8 +452,8 @@ static int CmdMADDecode(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("v",  "verbose", "verbose output"),
-        arg_str1("1",  "mad1",    "<hex>", "MAD 1 Sector 0 data (64 bytes)"),
-        arg_str0("2",  "mad2",    "<hex>", "MAD 2 Sector 16 data (64 bytes)"),
+        arg_str1("1",  "mad1",    "<hex>", "MAD 1 Sector 0 data ( 64 bytes )"),
+        arg_str0("2",  "mad2",    "<hex>", "MAD 2 Sector 16 data ( 64 bytes )"),
         arg_lit0(NULL, "be",      "big-endian AID byte swap"),
         arg_param_end
     };
@@ -482,7 +482,7 @@ static int CmdMADDecode(const char *Cmd) {
     }
 
     if (s0n < (int)sizeof(mad1_sector_t)) {
-        PrintAndLogEx(ERR, "Need at least %zu bytes for MAD1 (got %d)", sizeof(mad1_sector_t), s0n);
+        PrintAndLogEx(ERR, "Need at least %zu bytes for MAD1 ( got %d )", sizeof(mad1_sector_t), s0n);
         return PM3_EINVARG;
     }
 
@@ -566,7 +566,7 @@ static int CmdMADEncode(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_strn(NULL, "aid",   "<hex:sectors>", 1, 8, "AID and sector ranges (e.g. E103:1-3,5)"),
+        arg_strn(NULL, "aid",   "<hex:sectors>", 1, 8, "AID and sector ranges ( e.g. E103:1-3,5 )"),
         arg_lit0("q",  "quiet", "quiet output, hex bytes only"),
         arg_lit0(NULL, "be",    "big-endian AID byte swap"),
         arg_param_end
@@ -584,7 +584,7 @@ static int CmdMADEncode(const char *Cmd) {
 
         const char *colon = strchr(val, ':');
         if (colon == NULL) {
-            PrintAndLogEx(ERR, "Invalid format '%s', expected <aid>:<sectors> (e.g. E103:1-3)", val);
+            PrintAndLogEx(ERR, "Invalid format '%s', expected <aid>:<sectors> ( e.g. E103:1-3 )", val);
             CLIParserFree(ctx);
             return PM3_EINVARG;
         }
@@ -678,11 +678,11 @@ static int CmdMADEncode(const char *Cmd) {
         PrintAndLogEx(NORMAL, "");
     }
 
-    PrintAndLogEx(SUCCESS, "MAD1 sector (64 bytes):");
+    PrintAndLogEx(SUCCESS, "MAD1 sector ( 64 bytes ):");
     PrintAndLogEx(SUCCESS, "%s", sprint_hex_inrow((const uint8_t *)&s0, sizeof(s0)));
 
     if (have_mad2) {
-        PrintAndLogEx(SUCCESS, "MAD2 sector (64 bytes):");
+        PrintAndLogEx(SUCCESS, "MAD2 sector ( 64 bytes ):");
         PrintAndLogEx(SUCCESS, "%s", sprint_hex_inrow((const uint8_t *)&s16, sizeof(s16)));
     }
 

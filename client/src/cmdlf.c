@@ -132,14 +132,14 @@ static int CmdLFTune(const char *Cmd) {
     snprintf(q_str, sizeof(q_str), "Frequency divisor. %d -> 134 kHz, %d -> 125 kHz", LF_DIVISOR_134, LF_DIVISOR_125);
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0("n", "iter", "<dec>", "number of iterations (default: 0=infinite)"),
+        arg_u64_0("n", "iter", "<dec>", "number of iterations ( default: 0=infinite )"),
         arg_u64_0("q", "divisor", "<dec>", q_str),
         arg_dbl0("f", "freq", "<float>", "Frequency in kHz"),
         arg_lit0(NULL, "bar", "bar style"),
         arg_lit0(NULL, "mix", "mixed style"),
         arg_lit0(NULL, "value", "values style"),
         arg_lit0("v", "verbose", "verbose output"),
-        arg_lit0(NULL, "rgb", "(PM5) mirror the tuning level on the antenna RGB LED"),
+        arg_lit0(NULL, "rgb", "( PM5 ) mirror the tuning level on the antenna RGB LED"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -291,11 +291,11 @@ int CmdLFCommandRead(const char *Cmd) {
                  );
 
     char div_str[70] = {0};
-    snprintf(div_str, sizeof(div_str), "Extra symbol definition and duration (up to %i)", LF_CMDREAD_MAX_EXTRA_SYMBOLS);
+    snprintf(div_str, sizeof(div_str), "Extra symbol definition and duration ( up to %i )", LF_CMDREAD_MAX_EXTRA_SYMBOLS);
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0("d", "duration", "<us>", "delay OFF period, (0 for bitbang mode)"),
+        arg_u64_0("d", "duration", "<us>", "delay OFF period, ( 0 for bitbang mode )"),
         arg_str0("c", "cmd", "<0|1|...>", "command symbols"),
         arg_strx0("e", "extra", "<us>", div_str),
         arg_u64_0("o", "one", "<us>", "ONE time period"),
@@ -303,7 +303,7 @@ int CmdLFCommandRead(const char *Cmd) {
         arg_u64_0("s", "samples", "<dec>", "number of samples to collect"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_lit0("k", "keep", "keep signal field ON after receive"),
-        arg_lit0(NULL, "crc-ht", "calculate and append CRC-8/HITAG (also for ZX8211)"),
+        arg_lit0(NULL, "crc-ht", "calculate and append CRC-8/HITAG ( also for ZX8211 )"),
         arg_lit0("@", NULL, "continuous mode"),
         arg_param_end
     };
@@ -653,8 +653,8 @@ int CmdLFConfig(const char *Cmd) {
     CLIParserInit(&ctx, "lf config",
                   "Get/Set config for LF sampling, bit/sample, decimation, frequency\n"
                   "These changes are temporary, will be reset after a power cycle.\n\n"
-                  " - use " _YELLOW_("`lf read`") _CYAN_(" performs a read (active field)\n")
-                  _CYAN_(" - use ") _YELLOW_("`lf sniff`") _CYAN_(" performs a sniff (no active field)"),
+                  " - use " _YELLOW_("`lf read`") _CYAN_(" performs a read ( active field )\n")
+                  _CYAN_(" - use ") _YELLOW_("`lf sniff`") _CYAN_(" performs a sniff ( no active field )"),
                   "lf config                    --> shows current config\n"
                   "lf config -b 8 --125         --> samples at 125 kHz, 8 bps\n"
                   "lf config -b 4 --134 --dec 3 --> samples at 134 kHz, averages three samples into one, stored with a resolution of 4 bits per sample\n"
@@ -669,13 +669,13 @@ int CmdLFConfig(const char *Cmd) {
         arg_param_begin,
         arg_lit0(NULL, "125", "125 kHz frequency"),
         arg_lit0(NULL, "134", "134 kHz frequency"),
-        arg_int0("a", "avg", "<0|1>", "averaging - if set, will average the stored sample value when decimating (default 1)"),
-        arg_int0("b", "bps", "<1-8>", "sets resolution of bits per sample (default 8)"),
-        arg_int0(NULL, "dec", "<1-8>", "sets decimation. A value of N saves only 1 in N samples (default 1)"),
+        arg_int0("a", "avg", "<0|1>", "averaging - if set, will average the stored sample value when decimating ( default 1 )"),
+        arg_int0("b", "bps", "<1-8>", "sets resolution of bits per sample ( default 8 )"),
+        arg_int0(NULL, "dec", "<1-8>", "sets decimation. A value of N saves only 1 in N samples ( default 1 )"),
         arg_int0(NULL, "divisor", "<19-255>", div_str),
         arg_int0("f", "freq", "<47-600>", "manually set frequency in kHz"),
         arg_lit0("r", "reset", "reset values to defaults"),
-        arg_int0("s", "skip", "<dec>", "sets a number of samples to skip before capture (default 0)"),
+        arg_int0("s", "skip", "<dec>", "sets a number of samples to skip before capture ( default 0 )"),
         arg_int0("t", "trig", "<0-128>", "sets trigger threshold. 0 means no threshold"),
         arg_param_end
     };
@@ -848,7 +848,7 @@ static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool 
         // the inline "Received x / y bytes" counter already says the transfer is
         // done, so only repeat it in samples when asked
         if (verbose) {
-            PrintAndLogEx(INFO, "Done: %" PRIu64 " samples (%zu bytes)", samples, sample_bytes);
+            PrintAndLogEx(INFO, "Done: %" PRIu64 " samples ( %zu bytes )", samples, sample_bytes);
         }
         if (samples != 0) {
             getSamplesFromBufEx(realtimeBuf, samples, bits_per_sample, verbose);
@@ -886,7 +886,7 @@ static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool 
         } else {
 
             if (WaitForResponseTimeout(CMD_LF_ACQ_RAW_ADC, &resp, lf_capture_timeout_ms(&current_config, payload.samples)) == false) {
-                PrintAndLogEx(WARNING, "(lf_read) command execution time out");
+                PrintAndLogEx(WARNING, "( lf_read ) command execution time out");
                 return PM3_ETIMEOUT;
             }
         }
@@ -1035,7 +1035,7 @@ int lf_sniff(bool realtime, bool verbose, uint64_t samples) {
         // the inline "Received x / y bytes" counter already says the transfer is
         // done, so only repeat it in samples when asked
         if (verbose) {
-            PrintAndLogEx(INFO, "Done: %" PRIu64 " samples (%zu bytes)", samples, sample_bytes);
+            PrintAndLogEx(INFO, "Done: %" PRIu64 " samples ( %zu bytes )", samples, sample_bytes);
         }
         if (samples != 0) {
             getSamplesFromBufEx(realtimeBuf, samples, bits_per_sample, verbose);
@@ -1058,7 +1058,7 @@ int lf_sniff(bool realtime, bool verbose, uint64_t samples) {
             WaitForResponse(CMD_LF_SNIFF_RAW_ADC, &resp);
         } else {
             if (WaitForResponseTimeout(CMD_LF_SNIFF_RAW_ADC, &resp, lf_capture_timeout_ms(&current_config, payload.samples)) == false) {
-                PrintAndLogEx(WARNING, "(lf_sniff) command execution time out");
+                PrintAndLogEx(WARNING, "( lf_sniff ) command execution time out");
                 return PM3_ETIMEOUT;
             }
         }
@@ -1184,7 +1184,7 @@ int lfsim_upload_gb(uint16_t *samples) {
         }
         if (resp.status != PM3_SUCCESS) {
             PrintAndLogEx(NORMAL, "");
-            PrintAndLogEx(ERR, "LF sample upload failed (status %d)", resp.status);
+            PrintAndLogEx(ERR, "LF sample upload failed ( status %d )", resp.status);
             return resp.status;
         }
         PrintAndLogEx(NORMAL, "." NOLF);
@@ -1269,10 +1269,10 @@ int CmdLFfskSim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0("c", "clk", "<dec>", "manually set clock - can autodetect if using DemodBuffer (default 64)"),
+        arg_u64_0("c", "clk", "<dec>", "manually set clock - can autodetect if using DemodBuffer ( default 64 )"),
         arg_u64_0(NULL, "low", "<dec>", "manually set larger Field Clock"),
         arg_u64_0(NULL, "high", "<dec>", "manually set smaller Field Clock"),
-        arg_lit0(NULL, "stt", "TBD! - STT to enable a gap between playback repetitions (default: no gap)"),
+        arg_lit0(NULL, "stt", "TBD! - STT to enable a gap between playback repetitions ( default: no gap )"),
         arg_str0("d", "data", "<hex>", "data to sim - omit to use DemodBuffer"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
@@ -1387,11 +1387,11 @@ int CmdLFaskSim(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("i", "inv", "invert data"),
-        arg_u64_0("c", "clk", "<dec>", "manually set clock - can autodetect if using DemodBuffer (default 64)"),
+        arg_u64_0("c", "clk", "<dec>", "manually set clock - can autodetect if using DemodBuffer ( default 64 )"),
         arg_lit0(NULL, "bi", "ask/biphase encoding"),
-        arg_lit0(NULL, "am", "ask/manchester encoding (default)"),
+        arg_lit0(NULL, "am", "ask/manchester encoding ( default )"),
         arg_lit0(NULL, "ar", "ask/raw encoding"),
-        arg_lit0(NULL, "stt", "add t55xx Sequence Terminator gap - default: no gaps (only manchester)"),
+        arg_lit0(NULL, "stt", "add t55xx Sequence Terminator gap - default: no gaps ( only manchester )"),
         arg_str0("d", "data", "<hex>", "data to sim - omit to use DemodBuffer"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
@@ -1507,12 +1507,12 @@ int CmdLFpskSim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("1", "psk1", "set PSK1 (default)"),
+        arg_lit0("1", "psk1", "set PSK1 ( default )"),
         arg_lit0("2", "psk2", "set PSK2"),
         arg_lit0("3", "psk3", "set PSK3"),
         arg_lit0("i", "inv", "invert data"),
-        arg_u64_0("c", "clk", "<dec>", "manually set clock - can autodetect if using DemodBuffer (default 32)"),
-        arg_u64_0(NULL, "fc", "<dec>", "2|4|8 are valid carriers (default 2)"),
+        arg_u64_0("c", "clk", "<dec>", "manually set clock - can autodetect if using DemodBuffer ( default 32 )"),
+        arg_u64_0(NULL, "fc", "<dec>", "2|4|8 are valid carriers ( default 2 )"),
         arg_str0("d", "data", "<hex>", "data to sim - omit to use DemodBuffer"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
@@ -1791,13 +1791,13 @@ static bool check_chiptype(bool getDeviceData) {
         if (is_aes || is_ht3) {
             PrintAndLogEx(SUCCESS, "UID....... " _GREEN_("%s"), sprint_hex_inrow(is_aes ? aes_uid : ht3_uid, sizeof(aes_uid)));
             if (is_aes && is_ht3) {
-                PrintAndLogEx(SUCCESS, "Chipset... " _YELLOW_("HITAG AES or HITAG3") " (answers both UID requests)");
+                PrintAndLogEx(SUCCESS, "Chipset... " _YELLOW_("HITAG AES or HITAG3") " ( answers both UID requests )");
                 PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag aes") "` or `" _YELLOW_("lf hitag ht3") "` commands");
             } else if (is_aes) {
-                PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("HITAG AES (ID51)"));
+                PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("HITAG AES") " ( " _GREEN_("ID51") " )");
                 PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag aes") "` commands");
             } else {
-                PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("HITAG3 (ID52)"));
+                PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("HITAG3") " ( " _GREEN_("ID52") " )");
                 PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag ht3") "` commands");
             }
             retval = true;
@@ -2010,8 +2010,8 @@ int CmdLFRelay(const char *Cmd) {
         arg_lit0(NULL, "tag", "Simulation device, act as Server"),
         arg_lit0(NULL, "rdr", "Sniffing device, act as client"),
         arg_str0("i", "ip", "<ipaddr>", "Target IPv4 address to send data to. Used with `--rdr`"),
-        arg_u64_0("s", "samples", "<dec>", "Number of samples to collect (def: 30000)"),
-        arg_u64_0("p", "port", "<dec>", "Port number (def: 8000)"),
+        arg_u64_0("s", "samples", "<dec>", "Number of samples to collect ( def: 30000 )"),
+        arg_u64_0("p", "port", "<dec>", "Port number ( def: 8000 )"),
         arg_param_end
     };
 
@@ -2213,7 +2213,7 @@ int CmdLFfind(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf search",
                   "Read and search for valid known tag. For offline mode, you can `data load` first then search.\n"
-                  "On PM5, when nothing is found at all, also tries the other carriers (125 / 134 / 250 / 375 / 500 kHz).",
+                  "On PM5, when nothing is found at all, also tries the other carriers ( 125 / 134 / 250 / 375 / 500 kHz ).",
                   "lf search       -> try reading data from tag & search for known tag\n"
                   "lf search -u    -> try reading data from tag & search for known and unknown tag\n"
                   "lf search -1    -> use data from the GraphBuffer & search for known tag\n"
@@ -2222,7 +2222,7 @@ int CmdLFfind(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("1", NULL, "Use data from Graphbuffer to search (offline mode)"),
+        arg_lit0("1", NULL, "Use data from Graphbuffer to search ( offline mode )"),
         arg_lit0("c", NULL, "Continue searching after successful match"),
         arg_lit0("u", NULL, "Search for unknown tags"),
         arg_param_end
@@ -2787,7 +2787,7 @@ static command_t CommandTable[] = {
     {"config",      CmdLFConfig,        IfPm3Lf,         "Get/Set config for LF sampling, bit/sample, decimation, frequency"},
     {"cmdread",     CmdLFCommandRead,   IfPm3Lf,         "Modulate LF reader field to send command before read"},
     {"read",        CmdLFRead,          IfPm3Lf,         "Read LF tag"},
-    {"relay",       CmdLFRelay,         IfPm3Lf,         "LF relay between two pm3 devices (tag/rdr mode)"},
+    {"relay",       CmdLFRelay,         IfPm3Lf,         "LF relay between two pm3 devices ( tag/rdr mode )"},
     {"search",      CmdLFfind,          AlwaysAvailable, "Read and Search for valid known tag"},
     {"sim",         CmdLFSim,           IfPm3Lf,         "Simulate LF tag from buffer"},
     {"simask",      CmdLFaskSim,        IfPm3Lf,         "Simulate " _YELLOW_("ASK") " tag"},

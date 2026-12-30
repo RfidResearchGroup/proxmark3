@@ -198,7 +198,7 @@ static int CmdIOProxDemod(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("r", "raw", "<hex>", "raw hex bytes (8 bytes)"),
+        arg_str0("r", "raw", "<hex>", "raw hex bytes ( 8 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -213,7 +213,7 @@ static int CmdIOProxDemod(const char *Cmd) {
 
     if (raw_len > 0) {
         if (raw_len != 8) {
-            PrintAndLogEx(FAILED, "Raw data must be 8 bytes (64-bit), got " _YELLOW_("%d"), raw_len);
+            PrintAndLogEx(FAILED, "Raw data must be 8 bytes ( 64-bit ), got " _YELLOW_("%d"), raw_len);
             return PM3_EINVARG;
         }
         uint8_t bits[64] = {0};
@@ -275,8 +275,8 @@ static int CmdIOProxSim(const char *Cmd) {
         arg_u64_0(NULL, "vn", "<dec>", "8bit version"),
         arg_u64_0(NULL, "fc", "<dec>", "8bit facility code"),
         arg_u64_0(NULL, "cn", "<dec>", "16bit card number"),
-        arg_str0(NULL, "ssf", "<hex>", "Kantech SSF 2-byte prefix (version+fc hex)"),
-        arg_str0("r", "raw", "<hex>", "raw hex bytes (8 bytes)"),
+        arg_str0(NULL, "ssf", "<hex>", "Kantech SSF 2-byte prefix ( version+fc hex )"),
+        arg_str0("r", "raw", "<hex>", "raw hex bytes ( 8 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -301,7 +301,7 @@ static int CmdIOProxSim(const char *Cmd) {
     bool use_ssf = (ssf_len > 0);
 
     if (use_raw && raw_len != 8) {
-        PrintAndLogEx(FAILED, "Raw data must be 8 bytes (64-bit), got %d", raw_len);
+        PrintAndLogEx(FAILED, "Raw data must be 8 bytes ( 64-bit ), got %d", raw_len);
         return PM3_EINVARG;
     }
     if (use_raw && (use_ssf || vn_arg != UINT32_MAX || fc_arg != UINT32_MAX || cn_arg != UINT32_MAX)) {
@@ -309,11 +309,11 @@ static int CmdIOProxSim(const char *Cmd) {
         return PM3_EINVARG;
     }
     if (use_ssf && ssf_len != 2) {
-        PrintAndLogEx(FAILED, "SSF prefix must be 2 hex bytes (4 hex chars), got %d", ssf_len);
+        PrintAndLogEx(FAILED, "SSF prefix must be 2 hex bytes ( 4 hex chars ), got %d", ssf_len);
         return PM3_EINVARG;
     }
     if (use_ssf && (vn_arg != UINT32_MAX || fc_arg != UINT32_MAX || cn_arg == UINT32_MAX)) {
-        PrintAndLogEx(FAILED, "Use --ssf <hex> with --cn <dec> (without --vn or --fc)");
+        PrintAndLogEx(FAILED, "Use --ssf <hex> with --cn <dec> ( without --vn or --fc )");
         return PM3_EINVARG;
     }
     if (!use_raw && !use_ssf && (vn_arg == UINT32_MAX || fc_arg == UINT32_MAX || cn_arg == UINT32_MAX)) {
@@ -335,11 +335,11 @@ static int CmdIOProxSim(const char *Cmd) {
         uint8_t version = use_ssf ? ssf[0] : (uint8_t)vn_arg;
         uint8_t fc = use_ssf ? ssf[1] : (uint8_t)fc_arg;
         if (cn_arg > 0xFFFF) {
-            PrintAndLogEx(INFO, "Card Number Truncated to 16-bits (ioProx): %u", cn_arg & 0xFFFF);
+            PrintAndLogEx(INFO, "Card Number Truncated to 16-bits ( ioProx ): %u", cn_arg & 0xFFFF);
         }
         uint16_t cn = (uint16_t)(cn_arg & 0xFFFF);
 
-        PrintAndLogEx(SUCCESS, "Simulating ioProx version: " _YELLOW_("%u") " FC: " _YELLOW_("%u (0x%02x)") " CN: " _YELLOW_("%u"), version, fc, fc, cn);
+        PrintAndLogEx(SUCCESS, "Simulating ioProx version: " _YELLOW_("%u") " FC: " _YELLOW_("%u") " ( " _YELLOW_("0x%02x") " )" " CN: " _YELLOW_("%u"), version, fc, fc, cn);
         if (getIOProxBits(version, fc, cn, bs) != PM3_SUCCESS) {
             PrintAndLogEx(ERR, "Error with tag bitstream generation.");
             return PM3_ESOFT;
@@ -383,8 +383,8 @@ static int CmdIOProxClone(const char *Cmd) {
         arg_u64_0(NULL, "vn", "<dec>", "8bit version"),
         arg_u64_0(NULL, "fc", "<dec>", "8bit facility code"),
         arg_u64_0(NULL, "cn", "<dec>", "16bit card number"),
-        arg_str0(NULL, "ssf", "<hex>", "Kantech SSF 2-byte prefix (version+fc hex)"),
-        arg_str0("r", "raw", "<hex>", "raw hex bytes (8 bytes)"),
+        arg_str0(NULL, "ssf", "<hex>", "Kantech SSF 2-byte prefix ( version+fc hex )"),
+        arg_str0("r", "raw", "<hex>", "raw hex bytes ( 8 bytes )"),
         arg_lit0(NULL, "q5", "optional - specify writing to Q5/T5555 tag"),
         arg_lit0(NULL, "em", "optional - specify writing to EM4305/4469 tag"),
         arg_param_end
@@ -419,7 +419,7 @@ static int CmdIOProxClone(const char *Cmd) {
     bool use_ssf = (ssf_len > 0);
 
     if (use_raw && raw_len != 8) {
-        PrintAndLogEx(FAILED, "Raw data must be 8 bytes (64-bit), got %d", raw_len);
+        PrintAndLogEx(FAILED, "Raw data must be 8 bytes ( 64-bit ), got %d", raw_len);
         return PM3_EINVARG;
     }
     if (use_raw && (use_ssf || vn_arg != UINT32_MAX || fc_arg != UINT32_MAX || cn_arg != UINT32_MAX)) {
@@ -427,11 +427,11 @@ static int CmdIOProxClone(const char *Cmd) {
         return PM3_EINVARG;
     }
     if (use_ssf && ssf_len != 2) {
-        PrintAndLogEx(FAILED, "SSF prefix must be 2 hex bytes (4 hex chars), got %d", ssf_len);
+        PrintAndLogEx(FAILED, "SSF prefix must be 2 hex bytes ( 4 hex chars ), got %d", ssf_len);
         return PM3_EINVARG;
     }
     if (use_ssf && (vn_arg != UINT32_MAX || fc_arg != UINT32_MAX || cn_arg == UINT32_MAX)) {
-        PrintAndLogEx(FAILED, "Use --ssf <hex> with --cn <dec> (without --vn or --fc)");
+        PrintAndLogEx(FAILED, "Use --ssf <hex> with --cn <dec> ( without --vn or --fc )");
         return PM3_EINVARG;
     }
     if (!use_raw && !use_ssf && (vn_arg == UINT32_MAX || fc_arg == UINT32_MAX || cn_arg == UINT32_MAX)) {
@@ -468,7 +468,7 @@ static int CmdIOProxClone(const char *Cmd) {
         uint8_t version = use_ssf ? ssf[0] : (uint8_t)vn_arg;
         uint8_t fc = use_ssf ? ssf[1] : (uint8_t)fc_arg;
         if (cn_arg > 0xFFFF) {
-            PrintAndLogEx(INFO, "Card Number Truncated to 16-bits (ioProx): %u", cn_arg & 0xFFFF);
+            PrintAndLogEx(INFO, "Card Number Truncated to 16-bits ( ioProx ): %u", cn_arg & 0xFFFF);
         }
         uint16_t cn = (uint16_t)(cn_arg & 0xFFFF);
 
@@ -480,7 +480,7 @@ static int CmdIOProxClone(const char *Cmd) {
         }
         blocks[1] = bytebits_to_byte(bits, 32);
         blocks[2] = bytebits_to_byte(bits + 32, 32);
-        PrintAndLogEx(INFO, "Preparing to clone ioProx to " _YELLOW_("%s") " with Version: " _GREEN_("%u") " FC: " _GREEN_("%u (0x%02x)") " CN: " _GREEN_("%u")
+        PrintAndLogEx(INFO, "Preparing to clone ioProx to " _YELLOW_("%s") " with Version: " _GREEN_("%u") " FC: " _GREEN_("%u") " ( " _GREEN_("0x%02x") " )" " CN: " _GREEN_("%u")
                       , cardtype
                       , version
                       , fc

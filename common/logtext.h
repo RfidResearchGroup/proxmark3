@@ -23,19 +23,14 @@
 #include <stdint.h>
 #include <stddef.h>
 
-// Blob, little endian:
-//   u32 magic, u16 token count, u16 index count
-//   index: per LOGTEXT_IDX_STRIDE strings, u32 offset in .logtext, u32 offset in the stream
-//   tokens: two bytes each, the pair a token stands for
-//   stream: one entry per .logtext string, in order, each ended by 0x00 unless a reference
-#define LOGTEXT_MAGIC       0x315A474CU // "LGZ1"
-#define LOGTEXT_ESC         0x80        // next byte is a literal
-#define LOGTEXT_REF         0x81        // whole entry: copy of the string at a 24 bit stream offset
-#define LOGTEXT_TOK_FIRST   0x82        // byte pair tokens 0x82..0xFF
-#define LOGTEXT_MAX_TOKENS  (0x100 - LOGTEXT_TOK_FIRST)
-#define LOGTEXT_MAX_DEPTH   16          // token nesting, sizes the decoder stack
-#define LOGTEXT_IDX_STRIDE  32
+// L4D1, little endian. Offsets in each column are relative to its own stream.
+//   header: 4-byte magic, u16 dictionary size, u16 block count
+//   index: u16 text offset, u16 compressed offset per block, plus end offsets
+//   shared dictionary, followed by independent LZ4 blocks of whole NUL-terminated strings
+#define LOGTEXT_MAGIC       "L4D1"
 #define LOGTEXT_HDR_SIZE    8
+#define LOGTEXT_IDX_SIZE    4
+#define LOGTEXT_BLOCK_SIZE  512
 
 // Text of the .logtext string at text_off, NUL terminated and truncated to outsz.
 // Returns its full length, or -1 when the blob has no string starting there.

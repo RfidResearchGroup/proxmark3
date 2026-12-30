@@ -45,7 +45,7 @@
 static void hid_corporate_1000_calculate_checksum_and_set(uint32_t *high, uint32_t *low, uint32_t cardnum, uint32_t fc);
 
 void ModInfo(void) {
-    DbpString("  LF HID corporate 1000 bruteforce - aka Corporatebrute (Federico dotta & Maurizio Agazzini)");
+    DbpString("  LF HID corporate 1000 bruteforce - aka Corporatebrute ( Federico dotta & Maurizio Agazzini )");
 }
 
 // samy's sniff and repeat routine for LF
@@ -193,7 +193,7 @@ void RunMod(void) {
                     hid_corporate_1000_calculate_checksum_and_set(&high[selected], &low[selected], cardnum, fc);
 
                     // Print actual code to brute
-                    Dbprintf("[=] TAG ID: %x%08x (%d) - FC: %u - Card: %u", high[selected], low[selected], (low[selected] >> 1) & 0xFFFF, fc, cardnum);
+                    Dbprintf("[=] TAG ID: %x%08x ( %d ) - FC: %u - Card: %u", high[selected], low[selected], (low[selected] >> 1) & 0xFFFF, fc, cardnum);
 
                     CmdHIDsimTAGEx(0, high[selected], low[selected], 0, 1, 50000);
                 }
@@ -221,7 +221,7 @@ void RunMod(void) {
                     hid_corporate_1000_calculate_checksum_and_set(&high[selected], &low[selected], cardnum, fc);
 
                     // Print actual code to brute
-                    Dbprintf("[=] TAG ID: %x%08x (%d) - FC: %u - Card: %u", high[selected], low[selected], (low[selected] >> 1) & 0xFFFF, fc, cardnum);
+                    Dbprintf("[=] TAG ID: %x%08x ( %d ) - FC: %u - Card: %u", high[selected], low[selected], (low[selected] >> 1) & 0xFFFF, fc, cardnum);
 
                     CmdHIDsimTAGEx(0, high[selected], low[selected], 0, 1, 50000);
                 }

@@ -86,8 +86,8 @@ static int CmdHFHIDConfigCardInfo(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf secc info",
                   "Read and decode Card Recognition Data from a GlobalPlatform card.\n"
-                  "Sends GET DATA (80 CA 00 66 00) and parses the Card Recognition\n"
-                  "Template (tag 73) to identify platform, SCP type, and chip family.",
+                  "Sends GET DATA ( 80 CA 00 66 00 ) and parses the Card Recognition\n"
+                  "Template ( tag 73 ) to identify platform, SCP type, and chip family.",
                   "hf secc info");
 
     void *argtable[] = {
@@ -108,7 +108,7 @@ static int CmdHFHIDConfigCardInfo(const char *Cmd) {
         return res;
     }
     if (resplen < 2) {
-        PrintAndLogEx(ERR, "Response too short (%d byte(s))", resplen);
+        PrintAndLogEx(ERR, "Response too short ( %d byte(s) )", resplen);
         return PM3_ESOFT;
     }
 
@@ -129,7 +129,7 @@ static int CmdHFHIDConfigCardInfo(const char *Cmd) {
     size_t tag66_len = 0;
     const uint8_t *tag66 = secc_tlv_find(data, datalen, 0x66, &tag66_len);
     if (!tag66) {
-        PrintAndLogEx(ERR, "Tag 66 (Card Data) not found in response");
+        PrintAndLogEx(ERR, "Tag 66 ( Card Data ) not found in response");
         return PM3_ESOFT;
     }
 
@@ -137,7 +137,7 @@ static int CmdHFHIDConfigCardInfo(const char *Cmd) {
     size_t tag73_len = 0;
     const uint8_t *tag73 = secc_tlv_find(tag66, tag66_len, 0x73, &tag73_len);
     if (!tag73) {
-        PrintAndLogEx(ERR, "Tag 73 (Card Recognition Data) not found");
+        PrintAndLogEx(ERR, "Tag 73 ( Card Recognition Data ) not found");
         return PM3_ESOFT;
     }
 
@@ -239,16 +239,16 @@ static int CmdHelp(const char *Cmd);
 static int CmdHFHIDConfigSim(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf secc sim",
-                  "Simulate a HID iCLASS SE Config Card (JCOP / GlobalPlatform SCP02).\n"
+                  "Simulate a HID iCLASS SE Config Card ( JCOP / GlobalPlatform SCP02 ).\n"
                   "APDUs are matched against the JSON APDUResponses table; INITIALIZE UPDATE\n"
                   "and EXTERNAL AUTH are handled by the built-in SCP02 crypto. Anything else\n"
-                  "falls through to the JSON DefaultResponse (or 9000 if none is set).",
+                  "falls through to the JSON DefaultResponse ( or 9000 if none is set ).",
                   "hf secc sim -f hidconfig_sample\n"
                   "hf secc sim -f hidconfig_sample -n 5    -> stop after 5 reader interactions");
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1("f", "file", "<fn>",  "JSON file with UID, AID, SCP02Key, optional KDD/KVN (no .json ext)"),
+        arg_str1("f", "file", "<fn>",  "JSON file with UID, AID, SCP02Key, optional KDD/KVN ( no .json ext )"),
         arg_int0("n", "num",  "<dec>", "Exit after <n> reader interactions. 0 = infinite"),
         arg_param_end
     };
@@ -275,7 +275,7 @@ static int CmdHFHIDConfigSim(const char *Cmd) {
     }
     int uidlen = (int)uidlen_sz;
     if (uidlen != 4 && uidlen != 7 && uidlen != 10) {
-        PrintAndLogEx(ERR, "UID must be 4, 7, or 10 bytes (got %d)", uidlen);
+        PrintAndLogEx(ERR, "UID must be 4, 7, or 10 bytes ( got %d )", uidlen);
         json_decref(root);
         return PM3_EINVARG;
     }
@@ -290,7 +290,7 @@ static int CmdHFHIDConfigSim(const char *Cmd) {
     uint8_t scp02_key[16] = {0};
     size_t scp02_len = 0;
     if (JsonLoadBufAsHex(root, "$.SCP02Key", scp02_key, sizeof(scp02_key), &scp02_len) != 0 || scp02_len != 16) {
-        PrintAndLogEx(ERR, "JSON missing or invalid 'SCP02Key' field (must be 16 bytes)");
+        PrintAndLogEx(ERR, "JSON missing or invalid 'SCP02Key' field ( must be 16 bytes )");
         json_decref(root);
         return PM3_EINVARG;
     }
@@ -302,7 +302,7 @@ static int CmdHFHIDConfigSim(const char *Cmd) {
     if (json_object_get(root, "KDD") != NULL) {
         size_t kdd_len = 0;
         if (JsonLoadBufAsHex(root, "$.KDD", kdd, sizeof(kdd), &kdd_len) != 0 || kdd_len != 10) {
-            PrintAndLogEx(ERR, "JSON 'KDD' field invalid (must be 10 bytes)");
+            PrintAndLogEx(ERR, "JSON 'KDD' field invalid ( must be 10 bytes )");
             json_decref(root);
             return PM3_EINVARG;
         }
@@ -315,7 +315,7 @@ static int CmdHFHIDConfigSim(const char *Cmd) {
         uint8_t kvn_buf[1] = {0};
         size_t kvn_len = 0;
         if (JsonLoadBufAsHex(root, "$.KVN", kvn_buf, sizeof(kvn_buf), &kvn_len) != 0 || kvn_len != 1) {
-            PrintAndLogEx(ERR, "JSON 'KVN' field invalid (must be 1 byte)");
+            PrintAndLogEx(ERR, "JSON 'KVN' field invalid ( must be 1 byte )");
             json_decref(root);
             return PM3_EINVARG;
         }
@@ -326,7 +326,7 @@ static int CmdHFHIDConfigSim(const char *Cmd) {
     uint8_t ats[20] = {0};
     size_t ats_len_sz = 0;
     if (JsonLoadBufAsHex(root, "$.ATS", ats, sizeof(ats), &ats_len_sz) != 0 || ats_len_sz == 0) {
-        PrintAndLogEx(ERR, "JSON missing or invalid 'ATS' field (must be 1-20 bytes)");
+        PrintAndLogEx(ERR, "JSON missing or invalid 'ATS' field ( must be 1-20 bytes )");
         json_decref(root);
         return PM3_EINVARG;
     }
@@ -342,7 +342,7 @@ static int CmdHFHIDConfigSim(const char *Cmd) {
         if (JsonLoadBufAsHex(root, "$.DefaultResponse", default_resp,
                              sizeof(default_resp), &default_resp_len_sz) != 0
                 || default_resp_len_sz == 0) {
-            PrintAndLogEx(ERR, "JSON 'DefaultResponse' field invalid (must be 1-%d hex bytes)",
+            PrintAndLogEx(ERR, "JSON 'DefaultResponse' field invalid ( must be 1-%d hex bytes )",
                           HID_APDU_MAX_RESP);
             json_decref(root);
             return PM3_EINVARG;
@@ -435,7 +435,7 @@ static int CmdHFHIDConfigSim(const char *Cmd) {
                   " APDU overrides " _YELLOW_("%u")
                   " default resp " _YELLOW_("%s"),
                   uid_str, aid_str, ats_len, apdu_count,
-                  has_default_resp ? sprint_hex_inrow(default_resp, default_resp_len_sz) : "9000 (builtin)");
+                  has_default_resp ? sprint_hex_inrow(default_resp, default_resp_len_sz) : "9000 ( builtin )");
     PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort simulation");
 
     hid_sim_payload_t payload;
@@ -483,7 +483,7 @@ static int CmdHFHIDConfigSniff(const char *Cmd) {
                   "Use `hf seos list` to view collected data.\n"
                   "With -j and no -d, jams responses to APDU A0 D4 00 00 00.\n"
                   "With -j -d <hex> jams responses to the specified APDU.\n"
-                  "Use -r <hex> to override the jam response payload (default: 00009000).",
+                  "Use -r <hex> to override the jam response payload ( default: 00009000 ).",
                   "hf secc sniff\n"
                   "hf secc sniff -j                        -> jam A0 D4 00 00 00, respond 00 00 90 00\n"
                   "hf secc sniff -j -d A0D4000000          -> same, APDU specified explicitly\n"
@@ -493,11 +493,11 @@ static int CmdHFHIDConfigSniff(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("c", "card",        "triggered by first data from card"),
-        arg_lit0("r", "reader",      "triggered by first 7-bit request from reader (REQ, WUP)"),
+        arg_lit0("r", "reader",      "triggered by first 7-bit request from reader ( REQ, WUP )"),
         arg_lit0("i", "interactive", "console will not be returned until sniff finishes or is aborted"),
-        arg_lit0("j", "jam",         "jam responses to a specific APDU (see -d/-a)"),
-        arg_str0("d", "apdu",  "<hex>", "APDU bytes to jam (default: A0D4000000)"),
-        arg_str0("a", "resp",  "<hex>", "response payload when jamming (default: 00009000)"),
+        arg_lit0("j", "jam",         "jam responses to a specific APDU ( see -d/-a )"),
+        arg_str0("d", "apdu",  "<hex>", "APDU bytes to jam ( default: A0D4000000 )"),
+        arg_str0("a", "resp",  "<hex>", "response payload when jamming ( default: 00009000 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -534,7 +534,7 @@ static int CmdHFHIDConfigSniff(const char *Cmd) {
 
     // -d and -r only make sense with -j
     if ((has_apdu || has_resp) && !jam) {
-        PrintAndLogEx(ERR, "-d and -r require -j (jam mode)");
+        PrintAndLogEx(ERR, "-d and -r require -j ( jam mode )");
         return PM3_EINVARG;
     }
 
@@ -613,7 +613,7 @@ static int CmdHelp(const char *Cmd) {
 static command_t CommandTable[] = {
     {"--------",  CmdHelp,                  AlwaysAvailable,  "----------- " _CYAN_("HID Config Card") " -----------"},
     {"help",      CmdHelp,                  AlwaysAvailable,  "This help"},
-    {"info",      CmdHFHIDConfigCardInfo,   IfPm3Iso14443a,   "Read and decode Card Recognition Data (GP tag 0066)"},
+    {"info",      CmdHFHIDConfigCardInfo,   IfPm3Iso14443a,   "Read and decode Card Recognition Data ( GP tag 0066 )"},
     {"sim",       CmdHFHIDConfigSim,        IfPm3Iso14443a,   "Simulate HID iCLASS SE Config Card"},
     {"sniff",     CmdHFHIDConfigSniff,      IfPm3Iso14443a,   "Sniff reader<->card, jam A0 D4 APDU"},
     {NULL, NULL, NULL, NULL}

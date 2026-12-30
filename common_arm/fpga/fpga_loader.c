@@ -359,6 +359,11 @@ static void FpgaDownloadAndGoEx(int bitstream_target, bool keep_em) {
         return;
     }
 
+    // a field kept on by an earlier command ends here
+    if (g_hf_field_active || g_hf_field_timeout_active) {
+        hf_field_off();
+    }
+
 #if defined PM5
     // The FPGA of PM5 comes with built-in FLASH, so there is no need to download it at startup anymore.
     downloaded_bitstream = bitstream_target; // FpgaConfCurrentMode() requires downloading for the first time, but we skipped it.
@@ -393,7 +398,7 @@ static void FpgaDownloadAndGoEx(int bitstream_target, bool keep_em) {
     compressed_fpga_stream.lz4StreamDecode = &lz4StreamDecode_body;
     uint8_t *output_buffer = BigBuf_calloc(FPGA_RING_BUFFER_BYTES);
     if (output_buffer == NULL) {
-        Dbprintf(_RED_("Not enough memory to decompress FPGA image (%d bytes)"), FPGA_RING_BUFFER_BYTES);
+        Dbprintf(_RED_("Not enough memory to decompress FPGA image") " ( " _RED_("%d bytes") " )", FPGA_RING_BUFFER_BYTES);
         return;
     }
 

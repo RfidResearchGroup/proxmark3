@@ -368,7 +368,7 @@ static void __attribute__((noinline)) WriteTagToFlash(uint32_t uid, size_t size)
 }
 
 void ModInfo(void) {
-    DbpString("  HF Mifare ultra fast sniff/sim/clone - aka VIGIKPWN (Colin Brigato)");
+    DbpString("  HF Mifare ultra fast sniff/sim/clone - aka VIGIKPWN ( Colin Brigato )");
 }
 
 void RunMod(void) {
@@ -760,7 +760,7 @@ readysim:
 //    FLAG_SET_UID_IN_DATA(flags, colin_p_card.uidlen);
     FLAG_SET_UID_IN_EMUL(flags);
     FLAG_SET_MF_SIZE(flags, MIFARE_1K_MAX_BYTES);
-    DbprintfEx(FLAG_NEWLINE, "\n\n\n\n\n\n\n\nn\n\nn\n\n\nflags: %d (0x%02x)", flags, flags);
+    DbprintfEx(FLAG_NEWLINE, "\n\n\n\n\n\n\n\nn\n\nn\n\n\nflags: %d ( 0x%02x )", flags, flags);
     cjSetCursLeft();
     SpinOff(1000);
     Mifare1ksim(flags, 0, colin_cjuid, 0, 0);

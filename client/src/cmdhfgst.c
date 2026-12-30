@@ -312,7 +312,7 @@ static bool gst_status_is_transient_failure(uint16_t sw) {
 }
 
 static void gst_print_status_line(const char *label, uint16_t sw) {
-    PrintAndLogEx(INFO, "%s " _YELLOW_("%04X") " (%s)", label, sw, gst_status_name(sw));
+    PrintAndLogEx(INFO, "%s " _YELLOW_("%04X") " ( %s )", label, sw, gst_status_name(sw));
 }
 
 static int gst_ndef_encode_message(const gst_ndef_record_t *records, size_t record_count,
@@ -691,7 +691,7 @@ static int gst_parse_select_smart_tap_response(const uint8_t *buf, size_t len, g
 
 static void gst_print_version_line(const char *label, bool have, const uint8_t version[2]) {
     if (have) {
-        PrintAndLogEx(INFO, "%s " _YELLOW_("%" PRIu32 " (%u.%u)"),
+        PrintAndLogEx(INFO, "%s " _YELLOW_("%" PRIu32 " ( %u.%u )"),
                       label,
                       gst_version_value(version),
                       version[1], version[0]);
@@ -711,7 +711,7 @@ static void gst_print_feature_bit(const char *bits, uint8_t mask, uint8_t bit,
 
 static void gst_print_ose_transaction_mode(uint8_t mask) {
     const char *bits = sprint_bin(&mask, 1);
-    PrintAndLogEx(INFO, "  Transaction mode........ " _YELLOW_("%s") " (" _YELLOW_("0x%02X") ")", bits, mask);
+    PrintAndLogEx(INFO, "  Transaction mode........ " _YELLOW_("%s") " ( " _YELLOW_("0x%02X") " )", bits, mask);
     gst_print_feature_bit(bits, mask, 7, "Payment enabled", "Payment enabled not set");
     gst_print_feature_bit(bits, mask, 6, "Payment requested", "Payment requested not set");
     gst_print_feature_bit(bits, mask, 5, "Reserved/unknown bit set", "Reserved/unknown bit clear");
@@ -724,14 +724,14 @@ static void gst_print_ose_transaction_mode(uint8_t mask) {
 
 static void gst_print_ose_capabilities(uint8_t mask) {
     const char *bits = sprint_bin(&mask, 1);
-    PrintAndLogEx(INFO, "Capabilities (DF62)....... " _YELLOW_("%s") " (" _YELLOW_("0x%02X") ")", bits, mask);
+    PrintAndLogEx(INFO, "Capabilities ( DF62 )..... " _YELLOW_("%s") " ( " _YELLOW_("0x%02X") " )", bits, mask);
     gst_print_feature_bit(bits, mask, 1, "VAS support advertised", "VAS support not advertised");
     gst_print_feature_bit(bits, mask, 0, "Skipping second select allowed", "Skipping second select not allowed");
 }
 
 static void gst_print_bundle_flags(uint8_t mask) {
     const char *bits = sprint_bin(&mask, 1);
-    PrintAndLogEx(INFO, "Bundle flags.............. " _YELLOW_("%s") " (" _YELLOW_("0x%02X") ")", bits, mask);
+    PrintAndLogEx(INFO, "Bundle flags.............. " _YELLOW_("%s") " ( " _YELLOW_("0x%02X") " )", bits, mask);
     gst_print_feature_bit(bits, mask, 1, "Payload compressed", "Payload not compressed");
     gst_print_feature_bit(bits, mask, 0, "Payload encrypted", "Payload not encrypted");
 
@@ -764,11 +764,11 @@ static void gst_print_ose_info(const gst_ose_info_t *info) {
     }
 
     if (info->have_features) {
-        PrintAndLogEx(INFO, "Features (C1)............. " _YELLOW_("%s"),
+        PrintAndLogEx(INFO, "Features ( C1 )........... " _YELLOW_("%s"),
                       sprint_hex_inrow(info->features, info->features_len));
         gst_print_ose_transaction_mode(info->features[0]);
     } else {
-        PrintAndLogEx(INFO, "Features (C1)............. not present");
+        PrintAndLogEx(INFO, "Features ( C1 )........... not present");
     }
     if (info->have_capabilities) {
         gst_print_ose_capabilities(info->capabilities);
@@ -779,17 +779,17 @@ static void gst_print_ose_info(const gst_ose_info_t *info) {
     gst_print_version_line("Maximum version...........", info->have_max_version, info->max_version);
 
     if (info->have_ose_device_nonce) {
-        PrintAndLogEx(INFO, "Device nonce (C2)......... " _YELLOW_("%s"),
+        PrintAndLogEx(INFO, "Device nonce ( C2 )....... " _YELLOW_("%s"),
                       sprint_hex_inrow(info->ose_device_nonce, info->ose_device_nonce_len));
     } else {
-        PrintAndLogEx(INFO, "Device nonce (C2)......... not present");
+        PrintAndLogEx(INFO, "Device nonce ( C2 )....... not present");
     }
 
     if (info->have_directory_device_nonce) {
-        PrintAndLogEx(INFO, "Device nonce (DF6E)....... " _YELLOW_("%s"),
+        PrintAndLogEx(INFO, "Device nonce ( DF6E )..... " _YELLOW_("%s"),
                       sprint_hex_inrow(info->directory_device_nonce, info->directory_device_nonce_len));
     } else {
-        PrintAndLogEx(INFO, "Device nonce (DF6E)....... not present");
+        PrintAndLogEx(INFO, "Device nonce ( DF6E )..... not present");
     }
 }
 
@@ -1215,7 +1215,7 @@ static int gst_perform_get_data(uint32_t collector_id,
 
     for (uint8_t get_data_retry_count = 0; local_sw == 0x9100; get_data_retry_count++) {
         if (get_data_retry_count >= GST_MAX_GET_DATA_CHAINED_RETRIES) {
-            PrintAndLogEx(ERR, "GET DATA returned chained response too many times (max=%" PRIu8 ")", GST_MAX_GET_DATA_CHAINED_RETRIES);
+            PrintAndLogEx(ERR, "GET DATA returned chained response too many times ( max=%" PRIu8 " )", GST_MAX_GET_DATA_CHAINED_RETRIES);
             return PM3_ETIMEOUT;
         }
         response_chunk_len = 0;
@@ -1587,9 +1587,9 @@ static void gst_print_formatted_payload(const char *label, const uint8_t *payloa
     size_t value_len = payload_len - 1;
 
     if (is_printable_ascii(value, value_len)) {
-        PrintAndLogEx(INFO, "%s \"%.*s\" (fmt=0x%02X, ASCII)", label, (int)value_len, (const char *)value, format);
+        PrintAndLogEx(INFO, "%s \"%.*s\" ( fmt=0x%02X, ASCII )", label, (int)value_len, (const char *)value, format);
     } else {
-        PrintAndLogEx(INFO, "%s %s (fmt=0x%02X)", label, sprint_hex_inrow(value, value_len), format);
+        PrintAndLogEx(INFO, "%s %s ( fmt=0x%02X )", label, sprint_hex_inrow(value, value_len), format);
     }
 }
 
@@ -1610,7 +1610,7 @@ static void gst_print_service_objects(const uint8_t *message, size_t message_len
         gst_ndef_record_view_t top_record;
         int res = gst_ndef_parse_record(message, message_len, &offset, &top_record);
         if (res != PM3_SUCCESS) {
-            PrintAndLogEx(WARNING, "Failed to parse top-level NDEF record (err=%d)", res);
+            PrintAndLogEx(WARNING, "Failed to parse top-level NDEF record ( err=%d )", res);
             break;
         }
 
@@ -1660,7 +1660,7 @@ static void gst_print_service_objects(const uint8_t *message, size_t message_len
             }
             PrintAndLogEx(INFO, _CYAN_("Object #%" PRIuPTR), (uintptr_t)object_count);
             PrintAndLogEx(INFO, "  kind.................... %s", is_customer ? "customer" : object_name);
-            PrintAndLogEx(INFO, "  issuer_type............. %s (0x%02X)", gst_issuer_type_name(issuer_type), issuer_type);
+            PrintAndLogEx(INFO, "  issuer_type............. %s ( 0x%02X )", gst_issuer_type_name(issuer_type), issuer_type);
             PrintAndLogEx(INFO, "  issuer_id............... %s", sprint_hex_inrow(issuer_id, issuer_id_len));
 
             if (is_customer) {
@@ -1704,7 +1704,7 @@ static void gst_print_service_objects(const uint8_t *message, size_t message_len
     }
 
     if (object_count == 0) {
-        PrintAndLogEx(INFO, "(no service objects found)");
+        PrintAndLogEx(INFO, "( no service objects found )");
     }
 }
 
@@ -1994,8 +1994,8 @@ static int gst_read(const gst_read_config_t *cfg) {
     if (cfg->verbose) {
         PrintAndLogEx(INFO, "");
         PrintAndLogInfoHeader("Negotiate secure channel");
-        PrintAndLogEx(INFO, "Collector ID.............. %" PRIu32 " (0x%08" PRIX32 ")", cfg->collector_id, cfg->collector_id);
-        PrintAndLogEx(INFO, "Long-term key version..... %" PRIu32 " (0x%08" PRIX32 ")", cfg->key_version, cfg->key_version);
+        PrintAndLogEx(INFO, "Collector ID.............. %" PRIu32 " ( 0x%08" PRIX32 " )", cfg->collector_id, cfg->collector_id);
+        PrintAndLogEx(INFO, "Long-term key version..... %" PRIu32 " ( 0x%08" PRIX32 " )", cfg->key_version, cfg->key_version);
         PrintAndLogEx(INFO, "Session ID................ " _YELLOW_("%s"), sprint_hex_inrow(session_id_be, sizeof(session_id_be)));
         PrintAndLogEx(INFO, "Reader nonce.............. " _YELLOW_("%s"), sprint_hex_inrow(reader_nonce, sizeof(reader_nonce)));
         PrintAndLogEx(INFO, "Device nonce.............. " _YELLOW_("%s"), sprint_hex_inrow(device_nonce, device_nonce_len));
@@ -2021,7 +2021,7 @@ static int gst_read(const gst_read_config_t *cfg) {
     }
 
     if (gst_status_is_transient_failure(negotiate_sw)) {
-        PrintAndLogEx(WARNING, "Transient failure on NEGOTIATE (sequence=1), retrying with sequence=3...");
+        PrintAndLogEx(WARNING, "Transient failure on NEGOTIATE ( sequence=1 ), retrying with sequence=3...");
         status = gst_build_negotiate_message(reader_nonce, reader_ephemeral_public_key,
                                              reader_signature, reader_signature_len,
                                              cfg->collector_id, cfg->key_version,
@@ -2139,14 +2139,14 @@ static int gst_read(const gst_read_config_t *cfg) {
             if (status == PM3_EOVFLOW) {
                 PrintAndLogEx(ERR, "Compressed payload exceeds %d bytes limit", GST_MAX_DECOMPRESSED_PAYLOAD);
             } else {
-                PrintAndLogEx(ERR, "Failed to decompress RECORD_BUNDLE payload (zlib)");
+                PrintAndLogEx(ERR, "Failed to decompress RECORD_BUNDLE payload ( zlib )");
             }
             goto out;
         }
         payload_to_parse = decompressed_payload;
         payload_to_parse_len = decompressed_payload_len;
 #else
-        PrintAndLogEx(WARNING, "RECORD_BUNDLE is compressed (0x02 flag set) but zlib is unavailable. Skipping decompression.");
+        PrintAndLogEx(WARNING, "RECORD_BUNDLE is compressed ( 0x02 flag set ) but zlib is unavailable. Skipping decompression.");
 #endif
     }
 
@@ -2198,7 +2198,7 @@ static int CmdHFGSTInfo(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "select-smarttap2", "<auto|yes|no>", "Whether to perform Smart Tap applet select (default: auto)"),
+        arg_str0(NULL, "select-smarttap2", "<auto|yes|no>", "Whether to perform Smart Tap applet select ( default: auto )"),
         arg_lit0("a", "apdu", "Show APDU requests and responses"),
         arg_param_end
     };
@@ -2240,14 +2240,14 @@ static int CmdHFGSTRead(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1("c", "collector-id,collectorid,cid", "<hex|dec>", "Collector identifier (32-bit value)"),
+        arg_str1("c", "collector-id,collectorid,cid", "<hex|dec>", "Collector identifier ( 32-bit value )"),
         arg_str1("p", "reader-private-key,readerprivkey,rpk", "<pem|der-b64|der-hex|scalar-b64|scalar-hex|path>", "Reader private key: PEM, DER hex, scalar hex/base64, or file path"),
-        arg_str0(NULL, "key-version,keyversion,kv", "<hex|dec>", "Long-term key version (default: 1)"),
-        arg_str0(NULL, "session-id,sid", "<hex>", "Session id (8 bytes, random if omitted)"),
-        arg_str0(NULL, "reader-nonce,nonce", "<hex>", "Reader nonce (32 bytes, random if omitted)"),
-        arg_str0(NULL, "reader-ephemeral-private-key,ephemeral-privkey,epk", "<hex>", "Reader ephemeral private key (32 bytes, random if omitted)"),
-        arg_str0(NULL, "mode", "<pass-only|payment-only|pass-and-payment|pass-over-payment>", "Reader mode (default: pass-over-payment)"),
-        arg_str0(NULL, "select-smarttap2", "<auto|yes|no>", "Whether to perform Smart Tap applet select (default: auto)"),
+        arg_str0(NULL, "key-version,keyversion,kv", "<hex|dec>", "Long-term key version ( default: 1 )"),
+        arg_str0(NULL, "session-id,sid", "<hex>", "Session id ( 8 bytes, random if omitted )"),
+        arg_str0(NULL, "reader-nonce,nonce", "<hex>", "Reader nonce ( 32 bytes, random if omitted )"),
+        arg_str0(NULL, "reader-ephemeral-private-key,ephemeral-privkey,epk", "<hex>", "Reader ephemeral private key ( 32 bytes, random if omitted )"),
+        arg_str0(NULL, "mode", "<pass-only|payment-only|pass-and-payment|pass-over-payment>", "Reader mode ( default: pass-over-payment )"),
+        arg_str0(NULL, "select-smarttap2", "<auto|yes|no>", "Whether to perform Smart Tap applet select ( default: auto )"),
         arg_lit0(NULL, "no-live-auth", "Use zeroed handset nonce for reader signature"),
         arg_lit0("@", NULL, "continuous mode"),
         arg_lit0("a", "apdu", "Show APDU requests and responses"),
@@ -2280,7 +2280,7 @@ static int CmdHFGSTRead(const char *Cmd) {
             ensure_ec_private_key(reader_key_text, MBEDTLS_ECP_DP_SECP256R1, cfg.reader_private_key, sizeof(cfg.reader_private_key)) != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "Invalid reader-private-key format");
         PrintAndLogEx(INFO, "Accepted formats:");
-        PrintAndLogEx(INFO, "  1) PEM string with headers (BEGIN PRIVATE KEY)");
+        PrintAndLogEx(INFO, "  1) PEM string with headers ( BEGIN PRIVATE KEY )");
         PrintAndLogEx(INFO, "  2) DER bytes as hex or base64");
         PrintAndLogEx(INFO, "  3) Scalar as hex or base64");
         PrintAndLogEx(INFO, "  4) File path to a key in any of the formats above");
@@ -2304,7 +2304,7 @@ static int CmdHFGSTRead(const char *Cmd) {
     if (session_id_len == 8) {
         cfg.have_session_id = true;
     } else if (session_id_len != 0) {
-        PrintAndLogEx(ERR, "session-id must be 8 bytes when provided (got %d)", session_id_len);
+        PrintAndLogEx(ERR, "session-id must be 8 bytes when provided ( got %d )", session_id_len);
         CLIParserFree(ctx);
         return PM3_EINVARG;
     }
@@ -2314,7 +2314,7 @@ static int CmdHFGSTRead(const char *Cmd) {
     if (reader_nonce_len == 32) {
         cfg.have_reader_nonce = true;
     } else if (reader_nonce_len != 0) {
-        PrintAndLogEx(ERR, "reader-nonce must be 32 bytes when provided (got %d)", reader_nonce_len);
+        PrintAndLogEx(ERR, "reader-nonce must be 32 bytes when provided ( got %d )", reader_nonce_len);
         CLIParserFree(ctx);
         return PM3_EINVARG;
     }
@@ -2324,7 +2324,7 @@ static int CmdHFGSTRead(const char *Cmd) {
     if (eph_priv_len == 32) {
         cfg.have_reader_ephemeral_private_key = true;
     } else if (eph_priv_len != 0) {
-        PrintAndLogEx(ERR, "reader-ephemeral-private-key must be 32 bytes when provided (got %d)", eph_priv_len);
+        PrintAndLogEx(ERR, "reader-ephemeral-private-key must be 32 bytes when provided ( got %d )", eph_priv_len);
         CLIParserFree(ctx);
         return PM3_EINVARG;
     }

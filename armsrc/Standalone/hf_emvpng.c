@@ -43,7 +43,7 @@
 #include "cmd.h"
 
 void ModInfo(void) {
-    DbpString("  HF - Reading Visa cards & Emulating a Visa EMV Transaction(ISO14443) - (Penegui)");
+    DbpString("  HF - Reading Visa cards & Emulating a Visa EMV Transaction(ISO14443) - ( Penegui )");
 }
 
 /* This standalone implements two different modes: reading and emulating.

@@ -41,7 +41,7 @@ static uint64_t hid26_predefined_raw[] = {0x2004ec2e87, 0x2004421807, 0x20064312
 static uint8_t hid26_slots_count;
 
 void ModInfo(void) {
-    DbpString("LF HID 26 Bit (H10301) multi simulator - aka MultiHID (Shain Lakin)");
+    DbpString("LF HID 26 Bit ( H10301 ) multi simulator - aka MultiHID ( Shain Lakin )");
 }
 
 void LED_Slot(int i) {
@@ -56,7 +56,7 @@ void LED_Slot(int i) {
 void RunMod(void) {
     StandAloneMode();
     FpgaDownloadAndGo(FPGA_BITSTREAM_LF);
-    Dbprintf(">>  LF HID26 multi simulator started - aka MultiHID (Shain Lakin)  <<");
+    Dbprintf(">>  LF HID26 multi simulator started - aka MultiHID ( Shain Lakin )  <<");
 
     int selected = 0; //selected slot after start
     hid26_slots_count = ARRAYLEN(hid26_predefined_raw);

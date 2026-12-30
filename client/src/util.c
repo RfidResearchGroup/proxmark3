@@ -1241,7 +1241,7 @@ int hextobinarray_n(char *target, char *source, int sourcelen) {
         } else if (x >= 'A' && x <= 'F') {
             x -= 'A' - 10;
         } else {
-            PrintAndLogEx(INFO, "(hextobinarray) discovered unknown character %c %d at idx %d of %s", x, x, (int16_t)(source - start), start);
+            PrintAndLogEx(INFO, "( hextobinarray ) discovered unknown character %c %d at idx %d of %s", x, x, (int16_t)(source - start), start);
             return 0;
         }
 
@@ -1361,7 +1361,7 @@ int binstr_2_binarray(uint8_t *target, char *source, int length) {
         if (x >= '0' && x <= '1') {
             x -= '0';
         } else {
-            PrintAndLogEx(WARNING, "(binstring2binarray) discovered unknown character %c %d at idx %d of %s", x, x, (int16_t)(source - start), start);
+            PrintAndLogEx(WARNING, "( binstring2binarray ) discovered unknown character %c %d at idx %d of %s", x, x, (int16_t)(source - start), start);
             return 0;
         }
         *(target++) = x;

@@ -407,12 +407,12 @@ int CmdHFTune(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0("n", "iter", "<dec>", "number of iterations (default: 0=infinite)"),
+        arg_u64_0("n", "iter", "<dec>", "number of iterations ( default: 0=infinite )"),
         arg_lit0(NULL, "bar", "bar style"),
         arg_lit0(NULL, "mix", "mixed style"),
         arg_lit0(NULL, "value", "values style"),
         arg_lit0("v", "verbose", "verbose output"),
-        arg_lit0(NULL, "rgb", "(PM5) mirror the tuning level on the antenna RGB LED"),
+        arg_lit0(NULL, "rgb", "( PM5 ) mirror the tuning level on the antenna RGB LED"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -457,7 +457,7 @@ int CmdHFTune(const char *Cmd) {
     // All three modes of this command answer under the same command id
     // and there is no sequence number
     if ((resp.status != PM3_SUCCESS) || (resp.length != 0)) {
-        PrintAndLogEx(WARNING, "unexpected reply to HF initialization (status %d, %u bytes)",
+        PrintAndLogEx(WARNING, "unexpected reply to HF initialization ( status %d, %u bytes )",
                       resp.status,
                       (unsigned)resp.length
                      );
@@ -584,7 +584,7 @@ static int hf_sniff_capture(const hf_sniff_t *params, uint8_t **samples, uint32_
         }
 
         if (resp.status != PM3_SUCCESS) {
-            PrintAndLogEx(WARNING, "HF sniff failed (status %d)", resp.status);
+            PrintAndLogEx(WARNING, "HF sniff failed ( status %d )", resp.status);
             return resp.status;
         }
 
@@ -603,7 +603,7 @@ static int hf_sniff_capture(const hf_sniff_t *params, uint8_t **samples, uint32_
             return PM3_ESOFT;
         }
 
-        PrintAndLogEx(INFO, "HF sniff (%u samples)", n);
+        PrintAndLogEx(INFO, "HF sniff ( %u samples )", n);
 
         // download bigbuf_calloc:d.
         // it reserve memory from the higher end.
@@ -646,7 +646,7 @@ int CmdHFSniff(const char *Cmd) {
         arg_u64_0(NULL, "sp",    "<dec>", "skip sample pairs"),
         arg_u64_0(NULL, "st",    "<dec>", "skip number of triggers"),
         arg_str0(NULL,  "smode", "[none|drop|min|max|avg]", "Skip mode. It switches on the function that applies to several samples before they saved to memory"),
-        arg_int0(NULL,  "sratio",  "<dec, ms>", "Skip ratio. It applied the function above to (ratio * 2) samples. For ratio = 1 it 2 samples."),
+        arg_int0(NULL,  "sratio",  "<dec, ms>", "Skip ratio. It applied the function above to ( ratio * 2 ) samples. For ratio = 1 it 2 samples."),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -930,7 +930,7 @@ static int CmdHFReaderId(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0("n", NULL, "<dec>", "number of captures (default 3, or 30 with little sample memory)"),
+        arg_u64_0("n", NULL, "<dec>", "number of captures ( default 3, or 30 with little sample memory )"),
         arg_lit0("v", "verbose", "show results per capture"),
         arg_param_end
     };
@@ -1034,10 +1034,10 @@ static command_t CommandTable[] = {
     {"15",          CmdHF15,          AlwaysAvailable, "{ ISO15693 RFIDs...                   }"},
     {"aliro",       CmdHFAliro,       AlwaysAvailable, "{ ALIRO digital access credentials... }"},
     {"calypso",     CmdHFCalypso,     AlwaysAvailable, "{ Calypso transport cards...          }"},
-    {"cepas",       CmdHFCepas,       AlwaysAvailable, "{ CEPAS e-purse cards (EZ-Link)...    }"},
+    {"cepas",       CmdHFCepas,       AlwaysAvailable, "{ CEPAS e-purse cards ( EZ-Link )...    }"},
 //    {"cryptorf",    CmdHFCryptoRF,    AlwaysAvailable, "{ CryptoRF RFIDs...                   }"},
     {"cipurse",     CmdHFCipurse,     AlwaysAvailable, "{ Cipurse transport Cards...          }"},
-    {"easycard",    CmdHFEasycard,    AlwaysAvailable, "{ EasyCard e-purse cards (Taiwan)... }"},
+    {"easycard",    CmdHFEasycard,    AlwaysAvailable, "{ EasyCard e-purse cards ( Taiwan )... }"},
     {"epa",         CmdHFEPA,         AlwaysAvailable, "{ German Identification Card...       }"},
     {"emrtd",       CmdHFeMRTD,       AlwaysAvailable, "{ Machine Readable Travel Document... }"},
     {"felica",      CmdHFFelica,      AlwaysAvailable, "{ ISO18092 / FeliCa RFIDs...          }"},
@@ -1054,7 +1054,7 @@ static command_t CommandTable[] = {
     {"ict",         CmdHFICT,         AlwaysAvailable, "{ ICT MFC/DESfire RFIDs...            }"},
     {"ictel",       CmdHFIctel,       AlwaysAvailable, "{ NTT IC telephone cards...           }"},
     {"jooki",       CmdHF_Jooki,      AlwaysAvailable, "{ Jooki RFIDs...                      }"},
-    {"ksx6924",     CmdHFKSX6924,     AlwaysAvailable, "{ KS X 6924 (T-Money, Snapper+) RFIDs }"},
+    {"ksx6924",     CmdHFKSX6924,     AlwaysAvailable, "{ KS X 6924 ( T-Money, Snapper+ ) RFIDs }"},
     {"legic",       CmdHFLegic,       AlwaysAvailable, "{ LEGIC RFIDs...                      }"},
     {"lto",         CmdHFLTO,         AlwaysAvailable, "{ LTO Cartridge Memory RFIDs...       }"},
     {"mf",          CmdHFMF,          AlwaysAvailable, "{ MIFARE RFIDs...                     }"},
@@ -1069,7 +1069,7 @@ static command_t CommandTable[] = {
     {"tesla",       CmdHFTESLA,       AlwaysAvailable, "{ TESLA Cards...                      }"},
     {"texkom",      CmdHFTexkom,      AlwaysAvailable, "{ Texkom RFIDs...                     }"},
     {"thinfilm",    CmdHFThinfilm,    AlwaysAvailable, "{ Thinfilm RFIDs...                   }"},
-    {"topaz",       CmdHFTopaz,       AlwaysAvailable, "{ TOPAZ (NFC Type 1) RFIDs...         }"},
+    {"topaz",       CmdHFTopaz,       AlwaysAvailable, "{ TOPAZ ( NFC Type 1 ) RFIDs...         }"},
     {"vas",         CmdHFVAS,         AlwaysAvailable, "{ Apple Value Added Service...        }"},
     {"waveshare",   CmdHFWaveshare,   AlwaysAvailable, "{ Waveshare NFC ePaper...             }"},
     {"xerox",       CmdHFXerox,       AlwaysAvailable, "{ Fuji/Xerox cartridge RFIDs...       }"},

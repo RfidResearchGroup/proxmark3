@@ -355,8 +355,8 @@ static int CmdLFHitagURead(const char *Cmd) {
     void *argtable[] = {arg_param_begin,
                         arg_lit0("8", "82xx", "82xx mode"),
                         arg_str0("k", "key", "<hex>", "pwd, 4 hex bytes"),
-                        arg_int0("p", "page", "<dec>", "block address to read from (def: 0)"),
-                        arg_int0("c", "count", "<dec>", "how many blocks to read. '0' reads all blocks (def: 1)"),
+                        arg_int0("p", "page", "<dec>", "block address to read from ( def: 0 )"),
+                        arg_int0("c", "count", "<dec>", "how many blocks to read. '0' reads all blocks ( def: 1 )"),
                         arg_param_end
                        };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -423,19 +423,19 @@ static int CmdLFHitagURead(const char *Cmd) {
 
     if (icr == HITAGU_ICR_STANDARD) {
         user_blocks = HITAGU_MAX_PAGE_STANDARD;
-        PrintAndLogEx(INFO, "Hitag µ Standard (ICR=0x%02X), user blocks: 0x%02X", icr, user_blocks);
+        PrintAndLogEx(INFO, "Hitag µ Standard ( ICR=0x%02X ), user blocks: 0x%02X", icr, user_blocks);
     } else if (icr == HITAGU_ICR_ADVANCED) {
         user_blocks = HITAGU_MAX_PAGE_ADVANCED;
-        PrintAndLogEx(INFO, "Hitag µ Advanced (ICR=0x%02X), user blocks: 0x%02X", icr, user_blocks);
+        PrintAndLogEx(INFO, "Hitag µ Advanced ( ICR=0x%02X ), user blocks: 0x%02X", icr, user_blocks);
     } else if (icr == HITAGU_ICR_ADVANCED_PLUS) {
         user_blocks = HITAGU_MAX_PAGE_ADVANCED_PLUS;
-        PrintAndLogEx(INFO, "Hitag µ Advanced+ (ICR=0x%02X), user blocks: 0x%02X", icr, user_blocks);
+        PrintAndLogEx(INFO, "Hitag µ Advanced+ ( ICR=0x%02X ), user blocks: 0x%02X", icr, user_blocks);
     } else if (icr == HITAGU_ICR_8265) {
         user_blocks = HITAGU_MAX_PAGE_8265;
-        PrintAndLogEx(INFO, "Hitag µ 8265 (ICR=0x%02X), user blocks: 0x%02X", icr, user_blocks);
+        PrintAndLogEx(INFO, "Hitag µ 8265 ( ICR=0x%02X ), user blocks: 0x%02X", icr, user_blocks);
     } else {
         user_blocks = HITAGU_MAX_PAGE_STANDARD;
-        PrintAndLogEx(INFO, "Unknown ICR (0x%02X)", icr);
+        PrintAndLogEx(INFO, "Unknown ICR ( 0x%02X )", icr);
     }
 
     if (packet.cmd == HTUF_82xx || icr == HITAGU_ICR_8265) {
@@ -600,19 +600,19 @@ static int CmdLFHitagUDump(const char *Cmd) {
 
     if (icr == HITAGU_ICR_STANDARD) {
         user_blocks = HITAGU_MAX_PAGE_STANDARD;
-        PrintAndLogEx(INFO, "Hitag µ Standard (ICR=0x%02X), user blocks: 0x%02X", icr, user_blocks);
+        PrintAndLogEx(INFO, "Hitag µ Standard ( ICR=0x%02X ), user blocks: 0x%02X", icr, user_blocks);
     } else if (icr == HITAGU_ICR_ADVANCED) {
         user_blocks = HITAGU_MAX_PAGE_ADVANCED;
-        PrintAndLogEx(INFO, "Hitag µ Advanced (ICR=0x%02X), user blocks: 0x%02X", icr, user_blocks);
+        PrintAndLogEx(INFO, "Hitag µ Advanced ( ICR=0x%02X ), user blocks: 0x%02X", icr, user_blocks);
     } else if (icr == HITAGU_ICR_ADVANCED_PLUS) {
         user_blocks = HITAGU_MAX_PAGE_ADVANCED_PLUS;
-        PrintAndLogEx(INFO, "Hitag µ Advanced+ (ICR=0x%02X), user blocks: 0x%02X", icr, user_blocks);
+        PrintAndLogEx(INFO, "Hitag µ Advanced+ ( ICR=0x%02X ), user blocks: 0x%02X", icr, user_blocks);
     } else if (icr == HITAGU_ICR_8265) {
         user_blocks = HITAGU_MAX_PAGE_8265;
-        PrintAndLogEx(INFO, "Hitag µ 8265 (ICR=0x%02X), user blocks: 0x%02X", icr, user_blocks);
+        PrintAndLogEx(INFO, "Hitag µ 8265 ( ICR=0x%02X ), user blocks: 0x%02X", icr, user_blocks);
     } else {
         user_blocks = HITAGU_MAX_PAGE_STANDARD;
-        PrintAndLogEx(INFO, "Unknown ICR (0x%02X)", icr);
+        PrintAndLogEx(INFO, "Unknown ICR ( 0x%02X )", icr);
     }
 
     int mem_size = (user_blocks + 2) * HITAGU_BLOCK_SIZE;
@@ -753,7 +753,7 @@ static int CmdLFHitagUSim(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("8", "82xx", "simulate 82xx"),
-        arg_int0("t", "threshold", "<dec>", "set edge detect threshold (def: 127)"),
+        arg_int0("t", "threshold", "<dec>", "set edge detect threshold ( def: 127 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);

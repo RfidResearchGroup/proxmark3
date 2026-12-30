@@ -166,7 +166,7 @@ static int build_segs_from_phdrs(flash_file_t *ctx, flash_dev_t *flash_dev) {
             phdr++;
             continue;
         }
-        PrintAndLogEx(SUCCESS, "   "_YELLOW_("%d")": V 0x%08x P 0x%08x (0x%08x->0x%08x) [%c%c%c] @0x%x",
+        PrintAndLogEx(SUCCESS, "   "_YELLOW_("%d")": V 0x%08x P 0x%08x ( 0x%08x->0x%08x ) [%c%c%c] @0x%x",
                       i, vaddr, paddr, filesz, memsz,
                       (flags & PF_R) ? 'R' : ' ',
                       (flags & PF_W) ? 'W' : ' ',
@@ -572,7 +572,7 @@ static int get_proxmark_state(uint32_t *state, const char *serial_port_name, boo
                     char baud[SPRINT_BITRATE_LEN];
                     PrintAndLogEx(INFO, "Bootloader BWM link at " _YELLOW_("%s"), sprint_bitrate(baud, (uint32_t)resp.oldarg[2]));
                 } else {
-                    PrintAndLogEx(WARNING, "Bootloader found no BWM module (no ESP answered on 921600 or 460800)");
+                    PrintAndLogEx(WARNING, "Bootloader found no BWM module ( no ESP answered on 921600 or 460800 )");
                 }
             }
             break;
@@ -625,7 +625,7 @@ static int enter_bootloader(char *serial_port_name, bool wait_appear) {
             // New style handover: Send CMD_START_FLASH, which will reset the board
             // and enter the bootrom on the next boot.
             SendCommandBL(CMD_START_FLASH, 0, 0, 0, NULL, 0);
-            PrintAndLogEx(SUCCESS, "(Press and release the button only to " _YELLOW_("abort") ")");
+            PrintAndLogEx(SUCCESS, "( Press and release the button only to " _YELLOW_("abort") " )");
             // wait for the command to go out instead of a fixed 500ms, small margin before closing
             WaitForTxIdle(500);
             msleep(100);
@@ -679,11 +679,11 @@ static int wait_for_ack(PacketResponseNG *ack, uint32_t timeout_ms, bool skip_st
     for (;;) {
         uint64_t now = msclock();
         if (now >= deadline) {
-            PrintAndLogEx(ERR, "No ACK from bootloader (timeout)");
+            PrintAndLogEx(ERR, "No ACK from bootloader ( timeout )");
             return PM3_ETIMEOUT;
         }
         if (WaitForResponseTimeout(CMD_UNKNOWN, ack, deadline - now) == false) {
-            PrintAndLogEx(ERR, "No ACK from bootloader (timeout)");
+            PrintAndLogEx(ERR, "No ACK from bootloader ( timeout )");
             return PM3_ETIMEOUT;
         }
         if (ack->cmd == CMD_ACK) {
@@ -693,7 +693,7 @@ static int wait_for_ack(PacketResponseNG *ack, uint32_t timeout_ms, bool skip_st
             PrintAndLogEx(DEBUG, "Discarding stale reply 0x%04x while waiting for ACK", ack->cmd);
             continue;
         }
-        PrintAndLogEx(ERR, "\nError: Unexpected reply 0x%04x %s (expected ACK)",
+        PrintAndLogEx(ERR, "\nError: Unexpected reply 0x%04x %s ( expected ACK )",
                       ack->cmd,
                       (ack->cmd == CMD_NACK) ? "NACK" : ""
                      );
@@ -808,7 +808,7 @@ static bool files_target_bootloader(flash_file_t *files, uint8_t num_files, uint
 
 static void print_dual_plane(const flash_dev_t *flash_dev) {
     if (flash_dev->dual_plane) {
-        PrintAndLogEx(INFO, "Programming both flash banks at the same time (PM3_FLASH_DUALPLANE=0 to turn off)");
+        PrintAndLogEx(INFO, "Programming both flash banks at the same time ( PM3_FLASH_DUALPLANE=0 to turn off )");
     }
 }
 
@@ -869,7 +869,7 @@ int flash_start_flashing(int enable_bl_writes, char *serial_port_name, flash_dev
 
     if (port_is_wireless(serial_port_name) &&
             ((state & DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM) != DEVICE_INFO_FLAG_UNDERSTANDS_BWM_STREAM)) {
-        PrintAndLogEx(ERR, "This bootloader cannot flash over a wireless link (flags 0x%08x)", state);
+        PrintAndLogEx(ERR, "This bootloader cannot flash over a wireless link ( flags 0x%08x )", state);
         PrintAndLogEx(INFO, "Flash the bootrom over USB once, then retry.");
         PrintAndLogEx(INFO, "Nothing was written.");
         return PM3_EOPABORTED;
@@ -1178,7 +1178,7 @@ static int write_block(uint32_t address, int magic, uint8_t *data, uint32_t leng
             ret = wait_for_ack(&resp, flash_dev->pipeline ? 2000 : 15000, true);
             if (ret) {
                 if (ret == PM3_ETIMEOUT) {
-                    PrintAndLogEx(WARNING, "No ACK at 0x%08x (packet %u), retrying block",
+                    PrintAndLogEx(WARNING, "No ACK at 0x%08x ( packet %u ), retrying block",
                                   address, acked / PM3_CMD_DATA_SIZE_OLD);
                     if (flash_dev->pipeline) {
                         // a link that loses pipelined packets (older BWM firmware) gets one per ACK
@@ -1290,7 +1290,7 @@ static int write_seg_pipelined(const flash_seg_t *seg, int magic, flash_dev_t *f
 
         uint32_t exp_addr = seg->start + order[acked] - (order[acked] % bs);
         if ((uint32_t)resp.oldarg[0] != exp_addr) {
-            PrintAndLogEx(ERR, "\nError: ACK for 0x%08x, expected 0x%08x (pipeline out of sync)",
+            PrintAndLogEx(ERR, "\nError: ACK for 0x%08x, expected 0x%08x ( pipeline out of sync )",
                           (uint32_t)resp.oldarg[0], exp_addr);
             ret = PM3_ESOFT;
             break;
@@ -1503,7 +1503,7 @@ static int verify_crc(const flash_seg_t *seg, bool *match) {
     for (;;) {
         uint64_t now = msclock();
         if ((now >= deadline) || (WaitForResponseTimeout(CMD_UNKNOWN, &resp, deadline - now) == false)) {
-            PrintAndLogEx(ERR, "Verify: no CRC from bootloader (timeout)");
+            PrintAndLogEx(ERR, "Verify: no CRC from bootloader ( timeout )");
             return PM3_ETIMEOUT;
         }
         if (resp.cmd == CMD_NACK) {
@@ -1554,7 +1554,7 @@ int flash_verify(flash_file_t *ctx, flash_dev_t *flash_dev) {
         }
         verified += seg->length;
     }
-    PrintAndLogEx(SUCCESS, "Verified " _GREEN_("%u") " bytes (%s)", verified, flash_dev->can_crc ? "CRC32" : "read back");
+    PrintAndLogEx(SUCCESS, "Verified " _GREEN_("%u") " bytes ( %s )", verified, flash_dev->can_crc ? "CRC32" : "read back");
     return PM3_SUCCESS;
 }
 

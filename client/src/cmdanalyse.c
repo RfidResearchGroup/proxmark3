@@ -199,8 +199,8 @@ static int CmdAnalyseLfsr(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "iv", "<hex>", "init vector data (1 hex byte)"),
-        arg_str0(NULL, "find", "<hex>", "lfsr data to find (1 hex byte)"),
+        arg_str1(NULL, "iv", "<hex>", "init vector data ( 1 hex byte )"),
+        arg_str0(NULL, "find", "<hex>", "lfsr data to find ( 1 hex byte )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -248,7 +248,7 @@ static int CmdAnalyseLRC(const char *Cmd) {
     CLIParserInit(&ctx, "analyse lrc",
                   "Specifying the bytes of a UID with a known LRC will find the last byte value\n"
                   "needed to generate that LRC with a rolling XOR. All bytes should be specified in HEX.",
-                  "analyse lrc -d 04008064BA     ->  Target (BA) requires final LRC XOR byte value: 5A"
+                  "analyse lrc -d 04008064BA     ->  Target ( BA ) requires final LRC XOR byte value: 5A"
                  );
 
     void *argtable[] = {
@@ -331,8 +331,8 @@ static int CmdAnalyseCRC(const char *Cmd) {
     PrintAndLogEx(INFO, "Confirmed CRC Implementations");
     PrintAndLogEx(INFO, "-------------------------------------\n");
     PrintAndLogEx(INFO, "CRC 8 based\n\n");
-    PrintAndLogEx(INFO, "LEGIC: CRC8 : %X (C6 expected)", legic8);
-    PrintAndLogEx(INFO, "MAXIM: CRC8 : %X (A1 expected)", CRC8Maxim(dataStr, sizeof(dataStr)));
+    PrintAndLogEx(INFO, "LEGIC: CRC8 : %X ( C6 expected )", legic8);
+    PrintAndLogEx(INFO, "MAXIM: CRC8 : %X ( A1 expected )", CRC8Maxim(dataStr, sizeof(dataStr)));
     PrintAndLogEx(INFO, "-------------------------------------\n");
     PrintAndLogEx(INFO, "CRC16 based\n\n");
 
@@ -394,7 +394,7 @@ static int CmdAnalyseCHKSUM(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1("d", "data", "<hex>", "bytes to calc checksum"),
-        arg_str0("m", "mask", "<hex>", "bit mask to limit the output (4 hex bytes max)"),
+        arg_str0("m", "mask", "<hex>", "bit mask to limit the output ( 4 hex bytes max )"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };
@@ -945,9 +945,9 @@ static int CmdAnalyseFreq(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("F", "freq", "<int>", "resonating frequency F in hertz (Hz)"),
-        arg_int0("L", "cap",  "<int>", "capacitance C in micro farads (F)"),
-        arg_int0("C", "ind",  "<int>", "inductance in micro henries (H)"),
+        arg_int0("F", "freq", "<int>", "resonating frequency F in hertz ( Hz )"),
+        arg_int0("L", "cap",  "<int>", "capacitance C in micro farads ( F )"),
+        arg_int0("C", "ind",  "<int>", "inductance in micro henries ( H )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1085,7 +1085,7 @@ static int CmdAnalyseUnits(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "analyse units",
-                  "experiments of unit conversions found in HF. ETU (1/13.56mhz), US or SSP_CLK (1/3.39MHz)",
+                  "experiments of unit conversions found in HF. ETU ( 1/13.56mhz ), US or SSP_CLK ( 1/3.39MHz )",
                   "analyse units --etu 10\n"
                   "analyse units --us 100\n"
                  );
@@ -1093,7 +1093,7 @@ static int CmdAnalyseUnits(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int0(NULL, "etu", "<dec>", "number in ETU"),
-        arg_int0(NULL, "us", "<dec>", "number in micro seconds (us)"),
+        arg_int0(NULL, "us", "<dec>", "number in micro seconds ( us )"),
         arg_lit0("t", "selftest", "self tests"),
         arg_param_end
     };
@@ -1108,58 +1108,58 @@ static int CmdAnalyseUnits(const char *Cmd) {
         PrintAndLogEx(INFO, "US to ETU conversions");
 
         int32_t test = US_TO_ETU(9);
-        PrintAndLogEx(INFO, "  9 US = %i ETU (expect 1) %s", test, (test == 1) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "  9 US = %i ETU ( expect 1 ) %s", test, (test == 1) ? _GREEN_("ok") : _RED_("fail"));
 
         test = US_TO_ETU(10);
-        PrintAndLogEx(INFO, "  10 US = %i ETU (expect 1) %s", test, (test == 1) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "  10 US = %i ETU ( expect 1 ) %s", test, (test == 1) ? _GREEN_("ok") : _RED_("fail"));
 
         test = US_TO_ETU(94);
-        PrintAndLogEx(INFO, "  94 US = %i ETU (expect 10) %s", test, (test == 10) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "  94 US = %i ETU ( expect 10 ) %s", test, (test == 10) ? _GREEN_("ok") : _RED_("fail"));
 
         test = US_TO_ETU(95);
-        PrintAndLogEx(INFO, "  95 US = %i ETU (expect 10) %s", test, (test == 10) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "  95 US = %i ETU ( expect 10 ) %s", test, (test == 10) ? _GREEN_("ok") : _RED_("fail"));
 
         test = US_TO_ETU(302);
-        PrintAndLogEx(INFO, "  302 US = %i ETU (expect 32) %s", test, (test == 10) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "  302 US = %i ETU ( expect 32 ) %s", test, (test == 10) ? _GREEN_("ok") : _RED_("fail"));
         PrintAndLogEx(NORMAL, "");
 
-        PrintAndLogEx(INFO, "ETU to Micro seconds (µS) conversions");
+        PrintAndLogEx(INFO, "ETU to Micro seconds ( µS ) conversions");
         double test_us = HF14_ETU_TO_US(1);
-        PrintAndLogEx(INFO, "   1 ETU = %3.2f US (expect 9.44) %s", test_us, (test_us == 9.44) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "   1 ETU = %3.2f US ( expect 9.44 ) %s", test_us, (test_us == 9.44) ? _GREEN_("ok") : _RED_("fail"));
         test_us = HF14_ETU_TO_US(10);
-        PrintAndLogEx(INFO, "  10 ETU = %4.2f US (expect 94.40) %s", test_us, (test_us == 94.40) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "  10 ETU = %4.2f US ( expect 94.40 ) %s", test_us, (test_us == 94.40) ? _GREEN_("ok") : _RED_("fail"));
         test_us = HF14_ETU_TO_US(32);
-        PrintAndLogEx(INFO, "  32 ETU = %5.2f US (expect 302.06) %s", test_us, (test_us == 320.06) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "  32 ETU = %5.2f US ( expect 302.06 ) %s", test_us, (test_us == 320.06) ? _GREEN_("ok") : _RED_("fail"));
 
         PrintAndLogEx(NORMAL, "");
 
-        PrintAndLogEx(INFO, "Microseconds (µS) to SSP CLK 3.39MHz conversions");
-        PrintAndLogEx(INFO, "   9 µS = %i SSP (expect 32) ", US_TO_SSP(9));
-        PrintAndLogEx(INFO, "  10 µS = %i SSP (expect 32 or 48) ", US_TO_SSP(10));
-        PrintAndLogEx(INFO, "  94 µS = %i SSP (expect 320) ", US_TO_SSP(94));
-        PrintAndLogEx(INFO, "  95 µS = %i SSP (expect 320 or 336) ", US_TO_SSP(95));
-        PrintAndLogEx(INFO, "  302 µS = %i SSP (expect 1024) ", US_TO_SSP(302));
+        PrintAndLogEx(INFO, "Microseconds ( µS ) to SSP CLK 3.39MHz conversions");
+        PrintAndLogEx(INFO, "   9 µS = %i SSP ( expect 32 ) ", US_TO_SSP(9));
+        PrintAndLogEx(INFO, "  10 µS = %i SSP ( expect 32 or 48 ) ", US_TO_SSP(10));
+        PrintAndLogEx(INFO, "  94 µS = %i SSP ( expect 320 ) ", US_TO_SSP(94));
+        PrintAndLogEx(INFO, "  95 µS = %i SSP ( expect 320 or 336 ) ", US_TO_SSP(95));
+        PrintAndLogEx(INFO, "  302 µS = %i SSP ( expect 1024 ) ", US_TO_SSP(302));
 
         PrintAndLogEx(INFO, "  4949000 µS = %i SSP ", US_TO_SSP(4949000));
 
         PrintAndLogEx(NORMAL, "");
 
         PrintAndLogEx(INFO, "SSP CLK 3.39MHz to US conversions");
-        PrintAndLogEx(INFO, "  32 SSP = %i US (expect 9 or 10) " _GREEN_("ok"), SSP_TO_US(32));
-        PrintAndLogEx(INFO, " 320 SSP = %i US (expect 94 or 95) " _GREEN_("ok"), SSP_TO_US(320));
-        PrintAndLogEx(INFO, "1024 SSP = %i US (expect 302) " _GREEN_("ok"), SSP_TO_US(1024));
+        PrintAndLogEx(INFO, "  32 SSP = %i US ( expect 9 or 10 ) " _GREEN_("ok"), SSP_TO_US(32));
+        PrintAndLogEx(INFO, " 320 SSP = %i US ( expect 94 or 95 ) " _GREEN_("ok"), SSP_TO_US(320));
+        PrintAndLogEx(INFO, "1024 SSP = %i US ( expect 302 ) " _GREEN_("ok"), SSP_TO_US(1024));
         PrintAndLogEx(NORMAL, "");
 
         PrintAndLogEx(INFO, "ETU to SSP CLK 3.39MHz conversions");
-        PrintAndLogEx(INFO, "   1 ETU = %i SSP (expect 32) " _GREEN_("ok"), HF14_ETU_TO_SSP(1));
-        PrintAndLogEx(INFO, "  10 ETU = %i SSP (expect 320) " _GREEN_("ok"), HF14_ETU_TO_SSP(10));
-        PrintAndLogEx(INFO, "  32 ETU = %i SSP (expect 1024) " _GREEN_("ok"), HF14_ETU_TO_SSP(32));
+        PrintAndLogEx(INFO, "   1 ETU = %i SSP ( expect 32 ) " _GREEN_("ok"), HF14_ETU_TO_SSP(1));
+        PrintAndLogEx(INFO, "  10 ETU = %i SSP ( expect 320 ) " _GREEN_("ok"), HF14_ETU_TO_SSP(10));
+        PrintAndLogEx(INFO, "  32 ETU = %i SSP ( expect 1024 ) " _GREEN_("ok"), HF14_ETU_TO_SSP(32));
         PrintAndLogEx(NORMAL, "");
 
         PrintAndLogEx(INFO, "SSP CLK 3.39MHz to ETU conversions");
-        PrintAndLogEx(INFO, "1024 SSP = %i ETU (expect 32) " _GREEN_("ok"), HF14_SSP_TO_ETU(1024));
-        PrintAndLogEx(INFO, " 320 SSP = %i ETU (expect 10) " _GREEN_("ok"), HF14_SSP_TO_ETU(320));
-        PrintAndLogEx(INFO, "  32 SSP = %i ETU (expect 1) " _GREEN_("ok"), HF14_SSP_TO_ETU(32));
+        PrintAndLogEx(INFO, "1024 SSP = %i ETU ( expect 32 ) " _GREEN_("ok"), HF14_SSP_TO_ETU(1024));
+        PrintAndLogEx(INFO, " 320 SSP = %i ETU ( expect 10 ) " _GREEN_("ok"), HF14_SSP_TO_ETU(320));
+        PrintAndLogEx(INFO, "  32 SSP = %i ETU ( expect 1 ) " _GREEN_("ok"), HF14_SSP_TO_ETU(32));
     } else if (etu > -1) {
 
         PrintAndLogEx(INFO, " %i ETU = %3.2f µS", etu, HF14_ETU_TO_US(etu));
@@ -1174,7 +1174,7 @@ static int CmdAnalyseUnits(const char *Cmd) {
 static int CmdAnalyseRegex(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "analyse regex",
-                  "Regex utility (subset: ^ $ . * with \\\\ escape)",
+                  "Regex utility ( subset: ^ $ . * with \\\\ escape )",
                   "analyse regex --pattern '^A000' --text A000000476D0000111\n"
                   "analyse regex --pattern '.*500A416E64726F6964506179.*9000$' --text 6F8150500A416E64726F69645061799000 --insensitive\n"
                   "analyse regex --test"
@@ -1454,8 +1454,8 @@ static command_t CommandTable[] = {
     {"demodbuff", CmdAnalyseDemodBuffer, AlwaysAvailable, "Load binary string to DemodBuffer"},
     {"freq",    CmdAnalyseFreq,     AlwaysAvailable, "Calc wave lengths"},
     {"foo",     CmdAnalyseFoo,      AlwaysAvailable, "muxer"},
-    {"regex",   CmdAnalyseRegex,    AlwaysAvailable, "Regex utility (subset: ^ $ . * with \\\\ escape)"},
-    {"units",   CmdAnalyseUnits,    AlwaysAvailable, "convert ETU <> US <> SSP_CLK (3.39MHz)"},
+    {"regex",   CmdAnalyseRegex,    AlwaysAvailable, "Regex utility ( subset: ^ $ . * with \\\\ escape )"},
+    {"units",   CmdAnalyseUnits,    AlwaysAvailable, "convert ETU <> US <> SSP_CLK ( 3.39MHz )"},
     {"taginfo", CmdAnalyseTagInfo,  AlwaysAvailable, "List, print or extract scans of a NXP TagInfo export"},
     {NULL, NULL, NULL, NULL}
 };

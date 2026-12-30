@@ -433,7 +433,7 @@ void ht2_crack2(uint8_t *nrar_hex) {
         uint8_t resp[4] = {0};
         res = ht2_tx_rx(c2->e_ext_cmd, kslen, resp, &n, true, false);
         if (res != PM3_SUCCESS) {
-            Dbprintf("tx/rx failed, got %zu (res... %i)", n, res);
+            Dbprintf("tx/rx failed, got %zu ( res... %i )", n, res);
             break;
         }
 

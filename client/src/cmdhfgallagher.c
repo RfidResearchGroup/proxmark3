@@ -401,7 +401,7 @@ static int hfgal_create_creds_app(DesfireContext_t *ctx, uint8_t *site_key, uint
     PM3_RET_IF_ERR_WITH_MSG(res, "Failed creating application %06X. Does it already exist?", aid);
 
     if (verbose) {
-        PrintAndLogEx(INFO, "Created application " _YELLOW_("%06X") " (empty contents & blank keys)", aid);
+        PrintAndLogEx(INFO, "Created application " _YELLOW_("%06X") " ( empty contents & blank keys )", aid);
     }
 
     // Select the new application
@@ -474,7 +474,7 @@ static int hfgal_create_creds_file(DesfireContext_t *ctx, uint8_t *site_key, uin
     PM3_RET_IF_ERR_WITH_MSG(res, "Failed creating file 0 in AID %06X", aid);
 
     if (verbose) {
-        PrintAndLogEx(INFO, "Created file 0 in AID " _YELLOW_("%06X") " (empty contents)", aid);
+        PrintAndLogEx(INFO, "Created file 0 in AID " _YELLOW_("%06X") " ( empty contents )", aid);
     }
 
     // Create file contents (2nd half is the bitwise inverse of the encoded creds)
@@ -589,7 +589,7 @@ static int hfgal_create_desfire_cad(DesfireContext_t *ctx, uint8_t *key,
     PM3_RET_IF_ERR_WITH_MSG(res, "Failed creating Card Application Directory (AID " _YELLOW_("%06X")"). Does it already exist?", DESFIRE_CAD_AID);
 
     if (verbose) {
-        PrintAndLogEx(INFO, "Created Card Application Directory (AID " _YELLOW_("%06X") ", empty contents & blank keys)",
+        PrintAndLogEx(INFO, "Created Card Application Directory ( AID " _YELLOW_("%06X") ", empty contents & blank keys )",
                       DESFIRE_CAD_AID
                      );
     }
@@ -605,13 +605,13 @@ static int hfgal_create_desfire_cad(DesfireContext_t *ctx, uint8_t *key,
         res = hfgal_diversify_desfire_key(key, ctx->uid, ctx->uidlen, 0, DESFIRE_CAD_AID, buf);
         PM3_RET_IF_ERR_WITH_MSG(res, "Failed diversifying key 0 for AID %06X", DESFIRE_CAD_AID);
 
-        PrintAndLogEx(INFO, "Diversified key " _YELLOW_("0") " for CAD (AID " _YELLOW_("%06X") "): " _GREEN_("%s"),
+        PrintAndLogEx(INFO, "Diversified key " _YELLOW_("0") " for CAD ( AID " _YELLOW_("%06X") " ): " _GREEN_("%s"),
                       DESFIRE_CAD_AID,
                       sprint_hex_inrow(buf, ARRAYLEN(buf))
                      );
         key = buf;
     } else if (verbose) {
-        PrintAndLogEx(INFO, "Using provided key " _YELLOW_("0") " for CAD (AID " _YELLOW_("%06X") "): " _GREEN_("%s"),
+        PrintAndLogEx(INFO, "Using provided key " _YELLOW_("0") " for CAD ( AID " _YELLOW_("%06X") " ): " _GREEN_("%s"),
                       DESFIRE_CAD_AID,
                       sprint_hex_inrow(key, CRYPTO_AES128_KEY_SIZE)
                      );
@@ -626,7 +626,7 @@ static int hfgal_create_desfire_cad(DesfireContext_t *ctx, uint8_t *key,
         PrintAndLogEx(INFO, "Successfully set key " _YELLOW_("0") " for CAD");
     }
 
-    PrintAndLogEx(INFO, "Successfully created Card Application Directory (AID " _YELLOW_("%06X") ")", DESFIRE_CAD_AID);
+    PrintAndLogEx(INFO, "Successfully created Card Application Directory ( AID " _YELLOW_("%06X") " )", DESFIRE_CAD_AID);
     return PM3_SUCCESS;
 }
 
@@ -687,7 +687,7 @@ static int hfgal_add_aid_to_cad(DesfireContext_t *ctx, uint8_t *key, bool should
     cad_aid_uint_to_byte(aid, &entry[3]);
 
     if (verbose) {
-        PrintAndLogEx(INFO, "Adding entry to CAD (position " _YELLOW_("%d") " in file " _YELLOW_("%d") "): %s",
+        PrintAndLogEx(INFO, "Adding entry to CAD ( position " _YELLOW_("%d") " in file " _YELLOW_("%d") " ): %s",
                       entry_num,
                       file_id,
                       sprint_hex_inrow(entry, 6)
@@ -722,7 +722,7 @@ static int hfgal_add_aid_to_cad(DesfireContext_t *ctx, uint8_t *key, bool should
         PM3_RET_IF_ERR_WITH_MSG(res, "Failed creating file %d in CAD (AID %06X)", file_id, DESFIRE_CAD_AID);
 
         if (verbose) {
-            PrintAndLogEx(INFO, "Created file " _YELLOW_("%d") " in CAD (empty contents)", file_id);
+            PrintAndLogEx(INFO, "Created file " _YELLOW_("%d") " in CAD ( empty contents )", file_id);
         }
 
         // Write file
@@ -799,7 +799,7 @@ static int hfgal_remove_aid_from_cad(DesfireContext_t *ctx, uint8_t *key,
         PM3_RET_IF_ERR_WITH_MSG(res, "Failed deleting file %d from CAD (AID %06X)", file_id, DESFIRE_CAD_AID);
 
         if (verbose) {
-            PrintAndLogEx(INFO, "Deleted unnecessary file " _YELLOW_("%d") " from CAD (AID " _YELLOW_("%06X")")",
+            PrintAndLogEx(INFO, "Deleted unnecessary file " _YELLOW_("%d") " from CAD ( AID " _YELLOW_("%06X")" )",
                           file_id,
                           DESFIRE_CAD_AID
                          );
@@ -871,7 +871,7 @@ static int hfgal_read_desfire_card(uint32_t aid, uint8_t *site_key, bool verbose
         }
         PM3_RET_IF_ERR_MAYBE_MSG(res, !quiet, "Failed reading card application credentials");
 
-        PrintAndLogEx(SUCCESS, "Gallagher (AID %06X) - region: " _GREEN_("%c") " ( " _GREEN_("%u") " )"
+        PrintAndLogEx(SUCCESS, "Gallagher ( AID %06X ) - region: " _GREEN_("%c") " ( " _GREEN_("%u") " )"
                       ", facility: " _GREEN_("%u")
                       ", card number: " _GREEN_("%u")
                       ", issue level: " _GREEN_("%u"),
@@ -945,7 +945,7 @@ static int hfgal_write_site_specific_sector(uint8_t sector_num, GallagherCredent
                                             const uint8_t *write_key, uint8_t write_key_type,
                                             bool verbose) {
     if (mfNumBlocksPerSector(sector_num) > 4) {
-        PrintAndLogEx(ERR, "Only 4-block sectors are supported (sectors 0-31)");
+        PrintAndLogEx(ERR, "Only 4-block sectors are supported ( sectors 0-31 )");
         return PM3_ENOTIMPL;
     }
 
@@ -983,7 +983,7 @@ static int hfgal_write_site_specific_sector(uint8_t sector_num, GallagherCredent
     for (int i = 0; i < 3; i++) {
         int res = mf_write_block(first_block + i, write_key_type, write_key, &sector_data[i * MFBLOCK_SIZE]);
         if (res != PM3_SUCCESS) {
-            PrintAndLogEx(DEBUG, "Failed writing block %d (sector %d, block %d)", first_block + i, sector_num, i);
+            PrintAndLogEx(DEBUG, "Failed writing block %d ( sector %d, block %d )", first_block + i, sector_num, i);
             return res;
         }
     }
@@ -991,7 +991,7 @@ static int hfgal_write_site_specific_sector(uint8_t sector_num, GallagherCredent
     // Write block 3 (sector trailer) to set keys and access bits
     int res = mf_write_block(first_block + 3, write_key_type, write_key, trailer);
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(DEBUG, "Failed writing sector trailer (sector %d)", sector_num);
+        PrintAndLogEx(DEBUG, "Failed writing sector trailer ( sector %d )", sector_num);
         return res;
     }
 
@@ -1347,7 +1347,7 @@ static int hfgal_read_classic_card(uint8_t *site_key, bool verbose, bool quiet) 
     }
 
     if (listed == 0 && !quiet) {
-        PrintAndLogEx(WARNING, "No Gallagher credential sector (AID 0x4812) in the MAD");
+        PrintAndLogEx(WARNING, "No Gallagher credential sector ( AID 0x4812 ) in the MAD");
     }
     return PM3_SUCCESS;
 }
@@ -1365,8 +1365,8 @@ static int CmdGallagherReader(const char *cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "aid",        "<hex>", "Application ID to read (3 bytes). If specified, the CAD is not used"),
-        arg_str0(NULL, "sitekey",    "<hex>", "Site key to compute diversified keys (16 bytes)"),
+        arg_str0(NULL, "aid",        "<hex>", "Application ID to read ( 3 bytes ). If specified, the CAD is not used"),
+        arg_str0(NULL, "sitekey",    "<hex>", "Site key to compute diversified keys ( 16 bytes )"),
         arg_lit0("@",  "continuous",          "Continuous reader mode"),
         arg_lit0(NULL, "apdu",                "Show APDU requests and responses"),
         arg_lit0("v",  "verbose",             "Verbose output"),
@@ -1454,11 +1454,11 @@ static int CmdGallagherClone(const char *cmd) {
         arg_u64_1(NULL, "fc",      "<dec>",    "Facility code. 2 bytes max"),
         arg_u64_1(NULL, "cn",      "<dec>",    "Card number. 3 bytes max"),
         arg_u64_1(NULL, "il",      "<dec>",    "Issue level. 4 bits max"),
-        arg_str0(NULL,  "aid",     "<hex>",    "DESFire: Application ID to write (3 bytes) [default auto]"),
-        arg_str0(NULL,  "sitekey", "<hex>",    "Site key to compute diversified keys (16 bytes)"),
-        arg_str0(NULL,  "cadkey",  "<hex>",    "DESFire: Custom AES key 0 for CAD (16 bytes)"),
-        arg_lit0(NULL,  "nocadupdate",         "DESFire: Don't modify the CAD (only creates the app)"),
-        arg_lit0(NULL,  "noappcreate",         "DESFire: Don't create the app (only modifies the CAD)"),
+        arg_str0(NULL,  "aid",     "<hex>",    "DESFire: Application ID to write ( 3 bytes ) [default auto]"),
+        arg_str0(NULL,  "sitekey", "<hex>",    "Site key to compute diversified keys ( 16 bytes )"),
+        arg_str0(NULL,  "cadkey",  "<hex>",    "DESFire: Custom AES key 0 for CAD ( 16 bytes )"),
+        arg_lit0(NULL,  "nocadupdate",         "DESFire: Don't modify the CAD ( only creates the app )"),
+        arg_lit0(NULL,  "noappcreate",         "DESFire: Don't create the app ( only modifies the CAD )"),
         arg_lit0(NULL,  "apdu",                "Show APDU requests and responses"),
         arg_lit0("v",   "verbose",             "Verbose output"),
         arg_int0(NULL,  "sector",  "<dec>",    "Classic: Sector number [default = 15]"),
@@ -1654,11 +1654,11 @@ static int CmdGallagherDelete(const char *cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "aid",     "<hex>", "Application ID to delete (3 bytes)"),
-        arg_str0(NULL, "sitekey", "<hex>", "Site key to compute diversified keys (16 bytes)"),
-        arg_str0(NULL, "cadkey",  "<hex>", "Custom AES key 0 to modify the Card Application Directory (16 bytes)"),
-        arg_lit0(NULL, "nocadupdate",      "Don't modify the Card Application Directory (only deletes the app)"),
-        arg_lit0(NULL, "noappdelete",      "Don't delete the application (only modifies the CAD)"),
+        arg_str1(NULL, "aid",     "<hex>", "Application ID to delete ( 3 bytes )"),
+        arg_str0(NULL, "sitekey", "<hex>", "Site key to compute diversified keys ( 16 bytes )"),
+        arg_str0(NULL, "cadkey",  "<hex>", "Custom AES key 0 to modify the Card Application Directory ( 16 bytes )"),
+        arg_lit0(NULL, "nocadupdate",      "Don't modify the Card Application Directory ( only deletes the app )"),
+        arg_lit0(NULL, "noappdelete",      "Don't delete the application ( only modifies the CAD )"),
         arg_lit0(NULL, "apdu",             "Show APDU requests and responses"),
         arg_lit0("v",  "verbose",          "Verbose output"),
         arg_param_end
@@ -1735,10 +1735,10 @@ static int CmdGallagherDiversify(const char *cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "aid",     "<hex>", "Application ID for diversification (3 bytes)"),
+        arg_str1(NULL, "aid",     "<hex>", "Application ID for diversification ( 3 bytes )"),
         arg_int0(NULL, "keynum",  "<dec>", "Key number [default = 0]"),
-        arg_str0(NULL, "uid",     "<hex>", "Card UID to delete (4 or 7 bytes)"),
-        arg_str0(NULL, "sitekey", "<hex>", "Site key to compute diversified keys (16 bytes)"),
+        arg_str0(NULL, "uid",     "<hex>", "Card UID to delete ( 4 or 7 bytes )"),
+        arg_str0(NULL, "sitekey", "<hex>", "Site key to compute diversified keys ( 16 bytes )"),
         arg_lit0(NULL, "apdu",             "Show APDU requests and responses"),
         arg_param_end
     };
@@ -1815,7 +1815,7 @@ static int CmdGallagherDecode(const char *cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "data", "<hex>", "Credential block (8 or 16 bytes)"),
+        arg_str1(NULL, "data", "<hex>", "Credential block ( 8 or 16 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, cmd, argtable, false);

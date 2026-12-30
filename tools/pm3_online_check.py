@@ -101,7 +101,7 @@ def pm3_lf_t55xx(child):
         i = child.expect('pm3 --> ')
 
         msg = escape_ansi(str(child.before))
-        if "HID H10301 26-bit;  FC: 118  CN: 1603    parity: valid".lower() in msg:
+        if re.search(r'hid h10301 26-bit +fc: 118 +cn: 1603 +parity \( ok \)', msg):
             print("[+] LF HID READ ", color('[OK]', fg='green'))
         else:
             print("[-] LF HID READ ", color('[FAIL]', fg='red'))
@@ -198,13 +198,13 @@ def main():
 
 
     # check device mismatch
-    signature_msg = "device.................... RDV4".lower()
+    signature_msg = "firmware.................. RDV4".lower()
 
     # check flashmemory
-    flash_mem = "baudrate................24 mhz".lower()
+    flash_mem = "baudrate................ 24 mhz".lower()
 
-    # check smartcard fw version
-    sm_version = "version................. v4.42".lower()
+    # check smartcard fw version, the device knows which one is current
+    sm_version = r"version\.+ v\d+\.\d+ \( ok \)"
 
     # check LF
     lf_search = "valid hid prox id found!".lower()
@@ -213,13 +213,13 @@ def main():
     hf_search = "Valid iCLASS tag / PicoPass tag found".lower()
 
     # mem spiffs info
-    mem_spiffs = "max path length............32 chars".lower()
+    mem_spiffs = "max path length...... 32 chars".lower()
 
     # lf antenna tuning
-    lf_tune = "LF antenna is OK".lower()
+    lf_tune = "LF antenna............ ok".lower()
 
     # hf antenna tuning
-    hf_tune = "HF antenna is OK".lower()
+    hf_tune = "HF antenna ( ok )".lower()
 
     try:
         # HW VERSION checks
@@ -239,7 +239,7 @@ def main():
         i = child.expect('pm3 --> ')
         msg = escape_ansi(str(child.before))
 
-        if sm_version in msg:
+        if re.search(sm_version, msg):
             print("[+] Smart card firmware version ", color('[OK]', fg='green'))
             res += 1
         else:
@@ -254,9 +254,9 @@ def main():
 
         # extract slow clock and verify its OK...
         # slow clock check:
-        # Slow clock..............30057 Hz
+        # Slow clock.......... 30057 Hz
         for line in msg.splitlines():
-            match_slow = line.find('slow clock..............')
+            match_slow = line.find('slow clock.......... ')
 
             if match_slow > -1:
                 match = re.search(r'\d+', line)
@@ -394,24 +394,25 @@ def main():
 
         if iclass_ok:
 
-            child.sendline('hf iclass rdbl -b 10 --ki 0')
+            child.sendline('hf iclass rdbl --blk 10 --ki 0')
             i = child.expect('pm3 --> ')
             msg = escape_ansi(str(child.before))
             for line in msg.splitlines():
-                iclass_read = 'block 10'.lower()
-                if iclass_read in line:
+                # block  10/0x0A : 01 02 03 04 05 06 07 08
+                match = re.search(r'block +10/0x0a : ((?:[0-9a-f]{2} ?){8})', line)
+                if match:
                     res += 1
                     print("[+] HF ICLASS RDBL ", color('[OK]', fg='green'))
-                    old_b10 = line[16:].replace(" ","")
+                    old_b10 = match[1].replace(" ", "")
 
-                    child.sendline('hf iclass wrbl -b 10 --ki 0 -d 0102030405060708')
+                    child.sendline('hf iclass wrbl --blk 10 --ki 0 -d 0102030405060708')
                     i = child.expect('pm3 --> ')
                     msg = escape_ansi(str(child.before))
-                    iclass_write = 'wrote block 10 successful'.lower()
+                    iclass_write = 'wrote block 10 / 0x0a ( ok )'
                     if iclass_write in msg:
                         res += 1
                         print("[+] HF ICLASS WRBL ", color('[OK]', fg='green'))
-                        child.sendline('hf iclass wrbl -b 10 --ki 0 -d %s' % (old_b10))
+                        child.sendline('hf iclass wrbl --blk 10 --ki 0 -d %s' % (old_b10))
                         i = child.expect('pm3 --> ')
                     else:
                         print("[-] HF ICLASS WRBL ", color('[FAIL]', fg='red'))

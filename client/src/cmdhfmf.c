@@ -350,7 +350,7 @@ static void ParseAndPrintSaflokData(const sector_t *sector0_info, const sector_t
         }
 
     } else if (expire_month != 0) { // Allow 0 if it signifies no expiration or error
-        PrintAndLogEx(WARNING, "Saflok: Invalid expiration month (%u) before day rollover", expire_month);
+        PrintAndLogEx(WARNING, "Saflok: Invalid expiration month ( %u ) before day rollover", expire_month);
     }
 
     uint8_t checksum = decodedBA[16];
@@ -359,15 +359,15 @@ static void ParseAndPrintSaflokData(const sector_t *sector0_info, const sector_t
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Saflok details"));
-    PrintAndLogEx(SUCCESS, "Key Level............. %u (%s)", saflok_key_levels[key_level].level_num, saflok_key_levels[key_level].level_name);
+    PrintAndLogEx(SUCCESS, "Key Level............. %u ( %s )", saflok_key_levels[key_level].level_num, saflok_key_levels[key_level].level_name);
     PrintAndLogEx(SUCCESS, "LED Warning........... %s", led_warning ? "Yes" : "No");
-    PrintAndLogEx(SUCCESS, "Key ID................ %u (0x%02X)", key_id, key_id);
-    PrintAndLogEx(SUCCESS, "Key Record............ %u (0x%04X)", key_record, key_record);
+    PrintAndLogEx(SUCCESS, "Key ID................ %u ( 0x%02X )", key_id, key_id);
+    PrintAndLogEx(SUCCESS, "Key Record............ %u ( 0x%04X )", key_record, key_record);
     PrintAndLogEx(SUCCESS, "Opening Key........... %s", opening_key ? "Yes" : "No");
-    PrintAndLogEx(SUCCESS, "Sequence & Combination: %u (0x%02X)", sequence_combination_number, sequence_combination_number);
+    PrintAndLogEx(SUCCESS, "Sequence & Combination: %u ( 0x%02X )", sequence_combination_number, sequence_combination_number);
     PrintAndLogEx(SUCCESS, "Override Deadbolt..... %s", override_deadbolt ? "Yes" : "No");
     PrintAndLogEx(SUCCESS, "Restricted Weekdays... %s", restricted_weekday_string);
-    PrintAndLogEx(SUCCESS, "Property ID........... %u (0x%04X)", property_id, property_id);
+    PrintAndLogEx(SUCCESS, "Property ID........... %u ( 0x%04X )", property_id, property_id);
     PrintAndLogEx(SUCCESS, "Creation Date......... %04u-%02u-%02u %02u:%02u", creation_year, creation_month, creation_day, creation_hour, creation_minute);
     PrintAndLogEx(SUCCESS, "Expiration Date....... %04u-%02u-%02u %02u:%02u", expire_year, expire_month, expire_day, expiry_hour, expiry_minute);
     PrintAndLogEx(SUCCESS, "Checksum Valid........ ( %s )", checksum_valid ? _GREEN_("ok") : _RED_("fail"));
@@ -954,7 +954,7 @@ static int mf_analyse_st_block(uint8_t blockno, uint8_t *block, bool force) {
         return PM3_SUCCESS;
     }
 
-    PrintAndLogEx(INFO, "Sector trailer (ST) write detected");
+    PrintAndLogEx(INFO, "Sector trailer ( ST ) write detected");
 
     // ensure access right isn't messed up.
     if (mfValidateAccessConditions(&block[6]) == false) {
@@ -1380,7 +1380,7 @@ static int mf_load_keys(uint8_t **pkeyBlock, uint32_t *pkeycnt, uint8_t *userkey
 static int CmdHF14AMfAcl(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf acl",
-                  "Print decoded MIFARE access rights (ACL), \n"
+                  "Print decoded MIFARE access rights ( ACL ), \n"
                   "  A = key A\n"
                   "  B = key B\n"
                   "  AB = both key A and B\n"
@@ -1409,11 +1409,11 @@ static int CmdHF14AMfAcl(const char *Cmd) {
 
     // look up common default ACL bytes and print a fingerprint line about it.
     if (memcmp(acl, "\xFF\x07\x80", 3) == 0) {
-        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " (transport configuration)", sprint_hex(acl, sizeof(acl)));
+        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " ( transport configuration )", sprint_hex(acl, sizeof(acl)));
     } else if (memcmp(acl, "\x7F\x07\x88", 3) == 0) {
-        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " (key B enabler configuration)", sprint_hex(acl, sizeof(acl)));
+        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " ( key B enabler configuration )", sprint_hex(acl, sizeof(acl)));
     } else if (memcmp(acl, "\x78\x77\x88", 3) == 0) {
-        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " (no value-commands configuration)", sprint_hex(acl, sizeof(acl)));
+        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " ( no value-commands configuration )", sprint_hex(acl, sizeof(acl)));
     } else {
         PrintAndLogEx(INFO, "ACL... " _GREEN_("%s"), sprint_hex(acl, sizeof(acl)));
     }
@@ -1519,7 +1519,7 @@ static int CmdHF14AMfWrBl(const char *Cmd) {
                   "Write MIFARE Classic block with 16 hex bytes of data\n"
                   " \n"
                   "Sector 0 / Block 0 - Manufacturer block\n"
-                  "When writing to block 0 you must use a VALID block 0 data (UID, BCC, SAK, ATQA)\n"
+                  "When writing to block 0 you must use a VALID block 0 data ( UID, BCC, SAK, ATQA )\n"
                   "Writing an invalid block 0 means rendering your Magic GEN2 card undetectable. \n"
                   "Look in the magic_cards_notes.md file for help to resolve it.\n"
                   " \n"
@@ -1531,7 +1531,7 @@ static int CmdHF14AMfWrBl(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int1(NULL, "blk", "<dec>", "block number"),
-        arg_lit0("a", NULL, "input key type is key A (def)"),
+        arg_lit0("a", NULL, "input key type is key A ( def )"),
         arg_lit0("b", NULL, "input key type is key B"),
         arg_int0("c", NULL, "<dec>", "input key type is key A + offset"),
         arg_lit0(NULL, "force", "override warnings"),
@@ -1653,7 +1653,7 @@ static int CmdHF14AMfRdBl(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int1(NULL, "blk", "<dec>", "block number"),
-        arg_lit0("a", NULL, "input key type is key A (def)"),
+        arg_lit0("a", NULL, "input key type is key A ( def )"),
         arg_lit0("b", NULL, "input key type is key B"),
         arg_int0("c", NULL, "<dec>", "input key type is key A + offset"),
         arg_str0("k", "key", "<hex>", "key, 6 hex bytes"),
@@ -1720,7 +1720,7 @@ static int CmdHF14AMfRdSc(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("a", NULL, "input key specified is A key (def)"),
+        arg_lit0("a", NULL, "input key specified is A key ( def )"),
         arg_lit0("b", NULL, "input key specified is B key"),
         arg_int0("c", NULL, "<dec>", "input key type is key A + offset"),
         arg_str0("k", "key", "<hex>", "key specified as 6 hex bytes"),
@@ -1953,7 +1953,7 @@ uint8_t mfp_find_aes_sectors(uint8_t sector_cnt, uint8_t *aes_sectors) {
 static int CmdHF14AMfDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf dump",
-                  "Dump MIFARE Classic tag to file (bin/json)\n"
+                  "Dump MIFARE Classic tag to file ( bin/json )\n"
                   "If no <name> given, UID will be used as filename",
                   "hf mf dump --mini                        --> MIFARE Mini\n"
                   "hf mf dump --1k                          --> MIFARE Classic 1k\n"
@@ -1967,13 +1967,13 @@ static int CmdHF14AMfDump(const char *Cmd) {
         arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
         arg_str0("k", "keys", "<fn>", "filename of keys"),
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (def)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( def )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_lit0(NULL, "ns", "no save to file"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_lit0(NULL, "sk", "Save extracted keys to binary file"),
-        arg_lit0(NULL, "legacy", "read block by block from the client (slower)"),
+        arg_lit0(NULL, "legacy", "read block by block from the client ( slower )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -2097,10 +2097,10 @@ static int CmdHF14AMfRestore(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (def)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( def )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
-        arg_str0("u", "uid",  "<hex>", "uid, (4|7|10 hex bytes)"),
+        arg_str0("u", "uid",  "<hex>", "uid, ( 4|7|10 hex bytes )"),
         arg_str0("f", "file", "<fn>", "specify a filename for dump file"),
         arg_str0("k", "kfn",  "<fn>", "key filename"),
         arg_lit0(NULL, "ka",  "use specified keyfile to authenticate"),
@@ -2356,7 +2356,7 @@ static int CmdHF14AMfNested(const char *Cmd) { //TODO: single mode broken? can't
     int eml_res = PM3_SUCCESS;
     CLIParserInit(&ctx, "hf mf nested",
                   "Execute Nested attack against MIFARE Classic card for key recovery",
-                  "hf mf nested --blk 0 -a -k FFFFFFFFFFFF --tblk 4 --ta           --> Use block 0 Key A to find block 4 Key A (single sector key recovery)\n"
+                  "hf mf nested --blk 0 -a -k FFFFFFFFFFFF --tblk 4 --ta           --> Use block 0 Key A to find block 4 Key A ( single sector key recovery )\n"
                   "hf mf nested --mini --blk 0 -a -k FFFFFFFFFFFF                  --> Key recovery against MIFARE Mini\n"
                   "hf mf nested --1k --blk 0 -a -k FFFFFFFFFFFF                    --> Key recovery against MIFARE Classic 1k\n"
                   "hf mf nested --2k --blk 0 -a -k FFFFFFFFFFFF                    --> Key recovery against MIFARE 2k\n"
@@ -2370,13 +2370,13 @@ static int CmdHF14AMfNested(const char *Cmd) { //TODO: single mode broken? can't
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_int0(NULL, "blk", "<dec>", "Input block number"),
-        arg_lit0("a", NULL, "Input key specified is A key (default)"),
+        arg_lit0("a", NULL, "Input key specified is A key ( default )"),
         arg_lit0("b", NULL, "Input key specified is B key"),
         arg_int0("c", NULL, "<dec>", "input key type is key A + offset"),
         arg_int0(NULL, "tblk", "<dec>", "Target block number"),
-        arg_lit0(NULL, "ta", "Target A key (default)"),
+        arg_lit0(NULL, "ta", "Target A key ( default )"),
         arg_lit0(NULL, "tb", "Target B key"),
-        arg_int0(NULL, "tc", "<dec>", "Nested input key type is key A + offset (you must specify a single block as well!)"),
+        arg_int0(NULL, "tc", "<dec>", "Nested input key type is key A + offset ( you must specify a single block as well! )"),
         arg_lit0(NULL, "emu", "Fill simulator keys from found keys"),
         arg_lit0(NULL, "dump", "Dump found keys to file"),
         arg_lit0(NULL, "mem", "Use dictionary from flashmemory"),
@@ -2528,7 +2528,7 @@ static int CmdHF14AMfNested(const char *Cmd) { //TODO: single mode broken? can't
         int16_t isOK = mf_nested(blockNo, keyType, key, trgBlockNo, trgKeyType, foundkey, !ignore_static_encrypted);
         // a run that picked a wrong nonce finds no key, try again as autopwn does
         for (int retries = 1; isOK == PM3_ESOFT && retries <= MIFARE_SECTOR_RETRY; retries++) {
-            PrintAndLogEx(FAILED, "Nested attack failed, trying again (%i/%i)", retries, MIFARE_SECTOR_RETRY);
+            PrintAndLogEx(FAILED, "Nested attack failed, trying again ( %i/%i )", retries, MIFARE_SECTOR_RETRY);
             isOK = mf_nested(blockNo, keyType, key, trgBlockNo, trgKeyType, foundkey, false);
         }
         switch (isOK) {
@@ -2539,7 +2539,7 @@ static int CmdHF14AMfNested(const char *Cmd) { //TODO: single mode broken? can't
                 PrintAndLogEx(WARNING, "Button pressed. Aborted\n");
                 break;
             case PM3_EFAILED:
-                PrintAndLogEx(FAILED, "Tag isn't vulnerable to Nested Attack (PRNG is not predictable).\n");
+                PrintAndLogEx(FAILED, "Tag isn't vulnerable to Nested Attack ( PRNG is not predictable ).\n");
                 break;
             case PM3_EWRONGANSWER:
                 PrintAndLogEx(FAILED, "Tag refused the nested authentication for block " _YELLOW_("%u") "\n", trgBlockNo);
@@ -2649,7 +2649,7 @@ static int CmdHF14AMfNested(const char *Cmd) { //TODO: single mode broken? can't
                             PrintAndLogEx(WARNING, "button pressed. Aborted\n");
                             break;
                         case PM3_EFAILED :
-                            PrintAndLogEx(FAILED, "Tag isn't vulnerable to Nested Attack (PRNG is not predictable)\n");
+                            PrintAndLogEx(FAILED, "Tag isn't vulnerable to Nested Attack ( PRNG is not predictable )\n");
                             break;
                         case PM3_EWRONGANSWER:
                             // tag refused this block,  nothing to gain by retrying it
@@ -2789,13 +2789,13 @@ static int CmdHF14AMfNestedStatic(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key", "<hex>", "Known key (12 hex symbols)"),
+        arg_str0("k", "key", "<hex>", "Known key ( 12 hex symbols )"),
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
         arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_int0(NULL, "blk", "<dec>", "Input block number"),
-        arg_lit0("a", NULL, "Input key specified is keyA (def)"),
+        arg_lit0("a", NULL, "Input key specified is keyA ( def )"),
         arg_lit0("b", NULL, "Input key specified is keyB"),
         arg_lit0("e", "emukeys", "Fill simulator keys from found keys"),
         arg_lit0(NULL, "dumpkeys", "Dump found keys to file"),
@@ -3131,7 +3131,7 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
         arg_param_begin,
         arg_str0("k",  "key",   "<hex>", "Key, 12 hex bytes"),      // 1
         arg_int0(NULL, "blk",   "<dec>", "Input block number"),     // 2
-        arg_lit0("a",   NULL,            "Input key A (def)"),      // 3
+        arg_lit0("a",   NULL,            "Input key A ( def )"),      // 3
         arg_lit0("b",   NULL,            "Input key B"),
         arg_int0(NULL, "tblk",  "<dec>", "Target block number"),
         arg_lit0(NULL, "ta",             "Target key A"),
@@ -3140,11 +3140,11 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
         arg_str0("u",  "uid",   "<hex>", "R/W `hf-mf-<UID>-nonces.bin` instead of default name"),
         arg_str0("f",  "file",  "<fn>",  "R/W <name> instead of default name"),
         arg_lit0("r",  "read",           "Read `hf-mf-<UID>-nonces.bin` if tag present, otherwise `nonces.bin`, and start attack"),
-        arg_lit0("s",  "slow",           "Slower acquisition (required by some non standard cards)"),
+        arg_lit0("s",  "slow",           "Slower acquisition ( required by some non standard cards )"),
         arg_lit0("t",  "tests",          "Run tests"),
         arg_lit0("w",  "wr",             "Acquire nonces and UID, and write them to file `hf-mf-<UID>-nonces.bin`"),
 
-        arg_lit0(NULL, "in", "None (use CPU regular instruction set)"),
+        arg_lit0(NULL, "in", "None ( use CPU regular instruction set )"),
         arg_lit0(NULL, "im", "MMX"),
         arg_lit0(NULL, "is", "SSE2"),
         arg_lit0(NULL, "ia", "AVX"),
@@ -3300,7 +3300,7 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
                   trg_blockno,
                   (trg_keytype == MF_KEY_B) ? 'B' : 'A',
                   trg_key[0], trg_key[1], trg_key[2], trg_key[3], trg_key[4], trg_key[5],
-                  known_target_key ? "" : " (not set)"
+                  known_target_key ? "" : " ( not set )"
                  );
     PrintAndLogEx(INFO, "File action: " _YELLOW_("%s") " Slow: " _YELLOW_("%s") " Tests: " _YELLOW_("%d"),
                   nonce_file_write ? "write" : nonce_file_read ? "read" : "none",
@@ -3548,23 +3548,23 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
         arg_param_begin,
         arg_strx0("k", "key",    "<hex>",  "Known key, 6 hex bytes, or 16 for a MIFARE Plus AES sector"),
         arg_int0("s",  "sector", "<dec>",  "Input sector number"),
-        arg_lit0("a",   NULL,              "Input key A (def)"),
+        arg_lit0("a",   NULL,              "Input key A ( def )"),
         arg_lit0("b",   NULL,              "Input key B"),
         arg_str0("f",  "file",    "<fn>",  "filename of dictionary"),
         arg_str0(NULL, "suffix",  "<txt>", "Add this suffix to generated files"),
-        arg_lit0(NULL, "slow",             "Slower acquisition (required by some non standard cards)"),
-        arg_lit0("l",  "legacy",           "legacy mode (use the slow `hf mf chk`)"),
+        arg_lit0(NULL, "slow",             "Slower acquisition ( required by some non standard cards )"),
+        arg_lit0("l",  "legacy",           "legacy mode ( use the slow `hf mf chk` )"),
         arg_lit0("v",  "verbose",          "verbose output"),
         arg_lit0(NULL, "mem", "Use dictionary from flashmemory"),
 
         arg_lit0(NULL, "ns", "No save to file"),
 
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (default when SAK says no other size)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( default when SAK says no other size )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
 
-        arg_lit0(NULL, "in", "None (use CPU regular instruction set)"),
+        arg_lit0(NULL, "in", "None ( use CPU regular instruction set )"),
         arg_lit0(NULL, "im", "MMX"),
         arg_lit0(NULL, "is", "SSE2"),
         arg_lit0(NULL, "ia", "AVX"),
@@ -3988,7 +3988,7 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
         prng_type = detect_classic_prng();
 
         if (prng_type < 0) {
-            PrintAndLogEx(FAILED, "\nNo tag detected or other tag communication error (%i)", prng_type);
+            PrintAndLogEx(FAILED, "\nNo tag detected or other tag communication error ( %i )", prng_type);
             free(e_sector);
             free(fptr);
             return PM3_ESOFT;
@@ -4252,7 +4252,7 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
                           i,
                           (j == MF_KEY_B) ? 'B' : 'A',
                           sprint_hex_inrow(tmp_key, sizeof(tmp_key)),
-                          (nested_attack_key_from_dictionary && i == sectorno && j == keytype) ? " (used for nested / hardnested attack)" : ""
+                          (nested_attack_key_from_dictionary && i == sectorno && j == keytype) ? " ( used for nested / hardnested attack )" : ""
                          );
         }
     }
@@ -4280,7 +4280,7 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
             num_to_bytes(key64, MIFARE_KEY_SIZE, key);
             e_sector[sectorno].Key[keytype] = key64;
             e_sector[sectorno].foundKey[keytype] = 'S';
-            PrintAndLogEx(SUCCESS, "Target sector " _GREEN_("%3u") " key type "_GREEN_("%c") " -- found valid key [ " _GREEN_("%012" PRIX64) " ] (used for nested / hardnested attack)",
+            PrintAndLogEx(SUCCESS, "Target sector " _GREEN_("%3u") " key type "_GREEN_("%c") " -- found valid key [ " _GREEN_("%012" PRIX64) " ] ( used for nested / hardnested attack )",
                           sectorno,
                           (keytype == MF_KEY_B) ? 'B' : 'A',
                           key64
@@ -4472,7 +4472,7 @@ tryNested:
                                 return isOK;
                             }
                             case PM3_EFAILED: {
-                                PrintAndLogEx(FAILED, "Tag isn't vulnerable to Nested Attack (PRNG is probably not predictable).");
+                                PrintAndLogEx(FAILED, "Tag isn't vulnerable to Nested Attack ( PRNG is probably not predictable ).");
                                 PrintAndLogEx(FAILED, "Nested attack failed --> try hardnested");
                                 goto tryHardnested;
                             }
@@ -4481,7 +4481,7 @@ tryNested:
                                 calibrate = false;
                                 // this can happen on some old cards, it's worth trying some more before switching to slower hardnested
                                 if (retries++ < MIFARE_SECTOR_RETRY) {
-                                    PrintAndLogEx(FAILED, "Nested attack failed, trying again (%i/%i)", retries, MIFARE_SECTOR_RETRY);
+                                    PrintAndLogEx(FAILED, "Nested attack failed, trying again ( %i/%i )", retries, MIFARE_SECTOR_RETRY);
                                     goto tryNested;
                                 } else {
                                     PrintAndLogEx(FAILED, "Nested attack failed, moving to hardnested");
@@ -4739,7 +4739,7 @@ all_found:
         goto out;
     }
 
-    PrintAndLogEx(INFO, "Dumping card content to emulator memory (Cmd Error: 04 can occur)");
+    PrintAndLogEx(INFO, "Dumping card content to emulator memory ( Cmd Error: 04 can occur )");
 
     // use ecfill trick
     res = FastDumpWithEcFill(sector_cnt, aes_sectors);
@@ -4915,14 +4915,14 @@ static int CmdHF14AMfChk_fast(const char *Cmd) {
         arg_param_begin,
         arg_strx0("k", "key", "<hex>", "Key specified as 12 hex symbols"),
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (default)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( default )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_lit0(NULL, "emu", "Fill simulator keys from found keys"),
         arg_lit0(NULL, "dump", "Dump found keys to binary file"),
         arg_lit0(NULL, "mem", "Use dictionary from flashmemory"),
         arg_str0("f", "file", "<fn>", "filename of dictionary"),
-        arg_int0(NULL, "blk", "<dec>", "block number (single block recovery mode)"),
+        arg_int0(NULL, "blk", "<dec>", "block number ( single block recovery mode )"),
         arg_lit0("a", NULL, "single block recovery key A"),
         arg_lit0("b", NULL, "single block recovery key B"),
         arg_lit0(NULL, "no-default", "Skip check default keys"),
@@ -5171,10 +5171,10 @@ nested_restart:
                     free(nd_keys);
                 }
 
-                PrintAndLogEx(INPLACE, "Testing %5i/%5i ( " _YELLOW_("%02.1f %%") " )", i, keycnt, (float)i * 100 / keycnt);
+                PrintAndLogEx(INPLACE, "Testing %5i/%5i ( " _YELLOW_("%02.1f") "%% )", i, keycnt, (float)i * 100 / keycnt);
             } // end chunks of keys
 
-            PrintAndLogEx(INPLACE, "Testing %5i/%5i ( " _YELLOW_("100 %%") " )  ", keycnt, keycnt);
+            PrintAndLogEx(INPLACE, "Testing %5i/%5i ( " _YELLOW_("100") "%% )  ", keycnt, keycnt);
             PrintAndLogEx(NORMAL, "");
 
             // reset chunks when swapping strategies
@@ -5188,7 +5188,7 @@ nested_restart:
     }
 out:
     t1 = msclock() - t1;
-    PrintAndLogEx(INFO, "Time in checkkeys (fast) " _YELLOW_("%s") "\n", sprint_duration(t1));
+    PrintAndLogEx(INFO, "Time in checkkeys ( fast ) " _YELLOW_("%s") "\n", sprint_duration(t1));
 
     if ((blockn != -1) && (transferToEml == false) && (createDumpFile == false)) {
         goto out2;
@@ -5259,7 +5259,7 @@ static int CmdHF14AMfSmartBrute(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (default)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( default )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_lit0(NULL, "emu", "Fill simulator keys from found keys"),
@@ -5391,7 +5391,7 @@ static int CmdHF14AMfSmartBrute(const char *Cmd) {
                     // keys per whole second,  a stage can take less
                     if (keys_checked && ((msclock() - t1) >= 1000)) {
 
-                        PrintAndLogEx(INFO, "Current cracking speed (keys/s): %" PRIu64,
+                        PrintAndLogEx(INFO, "Current cracking speed ( keys/s ): %" PRIu64,
                                       keys_checked / ((msclock() - t1) / 1000)
                                      );
 
@@ -5494,9 +5494,9 @@ static int CmdHF14AMfChk(const char *Cmd) {
         arg_int0(NULL, "tblk", "<dec>", "Target block number"),
         arg_lit0("a", NULL, "Target Key A"),
         arg_lit0("b", NULL, "Target Key B"),
-        arg_lit0("*", "all", "Target both key A & B (default)"),
+        arg_lit0("*", "all", "Target both key A & B ( default )"),
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (default)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( default )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_lit0(NULL, "emu", "Fill simulator keys from found keys"),
@@ -5841,7 +5841,7 @@ static int CmdHF14AMfSim(const char *Cmd) {
                   "from emulator memory.  See `hf mf eload` first.\n"
                   "The UID from emulator memory will be used if not specified.",
                   "hf mf sim --mini                    --> MIFARE Mini\n"
-                  "hf mf sim --1k                      --> MIFARE Classic 1k (default)\n"
+                  "hf mf sim --1k                      --> MIFARE Classic 1k ( default )\n"
                   "hf mf sim --1k -u 0a0a0a0a          --> MIFARE Classic 1k with 4b UID\n"
                   "hf mf sim --1k -u 11223344556677    --> MIFARE Classic 1k with 7b UID\n"
                   "hf mf sim --1k -u 11223344 -i -x    --> Perform reader attack in interactive mode\n"
@@ -5857,8 +5857,8 @@ static int CmdHF14AMfSim(const char *Cmd) {
         arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
-        arg_str0(NULL, "atqa", "<hex>", "Provide explicit ATQA (2 bytes)"),
-        arg_str0(NULL, "sak", "<hex>", "Provide explicit SAK (1 bytes)"),
+        arg_str0(NULL, "atqa", "<hex>", "Provide explicit ATQA ( 2 bytes )"),
+        arg_str0(NULL, "sak", "<hex>", "Provide explicit SAK ( 1 bytes )"),
         arg_int0("n", "num", "<dec> ", "Automatically exit simulation after <numreads> blocks have been read by reader. 0 = infinite"),
         arg_lit0("i", "interactive", "Console will not be returned until simulation finishes or is aborted"),
         arg_lit0("x", NULL, "Performs the 'reader attack', nr/ar attack against a reader."),
@@ -6003,7 +6003,7 @@ static int CmdHF14AMfSim(const char *Cmd) {
                   , (uidlen == 0) ? "n/a" : sprint_hex(uid, uidlen)
                  );
 
-    PrintAndLogEx(INFO, "Options [ numreads: %d, flags: %d (0x%04x) ]"
+    PrintAndLogEx(INFO, "Options [ numreads: %d, flags: %d ( 0x%04x ) ]"
                   , exitAfterNReads
                   , flags
                   , flags);
@@ -6256,7 +6256,7 @@ static int CmdHF14AMfEGetBlk(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf egetblk",
                   "Get emulator memory block",
-                  "hf mf egetblk --blk 0      -> get block 0 (manufacturer)\n"
+                  "hf mf egetblk --blk 0      -> get block 0 ( manufacturer )\n"
                   "hf mf egetblk --blk 3 -v   -> get block 3, decode sector trailer\n"
                  );
     void *argtable[] = {
@@ -6392,7 +6392,7 @@ int CmdHF14AMfELoad(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf eload",
-                  "Load emulator memory with data from (bin/eml/json) dump file",
+                  "Load emulator memory with data from ( bin/eml/json ) dump file",
                   "hf mf eload -f hf-mf-01020304.bin\n"
                   "hf mf eload --4k -f hf-mf-01020304.eml\n"
                  );
@@ -6400,12 +6400,12 @@ int CmdHF14AMfELoad(const char *Cmd) {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "Specify a filename for dump file"),
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (def)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( def )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_lit0(NULL, "ul", "MIFARE Ultralight family"),
         arg_lit0("m", "mem",  "use RDV4 spiffs"),
-        arg_int0("q", "qty", "<dec>", "manually set number of blocks (overrides)"),
+        arg_int0("q", "qty", "<dec>", "manually set number of blocks ( overrides )"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };
@@ -6595,7 +6595,7 @@ static int CmdHF14AMfESave(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf esave",
-                  "Save emulator memory to file (bin/json) ",
+                  "Save emulator memory to file ( bin/json ) ",
                   "hf mf esave\n"
                   "hf mf esave --4k\n"
                   "hf mf esave --4k -f hf-mf-01020304.eml"
@@ -6604,7 +6604,7 @@ static int CmdHF14AMfESave(const char *Cmd) {
         arg_param_begin,
         arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (def)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( def )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_param_end
@@ -6681,7 +6681,7 @@ static int CmdHF14AMfEView(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (def)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( def )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_lit0("v", "verbose", "verbose output"),
@@ -6765,7 +6765,7 @@ static int CmdHF14AMfECFill(const char *Cmd) {
         arg_int0("c", NULL, "<dec>", "input key type is key A + offset"),
         arg_str0("k", "key", "<hex>", "key, 6 hex bytes, only for option -c"),
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (def)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( def )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_param_end
@@ -6863,7 +6863,7 @@ static int CmdHF14AMfEKeyPrn(const char *Cmd) {
         arg_param_begin,
         arg_lit0("w", "write", "write keys to binary file `hf-mf-<UID>-key.bin`"),
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (def)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( def )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_param_end
@@ -7134,7 +7134,7 @@ static int CmdHF14AMfCLoad(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf cload",
-                  "Load magic gen1a card with data from (bin/eml/json) dump file\n"
+                  "Load magic gen1a card with data from ( bin/eml/json ) dump file\n"
                   "or from emulator memory.",
                   "hf mf cload --emu\n"
                   "hf mf cload -f hf-mf-01020304.eml\n"
@@ -7143,7 +7143,7 @@ static int CmdHF14AMfCLoad(const char *Cmd) {
         arg_param_begin,
         arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k",   "MIFARE Classic 1k / S50 (def)"),
+        arg_lit0(NULL, "1k",   "MIFARE Classic 1k / S50 ( def )"),
         arg_lit0(NULL, "2k",   "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k",   "MIFARE Classic 4k / S70"),
         arg_lit0(NULL, "emu",  "from emulator memory"),
@@ -7309,7 +7309,7 @@ static int CmdHF14AMfCGetBlk(const char *Cmd) {
     CLIParserInit(&ctx, "hf mf cgetblk",
                   "Get block data from magic Chinese card.\n"
                   "Only works with magic gen1a cards",
-                  "hf mf cgetblk --blk 0      --> get block 0 (manufacturer)\n"
+                  "hf mf cgetblk --blk 0      --> get block 0 ( manufacturer )\n"
                   "hf mf cgetblk --blk 3 -v   --> get block 3, decode sector trailer\n"
                  );
     void *argtable[] = {
@@ -7403,7 +7403,7 @@ static int CmdHF14AMfCGetSc(const char *Cmd) {
 static int CmdHF14AMfCSave(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf csave",
-                  "Save magic gen1a card memory to file (bin/json)"
+                  "Save magic gen1a card memory to file ( bin/json )"
                   "or into emulator memory",
                   "hf mf csave\n"
                   "hf mf csave --4k"
@@ -7412,7 +7412,7 @@ static int CmdHF14AMfCSave(const char *Cmd) {
         arg_param_begin,
         arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (def)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( def )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_lit0(NULL, "emu", "to emulator memory"),
@@ -7573,7 +7573,7 @@ static int CmdHF14AMfCView(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (def)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( def )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_lit0("v", "verbose", "verbose output"),
@@ -7749,7 +7749,7 @@ static int CmdHf14AMfSetMod(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("0", NULL, "normal modulation"),
-        arg_lit0("1", NULL, "strong modulation (def)"),
+        arg_lit0("1", NULL, "strong modulation ( def )"),
         arg_str0("k", "key", "<hex>", "key A, Sector 0,  6 hex bytes"),
         arg_param_end
     };
@@ -7879,7 +7879,7 @@ static int CmdHF14AMfMAD(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf mad",
-                  "Checks and prints MIFARE Application Directory (MAD)",
+                  "Checks and prints MIFARE Application Directory ( MAD )",
                   "hf mf mad -> shows MAD if exists\n"
                   "hf mf mad --aid e103 -k ffffffffffff -b -> shows NDEF data if exists. read card with custom key and key B\n"
                   "hf mf mad --dch -k ffffffffffff -> decode CardHolder information\n"
@@ -7890,11 +7890,11 @@ static int CmdHF14AMfMAD(const char *Cmd) {
         arg_lit0("v",  "verbose",  "verbose output"),
         arg_str0(NULL, "aid",      "<hex>", "print all sectors with specified aid"),
         arg_str0("k",  "key",      "<hex>", "key for printing sectors"),
-        arg_lit0("b",  "keyb",     "use key B for access printing sectors (by default: key A)"),
-        arg_lit0(NULL, "be",       "(optional, BigEndian)"),
+        arg_lit0("b",  "keyb",     "use key B for access printing sectors ( by default: key A )"),
+        arg_lit0(NULL, "be",       "( optional, BigEndian )"),
         arg_lit0(NULL, "dch",      "decode Card Holder information"),
         arg_str0("f",  "file",     "<fn>", "load dump file and decode MAD"),
-        arg_lit0(NULL, "force",    "force decode (skip key check)"),
+        arg_lit0(NULL, "force",    "force decode ( skip key check )"),
         arg_lit0(NULL, "override", "override failed crc check"),
         arg_lit0("2",  "mad2",     "read MAD2 sector 0x10 even if GPB says MAD v1"),
         arg_str0(NULL, "ma",       "<hex>", "custom MAD key A"),
@@ -7964,12 +7964,12 @@ static int CmdHF14AMfMAD(const char *Cmd) {
             block_cnt = MIFARE_4K_MAXBLOCK;
 
         if (verbose) {
-            PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d (0x%x)", bytes_read, block_cnt, block_cnt);
+            PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d ( 0x%x )", bytes_read, block_cnt, block_cnt);
         }
 
         // MAD detection
         if (bytes_read < sizeof(mad1_sector_t)) {
-            PrintAndLogEx(FAILED, "Dump file too small for MAD1 (%zu < %zu)", bytes_read, sizeof(mad1_sector_t));
+            PrintAndLogEx(FAILED, "Dump file too small for MAD1 ( %zu < %zu )", bytes_read, sizeof(mad1_sector_t));
             free(dump);
             return PM3_EINVARG;
         }
@@ -8203,8 +8203,8 @@ int CmdHFMFNDEFRead(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf ndefread",
-                  "Prints NFC Data Exchange Format (NDEF)\n"
-                  "If the default MAD key fails, the MAD is read with the custom key (-k)",
+                  "Prints NFC Data Exchange Format ( NDEF )\n"
+                  "If the default MAD key fails, the MAD is read with the custom key ( -k )",
                   "hf mf ndefread -> shows NDEF parsed data\n"
                   "hf mf ndefread -vv -> shows NDEF parsed and raw data\n"
                   "hf mf ndefread -f myfilename                   -> save raw NDEF to file\n"
@@ -8217,7 +8217,7 @@ int CmdHFMFNDEFRead(const char *Cmd) {
         arg_litn("v",  "verbose",  0, 2, "Verbose output"),
         arg_str0(NULL, "aid",      "<aid>", "replace default aid for NDEF"),
         arg_str0("k",  "key",      "<key>", "replace default key for NDEF"),
-        arg_lit0("b",  "keyb",     "use key B for access sectors (by default: key A)"),
+        arg_lit0("b",  "keyb",     "use key B for access sectors ( by default: key A )"),
         arg_str0("f", "file", "<fn>", "save raw NDEF to file"),
         arg_lit0(NULL, "override", "override failed crc check"),
         arg_lit0("2", "mad2", "read MAD2 sector 0x10 even if GPB says MAD v1"),
@@ -8397,7 +8397,7 @@ int CmdHFMFNDEFFormat(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf ndefformat",
-                  "format MIFARE Classic Tag as a NFC tag with Data Exchange Format (NDEF)\n"
+                  "format MIFARE Classic Tag as a NFC tag with Data Exchange Format ( NDEF )\n"
                   "If no <name> given, UID will be used as filename. \n"
                   "It will try default keys and MAD keys to detect if tag is already formatted in order to write.\n"
                   "\n"
@@ -8414,7 +8414,7 @@ int CmdHFMFNDEFFormat(const char *Cmd) {
         arg_param_begin,
         arg_str0("k", "keys", "<fn>", "filename of keys"),
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (def)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( def )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_param_end
@@ -8606,7 +8606,7 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
         arg_str0("f", "file", "<fn>", "write raw NDEF file to tag"),
         arg_lit0("p", NULL, "fix NDEF record headers / terminator block if missing"),
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (def)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( def )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_lit0("v", "verbose", "verbose output"),
@@ -8757,7 +8757,7 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
                 raw[1] = bytes;
                 memcpy(raw + 2, tmp_raw, sizeof(raw) - 2);
                 bytes += 2;
-                PrintAndLogEx(SUCCESS, "Added generic message header (0x03)");
+                PrintAndLogEx(SUCCESS, "Added generic message header ( 0x03 )");
             }
         }
     }
@@ -8774,7 +8774,7 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
             }
             raw[bytes] = 0xFE;
             bytes++;
-            PrintAndLogEx(SUCCESS, "Added terminator block (0xFE)");
+            PrintAndLogEx(SUCCESS, "Added terminator block ( 0xFE )");
         }
     }
 
@@ -8897,9 +8897,9 @@ static int CmdHFMFPersonalize(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("a", NULL, "use key A to authenticate sector 0 (def)"),
+        arg_lit0("a", NULL, "use key A to authenticate sector 0 ( def )"),
         arg_lit0("b", NULL, "use key B to authenticate sector 0"),
-        arg_str0("k",  "key", "<hex>", "key (def FFFFFFFFFFFF)"),
+        arg_str0("k",  "key", "<hex>", "key ( def FFFFFFFFFFFF )"),
         arg_lit0(NULL, "f0", "UIDFO, double size UID"),
         arg_lit0(NULL, "f1", "UIDF1, double size UID, optional usage of selection process shortcut"),
         arg_lit0(NULL, "f2", "UIDF2, single size random ID"),
@@ -9325,7 +9325,7 @@ static int mfc_supercard_gen2_set_uid(const uint8_t *uid, uint8_t uidlen) {
     // not fatal, the UID read back below decides the outcome
     int res_halt = mfc_supercard_gen2_frame(0x50, 0x00, SUPER_GEN2_COMMITTED);
     if (res_halt != PM3_SUCCESS) {
-        PrintAndLogEx(WARNING, "Card did not acknowledge the commit (%d), verifying anyway", res_halt);
+        PrintAndLogEx(WARNING, "Card did not acknowledge the commit ( %d ), verifying anyway", res_halt);
     }
 
     DropField();
@@ -9369,7 +9369,7 @@ static int CmdHf14AMfSuperCard(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("r", "reset", "Reset card"),
-        arg_str0("u", "uid", "<hex>", "New UID (4 hex bytes, or 7 on generation 2)"),
+        arg_str0("u", "uid", "<hex>", "New UID ( 4 hex bytes, or 7 on generation 2 )"),
         arg_lit0(NULL, "furui", "Furui detection card"),
         arg_param_end
     };
@@ -9657,7 +9657,7 @@ static int CmdHF14AMfWipe(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str0("f",  "file", "<fn>", "key filename"),
-        arg_lit0(NULL, "gen2", "force write to Sector 0, block 0  (GEN2)"),
+        arg_lit0(NULL, "gen2", "force write to Sector 0, block 0  ( GEN2 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -9822,7 +9822,7 @@ static int CmdHF14AMfView(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf view",
-                  "Print a MIFARE Classic dump file (bin/eml/json)",
+                  "Print a MIFARE Classic dump file ( bin/eml/json )",
                   "hf mf view -f hf-mf-01020304-dump.bin\n"
                   "hf mf view --selftest"
                  );
@@ -9884,7 +9884,7 @@ static int CmdHF14AMfView(const char *Cmd) {
     }
 
     if (verbose) {
-        PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d (0x%x)", bytes_read, block_cnt, block_cnt);
+        PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d ( 0x%x )", bytes_read, block_cnt, block_cnt);
     }
 
     res = mf_view_dump(dump, bytes_read, block_cnt, verbose, save_keys);
@@ -10118,20 +10118,20 @@ static int CmdHF14AGen4Info(const char *cmd) {
         }
 
         if (memcmp(resp + resplen - 2, "\x66\x66", 2) == 0) {
-            PrintAndLogEx(INFO, "Card type... Generic (%02X%02X)", resp[resplen - 2], resp[resplen - 1]);
+            PrintAndLogEx(INFO, "Card type... Generic ( %02X%02X )", resp[resplen - 2], resp[resplen - 1]);
 
         } else if (memcmp(resp + resplen - 2, "\x02\xAA", 2) == 0) {
-            PrintAndLogEx(INFO, "Card type... " _RED_("Limited functionality (%02X%02X)"), resp[resplen - 2], resp[resplen - 1]);
+            PrintAndLogEx(INFO, "Card type... " _RED_("Limited functionality") " ( " _RED_("%02X%02X") " )", resp[resplen - 2], resp[resplen - 1]);
 
         } else if (memcmp(resp + resplen - 2, "\x03\xA0", 2) == 0) {
-            PrintAndLogEx(INFO, "Card type... Old card version (%02X%02X)", resp[resplen - 2], resp[resplen - 1]);
+            PrintAndLogEx(INFO, "Card type... Old card version ( %02X%02X )", resp[resplen - 2], resp[resplen - 1]);
 
         } else if (memcmp(resp + resplen - 2, "\x06\xA0", 2) == 0) {
 
-            PrintAndLogEx(INFO, "Card type... " _GREEN_("New card version (%02X%02X v%c)"), resp[resplen - 2], resp[resplen - 1], new_umc_version);
+            PrintAndLogEx(INFO, "Card type... " _GREEN_("New card version") " ( " _GREEN_("%02X%02X v%c") " )", resp[resplen - 2], resp[resplen - 1], new_umc_version);
 
         } else {
-            PrintAndLogEx(INFO, "Card type... " _RED_("unknown (%02X%02X)"), resp[resplen - 2], resp[resplen - 1]);
+            PrintAndLogEx(INFO, "Card type... " _RED_("unknown") " ( " _RED_("%02X%02X") " )", resp[resplen - 2], resp[resplen - 1]);
         }
     }
 
@@ -10166,7 +10166,7 @@ static int CmdHF14AGen4GetBlk(const char *cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf ggetblk",
                   "Get block data from magic gen4 GTU card.",
-                  "hf mf ggetblk --blk 0      --> get block 0 (manufacturer)\n"
+                  "hf mf ggetblk --blk 0      --> get block 0 ( manufacturer )\n"
                   "hf mf ggetblk --blk 3 -v   --> get block 3, decode sector trailer\n"
                  );
     void *argtable[] = {
@@ -10224,7 +10224,7 @@ static int CmdHF14AGen4Load(const char *cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf gload",
-                  "Load magic gen4 gtu card with data from (bin/eml/json) dump file\n"
+                  "Load magic gen4 gtu card with data from ( bin/eml/json ) dump file\n"
                   "or from emulator memory.",
                   "hf mf gload --emu\n"
                   "hf mf gload -f hf-mf-01020304.eml\n"
@@ -10236,7 +10236,7 @@ static int CmdHF14AGen4Load(const char *cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (def)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( def )"),
         arg_lit0(NULL, "1k+",  "MIFARE Classic Ev1 1k / S50"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
@@ -10244,8 +10244,8 @@ static int CmdHF14AGen4Load(const char *cmd) {
         arg_lit0("v", "verbose", "verbose output"),
         arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
         arg_lit0(NULL, "emu", "from emulator memory"),
-        arg_int0(NULL, "start", "<dec>", "index of block to start writing (def 0)"),
-        arg_int0(NULL, "end", "<dec>", "index of block to end writing (default last block)"),
+        arg_int0(NULL, "start", "<dec>", "index of block to start writing ( def 0 )"),
+        arg_int0(NULL, "end", "<dec>", "index of block to end writing ( default last block )"),
         arg_param_end
     };
 
@@ -10493,7 +10493,7 @@ static int CmdHF14AGen4View(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (def)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( def )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_str0("p", "pwd", "<hex>", "password 4bytes"),
@@ -10599,7 +10599,7 @@ static int CmdHF14AGen4Save(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf gsave",
-                  "Save `magic gen4 gtu` card memory to file (bin/json)"
+                  "Save `magic gen4 gtu` card memory to file ( bin/json )"
                   "or into emulator memory",
                   "hf mf gsave\n"
                   "hf mf gsave --4k\n"
@@ -10608,7 +10608,7 @@ static int CmdHF14AGen4Save(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0(NULL, "mini", "MIFARE Classic Mini / S20"),
-        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 (def)"),
+        arg_lit0(NULL, "1k", "MIFARE Classic 1k / S50 ( def )"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
         arg_str0("p", "pwd", "<hex>", "password 4 bytes"),
@@ -10989,7 +10989,7 @@ static int gdm_resolve_wakeup(bool gdm, bool gen1a, bool wupa, int keylen,
 
     int wakeup_count = gdm + gen1a + wupa;
     if (wakeup_count > 1) {
-        PrintAndLogEx(FAILED, "Can only specify a single wakeup mode (--gdm, --gen1a, or --wupa)");
+        PrintAndLogEx(FAILED, "Can only specify a single wakeup mode ( --gdm, --gen1a, or --wupa )");
         return PM3_EINVARG;
     }
 
@@ -10998,7 +10998,7 @@ static int gdm_resolve_wakeup(bool gdm, bool gen1a, bool wupa, int keylen,
         wupa = true;
     }
     if (wupa && keylen == 0) {
-        PrintAndLogEx(FAILED, "Must specify key (-k) when using --wupa mode");
+        PrintAndLogEx(FAILED, "Must specify key ( -k ) when using --wupa mode");
         return PM3_EINVARG;
     }
     if ((gen1a || gdm) && keylen != 0) {
@@ -11256,7 +11256,7 @@ static void gdm_print_wakeup_changes(const uint8_t *current, const uint8_t *conf
 
     if (config[0] == 0x85 && config[1] == 0x00) {
         if (enable_changed) {
-            PrintAndLogEx(INFO, "Set magic wakeup to off (backdoor sealed)");
+            PrintAndLogEx(INFO, "Set magic wakeup to off ( backdoor sealed )");
             // without magic auth the config check has already warned
             if (config[11] == 0x5A) {
                 PrintAndLogEx(WARNING, "Both gdm and gen1a wakeups will be disabled; only WUPA magic auth remains");
@@ -11268,7 +11268,7 @@ static void gdm_print_wakeup_changes(const uint8_t *current, const uint8_t *conf
             PrintAndLogEx(INFO, "Set magic wakeup to on");
         }
         if (style_changed && (config[2] == 0x85 || config[2] == 0x00)) {
-            PrintAndLogEx(INFO, "Set wakeup style to %s", (config[2] == 0x85) ? "gdm alt (20/23)" : "gen1a (40/43)");
+            PrintAndLogEx(INFO, "Set wakeup style to %s", (config[2] == 0x85) ? "gdm alt ( 20/23 )" : "gen1a ( 40/43 )");
             PrintAndLogEx(WARNING, "After this write the card answers " _YELLOW_("--%s") " only, not the other one",
                           (config[2] == 0x85) ? "gdm" : "gen1a");
         }
@@ -11296,7 +11296,7 @@ static void gdm_print_flag_changes(const uint8_t *current, const uint8_t *config
     }
 
     if (current[9] != config[9] && config[9] == 0x5A) {
-        PrintAndLogEx(WARNING, "CL2 (7b UID) perso enabled via config flag only. This does NOT set a valid 7-byte UID");
+        PrintAndLogEx(WARNING, "CL2 ( 7b UID ) perso enabled via config flag only. This does NOT set a valid 7-byte UID");
     }
 }
 
@@ -11304,18 +11304,18 @@ static int CmdHF14AGen4_GDM_Cfg(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf gdmgetcfg",
                   "Get configuration data from a GDM card.\n"
-                  "With no wakeup flag it auto-detects the card's access mode (tries WUPA magic auth,\n"
-                  "then gen1a, then gdm alt). Use `--gdm`/`--gen1a`/`--wupa` to force one.",
+                  "With no wakeup flag it auto-detects the card's access mode ( tries WUPA magic auth,\n"
+                  "then gen1a, then gdm alt ). Use `--gdm`/`--gen1a`/`--wupa` to force one.",
                   "hf mf gdmgetcfg\n"
                   "hf mf gdmgetcfg --gen1a\n"
                   "hf mf gdmgetcfg --wupa -k FFFFFFFFFFFF"
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
-        arg_lit0(NULL, "gdm", "use gdm alt (20/23) magic wakeup"),
-        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
-        arg_lit0(NULL, "wupa", "access: force regular wakeup (WUPA + magic auth with key)"),
+        arg_str0("k", "key", "<hex>", "key 6 bytes ( only for --wupa mode )"),
+        arg_lit0(NULL, "gdm", "use gdm alt ( 20/23 ) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a ( 40/43 ) magic wakeup"),
+        arg_lit0(NULL, "wupa", "access: force regular wakeup ( WUPA + magic auth with key )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -11356,10 +11356,10 @@ static int CmdHF14AGen4_GDM_SetCfg(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf gdmsetcfg",
                   "Set configuration data on a GDM card\n"
-                  "Can either write raw 16 bytes (-d) or configure specific flags.\n"
+                  "Can either write raw 16 bytes ( -d ) or configure specific flags.\n"
                   "Reads the current config before applying raw data or flags.\n"
                   "If that read fails, `-d` with `--force` and an `access:` flag writes anyway.\n"
-                  "With no wakeup flag it auto-detects the card's access mode (WUPA magic auth, gen1a, or gdm alt).\n"
+                  "With no wakeup flag it auto-detects the card's access mode ( WUPA magic auth, gen1a, or gdm alt ).\n"
                   "`access:` flags select how this command talks to the card; `config:` flags change what is stored.\n"
                   "Disabling all magic access or enabling a UID personality requires `--force`.\n"
                   "So does disabling the wakeup when the config was not read with magic auth.\n"
@@ -11372,17 +11372,17 @@ static int CmdHF14AGen4_GDM_SetCfg(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str0("d", "data", "<hex>", "raw bytes to write, 16 hex bytes"),
-        arg_str0("k", "key", "<hex>", "key 6 bytes (only for regular wakeup)"),
-        arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
-        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
-        arg_lit0(NULL, "wupa", "access: force regular wakeup (WUPA + magic auth with key)"),
+        arg_str0("k", "key", "<hex>", "key 6 bytes ( only for regular wakeup )"),
+        arg_lit0(NULL, "gdm", "access: force gdm alt ( 20/23 ) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a ( 40/43 ) magic wakeup"),
+        arg_lit0(NULL, "wupa", "access: force regular wakeup ( WUPA + magic auth with key )"),
         arg_str0(NULL, "cuid", "<on|off>", "config: Gen2/CUID mode"),
-        arg_str0(NULL, "cl2", "<on|off>", "config: CL2 mode (7-byte UID) - prefer `hf mf gdmsetuid -u <uid>`, which sets this too"),
+        arg_str0(NULL, "cl2", "<on|off>", "config: CL2 mode ( 7-byte UID ) - prefer `hf mf gdmsetuid -u <uid>`, which sets this too"),
         arg_str0(NULL, "shadow", "<on|off>", "config: Shadow mode"),
-        arg_str0(NULL, "magicauth", "<on|off>", "config: Magic auth (what --wupa uses)"),
+        arg_str0(NULL, "magicauth", "<on|off>", "config: Magic auth ( what --wupa uses )"),
         arg_str0(NULL, "statenc", "<on|off>", "config: Static encrypted nonce"),
         arg_str0(NULL, "sigsec", "<on|off>", "config: Signature sector"),
-        arg_str0(NULL, "wakestyle", "<gdm|gen1a|off>", "config: backdoor - gdm (7AFF85), gen1a (7AFF00), or off (8500, seal)"),
+        arg_str0(NULL, "wakestyle", "<gdm|gen1a|off>", "config: backdoor - gdm ( 7AFF85 ), gen1a ( 7AFF00 ), or off ( 8500, seal )"),
         arg_lit0(NULL, "force", "allow an unsafe config, or a raw write when the config cannot be read"),
         arg_param_end
     };
@@ -11543,7 +11543,7 @@ static int CmdHF14AGen4_GDM_SetBlk(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf gdmsetblk",
                   "Set public block data on a GDM card\n"
-                  "With no wakeup flag it auto-detects the card's access mode (gen1a, gdm alt, or WUPA magic auth).\n"
+                  "With no wakeup flag it auto-detects the card's access mode ( gen1a, gdm alt, or WUPA magic auth ).\n"
                   "`--force` param is used to override warnings like bad ACL writes.\n"
                   "          if not specified, it will exit if detected",
                   "hf mf gdmsetblk --blk 1 -d 000102030405060708090a0b0c0d0e0f\n"
@@ -11554,10 +11554,10 @@ static int CmdHF14AGen4_GDM_SetBlk(const char *Cmd) {
         arg_param_begin,
         arg_int1(NULL, "blk", "<dec>", "public block number"),
         arg_str1("d", "data", "<hex>", "bytes to write, 16 hex bytes"),
-        arg_str0("k", "key", "<hex>", "key, 6 hex bytes (only for --wupa mode)"),
-        arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
-        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
-        arg_lit0(NULL, "wupa", "access: force regular wakeup (WUPA + magic auth with key)"),
+        arg_str0("k", "key", "<hex>", "key, 6 hex bytes ( only for --wupa mode )"),
+        arg_lit0(NULL, "gdm", "access: force gdm alt ( 20/23 ) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a ( 40/43 ) magic wakeup"),
+        arg_lit0(NULL, "wupa", "access: force regular wakeup ( WUPA + magic auth with key )"),
         arg_lit0(NULL, "force", "override warnings"),
         arg_param_end
     };
@@ -11645,7 +11645,7 @@ static int CmdHF14AGen4_GDM_SetHidBlk(const char *Cmd) {
     CLIParserInit(&ctx, "hf mf gdmsethidblk",
                   "Write hidden block data on a GDM card.\n"
                   "Hidden blocks 0-7 map to the card's hidden sector area.\n"
-                  "With no wakeup flag it auto-detects a backdoor (gen1a or gdm alt); a WUPA-only card is rejected.\n"
+                  "With no wakeup flag it auto-detects a backdoor ( gen1a or gdm alt ); a WUPA-only card is rejected.\n"
                   "`--force` param is used to override warnings like bad BCC or ACL writes.\n"
                   "          if not specified, it will exit if detected",
                   "hf mf gdmsethidblk --blk 0 -d 880494716904EA0C2394510800000000\n"
@@ -11655,12 +11655,12 @@ static int CmdHF14AGen4_GDM_SetHidBlk(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_int1(NULL, "blk", "<dec>", "hidden block number (0-7)"),
+        arg_int1(NULL, "blk", "<dec>", "hidden block number ( 0-7 )"),
         arg_str1("d", "data", "<hex>", "bytes to write, 16 hex bytes"),
-        arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
-        arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
-        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
-        arg_lit0(NULL, "wupa", "access: force regular wakeup (WUPA + magic auth with key)"),
+        arg_str0("k", "key", "<hex>", "key 6 bytes ( only for --wupa mode )"),
+        arg_lit0(NULL, "gdm", "access: force gdm alt ( 20/23 ) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a ( 40/43 ) magic wakeup"),
+        arg_lit0(NULL, "wupa", "access: force regular wakeup ( WUPA + magic auth with key )"),
         arg_lit0(NULL, "force", "override warnings"),
         arg_param_end
     };
@@ -11722,7 +11722,7 @@ static int CmdHF14AGen4_GDM_SetHidBlk(const char *Cmd) {
             // BCC0 check: data[4] == data[0] ^ data[1] ^ data[2] ^ data[3]
             uint8_t expected_bcc0 = block[0] ^ block[1] ^ block[2] ^ block[3];
             if (block[4] != expected_bcc0) {
-                PrintAndLogEx(WARNING, "BCC0 mismatch! data[4]=%02X, expected %02X (data[0]^data[1]^data[2]^data[3])", block[4], expected_bcc0);
+                PrintAndLogEx(WARNING, "BCC0 mismatch! data[4]=%02X, expected %02X ( data[0]^data[1]^data[2]^data[3] )", block[4], expected_bcc0);
                 PrintAndLogEx(INFO, "Use `" _YELLOW_("--force") "` to override and write this data");
                 return PM3_EINVARG;
             }
@@ -11733,7 +11733,7 @@ static int CmdHF14AGen4_GDM_SetHidBlk(const char *Cmd) {
                 // BCC1 check: data[10] == data[6] ^ data[7] ^ data[8] ^ data[9]
                 uint8_t expected_bcc1 = block[6] ^ block[7] ^ block[8] ^ block[9];
                 if (block[10] != expected_bcc1) {
-                    PrintAndLogEx(WARNING, "BCC1 mismatch! data[10]=%02X, expected %02X (data[6]^data[7]^data[8]^data[9])", block[10], expected_bcc1);
+                    PrintAndLogEx(WARNING, "BCC1 mismatch! data[10]=%02X, expected %02X ( data[6]^data[7]^data[8]^data[9] )", block[10], expected_bcc1);
                     PrintAndLogEx(INFO, "Use `" _YELLOW_("--force") "` to override and write this data");
                     return PM3_EINVARG;
                 }
@@ -11798,11 +11798,11 @@ static int gdm_read_blocks(int blk, int sec, const uint8_t *key, int keylen,
         return PM3_EINVARG;
     }
     if (blk != -1 && (blk < 0 || blk > 255)) {
-        PrintAndLogEx(FAILED, "Block out of range (0-255)");
+        PrintAndLogEx(FAILED, "Block out of range ( 0-255 )");
         return PM3_EINVARG;
     }
     if (sec != -1 && (sec < 0 || sec > 39)) {
-        PrintAndLogEx(FAILED, "Sector out of range (0-39)");
+        PrintAndLogEx(FAILED, "Sector out of range ( 0-39 )");
         return PM3_EINVARG;
     }
 
@@ -11843,7 +11843,7 @@ static int CmdHF14AGen4_GDM_GetHidBlk(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf gdmgethidblk",
                   "Read hidden block(s) from a GDM card.\n"
-                  "With no wakeup flag it auto-detects the card's access mode (WUPA magic auth, gen1a, or gdm alt).",
+                  "With no wakeup flag it auto-detects the card's access mode ( WUPA magic auth, gen1a, or gdm alt ).",
                   "hf mf gdmgethidblk --blk 0\n"
                   "hf mf gdmgethidblk --sec 1 --gdm"
                  );
@@ -11851,10 +11851,10 @@ static int CmdHF14AGen4_GDM_GetHidBlk(const char *Cmd) {
         arg_param_begin,
         arg_int0(NULL, "blk", "<dec>", "block to read"),
         arg_int0(NULL, "sec", "<dec>", "sector to read"),
-        arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
-        arg_lit0(NULL, "gdm", "use gdm alt (20/23) magic wakeup"),
-        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
-        arg_lit0(NULL, "wupa", "access: force regular wakeup (WUPA + magic auth with key)"),
+        arg_str0("k", "key", "<hex>", "key 6 bytes ( only for --wupa mode )"),
+        arg_lit0(NULL, "gdm", "use gdm alt ( 20/23 ) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a ( 40/43 ) magic wakeup"),
+        arg_lit0(NULL, "wupa", "access: force regular wakeup ( WUPA + magic auth with key )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -11876,7 +11876,7 @@ static int CmdHF14AGen4_GDM_GetBlk(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf gdmgetblk",
                   "Read public block(s) from a GDM card.\n"
-                  "With no wakeup flag it auto-detects the card's access mode (WUPA magic auth, gen1a, or gdm alt).",
+                  "With no wakeup flag it auto-detects the card's access mode ( WUPA magic auth, gen1a, or gdm alt ).",
                   "hf mf gdmgetblk --blk 0\n"
                   "hf mf gdmgetblk --sec 1 --gdm"
                  );
@@ -11884,10 +11884,10 @@ static int CmdHF14AGen4_GDM_GetBlk(const char *Cmd) {
         arg_param_begin,
         arg_int0(NULL, "blk", "<dec>", "block to read"),
         arg_int0(NULL, "sec", "<dec>", "sector to read"),
-        arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
-        arg_lit0(NULL, "gdm", "use gdm alt (20/23) magic wakeup"),
-        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
-        arg_lit0(NULL, "wupa", "access: force regular wakeup (WUPA + magic auth with key)"),
+        arg_str0("k", "key", "<hex>", "key 6 bytes ( only for --wupa mode )"),
+        arg_lit0(NULL, "gdm", "use gdm alt ( 20/23 ) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a ( 40/43 ) magic wakeup"),
+        arg_lit0(NULL, "wupa", "access: force regular wakeup ( WUPA + magic auth with key )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -12180,18 +12180,18 @@ static int CmdHF14AGen4_GDM_SetUid(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf gdmsetuid",
                   "Set UID on a GDM card.\n"
-                  "With no wakeup flag it auto-detects a backdoor (gen1a or gdm alt); a WUPA-only card is rejected.",
+                  "With no wakeup flag it auto-detects a backdoor ( gen1a or gdm alt ); a WUPA-only card is rejected.",
                   "hf mf gdmsetuid -u 01020304\n"
                   "hf mf gdmsetuid -u 01020304050607 --gen1a"
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_str1("u", "uid", "<hex>", "UID to set (4 or 7 hex bytes)"),
-        arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
-        arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
-        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
-        arg_lit0(NULL, "wupa", "access: force regular wakeup (WUPA + magic auth with key)"),
-        arg_lit0(NULL, "f3d", "use F3 perso mode (writes to hidden block 1 instead of 0)"),
+        arg_str1("u", "uid", "<hex>", "UID to set ( 4 or 7 hex bytes )"),
+        arg_str0("k", "key", "<hex>", "key 6 bytes ( only for --wupa mode )"),
+        arg_lit0(NULL, "gdm", "access: force gdm alt ( 20/23 ) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a ( 40/43 ) magic wakeup"),
+        arg_lit0(NULL, "wupa", "access: force regular wakeup ( WUPA + magic auth with key )"),
+        arg_lit0(NULL, "f3d", "use F3 perso mode ( writes to hidden block 1 instead of 0 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -12241,7 +12241,7 @@ static int CmdHF14AGen4_GDM_SetUid(const char *Cmd) {
     if (uidlen == 7) {
         new_source = GDM_UID_SOURCE_HIDDEN0;
         if (f3d) {
-            PrintAndLogEx(WARNING, "F3 perso (--f3d) is ignored for 7-byte UID");
+            PrintAndLogEx(WARNING, "F3 perso ( --f3d ) is ignored for 7-byte UID");
         }
     } else if (f3d) {
         new_source = GDM_UID_SOURCE_HIDDEN1;
@@ -12338,11 +12338,11 @@ static int CmdHF14AGen4_GDM_Wipe(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
-        arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
-        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
-        arg_lit0(NULL, "wupa", "access: force regular wakeup (WUPA + magic auth with key)"),
-        arg_lit0("a", "all", "wipe 4K card (40 sectors) instead of 1K card (16 sectors)"),
+        arg_str0("k", "key", "<hex>", "key 6 bytes ( only for --wupa mode )"),
+        arg_lit0(NULL, "gdm", "access: force gdm alt ( 20/23 ) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a ( 40/43 ) magic wakeup"),
+        arg_lit0(NULL, "wupa", "access: force regular wakeup ( WUPA + magic auth with key )"),
+        arg_lit0("a", "all", "wipe 4K card ( 40 sectors ) instead of 1K card ( 16 sectors )"),
         arg_param_end
     };
     // allow a bare `hf mf gdmwipe` (all args optional) so the no-flag auto-detect path works
@@ -12387,7 +12387,7 @@ static int CmdHF14AGen4_GDM_Wipe(const char *Cmd) {
     } else {
         clean_config[2] = (wakeup_type == MF_WAKE_GDM_ALT) ? 0x85 : 0x00;
         PrintAndLogEx(WARNING, "Unknown wakeup style %02X; using %s", cur_config[2],
-                      clean_config[2] == 0x85 ? "gdm alt (20/23)" : "gen1a (40/43)");
+                      clean_config[2] == 0x85 ? "gdm alt ( 20/23 )" : "gen1a ( 40/43 )");
     }
 
     int max_sector = wipe_4k ? 40 : 16;
@@ -12594,9 +12594,9 @@ static int gdm_check_dump(const uint8_t *dump, uint16_t block_cnt, bool force) {
 static int CmdHF14AGen4_GDM_Load(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf gdmload",
-                  "Load a 1K, 1K+ (MFC EV1 with signature sector), 2K or 4K dump to a GDM card, from file (bin/eml/json)\n"
+                  "Load a 1K, 1K+ ( MFC EV1 with signature sector ), 2K or 4K dump to a GDM card, from file ( bin/eml/json )\n"
                   "or from emulator memory. Also sets the 4 or 7 byte UID mode and the signature sector to match.\n"
-                  "With no wakeup flag it auto-detects a backdoor (gen1a or gdm alt); a WUPA-only card is rejected.",
+                  "With no wakeup flag it auto-detects a backdoor ( gen1a or gdm alt ); a WUPA-only card is rejected.",
                   "hf mf gdmload -f hf-mf-01020304-dump.bin\n"
                   "hf mf gdmload -f hf-mf-01020304-dump.bin -u 11223344   -> with another UID\n"
                   "hf mf gdmload --emu\n"
@@ -12607,12 +12607,12 @@ static int CmdHF14AGen4_GDM_Load(const char *Cmd) {
         arg_param_begin,
         arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
         arg_lit0(NULL, "emu", "from emulator memory"),
-        arg_lit0(NULL, "1k+", "emulator memory has a 1K+ (def 1K). A file is recognised by its size"),
+        arg_lit0(NULL, "1k+", "emulator memory has a 1K+ ( def 1K ). A file is recognised by its size"),
         arg_lit0(NULL, "2k", "emulator memory has a 2K"),
         arg_lit0(NULL, "4k", "emulator memory has a 4K"),
-        arg_str0("u", "uid", "<hex>", "use this UID (4 or 7 hex bytes) and a default block 0 instead of block 0 in the dump"),
-        arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
-        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
+        arg_str0("u", "uid", "<hex>", "use this UID ( 4 or 7 hex bytes ) and a default block 0 instead of block 0 in the dump"),
+        arg_lit0(NULL, "gdm", "access: force gdm alt ( 20/23 ) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a ( 40/43 ) magic wakeup"),
         arg_lit0(NULL, "force", "load sector trailers with invalid access conditions"),
         arg_param_end
     };
@@ -12846,16 +12846,16 @@ static int CmdHF14AGen4_GDM_SetSig(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf gdmsetsig",
                   "Set MFC EV1 signature on a GDM card.\n"
-                  "With no wakeup flag it auto-detects a backdoor (gen1a or gdm alt); a WUPA-only card is rejected.",
+                  "With no wakeup flag it auto-detects a backdoor ( gen1a or gdm alt ); a WUPA-only card is rejected.",
                   "hf mf gdmsetsig -s <64 hex chars>"
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_str1("s", "sig", "<hex>", "32-byte signature (64 hex characters)"),
-        arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
-        arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
-        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
-        arg_lit0(NULL, "wupa", "access: force regular wakeup (WUPA + magic auth with key)"),
+        arg_str1("s", "sig", "<hex>", "32-byte signature ( 64 hex characters )"),
+        arg_str0("k", "key", "<hex>", "key 6 bytes ( only for --wupa mode )"),
+        arg_lit0(NULL, "gdm", "access: force gdm alt ( 20/23 ) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a ( 40/43 ) magic wakeup"),
+        arg_lit0(NULL, "wupa", "access: force regular wakeup ( WUPA + magic auth with key )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -12874,7 +12874,7 @@ static int CmdHF14AGen4_GDM_SetSig(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (siglen != 32) {
-        PrintAndLogEx(FAILED, "Signature must be exactly 32 bytes (64 hex characters), got %i bytes", siglen);
+        PrintAndLogEx(FAILED, "Signature must be exactly 32 bytes ( 64 hex characters ), got %i bytes", siglen);
         return PM3_EINVARG;
     }
 
@@ -12904,11 +12904,11 @@ static int CmdHF14AGen4_GDM_SetSig(const char *Cmd) {
     SendCommandNG(CMD_HF_MIFARE_WRITEBL_EX, (uint8_t *)&write_payload, sizeof(write_payload));
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_HF_MIFARE_WRITEBL_EX, &resp, 1500) == false) {
-        PrintAndLogEx(FAILED, "Failed to write signature part 1 (block 5): timeout");
+        PrintAndLogEx(FAILED, "Failed to write signature part 1 ( block 5 ): timeout");
         return PM3_ETIMEOUT;
     }
     if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "Failed to write signature part 1 (block 5). Status: %d", resp.status);
+        PrintAndLogEx(FAILED, "Failed to write signature part 1 ( block 5 ). Status: %d", resp.status);
         return resp.status;
     }
     PrintAndLogEx(SUCCESS, "Signature part 1 written to block 5");
@@ -12920,11 +12920,11 @@ static int CmdHF14AGen4_GDM_SetSig(const char *Cmd) {
     clearCommandBuffer();
     SendCommandNG(CMD_HF_MIFARE_WRITEBL_EX, (uint8_t *)&write_payload, sizeof(write_payload));
     if (WaitForResponseTimeout(CMD_HF_MIFARE_WRITEBL_EX, &resp, 1500) == false) {
-        PrintAndLogEx(FAILED, "Failed to write signature part 2 (block 6): timeout");
+        PrintAndLogEx(FAILED, "Failed to write signature part 2 ( block 6 ): timeout");
         return PM3_ETIMEOUT;
     }
     if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "Failed to write signature part 2 (block 6). Status: %d", resp.status);
+        PrintAndLogEx(FAILED, "Failed to write signature part 2 ( block 6 ). Status: %d", resp.status);
         return resp.status;
     }
     PrintAndLogEx(SUCCESS, "Signature part 2 written to block 6");
@@ -12941,7 +12941,7 @@ static int CmdHF14AGen4_GDM_SetSig(const char *Cmd) {
         if (res != PM3_SUCCESS) {
             return res;
         }
-        PrintAndLogEx(SUCCESS, "Enabled signature sector in config (config[13] = 0x5A)");
+        PrintAndLogEx(SUCCESS, "Enabled signature sector in config ( config[13] = 0x5A )");
     } else {
         PrintAndLogEx(INFO, "Signature sector already enabled in config");
     }
@@ -12959,11 +12959,11 @@ static int CmdHF14AGen4_GDM_SetSig(const char *Cmd) {
     clearCommandBuffer();
     SendCommandNG(CMD_HF_MIFARE_WRITEBL_EX, (uint8_t *)&trailer_payload, sizeof(trailer_payload));
     if (WaitForResponseTimeout(CMD_HF_MIFARE_WRITEBL_EX, &resp, 1500) == false) {
-        PrintAndLogEx(FAILED, "Failed to write signature sector trailer (hidden block 7): timeout");
+        PrintAndLogEx(FAILED, "Failed to write signature sector trailer ( hidden block 7 ): timeout");
         return PM3_ETIMEOUT;
     }
     if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "Failed to write signature sector trailer (hidden block 7). Status: %d", resp.status);
+        PrintAndLogEx(FAILED, "Failed to write signature sector trailer ( hidden block 7 ). Status: %d", resp.status);
         return resp.status;
     }
     PrintAndLogEx(SUCCESS, "Signature sector trailer written to hidden block 7");
@@ -13141,21 +13141,21 @@ static int CmdHF14AGen4_GDM_GetSc(const char *Cmd) {
     CLIParserInit(&ctx, "hf mf gdmgetsc",
                   "Get sector data from a GDM card.\n"
                   "Without `--2k` / `--4k` sector 17 is the MFC EV1 signature sector, read from hidden blocks 4-7.\n"
-                  "With no wakeup flag it auto-detects the card's access mode (gen1a, gdm alt, or WUPA magic auth).",
+                  "With no wakeup flag it auto-detects the card's access mode ( gen1a, gdm alt, or WUPA magic auth ).",
                   "hf mf gdmgetsc -s 0\n"
                   "hf mf gdmgetsc -s 17 -v\n"
                   "hf mf gdmgetsc -s 39 --4k"
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_int1("s", "sec", "<dec>", "sector number (0-15, 17; 2K 0-31; 4K 0-39)"),
+        arg_int1("s", "sec", "<dec>", "sector number ( 0-15, 17; 2K 0-31; 4K 0-39 )"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
-        arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
-        arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
-        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
-        arg_lit0(NULL, "wupa", "access: force regular wakeup (WUPA + magic auth with key)"),
+        arg_str0("k", "key", "<hex>", "key 6 bytes ( only for --wupa mode )"),
+        arg_lit0(NULL, "gdm", "access: force gdm alt ( 20/23 ) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a ( 40/43 ) magic wakeup"),
+        arg_lit0(NULL, "wupa", "access: force regular wakeup ( WUPA + magic auth with key )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -13263,7 +13263,7 @@ static int CmdHF14AGen4_GDM_View(const char *Cmd) {
     CLIParserInit(&ctx, "hf mf gdmview",
                   "View GDM card memory.\n"
                   "Shows 1K, or 1K+ if the MFC EV1 signature sector is enabled in the config. 2K and 4K need `--2k` / `--4k`.\n"
-                  "With no wakeup flag it auto-detects the card's access mode (gen1a, gdm alt, or WUPA magic auth).",
+                  "With no wakeup flag it auto-detects the card's access mode ( gen1a, gdm alt, or WUPA magic auth ).",
                   "hf mf gdmview\n"
                   "hf mf gdmview -v --gen1a\n"
                   "hf mf gdmview --4k"
@@ -13273,10 +13273,10 @@ static int CmdHF14AGen4_GDM_View(const char *Cmd) {
         arg_lit0("v", "verbose", "verbose output"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
-        arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
-        arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
-        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
-        arg_lit0(NULL, "wupa", "access: force regular wakeup (WUPA + magic auth with key)"),
+        arg_str0("k", "key", "<hex>", "key 6 bytes ( only for --wupa mode )"),
+        arg_lit0(NULL, "gdm", "access: force gdm alt ( 20/23 ) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a ( 40/43 ) magic wakeup"),
+        arg_lit0(NULL, "wupa", "access: force regular wakeup ( WUPA + magic auth with key )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -13310,10 +13310,10 @@ static int CmdHF14AGen4_GDM_View(const char *Cmd) {
 static int CmdHF14AGen4_GDM_Save(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mf gdmsave",
-                  "Save GDM card memory to file (bin/json) or into emulator memory.\n"
+                  "Save GDM card memory to file ( bin/json ) or into emulator memory.\n"
                   "Saves 1K, or 1K+ if the MFC EV1 signature sector is enabled in the config. 2K and 4K need `--2k` / `--4k`.\n"
                   "Block 0 is saved with the UID the card selects with. The config is not saved.\n"
-                  "With no wakeup flag it auto-detects the card's access mode (gen1a, gdm alt, or WUPA magic auth).",
+                  "With no wakeup flag it auto-detects the card's access mode ( gen1a, gdm alt, or WUPA magic auth ).",
                   "hf mf gdmsave\n"
                   "hf mf gdmsave -f mydump --gen1a\n"
                   "hf mf gdmsave --emu\n"
@@ -13325,10 +13325,10 @@ static int CmdHF14AGen4_GDM_Save(const char *Cmd) {
         arg_lit0(NULL, "emu", "to emulator memory"),
         arg_lit0(NULL, "2k", "MIFARE Classic/Plus 2k"),
         arg_lit0(NULL, "4k", "MIFARE Classic 4k / S70"),
-        arg_str0("k", "key", "<hex>", "key 6 bytes (only for --wupa mode)"),
-        arg_lit0(NULL, "gdm", "access: force gdm alt (20/23) magic wakeup"),
-        arg_lit0(NULL, "gen1a", "access: force gen1a (40/43) magic wakeup"),
-        arg_lit0(NULL, "wupa", "access: force regular wakeup (WUPA + magic auth with key)"),
+        arg_str0("k", "key", "<hex>", "key 6 bytes ( only for --wupa mode )"),
+        arg_lit0(NULL, "gdm", "access: force gdm alt ( 20/23 ) magic wakeup"),
+        arg_lit0(NULL, "gen1a", "access: force gen1a ( 40/43 ) magic wakeup"),
+        arg_lit0(NULL, "wupa", "access: force regular wakeup ( WUPA + magic auth with key )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -13421,25 +13421,25 @@ static int CmdHF14AMfValue(const char *Cmd) {
                   "hf mf value --blk 16 -k FFFFFFFFFFFF --inc 10\n"
                   "hf mf value --blk 16 -k FFFFFFFFFFFF -b --dec 10\n"
                   "hf mf value --blk 16 -k FFFFFFFFFFFF -b --get\n"
-                  "hf mf value --blk 16 -k FFFFFFFFFFFF --res --transfer 30 --tk FFFFFFFFFFFF --> transfer block 16 value to block 30 (even if block can't be incremented by ACL)\n"
+                  "hf mf value --blk 16 -k FFFFFFFFFFFF --res --transfer 30 --tk FFFFFFFFFFFF --> transfer block 16 value to block 30 ( even if block can't be incremented by ACL )\n"
                   "hf mf value --get -d 87D612007829EDFF87D6120011EE11EE\n"
                  );
     void *argtable[] = {
         arg_param_begin,
         arg_str0("k", "key", "<hex>", "key, 6 hex bytes"),
-        arg_lit0("a", NULL, "input key type is key A (def)"),
+        arg_lit0("a", NULL, "input key type is key A ( def )"),
         arg_lit0("b", NULL, "input key type is key B"),
-        arg_u64_0(NULL, "inc", "<dec>", "Increment value by X (0 - 2147483647)"),
-        arg_u64_0(NULL, "dec", "<dec>", "Decrement value by X (0 - 2147483647)"),
-        arg_u64_0(NULL, "set", "<dec>", "Set value to X (-2147483647 - 2147483647)"),
-        arg_u64_0(NULL, "transfer", "<dec>", "Transfer value to other block (after inc/dec/restore)"),
-        arg_str0(NULL, "tkey", "<hex>", "transfer key, 6 hex bytes (if transfer is preformed to other sector)"),
-        arg_lit0(NULL, "ta", "transfer key type is key A (def)"),
+        arg_u64_0(NULL, "inc", "<dec>", "Increment value by X ( 0 - 2147483647 )"),
+        arg_u64_0(NULL, "dec", "<dec>", "Decrement value by X ( 0 - 2147483647 )"),
+        arg_u64_0(NULL, "set", "<dec>", "Set value to X ( -2147483647 - 2147483647 )"),
+        arg_u64_0(NULL, "transfer", "<dec>", "Transfer value to other block ( after inc/dec/restore )"),
+        arg_str0(NULL, "tkey", "<hex>", "transfer key, 6 hex bytes ( if transfer is preformed to other sector )"),
+        arg_lit0(NULL, "ta", "transfer key type is key A ( def )"),
         arg_lit0(NULL, "tb", "transfer key type is key B"),
         arg_lit0(NULL, "get", "Get value from block"),
-        arg_lit0(NULL, "res", "Restore (copy value to card buffer, should be used with --transfer)"),
+        arg_lit0(NULL, "res", "Restore ( copy value to card buffer, should be used with --transfer )"),
         arg_int0(NULL, "blk", "<dec>", "block number"),
-        arg_str0("d", "data", "<hex>", "block data to extract values from (16 hex bytes)"),
+        arg_str0("d", "data", "<hex>", "block data to extract values from ( 16 hex bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -13734,7 +13734,7 @@ static int CmdHFMFHidEncode(const char *Cmd) {
     CLIParserInit(&ctx, "hf mf encodehid",
                   "Encode HID/Wiegand data to a MIFARE Classic card\n"
                   "Use one of --bin, --raw, --new, or --wiegand/--fc/--cn",
-                  "hf mf encodehid --bin 10001111100000001010100011            -> FC 31 CN 337 (H10301)\n"
+                  "hf mf encodehid --bin 10001111100000001010100011            -> FC 31 CN 337 ( H10301 )\n"
                   "hf mf encodehid --raw 063E02A3\n"
                   "hf mf encodehid --new 068F80A8C0\n"
                   "hf mf encodehid -w H10301 --fc 31 --cn 337\n"
@@ -14034,7 +14034,7 @@ static int CmdHF14AMfInfo(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int0(NULL, "blk", "<dec>", "block number"),
-        arg_lit0("a", NULL, "input key type is key A (def)"),
+        arg_lit0("a", NULL, "input key type is key A ( def )"),
         arg_lit0("b", NULL, "input key type is key B"),
         arg_str0("k", "key", "<hex>", "key, 6 hex bytes"),
         arg_lit0("n", "nack", "do nack test"),
@@ -14400,13 +14400,13 @@ static int CmdHF14AMfInfo(const char *Cmd) {
             PrintAndLogEx(SUCCESS, "Fudan FM11RF32N");
         } else if (fKeyType == MF_KEY_BD && memcmp(fkey, k32n2, sizeof(fkey)) == 0
                    && card.sak == 0x18 && memcmp(blockdata + 5, "\x18\x02\x00\x46\x44\x53\x37\x30\x56\x30\x31", 11) == 0) {
-            PrintAndLogEx(SUCCESS, "Fudan FM11RF32N (variant)");
+            PrintAndLogEx(SUCCESS, "Fudan FM11RF32N ( variant )");
         } else if (fKeyType == MF_KEY_BD && memcmp(fkey, k08, sizeof(fkey)) == 0
                    && card.sak == 0x19 && memcmp(blockdata + 8, "\x69\x44\x4C\x4B\x56\x32\x01\x92", 8) == 0) {
-            PrintAndLogEx(SUCCESS, "Fudan-based iDTRONICS IDT M1K ? (SAK=19)");
+            PrintAndLogEx(SUCCESS, "Fudan-based iDTRONICS IDT M1K ? ( SAK=19 )");
         } else if (fKeyType == MF_KEY_BD && memcmp(fkey, k08, sizeof(fkey)) == 0
                    && card.sak == 0x20 && memcmp(blockdata + 8, "\x62\x63\x64\x65\x66\x67\x68\x69", 8) == 0) {
-            PrintAndLogEx(SUCCESS, "Fudan FM11RF32 (SAK=20)");
+            PrintAndLogEx(SUCCESS, "Fudan FM11RF32 ( SAK=20 )");
         } else if (fKeyType == MF_KEY_BD && memcmp(fkey, k08, sizeof(fkey)) == 0
                    && card.sak == 0x28 && (
                        (memcmp(blockdata + 5, "\x28\x04\x00\x90\x10\x15\x01\x00\x00\x00\x00", 11) == 0) ||
@@ -14572,18 +14572,18 @@ static int CmdHF14AMfISEN(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int0(NULL, "blk", "<dec>", "block number"),
-        arg_lit0("a", NULL, "input key type is key A (def)"),
+        arg_lit0("a", NULL, "input key type is key A ( def )"),
         arg_lit0("b", NULL, "input key type is key B"),
         arg_int0("c", NULL, "<dec>", "input key type is key A + offset"),
         arg_str0("k", "key", "<hex>", "key, 6 hex bytes"),
-        arg_int0(NULL, "blk2", "<dec>", "nested block number (default=same)"),
-        arg_lit0(NULL, "a2", "nested input key type is key A (default=same)"),
-        arg_lit0(NULL, "b2", "nested input key type is key B (default=same)"),
+        arg_int0(NULL, "blk2", "<dec>", "nested block number ( default=same )"),
+        arg_lit0(NULL, "a2", "nested input key type is key A ( default=same )"),
+        arg_lit0(NULL, "b2", "nested input key type is key B ( default=same )"),
         arg_int0(NULL, "c2", "<dec>", "nested input key type is key A + offset"),
-        arg_str0(NULL, "key2", "<hex>", "nested key, 6 hex bytes (default=same)"),
-        arg_int0("n", NULL, "<dec>", "number of nonces (default=2)"),
+        arg_str0(NULL, "key2", "<hex>", "nested key, 6 hex bytes ( default=same )"),
+        arg_int0("n", NULL, "<dec>", "number of nonces ( default=2 )"),
         arg_lit0(NULL, "reset", "reset between attempts, even if auth was successful"),
-        arg_lit0(NULL, "hardreset", "hard reset (RF off/on) between attempts, even if auth was successful"),
+        arg_lit0(NULL, "hardreset", "hard reset ( RF off/on ) between attempts, even if auth was successful"),
         arg_lit0(NULL, "addread", "auth(blk)-read(blk)-auth(blk2)"),
         arg_lit0(NULL, "addauth", "auth(blk)-auth(blk)-auth(blk2)"),
         arg_lit0(NULL, "incblk2", "auth(blk)-auth(blk2)-auth(blk2+4)-..."),
@@ -14977,7 +14977,7 @@ static command_t CommandTable[] = {
     {"madread",     CmdMADMFRead,           IfPm3Iso14443a,  "Read data from MAD AID sectors"},
     {"madwrite",    CmdMADMFWrite,          IfPm3Iso14443a,  "Write data to MAD AID sectors"},
     {"madverify",   CmdMADMFVerify,         IfPm3Iso14443a,  "Verify data in MAD AID sectors"},
-    {"personalize", CmdHFMFPersonalize,     IfPm3Iso14443a,  "Personalize UID (MIFARE Classic EV1 only)"},
+    {"personalize", CmdHFMFPersonalize,     IfPm3Iso14443a,  "Personalize UID ( MIFARE Classic EV1 only )"},
     {"rdbl",        CmdHF14AMfRdBl,         IfPm3Iso14443a,  "Read MIFARE Classic block"},
     {"rdsc",        CmdHF14AMfRdSc,         IfPm3Iso14443a,  "Read MIFARE Classic sector"},
     {"restore",     CmdHF14AMfRestore,      IfPm3Iso14443a,  "Restore MIFARE Classic binary file to tag"},

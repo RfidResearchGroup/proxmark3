@@ -127,7 +127,7 @@ static void ict_print_result(ict_tag_type_t type, const uint8_t *decoded_bits, s
                         (type == ICT_TYPE_GT081) ? "ICT GT 081" : "Unknown";
 
     if (type != ICT_TYPE_UNKNOWN) {
-        PrintAndLogEx(SUCCESS, "ICT - Type: " _GREEN_("%s") ", Decoded (%zu bits): " _GREEN_("%s")
+        PrintAndLogEx(SUCCESS, "ICT - Type: " _GREEN_("%s") ", Decoded ( %zu bits ): " _GREEN_("%s")
                       ", Raw: %08x%08x%08x%08x%08x%08x%08x",
                       label, decoded_len, dec_hex,
                       blocks[0], blocks[1], blocks[2], blocks[3], blocks[4], blocks[5], blocks[6]);
@@ -350,7 +350,7 @@ static int CmdICTClone(const char *Cmd) {
     }
 
     if (raw_len != 28) {
-        PrintAndLogEx(ERR, "Data must be 28 bytes (56 HEX characters), got %d", raw_len);
+        PrintAndLogEx(ERR, "Data must be 28 bytes ( 56 HEX characters ), got %d", raw_len);
         return PM3_EINVARG;
     }
 
@@ -412,7 +412,7 @@ static int CmdICTSim(const char *Cmd) {
     }
 
     if (raw_len != 28) {
-        PrintAndLogEx(ERR, "Data must be 28 bytes (56 HEX characters), got %d", raw_len);
+        PrintAndLogEx(ERR, "Data must be 28 bytes ( 56 HEX characters ), got %d", raw_len);
         return PM3_EINVARG;
     }
 

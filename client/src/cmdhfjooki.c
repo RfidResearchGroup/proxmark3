@@ -134,13 +134,13 @@ static const uint8_t nfc_secret[] = { 0x03, 0x9c, 0x25, 0x6f, 0xb9, 0x2e, 0xe8, 
 
 static int jooki_encode(uint8_t *iv, uint8_t tid, uint8_t fid, uint8_t *uid, uint8_t *out) {
     if (out == NULL) {
-        PrintAndLogEx(ERR, "(encode jooki) base64ndef param is NULL");
+        PrintAndLogEx(ERR, "( encode jooki ) base64ndef param is NULL");
         return PM3_EINVARG;
     }
 
     out[0] = 0x00;
     if (iv == NULL || uid == NULL) {
-        PrintAndLogEx(ERR, "(encode jooki) iv or uid param is NULL");
+        PrintAndLogEx(ERR, "( encode jooki ) iv or uid param is NULL");
         return PM3_EINVARG;
     }
 
@@ -181,14 +181,14 @@ static int jooki_decode(uint8_t *b64, uint8_t *result) {
             result[i] = ndef[i] ^ nfc_secret[i] ^ ndef[i % 3] ^ nfc_secret[i % 3];
         }
     }
-    PrintAndLogEx(DEBUG, "(decode_jooki) plain......... %s", sprint_hex(result, sizeof(ndef)));
+    PrintAndLogEx(DEBUG, "( decode_jooki ) plain....... %s", sprint_hex(result, sizeof(ndef)));
     return PM3_SUCCESS;
 }
 
 static int jooki_create_ndef(uint8_t *b64ndef, uint8_t *ndefrecord) {
     // sample of url:   https://s.jooki.rocks/s/?s=ONrsVf7jX6IaSNV6
     if (ndefrecord == NULL) {
-        PrintAndLogEx(ERR, "(jooki_create_ndef) ndefrecord param is NULL");
+        PrintAndLogEx(ERR, "( jooki_create_ndef ) ndefrecord param is NULL");
         return PM3_EINVARG;
     }
     memcpy(ndefrecord,
@@ -624,7 +624,7 @@ static int CmdHF14AJookiClone(const char *Cmd) {
         arg_param_begin,
         arg_str0("b", "b64",  "<base64>", "base64 url parameter"),
         arg_str0("d", "data", "<hex>",    "raw NDEF bytes"),
-        arg_str0("p", "pwd",  "<hex>",    "password for authentication (EV1/NTAG 4 bytes)"),
+        arg_str0("p", "pwd",  "<hex>",    "password for authentication ( EV1/NTAG 4 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);

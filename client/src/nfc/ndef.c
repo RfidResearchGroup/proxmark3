@@ -848,12 +848,12 @@ static bool ndef_wifi_print_attribute_length(const char *name, size_t len, size_
     }
 
     if (min_len == max_len) {
-        PrintAndLogEx(WARNING, "%s has invalid length %zu (expected %zu bytes)", name, len, min_len);
+        PrintAndLogEx(WARNING, "%s has invalid length %zu ( expected %zu bytes )", name, len, min_len);
     } else if (multiple > 1) {
-        PrintAndLogEx(WARNING, "%s has invalid length %zu (expected %zu-%zu bytes in multiples of %zu)",
+        PrintAndLogEx(WARNING, "%s has invalid length %zu ( expected %zu-%zu bytes in multiples of %zu )",
                       name, len, min_len, max_len, multiple);
     } else {
-        PrintAndLogEx(WARNING, "%s has invalid length %zu (expected %zu-%zu bytes)", name, len, min_len, max_len);
+        PrintAndLogEx(WARNING, "%s has invalid length %zu ( expected %zu-%zu bytes )", name, len, min_len, max_len);
     }
     return false;
 }
@@ -886,7 +886,7 @@ static void ndef_wifi_decode_oob_password(const uint8_t *value, size_t len) {
             PrintAndLogEx(WARNING, "OOB Device Password ID 0x0007 requires a zero-length password");
         }
     } else if (password_len < 16 || password_len > 32) {
-        PrintAndLogEx(WARNING, "OOB Device Password has invalid password length %zu (expected 16-32 bytes)", password_len);
+        PrintAndLogEx(WARNING, "OOB Device Password has invalid password length %zu ( expected 16-32 bytes )", password_len);
     }
 
     PrintAndLogEx(INFO, "OOB Password");
@@ -1678,7 +1678,7 @@ static void ndefDecodeNxpKll(const NDEFHeader_t *ndef) {
     }
 
     if (p[21] <= 100) {
-        PrintAndLogEx(INFO, "    Tank level...... " _GREEN_("%u") " %%", p[21]);
+        PrintAndLogEx(INFO, "    Tank level...... " _GREEN_("%u") "%%", p[21]);
     } else {
         PrintAndLogEx(INFO, "    Tank level...... unknown ( 0x%02X )", p[21]);
     }
@@ -2070,7 +2070,7 @@ int NDEFDecodeAndPrint(uint8_t *ndef, size_t ndefLen, bool verbose) {
                     uint16_t Size = (ndef[indx + 1]) ? ndef[indx + 1] : 256;
                     uint16_t BytesLockedPerLockBit = 1 << ((ndef[indx + 2] >> 4) & 0x0f);
                     uint16_t bytes_per_page = 1 << (ndef[indx + 2] & 0x0f);
-                    PrintAndLogEx(SUCCESS, " Pages addr (number of pages).... %d", pages_addr);
+                    PrintAndLogEx(SUCCESS, " Pages addr ( number of pages ).. %d", pages_addr);
                     PrintAndLogEx(SUCCESS, " Byte offset (number of bytes)... %d", byte_offset);
                     PrintAndLogEx(SUCCESS, " Lock Area size in bits.......... %u ( %u bytes )", Size, (Size + 7) / 8);
                     PrintAndLogEx(SUCCESS, "        Number of bytes / page... %u", bytes_per_page);
@@ -2091,7 +2091,7 @@ int NDEFDecodeAndPrint(uint8_t *ndef, size_t ndefLen, bool verbose) {
                     // Type 2 Tag spec: Size is in bytes, 0 is 256, the page size is a power of two
                     uint16_t Size = (ndef[indx + 1]) ? ndef[indx + 1] : 256;
                     uint16_t bytes_per_page = 1 << (ndef[indx + 2] & 0x0f);
-                    PrintAndLogEx(SUCCESS, "Pages addr (number of pages).... %u", pages_addr);
+                    PrintAndLogEx(SUCCESS, "Pages addr ( number of pages ).. %u", pages_addr);
                     PrintAndLogEx(SUCCESS, "Byte offset (number of bytes)... %u", byte_offset);
                     PrintAndLogEx(SUCCESS, "Reserved area size in bytes..... %u", Size);
                     PrintAndLogEx(SUCCESS, "       Number of bytes / page... %u", bytes_per_page);
@@ -2517,7 +2517,7 @@ static int ndef_type4_apdu(ndef_type4_exchange_t exchange, const uint8_t *apdu, 
 
     uint16_t sw = get_sw(resp, *resp_len);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "%s failed (%04x - %s).", what, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "%s failed ( %04x - %s ).", what, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         return PM3_ESOFT;
     }
     return PM3_SUCCESS;
@@ -2547,7 +2547,7 @@ int NDEFType4SelectApp(ndef_type4_exchange_t exchange, bool try_v1, bool *is_v1)
     }
 
     if (try_v1 == false) {
-        PrintAndLogEx(ERR, "Selecting NDEF aid failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Selecting NDEF aid failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         return PM3_ESOFT;
     }
 

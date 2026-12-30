@@ -61,7 +61,7 @@ static void lookup_chipid_short(uint32_t iChipID, uint32_t mem_used, uint32_t fl
     if (IfPm5()) {
         PrintAndLogEx(NORMAL, "    MCU....... " _YELLOW_("%s"), "AT32F437");
         uint32_t mem_kb = flash_size / 1024;
-        PrintAndLogEx(NORMAL, "    Memory.... " _YELLOW_("%u") " KB ( " _YELLOW_("%2.0f%%") " used )"
+        PrintAndLogEx(NORMAL, "    Memory.... " _YELLOW_("%u") " KB ( " _YELLOW_("%2.0f") "%% used )"
                       , mem_kb
                       , mem_kb == 0 ? 0.0f : (float)mem_used / (mem_kb * 1024) * 100
                      );
@@ -165,7 +165,7 @@ static void lookup_chipid_short(uint32_t iChipID, uint32_t mem_used, uint32_t fl
             break;
     }
 
-    PrintAndLogEx(NORMAL, "    Memory.... " _YELLOW_("%u") " KB ( " _YELLOW_("%2.0f%%") " used )"
+    PrintAndLogEx(NORMAL, "    Memory.... " _YELLOW_("%u") " KB ( " _YELLOW_("%2.0f") "%% used )"
                   , mem_avail
                   , mem_avail == 0 ? 0.0f : (float)mem_used / (mem_avail * 1024) * 100
                  );
@@ -181,7 +181,7 @@ static void lookupChipID(uint32_t iChipID, uint32_t mem_used, uint32_t flash_siz
     if (IfPm5()) {
         PrintAndLogEx(NORMAL, "  --= uC: AT32F437");
         uint32_t mem_kb = flash_size / 1024;
-        PrintAndLogEx(NORMAL, "  --= Nonvolatile Program Memory Size: %u KB, Used: %u bytes (%2.0f%%)"
+        PrintAndLogEx(NORMAL, "  --= Nonvolatile Program Memory Size: %u KB, Used: %u bytes ( " _YELLOW_("%2.0f") "%% used )"
                       , mem_kb
                       , mem_used
                       , mem_kb == 0 ? 0.0f : (float)mem_used / (mem_kb * 1024) * 100
@@ -439,7 +439,7 @@ static void lookupChipID(uint32_t iChipID, uint32_t mem_used, uint32_t flash_siz
             break;
     }
 
-    PrintAndLogEx(NORMAL, "  --= %s " _YELLOW_("%uK") " bytes ( " _YELLOW_("%2.0f%%") " used )"
+    PrintAndLogEx(NORMAL, "  --= %s " _YELLOW_("%uK") " bytes ( " _YELLOW_("%2.0f") "%% used )"
                   , asBuff
                   , mem_avail
                   , mem_avail == 0 ? 0.0f : (float)mem_used / (mem_avail * 1024) * 100
@@ -694,7 +694,7 @@ static int CmdReadmem(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_u64_0("a", "adr", "<dec>", "flash address to start reading from"),
-        arg_u64_0("l", "len", "<dec>", "length (default 32 or 512KB)"),
+        arg_u64_0("l", "len", "<dec>", "length ( default 32 or 512KB )"),
         arg_str0("f", "file", "<fn>", "save to file"),
         arg_u64_0("c", "cols", "<dec>", "column breaks"),
         arg_lit0("r", "raw", "use raw address mode: read from anywhere, not just flash"),
@@ -772,13 +772,13 @@ static int CmdSetDivisor(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hw setlfdivisor",
-                  "Drive LF antenna at 12 MHz / (divisor + 1).",
+                  "Drive LF antenna at 12 MHz / ( divisor + 1 ).",
                   "hw setlfdivisor -d 88"
                  );
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_1("d", "div", "<dec>", "19 - 255 divisor value (def 95)"),
+        arg_u64_1("d", "div", "<dec>", "19 - 255 divisor value ( def 95 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -828,16 +828,16 @@ static int CmdSetHFThreshold(const char *Cmd) {
                   "Set thresholds in HF/14a and LEGIC mode.\n"
                   "On PM5, omit all options to read the thresholds. Omitted values are preserved on writes.\n"
                   "On PM3 and older PM5 firmware, omitted values default to 7, 20 and 8.",
-                  "hw sethfthresh                   -> show current thresholds (PM5)\n"
+                  "hw sethfthresh                   -> show current thresholds ( PM5 )\n"
                   "hw sethfthresh -t 16             -> change the reader threshold\n"
                   "hw sethfthresh -t 7 -i 20 -l 8   -> restore defaults"
                  );
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("t", "thresh", "<dec>", "14a reader threshold (1-63)"),
-        arg_int0("i", "high", "<dec>", "14a sniff threshold (1-63)"),
-        arg_int0("l", "legic", "<dec>", "LEGIC threshold (0-255)"),
+        arg_int0("t", "thresh", "<dec>", "14a reader threshold ( 1-63 )"),
+        arg_int0("i", "high", "<dec>", "14a sniff threshold ( 1-63 )"),
+        arg_int0("l", "legic", "<dec>", "LEGIC threshold ( 0-255 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -870,7 +870,7 @@ static int CmdSetHFThreshold(const char *Cmd) {
         if (res == PM3_EDEVNOTSUPP && !read_only) {
             PrintAndLogEx(WARNING, "HF threshold read unavailable. Using defaults for omitted values.");
         } else if (res != PM3_SUCCESS) {
-            PrintAndLogEx(WARNING, "Cannot read HF thresholds (status %d)", res);
+            PrintAndLogEx(WARNING, "Cannot read HF thresholds ( status %d )", res);
             return res;
         } else if (read_only) {
             PrintAndLogEx(INFO, "14a reader... " _YELLOW_("%u"), params.threshold);
@@ -985,15 +985,15 @@ static int CmdDecay(const char *Cmd) {
                   "Measure HF antenna decay after field-off.\n"
                   "Captures how quickly the peak-detect capacitor voltage drops\n"
                   "after the 13.56 MHz field is turned off. Different antenna loading\n"
-                  "(unloaded, booster board, damaged) produces different decay profiles.",
+                  "( unloaded, booster board, damaged ) produces different decay profiles.",
                   "hw decay\n"
                   "hw decay --ms 100  --> stabilize for 100ms before measurement\n"
                   "hw decay --us 5000 --> measure 5ms decay window\n");
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0(NULL, "ms", "<dec>", "Field stabilization time in ms (default: 50)"),
-        arg_int0(NULL, "us", "<dec>", "Measurement window in us (default: 2000)"),
+        arg_int0(NULL, "ms", "<dec>", "Field stabilization time in ms ( default: 50 )"),
+        arg_int0(NULL, "us", "<dec>", "Measurement window in us ( default: 2000 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1037,7 +1037,7 @@ static int CmdDecay(const char *Cmd) {
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "-------- " _CYAN_("HF Decay Measurement") " ----------");
-    PrintAndLogEx(SUCCESS, "Baseline (field on).... " _YELLOW_("%d") " mV  (%.2f V)",
+    PrintAndLogEx(SUCCESS, "Baseline ( field on ).. " _YELLOW_("%d") " mV  ( %.2f V )",
                   baseline_mv, baseline_mv / 1000.0);
     PrintAndLogEx(SUCCESS, "Samples captured....... %d", num_samples);
     PrintAndLogEx(SUCCESS, "Sample interval........ ~%d us", sample_interval_us);
@@ -1083,16 +1083,16 @@ static int CmdDecay(const char *Cmd) {
         uint32_t t_half_us = (num_samples > 1)
                              ? (uint32_t)t_half_idx * measure_window_us / (num_samples - 1)
                              : 0;
-        PrintAndLogEx(SUCCESS, "Time to 50%% decay..... ~" _YELLOW_("%d") " us (sample %d)", t_half_us, t_half_idx);
+        PrintAndLogEx(SUCCESS, "Time to 50%% decay..... ~" _YELLOW_("%d") " us ( sample %d )", t_half_us, t_half_idx);
     } else {
         PrintAndLogEx(INFO, "Voltage did not reach 50%% decay within measurement window");
     }
 
     uint16_t final_mv = samples[num_samples - 1];
     double final_pct = (ref_mv > 0) ? 100.0 * final_mv / ref_mv : 0;
-    PrintAndLogEx(SUCCESS, "Final voltage.......... %d raw (%.1f%% of peak)", final_mv, final_pct);
+    PrintAndLogEx(SUCCESS, "Final voltage.......... %d raw ( %.1f%% of peak )", final_mv, final_pct);
     PrintAndLogEx(NORMAL, "");
-    PrintAndLogEx(INFO, "Note: decay samples use fast ADC (~5us/sample, relative values)");
+    PrintAndLogEx(INFO, "Note: decay samples use fast ADC ( ~5us/sample, relative values )");
 
     // Load into graph window
     for (uint16_t i = 0; i < num_samples; i++) {
@@ -1103,7 +1103,7 @@ static int CmdDecay(const char *Cmd) {
     RepaintGraphWindow();
 
     PrintAndLogEx(NORMAL, "");
-    PrintAndLogEx(INFO, "Decay curve loaded into graph window (mV vs sample index)");
+    PrintAndLogEx(INFO, "Decay curve loaded into graph window ( mV vs sample index )");
     PrintAndLogEx(NORMAL, "");
 
     return PM3_SUCCESS;
@@ -1476,9 +1476,9 @@ static int CmdTearoff(const char *Cmd) {
     CLIParserInit(&ctx, "hw tearoff",
                   "Configure a tear-off hook for the next write command supporting tear-off\n"
                   "After having been triggered by a write command, the tear-off hook is deactivated\n"
-                  "Delay (in us) must be between 1 and 65535 (65ms). Precision is about 1/3us.",
+                  "Delay ( in us ) must be between 1 and 65535 ( 65ms ). Precision is about 1/3us.",
                   "hw tearoff --delay 1200 --> define delay of 1200us\n"
-                  "hw tearoff --on --> (re)activate a previously defined delay\n"
+                  "hw tearoff --on --> ( re )activate a previously defined delay\n"
                   "hw tearoff --off --> deactivate a previously activated but not yet triggered hook\n"
                   "hw tearoff --list --> list commands implementing tear-off hooks\n");
 
@@ -1512,7 +1512,7 @@ static int CmdTearoff(const char *Cmd) {
         PrintAndLogEx(INFO, "  hf iclass creditepurse");
         PrintAndLogEx(INFO, "  hf iclass wrbl");
         PrintAndLogEx(INFO, "  hf mf wrbl");
-        PrintAndLogEx(INFO, "  hf mfu wrbl (with --skip 3)");
+        PrintAndLogEx(INFO, "  hf mfu wrbl ( with --skip 3 )");
         PrintAndLogEx(INFO, "  hf topaz wrbl");
         PrintAndLogEx(INFO, "  lf em 4x05 write");
         PrintAndLogEx(INFO, "  lf em 4x50 wrbl");
@@ -1575,7 +1575,7 @@ static int CmdTia(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
     CLIParserFree(ctx);
 
-    PrintAndLogEx(INFO, "Triggering new Timing Interval Acquisition (TIA)...");
+    PrintAndLogEx(INFO, "Triggering new Timing Interval Acquisition ( TIA )...");
     clearCommandBuffer();
     SendCommandNG(CMD_TIA, NULL, 0);
     PacketResponseNG resp;
@@ -1674,7 +1674,7 @@ static int CmdPing(const char *Cmd) {
         tus = usclock() - tus;
         double tms = (double)tus / 1000.0;
         if (resp.status != PM3_SUCCESS) {
-            PrintAndLogEx(ERR, "Ping failed (status %d)", resp.status);
+            PrintAndLogEx(ERR, "Ping failed ( status %d )", resp.status);
             return resp.status;
         }
         if (resp.length != len) {
@@ -1833,7 +1833,7 @@ static command_t CommandTable[] = {
     {"ping", CmdPing, IfPm3Present, "Test if the Proxmark3 is responsive"},
     {"readmem", CmdReadmem, IfPm3Present, "Read from MCU flash"},
     {"reset", CmdReset, IfPm3Present, "Reset the device"},
-    {"setlfdivisor", CmdSetDivisor, IfPm3Lf, "Drive LF antenna at 12MHz / (divisor + 1)"},
+    {"setlfdivisor", CmdSetDivisor, IfPm3Lf, "Drive LF antenna at 12MHz / ( divisor + 1 )"},
     {"sethfthresh", CmdSetHFThreshold, IfPm3Iso14443a, "Set HF thresholds or read them on PM5"},
     {"setmux", CmdSetMux, IfPm3Present, "Set the ADC mux to a specific value"},
     {"standalone", CmdStandalone, IfPm3Present, "Start installed standalone mode on device"},
@@ -2084,7 +2084,7 @@ void pm3_version(bool verbose, bool oneliner) {
 #ifdef HAVE_BLUEZ
     PrintAndLogEx(NORMAL, "  Native BT support......... " _GREEN_("present"));
 #elif defined(HAVE_COREBLUETOOTH)
-    PrintAndLogEx(NORMAL, "  Native BT support......... " _GREEN_("present") " (CoreBluetooth BLE)");
+    PrintAndLogEx(NORMAL, "  Native BT support......... " _GREEN_("present") " ( CoreBluetooth BLE )");
 #else
     PrintAndLogEx(NORMAL, "  Native BT support......... " _YELLOW_("absent"));
 #endif
@@ -2120,7 +2120,7 @@ void pm3_version(bool verbose, bool oneliner) {
             if (IfPm5()) {
                 PrintAndLogEx(NORMAL, "  Firmware.................. " _GREEN_("PM5"));
                 PrintAndLogEx(NORMAL, "  External flash............ %s", IfPm3Flash() ? _GREEN_("present") : _YELLOW_("absent"));
-                PrintAndLogEx(NORMAL, "  BWM (battery/wireless).... %s", pm5_bwm_presence());
+                PrintAndLogEx(NORMAL, "  BWM ( battery/wireless ).. %s", pm5_bwm_presence());
             } else if (IfPm3Rdv4Fw()) {
 
                 // validate signature data

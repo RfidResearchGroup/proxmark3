@@ -363,7 +363,7 @@ static int parse_aliro_select_response(const uint8_t *buf, size_t len, aliro_sel
     }
 
     if (fci_value == NULL || fci_len == 0) {
-        PrintAndLogEx(ERR, "SELECT response does not contain FCI template (tag 6F)");
+        PrintAndLogEx(ERR, "SELECT response does not contain FCI template ( tag 6F )");
         return PM3_ECARDEXCHANGE;
     }
 
@@ -443,7 +443,7 @@ static int parse_aliro_select_response(const uint8_t *buf, size_t len, aliro_sel
     }
 
     if (info->have_proprietary_tlv == false) {
-        PrintAndLogEx(ERR, "SELECT response does not contain proprietary information (tag A5)");
+        PrintAndLogEx(ERR, "SELECT response does not contain proprietary information ( tag A5 )");
         return PM3_ECARDEXCHANGE;
     }
 
@@ -463,7 +463,7 @@ static void print_aliro_select_info(const aliro_select_info_t *info) {
         for (size_t i = 0; i < pairs; ++i) {
             uint8_t major = info->versions[(i * 2)];
             uint8_t minor = info->versions[(i * 2) + 1];
-            PrintAndLogEx(INFO, "  %zu) " _YELLOW_("%u.%u") " (0x%02X%02X)", i + 1, major, minor, major, minor);
+            PrintAndLogEx(INFO, "  %zu) " _YELLOW_("%u.%u") " ( 0x%02X%02X )", i + 1, major, minor, major, minor);
         }
 
         if ((info->versions_len % 2) != 0) {
@@ -476,9 +476,9 @@ static void print_aliro_select_info(const aliro_select_info_t *info) {
     if (info->have_type) {
         const char *type_name = get_aliro_application_type_name(info->application_type);
         if (type_name != NULL) {
-            PrintAndLogEx(INFO, "Application type.......... " _YELLOW_("%s") " (0x%04X)", type_name, info->application_type);
+            PrintAndLogEx(INFO, "Application type.......... " _YELLOW_("%s") " ( 0x%04X )", type_name, info->application_type);
         } else {
-            PrintAndLogEx(INFO, "Application type.......... " _YELLOW_("Unknown") " (0x%04X)", info->application_type);
+            PrintAndLogEx(INFO, "Application type.......... " _YELLOW_("Unknown") " ( 0x%04X )", info->application_type);
         }
     } else {
         PrintAndLogEx(INFO, "Application type.......... not present");
@@ -785,7 +785,7 @@ static int aliro_parse_auth0_response(const uint8_t *buf, size_t len, aliro_auth
         switch (tlv.tag) {
             case 0x86:
                 if (tlv.len != 65 || value[0] != 0x04) {
-                    PrintAndLogEx(ERR, "Invalid AUTH0 tag 0x86 length/format (%zu)", tlv.len);
+                    PrintAndLogEx(ERR, "Invalid AUTH0 tag 0x86 length/format ( %zu )", tlv.len);
                     return PM3_ECARDEXCHANGE;
                 }
                 out->have_endpoint_ephemeral_public_key = true;
@@ -794,7 +794,7 @@ static int aliro_parse_auth0_response(const uint8_t *buf, size_t len, aliro_auth
                 break;
             case 0x9D:
                 if (tlv.len != 64) {
-                    PrintAndLogEx(ERR, "Invalid AUTH0 cryptogram length (%zu)", tlv.len);
+                    PrintAndLogEx(ERR, "Invalid AUTH0 cryptogram length ( %zu )", tlv.len);
                     return PM3_ECARDEXCHANGE;
                 }
                 out->have_cryptogram = true;
@@ -824,7 +824,7 @@ static int aliro_parse_auth0_response(const uint8_t *buf, size_t len, aliro_auth
     }
 
     if (out->have_endpoint_ephemeral_public_key == false) {
-        PrintAndLogEx(ERR, "AUTH0 response does not contain endpoint ephemeral public key (tag 0x86)");
+        PrintAndLogEx(ERR, "AUTH0 response does not contain endpoint ephemeral public key ( tag 0x86 )");
         return PM3_ECARDEXCHANGE;
     }
     return PM3_SUCCESS;
@@ -849,7 +849,7 @@ static int aliro_parse_auth1_plaintext(const uint8_t *buf, size_t len, aliro_aut
         switch (tlv.tag) {
             case 0x4E:
                 if (tlv.len != sizeof(out->key_slot)) {
-                    PrintAndLogEx(ERR, "Invalid AUTH1 key_slot size (%zu)", tlv.len);
+                    PrintAndLogEx(ERR, "Invalid AUTH1 key_slot size ( %zu )", tlv.len);
                     return PM3_ECARDEXCHANGE;
                 }
                 out->have_key_slot = true;
@@ -857,7 +857,7 @@ static int aliro_parse_auth1_plaintext(const uint8_t *buf, size_t len, aliro_aut
                 break;
             case 0x5A:
                 if (tlv.len != 65 || value[0] != 0x04) {
-                    PrintAndLogEx(ERR, "Invalid AUTH1 endpoint public key size/format (%zu)", tlv.len);
+                    PrintAndLogEx(ERR, "Invalid AUTH1 endpoint public key size/format ( %zu )", tlv.len);
                     return PM3_ECARDEXCHANGE;
                 }
                 out->have_endpoint_public_key = true;
@@ -866,7 +866,7 @@ static int aliro_parse_auth1_plaintext(const uint8_t *buf, size_t len, aliro_aut
                 break;
             case 0x9E:
                 if (tlv.len != 64) {
-                    PrintAndLogEx(ERR, "Invalid AUTH1 signature size (%zu)", tlv.len);
+                    PrintAndLogEx(ERR, "Invalid AUTH1 signature size ( %zu )", tlv.len);
                     return PM3_ECARDEXCHANGE;
                 }
                 out->have_signature = true;
@@ -874,7 +874,7 @@ static int aliro_parse_auth1_plaintext(const uint8_t *buf, size_t len, aliro_aut
                 break;
             case 0x5E:
                 if (tlv.len != 2) {
-                    PrintAndLogEx(ERR, "Invalid AUTH1 signaling bitmap size (%zu)", tlv.len);
+                    PrintAndLogEx(ERR, "Invalid AUTH1 signaling bitmap size ( %zu )", tlv.len);
                     return PM3_ECARDEXCHANGE;
                 }
                 out->have_signaling_bitmap = true;
@@ -882,7 +882,7 @@ static int aliro_parse_auth1_plaintext(const uint8_t *buf, size_t len, aliro_aut
                 break;
             case 0x91:
                 if (tlv.len != sizeof(out->credential_signed_timestamp)) {
-                    PrintAndLogEx(ERR, "Invalid AUTH1 credential timestamp size (%zu)", tlv.len);
+                    PrintAndLogEx(ERR, "Invalid AUTH1 credential timestamp size ( %zu )", tlv.len);
                     return PM3_ECARDEXCHANGE;
                 }
                 out->have_credential_signed_timestamp = true;
@@ -890,7 +890,7 @@ static int aliro_parse_auth1_plaintext(const uint8_t *buf, size_t len, aliro_aut
                 break;
             case 0x92:
                 if (tlv.len != sizeof(out->revocation_signed_timestamp)) {
-                    PrintAndLogEx(ERR, "Invalid AUTH1 revocation timestamp size (%zu)", tlv.len);
+                    PrintAndLogEx(ERR, "Invalid AUTH1 revocation timestamp size ( %zu )", tlv.len);
                     return PM3_ECARDEXCHANGE;
                 }
                 out->have_revocation_signed_timestamp = true;
@@ -910,11 +910,11 @@ static int aliro_parse_auth1_plaintext(const uint8_t *buf, size_t len, aliro_aut
     }
 
     if (out->have_signature == false) {
-        PrintAndLogEx(ERR, "AUTH1 plaintext missing signature (tag 0x9E)");
+        PrintAndLogEx(ERR, "AUTH1 plaintext missing signature ( tag 0x9E )");
         return PM3_ECARDEXCHANGE;
     }
     if (out->have_signaling_bitmap == false) {
-        PrintAndLogEx(ERR, "AUTH1 plaintext missing signaling bitmap (tag 0x5E)");
+        PrintAndLogEx(ERR, "AUTH1 plaintext missing signaling bitmap ( tag 0x5E )");
         return PM3_ECARDEXCHANGE;
     }
     if (out->have_key_slot == false && out->have_endpoint_public_key == false) {
@@ -940,7 +940,7 @@ static void aliro_print_signaling_bitmap(uint16_t bitmap) {
     };
     const char *bits = sprint_bin(bitmap_bytes, sizeof(bitmap_bytes));
 
-    PrintAndLogEx(INFO, "Signaling bitmap......... " _YELLOW_("%s") " (" _YELLOW_("0x%04X") ")", bits, bitmap);
+    PrintAndLogEx(INFO, "Signaling bitmap......... " _YELLOW_("%s") " ( " _YELLOW_("0x%04X") " )", bits, bitmap);
     aliro_print_signaling_bit(bits, bitmap, 15, "Reserved/unknown bit set", "Reserved/unknown bit clear");
     aliro_print_signaling_bit(bits, bitmap, 14, "Reserved/unknown bit set", "Reserved/unknown bit clear");
     aliro_print_signaling_bit(bits, bitmap, 13, "Reserved/unknown bit set", "Reserved/unknown bit clear");
@@ -1424,7 +1424,7 @@ aliro_append_tlv(0x4D, state->reader_identifier, 32, auth0_data, sizeof(auth0_da
     PrintAndLogEx(INFO, "Transaction identifier.... %s", sprint_hex_inrow(state->transaction_identifier, 16));
     PrintAndLogEx(INFO, "Requested AUTH0 flow...... %s", auth0_fast_requested ? "fast" : "standard");
     if (flow == ALIRO_FLOW_STANDARD && auth0_fast_requested) {
-        PrintAndLogEx(INFO, "AUTH0 flow override....... fast (k-persistent provided)");
+        PrintAndLogEx(INFO, "AUTH0 flow override....... fast ( k-persistent provided )");
     }
 
     uint8_t auth0_response[ALIRO_MAX_BUFFER] = {0};
@@ -1463,7 +1463,7 @@ aliro_append_tlv(0x4D, state->reader_identifier, 32, auth0_data, sizeof(auth0_da
         PrintAndLogEx(INFO, "AUTH0 cryptogram.......... not present");
     }
     if (endpoint_public_key_x_in != NULL) {
-        PrintAndLogEx(INFO, "Endpoint pubkey X (input). %s", sprint_hex_inrow(endpoint_public_key_x_in, 32));
+        PrintAndLogEx(INFO, "Endpoint pubkey X ( input ). %s", sprint_hex_inrow(endpoint_public_key_x_in, 32));
     }
     if (auth0_fast_requested == false && state->auth0_parsed.have_cryptogram) {
         PrintAndLogEx(WARNING, "AUTH0 returned a cryptogram while standard flow was requested");
@@ -1478,14 +1478,14 @@ aliro_append_tlv(0x4D, state->reader_identifier, 32, auth0_data, sizeof(auth0_da
 
     if (state->auth0_parsed.have_cryptogram) {
         if (kpersistent_len != 32) {
-            PrintAndLogEx(INFO, "AUTH0 fast verify......... skipped (no --k-persistent provided)");
+            PrintAndLogEx(INFO, "AUTH0 fast verify......... skipped ( no --k-persistent provided )");
         } else if (endpoint_public_key_x_in == NULL) {
-            PrintAndLogEx(INFO, "AUTH0 fast verify......... skipped (endpoint public key unavailable)");
+            PrintAndLogEx(INFO, "AUTH0 fast verify......... skipped ( endpoint public key unavailable )");
             if (auth0_fast_requested) {
                 PrintAndLogEx(INFO, "Fast flow................. endpoint public key unavailable, continuing to standard");
             }
         } else {
-            PrintAndLogEx(INFO, "Kpersistent (input)....... " _YELLOW_("%s"), sprint_hex_inrow(kpersistent, 32));
+            PrintAndLogEx(INFO, "Kpersistent ( input )..... " _YELLOW_("%s"), sprint_hex_inrow(kpersistent, 32));
             res = aliro_verify_fast_cryptogram(kpersistent,
                                                state->reader_public_key_x,
                                                state->reader_identifier,
@@ -1761,7 +1761,7 @@ static void aliro_read_print_auth1_report(const aliro_read_state_t *state) {
     PrintAndLogEx(INFO, "  BleSKDevice............... %s", sprint_hex_inrow(state->standard_result.keys.ble_sk_device, 32));
     PrintAndLogEx(INFO, "  URSK...................... %s", sprint_hex_inrow(state->standard_result.keys.ursk, 32));
     if (state->standard_result.keys.kpersistent_present) {
-        PrintAndLogEx(INFO, "  Kpersistent (derived)..... " _YELLOW_("%s"), sprint_hex_inrow(state->standard_result.keys.kpersistent, 32));
+        PrintAndLogEx(INFO, "  Kpersistent ( derived )... " _YELLOW_("%s"), sprint_hex_inrow(state->standard_result.keys.kpersistent, 32));
     }
 }
 
@@ -1816,7 +1816,7 @@ static void aliro_print_bytes_or_ascii(const char *label, const uint8_t *data, s
         return;
     }
     if (data_len == 0) {
-        PrintAndLogEx(INFO, "%s (empty)", label);
+        PrintAndLogEx(INFO, "%s ( empty )", label);
         return;
     }
 
@@ -1847,14 +1847,14 @@ static int aliro_add_scope(aliro_step_up_scopes_t *scopes, const char *scope) {
         return PM3_EINVARG;
     }
     if (strlen(scope) > ALIRO_MAX_STEP_UP_SCOPE_LEN) {
-        PrintAndLogEx(ERR, "step-up scope `%s` is too long (max %d chars)", scope, ALIRO_MAX_STEP_UP_SCOPE_LEN);
+        PrintAndLogEx(ERR, "step-up scope `%s` is too long ( max %d chars )", scope, ALIRO_MAX_STEP_UP_SCOPE_LEN);
         return PM3_EINVARG;
     }
     if (aliro_scope_exists(scopes, scope)) {
         return PM3_SUCCESS;
     }
     if (scopes->count >= ALIRO_MAX_STEP_UP_SCOPES) {
-        PrintAndLogEx(ERR, "Too many step-up scopes (max %d)", ALIRO_MAX_STEP_UP_SCOPES);
+        PrintAndLogEx(ERR, "Too many step-up scopes ( max %d )", ALIRO_MAX_STEP_UP_SCOPES);
         return PM3_EOVFLOW;
     }
 
@@ -2326,7 +2326,7 @@ static int aliro_step_up_build_device_request(const char *const *document_types,
         err = cbor_encoder_close_container(&root, &request_map);
     }
     if (err != CborNoError) {
-        PrintAndLogEx(ERR, "Failed to encode step-up DeviceRequest CBOR (%s)", cbor_error_string(err));
+        PrintAndLogEx(ERR, "Failed to encode step-up DeviceRequest CBOR ( %s )", cbor_error_string(err));
         return PM3_ESOFT;
     }
 
@@ -2355,7 +2355,7 @@ static int aliro_step_up_wrap_session_data(const uint8_t *ciphertext, size_t cip
         err = cbor_encoder_close_container(&root, &map);
     }
     if (err != CborNoError) {
-        PrintAndLogEx(ERR, "Failed to encode SessionData CBOR (%s)", cbor_error_string(err));
+        PrintAndLogEx(ERR, "Failed to encode SessionData CBOR ( %s )", cbor_error_string(err));
         return PM3_ESOFT;
     }
 
@@ -2698,7 +2698,7 @@ static int aliro_step_up_print_issuer_auth_protected_entry(const CborValue *key,
 
     int64_t algorithm = 0;
     if (cbor_value_is_integer(value) && cbor_value_get_int64(value, &algorithm) == CborNoError) {
-        PrintAndLogEx(INFO, "%s %" PRId64 " (%s)",
+        PrintAndLogEx(INFO, "%s %" PRId64 " ( %s )",
                       label, algorithm, aliro_cose_algorithm_name(algorithm));
     } else {
         (void)aliro_cbor_print_scalar_fmt(fmt, "signature algorithm", value);
@@ -2820,7 +2820,7 @@ static void aliro_step_up_print_mso_device_key_info(const CborValue *device_key_
     if (cose_info.have_algorithm) {
         char label[96] = {0};
         aliro_print_make_label(fmt, "device key alg", label, sizeof(label));
-        PrintAndLogEx(INFO, "%s %" PRId64 " (%s)",
+        PrintAndLogEx(INFO, "%s %" PRId64 " ( %s )",
                       label, cose_info.algorithm, aliro_cose_algorithm_name(cose_info.algorithm));
     }
 
@@ -3203,7 +3203,7 @@ static int aliro_step_up_print_device_response(const uint8_t *device_response, s
     CborValue root;
     CborError err = cbor_parser_init(device_response, device_response_len, 0, &parser, &root);
     if (err != CborNoError) {
-        PrintAndLogEx(ERR, "Failed to parse DeviceResponse CBOR (%s)", cbor_error_string(err));
+        PrintAndLogEx(ERR, "Failed to parse DeviceResponse CBOR ( %s )", cbor_error_string(err));
         return PM3_ESOFT;
     }
     if (!cbor_value_is_map(&root)) {
@@ -3528,14 +3528,14 @@ static int CmdHFAliroRead(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "k-persistent,key-persistent,kpersistent,keypersistent,kp", "<hex>", "Kpersistent (32 bytes, optional; used for fast cryptogram verification)"),
-        arg_str1("g", "reader-group-id,readergroupid,rgi", "<hex>", "Reader group identifier (16 bytes)"),
-        arg_str0("s", "reader-sub-group-id,readersubid,rsi", "<hex>", "Reader subgroup identifier (16 bytes, default: all zeroes)"),
-        arg_str1("p", "reader-private-key,readerprivkey,rpk", "<pem|der-b64|der-hex|scalar-b64|scalar-hex|path>", "Reader private key (P-256): PEM, DER hex, scalar hex/base64, or file path"),
-        arg_str0("t", "transaction-id,ti", "<hex>", "Transaction identifier (16 bytes, optional; random if omitted)"),
-        arg_str0("e", "endpoint-public-key,endpointpublickey,epk", "<hex>", "Endpoint public key for AUTH0 fast verification (32-byte X or 65-byte uncompressed)"),
-        arg_str0("f", "flow", "<step-up|standard|fast>", "Transaction flow (default: step-up)"),
-        arg_str0(NULL, "step-up-scopes", "<scope1,scope2>", "Comma-separated step-up scopes (default: matter1)"),
+        arg_str0("k", "k-persistent,key-persistent,kpersistent,keypersistent,kp", "<hex>", "Kpersistent ( 32 bytes, optional; used for fast cryptogram verification )"),
+        arg_str1("g", "reader-group-id,readergroupid,rgi", "<hex>", "Reader group identifier ( 16 bytes )"),
+        arg_str0("s", "reader-sub-group-id,readersubid,rsi", "<hex>", "Reader subgroup identifier ( 16 bytes, default: all zeroes )"),
+        arg_str1("p", "reader-private-key,readerprivkey,rpk", "<pem|der-b64|der-hex|scalar-b64|scalar-hex|path>", "Reader private key ( P-256 ): PEM, DER hex, scalar hex/base64, or file path"),
+        arg_str0("t", "transaction-id,ti", "<hex>", "Transaction identifier ( 16 bytes, optional; random if omitted )"),
+        arg_str0("e", "endpoint-public-key,endpointpublickey,epk", "<hex>", "Endpoint public key for AUTH0 fast verification ( 32-byte X or 65-byte uncompressed )"),
+        arg_str0("f", "flow", "<step-up|standard|fast>", "Transaction flow ( default: step-up )"),
+        arg_str0(NULL, "step-up-scopes", "<scope1,scope2>", "Comma-separated step-up scopes ( default: matter1 )"),
         arg_lit0("a", "apdu", "Show APDU requests and responses"),
         arg_param_end
     };
@@ -3600,29 +3600,29 @@ static int CmdHFAliroRead(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (reader_group_identifier_len != 16) {
-        PrintAndLogEx(ERR, "readergroupid must be 16 bytes (got %d)", reader_group_identifier_len);
+        PrintAndLogEx(ERR, "readergroupid must be 16 bytes ( got %d )", reader_group_identifier_len);
         return PM3_EINVARG;
     }
     if (reader_group_sub_identifier_len != 0 && reader_group_sub_identifier_len != 16) {
-        PrintAndLogEx(ERR, "readersubid must be 16 bytes (got %d)", reader_group_sub_identifier_len);
+        PrintAndLogEx(ERR, "readersubid must be 16 bytes ( got %d )", reader_group_sub_identifier_len);
         return PM3_EINVARG;
     }
     if (ensure_ec_private_key(reader_private_key_text, MBEDTLS_ECP_DP_SECP256R1,
                               reader_private_key, sizeof(reader_private_key)) != PM3_SUCCESS) {
         PrintAndLogEx(ERR, "readerprivkey has invalid format");
         PrintAndLogEx(INFO, "Accepted formats:");
-        PrintAndLogEx(INFO, "  1) PEM string with headers (BEGIN PRIVATE KEY)");
+        PrintAndLogEx(INFO, "  1) PEM string with headers ( BEGIN PRIVATE KEY )");
         PrintAndLogEx(INFO, "  2) DER bytes as hex or base64");
         PrintAndLogEx(INFO, "  3) Scalar as hex or base64");
         PrintAndLogEx(INFO, "  4) File path to a key in any of the formats above");
         return PM3_EINVARG;
     }
     if (kpersistent_len != 0 && kpersistent_len != 32) {
-        PrintAndLogEx(ERR, "kpersistent must be 32 bytes when provided (got %d)", kpersistent_len);
+        PrintAndLogEx(ERR, "kpersistent must be 32 bytes when provided ( got %d )", kpersistent_len);
         return PM3_EINVARG;
     }
     if (transaction_identifier_len != 0 && transaction_identifier_len != 16) {
-        PrintAndLogEx(ERR, "transaction-id must be 16 bytes when provided (got %d)", transaction_identifier_len);
+        PrintAndLogEx(ERR, "transaction-id must be 16 bytes when provided ( got %d )", transaction_identifier_len);
         return PM3_EINVARG;
     }
 
@@ -3644,7 +3644,7 @@ static int CmdHFAliroRead(const char *Cmd) {
                 return PM3_EINVARG;
             }
         } else {
-            PrintAndLogEx(ERR, "endpoint-public-key must be 32 bytes (X coordinate) or 65 bytes (uncompressed) (got %d)", endpoint_public_key_input_len);
+            PrintAndLogEx(ERR, "endpoint-public-key must be 32 bytes ( X coordinate ) or 65 bytes ( uncompressed ) ( got %d )", endpoint_public_key_input_len);
             return PM3_EINVARG;
         }
         endpoint_public_key_x_ptr = endpoint_public_key_x;

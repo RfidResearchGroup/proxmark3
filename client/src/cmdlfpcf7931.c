@@ -213,7 +213,7 @@ static void pcf7931_print_memory(const uint8_t **mem) {
 
     if (mem[0]) {
         bool pac = mem[0][7] & 0x01;
-        PrintAndLogEx(INFO, "PAC (password check).... %s", pac ? _RED_("enabled") " (password reads as 00)" : _GREEN_("disabled"));
+        PrintAndLogEx(INFO, "PAC ( password check ).. %s", pac ? _RED_("enabled") " ( password reads as 00 )" : _GREEN_("disabled"));
         if (pac == false) {
             PrintAndLogEx(INFO, "Password................ " _YELLOW_("%s"), sprint_hex(mem[0], 7));
         }
@@ -346,7 +346,7 @@ static void pcf7931_print_blocks(const pcf7931_read_t *rd, int user_rfb) {
     }
 
     PrintAndLogEx(INFO, "Block 1 not identified, the tag does not send block numbers");
-    PrintAndLogEx(INFO, "Blocks per cycle........ %zu%s", p, (p == 1) ? " (or more identical blocks)" : "");
+    PrintAndLogEx(INFO, "Blocks per cycle........ %zu%s", p, (p == 1) ? " ( or more identical blocks )" : "");
     PrintAndLogEx(INFO, "Possible RFB............ %s", rfb_list);
 
     if (user_rfb >= 0) {
@@ -372,7 +372,7 @@ static void pcf7931_print_blocks(const pcf7931_read_t *rd, int user_rfb) {
         mem[(rfb + i) & 0x07] = cycle[i];
     }
     pcf7931_print_memory(mem);
-    PrintAndLogEx(INFO, "Selection............... RFB %d, RLB %d, RB1 0 (%s)",
+    PrintAndLogEx(INFO, "Selection............... RFB %d, RLB %d, RB1 0 ( %s )",
                   rfb, (int)((rfb + p - 1) & 0x07), (user_rfb >= 0) ? "RFB given" : "inferred");
 }
 
@@ -445,9 +445,9 @@ static int CmdLFPCF7931Config(const char *Cmd) {
         arg_param_begin,
         arg_lit0("r", "reset", "Reset configuration to default values"),
         arg_str0("p", "pwd", "<hex>", "Password, 7bytes, LSB-order"),
-        arg_u64_0("d", "delay", "<dec>", "Tag initialization delay (in us)"),
-        arg_int0(NULL, "lw", "<dec>", "offset, low pulses width (in us), optional!"),
-        arg_int0(NULL, "lp", "<dec>", "offset, low pulses position (in us), optional!"),
+        arg_u64_0("d", "delay", "<dec>", "Tag initialization delay ( in us )"),
+        arg_int0(NULL, "lw", "<dec>", "offset, low pulses width ( in us ), optional!"),
+        arg_int0(NULL, "lp", "<dec>", "offset, low pulses position ( in us ), optional!"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -584,7 +584,7 @@ static command_t CommandTable[] = {
     {"help",   CmdHelp,            AlwaysAvailable, "This help"},
     {"reader", CmdLFPCF7931Reader, IfPm3Lf,         "Read content of a PCF7931 transponder"},
     {"write",  CmdLFPCF7931Write,  IfPm3Lf,         "Write data on a PCF7931 transponder."},
-    {"config", CmdLFPCF7931Config, AlwaysAvailable, "Configure the password, the tags initialization delay and time offsets (optional)"},
+    {"config", CmdLFPCF7931Config, AlwaysAvailable, "Configure the password, the tags initialization delay and time offsets ( optional )"},
     {NULL, NULL, NULL, NULL}
 };
 

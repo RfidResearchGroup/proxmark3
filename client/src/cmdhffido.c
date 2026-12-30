@@ -100,7 +100,7 @@ static int CmdHFFidoInfo(const char *Cmd) {
             PrintAndLogEx(INFO, "FIDO2 authenticator");
             PrintAndLogEx(INFO, "Version... " _YELLOW_("%.*s"), (int)len, buf);
         } else {
-            PrintAndLogEx(INFO, "FIDO authenticator (not standard U2F)");
+            PrintAndLogEx(INFO, "FIDO authenticator ( not standard U2F )");
             PrintAndLogEx(INFO, "Non U2F authenticator");
             PrintAndLogEx(INFO, "version... ");
             print_buffer((const unsigned char *)buf, len, 1);
@@ -117,7 +117,7 @@ static int CmdHFFidoInfo(const char *Cmd) {
     }
 
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "FIDO2 version doesn't exist (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "FIDO2 version doesn't exist ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         return PM3_SUCCESS;
     }
 
@@ -139,7 +139,7 @@ static int CmdHFFidoRegister(const char *cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fido reg",
                   "Initiate a U2F token registration. Needs two 32-byte hash numbers.\n"
-                  "challenge parameter (32b) and application parameter (32b).\n"
+                  "challenge parameter ( 32b ) and application parameter ( 32b ).\n"
                   "The default config filename is  `fido2_defparams.json`\n"
                   "note:\n"
                   "   `-vv` shows  full certificates data\n"
@@ -156,10 +156,10 @@ static int CmdHFFidoRegister(const char *cmd) {
         arg_litn("v",  "verbose",  0, 2, "Verbose output"),
         arg_lit0("t",  "tlv",  "Show DER certificate contents in TLV representation"),
         arg_str0("f",  "file", "<fn>",  "JSON input file name for parameters"),
-        arg_str0(NULL, "cp",   "<str>", "Challenge parameter (1..16 chars)"),
-        arg_str0(NULL, "ap",   "<str>", "Application parameter (1..16 chars)"),
-        arg_str0(NULL, "cpx",  "<hex>", "Challenge parameter (32 bytes hex)"),
-        arg_str0(NULL, "apx",  "<hex>", "Application parameter (32 bytes hex)"),
+        arg_str0(NULL, "cp",   "<str>", "Challenge parameter ( 1..16 chars )"),
+        arg_str0(NULL, "ap",   "<str>", "Application parameter ( 1..16 chars )"),
+        arg_str0(NULL, "cpx",  "<hex>", "Challenge parameter ( 32 bytes hex )"),
+        arg_str0(NULL, "apx",  "<hex>", "Application parameter ( 32 bytes hex )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, cmd, argtable, true);
@@ -410,7 +410,7 @@ static int CmdHFFidoAuthenticate(const char *cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fido auth",
                   "Initiate a U2F token authentication. Needs key handle and two 32-byte hash numbers.\n"
-                  "key handle(var 0..255), challenge parameter (32b) and application parameter (32b)\n"
+                  "key handle(var 0..255), challenge parameter ( 32b ) and application parameter ( 32b )\n"
                   "The default config filename is  `fido2_defparams.json`\n"
                   "\n",
                   "hf fido auth --kh 000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f -> execute command with 2 parameters, filled 0x00 and key handle\n"
@@ -428,11 +428,11 @@ static int CmdHFFidoAuthenticate(const char *cmd) {
         arg_lit0("c",  "check",     "mode: check-only"),
         arg_str0("f",  "file",  "<fn>",  "JSON file name for parameters"),
         arg_str0("k",  "key",   "<hex>", "Public key to verify signature"),
-        arg_str0(NULL, "kh",    "<hex>", "Key handle (var 0..255b)"),
-        arg_str0(NULL, "cp",    "<str>", "Challenge parameter (1..16 chars)"),
-        arg_str0(NULL, "ap",    "<str>", "Application parameter (1..16 chars)"),
-        arg_str0(NULL, "cpx",   "<hex>", "Challenge parameter (32 bytes hex)"),
-        arg_str0(NULL, "apx",   "<hex>", "Application parameter (32 bytes hex)"),
+        arg_str0(NULL, "kh",    "<hex>", "Key handle ( var 0..255b )"),
+        arg_str0(NULL, "cp",    "<str>", "Challenge parameter ( 1..16 chars )"),
+        arg_str0(NULL, "ap",    "<str>", "Application parameter ( 1..16 chars )"),
+        arg_str0(NULL, "cpx",   "<hex>", "Challenge parameter ( 32 bytes hex )"),
+        arg_str0(NULL, "apx",   "<hex>", "Application parameter ( 32 bytes hex )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, cmd, argtable, true);
@@ -795,7 +795,7 @@ static int CmdHFFido2GetAssertion(const char *cmd) {
     CLIParserInit(&ctx, "hf fido assert",
                   "Execute a FIDO2 Get Assertion command. Needs json file with parameters.\n"
                   "Sample file `fido2_defparams.json` in `client/resources/`.\n"
-                  "- Needs if `rk` option is `false` (authenticator doesn't store credential to its memory)\n"
+                  "- Needs if `rk` option is `false` ( authenticator doesn't store credential to its memory )\n"
                   "- for yubikey there must be only one option `\"up\": true` or false\n"
                   "note:\n"
                   "   `-vv` shows  full certificates data\n",
@@ -893,7 +893,7 @@ static int CmdHFFido2GetAssertion(const char *cmd) {
         return PM3_ESOFT;
     }
 
-    PrintAndLogEx(SUCCESS, "GetAssertion result (%zu b) OK.", len);
+    PrintAndLogEx(SUCCESS, "GetAssertion result ( %zu b ) OK.", len);
     if (showCBOR) {
         PrintAndLogEx(SUCCESS, "CBOR get assertion response:");
         PrintAndLogEx(INFO, "---------------- " _CYAN_("CBOR") " ------------------");

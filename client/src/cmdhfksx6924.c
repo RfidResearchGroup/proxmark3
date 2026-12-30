@@ -113,8 +113,8 @@ static int CmdHFKSX6924Info(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf ksx6924 info",
                   "Get info about a KS X 6924 transit card.\n"
-                  "This application is used by T-Money (South Korea) and\n"
-                  "Snapper+ (Wellington, New Zealand).",
+                  "This application is used by T-Money ( South Korea ) and\n"
+                  "Snapper+ ( Wellington, New Zealand ).",
                   "hf ksx6924 info\n"
                   "hf ksx6924 info --selftest");
 
@@ -198,7 +198,7 @@ static int CmdHFKSX6924Info(const char *Cmd) {
     }
 
     if (fci_tag.tag != 0x6f) {
-        PrintAndLogEx(ERR, "Couldn't find tag 6F (FCI) in SELECT response");
+        PrintAndLogEx(ERR, "Couldn't find tag 6F ( FCI ) in SELECT response");
         goto end;
     }
 
@@ -226,7 +226,7 @@ static int CmdHFKSX6924Info(const char *Cmd) {
 
     // balance and history are read even without purse info
     if (fci_tag.tag != 0xb0) {
-        PrintAndLogEx(FAILED, "Couldn't find tag B0 (KS X 6924 purse info) in FCI");
+        PrintAndLogEx(FAILED, "Couldn't find tag B0 ( KS X 6924 purse info ) in FCI");
     } else {
         struct ksx6924_purse_info purseInfo;
         if (KSX6924ParsePurseInfo(p, fci_tag.len, &purseInfo)) {
@@ -282,7 +282,7 @@ static int CmdHFKSX6924Select(const char *Cmd) {
 static int CmdHFKSX6924Initialize(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf ksx6924 init",
-                  "Perform transaction initialization with Mpda (Money of Purchase Transaction)",
+                  "Perform transaction initialization with Mpda ( Money of Purchase Transaction )",
                   "hf ksx6924 init 000003e8 -> Mpda\n");
 
     void *argtable[] = {
@@ -305,7 +305,7 @@ static int CmdHFKSX6924Initialize(const char *Cmd) {
     SetAPDULogging(APDULogging);
 
     if (datalen != 4) {
-        PrintAndLogEx(WARNING, "Mpda parameter must be 4 bytes long (eg: 000003e8)");
+        PrintAndLogEx(WARNING, "Mpda parameter must be 4 bytes long ( eg: 000003e8 )");
         return PM3_EINVARG;
     }
 
@@ -366,7 +366,7 @@ static int CmdHFKSX6924PRec(const char *Cmd) {
     SetAPDULogging(APDULogging);
 
     if (datalen != 1) {
-        PrintAndLogEx(WARNING, "Record parameter must be 1 byte long (eg: 0f)");
+        PrintAndLogEx(WARNING, "Record parameter must be 1 byte long ( eg: 0f )");
         return PM3_EINVARG;
     }
 
@@ -396,7 +396,7 @@ static command_t CommandTable[] = {
     {"info",       CmdHFKSX6924Info,       AlwaysAvailable, "Tag information"},
     {"balance",    CmdHFKSX6924Balance,    IfPm3Iso14443a,  "Get current purse balance"},
     {"init",       CmdHFKSX6924Initialize, IfPm3Iso14443a,  "Perform transaction initialization with Mpda"},
-    {"prec",       CmdHFKSX6924PRec,       IfPm3Iso14443a,  "Send proprietary get record command (CLA=90, INS=4C)"},
+    {"prec",       CmdHFKSX6924PRec,       IfPm3Iso14443a,  "Send proprietary get record command ( CLA=90, INS=4C )"},
     {NULL, NULL, NULL, NULL}
 };
 

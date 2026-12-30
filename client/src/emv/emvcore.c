@@ -1493,7 +1493,7 @@ static int emv_search_directory(Iso7816CommandChannel channel, bool ActivateFiel
         }
     } else if (quiet == false) {
         if (sw)
-            PrintAndLogEx(ERR, "%s SELECT failed (status %04X)", PSE_or_PPSE, sw);
+            PrintAndLogEx(ERR, "%s SELECT failed ( status %04X )", PSE_or_PPSE, sw);
         else
             PrintAndLogEx(ERR, "No status word from %s SELECT", PSE_or_PPSE);
 
@@ -1793,7 +1793,7 @@ int trSDA(struct tlvdb *tlv) {
     struct tlvdb *dac_db = emv_pki_recover_dac(issuer_pk, tlv, sda_tlv);
     if (dac_db) {
         const struct tlv *dac_tlv = tlvdb_get(dac_db, 0x9f45, NULL);
-        PrintAndLogEx(INFO, "SDA verified ( %s ) (Data Authentication Code: %02hhx:%02hhx)", _GREEN_("ok"), dac_tlv->value[0], dac_tlv->value[1]);
+        PrintAndLogEx(INFO, "SDA verified ( %s ) ( Data Authentication Code: %02hhx:%02hhx )", _GREEN_("ok"), dac_tlv->value[0], dac_tlv->value[1]);
         tlvdb_add(tlv, dac_db);
     } else {
         emv_pk_free(issuer_pk);
@@ -1863,7 +1863,7 @@ int trDDA(Iso7816CommandChannel channel, bool decodeTLV, struct tlvdb *tlv) {
                          );
         }
     } else {
-        PrintAndLogEx(INFO, "ICC PE Public Key (PIN Encipherment Public Key Certificate) not found.\n");
+        PrintAndLogEx(INFO, "ICC PE Public Key ( PIN Encipherment Public Key Certificate ) not found.\n");
     }
 
     // 9F4B: Signed Dynamic Application Data
@@ -1871,11 +1871,11 @@ int trDDA(Iso7816CommandChannel channel, bool decodeTLV, struct tlvdb *tlv) {
     // DDA with internal authenticate OR fDDA with filled 0x9F4B tag (GPO result)
     // EMV kernel3 v2.4, contactless book C-3, C.1., page 147
     if (sdad_tlv) {
-        PrintAndLogEx(INFO, "* * Got Signed Dynamic Application Data (9F4B) form GPO. Maybe fDDA...");
+        PrintAndLogEx(INFO, "* * Got Signed Dynamic Application Data ( 9F4B ) form GPO. Maybe fDDA...");
 
         struct tlvdb *atc_db = emv_pki_recover_atc_ex(icc_pk, tlv, true);
         if (!atc_db) {
-            PrintAndLogEx(ERR, "Error: Can't recover IDN (ICC Dynamic Number)");
+            PrintAndLogEx(ERR, "Error: Can't recover IDN ( ICC Dynamic Number )");
             emv_pk_free(pk);
             emv_pk_free(issuer_pk);
             emv_pk_free(icc_pk);
@@ -1885,17 +1885,17 @@ int trDDA(Iso7816CommandChannel channel, bool decodeTLV, struct tlvdb *tlv) {
         // 9f36 Application Transaction Counter (ATC)
         const struct tlv *atc_tlv = tlvdb_get(atc_db, 0x9f36, NULL);
         if (atc_tlv) {
-            PrintAndLogEx(INFO, "ATC (Application Transaction Counter) [%zu] %s", atc_tlv->len, sprint_hex_inrow(atc_tlv->value, atc_tlv->len));
+            PrintAndLogEx(INFO, "ATC ( Application Transaction Counter ) [%zu] %s", atc_tlv->len, sprint_hex_inrow(atc_tlv->value, atc_tlv->len));
 
             const struct tlv *core_atc_tlv = tlvdb_get(tlv, 0x9f36, NULL);
             if (tlv_equal(core_atc_tlv, atc_tlv)) {
                 PrintAndLogEx(SUCCESS, "ATC check OK.");
-                PrintAndLogEx(SUCCESS, "fDDA (fast DDA) verified OK.");
+                PrintAndLogEx(SUCCESS, "fDDA ( fast DDA ) verified OK.");
             } else {
                 PrintAndLogEx(WARNING, "Error: fDDA verified, but ATC in the certificate and ATC in the record not the same.");
             }
         } else {
-            PrintAndLogEx(WARNING, "ERROR: fDDA (fast DDA) verify error");
+            PrintAndLogEx(WARNING, "ERROR: fDDA ( fast DDA ) verify error");
             emv_pk_free(pk);
             emv_pk_free(issuer_pk);
             emv_pk_free(icc_pk);
@@ -1911,7 +1911,7 @@ int trDDA(Iso7816CommandChannel channel, bool decodeTLV, struct tlvdb *tlv) {
         struct tlvdb *dac_db = emv_pki_recover_dac(issuer_pk, tlv, sda_tlv);
         if (dac_db) {
             const struct tlv *dac_tlv = tlvdb_get(dac_db, 0x9f45, NULL);
-            PrintAndLogEx(INFO, "SDAD verified ( %s ) (Data Authentication Code: %02hhx:%02hhx)\n", _GREEN_("ok"), dac_tlv->value[0], dac_tlv->value[1]);
+            PrintAndLogEx(INFO, "SDAD verified ( %s ) ( Data Authentication Code: %02hhx:%02hhx )\n", _GREEN_("ok"), dac_tlv->value[0], dac_tlv->value[1]);
             tlvdb_add(tlv, dac_db);
         } else {
             PrintAndLogEx(ERR, "Error: SSAD verify error");
@@ -1989,7 +1989,7 @@ int trDDA(Iso7816CommandChannel channel, bool decodeTLV, struct tlvdb *tlv) {
         struct tlvdb *idn_db = emv_pki_recover_idn_ex(icc_pk, dda_db, ddol_data_tlv, true);
         free(ddol_data_tlv);
         if (!idn_db) {
-            PrintAndLogEx(ERR, "Error: Can't recover IDN (ICC Dynamic Number)");
+            PrintAndLogEx(ERR, "Error: Can't recover IDN ( ICC Dynamic Number )");
             tlvdb_free(dda_db);
             emv_pk_free(pk);
             emv_pk_free(issuer_pk);
@@ -2001,7 +2001,7 @@ int trDDA(Iso7816CommandChannel channel, bool decodeTLV, struct tlvdb *tlv) {
         // 9f4c ICC Dynamic Number
         const struct tlv *idn_tlv = tlvdb_get(idn_db, 0x9f4c, NULL);
         if (idn_tlv) {
-            PrintAndLogEx(INFO, "IDN (ICC Dynamic Number) [%zu] %s", idn_tlv->len, sprint_hex_inrow(idn_tlv->value, idn_tlv->len));
+            PrintAndLogEx(INFO, "IDN ( ICC Dynamic Number ) [%zu] %s", idn_tlv->len, sprint_hex_inrow(idn_tlv->value, idn_tlv->len));
             PrintAndLogEx(INFO, "DDA verified OK.");
             tlvdb_add(tlv, idn_db);
             tlvdb_free(idn_db);
@@ -2070,10 +2070,10 @@ int trCDA(struct tlvdb *tlv, struct tlvdb *ac_tlv, struct tlv *pdol_data_tlv, st
         struct tlvdb *dac_db = emv_pki_recover_dac(issuer_pk, tlv, sda_tlv);
         if (dac_db) {
             const struct tlv *dac_tlv = tlvdb_get(dac_db, 0x9f45, NULL);
-            PrintAndLogEx(SUCCESS, "Signed Static Application Data (SSAD) verified ( %s ) (%02hhx:%02hhx)", _GREEN_("ok"), dac_tlv->value[0], dac_tlv->value[1]);
+            PrintAndLogEx(SUCCESS, "Signed Static Application Data ( SSAD ) verified ( %s ) ( %02hhx:%02hhx )", _GREEN_("ok"), dac_tlv->value[0], dac_tlv->value[1]);
             tlvdb_add(tlv, dac_db);
         } else {
-            PrintAndLogEx(ERR, "Error: Signed Static Application Data (SSAD) verify error");
+            PrintAndLogEx(ERR, "Error: Signed Static Application Data ( SSAD ) verify error");
             emv_pk_free(pk);
             emv_pk_free(issuer_pk);
             emv_pk_free(icc_pk);
@@ -2081,7 +2081,7 @@ int trCDA(struct tlvdb *tlv, struct tlvdb *ac_tlv, struct tlv *pdol_data_tlv, st
         }
     }
 
-    PrintAndLogEx(INFO, "* * Check Signed Dynamic Application Data (SDAD)");
+    PrintAndLogEx(INFO, "* * Check Signed Dynamic Application Data ( SDAD )");
     struct tlvdb *idn_db = emv_pki_perform_cda_ex(icc_pk, tlv, ac_tlv,
                                                   pdol_data_tlv, // pdol
                                                   ac_data_tlv,   // cdol1
@@ -2089,7 +2089,7 @@ int trCDA(struct tlvdb *tlv, struct tlvdb *ac_tlv, struct tlv *pdol_data_tlv, st
                                                   true);
     if (idn_db) {
         const struct tlv *idn_tlv = tlvdb_get(idn_db, 0x9f4c, NULL);
-        PrintAndLogEx(INFO, "IDN (ICC Dynamic Number) [%zu] %s", idn_tlv->len, sprint_hex_inrow(idn_tlv->value, idn_tlv->len));
+        PrintAndLogEx(INFO, "IDN ( ICC Dynamic Number ) [%zu] %s", idn_tlv->len, sprint_hex_inrow(idn_tlv->value, idn_tlv->len));
         PrintAndLogEx(SUCCESS, "CDA verified ( %s )", _GREEN_("ok"));
         tlvdb_add(tlv, idn_db);
     } else {

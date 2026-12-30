@@ -255,7 +255,7 @@ static int BruteEMTag(uint64_t originalCard, int slot) {
             WAIT_BUTTON_RELEASED();
             em4100rswb_bruteforceSpeedCurrent = (em4100rswb_bruteforceSpeedCurrent + 1) % speed_count;
             FlashLEDs(100, em4100rswb_bruteforceSpeedCurrent + 1);
-            Dbprintf("[=] >>  Setting speed to %d (%d) <<", em4100rswb_bruteforceSpeedCurrent, em4100rswb_bruteforceSpeed[em4100rswb_bruteforceSpeedCurrent]);
+            Dbprintf("[=] >>  Setting speed to %d ( %d ) <<", em4100rswb_bruteforceSpeedCurrent, em4100rswb_bruteforceSpeed[em4100rswb_bruteforceSpeedCurrent]);
         }
     }
     return LF_RWSB_BRUTE_STOPED;

@@ -68,7 +68,7 @@ static unsigned char *emv_pki_decode_message(const struct emv_pk *enc_pk,
     }
 
     if (cert_tlv->len != enc_pk->mlen) {
-        PrintAndLogEx(WARNING, "ERROR: Certificate length (%zu) not equal key length (%zu)", cert_tlv->len, enc_pk->mlen);
+        PrintAndLogEx(WARNING, "ERROR: Certificate length ( %zu ) not equal key length ( %zu )", cert_tlv->len, enc_pk->mlen);
         return NULL;
     }
     kcp = crypto_pk_open(enc_pk->pk_algo,

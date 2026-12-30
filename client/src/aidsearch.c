@@ -34,13 +34,13 @@ static int openAIDFile(json_t **root, bool verbose) {
     int retval = PM3_SUCCESS;
     *root = json_load_file(path, 0, &error);
     if (!*root) {
-        PrintAndLogEx(ERR, "json (%s) error on line %d: %s", path, error.line, error.text);
+        PrintAndLogEx(ERR, "json ( %s ) error on line %d: %s", path, error.line, error.text);
         retval = PM3_ESOFT;
         goto out;
     }
 
     if (!json_is_array(*root)) {
-        PrintAndLogEx(ERR, "Invalid json (%s) format. root must be an array.", path);
+        PrintAndLogEx(ERR, "Invalid json ( %s ) format. root must be an array.", path);
         retval = PM3_ESOFT;
         goto out;
     }

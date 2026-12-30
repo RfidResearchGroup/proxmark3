@@ -213,7 +213,7 @@ static bool emrtd_exchange_commands(sAPDU_t apdu, bool include_le, uint16_t le, 
     }
 
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(DEBUG, "Command failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(DEBUG, "Command failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         return false;
     }
     return true;
@@ -376,7 +376,7 @@ static bool emrtd_check_cc(emrtd_session_t *ssn, uint8_t *rapdu, size_t rapdulen
     }
 
     if ((ssn->ssclen + off8e) > sizeof(k)) {
-        PrintAndLogEx(ERR, "error (emrtd_check_cc) response out-of-bounds");
+        PrintAndLogEx(ERR, "error ( emrtd_check_cc ) response out-of-bounds");
         return false;
     }
 
@@ -405,7 +405,7 @@ static bool emrtd_sm_finish_command(emrtd_session_t *ssn, const uint8_t *header,
     size_t nlen = 0;
 
     if ((ssn->ssclen + blocksize + doslen) > sizeof(n)) {
-        PrintAndLogEx(ERR, "error (emrtd_sm_finish_command) command out-of-bounds");
+        PrintAndLogEx(ERR, "error ( emrtd_sm_finish_command ) command out-of-bounds");
         return false;
     }
 
@@ -423,7 +423,7 @@ static bool emrtd_sm_finish_command(emrtd_session_t *ssn, const uint8_t *header,
     PrintAndLogEx(DEBUG, "cc: %s", sprint_hex_inrow(cc, 8));
 
     if ((doslen + 10) > outlen) {
-        PrintAndLogEx(ERR, "error (emrtd_sm_finish_command) data out-of-bounds");
+        PrintAndLogEx(ERR, "error ( emrtd_sm_finish_command ) data out-of-bounds");
         return false;
     }
 
@@ -483,18 +483,18 @@ static bool _emrtd_secure_read_binary_decrypt(emrtd_session_t *ssn, int offset, 
 
     // DO'87' content is 01 || cryptogram
     if ((do87 == NULL) || (do87len < 2) || (do87[0] != 0x01)) {
-        PrintAndLogEx(ERR, "error (emrtd_secure_read_binary_decrypt) no encrypted data in response");
+        PrintAndLogEx(ERR, "error ( emrtd_secure_read_binary_decrypt ) no encrypted data in response");
         return false;
     }
 
     size_t cryptolen = do87len - 1;
     if ((cryptolen > sizeof(temp)) || ((cryptolen % emrtd_sm_blocksize(ssn)) != 0)) {
-        PrintAndLogEx(ERR, "error (emrtd_secure_read_binary_decrypt) cryptogram out-of-bounds, %zu bytes", cryptolen);
+        PrintAndLogEx(ERR, "error ( emrtd_secure_read_binary_decrypt ) cryptogram out-of-bounds, %zu bytes", cryptolen);
         return false;
     }
 
     if ((size_t)bytes_to_read > cryptolen) {
-        PrintAndLogEx(ERR, "error (emrtd_secure_read_binary_decrypt) short read, wanted %i got %zu", bytes_to_read, cryptolen);
+        PrintAndLogEx(ERR, "error ( emrtd_secure_read_binary_decrypt ) short read, wanted %i got %zu", bytes_to_read, cryptolen);
         return false;
     }
 
@@ -611,7 +611,7 @@ static bool emrtd_lds_get_data_by_tag(uint8_t *datain, size_t datainlen, uint8_t
                 memcpy(dataout, datain + offset + e_idlen + e_fieldlen, e_datalen);
                 return true;
             } else {
-                PrintAndLogEx(ERR, "error (emrtd_lds_get_data_by_tag) e_datalen out-of-bounds");
+                PrintAndLogEx(ERR, "error ( emrtd_lds_get_data_by_tag ) e_datalen out-of-bounds");
                 return false;
             }
         }
@@ -716,7 +716,7 @@ static int emrtd_dump_ef_dg5(uint8_t *file_contents, size_t file_length, const c
 
         free(filepath);
     } else {
-        PrintAndLogEx(ERR, "error (emrtd_dump_ef_dg5) datalen out-of-bounds");
+        PrintAndLogEx(ERR, "error ( emrtd_dump_ef_dg5 ) datalen out-of-bounds");
         return PM3_ESOFT;
     }
     return PM3_SUCCESS;
@@ -745,7 +745,7 @@ static int emrtd_dump_ef_dg7(uint8_t *file_contents, size_t file_length, const c
 
         free(filepath);
     } else {
-        PrintAndLogEx(ERR, "error (emrtd_dump_ef_dg7) datalen out-of-bounds");
+        PrintAndLogEx(ERR, "error ( emrtd_dump_ef_dg7 ) datalen out-of-bounds");
         return PM3_ESOFT;
     }
     return PM3_SUCCESS;
@@ -756,7 +756,7 @@ static int emrtd_dump_ef_sod(uint8_t *file_contents, size_t file_length, const c
     int datalen = emrtd_get_asn1_data_length(file_contents, file_length, 1);
 
     if (fieldlen + 1 > EMRTD_MAX_FILE_SIZE) {
-        PrintAndLogEx(ERR, "error (emrtd_dump_ef_sod) fieldlen out-of-bounds");
+        PrintAndLogEx(ERR, "error ( emrtd_dump_ef_sod ) fieldlen out-of-bounds");
         return PM3_EOUTOFBOUND;
     }
 
@@ -787,7 +787,7 @@ static bool emrtd_save_file(uint8_t *response, size_t resplen, uint16_t file, co
     strcat(filepath, name);
 
     PrintAndLogEx(INFO, "Read " _YELLOW_("%s") ", len %zu", name, resplen);
-    PrintAndLogEx(DEBUG, "Contents (may be incomplete over 2k chars)");
+    PrintAndLogEx(DEBUG, "Contents ( may be incomplete over 2k chars )");
     PrintAndLogEx(DEBUG, "------------------------------------------");
     PrintAndLogEx(DEBUG, "%s", sprint_hex_inrow(response, resplen));
     PrintAndLogEx(DEBUG, "------------------------------------------");
@@ -851,7 +851,7 @@ static bool emrtd_do_bac(const char *documentnumber, const char *dob, const char
 
     uint8_t kseed[20] = { 0x00 };
     sha1hash((unsigned char *)kmrz, strlen(kmrz), kseed);
-    PrintAndLogEx(DEBUG, "kseed (sha1)...... %s ", sprint_hex_inrow(kseed, 16));
+    PrintAndLogEx(DEBUG, "kseed ( sha1 ).... %s ", sprint_hex_inrow(kseed, 16));
 
     emrtd_deskey(kseed, KENC_type, 16, kenc);
     emrtd_deskey(kseed, KMAC_type, 16, kmac);
@@ -960,7 +960,7 @@ static bool emrtd_exchange_commands_sw(sAPDU_t apdu, bool include_le, uint16_t l
     }
 
     if (lsw != ISO7816_OK) {
-        PrintAndLogEx(DEBUG, "Command failed (%04x - %s).", lsw, GetAPDUCodeDescription(lsw >> 8, lsw & 0xff));
+        PrintAndLogEx(DEBUG, "Command failed ( %04x - %s ).", lsw, GetAPDUCodeDescription(lsw >> 8, lsw & 0xff));
         return false;
     }
     return true;
@@ -1001,7 +1001,7 @@ static bool emrtd_secure_select(emrtd_session_t *ssn, uint8_t p1, const uint8_t 
     uint16_t sw = 0;
     if (emrtd_exchange_commands_sw((sAPDU_t) {0x0C, ISO7816_SELECT_FILE, p1, 0x0C, lc, data}, true, 0, response, sizeof(response), &resplen, &sw) == false) {
         if (sw != 0) {
-            PrintAndLogEx(ERR, "Secure select rejected by the document (%04X - %s)", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
+            PrintAndLogEx(ERR, "Secure select rejected by the document ( %04X - %s )", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
         } else {
             PrintAndLogEx(ERR, "Secure select got no response");
         }
@@ -1049,9 +1049,9 @@ static bool emrtd_mse_set_at(const emrtd_paceinfo_t *info, uint8_t password_ref)
     if ((sw & 0xFFF0) == 0x63C0) {
         PrintAndLogEx(ERR, "PACE: wrong password, " _RED_("%i") " attempt(s) left before the password is blocked", sw & 0x000F);
     } else if (sw == 0x6A80) {
-        PrintAndLogEx(ERR, "PACE: the document rejected the algorithm we selected (6A80)");
+        PrintAndLogEx(ERR, "PACE: the document rejected the algorithm we selected ( 6A80 )");
     } else if (sw != 0) {
-        PrintAndLogEx(ERR, "PACE: MSE:Set AT failed (%04X - %s)", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
+        PrintAndLogEx(ERR, "PACE: MSE:Set AT failed ( %04X - %s )", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
     } else {
         PrintAndLogEx(ERR, "PACE: MSE:Set AT got no response");
     }
@@ -1073,7 +1073,7 @@ static bool emrtd_ga_get(const uint8_t *dyn, size_t dynlen, uint8_t wanted,
             continue;
         }
         if (vlen > maxout) {
-            PrintAndLogEx(ERR, "PACE: response object %02X is too large (%zu bytes)", wanted, vlen);
+            PrintAndLogEx(ERR, "PACE: response object %02X is too large ( %zu bytes )", wanted, vlen);
             return false;
         }
         memcpy(out, val, vlen);
@@ -1127,9 +1127,9 @@ static bool emrtd_general_authenticate(const char *step, bool more, uint8_t inne
         } else if (sw == 0x6300) {
             // no counter given, but at the mutual authentication step this can
             // only mean our token did not match, i.e. the password is wrong
-            PrintAndLogEx(ERR, "PACE: %s failed (6300), the document rejected it", step);
+            PrintAndLogEx(ERR, "PACE: %s failed ( 6300 ), the document rejected it", step);
         } else if (sw != 0) {
-            PrintAndLogEx(ERR, "PACE: %s failed (%04X - %s)", step, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
+            PrintAndLogEx(ERR, "PACE: %s failed ( %04X - %s )", step, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
         } else {
             PrintAndLogEx(ERR, "PACE: %s got no response", step);
         }
@@ -1150,7 +1150,7 @@ static bool emrtd_general_authenticate(const char *step, bool more, uint8_t inne
     }
 
     if (vlen > maxout) {
-        PrintAndLogEx(ERR, "PACE: %s response is too large (%zu bytes)", step, vlen);
+        PrintAndLogEx(ERR, "PACE: %s response is too large ( %zu bytes )", step, vlen);
         return false;
     }
 
@@ -1309,7 +1309,7 @@ static int emrtd_do_pace(const emrtd_paceinfo_t *info, const uint8_t *password, 
     uint8_t t_ic[8] = { 0x00 };
     size_t t_iclen = 0;
     if (emrtd_ga_get(dyn, dynlen, 0x86, t_ic, sizeof(t_ic), &t_iclen) == false) {
-        PrintAndLogEx(ERR, "PACE: step 4 (mutual authentication) response is missing data object 86");
+        PrintAndLogEx(ERR, "PACE: step 4 ( mutual authentication ) response is missing data object 86");
         return PM3_ESOFT;
     }
 
@@ -1975,7 +1975,7 @@ static int emrtd_print_ef_dg1_info(uint8_t *data, size_t datalen) {
     } else if (mrzlen == 88) {
         td_variant = 3;
     } else {
-        PrintAndLogEx(ERR, "MRZ length (%zu) is wrong.", mrzlen);
+        PrintAndLogEx(ERR, "MRZ length ( %zu ) is wrong.", mrzlen);
         return PM3_ESOFT;
     }
 
@@ -2286,7 +2286,7 @@ static int emrtd_ef_sod_extract_signatures(uint8_t *data, size_t datalen, uint8_
 
     // TODO: Not doing memcpy here, it didn't work, fix it somehow
     if (emrtd_lds_get_data_by_tag(emrtdsig, emrtdsiglen, emrtdsigtext, &emrtdsigtextlen, 0x04, 0x00, false, false, 0) == false) {
-        PrintAndLogEx(ERR, "Failed to read eMRTDSignature (text) from EF_SOD.");
+        PrintAndLogEx(ERR, "Failed to read eMRTDSignature ( text ) from EF_SOD.");
         free(buffers);
         return false;
     }
@@ -2330,7 +2330,7 @@ static int emrtd_parse_ef_sod_hash_algo(uint8_t *data, size_t datalen, int *hash
         }
     }
 
-    PrintAndLogEx(ERR, "Failed to parse hash list (Unknown algo: %s). Hash verification won't be available.", sprint_hex_inrow(hashalgoset, hashalgosetlen));
+    PrintAndLogEx(ERR, "Failed to parse hash list ( Unknown algo: %s ). Hash verification won't be available.", sprint_hex_inrow(hashalgoset, hashalgosetlen));
     return PM3_ESOFT;
 }
 
@@ -2387,7 +2387,7 @@ static int emrtd_parse_ef_sod_hashes(uint8_t *data, size_t datalen, uint8_t *has
                 if (hashlen <= 64) {
                     memcpy(hashes + (hashidstr[0] * 64), hash, hashlen);
                 } else {
-                    PrintAndLogEx(ERR, "error (emrtd_parse_ef_sod_hashes) hashlen out-of-bounds");
+                    PrintAndLogEx(ERR, "error ( emrtd_parse_ef_sod_hashes ) hashlen out-of-bounds");
                 }
                 break;
             }
@@ -2506,7 +2506,7 @@ static void emrtd_print_cardaccess(const emrtd_cardaccess_t *ca) {
 
         if (info->supported) {
             PrintAndLogEx(SUCCESS, "Supported by this client. " _GREEN_("yes")
-                          "%s", ((int)i == ca->best) ? _GREEN_(" (selected)") : "");
+                          "%s", ((int)i == ca->best) ? " ( " _GREEN_("selected") " )" : "");
         } else if (is_pace) {
             PrintAndLogEx(SUCCESS, "Supported by this client. " _YELLOW_("no") " ( %s )",
                           (info->reason != NULL) ? info->reason : "unsupported");
@@ -3077,7 +3077,7 @@ static int CmdHFeMRTDInfo(const char *Cmd) {
         arg_str0("n", "doc", "<alphanum>", "document number, up to 9 chars"),
         arg_str0("d", "date", "<YYMMDD>", "date of birth in YYMMDD format"),
         arg_str0("e", "expiry", "<YYMMDD>", "expiry in YYMMDD format"),
-        arg_str0("m", "mrz", "<[0-9A-Z<]>", "2nd line of MRZ, 44 chars (passports only)"),
+        arg_str0("m", "mrz", "<[0-9A-Z<]>", "2nd line of MRZ, 44 chars ( passports only )"),
         arg_str0(NULL, "can", "<digits>", "Card Access Number, PACE password instead of the MRZ"),
         arg_lit0(NULL, "pace", "force PACE, fail instead of falling back to BAC"),
         arg_lit0(NULL, "bac", "force BAC, skip PACE"),

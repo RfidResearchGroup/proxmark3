@@ -438,7 +438,7 @@ void MifareU3PassChkKeys(mful_3passchk_t *packet) {
         foundkeys = 0;
 
         if (iso14443a_select_card(NULL, NULL, NULL, true, 0, true) == 0) {
-            if (g_dbglevel >= DBG_ERROR) Dbprintf("ChkKeys_fast: Can't select card (ALL)");
+            if (g_dbglevel >= DBG_ERROR) Dbprintf("ChkKeys_fast: Can't select card ( ALL )");
             goto out;
         }
 
@@ -1087,7 +1087,7 @@ void MifareAcquireEncryptedNonces(const mf_acquire_nonces_t *payload) {
         if (have_uid == false) { // need a full select cycle to get the uid first
             iso14a_card_select_t card_info;
             if (iso14443a_select_card(uid, &card_info, &cuid, true, 0, true) == 0) {
-                if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireEncryptedNonces: Can't select card (ALL)");
+                if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireEncryptedNonces: Can't select card ( ALL )");
                 continue;
             }
             switch (card_info.uidlen) {
@@ -1106,7 +1106,7 @@ void MifareAcquireEncryptedNonces(const mf_acquire_nonces_t *payload) {
             have_uid = true;
         } else { // no need for anticollision. We can directly select the card
             if (iso14443a_fast_select_card(uid, cascade_levels) == 0) {
-                if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireEncryptedNonces: Can't select card (UID)");
+                if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireEncryptedNonces: Can't select card ( UID )");
                 continue;
             }
         }
@@ -1240,7 +1240,7 @@ int MifareAcquireStaticEncryptedNonces(uint32_t flags, const uint8_t *key, bool 
 
         iso14a_card_select_t card_info;
         if (iso14443a_select_card(uid, &card_info, &cuid, true, 0, true) == 0) {
-            if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireStaticEncryptedNonces: Can't select card (ALL)");
+            if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireStaticEncryptedNonces: Can't select card ( ALL )");
             isOK = PM3_ERFTRANS;
             goto out;
         }
@@ -1275,7 +1275,7 @@ int MifareAcquireStaticEncryptedNonces(uint32_t flags, const uint8_t *key, bool 
         CHK_TIMEOUT();
 
         if (iso14443a_fast_select_card(uid, cascade_levels) == 0) {
-            if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireStaticEncryptedNonces: Can't select card (UID)");
+            if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireStaticEncryptedNonces: Can't select card ( UID )");
             isOK = PM3_ERFTRANS;
             goto out;
         }
@@ -1329,7 +1329,7 @@ int MifareAcquireStaticEncryptedNonces(uint32_t flags, const uint8_t *key, bool 
                 CHK_TIMEOUT();
 
                 if (iso14443a_fast_select_card(uid, cascade_levels) == 0) {
-                    if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireStaticEncryptedNonces: Can't select card (UID)");
+                    if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireStaticEncryptedNonces: Can't select card ( UID )");
                     isOK = PM3_ERFTRANS;
                     goto out;
                 }
@@ -1360,7 +1360,7 @@ int MifareAcquireStaticEncryptedNonces(uint32_t flags, const uint8_t *key, bool 
                 if (have_uid == false) { // need a full select cycle to get the uid first
                     iso14a_card_select_t card_info;
                     if (iso14443a_select_card(uid, &card_info, &cuid, true, 0, true) == 0) {
-                        if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireStaticEncryptedNonces: Can't select card (ALL)");
+                        if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireStaticEncryptedNonces: Can't select card ( ALL )");
                         isOK = PM3_ERFTRANS;
                         goto out;
                     }
@@ -1380,7 +1380,7 @@ int MifareAcquireStaticEncryptedNonces(uint32_t flags, const uint8_t *key, bool 
                     have_uid = true;
                 } else { // no need for anticollision. We can directly select the card
                     if (iso14443a_fast_select_card(uid, cascade_levels) == 0) {
-                        if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireStaticEncryptedNonces: Can't select card (UID)");
+                        if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireStaticEncryptedNonces: Can't select card ( UID )");
                         isOK = PM3_ERFTRANS;
                         goto out;
                     }
@@ -1427,7 +1427,7 @@ int MifareAcquireStaticEncryptedNonces(uint32_t flags, const uint8_t *key, bool 
                 CHK_TIMEOUT();
 
                 if (iso14443a_fast_select_card(uid, cascade_levels) == 0) {
-                    if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireStaticEncryptedNonces: Can't select card (UID)");
+                    if (g_dbglevel >= DBG_ERROR) Dbprintf("AcquireStaticEncryptedNonces: Can't select card ( UID )");
                     isOK = PM3_ERFTRANS;
                     goto out;
                 }
@@ -1695,7 +1695,7 @@ void MifareNested(uint8_t blockNo, uint8_t keyType, uint8_t targetBlockNo, uint8
 
                 if (valid_nonce(nttest, nt2, ks1, par_array)) {
                     if (ncount > 0) { // we are only interested in disambiguous nonces, try again
-                        if (g_dbglevel >= DBG_DEBUG) Dbprintf("Nonce#%d: dismissed (ambiguous), ntdist=%d", i + 1, j);
+                        if (g_dbglevel >= DBG_DEBUG) Dbprintf("Nonce#%d: dismissed ( ambiguous ), ntdist=%d", i + 1, j);
                         target_nt[i] = 0;
                         break;
                     }
@@ -1704,13 +1704,13 @@ void MifareNested(uint8_t blockNo, uint8_t keyType, uint8_t targetBlockNo, uint8
                     ncount++;
                     if (i == 1 && target_nt[1] == target_nt[0]) { // we need two different nonces
                         target_nt[i] = 0;
-                        if (g_dbglevel >= DBG_DEBUG) Dbprintf("Nonce#2: dismissed (= nonce#1), ntdist=%d", j);
+                        if (g_dbglevel >= DBG_DEBUG) Dbprintf("Nonce#2: dismissed ( = nonce#1 ), ntdist=%d", j);
                         break;
                     }
                     if (g_dbglevel >= DBG_DEBUG) Dbprintf("Nonce#%d: valid, ntdist=%d", i + 1, j);
                 }
             }
-            if (target_nt[i] == 0 && j == dmax + 1 && g_dbglevel >= 3) Dbprintf("Nonce#%d: dismissed (all invalid)", i + 1);
+            if (target_nt[i] == 0 && j == dmax + 1 && g_dbglevel >= 3) Dbprintf("Nonce#%d: dismissed ( all invalid )", i + 1);
         }
     }
 
@@ -1987,7 +1987,7 @@ static void chkKey_scanA(struct chk_t *c, struct sector_t *k_sector, uint8_t *fo
             found[(s * 2)] = 1;
             ++*foundkeys;
 
-            if (g_dbglevel >= DBG_DEBUG) Dbprintf("ChkKeys_fast: Scan A found (%d)", c->block);
+            if (g_dbglevel >= DBG_DEBUG) Dbprintf("ChkKeys_fast: Scan A found ( %d )", c->block);
         }
     }
 }
@@ -2013,7 +2013,7 @@ static void chkKey_scanB(struct chk_t *c, struct sector_t *k_sector, uint8_t *fo
             found[(s * 2) + 1] = 1;
             ++*foundkeys;
 
-            if (g_dbglevel >= DBG_DEBUG) Dbprintf("ChkKeys_fast: Scan B found (%d)", c->block);
+            if (g_dbglevel >= DBG_DEBUG) Dbprintf("ChkKeys_fast: Scan B found ( %d )", c->block);
         }
     }
 }
@@ -2039,7 +2039,7 @@ static void chkKey_loopBonly(struct chk_t *c, struct sector_t *k_sector, uint8_t
                 found[(s * 2) + 1] = 1;
                 ++*foundkeys;
 
-                if (g_dbglevel >= DBG_DEBUG) Dbprintf("ChkKeys_fast: Reading B found (%d)", c->block);
+                if (g_dbglevel >= DBG_DEBUG) Dbprintf("ChkKeys_fast: Reading B found ( %d )", c->block);
 
                 // try quick find all B?
                 // assume: keys comes in groups. Find one B, test against all B.
@@ -2350,7 +2350,7 @@ void MifareChkKeys_fast(const mf_chkkeys_fast_t *payload) {
 
         iso14a_card_select_t card_info;
         if (iso14443a_select_card(uid, &card_info, &cuid, true, 0, true) == 0) {
-            if (g_dbglevel >= DBG_ERROR) Dbprintf("ChkKeys_fast: Can't select card (ALL)");
+            if (g_dbglevel >= DBG_ERROR) Dbprintf("ChkKeys_fast: Can't select card ( ALL )");
             goto OUT;
         }
 
@@ -2805,7 +2805,7 @@ void MifareChkKeys(uint8_t *datain, uint8_t reserved_mem) {
             iso14a_card_select_t card_info;
             sel = iso14443a_select_card(uid, &card_info, &cuid, true, 0, true);
             if (sel != 1 && sel != 2) {
-                if (g_dbglevel >= DBG_ERROR) Dbprintf("ChkKeys: Can't select card (ALL)");
+                if (g_dbglevel >= DBG_ERROR) Dbprintf("ChkKeys: Can't select card ( ALL )");
                 if (++select_fails > CHK_SELECT_RETRIES) {
                     status = PM3_ECARDEXCHANGE;
                     break;
@@ -2830,7 +2830,7 @@ void MifareChkKeys(uint8_t *datain, uint8_t reserved_mem) {
         } else { // no need for anticollision. We can directly select the card
             sel = iso14443a_select_card(uid, NULL, NULL, false, cascade_levels, true);
             if (sel != 1 && sel != 2) {
-                if (g_dbglevel >= DBG_ERROR) Dbprintf("ChkKeys: Can't select card (UID)");
+                if (g_dbglevel >= DBG_ERROR) Dbprintf("ChkKeys: Can't select card ( UID )");
                 if (++select_fails > CHK_SELECT_RETRIES) {
                     status = PM3_ECARDEXCHANGE;
                     break;
@@ -4288,7 +4288,7 @@ void MifareHasStaticEncryptedNonce(uint8_t block_no, uint8_t key_type, uint8_t *
                         goto OUT;
 
                     } else if (g_dbglevel >= DBG_EXTENDED) {
-                        Dbprintf("Nonce distance: %5i (first nonce <> nested nonce)", nonce_distance(nt_first, nt));
+                        Dbprintf("Nonce distance: %5i ( first nonce <> nested nonce )", nonce_distance(nt_first, nt));
                     }
 
                     is_last_auth_first_auth = false;
@@ -4310,7 +4310,7 @@ void MifareHasStaticEncryptedNonce(uint8_t block_no, uint8_t key_type, uint8_t *
             } else if (g_dbglevel >= DBG_EXTENDED) {
 
                 if (is_last_auth_first_auth) {
-                    Dbprintf("Nonce distance: %5i (first nonce <> nested nonce)", nonce_distance(nt_first, nt));
+                    Dbprintf("Nonce distance: %5i ( first nonce <> nested nonce )", nonce_distance(nt_first, nt));
                 } else {
                     Dbprintf("Nonce distance: %5i", nonce_distance(old_nt, nt));
                 }

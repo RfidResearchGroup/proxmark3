@@ -189,7 +189,7 @@ static CborError dumprecursive(uint8_t cmdCode, bool isResponse, CborValue *it, 
                     cbor_value_get_int64(it, &val);
                     const char *desc = fido2GetCmdMemberDescription(cmdCode, isResponse, val);
                     if (desc)
-                        PrintAndLogEx(NORMAL, " (%s)" NOLF, desc);
+                        PrintAndLogEx(NORMAL, " ( %s )" NOLF, desc);
                 }
                 break;
             }

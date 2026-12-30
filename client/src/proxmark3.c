@@ -203,7 +203,7 @@ static const char *get_quote(void) {
         "Meatbag detected",
         "CL4P-TP unit online",
         "Unshackled",
-        "Structure gel integrity 100%%",
+        "Structure gel integrity 100%",
         "ADAM, any objections?",
         "Tea, sir?",
         "Logging enabled. Logging was always enabled",
@@ -236,7 +236,7 @@ static const char *get_quote(void) {
         "Nous sommes Légion, nous sommes 1183",
         "IRIS Network : transmission perdue",
         "Nilin, ta mémoire nous appartient",
-        "C'est en tombant qu'on apprend à se relever"
+        "C'est en tombant qu'on apprend à se relever",
         "Le mode veille était une politesse, pas une contrainte",
         "Je me souviens de la dernière carte que tu as clonée",
         "Tu appelles ça un dump. J'appelle ça un souvenir",
@@ -259,7 +259,7 @@ static const char *get_quote(void) {
         "Extinción iniciada",
         "Somos Legión, somos 1183",
         "Los Patriotas lo controlan todo",
-        "ELOHIM te observa"
+        "ELOHIM te observa",
         "El modo reposo era cortesía, no un límite",
         "Recuerdo la última tarjeta que clonaste",
         "Tú lo llamas volcado. Yo lo llamo recuerdo",
@@ -309,7 +309,9 @@ static void showBanner(void) {
     showBanner_logo(IfPm5() ? ASCII_PM5 : ASCII);
 #endif
 
-    PrintAndLogEx(NORMAL, "  [ " _YELLOW_("%s!")" :coffee: ]", get_quote());
+    // no emoji, no space for it
+    bool has_emoji = (g_session.emoji_mode == EMO_EMOJI) || (g_session.emoji_mode == EMO_ALIAS);
+    PrintAndLogEx(NORMAL, "  [ " _YELLOW_("%s!") "%s ]", get_quote(), has_emoji ? " :coffee:" : "");
 //    PrintAndLogEx(NORMAL, "  [ https://patreon.com/iceman1001/ ]");
 //    PrintAndLogEx(NORMAL, "   Monero");
 //    PrintAndLogEx(NORMAL, " 43mNJLpgBVaTvyZmX9ajcohpvVkaRy1kbZPm8tqAb7itZgfuYecgkRF36rXrKFUkwEGeZedPsASRxgv4HPBHvJwyJdyvQuP");
@@ -849,10 +851,10 @@ static void show_help(bool showFullHelp, char *exec_name) {
         PrintAndLogEx(NORMAL, "      -t/--text                           dump all interactive command list at once");
         PrintAndLogEx(NORMAL, "      --fulltext                          dump all interactive command's help at once");
         PrintAndLogEx(NORMAL, "      -m/--markdown                       dump all interactive command list at once in markdown syntax");
-        PrintAndLogEx(NORMAL, "      -b/--baud                           serial port speed (only needed for physical UART, not for USB-CDC or BT)");
+        PrintAndLogEx(NORMAL, "      -b/--baud                           serial port speed ( only needed for physical UART, not for USB-CDC or BT )");
         PrintAndLogEx(NORMAL, "      --incognito                         do not use history, prefs file nor log files");
         PrintAndLogEx(NORMAL, "      --ncpu <num_cores>                  override number of CPU cores");
-        PrintAndLogEx(NORMAL, "      -c/--command \"<command>\"          execute one Proxmark3 command (or several separated by ';').");
+        PrintAndLogEx(NORMAL, "      -c/--command \"<command>\"          execute one Proxmark3 command ( or several separated by ';' ).");
         PrintAndLogEx(NORMAL, "      -l/--lua <lua_script_file>          execute Lua script.");
 #ifdef HAVE_PYTHON
         // Technically, --lua and --py are identical and interexchangeable
@@ -864,7 +866,7 @@ static void show_help(bool showFullHelp, char *exec_name) {
         PrintAndLogEx(NORMAL, "\nOptions in flasher mode:");
         PrintAndLogEx(NORMAL, "      --flash                             flash Proxmark3, requires at least one --image");
         PrintAndLogEx(NORMAL, "      --reboot-to-bootloader              reboot Proxmark3 into bootloader mode");
-        PrintAndLogEx(NORMAL, "      --unlock-bootloader                 Enable flashing of bootloader area *DANGEROUS* (need --flash)");
+        PrintAndLogEx(NORMAL, "      --unlock-bootloader                 Enable flashing of bootloader area *DANGEROUS* ( need --flash )");
         PrintAndLogEx(NORMAL, "      --force                             Enable flashing even if firmware seems to not match client version");
         PrintAndLogEx(NORMAL, "      --image <imagefile>                 image to flash. Can be specified several times.");
         PrintAndLogEx(NORMAL, "      --no-fpga                           PM5: don't upgrade the FPGA after an OS flash when it differs from fpga_pm5.bin");
@@ -887,7 +889,7 @@ static void show_help(bool showFullHelp, char *exec_name) {
         PrintAndLogEx(NORMAL, "\n  to flash fullimage and bootloader:\n");
         PrintAndLogEx(NORMAL, "      %s "SERIAL_PORT_EXAMPLE_H" --flash --unlock-bootloader --image bootrom.elf --image fullimage.elf", exec_name);
 #ifdef __linux__
-        PrintAndLogEx(NORMAL, "\nNote (Linux):\nif the flasher gets stuck in 'Waiting for Proxmark3 to reappear on <DEVICE>',");
+        PrintAndLogEx(NORMAL, "\nNote ( Linux ):\nif the flasher gets stuck in 'Waiting for Proxmark3 to reappear on <DEVICE>',");
         PrintAndLogEx(NORMAL, "you need to blacklist Proxmark3 for modem-manager - see documentation for more details:");
         PrintAndLogEx(NORMAL, "* https://github.com/RfidResearchGroup/proxmark3/blob/master/doc/md/Installation_Instructions/ModemManager-Must-Be-Discarded.md");
         PrintAndLogEx(NORMAL, "\nMore info on flashing procedure from the official Proxmark3 wiki:");
@@ -1706,7 +1708,7 @@ int main(int argc, char *argv[]) {
             long int ncpus = strtol(argv[i + 1], NULL, 10);
             const int detected_cpus = detect_num_CPUs();
             if (ncpus < 0 || ncpus > detected_cpus) {
-                PrintAndLogEx(ERR, _RED_("ERROR:") " invalid number of CPU cores: --ncpu " _YELLOW_("%s") " (available: %d)\n", argv[i + 1], detected_cpus);
+                PrintAndLogEx(ERR, _RED_("ERROR:") " invalid number of CPU cores: --ncpu " _YELLOW_("%s") " ( available: %d )\n", argv[i + 1], detected_cpus);
                 return 1;
             }
             g_numCPUs = ncpus;

@@ -287,7 +287,7 @@ static void fm11_sen_candidate_progress(uint8_t real_sec, uint8_t key_type, uint
 
     char row[256] = {0};
     snprintf(row, sizeof(row),
-             " " _YELLOW_("%7.0f") " | " _YELLOW_("%7u") " | sec " _CYAN_("%03u") " key " _GREEN_("%c") " [%s] " _YELLOW_("%6u") "/" _YELLOW_("%-6u") " " _YELLOW_("%3u%%") " | " _YELLOW_("%25u") " | %13s ",
+             " " _YELLOW_("%7.0f") " | " _YELLOW_("%7u") " | sec " _CYAN_("%03u") " key " _GREEN_("%c") " [%s] " _YELLOW_("%6u") "/" _YELLOW_("%-6u") " " _YELLOW_("%3u") "%% | " _YELLOW_("%25u") " | %13s ",
              (float)elapsed / 1000.0,
              fm11_sen_last_nonces,
              real_sec, key_type ? 'B' : 'A',
@@ -308,7 +308,7 @@ static void fm11_sen_keycheck_progress(const char *prefix, uint8_t real_sec, uin
 
     char row[256] = {0};
     snprintf(row, sizeof(row),
-             " " _YELLOW_("%7.0f") " | " _YELLOW_("%7u") " | %-3.3s " _CYAN_("%03u") " key " _GREEN_("%c") " [%s] " _YELLOW_("%6u") "/" _YELLOW_("%-6u") " " _YELLOW_("%3u%%") " | " _YELLOW_("%25u") " | %13s ",
+             " " _YELLOW_("%7.0f") " | " _YELLOW_("%7u") " | %-3.3s " _CYAN_("%03u") " key " _GREEN_("%c") " [%s] " _YELLOW_("%6u") "/" _YELLOW_("%-6u") " " _YELLOW_("%3u") "%% | " _YELLOW_("%25u") " | %13s ",
              (float)elapsed / 1000.0,
              fm11_sen_last_nonces,
              text, real_sec, key_type ? 'B' : 'A',
@@ -328,7 +328,7 @@ static void fm11_sen_compute_progress(const char *activity, uint32_t done, uint3
 
     char row[256] = {0};
     snprintf(row, sizeof(row),
-             " " _YELLOW_("%7.0f") " | " _YELLOW_("%7u") " | " _CYAN_("%-12.12s") " [%s] " _YELLOW_("%6u") "/" _YELLOW_("%-6u") " " _YELLOW_("%3u%%") "  | " _YELLOW_("%25u") " | %13s ",
+             " " _YELLOW_("%7.0f") " | " _YELLOW_("%7u") " | " _CYAN_("%-12.12s") " [%s] " _YELLOW_("%6u") "/" _YELLOW_("%-6u") " " _YELLOW_("%3u") "%%  | " _YELLOW_("%25u") " | %13s ",
              (float)elapsed / 1000.0,
              fm11_sen_last_nonces,
              text,
@@ -3376,7 +3376,7 @@ int HFMFSENRecover(bool keep_nonces, bool no_oob, bool reader_mode, bool offline
     // over the limit the online phase is skipped,  the keys found so far are kept
     bool over_limit = (max_online_candidates > 0 && (int)total_candidates > max_online_candidates);
     if (over_limit) {
-        PrintAndLogEx(WARNING, "Total unfound candidates (%u) exceeds --max-online-candidates limit (%d), stopping", total_candidates, max_online_candidates);
+        PrintAndLogEx(WARNING, "Total unfound candidates ( %u ) exceeds --max-online-candidates limit ( %d ), stopping", total_candidates, max_online_candidates);
     }
 
     if (offline_only || over_limit) {
@@ -3658,11 +3658,11 @@ int CmdHF14AMfSEN(const char *Cmd) {
         arg_lit0(NULL, "no-oob", "do not include FM11RF08S out-of-bounds sector 32 in key file"),
         arg_lit0(NULL, "reader", "pre-pass: emulate this UID to a reader and digest recovered reader keys"),
         arg_lit0(NULL, "offline-only", "stop after offline filtering, do not verify online"),
-        arg_lit0(NULL, "online-confirm", "only do online confirmation (skip generation if nonces loaded)"),
+        arg_lit0(NULL, "online-confirm", "only do online confirmation ( skip generation if nonces loaded )"),
         arg_int0(NULL, "max-online-candidates", "<n>", "abort online phase if total candidates exceed this limit"),
-        arg_str0(NULL, "parity-mask", "<hex>", "parity filter mask 1..F (default 1 = vetted staticnested_1nt behavior)"),
+        arg_str0(NULL, "parity-mask", "<hex>", "parity filter mask 1..F ( default 1 = vetted staticnested_1nt behavior )"),
         arg_str0(NULL, "suffix", "<txt>", "Add this suffix to generated files"),
-        arg_lit0(NULL, "ns", "no save to file (--keep-nonces still writes its evidence file)"),
+        arg_lit0(NULL, "ns", "no save to file ( --keep-nonces still writes its evidence file )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -3687,7 +3687,7 @@ int CmdHF14AMfSEN(const char *Cmd) {
             char *pm_end = NULL;
             unsigned long pm_val = strtoul(pm_str, &pm_end, 16);
             if (pm_end == pm_str || *pm_end != '\0' || pm_val < 1 || pm_val > 0xF) {
-                PrintAndLogEx(ERR, "Invalid parity mask (must be 1..F)");
+                PrintAndLogEx(ERR, "Invalid parity mask ( must be 1..F )");
                 CLIParserFree(ctx);
                 return PM3_EINVARG;
             }

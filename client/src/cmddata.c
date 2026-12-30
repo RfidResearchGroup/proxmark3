@@ -269,7 +269,7 @@ int CmdPrintDemodBuff(const char *Cmd) {
 //        arg_int0("l","len", "<dec>", "length to print in # of bits or hex characters respectively"),
         arg_int0("o", "offset", "<dec>", "offset in # of bits"),
         arg_lit0("s", "strip", "strip leading zeroes, i.e. set offset to first bit equal to one"),
-        arg_lit0("x", "hex", "output in hex (omit for binary output)"),
+        arg_lit0("x", "hex", "output in hex ( omit for binary output )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -341,7 +341,7 @@ static int CmdConvertBitStream(const char *Cmd) {
 // emSearch will auto search for EM410x format in bitstream
 // askType switches decode: ask/raw = 0, ask/manchester = 1
 int ASKDemod_ext(int clk, int invert, int maxErr, size_t maxlen, bool amplify, bool verbose, bool emSearch, uint8_t askType, bool *stCheck) {
-    PrintAndLogEx(DEBUG, "DEBUG: (ASKDemod_ext) clk %i invert %i maxErr %i maxLen %zu amplify %i verbose %i emSearch %i askType %i "
+    PrintAndLogEx(DEBUG, "DEBUG: ( ASKDemod_ext ) clk %i invert %i maxErr %i maxLen %zu amplify %i verbose %i emSearch %i askType %i "
                   , clk
                   , invert
                   , maxErr
@@ -364,7 +364,7 @@ int ASKDemod_ext(int clk, int invert, int maxErr, size_t maxlen, bool amplify, b
 
     size_t bitlen = getFromGraphBuffer(bits);
 
-    PrintAndLogEx(DEBUG, "DEBUG: (ASKDemod_ext) #samples from graphbuff: %zu", bitlen);
+    PrintAndLogEx(DEBUG, "DEBUG: ( ASKDemod_ext ) #samples from graphbuff: %zu", bitlen);
 
     if (bitlen < 255) {
         free(bits);
@@ -408,7 +408,7 @@ int ASKDemod_ext(int clk, int invert, int maxErr, size_t maxlen, bool amplify, b
         clk /= 2;
     }
     if (errCnt < 0 || bitlen < 16) { //if fatal error (or -1)
-        PrintAndLogEx(DEBUG, "DEBUG: (ASKDemod_ext) No data found errors:%d, %s bitlen:%zu, clock:%i"
+        PrintAndLogEx(DEBUG, "DEBUG: ( ASKDemod_ext ) No data found errors:%d, %s bitlen:%zu, clock:%i"
                       , errCnt
                       , (invert) ? "inverted," : ""
                       , bitlen
@@ -419,7 +419,7 @@ int ASKDemod_ext(int clk, int invert, int maxErr, size_t maxlen, bool amplify, b
     }
 
     if (errCnt > maxErr) {
-        PrintAndLogEx(DEBUG, "DEBUG: (ASKDemod_ext) Too many errors found, errors:%d, bits:%zu, clock:%i"
+        PrintAndLogEx(DEBUG, "DEBUG: ( ASKDemod_ext ) Too many errors found, errors:%d, bits:%zu, clock:%i"
                       , errCnt
                       , bitlen
                       , clk
@@ -429,7 +429,7 @@ int ASKDemod_ext(int clk, int invert, int maxErr, size_t maxlen, bool amplify, b
     }
 
     if (verbose) {
-        PrintAndLogEx(DEBUG, "DEBUG: (ASKDemod_ext) using clock:%i, %sbits found:%zu, start index %d"
+        PrintAndLogEx(DEBUG, "DEBUG: ( ASKDemod_ext ) using clock:%i, %sbits found:%zu, start index %d"
                       , clk
                       , (invert) ? "inverted, " : ""
                       , bitlen
@@ -484,12 +484,12 @@ static int Cmdaskmandemod(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("a", "amp", "try attempt demod with ask amplification (def no amp)"),
-        arg_int0("c", "clk", "<dec>", "set clock manually (def autodetect)"),
+        arg_lit0("a", "amp", "try attempt demod with ask amplification ( def no amp )"),
+        arg_int0("c", "clk", "<dec>", "set clock manually ( def autodetect )"),
         arg_lit0("i", "inv", "invert output"),
         arg_lit0("s", "st", "check for sequence terminator"),
-        arg_int0(NULL, "max", "<dec>", "maximum allowed errors (def 100)"),
-        arg_int0(NULL, "samples", "<dec>", "maximum samples to read (def 32768) [512 bits at RF/64]"),
+        arg_int0(NULL, "max", "<dec>", "maximum allowed errors ( def 100 )"),
+        arg_int0(NULL, "samples", "<dec>", "maximum samples to read ( def 32768 ) [512 bits at RF/64]"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -512,13 +512,13 @@ static int Cmdmandecoderaw(const char *Cmd) {
     CLIParserInit(&ctx, "data manrawdecode",
                   "Manchester decode binary stream in DemodBuffer\n"
                   "Converts 10 and 01 and converts to 0 and 1 respectively\n"
-                  " - must have binary sequence in DemodBuffer (run `data rawdemod --ar` before)",
+                  " - must have binary sequence in DemodBuffer ( run `data rawdemod --ar` before )",
                   "data manrawdecode"
                  );
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("i", "inv", "invert output"),
-        arg_int0(NULL, "err", "<dec>", "set max errors tolerated (def 20)"),
+        arg_int0(NULL, "err", "<dec>", "set max errors tolerated ( def 20 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -564,7 +564,7 @@ static int Cmdmandecoderaw(const char *Cmd) {
     }
 
     if (err_cnt > 0) {
-        PrintAndLogEx(WARNING, "# %i errors found during demod (shown as " _YELLOW_(".")" in bit stream) ", err_cnt);
+        PrintAndLogEx(WARNING, "# %i errors found during demod ( shown as " _YELLOW_(".")" in bit stream ) ", err_cnt);
     }
 
     PrintAndLogEx(INFO, "Manchester decoded %s", (invert) ? "( inverted )" : "");
@@ -617,8 +617,8 @@ static int CmdBiphaseDecodeRaw(const char *Cmd) {
     CLIParserInit(&ctx, "data biphaserawdecode",
                   "Biphase decode binary stream in DemodBuffer\n"
                   "Converts 10 or 01 -> 1 and 11 or 00 -> 0\n"
-                  " - must have binary sequence in DemodBuffer (run `data rawdemod --ar` before)\n"
-                  " - invert for Conditional Dephase Encoding (CDP) AKA Differential Manchester",
+                  " - must have binary sequence in DemodBuffer ( run `data rawdemod --ar` before )\n"
+                  " - invert for Conditional Dephase Encoding ( CDP ) AKA Differential Manchester",
                   "data biphaserawdecode      --> decode biphase bitstream from the DemodBuffer\n"
                   "data biphaserawdecode -oi  --> decode biphase bitstream from the DemodBuffer, adjust offset, and invert output"
                  );
@@ -626,7 +626,7 @@ static int CmdBiphaseDecodeRaw(const char *Cmd) {
         arg_param_begin,
         arg_lit0("o", "offset", "set to adjust decode start position"),
         arg_lit0("i", "inv", "invert output"),
-        arg_int0(NULL, "err", "<dec>", "set max errors tolerated (def 20)"),
+        arg_int0(NULL, "err", "<dec>", "set max errors tolerated ( def 20 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -665,7 +665,7 @@ static int CmdBiphaseDecodeRaw(const char *Cmd) {
     }
 
     if (err_cnt > 0) {
-        PrintAndLogEx(WARNING, "# %i errors found during demod (shown as " _YELLOW_(".")" in bit stream) ", err_cnt);
+        PrintAndLogEx(WARNING, "# %i errors found during demod ( shown as " _YELLOW_(".")" in bit stream ) ", err_cnt);
     }
 
     PrintAndLogEx(INFO, "Biphase decoded using offset %d%s", offset, (invert) ? "( inverted )" : "");
@@ -734,7 +734,7 @@ static int Cmdaskbiphdemod(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "data rawdemod --ab",
                   "ASK/BIPHASE demodulate the data in the GraphBuffer and output binary\n"
-                  "NOTE, `--invert` for Conditional Dephase Encoding (CDP) AKA Differential Manchester\n",
+                  "NOTE, `--invert` for Conditional Dephase Encoding ( CDP ) AKA Differential Manchester\n",
                   "data rawdemod --ab                    --> demod a ask/biphase tag, using autodetect\n"
                   "data rawdemod --ab -c 32              --> demod a ask/biphase tag, using a clock of RF/32\n"
                   "data rawdemod --ab -i                 --> demod a ask/biphase tag, using autodetect, invert output\n"
@@ -743,10 +743,10 @@ static int Cmdaskbiphdemod(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("c", "clk", "<dec>", "set clock manually (def autodetect)"),
+        arg_int0("c", "clk", "<dec>", "set clock manually ( def autodetect )"),
         arg_lit0("i", "inv", "invert output"),
-        arg_int0("o", "offset", "<dec>", "offset to begin biphase (def 0)"),
-        arg_int0(NULL, "max", "<dec>", "maximum allowed errors (def 50)"),
+        arg_int0("o", "offset", "<dec>", "offset to begin biphase ( def 0 )"),
+        arg_int0(NULL, "max", "<dec>", "maximum allowed errors ( def 50 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -773,12 +773,12 @@ static int Cmdaskrawdemod(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("a", "amp", "try attempt demod with ask amplification (def no amp)"),
-        arg_int0("c", "clk", "<dec>", "set clock manually (def autodetect)"),
+        arg_lit0("a", "amp", "try attempt demod with ask amplification ( def no amp )"),
+        arg_int0("c", "clk", "<dec>", "set clock manually ( def autodetect )"),
         arg_lit0("i", "inv", "invert output"),
         arg_lit0("s", "st", "check for sequence terminator"),
-        arg_int0(NULL, "max", "<dec>", "maximum allowed errors (def 100)"),
-        arg_int0(NULL, "samples", "<dec>", "maximum samples to read (def 32768) [512 bits at RF/64]"),
+        arg_int0(NULL, "max", "<dec>", "maximum allowed errors ( def 100 )"),
+        arg_int0(NULL, "samples", "<dec>", "maximum samples to read ( def 32768 ) [512 bits at RF/64]"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1015,7 +1015,7 @@ static int CmdAutoCorr(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("g", NULL, "save back to GraphBuffer (overwrite)"),
+        arg_lit0("g", NULL, "save back to GraphBuffer ( overwrite )"),
         arg_u64_0("w", "win", "<dec>", "window length for correlation. def 4000"),
         arg_param_end
     };
@@ -1107,7 +1107,7 @@ static int CmdDecimate(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("n", NULL, "<dec>", "factor to reduce sample set (default 2)"),
+        arg_int0("n", NULL, "<dec>", "factor to reduce sample set ( default 2 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1144,7 +1144,7 @@ static int CmdUndecimate(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("n", NULL, "<dec>", "factor to repeat each sample (default 2)"),
+        arg_int0("n", NULL, "<dec>", "factor to repeat each sample ( default 2 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1238,7 +1238,7 @@ static int CmdAskEdgeDetect(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("t", "thres", "<dec>", "threshold, use 20 - 45 (def 25)"),
+        arg_int0("t", "thres", "<dec>", "threshold, use 20 - 45 ( def 25 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1469,7 +1469,7 @@ int FSKrawDemod(uint8_t rfLen, uint8_t invert, uint8_t fchigh, uint8_t fclow, bo
 
         // Now output the bitstream to the scrollback by line of 16 bits
         if (verbose || g_debugMode) {
-            PrintAndLogEx(DEBUG, "DEBUG: (FSKrawDemod) using clock:%u, %sfc high:%u, fc low:%u"
+            PrintAndLogEx(DEBUG, "DEBUG: ( FSKrawDemod ) using clock:%u, %sfc high:%u, fc low:%u"
                           , rfLen
                           , (invert) ? "inverted, " : ""
                           , fchigh
@@ -1507,10 +1507,10 @@ static int CmdFSKrawdemod(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("c", "clk", "<dec>", "set clock manually (def: autodetect)"),
+        arg_int0("c", "clk", "<dec>", "set clock manually ( def: autodetect )"),
         arg_lit0("i", "inv", "invert output"),
-        arg_int0(NULL, "hi", "<dec>", "larger field clock length (def: autodetect)"),
-        arg_int0(NULL, "lo", "<dec>", "small field clock length (def: autodetect)"),
+        arg_int0(NULL, "hi", "<dec>", "larger field clock length ( def: autodetect )"),
+        arg_int0(NULL, "lo", "<dec>", "small field clock length ( def: autodetect )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1756,8 +1756,8 @@ int PSKDemod(int clk, int invert, int maxErr, bool verbose) {
         int fb_clk = 0, fb_start = 0;
         if (psk_fc2_coherent(clk_in, invert, bits, &fb_len, &fb_clk, &fb_start)) {
             if (g_debugMode || verbose) {
-                if (errCnt > 0) PrintAndLogEx(DEBUG, "DEBUG: (PSKdemod) fc/2 coherent fallback used, tracker had %d errors", errCnt);
-                else PrintAndLogEx(DEBUG, "DEBUG: (PSKdemod) fc/2 coherent fallback used, tracker found no data");
+                if (errCnt > 0) PrintAndLogEx(DEBUG, "DEBUG: ( PSKdemod ) fc/2 coherent fallback used, tracker had %d errors", errCnt);
+                else PrintAndLogEx(DEBUG, "DEBUG: ( PSKdemod ) fc/2 coherent fallback used, tracker found no data");
             }
             bitlen = fb_len;
             clk = fb_clk;
@@ -1767,19 +1767,19 @@ int PSKDemod(int clk, int invert, int maxErr, bool verbose) {
     }
 
     if (errCnt > maxErr) {
-        if (g_debugMode || verbose) PrintAndLogEx(DEBUG, "DEBUG: (PSKdemod) Too many errors found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
+        if (g_debugMode || verbose) PrintAndLogEx(DEBUG, "DEBUG: ( PSKdemod ) Too many errors found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
         free(bits);
         return PM3_ESOFT;
     }
     if (errCnt < 0 || bitlen < 16) { //throw away static - allow 1 and -1 (in case of threshold command first)
-        if (g_debugMode || verbose) PrintAndLogEx(DEBUG, "DEBUG: (PSKdemod) no data found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
+        if (g_debugMode || verbose) PrintAndLogEx(DEBUG, "DEBUG: ( PSKdemod ) no data found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
         free(bits);
         return PM3_ESOFT;
     }
     if (verbose || g_debugMode) {
-        PrintAndLogEx(DEBUG, "DEBUG: (PSKdemod) Using Clock:%d, invert:%d, Bits Found:%zu", clk, invert, bitlen);
+        PrintAndLogEx(DEBUG, "DEBUG: ( PSKdemod ) Using Clock:%d, invert:%d, Bits Found:%zu", clk, invert, bitlen);
         if (errCnt > 0) {
-            PrintAndLogEx(DEBUG, "DEBUG: (PSKdemod) errors during Demoding (shown as 7 in bit stream): %d", errCnt);
+            PrintAndLogEx(DEBUG, "DEBUG: ( PSKdemod ) errors during Demoding ( shown as 7 in bit stream ): %d", errCnt);
         }
     }
     //prime g_DemodBuffer for output
@@ -1818,23 +1818,23 @@ int NRZrawDemod(int clk, int invert, int maxErr, bool verbose) {
 
     errCnt = nrzRawDemod(bits, &bitlen, &clk, &invert, &clkStartIdx);
     if (errCnt > maxErr) {
-        PrintAndLogEx(DEBUG, "DEBUG: (NRZrawDemod) Too many errors found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
+        PrintAndLogEx(DEBUG, "DEBUG: ( NRZrawDemod ) Too many errors found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
         free(bits);
         return PM3_ESOFT;
     }
     if (errCnt < 0 || bitlen < 16) { //throw away static - allow 1 and -1 (in case of threshold command first)
-        PrintAndLogEx(DEBUG, "DEBUG: (NRZrawDemod) no data found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
+        PrintAndLogEx(DEBUG, "DEBUG: ( NRZrawDemod ) no data found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
         free(bits);
         return PM3_ESOFT;
     }
 
-    if (verbose || g_debugMode) PrintAndLogEx(DEBUG, "DEBUG: (NRZrawDemod) Tried NRZ Demod using Clock: %d - invert: %d - Bits Found: %zu", clk, invert, bitlen);
+    if (verbose || g_debugMode) PrintAndLogEx(DEBUG, "DEBUG: ( NRZrawDemod ) Tried NRZ Demod using Clock: %d - invert: %d - Bits Found: %zu", clk, invert, bitlen);
     //prime g_DemodBuffer for output
     setDemodBuff(bits, bitlen, 0);
     setClockGrid(clk, clkStartIdx);
 
 
-    if (errCnt > 0 && (verbose || g_debugMode)) PrintAndLogEx(DEBUG, "DEBUG: (NRZrawDemod) Errors during Demoding (shown as 7 in bit stream): %d", errCnt);
+    if (errCnt > 0 && (verbose || g_debugMode)) PrintAndLogEx(DEBUG, "DEBUG: ( NRZrawDemod ) Errors during Demoding ( shown as 7 in bit stream ): %d", errCnt);
     if (verbose || g_debugMode) {
         PrintAndLogEx(SUCCESS, "NRZ demoded bitstream");
         PrintAndLogEx(INFO, "---------------------");
@@ -1858,9 +1858,9 @@ static int CmdNRZrawDemod(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("c", "clk", "<dec>", "set clock manually (def autodetect)"),
+        arg_int0("c", "clk", "<dec>", "set clock manually ( def autodetect )"),
         arg_lit0("i", "inv", "invert output"),
-        arg_int0(NULL, "max", "<dec>", "maximum allowed errors (def 100)"),
+        arg_int0(NULL, "max", "<dec>", "maximum allowed errors ( def 100 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1888,9 +1888,9 @@ int CmdPSK1rawDemod(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("c", "clk", "<dec>", "set clock manually (def autodetect)"),
+        arg_int0("c", "clk", "<dec>", "set clock manually ( def autodetect )"),
         arg_lit0("i", "inv", "invert output"),
-        arg_int0(NULL, "max", "<dec>", "maximum allowed errors (def 100)"),
+        arg_int0(NULL, "max", "<dec>", "maximum allowed errors ( def 100 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1926,9 +1926,9 @@ static int CmdPSK2rawDemod(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("c", "clk", "<dec>", "set clock manually (def autodetect)"),
+        arg_int0("c", "clk", "<dec>", "set clock manually ( def autodetect )"),
         arg_lit0("i", "inv", "invert output"),
-        arg_int0(NULL, "max", "<dec>", "maximum allowed errors (def 100)"),
+        arg_int0(NULL, "max", "<dec>", "maximum allowed errors ( def 100 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -2028,9 +2028,9 @@ void setClockGrid(uint32_t clk, int offset) {
     g_DemodStartIdx = offset;
     g_DemodClock = clk;
     if (clk == 0 && offset == 0)
-        PrintAndLogEx(DEBUG, "DEBUG: (setClockGrid) clear settings");
+        PrintAndLogEx(DEBUG, "DEBUG: ( setClockGrid ) clear settings");
     else
-        PrintAndLogEx(DEBUG, "DEBUG: (setClockGrid) demodoffset %d, clk %d", offset, clk);
+        PrintAndLogEx(DEBUG, "DEBUG: ( setClockGrid ) demodoffset %d, clk %d", offset, clk);
 
     if (offset > clk) offset %= clk;
     if (offset < 0) offset += clk;
@@ -2224,7 +2224,7 @@ int getSamples(uint32_t n, bool verbose) {
 int getSamplesEx(uint32_t start, uint32_t end, bool verbose, bool ignore_lf_config) {
 
     if (end < start) {
-        PrintAndLogEx(WARNING, "error, end (%u) is smaller than start (%u)", end, start);
+        PrintAndLogEx(WARNING, "error, end ( %u ) is smaller than start ( %u )", end, start);
         return PM3_EINVARG;
     }
 
@@ -2338,14 +2338,14 @@ static int CmdSamples(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "data samples",
-                  "Get raw samples for graph window (GraphBuffer) from device.\n"
+                  "Get raw samples for graph window ( GraphBuffer ) from device.\n"
                   "If 0, then get whole big buffer from device.",
                   "data samples\n"
                   "data samples -n 10000"
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("n", NULL, "<dec>", "num of samples (512 - 40000)"),
+        arg_int0("n", NULL, "<dec>", "num of samples ( 512 - 40000 )"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };
@@ -2585,7 +2585,7 @@ int CmdSave(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("w", "wave", "save as wave format (.wav)"),
+        arg_lit0("w", "wave", "save as wave format ( .wav )"),
         arg_str1("f", "file", "<fn w/o ext>", "save file name"),
         arg_param_end
     };
@@ -2619,12 +2619,12 @@ static int CmdTimeScale(const char *Cmd) {
                   "once the timescale is set, the differential reading between brackets can become a time duration.",
                   "data timescale --sr 125   -u ms  -> for LF sampled at 125 kHz. Reading will be in milliseconds\n"
                   "data timescale --sr 1.695 -u us  -> for HF sampled at 16 * fc/128. Reading will be in microseconds\n"
-                  "data timescale --sr 16    -u ETU -> for HF with 16 samples per ETU (fc/128). Reading will be in ETUs"
+                  "data timescale --sr 16    -u ETU -> for HF with 16 samples per ETU ( fc/128 ). Reading will be in ETUs"
                  );
     void *argtable[] = {
         arg_param_begin,
         arg_dbl1(NULL,  "sr", "<float>", "sets timescale factor according to sampling rate"),
-        arg_str0("u", "unit", "<str>", "time unit to display (max 10 chars)"),
+        arg_str0("u", "unit", "<str>", "time unit to display ( max 10 chars )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -2911,7 +2911,7 @@ static int CmdFSKToNRZ(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "data fsktonrz",
-                  "Convert fsk2 to nrz wave for alternate fsk demodulating (for weak fsk)\n"
+                  "Convert fsk2 to nrz wave for alternate fsk demodulating ( for weak fsk )\n"
                   "Omitted values are autodetect instead",
                   "data fsktonrz\n"
                   "data fsktonrz -c 32 --low 8 --hi 10");
@@ -3236,7 +3236,7 @@ static int CmdDiff(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "data diff",
                   "Diff takes a multitude of input data and makes a binary compare.\n"
-                  "It accepts filenames (filesystem or RDV4 flashmem SPIFFS), emulator memory, magic gen1",
+                  "It accepts filenames ( filesystem or RDV4 flashmem SPIFFS ), emulator memory, magic gen1",
                   "data diff -w 4 -a hf-mfu-01020304.bin -b hf-mfu-04030201.bin\n"
                   "data diff -a fileA -b fileB\n"
                   "data diff -a fileA --eb\n"
@@ -3901,7 +3901,7 @@ static int CmdCryptography(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "data crypto",
                   "This command lets you encrypt or decrypt data using DES/3DES/AES.\n"
-                  "Supply data, key, IV (needed for des MAC or aes), and cryptography action.\n",
+                  "Supply data, key, IV ( needed for des MAC or aes ), and cryptography action.\n",
                   "To calculate a MAC for FMCOS, supply challenge as IV, data as data, and session/line protection key as key.\n"
                   "To calculate a MAC for FeliCa, supply first RC as IV, BLE+data as data and session key as key.\n"
                   "data crypto -d 04D6850E06AABB80 -k FFFFFFFFFFFFFFFF --iv 9EA0401A00000000 --des  -> Calculate a MAC for FMCOS chip. The result should be ED3A0133\n"
@@ -4186,7 +4186,7 @@ static int CmdXor(const char *Cmd) {
 static int CmdTestSaveState8(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "data test_ss8",
-                  "Tests the implementation of Buffer Save States (8-bit buffer)",
+                  "Tests the implementation of Buffer Save States ( 8-bit buffer )",
                   "data test_ss8");
     void *argtable[] = {
         arg_param_begin,
@@ -4243,7 +4243,7 @@ static int CmdTestSaveState8(const char *Cmd) {
         }
         PrintAndLogEx(DEBUG, "Index %zu matches: %u", i, destBuffer[i]);
     }
-    PrintAndLogEx(SUCCESS, _GREEN_("Save State (8-bit) test success!") "\n");
+    PrintAndLogEx(SUCCESS, _GREEN_("Save State") " ( " _GREEN_("8-bit") " ) " _GREEN_("test success!") "\n");
 
     free(srcBuffer);
     free(destBuffer);
@@ -4253,7 +4253,7 @@ static int CmdTestSaveState8(const char *Cmd) {
 static int CmdTestSaveState32(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "data test_ss32",
-                  "Tests the implementation of Buffer Save States (32-bit buffer)",
+                  "Tests the implementation of Buffer Save States ( 32-bit buffer )",
                   "data test_ss32");
     void *argtable[] = {
         arg_param_begin,
@@ -4310,7 +4310,7 @@ static int CmdTestSaveState32(const char *Cmd) {
         }
         PrintAndLogEx(DEBUG, "Index %zu matches: %i", i, destBuffer[i]);
     }
-    PrintAndLogEx(SUCCESS, _GREEN_("Save State (32-bit) test success!") "\n");
+    PrintAndLogEx(SUCCESS, _GREEN_("Save State") " ( " _GREEN_("32-bit") " ) " _GREEN_("test success!") "\n");
 
     free(srcBuffer);
     free(destBuffer);
@@ -4320,7 +4320,7 @@ static int CmdTestSaveState32(const char *Cmd) {
 static int CmdTestSaveState32S(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "data test_ss32s",
-                  "Tests the implementation of Buffer Save States (32-bit signed buffer)",
+                  "Tests the implementation of Buffer Save States ( 32-bit signed buffer )",
                   "data test_ss32s");
     void *argtable[] = {
         arg_param_begin,
@@ -4377,7 +4377,7 @@ static int CmdTestSaveState32S(const char *Cmd) {
         }
         PrintAndLogEx(DEBUG, "Index %i matches: %i", i, destBuffer[i]);
     }
-    PrintAndLogEx(SUCCESS, _GREEN_("Save State (signed 32-bit) test success!") "\n");
+    PrintAndLogEx(SUCCESS, _GREEN_("Save State") " ( " _GREEN_("signed 32-bit") " ) " _GREEN_("test success!") "\n");
 
     free(srcBuffer);
     free(destBuffer);
@@ -4632,13 +4632,13 @@ static int CmdFFT(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0(NULL, "start", "<int>", "first sample of the GraphBuffer to use (def 0)"),
-        arg_int0(NULL, "size", "<int>", "transform length, rounded up to a power of two (def largest that fits)"),
-        arg_str0(NULL, "win", "<hann|hamming|blackman|rect>", "window function (def hann)"),
+        arg_int0(NULL, "start", "<int>", "first sample of the GraphBuffer to use ( def 0 )"),
+        arg_int0(NULL, "size", "<int>", "transform length, rounded up to a power of two ( def largest that fits )"),
+        arg_str0(NULL, "win", "<hann|hamming|blackman|rect>", "window function ( def hann )"),
         arg_lit0(NULL, "db", "report magnitude in dB relative to the peak bin instead of linear"),
         arg_lit0(NULL, "graph", "write the magnitude spectrum into the GraphBuffer and repaint"),
         arg_int0(NULL, "fs", "<int>", "sample rate in Hz, adds a frequency column in Hz"),
-        arg_int0(NULL, "bins", "<int>", "how many bins to print (def 32, 0 for all)"),
+        arg_int0(NULL, "bins", "<int>", "how many bins to print ( def 32, 0 for all )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -4717,10 +4717,10 @@ static int CmdFFT(const char *Cmd) {
 
         PrintAndLogEx(NORMAL, "");
         if (fs > 0) {
-            PrintAndLogEx(INFO, "  bin   cycles/sample        Hz   %s", use_db ? "  mag (dB)" : " magnitude");
+            PrintAndLogEx(INFO, "  bin   cycles/sample        Hz   %s", use_db ? "  mag ( dB )" : " magnitude");
             PrintAndLogEx(INFO, "------+--------------+-----------+-----------");
         } else {
-            PrintAndLogEx(INFO, "  bin   cycles/sample   %s", use_db ? "  mag (dB)" : " magnitude");
+            PrintAndLogEx(INFO, "  bin   cycles/sample   %s", use_db ? "  mag ( dB )" : " magnitude");
             PrintAndLogEx(INFO, "------+--------------+-----------");
         }
 
@@ -5142,7 +5142,7 @@ static void report_stft(const pm3_stft_t *st, int start) {
         const double clk_end = 1.0 / f_end;
         const double pct = ((clk_end - clk_start) / clk_start) * 100.0;
 
-        PrintAndLogEx(INFO, "  clock drift... " _YELLOW_("%.2f") " -> " _YELLOW_("%.2f") " samples/symbol  ( %+.2f %% )"
+        PrintAndLogEx(INFO, "  clock drift... " _YELLOW_("%.2f") " -> " _YELLOW_("%.2f") " samples/symbol  ( %+.2f%% )"
                       , clk_start
                       , clk_end
                       , pct
@@ -5193,13 +5193,13 @@ static int CmdSpectrum(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0(NULL, "start", "<int>", "first sample of the GraphBuffer to use (def 0)"),
-        arg_int0(NULL, "size", "<int>", "transform length, rounded up to a power of two (def largest that fits)"),
-        arg_str0(NULL, "win", "<hann|hamming|blackman|rect>", "window function (def hann)"),
-        arg_int0(NULL, "top", "<int>", "number of peaks to report (def 5)"),
+        arg_int0(NULL, "start", "<int>", "first sample of the GraphBuffer to use ( def 0 )"),
+        arg_int0(NULL, "size", "<int>", "transform length, rounded up to a power of two ( def largest that fits )"),
+        arg_str0(NULL, "win", "<hann|hamming|blackman|rect>", "window function ( def hann )"),
+        arg_int0(NULL, "top", "<int>", "number of peaks to report ( def 5 )"),
         arg_lit0(NULL, "sq", "also show the squaring and delay-and-multiply spectra"),
         arg_lit0(NULL, "stft", "sliding window spectrogram, ridge tracking and drift"),
-        arg_int0(NULL, "hop", "<int>", "STFT hop in samples (def size/4)"),
+        arg_int0(NULL, "hop", "<int>", "STFT hop in samples ( def size/4 )"),
         arg_int0(NULL, "fs", "<int>", "sample rate in Hz, adds a frequency column in Hz"),
         arg_param_end
     };
@@ -5393,11 +5393,11 @@ static int CmdFitScore(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0(NULL, "start", "<int>", "first sample of the GraphBuffer to use (def 0)"),
-        arg_int0(NULL, "size", "<int>", "samples to analyse, rounded up to a power of two (def 16384)"),
-        arg_str0(NULL, "mod", "<ask|fsk|psk|nrz>", "restrict to one modulation (def all)"),
-        arg_int0(NULL, "clk", "<int>", "restrict to one clock (def all candidates)"),
-        arg_int0(NULL, "top", "<int>", "rows to print (def 10)"),
+        arg_int0(NULL, "start", "<int>", "first sample of the GraphBuffer to use ( def 0 )"),
+        arg_int0(NULL, "size", "<int>", "samples to analyse, rounded up to a power of two ( def 16384 )"),
+        arg_str0(NULL, "mod", "<ask|fsk|psk|nrz>", "restrict to one modulation ( def all )"),
+        arg_int0(NULL, "clk", "<int>", "restrict to one clock ( def all candidates )"),
+        arg_int0(NULL, "top", "<int>", "rows to print ( def 10 )"),
         arg_lit0(NULL, "all", "print every scored hypothesis"),
         arg_lit0("v", "verbose", "write the rank 1 correlator output into the GraphBuffer"),
         arg_param_end
@@ -5588,21 +5588,21 @@ static int CmdGenSignal(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "mod", "<ask|fsk|psk|nrz>", "modulation (def ask)"),
-        arg_str0(NULL, "enc", "<raw|manchester|biphase>", "encoding (def raw)"),
-        arg_dbl0(NULL, "clk", "<dbl>", "clock in samples/symbol, may be fractional (def 64)"),
-        arg_int0(NULL, "len", "<int>", "samples to generate (def 16384)"),
-        arg_dbl0(NULL, "noise", "<dbl>", "gaussian noise standard deviation (def 0)"),
-        arg_dbl0(NULL, "drift", "<dbl>", "linear DC ramp across the capture (def 0)"),
-        arg_dbl0(NULL, "env", "<dbl>", "amplitude envelope swing (def 0)"),
-        arg_dbl0(NULL, "jitter", "<dbl>", "per symbol edge jitter, samples (def 0)"),
-        arg_dbl0(NULL, "clip", "<dbl>", "hard clip level, 0 for none (def 0)"),
-        arg_int0(NULL, "fc", "<int>", "PSK subcarrier period (def 4)"),
-        arg_int0(NULL, "fchigh", "<int>", "FSK long field clock (def 10)"),
-        arg_int0(NULL, "fclow", "<int>", "FSK short field clock (def 8)"),
-        arg_int0(NULL, "q", "<int>", "antenna Q to shape the waveform with (def 8)"),
-        arg_int0(NULL, "repeat", "<int>", "loop a message of this many bits, like a real tag (def 0, random)"),
-        arg_int0(NULL, "seed", "<int>", "RNG seed, for reproducible runs (def 1)"),
+        arg_str0(NULL, "mod", "<ask|fsk|psk|nrz>", "modulation ( def ask )"),
+        arg_str0(NULL, "enc", "<raw|manchester|biphase>", "encoding ( def raw )"),
+        arg_dbl0(NULL, "clk", "<dbl>", "clock in samples/symbol, may be fractional ( def 64 )"),
+        arg_int0(NULL, "len", "<int>", "samples to generate ( def 16384 )"),
+        arg_dbl0(NULL, "noise", "<dbl>", "gaussian noise standard deviation ( def 0 )"),
+        arg_dbl0(NULL, "drift", "<dbl>", "linear DC ramp across the capture ( def 0 )"),
+        arg_dbl0(NULL, "env", "<dbl>", "amplitude envelope swing ( def 0 )"),
+        arg_dbl0(NULL, "jitter", "<dbl>", "per symbol edge jitter, samples ( def 0 )"),
+        arg_dbl0(NULL, "clip", "<dbl>", "hard clip level, 0 for none ( def 0 )"),
+        arg_int0(NULL, "fc", "<int>", "PSK subcarrier period ( def 4 )"),
+        arg_int0(NULL, "fchigh", "<int>", "FSK long field clock ( def 10 )"),
+        arg_int0(NULL, "fclow", "<int>", "FSK short field clock ( def 8 )"),
+        arg_int0(NULL, "q", "<int>", "antenna Q to shape the waveform with ( def 8 )"),
+        arg_int0(NULL, "repeat", "<int>", "loop a message of this many bits, like a real tag ( def 0, random )"),
+        arg_int0(NULL, "seed", "<int>", "RNG seed, for reproducible runs ( def 1 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -5882,9 +5882,9 @@ static int CmdAutoDemod(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0(NULL, "start", "<int>", "first sample of the GraphBuffer to use (def 0)"),
-        arg_int0(NULL, "size", "<int>", "samples to analyse (def 16384)"),
-        arg_dbl0(NULL, "thres", "<dB>", "margin below which rank 1 is called ambiguous (def 3.0)"),
+        arg_int0(NULL, "start", "<int>", "first sample of the GraphBuffer to use ( def 0 )"),
+        arg_int0(NULL, "size", "<int>", "samples to analyse ( def 16384 )"),
+        arg_dbl0(NULL, "thres", "<dB>", "margin below which rank 1 is called ambiguous ( def 3.0 )"),
         arg_lit0(NULL, "dry-run", "analyse and decide, but do not demodulate"),
         arg_lit0("a", "amp", "amplify the signal before ASK demodulation"),
         arg_lit0("i", "invert", "invert the demodulated output"),
@@ -6158,7 +6158,7 @@ static command_t CommandTable[] = {
     {"-----------",      CmdHelp,                 AlwaysAvailable, "----------------------------- " _CYAN_("Modulation") " -----------------------------"},
     {"biphaserawdecode", CmdBiphaseDecodeRaw,     AlwaysAvailable,  "Biphase decode bin stream in DemodBuffer"},
     {"detectclock",      CmdDetectClockRate,      AlwaysAvailable,  "Detect ASK, FSK, NRZ, PSK clock rate of wave in GraphBuffer"},
-    {"fsktonrz",         CmdFSKToNRZ,             AlwaysAvailable,  "Convert fsk2 to nrz wave for alternate fsk demodulating (for weak fsk)"},
+    {"fsktonrz",         CmdFSKToNRZ,             AlwaysAvailable,  "Convert fsk2 to nrz wave for alternate fsk demodulating ( for weak fsk )"},
     {"manrawdecode",     Cmdmandecoderaw,         AlwaysAvailable,  "Manchester decode binary stream in DemodBuffer"},
     {"modulation",       CmdDataModulationSearch, AlwaysAvailable,  "Identify LF signal for clock and modulation"},
     {"rawdemod",         CmdRawDemod,             AlwaysAvailable,  "Demodulate the data in the GraphBuffer and output binary"},
@@ -6204,9 +6204,9 @@ static command_t CommandTable[] = {
 
     {"-----------",      CmdHelp,                 IfClientDebugEnabled, "------------------------------- " _CYAN_("Debug") " --------------------------------"},
     {"gensignal",        CmdGenSignal,            IfClientDebugEnabled, "Generate a synthetic LF waveform into the GraphBuffer"},
-    {"test_ss8",         CmdTestSaveState8,       IfClientDebugEnabled, "Test the implementation of Buffer Save States (8-bit buffer)"},
-    {"test_ss32",        CmdTestSaveState32,      IfClientDebugEnabled, "Test the implementation of Buffer Save States (32-bit buffer)"},
-    {"test_ss32s",       CmdTestSaveState32S,     IfClientDebugEnabled, "Test the implementation of Buffer Save States (32-bit signed buffer)"},
+    {"test_ss8",         CmdTestSaveState8,       IfClientDebugEnabled, "Test the implementation of Buffer Save States ( 8-bit buffer )"},
+    {"test_ss32",        CmdTestSaveState32,      IfClientDebugEnabled, "Test the implementation of Buffer Save States ( 32-bit buffer )"},
+    {"test_ss32s",       CmdTestSaveState32S,     IfClientDebugEnabled, "Test the implementation of Buffer Save States ( 32-bit signed buffer )"},
 
     {NULL, NULL, NULL, NULL}
 };

@@ -49,7 +49,7 @@ int cep_logic_ctrl(uint8_t action, bool skip_idle, cep_logic_status_t *out) {
         return PM3_ETIMEOUT;
     }
     if (resp.status == PM3_ENOTIMPL) {
-        PrintAndLogEx(FAILED, "firmware not built with " _YELLOW_("PLATFORM_EXTRAS=CEPLOGIC") " (see Makefile.platform.sample)");
+        PrintAndLogEx(FAILED, "firmware not built with " _YELLOW_("PLATFORM_EXTRAS=CEPLOGIC") " ( see Makefile.platform.sample )");
         return PM3_ENOTIMPL;
     }
     if (out) {
@@ -91,12 +91,12 @@ int cep_logic_fetch_all(cep_logic_entry_t **out, uint32_t *n_out) {
             return PM3_ETIMEOUT;
         }
         if (resp.status == PM3_ENOTIMPL) {
-            PrintAndLogEx(FAILED, "firmware not built with " _YELLOW_("PLATFORM_EXTRAS=CEPLOGIC") " (see Makefile.platform.sample)");
+            PrintAndLogEx(FAILED, "firmware not built with " _YELLOW_("PLATFORM_EXTRAS=CEPLOGIC") " ( see Makefile.platform.sample )");
             free(buf);
             return PM3_ENOTIMPL;
         }
         if (resp.length < offsetof(cep_logic_fetch_resp_t, entries)) {
-            PrintAndLogEx(WARNING, "fetch reply too short (%u bytes), aborting", resp.length);
+            PrintAndLogEx(WARNING, "fetch reply too short ( %u bytes ), aborting", resp.length);
             free(buf);
             return PM3_EFILE;
         }

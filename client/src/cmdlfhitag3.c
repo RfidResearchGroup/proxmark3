@@ -330,7 +330,7 @@ static int ht3_res2pm3(int res) {
 
 // ---------------------------------------------------------------- arguments
 
-#define HT3_KEY_HELP "HITAG3 key, 24 hex digits (12 bytes)"
+#define HT3_KEY_HELP "HITAG3 key, 24 hex digits ( 12 bytes )"
 
 static int ht3_get_key(CLIParserContext *ctx, int kidx, int fidx, uint8_t key[HT3_KEY_LEN], bool *have) {
     uint8_t buf[HT3_KEY_LEN] = {0};
@@ -382,7 +382,7 @@ static int ht3_get_key(CLIParserContext *ctx, int kidx, int fidx, uint8_t key[HT
         return PM3_SUCCESS;
     }
     if (klen != HT3_KEY_LEN) {
-        PrintAndLogEx(WARNING, "key must be 12 bytes (24 hex digits), got %d", klen);
+        PrintAndLogEx(WARNING, "key must be 12 bytes ( 24 hex digits ), got %d", klen);
         return PM3_EINVARG;
     }
     memcpy(key, buf, HT3_KEY_LEN);
@@ -395,7 +395,7 @@ static int ht3_get_key(CLIParserContext *ctx, int kidx, int fidx, uint8_t key[HT
 static int CmdLFHitag3Reader(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag ht3 reader",
-                  "Act like a HITAG3 reader (GET_UID, 0xE0 5 bits).",
+                  "Act like a HITAG3 reader ( GET_UID, 0xE0 5 bits ).",
                   "lf hitag ht3 reader\n"
                   "lf hitag ht3 reader -v");
     void *argtable[] = {
@@ -503,7 +503,7 @@ static int CmdLFHitag3Rdpg(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag ht3 rdpg",
                   "Read one 4-byte word: select the segment, then the group, then read the word.\n"
-                  "Without a key the read is plain (select + group + read); with a key it authenticates first.\n"
+                  "Without a key the read is plain ( select + group + read ); with a key it authenticates first.\n"
                   "Key: " HT3_KEY_HELP ".",
                   "lf hitag ht3 rdpg -s 0 -w 0\n"
                   "lf hitag ht3 rdpg -s 1 -g 2 -w 3 -k 001122334455667788990011");
@@ -576,7 +576,7 @@ static int CmdLFHitag3Wrpg(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag ht3 wrpg",
                   "Write one 4-byte word: select the segment, then the group, then write the word.\n"
-                  "Writing segment 0 (key / config) needs --force.\n"
+                  "Writing segment 0 ( key / config ) needs --force.\n"
                   "Key: " HT3_KEY_HELP ".",
                   "lf hitag ht3 wrpg -s 1 -g 2 -w 3 -d 11223344 -k 001122334455667788990011");
     void *argtable[] = {
@@ -587,7 +587,7 @@ static int CmdLFHitag3Wrpg(const char *Cmd) {
         arg_str1("d", "data", "<hex>", "4 bytes"),
         arg_str0("k", "key", "<hex>", HT3_KEY_HELP),
         arg_str0(NULL, "kf", "<fn>", "key file"),
-        arg_lit0(NULL, "force", "confirm a write to segment 0 (key / config area)"),
+        arg_lit0(NULL, "force", "confirm a write to segment 0 ( key / config area )"),
         arg_lit0("v", "verbose", "verbose"),
         arg_param_end
     };
@@ -677,8 +677,8 @@ static int CmdLFHitag3Dump(const char *Cmd) {
                   "Read all segments and save to file.\n"
                   "Without a key only plain-readable segments are read.\n"
                   "With a key it authenticates before each segment and reads in session.\n"
-                  "Saves .bin: UID (4), then per segment its groups in order, 32 bytes each.\n"
-                  "Saves .json: Card.UID, Card.Key (as -k, null without a key), then segments / groups / words;\n"
+                  "Saves .bin: UID ( 4 ), then per segment its groups in order, 32 bytes each.\n"
+                  "Saves .json: Card.UID, Card.Key ( as -k, null without a key ), then segments / groups / words;\n"
                   "words not read are null.\n"
                   "Key: " HT3_KEY_HELP ".",
                   "lf hitag ht3 dump\n"
@@ -879,7 +879,7 @@ int hitag3_view_file(const char *fn, const char *ftype) {
 static int CmdLFHitag3View(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag ht3 view",
-                  "Print a HITAG3 dump file (.bin or .json), as saved by `lf hitag ht3 dump`.\n"
+                  "Print a HITAG3 dump file ( .bin or .json ), as saved by `lf hitag ht3 dump`.\n"
                   "Words the dump could not read are shown as --------, json only.",
                   "lf hitag ht3 view -f lf-ht3-01020304-dump.json");
     void *argtable[] = {
@@ -1003,7 +1003,7 @@ static int ht3_proto_selftest(void) {
 static int CmdLFHitag3Selftest(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag ht3 selftest",
-                  "Offline self test of the HITAG3 (ID52) stream cipher:\n"
+                  "Offline self test of the HITAG3 ( ID52 ) stream cipher:\n"
                   "64-bit LFSR, nonlinear filter, absorb/generate, full\n"
                   "authentication calculation, protocol frames.  No device needed.",
                   "lf hitag ht3 selftest");
@@ -1020,12 +1020,12 @@ static int CmdLFHitag3Selftest(const char *Cmd) {
 
     int n = ht3_selftest();
     fails += (n != 0);
-    PrintAndLogEx(INFO, "%-58s ( %s )", "stream cipher (calculate, init, filter, absorb, generate)",
+    PrintAndLogEx(INFO, "%-58s ( %s )", "stream cipher ( calculate, init, filter, absorb, generate )",
                   (n == 0) ? _GREEN_("ok") : _RED_("fail"));
 
     n = ht3_proto_selftest();
     fails += (n != 0);
-    PrintAndLogEx(INFO, "%-58s ( %s )", "protocol frames vs C2Pwn (auth, select, cmd10, rd, wr)",
+    PrintAndLogEx(INFO, "%-58s ( %s )", "protocol frames vs C2Pwn ( auth, select, cmd10, rd, wr )",
                   (n == 0) ? _GREEN_("ok") : _RED_("fail"));
 
     PrintAndLogEx(INFO, "---------------------------------------------------------------------");

@@ -34,7 +34,7 @@
 #define STATE_EMUL 1
 
 void ModInfo(void) {
-    DbpString("HF TMUDFORD mode - Scans and emulates ISO15693 UID (Tim Mudford)");
+    DbpString("HF TMUDFORD mode - Scans and emulates ISO15693 UID ( Tim Mudford )");
 }
 
 void RunMod(void) {

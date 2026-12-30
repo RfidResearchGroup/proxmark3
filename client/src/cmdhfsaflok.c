@@ -187,7 +187,7 @@ static inline uint8_t get_saflok_mfc_card_level(const saflok_mfc_data_t *data) {
 
 static inline bool set_saflok_mfc_card_level(saflok_mfc_data_t *data, uint32_t card_level) {
     if (card_level > 0xFu) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " card_level out of range (%08x)", card_level);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " card_level out of range ( %08x )", card_level);
         return false;
     }
     return set_bitfield(data, 0, 4, card_level);
@@ -199,7 +199,7 @@ static inline uint8_t get_saflok_mfc_card_type(const saflok_mfc_data_t *data) {
 
 static inline bool set_saflok_mfc_card_type(saflok_mfc_data_t *data, uint32_t card_type) {
     if (card_type > 0xFu) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " card_type out of range (%08x)", card_type);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " card_type out of range ( %08x )", card_type);
         return false;
     }
     return set_bitfield(data, 4, 4, card_type);
@@ -211,7 +211,7 @@ static inline uint8_t get_saflok_mfc_card_id(const saflok_mfc_data_t *data) {
 
 static inline bool set_saflok_mfc_card_id(saflok_mfc_data_t *data, uint32_t card_id) {
     if (card_id > 0xFFu) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " card_id out of range (%08x)", card_id);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " card_id out of range ( %08x )", card_id);
         return false;
     }
     return set_bitfield(data, 8, 8, card_id);
@@ -223,7 +223,7 @@ static inline uint8_t get_saflok_mfc_opening_key(const saflok_mfc_data_t *data) 
 
 static inline bool set_saflok_mfc_opening_key(saflok_mfc_data_t *data, uint32_t opening_key) {
     if (opening_key > 0x3u) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " opening_key out of range (%08x)", opening_key);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " opening_key out of range ( %08x )", opening_key);
         return false;
     }
     return set_bitfield(data, 16, 2, opening_key);
@@ -235,7 +235,7 @@ static inline uint16_t get_saflok_mfc_lock_id(const saflok_mfc_data_t *data) {
 
 static inline bool set_saflok_mfc_lock_id(saflok_mfc_data_t *data, uint32_t lock_id) {
     if (lock_id > 0x3FFFu) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " lock_id out of range (%08x)", lock_id);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " lock_id out of range ( %08x )", lock_id);
         return false;
     }
     return set_bitfield(data, 18, 14, lock_id);
@@ -247,7 +247,7 @@ static inline uint16_t get_saflok_mfc_pass_number(const saflok_mfc_data_t *data)
 
 static inline bool set_saflok_mfc_pass_number(saflok_mfc_data_t *data, uint32_t pass_number) {
     if (pass_number > 0xFFFu) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " pass_number out of range (%08x)", pass_number);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " pass_number out of range ( %08x )", pass_number);
         return false;
     }
     return set_bitfield(data, 32, 12, pass_number);
@@ -259,7 +259,7 @@ static inline uint16_t get_saflok_mfc_sequence_and_combination(const saflok_mfc_
 
 static inline bool set_saflok_mfc_sequence_and_combination(saflok_mfc_data_t *data, uint32_t sequence_and_combination) {
     if (sequence_and_combination > 0xFFFu) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " sequence_and_combination out of range (%08x)", sequence_and_combination);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " sequence_and_combination out of range ( %08x )", sequence_and_combination);
         return false;
     }
     return set_bitfield(data, 44, 12, sequence_and_combination);
@@ -280,7 +280,7 @@ static inline uint8_t get_saflok_mfc_restricted_days(const saflok_mfc_data_t *da
 
 static inline bool set_saflok_mfc_restricted_days(saflok_mfc_data_t *data, uint32_t restricted_days) {
     if (restricted_days > 0x7Fu) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " restricted_days out of range (%08x)", restricted_days);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " restricted_days out of range ( %08x )", restricted_days);
         return false;
     }
     return set_bitfield(data, 57, 7, restricted_days);
@@ -292,7 +292,7 @@ static inline uint32_t get_saflok_mfc_raw_interval(const saflok_mfc_data_t *data
 
 static inline bool set_saflok_mfc_raw_interval(saflok_mfc_data_t *data, uint32_t raw_interval) {
     if (raw_interval > 0xFFFFFFu) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " raw_interval out of range (%08x)", raw_interval);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " raw_interval out of range ( %08x )", raw_interval);
         return false;
     }
     return set_bitfield(data, 64, 24, raw_interval);
@@ -304,7 +304,7 @@ static inline uint32_t get_saflok_mfc_raw_card_creation_date(const saflok_mfc_da
 
 static inline bool set_saflok_mfc_raw_card_creation_date(saflok_mfc_data_t *data, uint32_t raw_card_creation_date) {
     if (raw_card_creation_date > 0x0FFFFFFFu) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " raw_card_creation_date out of range (%08x)", raw_card_creation_date);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " raw_card_creation_date out of range ( %08x )", raw_card_creation_date);
         return false;
     }
     return set_bitfield(data, 88, 28, raw_card_creation_date);
@@ -316,7 +316,7 @@ static inline uint16_t get_saflok_mfc_property_id(const saflok_mfc_data_t *data)
 
 static inline bool set_saflok_mfc_property_id(saflok_mfc_data_t *data, uint32_t property_id) {
     if (property_id > 0xFFFu) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " property_id out of range (%08x)", property_id);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " property_id out of range ( %08x )", property_id);
         return false;
     }
     return set_bitfield(data, 116, 12, property_id);
@@ -343,7 +343,7 @@ static inline uint16_t _get_saflok_mfc_card_creation_year_impl(const saflok_mfc_
 
 static inline bool _set_saflok_mfc_card_creation_year_impl(saflok_mfc_data_t *data, uint16_t year) {
     if (year < 1980u || year > (1980u + 0x7Fu)) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " year out of range (%u)", year);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " year out of range ( %u )", year);
         return false;
     }
     uint16_t year_bits = year - 1980u;
@@ -361,7 +361,7 @@ static inline uint8_t _get_saflok_mfc_card_creation_month_impl(const saflok_mfc_
 
 static inline bool _set_saflok_mfc_card_creation_month_impl(saflok_mfc_data_t *data, uint8_t month) {
     if (month < 1 || month > 12) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " month out of range (%u)", month);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " month out of range ( %u )", month);
         return false;
     }
     data->raw[11] = (data->raw[11] & 0xF0u) | (month & 0x0Fu);
@@ -404,28 +404,28 @@ static inline bool _set_saflok_mfc_card_creation_minute_impl(saflok_mfc_data_t *
 static inline bool is_saflok_mfc_datetime_valid(const saflok_mfc_datetime_t *date) {
     bool result = true;
     if ((date->year < 1980) || (date->year > (1980u + 0xFFu))) {
-        PrintAndLogEx(WARNING, "year out of range (%d)", date->year);
+        PrintAndLogEx(WARNING, "year out of range ( %d )", date->year);
         result = false;
     }
 
     if ((date->month < 1) || (date->month > 12)) {
-        PrintAndLogEx(WARNING, "month out of range (%d)", date->month);
+        PrintAndLogEx(WARNING, "month out of range ( %d )", date->month);
         result = false;
     }
 
     uint8_t max_days = get_days_in_month(date->year, date->month);
     if ((date->day < 1u) || (date->day > max_days)) {
-        PrintAndLogEx(WARNING, "day out of range (%d) for month %d year %d", date->day, date->month, date->year);
+        PrintAndLogEx(WARNING, "day out of range ( %d ) for month %d year %d", date->day, date->month, date->year);
         result = false;
     }
 
     if (date->hour > 23) {
-        PrintAndLogEx(WARNING, "hour out of range (%d)", date->hour);
+        PrintAndLogEx(WARNING, "hour out of range ( %d )", date->hour);
         result = false;
     }
 
     if (date->minute > 59) {
-        PrintAndLogEx(WARNING, "minute out of range (%d)", date->minute);
+        PrintAndLogEx(WARNING, "minute out of range ( %d )", date->minute);
         result = false;
     }
 
@@ -487,7 +487,7 @@ static inline uint8_t _get_saflok_mfc_interval_years_impl(const saflok_mfc_data_
 
 static inline bool _set_saflok_mfc_interval_years_impl(saflok_mfc_data_t *data, uint32_t years) {
     if (years > 0xFu) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " interval years out of range (%u)", years);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " interval years out of range ( %u )", years);
         return false;
     }
     data->raw[8] = (data->raw[8] & 0x0Fu) | ((years & 0xFFu) << 4);
@@ -497,14 +497,14 @@ static inline bool _set_saflok_mfc_interval_years_impl(saflok_mfc_data_t *data, 
 static inline uint8_t _get_saflok_mfc_interval_months_impl(const saflok_mfc_data_t *data) {
     uint8_t months = data->raw[8] & 0x0Fu;
     if (months >= 12u) {
-        PrintAndLogEx(WARNING, "Warning: interval months appears invalid (%u)", months);
+        PrintAndLogEx(WARNING, "Warning: interval months appears invalid ( %u )", months);
     }
     return months;
 }
 
 static inline bool _set_saflok_mfc_interval_months_impl(saflok_mfc_data_t *data, uint8_t months) {
     if (months >= 12u) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " interval months out of range (%u)", months);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " interval months out of range ( %u )", months);
         return false;
     }
     data->raw[8] = (data->raw[8] & 0xF0u) | (months & 0x0Fu);
@@ -514,14 +514,14 @@ static inline bool _set_saflok_mfc_interval_months_impl(saflok_mfc_data_t *data,
 static inline uint8_t _get_saflok_mfc_interval_days_impl(const saflok_mfc_data_t *data) {
     uint8_t days = (data->raw[9] >> 3) & 0x1Fu;
     if (days > 31u) {
-        PrintAndLogEx(WARNING, "Warning: interval days appears invalid (%u)", days);
+        PrintAndLogEx(WARNING, "Warning: interval days appears invalid ( %u )", days);
     }
     return days;
 }
 
 static inline bool _set_saflok_mfc_interval_days_impl(saflok_mfc_data_t *data, uint8_t days) {
     if (days > 31u) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " interval days out of range (%u)", days);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " interval days out of range ( %u )", days);
         return false;
     }
     data->raw[9] = (data->raw[9] & 0x07u) | ((days & 0x1Fu) << 3);
@@ -533,14 +533,14 @@ static inline uint8_t _get_saflok_mfc_interval_hours_impl(const saflok_mfc_data_
     // top two bits from raw[10]
     uint8_t hours = ((data->raw[9] & 0x07u) << 2) | (data->raw[10] >> 6);
     if (hours > 23u) {
-        PrintAndLogEx(WARNING, "Warning: interval hours appears invalid (%u)", hours);
+        PrintAndLogEx(WARNING, "Warning: interval hours appears invalid ( %u )", hours);
     }
     return hours;
 }
 
 static inline bool _set_saflok_mfc_interval_hours_impl(saflok_mfc_data_t *data, uint8_t hours) {
     if (hours > 23u) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " interval hours out of range (%u)", hours);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " interval hours out of range ( %u )", hours);
         return false;
     }
     // five bit value split across two bytes:
@@ -554,14 +554,14 @@ static inline bool _set_saflok_mfc_interval_hours_impl(saflok_mfc_data_t *data, 
 static inline uint8_t _get_saflok_mfc_interval_minutes_impl(const saflok_mfc_data_t *data) {
     uint8_t minutes = (data->raw[10] & 0x3Fu);
     if (minutes > 59u) {
-        PrintAndLogEx(WARNING, "Warning: interval minutes appears invalid (%u)", minutes);
+        PrintAndLogEx(WARNING, "Warning: interval minutes appears invalid ( %u )", minutes);
     }
     return minutes;
 }
 
 static inline bool _set_saflok_mfc_interval_minutes_impl(saflok_mfc_data_t *data, uint8_t minutes) {
     if (minutes > 59u) {
-        PrintAndLogEx(ERR, _RED_("ERROR:") " interval minutes out of range (%u)", minutes);
+        PrintAndLogEx(ERR, _RED_("ERROR:") " interval minutes out of range ( %u )", minutes);
         return false;
     }
     data->raw[10] = (data->raw[10] & 0xC0u) | (minutes & 0x3Fu);
@@ -639,7 +639,7 @@ static saflok_mfc_datetime_t add_offset(const saflok_mfc_datetime_t *base, const
     tm.tm_hour += offset.hours;
     tm.tm_min  += offset.minutes;
 
-    PrintAndLogEx(MY_DEBUG_LEVEL, "With Offset (pre-normalization): %04d-%02d-%02dT%02d:%02d",
+    PrintAndLogEx(MY_DEBUG_LEVEL, "With Offset ( pre-normalization ): %04d-%02d-%02dT%02d:%02d",
                   tm.tm_year + 1900,
                   tm.tm_mon + 1,
                   tm.tm_mday,
@@ -1034,19 +1034,19 @@ static uint32_t get_bitfield(const saflok_mfc_data_t *data, size_t start_bit, si
 
     if (start_bit >= total_available_bits) {
         // Out of bounds access
-        PrintAndLogEx(ERR, "get_bitfield: out of bounds access (start_bit=%zu, total_available_bits=%zu)", start_bit, total_available_bits);
+        PrintAndLogEx(ERR, "get_bitfield: out of bounds access ( start_bit=%zu, total_available_bits=%zu )", start_bit, total_available_bits);
         return 0;
     }
 
     if (num_bits > 32) {
         // Exceeds maximum supported bit extraction
-        PrintAndLogEx(ERR, "get_bitfield: out of bounds access (num_bits=%zu, max=32)", num_bits);
+        PrintAndLogEx(ERR, "get_bitfield: out of bounds access ( num_bits=%zu, max=32 )", num_bits);
         return 0;
     }
 
     if (total_available_bits - start_bit < num_bits) {
         // Out of bounds access
-        PrintAndLogEx(ERR, "get_bitfield: out of bounds access (start_bit=%zu + num_bits=%zu > total_available_bits=%zu)", start_bit, num_bits, total_available_bits);
+        PrintAndLogEx(ERR, "get_bitfield: out of bounds access ( start_bit=%zu + num_bits=%zu > total_available_bits=%zu )", start_bit, num_bits, total_available_bits);
         return 0;
     }
 
@@ -1069,7 +1069,7 @@ static bool set_bitfield(saflok_mfc_data_t *data, size_t start_bit, size_t num_b
     static const size_t total_available_bits = ARRAYLEN(data->raw) * 8;
     if (start_bit >= total_available_bits) {
         // Out of bounds access
-        PrintAndLogEx(ERR, "set_bitfield: out of bounds access (start_bit=%zu, total_available_bits=%zu)", start_bit, total_available_bits);
+        PrintAndLogEx(ERR, "set_bitfield: out of bounds access ( start_bit=%zu, total_available_bits=%zu )", start_bit, total_available_bits);
         return false;
     }
 
@@ -1081,13 +1081,13 @@ static bool set_bitfield(saflok_mfc_data_t *data, size_t start_bit, size_t num_b
 
     if (total_available_bits - start_bit < num_bits) {
         // Out of bounds access
-        PrintAndLogEx(ERR, "set_bitfield: out of bounds access (start_bit=%zu + num_bits=%zu > total_available_bits=%zu)", start_bit, num_bits, total_available_bits);
+        PrintAndLogEx(ERR, "set_bitfield: out of bounds access ( start_bit=%zu + num_bits=%zu > total_available_bits=%zu )", start_bit, num_bits, total_available_bits);
         return false;
     }
 
     if ((num_bits < 32) && ((value >> num_bits) != 0)) {
         // Value exceeds the size of the specified bit field
-        PrintAndLogEx(ERR, "set_bitfield: value exceeds bit field size (value=%u (0x%08x), num_bits=%zu)", value, value, num_bits);
+        PrintAndLogEx(ERR, "set_bitfield: value exceeds bit field size ( value=%u ( 0x%08x ), num_bits=%zu )", value, value, num_bits);
         return false;
     }
 
@@ -1147,7 +1147,7 @@ static void saflok_decode(const saflok_mfc_data_t *data) {
     uint32_t checksum = get_saflok_mfc_checksum(data);
 
     PrintAndLogEx(SUCCESS, "---- NEW routines ----");
-    PrintAndLogEx(SUCCESS, "Card Level........... " _GREEN_("%u (%s)"), card_level, level_names[card_level]);
+    PrintAndLogEx(SUCCESS, "Card Level........... " _GREEN_("%u") " ( " _GREEN_("%s") " )", card_level, level_names[card_level]);
     PrintAndLogEx(SUCCESS, "Card Type............ " _GREEN_("%u"), card_type);
     PrintAndLogEx(SUCCESS, "Card ID.............. " _GREEN_("%u"), card_id);
     PrintAndLogEx(SUCCESS, "Opening Key.......... " _GREEN_("%u"), opening_key);
@@ -1169,7 +1169,7 @@ static void saflok_decode(const saflok_mfc_data_t *data) {
                   expiration_date.hour,
                   expiration_date.minute);
     PrintAndLogEx(SUCCESS, "Property ID.......... " _GREEN_("%u"), property_id);
-    PrintAndLogEx(SUCCESS, "Checksum............. " _GREEN_("0x%X") " (%s)", checksum, (checksum == calculated_saflok_checksum(data)) ? _GREEN_("ok") : _RED_("bad"));
+    PrintAndLogEx(SUCCESS, "Checksum............. " _GREEN_("0x%X") " ( %s )", checksum, (checksum == calculated_saflok_checksum(data)) ? _GREEN_("ok") : _RED_("bad"));
     PrintAndLogEx(NORMAL, "");
 }
 
@@ -1264,7 +1264,7 @@ static int saflok_read_sector(int sector, uint8_t *secdata) {
 static int CmdHFSaflokRead(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf saflok read",
-                  "Read Saflok card (MIFARE Classic only)",
+                  "Read Saflok card ( MIFARE Classic only )",
                   "hf saflok read");
 
     void *argtable[] = {

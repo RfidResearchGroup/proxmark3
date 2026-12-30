@@ -768,7 +768,7 @@ int uart_send(const serial_port sp, const uint8_t *p_tx, const uint32_t len) {
 
             // Write error
             if (res == SOCKET_ERROR) {
-                PrintAndLogEx(ERR, "UART:: write error (%d)", res);
+                PrintAndLogEx(ERR, "UART:: write error ( %d )", res);
                 return PM3_ENOTTY;
             }
 

@@ -476,10 +476,10 @@ static int CmdHFCipurseSelect(const char *Cmd) {
         arg_lit0("a",  "apdu",    "Show APDU requests and responses"),
         arg_lit0("v",  "verbose", "Verbose mode"),
         arg_lit0("t",  "tlv",     "TLV decode returned data"),
-        arg_str0(NULL, "aid",     "<hex>", "Application ID (AID) 1..16 bytes"),
-        arg_str0(NULL, "fid",     "<hex>", "Top level file (or application) ID (FID) 2 bytes"),
+        arg_str0(NULL, "aid",     "<hex>", "Application ID ( AID ) 1..16 bytes"),
+        arg_str0(NULL, "fid",     "<hex>", "Top level file ( or application ) ID ( FID ) 2 bytes"),
         arg_lit0(NULL, "mfd",     "Select masterfile by empty id"),
-        arg_str0(NULL, "chfid",   "<hex>", "Child file ID (EF under application/master file) 2 bytes"),
+        arg_str0(NULL, "chfid",   "<hex>", "Child file ID ( EF under application/master file ) 2 bytes"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -541,8 +541,8 @@ static int CmdHFCipurseAuth(const char *Cmd) {
         arg_param_begin,
         arg_lit0("a",  "apdu",    "Show APDU requests and responses"),
         arg_lit0("v",  "verbose", "Verbose mode"),
-        arg_str0(NULL, "aid",     "<hex>", "Application ID (AID) ( 1..16 bytes )"),
-        arg_str0(NULL, "fid",     "<hex>", "Top file/application ID (FID) ( 2 bytes )"),
+        arg_str0(NULL, "aid",     "<hex>", "Application ID ( AID ) ( 1..16 bytes )"),
+        arg_str0(NULL, "fid",     "<hex>", "Top file/application ID ( FID ) ( 2 bytes )"),
         arg_lit0(NULL, "mfd",     "Select masterfile by empty id"),
         arg_int0("n",  NULL,      "<dec>", "Key ID"),
         arg_str0("k",  "key",     "<hex>", "Auth key"),
@@ -616,12 +616,12 @@ static int CmdHFCipurseReadFile(const char *Cmd) {
         arg_lit0("v",  "verbose", "Verbose mode"),
         arg_int0("n",  NULL,      "<dec>", "Key ID"),
         arg_str0("k",  "key",     "<hex>", "Auth key"),
-        arg_str0(NULL, "aid",     "<hex>", "Application ID (AID) ( 1..16 bytes )"),
+        arg_str0(NULL, "aid",     "<hex>", "Application ID ( AID ) ( 1..16 bytes )"),
         arg_str0(NULL, "fid",     "<hex>", "File ID"),
         arg_int0("o",  "offset",  "<dec>", "Offset for reading data from file"),
         arg_lit0(NULL, "noauth",  "Read file without authentication"),
-        arg_str0(NULL, "sreq",    "<plain|mac|encode>", "Communication reader-PICC security level (def: mac)"),
-        arg_str0(NULL, "sresp",   "<plain|mac|encode>", "Communication PICC-reader security level (def: mac)"),
+        arg_str0(NULL, "sreq",    "<plain|mac|encode>", "Communication reader-PICC security level ( def: mac )"),
+        arg_str0(NULL, "sresp",   "<plain|mac|encode>", "Communication PICC-reader security level ( def: mac )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -720,12 +720,12 @@ static int CmdHFCipurseWriteFile(const char *Cmd) {
         arg_lit0("v",  "verbose", "Verbose mode"),
         arg_int0("n",  NULL,      "<dec>", "Key ID"),
         arg_str0("k",  "key",     "<hex>", "Auth key"),
-        arg_str0(NULL, "aid",     "<hex>", "Application ID (AID) ( 1..16 bytes )"),
+        arg_str0(NULL, "aid",     "<hex>", "Application ID ( AID ) ( 1..16 bytes )"),
         arg_str0(NULL, "fid",     "<hex>", "File ID"),
         arg_int0("o",  "offset",  "<dec>", "Offset for reading data from file"),
         arg_lit0(NULL, "noauth",  "Read file without authentication"),
-        arg_str0(NULL, "sreq",    "<plain|mac|encode>", "Communication reader-PICC security level (def: mac)"),
-        arg_str0(NULL, "sresp",   "<plain|mac|encode>", "Communication PICC-reader security level (def: mac)"),
+        arg_str0(NULL, "sreq",    "<plain|mac|encode>", "Communication reader-PICC security level ( def: mac )"),
+        arg_str0(NULL, "sresp",   "<plain|mac|encode>", "Communication PICC-reader security level ( def: mac )"),
         arg_str0("d",  "data",    "<hex>", "Data to write to new file"),
         arg_lit0(NULL, "commit",  "Commit after write"),
         arg_param_end
@@ -840,7 +840,7 @@ static int CmdHFCipurseReadFileAttr(const char *Cmd) {
     CLIParserInit(&ctx, "hf cipurse aread",
                   "Read file attributes by file ID with key ID and key. If no key is supplied, default key of 737373...7373 will be used",
                   "hf cipurse aread --fid 2ff7  -> Select MF, Authenticate with keyID 1, read file attributes with id 2ff7\n"
-                  "hf cipurse aread --mfd   -> read file attributes for master file (MF)\n"
+                  "hf cipurse aread --mfd   -> read file attributes for master file ( MF )\n"
                   "hf cipurse aread --chfid 0102  -> read file 0102 attributes in the default application\n"
                   "hf cipurse aread --aid 4144204632 --chfid 0102  -> read file 0102 attributes in the 4144204632 application\n"
                   "hf cipurse aread -n 2 -k 65656565656565656565656565656565 --fid 2ff7 -> Authenticate keyID 2, read file attributes\n");
@@ -852,12 +852,12 @@ static int CmdHFCipurseReadFileAttr(const char *Cmd) {
         arg_int0("n",  NULL,      "<dec>", "Key ID"),
         arg_str0("k",  "key",     "<hex>", "Auth key"),
         arg_lit0(NULL, "mfd",     "Show info about master file"),
-        arg_str0(NULL, "aid",     "<hex>", "Select application ID (AID) ( 1..16 bytes )"),
+        arg_str0(NULL, "aid",     "<hex>", "Select application ID ( AID ) ( 1..16 bytes )"),
         arg_str0(NULL, "fid",     "<hex>", "File ID"),
-        arg_str0(NULL, "chfid",   "<hex>", "Child file ID (EF under application/master file) ( 2 bytes )"),
+        arg_str0(NULL, "chfid",   "<hex>", "Child file ID ( EF under application/master file ) ( 2 bytes )"),
         arg_lit0(NULL, "noauth",  "Read file attributes without authentication"),
-        arg_str0(NULL, "sreq",    "<plain|mac|encode>", "Communication reader-PICC security level (def: mac)"),
-        arg_str0(NULL, "sresp",   "<plain|mac|encode>", "Communication PICC-reader security level (def: mac)"),
+        arg_str0(NULL, "sreq",    "<plain|mac|encode>", "Communication reader-PICC security level ( def: mac )"),
+        arg_str0(NULL, "sresp",   "<plain|mac|encode>", "Communication PICC-reader security level ( def: mac )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -954,7 +954,7 @@ static int CmdHFCipurseWriteFileAttr(const char *Cmd) {
     CLIParserInit(&ctx, "hf cipurse awrite",
                   "Write file attributes by file ID with key ID and key. If no key is supplied, default key of 737373...7373 will be used",
                   "hf cipurse awrite --fid 2ff7 -d 080000C1C1C1C1C1C1C1C1C1    -> write default file attributes with id 2ff7\n"
-                  "hf cipurse awrite --mfd -d 080000FFFFFFFFFFFFFFFFFF86023232 --commit    -> write file attributes for master file (MF)\n"
+                  "hf cipurse awrite --mfd -d 080000FFFFFFFFFFFFFFFFFF86023232 --commit    -> write file attributes for master file ( MF )\n"
                   "hf cipurse awrite --chfid 0102 -d 020000ffffff  -> write file 0102 attributes in the default application to full access\n"
                   "hf cipurse awrite --chfid 0102 -d 02000040ffff  -> write file 0102 attributes in the default application to full access with keys 1 and 2\n");
 
@@ -965,12 +965,12 @@ static int CmdHFCipurseWriteFileAttr(const char *Cmd) {
         arg_int0("n",  NULL,      "<dec>", "Key ID"),
         arg_str0("k",  "key",     "<hex>", "Auth key"),
         arg_lit0(NULL, "mfd",     "Show info about master file"),
-        arg_str0(NULL, "aid",     "<hex>", "Select application ID (AID) ( 1..16 bytes )"),
+        arg_str0(NULL, "aid",     "<hex>", "Select application ID ( AID ) ( 1..16 bytes )"),
         arg_str0(NULL, "fid",     "<hex>", "File ID"),
-        arg_str0(NULL, "chfid",   "<hex>", "Child file ID (EF under application/master file) ( 2 bytes )"),
+        arg_str0(NULL, "chfid",   "<hex>", "Child file ID ( EF under application/master file ) ( 2 bytes )"),
         arg_lit0(NULL, "noauth",  "Read file attributes without authentication"),
-        arg_str0(NULL, "sreq",    "<plain|mac|encode>", "Communication reader-PICC security level (def: mac)"),
-        arg_str0(NULL, "sresp",   "<plain|mac|encode>", "Communication PICC-reader security level (def: mac)"),
+        arg_str0(NULL, "sreq",    "<plain|mac|encode>", "Communication reader-PICC security level ( def: mac )"),
+        arg_str0(NULL, "sresp",   "<plain|mac|encode>", "Communication PICC-reader security level ( def: mac )"),
         arg_str0("d",  "data",    "<hex>", "File attributes"),
         arg_lit0(NULL, "commit",  "Commit after write"),
         arg_param_end
@@ -1095,8 +1095,8 @@ static int CmdHFCipurseFormatAll(const char *Cmd) {
         arg_lit0("v",  "verbose", "Verbose mode"),
         arg_int0("n",  NULL,      "<dec>", "Key ID"),
         arg_str0("k",  "key",     "<hex>", "Auth key"),
-        arg_str0(NULL, "sreq",    "<plain|mac|encode>", "Communication reader-PICC security level (def: mac)"),
-        arg_str0(NULL, "sresp",   "<plain|mac|encode>", "Communication PICC-reader security level (def: mac)"),
+        arg_str0(NULL, "sreq",    "<plain|mac|encode>", "Communication reader-PICC security level ( def: mac )"),
+        arg_str0(NULL, "sresp",   "<plain|mac|encode>", "Communication PICC-reader security level ( def: mac )"),
         arg_lit0(NULL, "no-auth", "Execute without authentication"),
         arg_param_end
     };
@@ -1175,13 +1175,13 @@ static int CmdHFCipurseCreateDGI(const char *Cmd) {
         arg_int0("n",  NULL,      "<dec>", "Key ID"),
         arg_str0("k",  "key",     "<hex>", "Auth key"),
 
-        arg_str0(NULL, "aid",     "<hex>", "Application ID (AID) ( 1..16 bytes )"),
-        arg_str0(NULL, "fid",     "<hex>", "File ID (FID) ( 2 bytes )"),
+        arg_str0(NULL, "aid",     "<hex>", "Application ID ( AID ) ( 1..16 bytes )"),
+        arg_str0(NULL, "fid",     "<hex>", "File ID ( FID ) ( 2 bytes )"),
         arg_lit0(NULL, "mfd",     "Select masterfile by empty id"),
 
         arg_str0("d",  "data",    "<hex>", "Data with DGI for create"),
-        arg_str0(NULL, "sreq",    "<plain|mac|encode>", "Communication reader-PICC security level (def: mac)"),
-        arg_str0(NULL, "sresp",   "<plain|mac|encode>", "Communication PICC-reader security level (def: mac)"),
+        arg_str0(NULL, "sreq",    "<plain|mac|encode>", "Communication reader-PICC security level ( def: mac )"),
+        arg_str0(NULL, "sresp",   "<plain|mac|encode>", "Communication PICC-reader security level ( def: mac )"),
         arg_lit0(NULL, "no-auth", "Execute without authentication"),
         arg_lit0(NULL, "commit",  "Commit after create"),
         arg_param_end
@@ -1304,10 +1304,10 @@ static int CmdHFCipurseDeleteFile(const char *Cmd) {
         arg_int0("n",  NULL,      "<dec>", "Key ID"),
         arg_str0("k",  "key",     "<hex>", "Auth key"),
         arg_str0(NULL, "fid",     "<hex>", "File/application ID under MF for delete"),
-        arg_str0(NULL, "aid",     "<hex>", "Application ID (AID) for delete ( 1..16 bytes )"),
-        arg_str0(NULL, "chfid",   "<hex>", "Child file ID (EF under application/master file) ( 2 bytes )"),
-        arg_str0(NULL, "sreq",    "<plain|mac|encode>", "Communication reader-PICC security level (def: mac)"),
-        arg_str0(NULL, "sresp",   "<plain|mac|encode>", "Communication PICC-reader security level (def: mac)"),
+        arg_str0(NULL, "aid",     "<hex>", "Application ID ( AID ) for delete ( 1..16 bytes )"),
+        arg_str0(NULL, "chfid",   "<hex>", "Child file ID ( EF under application/master file ) ( 2 bytes )"),
+        arg_str0(NULL, "sreq",    "<plain|mac|encode>", "Communication reader-PICC security level ( def: mac )"),
+        arg_str0(NULL, "sresp",   "<plain|mac|encode>", "Communication PICC-reader security level ( def: mac )"),
         arg_lit0(NULL, "no-auth", "Execute without authentication"),
         arg_lit0(NULL, "commit",  "commit after delete"),
         arg_param_end
@@ -1451,16 +1451,16 @@ static int CmdHFCipurseUpdateKey(const char *Cmd) {
         arg_int0("n",  NULL,      "<dec>", "Key ID for authentication"),
         arg_str0("k",  "key",     "<hex>", "Auth key"),
 
-        arg_str0(NULL, "aid",     "<hex 1..16 bytes>", "Application ID (AID)"),
-        arg_str0(NULL, "fid",     "<hex 2 bytes>", "File ID (FID)"),
+        arg_str0(NULL, "aid",     "<hex 1..16 bytes>", "Application ID ( AID )"),
+        arg_str0(NULL, "fid",     "<hex 2 bytes>", "File ID ( FID )"),
         arg_lit0(NULL, "mfd",     "Select masterfile by empty id"),
 
         arg_int0(NULL, "newkeyn", "<dec>", "Target key ID"),
         arg_str0(NULL, "newkey",  "<hex 16 byte>", "New key"),
-        arg_str0(NULL, "newkeya", "<hex 1 byte>", "New key additional info (def: 0x00)"),
+        arg_str0(NULL, "newkeya", "<hex 1 byte>", "New key additional info ( def: 0x00 )"),
 
-        arg_int0(NULL, "enckeyn", "<dec>", "Encrypt key ID (must be equal to the key on the card)"),
-        arg_str0(NULL, "enckey",  "<hex 16 byte>", "Encrypt key (must be equal to the key on the card)"),
+        arg_int0(NULL, "enckeyn", "<dec>", "Encrypt key ID ( must be equal to the key on the card )"),
+        arg_str0(NULL, "enckey",  "<hex 16 byte>", "Encrypt key ( must be equal to the key on the card )"),
 
         arg_str0(NULL, "sreq",    "<plain|mac(default)|encode>", "Communication reader-PICC security level"),
         arg_str0(NULL, "sresp",   "<plain|mac(default)|encode>", "Communication PICC-reader security level"),
@@ -1633,7 +1633,7 @@ static int CmdHFCipurseUpdateKeyAttr(const char *Cmd) {
                   "b1 - Change key and rights - 0 frozen\n"
                   "b2 - Use as key encryption key - 1 blocked\n"
                   "b8 - Key validity - 0 valid",
-                  "hf cipurse updakey --trgkeyn 2 --attr 80 ->  block key 2 for lifetime (WARNING!)\n"
+                  "hf cipurse updakey --trgkeyn 2 --attr 80 ->  block key 2 for lifetime ( WARNING! )\n"
                   "hf cipurse updakey --trgkeyn 1 --attr 02 --commit ->  for key 1");
 
     void *argtable[] = {
@@ -1643,8 +1643,8 @@ static int CmdHFCipurseUpdateKeyAttr(const char *Cmd) {
         arg_int0("n",  NULL,      "<dec>", "Key ID for authentication"),
         arg_str0("k",  "key",     "<hex>", "Auth key"),
 
-        arg_str0(NULL, "aid",     "<hex 1..16 bytes>", "Application ID (AID)"),
-        arg_str0(NULL, "fid",     "<hex 2 bytes>", "File ID (FID)"),
+        arg_str0(NULL, "aid",     "<hex 1..16 bytes>", "Application ID ( AID )"),
+        arg_str0(NULL, "fid",     "<hex 2 bytes>", "File ID ( FID )"),
         arg_lit0(NULL, "mfd",     "Select masterfile by empty id"),
 
         arg_int0(NULL, "trgkeyn", "<dec>", "Target key ID"),
@@ -1805,7 +1805,7 @@ static int CmdHFCipurseDefault(const char *Cmd) {
         arg_lit0(NULL, "clear",   "Resets to defaults"),
         arg_int0("n",  NULL,      "<dec>", "Key ID"),
         arg_str0("k",  "key",     "<hex>", "Authentication key"),
-        arg_str0(NULL, "aid",     "<hex>", "Application ID (AID) ( 1..16 bytes )"),
+        arg_str0(NULL, "aid",     "<hex>", "Application ID ( AID ) ( 1..16 bytes )"),
         arg_str0(NULL, "fid",     "<hex>", "File ID ( 2 bytes )"),
         arg_param_end
     };

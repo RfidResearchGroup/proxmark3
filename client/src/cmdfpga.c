@@ -21,7 +21,7 @@ static int CmdFpgaUpgrade(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "Specify firmware file name, suffix optional"),
-        arg_lit0("s", "sram", "load into SRAM instead of flash (developers)"),
+        arg_lit0("s", "sram", "load into SRAM instead of flash ( developers )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -116,7 +116,7 @@ int pm5_fpga_upgrade(const char *filename, bool sram_mode) {
         }
         offset += chunk_size;
         // Print progress
-        PrintAndLogEx(INPLACE, "%zu bytes sent ( " _YELLOW_("%.0f%%") " )", offset, (offset / (float)datalen) * 100);
+        PrintAndLogEx(INPLACE, "%zu bytes sent ( " _YELLOW_("%.0f") "%% )", offset, (offset / (float)datalen) * 100);
     }
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(SUCCESS, "FPGA firmware updating...");

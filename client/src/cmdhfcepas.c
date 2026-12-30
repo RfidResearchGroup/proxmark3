@@ -257,7 +257,7 @@ static int cepas_from_json(json_t *root, cepas_card_t *card) {
 static int CmdHFCepasInfo(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf cepas info",
-                  "Read purse 3 and its log of a CEPAS card (EZ-Link, NETS FlashPay) and decode them",
+                  "Read purse 3 and its log of a CEPAS card ( EZ-Link, NETS FlashPay ) and decode them",
                   "hf cepas info\n"
                   "hf cepas info -a     -> show APDUs");
 

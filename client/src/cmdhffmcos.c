@@ -309,7 +309,7 @@ static int fmcos_ecb_encrypt(const uint8_t *key, size_t key_len,
             mbedtls_des3_free(&ctx);
         }
     } else {
-        PrintAndLogEx(ERR, "Unsupported key length %zu (must be 8 or 16)", key_len);
+        PrintAndLogEx(ERR, "Unsupported key length %zu ( must be 8 or 16 )", key_len);
         return PM3_EINVARG;
     }
     return PM3_SUCCESS;
@@ -478,7 +478,7 @@ static size_t fmcos_encrypt(const uint8_t *key, size_t key_len,
                             const uint8_t *data, size_t data_len, uint8_t *out) {
     uint8_t padded[512] = {0};
     if (data_len + 8 > sizeof(padded)) {
-        PrintAndLogEx(ERR, "fmcos_encrypt: data too large (%zu bytes)", data_len);
+        PrintAndLogEx(ERR, "fmcos_encrypt: data too large ( %zu bytes )", data_len);
         return 0;
     }
     size_t padded_len = fmcos_iso7816_pad(data, data_len, padded);
@@ -618,7 +618,7 @@ static int CmdHFFmcosInfo(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos info",
                   "Detect and print information about an FMCOS CPU card.\n"
-                  "Selects the Master File (3F00) and parses the FCI TLV response.",
+                  "Selects the Master File ( 3F00 ) and parses the FCI TLV response.",
                   "hf fmcos info\n"
                   "hf fmcos info -a");
 
@@ -658,12 +658,12 @@ static int CmdHFFmcosInfo(const char *Cmd) {
 
     if (sw1 != 0x90 || sw2 != 0x00) {
         fmcos_print_sw(sw1, sw2);
-        PrintAndLogEx(WARNING, "SELECT MF (3F00) failed - may not be an FMCOS card");
+        PrintAndLogEx(WARNING, "SELECT MF ( 3F00 ) failed - may not be an FMCOS card");
         DropField();
         return PM3_ESOFT;
     }
 
-    PrintAndLogEx(SUCCESS, "SELECT MF (3F00) " _GREEN_("OK"));
+    PrintAndLogEx(SUCCESS, "SELECT MF ( 3F00 ) " _GREEN_("OK"));
 
     int data_len = resp_len - 2;
     if (data_len > 0) {
@@ -684,11 +684,11 @@ static int CmdHFFmcosInfo(const char *Cmd) {
                     }
                 }
                 if (name_is_ascii) {
-                    PrintAndLogEx(INFO, "DF Name (84): %s ( " _GREEN_("%.*s") " )",
+                    PrintAndLogEx(INFO, "DF Name ( 84 ): %s ( " _GREEN_("%.*s") " )",
                                   sprint_hex(dfname, dfname_len),
                                   (int)dfname_len, (const char *)dfname);
                 } else {
-                    PrintAndLogEx(INFO, "DF Name (84): %s", sprint_hex(dfname, dfname_len));
+                    PrintAndLogEx(INFO, "DF Name ( 84 ): %s", sprint_hex(dfname, dfname_len));
                 }
             }
 
@@ -698,7 +698,7 @@ static int CmdHFFmcosInfo(const char *Cmd) {
                 size_t sfi_len = 0;
                 const uint8_t *sfi = fmcos_tlv_find(prop, prop_len, 0x88, &sfi_len);
                 if (sfi != NULL && sfi_len >= 1) {
-                    PrintAndLogEx(INFO, "SFI (88): " _YELLOW_("%02X"), sfi[0]);
+                    PrintAndLogEx(INFO, "SFI ( 88 ): " _YELLOW_("%02X"), sfi[0]);
                 }
 
                 // 9F0C is a 2-byte tag - walk manually
@@ -706,7 +706,7 @@ static int CmdHFFmcosInfo(const char *Cmd) {
                     if (prop[i] == 0x9F && prop[i + 1] == 0x0C) {
                         uint8_t vl = prop[i + 2];
                         if (i + 3 + vl <= prop_len) {
-                            PrintAndLogEx(INFO, "Issuer ID (9F0C): %s",
+                            PrintAndLogEx(INFO, "Issuer ID ( 9F0C ): %s",
                                           sprint_hex(&prop[i + 3], vl));
                         }
                         break;
@@ -739,8 +739,8 @@ static int CmdHFFmcosSelect(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "id",   "<hex>", "2-byte file ID (4 hex chars)"),
-        arg_str0(NULL, "name", "<hex>", "AID / DF name bytes (up to 16 bytes)"),
+        arg_str0(NULL, "id",   "<hex>", "2-byte file ID ( 4 hex chars )"),
+        arg_str0(NULL, "name", "<hex>", "AID / DF name bytes ( up to 16 bytes )"),
         arg_lit0("k", "keep",    "keep field ON after command"),
         arg_lit0("v", "verbose", "print full FCI TLV response"),
         arg_lit0("a", "apdu",    "show APDU requests and responses"),
@@ -766,7 +766,7 @@ static int CmdHFFmcosSelect(const char *Cmd) {
         return PM3_EINVARG;
     }
     if (id_len > 0 && id_len != 2) {
-        PrintAndLogEx(ERR, "--id must be exactly 2 bytes (4 hex chars)");
+        PrintAndLogEx(ERR, "--id must be exactly 2 bytes ( 4 hex chars )");
         return PM3_EINVARG;
     }
 
@@ -841,14 +841,14 @@ static int CmdHFFmcosAuthExternal(const char *Cmd) {
     CLIParserInit(&ctx, "hf fmcos authexternal",
                   "EXTERNAL AUTHENTICATE.\n"
                   "Requests a challenge from the card, encrypts it with the provided\n"
-                  "DES (8-byte) or 3DES (16-byte) key, then sends EXTERNAL AUTHENTICATE.",
+                  "DES ( 8-byte ) or 3DES ( 16-byte ) key, then sends EXTERNAL AUTHENTICATE.",
                   "hf fmcos authexternal --id 0 --key ffffffffffffffff\n"
                   "hf fmcos authexternal --id 1 --key 0102030405060708090a0b0c0d0e0f10");
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "id",  "<hex>",   "key ID (P2 in EXTERNAL AUTHENTICATE)"),
-        arg_str1(NULL, "key", "<hex>",   "DES key (8 bytes) or 3DES key (16 bytes)"),
+        arg_str1(NULL, "id",  "<hex>",   "key ID ( P2 in EXTERNAL AUTHENTICATE )"),
+        arg_str1(NULL, "key", "<hex>",   "DES key ( 8 bytes ) or 3DES key ( 16 bytes )"),
         arg_lit0("k", "keep", "keep field ON after command"),
         arg_lit0("a", "apdu", "show APDU requests and responses"),
         arg_param_end
@@ -875,7 +875,7 @@ static int CmdHFFmcosAuthExternal(const char *Cmd) {
         return PM3_EINVARG;
     }
     if (key_len != 8 && key_len != 16) {
-        PrintAndLogEx(ERR, "Key must be 8 bytes (DES) or 16 bytes (3DES)");
+        PrintAndLogEx(ERR, "Key must be 8 bytes ( DES ) or 16 bytes ( 3DES )");
         return PM3_EINVARG;
     }
 
@@ -959,9 +959,9 @@ static int CmdHFFmcosAuthInternal(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0(NULL, "p1",   "<0-255>", "P1 parameter (default 0)"),
-        arg_int0(NULL, "p2",   "<0-255>", "P2 parameter / key ID (default 0)"),
-        arg_str1(NULL, "data", "<hex>",   "challenge data (8 bytes)"),
+        arg_int0(NULL, "p1",   "<0-255>", "P1 parameter ( default 0 )"),
+        arg_int0(NULL, "p2",   "<0-255>", "P2 parameter / key ID ( default 0 )"),
+        arg_str1(NULL, "data", "<hex>",   "challenge data ( 8 bytes )"),
         arg_lit0("k", "keep", "keep field ON after command"),
         arg_lit0("a", "apdu", "show APDU requests and responses"),
         arg_param_end
@@ -980,7 +980,7 @@ static int CmdHFFmcosAuthInternal(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (data_len == 0) {
-        PrintAndLogEx(ERR, "Provide challenge --data (8 bytes)");
+        PrintAndLogEx(ERR, "Provide challenge --data ( 8 bytes )");
         return PM3_EINVARG;
     }
 
@@ -1061,7 +1061,7 @@ static int fmcos_write_cmd(uint8_t cla, uint8_t ins, uint8_t p1, uint8_t p2,
     if (prot == FMCOS_PROT_ENC) {
         uint8_t enc_in[256];
         if (data_len >= sizeof(enc_in)) {
-            PrintAndLogEx(ERR, "Write data too large for ENC mode (%zu bytes, max 255)", data_len);
+            PrintAndLogEx(ERR, "Write data too large for ENC mode ( %zu bytes, max 255 )", data_len);
             return PM3_EINVARG;
         }
         enc_in[0] = (uint8_t)(data_len & 0xFF);
@@ -1279,12 +1279,12 @@ static int CmdHFFmcosErase(const char *Cmd) {
 static int CmdHFFmcosCreateDir(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos createdir",
-                  "CREATE DIRECTORY (DF) inside the currently selected directory",
+                  "CREATE DIRECTORY ( DF ) inside the currently selected directory",
                   "hf fmcos createdir --id 3F01 --space 200 --cperm F0 --eperm F0 --appid 95 --name 77616C6C6574546573740A");
     void *argtable[] = {
         arg_param_begin,
         arg_str1(NULL, "id",    "<4hex>", "2-byte file ID"),
-        arg_str1(NULL, "space", "<hex>",  "space to allocate for DF (bytes, hex, e.g. 200 = 512)"),
+        arg_str1(NULL, "space", "<hex>",  "space to allocate for DF ( bytes, hex, e.g. 200 = 512 )"),
         arg_str1(NULL, "cperm", "<hex>",  "create permission byte"),
         arg_str1(NULL, "eperm", "<hex>",  "erase permission byte"),
         arg_str1(NULL, "appid", "<hex>",  "application ID byte"),
@@ -1415,8 +1415,8 @@ static int CmdHFFmcosCreateFile(const char *Cmd) {
                   "CREATE EF in the current DF\n"
                   "Types: bin(0x28)  fix(0x2A)  var(0x2C)  loop(0x2E)  wallet(0x2F)\n"
                   "Prot:  none  mac(0x80)  enc(0xC0)  -- ORed into the type byte\n"
-                  "For wallet/passbook type: --rperm=usage rights, --wperm ignored (EDEP write always 0x00),\n"
-                  "--access=loop file link (low byte of the linked loop EF's file ID)",
+                  "For wallet/passbook type: --rperm=usage rights, --wperm ignored ( EDEP write always 0x00 ),\n"
+                  "--access=loop file link ( low byte of the linked loop EF's file ID )",
                   "hf fmcos createfile --id 0101 --type bin  --size 32   --rperm FF --wperm FF --access 00\n"
                   "hf fmcos createfile --id 0018 --type loop --size 0517 --rperm F0 --wperm EF --access FF\n"
                   "hf fmcos createfile --id 0002 --type wallet --size 0208 --rperm F0 --wperm 00 --access 18");
@@ -1424,7 +1424,7 @@ static int CmdHFFmcosCreateFile(const char *Cmd) {
         arg_param_begin,
         arg_str1(NULL, "id",     "<4hex>", "2-byte file ID"),
         arg_str1(NULL, "type",   "<type>", "file type: bin fix var loop wallet"),
-        arg_str1(NULL, "size",   "<hex>",  "file size in bytes (hex, e.g. 0208 = 520)"),
+        arg_str1(NULL, "size",   "<hex>",  "file size in bytes ( hex, e.g. 0208 = 520 )"),
         arg_str1(NULL, "rperm",  "<hex>",  "read permission byte"),
         arg_str1(NULL, "wperm",  "<hex>",  "write permission byte"),
         arg_str1(NULL, "access", "<hex>",  "access rights byte"),
@@ -1541,8 +1541,8 @@ static int CmdHFFmcosCreateKeyfile(const char *Cmd) {
                   "hf fmcos createkeyfile --id 0000 --space 200 --dfsid 95 --perm F0");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "id",    "<4hex>", "2-byte file ID (usually 0000)"),
-        arg_str1(NULL, "space", "<hex>",  "space to allocate (bytes, hex, e.g. 200 = 512)"),
+        arg_str1(NULL, "id",    "<4hex>", "2-byte file ID ( usually 0000 )"),
+        arg_str1(NULL, "space", "<hex>",  "space to allocate ( bytes, hex, e.g. 200 = 512 )"),
         arg_str1(NULL, "dfsid", "<hex>",  "DF SID byte"),
         arg_str1(NULL, "perm",  "<hex>",  "key permission byte"),
         arg_lit0("k",  "keep",  "keep field ON after command"),
@@ -1635,17 +1635,17 @@ static int CmdHFFmcosReadBinary(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos readbinary",
                   "READ BINARY from the current transparent EF\n"
-                  "p1/p2 encode the file offset (p1=offset_hi, p2=offset_lo).\n"
+                  "p1/p2 encode the file offset ( p1=offset_hi, p2=offset_lo ).\n"
                   "Protection: none(def)  mac  enc",
                   "hf fmcos readbinary --p1 00 --p2 00 --len 16\n"
                   "hf fmcos readbinary --p1 00 --p2 00 --len 16 --prot mac --key aabbccddeeff0011");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "p1",   "<hex>", "P1 byte (offset high)"),
-        arg_str1(NULL, "p2",   "<hex>", "P2 byte (offset low)"),
-        arg_int1(NULL, "len",  "<n>",   "number of bytes to read (0 = read all)"),
+        arg_str1(NULL, "p1",   "<hex>", "P1 byte ( offset high )"),
+        arg_str1(NULL, "p2",   "<hex>", "P2 byte ( offset low )"),
+        arg_int1(NULL, "len",  "<n>",   "number of bytes to read ( 0 = read all )"),
         arg_str0(NULL, "prot", "<type>", "protection: none(def) mac enc"),
-        arg_str0(NULL, "key",  "<hex>", "line-protection key (8 or 16 bytes)"),
+        arg_str0(NULL, "key",  "<hex>", "line-protection key ( 8 or 16 bytes )"),
         arg_lit0("k",  "keep", "keep field ON after command"),
         arg_lit0("a",  "apdu", "show APDU requests and responses"),
         arg_param_end
@@ -1708,18 +1708,18 @@ static int CmdHFFmcosReadRecord(const char *Cmd) {
     CLIParserInit(&ctx, "hf fmcos readrecord",
                   "READ RECORD from the current record-based EF\n"
                   "Protection: none(def)  mac  enc\n"
-                  "Use --tlv for variable-length (VAR) files: requests 2 extra bytes and strips the 00[len] TLV prefix from the response.",
+                  "Use --tlv for variable-length ( VAR ) files: requests 2 extra bytes and strips the 00[len] TLV prefix from the response.",
                   "hf fmcos readrecord --rec 01 --fid 01 --len 20\n"
                   "hf fmcos readrecord --rec 01 --fid 06 --len 16 --tlv\n"
                   "hf fmcos readrecord --rec 01 --fid 01 --len 20 --prot mac --key aabbccddeeff0011");
     void *argtable[] = {
         arg_param_begin,
-        arg_int1(NULL, "rec",  "<n>",   "record number (1-based)"),
-        arg_str1(NULL, "fid",  "<hex>", "SFI reference byte (1 byte, 1-30)"),
-        arg_int1(NULL, "len",  "<n>",   "record data length in bytes (without TLV overhead)"),
+        arg_int1(NULL, "rec",  "<n>",   "record number ( 1-based )"),
+        arg_str1(NULL, "fid",  "<hex>", "SFI reference byte ( 1 byte, 1-30 )"),
+        arg_int1(NULL, "len",  "<n>",   "record data length in bytes ( without TLV overhead )"),
         arg_str0(NULL, "prot", "<type>", "protection: none(def) mac enc"),
-        arg_str0(NULL, "key",  "<hex>", "line-protection key (8 or 16 bytes)"),
-        arg_lit0(NULL, "tlv",  "wrap/unwrap TLV (00[len][data]) for variable-length records"),
+        arg_str0(NULL, "key",  "<hex>", "line-protection key ( 8 or 16 bytes )"),
+        arg_lit0(NULL, "tlv",  "wrap/unwrap TLV ( 00[len][data] ) for variable-length records"),
         arg_lit0("k",  "keep", "keep field ON after command"),
         arg_lit0("a",  "apdu", "show APDU requests and responses"),
         arg_param_end
@@ -1782,7 +1782,7 @@ static int CmdHFFmcosReadRecord(const char *Cmd) {
                 payload     = data_out + 2;
                 payload_len = data_out_len - 2;
             } else {
-                PrintAndLogEx(WARNING, "TLV prefix not found in response (tag=%02X)", data_out[0]);
+                PrintAndLogEx(WARNING, "TLV prefix not found in response ( tag=%02X )", data_out[0]);
             }
         }
         PrintAndLogEx(SUCCESS, "Record: " _GREEN_("%s"), sprint_hex(payload, (size_t)payload_len));
@@ -1803,11 +1803,11 @@ static int CmdHFFmcosWriteBinary(const char *Cmd) {
                   "hf fmcos writebinary --p1 00 --p2 00 --data 01020304 --prot mac --key aabbccddeeff0011");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "p1",   "<hex>",  "P1 byte (offset high)"),
-        arg_str1(NULL, "p2",   "<hex>",  "P2 byte (offset low)"),
+        arg_str1(NULL, "p1",   "<hex>",  "P1 byte ( offset high )"),
+        arg_str1(NULL, "p2",   "<hex>",  "P2 byte ( offset low )"),
         arg_str1(NULL, "data", "<hex>",  "data to write"),
         arg_str0(NULL, "prot", "<type>", "protection: none(def) mac enc"),
-        arg_str0(NULL, "key",  "<hex>",  "line-protection key (8 or 16 bytes)"),
+        arg_str0(NULL, "key",  "<hex>",  "line-protection key ( 8 or 16 bytes )"),
         arg_lit0("k",  "keep", "keep field ON after command"),
         arg_lit0("a",  "apdu", "show APDU requests and responses"),
         arg_param_end
@@ -1887,17 +1887,17 @@ static int CmdHFFmcosWriteRecord(const char *Cmd) {
     CLIParserInit(&ctx, "hf fmcos writerecord",
                   "UPDATE RECORD in the current record-based EF\n"
                   "Protection: none(def)  mac  enc\n"
-                  "Use --tlv for variable-length (VAR) files: wraps data as 00[len][data] before sending.",
+                  "Use --tlv for variable-length ( VAR ) files: wraps data as 00[len][data] before sending.",
                   "hf fmcos writerecord --rec 01 --fid 01 --data 0102030405060708\n"
                   "hf fmcos writerecord --rec 01 --fid 06 --data 0102030405060708 --tlv\n"
                   "hf fmcos writerecord --rec 01 --fid 01 --data 01020304 --prot mac --key aabbccddeeff0011");
     void *argtable[] = {
         arg_param_begin,
-        arg_int1(NULL, "rec",  "<n>",    "record number (1-based)"),
-        arg_str1(NULL, "fid",  "<hex>",  "SFI reference byte (1 byte, 1-30)"),
+        arg_int1(NULL, "rec",  "<n>",    "record number ( 1-based )"),
+        arg_str1(NULL, "fid",  "<hex>",  "SFI reference byte ( 1 byte, 1-30 )"),
         arg_str1(NULL, "data", "<hex>",  "record data to write"),
         arg_str0(NULL, "prot", "<type>", "protection: none(def) mac enc"),
-        arg_str0(NULL, "key",  "<hex>",  "line-protection key (8 or 16 bytes)"),
+        arg_str0(NULL, "key",  "<hex>",  "line-protection key ( 8 or 16 bytes )"),
         arg_lit0(NULL, "tlv",  "wrap data as 00[len][data] TLV for variable-length records"),
         arg_lit0("k",  "keep", "keep field ON after command"),
         arg_lit0("a",  "apdu", "show APDU requests and responses"),
@@ -1939,7 +1939,7 @@ static int CmdHFFmcosWriteRecord(const char *Cmd) {
         return PM3_EINVARG;
     }
     if (use_tlv && wdata_len > 243) {
-        PrintAndLogEx(ERR, "--data too long for TLV write (max 243 bytes)");
+        PrintAndLogEx(ERR, "--data too long for TLV write ( max 243 bytes )");
         return PM3_EINVARG;
     }
     if (prot != FMCOS_PROT_NONE && key_len != 8 && key_len != 16) {
@@ -2004,10 +2004,10 @@ static int CmdHFFmcosAppend(const char *Cmd) {
                   "hf fmcos append --fid 01 --data 01020304 --prot mac --key aabbccddeeff0011");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "fid",  "<hex>",  "SFI reference byte (1 byte, 1-30)"),
+        arg_str1(NULL, "fid",  "<hex>",  "SFI reference byte ( 1 byte, 1-30 )"),
         arg_str1(NULL, "data", "<hex>",  "record data to append"),
         arg_str0(NULL, "prot", "<type>", "protection: none(def) mac enc"),
-        arg_str0(NULL, "key",  "<hex>",  "line-protection key (8 or 16 bytes)"),
+        arg_str0(NULL, "key",  "<hex>",  "line-protection key ( 8 or 16 bytes )"),
         arg_lit0("k",  "keep", "keep field ON after command"),
         arg_lit0("a",  "apdu", "show APDU requests and responses"),
         arg_param_end
@@ -2102,29 +2102,29 @@ static const CLIParserOption g_fmcos_keytype_opts[] = {
 static int CmdHFFmcosWriteKey(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos key",
-                  "WRITE KEY to the currently selected keyfile (INS D4)\n"
-                  "Key types - Group A (need --change --version --algo):\n"
+                  "WRITE KEY to the currently selected keyfile ( INS D4 )\n"
+                  "Key types - Group A ( need --change --version --algo ):\n"
                   "  desenc desdec desmac internal overdraft debit purchase credit\n"
-                  "Group B (need --followup --errcount; extauth also needs --change):\n"
+                  "Group B ( need --followup --errcount; extauth also needs --change ):\n"
                   "  extauth  pin\n"
-                  "Group C (need --change --errcount):\n"
+                  "Group C ( need --change --errcount ):\n"
                   "  lineprotect  unlockpin  changepin\n"
                   "Use --authkey with --prot mac|enc to protect the command.",
                   "hf fmcos key --op 01 --id 00 --type internal --usage F0 --change 02 --version 00 --algo 01 --key 3434343434343434343434343434343\n"
                   "hf fmcos key --op 01 --id 00 --type pin     --usage F0 --followup 01 --errcount 33 --key 123456");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "op",       "<hex>",  "authorization key slot (P1), e.g. 01"),
-        arg_str1(NULL, "id",       "<hex>",  "key slot to write (P2), e.g. 00"),
-        arg_str1(NULL, "type",     "<type>", "key type (see above)"),
+        arg_str1(NULL, "op",       "<hex>",  "authorization key slot ( P1 ), e.g. 01"),
+        arg_str1(NULL, "id",       "<hex>",  "key slot to write ( P2 ), e.g. 00"),
+        arg_str1(NULL, "type",     "<type>", "key type ( see above )"),
         arg_str1(NULL, "usage",    "<hex>",  "usage rights byte"),
-        arg_str0(NULL, "change",   "<hex>",  "change rights byte (Group A/B-extauth/C)"),
-        arg_str0(NULL, "version",  "<hex>",  "key version byte (Group A)"),
-        arg_str0(NULL, "algo",     "<hex>",  "algorithm ID byte (Group A)"),
-        arg_str0(NULL, "followup", "<hex>",  "follow-up status byte (Group B)"),
-        arg_str0(NULL, "errcount", "<hex>",  "error counter byte (Group B/C)"),
-        arg_str1(NULL, "key",      "<hex>",  "key value (8 or 16 bytes; 2-6 bytes for pin type)"),
-        arg_str0(NULL, "authkey",  "<hex>",  "line-protect key for MAC/enc (8 or 16 bytes)"),
+        arg_str0(NULL, "change",   "<hex>",  "change rights byte ( Group A/B-extauth/C )"),
+        arg_str0(NULL, "version",  "<hex>",  "key version byte ( Group A )"),
+        arg_str0(NULL, "algo",     "<hex>",  "algorithm ID byte ( Group A )"),
+        arg_str0(NULL, "followup", "<hex>",  "follow-up status byte ( Group B )"),
+        arg_str0(NULL, "errcount", "<hex>",  "error counter byte ( Group B/C )"),
+        arg_str1(NULL, "key",      "<hex>",  "key value ( 8 or 16 bytes; 2-6 bytes for pin type )"),
+        arg_str0(NULL, "authkey",  "<hex>",  "line-protect key for MAC/enc ( 8 or 16 bytes )"),
         arg_str0(NULL, "prot",     "<type>", "protection: none(def) mac enc"),
         arg_lit0("k",  "keep",     "keep field ON after command"),
         arg_lit0("a",  "apdu",     "show APDU requests and responses"),
@@ -2188,7 +2188,7 @@ static int CmdHFFmcosWriteKey(const char *Cmd) {
     }
     if (ktype == 0x3A) {
         if (kval_len < 2 || kval_len > 6) {
-            PrintAndLogEx(ERR, "--key for pin type must be 2-6 bytes (PIN value)");
+            PrintAndLogEx(ERR, "--key for pin type must be 2-6 bytes ( PIN value )");
             return PM3_EINVARG;
         }
     } else {
@@ -2297,13 +2297,13 @@ static int CmdHFFmcosWriteKey(const char *Cmd) {
 static int CmdHFFmcosPinVerify(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos pinverify",
-                  "VERIFY PIN (INS 20) - present PIN to the card",
+                  "VERIFY PIN ( INS 20 ) - present PIN to the card",
                   "hf fmcos pinverify --id 00 --pin 123456\n"
                   "hf fmcos pinverify --id 00 --pin 1234");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "id",  "<hex>", "key slot (P2), 1 byte"),
-        arg_str1(NULL, "pin", "<hex>", "PIN bytes (2-6 bytes)"),
+        arg_str1(NULL, "id",  "<hex>", "key slot ( P2 ), 1 byte"),
+        arg_str1(NULL, "pin", "<hex>", "PIN bytes ( 2-6 bytes )"),
         arg_lit0("k",  "keep", "keep field ON after command"),
         arg_lit0("a",  "apdu", "show APDU requests and responses"),
         arg_param_end
@@ -2375,14 +2375,14 @@ static int CmdHFFmcosPinVerify(const char *Cmd) {
 static int CmdHFFmcosPinChange(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos pinchange",
-                  "CHANGE PIN (INS 5E P1=01) - change PIN with old PIN authorization\n"
+                  "CHANGE PIN ( INS 5E P1=01 ) - change PIN with old PIN authorization\n"
                   "Data sent: old_pin + 0xFF + new_pin",
                   "hf fmcos pinchange --id 00 --old 123456 --new 13371337");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "id",  "<hex>", "key slot (P2), 1 byte"),
-        arg_str1(NULL, "old", "<hex>", "old PIN bytes (2-6 bytes)"),
-        arg_str1(NULL, "new", "<hex>", "new PIN bytes (2-6 bytes)"),
+        arg_str1(NULL, "id",  "<hex>", "key slot ( P2 ), 1 byte"),
+        arg_str1(NULL, "old", "<hex>", "old PIN bytes ( 2-6 bytes )"),
+        arg_str1(NULL, "new", "<hex>", "new PIN bytes ( 2-6 bytes )"),
         arg_lit0("k",  "keep", "keep field ON after command"),
         arg_lit0("a",  "apdu", "show APDU requests and responses"),
         arg_param_end
@@ -2468,14 +2468,14 @@ static int CmdHFFmcosPinChange(const char *Cmd) {
 static int CmdHFFmcosPinReset(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos pinreset",
-                  "RESET PIN (INS 5E P1=00) - set new PIN using change-PIN key\n"
+                  "RESET PIN ( INS 5E P1=00 ) - set new PIN using change-PIN key\n"
                   "Appends DES-MAC(new_pin, key_left XOR key_right) to the data.",
                   "hf fmcos pinreset --id 00 --pin 123456 --key aabbccddeeff001122334455667788aa");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "id",  "<hex>", "key slot (P2), 1 byte"),
-        arg_str1(NULL, "pin", "<hex>", "new PIN bytes (2-6 bytes)"),
-        arg_str1(NULL, "key", "<hex>", "change-PIN key (16 bytes)"),
+        arg_str1(NULL, "id",  "<hex>", "key slot ( P2 ), 1 byte"),
+        arg_str1(NULL, "pin", "<hex>", "new PIN bytes ( 2-6 bytes )"),
+        arg_str1(NULL, "key", "<hex>", "change-PIN key ( 16 bytes )"),
         arg_lit0("k",  "keep", "keep field ON after command"),
         arg_lit0("a",  "apdu", "show APDU requests and responses"),
         arg_param_end
@@ -2504,7 +2504,7 @@ static int CmdHFFmcosPinReset(const char *Cmd) {
         return PM3_EINVARG;
     }
     if (key_len != 16) {
-        PrintAndLogEx(ERR, "--key must be 16 bytes (change-PIN key)");
+        PrintAndLogEx(ERR, "--key must be 16 bytes ( change-PIN key )");
         return PM3_EINVARG;
     }
     SetAPDULogging(apdu_log);
@@ -2572,14 +2572,14 @@ static int CmdHFFmcosPinReset(const char *Cmd) {
 static int CmdHFFmcosPinUnblock(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos pinunblock",
-                  "UNBLOCK PIN (INS 24) - unblock a locked PIN using the unlock-PIN key\n"
+                  "UNBLOCK PIN ( INS 24 ) - unblock a locked PIN using the unlock-PIN key\n"
                   "Data = encrypt([len|new_pin], unlock_key) + packet_MAC",
                   "hf fmcos pinunblock --id 00 --pin 123456 --key aabbccddeeff001122334455667788aa");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "id",  "<hex>", "PIN key slot (P1), 1 byte"),
-        arg_str1(NULL, "pin", "<hex>", "new PIN bytes (2-6 bytes)"),
-        arg_str1(NULL, "key", "<hex>", "unlock-PIN key (8 or 16 bytes)"),
+        arg_str1(NULL, "id",  "<hex>", "PIN key slot ( P1 ), 1 byte"),
+        arg_str1(NULL, "pin", "<hex>", "new PIN bytes ( 2-6 bytes )"),
+        arg_str1(NULL, "key", "<hex>", "unlock-PIN key ( 8 or 16 bytes )"),
         arg_lit0("k",  "keep", "keep field ON after command"),
         arg_lit0("a",  "apdu", "show APDU requests and responses"),
         arg_param_end
@@ -2758,7 +2758,7 @@ static int CmdHFFmcosBalance(const char *Cmd) {
     if (sw1 == 0x90 && sw2 == 0x00 && resp_len >= 6) {
         uint32_t balance = ((uint32_t)resp[0] << 24) | ((uint32_t)resp[1] << 16) |
                            ((uint32_t)resp[2] << 8)  | resp[3];
-        PrintAndLogEx(SUCCESS, "Balance (%s): " _GREEN_("%u") " (0x%08X)",
+        PrintAndLogEx(SUCCESS, "Balance ( %s ): " _GREEN_("%u") " ( 0x%08X )",
                       bal_type == 0x01 ? "passbook" : "wallet", balance, balance);
     }
     if (!keep) {
@@ -2770,7 +2770,7 @@ static int CmdHFFmcosBalance(const char *Cmd) {
 static int CmdHFFmcosCredit(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos credit",
-                  "ADD CREDIT to wallet or passbook (two-phase with MAC/TAC verification).\n"
+                  "ADD CREDIT to wallet or passbook ( two-phase with MAC/TAC verification ).\n"
                   "Phase 1: card returns old balance, serial, RNG; derive process key, verify MAC1.\n"
                   "Phase 2: send date/time and MAC2; card returns TAC which is verified.",
                   "hf fmcos credit --type wallet --id 01 --amount 1000\n"
@@ -2780,11 +2780,11 @@ static int CmdHFFmcosCredit(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1(NULL, "type",     "<type>", "balance type: wallet, passbook"),
-        arg_str1(NULL, "id",       "<hex>",  "credit key file ID (1 byte)"),
+        arg_str1(NULL, "id",       "<hex>",  "credit key file ID ( 1 byte )"),
         arg_int1(NULL, "amount",   "<n>",    "credit amount"),
-        arg_str1(NULL, "terminal", "<hex>",  "terminal ID (6 bytes)"),
-        arg_str1(NULL, "key",      "<hex>",  "credit key (16 bytes)"),
-        arg_str1(NULL, "ikey",     "<hex>",  "internal key (16 bytes, for TAC verification)"),
+        arg_str1(NULL, "terminal", "<hex>",  "terminal ID ( 6 bytes )"),
+        arg_str1(NULL, "key",      "<hex>",  "credit key ( 16 bytes )"),
+        arg_str1(NULL, "ikey",     "<hex>",  "internal key ( 16 bytes, for TAC verification )"),
         arg_lit0("k", "keep",               "keep field ON after command"),
         arg_param_end
     };
@@ -2876,7 +2876,7 @@ static int CmdHFFmcosCredit(const char *Cmd) {
         if (resp_len >= 2) {
             fmcos_print_sw(resp[resp_len - 2], resp[resp_len - 1]);
         }
-        PrintAndLogEx(ERR, "Phase 1 short response (%d bytes) -- DF selected?", resp_len);
+        PrintAndLogEx(ERR, "Phase 1 short response ( %d bytes ) -- DF selected?", resp_len);
         g_fmcos_session_active = keep;
         if (!keep) {
             DropField();
@@ -2993,7 +2993,7 @@ static int CmdHFFmcosCredit(const char *Cmd) {
 
     // Response: TAC[4] SW[2]
     if (resp_len < 6) {
-        PrintAndLogEx(ERR, "Phase 2 short response (%d bytes)", resp_len);
+        PrintAndLogEx(ERR, "Phase 2 short response ( %d bytes )", resp_len);
         if (!keep) {
             DropField();
         }
@@ -3049,7 +3049,7 @@ static int CmdHFFmcosCredit(const char *Cmd) {
 static int CmdHFFmcosPurchase(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos purchase",
-                  "PURCHASE from wallet or passbook (two-phase with process key/TAC verification).\n"
+                  "PURCHASE from wallet or passbook ( two-phase with process key/TAC verification ).\n"
                   "Phase 1: card returns balance, serial, RNG; derive process key, compute MAC1.\n"
                   "Phase 2: send tx serial, date/time, MAC1; card returns TAC which is verified.",
                   "hf fmcos purchase --type wallet --id 02 --amount 100\n"
@@ -3060,12 +3060,12 @@ static int CmdHFFmcosPurchase(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1(NULL, "type",     "<type>", "balance type: wallet, passbook"),
-        arg_str1(NULL, "id",       "<hex>",  "purchase key file ID (1 byte)"),
+        arg_str1(NULL, "id",       "<hex>",  "purchase key file ID ( 1 byte )"),
         arg_int1(NULL, "amount",   "<n>",    "purchase amount"),
-        arg_str1(NULL, "terminal", "<hex>",  "terminal ID (6 bytes)"),
-        arg_str1(NULL, "key",      "<hex>",  "purchase key (16 bytes)"),
-        arg_str1(NULL, "ikey",     "<hex>",  "internal key (16 bytes, for TAC verification)"),
-        arg_str0(NULL, "serial",   "<hex>",  "transaction serial (4 bytes, default 00000001)"),
+        arg_str1(NULL, "terminal", "<hex>",  "terminal ID ( 6 bytes )"),
+        arg_str1(NULL, "key",      "<hex>",  "purchase key ( 16 bytes )"),
+        arg_str1(NULL, "ikey",     "<hex>",  "internal key ( 16 bytes, for TAC verification )"),
+        arg_str0(NULL, "serial",   "<hex>",  "transaction serial ( 4 bytes, default 00000001 )"),
         arg_lit0("k", "keep",               "keep field ON after command"),
         arg_param_end
     };
@@ -3166,7 +3166,7 @@ static int CmdHFFmcosPurchase(const char *Cmd) {
         if (resp_len >= 2) {
             fmcos_print_sw(resp[resp_len - 2], resp[resp_len - 1]);
         }
-        PrintAndLogEx(ERR, "Phase 1 short response (%d bytes) -- DF selected?", resp_len);
+        PrintAndLogEx(ERR, "Phase 1 short response ( %d bytes ) -- DF selected?", resp_len);
         g_fmcos_session_active = keep;
         if (!keep) {
             DropField();
@@ -3255,7 +3255,7 @@ static int CmdHFFmcosPurchase(const char *Cmd) {
 
     // Response: TAC[4] mac2_card[4] SW[2]
     if (resp_len < 10) {
-        PrintAndLogEx(ERR, "Phase 2 short response (%d bytes)", resp_len);
+        PrintAndLogEx(ERR, "Phase 2 short response ( %d bytes )", resp_len);
         if (!keep) {
             DropField();
         }
@@ -3314,21 +3314,21 @@ static int CmdHFFmcosPurchase(const char *Cmd) {
 static int CmdHFFmcosOverdraft(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos overdraft",
-                  "UPDATE OVERDRAFT LIMIT on passbook (two-phase with MAC1/MAC2 verification).\n"
+                  "UPDATE OVERDRAFT LIMIT on passbook ( two-phase with MAC1/MAC2 verification ).\n"
                   "Phase 1: card returns balance, serial, old limit, RNG, MAC1; verify MAC1.\n"
-                  "Phase 2: send new limit, date/time, MAC2; card returns TAC (4 bytes).\n"
-                  "Provide --ikey (internal key DTK) to verify the TAC returned by the card.",
+                  "Phase 2: send new limit, date/time, MAC2; card returns TAC ( 4 bytes ).\n"
+                  "Provide --ikey ( internal key DTK ) to verify the TAC returned by the card.",
                   "hf fmcos overdraft --id 01 --limit 5000 --terminal 010203040506\n"
                   "  --key 00112233445566778899aabbccddeeff\n"
                   "hf fmcos overdraft --id 01 --limit 5000 --terminal 010203040506\n"
                   "  --key 00112233445566778899aabbccddeeff --ikey aabbccddeeff00112233445566778899");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "id",       "<hex>", "overdraft key file ID (1 byte)"),
-        arg_int1(NULL, "limit",    "<n>",   "new overdraft limit (24-bit max 16777215)"),
-        arg_str1(NULL, "terminal", "<hex>", "terminal ID (6 bytes)"),
-        arg_str1(NULL, "key",      "<hex>", "overdraft key (16 bytes)"),
-        arg_str0(NULL, "ikey",     "<hex>", "internal key DTK (16 bytes) for TAC verification (optional)"),
+        arg_str1(NULL, "id",       "<hex>", "overdraft key file ID ( 1 byte )"),
+        arg_int1(NULL, "limit",    "<n>",   "new overdraft limit ( 24-bit max 16777215 )"),
+        arg_str1(NULL, "terminal", "<hex>", "terminal ID ( 6 bytes )"),
+        arg_str1(NULL, "key",      "<hex>", "overdraft key ( 16 bytes )"),
+        arg_str0(NULL, "ikey",     "<hex>", "internal key DTK ( 16 bytes ) for TAC verification ( optional )"),
         arg_lit0("k", "keep",              "keep field ON after command"),
         arg_param_end
     };
@@ -3410,7 +3410,7 @@ static int CmdHFFmcosOverdraft(const char *Cmd) {
         if (resp_len >= 2) {
             fmcos_print_sw(resp[resp_len - 2], resp[resp_len - 1]);
         }
-        PrintAndLogEx(ERR, "Phase 1 short response (%d bytes) -- DF selected?", resp_len);
+        PrintAndLogEx(ERR, "Phase 1 short response ( %d bytes ) -- DF selected?", resp_len);
         g_fmcos_session_active = keep;
         if (!keep) {
             DropField();
@@ -3548,7 +3548,7 @@ static int CmdHFFmcosOverdraft(const char *Cmd) {
 
     if (verify_tac) {
         if (resp_len < 6) {
-            PrintAndLogEx(WARNING, "TAC not present in Phase 2 response (got %d bytes)", resp_len);
+            PrintAndLogEx(WARNING, "TAC not present in Phase 2 response ( got %d bytes )", resp_len);
         } else {
             // TAC key: XOR of the two 8-byte halves of the internal key (same as credit/purchase)
             uint8_t tac_key[8];
@@ -3591,7 +3591,7 @@ static int CmdHFFmcosOverdraft(const char *Cmd) {
             }
         }
     } else if (resp_len >= 6) {
-        PrintAndLogEx(INFO, "TAC (unverified): %s", sprint_hex(resp, 4));
+        PrintAndLogEx(INFO, "TAC ( unverified ): %s", sprint_hex(resp, 4));
     }
 
     if (!keep) {
@@ -3605,16 +3605,16 @@ static int CmdHFFmcosBlock(const char *Cmd) {
     CLIParserInit(&ctx, "hf fmcos block",
                   "BLOCK the card or an application.\n"
                   "Uses the line-protection key to generate a MAC. One of --card or --app is required.\n"
-                  "Application block type: --perm (permanent) or --temp (temporary, default).",
+                  "Application block type: --perm ( permanent ) or --temp ( temporary, default ).",
                   "hf fmcos block --card --key aabbccddeeff0011\n"
                   "hf fmcos block --app --perm --key aabbccddeeff001122334455667788aa");
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0(NULL, "card", "block the entire card (CARD BLOCK, INS 16)"),
-        arg_lit0(NULL, "app",  "block the current application (APP BLOCK, INS 1E)"),
-        arg_lit0(NULL, "perm", "permanent application block (default is temporary)"),
-        arg_str1(NULL, "key",  "<hex>", "line-protection key (8 or 16 bytes)"),
+        arg_lit0(NULL, "card", "block the entire card ( CARD BLOCK, INS 16 )"),
+        arg_lit0(NULL, "app",  "block the current application ( APP BLOCK, INS 1E )"),
+        arg_lit0(NULL, "perm", "permanent application block ( default is temporary )"),
+        arg_str1(NULL, "key",  "<hex>", "line-protection key ( 8 or 16 bytes )"),
         arg_lit0("k", "keep", "keep field ON after command"),
         arg_lit0("a", "apdu", "show APDU requests and responses"),
         arg_param_end
@@ -3642,7 +3642,7 @@ static int CmdHFFmcosBlock(const char *Cmd) {
         return PM3_EINVARG;
     }
     if (key_len != 8 && key_len != 16) {
-        PrintAndLogEx(ERR, "Key must be 8 bytes (DES) or 16 bytes (3DES)");
+        PrintAndLogEx(ERR, "Key must be 8 bytes ( DES ) or 16 bytes ( 3DES )");
         return PM3_EINVARG;
     }
 
@@ -3714,7 +3714,7 @@ static int CmdHFFmcosBlock(const char *Cmd) {
         if (block_card) {
             PrintAndLogEx(SUCCESS, "Card " _GREEN_("blocked"));
         } else {
-            PrintAndLogEx(SUCCESS, "Application " _GREEN_("blocked") " (%s)",
+            PrintAndLogEx(SUCCESS, "Application " _GREEN_("blocked") " ( %s )",
                           permanent ? "permanent" : "temporary");
         }
     } else {
@@ -3730,14 +3730,14 @@ static int CmdHFFmcosBlock(const char *Cmd) {
 static int CmdHFFmcosUnblock(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos unblock",
-                  "UNBLOCK the current application (APP UNBLOCK, INS 18).\n"
+                  "UNBLOCK the current application ( APP UNBLOCK, INS 18 ).\n"
                   "Uses the line-protection key to generate a MAC.",
                   "hf fmcos unblock --key aabbccddeeff0011\n"
                   "hf fmcos unblock --key aabbccddeeff001122334455667788aa");
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "key", "<hex>", "line-protection key (8 or 16 bytes)"),
+        arg_str1(NULL, "key", "<hex>", "line-protection key ( 8 or 16 bytes )"),
         arg_lit0("k", "keep", "keep field ON after command"),
         arg_lit0("a", "apdu", "show APDU requests and responses"),
         arg_param_end
@@ -3753,7 +3753,7 @@ static int CmdHFFmcosUnblock(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (key_len != 8 && key_len != 16) {
-        PrintAndLogEx(ERR, "Key must be 8 bytes (DES) or 16 bytes (3DES)");
+        PrintAndLogEx(ERR, "Key must be 8 bytes ( DES ) or 16 bytes ( 3DES )");
         return PM3_EINVARG;
     }
 
@@ -3827,15 +3827,15 @@ static int CmdHFFmcosUnblock(const char *Cmd) {
 static int CmdHFFmcosHistory(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos history",
-                  "Read transaction history records from a loop (cyclic) EF.\n"
+                  "Read transaction history records from a loop ( cyclic ) EF.\n"
                   "Each record is 23 bytes: serial[2] | od_limit[3] | amount[4] | type[1] | terminal[6] | date[4] | time[3]\n"
                   "Record 1 is the most recent. Reading stops when the card returns a non-9000 SW.",
                   "hf fmcos history --fid 18\n"
                   "hf fmcos history --fid 19 --count 20");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "fid",   "<hex>", "loop file SFI (1 byte, e.g. 18 for wallet, 19 for passbook)"),
-        arg_int0(NULL, "count", "<n>",   "max records to read (default 10, 0=read all up to 255)"),
+        arg_str1(NULL, "fid",   "<hex>", "loop file SFI ( 1 byte, e.g. 18 for wallet, 19 for passbook )"),
+        arg_int0(NULL, "count", "<n>",   "max records to read ( default 10, 0=read all up to 255 )"),
         arg_lit0("k", "keep",           "keep field ON after command"),
         arg_lit0("a", "apdu",           "show APDU requests and responses"),
         arg_param_end
@@ -3943,7 +3943,7 @@ static int CmdHFFmcosHistory(const char *Cmd) {
     }
 
     if (found == 0) {
-        PrintAndLogEx(INFO, "(no records found)");
+        PrintAndLogEx(INFO, "( no records found )");
     } else {
         PrintAndLogEx(SUCCESS, "%d record%s", found, found == 1 ? "" : "s");
     }
@@ -3978,7 +3978,7 @@ static const uint8_t g_fmcos_tid_mf_name[] = {
 static int CmdHFFmcosTidSetCard(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos tidsetcard",
-                  "Send the TID SET CARD configuration APDU (fixed 39-byte payload).",
+                  "Send the TID SET CARD configuration APDU ( fixed 39-byte payload ).",
                   "hf fmcos tidsetcard");
     void *argtable[] = {
         arg_param_begin,
@@ -4025,12 +4025,12 @@ static int CmdHFFmcosTidSetCard(const char *Cmd) {
 static int CmdHFFmcosTidSetUID(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos tidsetuid",
-                  "Program the TID card UID (4-7 bytes).",
+                  "Program the TID card UID ( 4-7 bytes ).",
                   "hf fmcos tidsetuid --uid 13371337\n"
                   "hf fmcos tidsetuid --uid 0102030405060708");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "uid", "<hex>", "UID bytes (4-7 bytes)"),
+        arg_str1(NULL, "uid", "<hex>", "UID bytes ( 4-7 bytes )"),
         arg_lit0("k",  "keep",         "keep field ON after command"),
         arg_param_end
     };
@@ -4083,13 +4083,13 @@ static int CmdHFFmcosTidSetAuth(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos tidsetauth",
                   "Write the TID internal authentication key and set the lock state.\n"
-                  "Lock byte: 0xAA = locked (permanent), 0x55 = unlocked (default).",
+                  "Lock byte: 0xAA = locked ( permanent ), 0x55 = unlocked ( default ).",
                   "hf fmcos tidsetauth --key 1122334455667788\n"
                   "hf fmcos tidsetauth --key 1122334455667788 --lock");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "key",  "<hex>", "internal auth key (8 bytes)"),
-        arg_lit0(NULL, "lock",          "lock the key permanently (0xAA); default unlocked (0x55)"),
+        arg_str1(NULL, "key",  "<hex>", "internal auth key ( 8 bytes )"),
+        arg_lit0(NULL, "lock",          "lock the key permanently ( 0xAA ); default unlocked ( 0x55 )"),
         arg_lit0("k",  "keep",          "keep field ON after command"),
         arg_param_end
     };
@@ -4131,7 +4131,7 @@ static int CmdHFFmcosTidSetAuth(const char *Cmd) {
     uint8_t sw1 = resp[resp_len - 2], sw2 = resp[resp_len - 1];
     fmcos_print_sw(sw1, sw2);
     if (sw1 == 0x90 && sw2 == 0x00) {
-        PrintAndLogEx(SUCCESS, "SET INTERNAL AUTH " _GREEN_("OK") " (key %s)",
+        PrintAndLogEx(SUCCESS, "SET INTERNAL AUTH " _GREEN_("OK") " ( key %s )",
                       lock ? _RED_("locked") : "unlocked");
     } else {
         PrintAndLogEx(FAILED, "SET INTERNAL AUTH " _RED_("failed"));
@@ -4146,7 +4146,7 @@ static int CmdHFFmcosTidSetAuth(const char *Cmd) {
 static int CmdHFFmcosTidErase(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos tiderase",
-                  "Erase the TID card file system (CLA=E0 INS=EC -- irreversible).",
+                  "Erase the TID card file system ( CLA=E0 INS=EC -- irreversible ).",
                   "hf fmcos tiderase");
     void *argtable[] = {
         arg_param_begin,
@@ -4195,13 +4195,13 @@ static int CmdHFFmcosTidProvision(const char *Cmd) {
     CLIParserInit(&ctx, "hf fmcos tidprovision",
                   "Full TID card provisioning sequence:\n"
                   "  SET CARD -> SET UID -> SET INTERNAL AUTH -> ERASE\n"
-                  "  -> SELECT MF -> CREATE MF (3F00, 1PAY.SYS.DDF01) -> SELECT MF -> CREATE KEYFILE",
+                  "  -> SELECT MF -> CREATE MF ( 3F00, 1PAY.SYS.DDF01 ) -> SELECT MF -> CREATE KEYFILE",
                   "hf fmcos tidprovision --uid 13371337 --key 1122334455667788\n"
                   "hf fmcos tidprovision --uid 13371337 --key 1122334455667788 --lock");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "uid",  "<hex>", "UID bytes (4-7 bytes)"),
-        arg_str1(NULL, "key",  "<hex>", "internal auth key (8 bytes)"),
+        arg_str1(NULL, "uid",  "<hex>", "UID bytes ( 4-7 bytes )"),
+        arg_str1(NULL, "key",  "<hex>", "internal auth key ( 8 bytes )"),
         arg_lit0(NULL, "lock",          "lock the auth key permanently"),
         arg_lit0("k",  "keep",          "keep field ON after command"),
         arg_param_end
@@ -4233,7 +4233,7 @@ static int CmdHFFmcosTidProvision(const char *Cmd) {
     do { \
         if (fmcos_send_apdu((apdu_ptr), (apdu_sz), (act), (lon), resp, &resp_len) != PM3_SUCCESS || \
                 resp_len < 2 || resp[resp_len-2] != 0x90 || resp[resp_len-1] != 0x00) { \
-            PrintAndLogEx(FAILED, label " " _RED_("failed") " (SW:%02X%02X)", \
+            PrintAndLogEx(FAILED, label " " _RED_("failed") " ( SW:%02X%02X )", \
                           resp_len >= 2 ? resp[resp_len-2] : 0, \
                           resp_len >= 2 ? resp[resp_len-1] : 0); \
             goto tid_provision_fail; \
@@ -4316,15 +4316,15 @@ tid_provision_fail:
 static int CmdHFFmcosTidCreateDF(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos tidcreatedf",
-                  "CREATE sub-DF using TID format (P1=01, FID in data).\n"
+                  "CREATE sub-DF using TID format ( P1=01, FID in data ).\n"
                   "Note: TID CREATE DF has a different layout from standard 'hf fmcos createdir'.",
                   "hf fmcos tidcreatedf --id 3f01 --size 0f00 --sfi 96 --name 44444630 31");
     void *argtable[] = {
         arg_param_begin,
         arg_str1(NULL, "id",   "<4hex>", "2-byte file ID"),
-        arg_str1(NULL, "size", "<hex>",  "DF space in bytes (hex, e.g. 0f00)"),
-        arg_str1(NULL, "sfi",  "<hex>",  "short file ID (1 byte)"),
-        arg_str0(NULL, "name", "<hex>",  "DF name bytes (variable, 0-16 bytes)"),
+        arg_str1(NULL, "size", "<hex>",  "DF space in bytes ( hex, e.g. 0f00 )"),
+        arg_str1(NULL, "sfi",  "<hex>",  "short file ID ( 1 byte )"),
+        arg_str0(NULL, "name", "<hex>",  "DF name bytes ( variable, 0-16 bytes )"),
         arg_lit0("k",  "keep", "keep field ON after command"),
         arg_param_end
     };
@@ -4408,7 +4408,7 @@ static const CLIParserOption g_fmcos_tid_create_opts[] = {
 static int CmdHFFmcosTidCreateBin(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos tidcreatebin",
-                  "CREATE binary EF or KEYFILE using TID format (P1=02, FID in data, fixed Lc=11).\n"
+                  "CREATE binary EF or KEYFILE using TID format ( P1=02, FID in data, fixed Lc=11 ).\n"
                   "Use --type keyfile to create the fixed TID keyfile in the currently selected DF.\n"
                   "Note: TID CREATE EF has a different layout from standard 'hf fmcos createfile'.",
                   "hf fmcos tidcreatebin --id 0001 --size 0100 --sfi 01\n"
@@ -4416,12 +4416,12 @@ static int CmdHFFmcosTidCreateBin(const char *Cmd) {
                   "hf fmcos tidcreatebin --type keyfile");
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "type",  "<type>", "file type: bin (default) or keyfile"),
-        arg_str0(NULL, "id",    "<4hex>", "2-byte file ID (required for type bin)"),
-        arg_str0(NULL, "size",  "<hex>",  "file size in bytes (required for type bin)"),
-        arg_str0(NULL, "sfi",   "<hex>",  "short file ID, 1 byte (required for type bin)"),
-        arg_str0(NULL, "rperm", "<hex>",  "read permission byte (default F0, bin only)"),
-        arg_str0(NULL, "wperm", "<hex>",  "write permission byte (default F0, bin only)"),
+        arg_str0(NULL, "type",  "<type>", "file type: bin ( default ) or keyfile"),
+        arg_str0(NULL, "id",    "<4hex>", "2-byte file ID ( required for type bin )"),
+        arg_str0(NULL, "size",  "<hex>",  "file size in bytes ( required for type bin )"),
+        arg_str0(NULL, "sfi",   "<hex>",  "short file ID, 1 byte ( required for type bin )"),
+        arg_str0(NULL, "rperm", "<hex>",  "read permission byte ( default F0, bin only )"),
+        arg_str0(NULL, "wperm", "<hex>",  "write permission byte ( default F0, bin only )"),
         arg_lit0("k",  "keep",  "keep field ON after command"),
         arg_param_end
     };
@@ -4527,18 +4527,18 @@ static int CmdHFFmcosTidCreateBin(const char *Cmd) {
 static int CmdHFFmcosTidCreateRec(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fmcos tidcreaterec",
-                  "CREATE fixed-length record EF using TID format (P1=02, subtype=01, FID in data, fixed Lc=11).\n"
+                  "CREATE fixed-length record EF using TID format ( P1=02, subtype=01, FID in data, fixed Lc=11 ).\n"
                   "Note: TID CREATE EF has a different layout from standard 'hf fmcos createfile'.",
                   "hf fmcos tidcreaterec --id 0003 --count 04 --reclen 08 --sfi 03\n"
                   "hf fmcos tidcreaterec --id 0003 --count 04 --reclen 10 --sfi 03 --rperm 20 --wperm f0");
     void *argtable[] = {
         arg_param_begin,
         arg_str1(NULL, "id",     "<4hex>", "2-byte file ID"),
-        arg_str1(NULL, "count",  "<hex>",  "number of records (1 byte)"),
-        arg_str1(NULL, "reclen", "<hex>",  "bytes per record (1 byte)"),
-        arg_str1(NULL, "sfi",    "<hex>",  "short file ID (1 byte)"),
-        arg_str0(NULL, "rperm",  "<hex>",  "read permission byte (default F0)"),
-        arg_str0(NULL, "wperm",  "<hex>",  "write permission byte (default F0)"),
+        arg_str1(NULL, "count",  "<hex>",  "number of records ( 1 byte )"),
+        arg_str1(NULL, "reclen", "<hex>",  "bytes per record ( 1 byte )"),
+        arg_str1(NULL, "sfi",    "<hex>",  "short file ID ( 1 byte )"),
+        arg_str0(NULL, "rperm",  "<hex>",  "read permission byte ( default F0 )"),
+        arg_str0(NULL, "wperm",  "<hex>",  "write permission byte ( default F0 )"),
         arg_lit0("k",  "keep",   "keep field ON after command"),
         arg_param_end
     };
@@ -4638,8 +4638,8 @@ static command_t CommandTable[] = {
     {"select",    CmdHFFmcosSelect,   IfPm3Iso14443a,  "SELECT FILE by 2-byte ID or AID name"},
     {"--------",  CmdHelp,            AlwaysAvailable, "--------- " _CYAN_("File management") " ----------"},
     {"erase",     CmdHFFmcosErase,    IfPm3Iso14443a,  "ERASE DF contents"},
-    {"createdir",     CmdHFFmcosCreateDir,     IfPm3Iso14443a,  "CREATE DIRECTORY (DF)"},
-    {"createfile",    CmdHFFmcosCreateFile,    IfPm3Iso14443a,  "CREATE EF (binary / fixed / variable / loop / wallet)"},
+    {"createdir",     CmdHFFmcosCreateDir,     IfPm3Iso14443a,  "CREATE DIRECTORY ( DF )"},
+    {"createfile",    CmdHFFmcosCreateFile,    IfPm3Iso14443a,  "CREATE EF ( binary / fixed / variable / loop / wallet )"},
     {"createkeyfile", CmdHFFmcosCreateKeyfile, IfPm3Iso14443a,  "CREATE KEYFILE"},
     {"--------",  CmdHelp,            AlwaysAvailable, "--------- " _CYAN_("Data access") " --------------"},
     {"readbinary", CmdHFFmcosReadBinary, IfPm3Iso14443a,  "READ BINARY from transparent EF"},
@@ -4649,15 +4649,15 @@ static command_t CommandTable[] = {
     {"append",    CmdHFFmcosAppend,   IfPm3Iso14443a,  "APPEND RECORD to cyclic / linear EF"},
     {"--------",  CmdHelp,            AlwaysAvailable, "--------- " _CYAN_("Authentication") " -----------"},
     {"authexternal", CmdHFFmcosAuthExternal, IfPm3Iso14443a,  "EXTERNAL AUTHENTICATE using DES/3DES key"},
-    {"authinternal", CmdHFFmcosAuthInternal, IfPm3Iso14443a,  "INTERNAL AUTHENTICATE (card proves key knowledge)"},
+    {"authinternal", CmdHFFmcosAuthInternal, IfPm3Iso14443a,  "INTERNAL AUTHENTICATE ( card proves key knowledge )"},
     {"key",       CmdHFFmcosWriteKey, IfPm3Iso14443a,  "WRITE KEY to keyfile"},
     {"--------",  CmdHelp,            AlwaysAvailable, "--------- " _CYAN_("PIN management") " -----------"},
-    {"pinverify",  CmdHFFmcosPinVerify,  IfPm3Iso14443a,  "VERIFY PIN (present PIN to card)"},
-    {"pinchange",  CmdHFFmcosPinChange,  IfPm3Iso14443a,  "CHANGE PIN (old + new, requires old PIN)"},
-    {"pinreset",   CmdHFFmcosPinReset,   IfPm3Iso14443a,  "RESET PIN (new PIN + change-PIN key MAC)"},
-    {"pinunblock", CmdHFFmcosPinUnblock, IfPm3Iso14443a,  "UNBLOCK PIN (encrypted new PIN + MAC)"},
+    {"pinverify",  CmdHFFmcosPinVerify,  IfPm3Iso14443a,  "VERIFY PIN ( present PIN to card )"},
+    {"pinchange",  CmdHFFmcosPinChange,  IfPm3Iso14443a,  "CHANGE PIN ( old + new, requires old PIN )"},
+    {"pinreset",   CmdHFFmcosPinReset,   IfPm3Iso14443a,  "RESET PIN ( new PIN + change-PIN key MAC )"},
+    {"pinunblock", CmdHFFmcosPinUnblock, IfPm3Iso14443a,  "UNBLOCK PIN ( encrypted new PIN + MAC )"},
     {"--------",  CmdHelp,            AlwaysAvailable, "--------- " _CYAN_("Financial") " ----------------"},
-    {"balance",   CmdHFFmcosBalance,  IfPm3Iso14443a,  "GET BALANCE (wallet or passbook)"},
+    {"balance",   CmdHFFmcosBalance,  IfPm3Iso14443a,  "GET BALANCE ( wallet or passbook )"},
     {"credit",    CmdHFFmcosCredit,   IfPm3Iso14443a,  "ADD CREDIT to wallet or passbook"},
     {"purchase",  CmdHFFmcosPurchase, IfPm3Iso14443a,  "PURCHASE from wallet or passbook"},
     {"overdraft", CmdHFFmcosOverdraft, IfPm3Iso14443a,  "UPDATE OVERDRAFT LIMIT"},
@@ -4671,9 +4671,9 @@ static command_t CommandTable[] = {
     {"tiderase",     CmdHFFmcosTidErase,     IfPm3Iso14443a,  "ERASE TID card file system"},
     {"tidprovision", CmdHFFmcosTidProvision, IfPm3Iso14443a,  "Full TID provisioning sequence"},
     {"--------",      CmdHelp,                AlwaysAvailable, "--------- " _CYAN_("TID file creation") " ---------"},
-    {"tidcreatedf",  CmdHFFmcosTidCreateDF,  IfPm3Iso14443a,  "CREATE sub-DF (TID format)"},
-    {"tidcreatebin", CmdHFFmcosTidCreateBin, IfPm3Iso14443a,  "CREATE binary EF (TID format)"},
-    {"tidcreaterec", CmdHFFmcosTidCreateRec, IfPm3Iso14443a,  "CREATE record EF (TID format)"},
+    {"tidcreatedf",  CmdHFFmcosTidCreateDF,  IfPm3Iso14443a,  "CREATE sub-DF ( TID format )"},
+    {"tidcreatebin", CmdHFFmcosTidCreateBin, IfPm3Iso14443a,  "CREATE binary EF ( TID format )"},
+    {"tidcreaterec", CmdHFFmcosTidCreateRec, IfPm3Iso14443a,  "CREATE record EF ( TID format )"},
     {NULL, NULL, NULL, NULL}
 };
 

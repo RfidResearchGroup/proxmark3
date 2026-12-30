@@ -185,7 +185,7 @@ static void ntag424_print_version_information(ntag424_version_information_t *ver
                 break;
             }
         }
-        PrintAndLogEx(INFO, "    sub type: " _GREEN_("%02X (capacitance: %s, modulation: %s)"), version->sub_type, capacitance, modulation);
+        PrintAndLogEx(INFO, "    sub type: " _GREEN_("%02X") " ( " _GREEN_("capacitance: %s, modulation: %s") " )", version->sub_type, capacitance, modulation);
 
     } else {
         PrintAndLogEx(INFO, "    sub type: " _GREEN_("%02X"), version->sub_type);
@@ -438,7 +438,7 @@ static int ntag424_exchange_apdu(APDU_t apdu, int command_header_length, uint8_t
     uint8_t sw2 = response[*response_length - 1];
 
     if (sw1 != sw1_expected || sw2 != sw2_expected) {
-        PrintAndLogEx(ERR, "Error from card: %02X %02X (%s)", sw1, sw2, GetAPDUCodeDescription(sw1, sw2));
+        PrintAndLogEx(ERR, "Error from card: %02X %02X ( %s )", sw1, sw2, GetAPDUCodeDescription(sw1, sw2));
         return PM3_ESOFT;
     }
 
@@ -631,7 +631,7 @@ static void ntag424_print_file_settings(uint8_t fileno, const ntag424_file_setti
 
     PrintAndLogEx(SUCCESS, "       type: " _GREEN_("%02X"), settings->type);
     PrintAndLogEx(SUCCESS, "    options: " _GREEN_("%02X"), settings->options);
-    PrintAndLogEx(SUCCESS, "     access: " _GREEN_("%02X%02X (RW, C, R, W)"), settings->access[0], settings->access[1]);
+    PrintAndLogEx(SUCCESS, "     access: " _GREEN_("%02X%02X") " ( " _GREEN_("RW, C, R, W") " )", settings->access[0], settings->access[1]);
     PrintAndLogEx(SUCCESS, "       size: " _GREEN_("%02X%02X%02X"), settings->size[2], settings->size[1], settings->size[0]);
 
     if (settings->options & FILE_SETTINGS_OPTIONS_SDM_AND_MIRRORING) {
@@ -690,7 +690,7 @@ static int ntag424_auth_first_step(uint8_t keyno, uint8_t *key, uint8_t *out) {
     }
 
     if (response_length != 16 + 2) {
-        PrintAndLogEx(ERR, "Failed to get RndB (invalid key number?)");
+        PrintAndLogEx(ERR, "Failed to get RndB ( invalid key number? )");
         return PM3_ESOFT;
     }
 
@@ -1049,7 +1049,7 @@ static int CmdHF_ntag424_view(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf ntag424 view",
-                  "Print a NTAG 424 DNA dump file (bin/eml/json)",
+                  "Print a NTAG 424 DNA dump file ( bin/eml/json )",
                   "hf ntag424 view -f hf-ntag424-01020304-dump.bin"
                  );
     void *argtable[] = {
@@ -1156,7 +1156,7 @@ static int CmdHF_ntag424_auth(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int1(NULL, "keyno", "<dec>", "Key number"),
-        arg_str1("k",  "key", "<hex>", "Key for authenticate (HEX 16 bytes)"),
+        arg_str1("k",  "key", "<hex>", "Key for authenticate ( HEX 16 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -1205,8 +1205,8 @@ static int CmdHF_ntag424_read(const char *Cmd) {
         arg_param_begin,
         arg_int1(NULL, "fileno", "<1|2|3>", "File number"),
         arg_int0(NULL, "keyno",  "<dec>",   "Key number"),
-        arg_str0("k",  "key",    "<hex>",   "Key for authentication (HEX 16 bytes)"),
-        arg_int0("o",  "offset", "<dec>",   "Offset to read in file (def 0)"),
+        arg_str0("k",  "key",    "<hex>",   "Key for authentication ( HEX 16 bytes )"),
+        arg_int0("o",  "offset", "<dec>",   "Offset to read in file ( def 0 )"),
         arg_int1("l",  "length", "<dec>",   "Number of bytes to read"),
         arg_str0("m",  "cmode",  "<plain|mac|encrypt>", "Communication mode"),
         arg_param_end
@@ -1280,10 +1280,10 @@ static int CmdHF_ntag424_write(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_1(NULL, "fileno",  "<1|2|3>", "File number (def 2)"),
+        arg_u64_1(NULL, "fileno",  "<1|2|3>", "File number ( def 2 )"),
         arg_int0(NULL, "keyno",   "<dec>", "Key number"),
-        arg_str0("k",  "key",     "<hex>", "Key for authentication (HEX 16 bytes)"),
-        arg_int0("o",  "offset",  "<dec>", "Offset to write in file (def 0)"),
+        arg_str0("k",  "key",     "<hex>", "Key for authentication ( HEX 16 bytes )"),
+        arg_int0("o",  "offset",  "<dec>", "Offset to write in file ( def 0 )"),
         arg_str1("d",  "data",    "<hex>", "Data to write"),
         arg_str0("m",  "cmode",   "<plain|mac|encrypt>", "Communication mode"),
         arg_param_end
@@ -1360,7 +1360,7 @@ static int CmdHF_ntag424_getfilesettings(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0(NULL,  "fileno", "<dec>", "File number (def: all files)"),
+        arg_int0(NULL,  "fileno", "<dec>", "File number ( def: all files )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1410,7 +1410,7 @@ static int CmdHF_ntag424_getfilesettings(const char *Cmd) {
             ntag424_print_file_settings(fileno, &settings);
             found[nfound++] = fileno;
         } else if (sw != 0x91F0) {
-            PrintAndLogEx(WARNING, "File %u... card answered %04X (%s)", fileno, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
+            PrintAndLogEx(WARNING, "File %u... card answered %04X ( %s )", fileno, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
         }
     }
     DropField();
@@ -1473,19 +1473,19 @@ static int CmdHF_ntag424_changefilesettings(const char *Cmd) {
         arg_param_begin,
         arg_int1(NULL, "fileno", "<dec>", "File number"),
         arg_int1(NULL, "keyno", "<dec>", "Key number"),
-        arg_str1("k",  "key", "<hex>", "Key for authentication (HEX 16 bytes)"),
-        arg_str0("o",  "options", "<hex>", "File options byte (HEX 1 byte)"),
-        arg_str0("a",  "access", "<hex>", "File access settings (HEX 2 bytes)"),
-        arg_str0("s",  "sdmoptions", "<hex>", "SDM options (HEX 1 byte)"),
-        arg_str0("c",  "sdmaccess", "<hex>", "SDM access settings (HEX 2 bytes)"),
-        arg_str0(NULL, "data1", "<hex>", "SDM data (HEX 3 bytes)"),
-        arg_str0(NULL, "data2", "<hex>", "SDM data (HEX 3 bytes)"),
-        arg_str0(NULL, "data3", "<hex>", "SDM data (HEX 3 bytes)"),
-        arg_str0(NULL, "data4", "<hex>", "SDM data (HEX 3 bytes)"),
-        arg_str0(NULL, "data5", "<hex>", "SDM data (HEX 3 bytes)"),
-        arg_str0(NULL, "data6", "<hex>", "SDM data (HEX 3 bytes)"),
-        arg_str0(NULL, "data7", "<hex>", "SDM data (HEX 3 bytes)"),
-        arg_str0(NULL, "data8", "<hex>", "SDM data (HEX 3 bytes)"),
+        arg_str1("k",  "key", "<hex>", "Key for authentication ( HEX 16 bytes )"),
+        arg_str0("o",  "options", "<hex>", "File options byte ( HEX 1 byte )"),
+        arg_str0("a",  "access", "<hex>", "File access settings ( HEX 2 bytes )"),
+        arg_str0("s",  "sdmoptions", "<hex>", "SDM options ( HEX 1 byte )"),
+        arg_str0("c",  "sdmaccess", "<hex>", "SDM access settings ( HEX 2 bytes )"),
+        arg_str0(NULL, "data1", "<hex>", "SDM data ( HEX 3 bytes )"),
+        arg_str0(NULL, "data2", "<hex>", "SDM data ( HEX 3 bytes )"),
+        arg_str0(NULL, "data3", "<hex>", "SDM data ( HEX 3 bytes )"),
+        arg_str0(NULL, "data4", "<hex>", "SDM data ( HEX 3 bytes )"),
+        arg_str0(NULL, "data5", "<hex>", "SDM data ( HEX 3 bytes )"),
+        arg_str0(NULL, "data6", "<hex>", "SDM data ( HEX 3 bytes )"),
+        arg_str0(NULL, "data7", "<hex>", "SDM data ( HEX 3 bytes )"),
+        arg_str0(NULL, "data8", "<hex>", "SDM data ( HEX 3 bytes )"),
         // Sorry, couldn't figure out how to work with arg_strn...
         arg_param_end
     };
@@ -1626,7 +1626,7 @@ static int CmdHF_ntag424_changefilesettings(const char *Cmd) {
         PrintAndLogEx(SUCCESS, "Write settings ( " _GREEN_("ok") " )");
         ntag424_print_file_settings(l_fileno, &settings);
     } else {
-        PrintAndLogEx(ERR, "Write settings (" _RED_("fail") " )");
+        PrintAndLogEx(ERR, "Write settings ( " _RED_("fail") " )");
     }
     return res;
 }
@@ -1643,9 +1643,9 @@ static int CmdHF_ntag424_changekey(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int1(NULL, "keyno",  "<dec>", "Key number to change"),
-        arg_str0(NULL, "oldkey", "<hex>", "Old key (only needed when changing key 1-4, HEX 16 bytes)"),
-        arg_str1(NULL, "newkey", "<hex>", "New key (HEX 16 bytes)"),
-        arg_str1(NULL, "key0",   "<hex>", "Authentication key (must be key 0, HEX 16 bytes)"),
+        arg_str0(NULL, "oldkey", "<hex>", "Old key ( only needed when changing key 1-4, HEX 16 bytes )"),
+        arg_str1(NULL, "newkey", "<hex>", "New key ( HEX 16 bytes )"),
+        arg_str1(NULL, "key0",   "<hex>", "Authentication key ( must be key 0, HEX 16 bytes )"),
         arg_int1(NULL, "kv",     "<dec>", "New key version number"),
         arg_param_end
     };
@@ -1726,7 +1726,7 @@ static int CmdHF_ntag424_getttstatus(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int0(NULL, "keyno",   "<dec>", "Key number"),
-        arg_str0("k",  "key",     "<hex>", "Key for authentication (HEX 16 bytes)"),
+        arg_str0("k",  "key",     "<hex>", "Key for authentication ( HEX 16 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1771,8 +1771,8 @@ static int CmdHF_ntag424_getttstatus(const char *Cmd) {
     DropField();
     if (res == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "--- " _CYAN_("Tag Tamper status:"));
-        PrintAndLogEx(SUCCESS, " TTPermStatus: " _GREEN_("%02X (%s)"), tt_status.perm, tt_status_str(tt_status.perm));
-        PrintAndLogEx(SUCCESS, " TTCurrStatus: " _GREEN_("%02X (%s)"), tt_status.curr, tt_status_str(tt_status.curr));
+        PrintAndLogEx(SUCCESS, " TTPermStatus: " _GREEN_("%02X") " ( " _GREEN_("%s") " )", tt_status.perm, tt_status_str(tt_status.perm));
+        PrintAndLogEx(SUCCESS, " TTCurrStatus: " _GREEN_("%02X") " ( " _GREEN_("%s") " )", tt_status.curr, tt_status_str(tt_status.curr));
     }
     return res;
 }
@@ -1786,9 +1786,9 @@ static int CmdHF_ntag424_setconfig(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1("k",  "key0",   "<hex>", "Authentication key (must be key 0, HEX 16 bytes)"),
-        arg_str1(NULL, "option", "<hex>", "Configuration option (HEX 1 byte)"),
-        arg_strx1("d", "data",   "<hex>", "Option data (HEX, 1..47 bytes)"),
+        arg_str1("k",  "key0",   "<hex>", "Authentication key ( must be key 0, HEX 16 bytes )"),
+        arg_str1(NULL, "option", "<hex>", "Configuration option ( HEX 1 byte )"),
+        arg_strx1("d", "data",   "<hex>", "Option data ( HEX, 1..47 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);

@@ -106,7 +106,7 @@ void SmartCard_ResetAdapter(void) {
 }
 
 void SmartCard_PrintStatus(void) {
-    DbpString(_CYAN_("Smart card module (ISO 7816)"));
+    DbpString(_CYAN_("Smart card module") " ( " _CYAN_("ISO 7816") " )");
 
     uint8_t major = 0, minor = 0;
     bool present;
@@ -242,7 +242,7 @@ static void sc_rate_restore(void) {
     }
 
     if (g_dbglevel >= DBG_INFO) {
-        Dbprintf("SC: module rate restored without a card reset, TA1 %02X (R=%u)", s_pps.ta1, r);
+        Dbprintf("SC: module rate restored without a card reset, TA1 %02X ( R=%u )", s_pps.ta1, r);
     }
 }
 
@@ -608,7 +608,7 @@ void SmartCardPPS(const smart_card_pps_t *p) {
             // do not restore it later behind the user's back
             sc_pps_forget();
             if (g_dbglevel >= DBG_ERROR) {
-                Dbprintf("SC: T=%u selected, rate not remembered (card offers T=%u first)",
+                Dbprintf("SC: T=%u selected, rate not remembered ( card offers T=%u first )",
                          resp[1], card_proto);
             }
         }
@@ -719,7 +719,7 @@ static void SmartCardDirectSend(uint8_t prepend, const smart_card_raw_t *p, uint
     if (len == 2 && resp[1] == 0x61) {
 
         if (depth >= SC_DIRECT_MAX_DEPTH) {
-            Dbprintf("SmartCardDirectSend: GET RESPONSE chain depth (%u) exceeded; aborting", depth);
+            Dbprintf("SmartCardDirectSend: GET RESPONSE chain depth ( %u ) exceeded; aborting", depth);
             goto OUT;
         }
 
@@ -737,7 +737,7 @@ static void SmartCardDirectSend(uint8_t prepend, const smart_card_raw_t *p, uint
 
         SmartCardDirectSend(prepend, payload, output, olen, depth + 1);
     } else if (len == 2) {
-        Dbprintf("***** BAD response from card (response unsupported)...");
+        Dbprintf("***** BAD response from card ( response unsupported )...");
         Dbhexdump(3, &resp[0], false);
         resp[0] = prepend;
         resp[1] = 0x6a;
@@ -749,7 +749,7 @@ static void SmartCardDirectSend(uint8_t prepend, const smart_card_raw_t *p, uint
     }
 
     if (resp[1] == 0x6a && resp[2] == 0x82) {
-        Dbprintf("***** bad response from card (file not found)...");
+        Dbprintf("***** bad response from card ( file not found )...");
         resp[0] = prepend;
         resp[1] = 0x6a;
         resp[2] = 0x82;

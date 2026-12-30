@@ -153,7 +153,7 @@ static void t55xx_psk_untrim_head(buffer_savestate_t st) {
 static bool t55xx_demod_offset(uint8_t *idx) {
 
     if (g_DemodBufferLen < 32) {
-        PrintAndLogEx(DEBUG, "DEBUG: (t55xx) demod buffer holds %zu bits, need 32", g_DemodBufferLen);
+        PrintAndLogEx(DEBUG, "DEBUG: ( t55xx ) demod buffer holds %zu bits, need 32", g_DemodBufferLen);
         return false;
     }
 
@@ -242,7 +242,7 @@ static bool t55xx_stream_holds(uint32_t data) {
             const uint8_t before = config.offset;
             t55xx_anchor(&config, (uint8_t)i);
             if (before != config.offset) {
-                PrintAndLogEx(DEBUG, "DEBUG: (t55xx) re-anchored offset %u -> %u", before, config.offset);
+                PrintAndLogEx(DEBUG, "DEBUG: ( t55xx ) re-anchored offset %u -> %u", before, config.offset);
             }
         }
         return true;
@@ -343,10 +343,10 @@ static void arg_add_t55xx_downloadlink(void *at[], uint8_t *idx, uint8_t show, u
     // argtable keeps these help texts and never frees them
     static char r0[56], r1[56], r2[56], r3[56], r4[56];
 
-    snprintf(r0, sizeof(r0), "downlink - fixed bit length %s", (dl_mode_def == 0) ? "(detected def)" : "");
-    snprintf(r1, sizeof(r1), "downlink - long leading reference %s", (dl_mode_def == 1) ? "(detected def)" : "");
-    snprintf(r2, sizeof(r2), "downlink - leading zero %s", (dl_mode_def == 2) ? "(detected def)" : "");
-    snprintf(r3, sizeof(r3), "downlink - 1 of 4 coding reference %s", (dl_mode_def == 3) ? "(detected def)" : "");
+    snprintf(r0, sizeof(r0), "downlink - fixed bit length %s", (dl_mode_def == 0) ? "( detected def )" : "");
+    snprintf(r1, sizeof(r1), "downlink - long leading reference %s", (dl_mode_def == 1) ? "( detected def )" : "");
+    snprintf(r2, sizeof(r2), "downlink - leading zero %s", (dl_mode_def == 2) ? "( detected def )" : "");
+    snprintf(r3, sizeof(r3), "downlink - 1 of 4 coding reference %s", (dl_mode_def == 3) ? "( detected def )" : "");
 
     uint8_t n = *idx;
     at[n++] = arg_lit0(NULL, "r0", r0);
@@ -355,7 +355,7 @@ static void arg_add_t55xx_downloadlink(void *at[], uint8_t *idx, uint8_t show, u
     at[n++] = arg_lit0(NULL, "r3", r3);
 
     if (show == T55XX_DLMODE_ALL) {
-        snprintf(r4, sizeof(r4), "try all downlink modes %s", (dl_mode_def == 4) ? "(def)" : "");
+        snprintf(r4, sizeof(r4), "try all downlink modes %s", (dl_mode_def == 4) ? "( def )" : "");
         at[n++] = arg_lit0(NULL, "all", r4);
     }
     at[n++] = arg_param_end;
@@ -736,7 +736,7 @@ static bool t55xx_write_needs_anchor(uint8_t block, bool page1, bool usepwd, uin
         return false;
     }
 
-    PrintAndLogEx(DEBUG, "DEBUG: (t55xx) block %u answers %08X rotated before the write, verify at the block boundary", block, data);
+    PrintAndLogEx(DEBUG, "DEBUG: ( t55xx ) block %u answers %08X rotated before the write, verify at the block boundary", block, data);
     return true;
 }
 
@@ -955,21 +955,21 @@ static int CmdT55xxSetConfig(const char *Cmd) {
         arg_param_begin,
         arg_lit0(NULL, "FSK",   "set demodulation FSK"),
         arg_lit0(NULL, "FSK1",  "set demodulation FSK 1"),
-        arg_lit0(NULL, "FSK1A", "set demodulation FSK 1a (inv)"),
+        arg_lit0(NULL, "FSK1A", "set demodulation FSK 1a ( inv )"),
         arg_lit0(NULL, "FSK2",  "set demodulation FSK 2"),
-        arg_lit0(NULL, "FSK2A", "set demodulation FSK 2a (inv)"),
+        arg_lit0(NULL, "FSK2A", "set demodulation FSK 2a ( inv )"),
         arg_lit0(NULL, "ASK",   "set demodulation ASK"),
         arg_lit0(NULL, "PSK1",  "set demodulation PSK 1"),
         arg_lit0(NULL, "PSK2",  "set demodulation PSK 2"),
         arg_lit0(NULL, "PSK3",  "set demodulation PSK 3"),
         arg_lit0(NULL, "NRZ",   "set demodulation NRZ"),
         arg_lit0(NULL, "BI",    "set demodulation Biphase"),
-        arg_lit0(NULL, "BIA",   "set demodulation Diphase (inverted biphase)"),
+        arg_lit0(NULL, "BIA",   "set demodulation Diphase ( inverted biphase )"),
         arg_lit0("i", "inv", "set/reset data signal inversion"),
         arg_lit0(NULL, "q5", "set/reset as Q5/T5555 chip instead of T55x7"),
         arg_lit0(NULL, "st", "set/reset Sequence Terminator on"),
         arg_int0(NULL, "rate", "<dec>", "set bitrate <8|16|32|40|50|64|100|128>"),
-        arg_str0("c", "blk0", "<hex>", "set configuration from a block0 (4 hex bytes)"),
+        arg_str0("c", "blk0", "<hex>", "set configuration from a block0 ( 4 hex bytes )"),
         arg_int0("o", "offset", "<0-255>", "set offset, where data should start decode in bitstream "),
     };
 
@@ -1333,7 +1333,7 @@ static int CmdT55xxReadBlock(const char *Cmd) {
     void *argtable[5 + 5] = {
         arg_param_begin,
         arg_int1("b", "blk", "<0-7>", "block number to read"),
-        arg_str0("p", "pwd", "<hex>", "password (4 hex bytes)"),
+        arg_str0("p", "pwd", "<hex>", "password ( 4 hex bytes )"),
         arg_lit0("o", "override", "override safety check"),
         arg_lit0(NULL, "pg1", "read page 1"),
     };
@@ -1567,7 +1567,7 @@ static bool t55xx_fsk_st_sync(uint8_t clk, uint8_t invert, uint8_t fchigh, uint8
     if (ok) {
         setDemodBuff(word, sizeof(word), 0);
         setClockGrid(clk, (int)block);
-        PrintAndLogEx(DEBUG, "DEBUG: (t55xx) fsk sequence terminator, block at sample %zu", block);
+        PrintAndLogEx(DEBUG, "DEBUG: ( t55xx ) fsk sequence terminator, block at sample %zu", block);
     }
 
     return ok;
@@ -1694,7 +1694,7 @@ static int CmdT55xxWakeUp(const char *Cmd) {
     // 1 (help) + 2 (two user specified params) + (5 T55XX_DLMODE_SINGLE)
     void *argtable[3 + 5] = {
         arg_param_begin,
-        arg_str0("p", "pwd", "<hex>", "password (4 hex bytes)"),
+        arg_str0("p", "pwd", "<hex>", "password ( 4 hex bytes )"),
         arg_lit0("v", "verbose", "verbose output"),
     };
     uint8_t idx = 3;
@@ -1766,7 +1766,7 @@ static int CmdT55xxDetect(const char *Cmd) {
     void *argtable[4 + 6] = {
         arg_param_begin,
         arg_lit0("1", NULL, "extract using data from graphbuffer"),
-        arg_str0("p", "pwd", "<hex>", "password (4 hex bytes)"),
+        arg_str0("p", "pwd", "<hex>", "password ( 4 hex bytes )"),
         arg_lit0("o", "override", "override safety check"),
     };
     uint8_t idx = 4;
@@ -2050,7 +2050,7 @@ static bool t55xx_demod_yield_ok(uint8_t clk) {
         return true;
     }
 
-    PrintAndLogEx(DEBUG, "DEBUG: (t55xx test) clk %u recovered %zu bits of %zu, too few to trust"
+    PrintAndLogEx(DEBUG, "DEBUG: ( t55xx test ) clk %u recovered %zu bits of %zu, too few to trust"
                   , used
                   , g_DemodBufferLen
                   , expected
@@ -3699,7 +3699,7 @@ static bool test_scan(uint8_t mode, uint8_t *offset, int *fndBitRate, uint8_t cl
         *fndBitRate = bitRate;
         *offset = (uint8_t)idx;
 
-        PrintAndLogEx(DEBUG, "DEBUG: (t55xx test) accepted mode %u clk %u rate %d offset %u bits %zu of %zu"
+        PrintAndLogEx(DEBUG, "DEBUG: ( t55xx test ) accepted mode %u clk %u rate %d offset %u bits %zu of %zu"
                       , mode
                       , clk
                       , bitRate
@@ -3716,7 +3716,7 @@ static bool test_scan(uint8_t mode, uint8_t *offset, int *fndBitRate, uint8_t cl
 bool test(uint8_t mode, uint8_t *offset, int *fndBitRate, uint8_t clk, bool *Q5) {
 
     if (g_debugMode) {
-        PrintAndLogEx(DEBUG, "DEBUG (test) mode %u clk %u dclk %d len %zu : %s", mode, clk, g_DemodClock, g_DemodBufferLen,
+        PrintAndLogEx(DEBUG, "DEBUG ( test ) mode %u clk %u dclk %d len %zu : %s", mode, clk, g_DemodClock, g_DemodBufferLen,
                       sprint_bytebits_bin(g_DemodBuffer, (g_DemodBufferLen > 512) ? 512 : g_DemodBufferLen));
     }
 
@@ -4044,10 +4044,10 @@ int printConfiguration(t55xx_conf_block_t b) {
 
         // both readings live: demodulated word under psk2, candidates under psk3
         PrintAndLogEx(INFO, " Block0............ " _YELLOW_("ambiguous, one of:"));
-        PrintAndLogEx(INFO, "                    %08X " _YELLOW_("( psk2 )"), b.block0);
+        PrintAndLogEx(INFO, "                    %08X " "( " _YELLOW_("psk2") " )", b.block0);
 
         for (size_t i = 0; i < ncand; i++) {
-            PrintAndLogEx(INFO, "                    %08X " _YELLOW_("( psk3 )"), cand[i]);
+            PrintAndLogEx(INFO, "                    %08X " "( " _YELLOW_("psk3") " )", cand[i]);
         }
 
     } else if (ncand > 0) {
@@ -4087,8 +4087,8 @@ static int CmdT55xxWriteBlock(const char *Cmd) {
     void *argtable[7 + 5] = {
         arg_param_begin,
         arg_int1("b", "blk", "<0-7>", "block number to write"),
-        arg_str0("d", "data", "<hex>", "data to write (4 hex bytes)"),
-        arg_str0("p", "pwd", "<hex>", "password (4 hex bytes)"),
+        arg_str0("d", "data", "<hex>", "data to write ( 4 hex bytes )"),
+        arg_str0("p", "pwd", "<hex>", "password ( 4 hex bytes )"),
         arg_lit0("t", "tm", "test mode write ( " _RED_("danger") " )"),
         arg_lit0(NULL, "pg1", "write page 1"),
         arg_lit0(NULL, "verify", "try validate data afterward"),
@@ -4248,7 +4248,7 @@ static int CmdT55xxReadTrace(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf t55xx trace",
-                  "Show T55x7 configuration data (page 0/ blk 0) from reading the configuration block",
+                  "Show T55x7 configuration data ( page 0/ blk 0 ) from reading the configuration block",
                   "lf t55xx trace\n"
                   "lf t55xx trace -1"
                  );
@@ -4331,7 +4331,7 @@ static int CmdT55xxReadTrace(const char *Cmd) {
         si += 9;
 
         if (hdr != 0x1FF) {
-            PrintAndLogEx(FAILED, "Invalid Q5/T5555 Trace data header (expected 0x1FF, found %X)", hdr);
+            PrintAndLogEx(FAILED, "Invalid Q5/T5555 Trace data header ( expected 0x1FF, found %X )", hdr);
             return PM3_ESOFT;
         }
 
@@ -4424,8 +4424,8 @@ static int CmdT55xxReadTrace(const char *Cmd) {
 // start: bit index of block 1 in the DemodBuffer
 void printT55x7Trace(t55x7_tracedata_t data, uint8_t start) {
     PrintAndLogEx(INFO, "--- " _CYAN_("T55x7 Trace Information") " ----------------------------------");
-    PrintAndLogEx(INFO, " ACL Allocation class (ISO/IEC 15963-1)  : 0x%02X ( %d )", data.acl, data.acl);
-    PrintAndLogEx(INFO, " MFC Manufacturer ID (ISO/IEC 7816-6)    : 0x%02X ( %d ) - %s", data.mfc, data.mfc, getTagInfo(data.mfc));
+    PrintAndLogEx(INFO, " ACL Allocation class ( ISO/IEC 15963-1 )  : 0x%02X ( %d )", data.acl, data.acl);
+    PrintAndLogEx(INFO, " MFC Manufacturer ID ( ISO/IEC 7816-6 )  : 0x%02X ( %d ) - %s", data.mfc, data.mfc, getTagInfo(data.mfc));
     PrintAndLogEx(INFO, " CID                                     : 0x%02X ( %d ) - %s", data.cid, data.cid, GetModelStrFromCID(data.cid));
     PrintAndLogEx(INFO, " ICR IC Revision                         : %d", data.icr);
     PrintAndLogEx(INFO, " Manufactured");
@@ -4594,7 +4594,7 @@ static void printT5x7KnownBlock0(uint32_t b0) {
 static int CmdT55xxInfo(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf t55xx info",
-                  "Show T55x7 configuration data (page 0/ blk 0) from reading the configuration block\n"
+                  "Show T55x7 configuration data ( page 0/ blk 0 ) from reading the configuration block\n"
                   "from tag. Use `-c` to specify a config block data to be used instead of reading tag.",
                   "lf t55xx info\n"
                   "lf t55xx info -1\n"
@@ -4607,8 +4607,8 @@ static int CmdT55xxInfo(const char *Cmd) {
     void *argtable[5 + 5] = {
         arg_param_begin,
         arg_lit0("1", NULL, "extract using data from graphbuffer"),
-        arg_str0("p", "pwd", "<hex>", "password (4 hex bytes)"),
-        arg_str0("c", "blk0", "<hex>", "use these data instead (4 hex bytes)"),
+        arg_str0("p", "pwd", "<hex>", "password ( 4 hex bytes )"),
+        arg_str0("c", "blk0", "<hex>", "use these data instead ( 4 hex bytes )"),
         arg_lit0(NULL, "q5", "interprete provided data as T5555/Q5 config"),
     };
     uint8_t idx = 5;
@@ -4792,7 +4792,7 @@ static int CmdT55xxDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf t55xx dump",
                   "This command dumps a T55xx card Page 0 block 0-7.\n"
-                  "It will create two files (bin/json)",
+                  "It will create two files ( bin/json )",
                   "lf t55xx dump\n"
                   "lf t55xx dump -p aabbccdd --override\n"
                   "lf t55xx dump -f my_lf_dump"
@@ -4801,9 +4801,9 @@ static int CmdT55xxDump(const char *Cmd) {
     // 1 (help) + 4 (two user specified params) + (5 T55XX_DLMODE_SINGLE)
     void *argtable[5 + 5] = {
         arg_param_begin,
-        arg_str0("f", "file", "<fn>", "filename (default is generated on blk 0)"),
+        arg_str0("f", "file", "<fn>", "filename ( default is generated on blk 0 )"),
         arg_lit0("o", "override", "override, force pwd read despite danger to card"),
-        arg_str0("p", "pwd", "<hex>", "password (4 hex bytes)"),
+        arg_str0("p", "pwd", "<hex>", "password ( 4 hex bytes )"),
         arg_lit0(NULL, "ns", "no save to file"),
     };
     uint8_t idx = 5;
@@ -4933,14 +4933,14 @@ static int CmdT55xxDump(const char *Cmd) {
 static int CmdT55xxRestore(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf t55xx restore",
-                  "Restore T55xx card page 0/1 n blocks from (bin/eml/json) dump file",
+                  "Restore T55xx card page 0/1 n blocks from ( bin/eml/json ) dump file",
                   "lf t55xx restore -f lf-t55xx-00148040-dump.bin"
                  );
 
     void *argtable[] = {
         arg_param_begin,
         arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
-        arg_str0("p", "pwd", "<hex>", "password if target card has password set (4 hex bytes)"),
+        arg_str0("p", "pwd", "<hex>", "password if target card has password set ( 4 hex bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -5159,10 +5159,10 @@ char *GetPskCfStr(uint32_t id, bool q5) {
             if (q5)
                 snprintf(retStr, sizeof(buf), "%u - RF/8", id);
             else
-                snprintf(retStr, sizeof(buf), "%u - " _RED_("(Unknown)"), id);
+                snprintf(retStr, sizeof(buf), "%u - " "( " _RED_("unknown") " )", id);
             break;
         default:
-            snprintf(retStr, sizeof(buf), "%u - " _RED_("(Unknown)"), id);
+            snprintf(retStr, sizeof(buf), "%u - " "( " _RED_("unknown") " )", id);
             break;
     }
     return buf;
@@ -5201,7 +5201,7 @@ char *GetBitRateStr(uint32_t id, bool xmode) {
                 snprintf(retStr, sizeof(buf), "%u - "_GREEN_("RF/128"), id);
                 break;
             default:
-                snprintf(retStr, sizeof(buf), "%u - " _RED_("(Unknown)"), id);
+                snprintf(retStr, sizeof(buf), "%u - " "( " _RED_("unknown") " )", id);
                 break;
         }
     }
@@ -5229,7 +5229,7 @@ char *GetModulationStr(uint32_t id, bool xmode) {
 
     switch (id) {
         case 0:
-            snprintf(retStr, sizeof(buf), "%u - DIRECT (ASK/NRZ)", id);
+            snprintf(retStr, sizeof(buf), "%u - DIRECT ( ASK/NRZ )", id);
             break;
         case 1:
             snprintf(retStr, sizeof(buf), "%u - PSK 1 phase change when input changes", id);
@@ -5262,7 +5262,7 @@ char *GetModulationStr(uint32_t id, bool xmode) {
             snprintf(retStr, sizeof(buf), "%u - %s", id, (xmode) ? "Biphase a - AKA Conditional Dephase Encoding(CDP)" : _YELLOW_("Reserved"));
             break;
         default:
-            snprintf(retStr, sizeof(buf), "0x%02X " _RED_("(Unknown)"), id);
+            snprintf(retStr, sizeof(buf), "0x%02X " "( " _RED_("unknown") " )", id);
             break;
     }
     return buf;
@@ -5286,7 +5286,7 @@ char *GetDownlinkModeStr(uint8_t downlink_mode) {
             snprintf(retStr, sizeof(buf), "1 of 4 coding reference");
             break;
         default:
-            snprintf(retStr, sizeof(buf), _RED_("(Unknown)"));
+            snprintf(retStr, sizeof(buf), "( " _RED_("unknown") " )");
             break;
     }
     return buf;
@@ -5343,16 +5343,16 @@ char *GetConfigBlock0Source(uint8_t id) {
 
     switch (id) {
         case AUTODETECT:
-            snprintf(retStr, sizeof(buf), _YELLOW_("(auto detect)"));
+            snprintf(retStr, sizeof(buf), "( " _YELLOW_("auto detect") " )");
             break;
         case USERSET:
-            snprintf(retStr, sizeof(buf), _YELLOW_("(user set)"));
+            snprintf(retStr, sizeof(buf), "( " _YELLOW_("user set") " )");
             break;
         case TAGREAD:
-            snprintf(retStr, sizeof(buf), _GREEN_("(tag read)"));
+            snprintf(retStr, sizeof(buf), "( " _GREEN_("tag read") " )");
             break;
         default:
-            snprintf(retStr, sizeof(buf), _RED_("(n/a)"));
+            snprintf(retStr, sizeof(buf), "( " _RED_("n/a") " )");
             break;
     }
     return buf;
@@ -5360,7 +5360,7 @@ char *GetConfigBlock0Source(uint8_t id) {
 
 char *GetSelectedModulationStr(uint8_t id) {
 
-    static char buf[20];
+    static char buf[30];
     char *retStr = buf;
 
     switch (id) {
@@ -5398,10 +5398,10 @@ char *GetSelectedModulationStr(uint8_t id) {
             snprintf(retStr, sizeof(buf), "BIPHASE");
             break;
         case DEMOD_BIa:
-            snprintf(retStr, sizeof(buf), "BIPHASEa - (CDP)");
+            snprintf(retStr, sizeof(buf), "BIPHASEa - ( CDP )");
             break;
         default:
-            snprintf(retStr, sizeof(buf), _RED_("(Unknown)"));
+            snprintf(retStr, sizeof(buf), "( " _RED_("unknown") " )");
             break;
     }
     return buf;
@@ -5439,7 +5439,7 @@ static int CmdResetRead(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf t55xx resetread",
                   "Send Reset Cmd then `lf read` the stream to attempt\n"
-                  "to identify the start of it (needs a demod and/or plot after)",
+                  "to identify the start of it ( needs a demod and/or plot after )",
                   "lf t55xx resetread"
                  );
 
@@ -5487,7 +5487,7 @@ static int CmdResetRead(const char *Cmd) {
     }
 
     if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(WARNING, "Reset capture failed (status %d)", resp.status);
+        PrintAndLogEx(WARNING, "Reset capture failed ( status %d )", resp.status);
         return resp.status;
     }
 
@@ -5541,8 +5541,8 @@ static int CmdT55xxWipe(const char *Cmd) {
     // 1 (help) + 3 (three user specified params) + (5 T55XX_DLMODE_SINGLE)
     void *argtable[4 + 5] = {
         arg_param_begin,
-        arg_str0("c", "cfg", "<hex>", "configuration block0 (4 hex bytes)"),
-        arg_str0("p", "pwd", "<hex>", "password (4 hex bytes)"),
+        arg_str0("c", "cfg", "<hex>", "configuration block0 ( 4 hex bytes )"),
+        arg_str0("p", "pwd", "<hex>", "password ( 4 hex bytes )"),
         arg_lit0(NULL, "q5", "specify writing to Q5/T5555 tag using dedicated config block"),
     };
     uint8_t idx = 4;
@@ -5641,7 +5641,7 @@ static int CmdT55xxWipe(const char *Cmd) {
     if (downlink_mode != T55XX_DLMODE_FIXED) { // Detect found a different mode so card must support
         snprintf(pwcmd, sizeof(wcmd), "-b 3 --pg1 -d 00000000 --r%u", downlink_mode);
         if (CmdT55xxWriteBlock(pwcmd) != PM3_SUCCESS) {
-            PrintAndLogEx(WARNING, "Warning: failed writing block 3 page 1 (config)");
+            PrintAndLogEx(WARNING, "Warning: failed writing block 3 page 1 ( config )");
         }
         memset(wcmd, 0x00, sizeof(wcmd));
     }
@@ -5943,7 +5943,7 @@ static int CmdT55xxChkPwds(const char *Cmd) {
                   "For some cloners, try '--em' for known pwdgen algo.\n"
                   "Try to reading Page 0 block 7 before.\n"
                   _RED_("WARNING:") _CYAN_(" this may brick non-password protected chips!"),
-                  "lf t55xx chk -m                     -> use dictionary from flash memory (RDV4)\n"
+                  "lf t55xx chk -m                     -> use dictionary from flash memory ( RDV4 )\n"
                   "lf t55xx chk -f my_dictionary_pwds  -> loads a default keys dictionary file\n"
                   "lf t55xx chk --em aa11223344        -> try known pwdgen algo from some cloners based on EM4100 ID\n"
                   "lf t55xx chk --score --top 10       -> rank passwords on the raw capture, no demod needed"
@@ -5958,11 +5958,11 @@ static int CmdT55xxChkPwds(const char *Cmd) {
     // 1 (help) + 6 (six user specified params) + (6 T55XX_DLMODE_ALL)
     void *argtable[7 + 6] = {
         arg_param_begin,
-        arg_lit0("m", "fm", "use dictionary from flash memory (RDV4)"),
+        arg_lit0("m", "fm", "use dictionary from flash memory ( RDV4 )"),
         arg_str0("f", "file", "<fn>", "file name"),
-        arg_str0(NULL, "em", "<hex>", "EM4100 ID (5 hex bytes)"),
+        arg_str0(NULL, "em", "<hex>", "EM4100 ID ( 5 hex bytes )"),
         arg_lit0(NULL, "score", "rank passwords on the raw capture instead of a decode"),
-        arg_u64_0(NULL, "top", "<dec>", "number of ranked passwords to show (def 5)"),
+        arg_u64_0(NULL, "top", "<dec>", "number of ranked passwords to show ( def 5 )"),
         arg_lit0(NULL, "full", "with --score, read the whole dictionary, no early stop"),
     };
     uint8_t idx = 7;
@@ -6225,8 +6225,8 @@ static int CmdT55xxBruteForce(const char *Cmd) {
     // 1 (help) + 2 (two user specified params) + (6 T55XX_DLMODE_ALL)
     void *argtable[3 + 6] = {
         arg_param_begin,
-        arg_str1("s", "start", "<hex>", "search start password (4 hex bytes)"),
-        arg_str1("e", "end", "<hex>", "search end password (4 hex bytes)"),
+        arg_str1("s", "start", "<hex>", "search start password ( 4 hex bytes )"),
+        arg_str1("e", "end", "<hex>", "search end password ( 4 hex bytes )"),
     };
     uint8_t idx = 3;
     arg_add_t55xx_downloadlink(argtable, &idx, T55XX_DLMODE_ALL, T55XX_DLMODE_ALL);
@@ -6361,7 +6361,7 @@ static int CmdT55xxRecoverPW(const char *Cmd) {
     // 1 (help) + 1 (one user specified params) + (6 T55XX_DLMODE_ALL)
     void *argtable[2 + 6] = {
         arg_param_begin,
-        arg_str0("p", "pwd", "<hex>", "password (4 hex bytes)"),
+        arg_str0("p", "pwd", "<hex>", "password ( 4 hex bytes )"),
     };
     uint8_t idx = 2;
     arg_add_t55xx_downloadlink(argtable, &idx, T55XX_DLMODE_ALL, T55XX_DLMODE_ALL);
@@ -6512,7 +6512,7 @@ static bool t55xx_trace_preamble_match(void) {
     size_t start_idx = 0;
     if (preambleSearchEx(g_DemodBuffer, preamble_acl, sizeof(preamble_acl), &size, &start_idx, false) &&
             (size == 32 || size == 64) && (start_idx + 16 <= g_DemodBufferLen)) {
-        PrintAndLogEx(DEBUG, "DEBUG: (t55xx) page-1 ACL at %zu period %zu, manufacturer " _YELLOW_("0x%02X")
+        PrintAndLogEx(DEBUG, "DEBUG: ( t55xx ) page-1 ACL at %zu period %zu, manufacturer " _YELLOW_("0x%02X")
                       , start_idx
                       , size
                       , (uint8_t)bytebits_to_byte(g_DemodBuffer + start_idx + 8, 8)
@@ -6716,7 +6716,7 @@ static int CmdT55xxDetectPage1(const char *Cmd) {
     void *argtable[3 + 5] = {
         arg_param_begin,
         arg_lit0("1", NULL, "extract using data from graphbuffer"),
-        arg_str0("p", "pwd", "<hex>", "password (4 hex bytes)"),
+        arg_str0("p", "pwd", "<hex>", "password ( 4 hex bytes )"),
     };
     uint8_t idx = 3;
     arg_add_t55xx_downloadlink(argtable, &idx, T55XX_DLMODE_SINGLE, config.downlink_mode);
@@ -6809,7 +6809,7 @@ static int CmdT55xxSetDeviceConfig(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf t55xx deviceconfig",
                   "Sets t55x7 timings for direct commands.\n"
-                  "The timings are set here in Field Clocks (FC) which is converted to (US) on device.",
+                  "The timings are set here in Field Clocks ( FC ) which is converted to ( US ) on device.",
                   "lf t55xx deviceconfig -a 29 -b 17 -c 15 -d 47 -e 15    -> default T55XX\n"
                   "lf t55xx deviceconfig -a 55 -b 14 -c 21 -d 30          -> default EM4305"
                  );
@@ -6822,10 +6822,10 @@ static int CmdT55xxSetDeviceConfig(const char *Cmd) {
         arg_int0("c", NULL, "<8..255>", "Set write ZERO gap"),
         arg_int0("d", NULL, "<8..255>", "Set write ONE gap"),
         arg_int0("e", NULL, "<8..255>", "Set read gap"),
-        arg_int0("f", NULL, "<8..255>", "Set write TWO gap (1 of 4 only)"),
-        arg_int0("g", NULL, "<8..255>", "Set write THREE gap (1 of 4 only)"),
-        arg_lit0("p", "persist", "persist to flash memory (RDV4)"),
-        arg_lit0("z", NULL, "Set default t55x7 timings (use `-p` to save if required)"),
+        arg_int0("f", NULL, "<8..255>", "Set write TWO gap ( 1 of 4 only )"),
+        arg_int0("g", NULL, "<8..255>", "Set write THREE gap ( 1 of 4 only )"),
+        arg_lit0("p", "persist", "persist to flash memory ( RDV4 )"),
+        arg_lit0("z", NULL, "Set default t55x7 timings ( use `-p` to save if required )"),
     };
     uint8_t idx = 10;
     arg_add_t55xx_downloadlink(argtable, &idx, T55XX_DLMODE_SINGLE, config.downlink_mode);
@@ -6946,8 +6946,8 @@ static int CmdT55xxProtect(const char *Cmd) {
     void *argtable[4 + 5] = {
         arg_param_begin,
         arg_lit0("o", "override", "override safety check"),
-        arg_str0("p", "pwd", "<hex>", "password (4 hex bytes)"),
-        arg_str1("n", "new", "<hex>", "new password (4 hex bytes)"),
+        arg_str0("p", "pwd", "<hex>", "password ( 4 hex bytes )"),
+        arg_str1("n", "new", "<hex>", "new password ( 4 hex bytes )"),
     };
     uint8_t idx = 4;
     arg_add_t55xx_downloadlink(argtable, &idx, T55XX_DLMODE_SINGLE, config.downlink_mode);
@@ -7062,10 +7062,10 @@ static int CmdT55xxSniff(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("1", NULL, "extract using data from graphbuffer"),
-        arg_int0("t", "tol", "<dec>", "set tolerance level (default 5)"),
+        arg_int0("t", "tol", "<dec>", "set tolerance level ( default 5 )"),
 //        arg_int0(NULL, "signal", "<dec>", "set minimum signal level (default 20)"),
-        arg_int0("o", "one", "<dec>", "set samples width for ONE pulse (default auto)"),
-        arg_int0("z", "zero", "<dec>", "set samples width for ZERO pulse (default auto)"),
+        arg_int0("o", "one", "<dec>", "set samples width for ONE pulse ( default auto )"),
+        arg_int0("z", "zero", "<dec>", "set samples width for ZERO pulse ( default auto )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -7422,7 +7422,7 @@ static int CmdT55xxView(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf t55xx view",
-                  "Print a T55xx dump file (bin/eml/json)\n",
+                  "Print a T55xx dump file ( bin/eml/json )\n",
                   "lf t55xx view -f lf-t55xx-00000000-11111111-22222222-33333333-dump.bin\n"
                   "lf t55xx view -f lf-t55xx-00000000-11111111-22222222-33333333-dump.bin -v\n"
                   "lf t55xx view -f lf-t55xx-6001805A-11111111-22222222-33333333-dump.bin -v --q5"
@@ -7505,17 +7505,17 @@ static command_t CommandTable[] = {
     {"help",         CmdHelp,                 AlwaysAvailable, "This help"},
     {"-----------",  CmdHelp,                 AlwaysAvailable, "----------------------------- " _CYAN_("operations") " -------------------------------"},
     {"clonehelp",    CmdT55xxCloneHelp,       IfPm3Lf,         "Shows the available clone commands"},
-    {"config",       CmdT55xxSetConfig,       AlwaysAvailable, "Set/Get T55XX configuration (modulation, inverted, offset, rate)"},
+    {"config",       CmdT55xxSetConfig,       AlwaysAvailable, "Set/Get T55XX configuration ( modulation, inverted, offset, rate )"},
     {"dangerraw",    CmdT55xxDangerousRaw,    IfPm3Lf,         "Sends raw bitstream. Dangerous, do not use!!"},
     {"detect",       CmdT55xxDetect,          AlwaysAvailable, "Try detecting the tag modulation from reading the configuration block"},
     {"deviceconfig", CmdT55xxSetDeviceConfig, IfPm3Lf,         "Set/Get T55XX device configuration"},
     {"dump",         CmdT55xxDump,            IfPm3Lf,         "Dump T55xx card Page 0 block 0-7"},
-    {"info",         CmdT55xxInfo,            AlwaysAvailable, "Show T55x7 configuration data (page 0/ blk 0)"},
+    {"info",         CmdT55xxInfo,            AlwaysAvailable, "Show T55x7 configuration data ( page 0/ blk 0 )"},
     {"p1detect",     CmdT55xxDetectPage1,     AlwaysAvailable, "Try detecting if this is a t55xx tag by reading page 1"},
     {"read",         CmdT55xxReadBlock,       IfPm3Lf,         "Read T55xx block data"},
     {"resetread",    CmdResetRead,            IfPm3Lf,         "Send Reset Cmd then lf read the stream to attempt to identify the start"},
     {"restore",      CmdT55xxRestore,         IfPm3Lf,         "Restore T55xx card Page 0 / Page 1 blocks"},
-    {"trace",        CmdT55xxReadTrace,       AlwaysAvailable, "Show T55x7 traceability data (page 1/ blk 0-1)"},
+    {"trace",        CmdT55xxReadTrace,       AlwaysAvailable, "Show T55x7 traceability data ( page 1/ blk 0-1 )"},
     {"wakeup",       CmdT55xxWakeUp,          IfPm3Lf,         "Send AOR wakeup command"},
     {"view",         CmdT55xxView,            AlwaysAvailable, "Display content from tag dump file"},
     {"write",        CmdT55xxWriteBlock,      IfPm3Lf,         "Write T55xx block data"},
@@ -7526,7 +7526,7 @@ static command_t CommandTable[] = {
     {"recoverpw",    CmdT55xxRecoverPW,       IfPm3Lf,         "Try to recover from bad password write from a cloner"},
     {"sniff",        CmdT55xxSniff,           AlwaysAvailable, "Attempt to recover T55xx commands from sample buffer"},
     {"special",      CmdT55xxSpecial,         IfPm3Lf,         "Show block changes with 64 different offsets"},
-    {"wipe",         CmdT55xxWipe,            IfPm3Lf,         "Wipe a T55xx tag and set defaults (will destroy any data on tag)"},
+    {"wipe",         CmdT55xxWipe,            IfPm3Lf,         "Wipe a T55xx tag and set defaults ( will destroy any data on tag )"},
     {NULL, NULL, NULL, NULL}
 };
 
