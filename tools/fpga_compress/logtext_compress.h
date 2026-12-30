@@ -22,7 +22,8 @@
 #include <stdint.h>
 #include <stddef.h>
 
-// Compresses a .logtext section image and checks every string decodes back.
+// Compresses a .logtext section into independent LZ4 blocks with a shared dictionary.
+// Checks every string against the firmware decoder.
 // Returns the blob size (caller frees *blob), or 0 on failure.
 size_t logtext_compress(const uint8_t *text, size_t textsz, uint8_t **blob);
 

@@ -34,8 +34,10 @@ MYSRCS += logtext.c logtext_compress.c
 
 BINS = fpga_compress
 
+CFLAGS ?= $(DEFCFLAGS:-O3=-O1)
 include ../../Makefile.host
 
+$(OBJDIR)/fpga_compress.o $(MYOBJS): Makefile
 fpga_compress: $(OBJDIR)/fpga_compress.o $(MYOBJS)
 
 tarbin: $(BINS)
