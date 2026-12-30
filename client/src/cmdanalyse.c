@@ -331,8 +331,8 @@ static int CmdAnalyseCRC(const char *Cmd) {
     PrintAndLogEx(INFO, "Confirmed CRC Implementations");
     PrintAndLogEx(INFO, "-------------------------------------\n");
     PrintAndLogEx(INFO, "CRC 8 based\n\n");
-    PrintAndLogEx(INFO, "LEGIC: CRC8 : %X (C6 expected)", legic8);
-    PrintAndLogEx(INFO, "MAXIM: CRC8 : %X (A1 expected)", CRC8Maxim(dataStr, sizeof(dataStr)));
+    PrintAndLogEx(INFO, "LEGIC: CRC8 : %X ( C6 expected )", legic8);
+    PrintAndLogEx(INFO, "MAXIM: CRC8 : %X ( A1 expected )", CRC8Maxim(dataStr, sizeof(dataStr)));
     PrintAndLogEx(INFO, "-------------------------------------\n");
     PrintAndLogEx(INFO, "CRC16 based\n\n");
 
@@ -1108,58 +1108,58 @@ static int CmdAnalyseUnits(const char *Cmd) {
         PrintAndLogEx(INFO, "US to ETU conversions");
 
         int32_t test = US_TO_ETU(9);
-        PrintAndLogEx(INFO, "  9 US = %i ETU (expect 1) %s", test, (test == 1) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "  9 US = %i ETU ( expect 1 ) %s", test, (test == 1) ? _GREEN_("ok") : _RED_("fail"));
 
         test = US_TO_ETU(10);
-        PrintAndLogEx(INFO, "  10 US = %i ETU (expect 1) %s", test, (test == 1) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "  10 US = %i ETU ( expect 1 ) %s", test, (test == 1) ? _GREEN_("ok") : _RED_("fail"));
 
         test = US_TO_ETU(94);
-        PrintAndLogEx(INFO, "  94 US = %i ETU (expect 10) %s", test, (test == 10) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "  94 US = %i ETU ( expect 10 ) %s", test, (test == 10) ? _GREEN_("ok") : _RED_("fail"));
 
         test = US_TO_ETU(95);
-        PrintAndLogEx(INFO, "  95 US = %i ETU (expect 10) %s", test, (test == 10) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "  95 US = %i ETU ( expect 10 ) %s", test, (test == 10) ? _GREEN_("ok") : _RED_("fail"));
 
         test = US_TO_ETU(302);
-        PrintAndLogEx(INFO, "  302 US = %i ETU (expect 32) %s", test, (test == 10) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "  302 US = %i ETU ( expect 32 ) %s", test, (test == 10) ? _GREEN_("ok") : _RED_("fail"));
         PrintAndLogEx(NORMAL, "");
 
-        PrintAndLogEx(INFO, "ETU to Micro seconds (µS) conversions");
+        PrintAndLogEx(INFO, "ETU to Micro seconds ( µS ) conversions");
         double test_us = HF14_ETU_TO_US(1);
-        PrintAndLogEx(INFO, "   1 ETU = %3.2f US (expect 9.44) %s", test_us, (test_us == 9.44) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "   1 ETU = %3.2f US ( expect 9.44 ) %s", test_us, (test_us == 9.44) ? _GREEN_("ok") : _RED_("fail"));
         test_us = HF14_ETU_TO_US(10);
-        PrintAndLogEx(INFO, "  10 ETU = %4.2f US (expect 94.40) %s", test_us, (test_us == 94.40) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "  10 ETU = %4.2f US ( expect 94.40 ) %s", test_us, (test_us == 94.40) ? _GREEN_("ok") : _RED_("fail"));
         test_us = HF14_ETU_TO_US(32);
-        PrintAndLogEx(INFO, "  32 ETU = %5.2f US (expect 302.06) %s", test_us, (test_us == 320.06) ? _GREEN_("ok") : _RED_("fail"));
+        PrintAndLogEx(INFO, "  32 ETU = %5.2f US ( expect 302.06 ) %s", test_us, (test_us == 320.06) ? _GREEN_("ok") : _RED_("fail"));
 
         PrintAndLogEx(NORMAL, "");
 
-        PrintAndLogEx(INFO, "Microseconds (µS) to SSP CLK 3.39MHz conversions");
-        PrintAndLogEx(INFO, "   9 µS = %i SSP (expect 32) ", US_TO_SSP(9));
-        PrintAndLogEx(INFO, "  10 µS = %i SSP (expect 32 or 48) ", US_TO_SSP(10));
-        PrintAndLogEx(INFO, "  94 µS = %i SSP (expect 320) ", US_TO_SSP(94));
-        PrintAndLogEx(INFO, "  95 µS = %i SSP (expect 320 or 336) ", US_TO_SSP(95));
-        PrintAndLogEx(INFO, "  302 µS = %i SSP (expect 1024) ", US_TO_SSP(302));
+        PrintAndLogEx(INFO, "Microseconds ( µS ) to SSP CLK 3.39MHz conversions");
+        PrintAndLogEx(INFO, "   9 µS = %i SSP ( expect 32 ) ", US_TO_SSP(9));
+        PrintAndLogEx(INFO, "  10 µS = %i SSP ( expect 32 or 48 ) ", US_TO_SSP(10));
+        PrintAndLogEx(INFO, "  94 µS = %i SSP ( expect 320 ) ", US_TO_SSP(94));
+        PrintAndLogEx(INFO, "  95 µS = %i SSP ( expect 320 or 336 ) ", US_TO_SSP(95));
+        PrintAndLogEx(INFO, "  302 µS = %i SSP ( expect 1024 ) ", US_TO_SSP(302));
 
         PrintAndLogEx(INFO, "  4949000 µS = %i SSP ", US_TO_SSP(4949000));
 
         PrintAndLogEx(NORMAL, "");
 
         PrintAndLogEx(INFO, "SSP CLK 3.39MHz to US conversions");
-        PrintAndLogEx(INFO, "  32 SSP = %i US (expect 9 or 10) " _GREEN_("ok"), SSP_TO_US(32));
-        PrintAndLogEx(INFO, " 320 SSP = %i US (expect 94 or 95) " _GREEN_("ok"), SSP_TO_US(320));
-        PrintAndLogEx(INFO, "1024 SSP = %i US (expect 302) " _GREEN_("ok"), SSP_TO_US(1024));
+        PrintAndLogEx(INFO, "  32 SSP = %i US ( expect 9 or 10 ) " _GREEN_("ok"), SSP_TO_US(32));
+        PrintAndLogEx(INFO, " 320 SSP = %i US ( expect 94 or 95 ) " _GREEN_("ok"), SSP_TO_US(320));
+        PrintAndLogEx(INFO, "1024 SSP = %i US ( expect 302 ) " _GREEN_("ok"), SSP_TO_US(1024));
         PrintAndLogEx(NORMAL, "");
 
         PrintAndLogEx(INFO, "ETU to SSP CLK 3.39MHz conversions");
-        PrintAndLogEx(INFO, "   1 ETU = %i SSP (expect 32) " _GREEN_("ok"), HF14_ETU_TO_SSP(1));
-        PrintAndLogEx(INFO, "  10 ETU = %i SSP (expect 320) " _GREEN_("ok"), HF14_ETU_TO_SSP(10));
-        PrintAndLogEx(INFO, "  32 ETU = %i SSP (expect 1024) " _GREEN_("ok"), HF14_ETU_TO_SSP(32));
+        PrintAndLogEx(INFO, "   1 ETU = %i SSP ( expect 32 ) " _GREEN_("ok"), HF14_ETU_TO_SSP(1));
+        PrintAndLogEx(INFO, "  10 ETU = %i SSP ( expect 320 ) " _GREEN_("ok"), HF14_ETU_TO_SSP(10));
+        PrintAndLogEx(INFO, "  32 ETU = %i SSP ( expect 1024 ) " _GREEN_("ok"), HF14_ETU_TO_SSP(32));
         PrintAndLogEx(NORMAL, "");
 
         PrintAndLogEx(INFO, "SSP CLK 3.39MHz to ETU conversions");
-        PrintAndLogEx(INFO, "1024 SSP = %i ETU (expect 32) " _GREEN_("ok"), HF14_SSP_TO_ETU(1024));
-        PrintAndLogEx(INFO, " 320 SSP = %i ETU (expect 10) " _GREEN_("ok"), HF14_SSP_TO_ETU(320));
-        PrintAndLogEx(INFO, "  32 SSP = %i ETU (expect 1) " _GREEN_("ok"), HF14_SSP_TO_ETU(32));
+        PrintAndLogEx(INFO, "1024 SSP = %i ETU ( expect 32 ) " _GREEN_("ok"), HF14_SSP_TO_ETU(1024));
+        PrintAndLogEx(INFO, " 320 SSP = %i ETU ( expect 10 ) " _GREEN_("ok"), HF14_SSP_TO_ETU(320));
+        PrintAndLogEx(INFO, "  32 SSP = %i ETU ( expect 1 ) " _GREEN_("ok"), HF14_SSP_TO_ETU(32));
     } else if (etu > -1) {
 
         PrintAndLogEx(INFO, " %i ETU = %3.2f µS", etu, HF14_ETU_TO_US(etu));

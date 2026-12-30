@@ -617,7 +617,7 @@ void sam_sc_handler(const PacketCommandNG *c) {
             Iso15693InitReader();
             if (select_iclass_tag(&hdr, false, &eof_time, false) == false) {
                 if (g_dbglevel >= DBG_INFO) {
-                    DbpString("SC relay: re-select FAILED (no card in field)");
+                    DbpString("SC relay: re-select FAILED ( no card in field )");
                 }
                 switch_clock_to_ticks();
                 reply_ng(CMD_HF_SAM_SC, PM3_ECARDEXCHANGE, NULL, 0);

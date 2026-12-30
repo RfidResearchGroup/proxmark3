@@ -111,7 +111,7 @@ static int topaz_send_cmd_raw(uint8_t *cmd, uint8_t len, uint8_t *response, uint
             memcpy(response, resp.data.asBytes, *response_len);
         }
     } else {
-        if (verbose) PrintAndLogEx(WARNING, "Wrong response length (%d != %u)", *response_len, rlen_56);
+        if (verbose) PrintAndLogEx(WARNING, "Wrong response length ( %d != %u )", *response_len, rlen_56);
         return PM3_ESOFT;
     }
     return PM3_SUCCESS;
@@ -695,11 +695,11 @@ static void topaz_print_control_TLVs(uint8_t *memory, size_t len) {
     }
 
     if (lock_TLV_present == false) {
-        PrintAndLogEx(SUCCESS, "(No Lock Control TLV present)");
+        PrintAndLogEx(SUCCESS, "( No Lock Control TLV present )");
     }
 
     if (reserved_memory_control_TLV_present == false) {
-        PrintAndLogEx(SUCCESS, "(No Reserved Memory Control TLV present)");
+        PrintAndLogEx(SUCCESS, "( No Reserved Memory Control TLV present )");
     }
 }
 
@@ -1343,7 +1343,7 @@ static int CmdHFTopazWrBl(const char *Cmd) {
         return PM3_EINVARG;
     }
 
-    PrintAndLogEx(INFO, "Block: %0d (0x%02X) [ %s]", blockno, blockno, sprint_hex(data, dlen));
+    PrintAndLogEx(INFO, "Block: %0d ( 0x%02X ) [ %s]", blockno, blockno, sprint_hex(data, dlen));
 
     int res;
     // no erase for blocks D - F: a Topaz 512 keeps lock and OTP bits in F too

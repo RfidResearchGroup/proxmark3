@@ -371,7 +371,7 @@ static void hts_handle_reader_command(uint8_t *rx, const size_t rxlen,
             break;
         }
         default: {
-            DBG Dbprintf("unknown rxlen: (%i) %02X %02X %02X %02X ...", rxlen, rx[0], rx[1], rx[2], rx[3]);
+            DBG Dbprintf("unknown rxlen: ( %i ) %02X %02X %02X %02X ...", rxlen, rx[0], rx[1], rx[2], rx[3]);
             break;
         }
     }

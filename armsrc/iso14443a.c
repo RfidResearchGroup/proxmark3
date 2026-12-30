@@ -1102,7 +1102,7 @@ static void CodeIso14443aAsTagPar(const uint8_t *cmd, uint16_t len, const uint8_
     // 1 correction byte + 1 start + 1 stop = 3 + 9*len total.
     // Reject frames that would overflow the tosend buffer.
     if (3 + (9 * (int)len) > TOSEND_BUFFER_SIZE) {
-        Dbprintf("CodeIso14443aAsTagPar: frame too large (%u bytes, max %u)",
+        Dbprintf("CodeIso14443aAsTagPar: frame too large ( %u bytes, max %u )",
                  len, (TOSEND_BUFFER_SIZE - 3) / 9);
         return;
     }
@@ -1283,7 +1283,7 @@ bool prepare_tag_modulation(tag_response_info_t *response_info, size_t max_buffe
 
     // Check that encoding produced valid output
     if (ts->max <= 0) {
-        Dbprintf("ToSend buffer empty after modulation (frame rejected or too large)");
+        Dbprintf("ToSend buffer empty after modulation ( frame rejected or too large )");
         return false;
     }
 
@@ -1625,7 +1625,7 @@ bool SimulateIso14443aInit(uint8_t tagType, uint16_t flags, uint8_t *data,
             break;
         }
         default: {
-            if (g_dbglevel >= DBG_ERROR) Dbprintf("Error: unknown tagtype (%d)", tagType);
+            if (g_dbglevel >= DBG_ERROR) Dbprintf("Error: unknown tagtype ( %d )", tagType);
             return false;
         }
     }
@@ -1649,7 +1649,7 @@ bool SimulateIso14443aInit(uint8_t tagType, uint16_t flags, uint8_t *data,
         rATS_len = ats_len + 2;
         // ATS length (without CRC) is supposed to match its first byte TL
         if (ats_len != ats[0]) {
-            if (g_dbglevel >= DBG_INFO) Dbprintf("[-] WARNING: actual ATS length (%zu) differs from its TL value (%u).", ats_len, ats[0]);
+            if (g_dbglevel >= DBG_INFO) Dbprintf("[-] WARNING: actual ATS length ( %zu ) differs from its TL value ( %u ).", ats_len, ats[0]);
         }
     }
 
@@ -3258,7 +3258,7 @@ void SimulateIso14443aTagEx(uint8_t tagType, uint16_t flags, uint8_t *useruid, u
                         // Never seen this command before
                         LogTrace(receivedCmd, Uart.len, Uart.startTime * 16 - DELAY_AIR2ARM_AS_TAG, Uart.endTime * 16 - DELAY_AIR2ARM_AS_TAG, Uart.parity, true);
                         if (g_dbglevel >= DBG_DEBUG) {
-                            Dbprintf("Received unknown command (len=%d):", len);
+                            Dbprintf("Received unknown command ( len=%d ):", len);
                             Dbhexdump(len, receivedCmd, false);
                         }
                         // Do not respond
@@ -4007,7 +4007,7 @@ static void CodeIso14443aAsTagAnticollTail(const uint8_t *uid, uint8_t known, ui
 
     // 1 correction byte + 1 start bit + 1 stop bit on top of the payload
     if (3 + (int)anticoll_answer_symbols(known) > TOSEND_BUFFER_SIZE) {
-        Dbprintf("CodeIso14443aAsTagAnticollTail: frame too large (%u known)", known);
+        Dbprintf("CodeIso14443aAsTagAnticollTail: frame too large ( %u known )", known);
         return;
     }
 
@@ -4379,13 +4379,13 @@ void iso14443a_antifuzz(uint32_t flags, uint8_t mode) {
             // command is looking for, so log it here
             LogTrace(received, len, Uart.startTime * 16 - DELAY_AIR2ARM_AS_TAG,
                      Uart.endTime * 16 - DELAY_AIR2ARM_AS_TAG, Uart.parity, true);
-            if (g_dbglevel >= DBG_EXTENDED) Dbprintf("unknown command %02x (len %d)", received[0], len);
+            if (g_dbglevel >= DBG_EXTENDED) Dbprintf("unknown command %02x ( len %d )", received[0], len);
             continue;
         }
 
         uint8_t level = ((received[0] - ISO14443A_CMD_ANTICOLL_OR_SELECT) >> 1) + 1;
         if (level > max_level && g_dbglevel >= DBG_INFO) {
-            Dbprintf("cascade level " _YELLOW_("%u") " (SEL %02x)", level, received[0]);
+            Dbprintf("cascade level " _YELLOW_("%u") " ( SEL %02x )", level, received[0]);
         }
 
         if (depth == 0) {
@@ -4412,7 +4412,7 @@ void iso14443a_antifuzz(uint32_t flags, uint8_t mode) {
         if (nvb < 0x20 || nvb > 0x67 || (nvb & 0x0F) > 7) {
             LogTrace(received, len, Uart.startTime * 16 - DELAY_AIR2ARM_AS_TAG,
                      Uart.endTime * 16 - DELAY_AIR2ARM_AS_TAG, Uart.parity, true);
-            if (g_dbglevel >= DBG_EXTENDED) Dbprintf("bad NVB %02x (SEL %02x)", nvb, received[0]);
+            if (g_dbglevel >= DBG_EXTENDED) Dbprintf("bad NVB %02x ( SEL %02x )", nvb, received[0]);
             continue;
         }
 
@@ -5960,7 +5960,7 @@ void ReaderMifare(bool first_try, uint8_t block, uint8_t keytype) {
         if (have_uid == false) { // need a full select cycle to get the uid first
             iso14a_card_select_t card_info;
             if (iso14443a_select_card(uid, &card_info, &cuid, true, 0, true) == 0) {
-                if (g_dbglevel >= DBG_INFO)    Dbprintf("Mifare: Can't select card (ALL)");
+                if (g_dbglevel >= DBG_INFO)    Dbprintf("Mifare: Can't select card ( ALL )");
                 continue;
             }
             switch (card_info.uidlen) {
@@ -5979,7 +5979,7 @@ void ReaderMifare(bool first_try, uint8_t block, uint8_t keytype) {
             have_uid = true;
         } else { // no need for anticollision. We can directly select the card
             if (iso14443a_fast_select_card(uid, cascade_levels) == 0) {
-                if (g_dbglevel >= DBG_INFO)    Dbprintf("Mifare: Can't select card (UID)");
+                if (g_dbglevel >= DBG_INFO)    Dbprintf("Mifare: Can't select card ( UID )");
                 continue;
             }
         }
@@ -6108,7 +6108,7 @@ void ReaderMifare(bool first_try, uint8_t block, uint8_t keytype) {
                 }
 
                 if (g_dbglevel >= DBG_EXTENDED) {
-                    Dbprintf("Lost sync in cycle %d for the fourth time consecutively (nt_distance = %d). Adjusting sync_cycles to %d.\n", i, catch_up_cycles, sync_cycles);
+                    Dbprintf("Lost sync in cycle %d for the fourth time consecutively ( nt_distance = %d ). Adjusting sync_cycles to %d.\n", i, catch_up_cycles, sync_cycles);
                 }
 
                 last_catch_up = 0;
@@ -6248,7 +6248,7 @@ void DetectNACKbug(void) {
         if (have_uid == false) { // need a full select cycle to get the uid first
             iso14a_card_select_t card_info;
             if (iso14443a_select_card(uid, &card_info, &cuid, true, 0, true) == 0) {
-                if (g_dbglevel >= DBG_INFO) Dbprintf("Mifare: Can't select card (ALL)");
+                if (g_dbglevel >= DBG_INFO) Dbprintf("Mifare: Can't select card ( ALL )");
                 i = 0;
                 continue;
             }
@@ -6270,7 +6270,7 @@ void DetectNACKbug(void) {
             have_uid = true;
         } else { // no need for anticollision. We can directly select the card
             if (iso14443a_fast_select_card(uid, cascade_levels) == 0) {
-                if (g_dbglevel >= DBG_INFO)    Dbprintf("Mifare: Can't select card (UID)");
+                if (g_dbglevel >= DBG_INFO)    Dbprintf("Mifare: Can't select card ( UID )");
                 i = 0;
                 have_uid = false;
                 continue;
@@ -6393,7 +6393,7 @@ void DetectNACKbug(void) {
                 }
 
                 if (g_dbglevel >= DBG_EXTENDED) {
-                    Dbprintf("Lost sync in cycle %d for the fourth time consecutively (nt_distance = %d). Adjusting sync_cycles to %d\n", i, catch_up_cycles, sync_cycles);
+                    Dbprintf("Lost sync in cycle %d for the fourth time consecutively ( nt_distance = %d ). Adjusting sync_cycles to %d\n", i, catch_up_cycles, sync_cycles);
                     Dbprintf("nt [%08x] attacted [%08x]", nt, nt_attacked);
                 }
                 last_catch_up = 0;
@@ -6644,7 +6644,7 @@ void SimulateIso14443aTagAID(uint8_t tagType, uint16_t flags, uint8_t *uid,
 
                             // aid enumeration flag
                             if ((flags & FLAG_ENUMERATE_AID) == FLAG_ENUMERATE_AID) {
-                                Dbprintf("Received AID (%d):", received_aid_len);
+                                Dbprintf("Received AID ( %d ):", received_aid_len);
                                 Dbhexdump(received_aid_len, received_aid, false);
                             }
 
@@ -6704,7 +6704,7 @@ void SimulateIso14443aTagAID(uint8_t tagType, uint16_t flags, uint8_t *uid,
                     // Never seen this PCB before
                     LogTrace(receivedCmd, Uart.len, Uart.startTime * 16 - DELAY_AIR2ARM_AS_TAG, Uart.endTime * 16 - DELAY_AIR2ARM_AS_TAG, Uart.parity, true);
                     if (g_dbglevel >= DBG_DEBUG) {
-                        Dbprintf("Received unknown command (len=%d):", len);
+                        Dbprintf("Received unknown command ( len=%d ):", len);
                         Dbhexdump(len, receivedCmd, false);
                     }
                     // an I-block with the chaining bit (ISO/IEC 14443-4 Figure 15)

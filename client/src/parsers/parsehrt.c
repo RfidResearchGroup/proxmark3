@@ -350,14 +350,14 @@ static void hrt_print_card(const hrt_travel_card_t *card) {
     PrintAndLogEx(SUCCESS, "Season ticket information");
 
     if (product_name != NULL) {
-        PrintAndLogEx(SUCCESS, "   Product code........... " _GREEN_("%d (%s)"), product_code, product_name);
+        PrintAndLogEx(SUCCESS, "   Product code........... " _GREEN_("%d") " ( " _GREEN_("%s") " )", product_code, product_name);
     } else {
-        PrintAndLogEx(SUCCESS, "   Product code........... " _GREEN_("%d (unknown)"), product_code);
+        PrintAndLogEx(SUCCESS, "   Product code........... " _GREEN_("%d") " ( " _GREEN_("unknown") " )", product_code);
     }
     if (hrt_format_area(area_type, area, area_buf, sizeof(area_buf))) {
         PrintAndLogEx(SUCCESS, "   Area................... " _GREEN_("%s"), area_buf);
     } else {
-        PrintAndLogEx(SUCCESS, "   Area................... " _GREEN_("%d (type %d)"), area, area_type);
+        PrintAndLogEx(SUCCESS, "   Area................... " _GREEN_("%d") " ( " _GREEN_("type %d") " )", area, area_type);
     }
     hrt_print_time("   Start date.............", hrt_travelcard_get_period_start_date1(card));
     hrt_print_time("   End date...............", hrt_travelcard_get_period_end_date1(card));
@@ -389,9 +389,9 @@ static void hrt_print_card(const hrt_travel_card_t *card) {
         PrintAndLogEx(SUCCESS, "Value ticket information");
 
         if (value_product_name != NULL) {
-            PrintAndLogEx(SUCCESS, "   Product code........... " _GREEN_("%d (%s)"), value_product_code, value_product_name);
+            PrintAndLogEx(SUCCESS, "   Product code........... " _GREEN_("%d") " ( " _GREEN_("%s") " )", value_product_code, value_product_name);
         } else {
-            PrintAndLogEx(SUCCESS, "   Product code........... " _GREEN_("%d (unknown)"), value_product_code);
+            PrintAndLogEx(SUCCESS, "   Product code........... " _GREEN_("%d") " ( " _GREEN_("unknown") " )", value_product_code);
         }
 
         if (hrt_format_value_ticket_zone(value_ticket, value_area_buf, sizeof(value_area_buf))) {

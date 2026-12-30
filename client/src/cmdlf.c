@@ -848,7 +848,7 @@ static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool 
         // the inline "Received x / y bytes" counter already says the transfer is
         // done, so only repeat it in samples when asked
         if (verbose) {
-            PrintAndLogEx(INFO, "Done: %" PRIu64 " samples (%zu bytes)", samples, sample_bytes);
+            PrintAndLogEx(INFO, "Done: %" PRIu64 " samples ( %zu bytes )", samples, sample_bytes);
         }
         if (samples != 0) {
             getSamplesFromBufEx(realtimeBuf, samples, bits_per_sample, verbose);
@@ -886,7 +886,7 @@ static int lf_read_internal(bool realtime, bool verbose, uint64_t samples, bool 
         } else {
 
             if (WaitForResponseTimeout(CMD_LF_ACQ_RAW_ADC, &resp, lf_capture_timeout_ms(&current_config, payload.samples)) == false) {
-                PrintAndLogEx(WARNING, "(lf_read) command execution time out");
+                PrintAndLogEx(WARNING, "( lf_read ) command execution time out");
                 return PM3_ETIMEOUT;
             }
         }
@@ -1035,7 +1035,7 @@ int lf_sniff(bool realtime, bool verbose, uint64_t samples) {
         // the inline "Received x / y bytes" counter already says the transfer is
         // done, so only repeat it in samples when asked
         if (verbose) {
-            PrintAndLogEx(INFO, "Done: %" PRIu64 " samples (%zu bytes)", samples, sample_bytes);
+            PrintAndLogEx(INFO, "Done: %" PRIu64 " samples ( %zu bytes )", samples, sample_bytes);
         }
         if (samples != 0) {
             getSamplesFromBufEx(realtimeBuf, samples, bits_per_sample, verbose);
@@ -1058,7 +1058,7 @@ int lf_sniff(bool realtime, bool verbose, uint64_t samples) {
             WaitForResponse(CMD_LF_SNIFF_RAW_ADC, &resp);
         } else {
             if (WaitForResponseTimeout(CMD_LF_SNIFF_RAW_ADC, &resp, lf_capture_timeout_ms(&current_config, payload.samples)) == false) {
-                PrintAndLogEx(WARNING, "(lf_sniff) command execution time out");
+                PrintAndLogEx(WARNING, "( lf_sniff ) command execution time out");
                 return PM3_ETIMEOUT;
             }
         }
@@ -1184,7 +1184,7 @@ int lfsim_upload_gb(uint16_t *samples) {
         }
         if (resp.status != PM3_SUCCESS) {
             PrintAndLogEx(NORMAL, "");
-            PrintAndLogEx(ERR, "LF sample upload failed (status %d)", resp.status);
+            PrintAndLogEx(ERR, "LF sample upload failed ( status %d )", resp.status);
             return resp.status;
         }
         PrintAndLogEx(NORMAL, "." NOLF);
@@ -1791,13 +1791,13 @@ static bool check_chiptype(bool getDeviceData) {
         if (is_aes || is_ht3) {
             PrintAndLogEx(SUCCESS, "UID....... " _GREEN_("%s"), sprint_hex_inrow(is_aes ? aes_uid : ht3_uid, sizeof(aes_uid)));
             if (is_aes && is_ht3) {
-                PrintAndLogEx(SUCCESS, "Chipset... " _YELLOW_("HITAG AES or HITAG3") " (answers both UID requests)");
+                PrintAndLogEx(SUCCESS, "Chipset... " _YELLOW_("HITAG AES or HITAG3") " ( answers both UID requests )");
                 PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag aes") "` or `" _YELLOW_("lf hitag ht3") "` commands");
             } else if (is_aes) {
-                PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("HITAG AES (ID51)"));
+                PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("HITAG AES") " ( " _GREEN_("ID51") " )");
                 PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag aes") "` commands");
             } else {
-                PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("HITAG3 (ID52)"));
+                PrintAndLogEx(SUCCESS, "Chipset... " _GREEN_("HITAG3") " ( " _GREEN_("ID52") " )");
                 PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("lf hitag ht3") "` commands");
             }
             retval = true;

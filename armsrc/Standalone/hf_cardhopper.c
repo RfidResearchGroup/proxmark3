@@ -49,7 +49,7 @@ bool cardhopper_data_available(void) {
 #endif
 
 void ModInfo(void) {
-    DbpString("  HF - Long-range relay 14a over serial<->IP -  a.k.a. CardHopper (Sam Haskins)");
+    DbpString("  HF - Long-range relay 14a over serial<->IP -  a.k.a. CardHopper ( Sam Haskins )");
 }
 
 

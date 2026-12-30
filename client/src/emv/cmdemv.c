@@ -254,7 +254,7 @@ static void emv_analysis_visit_cb(void *data, const struct tlv *tlv, int level, 
             if (tlv->len < 5 || tlv->len > 16)
                 emv_analysis_finding(visit->result, true, "Visa Card Authentication Related Data (9F69) length must be 5..16 bytes");
         } else
-            PrintAndLogEx(INFO, "9F69 needs a selected AID (84) to distinguish Card Authentication Related Data from UDOL");
+            PrintAndLogEx(INFO, "9F69 needs a selected AID ( 84 ) to distinguish Card Authentication Related Data from UDOL");
     }
 }
 
@@ -690,11 +690,11 @@ static int CmdEMVCVM(const char *Cmd) {
     int res = emv_cvm_evaluate(db, &result);
     tlvdb_free(db);
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "CVM context is malformed or is missing Terminal Capabilities (9F33)");
+        PrintAndLogEx(ERR, "CVM context is malformed or is missing Terminal Capabilities ( 9F33 )");
         return res;
     }
     PrintAndLogEx(INFO, "CVM rule %zu: %s", result.rule, emv_analysis_cvm_name(result.result[0]));
-    PrintAndLogEx(INFO, "CVM Results (9F34): %s", sprint_hex_inrow(result.result, 3));
+    PrintAndLogEx(INFO, "CVM Results ( 9F34 ): %s", sprint_hex_inrow(result.result, 3));
     PrintAndLogEx(INFO, "TVR additions: %s", sprint_hex_inrow(result.tvr, 5));
     PrintAndLogEx(INFO, "TSI additions: %s", sprint_hex_inrow(result.tsi, 2));
     PrintAndLogEx(INFO, "%s", result.pending ? "Verification outcome required; no success has been assumed" :
@@ -883,7 +883,7 @@ static void emv_analysis_restrictions(const struct tlvdb *db, bool contact,
                 emv_analysis_restriction(db, 0x10, atm ? "AUC disallows use at ATMs" :
                                          "AUC disallows use at terminals other than ATMs", result);
         } else
-            PrintAndLogEx(INFO, "AUC terminal-environment check needs Additional Terminal Capabilities (9F40)");
+            PrintAndLogEx(INFO, "AUC terminal-environment check needs Additional Terminal Capabilities ( 9F40 )");
     }
     const struct tlv *issuer_country = tlvdb_get(db, 0x5f28, NULL);
     const struct tlv *terminal_country = tlvdb_get(db, 0x9f1a, NULL);
@@ -943,11 +943,11 @@ static void emv_analysis_correlate(const struct tlvdb *db, emv_analysis_result_t
         emv_analysis_finding(result, false,
                              "IAC-Denial is all zero; verify TAC-Denial covers ODA and CVM failures");
     if (emv_analysis_mask_intersects(tvr, iac_denial))
-        PrintAndLogEx(WARNING, "Action analysis: TVR intersects IAC-Denial (AAC path)");
+        PrintAndLogEx(WARNING, "Action analysis: TVR intersects IAC-Denial ( AAC path )");
     else if (emv_analysis_mask_intersects(tvr, tlvdb_get(db, 0x9f0f, NULL)))
-        PrintAndLogEx(INFO, "Action analysis: TVR intersects IAC-Online (ARQC path)");
+        PrintAndLogEx(INFO, "Action analysis: TVR intersects IAC-Online ( ARQC path )");
     if (emv_analysis_mask_intersects(tvr, tlvdb_get(db, 0x9f0d, NULL)))
-        PrintAndLogEx(INFO, "Action analysis: TVR intersects IAC-Default (AAC if online unavailable)");
+        PrintAndLogEx(INFO, "Action analysis: TVR intersects IAC-Default ( AAC if online unavailable )");
 
     const struct tlv *cid = tlvdb_get(db, 0x9f27, NULL);
     if (tvr && tvr->len == 5 && cid && cid->len == 1) {
@@ -1006,7 +1006,7 @@ static void emv_analysis_scripts(const struct tlvdb *db, emv_analysis_result_t *
         const struct tlv *script_tlv = NULL;
         while ((script_tlv = tlvdb_get(db, tags[i], script_tlv)) != NULL) {
             const struct tlvdb *script = (const struct tlvdb *)script_tlv;
-            PrintAndLogEx(INFO, "Issuer Script %X (%s final GENERATE AC)", tags[i], tags[i] == 0x71 ? "before" : "after");
+            PrintAndLogEx(INFO, "Issuer Script %X ( %s final GENERATE AC )", tags[i], tags[i] == 0x71 ? "before" : "after");
             size_t count = 0;
             size_t identifiers = 0;
             bool command_seen = false;
@@ -1409,8 +1409,8 @@ static int CmdEMVAction(const char *Cmd) {
     const char *stage;
     uint8_t decision = emv_action_decision(masks, unavailable, offline_only, matched, &stage);
     PrintAndLogEx(INFO, "Decision stage: %s; matching TVR bits: %s", stage, sprint_hex_inrow(matched, 5));
-    PrintAndLogEx(SUCCESS, "Terminal request: %s", decision == EMVAC_AAC ? "AAC (decline)" :
-                  decision == EMVAC_ARQC ? "ARQC (online authorisation requested)" : "TC (offline approval requested)");
+    PrintAndLogEx(SUCCESS, "Terminal request: %s", decision == EMVAC_AAC ? "AAC ( decline )" :
+                  decision == EMVAC_ARQC ? "ARQC ( online authorisation requested )" : "TC ( offline approval requested )");
     return PM3_SUCCESS;
 }
 
@@ -1426,7 +1426,7 @@ static void emv_diff_report(const char *kind, const char *path, const struct tlv
                             const struct tlv *right, bool verbose, bool report) {
     if (!report)
         return;
-    PrintAndLogEx(INFO, "%s %s (left %zu bytes, right %zu bytes)", kind, path,
+    PrintAndLogEx(INFO, "%s %s ( left %zu bytes, right %zu bytes )", kind, path,
                   left ? left->len : 0, right ? right->len : 0);
     if (verbose) {
         if (left) PrintAndLogEx(INFO, "  left:  %s", sprint_hex_inrow(left->value, left->len));
@@ -1636,7 +1636,7 @@ static void emv_print_log_record(const struct tlvdb *record) {
         if (field->tag == 0x5f2a && field->len == 2) {
             char code[5];
             snprintf(code, sizeof(code), "%03X", MemBeToUint2byte(value));
-            PrintAndLogEx(INFO, "%-30s... " _YELLOW_("%s") " (%s)", name, getCurrencyInfo(code), code);
+            PrintAndLogEx(INFO, "%-30s... " _YELLOW_("%s") " ( %s )", name, getCurrencyInfo(code), code);
         } else if (field->tag == 0x9a && field->len == 3) {
             PrintAndLogEx(INFO, "%-30s... " _YELLOW_("20%02X-%02X-%02X"), name, value[0], value[1], value[2]);
         } else if (field->tag == 0x9f21 && field->len == 3) {
@@ -2734,7 +2734,7 @@ static int emv_challenge_prepare(Iso7816CommandChannel channel) {
     tlvdb_free(applications);
     tlvdb_free(context);
     if (res) {
-        PrintAndLogEx(WARNING, "GET CHALLENGE preparation failed (%d, SW %04X)", res, sw);
+        PrintAndLogEx(WARNING, "GET CHALLENGE preparation failed ( %d, SW %04X )", res, sw);
         DropFieldEx(channel);
     }
     return res;
@@ -3132,7 +3132,7 @@ static void ProcessGPOResponseFormat1(struct tlvdb *tlvRoot, uint8_t *buf, size_
             }
             tlvdb_add(tlvRoot, f1AIP);
             if (decodeTLV) {
-                PrintAndLogEx(INFO, "\n* * Decode response format 1 (0x80) AIP and AFL:");
+                PrintAndLogEx(INFO, "\n* * Decode response format 1 ( 0x80 ) AIP and AFL:");
                 TLVPrintFromTLV(f1AIP);
             }
 
@@ -3449,7 +3449,7 @@ static int CmdEMVExec(const char *Cmd) {
     res = EMVSelect(channel, false, true, AID, AIDlen, buf, sizeof(buf), &len, &sw, tlvRoot);
 
     if (res) {
-        PrintAndLogEx(WARNING, "Can't select AID (%d). Exit...", res);
+        PrintAndLogEx(WARNING, "Can't select AID ( %d ). Exit...", res);
         dreturn(PM3_ERFTRANS);
     }
 
@@ -3484,14 +3484,14 @@ static int CmdEMVExec(const char *Cmd) {
     }
     PrintAndLogEx(INFO, "PDOL [%zu byte(s)]: %s", pdol_data_tlv_data_len, sprint_hex(pdol_data_tlv_data, pdol_data_tlv_data_len));
 
-    PrintAndLogEx(INFO, "EMV transaction: requesting processing options (GPO)");
+    PrintAndLogEx(INFO, "EMV transaction: requesting processing options ( GPO )");
     res = EMVGPO(channel, true, pdol_data_tlv_data, pdol_data_tlv_data_len, buf, sizeof(buf), &len, &sw, tlvRoot);
 
     free(pdol_data_tlv_data);
     //free(pdol_data_tlv); --- free on exit.
 
     if (res) {
-        PrintAndLogEx(ERR, "GPO failed (%d): %04x - %s", res, sw,
+        PrintAndLogEx(ERR, "GPO failed ( %d ): %04x - %s", res, sw,
                       GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         dreturn(PM3_ERFTRANS);
     }
@@ -3728,7 +3728,7 @@ static int CmdEMVExec(const char *Cmd) {
                 }
 
             } else {
-                PrintAndLogEx(WARNING, "Warning AC: Application Transaction Counter (ATC) not found.");
+                PrintAndLogEx(WARNING, "Warning AC: Application Transaction Counter ( ATC ) not found.");
             }
         }
     }
@@ -3787,10 +3787,10 @@ static int CmdEMVExec(const char *Cmd) {
             if (tlvdb_get(ac_tlv, 0x9f4b, NULL)) {
                 res = trCDA(tlvRoot, ac_tlv, pdol_data_tlv, cdol_data_tlv);
                 if (res) {
-                    PrintAndLogEx(WARNING, "CDA error (%d)", res);
+                    PrintAndLogEx(WARNING, "CDA error ( %d )", res);
                 }
             } else {
-                PrintAndLogEx(INFO, "\n* Signed Dynamic Application Data (0x9f4b) not present");
+                PrintAndLogEx(INFO, "\n* Signed Dynamic Application Data ( 0x9f4b ) not present");
             }
 
             tlvdb_free(ac_tlv);
@@ -3916,16 +3916,16 @@ static int CmdEMVExec(const char *Cmd) {
 
         // AC1 print result
         PrintAndLogEx(NORMAL, "");
-        if ((CID & EMVAC_AC_MASK) == EMVAC_AAC)     PrintAndLogEx(INFO, "AC1 result: AAC (Transaction declined)");
-        if ((CID & EMVAC_AC_MASK) == EMVAC_TC)      PrintAndLogEx(INFO, "AC1 result: TC (Transaction approved)");
-        if ((CID & EMVAC_AC_MASK) == EMVAC_ARQC)    PrintAndLogEx(INFO, "AC1 result: ARQC (Online authorisation requested)");
+        if ((CID & EMVAC_AC_MASK) == EMVAC_AAC)     PrintAndLogEx(INFO, "AC1 result: AAC ( Transaction declined )");
+        if ((CID & EMVAC_AC_MASK) == EMVAC_TC)      PrintAndLogEx(INFO, "AC1 result: TC ( Transaction approved )");
+        if ((CID & EMVAC_AC_MASK) == EMVAC_ARQC)    PrintAndLogEx(INFO, "AC1 result: ARQC ( Online authorisation requested )");
         if ((CID & EMVAC_AC_MASK) == EMVAC_AC_MASK) PrintAndLogEx(INFO, "AC1 result: RFU");
 
         // decode Issuer Application Data (IAD)
         uint8_t CryptoVersion = 0;
         const struct tlv *IAD = tlvdb_get(tlvRoot, 0x9f10, NULL);
         if (IAD && IAD->len >= 3 && IAD->value[0] >= 2 && (size_t)IAD->value[0] < IAD->len) {
-            PrintAndLogEx(INFO, "\n* * Issuer Application Data (IAD):");
+            PrintAndLogEx(INFO, "\n* * Issuer Application Data ( IAD ):");
             uint8_t VDDlen = IAD->value[0]; // Visa discretionary data length
             uint8_t IDDlen = 0;             // Issuer discretionary data length
             PrintAndLogEx(INFO, "IAD length: %zu", IAD->len);
@@ -3958,7 +3958,7 @@ static int CmdEMVExec(const char *Cmd) {
             }
 
         } else {
-            PrintAndLogEx(WARNING, "Issuer Application Data (IAD) not found.");
+            PrintAndLogEx(WARNING, "Issuer Application Data ( IAD ) not found.");
         }
 
         if ((CID & EMVAC_AC_MASK) == EMVAC_ARQC)
@@ -3991,7 +3991,7 @@ static int emv_encode_pdol(const struct tlv *pdol, struct tlvdb *root, uint8_t *
         size_t requested;
         if (dol_get_length(pdol, &requested))
             return PM3_EMALLOC;
-        PrintAndLogEx(FAILED, "Invalid PDOL (9F38)");
+        PrintAndLogEx(FAILED, "Invalid PDOL ( 9F38 )");
         return PM3_EWRONGANSWER;
     }
 
@@ -4002,7 +4002,7 @@ static int emv_encode_pdol(const struct tlv *pdol, struct tlvdb *root, uint8_t *
 
     // Short GPO APDU: four header bytes, Lc, tag 83 and Le.
     if (*len > UINT8_MAX || *len + 6 > APDU_RES_LEN) {
-        PrintAndLogEx(FAILED, "PDOL data too long for GPO (%zu bytes encoded)", *len);
+        PrintAndLogEx(FAILED, "PDOL data too long for GPO ( %zu bytes encoded )", *len);
         free(*encoded);
         *encoded = NULL;
         return PM3_EOVFLOW;
@@ -4090,7 +4090,7 @@ static int emv_scan_records(Iso7816CommandChannel channel, const struct tlv *afl
 
     for (size_t i = 0; i < afl->len; i += 4) {
         if (emv_afl_entry_errors(afl->value + i)) {
-            PrintAndLogEx(FAILED, "Invalid AFL entry %zu (%s)", i / 4 + 1, sprint_hex_inrow(afl->value + i, 4));
+            PrintAndLogEx(FAILED, "Invalid AFL entry %zu ( %s )", i / 4 + 1, sprint_hex_inrow(afl->value + i, 4));
             return PM3_EWRONGANSWER;
         }
     }
@@ -4405,7 +4405,7 @@ static int CmdEMVScan(const char *Cmd) {
     res = EMVSelect(channel, false, true, AID, AIDlen, buf, sizeof(buf), &len, &sw, tlvRoot);
 
     if (res) {
-        PrintAndLogEx(ERR, "Can't select AID (%d), exiting...", res);
+        PrintAndLogEx(ERR, "Can't select AID ( %d ), exiting...", res);
         res = PM3_ERFTRANS;
         goto out;
     }
@@ -5013,7 +5013,7 @@ static int emv_test_reader_profiles(void) {
         tlvdb_free(entry);
         if (!ok) {
             failures++;
-            PrintAndLogEx(FAILED, "GPO profile test failed (%s)", cases[i].name);
+            PrintAndLogEx(FAILED, "GPO profile test failed ( %s )", cases[i].name);
         }
     }
     PrintAndLogEx(failures ? FAILED : SUCCESS, "GPO profile tests: %zu cases, %zu failures", ARRAYLEN(cases), failures);
@@ -5191,7 +5191,7 @@ static int emv_test_scan_export(void) {
             ok = ok && emv_test_json_field(root, "$.ApplicationData.AIP", cases[i].aip) &&
                  emv_test_json_field(root, "$.ApplicationData.AFL", cases[i].afl);
             if (!ok) {
-                PrintAndLogEx(FAILED, "Scan export failed for GPO %s (%s)", cases[i].gpo, extract ? "extract" : "raw");
+                PrintAndLogEx(FAILED, "Scan export failed for GPO %s ( %s )", cases[i].gpo, extract ? "extract" : "raw");
                 failures++;
             }
             json_decref(root);
@@ -5315,9 +5315,9 @@ static void emv_report_rsa_key(const char *label, const uint8_t *modulus, size_t
 
         emv_roca_result_t roca = emv_rocacheck_ex(modulus, modulus_len, false);
         if (roca == EMV_ROCA_FOUND)
-            PrintAndLogEx(FAILED, "%s matches the ROCA (CVE-2017-15361) fingerprint", label);
+            PrintAndLogEx(FAILED, "%s matches the ROCA ( CVE-2017-15361 ) fingerprint", label);
         else if (roca == EMV_ROCA_NOT_FOUND)
-            PrintAndLogEx(INFO, "%s does not match the ROCA fingerprint (not proof of general key security)", label);
+            PrintAndLogEx(INFO, "%s does not match the ROCA fingerprint ( not proof of general key security )", label);
         else
             PrintAndLogEx(WARNING, "%s could not be tested for ROCA", label);
 
@@ -5377,7 +5377,7 @@ static int CmdEMVKeyCheck(const char *Cmd) {
         if (modulus_len == peer_len && !memcmp(modulus, peer, modulus_len))
             PrintAndLogEx(WARNING, "The two public moduli are identical");
         else if (emv_rsa_has_shared_factor(modulus, modulus_len, peer, peer_len))
-            PrintAndLogEx(FAILED, "The public moduli share a non-trivial factor (weak key generation)");
+            PrintAndLogEx(FAILED, "The public moduli share a non-trivial factor ( weak key generation )");
         else
             PrintAndLogEx(INFO, "No shared factor was found between the two moduli");
     }
@@ -5497,7 +5497,7 @@ static int CmdEMVRoca(const char *Cmd) {
     res = EMVSelect(channel, false, true, AID, AIDlen, buf, sizeof(buf), &len, &sw, tlvRoot);
 
     if (res) {
-        PrintAndLogEx(ERR, "Can't select AID (%d), exiting", res);
+        PrintAndLogEx(ERR, "Can't select AID ( %d ), exiting", res);
         tlvdb_free(tlvRoot);
         DropFieldEx(channel);
         SetAPDULogging(restore_apdu_logging);
@@ -5685,7 +5685,7 @@ static int emv_reader_gpo(Iso7816CommandChannel channel, struct tlvdb *root, con
     TransactionType_t profiles[TT_END];
     size_t count = emv_reader_profiles(channel, visa_kernel3, pdol, profiles);
     if (!count) {
-        PrintAndLogEx(FAILED, "Invalid PDOL (9F38)");
+        PrintAndLogEx(FAILED, "Invalid PDOL ( 9F38 )");
         return PM3_EWRONGANSWER;
     }
 
@@ -5748,7 +5748,7 @@ static int emv_read_records(Iso7816CommandChannel channel, const struct tlv *afl
             const char *reason = (errors & AFL_RFU_BITS) ? "non-zero RFU bits" :
                                  (errors & AFL_INVALID_SFI) ? "invalid SFI" :
                                  (errors & AFL_INVALID_RANGE) ? "invalid record range" : "invalid ODA count";
-            PrintAndLogEx(FAILED, "Skipping AFL entry %zu (%s): %s", i / 4 + 1, sprint_hex_inrow(entry, 4), reason);
+            PrintAndLogEx(FAILED, "Skipping AFL entry %zu ( %s ): %s", i / 4 + 1, sprint_hex_inrow(entry, 4), reason);
             if (!result)
                 result = PM3_EWRONGANSWER;
             continue;
@@ -5890,7 +5890,7 @@ static int CmdEMVReader(const char *Cmd) {
 
         if (res) {
             if (res == PM3_ENODATA)
-                PrintAndLogEx(FAILED, "No EMV application found (no PSE, no PPSE, no known AID)");
+                PrintAndLogEx(FAILED, "No EMV application found ( no PSE, no PPSE, no known AID )");
             else
                 emv_search_error(res);
 
@@ -5948,7 +5948,7 @@ static int CmdEMVReader(const char *Cmd) {
             if (from_pse && ppse.rejected_sw) {
                 uint8_t rejected[sizeof(ppse.rejected_aid) * 2 + 1] = {0};
                 hex_to_buffer(rejected, ppse.rejected_aid, ppse.rejected_len, sizeof(ppse.rejected_aid), 0, 0, true);
-                PrintAndLogEx(WARNING, "PPSE application %s rejected SELECT (%04X). Selected %s from PSE",
+                PrintAndLogEx(WARNING, "PPSE application %s rejected SELECT ( %04X ). Selected %s from PSE",
                               rejected, ppse.rejected_sw, sprint_hex_inrow(AID, AIDlen));
             }
         }
@@ -5991,7 +5991,7 @@ static int CmdEMVReader(const char *Cmd) {
         if (EMVGetData(channel, true, 0x9F4F, buf, sizeof(buf), &len, &sw, NULL) == PM3_SUCCESS && sw == 0x9000) {
             tlogDB = tlvdb_parse_emv(buf, len);
             if (tlogDB == NULL) {
-                PrintAndLogEx(WARNING, "The card's Log Format (9F4F) is malformed");
+                PrintAndLogEx(WARNING, "The card's Log Format ( 9F4F ) is malformed");
             }
         }
 

@@ -84,7 +84,7 @@ static void watchnet_print_result(uint8_t fmt_len, uint32_t fc, uint32_t cn, uin
                       parity_ok ? _GREEN_("ok") : _RED_("fail"),
                       sprint_hex_inrow(raw, 12));
     } else {
-        PrintAndLogEx(SUCCESS, "WatchNET - len: " _GREEN_("%u") " (unsupported format), Raw: %s",
+        PrintAndLogEx(SUCCESS, "WatchNET - len: " _GREEN_("%u") " ( unsupported format ), Raw: %s",
                       fmt_len, sprint_hex_inrow(raw, 12));
     }
 }
@@ -325,7 +325,7 @@ static int CmdWatchnetClone(const char *Cmd) {
     uint32_t blocks[4] = {0};
     if (raw_len != 0) {
         if (raw_len != 12) {
-            PrintAndLogEx(ERR, "Data must be 12 bytes (24 HEX characters), got %d", raw_len);
+            PrintAndLogEx(ERR, "Data must be 12 bytes ( 24 HEX characters ), got %d", raw_len);
             return PM3_EINVARG;
         }
         for (uint8_t i = 1; i < ARRAYLEN(blocks); i++) {
@@ -423,7 +423,7 @@ static int CmdWatchnetSim(const char *Cmd) {
     uint8_t bs[96] = {0};
     if (raw_len != 0) {
         if (raw_len != 12) {
-            PrintAndLogEx(ERR, "Data must be 12 bytes (24 HEX characters), got %d", raw_len);
+            PrintAndLogEx(ERR, "Data must be 12 bytes ( 24 HEX characters ), got %d", raw_len);
             return PM3_EINVARG;
         }
         bytes_to_bytebits(raw, sizeof(raw), bs);

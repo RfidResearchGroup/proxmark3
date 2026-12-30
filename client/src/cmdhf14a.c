@@ -88,7 +88,7 @@ static const manufactureName_t manufactureMapping[] = {
     { 0x0F, "Hynix / Hyundai, Korea" },
     { 0x10, "LG-Semiconductors Co. Ltd Korea" },
     { 0x11, "Emosyn-EM Microelectronics USA" },
-    { 0x12, "Wisekey Semiconductors (previously INSIDE Technology) France" },
+    { 0x12, "Wisekey Semiconductors ( previously INSIDE Technology ) France" },
     { 0x13, "ORGA Kartensysteme GmbH Germany" },
     { 0x14, "SHARP Corporation Japan" },
     { 0x15, "ATMEL France" },
@@ -133,8 +133,8 @@ static const manufactureName_t manufactureMapping[] = {
     { 0x3C, "Verayo Inc. USA" },
     { 0x3D, "HID Global USA" },
     { 0x3E, "Productivity Engineering Gmbh Germany" },
-    { 0x3F, "Austriamicrosystems AG (reserved) Austria" },
-    { 0x40, "Thales DIS (previously Gemalto SA) France" },
+    { 0x3F, "Austriamicrosystems AG ( reserved ) Austria" },
+    { 0x40, "Thales DIS ( previously Gemalto SA ) France" },
     { 0x41, "Renesas Electronics Corporation Japan" },
     { 0x42, "3Alogics Inc Korea" },
     { 0x43, "Top TroniQ Asia Limited Hong Kong" },
@@ -145,7 +145,7 @@ static const manufactureName_t manufactureMapping[] = {
     { 0x48, "Shanghai Quanray Electronics Co. Ltd. China" },
     { 0x49, "MediaTek Inc Taiwan" },
     { 0x4A, "Angstrem PJSC Russia" },
-    { 0x4B, "Celisic Semiconductor (Hong Kong) Limited China" },
+    { 0x4B, "Celisic Semiconductor ( Hong Kong ) Limited China" },
     { 0x4C, "LEGIC Identsystems AG Switzerland" },
     { 0x4D, "Balluff GmbH Germany" },
     { 0x4E, "Oberthur Technologies France" },
@@ -177,7 +177,7 @@ static const manufactureName_t manufactureMapping[] = {
     { 0x68, "TÜBITAK BILGEM Turkey" }, // Don't use "İ", Proxspace doesn't like it
     { 0x69, "Huada Semiconductor Co., Ltd China" },
     { 0x6A, "SEVENEY France" },
-    { 0x6B, "THALES DIS Design Services SAS (previously ISSM) France" },
+    { 0x6B, "THALES DIS Design Services SAS ( previously ISSM ) France" },
     { 0x6C, "Wisesec Ltd Israel" },
     { 0x6D, "LTD \"NM-Teh\" Russia" },
     { 0x70, "ifm electronic gmbh Germany" },
@@ -207,7 +207,7 @@ static const manufactureName_t manufactureMapping[] = {
     { 0x86, "Schreiner Group GmbH & Co. KG Germany" },
     { 0x87, "Beijing SmartChip Microelectronics Technology Company Limited China" },
     { 0x88, "Datang Microelectronics Technology Co., Ltd. China" },
-    { 0x89, "Wise Security Technology (Guangzhou) Co., Ltd. China" },
+    { 0x89, "Wise Security Technology ( Guangzhou ) Co., Ltd. China" },
     { 0x8A, "CEC Huada Electronic Design Co., Ltd. China" },
     { 0x8B, "Shanghai Techsun RFID Technology Co., Ltd. China" },
     { 0x8C, "North China Institute of Computing Technology China" },
@@ -218,7 +218,7 @@ static const manufactureName_t manufactureMapping[] = {
     { 0x91, "Novo Nordisk A/S Denmark" },
     { 0x92, "Shandong Huayi Micro-Electronics Technology Co., Ltd. China" },
     { 0x93, "Abbott Heart Failure USA" },
-    { 0x94, "P&M Information Technology (Shenzhen) Co., Ltd. China" },
+    { 0x94, "P&M Information Technology ( Shenzhen ) Co., Ltd. China" },
     { 0x95, "MARS TECHNOLOGY PTE. LTD. Singapore" },
     { 0x96, "Trovan Limited Isle of Man" },
     { 0x00, "no tag-info available" } // must be the last entry
@@ -243,19 +243,19 @@ static const hintAIDList_t hintAIDList[] = {
     { "\xA0\x00\x00\x06\x47\x2F\x00\x01", 8, "", 0, "FIDO", "hf fido" },
     { "\xA0\x00\x00\x03\x08\x00\x00\x10\x00\x01\x00", 11, "", 0, "PIV", "piv" },
     { "\xD2\x76\x00\x01\x24\x01", 6, "", 0, "OpenPGP", "" },
-    { "\x31\x50\x41\x59\x2E\x53\x59\x53\x2E\x44\x44\x46\x30\x31", 14, "", 0, "EMV (pse)", "emv" },
-    { "\x32\x50\x41\x59\x2E\x53\x59\x53\x2E\x44\x44\x46\x30\x31", 14, "", 0, "EMV (ppse)", "emv" },
+    { "\x31\x50\x41\x59\x2E\x53\x59\x53\x2E\x44\x44\x46\x30\x31", 14, "", 0, "EMV ( pse )", "emv" },
+    { "\x32\x50\x41\x59\x2E\x53\x59\x53\x2E\x44\x44\x46\x30\x31", 14, "", 0, "EMV ( ppse )", "emv" },
     { "\x41\x44\x20\x46\x31", 5, "", 0, "CIPURSE", "hf cipurse" },
     { "\xA0\x00\x00\x09\x09\xAC\xCE\x55\x01", 9, "", 0, "Aliro", "hf aliro" },
     { "\xd2\x76\x00\x00\x85\x01\x00", 7, "", 0, "desfire", "hf mfdes" },
-    { "\x4F\x53\x45\x2E\x56\x41\x53\x2E\x30\x31", 10, "ApplePay", 8, "OSE.VAS (Apple Wallet)", "hf vas" },
-    { "\x4F\x53\x45\x2E\x56\x41\x53\x2E\x30\x31", 10, "AndroidPay", 10, "OSE.VAS (Google Wallet)", "hf gst" },
+    { "\x4F\x53\x45\x2E\x56\x41\x53\x2E\x30\x31", 10, "ApplePay", 8, "OSE.VAS ( Apple Wallet )", "hf vas" },
+    { "\x4F\x53\x45\x2E\x56\x41\x53\x2E\x30\x31", 10, "AndroidPay", 10, "OSE.VAS ( Google Wallet )", "hf gst" },
     { "\xA0\x00\x00\x04\x76\xD0\x00\x01\x11", 9, "", 0, "Google Smart Tap v2", "hf gst" },
     { "\xA0\x00\x00\x04\x40\x00\x01\x01\x00\x01", 10, "", 0, "SEOS", "hf seos" },
     { "\xA0\x00\x00\x02\x47\x10\x01", 7, "", 0, "eMRTD", "hf emrtd" },
-    { "\xD2\x76\x00\x00\x85\x01\x01", 7, "", 0, "NDEF (Type 4)", "nfc type4a" },
-    { "\x31\x54\x49\x43\x2E\x49\x43\x41", 8, "", 0, "Calypso (1TIC.ICA)", "hf calypso" },
-    { "\x33\x4D\x54\x52\x2E\x49\x43\x41", 8, "", 0, "Calypso (3MTR.ICA)", "hf calypso" },
+    { "\xD2\x76\x00\x00\x85\x01\x01", 7, "", 0, "NDEF ( Type 4 )", "nfc type4a" },
+    { "\x31\x54\x49\x43\x2E\x49\x43\x41", 8, "", 0, "Calypso ( 1TIC.ICA )", "hf calypso" },
+    { "\x33\x4D\x54\x52\x2E\x49\x43\x41", 8, "", 0, "Calypso ( 3MTR.ICA )", "hf calypso" },
     { "\xD4\x10\x00\x00\x03\x00\x01", 7, "", 0, "KS X 6924", "hf ksx6924" },
     { "\x74\x65\x73\x6C\x61\x4C\x6F\x67\x69\x63", 10, "", 0, "Tesla", "hf tesla" },
     { "\xA0\x00\x00\x01\x51\x00\x00\x00", 8, "", 0, "GlobalPlatform ISD", "hf gp" },
@@ -835,7 +835,7 @@ int hf14a_timeslot_connect(uint8_t *uid, uint8_t *atqa, uint8_t *sak, uint16_t *
 out:
     if (res != PM3_SUCCESS) {
         DropField();
-        PrintAndLogEx(DEBUG, "Timeslot %s failed (%d)", stage, res);
+        PrintAndLogEx(DEBUG, "Timeslot %s failed ( %d )", stage, res);
     }
     return res;
 }
@@ -926,7 +926,7 @@ static void hf14a_print_enum(const iso14a_enum_t *r) {
     PrintAndLogEx(INFO, "----+----------------------+-----+-----------");
 
     if (r->flags & ISO14A_ENUM_TRUNCATED) {
-        PrintAndLogEx(WARNING, "enumeration stopped early (%u tag cap or walk limit) - more may be present", ISO14A_ENUM_MAXTAGS);
+        PrintAndLogEx(WARNING, "enumeration stopped early ( %u tag cap or walk limit ) - more may be present", ISO14A_ENUM_MAXTAGS);
     }
 }
 
@@ -1363,7 +1363,7 @@ int CmdHF14ASim(const char *Cmd) {
             CLIParserFree(ctx);
             return PM3_EINVARG;
         }
-        PrintAndLogEx(SUCCESS, "Emulating " _YELLOW_("ISO/IEC 14443 type A tag")" with " _GREEN_("%d byte UID (%s)"), uid_len, sprint_hex(uid, uid_len));
+        PrintAndLogEx(SUCCESS, "Emulating " _YELLOW_("ISO/IEC 14443 type A tag")" with " _GREEN_("%d byte UID") " ( " _GREEN_("%s") " )", uid_len, sprint_hex(uid, uid_len));
         useUIDfromEML = false;
     }
 
@@ -1400,7 +1400,7 @@ int CmdHF14ASim(const char *Cmd) {
                 }
                 break;
             default:
-                PrintAndLogEx(ERR, "--1a1 option is only valid for tag types 13 (ULC) and 14 (ULAES)");
+                PrintAndLogEx(ERR, "--1a1 option is only valid for tag types 13 ( ULC ) and 14 ( ULAES )");
                 return PM3_EINVARG;
         }
     }
@@ -1419,7 +1419,7 @@ int CmdHF14ASim(const char *Cmd) {
                 }
                 break;
             default:
-                PrintAndLogEx(ERR, "--1a2 option is only valid for tag types 13 (ULC) and 14 (ULAES)");
+                PrintAndLogEx(ERR, "--1a2 option is only valid for tag types 13 ( ULC ) and 14 ( ULAES )");
                 return PM3_EINVARG;
         }
     }
@@ -2223,7 +2223,7 @@ static int CmdHF14ACmdRaw(const char *Cmd) {
         flags |= ISO14A_SET_TIMEOUT;
         if (timeout > MAX_TIMEOUT) {
             timeout = MAX_TIMEOUT;
-            PrintAndLogEx(INFO, "Set timeout to 40542 seconds (11.26 hours). The max we can wait for response");
+            PrintAndLogEx(INFO, "Set timeout to 40542 seconds ( 11.26 hours ). The max we can wait for response");
         }
         timeout_etu = 13560000 / 1000 / (8 * 16) * timeout; // timeout in ETUs (time to transfer 1 bit, approx. 9.4 us)
     }
@@ -3010,7 +3010,7 @@ static int detect_nxp_card_print(uint8_t sak, uint16_t atqa, uint64_t select_sta
             } else { // SAK b2=0 b4=0 b5=0
 
                 if ((sak & 0x01) == 0x01) { // SAK b2=0 b4=0 b5=0 b1=1
-                    printTag("TNP3xxx (TagNPlay, Activision Game Appliance)");
+                    printTag("TNP3xxx ( TagNPlay, Activision Game Appliance )");
                     type |= MTCLASSIC;
 
                 } else { // SAK b2=0 b4=0 b5=0 b1=0
@@ -3079,7 +3079,7 @@ static int detect_nxp_card_print(uint8_t sak, uint16_t atqa, uint64_t select_sta
                                         }
 
                                         if (is_piv == false && ((atqa == 0x0001) || (atqa == 0x0004) || is_seos_ats(ats, ats_len))) {
-                                            printTag("HID SEOS (smartmx / javacard)");
+                                            printTag("HID SEOS ( smartmx / javacard )");
                                             type |= HID_SEOS;
                                         }
 
@@ -3125,16 +3125,16 @@ static int detect_nxp_card_print(uint8_t sak, uint16_t atqa, uint64_t select_sta
 
             if (atqa == 0x0003) {
                 // Uses Shanghai algo
-                printTag("FM11RF005SH (FUDAN Shanghai Metro)");
+                printTag("FM11RF005SH ( FUDAN Shanghai Metro )");
                 type |= MTFUDAN;
 
             } else if (atqa == 0x0005) {
-                printTag("FM11RF005M (FUDAN ISO14443A w Crypto-1 algo)");
+                printTag("FM11RF005M ( FUDAN ISO14443A w Crypto-1 algo )");
                 type |= MTFUDAN;
             }
 
         } else if (sak == 0x53) {
-            printTag("FM11RF08SH (FUDAN)");
+            printTag("FM11RF08SH ( FUDAN )");
             type |= MTFUDAN;
         }
     }
@@ -3200,13 +3200,13 @@ static void get_compact_tlv(uint8_t *d, uint8_t n) {
                 // three BCD digits, then optional national data
                 country = (len > 1) ? getCountryNameBCD((d[1] << 4) | (d[2] >> 4)) : NULL;
                 if (country != NULL) {
-                    PrintAndLogEx(INFO, "    %1x%1x  " _YELLOW_("%s") "   Country code in (ISO 3166-1) - " _YELLOW_("%s"), tag, len, sprint_hex_inrow(d + 1, len), country);
+                    PrintAndLogEx(INFO, "    %1x%1x  " _YELLOW_("%s") "   Country code in ( ISO 3166-1 ) - " _YELLOW_("%s"), tag, len, sprint_hex_inrow(d + 1, len), country);
                 } else {
-                    PrintAndLogEx(INFO, "    %1x%1x  " _YELLOW_("%s") "   Country code in (ISO 3166-1)", tag, len, sprint_hex_inrow(d + 1, len));
+                    PrintAndLogEx(INFO, "    %1x%1x  " _YELLOW_("%s") "   Country code in ( ISO 3166-1 )", tag, len, sprint_hex_inrow(d + 1, len));
                 }
                 break;
             case 2:
-                PrintAndLogEx(INFO, "    %1x%1x  " _YELLOW_("%s") "   Issuer identification number (ISO 7812-1)", tag, len, sprint_hex_inrow(d + 1, len));
+                PrintAndLogEx(INFO, "    %1x%1x  " _YELLOW_("%s") "   Issuer identification number ( ISO 7812-1 )", tag, len, sprint_hex_inrow(d + 1, len));
                 break;
             case 3:
                 PrintAndLogEx(INFO, "    %1x%1x  " _YELLOW_("%s") "   Card service data byte", tag, len, sprint_hex_inrow(d + 1, len));
@@ -3338,19 +3338,19 @@ int hf14a_aid_search(bool verbose, bool *emv_found) {
                 if (dfnamelen == vaidlen) {
 
                     if (memcmp(dfname, vaid, vaidlen) == 0) {
-                        if (verbose) PrintAndLogEx(INFO, "(DF) Name found and equal to AID");
+                        if (verbose) PrintAndLogEx(INFO, "( DF ) Name found and equal to AID");
                     } else {
-                        PrintAndLogEx(INFO, "(DF) Name not equal to AID: " _YELLOW_("%s"), sprint_hex_inrow(dfname, dfnamelen));
+                        PrintAndLogEx(INFO, "( DF ) Name not equal to AID: " _YELLOW_("%s"), sprint_hex_inrow(dfname, dfnamelen));
                         PrintAIDDescriptionBuf(root, dfname, dfnamelen, verbose);
                     }
 
                 } else {
-                    PrintAndLogEx(INFO, "(DF) Name not equal to AID: " _YELLOW_("%s"), sprint_hex_inrow(dfname, dfnamelen));
+                    PrintAndLogEx(INFO, "( DF ) Name not equal to AID: " _YELLOW_("%s"), sprint_hex_inrow(dfname, dfnamelen));
                     PrintAIDDescriptionBuf(root, dfname, dfnamelen, verbose);
                 }
 
             } else {
-                if (verbose) PrintAndLogEx(INFO, "(DF) Name not found");
+                if (verbose) PrintAndLogEx(INFO, "( DF ) Name not found");
             }
 
             if (verbose) PrintAndLogEx(SUCCESS, "----------------------------------------------------");
@@ -3576,7 +3576,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
         }
 
         if (isSEOS) {
-            printTag("HID SEOS (smartmx / javacard)");
+            printTag("HID SEOS ( smartmx / javacard )");
         }
 
         if (isEMV) {
@@ -3656,7 +3656,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                 if ((card.uid[1] & 0xF0) == 0x10) {
                     printTag("my-d(tm) command set SLE 66R04/16/32P, SLE 66R04/16/32S");
                 } else if ((card.uid[1] & 0xF0) == 0x20) {
-                    printTag("my-d(tm) command set SLE 66R01/16/32P (Type 2 Tag)");
+                    printTag("my-d(tm) command set SLE 66R01/16/32P ( Type 2 Tag )");
                 } else if ((card.uid[1] & 0xF0) == 0x30) {
                     printTag("my-d(tm) move lean SLE 66R01P/66R01PN");
                 } else if ((card.uid[1] & 0xF0) == 0x70) {
@@ -3677,7 +3677,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                 if ((memcmp(card.uid, "FSTN10m", 7) == 0) || (memcmp(card.uid, "FSTN11m", 7) == 0)) {
                     isMifareClassic = false;
                     isWaveshare = true;
-                    printTag("Waveshare NFC-Powered e-Paper 1.54\" (please disregard MANUFACTURER mapping above)");
+                    printTag("Waveshare NFC-Powered e-Paper 1.54\" ( please disregard MANUFACTURER mapping above )");
                 }
                 break;
             }
@@ -3685,7 +3685,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                 if (memcmp(card.uid, "WSDZ10m", 7) == 0) {
                     isMifareClassic = false;
                     isWaveshare = true;
-                    printTag("Waveshare NFC-Powered e-Paper (please disregard MANUFACTURER mapping above)");
+                    printTag("Waveshare NFC-Powered e-Paper ( please disregard MANUFACTURER mapping above )");
                 }
                 break;
             }
@@ -3705,7 +3705,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                             isMifareUltralight = true;
                             printTag("MIFARE Ultralight/C/NTAG Compatible");
                         } else {
-                            printTag("Possible AZTEK (iso14443a compliant)");
+                            printTag("Possible AZTEK ( iso14443a compliant )");
                         }
 
                         // reconnect for further tests
@@ -3731,11 +3731,11 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                     case 0x0A: {
                         if (card.atqa[0] == 0x03) {
                             // Uses Shanghai algo
-                            printTag("FM11RF005SH (FUDAN Shanghai Metro)");
+                            printTag("FM11RF005SH ( FUDAN Shanghai Metro )");
 
                         } else if (card.atqa[0] == 0x05) {
                             // Uses MIFARE Crypto-1 algo
-                            printTag("FM11RF005M (FUDAN ISO14443A w Crypto-1 algo)");
+                            printTag("FM11RF005M ( FUDAN ISO14443A w Crypto-1 algo )");
                         }
                         break;
                     }
@@ -3754,7 +3754,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                         break;
                     }
                     case 0x53: {
-                        printTag("FM11RF08SH (FUDAN)");
+                        printTag("FM11RF08SH ( FUDAN )");
                         break;
                     }
                     case 0x98: {
@@ -3782,7 +3782,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
         bool bad_ats = false;
         if (card.ats[0] != card.ats_len - 2) {
             PrintAndLogEx(WARNING, _RED_("ATS may be corrupted."));
-            PrintAndLogEx(INFO, "Length of ATS (%d bytes incl. 2 Bytes CRC) doesn't match TL", card.ats_len);
+            PrintAndLogEx(INFO, "Length of ATS ( %d bytes incl. 2 Bytes CRC ) doesn't match TL", card.ats_len);
             bad_ats = true;
         }
 
@@ -3818,7 +3818,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                 }
 
                 PrintAndLogEx(INFO, "     ..." _YELLOW_("%02X") "............  T0    TA1 is%s present, TB1 is%s present, "
-                              "TC1 is%s present, FSCI is %u (FSC = %s)",
+                              "TC1 is%s present, FSCI is %u ( FSC = %s )",
                               card.ats[1],
                               (ta1 ? "" : _RED_(" NOT")),
                               (tb1 ? "" : _RED_(" NOT")),
@@ -3854,10 +3854,10 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                 uint32_t sfgi = card.ats[pos] & 0x0F;
                 uint32_t fwi = card.ats[pos] >> 4;
 
-                PrintAndLogEx(INFO, "     ........." _YELLOW_("%02X") "......  TB1   SFGI = %d (SFGT = %s%d/fc), FWI = " _YELLOW_("%d") " (FWT = %d/fc)",
+                PrintAndLogEx(INFO, "     ........." _YELLOW_("%02X") "......  TB1   SFGI = %d ( SFGT = %s%d/fc ), FWI = " _YELLOW_("%d") " ( FWT = %d/fc )",
                               card.ats[pos],
                               (sfgi),
-                              sfgi ? "" : "(not needed) ",
+                              sfgi ? "" : "( not needed ) ",
                               sfgi ? (1 << 12) << sfgi : 0,
                               fwi,
                               (1 << 12) << fwi
@@ -3882,11 +3882,11 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
 
                 if (card.ats[pos] == 0xC1) {
                     PrintAndLogEx(INFO, "    %s", sprint_hex(card.ats + pos, calen));
-                    PrintAndLogEx(SUCCESS, "    C1.....................   Mifare or (multiple) virtual cards of various type");
+                    PrintAndLogEx(SUCCESS, "    C1.....................   Mifare or ( multiple ) virtual cards of various type");
                     PrintAndLogEx(SUCCESS, "       %02X..................   length is " _YELLOW_("%d") " bytes", card.ats[pos + 1], card.ats[pos + 1]);
                     switch (card.ats[pos + 2] & 0xf0) {
                         case 0x00:
-                            PrintAndLogEx(SUCCESS, "          0x...............   (Multiple) virtual cards");
+                            PrintAndLogEx(SUCCESS, "          0x...............   ( Multiple ) virtual cards");
                             break;
                         case 0x10:
                             PrintAndLogEx(SUCCESS, "          1x...............   MIFARE DESFire");
@@ -3984,7 +3984,7 @@ int infoHF14A(bool verbose, bool do_nack_test, bool do_aid_search, bool info_hin
                 } else {
 
                     if (card.ats[pos] == 0x80 || card.ats[pos] == 0x00) {
-                        PrintAndLogEx(SUCCESS, "%s  (compact TLV data object)", sprint_hex_inrow(&card.ats[pos], calen));
+                        PrintAndLogEx(SUCCESS, "%s  ( compact TLV data object )", sprint_hex_inrow(&card.ats[pos], calen));
                         get_compact_tlv(card.ats + pos, calen);
                     } else {
                         PrintAndLogEx(SUCCESS, "%s - %s"
@@ -4387,11 +4387,11 @@ static int CmdHf14AFindapdu(const char *Cmd) {
     int aSELECT_AID_n = 0;
 
     // Check if the tag reponds to APDUs.
-    PrintAndLogEx(INFO, "Sending a test APDU (select file command) to check if the tag is responding to APDU");
+    PrintAndLogEx(INFO, "Sending a test APDU ( select file command ) to check if the tag is responding to APDU");
     param_gethex_to_eol("00a404000aa000000440000101000100", 0, aSELECT_AID, sizeof(aSELECT_AID), &aSELECT_AID_n);
     int res = ExchangeAPDU14a(aSELECT_AID, aSELECT_AID_n, true, false, response, sizeof(response), &response_n);
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "Tag did not respond to a test APDU (select file command). Aborting...");
+        PrintAndLogEx(FAILED, "Tag did not respond to a test APDU ( select file command ). Aborting...");
         return res;
     }
 
@@ -4458,7 +4458,7 @@ retry_ins:
                         }
 
                         if (verbose == true || sw != 0x6e00) {
-                            PrintAndLogEx(log_level, "Got response for APDU \"%s\": %04X (%s)",
+                            PrintAndLogEx(log_level, "Got response for APDU \"%s\": %04X ( %s )",
                                           sprint_hex_inrow(command, command_n + i),
                                           sw,
                                           GetAPDUCodeDescription(sw >> 8, sw & 0xff)
@@ -4918,7 +4918,7 @@ int CmdHF14ANdefWrite(const char *Cmd) {
     }
 
     if (verbose) {
-        PrintAndLogEx(INFO, "Num of bytes... %i  (raw %i)", bytes, rawlen);
+        PrintAndLogEx(INFO, "Num of bytes... %i  ( raw %i )", bytes, rawlen);
     }
 
     // Has raw bytes ndef message header?bytes
@@ -4944,7 +4944,7 @@ int CmdHF14ANdefWrite(const char *Cmd) {
                 raw[1] = bytes;
                 memcpy(raw + 2, tmp_raw, sizeof(raw) - 2);
                 bytes += 2;
-                PrintAndLogEx(SUCCESS, "Added NDEF length prefix (NLEN)");
+                PrintAndLogEx(SUCCESS, "Added NDEF length prefix ( NLEN )");
             }
         }
     }
@@ -4961,7 +4961,7 @@ int CmdHF14ANdefWrite(const char *Cmd) {
             }
             raw[bytes] = 0xFE;
             bytes++;
-            PrintAndLogEx(SUCCESS, "Added terminator block (0xFE)");
+            PrintAndLogEx(SUCCESS, "Added terminator block ( 0xFE )");
         }
     }
 
@@ -5090,7 +5090,7 @@ int CmdHF14AAIDSim(const char *Cmd) {
             PrintAndLogEx(ERR, "Please specify a 4, 7, or 10 byte UID");
             return PM3_EINVARG;
         }
-        PrintAndLogEx(SUCCESS, "Emulating " _YELLOW_("ISO/IEC 14443 type A tag")" with " _GREEN_("%d byte UID (%s)"), uid_len, sprint_hex(uid, uid_len));
+        PrintAndLogEx(SUCCESS, "Emulating " _YELLOW_("ISO/IEC 14443 type A tag")" with " _GREEN_("%d byte UID") " ( " _GREEN_("%s") " )", uid_len, sprint_hex(uid, uid_len));
         useUIDfromEML = false;
     }
 

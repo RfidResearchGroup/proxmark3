@@ -614,7 +614,7 @@ static int DESFIRESendRaw(bool activate_field, uint8_t *data, size_t datalen, ui
         DesfireReportUnrecoverable(data[0], rcode);
 
         if (GetAPDULogging()) {
-            PrintAndLogEx(ERR, "Command (%02x) ERROR: 0x%02x", data[0], rcode);
+            PrintAndLogEx(ERR, "Command ( %02x ) ERROR: 0x%02x", data[0], rcode);
         }
 
         return PM3_EAPDU_FAIL;
@@ -1146,7 +1146,7 @@ void DesfirePrintMADAID(uint32_t appid, bool verbose) {
 
     uint16_t short_aid = ((aid[2] & 0xF) << 12) | (aid[1] << 4) | (aid[0] >> 4);
 
-    PrintAndLogEx(SUCCESS, "MIFARE Classic ID (MAD): " _YELLOW_("%04X") " ver: " _YELLOW_("%01X") " AID: " _YELLOW_("%06x") " MAD AID Cluster[0x%02X]: " _YELLOW_("%s"),
+    PrintAndLogEx(SUCCESS, "MIFARE Classic ID ( MAD ): " _YELLOW_("%04X") " ver: " _YELLOW_("%01X") " AID: " _YELLOW_("%06x") " MAD AID Cluster[0x%02X]: " _YELLOW_("%s"),
                   short_aid,
                   appid & 0x0f,
                   appid,
@@ -1165,7 +1165,7 @@ void DesfirePrintAIDFunctions(uint32_t appid) {
     DesfireAIDUintToByte(appid, aid);
     if ((aid[2] >> 4) == 0xF) {
         uint16_t short_aid = ((aid[2] & 0xF) << 12) | (aid[1] << 4) | (aid[0] >> 4);
-        PrintAndLogEx(SUCCESS, "  AID mapped to MIFARE Classic AID (MAD): " _YELLOW_("%02X"), short_aid);
+        PrintAndLogEx(SUCCESS, "  AID mapped to MIFARE Classic AID ( MAD ): " _YELLOW_("%02X"), short_aid);
         PrintAndLogEx(SUCCESS, "   MAD AID Cluster  0x%02X..... " _YELLOW_("%s"), short_aid >> 8, nxp_cluster_to_text(short_aid >> 8));
         MADDFDecodeAndPrint(short_aid, false);
     } else {
@@ -2330,7 +2330,7 @@ void DesfirePrintPICCInfo(DesfireContext_t *dctx, PICCInfo_t *PICCInfo) {
         }
         PrintAndLogEx(SUCCESS, "Key cnt.... " _YELLOW_("%d"), PICCInfo->numKeysRaw & 0x0F);
         if (PICCInfo->keyVersion0Read) {
-            PrintAndLogEx(SUCCESS, "PICC key "_YELLOW_("0") " version: %d (0x%02x)", PICCInfo->keyVersion0, PICCInfo->keyVersion0);
+            PrintAndLogEx(SUCCESS, "PICC key "_YELLOW_("0") " version: %d ( 0x%02x )", PICCInfo->keyVersion0, PICCInfo->keyVersion0);
         } else {
             PrintAndLogEx(SUCCESS, "PICC key "_YELLOW_("0") " version: " _YELLOW_("n/a"));
         }
@@ -2796,10 +2796,10 @@ int DesfireUpdateRecord(DesfireContext_t *dctx, uint8_t fnum, uint32_t recnum, u
 
 static void PrintKeySettingsPICC(uint8_t keysettings, uint8_t numkeys, bool print2ndbyte) {
     PrintAndLogEx(SUCCESS, "PICC level rights");
-    PrintAndLogEx(SUCCESS, "[%c...] CMK Configuration changeable               : %s", (keysettings & (1 << 3)) ? '1' : '0', (keysettings & (1 << 3)) ? _GREEN_("YES") : _RED_("NO (frozen)"));
+    PrintAndLogEx(SUCCESS, "[%c...] CMK Configuration changeable               : %s", (keysettings & (1 << 3)) ? '1' : '0', (keysettings & (1 << 3)) ? _GREEN_("YES") : _RED_("NO") " ( " _RED_("frozen") " )");
     PrintAndLogEx(SUCCESS, "[.%c..] CMK required for create/delete             : %s", (keysettings & (1 << 2)) ? '1' : '0', (keysettings & (1 << 2)) ? _GREEN_("NO") : _RED_("YES"));
     PrintAndLogEx(SUCCESS, "[..%c.] CMK required for AID list / GetKeySettings : %s", (keysettings & (1 << 1)) ? '1' : '0', (keysettings & (1 << 1)) ? _GREEN_("NO") : _RED_("YES"));
-    PrintAndLogEx(SUCCESS, "[...%c] CMK is changeable                          : %s", (keysettings & (1 << 0)) ? '1' : '0', (keysettings & (1 << 0)) ? _GREEN_("YES") : _RED_("NO (frozen)"));
+    PrintAndLogEx(SUCCESS, "[...%c] CMK is changeable                          : %s", (keysettings & (1 << 0)) ? '1' : '0', (keysettings & (1 << 0)) ? _GREEN_("YES") : _RED_("NO") " ( " _RED_("frozen") " )");
     PrintAndLogEx(SUCCESS, "");
 
     if (print2ndbyte) {
@@ -2814,21 +2814,21 @@ static void PrintKeySettingsApp(uint8_t keysettings, uint8_t numkeys, bool print
     uint8_t rights = ((keysettings >> 4) & 0x0F);
     switch (rights) {
         case 0x0: {
-            PrintAndLogEx(SUCCESS, " - AMK authentication is necessary to change any key (default)");
+            PrintAndLogEx(SUCCESS, " - AMK authentication is necessary to change any key ( default )");
             break;
         }
         case 0xE: {
-            PrintAndLogEx(SUCCESS, " - Authentication with the key to be changed (same KeyNo) is necessary to change a key");
+            PrintAndLogEx(SUCCESS, " - Authentication with the key to be changed ( same KeyNo ) is necessary to change a key");
             break;
         }
         case 0xF: {
-            PrintAndLogEx(SUCCESS, " - All keys (except AMK,see Bit0) within this application are frozen");
+            PrintAndLogEx(SUCCESS, " - All keys ( except AMK,see Bit0 ) within this application are frozen");
             break;
         }
         default: {
             PrintAndLogEx(SUCCESS,
-                          " - Authentication with the specified key " _YELLOW_("(0x%02x)") " is necessary to change any key.\n"
-                          "A change key and a PICC master key (CMK) can only be changed after authentication with the master key.\n"
+                          " - Authentication with the specified key " "( " _YELLOW_("0x%02x") " )" " is necessary to change any key.\n"
+                          "A change key and a PICC master key ( CMK ) can only be changed after authentication with the master key.\n"
                           "For keys other then the master or change key, an authentication with the same key is needed.",
                           rights & 0x0f
                          );
@@ -2836,10 +2836,10 @@ static void PrintKeySettingsApp(uint8_t keysettings, uint8_t numkeys, bool print
         }
     }
 
-    PrintAndLogEx(SUCCESS, "[%c...] AMK Configuration changeable               : %s", (keysettings & (1 << 3)) ? '1' : '0', (keysettings & (1 << 3)) ? _GREEN_("YES") : _RED_("NO (frozen)"));
+    PrintAndLogEx(SUCCESS, "[%c...] AMK Configuration changeable               : %s", (keysettings & (1 << 3)) ? '1' : '0', (keysettings & (1 << 3)) ? _GREEN_("YES") : _RED_("NO") " ( " _RED_("frozen") " )");
     PrintAndLogEx(SUCCESS, "[.%c..] AMK required for create/delete             : %s", (keysettings & (1 << 2)) ? '1' : '0', (keysettings & (1 << 2)) ? _GREEN_("NO") : _RED_("YES"));
     PrintAndLogEx(SUCCESS, "[..%c.] AMK required for FID list / GetKeySettings : %s", (keysettings & (1 << 1)) ? '1' : '0', (keysettings & (1 << 1)) ? _GREEN_("NO") : _RED_("YES"));
-    PrintAndLogEx(SUCCESS, "[...%c] AMK is changeable                          : %s", (keysettings & (1 << 0)) ? '1' : '0', (keysettings & (1 << 0)) ? _GREEN_("YES") : _RED_("NO (frozen)"));
+    PrintAndLogEx(SUCCESS, "[...%c] AMK is changeable                          : %s", (keysettings & (1 << 0)) ? '1' : '0', (keysettings & (1 << 0)) ? _GREEN_("YES") : _RED_("NO") " ( " _RED_("frozen") " )");
     PrintAndLogEx(SUCCESS, "");
 
     if (print2ndbyte) {
@@ -3058,7 +3058,7 @@ static void DesfirePrintShortFileTypeSettings(FileSettings_t *fsettings) {
             break;
         }
         case 0x02: {
-            PrintAndLogEx(NORMAL, "Value [%d .. %d] lim cred: 0x%02x (%d [0x%x]) " NOLF,
+            PrintAndLogEx(NORMAL, "Value [%d .. %d] lim cred: 0x%02x ( %d [0x%x] ) " NOLF,
                           fsettings->lowerLimit,
                           fsettings->upperLimit,
                           fsettings->limitedCredit,
@@ -3088,12 +3088,12 @@ static void DesfirePrintShortFileTypeSettings(FileSettings_t *fsettings) {
 }
 
 void DesfirePrintFileSettingsOneLine(FileSettings_t *fsettings) {
-    PrintAndLogEx(NORMAL, "(%-5s) " NOLF, GetDesfireCommunicationMode(fsettings->fileCommMode));
+    PrintAndLogEx(NORMAL, "( %-5s ) " NOLF, GetDesfireCommunicationMode(fsettings->fileCommMode));
     PrintAndLogEx(NORMAL, "[0x%02x] " _CYAN_("%-13s ") NOLF, fsettings->fileType, GetDesfireFileType(fsettings->fileType));
 
     DesfirePrintShortFileTypeSettings(fsettings);
 
-    PrintAndLogEx(NORMAL, "(%s %s %s %s)",
+    PrintAndLogEx(NORMAL, "( %s %s %s %s )",
                   GetDesfireAccessRightShortStr(fsettings->rAccess),
                   GetDesfireAccessRightShortStr(fsettings->wAccess),
                   GetDesfireAccessRightShortStr(fsettings->rwAccess),
@@ -3144,7 +3144,7 @@ void DesfirePrintFileSettingsExtended(FileSettings_t *fsettings) {
             PrintAndLogEx(SUCCESS, "Lower limit     : %d [0x%x]", fsettings->lowerLimit, fsettings->lowerLimit);
             PrintAndLogEx(SUCCESS, "Upper limit     : %d [0x%x]", fsettings->upperLimit, fsettings->upperLimit);
             bool limited_credit_enabled = ((fsettings->limitedCredit & MFDES_VALUE_OPT_LIMITED_CREDIT) != 0);
-            PrintAndLogEx(SUCCESS, "Limited credit  : [%d - %s] %d (0x%08X)", fsettings->limitedCredit, (limited_credit_enabled) ? "enabled" : "disabled", fsettings->value, fsettings->value);
+            PrintAndLogEx(SUCCESS, "Limited credit  : [%d - %s] %d ( 0x%08X )", fsettings->limitedCredit, (limited_credit_enabled) ? "enabled" : "disabled", fsettings->value, fsettings->value);
             PrintAndLogEx(SUCCESS, "GetValue access : %s", ((fsettings->limitedCredit & MFDES_VALUE_OPT_FREE_GETVALUE) != 0) ? "Free" : "Not Free");
             break;
         }
@@ -3196,7 +3196,7 @@ static void DesfirePrintFileSettDynPart(uint8_t filetype, uint8_t *data, size_t 
                               , ((limited_credit_enabled & 1) != 0) ? "enabled" : "disabled"
                              );
             } else {
-                PrintAndLogEx(INFO, "Limited credit... %d - %s %d (0x%08X)"
+                PrintAndLogEx(INFO, "Limited credit... %d - %s %d ( 0x%08X )"
                               , limited_credit_enabled
                               , ((limited_credit_enabled & 1) != 0) ? "enabled" : "disabled"
                               , value
@@ -3306,7 +3306,7 @@ void DesfirePrintCreateFileSettings(uint8_t filetype, uint8_t *data, size_t len)
 
     PrintAndLogEx(INFO, "---- " _CYAN_("Create file settings") " ----");
     PrintAndLogEx(SUCCESS, "File type        : %s", ftyperec->text);
-    PrintAndLogEx(SUCCESS, "File number      : 0x%02X (%d)", data[0], data[0]);
+    PrintAndLogEx(SUCCESS, "File number      : 0x%02X ( %d )", data[0], data[0]);
     size_t xlen = 1;
     if (ftyperec->mayHaveISOfid) {
         if (isoidpresent) {

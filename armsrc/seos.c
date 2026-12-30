@@ -898,7 +898,7 @@ void SimulateSeos(seos_emulate_req_t *msg) {
                 default: {
                     // Never seen this PCB before
                     if (g_dbglevel >= DBG_DEBUG) {
-                        Dbprintf("Received unknown command (len=%d):", len);
+                        Dbprintf("Received unknown command ( len=%d ):", len);
                         Dbhexdump(len, receivedCmd, false);
                     }
                     // an I-block with the chaining bit (ISO/IEC 14443-4 Figure 15)

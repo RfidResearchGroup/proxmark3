@@ -299,7 +299,7 @@ size_t logtext_compress(const uint8_t *text, size_t textsz, uint8_t **blob) {
         }
     }
 
-    fprintf(stdout, "Log text: %d strings, %zu -> %zu bytes, %d LZ4 blocks, %d dictionary bytes (%d%% budget), longest %d\n",
+    fprintf(stdout, "Log text: %d strings, %zu -> %zu bytes, %d LZ4 blocks, %d dictionary bytes ( %d%% budget ), longest %d\n",
             count, textsz, size, best_blocks, best_dict, best_pct, longest);
     *blob = out;
     result = size;

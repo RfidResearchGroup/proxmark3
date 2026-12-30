@@ -191,7 +191,7 @@ static int demod_cotag(int32_t *samples, int num_samples, int clock, int clock_s
         } else {
 
             if (verbose) {
-                PrintAndLogEx(INFO, "  Manchester demod error: index %d (sample #%" PRId32 "): half1=%u, half2=%u --> clock align by half cycle"
+                PrintAndLogEx(INFO, "  Manchester demod error: index %d ( sample #%" PRId32 " ): half1=%u, half2=%u --> clock align by half cycle"
                               , i
                               , (int32_t)(clock_start + i * clock_half)
                               , (unsigned)half1, (unsigned)half2
@@ -302,7 +302,7 @@ static int demod_cotag(int32_t *samples, int num_samples, int clock, int clock_s
     }
 
     if (verbose) {
-        PrintAndLogEx(INFO, "  Preamble found (type %s) in manchester_demod_reversed at index %d", preamble_type, preamble_index);
+        PrintAndLogEx(INFO, "  Preamble found ( type %s ) in manchester_demod_reversed at index %d", preamble_type, preamble_index);
     }
 
     // data_bits: 128 bits starting at preamble
@@ -391,7 +391,7 @@ static int demod_cotag(int32_t *samples, int num_samples, int clock, int clock_s
         if (fully_repeats && repeat_count > 0) {
             PrintAndLogEx(INFO, "  Sequence fully repeats until the end %d time(s)", repeat_count);
         } else {
-            PrintAndLogEx(INFO, "  Sequence does NOT match at index %d (repeat count = %d)", pos, repeat_count);
+            PrintAndLogEx(INFO, "  Sequence does NOT match at index %d ( repeat count = %d )", pos, repeat_count);
         }
     }
 
@@ -511,7 +511,7 @@ static int CmdCOTAGReader(const char *Cmd) {
     }
 
     if (verbose) {
-        PrintAndLogEx(INFO, "\nUsing divisor " _YELLOW_("%u") " (%.2f kHz)\n", effective_divisor, LF_DIV2FREQ(effective_divisor));
+        PrintAndLogEx(INFO, "\nUsing divisor " _YELLOW_("%u") " ( %.2f kHz )\n", effective_divisor, LF_DIV2FREQ(effective_divisor));
     }
 
     if (cm || realtime) {
@@ -530,7 +530,7 @@ static int CmdCOTAGReader(const char *Cmd) {
     lf_setconfig(&orig_config);
 
     if (verbose) {
-        PrintAndLogEx(INFO, "\nRestored divisor " _YELLOW_("%u") " (%.2f kHz)\n", orig_config.divisor, LF_DIV2FREQ(orig_config.divisor));
+        PrintAndLogEx(INFO, "\nRestored divisor " _YELLOW_("%u") " ( %.2f kHz )\n", orig_config.divisor, LF_DIV2FREQ(orig_config.divisor));
     }
 
     if (ret == PM3_SUCCESS) {
@@ -579,7 +579,7 @@ static int CmdCOTAGSim(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (dlen && (dlen < LF_COTAG_SIM_MIN_BYTES || dlen > LF_COTAG_SIM_DATA_LEN)) {
-        PrintAndLogEx(ERR, "data must be %d to %d bytes (64 to 128 bits), got %d"
+        PrintAndLogEx(ERR, "data must be %d to %d bytes ( 64 to 128 bits ), got %d"
                       , LF_COTAG_SIM_MIN_BYTES, LF_COTAG_SIM_DATA_LEN, dlen);
         return PM3_EINVARG;
     }

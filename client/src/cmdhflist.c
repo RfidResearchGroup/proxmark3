@@ -792,6 +792,18 @@ void annotateIso14443aTimeslot(char *exp, size_t size, const uint8_t *cmd, uint1
     }
 }
 
+// "( text )" to "(text)", the annotation column is narrow
+static void tighten_parens(char *s) {
+    char *d = s;
+    for (const char *p = s; *p; p++) {
+        if (*p == ' ' && ((d > s && d[-1] == '(') || p[1] == ')')) {
+            continue;
+        }
+        *d++ = *p;
+    }
+    *d = '\0';
+}
+
 void annotateIso14443a(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, bool is_response) {
 
     gs_14a4_last_sw = false;
@@ -822,6 +834,7 @@ void annotateIso14443a(char *exp, size_t size, uint8_t *cmd, uint16_t cmdsize, b
             // only negative status, 9000 and 61xx are success
             if ((sw1 == 0x90 && sw2 == 0x00) == false && sw1 != 0x61) {
                 snprintf(exp, size, "%s", GetAPDUCodeDescription(sw1, sw2));
+                tighten_parens(exp);
             }
             return;
         }

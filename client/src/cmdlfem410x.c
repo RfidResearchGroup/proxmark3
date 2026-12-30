@@ -76,7 +76,7 @@ static void em410x_construct_emul_graph(uint8_t *uid, uint8_t clock, uint8_t gap
         for (uint8_t j = 0; j < 8; j++) {
             bs[j] = (uid[i] >> (7 - j) & 1);
         }
-        PrintAndLogEx(DEBUG, "EM ID[%d] 0x%02x (%s)", i, uid[i], sprint_bytebits_bin(bs, 4));
+        PrintAndLogEx(DEBUG, "EM ID[%d] 0x%02x ( %s )", i, uid[i], sprint_bytebits_bin(bs, 4));
 
         for (uint8_t j = 0; j < 2; j++) {
             // append each bit
@@ -138,7 +138,7 @@ void printEM410x(uint32_t hi, uint64_t id, bool verbose, int type) {
         uint64_t data = (id << 20) >> 20;
         PrintAndLogEx(SUCCESS, "    Data after ID: "_GREEN_("%011" PRIX64), data);
         if ((data & 0xFFFFFFFF) == 0) {
-            PrintAndLogEx(SUCCESS, "    Possibly an Electra (RO), 0x"_GREEN_("%03" PRIX64)" = "_GREEN_("%03" PRIu64), data >> 32, data >> 32);
+            PrintAndLogEx(SUCCESS, "    Possibly an Electra ( RO ), 0x"_GREEN_("%03" PRIX64)" = "_GREEN_("%03" PRIu64), data >> 32, data >> 32);
         }
         PrintAndLogEx(SUCCESS, "    Short ID details:");
         // Convert back to Short ID
@@ -498,7 +498,7 @@ static int CmdEM410xSim(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (uid_len != 5) {
-        PrintAndLogEx(FAILED, "EM ID must include 5 hex bytes (10 hex symbols), got " _YELLOW_("%u"), uid_len);
+        PrintAndLogEx(FAILED, "EM ID must include 5 hex bytes ( 10 hex symbols ), got " _YELLOW_("%u"), uid_len);
         return PM3_EINVARG;
     }
 
@@ -702,7 +702,7 @@ static int CmdEM410xClone(const char *Cmd) {
     }
 
     uint64_t id = bytes_to_num(uid, uid_len);
-    PrintAndLogEx(SUCCESS, "Preparing to clone EM4102 to " _YELLOW_("%s") " tag with EM Tag ID " _GREEN_("%010" PRIX64) " (RF/%d)",
+    PrintAndLogEx(SUCCESS, "Preparing to clone EM4102 to " _YELLOW_("%s") " tag with EM Tag ID " _GREEN_("%010" PRIX64) " ( RF/%d )",
                   q5 ? "Q5/T5555" : (em ? "EM4305/4469" : (hts ? "Hitag S/82xx" : (htu ? "Hitag µ/82xx" : "T55x7"))), id, clk);
 
     uint8_t data[8] = {0xFF, 0x80}; // EM410X_HEADER 9 bits of one

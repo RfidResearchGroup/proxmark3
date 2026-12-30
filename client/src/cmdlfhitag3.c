@@ -382,7 +382,7 @@ static int ht3_get_key(CLIParserContext *ctx, int kidx, int fidx, uint8_t key[HT
         return PM3_SUCCESS;
     }
     if (klen != HT3_KEY_LEN) {
-        PrintAndLogEx(WARNING, "key must be 12 bytes (24 hex digits), got %d", klen);
+        PrintAndLogEx(WARNING, "key must be 12 bytes ( 24 hex digits ), got %d", klen);
         return PM3_EINVARG;
     }
     memcpy(key, buf, HT3_KEY_LEN);
@@ -1020,12 +1020,12 @@ static int CmdLFHitag3Selftest(const char *Cmd) {
 
     int n = ht3_selftest();
     fails += (n != 0);
-    PrintAndLogEx(INFO, "%-58s ( %s )", "stream cipher (calculate, init, filter, absorb, generate)",
+    PrintAndLogEx(INFO, "%-58s ( %s )", "stream cipher ( calculate, init, filter, absorb, generate )",
                   (n == 0) ? _GREEN_("ok") : _RED_("fail"));
 
     n = ht3_proto_selftest();
     fails += (n != 0);
-    PrintAndLogEx(INFO, "%-58s ( %s )", "protocol frames vs C2Pwn (auth, select, cmd10, rd, wr)",
+    PrintAndLogEx(INFO, "%-58s ( %s )", "protocol frames vs C2Pwn ( auth, select, cmd10, rd, wr )",
                   (n == 0) ? _GREEN_("ok") : _RED_("fail"));
 
     PrintAndLogEx(INFO, "---------------------------------------------------------------------");

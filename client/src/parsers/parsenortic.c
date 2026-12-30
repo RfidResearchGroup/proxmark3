@@ -288,7 +288,7 @@ int nortic_parser_parse(const desfire_dump_t *dump) {
 
     if (f == NULL) {
         PrintAndLogEx(INFO, "");
-        PrintAndLogEx(INFO, "Card issuer header (file %02X) is not in this dump",
+        PrintAndLogEx(INFO, "Card issuer header ( file %02X ) is not in this dump",
                       NORTIC_FID_CI_HEADER);
     } else if (f->read_ok == false || f->data == NULL) {
         PrintAndLogEx(INFO, "");

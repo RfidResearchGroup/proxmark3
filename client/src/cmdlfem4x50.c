@@ -55,19 +55,19 @@ static void em4x50_print_result(const em4x50_word_t *words, int fwr, int lwr) {
         const char *s;
         switch (i) {
             case EM4X50_DEVICE_PASSWORD:
-                s = _YELLOW_("password ( WO )");
+                s = _YELLOW_("password") " ( " _YELLOW_("WO") " )";
                 break;
             case EM4X50_PROTECTION:
-                s = _YELLOW_("protection cfg ( locked )");
+                s = _YELLOW_("protection cfg") " ( " _YELLOW_("locked") " )";
                 break;
             case EM4X50_CONTROL:
-                s = _YELLOW_("control cfg ( locked )");
+                s = _YELLOW_("control cfg") " ( " _YELLOW_("locked") " )";
                 break;
             case EM4X50_DEVICE_SERIAL:
-                s = _YELLOW_("serial number ( RO )");
+                s = _YELLOW_("serial number") " ( " _YELLOW_("RO") " )";
                 break;
             case EM4X50_DEVICE_ID:
-                s = _YELLOW_("device id ( RO )");
+                s = _YELLOW_("device id") " ( " _YELLOW_("RO") " )";
                 break;
             default:
                 s = "user data";
@@ -654,7 +654,7 @@ int em4x50_read(em4x50_data_t *etd, em4x50_word_t *out) {
     SendCommandNG(CMD_LF_EM4X50_READ, (uint8_t *)&edata, sizeof(edata));
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_LF_EM4X50_READ, &resp, EM4X50_TIMEOUT_READ) == false) {
-        PrintAndLogEx(WARNING, "(em4x50) timeout while waiting for reply");
+        PrintAndLogEx(WARNING, "( em4x50 ) timeout while waiting for reply");
         return PM3_ETIMEOUT;
     }
 

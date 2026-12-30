@@ -92,7 +92,7 @@ static void DownloadTraceInstructions(void) {
 }
 
 void ModInfo(void) {
-    DbpString(" HF 15693 SNIFF,  a ISO15693 sniffer with storing in flashmem (Nathan Glaser)");
+    DbpString(" HF 15693 SNIFF,  a ISO15693 sniffer with storing in flashmem ( Nathan Glaser )");
 //    DownloadTraceInstructions();
 }
 
@@ -113,11 +113,11 @@ void RunMod(void) {
 #ifndef WITH_FLASH
     // Keep stuff in BigBuf for USB/BT dumping
     if (trace_len > 0)
-        Dbprintf("[!] Trace length (bytes) = %u", trace_len);
+        Dbprintf("[!] Trace length ( bytes ) = %u", trace_len);
 #else
     // Write stuff to spiffs logfile
     if (trace_len > 0) {
-        Dbprintf("[!] Trace length (bytes) = %u", trace_len);
+        Dbprintf("[!] Trace length ( bytes ) = %u", trace_len);
 
         uint8_t *trace_buffer = BigBuf_get_addr();
         if (!exists_in_spiffs(HF_15693SNIFF_LOGFILE)) {

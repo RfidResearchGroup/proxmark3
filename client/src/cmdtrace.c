@@ -447,7 +447,7 @@ static uint32_t extractChallenges(uint32_t tracepos, uint32_t traceLen, uint8_t 
         case MFDES_AUTHENTICATE: {
 
             // Assume wrapped or unwrapped
-            PrintAndLogEx(INFO, "Found a MFDES Auth NATIVE (keyNo %d)", frame[pos + long_jmp]);
+            PrintAndLogEx(INFO, "Found a MFDES Auth NATIVE ( keyNo %d )", frame[pos + long_jmp]);
             const tracelog_hdr_t *next_hdr = get_record(tracepos, traceLen, trace);
             if ((next_hdr == NULL) || (next_hdr->isResponse == false)) {
                 break;
@@ -475,7 +475,7 @@ static uint32_t extractChallenges(uint32_t tracepos, uint32_t traceLen, uint8_t 
         }
         case MFDES_AUTHENTICATE_ISO: {
             // Assume wrapped or unwrapped
-            PrintAndLogEx(INFO, "Found a MFDES Auth ISO (keyNo %d)", frame[pos + long_jmp]);
+            PrintAndLogEx(INFO, "Found a MFDES Auth ISO ( keyNo %d )", frame[pos + long_jmp]);
             const tracelog_hdr_t *next_hdr = get_record(tracepos, traceLen, trace);
             if ((next_hdr == NULL) || (next_hdr->isResponse == false)) {
                 break;
@@ -511,7 +511,7 @@ static uint32_t extractChallenges(uint32_t tracepos, uint32_t traceLen, uint8_t 
         }
         case MFDES_AUTHENTICATE_AES: {
             // Assume wrapped or unwrapped
-            PrintAndLogEx(INFO, "Found a MFDES Auth AES (keyNo %d)", frame[pos + long_jmp]);
+            PrintAndLogEx(INFO, "Found a MFDES Auth AES ( keyNo %d )", frame[pos + long_jmp]);
             const tracelog_hdr_t *next_hdr = get_record(tracepos, traceLen, trace);
             if ((next_hdr == NULL) || (next_hdr->isResponse == false)) {
                 break;
@@ -1627,7 +1627,7 @@ static int CmdTraceLoad(const char *Cmd) {
     gs_trace = trace;
     gs_traceLen = (uint32_t)len;
 
-    PrintAndLogEx(SUCCESS, "Recorded Activity (TraceLen = " _YELLOW_("%u") " bytes)", gs_traceLen);
+    PrintAndLogEx(SUCCESS, "Recorded Activity ( TraceLen = " _YELLOW_("%u") " bytes )", gs_traceLen);
     PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("trace list -1 -t ...") "` to view trace.  Remember the " _YELLOW_("`-1`") " param");
     return PM3_SUCCESS;
 }
@@ -1903,42 +1903,42 @@ int CmdTraceList(const char *Cmd) {
             if (use_us)
                 PrintAndLogEx(INFO, _YELLOW_("ISO14443A") " - all times are in microseconds");
             else
-                PrintAndLogEx(INFO, _YELLOW_("ISO14443A") " - all times are in carrier periods (1/13.56MHz)");
+                PrintAndLogEx(INFO, _YELLOW_("ISO14443A") " - all times are in carrier periods ( 1/13.56MHz )");
         }
 
         if (protocol == THINFILM) {
             if (use_us)
                 PrintAndLogEx(INFO, _YELLOW_("Thinfilm") " - all times are in microseconds");
             else
-                PrintAndLogEx(INFO, _YELLOW_("Thinfilm") " - all times are in carrier periods (1/13.56MHz)");
+                PrintAndLogEx(INFO, _YELLOW_("Thinfilm") " - all times are in carrier periods ( 1/13.56MHz )");
         }
 
         if (protocol == ICLASS || protocol == ISO_15693) {
             if (use_us)
                 PrintAndLogEx(INFO, _YELLOW_("ISO15693 / iCLASS") " - all times are in microseconds");
             else
-                PrintAndLogEx(INFO, _YELLOW_("ISO15693 / iCLASS") " - all times are in carrier periods (1/13.56MHz)");
+                PrintAndLogEx(INFO, _YELLOW_("ISO15693 / iCLASS") " - all times are in carrier periods ( 1/13.56MHz )");
         }
 
         if (protocol == LEGIC)
-            PrintAndLogEx(INFO, _YELLOW_("LEGIC") " - Reader Mode: Timings are in ticks (1us == 1.5ticks)\n"
-                          "        Tag Mode: Timings are in sub carrier periods (1/212 kHz == 4.7us)");
+            PrintAndLogEx(INFO, _YELLOW_("LEGIC") " - Reader Mode: Timings are in ticks ( 1us == 1.5ticks )\n"
+                          "        Tag Mode: Timings are in sub carrier periods ( 1/212 kHz == 4.7us )");
 
         if (protocol == ISO_14443B || protocol == PROTO_CRYPTORF) {
             if (use_us)
                 PrintAndLogEx(INFO, _YELLOW_("ISO14443B") " - all times are in microseconds");
             else
-                PrintAndLogEx(INFO, _YELLOW_("ISO14443B") " - all times are in carrier periods (1/13.56MHz)");
+                PrintAndLogEx(INFO, _YELLOW_("ISO14443B") " - all times are in carrier periods ( 1/13.56MHz )");
         }
 
         if (protocol == ISO_7816_4)
-            PrintAndLogEx(INFO, _YELLOW_("ISO7816-4 / Smartcard") " - Timings in ticks (1/1.5MHz == 0.67us)");
+            PrintAndLogEx(INFO, _YELLOW_("ISO7816-4 / Smartcard") " - Timings in ticks ( 1/1.5MHz == 0.67us )");
 
         if (protocol == PROTO_CALYPSO)
             PrintAndLogEx(INFO, _YELLOW_("Calypso") " - Timings n/a");
 
         if (protocol == PROTO_HITAG1 || protocol == PROTO_HITAG2 || protocol == PROTO_HITAGS || protocol == PROTO_HITAGU) {
-            PrintAndLogEx(INFO, _YELLOW_("Hitag 1 / Hitag 2 / Hitag S / Hitag µ") " - Timings in ETU (8us)");
+            PrintAndLogEx(INFO, _YELLOW_("Hitag 1 / Hitag 2 / Hitag S / Hitag µ") " - Timings in ETU ( 8us )");
         }
 
         if (protocol == PROTO_FMCOS20) {
@@ -1949,7 +1949,7 @@ int CmdTraceList(const char *Cmd) {
             if (use_us)
                 PrintAndLogEx(INFO, _YELLOW_("ISO18092 / FeliCa") " - all times are in microseconds");
             else
-                PrintAndLogEx(INFO, _YELLOW_("ISO18092 / FeliCa") " - all times are in carrier periods (1/13.56MHz)");
+                PrintAndLogEx(INFO, _YELLOW_("ISO18092 / FeliCa") " - all times are in carrier periods ( 1/13.56MHz )");
         }
 
 
@@ -1965,7 +1965,7 @@ int CmdTraceList(const char *Cmd) {
 
                 int res = loadFileDICTIONARY_safe(dictionary, (void **) &keyBlock, 6, &dicKeysCount);
                 if (res != PM3_SUCCESS || dicKeysCount == 0 || keyBlock == NULL) {
-                    PrintAndLogEx(FAILED, "An error occurred while loading the dictionary! (we will use the default keys now)");
+                    PrintAndLogEx(FAILED, "An error occurred while loading the dictionary! ( we will use the default keys now )");
                 } else {
 
                     dicKeys = calloc(dicKeysCount, sizeof(uint64_t));

@@ -213,7 +213,7 @@ static void pcf7931_print_memory(const uint8_t **mem) {
 
     if (mem[0]) {
         bool pac = mem[0][7] & 0x01;
-        PrintAndLogEx(INFO, "PAC (password check).... %s", pac ? _RED_("enabled") " (password reads as 00)" : _GREEN_("disabled"));
+        PrintAndLogEx(INFO, "PAC ( password check ).. %s", pac ? _RED_("enabled") " ( password reads as 00 )" : _GREEN_("disabled"));
         if (pac == false) {
             PrintAndLogEx(INFO, "Password................ " _YELLOW_("%s"), sprint_hex(mem[0], 7));
         }
@@ -346,7 +346,7 @@ static void pcf7931_print_blocks(const pcf7931_read_t *rd, int user_rfb) {
     }
 
     PrintAndLogEx(INFO, "Block 1 not identified, the tag does not send block numbers");
-    PrintAndLogEx(INFO, "Blocks per cycle........ %zu%s", p, (p == 1) ? " (or more identical blocks)" : "");
+    PrintAndLogEx(INFO, "Blocks per cycle........ %zu%s", p, (p == 1) ? " ( or more identical blocks )" : "");
     PrintAndLogEx(INFO, "Possible RFB............ %s", rfb_list);
 
     if (user_rfb >= 0) {
@@ -372,7 +372,7 @@ static void pcf7931_print_blocks(const pcf7931_read_t *rd, int user_rfb) {
         mem[(rfb + i) & 0x07] = cycle[i];
     }
     pcf7931_print_memory(mem);
-    PrintAndLogEx(INFO, "Selection............... RFB %d, RLB %d, RB1 0 (%s)",
+    PrintAndLogEx(INFO, "Selection............... RFB %d, RLB %d, RB1 0 ( %s )",
                   rfb, (int)((rfb + p - 1) & 0x07), (user_rfb >= 0) ? "RFB given" : "inferred");
 }
 

@@ -238,12 +238,12 @@ static int CmdPrescoClone(const char *Cmd) {
 
     if ((sitecode & 0xFF) != sitecode) {
         sitecode &= 0xFF;
-        PrintAndLogEx(INFO, "Site code truncated to 8-bits (Presco): %u", sitecode);
+        PrintAndLogEx(INFO, "Site code truncated to 8-bits ( Presco ): %u", sitecode);
     }
 
     if ((usercode & 0xFFFF) != usercode) {
         usercode &= 0xFFFF;
-        PrintAndLogEx(INFO, "User code truncated to 16-bits (Presco): %u", usercode);
+        PrintAndLogEx(INFO, "User code truncated to 16-bits ( Presco ): %u", usercode);
     }
 
     blocks[1] = 0x10D00000; //preamble
@@ -316,12 +316,12 @@ static int CmdPrescoSim(const char *Cmd) {
 
     if ((sitecode & 0xFF) != sitecode) {
         sitecode &= 0xFF;
-        PrintAndLogEx(INFO, "Site code truncated to 8-bits (Presco): %u", sitecode);
+        PrintAndLogEx(INFO, "Site code truncated to 8-bits ( Presco ): %u", sitecode);
     }
 
     if ((usercode & 0xFFFF) != usercode) {
         usercode &= 0xFFFF;
-        PrintAndLogEx(INFO, "User code truncated to 16-bits (Presco): %u", usercode);
+        PrintAndLogEx(INFO, "User code truncated to 16-bits ( Presco ): %u", usercode);
     }
 
     PrintAndLogEx(SUCCESS, "Simulating Presco - Site Code: " _GREEN_("%u") " User Code: " _GREEN_("%u") " Full Code: " _GREEN_("%08X")

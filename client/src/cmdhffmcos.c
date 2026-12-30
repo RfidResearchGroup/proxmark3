@@ -309,7 +309,7 @@ static int fmcos_ecb_encrypt(const uint8_t *key, size_t key_len,
             mbedtls_des3_free(&ctx);
         }
     } else {
-        PrintAndLogEx(ERR, "Unsupported key length %zu (must be 8 or 16)", key_len);
+        PrintAndLogEx(ERR, "Unsupported key length %zu ( must be 8 or 16 )", key_len);
         return PM3_EINVARG;
     }
     return PM3_SUCCESS;
@@ -478,7 +478,7 @@ static size_t fmcos_encrypt(const uint8_t *key, size_t key_len,
                             const uint8_t *data, size_t data_len, uint8_t *out) {
     uint8_t padded[512] = {0};
     if (data_len + 8 > sizeof(padded)) {
-        PrintAndLogEx(ERR, "fmcos_encrypt: data too large (%zu bytes)", data_len);
+        PrintAndLogEx(ERR, "fmcos_encrypt: data too large ( %zu bytes )", data_len);
         return 0;
     }
     size_t padded_len = fmcos_iso7816_pad(data, data_len, padded);
@@ -658,12 +658,12 @@ static int CmdHFFmcosInfo(const char *Cmd) {
 
     if (sw1 != 0x90 || sw2 != 0x00) {
         fmcos_print_sw(sw1, sw2);
-        PrintAndLogEx(WARNING, "SELECT MF (3F00) failed - may not be an FMCOS card");
+        PrintAndLogEx(WARNING, "SELECT MF ( 3F00 ) failed - may not be an FMCOS card");
         DropField();
         return PM3_ESOFT;
     }
 
-    PrintAndLogEx(SUCCESS, "SELECT MF (3F00) " _GREEN_("OK"));
+    PrintAndLogEx(SUCCESS, "SELECT MF ( 3F00 ) " _GREEN_("OK"));
 
     int data_len = resp_len - 2;
     if (data_len > 0) {
@@ -684,11 +684,11 @@ static int CmdHFFmcosInfo(const char *Cmd) {
                     }
                 }
                 if (name_is_ascii) {
-                    PrintAndLogEx(INFO, "DF Name (84): %s ( " _GREEN_("%.*s") " )",
+                    PrintAndLogEx(INFO, "DF Name ( 84 ): %s ( " _GREEN_("%.*s") " )",
                                   sprint_hex(dfname, dfname_len),
                                   (int)dfname_len, (const char *)dfname);
                 } else {
-                    PrintAndLogEx(INFO, "DF Name (84): %s", sprint_hex(dfname, dfname_len));
+                    PrintAndLogEx(INFO, "DF Name ( 84 ): %s", sprint_hex(dfname, dfname_len));
                 }
             }
 
@@ -698,7 +698,7 @@ static int CmdHFFmcosInfo(const char *Cmd) {
                 size_t sfi_len = 0;
                 const uint8_t *sfi = fmcos_tlv_find(prop, prop_len, 0x88, &sfi_len);
                 if (sfi != NULL && sfi_len >= 1) {
-                    PrintAndLogEx(INFO, "SFI (88): " _YELLOW_("%02X"), sfi[0]);
+                    PrintAndLogEx(INFO, "SFI ( 88 ): " _YELLOW_("%02X"), sfi[0]);
                 }
 
                 // 9F0C is a 2-byte tag - walk manually
@@ -706,7 +706,7 @@ static int CmdHFFmcosInfo(const char *Cmd) {
                     if (prop[i] == 0x9F && prop[i + 1] == 0x0C) {
                         uint8_t vl = prop[i + 2];
                         if (i + 3 + vl <= prop_len) {
-                            PrintAndLogEx(INFO, "Issuer ID (9F0C): %s",
+                            PrintAndLogEx(INFO, "Issuer ID ( 9F0C ): %s",
                                           sprint_hex(&prop[i + 3], vl));
                         }
                         break;
@@ -766,7 +766,7 @@ static int CmdHFFmcosSelect(const char *Cmd) {
         return PM3_EINVARG;
     }
     if (id_len > 0 && id_len != 2) {
-        PrintAndLogEx(ERR, "--id must be exactly 2 bytes (4 hex chars)");
+        PrintAndLogEx(ERR, "--id must be exactly 2 bytes ( 4 hex chars )");
         return PM3_EINVARG;
     }
 
@@ -875,7 +875,7 @@ static int CmdHFFmcosAuthExternal(const char *Cmd) {
         return PM3_EINVARG;
     }
     if (key_len != 8 && key_len != 16) {
-        PrintAndLogEx(ERR, "Key must be 8 bytes (DES) or 16 bytes (3DES)");
+        PrintAndLogEx(ERR, "Key must be 8 bytes ( DES ) or 16 bytes ( 3DES )");
         return PM3_EINVARG;
     }
 
@@ -980,7 +980,7 @@ static int CmdHFFmcosAuthInternal(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (data_len == 0) {
-        PrintAndLogEx(ERR, "Provide challenge --data (8 bytes)");
+        PrintAndLogEx(ERR, "Provide challenge --data ( 8 bytes )");
         return PM3_EINVARG;
     }
 
@@ -1061,7 +1061,7 @@ static int fmcos_write_cmd(uint8_t cla, uint8_t ins, uint8_t p1, uint8_t p2,
     if (prot == FMCOS_PROT_ENC) {
         uint8_t enc_in[256];
         if (data_len >= sizeof(enc_in)) {
-            PrintAndLogEx(ERR, "Write data too large for ENC mode (%zu bytes, max 255)", data_len);
+            PrintAndLogEx(ERR, "Write data too large for ENC mode ( %zu bytes, max 255 )", data_len);
             return PM3_EINVARG;
         }
         enc_in[0] = (uint8_t)(data_len & 0xFF);
@@ -1782,7 +1782,7 @@ static int CmdHFFmcosReadRecord(const char *Cmd) {
                 payload     = data_out + 2;
                 payload_len = data_out_len - 2;
             } else {
-                PrintAndLogEx(WARNING, "TLV prefix not found in response (tag=%02X)", data_out[0]);
+                PrintAndLogEx(WARNING, "TLV prefix not found in response ( tag=%02X )", data_out[0]);
             }
         }
         PrintAndLogEx(SUCCESS, "Record: " _GREEN_("%s"), sprint_hex(payload, (size_t)payload_len));
@@ -1939,7 +1939,7 @@ static int CmdHFFmcosWriteRecord(const char *Cmd) {
         return PM3_EINVARG;
     }
     if (use_tlv && wdata_len > 243) {
-        PrintAndLogEx(ERR, "--data too long for TLV write (max 243 bytes)");
+        PrintAndLogEx(ERR, "--data too long for TLV write ( max 243 bytes )");
         return PM3_EINVARG;
     }
     if (prot != FMCOS_PROT_NONE && key_len != 8 && key_len != 16) {
@@ -2188,7 +2188,7 @@ static int CmdHFFmcosWriteKey(const char *Cmd) {
     }
     if (ktype == 0x3A) {
         if (kval_len < 2 || kval_len > 6) {
-            PrintAndLogEx(ERR, "--key for pin type must be 2-6 bytes (PIN value)");
+            PrintAndLogEx(ERR, "--key for pin type must be 2-6 bytes ( PIN value )");
             return PM3_EINVARG;
         }
     } else {
@@ -2504,7 +2504,7 @@ static int CmdHFFmcosPinReset(const char *Cmd) {
         return PM3_EINVARG;
     }
     if (key_len != 16) {
-        PrintAndLogEx(ERR, "--key must be 16 bytes (change-PIN key)");
+        PrintAndLogEx(ERR, "--key must be 16 bytes ( change-PIN key )");
         return PM3_EINVARG;
     }
     SetAPDULogging(apdu_log);
@@ -2758,7 +2758,7 @@ static int CmdHFFmcosBalance(const char *Cmd) {
     if (sw1 == 0x90 && sw2 == 0x00 && resp_len >= 6) {
         uint32_t balance = ((uint32_t)resp[0] << 24) | ((uint32_t)resp[1] << 16) |
                            ((uint32_t)resp[2] << 8)  | resp[3];
-        PrintAndLogEx(SUCCESS, "Balance (%s): " _GREEN_("%u") " (0x%08X)",
+        PrintAndLogEx(SUCCESS, "Balance ( %s ): " _GREEN_("%u") " ( 0x%08X )",
                       bal_type == 0x01 ? "passbook" : "wallet", balance, balance);
     }
     if (!keep) {
@@ -2876,7 +2876,7 @@ static int CmdHFFmcosCredit(const char *Cmd) {
         if (resp_len >= 2) {
             fmcos_print_sw(resp[resp_len - 2], resp[resp_len - 1]);
         }
-        PrintAndLogEx(ERR, "Phase 1 short response (%d bytes) -- DF selected?", resp_len);
+        PrintAndLogEx(ERR, "Phase 1 short response ( %d bytes ) -- DF selected?", resp_len);
         g_fmcos_session_active = keep;
         if (!keep) {
             DropField();
@@ -2993,7 +2993,7 @@ static int CmdHFFmcosCredit(const char *Cmd) {
 
     // Response: TAC[4] SW[2]
     if (resp_len < 6) {
-        PrintAndLogEx(ERR, "Phase 2 short response (%d bytes)", resp_len);
+        PrintAndLogEx(ERR, "Phase 2 short response ( %d bytes )", resp_len);
         if (!keep) {
             DropField();
         }
@@ -3166,7 +3166,7 @@ static int CmdHFFmcosPurchase(const char *Cmd) {
         if (resp_len >= 2) {
             fmcos_print_sw(resp[resp_len - 2], resp[resp_len - 1]);
         }
-        PrintAndLogEx(ERR, "Phase 1 short response (%d bytes) -- DF selected?", resp_len);
+        PrintAndLogEx(ERR, "Phase 1 short response ( %d bytes ) -- DF selected?", resp_len);
         g_fmcos_session_active = keep;
         if (!keep) {
             DropField();
@@ -3255,7 +3255,7 @@ static int CmdHFFmcosPurchase(const char *Cmd) {
 
     // Response: TAC[4] mac2_card[4] SW[2]
     if (resp_len < 10) {
-        PrintAndLogEx(ERR, "Phase 2 short response (%d bytes)", resp_len);
+        PrintAndLogEx(ERR, "Phase 2 short response ( %d bytes )", resp_len);
         if (!keep) {
             DropField();
         }
@@ -3410,7 +3410,7 @@ static int CmdHFFmcosOverdraft(const char *Cmd) {
         if (resp_len >= 2) {
             fmcos_print_sw(resp[resp_len - 2], resp[resp_len - 1]);
         }
-        PrintAndLogEx(ERR, "Phase 1 short response (%d bytes) -- DF selected?", resp_len);
+        PrintAndLogEx(ERR, "Phase 1 short response ( %d bytes ) -- DF selected?", resp_len);
         g_fmcos_session_active = keep;
         if (!keep) {
             DropField();
@@ -3548,7 +3548,7 @@ static int CmdHFFmcosOverdraft(const char *Cmd) {
 
     if (verify_tac) {
         if (resp_len < 6) {
-            PrintAndLogEx(WARNING, "TAC not present in Phase 2 response (got %d bytes)", resp_len);
+            PrintAndLogEx(WARNING, "TAC not present in Phase 2 response ( got %d bytes )", resp_len);
         } else {
             // TAC key: XOR of the two 8-byte halves of the internal key (same as credit/purchase)
             uint8_t tac_key[8];
@@ -3591,7 +3591,7 @@ static int CmdHFFmcosOverdraft(const char *Cmd) {
             }
         }
     } else if (resp_len >= 6) {
-        PrintAndLogEx(INFO, "TAC (unverified): %s", sprint_hex(resp, 4));
+        PrintAndLogEx(INFO, "TAC ( unverified ): %s", sprint_hex(resp, 4));
     }
 
     if (!keep) {
@@ -3642,7 +3642,7 @@ static int CmdHFFmcosBlock(const char *Cmd) {
         return PM3_EINVARG;
     }
     if (key_len != 8 && key_len != 16) {
-        PrintAndLogEx(ERR, "Key must be 8 bytes (DES) or 16 bytes (3DES)");
+        PrintAndLogEx(ERR, "Key must be 8 bytes ( DES ) or 16 bytes ( 3DES )");
         return PM3_EINVARG;
     }
 
@@ -3714,7 +3714,7 @@ static int CmdHFFmcosBlock(const char *Cmd) {
         if (block_card) {
             PrintAndLogEx(SUCCESS, "Card " _GREEN_("blocked"));
         } else {
-            PrintAndLogEx(SUCCESS, "Application " _GREEN_("blocked") " (%s)",
+            PrintAndLogEx(SUCCESS, "Application " _GREEN_("blocked") " ( %s )",
                           permanent ? "permanent" : "temporary");
         }
     } else {
@@ -3753,7 +3753,7 @@ static int CmdHFFmcosUnblock(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (key_len != 8 && key_len != 16) {
-        PrintAndLogEx(ERR, "Key must be 8 bytes (DES) or 16 bytes (3DES)");
+        PrintAndLogEx(ERR, "Key must be 8 bytes ( DES ) or 16 bytes ( 3DES )");
         return PM3_EINVARG;
     }
 
@@ -3943,7 +3943,7 @@ static int CmdHFFmcosHistory(const char *Cmd) {
     }
 
     if (found == 0) {
-        PrintAndLogEx(INFO, "(no records found)");
+        PrintAndLogEx(INFO, "( no records found )");
     } else {
         PrintAndLogEx(SUCCESS, "%d record%s", found, found == 1 ? "" : "s");
     }
@@ -4131,7 +4131,7 @@ static int CmdHFFmcosTidSetAuth(const char *Cmd) {
     uint8_t sw1 = resp[resp_len - 2], sw2 = resp[resp_len - 1];
     fmcos_print_sw(sw1, sw2);
     if (sw1 == 0x90 && sw2 == 0x00) {
-        PrintAndLogEx(SUCCESS, "SET INTERNAL AUTH " _GREEN_("OK") " (key %s)",
+        PrintAndLogEx(SUCCESS, "SET INTERNAL AUTH " _GREEN_("OK") " ( key %s )",
                       lock ? _RED_("locked") : "unlocked");
     } else {
         PrintAndLogEx(FAILED, "SET INTERNAL AUTH " _RED_("failed"));
@@ -4233,7 +4233,7 @@ static int CmdHFFmcosTidProvision(const char *Cmd) {
     do { \
         if (fmcos_send_apdu((apdu_ptr), (apdu_sz), (act), (lon), resp, &resp_len) != PM3_SUCCESS || \
                 resp_len < 2 || resp[resp_len-2] != 0x90 || resp[resp_len-1] != 0x00) { \
-            PrintAndLogEx(FAILED, label " " _RED_("failed") " (SW:%02X%02X)", \
+            PrintAndLogEx(FAILED, label " " _RED_("failed") " ( SW:%02X%02X )", \
                           resp_len >= 2 ? resp[resp_len-2] : 0, \
                           resp_len >= 2 ? resp[resp_len-1] : 0); \
             goto tid_provision_fail; \

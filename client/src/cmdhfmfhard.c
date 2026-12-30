@@ -416,7 +416,7 @@ static void init_bitflip_bitarrays(void) {
                     bitflip_bitarrays[odd_even][bitflip] = bitset;
                     count_bitflip_bitarrays[odd_even][bitflip] = count;
 #if defined (DEBUG_REDUCTION)
-                    PrintAndLogEx(INFO, "(%03" PRIx16 " %s:%5.1f%%) ", bitflip, odd_even ? "odd " : "even", (float)count / (1 << 24) * 100.0);
+                    PrintAndLogEx(INFO, "( %03" PRIx16 " %s:%5.1f%% ) ", bitflip, odd_even ? "odd " : "even", (float)count / (1 << 24) * 100.0);
                     line++;
                     if (line == 8) {
                         PrintAndLogEx(NORMAL, "");
@@ -442,7 +442,7 @@ static void init_bitflip_bitarrays(void) {
                 LZ4F_decompressionContext_t ctx;
                 LZ4F_errorCode_t result = LZ4F_createDecompressionContext(&ctx, LZ4F_VERSION);
                 if (LZ4F_isError(result)) {
-                    PrintAndLogEx(ERR, "File read error with %s (3) Failed to create decompression context: %s. Aborting...\n", state_file_name, LZ4F_getErrorName(result));
+                    PrintAndLogEx(ERR, "File read error with %s ( 3 ) Failed to create decompression context: %s. Aborting...\n", state_file_name, LZ4F_getErrorName(result));
                     free(compressed_data);
                     free(uncompressed_data);
                     exit(5);
@@ -457,12 +457,12 @@ static void init_bitflip_bitarrays(void) {
                 free(compressed_data);
 
                 if (LZ4F_isError(result)) {
-                    PrintAndLogEx(ERR, "File read error with %s (3) %s. Aborting...\n", state_file_name, LZ4F_getErrorName(result));
+                    PrintAndLogEx(ERR, "File read error with %s ( 3 ) %s. Aborting...\n", state_file_name, LZ4F_getErrorName(result));
                     free(uncompressed_data);
                     exit(5);
                 }
                 if (generated_output_size != expected_output_size) {
-                    PrintAndLogEx(ERR, "File read error with %s (3) got %zu instead of %zu bytes. Aborting...\n", state_file_name, generated_output_size, expected_output_size);
+                    PrintAndLogEx(ERR, "File read error with %s ( 3 ) got %zu instead of %zu bytes. Aborting...\n", state_file_name, generated_output_size, expected_output_size);
                     free(uncompressed_data);
                     exit(5);
                 }
@@ -482,7 +482,7 @@ static void init_bitflip_bitarrays(void) {
                     bitflip_bitarrays[odd_even][bitflip] = bitset;
                     count_bitflip_bitarrays[odd_even][bitflip] = count;
 #if defined (DEBUG_REDUCTION)
-                    PrintAndLogEx(INFO, "(%03" PRIx16 " %s:%5.1f%%) ", bitflip, odd_even ? "odd " : "even", (float)count / (1 << 24) * 100.0);
+                    PrintAndLogEx(INFO, "( %03" PRIx16 " %s:%5.1f%% ) ", bitflip, odd_even ? "odd " : "even", (float)count / (1 << 24) * 100.0);
                     line++;
                     if (line == 8) {
                         PrintAndLogEx(NORMAL, "");
@@ -523,7 +523,7 @@ static void init_bitflip_bitarrays(void) {
                     bitflip_bitarrays[odd_even][bitflip] = bitset;
                     count_bitflip_bitarrays[odd_even][bitflip] = count;
 #if defined (DEBUG_REDUCTION)
-                    PrintAndLogEx(INFO, "(%03" PRIx16 " %s:%5.1f%%) ", bitflip, odd_even ? "odd " : "even", (float)count / (1 << 24) * 100.0);
+                    PrintAndLogEx(INFO, "( %03" PRIx16 " %s:%5.1f%% ) ", bitflip, odd_even ? "odd " : "even", (float)count / (1 << 24) * 100.0);
                     line++;
                     if (line == 8) {
                         PrintAndLogEx(NORMAL, "");
@@ -571,14 +571,14 @@ static void init_bitflip_bitarrays(void) {
     }
     qsort(all_effective_bitflip, num_1st_byte_effective_bitflips, sizeof(uint16_t), compare_count_bitflip_bitarrays);
 #if defined (DEBUG_REDUCTION)
-    PrintAndLogEx(INFO, "1st byte effective bitflips (%d): ", num_1st_byte_effective_bitflips);
+    PrintAndLogEx(INFO, "1st byte effective bitflips ( %d ): ", num_1st_byte_effective_bitflips);
     for (uint16_t i = 0; i < num_1st_byte_effective_bitflips; i++) {
         PrintAndLogEx(INFO, "%03x ",  all_effective_bitflip[i]);
     }
 #endif
     qsort(all_effective_bitflip + num_1st_byte_effective_bitflips, num_all_effective_bitflips - num_1st_byte_effective_bitflips, sizeof(uint16_t), compare_count_bitflip_bitarrays);
 #if defined (DEBUG_REDUCTION)
-    PrintAndLogEx(INFO, "2nd byte effective bitflips (%d): ", num_all_effective_bitflips - num_1st_byte_effective_bitflips);
+    PrintAndLogEx(INFO, "2nd byte effective bitflips ( %d ): ", num_all_effective_bitflips - num_1st_byte_effective_bitflips);
     for (uint16_t i = num_1st_byte_effective_bitflips; i < num_all_effective_bitflips; i++) {
         PrintAndLogEx(INFO, "%03x ",  all_effective_bitflip[i]);
     }
@@ -1147,7 +1147,7 @@ static float check_smallest_bitflip_bitarrays(void) {
 #if defined (DEBUG_REDUCTION)
     uint32_t num_odd = nonces[best_first_byte_smallest_bitarray].num_states_bitarray[ODD_STATE];
     uint32_t num_even = nonces[best_first_byte_smallest_bitarray].num_states_bitarray[EVEN_STATE]; // * (float)nonces[best_first_byte_smallest_bitarray^0x80].num_states_bitarray[EVEN_STATE] / num_all_bitflips_bitarray[EVEN_STATE];
-    PrintAndLogEx(INFO, "0x%02x: %8d * %8d = %12" PRIu64 " (2^%1.1f)\n", best_first_byte_smallest_bitarray, num_odd, num_even, (uint64_t)num_odd * num_even, log((uint64_t)num_odd * num_even) / log(2.0));
+    PrintAndLogEx(INFO, "0x%02x: %8d * %8d = %12" PRIu64 " ( 2^%1.1f )\n", best_first_byte_smallest_bitarray, num_odd, num_even, (uint64_t)num_odd * num_even, log((uint64_t)num_odd * num_even) / log(2.0));
 #endif
     return (float)smallest / 2.0;
 }
@@ -1408,7 +1408,7 @@ static int read_nonce_file(char *filename) {
         }
     }
     if (got_match == false) {
-        PrintAndLogEx(FAILED, "No match for the First_Byte_Sum (%u), is the card a genuine MFC Ev1? ", first_byte_Sum);
+        PrintAndLogEx(FAILED, "No match for the First_Byte_Sum ( %u ), is the card a genuine MFC Ev1? ", first_byte_Sum);
         return PM3_ESOFT;
     }
     return PM3_SUCCESS;
@@ -1671,7 +1671,7 @@ static int simulate_acquire_nonces(void) {
                 }
 
                 if (got_match == false) {
-                    PrintAndLogEx(FAILED, "No match for the First_Byte_Sum (%u), is the card a genuine MFC Ev1? ", first_byte_Sum);
+                    PrintAndLogEx(FAILED, "No match for the First_Byte_Sum ( %u ), is the card a genuine MFC Ev1? ", first_byte_Sum);
                     return PM3_ESOFT;
                 }
 
@@ -1873,7 +1873,7 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
                     }
 
                     if (got_match == false) {
-                        PrintAndLogEx(FAILED, "No match for the First_Byte_Sum (%u), is the card a genuine MFC Ev1? ", first_byte_Sum);
+                        PrintAndLogEx(FAILED, "No match for the First_Byte_Sum ( %u ), is the card a genuine MFC Ev1? ", first_byte_Sum);
                         res = PM3_EWRONGANSWER;
                         goto out;
                     }
@@ -2098,7 +2098,7 @@ static bool all_bitflips_match(uint8_t byte, uint32_t state, odd_even_t odd_even
 
 # ifdef DEBUG_KEY_ELIMINATION
             if (known_target_key != -1 && state == test_state[odd_even]) {
-                PrintAndLogEx(INFO, "all_bitflips_match() 1st Byte: %s test state (0x%06x): Eliminated. Bytes = %02x, %02x, Common Bits = %d\n",
+                PrintAndLogEx(INFO, "all_bitflips_match() 1st Byte: %s test state ( 0x%06x ): Eliminated. Bytes = %02x, %02x, Common Bits = %d\n",
                               odd_even == ODD_STATE ? "odd" : "even",
                               test_state[odd_even],
                               byte,

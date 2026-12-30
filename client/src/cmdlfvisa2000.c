@@ -126,7 +126,7 @@ int demodVisa2k(bool verbose) {
 
     // test checksums
     if (chk != calc) {
-        PrintAndLogEx(DEBUG, "DEBUG: error: Visa2000 checksum (%s) %x - %x\n", _RED_("fail"), chk, calc);
+        PrintAndLogEx(DEBUG, "DEBUG: error: Visa2000 checksum ( %s ) %x - %x\n", _RED_("fail"), chk, calc);
         restore_graphbuffer(saveState);
         free_buffer_savestate(saveState);
         return PM3_ESOFT;
@@ -135,7 +135,7 @@ int demodVisa2k(bool verbose) {
     uint8_t calc_par = visa_parity(raw2);
     uint8_t chk_par = (raw3 & 0xFF0) >> 4;
     if (calc_par != chk_par) {
-        PrintAndLogEx(DEBUG, "DEBUG: error: Visa2000 parity (%s) %x - %x\n", _RED_("fail"), chk_par, calc_par);
+        PrintAndLogEx(DEBUG, "DEBUG: error: Visa2000 parity ( %s ) %x - %x\n", _RED_("fail"), chk_par, calc_par);
         restore_graphbuffer(saveState);
         free_buffer_savestate(saveState);
         return PM3_ESOFT;

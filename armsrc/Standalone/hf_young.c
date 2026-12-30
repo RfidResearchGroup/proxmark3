@@ -43,7 +43,7 @@ typedef struct {
 
 
 void ModInfo(void) {
-    DbpString("  HF Mifare sniff/simulation - (Craig Young)");
+    DbpString("  HF Mifare sniff/simulation - ( Craig Young )");
 }
 
 void RunMod(void) {
@@ -92,7 +92,7 @@ void RunMod(void) {
                         selected = (selected + 1) % OPTS;
                         break; // playing = 1;
                     } else {
-                        Dbprintf("Button press detected but no stored tag to play. (Ignoring button)");
+                        Dbprintf("Button press detected but no stored tag to play. ( Ignoring button )");
                         SpinDelay(300);
                     }
                 }
@@ -257,10 +257,10 @@ void RunMod(void) {
                         DbpString("Mifare Classic 1k");
                         SimulateIso14443aTag(1, flags, data, 0);
                     } else if (uids[selected].sak == 0x18 && uids[selected].atqa[0] == 0x02 && uids[selected].atqa[1] == 0) {
-                        DbpString("Mifare Classic 4k (4b uid)");
+                        DbpString("Mifare Classic 4k ( 4b uid )");
                         SimulateIso14443aTag(8, flags, data, 0);
                     } else if (uids[selected].sak == 0x08 && uids[selected].atqa[0] == 0x44 && uids[selected].atqa[1] == 0) {
-                        DbpString("Mifare Classic 4k (7b uid)");
+                        DbpString("Mifare Classic 4k ( 7b uid )");
                         SimulateIso14443aTag(8, flags, data, 0);
                     } else if (uids[selected].sak == 0x00 && uids[selected].atqa[0] == 0x44 && uids[selected].atqa[1] == 0) {
                         DbpString("Mifare Ultralight");

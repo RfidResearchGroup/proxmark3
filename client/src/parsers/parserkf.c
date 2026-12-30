@@ -774,7 +774,7 @@ static void rkf_print_tcci(const rkf_tcci_t *t) {
     PrintAndLogEx(INFO, RKF_LABEL " %u  ( %s )", "MAD info byte", t->mad_info,
                   (t->mad_info == 0) ? "MAD not available" : "unknown");
     PrintAndLogEx(INFO, RKF_LABEL " %u%s", "Card version", t->card_version,
-                  (t->card_version == 2) ? "" : _YELLOW_("  ( RKF-0022/0023 describe version 2 )"));
+                  (t->card_version == 2) ? "" : "  ( " _YELLOW_("RKF-0022/0023 describe version 2") " )");
     rkf_print_aid("Card provider", t->card_provider);
 
     rkf_date_str(t->validity_end, buf, sizeof(buf));
@@ -835,7 +835,7 @@ static void rkf_read_tcas(const uint8_t *blk, rkf_tcas_t *t) {
 static void rkf_print_tcas(const rkf_tcas_t *t, uint8_t instance, uint8_t sector, uint8_t block) {
 
     PrintAndLogEx(INFO, "");
-    PrintAndLogEx(INFO, "--- " _CYAN_("TCAS (%u), applications status") " --- S%u:B%u",
+    PrintAndLogEx(INFO, "--- " _CYAN_("TCAS") " ( " _CYAN_("%u") " )" _CYAN_(", applications status") " --- S%u:B%u",
                   instance, sector, block);
     PrintAndLogEx(INFO, RKF_LABEL " %02X  ( %s )", "Identifier", t->identifier,
                   (t->identifier == RKF_TCAS_IDENTIFIER) ? _GREEN_("ok") : _RED_("fail"));
@@ -970,7 +970,7 @@ static void rkf_print_tcpu(const uint8_t *dump, size_t dumplen, uint8_t sector,
         }
 
         bool live = (current == b);
-        PrintAndLogEx(INFO, "  " _CYAN_("dynamic data (%u)") " %s", b,
+        PrintAndLogEx(INFO, "  " _CYAN_("dynamic data") " ( " _CYAN_("%u") " )" " %s", b,
                       live ? _GREEN_("<- current") : "");
 
         PrintAndLogEx(INFO, RKF_LABEL "   %u", "  Transaction no", (uint16_t)rkf_bits(dy, 0, 16));
@@ -1133,7 +1133,7 @@ static void rkf_print_tcdb(const uint8_t *dump, size_t dumplen, uint8_t sector, 
             continue;
         }
 
-        PrintAndLogEx(INFO, "  " _CYAN_("dynamic data (%u)") " %s", b,
+        PrintAndLogEx(INFO, "  " _CYAN_("dynamic data") " ( " _CYAN_("%u") " )" " %s", b,
                       (current == b) ? _GREEN_("<- current") : "");
 
         uint8_t status = (uint8_t)rkf_bits(dy, 0, 8);

@@ -101,7 +101,7 @@ bool IsHIDSamPresent(bool verbose) {
         // By construction K can't go above 15
         char sam_name[16] = {0};
         memcpy(sam_name, &card.atr[card.atr_len - 1 - K], K);
-        PrintAndLogEx(SUCCESS, "SAM (%s) detected", sam_name);
+        PrintAndLogEx(SUCCESS, "SAM ( %s ) detected", sam_name);
     }
     return true;
 }

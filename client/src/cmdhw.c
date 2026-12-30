@@ -61,7 +61,7 @@ static void lookup_chipid_short(uint32_t iChipID, uint32_t mem_used, uint32_t fl
     if (IfPm5()) {
         PrintAndLogEx(NORMAL, "    MCU....... " _YELLOW_("%s"), "AT32F437");
         uint32_t mem_kb = flash_size / 1024;
-        PrintAndLogEx(NORMAL, "    Memory.... " _YELLOW_("%u") " KB ( " _YELLOW_("%2.0f%%") " used )"
+        PrintAndLogEx(NORMAL, "    Memory.... " _YELLOW_("%u") " KB ( " _YELLOW_("%2.0f") "%% used )"
                       , mem_kb
                       , mem_kb == 0 ? 0.0f : (float)mem_used / (mem_kb * 1024) * 100
                      );
@@ -165,7 +165,7 @@ static void lookup_chipid_short(uint32_t iChipID, uint32_t mem_used, uint32_t fl
             break;
     }
 
-    PrintAndLogEx(NORMAL, "    Memory.... " _YELLOW_("%u") " KB ( " _YELLOW_("%2.0f%%") " used )"
+    PrintAndLogEx(NORMAL, "    Memory.... " _YELLOW_("%u") " KB ( " _YELLOW_("%2.0f") "%% used )"
                   , mem_avail
                   , mem_avail == 0 ? 0.0f : (float)mem_used / (mem_avail * 1024) * 100
                  );
@@ -181,7 +181,7 @@ static void lookupChipID(uint32_t iChipID, uint32_t mem_used, uint32_t flash_siz
     if (IfPm5()) {
         PrintAndLogEx(NORMAL, "  --= uC: AT32F437");
         uint32_t mem_kb = flash_size / 1024;
-        PrintAndLogEx(NORMAL, "  --= Nonvolatile Program Memory Size: %u KB, Used: %u bytes (%2.0f%%)"
+        PrintAndLogEx(NORMAL, "  --= Nonvolatile Program Memory Size: %u KB, Used: %u bytes ( " _YELLOW_("%2.0f") "%% used )"
                       , mem_kb
                       , mem_used
                       , mem_kb == 0 ? 0.0f : (float)mem_used / (mem_kb * 1024) * 100
@@ -439,7 +439,7 @@ static void lookupChipID(uint32_t iChipID, uint32_t mem_used, uint32_t flash_siz
             break;
     }
 
-    PrintAndLogEx(NORMAL, "  --= %s " _YELLOW_("%uK") " bytes ( " _YELLOW_("%2.0f%%") " used )"
+    PrintAndLogEx(NORMAL, "  --= %s " _YELLOW_("%uK") " bytes ( " _YELLOW_("%2.0f") "%% used )"
                   , asBuff
                   , mem_avail
                   , mem_avail == 0 ? 0.0f : (float)mem_used / (mem_avail * 1024) * 100
@@ -870,7 +870,7 @@ static int CmdSetHFThreshold(const char *Cmd) {
         if (res == PM3_EDEVNOTSUPP && !read_only) {
             PrintAndLogEx(WARNING, "HF threshold read unavailable. Using defaults for omitted values.");
         } else if (res != PM3_SUCCESS) {
-            PrintAndLogEx(WARNING, "Cannot read HF thresholds (status %d)", res);
+            PrintAndLogEx(WARNING, "Cannot read HF thresholds ( status %d )", res);
             return res;
         } else if (read_only) {
             PrintAndLogEx(INFO, "14a reader... " _YELLOW_("%u"), params.threshold);
@@ -1037,7 +1037,7 @@ static int CmdDecay(const char *Cmd) {
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "-------- " _CYAN_("HF Decay Measurement") " ----------");
-    PrintAndLogEx(SUCCESS, "Baseline (field on).... " _YELLOW_("%d") " mV  (%.2f V)",
+    PrintAndLogEx(SUCCESS, "Baseline ( field on ).. " _YELLOW_("%d") " mV  ( %.2f V )",
                   baseline_mv, baseline_mv / 1000.0);
     PrintAndLogEx(SUCCESS, "Samples captured....... %d", num_samples);
     PrintAndLogEx(SUCCESS, "Sample interval........ ~%d us", sample_interval_us);
@@ -1083,16 +1083,16 @@ static int CmdDecay(const char *Cmd) {
         uint32_t t_half_us = (num_samples > 1)
                              ? (uint32_t)t_half_idx * measure_window_us / (num_samples - 1)
                              : 0;
-        PrintAndLogEx(SUCCESS, "Time to 50%% decay..... ~" _YELLOW_("%d") " us (sample %d)", t_half_us, t_half_idx);
+        PrintAndLogEx(SUCCESS, "Time to 50%% decay..... ~" _YELLOW_("%d") " us ( sample %d )", t_half_us, t_half_idx);
     } else {
         PrintAndLogEx(INFO, "Voltage did not reach 50%% decay within measurement window");
     }
 
     uint16_t final_mv = samples[num_samples - 1];
     double final_pct = (ref_mv > 0) ? 100.0 * final_mv / ref_mv : 0;
-    PrintAndLogEx(SUCCESS, "Final voltage.......... %d raw (%.1f%% of peak)", final_mv, final_pct);
+    PrintAndLogEx(SUCCESS, "Final voltage.......... %d raw ( %.1f%% of peak )", final_mv, final_pct);
     PrintAndLogEx(NORMAL, "");
-    PrintAndLogEx(INFO, "Note: decay samples use fast ADC (~5us/sample, relative values)");
+    PrintAndLogEx(INFO, "Note: decay samples use fast ADC ( ~5us/sample, relative values )");
 
     // Load into graph window
     for (uint16_t i = 0; i < num_samples; i++) {
@@ -1103,7 +1103,7 @@ static int CmdDecay(const char *Cmd) {
     RepaintGraphWindow();
 
     PrintAndLogEx(NORMAL, "");
-    PrintAndLogEx(INFO, "Decay curve loaded into graph window (mV vs sample index)");
+    PrintAndLogEx(INFO, "Decay curve loaded into graph window ( mV vs sample index )");
     PrintAndLogEx(NORMAL, "");
 
     return PM3_SUCCESS;
@@ -1512,7 +1512,7 @@ static int CmdTearoff(const char *Cmd) {
         PrintAndLogEx(INFO, "  hf iclass creditepurse");
         PrintAndLogEx(INFO, "  hf iclass wrbl");
         PrintAndLogEx(INFO, "  hf mf wrbl");
-        PrintAndLogEx(INFO, "  hf mfu wrbl (with --skip 3)");
+        PrintAndLogEx(INFO, "  hf mfu wrbl ( with --skip 3 )");
         PrintAndLogEx(INFO, "  hf topaz wrbl");
         PrintAndLogEx(INFO, "  lf em 4x05 write");
         PrintAndLogEx(INFO, "  lf em 4x50 wrbl");
@@ -1575,7 +1575,7 @@ static int CmdTia(const char *Cmd) {
     CLIExecWithReturn(ctx, Cmd, argtable, true);
     CLIParserFree(ctx);
 
-    PrintAndLogEx(INFO, "Triggering new Timing Interval Acquisition (TIA)...");
+    PrintAndLogEx(INFO, "Triggering new Timing Interval Acquisition ( TIA )...");
     clearCommandBuffer();
     SendCommandNG(CMD_TIA, NULL, 0);
     PacketResponseNG resp;
@@ -1674,7 +1674,7 @@ static int CmdPing(const char *Cmd) {
         tus = usclock() - tus;
         double tms = (double)tus / 1000.0;
         if (resp.status != PM3_SUCCESS) {
-            PrintAndLogEx(ERR, "Ping failed (status %d)", resp.status);
+            PrintAndLogEx(ERR, "Ping failed ( status %d )", resp.status);
             return resp.status;
         }
         if (resp.length != len) {
@@ -2084,7 +2084,7 @@ void pm3_version(bool verbose, bool oneliner) {
 #ifdef HAVE_BLUEZ
     PrintAndLogEx(NORMAL, "  Native BT support......... " _GREEN_("present"));
 #elif defined(HAVE_COREBLUETOOTH)
-    PrintAndLogEx(NORMAL, "  Native BT support......... " _GREEN_("present") " (CoreBluetooth BLE)");
+    PrintAndLogEx(NORMAL, "  Native BT support......... " _GREEN_("present") " ( CoreBluetooth BLE )");
 #else
     PrintAndLogEx(NORMAL, "  Native BT support......... " _YELLOW_("absent"));
 #endif
@@ -2120,7 +2120,7 @@ void pm3_version(bool verbose, bool oneliner) {
             if (IfPm5()) {
                 PrintAndLogEx(NORMAL, "  Firmware.................. " _GREEN_("PM5"));
                 PrintAndLogEx(NORMAL, "  External flash............ %s", IfPm3Flash() ? _GREEN_("present") : _YELLOW_("absent"));
-                PrintAndLogEx(NORMAL, "  BWM (battery/wireless).... %s", pm5_bwm_presence());
+                PrintAndLogEx(NORMAL, "  BWM ( battery/wireless ).. %s", pm5_bwm_presence());
             } else if (IfPm3Rdv4Fw()) {
 
                 // validate signature data

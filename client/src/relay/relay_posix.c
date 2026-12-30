@@ -41,7 +41,7 @@ relay_socket_t relay_listen_accept(uint16_t port, relay_socket_t *listen_sock) {
 
     int sock = socket(AF_INET, SOCK_STREAM, 0);
     if (sock < 0) {
-        PrintAndLogEx(ERR, "Failed to create socket (%s)", strerror(errno));
+        PrintAndLogEx(ERR, "Failed to create socket ( %s )", strerror(errno));
         return RELAY_SOCKET_INVALID;
     }
 
@@ -55,13 +55,13 @@ relay_socket_t relay_listen_accept(uint16_t port, relay_socket_t *listen_sock) {
     };
 
     if (bind(sock, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
-        PrintAndLogEx(ERR, "Failed to bind to port " _RED_("%u") " (%s)", port, strerror(errno));
+        PrintAndLogEx(ERR, "Failed to bind to port " _RED_("%u") " ( %s )", port, strerror(errno));
         close(sock);
         return RELAY_SOCKET_INVALID;
     }
 
     if (listen(sock, 1) < 0) {
-        PrintAndLogEx(ERR, "Failed to listen on socket (%s)", strerror(errno));
+        PrintAndLogEx(ERR, "Failed to listen on socket ( %s )", strerror(errno));
         close(sock);
         return RELAY_SOCKET_INVALID;
     }
@@ -70,7 +70,7 @@ relay_socket_t relay_listen_accept(uint16_t port, relay_socket_t *listen_sock) {
 
     int client = accept(sock, NULL, NULL);
     if (client < 0) {
-        PrintAndLogEx(ERR, "Failed to accept connection (%s)", strerror(errno));
+        PrintAndLogEx(ERR, "Failed to accept connection ( %s )", strerror(errno));
         close(sock);
         return RELAY_SOCKET_INVALID;
     }
@@ -86,7 +86,7 @@ relay_socket_t relay_connect(const char *ip, uint16_t port) {
 
     int sock = socket(AF_INET, SOCK_STREAM, 0);
     if (sock < 0) {
-        PrintAndLogEx(ERR, "Failed to create socket (%s)", strerror(errno));
+        PrintAndLogEx(ERR, "Failed to create socket ( %s )", strerror(errno));
         return RELAY_SOCKET_INVALID;
     }
 
@@ -101,7 +101,7 @@ relay_socket_t relay_connect(const char *ip, uint16_t port) {
     }
 
     if (connect(sock, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
-        PrintAndLogEx(ERR, "Connection error to %s:%u (%s)", ip, port, strerror(errno));
+        PrintAndLogEx(ERR, "Connection error to %s:%u ( %s )", ip, port, strerror(errno));
         close(sock);
         return RELAY_SOCKET_INVALID;
     }

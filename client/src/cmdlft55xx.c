@@ -153,7 +153,7 @@ static void t55xx_psk_untrim_head(buffer_savestate_t st) {
 static bool t55xx_demod_offset(uint8_t *idx) {
 
     if (g_DemodBufferLen < 32) {
-        PrintAndLogEx(DEBUG, "DEBUG: (t55xx) demod buffer holds %zu bits, need 32", g_DemodBufferLen);
+        PrintAndLogEx(DEBUG, "DEBUG: ( t55xx ) demod buffer holds %zu bits, need 32", g_DemodBufferLen);
         return false;
     }
 
@@ -242,7 +242,7 @@ static bool t55xx_stream_holds(uint32_t data) {
             const uint8_t before = config.offset;
             t55xx_anchor(&config, (uint8_t)i);
             if (before != config.offset) {
-                PrintAndLogEx(DEBUG, "DEBUG: (t55xx) re-anchored offset %u -> %u", before, config.offset);
+                PrintAndLogEx(DEBUG, "DEBUG: ( t55xx ) re-anchored offset %u -> %u", before, config.offset);
             }
         }
         return true;
@@ -736,7 +736,7 @@ static bool t55xx_write_needs_anchor(uint8_t block, bool page1, bool usepwd, uin
         return false;
     }
 
-    PrintAndLogEx(DEBUG, "DEBUG: (t55xx) block %u answers %08X rotated before the write, verify at the block boundary", block, data);
+    PrintAndLogEx(DEBUG, "DEBUG: ( t55xx ) block %u answers %08X rotated before the write, verify at the block boundary", block, data);
     return true;
 }
 
@@ -1567,7 +1567,7 @@ static bool t55xx_fsk_st_sync(uint8_t clk, uint8_t invert, uint8_t fchigh, uint8
     if (ok) {
         setDemodBuff(word, sizeof(word), 0);
         setClockGrid(clk, (int)block);
-        PrintAndLogEx(DEBUG, "DEBUG: (t55xx) fsk sequence terminator, block at sample %zu", block);
+        PrintAndLogEx(DEBUG, "DEBUG: ( t55xx ) fsk sequence terminator, block at sample %zu", block);
     }
 
     return ok;
@@ -2050,7 +2050,7 @@ static bool t55xx_demod_yield_ok(uint8_t clk) {
         return true;
     }
 
-    PrintAndLogEx(DEBUG, "DEBUG: (t55xx test) clk %u recovered %zu bits of %zu, too few to trust"
+    PrintAndLogEx(DEBUG, "DEBUG: ( t55xx test ) clk %u recovered %zu bits of %zu, too few to trust"
                   , used
                   , g_DemodBufferLen
                   , expected
@@ -3699,7 +3699,7 @@ static bool test_scan(uint8_t mode, uint8_t *offset, int *fndBitRate, uint8_t cl
         *fndBitRate = bitRate;
         *offset = (uint8_t)idx;
 
-        PrintAndLogEx(DEBUG, "DEBUG: (t55xx test) accepted mode %u clk %u rate %d offset %u bits %zu of %zu"
+        PrintAndLogEx(DEBUG, "DEBUG: ( t55xx test ) accepted mode %u clk %u rate %d offset %u bits %zu of %zu"
                       , mode
                       , clk
                       , bitRate
@@ -3716,7 +3716,7 @@ static bool test_scan(uint8_t mode, uint8_t *offset, int *fndBitRate, uint8_t cl
 bool test(uint8_t mode, uint8_t *offset, int *fndBitRate, uint8_t clk, bool *Q5) {
 
     if (g_debugMode) {
-        PrintAndLogEx(DEBUG, "DEBUG (test) mode %u clk %u dclk %d len %zu : %s", mode, clk, g_DemodClock, g_DemodBufferLen,
+        PrintAndLogEx(DEBUG, "DEBUG ( test ) mode %u clk %u dclk %d len %zu : %s", mode, clk, g_DemodClock, g_DemodBufferLen,
                       sprint_bytebits_bin(g_DemodBuffer, (g_DemodBufferLen > 512) ? 512 : g_DemodBufferLen));
     }
 
@@ -4044,10 +4044,10 @@ int printConfiguration(t55xx_conf_block_t b) {
 
         // both readings live: demodulated word under psk2, candidates under psk3
         PrintAndLogEx(INFO, " Block0............ " _YELLOW_("ambiguous, one of:"));
-        PrintAndLogEx(INFO, "                    %08X " _YELLOW_("( psk2 )"), b.block0);
+        PrintAndLogEx(INFO, "                    %08X " "( " _YELLOW_("psk2") " )", b.block0);
 
         for (size_t i = 0; i < ncand; i++) {
-            PrintAndLogEx(INFO, "                    %08X " _YELLOW_("( psk3 )"), cand[i]);
+            PrintAndLogEx(INFO, "                    %08X " "( " _YELLOW_("psk3") " )", cand[i]);
         }
 
     } else if (ncand > 0) {
@@ -4331,7 +4331,7 @@ static int CmdT55xxReadTrace(const char *Cmd) {
         si += 9;
 
         if (hdr != 0x1FF) {
-            PrintAndLogEx(FAILED, "Invalid Q5/T5555 Trace data header (expected 0x1FF, found %X)", hdr);
+            PrintAndLogEx(FAILED, "Invalid Q5/T5555 Trace data header ( expected 0x1FF, found %X )", hdr);
             return PM3_ESOFT;
         }
 
@@ -4424,8 +4424,8 @@ static int CmdT55xxReadTrace(const char *Cmd) {
 // start: bit index of block 1 in the DemodBuffer
 void printT55x7Trace(t55x7_tracedata_t data, uint8_t start) {
     PrintAndLogEx(INFO, "--- " _CYAN_("T55x7 Trace Information") " ----------------------------------");
-    PrintAndLogEx(INFO, " ACL Allocation class (ISO/IEC 15963-1)  : 0x%02X ( %d )", data.acl, data.acl);
-    PrintAndLogEx(INFO, " MFC Manufacturer ID (ISO/IEC 7816-6)    : 0x%02X ( %d ) - %s", data.mfc, data.mfc, getTagInfo(data.mfc));
+    PrintAndLogEx(INFO, " ACL Allocation class ( ISO/IEC 15963-1 )  : 0x%02X ( %d )", data.acl, data.acl);
+    PrintAndLogEx(INFO, " MFC Manufacturer ID ( ISO/IEC 7816-6 )  : 0x%02X ( %d ) - %s", data.mfc, data.mfc, getTagInfo(data.mfc));
     PrintAndLogEx(INFO, " CID                                     : 0x%02X ( %d ) - %s", data.cid, data.cid, GetModelStrFromCID(data.cid));
     PrintAndLogEx(INFO, " ICR IC Revision                         : %d", data.icr);
     PrintAndLogEx(INFO, " Manufactured");
@@ -5159,10 +5159,10 @@ char *GetPskCfStr(uint32_t id, bool q5) {
             if (q5)
                 snprintf(retStr, sizeof(buf), "%u - RF/8", id);
             else
-                snprintf(retStr, sizeof(buf), "%u - " _RED_("(Unknown)"), id);
+                snprintf(retStr, sizeof(buf), "%u - " "( " _RED_("unknown") " )", id);
             break;
         default:
-            snprintf(retStr, sizeof(buf), "%u - " _RED_("(Unknown)"), id);
+            snprintf(retStr, sizeof(buf), "%u - " "( " _RED_("unknown") " )", id);
             break;
     }
     return buf;
@@ -5201,7 +5201,7 @@ char *GetBitRateStr(uint32_t id, bool xmode) {
                 snprintf(retStr, sizeof(buf), "%u - "_GREEN_("RF/128"), id);
                 break;
             default:
-                snprintf(retStr, sizeof(buf), "%u - " _RED_("(Unknown)"), id);
+                snprintf(retStr, sizeof(buf), "%u - " "( " _RED_("unknown") " )", id);
                 break;
         }
     }
@@ -5229,7 +5229,7 @@ char *GetModulationStr(uint32_t id, bool xmode) {
 
     switch (id) {
         case 0:
-            snprintf(retStr, sizeof(buf), "%u - DIRECT (ASK/NRZ)", id);
+            snprintf(retStr, sizeof(buf), "%u - DIRECT ( ASK/NRZ )", id);
             break;
         case 1:
             snprintf(retStr, sizeof(buf), "%u - PSK 1 phase change when input changes", id);
@@ -5262,7 +5262,7 @@ char *GetModulationStr(uint32_t id, bool xmode) {
             snprintf(retStr, sizeof(buf), "%u - %s", id, (xmode) ? "Biphase a - AKA Conditional Dephase Encoding(CDP)" : _YELLOW_("Reserved"));
             break;
         default:
-            snprintf(retStr, sizeof(buf), "0x%02X " _RED_("(Unknown)"), id);
+            snprintf(retStr, sizeof(buf), "0x%02X " "( " _RED_("unknown") " )", id);
             break;
     }
     return buf;
@@ -5286,7 +5286,7 @@ char *GetDownlinkModeStr(uint8_t downlink_mode) {
             snprintf(retStr, sizeof(buf), "1 of 4 coding reference");
             break;
         default:
-            snprintf(retStr, sizeof(buf), _RED_("(Unknown)"));
+            snprintf(retStr, sizeof(buf), "( " _RED_("unknown") " )");
             break;
     }
     return buf;
@@ -5343,16 +5343,16 @@ char *GetConfigBlock0Source(uint8_t id) {
 
     switch (id) {
         case AUTODETECT:
-            snprintf(retStr, sizeof(buf), _YELLOW_("(auto detect)"));
+            snprintf(retStr, sizeof(buf), "( " _YELLOW_("auto detect") " )");
             break;
         case USERSET:
-            snprintf(retStr, sizeof(buf), _YELLOW_("(user set)"));
+            snprintf(retStr, sizeof(buf), "( " _YELLOW_("user set") " )");
             break;
         case TAGREAD:
-            snprintf(retStr, sizeof(buf), _GREEN_("(tag read)"));
+            snprintf(retStr, sizeof(buf), "( " _GREEN_("tag read") " )");
             break;
         default:
-            snprintf(retStr, sizeof(buf), _RED_("(n/a)"));
+            snprintf(retStr, sizeof(buf), "( " _RED_("n/a") " )");
             break;
     }
     return buf;
@@ -5360,7 +5360,7 @@ char *GetConfigBlock0Source(uint8_t id) {
 
 char *GetSelectedModulationStr(uint8_t id) {
 
-    static char buf[20];
+    static char buf[30];
     char *retStr = buf;
 
     switch (id) {
@@ -5398,10 +5398,10 @@ char *GetSelectedModulationStr(uint8_t id) {
             snprintf(retStr, sizeof(buf), "BIPHASE");
             break;
         case DEMOD_BIa:
-            snprintf(retStr, sizeof(buf), "BIPHASEa - (CDP)");
+            snprintf(retStr, sizeof(buf), "BIPHASEa - ( CDP )");
             break;
         default:
-            snprintf(retStr, sizeof(buf), _RED_("(Unknown)"));
+            snprintf(retStr, sizeof(buf), "( " _RED_("unknown") " )");
             break;
     }
     return buf;
@@ -5487,7 +5487,7 @@ static int CmdResetRead(const char *Cmd) {
     }
 
     if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(WARNING, "Reset capture failed (status %d)", resp.status);
+        PrintAndLogEx(WARNING, "Reset capture failed ( status %d )", resp.status);
         return resp.status;
     }
 
@@ -5641,7 +5641,7 @@ static int CmdT55xxWipe(const char *Cmd) {
     if (downlink_mode != T55XX_DLMODE_FIXED) { // Detect found a different mode so card must support
         snprintf(pwcmd, sizeof(wcmd), "-b 3 --pg1 -d 00000000 --r%u", downlink_mode);
         if (CmdT55xxWriteBlock(pwcmd) != PM3_SUCCESS) {
-            PrintAndLogEx(WARNING, "Warning: failed writing block 3 page 1 (config)");
+            PrintAndLogEx(WARNING, "Warning: failed writing block 3 page 1 ( config )");
         }
         memset(wcmd, 0x00, sizeof(wcmd));
     }
@@ -6512,7 +6512,7 @@ static bool t55xx_trace_preamble_match(void) {
     size_t start_idx = 0;
     if (preambleSearchEx(g_DemodBuffer, preamble_acl, sizeof(preamble_acl), &size, &start_idx, false) &&
             (size == 32 || size == 64) && (start_idx + 16 <= g_DemodBufferLen)) {
-        PrintAndLogEx(DEBUG, "DEBUG: (t55xx) page-1 ACL at %zu period %zu, manufacturer " _YELLOW_("0x%02X")
+        PrintAndLogEx(DEBUG, "DEBUG: ( t55xx ) page-1 ACL at %zu period %zu, manufacturer " _YELLOW_("0x%02X")
                       , start_idx
                       , size
                       , (uint8_t)bytebits_to_byte(g_DemodBuffer + start_idx + 8, 8)

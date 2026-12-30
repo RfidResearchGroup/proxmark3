@@ -219,7 +219,7 @@ void hash2(uint8_t *key64, uint8_t *outp_keytable) {
 
 #ifndef ON_DEVICE
     if (g_debugMode > 0) {
-        PrintAndLogEx(DEBUG, "High security custom key (Kcus):");
+        PrintAndLogEx(DEBUG, "High security custom key ( Kcus ):");
         PrintAndLogEx(DEBUG, "z0  %s", sprint_hex(z[0], 8));
     }
 #endif

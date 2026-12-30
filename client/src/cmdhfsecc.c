@@ -108,7 +108,7 @@ static int CmdHFHIDConfigCardInfo(const char *Cmd) {
         return res;
     }
     if (resplen < 2) {
-        PrintAndLogEx(ERR, "Response too short (%d byte(s))", resplen);
+        PrintAndLogEx(ERR, "Response too short ( %d byte(s) )", resplen);
         return PM3_ESOFT;
     }
 
@@ -129,7 +129,7 @@ static int CmdHFHIDConfigCardInfo(const char *Cmd) {
     size_t tag66_len = 0;
     const uint8_t *tag66 = secc_tlv_find(data, datalen, 0x66, &tag66_len);
     if (!tag66) {
-        PrintAndLogEx(ERR, "Tag 66 (Card Data) not found in response");
+        PrintAndLogEx(ERR, "Tag 66 ( Card Data ) not found in response");
         return PM3_ESOFT;
     }
 
@@ -137,7 +137,7 @@ static int CmdHFHIDConfigCardInfo(const char *Cmd) {
     size_t tag73_len = 0;
     const uint8_t *tag73 = secc_tlv_find(tag66, tag66_len, 0x73, &tag73_len);
     if (!tag73) {
-        PrintAndLogEx(ERR, "Tag 73 (Card Recognition Data) not found");
+        PrintAndLogEx(ERR, "Tag 73 ( Card Recognition Data ) not found");
         return PM3_ESOFT;
     }
 
@@ -275,7 +275,7 @@ static int CmdHFHIDConfigSim(const char *Cmd) {
     }
     int uidlen = (int)uidlen_sz;
     if (uidlen != 4 && uidlen != 7 && uidlen != 10) {
-        PrintAndLogEx(ERR, "UID must be 4, 7, or 10 bytes (got %d)", uidlen);
+        PrintAndLogEx(ERR, "UID must be 4, 7, or 10 bytes ( got %d )", uidlen);
         json_decref(root);
         return PM3_EINVARG;
     }
@@ -290,7 +290,7 @@ static int CmdHFHIDConfigSim(const char *Cmd) {
     uint8_t scp02_key[16] = {0};
     size_t scp02_len = 0;
     if (JsonLoadBufAsHex(root, "$.SCP02Key", scp02_key, sizeof(scp02_key), &scp02_len) != 0 || scp02_len != 16) {
-        PrintAndLogEx(ERR, "JSON missing or invalid 'SCP02Key' field (must be 16 bytes)");
+        PrintAndLogEx(ERR, "JSON missing or invalid 'SCP02Key' field ( must be 16 bytes )");
         json_decref(root);
         return PM3_EINVARG;
     }
@@ -302,7 +302,7 @@ static int CmdHFHIDConfigSim(const char *Cmd) {
     if (json_object_get(root, "KDD") != NULL) {
         size_t kdd_len = 0;
         if (JsonLoadBufAsHex(root, "$.KDD", kdd, sizeof(kdd), &kdd_len) != 0 || kdd_len != 10) {
-            PrintAndLogEx(ERR, "JSON 'KDD' field invalid (must be 10 bytes)");
+            PrintAndLogEx(ERR, "JSON 'KDD' field invalid ( must be 10 bytes )");
             json_decref(root);
             return PM3_EINVARG;
         }
@@ -315,7 +315,7 @@ static int CmdHFHIDConfigSim(const char *Cmd) {
         uint8_t kvn_buf[1] = {0};
         size_t kvn_len = 0;
         if (JsonLoadBufAsHex(root, "$.KVN", kvn_buf, sizeof(kvn_buf), &kvn_len) != 0 || kvn_len != 1) {
-            PrintAndLogEx(ERR, "JSON 'KVN' field invalid (must be 1 byte)");
+            PrintAndLogEx(ERR, "JSON 'KVN' field invalid ( must be 1 byte )");
             json_decref(root);
             return PM3_EINVARG;
         }
@@ -326,7 +326,7 @@ static int CmdHFHIDConfigSim(const char *Cmd) {
     uint8_t ats[20] = {0};
     size_t ats_len_sz = 0;
     if (JsonLoadBufAsHex(root, "$.ATS", ats, sizeof(ats), &ats_len_sz) != 0 || ats_len_sz == 0) {
-        PrintAndLogEx(ERR, "JSON missing or invalid 'ATS' field (must be 1-20 bytes)");
+        PrintAndLogEx(ERR, "JSON missing or invalid 'ATS' field ( must be 1-20 bytes )");
         json_decref(root);
         return PM3_EINVARG;
     }
@@ -342,7 +342,7 @@ static int CmdHFHIDConfigSim(const char *Cmd) {
         if (JsonLoadBufAsHex(root, "$.DefaultResponse", default_resp,
                              sizeof(default_resp), &default_resp_len_sz) != 0
                 || default_resp_len_sz == 0) {
-            PrintAndLogEx(ERR, "JSON 'DefaultResponse' field invalid (must be 1-%d hex bytes)",
+            PrintAndLogEx(ERR, "JSON 'DefaultResponse' field invalid ( must be 1-%d hex bytes )",
                           HID_APDU_MAX_RESP);
             json_decref(root);
             return PM3_EINVARG;
@@ -435,7 +435,7 @@ static int CmdHFHIDConfigSim(const char *Cmd) {
                   " APDU overrides " _YELLOW_("%u")
                   " default resp " _YELLOW_("%s"),
                   uid_str, aid_str, ats_len, apdu_count,
-                  has_default_resp ? sprint_hex_inrow(default_resp, default_resp_len_sz) : "9000 (builtin)");
+                  has_default_resp ? sprint_hex_inrow(default_resp, default_resp_len_sz) : "9000 ( builtin )");
     PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort simulation");
 
     hid_sim_payload_t payload;
@@ -534,7 +534,7 @@ static int CmdHFHIDConfigSniff(const char *Cmd) {
 
     // -d and -r only make sense with -j
     if ((has_apdu || has_resp) && !jam) {
-        PrintAndLogEx(ERR, "-d and -r require -j (jam mode)");
+        PrintAndLogEx(ERR, "-d and -r require -j ( jam mode )");
         return PM3_EINVARG;
     }
 

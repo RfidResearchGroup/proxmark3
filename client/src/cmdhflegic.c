@@ -373,7 +373,7 @@ static int CmdLegicMigrate(const char *Cmd) {
 static int decode_and_print_memory(uint16_t card_size, const uint8_t *input_buffer) {
 
     if (!(card_size == LEGIC_PRIME_MIM22 || card_size == LEGIC_PRIME_MIM256 || card_size == LEGIC_PRIME_MIM1024)) {
-        PrintAndLogEx(FAILED, "Bytebuffer is not any known legic card size! (MIM22, MIM256, MIM1024)");
+        PrintAndLogEx(FAILED, "Bytebuffer is not any known legic card size! ( MIM22, MIM256, MIM1024 )");
         return PM3_EFAILED;
     }
 
@@ -415,7 +415,7 @@ static int decode_and_print_memory(uint16_t card_size, const uint8_t *input_buff
     // New unwritten media?
     if (dcf == 0xFFFF) {
 
-        PrintAndLogEx(SUCCESS, "DCF: %d (%02x %02x), Token Type=NM (New Media)",
+        PrintAndLogEx(SUCCESS, "DCF: %d ( %02x %02x ), Token Type=NM ( New Media )",
                       dcf,
                       data[5],
                       data[6]
@@ -446,7 +446,7 @@ static int decode_and_print_memory(uint16_t card_size, const uint8_t *input_buff
             stamp_len = 0xFC - data[6];
         }
 
-        PrintAndLogEx(SUCCESS, "DCF: %d (%02x %02x) Token Type=" _YELLOW_("%s") " (OLE=%01u) OL=%02u FL=%02u",
+        PrintAndLogEx(SUCCESS, "DCF: %d ( %02x %02x ) Token Type=" _YELLOW_("%s") " ( OLE=%01u ) OL=%02u FL=%02u",
                       dcf,
                       data[5],
                       data[6],
@@ -465,7 +465,7 @@ static int decode_and_print_memory(uint16_t card_size, const uint8_t *input_buff
             strncpy(token_type, "IM", sizeof(token_type) - 1);
         }
 
-        PrintAndLogEx(SUCCESS, "DCF: %d (%02x %02x) Token Type = %s (OLE = %01u)",
+        PrintAndLogEx(SUCCESS, "DCF: %d ( %02x %02x ) Token Type = %s ( OLE = %01u )",
                       dcf,
                       data[5],
                       data[6],
@@ -556,7 +556,7 @@ static int decode_and_print_memory(uint16_t card_size, const uint8_t *input_buff
                           data[i + 2] ^ crc,
                           data[i + 3] ^ crc
                          );
-            PrintAndLogEx(SUCCESS, "Segment len... %u  Flag: 0x%X (valid:%01u last:%01u)",
+            PrintAndLogEx(SUCCESS, "Segment len... %u  Flag: 0x%X ( valid:%01u last:%01u )",
                           segment_len,
                           segment_flag,
                           (segment_flag & LEGIC_SEG_VALID) ? 1 : 0,
@@ -1024,7 +1024,7 @@ static int CmdLegicWrbl(const char *Cmd) {
 
         dlen = card.cardsize - offset;
         memset(data + offset, fill_buf[0], dlen);
-        PrintAndLogEx(SUCCESS, "Filling from offset %d to end with %02X (%d bytes)", offset, fill_buf[0], dlen);
+        PrintAndLogEx(SUCCESS, "Filling from offset %d to end with %02X ( %d bytes )", offset, fill_buf[0], dlen);
     } else {
         memmove(data + offset, data, dlen);
     }
@@ -1128,11 +1128,11 @@ int legic_print_type(uint32_t tagtype, uint8_t spaces) {
     char *spacer = spc + (10 - spaces);
 
     if (tagtype == LEGIC_PRIME_MIM22)
-        PrintAndLogEx(SUCCESS, "%sTYPE: " _YELLOW_("MIM%d card (outdated)"), spacer, tagtype);
+        PrintAndLogEx(SUCCESS, "%sTYPE: " _YELLOW_("MIM%d card") " ( " _YELLOW_("outdated") " )", spacer, tagtype);
     else if (tagtype == LEGIC_PRIME_MIM256)
-        PrintAndLogEx(SUCCESS, "%sTYPE: " _YELLOW_("MIM%d card (234 bytes)"), spacer, tagtype);
+        PrintAndLogEx(SUCCESS, "%sTYPE: " _YELLOW_("MIM%d card") " ( " _YELLOW_("234 bytes") " )", spacer, tagtype);
     else if (tagtype == LEGIC_PRIME_MIM1024)
-        PrintAndLogEx(SUCCESS, "%sTYPE: " _YELLOW_("MIM%d card (1002 bytes)"), spacer, tagtype);
+        PrintAndLogEx(SUCCESS, "%sTYPE: " _YELLOW_("MIM%d card") " ( " _YELLOW_("1002 bytes") " )", spacer, tagtype);
     else
         PrintAndLogEx(INFO, "%sTYPE: " _YELLOW_("Unknown %06x"), spacer, tagtype);
     return PM3_SUCCESS;

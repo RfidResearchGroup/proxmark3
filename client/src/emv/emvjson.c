@@ -274,7 +274,7 @@ static bool HexToBuffer(const char *errormsg, const char *hexvalue, uint8_t *buf
     }
 
     if (buflen > maxbufferlen) {
-        PrintAndLogEx(ERR, "%s HEX length (%zu) more than %zu", errormsg, (bufferlen) ? *bufferlen : -1, maxbufferlen);
+        PrintAndLogEx(ERR, "%s HEX length ( %zu ) more than %zu", errormsg, (bufferlen) ? *bufferlen : -1, maxbufferlen);
         return false;
     }
 
@@ -411,7 +411,7 @@ bool ParamLoadFromJson(struct tlvdb *tlv) {
         }
 
         if (buflen != tlvLength) {
-            PrintAndLogEx(ERR, "Load params: data [%zu] length of HEX (%zu) differs from TLV length (%zu)",
+            PrintAndLogEx(ERR, "Load params: data [%zu] length of HEX ( %zu ) differs from TLV length ( %zu )",
                           i + 1, buflen, tlvLength);
             json_decref(root);
             return false;

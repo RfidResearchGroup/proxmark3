@@ -406,7 +406,7 @@ static int duox_parse_x509_der_crt(const uint8_t *data, size_t data_len, bool ve
     }
 
     if (verbose) {
-        PrintAndLogEx(INFO, "X.509 parser rejected certificate data (0x%x)",
+        PrintAndLogEx(INFO, "X.509 parser rejected certificate data ( 0x%x )",
                       (xres < 0) ? -xres : xres);
     }
     return PM3_ENODATA;
@@ -502,7 +502,7 @@ static int duox_verify_x509_signature_with_public_key(const mbedtls_x509_crt *ce
     }
     if (cert->sig_pk != MBEDTLS_PK_ECDSA) {
         if (verbose) {
-            PrintAndLogEx(WARNING, "Unsupported X.509 signature public key type (need ECDSA)");
+            PrintAndLogEx(WARNING, "Unsupported X.509 signature public key type ( need ECDSA )");
         }
         return PM3_ENOTIMPL;
     }
@@ -890,7 +890,7 @@ static int duox_verify_x509_certificate_variants(const uint8_t *data, size_t dat
         payload_len = (size_t)data[0] | ((size_t)data[1] << 8) | ((size_t)data[2] << 16);
         if (payload_len > 0 && payload_len <= data_len - 3) {
             if (verbose) {
-                PrintAndLogEx(INFO, "Trying 3-byte length-prefixed X.509 payload (%zu bytes)", payload_len);
+                PrintAndLogEx(INFO, "Trying 3-byte length-prefixed X.509 payload ( %zu bytes )", payload_len);
             }
             res = duox_parse_or_verify_x509_payload(data + 3, payload_len,
                                                     ca_anchors, ca_anchor_count,
@@ -912,7 +912,7 @@ static int duox_verify_x509_certificate_variants(const uint8_t *data, size_t dat
     }
     if (payload_len > 0 && payload_len < data_len) {
         if (verbose) {
-            PrintAndLogEx(INFO, "Trying zero-padded X.509 payload (%zu bytes)", payload_len);
+            PrintAndLogEx(INFO, "Trying zero-padded X.509 payload ( %zu bytes )", payload_len);
         }
         return duox_parse_or_verify_x509_payload(data, payload_len,
                                                  ca_anchors, ca_anchor_count,

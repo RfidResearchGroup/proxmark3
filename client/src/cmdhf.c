@@ -457,7 +457,7 @@ int CmdHFTune(const char *Cmd) {
     // All three modes of this command answer under the same command id
     // and there is no sequence number
     if ((resp.status != PM3_SUCCESS) || (resp.length != 0)) {
-        PrintAndLogEx(WARNING, "unexpected reply to HF initialization (status %d, %u bytes)",
+        PrintAndLogEx(WARNING, "unexpected reply to HF initialization ( status %d, %u bytes )",
                       resp.status,
                       (unsigned)resp.length
                      );
@@ -584,7 +584,7 @@ static int hf_sniff_capture(const hf_sniff_t *params, uint8_t **samples, uint32_
         }
 
         if (resp.status != PM3_SUCCESS) {
-            PrintAndLogEx(WARNING, "HF sniff failed (status %d)", resp.status);
+            PrintAndLogEx(WARNING, "HF sniff failed ( status %d )", resp.status);
             return resp.status;
         }
 
@@ -603,7 +603,7 @@ static int hf_sniff_capture(const hf_sniff_t *params, uint8_t **samples, uint32_
             return PM3_ESOFT;
         }
 
-        PrintAndLogEx(INFO, "HF sniff (%u samples)", n);
+        PrintAndLogEx(INFO, "HF sniff ( %u samples )", n);
 
         // download bigbuf_calloc:d.
         // it reserve memory from the higher end.

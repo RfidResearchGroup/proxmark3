@@ -650,7 +650,7 @@ void annotateHitag2(char *exp, size_t size, const uint8_t *cmd, uint16_t cmdsize
 
                     uint64_t key = REV64(_ht2state.key);
                     key = BSWAP_48(key);
-                    snprintf(exp, size, "NrAr " _WHITE_("( ")  _GREEN_("%012" PRIx64)  " )", key);
+                    snprintf(exp, size, "NrAr ( " _GREEN_("%012" PRIx64)  " )", key);
 
                 } else {
                     snprintf(exp, size, "AUTH NrAr");
@@ -777,7 +777,7 @@ static int CmdLFHitagInfo(const char *Cmd) {
     CLIParserFree(ctx);
 
     if ((ukeylen != 0) && (ukeylen != HITAG_PASSWORD_SIZE) && (ukeylen != HITAG_CRYPTOKEY_SIZE)) {
-        PrintAndLogEx(ERR, "Key must be %u bytes (password) or %u bytes (crypto), got %i",
+        PrintAndLogEx(ERR, "Key must be %u bytes ( password ) or %u bytes ( crypto ), got %i",
                       HITAG_PASSWORD_SIZE, HITAG_CRYPTOKEY_SIZE, ukeylen);
         return PM3_EINVARG;
     }
@@ -1379,7 +1379,7 @@ static int CmdLFHitag2Restore(const char *Cmd) {
 
     if ((ukeylen != 0) && (ukeylen != HITAG_PASSWORD_SIZE) && (ukeylen != HITAG_CRYPTOKEY_SIZE)) {
 
-        PrintAndLogEx(ERR, "Key must be %u bytes (password) or %u bytes (crypto), got %i",
+        PrintAndLogEx(ERR, "Key must be %u bytes ( password ) or %u bytes ( crypto ), got %i",
                       HITAG_PASSWORD_SIZE,
                       HITAG_CRYPTOKEY_SIZE,
                       ukeylen
@@ -1575,7 +1575,7 @@ static int CmdLFHitag2Dump(const char *Cmd) {
             keylen != HITAG_PASSWORD_SIZE &&
             keylen != HITAG_CRYPTOKEY_SIZE &&
             keylen != HITAG_NRAR_SIZE) {
-        PrintAndLogEx(WARNING, "Wrong KEY len expected (0,4,6,8) got %d", keylen);
+        PrintAndLogEx(WARNING, "Wrong KEY len expected ( 0,4,6,8 ) got %d", keylen);
         return PM3_EINVARG;
     }
 
@@ -1648,7 +1648,7 @@ static int CmdLFHitag2Dump(const char *Cmd) {
 
         memcpy(packet.NrAr, nrar, sizeof(packet.NrAr));
 
-        PrintAndLogEx(INFO, _YELLOW_("Hitag 2") " - Challenge mode (NrAr)");
+        PrintAndLogEx(INFO, _YELLOW_("Hitag 2") " - Challenge mode ( NrAr )");
 
         uint64_t t1 = msclock();
 
@@ -2684,7 +2684,7 @@ static uint64_t hitag2_verify_crypto_test(void) {
         uint8_t x = (uint8_t) ht2_hitag2_nstep(&state, 8);
         uint8_t y = expected[i];
 
-        PrintAndLogEx(DEBUG, "%02X (%02X)", x, y);
+        PrintAndLogEx(DEBUG, "%02X ( %02X )", x, y);
         if (x != y) {
             return 0;
         }
@@ -2712,7 +2712,7 @@ static uint64_t hitag2_verify_crypto_test_round(void) {
         uint8_t x = (uint8_t) ht2_hitag2_byte(&cs);
         uint8_t y = expected[i];
 
-        PrintAndLogEx(DEBUG, "%02X (%02X)", x, y);
+        PrintAndLogEx(DEBUG, "%02X ( %02X )", x, y);
         if (x != y) {
             return 0;
         }

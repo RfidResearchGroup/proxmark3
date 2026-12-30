@@ -27,13 +27,13 @@
 #include "lfops.h"
 
 void ModInfo(void) {
-    DbpString("  LF HID ProxII bruteforce - aka Proxbrute (Brad Antoniewicz)");
+    DbpString("  LF HID ProxII bruteforce - aka Proxbrute ( Brad Antoniewicz )");
 }
 
 // samy's sniff and repeat routine for LF
 void RunMod(void) {
     StandAloneMode();
-    Dbprintf(">>  LF HID proxII bruteforce a.k.a ProxBrute Started (Brad Antoniewicz) <<");
+    Dbprintf(">>  LF HID proxII bruteforce a.k.a ProxBrute Started ( Brad Antoniewicz ) <<");
     FpgaDownloadAndGo(FPGA_BITSTREAM_LF);
 
     uint32_t high, low;

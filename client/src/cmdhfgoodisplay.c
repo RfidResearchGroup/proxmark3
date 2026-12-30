@@ -317,7 +317,7 @@ static int gd_write_image(const gd_model_t *model, const uint8_t *plane) {
             PrintAndLogEx(WARNING, "Transmission failed at block %u, please try again.", i);
             goto out;
         }
-        PrintAndLogEx(INPLACE, "Progress: %d %%", (i + 1) * 100 / blocks);
+        PrintAndLogEx(INPLACE, "Progress: %d%%", (i + 1) * 100 / blocks);
     }
     PROMPT_CLEARLINE;
 

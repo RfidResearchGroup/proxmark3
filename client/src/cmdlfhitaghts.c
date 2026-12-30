@@ -384,11 +384,11 @@ static void hitags_config_print(hitags_config_t config) {
 
     PrintAndLogEx(INFO, " TTF mode......... %s",
     (const char *[]) {
-        "TTF Mode disabled (= RTF Mode)",
+        "TTF Mode disabled ( = RTF Mode )",
         "Page 4, Page 5",
         "Page 4, Page 5, Page 6, Page 7",
         "Page 4",
-        "TTF Mode disabled (= RTF Mode)",
+        "TTF Mode disabled ( = RTF Mode )",
         "Page 4, Page 5, Page 6",
         "Page 4, Page 5, Page 6, Page 7, Page 8",
         "Page 4, Page 5, Page 6, Page 7, Page 8, Page 9, Page 10, Page 11",

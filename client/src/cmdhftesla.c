@@ -89,7 +89,7 @@ static int info_hf_tesla(bool parse_certs) {
     }
 
     if ((resplen < 2) || (sw != ISO7816_OK)) {
-        PrintAndLogEx(ERR, "Selecting TESLA aid failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Selecting TESLA aid failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         // DropField();
         // return PM3_ESOFT;
     }
@@ -126,7 +126,7 @@ static int info_hf_tesla(bool parse_certs) {
 
     sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "reading FORM FACTOR file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "reading FORM FACTOR file failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -174,9 +174,9 @@ static int info_hf_tesla(bool parse_certs) {
             PrintAndLogEx(INFO, "CERT # %i", i);
             if (cert_len == 0x3082) {
                 cert_len = (response[2] << 8 | response[3]) + 4;
-                PrintAndLogEx(INFO, "Length (calculated from ASN.1): %i", cert_len);
+                PrintAndLogEx(INFO, "Length ( calculated from ASN.1 ): %i", cert_len);
             } else {
-                PrintAndLogEx(INFO, "Length (included at start of cert slot): %i", cert_len);
+                PrintAndLogEx(INFO, "Length ( included at start of cert slot ): %i", cert_len);
                 cert_len_present = true;
             }
             cert_len += 2; // Add 2 bytes for the 9000 at the end
@@ -188,7 +188,7 @@ static int info_hf_tesla(bool parse_certs) {
 
             res = ExchangeAPDU14a(aSELECT_CERT, aSELECT_CERT_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
             if (res != PM3_SUCCESS) {
-                PrintAndLogEx(ERR, "Could not read certificate %i (return code %i)", i, res);
+                PrintAndLogEx(ERR, "Could not read certificate %i ( return code %i )", i, res);
                 continue;
             }
 
@@ -248,33 +248,33 @@ static int info_hf_tesla(bool parse_certs) {
 
     switch (form_factor_value) {
         case 0x0001:
-            PrintAndLogEx(NORMAL, "(NXP P60 card)");
+            PrintAndLogEx(NORMAL, "( NXP P60 card )");
             break;
         case 0x0002:
-            PrintAndLogEx(NORMAL, "(NXP P71 card)");
+            PrintAndLogEx(NORMAL, "( NXP P71 card )");
             break;
         case 0x0021:
-            PrintAndLogEx(NORMAL, "(Model 3 fob without passive entry)");
+            PrintAndLogEx(NORMAL, "( Model 3 fob without passive entry )");
             break;
         case 0x0022:
-            PrintAndLogEx(NORMAL, "(Model 3 fob with passive entry)");
+            PrintAndLogEx(NORMAL, "( Model 3 fob with passive entry )");
             break;
         case 0x0023:
         case 0x0025:
         case 0x0026:
-            PrintAndLogEx(NORMAL, "(Model S fob)");
+            PrintAndLogEx(NORMAL, "( Model S fob )");
             break;
         case 0x0024:
-            PrintAndLogEx(NORMAL, "(Model X fob)");
+            PrintAndLogEx(NORMAL, "( Model X fob )");
             break;
         case 0x0031:
-            PrintAndLogEx(NORMAL, "(Android phone app with NFC)");
+            PrintAndLogEx(NORMAL, "( Android phone app with NFC )");
             break;
         case 0x0032:
-            PrintAndLogEx(NORMAL, "(iOS phone app with NFC)");
+            PrintAndLogEx(NORMAL, "( iOS phone app with NFC )");
             break;
         default:
-            PrintAndLogEx(NORMAL, "(Unknown)");
+            PrintAndLogEx(NORMAL, "( unknown )");
             break;
     }
 

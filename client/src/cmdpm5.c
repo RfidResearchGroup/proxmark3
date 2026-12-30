@@ -62,7 +62,7 @@ static int CmdHelpPm5Icsd(const char *Cmd);
 
 static void pm5_icsd_print(const PacketResponseNG *resp) {
     if (resp->length == 0) {
-        PrintAndLogEx(NORMAL, "(no response)");
+        PrintAndLogEx(NORMAL, "( no response )");
         return;
     }
     uint16_t n = resp->length;
@@ -80,21 +80,21 @@ static bool pm5_icsd_not_built(const PacketResponseNG *resp) {
     if (resp->status != PM3_ENOTIMPL) {
         return false;
     }
-    PrintAndLogEx(FAILED, "firmware not built with " _YELLOW_("PLATFORM_EXTRAS=ICSD") " (see Makefile.platform.sample)");
+    PrintAndLogEx(FAILED, "firmware not built with " _YELLOW_("PLATFORM_EXTRAS=ICSD") " ( see Makefile.platform.sample )");
     return true;
 }
 
 // Send an arbitrary command line via CMD_PM5_ICSD_RAW and print the reply.
 static int pm5_icsd_send_raw(const char *cmdline) {
     if (cmdline == NULL || strlen(cmdline) > 61) {
-        PrintAndLogEx(FAILED, "ICSD command too long (max 61 bytes)");
+        PrintAndLogEx(FAILED, "ICSD command too long ( max 61 bytes )");
         return PM3_EINVARG;
     }
     clearCommandBuffer();
     SendCommandNG(CMD_PM5_ICSD_RAW, (uint8_t *)cmdline, (uint16_t)strlen(cmdline));
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_PM5_ICSD_RAW, &resp, PM5_ICSD_TIMEOUT_MS) == false) {
-        PrintAndLogEx(WARNING, "timeout waiting for the ICSD device (is one attached as USB host?)");
+        PrintAndLogEx(WARNING, "timeout waiting for the ICSD device ( is one attached as USB host? )");
         return PM3_ETIMEOUT;
     }
     if (pm5_icsd_not_built(&resp)) {
@@ -269,7 +269,7 @@ static int pm5_icsd_send_rd(bool cm, bool verbose, uint32_t *reads, bool *missin
     SendCommandNG(CMD_PM5_ICSD_RD, NULL, 0);
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_PM5_ICSD_RD, &resp, PM5_ICSD_TIMEOUT_MS) == false) {
-        PrintAndLogEx(WARNING, "timeout waiting for the ICSD device (is one attached as USB host?)");
+        PrintAndLogEx(WARNING, "timeout waiting for the ICSD device ( is one attached as USB host? )");
         return PM3_ETIMEOUT;
     }
     if (pm5_icsd_not_built(&resp)) {
@@ -350,7 +350,7 @@ static int CmdPm5IcsdStatus(const char *Cmd) {
     SendCommandNG(CMD_PM5_ICSD_STATUS, NULL, 0);
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_PM5_ICSD_STATUS, &resp, PM5_ICSD_TIMEOUT_MS) == false) {
-        PrintAndLogEx(WARNING, "timeout waiting for ICSD host telemetry (is one attached as USB host?)");
+        PrintAndLogEx(WARNING, "timeout waiting for ICSD host telemetry ( is one attached as USB host? )");
         return PM3_ETIMEOUT;
     }
     if (pm5_icsd_not_built(&resp)) {
@@ -374,11 +374,11 @@ static int CmdPm5IcsdStatus(const char *Cmd) {
     PrintAndLogEx(SUCCESS, "ICSD USB host telemetry:");
     PrintAndLogEx(NORMAL, "  initialized : %s", initialized ? "yes" : "no");
     PrintAndLogEx(NORMAL, "  connected   : %s", connected ? "yes" : "no");
-    PrintAndLogEx(NORMAL, "  global_state: %s (%u)",
+    PrintAndLogEx(NORMAL, "  global_state: %s ( %u )",
                   global_state < 15 ? gstate_names[global_state] : "UNKNOWN", global_state);
-    PrintAndLogEx(NORMAL, "  enum_state  : %s (%u)",
+    PrintAndLogEx(NORMAL, "  enum_state  : %s ( %u )",
                   enum_state < 11 ? enum_names[enum_state] : "UNKNOWN", enum_state);
-    PrintAndLogEx(NORMAL, "  req_state   : %s (%u)",
+    PrintAndLogEx(NORMAL, "  req_state   : %s ( %u )",
                   req_state < 14 ? req_names[req_state] : "UNKNOWN", req_state);
     PrintAndLogEx(NORMAL, "  conn_sts    : %u", conn_sts);
     PrintAndLogEx(NORMAL, "  port_enable : %u", port_enable);
@@ -655,8 +655,8 @@ static int CmdPm5Factory(const char *Cmd) {
         }
 
         if (datalen != resp.length) {
-            PrintAndLogEx(WARNING, _RED_("The length of the data to write (%zu) does not match the length "
-                                         "of the factory data read from device (%u)."), datalen, (unsigned int)resp.length);
+            PrintAndLogEx(WARNING, _RED_("The length of the data to write ( %zu ) does not match the length "
+                                         "of the factory data read from device ( %u )."), datalen, (unsigned int)resp.length);
             free(data);
             return PM3_EINVARG;
         }
@@ -834,7 +834,7 @@ static int CmdPM5QCTest(const char *Cmd) {
             .status = io_status,
         };
 
-        PrintAndLogEx(INFO, "Performing PM5 IO QC test (index %u, status %u)...", io_index, io_status);
+        PrintAndLogEx(INFO, "Performing PM5 IO QC test ( index %u, status %u )...", io_index, io_status);
 
         clearCommandBuffer();
         SendCommandNG(CMD_PM5_QC_TEST_IO, (uint8_t *)&payload, sizeof(payload));
@@ -847,7 +847,7 @@ static int CmdPM5QCTest(const char *Cmd) {
         }
 
         if (resp.status != PM3_SUCCESS) {
-            PrintAndLogEx(ERR, "failed to perform IO QC test on PM5 (wrong password?)");
+            PrintAndLogEx(ERR, "failed to perform IO QC test on PM5 ( wrong password? )");
             return resp.status;
         }
         PrintAndLogEx(INFO, "PM5 IO QC test successful.");
@@ -982,7 +982,7 @@ static int CmdRtttl(const char *Cmd) {
         PrintAndLogEx(WARNING, "RTTTL payload exceeds this link's negotiated limit; nothing sent");
         return PM3_EINVARG;
     }
-    PrintAndLogEx(INFO, "Playing %u notes/pauses, %u ms (%zu text bytes)",
+    PrintAndLogEx(INFO, "Playing %u notes/pauses, %u ms ( %zu text bytes )",
                   (unsigned int)parser.event_count,
                   (unsigned int)parser.total_duration_ms, length);
     PrintAndLogEx(INFO, "Press " _GREEN_("pm5 button") " or " _GREEN_("<Enter>") " to abort playback");
@@ -1114,7 +1114,7 @@ static int CmdPowerSave(const char *Cmd) {
     SendCommandNG(CMD_PM5_POWERSAVE, &payload, (on || off) ? sizeof(payload) : 0);
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_PM5_POWERSAVE, &resp, 2500) == false) {
-        PrintAndLogEx(WARNING, "command timeout (is this a PM5?)");
+        PrintAndLogEx(WARNING, "command timeout ( is this a PM5? )");
         return PM3_ETIMEOUT;
     }
     if ((resp.status != PM3_SUCCESS) || (resp.length < 1)) {

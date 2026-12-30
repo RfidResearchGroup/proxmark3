@@ -278,7 +278,7 @@ static int mad_cmd_write(const char *Cmd, const char *cmd_name, bool force_class
     }
 
     if (wdata_len == 0) {
-        PrintAndLogEx(ERR, "No data to write (use `-d` or `-f`)");
+        PrintAndLogEx(ERR, "No data to write ( use `-d` or `-f` )");
         free(dump);
         return PM3_EINVARG;
     }
@@ -375,7 +375,7 @@ static int mad_cmd_verify(const char *Cmd, const char *cmd_name, bool force_clas
     }
 
     if (edata_len == 0) {
-        PrintAndLogEx(ERR, "No expected data (use -d or -f)");
+        PrintAndLogEx(ERR, "No expected data ( use -d or -f )");
         free(dump);
         return PM3_EINVARG;
     }
@@ -482,7 +482,7 @@ static int CmdMADDecode(const char *Cmd) {
     }
 
     if (s0n < (int)sizeof(mad1_sector_t)) {
-        PrintAndLogEx(ERR, "Need at least %zu bytes for MAD1 (got %d)", sizeof(mad1_sector_t), s0n);
+        PrintAndLogEx(ERR, "Need at least %zu bytes for MAD1 ( got %d )", sizeof(mad1_sector_t), s0n);
         return PM3_EINVARG;
     }
 
@@ -584,7 +584,7 @@ static int CmdMADEncode(const char *Cmd) {
 
         const char *colon = strchr(val, ':');
         if (colon == NULL) {
-            PrintAndLogEx(ERR, "Invalid format '%s', expected <aid>:<sectors> (e.g. E103:1-3)", val);
+            PrintAndLogEx(ERR, "Invalid format '%s', expected <aid>:<sectors> ( e.g. E103:1-3 )", val);
             CLIParserFree(ctx);
             return PM3_EINVARG;
         }
@@ -678,11 +678,11 @@ static int CmdMADEncode(const char *Cmd) {
         PrintAndLogEx(NORMAL, "");
     }
 
-    PrintAndLogEx(SUCCESS, "MAD1 sector (64 bytes):");
+    PrintAndLogEx(SUCCESS, "MAD1 sector ( 64 bytes ):");
     PrintAndLogEx(SUCCESS, "%s", sprint_hex_inrow((const uint8_t *)&s0, sizeof(s0)));
 
     if (have_mad2) {
-        PrintAndLogEx(SUCCESS, "MAD2 sector (64 bytes):");
+        PrintAndLogEx(SUCCESS, "MAD2 sector ( 64 bytes ):");
         PrintAndLogEx(SUCCESS, "%s", sprint_hex_inrow((const uint8_t *)&s16, sizeof(s16)));
     }
 

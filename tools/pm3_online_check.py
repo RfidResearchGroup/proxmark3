@@ -213,7 +213,7 @@ def main():
     hf_search = "Valid iCLASS tag / PicoPass tag found".lower()
 
     # mem spiffs info
-    mem_spiffs = "max path length............32 chars".lower()
+    mem_spiffs = "max path length...... 32 chars".lower()
 
     # lf antenna tuning
     lf_tune = "LF antenna is OK".lower()

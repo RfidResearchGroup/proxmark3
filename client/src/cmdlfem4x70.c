@@ -1160,7 +1160,7 @@ static int CmdEM4x70AutoRecover(const char *Cmd) {
 
     // 1. Verify passed parameters authenticate with the tag (safety check)
     //    lf em 4x70 auth --rnd <rnd_1> --frn <frn_1>
-    PrintAndLogEx(INFO, "Step 1. Verifying passed parameters authenticate with the tag (safety check)");
+    PrintAndLogEx(INFO, "Step 1. Verifying passed parameters authenticate with the tag ( safety check )");
     PrintAndLogEx(HINT, "Hint:        " _YELLOW_("lf em 4x70 auth --rnd %s --frn %s"), rnd_string, frn_string);
 
     em4x70_cmd_input_auth_t opts_auth = {
@@ -1284,7 +1284,7 @@ static int CmdEM4x70AutoRecover(const char *Cmd) {
 
         if (PM3_ETIMEOUT == result) {
             PrintAndLogEx(FAILED, "timeout while waiting for reply");
-            PrintAndLogEx(HINT, "Hint: Block %d data (" _GREEN_("%02X%02X") ") may need to be rewritten", block, brute.partial_key[0], brute.partial_key[1]);
+            PrintAndLogEx(HINT, "Hint: Block %d data ( " _GREEN_("%02X%02X") " ) may need to be rewritten", block, brute.partial_key[0], brute.partial_key[1]);
             return result;
         } else if (PM3_SUCCESS != result) {
             if (PM3_ENODATA == result) {
@@ -1292,7 +1292,7 @@ static int CmdEM4x70AutoRecover(const char *Cmd) {
             } else {
                 PrintAndLogEx(FAILED, "Writing block %d ( " _RED_("fail") " )", block);
             }
-            PrintAndLogEx(HINT, "Hint: Block %d data (" _GREEN_("%02X%02X") ") may need to be rewritten", block, brute.partial_key[0], brute.partial_key[1]);
+            PrintAndLogEx(HINT, "Hint: Block %d data ( " _GREEN_("%02X%02X") " ) may need to be rewritten", block, brute.partial_key[0], brute.partial_key[1]);
             return result;
         }
 

@@ -116,7 +116,7 @@ int pm5_fpga_upgrade(const char *filename, bool sram_mode) {
         }
         offset += chunk_size;
         // Print progress
-        PrintAndLogEx(INPLACE, "%zu bytes sent ( " _YELLOW_("%.0f%%") " )", offset, (offset / (float)datalen) * 100);
+        PrintAndLogEx(INPLACE, "%zu bytes sent ( " _YELLOW_("%.0f") "%% )", offset, (offset / (float)datalen) * 100);
     }
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(SUCCESS, "FPGA firmware updating...");

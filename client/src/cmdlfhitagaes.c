@@ -137,7 +137,7 @@ static int htaes_get_key(CLIParserContext *ctx, int kidx, int fidx, uint8_t key[
         return PM3_SUCCESS;
     }
     if (klen != HTAES_KEY_LEN) {
-        PrintAndLogEx(WARNING, "key must be 16 bytes (32 hex digits), got %d", klen);
+        PrintAndLogEx(WARNING, "key must be 16 bytes ( 32 hex digits ), got %d", klen);
         return PM3_EINVARG;
     }
     memcpy(key, buf, HTAES_KEY_LEN);

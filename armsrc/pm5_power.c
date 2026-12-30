@@ -252,6 +252,6 @@ void pm5_power_print_stats(void) {
     uint32_t asleep = pm5_power_permille(s_asleep_ms, uptime);
 
     DbpString("  Core clock.......... 288 MHz active, 48 MHz idle ( PLL off, LDO 1.1 V )");
-    Dbprintf("  Uptime.............. %u s, idle at 48 MHz %u.%u %% (%u downclocks), WFI %u.%u %% (%u sleeps)",
+    Dbprintf("  Uptime.............. %u s, idle at 48 MHz %u.%u%% ( %u downclocks ), WFI %u.%u%% ( %u sleeps )",
              uptime / 1000, low / 10, low % 10, s_downclocks, asleep / 10, asleep % 10, s_sleeps);
 }

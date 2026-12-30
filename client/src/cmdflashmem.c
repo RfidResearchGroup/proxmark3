@@ -81,7 +81,7 @@ int pm3_get_flash_pages64k(uint8_t *pages64k) {
     }
 
     if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "fail reading from flash (pages 64k)");
+        PrintAndLogEx(FAILED, "fail reading from flash ( pages 64k )");
         return PM3_EFLASH;
     }
 
@@ -170,7 +170,7 @@ static int pm3_sign_write(uint8_t *signature, uint8_t slen) {
     uint8_t spi_flash_pages = 0;
     int res = pm3_get_flash_pages64k(&spi_flash_pages);
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "failed to get flash pages (%x)", res);
+        PrintAndLogEx(ERR, "failed to get flash pages ( %x )", res);
         return res;
     }
 
@@ -190,7 +190,7 @@ static int pm3_sign_write(uint8_t *signature, uint8_t slen) {
         return PM3_EFAILED;
     } else {
         if (resp.status != PM3_SUCCESS) {
-            PrintAndLogEx(FAILED, "Writing signature ( "_RED_("fail") ")");
+            PrintAndLogEx(FAILED, "Writing signature ( "_RED_("fail") " )");
             return PM3_EFAILED;
         }
     }
@@ -372,7 +372,7 @@ static int CmdFlashMemLoad(const char *Cmd) {
     uint8_t spi_flash_pages = 0;
     int res = pm3_get_flash_pages64k(&spi_flash_pages);
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "Failed to get flash pages count (%x)", res);
+        PrintAndLogEx(ERR, "Failed to get flash pages count ( %x )", res);
         return res;
     }
 
@@ -577,7 +577,7 @@ static int CmdFlashMemDump(const char *Cmd) {
     uint8_t spi_flash_pages = 0;
     int res = pm3_get_flash_pages64k(&spi_flash_pages);
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "failed to get flash pages count (%x)", res);
+        PrintAndLogEx(ERR, "failed to get flash pages count ( %x )", res);
         CLIParserFree(ctx);
         return res;
     }
@@ -643,7 +643,7 @@ static int CmdFlashMemWipe(const char *Cmd) {
     uint8_t spi_flash_pages = 0;
     int res = pm3_get_flash_pages64k(&spi_flash_pages);
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "failed to get flash pages count (%x)", res);
+        PrintAndLogEx(ERR, "failed to get flash pages count ( %x )", res);
         return res;
     }
 

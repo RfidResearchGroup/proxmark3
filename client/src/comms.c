@@ -213,7 +213,7 @@ void SendCommandNG(uint16_t cmd, uint8_t *data, size_t len) {
     }
     uint16_t maxlen = g_conn.max_cmd_data_size;
     if (len > maxlen) {
-        PrintAndLogEx(WARNING, "Sending " _RED_("%zu") " bytes of payload is too much for this device (max " _YELLOW_("%u") "), abort", len, maxlen);
+        PrintAndLogEx(WARNING, "Sending " _RED_("%zu") " bytes of payload is too much for this device ( max " _YELLOW_("%u") " ), abort", len, maxlen);
         return;
     }
 
@@ -665,7 +665,7 @@ __attribute__((force_align_arg_pointer))
                         if (rx.ng) {
                             rx.length = 0; // set received length to 0
                         } else {  // old frames can't be empty
-                            PrintAndLogEx(WARNING, "Received empty MIX packet frame (length: 0x00)");
+                            PrintAndLogEx(WARNING, "Received empty MIX packet frame ( length: 0x00 )");
                             error = true;
                         }
 
@@ -1135,7 +1135,7 @@ int SetHfFieldTimeout(uint32_t timeout_sec, bool quiet) {
     }
 
     if (resp.status != PM3_SUCCESS && !quiet) {
-        PrintAndLogEx(WARNING, "HF field timeout command failed (%d)", resp.status);
+        PrintAndLogEx(WARNING, "HF field timeout command failed ( %d )", resp.status);
     }
     return resp.status;
 }
@@ -1192,7 +1192,7 @@ int TestProxmark(pm3_device_t *dev) {
 
     if ((resp.length != sizeof(g_pm3_capabilities)) ||
             (resp.data.asBytes[0] != CAPABILITIES_VERSION)) {
-        PrintAndLogEx(ERR, _RED_("Capabilities structure version sent by Proxmark3 is not the one expected by this client! (v%u != v%u)"), resp.data.asBytes[0], CAPABILITIES_VERSION);
+        PrintAndLogEx(ERR, _RED_("Capabilities structure version sent by Proxmark3 is not the one expected by this client!") " ( " _RED_("v%u != v%u") " )", resp.data.asBytes[0], CAPABILITIES_VERSION);
         PrintAndLogEx(ERR, _RED_("Please flash the Proxmark3 with a version matching the client."));
         return PM3_EDEVNOTSUPP;
     }
@@ -1244,7 +1244,7 @@ int TestProxmark(pm3_device_t *dev) {
     if (g_session.hf_field_timeout_sec > 0) {
         int timeout_res = SetHfFieldTimeout(g_session.hf_field_timeout_sec, true);
         if (timeout_res != PM3_SUCCESS) {
-            PrintAndLogEx(WARNING, "Failed to apply HF field timeout (" _YELLOW_("%u") " s)", g_session.hf_field_timeout_sec);
+            PrintAndLogEx(WARNING, "Failed to apply HF field timeout ( " _YELLOW_("%u") " s )", g_session.hf_field_timeout_sec);
         }
     }
     return PM3_SUCCESS;
@@ -1351,7 +1351,7 @@ size_t WaitForRawDataTimeout(uint8_t *buffer, size_t len, size_t ms_timeout, boo
         } else {
             // one line that updates in place, not a line per update
             if (show_process && ((msclock() - last_update > 100) || (pos == len))) {
-                PrintAndLogEx(INPLACE, "Received " _YELLOW_("%zu") " / " _YELLOW_("%zu") " bytes  (" _YELLOW_("%zu") "%%)"
+                PrintAndLogEx(INPLACE, "Received " _YELLOW_("%zu") " / " _YELLOW_("%zu") " bytes ( " _YELLOW_("%zu") "%% )"
                               , pos
                               , len
                               , (pos * 100) / len
@@ -1377,7 +1377,7 @@ size_t WaitForRawDataTimeout(uint8_t *buffer, size_t len, size_t ms_timeout, boo
     if (printed_progress) {
         // the loop only samples the counter every 10ms
         // Repeat it with the final count before ending the line.
-        PrintAndLogEx(INPLACE, "Received " _YELLOW_("%zu") " / " _YELLOW_("%zu") " bytes  (" _YELLOW_("%zu") "%%)"
+        PrintAndLogEx(INPLACE, "Received " _YELLOW_("%zu") " / " _YELLOW_("%zu") " bytes ( " _YELLOW_("%zu") "%% )"
                       , pos
                       , len
                       , (pos * 100) / len
@@ -1717,7 +1717,7 @@ static bool dl_it(uint8_t *dest, uint32_t bytes, PacketResponseNG *response, siz
                 bytes_completed += copy_bytes;
 
                 if (show_progress && ((msclock() - last_update > 100) || (bytes_completed == bytes))) {
-                    PrintAndLogEx(INPLACE, "Received " _YELLOW_("%u") " / " _YELLOW_("%u") " bytes  (" _YELLOW_("%u") "%%)"
+                    PrintAndLogEx(INPLACE, "Received " _YELLOW_("%u") " / " _YELLOW_("%u") " bytes ( " _YELLOW_("%u") "%% )"
                                   , bytes_completed
                                   , bytes
                                   , (bytes_completed * 100) / bytes

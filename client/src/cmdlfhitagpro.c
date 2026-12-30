@@ -306,7 +306,7 @@ static int htpro_get_key(CLIParserContext *ctx, int kidx, int fidx, uint8_t key[
         return PM3_SUCCESS;
     }
     if (klen != HTPRO_KEY_LEN) {
-        PrintAndLogEx(WARNING, "key must be 16 bytes (32 hex digits), got %d", klen);
+        PrintAndLogEx(WARNING, "key must be 16 bytes ( 32 hex digits ), got %d", klen);
         return PM3_EINVARG;
     }
     htpro_key_from_typed(typed, key);
@@ -346,7 +346,7 @@ static int CmdLFHitagProReader(const char *Cmd) {
     }
 
     PrintAndLogEx(SUCCESS, "UID.... " _GREEN_("%s"), sprint_hex_inrow(hp.uid, HTPRO_UID_LEN));
-    PrintAndLogEx(SUCCESS, "Chip... %s (type nibble 0x%02X)", htpro_chip_str(hp.uid[3]), hp.uid[3] & 0xF0);
+    PrintAndLogEx(SUCCESS, "Chip... %s ( type nibble 0x%02X )", htpro_chip_str(hp.uid[3]), hp.uid[3] & 0xF0);
     if (verbose) {
         PrintAndLogEx(INFO, "SOF.... %u bits", l.sof);
     }
@@ -363,7 +363,7 @@ int read_htpro_uid(void) {
         return PM3_ESOFT;
     }
     PrintAndLogEx(SUCCESS, "UID....... " _GREEN_("%s"), sprint_hex_inrow(hp.uid, HTPRO_UID_LEN));
-    PrintAndLogEx(SUCCESS, "TYPE...... " _GREEN_("%s") " (type nibble 0x%02X)", htpro_chip_str(hp.uid[3]), hp.uid[3] & 0xF0);
+    PrintAndLogEx(SUCCESS, "TYPE...... " _GREEN_("%s") " ( type nibble 0x%02X )", htpro_chip_str(hp.uid[3]), hp.uid[3] & 0xF0);
     return PM3_SUCCESS;
 }
 
@@ -486,7 +486,7 @@ static int CmdLFHitagProInfo(const char *Cmd) {
         PrintAndLogEx(NORMAL, "");
         PrintAndLogEx(INFO, "--- " _CYAN_("Tag Information") " ---------------------------");
         PrintAndLogEx(SUCCESS, "UID.... " _GREEN_("%s"), sprint_hex_inrow(hp.uid, HTPRO_UID_LEN));
-        PrintAndLogEx(SUCCESS, "Chip... %s (type nibble 0x%02X)", htpro_chip_str(hp.uid[3]), hp.uid[3] & 0xF0);
+        PrintAndLogEx(SUCCESS, "Chip... %s ( type nibble 0x%02X )", htpro_chip_str(hp.uid[3]), hp.uid[3] & 0xF0);
     }
     if (res != HTPRO_OK) {
         return htpro_res2pm3(res);
@@ -569,7 +569,7 @@ static int CmdLFHitagProRdbl(const char *Cmd) {
 
     if (n) {
         PrintAndLogEx(NORMAL, "");
-        PrintAndLogEx(INFO, "block %d:%d (%s)", seg, blk, have_key ? "authenticated" : "plain");
+        PrintAndLogEx(INFO, "block %d:%d ( %s )", seg, blk, have_key ? "authenticated" : "plain");
         PrintAndLogEx(INFO, " p | data        | ascii");
         PrintAndLogEx(INFO, "---+-------------+------");
         for (int p = 0; p < n; p++) {
@@ -712,7 +712,7 @@ static int CmdLFHitagProWrpg(const char *Cmd) {
     if (dangerous) {
         PrintAndLogEx(WARNING, "%s", use_cfg ?
                       "Writing a configuration page changes segment sizes / access rights; bit 7 may lock them permanently" :
-                      "Segment 0 block 0 holds the AES key (pages 1..4); a wrong value locks you out");
+                      "Segment 0 block 0 holds the AES key ( pages 1..4 ); a wrong value locks you out");
         if (force == false) {
             PrintAndLogEx(WARNING, "Not written. Add " _YELLOW_("--force") " to confirm");
             return PM3_EINVARG;
@@ -912,7 +912,7 @@ static int CmdLFHitagProDump(const char *Cmd) {
     }
     htpro_live_end(&l);
 
-    PrintAndLogEx(INFO, "blocks read %d, skipped %d (denied or no key), failed %d", nread, nskip, nfail);
+    PrintAndLogEx(INFO, "blocks read %d, skipped %d ( denied or no key ), failed %d", nread, nskip, nfail);
 
     htpro_print_bmw((const uint8_t (*)[HTPRO_PAGE_LEN])cfg, dump + 4 + sizeof(cfg), total, s_htpro_unread);
 
@@ -1021,7 +1021,7 @@ static int CmdLFHitagProView(const char *Cmd) {
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(SUCCESS, "UID.... " _GREEN_("%s"), sprint_hex_inrow(dump, HTPRO_UID_LEN));
-    PrintAndLogEx(SUCCESS, "Chip... %s (type nibble 0x%02X)", htpro_chip_str(dump[3]), dump[3] & 0xF0);
+    PrintAndLogEx(SUCCESS, "Chip... %s ( type nibble 0x%02X )", htpro_chip_str(dump[3]), dump[3] & 0xF0);
     if (meta == false) {
         PrintAndLogEx(SUCCESS, "Key.... not in file");
     } else if (keylen) {
@@ -1123,11 +1123,11 @@ static int CmdLFHitagProConfig(const char *Cmd) {
     s_timing = t;
     s_sof_cfg = sof;
 
-    PrintAndLogEx(INFO, "--- " _CYAN_("Hitag PRO RF timing") " (T0 = 8 us, all assumptions) ---");
+    PrintAndLogEx(INFO, "--- " _CYAN_("Hitag PRO RF timing") " ( T0 = 8 us, all assumptions ) ---");
     PrintAndLogEx(INFO, " reader gap......... %3u", t.t_low);
     PrintAndLogEx(INFO, " '0' / '1' bit...... %3u / %u", t.t_0, t.t_1);
     PrintAndLogEx(INFO, " EOF stop........... %3u", t.t_stop);
-    PrintAndLogEx(INFO, " tag half-bit....... %3u  (%u bit/s)", t.halfbit, 125000 / (2 * t.halfbit));
+    PrintAndLogEx(INFO, " tag half-bit....... %3u  ( %u bit/s )", t.halfbit, 125000 / (2 * t.halfbit));
     PrintAndLogEx(INFO, " field reset........ %3u ms", t.t_reset_ms);
     PrintAndLogEx(INFO, " power-up........... %3u", t.t_powerup);
     PrintAndLogEx(INFO, " wait before TX..... %3u", t.t_wait_tx);
@@ -1136,7 +1136,7 @@ static int CmdLFHitagProConfig(const char *Cmd) {
     if (s_sof_cfg) {
         PrintAndLogEx(INFO, " tag SOF............ %3u bits", s_sof_cfg);
     } else {
-        PrintAndLogEx(INFO, " tag SOF............ auto (last found: %u)", s_sof_found ? s_sof_found : HTPRO_SOF_BITS);
+        PrintAndLogEx(INFO, " tag SOF............ auto ( last found: %u )", s_sof_found ? s_sof_found : HTPRO_SOF_BITS);
     }
     return PM3_SUCCESS;
 }
@@ -1332,7 +1332,7 @@ static int CmdLFHitagProSelftest(const char *Cmd) {
 
     // reference frames
     int rc = -1;
-    PrintAndLogEx(INFO, "-- reference frames (UID 4A3B2C1D, test key, rand seed 0x12345678)");
+    PrintAndLogEx(INFO, "-- reference frames ( UID 4A3B2C1D, test key, rand seed 0x12345678 )");
     HT_CHK(htpro_run_vectors(htpro_test_typed, false, 0, false, false, &rc) == 0 && rc == 0,
            "all TX frames bit-exact, RX decoded, AES_AUTH rc 0");
 

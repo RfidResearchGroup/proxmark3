@@ -507,7 +507,7 @@ bool SmartCard_HwATR(uint8_t *atr, uint16_t *len, uint32_t wait) {
 
     if ((g_dbglevel >= DBG_DEBUG) && (n < 2)) {
         uint8_t offn = 0;
-        Dbprintf("SC: no ATR (I/O=%d)", GpioInputStatus(SC_PM5_GPIO, SC_PM5_IO_PIN));
+        Dbprintf("SC: no ATR ( I/O=%d )", GpioInputStatus(SC_PM5_GPIO, SC_PM5_IO_PIN));
         if (ctrl_read(SC_PM5_REG_OFFN, &offn, 1) && (offn & 0x01) == 0) {
             DbpString("SC: card reports a fault or no card");
         }

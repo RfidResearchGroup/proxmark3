@@ -424,7 +424,7 @@ int hexact_parser_parse(const uint8_t *dump, size_t dumplen) {
     if (spare_used) {
         uint8_t pt[MFBLOCK_SIZE];
         hexact_decrypt(spare, HEXACT_DATA_SECTOR_B, 2, pt);
-        PrintAndLogEx(INFO, "  sector %2u blk 2.. %s  " _YELLOW_("( other generation )"),
+        PrintAndLogEx(INFO, "  sector %2u blk 2.. %s  " "( " _YELLOW_("other generation") " )",
                       HEXACT_DATA_SECTOR_B,
                       sprint_hex_inrow(pt, MFBLOCK_SIZE)
                      );

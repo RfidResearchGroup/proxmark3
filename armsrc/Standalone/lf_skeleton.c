@@ -24,7 +24,7 @@
 #include "dbprint.h"
 
 void ModInfo(void) {
-    DbpString("  LF skeleton mode -  aka Skeleton (iceman)");
+    DbpString("  LF skeleton mode -  aka Skeleton ( iceman )");
 }
 
 void RunMod(void) {

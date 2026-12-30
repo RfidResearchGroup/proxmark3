@@ -388,7 +388,7 @@ static void bmw_key_print(const bmw_key_t *k) {
             if (name != NULL) {
                 PrintAndLogEx(INFO, " %3u  %-28s  %s", s->id, name, detail);
             } else {
-                PrintAndLogEx(INFO, " %3u  %-28s  %s", s->id, "(unknown service)", detail);
+                PrintAndLogEx(INFO, " %3u  %-28s  %s", s->id, "( unknown service )", detail);
             }
         }
     }
@@ -400,7 +400,7 @@ static void bmw_key_print(const bmw_key_t *k) {
             const char *desc = bmw_key_cc_desc(c->id);
             PrintAndLogEx(INFO, " %4u%s  %-46s  %u km",
                           c->id, c->active ? _GREEN_("*") : " ",
-                          desc ? desc : "(unknown)", c->mileage_km);
+                          desc ? desc : "( unknown )", c->mileage_km);
         }
     }
 }

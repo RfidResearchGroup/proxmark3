@@ -185,7 +185,7 @@ static void ntag424_print_version_information(ntag424_version_information_t *ver
                 break;
             }
         }
-        PrintAndLogEx(INFO, "    sub type: " _GREEN_("%02X (capacitance: %s, modulation: %s)"), version->sub_type, capacitance, modulation);
+        PrintAndLogEx(INFO, "    sub type: " _GREEN_("%02X") " ( " _GREEN_("capacitance: %s, modulation: %s") " )", version->sub_type, capacitance, modulation);
 
     } else {
         PrintAndLogEx(INFO, "    sub type: " _GREEN_("%02X"), version->sub_type);
@@ -438,7 +438,7 @@ static int ntag424_exchange_apdu(APDU_t apdu, int command_header_length, uint8_t
     uint8_t sw2 = response[*response_length - 1];
 
     if (sw1 != sw1_expected || sw2 != sw2_expected) {
-        PrintAndLogEx(ERR, "Error from card: %02X %02X (%s)", sw1, sw2, GetAPDUCodeDescription(sw1, sw2));
+        PrintAndLogEx(ERR, "Error from card: %02X %02X ( %s )", sw1, sw2, GetAPDUCodeDescription(sw1, sw2));
         return PM3_ESOFT;
     }
 
@@ -631,7 +631,7 @@ static void ntag424_print_file_settings(uint8_t fileno, const ntag424_file_setti
 
     PrintAndLogEx(SUCCESS, "       type: " _GREEN_("%02X"), settings->type);
     PrintAndLogEx(SUCCESS, "    options: " _GREEN_("%02X"), settings->options);
-    PrintAndLogEx(SUCCESS, "     access: " _GREEN_("%02X%02X (RW, C, R, W)"), settings->access[0], settings->access[1]);
+    PrintAndLogEx(SUCCESS, "     access: " _GREEN_("%02X%02X") " ( " _GREEN_("RW, C, R, W") " )", settings->access[0], settings->access[1]);
     PrintAndLogEx(SUCCESS, "       size: " _GREEN_("%02X%02X%02X"), settings->size[2], settings->size[1], settings->size[0]);
 
     if (settings->options & FILE_SETTINGS_OPTIONS_SDM_AND_MIRRORING) {
@@ -690,7 +690,7 @@ static int ntag424_auth_first_step(uint8_t keyno, uint8_t *key, uint8_t *out) {
     }
 
     if (response_length != 16 + 2) {
-        PrintAndLogEx(ERR, "Failed to get RndB (invalid key number?)");
+        PrintAndLogEx(ERR, "Failed to get RndB ( invalid key number? )");
         return PM3_ESOFT;
     }
 
@@ -1410,7 +1410,7 @@ static int CmdHF_ntag424_getfilesettings(const char *Cmd) {
             ntag424_print_file_settings(fileno, &settings);
             found[nfound++] = fileno;
         } else if (sw != 0x91F0) {
-            PrintAndLogEx(WARNING, "File %u... card answered %04X (%s)", fileno, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
+            PrintAndLogEx(WARNING, "File %u... card answered %04X ( %s )", fileno, sw, GetAPDUCodeDescription(sw >> 8, sw & 0xFF));
         }
     }
     DropField();
@@ -1626,7 +1626,7 @@ static int CmdHF_ntag424_changefilesettings(const char *Cmd) {
         PrintAndLogEx(SUCCESS, "Write settings ( " _GREEN_("ok") " )");
         ntag424_print_file_settings(l_fileno, &settings);
     } else {
-        PrintAndLogEx(ERR, "Write settings (" _RED_("fail") " )");
+        PrintAndLogEx(ERR, "Write settings ( " _RED_("fail") " )");
     }
     return res;
 }
@@ -1771,8 +1771,8 @@ static int CmdHF_ntag424_getttstatus(const char *Cmd) {
     DropField();
     if (res == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "--- " _CYAN_("Tag Tamper status:"));
-        PrintAndLogEx(SUCCESS, " TTPermStatus: " _GREEN_("%02X (%s)"), tt_status.perm, tt_status_str(tt_status.perm));
-        PrintAndLogEx(SUCCESS, " TTCurrStatus: " _GREEN_("%02X (%s)"), tt_status.curr, tt_status_str(tt_status.curr));
+        PrintAndLogEx(SUCCESS, " TTPermStatus: " _GREEN_("%02X") " ( " _GREEN_("%s") " )", tt_status.perm, tt_status_str(tt_status.perm));
+        PrintAndLogEx(SUCCESS, " TTCurrStatus: " _GREEN_("%02X") " ( " _GREEN_("%s") " )", tt_status.curr, tt_status_str(tt_status.curr));
     }
     return res;
 }

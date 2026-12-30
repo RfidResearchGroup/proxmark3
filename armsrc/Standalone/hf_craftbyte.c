@@ -36,7 +36,7 @@
 #define STATE_EMUL 1
 
 void ModInfo(void) {
-    DbpString("HF CRAFTBYTE mode - scans and emulates ISO14443a UID (craftbyte)");
+    DbpString("HF CRAFTBYTE mode - scans and emulates ISO14443a UID ( craftbyte )");
 }
 
 void RunMod(void) {

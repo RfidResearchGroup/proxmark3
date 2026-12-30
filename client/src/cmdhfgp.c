@@ -895,7 +895,7 @@ static void gp_print_card_data(const uint8_t *p, size_t len) {
     size_t v66_len = 0;
     const uint8_t *v66 = gp_unwrap(p, len, 0x66, &v66_len);
     if (gp_tlv_find(v66, v66_len, 0x73, &crd, &crd_len) == false) {
-        PrintAndLogEx(WARNING, "Card Recognition Data (73) not found");
+        PrintAndLogEx(WARNING, "Card Recognition Data ( 73 ) not found");
         return;
     }
 

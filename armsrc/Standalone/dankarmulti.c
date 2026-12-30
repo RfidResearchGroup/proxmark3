@@ -108,7 +108,7 @@ END_MODE_LIST
  *******************/
 
 void ModInfo(void) {
-    DbpString("  Multi standalone loader aka dankarmulti (Daniel Karling)");
+    DbpString("  Multi standalone loader aka dankarmulti ( Daniel Karling )");
 }
 
 static void update_mode(int selected) {
@@ -128,7 +128,7 @@ void RunMod(void) {
     int selected_mode = 0;
 
     StandAloneMode();
-    Dbprintf("[=] Multi standalone loader aka dankarmulti (Daniel Karling)");
+    Dbprintf("[=] Multi standalone loader aka dankarmulti ( Daniel Karling )");
     Dbprintf("[=] Available modes:");
 
     for (int i = 0; i < NUM_MODES; i++) {
@@ -154,7 +154,7 @@ void RunMod(void) {
                 SpinDelay(300);
                 break;
             case BUTTON_HOLD:
-                Dbprintf("Starting selected mode ('%s')", mode_list[selected_mode]->name);
+                Dbprintf("Starting selected mode ( '%s' )", mode_list[selected_mode]->name);
                 mode_list[selected_mode]->run();
                 Dbprintf("Exited from selected mode");
                 return;

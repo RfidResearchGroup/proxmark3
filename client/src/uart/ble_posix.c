@@ -346,9 +346,9 @@ static void ble_print_caps_hint(void) {
         PrintAndLogEx(INFO, "     " _YELLOW_("sudo setcap 'cap_net_raw,cap_net_admin+eip' %s"), exe);
     } else {
         PrintAndLogEx(INFO, "BLE: scanning by name needs " _YELLOW_("CAP_NET_RAW+CAP_NET_ADMIN")
-                      " on the client binary (or run with sudo)");
+                      " on the client binary ( or run with sudo )");
     }
-    PrintAndLogEx(INFO, "     or connect by address instead: " _YELLOW_("-p ble:<MAC>") " (no extra privileges)");
+    PrintAndLogEx(INFO, "     or connect by address instead: " _YELLOW_("-p ble:<MAC>") " ( no extra privileges )");
 }
 
 // ---- BlueZ management (mgmt) API ----
@@ -404,7 +404,7 @@ int ble_resolve_name(const char *name, char *out_mac, size_t out_mac_sz, int tim
 
     int fd = socket(AF_BLUETOOTH, SOCK_RAW | SOCK_CLOEXEC, BTPROTO_HCI);
     if (fd < 0) {
-        PrintAndLogEx(ERR, "BLE: cannot open mgmt socket (%s)", strerror(errno));
+        PrintAndLogEx(ERR, "BLE: cannot open mgmt socket ( %s )", strerror(errno));
         if (errno == EPERM || errno == EACCES) ble_print_caps_hint();
         return -1;
     }
@@ -414,7 +414,7 @@ int ble_resolve_name(const char *name, char *out_mac, size_t out_mac_sz, int tim
     sa.hci_dev     = HCI_DEV_NONE;
     sa.hci_channel = HCI_CHANNEL_CONTROL;
     if (bind(fd, (struct sockaddr *)&sa, sizeof(sa)) < 0) {
-        PrintAndLogEx(ERR, "BLE: cannot bind mgmt control channel (%s)", strerror(errno));
+        PrintAndLogEx(ERR, "BLE: cannot bind mgmt control channel ( %s )", strerror(errno));
         if (errno == EPERM || errno == EACCES) ble_print_caps_hint();
         close(fd);
         return -1;
@@ -427,7 +427,7 @@ int ble_resolve_name(const char *name, char *out_mac, size_t out_mac_sz, int tim
 
     uint8_t scan_type = MGMT_ADDR_LE;
     if (mgmt_send_cmd(fd, MGMT_OP_START_DISCOVERY, (uint16_t)index, &scan_type, 1) != 0) {
-        PrintAndLogEx(ERR, "BLE: cannot start LE discovery (%s)", strerror(errno));
+        PrintAndLogEx(ERR, "BLE: cannot start LE discovery ( %s )", strerror(errno));
         close(fd);
         return -1;
     }
@@ -479,7 +479,7 @@ int ble_resolve_name(const char *name, char *out_mac, size_t out_mac_sz, int tim
                     ble_print_caps_hint();
                     break;
                 } else if (status == MGMT_STATUS_NOT_POWERED) {
-                    PrintAndLogEx(ERR, "BLE: adapter not powered (check " _YELLOW_("rfkill") " / bluetooth service)");
+                    PrintAndLogEx(ERR, "BLE: adapter not powered ( check " _YELLOW_("rfkill") " / bluetooth service )");
                     break;
                 }
                 // Busy (0x0A) or similar: a scan may already be running - keep listening.
@@ -508,7 +508,7 @@ int ble_resolve_name(const char *name, char *out_mac, size_t out_mac_sz, int tim
 static int ble_l2cap_connect(const char *mac) {
     int fd = socket(AF_BLUETOOTH, SOCK_SEQPACKET, BTPROTO_L2CAP);
     if (fd < 0) {
-        PrintAndLogEx(ERR, "BLE: cannot create L2CAP socket (%s)", strerror(errno));
+        PrintAndLogEx(ERR, "BLE: cannot create L2CAP socket ( %s )", strerror(errno));
         return PM3_EINIT;
     }
 
@@ -523,7 +523,7 @@ static int ble_l2cap_connect(const char *mac) {
     bacpy(&src.l2_bdaddr, BDADDR_ANY);
     src.l2_cid = htobs(ATT_CID);
     if (bind(fd, (struct sockaddr *)&src, sizeof(src)) < 0) {
-        PrintAndLogEx(ERR, "BLE: bind failed (%s)", strerror(errno));
+        PrintAndLogEx(ERR, "BLE: bind failed ( %s )", strerror(errno));
         close(fd);
         return PM3_EINIT;
     }
@@ -554,7 +554,7 @@ static int ble_l2cap_connect_retry(const char *mac) {
             usleep(BLE_CONNECT_BACKOFF_MS * 1000);
         }
     }
-    PrintAndLogEx(ERR, "BLE: cannot connect to " _YELLOW_("%s") " (%s)", mac, strerror(last_errno));
+    PrintAndLogEx(ERR, "BLE: cannot connect to " _YELLOW_("%s") " ( %s )", mac, strerror(last_errno));
     return PM3_EIO;
 }
 
@@ -642,13 +642,13 @@ int ble_connect(const char *mac, uint16_t chr_uuid16, ble_conn_t *conn) {
                 PrintAndLogEx(ERR, "BLE: SPP characteristic " _YELLOW_("0x%04X") " not found", chr_uuid16);
                 break;
             case BLE_SETUP_CCCD:
-                PrintAndLogEx(ERR, "BLE: notification descriptor (CCCD) not found");
+                PrintAndLogEx(ERR, "BLE: notification descriptor ( CCCD ) not found");
                 break;
             case BLE_SETUP_PAIRING:
                 PrintAndLogEx(ERR, "BLE: the device requires pairing. Pair it once, for example with " _YELLOW_("bluetoothctl --agent KeyboardOnly") ", then " _YELLOW_("pair %s"), mac);
                 break;
             case BLE_SETUP_SECURITY:
-                PrintAndLogEx(ERR, "BLE: cannot raise link security (%s)", strerror(ble_sock_errno));
+                PrintAndLogEx(ERR, "BLE: cannot raise link security ( %s )", strerror(ble_sock_errno));
                 break;
             case BLE_SETUP_NOTIFY:
             case BLE_SETUP_OK:

@@ -341,7 +341,7 @@ static int CmdConvertBitStream(const char *Cmd) {
 // emSearch will auto search for EM410x format in bitstream
 // askType switches decode: ask/raw = 0, ask/manchester = 1
 int ASKDemod_ext(int clk, int invert, int maxErr, size_t maxlen, bool amplify, bool verbose, bool emSearch, uint8_t askType, bool *stCheck) {
-    PrintAndLogEx(DEBUG, "DEBUG: (ASKDemod_ext) clk %i invert %i maxErr %i maxLen %zu amplify %i verbose %i emSearch %i askType %i "
+    PrintAndLogEx(DEBUG, "DEBUG: ( ASKDemod_ext ) clk %i invert %i maxErr %i maxLen %zu amplify %i verbose %i emSearch %i askType %i "
                   , clk
                   , invert
                   , maxErr
@@ -364,7 +364,7 @@ int ASKDemod_ext(int clk, int invert, int maxErr, size_t maxlen, bool amplify, b
 
     size_t bitlen = getFromGraphBuffer(bits);
 
-    PrintAndLogEx(DEBUG, "DEBUG: (ASKDemod_ext) #samples from graphbuff: %zu", bitlen);
+    PrintAndLogEx(DEBUG, "DEBUG: ( ASKDemod_ext ) #samples from graphbuff: %zu", bitlen);
 
     if (bitlen < 255) {
         free(bits);
@@ -408,7 +408,7 @@ int ASKDemod_ext(int clk, int invert, int maxErr, size_t maxlen, bool amplify, b
         clk /= 2;
     }
     if (errCnt < 0 || bitlen < 16) { //if fatal error (or -1)
-        PrintAndLogEx(DEBUG, "DEBUG: (ASKDemod_ext) No data found errors:%d, %s bitlen:%zu, clock:%i"
+        PrintAndLogEx(DEBUG, "DEBUG: ( ASKDemod_ext ) No data found errors:%d, %s bitlen:%zu, clock:%i"
                       , errCnt
                       , (invert) ? "inverted," : ""
                       , bitlen
@@ -419,7 +419,7 @@ int ASKDemod_ext(int clk, int invert, int maxErr, size_t maxlen, bool amplify, b
     }
 
     if (errCnt > maxErr) {
-        PrintAndLogEx(DEBUG, "DEBUG: (ASKDemod_ext) Too many errors found, errors:%d, bits:%zu, clock:%i"
+        PrintAndLogEx(DEBUG, "DEBUG: ( ASKDemod_ext ) Too many errors found, errors:%d, bits:%zu, clock:%i"
                       , errCnt
                       , bitlen
                       , clk
@@ -429,7 +429,7 @@ int ASKDemod_ext(int clk, int invert, int maxErr, size_t maxlen, bool amplify, b
     }
 
     if (verbose) {
-        PrintAndLogEx(DEBUG, "DEBUG: (ASKDemod_ext) using clock:%i, %sbits found:%zu, start index %d"
+        PrintAndLogEx(DEBUG, "DEBUG: ( ASKDemod_ext ) using clock:%i, %sbits found:%zu, start index %d"
                       , clk
                       , (invert) ? "inverted, " : ""
                       , bitlen
@@ -564,7 +564,7 @@ static int Cmdmandecoderaw(const char *Cmd) {
     }
 
     if (err_cnt > 0) {
-        PrintAndLogEx(WARNING, "# %i errors found during demod (shown as " _YELLOW_(".")" in bit stream) ", err_cnt);
+        PrintAndLogEx(WARNING, "# %i errors found during demod ( shown as " _YELLOW_(".")" in bit stream ) ", err_cnt);
     }
 
     PrintAndLogEx(INFO, "Manchester decoded %s", (invert) ? "( inverted )" : "");
@@ -665,7 +665,7 @@ static int CmdBiphaseDecodeRaw(const char *Cmd) {
     }
 
     if (err_cnt > 0) {
-        PrintAndLogEx(WARNING, "# %i errors found during demod (shown as " _YELLOW_(".")" in bit stream) ", err_cnt);
+        PrintAndLogEx(WARNING, "# %i errors found during demod ( shown as " _YELLOW_(".")" in bit stream ) ", err_cnt);
     }
 
     PrintAndLogEx(INFO, "Biphase decoded using offset %d%s", offset, (invert) ? "( inverted )" : "");
@@ -1469,7 +1469,7 @@ int FSKrawDemod(uint8_t rfLen, uint8_t invert, uint8_t fchigh, uint8_t fclow, bo
 
         // Now output the bitstream to the scrollback by line of 16 bits
         if (verbose || g_debugMode) {
-            PrintAndLogEx(DEBUG, "DEBUG: (FSKrawDemod) using clock:%u, %sfc high:%u, fc low:%u"
+            PrintAndLogEx(DEBUG, "DEBUG: ( FSKrawDemod ) using clock:%u, %sfc high:%u, fc low:%u"
                           , rfLen
                           , (invert) ? "inverted, " : ""
                           , fchigh
@@ -1756,8 +1756,8 @@ int PSKDemod(int clk, int invert, int maxErr, bool verbose) {
         int fb_clk = 0, fb_start = 0;
         if (psk_fc2_coherent(clk_in, invert, bits, &fb_len, &fb_clk, &fb_start)) {
             if (g_debugMode || verbose) {
-                if (errCnt > 0) PrintAndLogEx(DEBUG, "DEBUG: (PSKdemod) fc/2 coherent fallback used, tracker had %d errors", errCnt);
-                else PrintAndLogEx(DEBUG, "DEBUG: (PSKdemod) fc/2 coherent fallback used, tracker found no data");
+                if (errCnt > 0) PrintAndLogEx(DEBUG, "DEBUG: ( PSKdemod ) fc/2 coherent fallback used, tracker had %d errors", errCnt);
+                else PrintAndLogEx(DEBUG, "DEBUG: ( PSKdemod ) fc/2 coherent fallback used, tracker found no data");
             }
             bitlen = fb_len;
             clk = fb_clk;
@@ -1767,19 +1767,19 @@ int PSKDemod(int clk, int invert, int maxErr, bool verbose) {
     }
 
     if (errCnt > maxErr) {
-        if (g_debugMode || verbose) PrintAndLogEx(DEBUG, "DEBUG: (PSKdemod) Too many errors found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
+        if (g_debugMode || verbose) PrintAndLogEx(DEBUG, "DEBUG: ( PSKdemod ) Too many errors found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
         free(bits);
         return PM3_ESOFT;
     }
     if (errCnt < 0 || bitlen < 16) { //throw away static - allow 1 and -1 (in case of threshold command first)
-        if (g_debugMode || verbose) PrintAndLogEx(DEBUG, "DEBUG: (PSKdemod) no data found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
+        if (g_debugMode || verbose) PrintAndLogEx(DEBUG, "DEBUG: ( PSKdemod ) no data found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
         free(bits);
         return PM3_ESOFT;
     }
     if (verbose || g_debugMode) {
-        PrintAndLogEx(DEBUG, "DEBUG: (PSKdemod) Using Clock:%d, invert:%d, Bits Found:%zu", clk, invert, bitlen);
+        PrintAndLogEx(DEBUG, "DEBUG: ( PSKdemod ) Using Clock:%d, invert:%d, Bits Found:%zu", clk, invert, bitlen);
         if (errCnt > 0) {
-            PrintAndLogEx(DEBUG, "DEBUG: (PSKdemod) errors during Demoding (shown as 7 in bit stream): %d", errCnt);
+            PrintAndLogEx(DEBUG, "DEBUG: ( PSKdemod ) errors during Demoding ( shown as 7 in bit stream ): %d", errCnt);
         }
     }
     //prime g_DemodBuffer for output
@@ -1818,23 +1818,23 @@ int NRZrawDemod(int clk, int invert, int maxErr, bool verbose) {
 
     errCnt = nrzRawDemod(bits, &bitlen, &clk, &invert, &clkStartIdx);
     if (errCnt > maxErr) {
-        PrintAndLogEx(DEBUG, "DEBUG: (NRZrawDemod) Too many errors found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
+        PrintAndLogEx(DEBUG, "DEBUG: ( NRZrawDemod ) Too many errors found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
         free(bits);
         return PM3_ESOFT;
     }
     if (errCnt < 0 || bitlen < 16) { //throw away static - allow 1 and -1 (in case of threshold command first)
-        PrintAndLogEx(DEBUG, "DEBUG: (NRZrawDemod) no data found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
+        PrintAndLogEx(DEBUG, "DEBUG: ( NRZrawDemod ) no data found, clk: %d, invert: %d, numbits: %zu, errCnt: %d", clk, invert, bitlen, errCnt);
         free(bits);
         return PM3_ESOFT;
     }
 
-    if (verbose || g_debugMode) PrintAndLogEx(DEBUG, "DEBUG: (NRZrawDemod) Tried NRZ Demod using Clock: %d - invert: %d - Bits Found: %zu", clk, invert, bitlen);
+    if (verbose || g_debugMode) PrintAndLogEx(DEBUG, "DEBUG: ( NRZrawDemod ) Tried NRZ Demod using Clock: %d - invert: %d - Bits Found: %zu", clk, invert, bitlen);
     //prime g_DemodBuffer for output
     setDemodBuff(bits, bitlen, 0);
     setClockGrid(clk, clkStartIdx);
 
 
-    if (errCnt > 0 && (verbose || g_debugMode)) PrintAndLogEx(DEBUG, "DEBUG: (NRZrawDemod) Errors during Demoding (shown as 7 in bit stream): %d", errCnt);
+    if (errCnt > 0 && (verbose || g_debugMode)) PrintAndLogEx(DEBUG, "DEBUG: ( NRZrawDemod ) Errors during Demoding ( shown as 7 in bit stream ): %d", errCnt);
     if (verbose || g_debugMode) {
         PrintAndLogEx(SUCCESS, "NRZ demoded bitstream");
         PrintAndLogEx(INFO, "---------------------");
@@ -2028,9 +2028,9 @@ void setClockGrid(uint32_t clk, int offset) {
     g_DemodStartIdx = offset;
     g_DemodClock = clk;
     if (clk == 0 && offset == 0)
-        PrintAndLogEx(DEBUG, "DEBUG: (setClockGrid) clear settings");
+        PrintAndLogEx(DEBUG, "DEBUG: ( setClockGrid ) clear settings");
     else
-        PrintAndLogEx(DEBUG, "DEBUG: (setClockGrid) demodoffset %d, clk %d", offset, clk);
+        PrintAndLogEx(DEBUG, "DEBUG: ( setClockGrid ) demodoffset %d, clk %d", offset, clk);
 
     if (offset > clk) offset %= clk;
     if (offset < 0) offset += clk;
@@ -2224,7 +2224,7 @@ int getSamples(uint32_t n, bool verbose) {
 int getSamplesEx(uint32_t start, uint32_t end, bool verbose, bool ignore_lf_config) {
 
     if (end < start) {
-        PrintAndLogEx(WARNING, "error, end (%u) is smaller than start (%u)", end, start);
+        PrintAndLogEx(WARNING, "error, end ( %u ) is smaller than start ( %u )", end, start);
         return PM3_EINVARG;
     }
 
@@ -4243,7 +4243,7 @@ static int CmdTestSaveState8(const char *Cmd) {
         }
         PrintAndLogEx(DEBUG, "Index %zu matches: %u", i, destBuffer[i]);
     }
-    PrintAndLogEx(SUCCESS, _GREEN_("Save State (8-bit) test success!") "\n");
+    PrintAndLogEx(SUCCESS, _GREEN_("Save State") " ( " _GREEN_("8-bit") " ) " _GREEN_("test success!") "\n");
 
     free(srcBuffer);
     free(destBuffer);
@@ -4310,7 +4310,7 @@ static int CmdTestSaveState32(const char *Cmd) {
         }
         PrintAndLogEx(DEBUG, "Index %zu matches: %i", i, destBuffer[i]);
     }
-    PrintAndLogEx(SUCCESS, _GREEN_("Save State (32-bit) test success!") "\n");
+    PrintAndLogEx(SUCCESS, _GREEN_("Save State") " ( " _GREEN_("32-bit") " ) " _GREEN_("test success!") "\n");
 
     free(srcBuffer);
     free(destBuffer);
@@ -4377,7 +4377,7 @@ static int CmdTestSaveState32S(const char *Cmd) {
         }
         PrintAndLogEx(DEBUG, "Index %i matches: %i", i, destBuffer[i]);
     }
-    PrintAndLogEx(SUCCESS, _GREEN_("Save State (signed 32-bit) test success!") "\n");
+    PrintAndLogEx(SUCCESS, _GREEN_("Save State") " ( " _GREEN_("signed 32-bit") " ) " _GREEN_("test success!") "\n");
 
     free(srcBuffer);
     free(destBuffer);
@@ -4717,10 +4717,10 @@ static int CmdFFT(const char *Cmd) {
 
         PrintAndLogEx(NORMAL, "");
         if (fs > 0) {
-            PrintAndLogEx(INFO, "  bin   cycles/sample        Hz   %s", use_db ? "  mag (dB)" : " magnitude");
+            PrintAndLogEx(INFO, "  bin   cycles/sample        Hz   %s", use_db ? "  mag ( dB )" : " magnitude");
             PrintAndLogEx(INFO, "------+--------------+-----------+-----------");
         } else {
-            PrintAndLogEx(INFO, "  bin   cycles/sample   %s", use_db ? "  mag (dB)" : " magnitude");
+            PrintAndLogEx(INFO, "  bin   cycles/sample   %s", use_db ? "  mag ( dB )" : " magnitude");
             PrintAndLogEx(INFO, "------+--------------+-----------");
         }
 
@@ -5142,7 +5142,7 @@ static void report_stft(const pm3_stft_t *st, int start) {
         const double clk_end = 1.0 / f_end;
         const double pct = ((clk_end - clk_start) / clk_start) * 100.0;
 
-        PrintAndLogEx(INFO, "  clock drift... " _YELLOW_("%.2f") " -> " _YELLOW_("%.2f") " samples/symbol  ( %+.2f %% )"
+        PrintAndLogEx(INFO, "  clock drift... " _YELLOW_("%.2f") " -> " _YELLOW_("%.2f") " samples/symbol  ( %+.2f%% )"
                       , clk_start
                       , clk_end
                       , pct

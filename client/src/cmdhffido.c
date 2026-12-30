@@ -100,7 +100,7 @@ static int CmdHFFidoInfo(const char *Cmd) {
             PrintAndLogEx(INFO, "FIDO2 authenticator");
             PrintAndLogEx(INFO, "Version... " _YELLOW_("%.*s"), (int)len, buf);
         } else {
-            PrintAndLogEx(INFO, "FIDO authenticator (not standard U2F)");
+            PrintAndLogEx(INFO, "FIDO authenticator ( not standard U2F )");
             PrintAndLogEx(INFO, "Non U2F authenticator");
             PrintAndLogEx(INFO, "version... ");
             print_buffer((const unsigned char *)buf, len, 1);
@@ -117,7 +117,7 @@ static int CmdHFFidoInfo(const char *Cmd) {
     }
 
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "FIDO2 version doesn't exist (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "FIDO2 version doesn't exist ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         return PM3_SUCCESS;
     }
 
@@ -893,7 +893,7 @@ static int CmdHFFido2GetAssertion(const char *cmd) {
         return PM3_ESOFT;
     }
 
-    PrintAndLogEx(SUCCESS, "GetAssertion result (%zu b) OK.", len);
+    PrintAndLogEx(SUCCESS, "GetAssertion result ( %zu b ) OK.", len);
     if (showCBOR) {
         PrintAndLogEx(SUCCESS, "CBOR get assertion response:");
         PrintAndLogEx(INFO, "---------------- " _CYAN_("CBOR") " ------------------");

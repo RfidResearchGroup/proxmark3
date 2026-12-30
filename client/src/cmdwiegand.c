@@ -58,9 +58,9 @@ static int wiegand_print_new_pacs_verbose(const wiegand_message_t *packed, const
 
     PrintAndLogEx(INFO, "----------------------- " _CYAN_("PACS Encoding") " ------------------------");
     PrintAndLogEx(SUCCESS, "New PACS......... " _GREEN_("0x %s"), sprint_hex_inrow(pacs, pacs_len));
-    PrintAndLogEx(INFO, "With Sentinel.... " _GREEN_("0b %s") " (%zu-bit)", rawbin, strlen(rawbin));
+    PrintAndLogEx(INFO, "With Sentinel.... " _GREEN_("0b %s") " ( %zu-bit )", rawbin, strlen(rawbin));
     PrintAndLogEx(SUCCESS, "Wiegand --raw.... " _YELLOW_("0x %s"), sprint_hex_inrow(raw, raw_len));
-    PrintAndLogEx(INFO, "Without Sentinel. " _GREEN_("0b %s") " (%zu-bit)", binstr, strlen(binstr));
+    PrintAndLogEx(INFO, "Without Sentinel. " _GREEN_("0b %s") " ( %zu-bit )", binstr, strlen(binstr));
     return PM3_SUCCESS;
 }
 

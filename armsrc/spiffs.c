@@ -943,7 +943,7 @@ int rdv40_spiffs_read_stream(const char *filename, uint32_t offset, uint32_t siz
 ////////////////////////////////////////////////////////////////////////////////
 
 ///////// MISC HIGH LEVEL FUNCTIONS ////////////////////////////////////////////
-#define SPIFFS_BANNER  DbpString(_CYAN_("Flash Memory FileSystem tree (SPIFFS)"));
+#define SPIFFS_BANNER  DbpString(_CYAN_("Flash Memory FileSystem tree") " ( " _CYAN_("SPIFFS") " )");
 
 int rdv40_spiffs_safe_print_fsinfo(void) {
     rdv40_spiffs_fsinfo fsinfo;
@@ -959,7 +959,7 @@ int rdv40_spiffs_safe_print_fsinfo(void) {
     DbpString("");
     Dbprintf("  Filesystem    size       used      available    use%%    mounted");
     DbpString("------------------------------------------------------------------");
-    Dbprintf("  spiffs        %6d B %6d B    %6d B      " _YELLOW_("%2d%%")"    /"
+    Dbprintf("  spiffs        %6d B %6d B    %6d B      " _YELLOW_("%2d") "%%    /"
              , fsinfo.totalBytes
              , fsinfo.usedBytes
              , fsinfo.freeBytes
@@ -1064,7 +1064,7 @@ int test_spiffs(void) {
     Dbprintf("----------------------------------------------");
     Dbprintf("--  all test are made using lazy safetylevel");
 
-    Dbprintf("  Mounting filesystem (lazy).......");
+    Dbprintf("  Mounting filesystem ( lazy ).....");
     int changed = rdv40_spiffs_lazy_mount();
 
     Dbprintf("  Printing tree..............");

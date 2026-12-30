@@ -198,7 +198,7 @@ static int CmdHFKSX6924Info(const char *Cmd) {
     }
 
     if (fci_tag.tag != 0x6f) {
-        PrintAndLogEx(ERR, "Couldn't find tag 6F (FCI) in SELECT response");
+        PrintAndLogEx(ERR, "Couldn't find tag 6F ( FCI ) in SELECT response");
         goto end;
     }
 
@@ -226,7 +226,7 @@ static int CmdHFKSX6924Info(const char *Cmd) {
 
     // balance and history are read even without purse info
     if (fci_tag.tag != 0xb0) {
-        PrintAndLogEx(FAILED, "Couldn't find tag B0 (KS X 6924 purse info) in FCI");
+        PrintAndLogEx(FAILED, "Couldn't find tag B0 ( KS X 6924 purse info ) in FCI");
     } else {
         struct ksx6924_purse_info purseInfo;
         if (KSX6924ParsePurseInfo(p, fci_tag.len, &purseInfo)) {
@@ -305,7 +305,7 @@ static int CmdHFKSX6924Initialize(const char *Cmd) {
     SetAPDULogging(APDULogging);
 
     if (datalen != 4) {
-        PrintAndLogEx(WARNING, "Mpda parameter must be 4 bytes long (eg: 000003e8)");
+        PrintAndLogEx(WARNING, "Mpda parameter must be 4 bytes long ( eg: 000003e8 )");
         return PM3_EINVARG;
     }
 
@@ -366,7 +366,7 @@ static int CmdHFKSX6924PRec(const char *Cmd) {
     SetAPDULogging(APDULogging);
 
     if (datalen != 1) {
-        PrintAndLogEx(WARNING, "Record parameter must be 1 byte long (eg: 0f)");
+        PrintAndLogEx(WARNING, "Record parameter must be 1 byte long ( eg: 0f )");
         return PM3_EINVARG;
     }
 

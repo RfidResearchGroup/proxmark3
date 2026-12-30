@@ -287,7 +287,7 @@ static int CmdElectraClone(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (uid_len != 5) {
-        PrintAndLogEx(FAILED, "EM ID must include 5 hex bytes (10 hex symbols), got " _YELLOW_("%u"), uid_len);
+        PrintAndLogEx(FAILED, "EM ID must include 5 hex bytes ( 10 hex symbols ), got " _YELLOW_("%u"), uid_len);
         return PM3_EINVARG;
     }
 
@@ -357,7 +357,7 @@ static int CmdElectraSim(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (uid_len != 5) {
-        PrintAndLogEx(FAILED, "EM ID must include 5 hex bytes (10 hex symbols), got " _YELLOW_("%u"), uid_len);
+        PrintAndLogEx(FAILED, "EM ID must include 5 hex bytes ( 10 hex symbols ), got " _YELLOW_("%u"), uid_len);
         return PM3_EINVARG;
     }
 

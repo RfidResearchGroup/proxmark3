@@ -138,13 +138,13 @@ static int CmdDestronReader(const char *Cmd) {
 // a uid is five bytes of 7 bits, the top bit of each carries its parity
 static int checkDestronUid(const uint8_t *data, int datalen) {
     if (datalen != 5) {
-        PrintAndLogEx(FAILED, "Uid must include 5 hex bytes (10 hex symbols), got " _YELLOW_("%d"), datalen);
+        PrintAndLogEx(FAILED, "Uid must include 5 hex bytes ( 10 hex symbols ), got " _YELLOW_("%d"), datalen);
         return PM3_EINVARG;
     }
 
     for (int i = 0; i < datalen; i++) {
         if (data[i] & 0x80) {
-            PrintAndLogEx(FAILED, "Uid byte %d is " _YELLOW_("%02X") ", each byte holds 7 bits (00-7F)", i + 1, data[i]);
+            PrintAndLogEx(FAILED, "Uid byte %d is " _YELLOW_("%02X") ", each byte holds 7 bits ( 00-7F )", i + 1, data[i]);
             return PM3_EINVARG;
         }
     }

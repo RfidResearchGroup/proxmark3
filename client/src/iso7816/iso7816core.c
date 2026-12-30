@@ -61,7 +61,7 @@ isodep_state_t GetISODEPState(void) {
 void Iso7816PrintChannel(Iso7816CommandChannel channel) {
     switch (channel) {
         case CC_CONTACTLESS:
-            PrintAndLogEx(INFO, "Selected channel... " _GREEN_("CONTACTLESS (T=CL)"));
+            PrintAndLogEx(INFO, "Selected channel... " _GREEN_("CONTACTLESS") " ( " _GREEN_("T=CL") " )");
             break;
         case CC_CONTACT:
             PrintAndLogEx(INFO, "Selected channel... " _GREEN_("CONTACT"));
@@ -244,7 +244,7 @@ int Iso7816ExchangeChained(Iso7816CommandChannel channel, bool activate_field, b
         return PM3_EINVARG;
     }
     if (data_len > 255) {
-        PrintAndLogEx(ERR, "APDU payload too long: %zu (max 255)", data_len);
+        PrintAndLogEx(ERR, "APDU payload too long: %zu ( max 255 )", data_len);
         return PM3_EINVARG;
     }
 

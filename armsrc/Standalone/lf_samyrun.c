@@ -28,7 +28,7 @@
 #define OPTS 2
 
 void ModInfo(void) {
-    DbpString("  LF HID26 standalone - aka SamyRun (Samy Kamkar)");
+    DbpString("  LF HID26 standalone - aka SamyRun ( Samy Kamkar )");
 }
 
 // samy's sniff and repeat routine for LF

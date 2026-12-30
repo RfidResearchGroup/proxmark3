@@ -89,7 +89,7 @@ static int vas_parse_mode(const char *mode_text, uint8_t *mode_out) {
         return PM3_SUCCESS;
     }
 
-    PrintAndLogEx(FAILED, "Invalid mode '%s' (expected: vasorpay, vasandpay, vasonly)", mode_text);
+    PrintAndLogEx(FAILED, "Invalid mode '%s' ( expected: vasorpay, vasandpay, vasonly )", mode_text);
     return PM3_EINVARG;
 }
 
@@ -139,7 +139,7 @@ static void PrintVASCapabilitiesValue(const char *label, uint8_t mask) {
     }
 
     const char *bits = sprint_bin(&mask, 1);
-    PrintAndLogEx(INFO, "%s " _YELLOW_("%s") " (" _YELLOW_("0x%02X") ")", label, bits, mask);
+    PrintAndLogEx(INFO, "%s " _YELLOW_("%s") " ( " _YELLOW_("0x%02X") " )", label, bits, mask);
     PrintVASFeatureBit(bits, mask, 7, "Reserved/unknown bit set", "Reserved/unknown bit clear");
     PrintVASFeatureBit(bits, mask, 6, "Reserved/unknown bit set", "Reserved/unknown bit clear");
     PrintVASFeatureBit(bits, mask, 5, "Payment may be performed", "Payment may not be performed");
@@ -189,7 +189,7 @@ static bool vas_status_is_success(uint16_t sw) {
 }
 
 static void PrintVASStatusLine(const char *label, uint16_t sw) {
-    PrintAndLogEx(INFO, "%s " _YELLOW_("%04X") " (%s)", label, sw, vas_status_name(sw));
+    PrintAndLogEx(INFO, "%s " _YELLOW_("%04X") " ( %s )", label, sw, vas_status_name(sw));
 }
 
 static const char *vas_status_meaning(uint16_t sw) {
@@ -295,7 +295,7 @@ static int PrintVASSelectInfo(const uint8_t *response, size_t responseLen, bool 
             if (version->len == 2) {
                 PrintAndLogEx(INFO, "VAS version.......... " _YELLOW_("%d.%d"), version->value[0], version->value[1]);
             } else {
-                PrintAndLogEx(WARNING, "VAS version.......... " _YELLOW_("invalid length (%zu)"), version->len);
+                PrintAndLogEx(WARNING, "VAS version.......... " _YELLOW_("invalid length") " ( " _YELLOW_("%zu") " )", version->len);
             }
         }
 
@@ -306,7 +306,7 @@ static int PrintVASSelectInfo(const uint8_t *response, size_t responseLen, bool 
             const struct tlv *nonce = tlvdb_get_tlv(nonceTlv);
             PrintAndLogEx(INFO, "Device nonce......... " _YELLOW_("%s"), sprint_hex_inrow(nonce->value, nonce->len));
             if (nonce->len != 4) {
-                PrintAndLogEx(WARNING, "Device nonce......... " _YELLOW_("unexpected length (%zu)"), nonce->len);
+                PrintAndLogEx(WARNING, "Device nonce......... " _YELLOW_("unexpected length") " ( " _YELLOW_("%zu") " )", nonce->len);
             }
         }
 
@@ -316,7 +316,7 @@ static int PrintVASSelectInfo(const uint8_t *response, size_t responseLen, bool 
         } else {
             const struct tlv *capabilities = tlvdb_get_tlv(capabilitiesTlv);
             if (capabilities->len != 4) {
-                PrintAndLogEx(WARNING, "Mobile capabilities.. " _YELLOW_("invalid length (%zu)"), capabilities->len);
+                PrintAndLogEx(WARNING, "Mobile capabilities.. " _YELLOW_("invalid length") " ( " _YELLOW_("%zu") " )", capabilities->len);
             } else {
                 PrintVASCapabilitiesValue("Mobile capabilities..", capabilities->value[3]);
             }
@@ -449,7 +449,7 @@ static int LoadReaderPrivateKey(const char *input_or_path, mbedtls_ecp_keypair *
     if (res != PM3_SUCCESS) {
         PrintAndLogEx(FAILED, "Invalid private key input");
         PrintAndLogEx(INFO, "Accepted formats:");
-        PrintAndLogEx(INFO, "  1) PEM string with headers (BEGIN PRIVATE KEY)");
+        PrintAndLogEx(INFO, "  1) PEM string with headers ( BEGIN PRIVATE KEY )");
         PrintAndLogEx(INFO, "  2) DER bytes as hex or base64");
         PrintAndLogEx(INFO, "  3) Scalar as hex or base64");
         PrintAndLogEx(INFO, "  4) File path to a key in any of the formats above");
@@ -831,7 +831,7 @@ static int VASRead(bool has_pid, size_t request_count,
         }
 
         PrintAndLogEx(SUCCESS, "Pass data");
-        PrintAndLogEx(SUCCESS, "  Timestamp... " _YELLOW_("%d") " (secs since Jan 1, 2001)", timestamp);
+        PrintAndLogEx(SUCCESS, "  Timestamp... " _YELLOW_("%d") " ( secs since Jan 1, 2001 )", timestamp);
         PrintAndLogEx(SUCCESS, "  Message..... " _YELLOW_("%s"), sprint_ascii(msg, mlen));
     }
     return PM3_SUCCESS;
@@ -872,12 +872,12 @@ static int CmdVASReader(const char *Cmd) {
         return PM3_EINVARG;
     }
     if (pid_count > VAS_MAX_PID_ITEMS) {
-        PrintAndLogEx(FAILED, "Too many --pid values (max %d)", VAS_MAX_PID_ITEMS);
+        PrintAndLogEx(FAILED, "Too many --pid values ( max %d )", VAS_MAX_PID_ITEMS);
         CLIParserFree(ctx);
         return PM3_EINVARG;
     }
     if (key_count > VAS_MAX_KEY_ITEMS) {
-        PrintAndLogEx(FAILED, "Too many --key values (max %d)", VAS_MAX_KEY_ITEMS);
+        PrintAndLogEx(FAILED, "Too many --key values ( max %d )", VAS_MAX_KEY_ITEMS);
         CLIParserFree(ctx);
         return PM3_EINVARG;
     }
@@ -1085,7 +1085,7 @@ static int CmdVASDecrypt(const char *Cmd) {
 
     int res = DecryptVASCryptogram(pidhash, cryptogram, clen, &privKey, msg, &mlen, &timestamp);
     if (res == PM3_SUCCESS) {
-        PrintAndLogEx(SUCCESS, "Timestamp... " _YELLOW_("%d") " (secs since Jan 1, 2001)", timestamp);
+        PrintAndLogEx(SUCCESS, "Timestamp... " _YELLOW_("%d") " ( secs since Jan 1, 2001 )", timestamp);
         PrintAndLogEx(SUCCESS, "Message..... " _YELLOW_("%s"), sprint_ascii(msg, mlen));
     }
 

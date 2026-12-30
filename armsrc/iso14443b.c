@@ -3143,7 +3143,7 @@ static int8_t tearoff_consolidate_block(uint8_t block_address, uint32_t current_
     result = tearoff_retry_write_verify(block_address, consolidation_value - 1,
                                         TEAROFF_WRITE_RETRY_COUNT, 0, read_back_value);
     if (result != 0) {
-        Dbprintf("Consolidation failed at step 1 (write 0x%08X)", consolidation_value - 1);
+        Dbprintf("Consolidation failed at step 1 ( write 0x%08X )", consolidation_value - 1);
         return -1;
     }
 
@@ -3151,7 +3151,7 @@ static int8_t tearoff_consolidate_block(uint8_t block_address, uint32_t current_
         result = tearoff_retry_write_verify(block_address, consolidation_value - 2,
                                             TEAROFF_WRITE_RETRY_COUNT, 0, read_back_value);
         if (result != 0) {
-            Dbprintf("Consolidation failed at step 2 (write 0x%08X)", consolidation_value - 2);
+            Dbprintf("Consolidation failed at step 2 ( write 0x%08X )", consolidation_value - 2);
             return -1;
         }
     }
@@ -3164,11 +3164,11 @@ static int8_t tearoff_consolidate_block(uint8_t block_address, uint32_t current_
                                              TEAROFF_CONSOLIDATE_WAIT_RD,
                                              TEAROFF_CONSOLIDATE_WAIT_MS, read_back_value);
             if (result != 0) {
-                Dbprintf("Consolidation failed stability check (long wait)");
+                Dbprintf("Consolidation failed stability check ( long wait )");
                 return -1;
             }
         } else {
-            Dbprintf("Consolidation failed stability check (short wait)");
+            Dbprintf("Consolidation failed stability check ( short wait )");
             return -1;
         }
     }
@@ -3329,7 +3329,7 @@ void ST25TB_TearOff(const uint8_t *data) {
 
         // Safety check
         if (tear_off_value < safety_value) {
-            Dbprintf("Stopped. Safety threshold reached (next value 0x%08X < safety 0x%08X)",
+            Dbprintf("Stopped. Safety threshold reached ( next value 0x%08X < safety 0x%08X )",
                      tear_off_value, safety_value);
             reply_ng(CMD_HF_ISO14443B_ST25TB_TEAROFF, PM3_ESOFT, (uint8_t *)&current_value, sizeof(current_value));
             tearoff_exit();

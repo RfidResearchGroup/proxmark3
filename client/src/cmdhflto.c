@@ -136,7 +136,7 @@ static int lto_send_cmd_raw(uint8_t *cmd, uint8_t len, uint8_t *response, uint16
             memcpy(response, resp.data.asBytes, *response_len);
         }
     } else {
-        if (verbose) PrintAndLogEx(WARNING, "Wrong response length (%d != %u)", *response_len, rlen_127);
+        if (verbose) PrintAndLogEx(WARNING, "Wrong response length ( %d != %u )", *response_len, rlen_127);
         return PM3_ESOFT;
     }
 

@@ -342,9 +342,9 @@ static int seos_follow_get_response(uint8_t *assembled, size_t *assembled_len, s
         int res = ExchangeAPDU14a(get_resp, sizeof(get_resp), false, true, response, PM3_CMD_DATA_SIZE, &chunk_len);
         if (res != PM3_SUCCESS) {
             if (res == PM3_EAPDU_FAIL) {
-                PrintAndLogEx(ERR, "Get Response exchange failed (APDU timeout or no reply)");
+                PrintAndLogEx(ERR, "Get Response exchange failed ( APDU timeout or no reply )");
             } else {
-                PrintAndLogEx(ERR, "Get Response exchange failed (%d)", res);
+                PrintAndLogEx(ERR, "Get Response exchange failed ( %d )", res);
             }
             return res;
         }
@@ -430,9 +430,9 @@ static int seos_get_data(uint8_t *rndICC, uint8_t *rndIFD, uint8_t *diversified_
     int res = ExchangeAPDU14a(aGET_CHALLENGE, aGET_CHALLENGE_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
     if (res != PM3_SUCCESS) {
         if (res == PM3_EAPDU_FAIL) {
-            PrintAndLogEx(ERR, "Get Data exchange failed (APDU timeout or no reply)");
+            PrintAndLogEx(ERR, "Get Data exchange failed ( APDU timeout or no reply )");
         } else {
-            PrintAndLogEx(ERR, "Get Data exchange failed (%d)", res);
+            PrintAndLogEx(ERR, "Get Data exchange failed ( %d )", res);
         }
         DropField();
         return res;
@@ -446,7 +446,7 @@ static int seos_get_data(uint8_t *rndICC, uint8_t *rndIFD, uint8_t *diversified_
         return leftover_res;
     }
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Get Data Failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Get Data Failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -611,16 +611,16 @@ static int seos_write_data(uint8_t *rndICC, uint8_t *rndIFD, uint8_t *diversifie
     int res = ExchangeAPDU14a(aUPDATE_CHALLENGE, aUPDATE_CHALLENGE_n, activate_field, keep_field_on, response, sizeof(response), &resplen);
     if (res != PM3_SUCCESS) {
         if (res == PM3_EAPDU_FAIL) {
-            PrintAndLogEx(ERR, "Update Data exchange failed (APDU timeout or no reply)");
+            PrintAndLogEx(ERR, "Update Data exchange failed ( APDU timeout or no reply )");
         } else {
-            PrintAndLogEx(ERR, "Update Data exchange failed (%d)", res);
+            PrintAndLogEx(ERR, "Update Data exchange failed ( %d )", res);
         }
         DropField();
         return res;
     }
     uint16_t sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Update Data Failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Update Data Failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -746,7 +746,7 @@ static int seos_challenge_get(uint8_t *RNDICC, uint8_t RNDICC_len, uint8_t keysl
 
     uint16_t sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Get Challenge Failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Get Challenge Failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -932,7 +932,7 @@ static int select_df_decode(uint8_t *response, uint8_t response_length, int *ALG
 
         if (tag == 0xCD) {
             if (tag_len < 2) {
-                PrintAndLogEx(ERR, "Malformed ADF response: ALGORITHM_INFO (CD) length %u is too short", tag_len);
+                PrintAndLogEx(ERR, "Malformed ADF response: ALGORITHM_INFO ( CD ) length %u is too short", tag_len);
                 return PM3_ESOFT;
             }
             *ALGORITHM_INFO_value1 = response[i + 2];
@@ -940,7 +940,7 @@ static int select_df_decode(uint8_t *response, uint8_t response_length, int *ALG
             has_algorithm_info = true;
         } else if (tag == 0x85) {
             if (tag_len == 0 || tag_len > 64) {
-                PrintAndLogEx(ERR, "Malformed ADF response: CRYPTOGRAM (85) length %u, expected 1..64", tag_len);
+                PrintAndLogEx(ERR, "Malformed ADF response: CRYPTOGRAM ( 85 ) length %u, expected 1..64", tag_len);
                 return PM3_ESOFT;
             }
             memcpy(CRYPTOGRAM_encrypted_data, &response[i + 2], tag_len);
@@ -948,7 +948,7 @@ static int select_df_decode(uint8_t *response, uint8_t response_length, int *ALG
             has_cryptogram = true;
         } else if (tag == 0x8E) {
             if (tag_len != 8) {
-                PrintAndLogEx(ERR, "Malformed ADF response: MAC (8E) length %u, expected 8", tag_len);
+                PrintAndLogEx(ERR, "Malformed ADF response: MAC ( 8E ) length %u, expected 8", tag_len);
                 return PM3_ESOFT;
             }
             memcpy(MAC_value, &response[i + 2], tag_len);
@@ -960,13 +960,13 @@ static int select_df_decode(uint8_t *response, uint8_t response_length, int *ALG
 
     if (has_algorithm_info == false || (plaintext_adf == false && (has_cryptogram == false || has_mac == false))) {
         if (has_algorithm_info == false) {
-            PrintAndLogEx(ERR, "ADF response missing ALGORITHM_INFO tag (CD)");
+            PrintAndLogEx(ERR, "ADF response missing ALGORITHM_INFO tag ( CD )");
         }
         if (plaintext_adf == false && has_cryptogram == false) {
-            PrintAndLogEx(ERR, "ADF response missing CRYPTOGRAM tag (85)");
+            PrintAndLogEx(ERR, "ADF response missing CRYPTOGRAM tag ( 85 )");
         }
         if (plaintext_adf == false && has_mac == false) {
-            PrintAndLogEx(ERR, "ADF response missing MAC tag (8E)");
+            PrintAndLogEx(ERR, "ADF response missing MAC tag ( 8E )");
         }
         PrintAndLogEx(ERR, "Raw ADF response.................. %s", sprint_hex_inrow(response, response_length));
         return PM3_ESOFT;
@@ -993,15 +993,15 @@ static int select_df_decode(uint8_t *response, uint8_t response_length, int *ALG
 
     PrintAndLogEx(INFO, "--- " _CYAN_("Raw ADF Information") " ---------------------------");
     if (algorithm_name1 != NULL) {
-        PrintAndLogEx(SUCCESS, "algoIdCipher (Encryption)........ "_YELLOW_("%i (%s)"), ALGORITHM_INFO_value1_n, algorithm_name1);
+        PrintAndLogEx(SUCCESS, "algoIdCipher ( Encryption )...... "_YELLOW_("%i") " ( " _YELLOW_("%s") " )", ALGORITHM_INFO_value1_n, algorithm_name1);
     } else {
-        PrintAndLogEx(ERR, "algoIdCipher (Encryption)........ %d (Unknown)", ALGORITHM_INFO_value1_n);
+        PrintAndLogEx(ERR, "algoIdCipher ( Encryption )...... %d ( unknown )", ALGORITHM_INFO_value1_n);
     }
 
     if (algorithm_name2 != NULL) {
-        PrintAndLogEx(SUCCESS, "algoIdHash (MAC)................. "_YELLOW_("%i (%s)"), ALGORITHM_INFO_value2_n, algorithm_name2);
+        PrintAndLogEx(SUCCESS, "algoIdHash ( MAC )............... "_YELLOW_("%i") " ( " _YELLOW_("%s") " )", ALGORITHM_INFO_value2_n, algorithm_name2);
     } else {
-        PrintAndLogEx(ERR, "algoIdHash (MAC)............... %d (Unknown)", ALGORITHM_INFO_value2_n);
+        PrintAndLogEx(ERR, "algoIdHash ( MAC )............. %d ( unknown )", ALGORITHM_INFO_value2_n);
     }
 
     if (plaintext_adf == false) {
@@ -1243,7 +1243,7 @@ static int seos_mutual_auth(uint8_t *adfOID, size_t adfoid_len, uint8_t *randomI
 
     uint16_t sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Mutual Auth Request Failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Mutual Auth Request Failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -1324,13 +1324,13 @@ static int seos_try_aid_select(const uint8_t *aid, int aid_len, bool activate_fi
     }
 
     if (resplen < 2) {
-        PrintAndLogEx(ERR, "Selecting SEOS applet aid %s failed (short response).", sprint_hex_inrow(aid, aid_len));
+        PrintAndLogEx(ERR, "Selecting SEOS applet aid %s failed ( short response ).", sprint_hex_inrow(aid, aid_len));
         return PM3_EWRONGANSWER;
     }
 
     uint16_t sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting SEOS applet aid %s failed (%04x - %s).", sprint_hex_inrow(aid, aid_len), sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Selecting SEOS applet aid %s failed ( %04x - %s ).", sprint_hex_inrow(aid, aid_len), sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         return PM3_ESOFT;
     }
 
@@ -1429,7 +1429,7 @@ static int seos_pacs_adf_select(char *oid, int oid_len, uint8_t *data_tag, int d
 
     uint16_t sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting ADF file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Selecting ADF file failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -1452,7 +1452,7 @@ static int seos_pacs_adf_select(char *oid, int oid_len, uint8_t *data_tag, int d
     uint8_t Diversified_New_MACKey[24] = {0};
 
     if (resplen <= 2) {
-        PrintAndLogEx(ERR, "Selecting ADF file failed (short response).");
+        PrintAndLogEx(ERR, "Selecting ADF file failed ( short response ).");
         return PM3_EWRONGANSWER;
     }
     resplen -= 2;
@@ -1586,7 +1586,7 @@ static int seos_adf_select(char *oid, int oid_len, int privacy_key_index, int au
 
     uint16_t sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Selecting ADF file failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Selecting ADF file failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -1601,7 +1601,7 @@ static int seos_adf_select(char *oid, int oid_len, int privacy_key_index, int au
     uint8_t RNDICC[8] = {0};
 
     if (resplen <= 2) {
-        PrintAndLogEx(ERR, "Selecting ADF file failed (short response).");
+        PrintAndLogEx(ERR, "Selecting ADF file failed ( short response ).");
         return PM3_EWRONGANSWER;
     }
     resplen -= 2;
@@ -1657,7 +1657,7 @@ static int seos_gdf_select(int key_index) {
 
     uint16_t sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Get Global_df failed (%04x - %s).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "Get Global_df failed ( %04x - %s ).", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         DropField();
         return PM3_ESOFT;
     }
@@ -1672,7 +1672,7 @@ static int seos_gdf_select(int key_index) {
     uint8_t RNDICC[8] = {0};
 
     if (resplen <= 2) {
-        PrintAndLogEx(ERR, "Get Global_df failed (short response).");
+        PrintAndLogEx(ERR, "Get Global_df failed ( short response ).");
         return PM3_EWRONGANSWER;
     }
     resplen -= 2;
@@ -2432,7 +2432,7 @@ static int CmdHfSeosManageKeys(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (do_update == false && do_save == false && do_load == false && do_print == false) {
-        PrintAndLogEx(ERR, "No operation specified (load, save, or print)\n");
+        PrintAndLogEx(ERR, "No operation specified ( load, save, or print )\n");
         return PM3_EINVARG;
     }
     if ((do_save + do_load + do_update) > 1) {

@@ -462,7 +462,7 @@ int FIDO2MakeCredentionalParseRes(json_t *root, uint8_t *data, size_t dataLen, b
     if (ubuf[32] & 0x01)
         PrintAndLogEx(SUCCESS, "up - user presence result");
     if (ubuf[32] & 0x04)
-        PrintAndLogEx(SUCCESS, "uv - user verification (fingerprint scan or a PIN or ...) result");
+        PrintAndLogEx(SUCCESS, "uv - user verification ( fingerprint scan or a PIN or ... ) result");
     if (ubuf[32] & 0x40)
         PrintAndLogEx(SUCCESS, "at - attested credential data included");
     if (ubuf[32] & 0x80)
@@ -486,9 +486,9 @@ int FIDO2MakeCredentionalParseRes(json_t *root, uint8_t *data, size_t dataLen, b
     uint8_t coseKey[65] = {0};
     uint16_t cplen = n - 55 - cridlen;
     if (verbose2) {
-        PrintAndLogEx(SUCCESS, "Credentional public key (COSE_KEY)[%d]: %s", cplen, sprint_hex_inrow(&ubuf[55 + cridlen], cplen));
+        PrintAndLogEx(SUCCESS, "Credentional public key ( COSE_KEY )[%d]: %s", cplen, sprint_hex_inrow(&ubuf[55 + cridlen], cplen));
     } else {
-        PrintAndLogEx(SUCCESS, "Credentional public key (COSE_KEY)[%d]: %s...", cplen, sprint_hex(&ubuf[55 + cridlen], MIN(cplen, 16)));
+        PrintAndLogEx(SUCCESS, "Credentional public key ( COSE_KEY )[%d]: %s...", cplen, sprint_hex(&ubuf[55 + cridlen], MIN(cplen, 16)));
     }
     JsonSaveBufAsHexCompact(root, "$.AppData.COSE_KEY", &ubuf[55 + cridlen], cplen);
 
@@ -722,7 +722,7 @@ int FIDO2GetAssertionParseRes(json_t *root, uint8_t *data, size_t dataLen, bool 
     if (ubuf[32] & 0x01)
         PrintAndLogEx(SUCCESS, "up - user presence result");
     if (ubuf[32] & 0x04)
-        PrintAndLogEx(SUCCESS, "uv - user verification (fingerprint scan or a PIN or ...) result");
+        PrintAndLogEx(SUCCESS, "uv - user verification ( fingerprint scan or a PIN or ... ) result");
     if (ubuf[32] & 0x40)
         PrintAndLogEx(SUCCESS, "at - attested credential data included");
     if (ubuf[32] & 0x80)
@@ -769,7 +769,7 @@ int FIDO2GetAssertionParseRes(json_t *root, uint8_t *data, size_t dataLen, bool 
                 if (idbuflen == n && !memcmp(idbuf, cid, idbuflen)) {
                     PrintAndLogEx(SUCCESS, "UserEntity id ( " _GREEN_("ok") " )");
                 } else {
-                    PrintAndLogEx(ERR, "ERROR: Wrong UserEntity id (from json: %s)", sprint_hex(idbuf, idbuflen));
+                    PrintAndLogEx(ERR, "ERROR: Wrong UserEntity id ( from json: %s )", sprint_hex(idbuf, idbuflen));
                 }
             }
         }

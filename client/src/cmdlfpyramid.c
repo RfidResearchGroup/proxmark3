@@ -96,7 +96,7 @@ static int pyramid_decode_bits(const uint8_t *bits, size_t len, bool is_raw) {
     uint32_t rawHi3 = bytebits_to_byte(work, 32);
 
     if (is_raw && ((rawHi3 >> 16) != 0x0001 || checksum != checkCS)) {
-        PrintAndLogEx(DEBUG, "DEBUG: Error - Pyramid raw preamble/checksum invalid (%02X != %02X)", checksum, checkCS);
+        PrintAndLogEx(DEBUG, "DEBUG: Error - Pyramid raw preamble/checksum invalid ( %02X != %02X )", checksum, checkCS);
         return PM3_ESOFT;
     }
 
@@ -254,7 +254,7 @@ static int CmdPyramidDemod(const char *Cmd) {
 
     if (raw_len > 0) {
         if (raw_len != 16) {
-            PrintAndLogEx(FAILED, "Raw data must be 16 bytes (128-bit), got " _YELLOW_("%d"), raw_len);
+            PrintAndLogEx(FAILED, "Raw data must be 16 bytes ( 128-bit ), got " _YELLOW_("%d"), raw_len);
             return PM3_EINVARG;
         }
         uint8_t bits[128] = {0};
@@ -343,7 +343,7 @@ static int CmdPyramidClone(const char *Cmd) {
     }
 
     if (fmtlen != 26 && fmtlen != 35) {
-        PrintAndLogEx(FAILED, "Invalid format length %u (expected 26 or 35)", fmtlen);
+        PrintAndLogEx(FAILED, "Invalid format length %u ( expected 26 or 35 )", fmtlen);
         return PM3_EINVARG;
     }
 
@@ -371,7 +371,7 @@ static int CmdPyramidClone(const char *Cmd) {
 
         uint32_t fc_max = (fmtlen == 35) ? 0x1FFFF : 0xFF;
         if (fc > fc_max || cn > 0xFFFF) {
-            PrintAndLogEx(FAILED, "Facility code (0..%u) or card number (0..65535) out of range", fc_max);
+            PrintAndLogEx(FAILED, "Facility code ( 0..%u ) or card number ( 0..65535 ) out of range", fc_max);
             return PM3_EINVARG;
         }
     }
@@ -476,7 +476,7 @@ static int CmdPyramidSim(const char *Cmd) {
     }
 
     if (fmtlen != 26 && fmtlen != 35) {
-        PrintAndLogEx(FAILED, "Invalid format length %u (expected 26 or 35)", fmtlen);
+        PrintAndLogEx(FAILED, "Invalid format length %u ( expected 26 or 35 )", fmtlen);
         return PM3_EINVARG;
     }
 
@@ -504,7 +504,7 @@ static int CmdPyramidSim(const char *Cmd) {
 
         uint32_t fc_max = (fmtlen == 35) ? 0x1FFFF : 0xFF;
         if (fc > fc_max || cn > 0xFFFF) {
-            PrintAndLogEx(FAILED, "Facility code (0..%u) or card number (0..65535) out of range", fc_max);
+            PrintAndLogEx(FAILED, "Facility code ( 0..%u ) or card number ( 0..65535 ) out of range", fc_max);
             return PM3_EINVARG;
         }
     }
@@ -520,7 +520,7 @@ static int CmdPyramidSim(const char *Cmd) {
             PrintAndLogEx(ERR, "Error with tag bitstream generation.");
             return PM3_ESOFT;
         }
-        PrintAndLogEx(SUCCESS, "Simulating Farpointe/Pyramid (%u-bit) - Facility Code: " _YELLOW_("%u") ", CardNumber: " _YELLOW_("%u"), fmtlen, facilitycode, cardnumber);
+        PrintAndLogEx(SUCCESS, "Simulating Farpointe/Pyramid ( %u-bit ) - Facility Code: " _YELLOW_("%u") ", CardNumber: " _YELLOW_("%u"), fmtlen, facilitycode, cardnumber);
     } else {
         PrintAndLogEx(SUCCESS, "Simulating Farpointe/Pyramid - raw " _YELLOW_("%s"), sprint_hex_inrow(raw, sizeof(raw)));
         bytes_to_bytebits(raw, sizeof(raw), bs);

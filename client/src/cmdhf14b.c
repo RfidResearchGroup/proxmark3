@@ -190,19 +190,19 @@ static void hf14b_aid_search(bool verbose) {
                 if (dfnamelen == vaidlen) {
                     if (memcmp(dfname, vaid, vaidlen) == 0) {
                         if (verbose) {
-                            PrintAndLogEx(INFO, "(DF) Name found and equal to AID");
+                            PrintAndLogEx(INFO, "( DF ) Name found and equal to AID");
                         }
                     } else {
-                        PrintAndLogEx(INFO, "(DF) Name not equal to AID: %s :", sprint_hex(dfname, dfnamelen));
+                        PrintAndLogEx(INFO, "( DF ) Name not equal to AID: %s :", sprint_hex(dfname, dfnamelen));
                         PrintAIDDescriptionBuf(root, dfname, dfnamelen, verbose);
                     }
                 } else {
-                    PrintAndLogEx(INFO, "(DF) Name not equal to AID: %s :", sprint_hex(dfname, dfnamelen));
+                    PrintAndLogEx(INFO, "( DF ) Name not equal to AID: %s :", sprint_hex(dfname, dfnamelen));
                     PrintAIDDescriptionBuf(root, dfname, dfnamelen, verbose);
                 }
             } else {
                 if (verbose) {
-                    PrintAndLogEx(INFO, "(DF) Name not found");
+                    PrintAndLogEx(INFO, "( DF ) Name not found");
                 }
             }
 
@@ -228,7 +228,7 @@ static bool wait_14b_response(bool only_first, uint8_t *datalen, uint8_t *data) 
 
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_HF_ISO14443B_COMMAND, &resp, TIMEOUT) == false) {
-        PrintAndLogEx(WARNING, "timeout while waiting for reply (first)");
+        PrintAndLogEx(WARNING, "timeout while waiting for reply ( first )");
         return false;
     }
 
@@ -477,7 +477,7 @@ static int print_atqb_resp(uint8_t *data, uint8_t cid) {
     PrintAndLogEx(SUCCESS, " Frame Options: NAD is %ssupported", (data[6] & 2) ? "" : "not ");
     PrintAndLogEx(SUCCESS, " Frame Options: CID is %ssupported", (data[6] & 1) ? "" : "not ");
     PrintAndLogEx(SUCCESS, "Tag :");
-    PrintAndLogEx(SUCCESS, "  Max Buf Length: %u (MBLI) %s", cid >> 4, (cid & 0xF0) ? "" : "chained frames not supported");
+    PrintAndLogEx(SUCCESS, "  Max Buf Length: %u ( MBLI ) %s", cid >> 4, (cid & 0xF0) ? "" : "chained frames not supported");
     PrintAndLogEx(SUCCESS, "  CID : %u", cid & 0x0f);
     PrintAndLogEx(NORMAL, "");
 
@@ -815,12 +815,12 @@ static void print_prime_general_info(const iso14b_prime_card_select_t *card) {
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Type B' / Innovatron") " ---------------------");
-    PrintAndLogEx(SUCCESS, " V&T Ad : %02X (card %u, coupler %u)", card->vt_addr, vt_card_addr, vt_coupler_addr);
+    PrintAndLogEx(SUCCESS, " V&T Ad : %02X ( card %u, coupler %u )", card->vt_addr, vt_card_addr, vt_coupler_addr);
     PrintAndLogEx(SUCCESS, " DIV    : " _GREEN_("%s"), sprint_hex(card->div, sizeof(card->div)));
-    PrintAndLogEx(SUCCESS, " VerLog : %02X (%s REPGEN, software version %u)", card->verlog, long_repgen ? "long" : "short", software_version);
+    PrintAndLogEx(SUCCESS, " VerLog : %02X ( %s REPGEN, software version %u )", card->verlog, long_repgen ? "long" : "short", software_version);
 
     if (long_repgen) {
-        PrintAndLogEx(SUCCESS, " Config : %02X (WAIT %s, ATR %s)",
+        PrintAndLogEx(SUCCESS, " Config : %02X ( WAIT %s, ATR %s )",
                       card->config,
                       (card->config & ISO14443B_PRIME_CONFIG_WAIT_SUPPORTED) ? "supported" : "not indicated",
                       (card->config & ISO14443B_PRIME_CONFIG_ATR_PRESENT) ? "present" : "absent");
@@ -1565,7 +1565,7 @@ static int select_card_14443b_prime_ex(uint32_t field, iso14b_prime_card_select_
         case PM3_SUCCESS: {
             if (resp.length < sizeof(iso14b_prime_card_select_t)) {
                 if (verbose) {
-                    PrintAndLogEx(FAILED, "ISO 14443-B' card select response too short (%u bytes)", resp.length);
+                    PrintAndLogEx(FAILED, "ISO 14443-B' card select response too short ( %u bytes )", resp.length);
                 }
                 return PM3_ELENGTH;
             }
@@ -2103,7 +2103,7 @@ static int read_ct_dump(iso14b_cts_card_select_t *card, uint8_t *data, uint16_t 
 
         if (status != PM3_SUCCESS) {
             switch_off_field_14b();
-            PrintAndLogEx(FAILED, "failed to read block %u (status %d)", blockno, status);
+            PrintAndLogEx(FAILED, "failed to read block %u ( status %d )", blockno, status);
             return status;
         }
     }
@@ -2117,7 +2117,7 @@ static int read_ct_dump(iso14b_cts_card_select_t *card, uint8_t *data, uint16_t 
 static int read_ct_block_print(int blockno, bool verbose) {
 
     if (blockno < 0 || blockno > ASK_BLOCK_ADDRESS_MASK) {
-        PrintAndLogEx(FAILED, "block number out of range, max %u (0x%02X), got " _RED_("%d"),
+        PrintAndLogEx(FAILED, "block number out of range, max %u ( 0x%02X ), got " _RED_("%d"),
                       ASK_BLOCK_ADDRESS_MASK, ASK_BLOCK_ADDRESS_MASK, blockno);
         return PM3_EINVARG;
     }
@@ -2133,7 +2133,7 @@ static int read_ct_block_print(int blockno, bool verbose) {
     const cts_product_info_t *product_info = get_cts_product_info(card.pc);
     if (blockno >= product_info->block_count) {
         switch_off_field_14b();
-        PrintAndLogEx(FAILED, "block number out of range for %s, max %u (0x%02X), got " _RED_("%d"),
+        PrintAndLogEx(FAILED, "block number out of range for %s, max %u ( 0x%02X ), got " _RED_("%d"),
                       product_info->name, product_info->block_count - 1, product_info->block_count - 1, blockno);
         return PM3_EINVARG;
     }
@@ -2270,7 +2270,7 @@ static int CmdHF14BSriWrbl(const char *Cmd) {
     }
 
     if (use_srix4k && blockno > 0x7F) {
-        PrintAndLogEx(FAILED, "block number out of range, max 127 (0x7F), got " _RED_("%u"), blockno);
+        PrintAndLogEx(FAILED, "block number out of range, max 127 ( 0x7F ), got " _RED_("%u"), blockno);
         if (override) {
             PrintAndLogEx(INFO, "overriding block check");
         } else {
@@ -2279,7 +2279,7 @@ static int CmdHF14BSriWrbl(const char *Cmd) {
     }
 
     if (use_sri512 && blockno > 0x0F) {
-        PrintAndLogEx(FAILED, "block number out of range, max 15 (0x0F), got " _RED_("%u"), blockno);
+        PrintAndLogEx(FAILED, "block number out of range, max 15 ( 0x0F ), got " _RED_("%u"), blockno);
         if (override) {
             PrintAndLogEx(INFO, "overriding block check");
         } else {
@@ -3377,7 +3377,7 @@ static int CmdHF14BView(const char *Cmd) {
     uint16_t block_cnt = bytes_read / ST25TB_SR_BLOCK_SIZE;
 
     if (verbose) {
-        PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d (0x%x)", bytes_read, block_cnt, block_cnt);
+        PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d ( 0x%x )", bytes_read, block_cnt, block_cnt);
     }
 
     if (is_ct_dump(dump, bytes_read)) {

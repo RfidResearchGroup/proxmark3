@@ -398,11 +398,11 @@ static int CmdHFMFPInfo(const char *Cmd) {
         uint16_t ATQA = card.atqa[0] + (card.atqa[1] << 8);
 
         if (ATQA & 0x0004) {
-            PrintAndLogEx(INFO, "Size..... " _GREEN_("2K") " (%s UID)", (ATQA & 0x0040) ? "7" : "4");
+            PrintAndLogEx(INFO, "Size..... " _GREEN_("2K") " ( %s UID )", (ATQA & 0x0040) ? "7" : "4");
             isPlus = true;
         }
         if (ATQA & 0x0002) {
-            PrintAndLogEx(INFO, "Size..... " _GREEN_("4K") " (%s UID)", (ATQA & 0x0040) ? "7" : "4");
+            PrintAndLogEx(INFO, "Size..... " _GREEN_("4K") " ( %s UID )", (ATQA & 0x0040) ? "7" : "4");
             isPlus = true;
         }
 
@@ -482,7 +482,7 @@ static int CmdHFMFPInfo(const char *Cmd) {
 
         if (isPlus) {
             // How do we detect SL0 / SL1 / SL2 / SL3 modes?!?
-            PrintAndLogEx(INFO, "--- " _CYAN_("Security Level (SL)"));
+            PrintAndLogEx(INFO, "--- " _CYAN_("Security Level") " ( " _CYAN_("SL") " )");
 
             if (SLmode != 0xFF)
                 PrintAndLogEx(SUCCESS, "SL mode... " _YELLOW_("SL%d"), SLmode);
@@ -494,7 +494,7 @@ static int CmdHFMFPInfo(const char *Cmd) {
                     PrintAndLogEx(INFO, "SL 0: initial delivery configuration, used for card personalization");
                     break;
                 case 1:
-                    PrintAndLogEx(INFO, "SL 1: backwards functional compatibility mode (with MIFARE Classic 1K / 4K) with an optional AES authentication");
+                    PrintAndLogEx(INFO, "SL 1: backwards functional compatibility mode ( with MIFARE Classic 1K / 4K ) with an optional AES authentication");
                     break;
                 case 2:
                     PrintAndLogEx(INFO, "SL 2: 3-Pass Authentication based on AES followed by MIFARE CRYPTO1 authentication, communication secured by MIFARE CRYPTO1");
@@ -746,7 +746,7 @@ static int CmdHFMFPAcl(const char *Cmd) {
 
     // look up common default ACL bytes and print a fingerprint line about it.
     if (memcmp(acl, "\x0F\xFF\x07\x80", 4) == 0) {
-        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " (transport configuration)", sprint_hex(acl, sizeof(acl)));
+        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " ( transport configuration )", sprint_hex(acl, sizeof(acl)));
     } else {
         PrintAndLogEx(INFO, "ACL... " _GREEN_("%s"), sprint_hex(acl, sizeof(acl)));
     }
@@ -1105,7 +1105,7 @@ static int mfp_analyse_st_block(uint8_t blockno, uint8_t *block, bool force) {
         return PM3_SUCCESS;
     }
 
-    PrintAndLogEx(INFO, "Sector trailer (ST) write detected");
+    PrintAndLogEx(INFO, "Sector trailer ( ST ) write detected");
 
     // ensure access right isn't messed up.
     if (mfValidateAccessConditions(block + 6) == false || ((block[5] >> 4) != ((~block[5]) & 0xF))) {
@@ -1401,7 +1401,7 @@ static int CmdHFMFPChConf(const char *Cmd) {
                   "Change the configuration on a Mifare Plus tag. DANGER!",
                   "This requires Card Master Key (9000) or Card Configuration Key (9001).\n"
                   "Configuration block info can be found below.\n"
-                  "* Block B000 (00; CMK): Max amount of commands without MAC (byte 0), as well as plain mode access (unknown).\n"
+                  "* Block B000 (00; CMK): Max amount of commands without MAC (byte 0), as well as plain mode access ( unknown ).\n"
                   "* Block B001 (01; CCK): Installation identifier for Virtual Card. Please consult NXP for data.\n"
                   "* Block B002 (02; CCK): ATS data.\n"
                   "* Block B003 (03; CCK): Use Random ID in SL3, decide whether proximity check is mandatory.\n  * DO NOT WRITE THIS BLOCK UNDER ANY CIRCUMSTANCES! Risk of bricking.\n"
@@ -1535,7 +1535,7 @@ static void mfp_chk_progress(mfp_chk_progress_t *p, uint32_t add) {
     uint8_t pct = (uint8_t)((MIN(p->done, p->total) * 100) / p->total);
     if (pct != p->pct) {
         p->pct = pct;
-        PrintAndLogEx(INPLACE, "Checking keys... " _YELLOW_("%3u") " %%", pct);
+        PrintAndLogEx(INPLACE, "Checking keys... " _YELLOW_("%3u") "%%", pct);
     }
 }
 
@@ -2194,7 +2194,7 @@ static int CmdHFMFPDump(const char *Cmd) {
     PrintAndLogEx(INFO, "UID......... " _GREEN_("%s"), sprint_hex(card.uid, card.uidlen));
     PrintAndLogEx(INFO, "ATQA........ " _GREEN_("%02X %02X"), card.atqa[1], card.atqa[0]);
     PrintAndLogEx(INFO, "SAK......... " _GREEN_("%02X"), card.sak);
-    PrintAndLogEx(INFO, "Sectors..... " _GREEN_("%u") " (%s)", numSectors, (numSectors == MIFARE_4K_MAXSECTOR) ? "4K" : (numSectors == MIFARE_1K_MAXSECTOR) ? "1K" : "2K");
+    PrintAndLogEx(INFO, "Sectors..... " _GREEN_("%u") " ( %s )", numSectors, (numSectors == MIFARE_4K_MAXSECTOR) ? "4K" : (numSectors == MIFARE_1K_MAXSECTOR) ? "1K" : "2K");
     PrintAndLogEx(NORMAL, "");
 
     // ========================================
@@ -2279,7 +2279,7 @@ static int CmdHFMFPDump(const char *Cmd) {
                 if (mfcFoundKeys[MF_KEY_A][s][0]) cnt++;
                 if (mfcFoundKeys[MF_KEY_B][s][0]) cnt++;
             }
-            PrintAndLogEx(SUCCESS, "Loaded " _GREEN_("%d") " MFC (CRYPTO1) keys from key file", cnt);
+            PrintAndLogEx(SUCCESS, "Loaded " _GREEN_("%d") " MFC ( CRYPTO1 ) keys from key file", cnt);
         }
     }
     free(mfc_fptr);
@@ -2576,7 +2576,7 @@ chunkCycleClean2:
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(NORMAL, "");
-    PrintAndLogEx(INFO, "Successfully read " _GREEN_("%d") " / %d sectors  (SL3: %d, SL1: %d)", sectorsRead, numSectors, sl3Count, sl1Count);
+    PrintAndLogEx(INFO, "Successfully read " _GREEN_("%d") " / %d sectors  ( SL3: %d, SL1: %d )", sectorsRead, numSectors, sl3Count, sl1Count);
     PrintAndLogEx(NORMAL, "");
 
     DropField();

@@ -32,7 +32,7 @@
 #include "commonutil.h"
 
 void ModInfo(void) {
-    DbpString("  HF - Reading VISA cards & Emulating a VISA MSD Transaction(ISO14443) - (Salvador Mendoza)");
+    DbpString("  HF - Reading VISA cards & Emulating a VISA MSD Transaction(ISO14443) - ( Salvador Mendoza )");
 }
 
 /* This standalone implements two different modes: reading and emulating.

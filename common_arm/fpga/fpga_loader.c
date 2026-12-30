@@ -398,7 +398,7 @@ static void FpgaDownloadAndGoEx(int bitstream_target, bool keep_em) {
     compressed_fpga_stream.lz4StreamDecode = &lz4StreamDecode_body;
     uint8_t *output_buffer = BigBuf_calloc(FPGA_RING_BUFFER_BYTES);
     if (output_buffer == NULL) {
-        Dbprintf(_RED_("Not enough memory to decompress FPGA image (%d bytes)"), FPGA_RING_BUFFER_BYTES);
+        Dbprintf(_RED_("Not enough memory to decompress FPGA image") " ( " _RED_("%d bytes") " )", FPGA_RING_BUFFER_BYTES);
         return;
     }
 

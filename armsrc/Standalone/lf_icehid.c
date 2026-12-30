@@ -329,7 +329,7 @@ static uint32_t IceHIDDemod(void) {
 }
 
 void ModInfo(void) {
-    DbpString(_YELLOW_("  LF HID / IOprox / AWID / EM4100 collector mode") " - a.k.a IceHID (Iceman)");
+    DbpString(_YELLOW_("  LF HID / IOprox / AWID / EM4100 collector mode") " - a.k.a IceHID ( Iceman )");
 }
 
 void RunMod(void) {

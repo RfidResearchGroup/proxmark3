@@ -71,7 +71,7 @@
 #define HF15_BLINK_MS   300     // per on or off, one flash = 600 ms
 
 void ModInfo(void) {
-    DbpString("HF 15CLONEUID stand-alone mode - Clone 15693 UID to magic tag (BoomCoder)");
+    DbpString("HF 15CLONEUID stand-alone mode - Clone 15693 UID to magic tag ( BoomCoder )");
 }
 
 static void start_tone(void) {

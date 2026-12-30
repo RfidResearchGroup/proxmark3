@@ -50,7 +50,7 @@ static int print_barcode(uint8_t *barcode, const size_t barcode_len, bool verbos
         } else {
             PrintAndLogEx(SUCCESS, "        Checksum : "_YELLOW_("too few data for checksum")" - " _RED_("fail"));
         }
-        PrintAndLogEx(SUCCESS, " Data len (bits) : "_YELLOW_("%zu")" ( %s )", barcode_len * 8, (barcode_len == 16 || barcode_len == 32) ? _GREEN_("ok") : _YELLOW_("warning"));
+        PrintAndLogEx(SUCCESS, " Data len ( bits ) : "_YELLOW_("%zu")" ( %s )", barcode_len * 8, (barcode_len == 16 || barcode_len == 32) ? _GREEN_("ok") : _YELLOW_("warning"));
         PrintAndLogEx(SUCCESS, "        Raw data : "_YELLOW_("%s"), sprint_hex_inrow(barcode, barcode_len));
         if (barcode_len < 4) { // too few to go to next decoding stages
             return PM3_ESOFT;
@@ -78,13 +78,13 @@ static int print_barcode(uint8_t *barcode, const size_t barcode_len, bool verbos
             break;
         case 5:
             if (barcode_len < 16) {
-                PrintAndLogEx(WARNING, "EPC: (partial data) %s", sprint_hex(barcode + 2, barcode_len - 2));
+                PrintAndLogEx(WARNING, "EPC: ( partial data ) %s", sprint_hex(barcode + 2, barcode_len - 2));
                 return PM3_ESOFT;
             }
             PrintAndLogEx(SUCCESS, "EPC: %s", sprint_hex(barcode + 2, 12));
             return PM3_SUCCESS;
         default:
-            PrintAndLogEx(SUCCESS, "     Data format : RFU Reserved for future use (%02X)", barcode[1]);
+            PrintAndLogEx(SUCCESS, "     Data format : RFU Reserved for future use ( %02X )", barcode[1]);
             if (!verbose)
                 PrintAndLogEx(SUCCESS, "Raw data with CRC: "_YELLOW_("%s"), sprint_hex(barcode, barcode_len));
             return PM3_SUCCESS;
@@ -137,7 +137,7 @@ int infoThinFilm(bool verbose) {
             print_barcode(resp.data.asBytes, resp.length, verbose);
         } else {
             if (verbose)
-                PrintAndLogEx(WARNING, "Response is wrong length. (%d)", resp.length);
+                PrintAndLogEx(WARNING, "Response is wrong length. ( %d )", resp.length);
 
             return PM3_ESOFT;
         }

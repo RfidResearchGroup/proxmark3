@@ -583,7 +583,7 @@ bool WaitForFelicaReply(uint16_t maxbytes) {
             if (received != NULL) {
                 if (maxbytes && received->len > maxbytes) {
                     if (g_dbglevel >= DBG_DEBUG) {
-                        Dbprintf("FeliCa RX frame dropped (len %u > max %u)", received->len, maxbytes);
+                        Dbprintf("FeliCa RX frame dropped ( len %u > max %u )", received->len, maxbytes);
                     }
                     FelicaFrameReset(&FelicaFrame);
                     continue;
@@ -794,7 +794,7 @@ void felica_sendraw(const PacketCommandNG *c) {
 
     if ((param & FELICA_RAW) == FELICA_RAW) {
         if (len > FELICA_MAX_DATA_SIZE) {
-            Dbprintf("FeliCa raw payload too long: %u (max %u)", len, FELICA_MAX_DATA_SIZE);
+            Dbprintf("FeliCa raw payload too long: %u ( max %u )", len, FELICA_MAX_DATA_SIZE);
             reply_ng(CMD_HF_FELICA_COMMAND, PM3_ELENGTH, NULL, 0);
             replied = true;
             if (!no_disconnect) {
@@ -825,7 +825,7 @@ void felica_sendraw(const PacketCommandNG *c) {
         }
 
         if (g_dbglevel >= DBG_DEBUG) {
-            Dbprintf("Transmit Frame (no CRC shown):");
+            Dbprintf("Transmit Frame ( no CRC shown ):");
             // 0,1,2, n
             Dbhexdump(len + 1 + 2, buf, 0);
             // total buffer length:   len + 1 len byte + 2 sync bytes + 2 crc bytes

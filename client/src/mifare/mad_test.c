@@ -352,7 +352,7 @@ static bool test_read_full_content(void) {
             for (int i = 0; i < 16; i++) {
                 uint8_t expected = (uint8_t)((sec << 4) | (b << 2) | (i & 0x03));
                 if (data[off] != expected) {
-                    PrintAndLogEx(FAILED, "    byte %zu: expected 0x%02X, got 0x%02X (sector %d block %d byte %d)", off, expected, data[off], sec, b, i);
+                    PrintAndLogEx(FAILED, "    byte %zu: expected 0x%02X, got 0x%02X ( sector %d block %d byte %d )", off, expected, data[off], sec, b, i);
                     return false;
                 }
                 off++;
@@ -365,7 +365,7 @@ static bool test_read_full_content(void) {
             for (int i = 0; i < 16; i++) {
                 uint8_t expected = (uint8_t)((sec << 4) | (b << 2) | (i & 0x03));
                 if (data[off] != expected) {
-                    PrintAndLogEx(FAILED, "    byte %zu: expected 0x%02X, got 0x%02X (sector %d block %d byte %d)", off, expected, data[off], sec, b, i);
+                    PrintAndLogEx(FAILED, "    byte %zu: expected 0x%02X, got 0x%02X ( sector %d block %d byte %d )", off, expected, data[off], sec, b, i);
                     return false;
                 }
                 off++;

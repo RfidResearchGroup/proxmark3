@@ -211,7 +211,7 @@ int demodParadox(bool verbose, bool oldChksum) {
         }
         uint32_t crc = CRC8Maxim(rawhex + 1, 8);
         PrintAndLogEx(INFO, " FSK/MAN raw : %s", sprint_hex(rawhex, sizeof(rawhex)));
-        PrintAndLogEx(INFO, "         raw : %s = (maxim crc8) %02x == %02x", sprint_hex(rawhex + 1, 8), crc,
+        PrintAndLogEx(INFO, "         raw : %s = ( maxim crc8 ) %02x == %02x", sprint_hex(rawhex + 1, 8), crc,
                       calc_chksum);
         //    PrintAndLogEx(DEBUG, " OTHER sample CRC-8/MAXIM : 55 55 69 A5 55 6A 59 5A  = FC");
     }
@@ -352,7 +352,7 @@ static int CmdParadoxClone(const char *Cmd) {
 
     if (raw_len != 0) {
         if (raw_len != 12) {
-            PrintAndLogEx(ERR, "Data must be 12 bytes (24 HEX characters)  %d", raw_len);
+            PrintAndLogEx(ERR, "Data must be 12 bytes ( 24 HEX characters )  %d", raw_len);
             return PM3_EINVARG;
         }
 
@@ -438,7 +438,7 @@ static int CmdParadoxSim(const char *Cmd) {
     }
     if (raw_len != 0) {
         if (raw_len != 12) {
-            PrintAndLogEx(ERR, "Data must be 12 bytes (24 HEX characters)  %d", raw_len);
+            PrintAndLogEx(ERR, "Data must be 12 bytes ( 24 HEX characters )  %d", raw_len);
             return PM3_EINVARG;
         }
     } else {

@@ -412,15 +412,15 @@ static const char *getProductTypeStr(const uint8_t *versionhw) {
     uint8_t product = versionhw[1];
 
     if (product == 0x01) {
-        return "MIFARE DESFire native IC (physical card)";
+        return "MIFARE DESFire native IC ( physical card )";
     }
 
     if (product == 0x08) {
-        return "MIFARE DESFire Light native IC (physical card)";
+        return "MIFARE DESFire Light native IC ( physical card )";
     }
 
     if (product == 0x81 || product == 0x83) {
-        return "MIFARE DESFire implementation on microcontroller (physical card)";
+        return "MIFARE DESFire implementation on microcontroller ( physical card )";
     }
 
     if (product == 0x91) {
@@ -428,7 +428,7 @@ static const char *getProductTypeStr(const uint8_t *versionhw) {
     }
 
     if (product == 0xA1) {
-        return "MIFARE DESFire HCE (MIFARE 2GO)";
+        return "MIFARE DESFire HCE ( MIFARE 2GO )";
     }
 
     return "UNKNOWN PROD";
@@ -985,7 +985,7 @@ static bool DesfirePrintVersionInfo(const mfdes_info_res_t *info, nxp_cardtype_t
             PrintAndLogEx(INFO, "\t0.2 - DESFire Light, Originality check, ");
             break;
         case 0x0004:
-            PrintAndLogEx(INFO, "\t0.4 - DESFire MF3ICD40, No support for APDU (only native commands)");
+            PrintAndLogEx(INFO, "\t0.4 - DESFire MF3ICD40, No support for APDU ( only native commands )");
             break;
         case 0x0005:
             PrintAndLogEx(INFO, "\t0.5 - DESFire MF3ICD40, Support for wrapping commands inside ISO 7816 style APDUs");
@@ -1211,7 +1211,7 @@ static int CmdHF14ADesInfo(const char *Cmd) {
         PrintAndLogEx(INFO, "--- " _CYAN_("Desfire Light info"));
 
         if (DesfireSelect(&dctx, ISWIsoID, 0xdf01, NULL) == PM3_SUCCESS) {
-            PrintAndLogEx(SUCCESS, "   Card have " _GREEN_("default (0xdf01)") " iso id for application");
+            PrintAndLogEx(SUCCESS, "   Card have " _GREEN_("default") " ( " _GREEN_("0xdf01") " )" " iso id for application");
 
             if (DesfireCheckAuthCmd(ISWIsoID, 0xdf01, 0, MFDES_AUTHENTICATE_EV2F, false)) {
                 PrintAndLogEx(SUCCESS, "   Card in the " _GREEN_("AES") " mode");
@@ -2584,7 +2584,7 @@ static int CmdHF14aDesDetect(const char *Cmd) {
             dctx.keyType = ktype;
 
             if (verbose) {
-                PrintAndLogEx(INFO, "Scan key num %d (0x%02x) type: %s", keyno, keyno, CLIGetOptionListStr(DesfireAlgoOpts, dctx.keyType));
+                PrintAndLogEx(INFO, "Scan key num %d ( 0x%02x ) type: %s", keyno, keyno, CLIGetOptionListStr(DesfireAlgoOpts, dctx.keyType));
             }
 
             // candidate keys come from the dictionary
@@ -2677,7 +2677,7 @@ static int CmdHF14aDesDetect(const char *Cmd) {
 
                         if (errcount > 10) {
                             if (verbose) {
-                                PrintAndLogEx(ERR, "Too much errors (%zu) from card", errcount);
+                                PrintAndLogEx(ERR, "Too much errors ( %zu ) from card", errcount);
                             }
                             break;
                         }
@@ -2707,9 +2707,9 @@ static int CmdHF14aDesDetect(const char *Cmd) {
             foundcount++;
 
             if (DesfireMFSelected(selectway, id)) {
-                PrintAndLogEx(INFO, _GREEN_("Found") " key num: %d (0x%02x)", dctx.keyNum, dctx.keyNum);
+                PrintAndLogEx(INFO, _GREEN_("Found") " key num: %d ( 0x%02x )", dctx.keyNum, dctx.keyNum);
             } else {
-                PrintAndLogEx(INFO, "Found key for: %s key num: %d (0x%02x)", DesfireWayIDStr(selectway, id), dctx.keyNum, dctx.keyNum);
+                PrintAndLogEx(INFO, "Found key for: %s key num: %d ( 0x%02x )", DesfireWayIDStr(selectway, id), dctx.keyNum, dctx.keyNum);
             }
 
             PrintAndLogEx(INFO, "Channel " _GREEN_("%s") " key " _GREEN_("%s") " [%d]: " _GREEN_("%s"),
@@ -2731,7 +2731,7 @@ static int CmdHF14aDesDetect(const char *Cmd) {
             }
 
         } else if (verbose && nocard == false) {
-            PrintAndLogEx(INFO, "Key num: %d (0x%02x) " _RED_("not found"), keyno, keyno);
+            PrintAndLogEx(INFO, "Key num: %d ( 0x%02x ) " _RED_("not found"), keyno, keyno);
         }
     }
 
@@ -2846,7 +2846,7 @@ static int CmdHF14aDesMAD(const char *Cmd) {
     }
 
     if (need_cmk || PICCInfo.appListStatus == MFDES_E_AUTHENTICATION_ERROR) {
-        PrintAndLogEx(HINT, "Hint: Try to read MAD with Card Master Key (CMK)");
+        PrintAndLogEx(HINT, "Hint: Try to read MAD with Card Master Key ( CMK )");
     }
 
     if (PICCInfo.appListRead == false) {
@@ -2913,7 +2913,7 @@ static int CmdHF14aDesMAD(const char *Cmd) {
                 }
             }
         } else {
-            PrintAndLogEx(WARNING,  _RED_("Can't select") " issuer information app (0xffffff).");
+            PrintAndLogEx(WARNING,  _RED_("Can't select") " issuer information app ( 0xffffff ).");
         }
     } else {
         PrintAndLogEx(WARNING, "Issuer information " _RED_("not found") " on the card.");
@@ -3355,7 +3355,7 @@ static int mfdesBruteAIDGeneratorDictionaryInit(mfdes_bruteaid_generator_diction
     }
 
     if (json_is_array(root) == false) {
-        PrintAndLogEx(ERR, "Invalid aid_desfire dictionary format (root must be array)");
+        PrintAndLogEx(ERR, "Invalid aid_desfire dictionary format ( root must be array )");
         json_decref(root);
         return PM3_ESOFT;
     }
@@ -3699,7 +3699,7 @@ static int CmdHF14ADesBruteApps(const char *Cmd) {
         PrintAndLogEx(INFO, "Enumerating through all AIDs manually, this will take a while!");
     }
     if (preset == MFDES_BRUTEAID_PRESET_DICTIONARY) {
-        PrintAndLogEx(INFO, "Dictionary source: `aid_desfire` (direct + inverted byte order)");
+        PrintAndLogEx(INFO, "Dictionary source: `aid_desfire` ( direct + inverted byte order )");
     }
 
     uint32_t id = 0;
@@ -3709,13 +3709,13 @@ static int CmdHF14ADesBruteApps(const char *Cmd) {
             break;
         }
 
-        PrintAndLogEx(INPLACE, "Brute DESFire AID Progress " _YELLOW_("%0.1f") " %%   current AID: %06X", progress, id);
+        PrintAndLogEx(INPLACE, "Brute DESFire AID Progress " _YELLOW_("%0.1f") "%%   current AID: %06X", progress, id);
 
         res = DesfireSelectAIDHexNoFieldOn(&dctx, id);
         if (res == PM3_ECARDEXCHANGE || res == PM3_ETIMEOUT || res == PM3_ERFTRANS) {
             for (int attempt = 1; attempt <= MFDES_BRUTEAID_RESELECT_ATTEMPTS; attempt++) {
                 PROMPT_CLEARLINE;
-                PrintAndLogEx(WARNING, "No card response while checking AID " _YELLOW_("%06X") ". Reselecting card (%d/%d)...",
+                PrintAndLogEx(WARNING, "No card response while checking AID " _YELLOW_("%06X") ". Reselecting card ( %d/%d )...",
                               id, attempt, MFDES_BRUTEAID_RESELECT_ATTEMPTS);
 
                 msleep(MFDES_BRUTEAID_RESELECT_WAIT_MS);
@@ -3845,7 +3845,7 @@ static int CmdHF14ADesBruteISOFIDs(const char *Cmd) {
 
         tested++;
         float progress = (totalCount > 0) ? ((float)tested / (float)totalCount) * 100.0f : 100.0f;
-        PrintAndLogEx(INPLACE, "Brute DESFire ISO File ID Progress " _YELLOW_("%0.1f") " %%   current ID: %04X", progress, isofid);
+        PrintAndLogEx(INPLACE, "Brute DESFire ISO File ID Progress " _YELLOW_("%0.1f") "%%   current ID: %04X", progress, isofid);
 
         uint8_t resp[250] = {0};
         size_t resplen = 0;
@@ -3856,7 +3856,7 @@ static int CmdHF14ADesBruteISOFIDs(const char *Cmd) {
         if (res == PM3_ECARDEXCHANGE || res == PM3_ETIMEOUT || res == PM3_ERFTRANS) {
             for (int attempt = 1; attempt <= MFDES_BRUTEFID_RESELECT_ATTEMPTS; attempt++) {
                 PROMPT_CLEARLINE;
-                PrintAndLogEx(WARNING, "No card response while checking ISO ID " _YELLOW_("%04X") ". Reselecting card (%d/%d)...",
+                PrintAndLogEx(WARNING, "No card response while checking ISO ID " _YELLOW_("%04X") ". Reselecting card ( %d/%d )...",
                               isofid, attempt, MFDES_BRUTEFID_RESELECT_ATTEMPTS);
 
                 msleep(MFDES_BRUTEFID_RESELECT_WAIT_MS);
@@ -4004,7 +4004,7 @@ static int CmdHF14ADesBruteDAMSlots(const char *Cmd) {
 
         tested++;
         float progress = (totalCount > 0) ? ((float)tested / (float)totalCount) * 100.0f : 100.0f;
-        PrintAndLogEx(INPLACE, "Brute DESFire DAM slot Progress " _YELLOW_("%0.1f") " %%   current slot: %04X", progress, damslot);
+        PrintAndLogEx(INPLACE, "Brute DESFire DAM slot Progress " _YELLOW_("%0.1f") "%%   current slot: %04X", progress, damslot);
 
         uint8_t resp[16] = {0};
         size_t resplen = 0;
@@ -4013,7 +4013,7 @@ static int CmdHF14ADesBruteDAMSlots(const char *Cmd) {
         if (res == PM3_ECARDEXCHANGE || res == PM3_ETIMEOUT || res == PM3_ERFTRANS) {
             for (int attempt = 1; attempt <= MFDES_BRUTEDAMSLOT_RESELECT_ATTEMPTS; attempt++) {
                 PROMPT_CLEARLINE;
-                PrintAndLogEx(WARNING, "No card response while checking DAM slot " _YELLOW_("%04X") ". Reselecting card (%d/%d)...",
+                PrintAndLogEx(WARNING, "No card response while checking DAM slot " _YELLOW_("%04X") ". Reselecting card ( %d/%d )...",
                               damslot, attempt, MFDES_BRUTEDAMSLOT_RESELECT_ATTEMPTS);
 
                 msleep(MFDES_BRUTEDAMSLOT_RESELECT_WAIT_MS);
@@ -4053,7 +4053,7 @@ static int CmdHF14ADesBruteDAMSlots(const char *Cmd) {
 
             for (int attempt = 1; attempt <= MFDES_BRUTEDAMSLOT_RESELECT_ATTEMPTS && restored == false; attempt++) {
                 PROMPT_CLEARLINE;
-                PrintAndLogEx(WARNING, "Lost authentication after DAM slot " _YELLOW_("%04X") ". Reselecting card (%d/%d)...",
+                PrintAndLogEx(WARNING, "Lost authentication after DAM slot " _YELLOW_("%04X") ". Reselecting card ( %d/%d )...",
                               damslot, attempt, MFDES_BRUTEDAMSLOT_RESELECT_ATTEMPTS);
 
                 msleep(MFDES_BRUTEDAMSLOT_RESELECT_WAIT_MS);
@@ -4078,7 +4078,7 @@ static int CmdHF14ADesBruteDAMSlots(const char *Cmd) {
             uint32_t delegatedaid = MemLeToUint3byte(&resp[5]);
             PROMPT_CLEARLINE;
             if (delegatedaid == 0x000000) {
-                PrintAndLogEx(SUCCESS, "DAM slot 0x%04X ver 0x%02X AID " _YELLOW_("0x%06X (empty)"),
+                PrintAndLogEx(SUCCESS, "DAM slot 0x%04X ver 0x%02X AID " _YELLOW_("0x%06X") " ( " _YELLOW_("empty") " )",
                               damslot, resp[0], delegatedaid);
             } else {
                 PrintAndLogEx(SUCCESS, "DAM slot 0x%04X ver 0x%02X AID " _GREEN_("0x%06X"),
@@ -4422,7 +4422,7 @@ static int CmdHF14ADesChangeKey(const char *Cmd) {
     }
 
     PrintAndLogEx(INFO, "auth key %d: %s [%d] %s", dctx.keyNum, CLIGetOptionListStr(DesfireAlgoOpts, dctx.keyType), desfire_get_key_length(dctx.keyType), sprint_hex(dctx.key, desfire_get_key_length(dctx.keyType)));
-    PrintAndLogEx(INFO, "changing key number  " _YELLOW_("0x%02x") " (%d)", newkeynum, newkeynum);
+    PrintAndLogEx(INFO, "changing key number  " _YELLOW_("0x%02x") " ( %d )", newkeynum, newkeynum);
     PrintAndLogEx(INFO, "old key: %s [%d] %s", CLIGetOptionListStr(DesfireAlgoOpts, oldkeytype), desfire_get_key_length(oldkeytype), sprint_hex(oldkey, desfire_get_key_length(oldkeytype)));
     PrintAndLogEx(INFO, "new key: %s [%d] %s", CLIGetOptionListStr(DesfireAlgoOpts, newkeytype), desfire_get_key_length(newkeytype), sprint_hex(newkey, desfire_get_key_length(newkeytype)));
     if (newkeyver < 0x100 || newkeytype == T_AES)
@@ -4568,7 +4568,7 @@ static int CmdHF14ADesCreateApp(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (rawdatalen == 0 && appid == 0x000000) {
-        PrintAndLogEx(ERR, "Creating the root aid (0x000000) is " _RED_("forbidden"));
+        PrintAndLogEx(ERR, "Creating the root aid ( 0x000000 ) is " _RED_("forbidden"));
         return PM3_ESOFT;
     }
 
@@ -4801,7 +4801,7 @@ static int CmdHF14ADesCreateDelegateApp(const char *Cmd) {
     size_t contdatalen = 0;
 
     if (appid == 0x000000) {
-        PrintAndLogEx(ERR, "Creating the root aid (0x000000) is " _RED_("forbidden"));
+        PrintAndLogEx(ERR, "Creating the root aid ( 0x000000 ) is " _RED_("forbidden"));
         return PM3_ESOFT;
     }
 
@@ -4875,7 +4875,7 @@ static int CmdHF14ADesCreateDelegateApp(const char *Cmd) {
     }
 
     if (datalen > DESFIRE_TX_FRAME_MAX_LEN) {
-        PrintAndLogEx(ERR, "First frame is too long (%zu > %d)", datalen, DESFIRE_TX_FRAME_MAX_LEN);
+        PrintAndLogEx(ERR, "First frame is too long ( %zu > %d )", datalen, DESFIRE_TX_FRAME_MAX_LEN);
         return PM3_EINVARG;
     }
 
@@ -4883,7 +4883,7 @@ static int CmdHF14ADesCreateDelegateApp(const char *Cmd) {
     int expecteddstkeylen = desfire_get_key_length(DesfireKeyTypeToAlgo(keytype));
 
     if (dstkeylen != expecteddstkeylen) {
-        PrintAndLogEx(ERR, "Initial delegated-app key length must be %d bytes for key type 0x%02x (got %d)", expecteddstkeylen, keytype, dstkeylen);
+        PrintAndLogEx(ERR, "Initial delegated-app key length must be %d bytes for key type 0x%02x ( got %d )", expecteddstkeylen, keytype, dstkeylen);
         return PM3_EINVARG;
     }
 
@@ -4926,7 +4926,7 @@ static int CmdHF14ADesCreateDelegateApp(const char *Cmd) {
     contdatalen = sizeof(cryptogram) + sizeof(mac);
 
     if (contdatalen > DESFIRE_TX_FRAME_MAX_LEN) {
-        PrintAndLogEx(ERR, "Continuation frame is too long (%zu > %d)", contdatalen, DESFIRE_TX_FRAME_MAX_LEN);
+        PrintAndLogEx(ERR, "Continuation frame is too long ( %zu > %d )", contdatalen, DESFIRE_TX_FRAME_MAX_LEN);
         return PM3_EINVARG;
     }
 
@@ -4938,7 +4938,7 @@ static int CmdHF14ADesCreateDelegateApp(const char *Cmd) {
         if (datalen >= 10) {
             PrintAndLogEx(INFO, "DAM slot        0x%04x", MemLeToUint2byte(&data[3]));
             PrintAndLogEx(INFO, "DAM slot ver    0x%02x", data[5]);
-            PrintAndLogEx(INFO, "Quota           0x%04x (%d units)", MemLeToUint2byte(&data[6]), MemLeToUint2byte(&data[6]));
+            PrintAndLogEx(INFO, "Quota           0x%04x ( %d units )", MemLeToUint2byte(&data[6]), MemLeToUint2byte(&data[6]));
             PrintAndLogEx(INFO, "Key Set 1       0x%02X", data[8]);
             PrintAndLogEx(INFO, "Key Set 2       0x%02X", data[9]);
             PrintKeySettings(data[8], data[9], true, true);
@@ -5056,8 +5056,8 @@ static int CmdHF14ADesGetDelegateAppInfo(const char *Cmd) {
 
     PrintAndLogEx(SUCCESS, "DAM slot....... 0x%04x", damslot & 0xffff);
     PrintAndLogEx(SUCCESS, "DAM slot ver... 0x%02x", resp[0]);
-    PrintAndLogEx(SUCCESS, "Quota limit.... 0x%04x (%u blocks)", quota, (unsigned int)quota);
-    PrintAndLogEx(SUCCESS, "Free blocks.... 0x%04x (%u blocks)", freeblocks, (unsigned int)freeblocks);
+    PrintAndLogEx(SUCCESS, "Quota limit.... 0x%04x ( %u blocks )", quota, (unsigned int)quota);
+    PrintAndLogEx(SUCCESS, "Free blocks.... 0x%04x ( %u blocks )", freeblocks, (unsigned int)freeblocks);
     PrintAndLogEx(SUCCESS, "Delegated AID.. 0x%06x", delegatedaid);
 
     DropField();
@@ -5103,7 +5103,7 @@ static int CmdHF14ADesDeleteApp(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (appid == 0x000000) {
-        PrintAndLogEx(WARNING, "Deleting the root aid (0x000000) is " _RED_("forbidden"));
+        PrintAndLogEx(WARNING, "Deleting the root aid ( 0x000000 ) is " _RED_("forbidden"));
         return PM3_ESOFT;
     }
 
@@ -5197,7 +5197,7 @@ static int CmdHF14ADesGetUID(const char *Cmd) {
             } else if (buf[1] == 0x0a) {
                 PrintAndLogEx(SUCCESS, "Desfire UID10: " _GREEN_("%s"), sprint_hex(&buf[2], 10));
             } else {
-                PrintAndLogEx(WARNING, "Card returned wrong uid length: %d (0x%02x)", buf[1], buf[1]);
+                PrintAndLogEx(WARNING, "Card returned wrong uid length: %d ( 0x%02x )", buf[1], buf[1]);
             }
         }
     } else {
@@ -6254,13 +6254,13 @@ static int CmdHF14ADesChFileSettings(const char *Cmd) {
             PrintAndLogEx(WARNING, "Change file settings disabled");
 
         if (chright == 0x0e && (!(commMode == DCMPlain || commMode == DCMMACed || noauth)))
-            PrintAndLogEx(WARNING, "File settings have free access for change. Change command must be sent via plain communications mode or without authentication (--no-auth option)");
+            PrintAndLogEx(WARNING, "File settings have free access for change. Change command must be sent via plain communications mode or without authentication ( --no-auth option )");
 
         if (chright < 0x0e && dctx.keyNum != chright)
             PrintAndLogEx(WARNING, "File settings must be changed with auth key=0x%02x but current auth with key 0x%02x", chright, dctx.keyNum);
 
         if (chright < 0x0e && commMode != DCMEncrypted)
-            PrintAndLogEx(WARNING, "File settings must be changed via encryted (full) communication mode");
+            PrintAndLogEx(WARNING, "File settings must be changed via encryted ( full ) communication mode");
     }
     DesfireSetCommMode(&dctx, commMode);
 
@@ -6840,7 +6840,7 @@ static int CmdHF14ADesDeleteFile(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (fnum > 0x1F) {
-        PrintAndLogEx(ERR, "File number range is invalid (exp 0x00 - 0x1f), got 0x%02x", fnum);
+        PrintAndLogEx(ERR, "File number range is invalid ( exp 0x00 - 0x1f ), got 0x%02x", fnum);
         return PM3_EINVARG;
     }
 
@@ -6992,7 +6992,7 @@ static int CmdHF14ADesValueOperations(const char *Cmd) {
 
         res = DesfireValueFileOperations(&dctx, fileid, op, &value);
         if (res != PM3_SUCCESS) {
-            PrintAndLogEx(ERR, "Desfire ValueFileOperations (0x%02x) command ( " _RED_("error") " ) Result: %d", op, res);
+            PrintAndLogEx(ERR, "Desfire ValueFileOperations ( 0x%02x ) command ( " _RED_("error") " ) Result: %d", op, res);
             DropField();
             return PM3_ESOFT;
         }
@@ -7002,13 +7002,13 @@ static int CmdHF14ADesValueOperations(const char *Cmd) {
         }
 
         if (op == MFDES_GET_VALUE) {
-            PrintAndLogEx(SUCCESS, "Value: " _GREEN_("%d (0x%08x)"), value, value);
+            PrintAndLogEx(SUCCESS, "Value: " _GREEN_("%d") " ( " _GREEN_("0x%08x") " )", value, value);
         } else {
 
             DesfireSetCommMode(&dctx, DCMMACed);
             res = DesfireCommitTransaction(&dctx, false, 0);
             if (res != PM3_SUCCESS) {
-                PrintAndLogEx(ERR, "Desfire CommitTransaction command ( " _RED_("error") ") Result: %d", res);
+                PrintAndLogEx(ERR, "Desfire CommitTransaction command ( " _RED_("error") " ) Result: %d", res);
                 DropField();
                 return PM3_ESOFT;
             }
@@ -7029,7 +7029,7 @@ static int CmdHF14ADesValueOperations(const char *Cmd) {
         DesfireSetCommMode(&dctx, DesfireValueOpCommMode(&dctx, &fsettings, MFDES_GET_VALUE));
         res = DesfireValueFileOperations(&dctx, fileid, MFDES_GET_VALUE, &value);
         if (res != PM3_SUCCESS) {
-            PrintAndLogEx(ERR, "Desfire GetValue command ( " _RED_("error") ") Result: %d", res);
+            PrintAndLogEx(ERR, "Desfire GetValue command ( " _RED_("error") " ) Result: %d", res);
             DropField();
             return PM3_ESOFT;
         }
@@ -7040,9 +7040,9 @@ static int CmdHF14ADesValueOperations(const char *Cmd) {
         int32_t minvalue = (int)fsettings.lowerLimit;
         uint32_t delta = ((int64_t)value > minvalue) ? value - minvalue : 0;
         if (verbose) {
-            PrintAndLogEx(INFO, "value: 0x%08x (%d)", value, value);
-            PrintAndLogEx(INFO, "minimum value: 0x%08x (%d)", minvalue, minvalue);
-            PrintAndLogEx(INFO, "delta value  : 0x%08x (%d)", delta, delta);
+            PrintAndLogEx(INFO, "value: 0x%08x ( %d )", value, value);
+            PrintAndLogEx(INFO, "minimum value: 0x%08x ( %d )", minvalue, minvalue);
+            PrintAndLogEx(INFO, "delta value  : 0x%08x ( %d )", delta, delta);
         }
 
         if (delta > 0) {
@@ -7061,7 +7061,7 @@ static int CmdHF14ADesValueOperations(const char *Cmd) {
                 delta -= maxdelta;
                 if (verbose) {
                     PrintAndLogEx(INFO, "Value maxdelta debited " _GREEN_("ok"));
-                    PrintAndLogEx(INFO, "delta value  : 0x%08x (%d)", delta, delta);
+                    PrintAndLogEx(INFO, "delta value  : 0x%08x ( %d )", delta, delta);
                 }
             }
 
@@ -7151,7 +7151,7 @@ static int CmdHF14ADesClearRecordFile(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (fnum > 0x1F) {
-        PrintAndLogEx(ERR, "File number range is invalid (exp 0x00 - 0x1f), got 0x%02x", fnum);
+        PrintAndLogEx(ERR, "File number range is invalid ( exp 0x00 - 0x1f ), got 0x%02x", fnum);
         return PM3_EINVARG;
     }
 
@@ -7469,7 +7469,7 @@ static int CmdHF14ADesMakeMFCLicense(const char *Cmd) {
         }
         // Quick sanity check: do we have more or less the right number of keys for the number of sectors?
         if (mfc_keys_len / 6 < num_sectors || (mfc_keys_len / 6) > 2 * num_sectors) {
-            PrintAndLogEx(ERR, "Not enough or too many keys for the number of sectors (expecting 1 or 2 keys per sector)");
+            PrintAndLogEx(ERR, "Not enough or too many keys for the number of sectors ( expecting 1 or 2 keys per sector )");
             goto mfclicense_parsing_error;
         }
     }
@@ -7759,7 +7759,7 @@ static int DesfileReadISOFileAndPrint(DesfireContext_t *dctx,
         size_t reclen = 0;
         res = DesfireISOReadRecords(dctx, offset, false, (select_current_file) ? 0x00 : fnum, 0, resp, &resplen);
         if (res != PM3_SUCCESS) {
-            PrintAndLogEx(ERR, "Desfire ISOReadRecords (one record) command " _RED_("error") ". Result: %d", res);
+            PrintAndLogEx(ERR, "Desfire ISOReadRecords ( one record ) command " _RED_("error") ". Result: %d", res);
             DropField();
             return PM3_ESOFT;
         }
@@ -7771,7 +7771,7 @@ static int DesfileReadISOFileAndPrint(DesfireContext_t *dctx,
         if (length != 1) {
             res = DesfireISOReadRecords(dctx, offset, true, (select_current_file) ? 0x00 : fnum, 0, resp, &resplen);
             if (res != PM3_SUCCESS) {
-                PrintAndLogEx(ERR, "Desfire ISOReadRecords (one record) command " _RED_("error") ". Result: %d", res);
+                PrintAndLogEx(ERR, "Desfire ISOReadRecords ( one record ) command " _RED_("error") ". Result: %d", res);
                 DropField();
                 return PM3_ESOFT;
             }
@@ -7927,7 +7927,7 @@ static int DesfileReadFileAndPrint(DesfireContext_t *dctx,
             free(resp);
             return PM3_ESOFT;
         }
-        PrintAndLogEx(SUCCESS, "Read file 0x%02x value: %d (0x%08x)", fnum, value, value);
+        PrintAndLogEx(SUCCESS, "Read file 0x%02x value: %d ( 0x%08x )", fnum, value, value);
     }
 
     if (filetype == RFTRecord) {
@@ -7935,7 +7935,7 @@ static int DesfileReadFileAndPrint(DesfireContext_t *dctx,
         if (reclen == 0) {
             res = DesfireReadRecords(dctx, fnum, offset, 1, resp, &resplen);
             if (res != PM3_SUCCESS) {
-                PrintAndLogEx(ERR, "Desfire ReadRecords (len=1) command " _RED_("error") ". Result: %d", res);
+                PrintAndLogEx(ERR, "Desfire ReadRecords ( len=1 ) command " _RED_("error") ". Result: %d", res);
                 DropField();
                 free(resp);
                 return PM3_ESOFT;
@@ -7992,14 +7992,14 @@ static int DesfileReadFileAndPrint(DesfireContext_t *dctx,
                 uint32_t cnt = MemLeToUint4byte(&resp[0]);
                 transactionCounter = cnt;
                 if (dctx->secureChannel != DACLRP) {
-                    PrintAndLogEx(SUCCESS, "Transaction counter: %d (0x%08x)", cnt, cnt);
+                    PrintAndLogEx(SUCCESS, "Transaction counter: %d ( 0x%08x )", cnt, cnt);
                 } else {
                     // For composing TMC the two subparts are concatenated as follows: actTMC || sesTMC. Both subparts are represented LSB first.
                     // MF2DLHX0.pdf, 10.3.2.1 Transaction MAC Counter, page 41
                     uint32_t actTMC = MemLeToUint2byte(&resp[0]);
                     uint32_t sessTMC = MemLeToUint2byte(&resp[2]);
-                    PrintAndLogEx(SUCCESS, "Session tr counter : %d (0x%04x)", sessTMC, sessTMC);
-                    PrintAndLogEx(SUCCESS, "Actual tr counter  : %d (0x%04x)", actTMC, actTMC);
+                    PrintAndLogEx(SUCCESS, "Session tr counter : %d ( 0x%04x )", sessTMC, sessTMC);
+                    PrintAndLogEx(SUCCESS, "Actual tr counter  : %d ( 0x%04x )", actTMC, actTMC);
                 }
                 PrintAndLogEx(SUCCESS, "Transaction MAC    : %s", sprint_hex(&resp[4], 8));
             }
@@ -8108,7 +8108,7 @@ static int CmdHF14ADesReadData(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (fnum > 0x1F) {
-        PrintAndLogEx(ERR, "File number range is invalid (exp 0x00 - 0x1f), got 0x%02x", fnum);
+        PrintAndLogEx(ERR, "File number range is invalid ( exp 0x00 - 0x1f ), got 0x%02x", fnum);
         return PM3_EINVARG;
     }
 
@@ -8306,7 +8306,7 @@ static int CmdHF14ADesWriteData(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (fnum > 0x1F) {
-        PrintAndLogEx(ERR, "File number range is invalid (exp 0x00 - 0x1f), got 0x%02x", fnum);
+        PrintAndLogEx(ERR, "File number range is invalid ( exp 0x00 - 0x1f ), got 0x%02x", fnum);
         return PM3_EINVARG;
     }
 
@@ -8363,7 +8363,7 @@ static int CmdHF14ADesWriteData(const char *Cmd) {
                         op = RFTRecord;
                         commit = true;
                         if (datalen > fsettings.recordSize)
-                            PrintAndLogEx(WARNING, "Record size (%d) " _RED_("is less") " than data length (%d)", fsettings.recordSize, datalen);
+                            PrintAndLogEx(WARNING, "Record size ( %d ) " _RED_("is less") " than data length ( %d )", fsettings.recordSize, datalen);
                         break;
                     }
                     case 0x05: {
@@ -8465,7 +8465,7 @@ static int CmdHF14ADesWriteData(const char *Cmd) {
         }
 
         if (verbose)
-            PrintAndLogEx(INFO, "%s value file %02x (%s)  " _GREEN_("success"), (debit) ? "Debit" : "Credit", fnum, CLIGetOptionListStr(DesfireValueFileOperOpts, vop));
+            PrintAndLogEx(INFO, "%s value file %02x ( %s )  " _GREEN_("success"), (debit) ? "Debit" : "Credit", fnum, CLIGetOptionListStr(DesfireValueFileOperOpts, vop));
         commit = true;
     }
 
@@ -8526,14 +8526,14 @@ static int CmdHF14ADesWriteData(const char *Cmd) {
             uint32_t cnt = MemLeToUint4byte(&resp[0]);
             transactionCounter = cnt;
             if (dctx.secureChannel != DACLRP) {
-                PrintAndLogEx(SUCCESS, "Transaction counter: %d (0x%08x)", cnt, cnt);
+                PrintAndLogEx(SUCCESS, "Transaction counter: %d ( 0x%08x )", cnt, cnt);
             } else {
                 // For composing TMC the two subparts are concatenated as follows: actTMC || sesTMC. Both subparts are represented LSB first.
                 // MF2DLHX0.pdf, 10.3.2.1 Transaction MAC Counter, page 41
                 uint32_t actTMC = MemLeToUint2byte(&resp[0]);
                 uint32_t sessTMC = MemLeToUint2byte(&resp[2]);
-                PrintAndLogEx(SUCCESS, "Session tr counter : %d (0x%04x)", sessTMC, sessTMC);
-                PrintAndLogEx(SUCCESS, "Actual tr counter  : %d (0x%04x)", actTMC, actTMC);
+                PrintAndLogEx(SUCCESS, "Session tr counter : %d ( 0x%04x )", sessTMC, sessTMC);
+                PrintAndLogEx(SUCCESS, "Actual tr counter  : %d ( 0x%04x )", actTMC, actTMC);
             }
             PrintAndLogEx(SUCCESS, "Transaction MAC    : %s", sprint_hex(&resp[4], 8));
         }
@@ -8883,7 +8883,7 @@ static int DesfireDumpReadFile(DesfireContext_t *dctx, const FileSettings_t *fs,
 
     if (fs->rAccess == 0x0f && fs->rwAccess == 0x0f) {
         if (verbose) {
-            PrintAndLogEx(INFO, "File 0x%02x read access is denied (0x0F), skipping contents", f->num);
+            PrintAndLogEx(INFO, "File 0x%02x read access is denied ( 0x0F ), skipping contents", f->num);
         }
         // nothing was sent, the session is still good
         return PM3_EINVARG;
@@ -8977,7 +8977,7 @@ static void DesfireDumpPrintFile(const desfire_dump_file_t *f, bool isopresent) 
     }
 
     if (f->type == 0x02) {
-        PrintAndLogEx(SUCCESS, "Value           : %u (0x%08x)", f->value, f->value);
+        PrintAndLogEx(SUCCESS, "Value           : %u ( 0x%08x )", f->value, f->value);
         return;
     }
 
@@ -9434,13 +9434,13 @@ static void DesfireViewPrintKeys(const desfire_dump_app_t *app) {
         }
 
         if (keys->present[keyno]) {
-            PrintAndLogEx(SUCCESS, "    Key %02u (ver %s). " _GREEN_("%s")
+            PrintAndLogEx(SUCCESS, "    Key %02u ( ver %s ). " _GREEN_("%s")
                           , keyno
                           , ver
                           , sprint_hex_inrow(keys->key[keyno], desfire_get_key_length(app->keytype))
                          );
         } else {
-            PrintAndLogEx(SUCCESS, "    Key %02u (ver %s). " _YELLOW_("not recovered"), keyno, ver);
+            PrintAndLogEx(SUCCESS, "    Key %02u ( ver %s ). " _YELLOW_("not recovered"), keyno, ver);
         }
     }
 }
@@ -9523,7 +9523,7 @@ static void DesfireViewPrintApp(const desfire_dump_app_t *app) {
         }
 
         if (f->type == 0x02) {
-            PrintAndLogEx(SUCCESS, "    Value........ " _GREEN_("%u") " (0x%08X)", f->value, f->value);
+            PrintAndLogEx(SUCCESS, "    Value........ " _GREEN_("%u") " ( 0x%08X )", f->value, f->value);
             continue;
         }
 
@@ -9601,7 +9601,7 @@ static int CmdHF14ADesSim(const char *Cmd) {
         }
 
         if (resp.status != PM3_SUCCESS) {
-            PrintAndLogEx(WARNING, "Simulation stopped (status %d)", resp.status);
+            PrintAndLogEx(WARNING, "Simulation stopped ( status %d )", resp.status);
             if (resp.status == PM3_EINVARG) {
                 PrintAndLogEx(HINT, "Hint: Check tag image and probe payload");
             }
@@ -9686,7 +9686,7 @@ static int desfire_etest_probe_result(const PacketResponseNG *resp, bool json,
                  result.outcome, result.flags, result.aid[2], result.aid[1], result.aid[0],
                  result.keyno, result.candidate_id, rndb, continuation);
     } else {
-        PrintAndLogEx(SUCCESS, "Probe outcome..... %s (%u)", outcome_names[result.outcome], result.outcome);
+        PrintAndLogEx(SUCCESS, "Probe outcome..... %s ( %u )", outcome_names[result.outcome], result.outcome);
         PrintAndLogEx(SUCCESS, "Evidence flags..... 0x%02X", result.flags);
         PrintAndLogEx(SUCCESS, "AID/key............ %02X%02X%02X / %u",
                       result.aid[2], result.aid[1], result.aid[0], result.keyno);
@@ -9861,7 +9861,7 @@ static int CmdHF14ADesETest(const char *Cmd) {
         if (json) {
             snprintf(fields, sizeof(fields), ",\"data\":\"%s\"", hex);
         } else {
-            PrintAndLogEx(INFO, "<- %s", resp.length ? hex : "(no answer)");
+            PrintAndLogEx(INFO, "<- %s", resp.length ? hex : "( no answer )");
         }
     }
 
@@ -10507,7 +10507,7 @@ static int duox_intauth_exchange(bool apdu_logging, bool verbose, uint8_t keynum
     int resplen = 0;
     int res = ExchangeAPDU14a(encoded, encoded_len, false, true, response, sizeof(response), &resplen);
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "APDU exchange " _RED_("failed") " (%d)", res);
+        PrintAndLogEx(ERR, "APDU exchange " _RED_("failed") " ( %d )", res);
         return res;
     }
 
@@ -10522,13 +10522,13 @@ static int duox_intauth_exchange(bool apdu_logging, bool verbose, uint8_t keynum
 
     uint16_t sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "Internal Authenticate " _RED_("failed") " (SW=%04X)", sw);
+        PrintAndLogEx(ERR, "Internal Authenticate " _RED_("failed") " ( SW=%04X )", sw);
         return PM3_ESOFT;
     }
 
     // Strip SW from response data
     int resp_data_len = resplen - 2;
-    PrintAndLogEx(SUCCESS, "Internal Authenticate " _GREEN_("ok") " (SW=%04X)", sw);
+    PrintAndLogEx(SUCCESS, "Internal Authenticate " _GREEN_("ok") " ( SW=%04X )", sw);
 
     if (verbose)
         PrintAndLogEx(INFO, "Response data: %s", sprint_hex(response, resp_data_len));
@@ -10573,11 +10573,11 @@ static int duox_intauth_exchange(bool apdu_logging, bool verbose, uint8_t keynum
         idx += tlen;
     }
     if (!card_random_found) {
-        PrintAndLogEx(ERR, "Failed to parse card random (tag 0x81) from response");
+        PrintAndLogEx(ERR, "Failed to parse card random ( tag 0x81 ) from response");
         return PM3_ESOFT;
     }
     if (!signature_found) {
-        PrintAndLogEx(ERR, "Failed to parse signature (tag 0x82) from response");
+        PrintAndLogEx(ERR, "Failed to parse signature ( tag 0x82 ) from response");
         return PM3_ESOFT;
     }
 
@@ -10687,7 +10687,7 @@ static int CmdHF14ADesIntAuth(const char *Cmd) {
         int pk_res = ensure_ec_public_key(pubkey_input, MBEDTLS_ECP_DP_SECP256R1, pubkey_point, sizeof(pubkey_point));
         if (pk_res != PM3_SUCCESS) {
             PrintAndLogEx(ERR, "Failed to load EC public key");
-            PrintAndLogEx(INFO, "Accepted formats: raw hex (64/65/33 bytes), PEM, DER, base64, or file path");
+            PrintAndLogEx(INFO, "Accepted formats: raw hex ( 64/65/33 bytes ), PEM, DER, base64, or file path");
             return pk_res;
         }
     }
@@ -10799,7 +10799,7 @@ static int CmdHF14ADesVdeSign(const char *Cmd) {
         int pk_res = ensure_ec_public_key(pubkey_input, MBEDTLS_ECP_DP_BP256R1, pubkey_point, sizeof(pubkey_point));
         if (pk_res != PM3_SUCCESS) {
             PrintAndLogEx(ERR, "Failed to load BrainpoolP256r1 public key");
-            PrintAndLogEx(INFO, "Accepted formats: raw hex (64/65/33 bytes), PEM, DER, base64, or file path");
+            PrintAndLogEx(INFO, "Accepted formats: raw hex ( 64/65/33 bytes ), PEM, DER, base64, or file path");
             return pk_res;
         }
     }
@@ -10843,7 +10843,7 @@ static int CmdHF14ADesVdeSign(const char *Cmd) {
     int resplen = 0;
     int res = ExchangeAPDU14a(encoded, encoded_len, false, true, response, sizeof(response), &resplen);
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "APDU exchange " _RED_("failed") " (%d)", res);
+        PrintAndLogEx(ERR, "APDU exchange " _RED_("failed") " ( %d )", res);
         DropField();
         return res;
     }
@@ -10860,7 +10860,7 @@ static int CmdHF14ADesVdeSign(const char *Cmd) {
 
     uint16_t sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "VDE_ECDSASign " _RED_("failed") " (%04X - %s)", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "VDE_ECDSASign " _RED_("failed") " ( %04X - %s )", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         return PM3_ESOFT;
     }
 
@@ -10873,7 +10873,7 @@ static int CmdHF14ADesVdeSign(const char *Cmd) {
     uint8_t signature_rs[DUOX_VDE_SIG_LEN] = {0};
     memcpy(signature_rs, response, sizeof(signature_rs));
 
-    PrintAndLogEx(SUCCESS, "VDE_ECDSASign " _GREEN_("ok") " (SW=%04X)", sw);
+    PrintAndLogEx(SUCCESS, "VDE_ECDSASign " _GREEN_("ok") " ( SW=%04X )", sw);
     if (verbose)
         PrintAndLogEx(INFO, "Signature.... %s", sprint_hex_inrow(signature_rs, sizeof(signature_rs)));
     PrintAndLogEx(INFO, "Signature r.. " _YELLOW_("%s"), sprint_hex_inrow(signature_rs, DUOX_VDE_SIG_LEN / 2));
@@ -11100,7 +11100,7 @@ static int mfdes_read_cert_file_desfire(const DesfireContext_t *base_dctx, Desfi
         if (auth_needed) {
             PrintAndLogEx(INFO, "File settings indicate authentication is needed; retrying with authentication");
         } else {
-            PrintAndLogEx(WARNING, "Unauthenticated ReadFile failed (%d); retrying with authentication", res);
+            PrintAndLogEx(WARNING, "Unauthenticated ReadFile failed ( %d ); retrying with authentication", res);
         }
     }
 
@@ -11265,7 +11265,7 @@ static int duox_vde_sign_exchange(bool apdu_logging, bool verbose,
     int resplen = 0;
     int res = ExchangeAPDU14a(encoded, encoded_len, false, true, response, sizeof(response), &resplen);
     if (res != PM3_SUCCESS) {
-        PrintAndLogEx(ERR, "APDU exchange " _RED_("failed") " (%d)", res);
+        PrintAndLogEx(ERR, "APDU exchange " _RED_("failed") " ( %d )", res);
         return res;
     }
 
@@ -11280,7 +11280,7 @@ static int duox_vde_sign_exchange(bool apdu_logging, bool verbose,
 
     uint16_t sw = get_sw(response, resplen);
     if (sw != ISO7816_OK) {
-        PrintAndLogEx(ERR, "VDE_ECDSASign " _RED_("failed") " (%04X - %s)", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
+        PrintAndLogEx(ERR, "VDE_ECDSASign " _RED_("failed") " ( %04X - %s )", sw, GetAPDUCodeDescription(sw >> 8, sw & 0xff));
         return PM3_ESOFT;
     }
 
@@ -11291,7 +11291,7 @@ static int duox_vde_sign_exchange(bool apdu_logging, bool verbose,
     }
 
     memcpy(signature_rs, response, DUOX_VDE_SIG_LEN);
-    PrintAndLogEx(SUCCESS, "VDE_ECDSASign " _GREEN_("ok") " (SW=%04X)", sw);
+    PrintAndLogEx(SUCCESS, "VDE_ECDSASign " _GREEN_("ok") " ( SW=%04X )", sw);
     if (verbose) {
         PrintAndLogEx(INFO, "Signature.... %s", sprint_hex_inrow(signature_rs, DUOX_VDE_SIG_LEN));
     }
@@ -11634,7 +11634,7 @@ static int CmdHF14ADesVerifyCert(const char *Cmd) {
         return PM3_EINVARG;
     }
     if (cert_fid == MFDES_VERIFYCERT_NO_FID || cert_fid > 0x1F) {
-        PrintAndLogEx(ERR, "File number range is invalid (exp 0x00 - 0x1f), got 0x%02x", cert_fid);
+        PrintAndLogEx(ERR, "File number range is invalid ( exp 0x00 - 0x1f ), got 0x%02x", cert_fid);
         CLIParserFree(ctx);
         return PM3_EINVARG;
     }
@@ -11672,7 +11672,7 @@ static int CmdHF14ADesVerifyCert(const char *Cmd) {
     int ca_input_count = arg_get_str(ctx, 17)->count;
     bool ca_validation_skipped = false;
     if (ca_input_count > MFDES_VERIFYCERT_MAX_CAS) {
-        PrintAndLogEx(ERR, "Too many --ca options (%d), max %d", ca_input_count, MFDES_VERIFYCERT_MAX_CAS);
+        PrintAndLogEx(ERR, "Too many --ca options ( %d ), max %d", ca_input_count, MFDES_VERIFYCERT_MAX_CAS);
         CLIParserFree(ctx);
         return PM3_EINVARG;
     }
@@ -11826,7 +11826,7 @@ static int CmdHF14ADesVerifyCert(const char *Cmd) {
                                                     !ca_validation_skipped,
                                                     verbose, &cert_info, &matched_ca_index);
         } else if (verbose) {
-            PrintAndLogEx(INFO, "Default AES authenticated retry did not return certificate data (%d)", read_res);
+            PrintAndLogEx(INFO, "Default AES authenticated retry did not return certificate data ( %d )", read_res);
         }
     }
 
@@ -11843,14 +11843,14 @@ static int CmdHF14ADesVerifyCert(const char *Cmd) {
                           ? "Certificate parsed, but public key extraction failed"
                           : "Certificate parsed, but signature validation failed with CA entries");
         } else {
-            PrintAndLogEx(ERR, "Certificate validation failed (%d)", res);
+            PrintAndLogEx(ERR, "Certificate validation failed ( %d )", res);
         }
         retval = res;
         goto out;
     }
 
     if (ca_validation_skipped) {
-        PrintAndLogEx(WARNING, "Certificate signature validation skipped (--ca skip)");
+        PrintAndLogEx(WARNING, "Certificate signature validation skipped ( --ca skip )");
     } else {
         const duox_certificate_anchor_t *matched_ca = &ca_list[matched_ca_index];
         const char *verified_ca_name = duox_certificate_anchor_display_name(matched_ca);

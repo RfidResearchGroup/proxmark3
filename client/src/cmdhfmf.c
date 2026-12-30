@@ -349,7 +349,7 @@ static void ParseAndPrintSaflokData(const sector_t *sector0_info, const sector_t
         }
 
     } else if (expire_month != 0) { // Allow 0 if it signifies no expiration or error
-        PrintAndLogEx(WARNING, "Saflok: Invalid expiration month (%u) before day rollover", expire_month);
+        PrintAndLogEx(WARNING, "Saflok: Invalid expiration month ( %u ) before day rollover", expire_month);
     }
 
     uint8_t checksum = decodedBA[16];
@@ -358,15 +358,15 @@ static void ParseAndPrintSaflokData(const sector_t *sector0_info, const sector_t
 
     PrintAndLogEx(NORMAL, "");
     PrintAndLogEx(INFO, "--- " _CYAN_("Saflok details"));
-    PrintAndLogEx(SUCCESS, "Key Level............. %u (%s)", saflok_key_levels[key_level].level_num, saflok_key_levels[key_level].level_name);
+    PrintAndLogEx(SUCCESS, "Key Level............. %u ( %s )", saflok_key_levels[key_level].level_num, saflok_key_levels[key_level].level_name);
     PrintAndLogEx(SUCCESS, "LED Warning........... %s", led_warning ? "Yes" : "No");
-    PrintAndLogEx(SUCCESS, "Key ID................ %u (0x%02X)", key_id, key_id);
-    PrintAndLogEx(SUCCESS, "Key Record............ %u (0x%04X)", key_record, key_record);
+    PrintAndLogEx(SUCCESS, "Key ID................ %u ( 0x%02X )", key_id, key_id);
+    PrintAndLogEx(SUCCESS, "Key Record............ %u ( 0x%04X )", key_record, key_record);
     PrintAndLogEx(SUCCESS, "Opening Key........... %s", opening_key ? "Yes" : "No");
-    PrintAndLogEx(SUCCESS, "Sequence & Combination: %u (0x%02X)", sequence_combination_number, sequence_combination_number);
+    PrintAndLogEx(SUCCESS, "Sequence & Combination: %u ( 0x%02X )", sequence_combination_number, sequence_combination_number);
     PrintAndLogEx(SUCCESS, "Override Deadbolt..... %s", override_deadbolt ? "Yes" : "No");
     PrintAndLogEx(SUCCESS, "Restricted Weekdays... %s", restricted_weekday_string);
-    PrintAndLogEx(SUCCESS, "Property ID........... %u (0x%04X)", property_id, property_id);
+    PrintAndLogEx(SUCCESS, "Property ID........... %u ( 0x%04X )", property_id, property_id);
     PrintAndLogEx(SUCCESS, "Creation Date......... %04u-%02u-%02u %02u:%02u", creation_year, creation_month, creation_day, creation_hour, creation_minute);
     PrintAndLogEx(SUCCESS, "Expiration Date....... %04u-%02u-%02u %02u:%02u", expire_year, expire_month, expire_day, expiry_hour, expiry_minute);
     PrintAndLogEx(SUCCESS, "Checksum Valid........ ( %s )", checksum_valid ? _GREEN_("ok") : _RED_("fail"));
@@ -953,7 +953,7 @@ static int mf_analyse_st_block(uint8_t blockno, uint8_t *block, bool force) {
         return PM3_SUCCESS;
     }
 
-    PrintAndLogEx(INFO, "Sector trailer (ST) write detected");
+    PrintAndLogEx(INFO, "Sector trailer ( ST ) write detected");
 
     // ensure access right isn't messed up.
     if (mfValidateAccessConditions(&block[6]) == false) {
@@ -1408,11 +1408,11 @@ static int CmdHF14AMfAcl(const char *Cmd) {
 
     // look up common default ACL bytes and print a fingerprint line about it.
     if (memcmp(acl, "\xFF\x07\x80", 3) == 0) {
-        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " (transport configuration)", sprint_hex(acl, sizeof(acl)));
+        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " ( transport configuration )", sprint_hex(acl, sizeof(acl)));
     } else if (memcmp(acl, "\x7F\x07\x88", 3) == 0) {
-        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " (key B enabler configuration)", sprint_hex(acl, sizeof(acl)));
+        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " ( key B enabler configuration )", sprint_hex(acl, sizeof(acl)));
     } else if (memcmp(acl, "\x78\x77\x88", 3) == 0) {
-        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " (no value-commands configuration)", sprint_hex(acl, sizeof(acl)));
+        PrintAndLogEx(INFO, "ACL... " _GREEN_("%s") " ( no value-commands configuration )", sprint_hex(acl, sizeof(acl)));
     } else {
         PrintAndLogEx(INFO, "ACL... " _GREEN_("%s"), sprint_hex(acl, sizeof(acl)));
     }
@@ -2527,7 +2527,7 @@ static int CmdHF14AMfNested(const char *Cmd) { //TODO: single mode broken? can't
         int16_t isOK = mf_nested(blockNo, keyType, key, trgBlockNo, trgKeyType, foundkey, !ignore_static_encrypted);
         // a run that picked a wrong nonce finds no key, try again as autopwn does
         for (int retries = 1; isOK == PM3_ESOFT && retries <= MIFARE_SECTOR_RETRY; retries++) {
-            PrintAndLogEx(FAILED, "Nested attack failed, trying again (%i/%i)", retries, MIFARE_SECTOR_RETRY);
+            PrintAndLogEx(FAILED, "Nested attack failed, trying again ( %i/%i )", retries, MIFARE_SECTOR_RETRY);
             isOK = mf_nested(blockNo, keyType, key, trgBlockNo, trgKeyType, foundkey, false);
         }
         switch (isOK) {
@@ -2538,7 +2538,7 @@ static int CmdHF14AMfNested(const char *Cmd) { //TODO: single mode broken? can't
                 PrintAndLogEx(WARNING, "Button pressed. Aborted\n");
                 break;
             case PM3_EFAILED:
-                PrintAndLogEx(FAILED, "Tag isn't vulnerable to Nested Attack (PRNG is not predictable).\n");
+                PrintAndLogEx(FAILED, "Tag isn't vulnerable to Nested Attack ( PRNG is not predictable ).\n");
                 break;
             case PM3_EWRONGANSWER:
                 PrintAndLogEx(FAILED, "Tag refused the nested authentication for block " _YELLOW_("%u") "\n", trgBlockNo);
@@ -2648,7 +2648,7 @@ static int CmdHF14AMfNested(const char *Cmd) { //TODO: single mode broken? can't
                             PrintAndLogEx(WARNING, "button pressed. Aborted\n");
                             break;
                         case PM3_EFAILED :
-                            PrintAndLogEx(FAILED, "Tag isn't vulnerable to Nested Attack (PRNG is not predictable)\n");
+                            PrintAndLogEx(FAILED, "Tag isn't vulnerable to Nested Attack ( PRNG is not predictable )\n");
                             break;
                         case PM3_EWRONGANSWER:
                             // tag refused this block,  nothing to gain by retrying it
@@ -3284,7 +3284,7 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
                   trg_blockno,
                   (trg_keytype == MF_KEY_B) ? 'B' : 'A',
                   trg_key[0], trg_key[1], trg_key[2], trg_key[3], trg_key[4], trg_key[5],
-                  known_target_key ? "" : " (not set)"
+                  known_target_key ? "" : " ( not set )"
                  );
     PrintAndLogEx(INFO, "File action: " _YELLOW_("%s") " Slow: " _YELLOW_("%s") " Tests: " _YELLOW_("%d"),
                   nonce_file_write ? "write" : nonce_file_read ? "read" : "none",
@@ -3972,7 +3972,7 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
         prng_type = detect_classic_prng();
 
         if (prng_type < 0) {
-            PrintAndLogEx(FAILED, "\nNo tag detected or other tag communication error (%i)", prng_type);
+            PrintAndLogEx(FAILED, "\nNo tag detected or other tag communication error ( %i )", prng_type);
             free(e_sector);
             free(fptr);
             return PM3_ESOFT;
@@ -4236,7 +4236,7 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
                           i,
                           (j == MF_KEY_B) ? 'B' : 'A',
                           sprint_hex_inrow(tmp_key, sizeof(tmp_key)),
-                          (nested_attack_key_from_dictionary && i == sectorno && j == keytype) ? " (used for nested / hardnested attack)" : ""
+                          (nested_attack_key_from_dictionary && i == sectorno && j == keytype) ? " ( used for nested / hardnested attack )" : ""
                          );
         }
     }
@@ -4264,7 +4264,7 @@ static int CmdHF14AMfAutoPWN(const char *Cmd) {
             num_to_bytes(key64, MIFARE_KEY_SIZE, key);
             e_sector[sectorno].Key[keytype] = key64;
             e_sector[sectorno].foundKey[keytype] = 'S';
-            PrintAndLogEx(SUCCESS, "Target sector " _GREEN_("%3u") " key type "_GREEN_("%c") " -- found valid key [ " _GREEN_("%012" PRIX64) " ] (used for nested / hardnested attack)",
+            PrintAndLogEx(SUCCESS, "Target sector " _GREEN_("%3u") " key type "_GREEN_("%c") " -- found valid key [ " _GREEN_("%012" PRIX64) " ] ( used for nested / hardnested attack )",
                           sectorno,
                           (keytype == MF_KEY_B) ? 'B' : 'A',
                           key64
@@ -4456,7 +4456,7 @@ tryNested:
                                 return isOK;
                             }
                             case PM3_EFAILED: {
-                                PrintAndLogEx(FAILED, "Tag isn't vulnerable to Nested Attack (PRNG is probably not predictable).");
+                                PrintAndLogEx(FAILED, "Tag isn't vulnerable to Nested Attack ( PRNG is probably not predictable ).");
                                 PrintAndLogEx(FAILED, "Nested attack failed --> try hardnested");
                                 goto tryHardnested;
                             }
@@ -4465,7 +4465,7 @@ tryNested:
                                 calibrate = false;
                                 // this can happen on some old cards, it's worth trying some more before switching to slower hardnested
                                 if (retries++ < MIFARE_SECTOR_RETRY) {
-                                    PrintAndLogEx(FAILED, "Nested attack failed, trying again (%i/%i)", retries, MIFARE_SECTOR_RETRY);
+                                    PrintAndLogEx(FAILED, "Nested attack failed, trying again ( %i/%i )", retries, MIFARE_SECTOR_RETRY);
                                     goto tryNested;
                                 } else {
                                     PrintAndLogEx(FAILED, "Nested attack failed, moving to hardnested");
@@ -4723,7 +4723,7 @@ all_found:
         goto out;
     }
 
-    PrintAndLogEx(INFO, "Dumping card content to emulator memory (Cmd Error: 04 can occur)");
+    PrintAndLogEx(INFO, "Dumping card content to emulator memory ( Cmd Error: 04 can occur )");
 
     // use ecfill trick
     res = FastDumpWithEcFill(sector_cnt, aes_sectors);
@@ -5155,10 +5155,10 @@ nested_restart:
                     free(nd_keys);
                 }
 
-                PrintAndLogEx(INPLACE, "Testing %5i/%5i ( " _YELLOW_("%02.1f %%") " )", i, keycnt, (float)i * 100 / keycnt);
+                PrintAndLogEx(INPLACE, "Testing %5i/%5i ( " _YELLOW_("%02.1f") "%% )", i, keycnt, (float)i * 100 / keycnt);
             } // end chunks of keys
 
-            PrintAndLogEx(INPLACE, "Testing %5i/%5i ( " _YELLOW_("100 %%") " )  ", keycnt, keycnt);
+            PrintAndLogEx(INPLACE, "Testing %5i/%5i ( " _YELLOW_("100") "%% )  ", keycnt, keycnt);
             PrintAndLogEx(NORMAL, "");
 
             // reset chunks when swapping strategies
@@ -5172,7 +5172,7 @@ nested_restart:
     }
 out:
     t1 = msclock() - t1;
-    PrintAndLogEx(INFO, "Time in checkkeys (fast) " _YELLOW_("%s") "\n", sprint_duration(t1));
+    PrintAndLogEx(INFO, "Time in checkkeys ( fast ) " _YELLOW_("%s") "\n", sprint_duration(t1));
 
     if ((blockn != -1) && (transferToEml == false) && (createDumpFile == false)) {
         goto out2;
@@ -5375,7 +5375,7 @@ static int CmdHF14AMfSmartBrute(const char *Cmd) {
                     // keys per whole second,  a stage can take less
                     if (keys_checked && ((msclock() - t1) >= 1000)) {
 
-                        PrintAndLogEx(INFO, "Current cracking speed (keys/s): %" PRIu64,
+                        PrintAndLogEx(INFO, "Current cracking speed ( keys/s ): %" PRIu64,
                                       keys_checked / ((msclock() - t1) / 1000)
                                      );
 
@@ -5987,7 +5987,7 @@ static int CmdHF14AMfSim(const char *Cmd) {
                   , (uidlen == 0) ? "n/a" : sprint_hex(uid, uidlen)
                  );
 
-    PrintAndLogEx(INFO, "Options [ numreads: %d, flags: %d (0x%04x) ]"
+    PrintAndLogEx(INFO, "Options [ numreads: %d, flags: %d ( 0x%04x ) ]"
                   , exitAfterNReads
                   , flags
                   , flags);
@@ -7948,12 +7948,12 @@ static int CmdHF14AMfMAD(const char *Cmd) {
             block_cnt = MIFARE_4K_MAXBLOCK;
 
         if (verbose) {
-            PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d (0x%x)", bytes_read, block_cnt, block_cnt);
+            PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d ( 0x%x )", bytes_read, block_cnt, block_cnt);
         }
 
         // MAD detection
         if (bytes_read < sizeof(mad1_sector_t)) {
-            PrintAndLogEx(FAILED, "Dump file too small for MAD1 (%zu < %zu)", bytes_read, sizeof(mad1_sector_t));
+            PrintAndLogEx(FAILED, "Dump file too small for MAD1 ( %zu < %zu )", bytes_read, sizeof(mad1_sector_t));
             free(dump);
             return PM3_EINVARG;
         }
@@ -8741,7 +8741,7 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
                 raw[1] = bytes;
                 memcpy(raw + 2, tmp_raw, sizeof(raw) - 2);
                 bytes += 2;
-                PrintAndLogEx(SUCCESS, "Added generic message header (0x03)");
+                PrintAndLogEx(SUCCESS, "Added generic message header ( 0x03 )");
             }
         }
     }
@@ -8758,7 +8758,7 @@ int CmdHFMFNDEFWrite(const char *Cmd) {
             }
             raw[bytes] = 0xFE;
             bytes++;
-            PrintAndLogEx(SUCCESS, "Added terminator block (0xFE)");
+            PrintAndLogEx(SUCCESS, "Added terminator block ( 0xFE )");
         }
     }
 
@@ -9309,7 +9309,7 @@ static int mfc_supercard_gen2_set_uid(const uint8_t *uid, uint8_t uidlen) {
     // not fatal, the UID read back below decides the outcome
     int res_halt = mfc_supercard_gen2_frame(0x50, 0x00, SUPER_GEN2_COMMITTED);
     if (res_halt != PM3_SUCCESS) {
-        PrintAndLogEx(WARNING, "Card did not acknowledge the commit (%d), verifying anyway", res_halt);
+        PrintAndLogEx(WARNING, "Card did not acknowledge the commit ( %d ), verifying anyway", res_halt);
     }
 
     DropField();
@@ -9868,7 +9868,7 @@ static int CmdHF14AMfView(const char *Cmd) {
     }
 
     if (verbose) {
-        PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d (0x%x)", bytes_read, block_cnt, block_cnt);
+        PrintAndLogEx(INFO, "File size %zu bytes, file blocks %d ( 0x%x )", bytes_read, block_cnt, block_cnt);
     }
 
     res = mf_view_dump(dump, bytes_read, block_cnt, verbose, save_keys);
@@ -10102,20 +10102,20 @@ static int CmdHF14AGen4Info(const char *cmd) {
         }
 
         if (memcmp(resp + resplen - 2, "\x66\x66", 2) == 0) {
-            PrintAndLogEx(INFO, "Card type... Generic (%02X%02X)", resp[resplen - 2], resp[resplen - 1]);
+            PrintAndLogEx(INFO, "Card type... Generic ( %02X%02X )", resp[resplen - 2], resp[resplen - 1]);
 
         } else if (memcmp(resp + resplen - 2, "\x02\xAA", 2) == 0) {
-            PrintAndLogEx(INFO, "Card type... " _RED_("Limited functionality (%02X%02X)"), resp[resplen - 2], resp[resplen - 1]);
+            PrintAndLogEx(INFO, "Card type... " _RED_("Limited functionality") " ( " _RED_("%02X%02X") " )", resp[resplen - 2], resp[resplen - 1]);
 
         } else if (memcmp(resp + resplen - 2, "\x03\xA0", 2) == 0) {
-            PrintAndLogEx(INFO, "Card type... Old card version (%02X%02X)", resp[resplen - 2], resp[resplen - 1]);
+            PrintAndLogEx(INFO, "Card type... Old card version ( %02X%02X )", resp[resplen - 2], resp[resplen - 1]);
 
         } else if (memcmp(resp + resplen - 2, "\x06\xA0", 2) == 0) {
 
-            PrintAndLogEx(INFO, "Card type... " _GREEN_("New card version (%02X%02X v%c)"), resp[resplen - 2], resp[resplen - 1], new_umc_version);
+            PrintAndLogEx(INFO, "Card type... " _GREEN_("New card version") " ( " _GREEN_("%02X%02X v%c") " )", resp[resplen - 2], resp[resplen - 1], new_umc_version);
 
         } else {
-            PrintAndLogEx(INFO, "Card type... " _RED_("unknown (%02X%02X)"), resp[resplen - 2], resp[resplen - 1]);
+            PrintAndLogEx(INFO, "Card type... " _RED_("unknown") " ( " _RED_("%02X%02X") " )", resp[resplen - 2], resp[resplen - 1]);
         }
     }
 
@@ -10973,7 +10973,7 @@ static int gdm_resolve_wakeup(bool gdm, bool gen1a, bool wupa, int keylen,
 
     int wakeup_count = gdm + gen1a + wupa;
     if (wakeup_count > 1) {
-        PrintAndLogEx(FAILED, "Can only specify a single wakeup mode (--gdm, --gen1a, or --wupa)");
+        PrintAndLogEx(FAILED, "Can only specify a single wakeup mode ( --gdm, --gen1a, or --wupa )");
         return PM3_EINVARG;
     }
 
@@ -10982,7 +10982,7 @@ static int gdm_resolve_wakeup(bool gdm, bool gen1a, bool wupa, int keylen,
         wupa = true;
     }
     if (wupa && keylen == 0) {
-        PrintAndLogEx(FAILED, "Must specify key (-k) when using --wupa mode");
+        PrintAndLogEx(FAILED, "Must specify key ( -k ) when using --wupa mode");
         return PM3_EINVARG;
     }
     if ((gen1a || gdm) && keylen != 0) {
@@ -11240,7 +11240,7 @@ static void gdm_print_wakeup_changes(const uint8_t *current, const uint8_t *conf
 
     if (config[0] == 0x85 && config[1] == 0x00) {
         if (enable_changed) {
-            PrintAndLogEx(INFO, "Set magic wakeup to off (backdoor sealed)");
+            PrintAndLogEx(INFO, "Set magic wakeup to off ( backdoor sealed )");
             // without magic auth the config check has already warned
             if (config[11] == 0x5A) {
                 PrintAndLogEx(WARNING, "Both gdm and gen1a wakeups will be disabled; only WUPA magic auth remains");
@@ -11252,7 +11252,7 @@ static void gdm_print_wakeup_changes(const uint8_t *current, const uint8_t *conf
             PrintAndLogEx(INFO, "Set magic wakeup to on");
         }
         if (style_changed && (config[2] == 0x85 || config[2] == 0x00)) {
-            PrintAndLogEx(INFO, "Set wakeup style to %s", (config[2] == 0x85) ? "gdm alt (20/23)" : "gen1a (40/43)");
+            PrintAndLogEx(INFO, "Set wakeup style to %s", (config[2] == 0x85) ? "gdm alt ( 20/23 )" : "gen1a ( 40/43 )");
             PrintAndLogEx(WARNING, "After this write the card answers " _YELLOW_("--%s") " only, not the other one",
                           (config[2] == 0x85) ? "gdm" : "gen1a");
         }
@@ -11280,7 +11280,7 @@ static void gdm_print_flag_changes(const uint8_t *current, const uint8_t *config
     }
 
     if (current[9] != config[9] && config[9] == 0x5A) {
-        PrintAndLogEx(WARNING, "CL2 (7b UID) perso enabled via config flag only. This does NOT set a valid 7-byte UID");
+        PrintAndLogEx(WARNING, "CL2 ( 7b UID ) perso enabled via config flag only. This does NOT set a valid 7-byte UID");
     }
 }
 
@@ -11706,7 +11706,7 @@ static int CmdHF14AGen4_GDM_SetHidBlk(const char *Cmd) {
             // BCC0 check: data[4] == data[0] ^ data[1] ^ data[2] ^ data[3]
             uint8_t expected_bcc0 = block[0] ^ block[1] ^ block[2] ^ block[3];
             if (block[4] != expected_bcc0) {
-                PrintAndLogEx(WARNING, "BCC0 mismatch! data[4]=%02X, expected %02X (data[0]^data[1]^data[2]^data[3])", block[4], expected_bcc0);
+                PrintAndLogEx(WARNING, "BCC0 mismatch! data[4]=%02X, expected %02X ( data[0]^data[1]^data[2]^data[3] )", block[4], expected_bcc0);
                 PrintAndLogEx(INFO, "Use `" _YELLOW_("--force") "` to override and write this data");
                 return PM3_EINVARG;
             }
@@ -11717,7 +11717,7 @@ static int CmdHF14AGen4_GDM_SetHidBlk(const char *Cmd) {
                 // BCC1 check: data[10] == data[6] ^ data[7] ^ data[8] ^ data[9]
                 uint8_t expected_bcc1 = block[6] ^ block[7] ^ block[8] ^ block[9];
                 if (block[10] != expected_bcc1) {
-                    PrintAndLogEx(WARNING, "BCC1 mismatch! data[10]=%02X, expected %02X (data[6]^data[7]^data[8]^data[9])", block[10], expected_bcc1);
+                    PrintAndLogEx(WARNING, "BCC1 mismatch! data[10]=%02X, expected %02X ( data[6]^data[7]^data[8]^data[9] )", block[10], expected_bcc1);
                     PrintAndLogEx(INFO, "Use `" _YELLOW_("--force") "` to override and write this data");
                     return PM3_EINVARG;
                 }
@@ -11782,11 +11782,11 @@ static int gdm_read_blocks(int blk, int sec, const uint8_t *key, int keylen,
         return PM3_EINVARG;
     }
     if (blk != -1 && (blk < 0 || blk > 255)) {
-        PrintAndLogEx(FAILED, "Block out of range (0-255)");
+        PrintAndLogEx(FAILED, "Block out of range ( 0-255 )");
         return PM3_EINVARG;
     }
     if (sec != -1 && (sec < 0 || sec > 39)) {
-        PrintAndLogEx(FAILED, "Sector out of range (0-39)");
+        PrintAndLogEx(FAILED, "Sector out of range ( 0-39 )");
         return PM3_EINVARG;
     }
 
@@ -12225,7 +12225,7 @@ static int CmdHF14AGen4_GDM_SetUid(const char *Cmd) {
     if (uidlen == 7) {
         new_source = GDM_UID_SOURCE_HIDDEN0;
         if (f3d) {
-            PrintAndLogEx(WARNING, "F3 perso (--f3d) is ignored for 7-byte UID");
+            PrintAndLogEx(WARNING, "F3 perso ( --f3d ) is ignored for 7-byte UID");
         }
     } else if (f3d) {
         new_source = GDM_UID_SOURCE_HIDDEN1;
@@ -12371,7 +12371,7 @@ static int CmdHF14AGen4_GDM_Wipe(const char *Cmd) {
     } else {
         clean_config[2] = (wakeup_type == MF_WAKE_GDM_ALT) ? 0x85 : 0x00;
         PrintAndLogEx(WARNING, "Unknown wakeup style %02X; using %s", cur_config[2],
-                      clean_config[2] == 0x85 ? "gdm alt (20/23)" : "gen1a (40/43)");
+                      clean_config[2] == 0x85 ? "gdm alt ( 20/23 )" : "gen1a ( 40/43 )");
     }
 
     int max_sector = wipe_4k ? 40 : 16;
@@ -12858,7 +12858,7 @@ static int CmdHF14AGen4_GDM_SetSig(const char *Cmd) {
     CLIParserFree(ctx);
 
     if (siglen != 32) {
-        PrintAndLogEx(FAILED, "Signature must be exactly 32 bytes (64 hex characters), got %i bytes", siglen);
+        PrintAndLogEx(FAILED, "Signature must be exactly 32 bytes ( 64 hex characters ), got %i bytes", siglen);
         return PM3_EINVARG;
     }
 
@@ -12888,11 +12888,11 @@ static int CmdHF14AGen4_GDM_SetSig(const char *Cmd) {
     SendCommandNG(CMD_HF_MIFARE_WRITEBL_EX, (uint8_t *)&write_payload, sizeof(write_payload));
     PacketResponseNG resp;
     if (WaitForResponseTimeout(CMD_HF_MIFARE_WRITEBL_EX, &resp, 1500) == false) {
-        PrintAndLogEx(FAILED, "Failed to write signature part 1 (block 5): timeout");
+        PrintAndLogEx(FAILED, "Failed to write signature part 1 ( block 5 ): timeout");
         return PM3_ETIMEOUT;
     }
     if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "Failed to write signature part 1 (block 5). Status: %d", resp.status);
+        PrintAndLogEx(FAILED, "Failed to write signature part 1 ( block 5 ). Status: %d", resp.status);
         return resp.status;
     }
     PrintAndLogEx(SUCCESS, "Signature part 1 written to block 5");
@@ -12904,11 +12904,11 @@ static int CmdHF14AGen4_GDM_SetSig(const char *Cmd) {
     clearCommandBuffer();
     SendCommandNG(CMD_HF_MIFARE_WRITEBL_EX, (uint8_t *)&write_payload, sizeof(write_payload));
     if (WaitForResponseTimeout(CMD_HF_MIFARE_WRITEBL_EX, &resp, 1500) == false) {
-        PrintAndLogEx(FAILED, "Failed to write signature part 2 (block 6): timeout");
+        PrintAndLogEx(FAILED, "Failed to write signature part 2 ( block 6 ): timeout");
         return PM3_ETIMEOUT;
     }
     if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "Failed to write signature part 2 (block 6). Status: %d", resp.status);
+        PrintAndLogEx(FAILED, "Failed to write signature part 2 ( block 6 ). Status: %d", resp.status);
         return resp.status;
     }
     PrintAndLogEx(SUCCESS, "Signature part 2 written to block 6");
@@ -12925,7 +12925,7 @@ static int CmdHF14AGen4_GDM_SetSig(const char *Cmd) {
         if (res != PM3_SUCCESS) {
             return res;
         }
-        PrintAndLogEx(SUCCESS, "Enabled signature sector in config (config[13] = 0x5A)");
+        PrintAndLogEx(SUCCESS, "Enabled signature sector in config ( config[13] = 0x5A )");
     } else {
         PrintAndLogEx(INFO, "Signature sector already enabled in config");
     }
@@ -12943,11 +12943,11 @@ static int CmdHF14AGen4_GDM_SetSig(const char *Cmd) {
     clearCommandBuffer();
     SendCommandNG(CMD_HF_MIFARE_WRITEBL_EX, (uint8_t *)&trailer_payload, sizeof(trailer_payload));
     if (WaitForResponseTimeout(CMD_HF_MIFARE_WRITEBL_EX, &resp, 1500) == false) {
-        PrintAndLogEx(FAILED, "Failed to write signature sector trailer (hidden block 7): timeout");
+        PrintAndLogEx(FAILED, "Failed to write signature sector trailer ( hidden block 7 ): timeout");
         return PM3_ETIMEOUT;
     }
     if (resp.status != PM3_SUCCESS) {
-        PrintAndLogEx(FAILED, "Failed to write signature sector trailer (hidden block 7). Status: %d", resp.status);
+        PrintAndLogEx(FAILED, "Failed to write signature sector trailer ( hidden block 7 ). Status: %d", resp.status);
         return resp.status;
     }
     PrintAndLogEx(SUCCESS, "Signature sector trailer written to hidden block 7");
@@ -14384,13 +14384,13 @@ static int CmdHF14AMfInfo(const char *Cmd) {
             PrintAndLogEx(SUCCESS, "Fudan FM11RF32N");
         } else if (fKeyType == MF_KEY_BD && memcmp(fkey, k32n2, sizeof(fkey)) == 0
                    && card.sak == 0x18 && memcmp(blockdata + 5, "\x18\x02\x00\x46\x44\x53\x37\x30\x56\x30\x31", 11) == 0) {
-            PrintAndLogEx(SUCCESS, "Fudan FM11RF32N (variant)");
+            PrintAndLogEx(SUCCESS, "Fudan FM11RF32N ( variant )");
         } else if (fKeyType == MF_KEY_BD && memcmp(fkey, k08, sizeof(fkey)) == 0
                    && card.sak == 0x19 && memcmp(blockdata + 8, "\x69\x44\x4C\x4B\x56\x32\x01\x92", 8) == 0) {
-            PrintAndLogEx(SUCCESS, "Fudan-based iDTRONICS IDT M1K ? (SAK=19)");
+            PrintAndLogEx(SUCCESS, "Fudan-based iDTRONICS IDT M1K ? ( SAK=19 )");
         } else if (fKeyType == MF_KEY_BD && memcmp(fkey, k08, sizeof(fkey)) == 0
                    && card.sak == 0x20 && memcmp(blockdata + 8, "\x62\x63\x64\x65\x66\x67\x68\x69", 8) == 0) {
-            PrintAndLogEx(SUCCESS, "Fudan FM11RF32 (SAK=20)");
+            PrintAndLogEx(SUCCESS, "Fudan FM11RF32 ( SAK=20 )");
         } else if (fKeyType == MF_KEY_BD && memcmp(fkey, k08, sizeof(fkey)) == 0
                    && card.sak == 0x28 && (
                        (memcmp(blockdata + 5, "\x28\x04\x00\x90\x10\x15\x01\x00\x00\x00\x00", 11) == 0) ||

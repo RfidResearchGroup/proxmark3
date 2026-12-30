@@ -831,7 +831,7 @@ static int CmdHFTexkomReader(const char *Cmd) {
 
             } else {
                 PrintAndLogEx(INFO, "Type............... unknown");
-                PrintAndLogEx(INFO, "UID................ %s (maybe)", sprint_hex(&tcode[3], 4));
+                PrintAndLogEx(INFO, "UID................ %s ( maybe )", sprint_hex(&tcode[3], 4));
             }
         } else {
             PrintAndLogEx(ERR, "Code have no preamble FFFF... %s", sprint_hex(tcode, 8));
@@ -925,7 +925,7 @@ static int CmdHFTexkomSim(const char *Cmd) {
         PacketResponseNG resp;
         if (WaitForResponseTimeout(CMD_HF_TEXKOM_SIMULATE, &resp, 3000) == false) {
             if (verbose) {
-                PrintAndLogEx(WARNING, "(hf texkom simulate) command execution time out");
+                PrintAndLogEx(WARNING, "( hf texkom simulate ) command execution time out");
             }
             return PM3_ETIMEOUT;
         }

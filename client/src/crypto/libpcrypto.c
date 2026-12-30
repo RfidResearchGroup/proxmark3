@@ -57,7 +57,7 @@ int pcrypto_rng_init(pcrypto_rng_t *rng, const uint8_t *personalization, size_t 
     int ret = mbedtls_ctr_drbg_seed(&rng->ctr_drbg, mbedtls_entropy_func, &rng->entropy,
                                     personalization, personalization_len);
     if (ret != 0) {
-        PrintAndLogEx(ERR, "Failed to initialize random generator (mbedtls: %d)", ret);
+        PrintAndLogEx(ERR, "Failed to initialize random generator ( mbedtls: %d )", ret);
         mbedtls_ctr_drbg_free(&rng->ctr_drbg);
         mbedtls_entropy_free(&rng->entropy);
         return PM3_ESOFT;

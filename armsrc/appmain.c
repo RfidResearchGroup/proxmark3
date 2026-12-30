@@ -4447,7 +4447,7 @@ static void PacketReceived(PacketCommandNG *packet) {
             bool isok = FlashInit();
             if (isok) {
                 if (g_dbglevel >= DBG_DEBUG) {
-                    Dbprintf("  CMD_FLASHMEM_PAGE64K 0x%02x (%d 64k pages)", spi_flash_pages64k, spi_flash_pages64k);
+                    Dbprintf("  CMD_FLASHMEM_PAGE64K 0x%02x ( %d 64k pages )", spi_flash_pages64k, spi_flash_pages64k);
                 }
                 FlashStop();
             }
@@ -5487,7 +5487,7 @@ void __attribute__((noreturn)) AppMain(void) {
                 last_activity_tick = GetTickCount();
             } else if (GetTickCountDelta(last_activity_tick) >= g_hf_field_activity_timeout_ms) {
                 hf_field_off();
-                Dbprintf("HF field auto-off: inactivity timeout (%u ms). To disable, use 'prefs set hf.field.timeout_sec --sec 0'", g_hf_field_activity_timeout_ms);
+                Dbprintf("HF field auto-off: inactivity timeout ( %u ms ). To disable, use 'prefs set hf.field.timeout_sec --sec 0'", g_hf_field_activity_timeout_ms);
             }
         }
 
