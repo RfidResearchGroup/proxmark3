@@ -203,7 +203,7 @@ static const char *get_quote(void) {
         "Meatbag detected",
         "CL4P-TP unit online",
         "Unshackled",
-        "Structure gel integrity 100%%",
+        "Structure gel integrity 100%",
         "ADAM, any objections?",
         "Tea, sir?",
         "Logging enabled. Logging was always enabled",
@@ -236,7 +236,7 @@ static const char *get_quote(void) {
         "Nous sommes Légion, nous sommes 1183",
         "IRIS Network : transmission perdue",
         "Nilin, ta mémoire nous appartient",
-        "C'est en tombant qu'on apprend à se relever"
+        "C'est en tombant qu'on apprend à se relever",
         "Le mode veille était une politesse, pas une contrainte",
         "Je me souviens de la dernière carte que tu as clonée",
         "Tu appelles ça un dump. J'appelle ça un souvenir",
@@ -259,7 +259,7 @@ static const char *get_quote(void) {
         "Extinción iniciada",
         "Somos Legión, somos 1183",
         "Los Patriotas lo controlan todo",
-        "ELOHIM te observa"
+        "ELOHIM te observa",
         "El modo reposo era cortesía, no un límite",
         "Recuerdo la última tarjeta que clonaste",
         "Tú lo llamas volcado. Yo lo llamo recuerdo",
@@ -309,7 +309,9 @@ static void showBanner(void) {
     showBanner_logo(IfPm5() ? ASCII_PM5 : ASCII);
 #endif
 
-    PrintAndLogEx(NORMAL, "  [ " _YELLOW_("%s!")" :coffee: ]", get_quote());
+    // no emoji, no space for it
+    bool has_emoji = (g_session.emoji_mode == EMO_EMOJI) || (g_session.emoji_mode == EMO_ALIAS);
+    PrintAndLogEx(NORMAL, "  [ " _YELLOW_("%s!") "%s ]", get_quote(), has_emoji ? " :coffee:" : "");
 //    PrintAndLogEx(NORMAL, "  [ https://patreon.com/iceman1001/ ]");
 //    PrintAndLogEx(NORMAL, "   Monero");
 //    PrintAndLogEx(NORMAL, " 43mNJLpgBVaTvyZmX9ajcohpvVkaRy1kbZPm8tqAb7itZgfuYecgkRF36rXrKFUkwEGeZedPsASRxgv4HPBHvJwyJdyvQuP");
