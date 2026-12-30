@@ -3421,6 +3421,12 @@ void SendRawCommand14443B(iso14b_raw_cmd_t *p) {
         }
     }
 
+    // another command switched the field off or loaded another FPGA image
+    if ((g_hf_field_timeout_active == false) || (FpgaGetCurrent() != FPGA_BITSTREAM_HF) ||
+            (FpgaGetHfFieldMode() != FPGA_MAJOR_MODE_HF_READER)) {
+        s_field_on = false;
+    }
+
     // if field is off...
     const uint16_t needs_field = ISO14B_SELECT_STD | ISO14B_SELECT_SR | ISO14B_SELECT_XRX | ISO14B_SELECT_CTS |
                                  ISO14B_SELECT_PICOPASS | ISO14B_SELECT_PRIME | ISO14B_APDU | ISO14B_RAW;
@@ -3428,6 +3434,10 @@ void SendRawCommand14443B(iso14b_raw_cmd_t *p) {
         DbpString("Field is off");
         reply_ng(CMD_HF_ISO14443B_COMMAND, PM3_ERFTRANS, NULL, 0);
         goto out;
+    }
+
+    if (((p->flags & ISO14B_CONNECT) != ISO14B_CONNECT) && s_field_on) {
+        restore_countsspclk(16);
     }
 
     if ((p->flags & ISO14B_SET_TIMEOUT) == ISO14B_SET_TIMEOUT) {

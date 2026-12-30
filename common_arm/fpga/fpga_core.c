@@ -19,6 +19,13 @@ bool FpgaIs16BitMsbMode(uint16_t fpga_mode) {
 static uint16_t s_fpga_conf_word = FPGA_MAJOR_MODE_OFF;
 #endif
 
+// major mode that last had the HF reader field on
+static uint16_t s_hf_field_mode = FPGA_MAJOR_MODE_OFF;
+
+uint16_t FpgaGetHfFieldMode(void) {
+    return s_hf_field_mode;
+}
+
 void FpgaWriteConfWord(uint16_t v) {
     const int current = FpgaGetCurrent();
 #ifdef PM5
@@ -43,6 +50,10 @@ void FpgaWriteConfWord(uint16_t v) {
             default:
                 g_hf_field_timeout_active = false;
                 break;
+        }
+
+        if (g_hf_field_timeout_active) {
+            s_hf_field_mode = major;
         }
     } else {
         g_hf_field_timeout_active = false;

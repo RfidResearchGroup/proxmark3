@@ -911,6 +911,7 @@ static void emv_analysis_restrictions(const struct tlvdb *db, bool contact,
 }
 
 static void emv_analysis_correlate(const struct tlvdb *db, emv_analysis_result_t *result) {
+    emv_analysis_brand_t brand = emv_analysis_aid_brand(tlvdb_get(db, 0x84, NULL));
     const struct tlv *aip = tlvdb_get(db, 0x82, NULL);
     if (aip && aip->len == 2) {
         PrintAndLogEx(INFO, "Capabilities: XDA=%s SDA=%s DDA=%s CVM=%s risk=%s issuer-auth=%s CDA=%s",
@@ -922,10 +923,11 @@ static void emv_analysis_correlate(const struct tlvdb *db, emv_analysis_result_t
             emv_analysis_finding(result, false, "AIP advertises CVM but this data set has no CVM List");
         if ((aip->value[0] & 0x40) && !(aip->value[0] & (0x80 | 0x20 | 0x01)))
             emv_analysis_finding(result, false, "SDA-only profile has no dynamic offline card authentication");
-        if (aip->value[1] & 0x80)
+        // Mastercard and JCB use this bit for EMV mode
+        if ((aip->value[1] & 0x80) && brand != EMV_BRAND_MASTERCARD && brand != EMV_BRAND_JCB)
             emv_analysis_finding(result, false, "card profile supports legacy MSD; review pre-play/downgrade exposure");
     }
-    bool visa = emv_analysis_aid_brand(tlvdb_get(db, 0x84, NULL)) == EMV_BRAND_VISA;
+    bool visa = brand == EMV_BRAND_VISA;
     const struct tlv *ttq = visa ? tlvdb_get(db, 0x9f66, NULL) : NULL;
     if (ttq && ttq->len == 4 && (ttq->value[0] & 0x80))
         emv_analysis_finding(result, false, "terminal TTQ offers MSD; review contactless downgrade exposure");
@@ -4781,6 +4783,10 @@ static int emv_analysis_tests(void) {
         {"Mastercard record PUNATC", "8405a00000000470059f6602078e", EMV_FORMAT_AUTO, false, true, false},
         {"Mastercard record PUNATC length", "8405a00000000470079f660400000000", EMV_FORMAT_AUTO, false, false, false},
         {"Mastercard terminal data is not Visa TTQ", "8405a0000000049f6604860000009f6c020080", EMV_FORMAT_AUTO, false, true, false},
+        {"Mastercard EMV mode is not MSD", "8405a00000000482020180", EMV_FORMAT_AUTO, false, true, false},
+        {"JCB EMV mode is not MSD", "8407a000000065101082020180", EMV_FORMAT_AUTO, false, true, false},
+        {"Amex EMV and MSD profile", "8406a0000000250182020180", EMV_FORMAT_AUTO, false, true, true},
+        {"Visa MSD profile", "8405a00000000382020180", EMV_FORMAT_AUTO, false, true, true},
         {"Visa TTQ length", "8405a0000000039f6602078e", EMV_FORMAT_AUTO, false, false, false},
         {"Visa CDCVM capability", "8405a0000000039f6604260040009f6c020080", EMV_FORMAT_AUTO, false, true, false},
         {"Visa CDCVM capability mismatch", "8405a0000000039f6604260000009f6c020080", EMV_FORMAT_AUTO, false, false, false},
