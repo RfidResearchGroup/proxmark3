@@ -77,6 +77,10 @@ HARDNESTEDLIBPATH = ./deps/hardnested
 HARDNESTEDLIBINC = -I$(HARDNESTEDLIBPATH)
 HARDNESTEDLIB = $(HARDNESTEDLIBPATH)/libhardnested.a
 HARDNESTEDLIBLD =
+# Opt-in GPU/OpenCL backend for hardnested: make ... HARDNESTED_OPENCL=1
+ifdef HARDNESTED_OPENCL
+    HARDNESTEDLIBLD = -lOpenCL
+endif
 
 ## ID48
 ## must be manually kept in sync with updates to deps/id48/CMakeLists.txt

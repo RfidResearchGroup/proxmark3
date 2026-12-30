@@ -2,7 +2,12 @@ MYSRCPATHS =
 MYINCLUDES = -I../../../common -I../../../include -I../../src -I../../include -I../jansson
 MYCFLAGS =
 MYDEFS =
-MYSRCS = hardnested_bruteforce.c
+# Opt-in GPU/OpenCL backend: make ... HARDNESTED_OPENCL=1
+ifdef HARDNESTED_OPENCL
+    MYDEFS += -DHARDNESTED_OPENCL
+    MYINCLUDES += -I../../../tools/hitag2crack/common/OpenCL-Headers
+endif
+MYSRCS = hardnested_bruteforce.c hardnested_opencl.c
 
 cpu_arch := $(shell uname -m)
 

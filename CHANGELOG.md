@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf mf hardnested --gpu` - optional GPU/OpenCL backend for the bitsliced brute force, off by default (build with `HARDNESTED_OPENCL`) (@0xMattijs)
 - Changed help texts to `( text )` (@iceman1001)
 - Changed printed text to `( text )` and `45%` - scripts that parse client output may need an update (@iceman1001)
 - Changed PM5 bundled BWM firmware to V11 - WiFi rejoins when the access point drops it, 3 BLE bonds, default port 18888 (@iceman1001, @0xMattijs)

@@ -151,8 +151,11 @@ else ()
     set(SIMD_TARGETS)
 endif ()
 
+option(HARDNESTED_OPENCL "Build the hardnested GPU/OpenCL backend (needs OpenCL)" OFF)
+
 add_library(pm3rrg_rdv4_hardnested STATIC
         hardnested/hardnested_bruteforce.c
+        hardnested/hardnested_opencl.c
         $<TARGET_OBJECTS:pm3rrg_rdv4_hardnested_nosimd>
         ${SIMD_TARGETS})
 target_compile_options(pm3rrg_rdv4_hardnested PRIVATE -Wall -Werror -O3)
@@ -164,3 +167,10 @@ target_include_directories(pm3rrg_rdv4_hardnested PRIVATE
         ../src
         jansson)
 target_include_directories(pm3rrg_rdv4_hardnested INTERFACE hardnested)
+
+if (HARDNESTED_OPENCL)
+    find_package(OpenCL REQUIRED)
+    target_compile_definitions(pm3rrg_rdv4_hardnested PRIVATE HARDNESTED_OPENCL)
+    target_include_directories(pm3rrg_rdv4_hardnested PRIVATE ${OpenCL_INCLUDE_DIRS})
+    target_link_libraries(pm3rrg_rdv4_hardnested PUBLIC OpenCL::OpenCL)
+endif ()
