@@ -38,6 +38,12 @@ void hardnested_set_opencl(bool on);
 // True if the GPU backend was requested AND is usable.
 bool hardnested_opencl_enabled(void);
 
+// Sentinel returned by crack_states_bitsliced_opencl() when the GPU backend hit
+// a runtime error for this bucket - distinct from a 48-bit key and from "no key"
+// ((uint64_t)-1). The caller should fall back to the CPU crack so a GPU failure
+// is never mistaken for "no key in this bucket".
+#define HN_OPENCL_ERR ((uint64_t) - 2)
+
 // Same contract as crack_states_bitsliced(), but takes the full test nonces
 // (bf_test_nonce + parity) rather than only their 2nd byte. Returns the found
 // key, or (uint64_t)-1 if no key in this bucket. Sets *keys_found on success.

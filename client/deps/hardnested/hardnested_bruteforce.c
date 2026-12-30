@@ -174,6 +174,10 @@ crack_states_thread(void *x) {
             uint64_t key;
             if (hardnested_opencl_enabled()) {
                 key = crack_states_bitsliced_opencl(thread_arg->cuid, thread_arg->best_first_bytes, bucket, &keys_found, &num_keys_tested, nonces_to_bruteforce, bf_test_nonce, bf_test_nonce_par, thread_arg->nonces);
+                if (key == HN_OPENCL_ERR) {   // GPU failed this bucket, fall back to CPU so we don't miss a key
+                    PrintAndLogEx(WARNING, "GPU/OpenCL backend failed on a bucket, falling back to CPU");
+                    key = crack_states_bitsliced(thread_arg->cuid, thread_arg->best_first_bytes, bucket, &keys_found, &num_keys_tested, nonces_to_bruteforce, bf_test_nonce_2nd_byte, thread_arg->nonces);
+                }
             } else {
                 key = crack_states_bitsliced(thread_arg->cuid, thread_arg->best_first_bytes, bucket, &keys_found, &num_keys_tested, nonces_to_bruteforce, bf_test_nonce_2nd_byte, thread_arg->nonces);
             }

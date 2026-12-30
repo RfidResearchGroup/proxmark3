@@ -248,18 +248,35 @@ uint64_t crack_states_bitsliced_opencl(uint32_t cuid, const uint8_t *best_first_
                                        uint32_t *keys_found, uint64_t *num_keys_tested,
                                        uint32_t nonces_to_bruteforce, const uint32_t *bf_test_nonce,
                                        const uint8_t *bf_test_nonce_par, noncelist_t *nonces) {
-    if (!hardnested_opencl_available()) return (uint64_t) - 1;
+    if (!hardnested_opencl_available()) return HN_OPENCL_ERR;
     if (nonces_to_bruteforce > MAX_NONCES) nonces_to_bruteforce = MAX_NONCES;
-    pthread_mutex_lock(&ocl_lock);
 
     const uint32_t len_even = p->len[EVEN_STATE];
     const uint32_t len_odd  = p->len[ODD_STATE];
-    const uint32_t ng = (len_even + LANES - 1) / LANES;   // work-items
+    if (len_even == 0 || len_odd == 0) return (uint64_t) - 1;   // empty bucket, no key (not an error)
+    const uint32_t ng = (len_even + LANES - 1) / LANES;         // work-items per odd state
+
+    // All resources NULL/sentinel so the single cleanup path is safe from any
+    // early exit. On any OpenCL/allocation failure we return HN_OPENCL_ERR and
+    // the caller re-runs this bucket on the CPU, so a failure is never read as
+    // "no key".
     uint64_t key = (uint64_t) - 1;
+    bool error = false;
+    uint32_t *enc_nonce = NULL, *enc_par = NULL, *even_packed = NULL, *results = NULL;
+    cl_mem b_even = NULL, b_no = NULL, b_pa = NULL, b_odd = NULL, b_rs = NULL;
+    cl_int e;
+
+    pthread_mutex_lock(&ocl_lock);
+
+    enc_nonce   = calloc((size_t)nonces_to_bruteforce * KEYSTREAM_SIZE, sizeof(uint32_t));
+    enc_par     = calloc((size_t)nonces_to_bruteforce * 4, sizeof(uint32_t));
+    even_packed = calloc((size_t)ng * KEYSTREAM_SIZE, sizeof(uint32_t));
+    if (enc_nonce == NULL || enc_par == NULL || even_packed == NULL) {
+        error = true;
+        goto done;
+    }
 
     // broadcast nonce + parity bits, matching bitslice_test_nonces() in bf_core
-    uint32_t *enc_nonce = calloc((size_t)nonces_to_bruteforce * KEYSTREAM_SIZE, sizeof(uint32_t));
-    uint32_t *enc_par   = calloc((size_t)nonces_to_bruteforce * 4, sizeof(uint32_t));
     for (uint32_t t = 0; t < nonces_to_bruteforce; t++) {
         uint32_t sw = bswap32_(bf_test_nonce[t] << 8);
         for (int b = 0; b < KEYSTREAM_SIZE; b++)
@@ -269,17 +286,12 @@ uint64_t crack_states_bitsliced_opencl(uint32_t cuid, const uint8_t *best_first_
     }
 
     // transpose even half-states into lanes: even_packed[k*ng + g], bit k of 32 states
-    uint32_t *even_packed = calloc((size_t)ng * KEYSTREAM_SIZE, sizeof(uint32_t));
     for (uint32_t idx = 0; idx < len_even; idx++) {
         uint32_t g = idx / LANES, L = idx % LANES, ev = p->states[EVEN_STATE][idx];
         for (int k = 0; k < KEYSTREAM_SIZE; k++)
             if ((ev >> k) & 1) even_packed[(size_t)k * ng + g] |= (1u << L);
     }
 
-    cl_int e;
-    cl_mem b_even = clCreateBuffer(ctx, CL_MEM_READ_ONLY | CL_MEM_COPY_HOST_PTR, (size_t)ng * KEYSTREAM_SIZE * sizeof(uint32_t), even_packed, &e);
-    cl_mem b_no   = clCreateBuffer(ctx, CL_MEM_READ_ONLY | CL_MEM_COPY_HOST_PTR, (size_t)nonces_to_bruteforce * KEYSTREAM_SIZE * sizeof(uint32_t), enc_nonce, &e);
-    cl_mem b_pa   = clCreateBuffer(ctx, CL_MEM_READ_ONLY | CL_MEM_COPY_HOST_PTR, (size_t)nonces_to_bruteforce * 4 * sizeof(uint32_t), enc_par, &e);
     // Batch many odd states per launch so the fixed host<->GPU round-trip cost is
     // amortized over a large NDRange instead of paid once per odd state. One
     // work-item still handles one odd state x 32 packed even states.
@@ -288,28 +300,44 @@ uint64_t crack_states_bitsliced_opencl(uint32_t cuid, const uint8_t *best_first_
     if (chunk_odd < 1) chunk_odd = 1;
     if (chunk_odd > len_odd) chunk_odd = len_odd;
 
-    cl_mem b_odd  = clCreateBuffer(ctx, CL_MEM_READ_ONLY, (size_t)chunk_odd * sizeof(uint32_t), NULL, &e);
-    cl_mem b_rs   = clCreateBuffer(ctx, CL_MEM_WRITE_ONLY, (size_t)chunk_odd * ng * sizeof(uint32_t), NULL, &e);
-    cl_uint nn = nonces_to_bruteforce, early = 1, ng_arg = ng;
-    clSetKernelArg(kernel, 0, sizeof(cl_mem), &b_odd);
-    clSetKernelArg(kernel, 1, sizeof(cl_mem), &b_even);
-    clSetKernelArg(kernel, 2, sizeof(cl_uint), &ng_arg);
-    clSetKernelArg(kernel, 3, sizeof(cl_uint), &nn);
-    clSetKernelArg(kernel, 4, sizeof(cl_uint), &early);
-    clSetKernelArg(kernel, 5, sizeof(cl_mem), &b_no);
-    clSetKernelArg(kernel, 6, sizeof(cl_mem), &b_pa);
-    clSetKernelArg(kernel, 7, sizeof(cl_mem), &b_rs);
+    b_even = clCreateBuffer(ctx, CL_MEM_READ_ONLY | CL_MEM_COPY_HOST_PTR, (size_t)ng * KEYSTREAM_SIZE * sizeof(uint32_t), even_packed, &e);
+    if (e != CL_SUCCESS) { error = true; goto done; }
+    b_no = clCreateBuffer(ctx, CL_MEM_READ_ONLY | CL_MEM_COPY_HOST_PTR, (size_t)nonces_to_bruteforce * KEYSTREAM_SIZE * sizeof(uint32_t), enc_nonce, &e);
+    if (e != CL_SUCCESS) { error = true; goto done; }
+    b_pa = clCreateBuffer(ctx, CL_MEM_READ_ONLY | CL_MEM_COPY_HOST_PTR, (size_t)nonces_to_bruteforce * 4 * sizeof(uint32_t), enc_par, &e);
+    if (e != CL_SUCCESS) { error = true; goto done; }
+    b_odd = clCreateBuffer(ctx, CL_MEM_READ_ONLY, (size_t)chunk_odd * sizeof(uint32_t), NULL, &e);
+    if (e != CL_SUCCESS) { error = true; goto done; }
+    b_rs = clCreateBuffer(ctx, CL_MEM_WRITE_ONLY, (size_t)chunk_odd * ng * sizeof(uint32_t), NULL, &e);
+    if (e != CL_SUCCESS) { error = true; goto done; }
 
-    uint32_t *results = malloc((size_t)chunk_odd * ng * sizeof(uint32_t));
+    cl_uint nn = nonces_to_bruteforce, early = 1, ng_arg = ng;
+    if (clSetKernelArg(kernel, 0, sizeof(cl_mem), &b_odd)  != CL_SUCCESS ||
+            clSetKernelArg(kernel, 1, sizeof(cl_mem), &b_even) != CL_SUCCESS ||
+            clSetKernelArg(kernel, 2, sizeof(cl_uint), &ng_arg) != CL_SUCCESS ||
+            clSetKernelArg(kernel, 3, sizeof(cl_uint), &nn) != CL_SUCCESS ||
+            clSetKernelArg(kernel, 4, sizeof(cl_uint), &early) != CL_SUCCESS ||
+            clSetKernelArg(kernel, 5, sizeof(cl_mem), &b_no) != CL_SUCCESS ||
+            clSetKernelArg(kernel, 6, sizeof(cl_mem), &b_pa) != CL_SUCCESS ||
+            clSetKernelArg(kernel, 7, sizeof(cl_mem), &b_rs) != CL_SUCCESS) {
+        error = true;
+        goto done;
+    }
+
+    results = malloc((size_t)chunk_odd * ng * sizeof(uint32_t));
+    if (results == NULL) { error = true; goto done; }
 
     for (uint32_t base = 0; base < len_odd && key == (uint64_t) - 1; base += chunk_odd) {
         if (keys_found && *keys_found) break;   // another thread won
         uint32_t this_chunk = (len_odd - base < chunk_odd) ? (len_odd - base) : chunk_odd;
-        clEnqueueWriteBuffer(queue, b_odd, CL_TRUE, 0, (size_t)this_chunk * sizeof(uint32_t), &p->states[ODD_STATE][base], 0, NULL, NULL);
         size_t gsz = (size_t)this_chunk * ng;
-        clEnqueueNDRangeKernel(queue, kernel, 1, NULL, &gsz, NULL, 0, NULL, NULL);
-        clFinish(queue);
-        clEnqueueReadBuffer(queue, b_rs, CL_TRUE, 0, gsz * sizeof(uint32_t), results, 0, NULL, NULL);
+        if (clEnqueueWriteBuffer(queue, b_odd, CL_TRUE, 0, (size_t)this_chunk * sizeof(uint32_t), &p->states[ODD_STATE][base], 0, NULL, NULL) != CL_SUCCESS ||
+                clEnqueueNDRangeKernel(queue, kernel, 1, NULL, &gsz, NULL, 0, NULL, NULL) != CL_SUCCESS ||
+                clFinish(queue) != CL_SUCCESS ||
+                clEnqueueReadBuffer(queue, b_rs, CL_TRUE, 0, gsz * sizeof(uint32_t), results, 0, NULL, NULL) != CL_SUCCESS) {
+            error = true;
+            goto done;
+        }
         if (num_keys_tested) __sync_fetch_and_add(num_keys_tested, (uint64_t)this_chunk * len_even);
         for (uint32_t ol = 0; ol < this_chunk && key == (uint64_t) - 1; ol++) {
             uint32_t o = p->states[ODD_STATE][base + ol];
@@ -335,11 +363,18 @@ uint64_t crack_states_bitsliced_opencl(uint32_t cuid, const uint8_t *best_first_
         }
     }
 
-    clReleaseMemObject(b_even); clReleaseMemObject(b_no); clReleaseMemObject(b_pa);
-    clReleaseMemObject(b_odd);  clReleaseMemObject(b_rs);
-    free(enc_nonce); free(enc_par); free(even_packed); free(results);
+done:
+    if (b_even != NULL) clReleaseMemObject(b_even);
+    if (b_no != NULL)   clReleaseMemObject(b_no);
+    if (b_pa != NULL)   clReleaseMemObject(b_pa);
+    if (b_odd != NULL)  clReleaseMemObject(b_odd);
+    if (b_rs != NULL)   clReleaseMemObject(b_rs);
+    free(enc_nonce);
+    free(enc_par);
+    free(even_packed);
+    free(results);
     pthread_mutex_unlock(&ocl_lock);
-    return key;
+    return error ? HN_OPENCL_ERR : key;
 }
 
 #endif // HARDNESTED_OPENCL
