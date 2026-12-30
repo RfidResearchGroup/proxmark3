@@ -267,6 +267,7 @@ Check column "offline" for their availability.
 |`hf 15 dump             `|N       |`Read all memory pages of an ISO-15693 tag, save to file`
 |`hf 15 implant          `|Y       |`Read temperature from NTAG 5 link sensor implant`
 |`hf 15 info             `|N       |`Tag information`
+|`hf 15 ndefread         `|N       |`Read NDEF from an NFC Forum Type 5 tag`
 |`hf 15 sniff            `|N       |`Sniff ISO-15693 traffic`
 |`hf 15 raw              `|N       |`Send raw hex data to tag`
 |`hf 15 rdbl             `|N       |`Read a block`
@@ -356,6 +357,18 @@ Check column "offline" for their availability.
 |`hf cipurse write       `|N       |`Write binary file`
 
 
+### hf easycard
+
+ { EasyCard e-purse cards (Taiwan)... }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`hf easycard help       `|Y       |`This help`
+|`hf easycard dump       `|N       |`Save records to file`
+|`hf easycard info       `|N       |`Read balance and transactions`
+|`hf easycard view       `|Y       |`Display content from dump file`
+
+
 ### hf epa
 
  { German Identification Card...       }
@@ -390,6 +403,7 @@ Check column "offline" for their availability.
 |`hf felica help         `|Y       |`This help`
 |`hf felica list         `|Y       |`List ISO 18092/FeliCa history`
 |`hf felica info         `|N       |`Tag information`
+|`hf felica ndefread     `|N       |`Read NDEF from an NFC Forum Type 3 tag`
 |`hf felica raw          `|N       |`Send raw hex data to tag`
 |`hf felica rdbl         `|N       |`read block data from authentication-not-required Service.`
 |`hf felica reader       `|N       |`Act like an ISO18092/FeliCa reader`
@@ -507,6 +521,18 @@ Check column "offline" for their availability.
 |`hf gallagher decode    `|Y       |`Decode Gallagher credential block`
 |`hf gallagher encode    `|Y       |`Encode Gallagher credential block`
 |`hf gallagher reader    `|N       |`Read & decode all Gallagher credentials on a DESFire or Classic card`
+
+
+### hf geldkarte
+
+ { German GeldKarte / girogo e-purse... }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`hf geldkarte help      `|Y       |`This help`
+|`hf geldkarte dump      `|N       |`Save records to file`
+|`hf geldkarte info      `|N       |`Read balance and logs`
+|`hf geldkarte view      `|Y       |`Display content from dump file`
 
 
 ### hf goodisplay
@@ -1900,6 +1926,16 @@ Check column "offline" for their availability.
 |`nfc type2 help         `|Y       |`This help`
 
 
+### nfc type3
+
+ { NFC Forum Tag Type 3...             }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`nfc type3 read         `|N       |`read NFC Forum Tag Type 3`
+|`nfc type3 help         `|Y       |`This help`
+
+
 ### nfc type4a
 
  { NFC Forum Tag Type 4 ISO14443A...   }
@@ -1921,6 +1957,16 @@ Check column "offline" for their availability.
 |-------                  |------- |-----------
 |`nfc type4b read        `|N       |`read NFC Forum Tag Type 4 B`
 |`nfc type4b help        `|Y       |`This help`
+
+
+### nfc type5
+
+ { NFC Forum Tag Type 5...             }
+
+|command                  |offline |description
+|-------                  |------- |-----------
+|`nfc type5 read         `|N       |`read NFC Forum Tag Type 5`
+|`nfc type5 help         `|Y       |`This help`
 
 
 ### nfc mf

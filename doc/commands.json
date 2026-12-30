@@ -2317,6 +2317,27 @@
             ],
             "usage": "hf 15 list [-h1crux] [--frame] [-f <fn>]"
         },
+        "hf 15 ndefread": {
+            "command": "hf 15 ndefread",
+            "description": "Print NFC Data Exchange Format (NDEF) from an NFC Forum Type 5 tag",
+            "notes": [
+                "hf 15 ndefread",
+                "hf 15 ndefread -v -> show the capability container too",
+                "hf 15 ndefread -u E011223344556677",
+                "hf 15 ndefread -f myfilename -> save raw NDEF to file"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-u, --uid <hex> full UID (8 hex bytes)",
+                "--ua unaddressed mode",
+                "-* scan for tag",
+                "-2 use slower '1 out of 256' mode",
+                "-f, --file <fn> Save raw NDEF to file",
+                "-v, --verbose Verbose output"
+            ],
+            "usage": "hf 15 ndefread [-h*2v] [-u <hex>] [--ua] [-f <fn>]"
+        },
         "hf 15 passprotectafi": {
             "command": "hf 15 passprotectafi",
             "description": "This command enables the password protect of AFI. *** OBS! This action can not be undone! ***",
@@ -2541,7 +2562,7 @@
             "command": "hf 15 slixprotectpage",
             "description": "Defines protection pointer address of user mem and access cond. for pages",
             "notes": [
-                "hf 15 slixprotectpage -w deadbeef -p 3 -h 3"
+                "hf 15 slixprotectpage -w deadbeef -p 3 --lo 0 --hi 3"
             ],
             "offline": false,
             "options": [
@@ -2556,18 +2577,18 @@
         },
         "hf 15 slixwritepwd": {
             "command": "hf 15 slixwritepwd",
-            "description": "Write a password on a SLIX family ISO-15693 tag.nSome tags do not support all different password types.",
+            "description": "Write a password on a SLIX family ISO-15693 tag. Some tags do not support all different password types.",
             "notes": [
-                "hf 15 slixwritepwd -t READ -o 00000000 -n 12131415"
+                "hf 15 slixwritepwd -t read -o 00000000 -n 12131415"
             ],
             "offline": false,
             "options": [
                 "-h, --help This help",
                 "-t, --type <read|write|privacy|destroy|easafi> which password field to write to",
-                "-o, --old <hex> old password (if present), 4 hex bytes",
+                "-o, --old <hex> old password, 4 hex bytes",
                 "-n, --new <hex> new password, 4 hex bytes"
             ],
-            "usage": "hf 15 slixwritepwd [-h] -t <read|write|privacy|destroy|easafi> [-o <hex>] -n <hex>"
+            "usage": "hf 15 slixwritepwd [-h] -t <read|write|privacy|destroy|easafi> -o <hex> -n <hex>"
         },
         "hf 15 sniff": {
             "command": "hf 15 sniff",
@@ -3167,6 +3188,50 @@
             ],
             "usage": "hf cipurse write [-hav] [-n <dec>] [-k <hex>] [--aid <hex>] [--fid <hex>] [-o <dec>] [--noauth] [--sreq <plain|mac|encode>] [--sresp <plain|mac|encode>] [-d <hex>] [--commit]"
         },
+        "hf easycard dump": {
+            "command": "hf easycard dump",
+            "description": "Read an EasyCard with a CPU chip (Taiwan) and save the records to a json file. If no <name> given, the card number will be used as filename. The file holds personal data.",
+            "notes": [
+                "hf easycard dump",
+                "hf easycard dump -f mycard"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file",
+                "-a, --apdu Show APDU requests and responses"
+            ],
+            "usage": "hf easycard dump [-ha] [-f <fn>]"
+        },
+        "hf easycard info": {
+            "command": "hf easycard info",
+            "description": "Read balance and transactions of an EasyCard with a CPU chip, like the SuperCard (Taiwan). The output holds personal data.",
+            "notes": [
+                "hf easycard info",
+                "hf easycard info -a -> show APDUs"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-a, --apdu Show APDU requests and responses"
+            ],
+            "usage": "hf easycard info [-ha]"
+        },
+        "hf easycard view": {
+            "command": "hf easycard view",
+            "description": "Decode an EasyCard dump file",
+            "notes": [
+                "hf easycard view -f hf-easycard-0123456789012345-dump.json",
+                "hf easycard view --selftest"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file",
+                "--selftest run the parser selftest"
+            ],
+            "usage": "hf easycard view [-h] [-f <fn>] [--selftest]"
+        },
         "hf emrtd dump": {
             "command": "hf emrtd dump",
             "description": "Dump all files on an eMRTD",
@@ -3508,6 +3573,22 @@
                 "-u, --uid <hex> IDm, 8 hex bytes"
             ],
             "usage": "hf felica litesim [-h] -u <hex>"
+        },
+        "hf felica ndefread": {
+            "command": "hf felica ndefread",
+            "description": "Print NFC Data Exchange Format (NDEF) from an NFC Forum Type 3 tag",
+            "notes": [
+                "hf felica ndefread",
+                "hf felica ndefread -v -> show the attribute block too",
+                "hf felica ndefread -f myfilename -> save raw NDEF to file"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Save raw NDEF to file",
+                "-v, --verbose Verbose output"
+            ],
+            "usage": "hf felica ndefread [-hv] [-f <fn>]"
         },
         "hf felica raw": {
             "command": "hf felica raw",
@@ -4772,6 +4853,52 @@
             ],
             "usage": "hf gallagher test [-h]"
         },
+        "hf geldkarte dump": {
+            "command": "hf geldkarte dump",
+            "description": "Read a German GeldKarte / girogo card and save the records to a json file. If no <name> given, the card number will be used as filename. The file holds personal data.",
+            "notes": [
+                "hf geldkarte dump",
+                "hf geldkarte dump -w -f mycard"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file",
+                "-w, --wired Send data via contact (iso7816) interface. (def: Contactless)",
+                "-a, --apdu Show APDU requests and responses"
+            ],
+            "usage": "hf geldkarte dump [-hwa] [-f <fn>]"
+        },
+        "hf geldkarte info": {
+            "command": "hf geldkarte info",
+            "description": "Read balance and logs of a German GeldKarte / girogo card. The output holds personal data.",
+            "notes": [
+                "hf geldkarte info",
+                "hf geldkarte info -w -> use contact interface"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-w, --wired Send data via contact (iso7816) interface. (def: Contactless)",
+                "-a, --apdu Show APDU requests and responses"
+            ],
+            "usage": "hf geldkarte info [-hwa]"
+        },
+        "hf geldkarte view": {
+            "command": "hf geldkarte view",
+            "description": "Decode a GeldKarte dump file",
+            "notes": [
+                "hf geldkarte view -f hf-geldkarte-0123456789-dump.json",
+                "hf geldkarte view --selftest"
+            ],
+            "offline": true,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Specify a filename for dump file",
+                "--selftest run the parser selftest"
+            ],
+            "usage": "hf geldkarte view [-h] [-f <fn>] [--selftest]"
+        },
         "hf goodisplay load": {
             "command": "hf goodisplay load",
             "description": "Load image file to Goodisplay NFC ePaper (NFC-D1 tags). Image is cropped to the panel's native portrait size, black/white only.",
@@ -4858,7 +4985,7 @@
         },
         "hf gp info": {
             "command": "hf gp info",
-            "description": "Read GlobalPlatform card information without authentication. Selects the Issuer Security Domain and reads Card Recognition Data, CPLC, Key Information Template, IIN, CIN and the SCP sequence counter. Sends no INITIALIZE UPDATE / EXTERNAL AUTHENTICATE, so no retry counter is used.",
+            "description": "Read GlobalPlatform card information without authentication. Selects the Issuer Security Domain and reads Card Recognition Data, CPLC, Key Information Template, IIN, CIN and the SCP sequence counter. On NXP chips also the JCOP identification. Sends no INITIALIZE UPDATE / EXTERNAL AUTHENTICATE, so no retry counter is used.",
             "notes": [
                 "hf gp info",
                 "hf gp info -w -> use contact interface"
@@ -10526,9 +10653,10 @@
                 "-r use password found in dumpfile to configure tag. Requires '-e' parameter to work",
                 "-v, --verbose verbose output",
                 "-z, --dense dense dump output style",
-                "--schann use secure channel. Must have key"
+                "--schann use secure channel. Must have key",
+                "--force ignore that the tag is smaller or another type"
             ],
-            "usage": "hf mfu restore [-hlservz] -f <fn> [-k <hex>] [--schann]"
+            "usage": "hf mfu restore [-hlservz] -f <fn> [-k <hex>] [--schann] [--force]"
         },
         "hf mfu setkey": {
             "command": "hf mfu setkey",
@@ -11979,13 +12107,15 @@
             "command": "hw break",
             "description": "send break loop package",
             "notes": [
-                "hw break"
+                "hw break",
+                "hw break --off -> also turn off the antenna field"
             ],
             "offline": false,
             "options": [
-                "-h, --help This help"
+                "-h, --help This help",
+                "--off turn off the antenna field"
             ],
-            "usage": "hw break [-h]"
+            "usage": "hw break [-h] [--off]"
         },
         "hw connect": {
             "command": "hw connect",
@@ -17402,6 +17532,22 @@
             ],
             "usage": "hf mfu ndefwrite [-hlv] [-k <hex>] [--uri <str>] [--text <str>] [--lang <str>] [--aar <str>] [-d <hex>] [-f <fn>] [--schann]"
         },
+        "nfc type3 read": {
+            "command": "nfc type3 read",
+            "description": "Print NFC Data Exchange Format (NDEF) from an NFC Forum Type 3 tag",
+            "notes": [
+                "hf felica ndefread",
+                "hf felica ndefread -v -> show the attribute block too",
+                "hf felica ndefread -f myfilename -> save raw NDEF to file"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-f, --file <fn> Save raw NDEF to file",
+                "-v, --verbose Verbose output"
+            ],
+            "usage": "hf felica ndefread [-hv] [-f <fn>]"
+        },
         "nfc type4a format": {
             "command": "nfc type4a format",
             "description": "Format ISO14443-a Tag as a NFC tag with Data Exchange Format (NDEF)",
@@ -17478,6 +17624,27 @@
                 "-v, --verbose Verbose output"
             ],
             "usage": "hf 14b ndefread [-hv] [-f <fn>]"
+        },
+        "nfc type5 read": {
+            "command": "nfc type5 read",
+            "description": "Print NFC Data Exchange Format (NDEF) from an NFC Forum Type 5 tag",
+            "notes": [
+                "hf 15 ndefread",
+                "hf 15 ndefread -v -> show the capability container too",
+                "hf 15 ndefread -u E011223344556677",
+                "hf 15 ndefread -f myfilename -> save raw NDEF to file"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "-u, --uid <hex> full UID (8 hex bytes)",
+                "--ua unaddressed mode",
+                "-* scan for tag",
+                "-2 use slower '1 out of 256' mode",
+                "-f, --file <fn> Save raw NDEF to file",
+                "-v, --verbose Verbose output"
+            ],
+            "usage": "hf 15 ndefread [-h*2v] [-u <hex>] [--ua] [-f <fn>]"
         },
         "piv authsign": {
             "command": "piv authsign",
@@ -18765,7 +18932,7 @@
             "command": "smart raw",
             "description": "Sends raw bytes to card",
             "notes": [
-                "smart raw --t0 -s -d 00a404000e315041592e5359532e4444463031 -> `1PAY.SYS.DDF01` PPSE directory with get ATR",
+                "smart raw --t0 -s -d 00a404000e315041592e5359532e4444463031 -> `1PAY.SYS.DDF01` PSE directory with get ATR",
                 "smart raw --t0 -d 00a404000e325041592e5359532e4444463031 -> `2PAY.SYS.DDF01` PPSE directory",
                 "smart raw --t0 -t -d 00a4040007a0000000041010 -> Mastercard",
                 "smart raw --t0 -t -d 00a4040007a0000000031010 -> Visa",
@@ -19134,8 +19301,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 1069,
+        "commands_extracted": 1079,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-28T16:03:48+00:00"
+        "extracted_on": "2026-12-30T02:24:58+00:00"
     }
 }
