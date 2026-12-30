@@ -27,6 +27,10 @@
 // True if an OpenCL platform/device is present and the kernel built.
 bool hardnested_opencl_available(void);
 
+// When hardnested_opencl_available() is false, a short human-readable reason
+// (or NULL) - also set when a usable device was refused (e.g. an integrated GPU).
+const char *hardnested_opencl_unavailable_reason(void);
+
 // Opt-in switch (set by the 'hf mf hardnested --gpu' flag). When off, or when no
 // device is available, the CPU backend is used.
 void hardnested_set_opencl(bool on);

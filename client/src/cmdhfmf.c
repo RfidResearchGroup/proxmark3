@@ -3229,7 +3229,8 @@ static int CmdHF14AMfNestedHard(const char *Cmd) {
     // select GPU/OpenCL backend if requested (opt-in build)
     if (gpu) {
         if (hardnested_opencl_available() == false) {
-            PrintAndLogEx(WARNING, "GPU/OpenCL backend not available (build with HARDNESTED_OPENCL and ensure an OpenCL device)");
+            const char *why = hardnested_opencl_unavailable_reason();
+            PrintAndLogEx(WARNING, "GPU/OpenCL backend not available: %s", why ? why : "build with HARDNESTED_OPENCL and ensure an OpenCL device");
             return PM3_ENOTIMPL;
         }
         hardnested_set_opencl(true);

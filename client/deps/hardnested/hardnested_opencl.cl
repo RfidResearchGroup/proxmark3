@@ -25,18 +25,21 @@
 #define F20B3(s) f20b((s)[47-41],(s)[47-43],(s)[47-45],(s)[47-47])
 #define HN_FB(s) ((s)[47-0]^(s)[47-5]^(s)[47-9]^(s)[47-10]^(s)[47-12]^(s)[47-14]^(s)[47-15]^(s)[47-17]^(s)[47-19]^(s)[47-24]^(s)[47-25]^(s)[47-27]^(s)[47-29]^(s)[47-35]^(s)[47-39]^(s)[47-41]^(s)[47-42]^(s)[47-43])
 
-// odd[k]  : bit k of the (broadcast) odd half-state, 0 or 0xffffffff.
+// odd_states[oi] : raw odd half-state selected by the work-item's odd index.
 // even[k*ng+g] : bit k of the even half-state, 32 states packed per group g.
 // enc_nonce[t*24 + i] / enc_par[t*4 + i] : broadcast nonce/parity bits (0 or ~0).
-__kernel void hn_crack_backend(__constant uint *odd, __global const uint *even, uint ng,
+__kernel void hn_crack_backend(__global const uint *odd_states, __global const uint *even, uint ng,
                                uint num_nonces, uint early,
                                __constant uint *enc_nonce, __constant uint *enc_par,
                                __global uint *results) {
-    uint g = get_global_id(0);
+    uint gid = get_global_id(0);
+    uint oi = gid / ng;                           // odd state within this batch
+    uint g  = gid % ng;                           // block of 32 packed even states
+    uint o  = odd_states[oi];
     uint A[72];
     for (int k = 0; k < 24; k++) {
-        A[24 + 2 * k]     = odd[k];               // odd bits at even state indices
-        A[24 + 2 * k + 1] = even[(ulong)k * ng + g]; // even bits at odd state indices
+        A[24 + 2 * k]     = ((o >> k) & 1) ? ~0U : 0U; // odd bits, broadcast to 32 lanes
+        A[24 + 2 * k + 1] = even[(ulong)k * ng + g];   // even bits at odd state indices
     }
     uint RES = ~0U;
     for (uint t = 0; t < num_nonces; t++) {
@@ -71,5 +74,5 @@ __kernel void hn_crack_backend(__constant uint *odd, __global const uint *even, 
         }
         if (early && RES == 0U) break;
     }
-    results[g] = RES;
+    results[gid] = RES;
 }
