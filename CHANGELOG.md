@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `emv analyze`, `emv exec`, `emv scan` - Mastercard and JCB cards were shown with the Visa meaning of AIP byte 2 bit 8 and tags 9F6C and 9F6E, and got a false MSD warning (@founder4)
 - Fixed files in flash - uploads and logs failed with "filesystem full" while there was room left (@founder4)
 - Fixed `hf felica litedump` - the last block, A0, was never shown (@iceman1001)
 - Fixed `hf felica litedump` - blocks the card refuses are shown as refused, not with bytes of earlier answers (@iceman1001)
