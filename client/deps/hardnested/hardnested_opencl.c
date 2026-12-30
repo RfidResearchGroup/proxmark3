@@ -14,9 +14,9 @@
 // See LICENSE.txt for the text of the license.
 //-----------------------------------------------------------------------------
 // GPU/OpenCL backend for the hardnested bitsliced brute force. See
-// hardnested_opencl.h. The kernel below is kept identical to the readable copy
-// in hardnested_opencl.cl and is bit-for-bit equivalent to the CPU
-// crack_states_bitsliced() (validated in tools/hardnested_opencl_poc).
+// hardnested_opencl.h. The embedded kernel below is the single source of truth
+// and is bit-for-bit equivalent to the CPU crack_states_bitsliced() (validated
+// in tools/hardnested_opencl_poc).
 
 #include "hardnested_opencl.h"
 #include <stdlib.h>
@@ -227,10 +227,12 @@ static void ocl_init(void) {
         size_t n = 0;
         clGetProgramBuildInfo(program, dev, CL_PROGRAM_BUILD_LOG, 0, NULL, &n);
         char *log = malloc(n + 1);
-        clGetProgramBuildInfo(program, dev, CL_PROGRAM_BUILD_LOG, n, log, NULL);
-        log[n] = 0;
-        fprintf(stderr, "hardnested OpenCL build failed:\n%s\n", log);
-        free(log);
+        if (log != NULL) {
+            clGetProgramBuildInfo(program, dev, CL_PROGRAM_BUILD_LOG, n, log, NULL);
+            log[n] = 0;
+            fprintf(stderr, "hardnested OpenCL build failed:\n%s\n", log);
+            free(log);
+        }
         ocl_unavailable_reason = "OpenCL kernel build failed";
         return;
     }
