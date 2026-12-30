@@ -158,7 +158,8 @@ s32_t spiffs_gc_check(
         spiffs_block_ix cand;
         s32_t prev_free_pages = free_pages;
         // if the fs is crammed, ignore block age when selecting candidate - kind of a bad state
-        res = spiffs_gc_find_candidate(fs, &cands, &count, free_pages <= 0);
+        // the oldest blocks can be full of live data, cleaning only those frees nothing
+        res = spiffs_gc_find_candidate(fs, &cands, &count, free_pages <= (s32_t)needed_pages || tries > 0);
         SPIFFS_CHECK_RES(res);
         if (count == 0) {
             SPIFFS_GC_DBGF("gc_check: no candidates, return\n");

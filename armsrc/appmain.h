@@ -26,6 +26,7 @@ extern uint8_t g_trigger;
 extern bool g_hf_field_active;
 extern bool g_hf_field_timeout_active;
 void hf_field_off(void);
+void hf_field_claim(uint16_t major_mode);
 int tearoff_hook(void);
 
 // Default connection speed test timeout, used in hw status

@@ -11020,8 +11020,11 @@ static void printSep(void) {
     PrintAndLogEx(INFO, "------------------------------------------------------------------------------------");
 }
 
+// block number, status flag 1 and 2, data
+#define FELICA_LITE_DUMP_REC_LEN (3 + FELICA_BLK_SIZE)
+
 static uint16_t PrintFliteBlock(uint16_t tracepos, uint8_t *trace, uint16_t tracelen) {
-    if (tracepos + 19 >= tracelen)
+    if (tracepos + FELICA_LITE_DUMP_REC_LEN > tracelen)
         return tracelen;
 
     trace += tracepos;
@@ -11029,15 +11032,15 @@ static uint16_t PrintFliteBlock(uint16_t tracepos, uint8_t *trace, uint16_t trac
     uint8_t status1 = trace[1];
     uint8_t status2 = trace[2];
 
-    bool error = (status1 != 0x00 && (status2 == 0xB1 || status2 == 0xB2));
+    // no data in the answer
+    if (status1 != 0x00) {
+        PrintAndLogEx(NORMAL, "block number %02x, status: %02x %02x ( " _YELLOW_("refused") " )", blocknum, status1, status2);
+        return tracepos + FELICA_LITE_DUMP_REC_LEN;
+    }
 
     char line[110] = {0};
     for (int j = 0; j < 16; j++) {
-        if (error) {
-            snprintf(line + (j * 4), sizeof(line) - 1 - (j * 4), "??  ");
-        } else {
-            snprintf(line + (j * 4), sizeof(line) - 1 - (j * 4), "%02x  ", trace[j + 3]);
-        }
+        snprintf(line + (j * 4), sizeof(line) - 1 - (j * 4), "%02x  ", trace[j + 3]);
     }
 
     PrintAndLogEx(NORMAL, "block number %02x, status: %02x %02x", blocknum, status1, status2);
@@ -11091,11 +11094,7 @@ static uint16_t PrintFliteBlock(uint16_t tracepos, uint8_t *trace, uint16_t trac
             for (int j = 0; j < 8; j++)
                 snprintf(line + (j * 2), sizeof(line) - 1 - (j * 2), "%02x", trace[j + 11]);
 
-            if (error) {
-                PrintAndLogEx(NORMAL,  "REG: regA: ???????? regB: ???????? regC: ???????????????? ");
-            } else {
-                PrintAndLogEx(NORMAL,  "REG: regA: %d regB: %d regC: %s ", regA, regB, line);
-            }
+            PrintAndLogEx(NORMAL,  "REG: regA: %d regB: %d regC: %s ", regA, regB, line);
         }
         break;
         case 0x80:
@@ -11174,7 +11173,7 @@ static uint16_t PrintFliteBlock(uint16_t tracepos, uint8_t *trace, uint16_t trac
             PrintAndLogEx(WARNING,  "INVALID %d: %s", blocknum, line);
             break;
     }
-    return tracepos + 19;
+    return tracepos + FELICA_LITE_DUMP_REC_LEN;
 }
 
 static int CmdHFFelicaDumpLite(const char *Cmd) {
@@ -11310,6 +11309,12 @@ static int CmdHFFelicaDumpLite(const char *Cmd) {
         return PM3_ETIMEOUT;
     }
 
+    // the device leaves bytes of earlier answers in the data of a refused block
+    for (uint32_t i = 0; i + FELICA_LITE_DUMP_REC_LEN <= tracelen; i += FELICA_LITE_DUMP_REC_LEN) {
+        if (trace[i + 1] != 0x00) {
+            memset(trace + i + 3, 0, FELICA_BLK_SIZE);
+        }
+    }
 
     PrintAndLogEx(SUCCESS, "Recorded Activity (trace len = %"PRIu32" bytes)", (uint32_t)tracelen);
     print_hex_break(trace, tracelen, 32);
