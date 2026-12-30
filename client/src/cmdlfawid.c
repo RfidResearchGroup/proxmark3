@@ -349,7 +349,7 @@ static int CmdAWIDDemod(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("r", "raw", "<hex>", "raw hex bytes (12 bytes)"),
+        arg_str0("r", "raw", "<hex>", "raw hex bytes ( 12 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);

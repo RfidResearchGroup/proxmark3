@@ -3528,14 +3528,14 @@ static int CmdHFAliroRead(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "k-persistent,key-persistent,kpersistent,keypersistent,kp", "<hex>", "Kpersistent (32 bytes, optional; used for fast cryptogram verification)"),
-        arg_str1("g", "reader-group-id,readergroupid,rgi", "<hex>", "Reader group identifier (16 bytes)"),
-        arg_str0("s", "reader-sub-group-id,readersubid,rsi", "<hex>", "Reader subgroup identifier (16 bytes, default: all zeroes)"),
-        arg_str1("p", "reader-private-key,readerprivkey,rpk", "<pem|der-b64|der-hex|scalar-b64|scalar-hex|path>", "Reader private key (P-256): PEM, DER hex, scalar hex/base64, or file path"),
-        arg_str0("t", "transaction-id,ti", "<hex>", "Transaction identifier (16 bytes, optional; random if omitted)"),
-        arg_str0("e", "endpoint-public-key,endpointpublickey,epk", "<hex>", "Endpoint public key for AUTH0 fast verification (32-byte X or 65-byte uncompressed)"),
-        arg_str0("f", "flow", "<step-up|standard|fast>", "Transaction flow (default: step-up)"),
-        arg_str0(NULL, "step-up-scopes", "<scope1,scope2>", "Comma-separated step-up scopes (default: matter1)"),
+        arg_str0("k", "k-persistent,key-persistent,kpersistent,keypersistent,kp", "<hex>", "Kpersistent ( 32 bytes, optional; used for fast cryptogram verification )"),
+        arg_str1("g", "reader-group-id,readergroupid,rgi", "<hex>", "Reader group identifier ( 16 bytes )"),
+        arg_str0("s", "reader-sub-group-id,readersubid,rsi", "<hex>", "Reader subgroup identifier ( 16 bytes, default: all zeroes )"),
+        arg_str1("p", "reader-private-key,readerprivkey,rpk", "<pem|der-b64|der-hex|scalar-b64|scalar-hex|path>", "Reader private key ( P-256 ): PEM, DER hex, scalar hex/base64, or file path"),
+        arg_str0("t", "transaction-id,ti", "<hex>", "Transaction identifier ( 16 bytes, optional; random if omitted )"),
+        arg_str0("e", "endpoint-public-key,endpointpublickey,epk", "<hex>", "Endpoint public key for AUTH0 fast verification ( 32-byte X or 65-byte uncompressed )"),
+        arg_str0("f", "flow", "<step-up|standard|fast>", "Transaction flow ( default: step-up )"),
+        arg_str0(NULL, "step-up-scopes", "<scope1,scope2>", "Comma-separated step-up scopes ( default: matter1 )"),
         arg_lit0("a", "apdu", "Show APDU requests and responses"),
         arg_param_end
     };

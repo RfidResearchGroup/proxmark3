@@ -4588,7 +4588,7 @@ static int CmdHFCalypsoDump(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str0("f", "file", "<fn>", "Specify a filename for JSON dump file"),
-        arg_str0(NULL, "preset", "<known|brute>", "candidate preset (`known` default, `brute` also bruteforces LID candidates)"),
+        arg_str0(NULL, "preset", "<known|brute>", "candidate preset ( `known` default, `brute` also bruteforces LID candidates )"),
         arg_lit0(NULL, "ns", "no save to file"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
@@ -4830,7 +4830,7 @@ static int CmdHFCalypsoProbe(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "aid", "<hex>", "Calypso application AID or AID prefix (5..16 bytes)"),
+        arg_str0(NULL, "aid", "<hex>", "Calypso application AID or AID prefix ( 5..16 bytes )"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };
@@ -4901,7 +4901,7 @@ static int CmdHFCalypsoInfo(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "aid", "<hex>", "Calypso application AID or AID prefix (5..16 bytes)"),
+        arg_str0(NULL, "aid", "<hex>", "Calypso application AID or AID prefix ( 5..16 bytes )"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_lit0(NULL, "selftest", "Run the transit parsers self tests and exit"),
         arg_param_end

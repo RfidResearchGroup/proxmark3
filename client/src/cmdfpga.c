@@ -21,7 +21,7 @@ static int CmdFpgaUpgrade(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "Specify firmware file name, suffix optional"),
-        arg_lit0("s", "sram", "load into SRAM instead of flash (developers)"),
+        arg_lit0("s", "sram", "load into SRAM instead of flash ( developers )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);

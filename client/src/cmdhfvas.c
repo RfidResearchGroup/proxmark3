@@ -840,7 +840,7 @@ static int VASRead(bool has_pid, size_t request_count,
 static int CmdVASReader(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf vas reader",
-                  "Read and decrypt Value Added Services (VAS) message",
+                  "Read and decrypt Value Added Services ( VAS ) message",
                   "hf vas reader --url https://example.com    -> URL Only mode\n"
                   "hf vas reader --pid pass.com.passkit.pksamples.nfcdemo -k vas.passkit.der -@\n"
                   "hf vas reader --pid pass.com.pronto.zebra-wallet-pass.demo -k vas.zebra.der -@\n"
@@ -851,8 +851,8 @@ static int CmdVASReader(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_strx0(NULL, "pid", "<str>", "PID, pass type id (repeat --pid for multiple values)"),
-        arg_strx0("k", "key,file,reader-private-key,readerprivkey,rpk", "<pem|der-b64|der-hex|scalar-b64|scalar-hex|path>", "Terminal private key (repeat --key for multiple values)"),
+        arg_strx0(NULL, "pid", "<str>", "PID, pass type id ( repeat --pid for multiple values )"),
+        arg_strx0("k", "key,file,reader-private-key,readerprivkey,rpk", "<pem|der-b64|der-hex|scalar-b64|scalar-hex|path>", "Terminal private key ( repeat --key for multiple values )"),
         arg_str0(NULL, "url", "<str>", "a URL to provide to the mobile device"),
         arg_str0(NULL, "mode", "<vasorpay|vasandpay|vasonly>", "VAS mode used in ECP and GET DATA capabilities"),
         arg_lit0("@", NULL, "continuous mode"),

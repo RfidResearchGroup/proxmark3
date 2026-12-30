@@ -86,8 +86,8 @@ static int CmdHFHIDConfigCardInfo(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf secc info",
                   "Read and decode Card Recognition Data from a GlobalPlatform card.\n"
-                  "Sends GET DATA (80 CA 00 66 00) and parses the Card Recognition\n"
-                  "Template (tag 73) to identify platform, SCP type, and chip family.",
+                  "Sends GET DATA ( 80 CA 00 66 00 ) and parses the Card Recognition\n"
+                  "Template ( tag 73 ) to identify platform, SCP type, and chip family.",
                   "hf secc info");
 
     void *argtable[] = {
@@ -239,16 +239,16 @@ static int CmdHelp(const char *Cmd);
 static int CmdHFHIDConfigSim(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf secc sim",
-                  "Simulate a HID iCLASS SE Config Card (JCOP / GlobalPlatform SCP02).\n"
+                  "Simulate a HID iCLASS SE Config Card ( JCOP / GlobalPlatform SCP02 ).\n"
                   "APDUs are matched against the JSON APDUResponses table; INITIALIZE UPDATE\n"
                   "and EXTERNAL AUTH are handled by the built-in SCP02 crypto. Anything else\n"
-                  "falls through to the JSON DefaultResponse (or 9000 if none is set).",
+                  "falls through to the JSON DefaultResponse ( or 9000 if none is set ).",
                   "hf secc sim -f hidconfig_sample\n"
                   "hf secc sim -f hidconfig_sample -n 5    -> stop after 5 reader interactions");
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1("f", "file", "<fn>",  "JSON file with UID, AID, SCP02Key, optional KDD/KVN (no .json ext)"),
+        arg_str1("f", "file", "<fn>",  "JSON file with UID, AID, SCP02Key, optional KDD/KVN ( no .json ext )"),
         arg_int0("n", "num",  "<dec>", "Exit after <n> reader interactions. 0 = infinite"),
         arg_param_end
     };
@@ -483,7 +483,7 @@ static int CmdHFHIDConfigSniff(const char *Cmd) {
                   "Use `hf seos list` to view collected data.\n"
                   "With -j and no -d, jams responses to APDU A0 D4 00 00 00.\n"
                   "With -j -d <hex> jams responses to the specified APDU.\n"
-                  "Use -r <hex> to override the jam response payload (default: 00009000).",
+                  "Use -r <hex> to override the jam response payload ( default: 00009000 ).",
                   "hf secc sniff\n"
                   "hf secc sniff -j                        -> jam A0 D4 00 00 00, respond 00 00 90 00\n"
                   "hf secc sniff -j -d A0D4000000          -> same, APDU specified explicitly\n"
@@ -493,11 +493,11 @@ static int CmdHFHIDConfigSniff(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("c", "card",        "triggered by first data from card"),
-        arg_lit0("r", "reader",      "triggered by first 7-bit request from reader (REQ, WUP)"),
+        arg_lit0("r", "reader",      "triggered by first 7-bit request from reader ( REQ, WUP )"),
         arg_lit0("i", "interactive", "console will not be returned until sniff finishes or is aborted"),
-        arg_lit0("j", "jam",         "jam responses to a specific APDU (see -d/-a)"),
-        arg_str0("d", "apdu",  "<hex>", "APDU bytes to jam (default: A0D4000000)"),
-        arg_str0("a", "resp",  "<hex>", "response payload when jamming (default: 00009000)"),
+        arg_lit0("j", "jam",         "jam responses to a specific APDU ( see -d/-a )"),
+        arg_str0("d", "apdu",  "<hex>", "APDU bytes to jam ( default: A0D4000000 )"),
+        arg_str0("a", "resp",  "<hex>", "response payload when jamming ( default: 00009000 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -613,7 +613,7 @@ static int CmdHelp(const char *Cmd) {
 static command_t CommandTable[] = {
     {"--------",  CmdHelp,                  AlwaysAvailable,  "----------- " _CYAN_("HID Config Card") " -----------"},
     {"help",      CmdHelp,                  AlwaysAvailable,  "This help"},
-    {"info",      CmdHFHIDConfigCardInfo,   IfPm3Iso14443a,   "Read and decode Card Recognition Data (GP tag 0066)"},
+    {"info",      CmdHFHIDConfigCardInfo,   IfPm3Iso14443a,   "Read and decode Card Recognition Data ( GP tag 0066 )"},
     {"sim",       CmdHFHIDConfigSim,        IfPm3Iso14443a,   "Simulate HID iCLASS SE Config Card"},
     {"sniff",     CmdHFHIDConfigSniff,      IfPm3Iso14443a,   "Sniff reader<->card, jam A0 D4 APDU"},
     {NULL, NULL, NULL, NULL}

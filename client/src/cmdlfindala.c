@@ -388,10 +388,10 @@ static int CmdIndalaDemod(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0(NULL, "clock", "<dec>", "optional - set clock (as integer), if not set, autodetect."),
+        arg_int0(NULL, "clock", "<dec>", "optional - set clock ( as integer ), if not set, autodetect."),
         arg_int0(NULL, "maxerr", "<dec>", "optional - set maximum allowed errors, default = 100"),
         arg_lit0("i", "invert", "optional - invert output"),
-        arg_str0("r", "raw", "<hex>", "raw hex bytes (8 or 28 bytes)"),
+        arg_str0("r", "raw", "<hex>", "raw hex bytes ( 8 or 28 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -661,7 +661,7 @@ static int CmdIndalaReader(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0(NULL, "clock", "<dec>", "optional - set clock (as integer), if not set, autodetect."),
+        arg_int0(NULL, "clock", "<dec>", "optional - set clock ( as integer ), if not set, autodetect."),
         arg_int0(NULL, "maxerr", "<dec>", "optional - set maximum allowed errors, default = 100"),
         arg_lit0("i", "invert", "optional - invert output"),
         arg_lit0("@", NULL, "optional - continuous reader mode"),
@@ -703,8 +703,8 @@ static int CmdIndalaSim(const char *Cmd) {
         arg_param_begin,
         arg_str0("r", "raw", "<hex>", "raw bytes"),
         arg_int0(NULL, "heden", "<decimal>", "Cardnumber for Heden 2L format"),
-        arg_int0(NULL, "fc", "<decimal>", "Facility code (26 bit H10301 format)"),
-        arg_int0(NULL, "cn", "<decimal>", "Card number (26 bit H10301 format)"),
+        arg_int0(NULL, "fc", "<decimal>", "Facility code ( 26 bit H10301 format )"),
+        arg_int0(NULL, "cn", "<decimal>", "Card number ( 26 bit H10301 format )"),
         arg_lit0(NULL, "4041x", "Optional - specify Indala 4041X format, must use with fc and cn"),
         arg_lit0(NULL, "40010", "Optional - specify Indala Keyscan 40010 format, must use with fc and cn"),
         arg_param_end
@@ -871,8 +871,8 @@ static int CmdIndalaClone(const char *Cmd) {
         arg_param_begin,
         arg_str0("r", "raw", "<hex>", "raw bytes"),
         arg_int0(NULL, "heden", "<decimal>", "Card number for Heden 2L format"),
-        arg_int0(NULL, "fc", "<decimal>", "Facility code (26 bit H10301 format)"),
-        arg_int0(NULL, "cn", "<decimal>", "Card number (26 bit H10301 format)"),
+        arg_int0(NULL, "fc", "<decimal>", "Facility code ( 26 bit H10301 format )"),
+        arg_int0(NULL, "cn", "<decimal>", "Card number ( 26 bit H10301 format )"),
         arg_lit0(NULL, "q5", "Optional - specify writing to Q5/T5555 tag"),
         arg_lit0(NULL, "em", "Optional - specify writing to EM4305/4469 tag"),
         arg_lit0(NULL, "4041x", "Optional - specify Indala 4041X format, must use with fc and cn"),
@@ -1080,8 +1080,8 @@ static int CmdIndalaBrute(const char *Cmd) {
         arg_u64_0(NULL, "fc", "<dec>", "facility code"),
         arg_u64_0(NULL, "cn", "<dec>", "card number to start with"),
         arg_u64_0("d", "delay", "<dec>", "delay betweens attempts in ms. Default 1000ms"),
-        arg_lit0(NULL, "up", "direction to increment card number. (default is both directions)"),
-        arg_lit0(NULL, "down", "direction to decrement card number. (default is both directions)"),
+        arg_lit0(NULL, "up", "direction to increment card number. ( default is both directions )"),
+        arg_lit0(NULL, "down", "direction to decrement card number. ( default is both directions )"),
         arg_lit0(NULL, "4041x", "specify Indala 4041X format"),
         arg_lit0(NULL, "40010", "specify Indala Keyscan 40010 format"),
         arg_param_end
@@ -1218,8 +1218,8 @@ static int CmdIndalaBrute(const char *Cmd) {
 static command_t CommandTable[] = {
     {"help",     CmdHelp,            AlwaysAvailable, "This help"},
     {"brute",    CmdIndalaBrute,     IfPm3Lf,         "Bruteforce an Indala reader with a specified facility code"},
-    {"demod",    CmdIndalaDemod,     AlwaysAvailable, "Demodulate an Indala tag (PSK1) from the GraphBuffer"},
-    {"altdemod", CmdIndalaDemodAlt,  AlwaysAvailable, "Alternative method to demodulate samples for Indala 64 bit UID (option '224' for 224 bit)"},
+    {"demod",    CmdIndalaDemod,     AlwaysAvailable, "Demodulate an Indala tag ( PSK1 ) from the GraphBuffer"},
+    {"altdemod", CmdIndalaDemodAlt,  AlwaysAvailable, "Alternative method to demodulate samples for Indala 64 bit UID ( option '224' for 224 bit )"},
     {"reader",   CmdIndalaReader,    IfPm3Lf,         "Read an Indala tag from the antenna"},
     {"clone",    CmdIndalaClone,     IfPm3Lf,         "Clone Indala tag to T55x7 or Q5/T5555"},
     {"sim",      CmdIndalaSim,       IfPm3Lf,         "Simulate Indala tag"},

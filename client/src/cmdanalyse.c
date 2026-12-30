@@ -199,8 +199,8 @@ static int CmdAnalyseLfsr(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "iv", "<hex>", "init vector data (1 hex byte)"),
-        arg_str0(NULL, "find", "<hex>", "lfsr data to find (1 hex byte)"),
+        arg_str1(NULL, "iv", "<hex>", "init vector data ( 1 hex byte )"),
+        arg_str0(NULL, "find", "<hex>", "lfsr data to find ( 1 hex byte )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -248,7 +248,7 @@ static int CmdAnalyseLRC(const char *Cmd) {
     CLIParserInit(&ctx, "analyse lrc",
                   "Specifying the bytes of a UID with a known LRC will find the last byte value\n"
                   "needed to generate that LRC with a rolling XOR. All bytes should be specified in HEX.",
-                  "analyse lrc -d 04008064BA     ->  Target (BA) requires final LRC XOR byte value: 5A"
+                  "analyse lrc -d 04008064BA     ->  Target ( BA ) requires final LRC XOR byte value: 5A"
                  );
 
     void *argtable[] = {
@@ -394,7 +394,7 @@ static int CmdAnalyseCHKSUM(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1("d", "data", "<hex>", "bytes to calc checksum"),
-        arg_str0("m", "mask", "<hex>", "bit mask to limit the output (4 hex bytes max)"),
+        arg_str0("m", "mask", "<hex>", "bit mask to limit the output ( 4 hex bytes max )"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };
@@ -945,9 +945,9 @@ static int CmdAnalyseFreq(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("F", "freq", "<int>", "resonating frequency F in hertz (Hz)"),
-        arg_int0("L", "cap",  "<int>", "capacitance C in micro farads (F)"),
-        arg_int0("C", "ind",  "<int>", "inductance in micro henries (H)"),
+        arg_int0("F", "freq", "<int>", "resonating frequency F in hertz ( Hz )"),
+        arg_int0("L", "cap",  "<int>", "capacitance C in micro farads ( F )"),
+        arg_int0("C", "ind",  "<int>", "inductance in micro henries ( H )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1085,7 +1085,7 @@ static int CmdAnalyseUnits(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "analyse units",
-                  "experiments of unit conversions found in HF. ETU (1/13.56mhz), US or SSP_CLK (1/3.39MHz)",
+                  "experiments of unit conversions found in HF. ETU ( 1/13.56mhz ), US or SSP_CLK ( 1/3.39MHz )",
                   "analyse units --etu 10\n"
                   "analyse units --us 100\n"
                  );
@@ -1093,7 +1093,7 @@ static int CmdAnalyseUnits(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int0(NULL, "etu", "<dec>", "number in ETU"),
-        arg_int0(NULL, "us", "<dec>", "number in micro seconds (us)"),
+        arg_int0(NULL, "us", "<dec>", "number in micro seconds ( us )"),
         arg_lit0("t", "selftest", "self tests"),
         arg_param_end
     };
@@ -1174,7 +1174,7 @@ static int CmdAnalyseUnits(const char *Cmd) {
 static int CmdAnalyseRegex(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "analyse regex",
-                  "Regex utility (subset: ^ $ . * with \\\\ escape)",
+                  "Regex utility ( subset: ^ $ . * with \\\\ escape )",
                   "analyse regex --pattern '^A000' --text A000000476D0000111\n"
                   "analyse regex --pattern '.*500A416E64726F6964506179.*9000$' --text 6F8150500A416E64726F69645061799000 --insensitive\n"
                   "analyse regex --test"
@@ -1454,8 +1454,8 @@ static command_t CommandTable[] = {
     {"demodbuff", CmdAnalyseDemodBuffer, AlwaysAvailable, "Load binary string to DemodBuffer"},
     {"freq",    CmdAnalyseFreq,     AlwaysAvailable, "Calc wave lengths"},
     {"foo",     CmdAnalyseFoo,      AlwaysAvailable, "muxer"},
-    {"regex",   CmdAnalyseRegex,    AlwaysAvailable, "Regex utility (subset: ^ $ . * with \\\\ escape)"},
-    {"units",   CmdAnalyseUnits,    AlwaysAvailable, "convert ETU <> US <> SSP_CLK (3.39MHz)"},
+    {"regex",   CmdAnalyseRegex,    AlwaysAvailable, "Regex utility ( subset: ^ $ . * with \\\\ escape )"},
+    {"units",   CmdAnalyseUnits,    AlwaysAvailable, "convert ETU <> US <> SSP_CLK ( 3.39MHz )"},
     {"taginfo", CmdAnalyseTagInfo,  AlwaysAvailable, "List, print or extract scans of a NXP TagInfo export"},
     {NULL, NULL, NULL, NULL}
 };

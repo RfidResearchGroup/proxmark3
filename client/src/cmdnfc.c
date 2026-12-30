@@ -74,7 +74,7 @@ static int CmdNfcDecode(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "nfc decode",
-                  "Decode and print NFC Data Exchange Format (NDEF)\n"
+                  "Decode and print NFC Data Exchange Format ( NDEF )\n"
                   "You must provide either data in hex or a filename, but not both",
                   "nfc decode -d 9101085402656e48656c6c6f5101085402656e576f726c64\n"
                   "nfc decode -d 0103d020240203e02c040300fe\n"
@@ -183,7 +183,7 @@ static int CmdNfcEncode(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "nfc encode",
-                  "Encode NFC Data Exchange Format (NDEF) records.\n"
+                  "Encode NFC Data Exchange Format ( NDEF ) records.\n"
                   "Combine several options to build a multi record message,\n"
                   "records are added in the order listed below.\n"
                   "\n"
@@ -203,7 +203,7 @@ static int CmdNfcEncode(const char *Cmd) {
         arg_param_begin,
         arg_str0(NULL, "uri",  "<str>", "URI record. URL, tel:, mailto:, ..."),
         arg_str0(NULL, "text", "<str>", "Text record"),
-        arg_str0(NULL, "lang", "<str>", "language code for the text record (default: en)"),
+        arg_str0(NULL, "lang", "<str>", "language code for the text record ( default: en )"),
         arg_str0(NULL, "aar",  "<str>", "Android Application Record, ie an app package name"),
         arg_lit0(NULL, "tlv",  "wrap message in a NFC Forum Type 2 tag TLV container"),
         arg_str0("f",  "file", "<fn>", "save raw bytes to file"),

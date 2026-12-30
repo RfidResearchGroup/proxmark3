@@ -355,8 +355,8 @@ static int CmdLFHitagURead(const char *Cmd) {
     void *argtable[] = {arg_param_begin,
                         arg_lit0("8", "82xx", "82xx mode"),
                         arg_str0("k", "key", "<hex>", "pwd, 4 hex bytes"),
-                        arg_int0("p", "page", "<dec>", "block address to read from (def: 0)"),
-                        arg_int0("c", "count", "<dec>", "how many blocks to read. '0' reads all blocks (def: 1)"),
+                        arg_int0("p", "page", "<dec>", "block address to read from ( def: 0 )"),
+                        arg_int0("c", "count", "<dec>", "how many blocks to read. '0' reads all blocks ( def: 1 )"),
                         arg_param_end
                        };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -753,7 +753,7 @@ static int CmdLFHitagUSim(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("8", "82xx", "simulate 82xx"),
-        arg_int0("t", "threshold", "<dec>", "set edge detect threshold (def: 127)"),
+        arg_int0("t", "threshold", "<dec>", "set edge detect threshold ( def: 127 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);

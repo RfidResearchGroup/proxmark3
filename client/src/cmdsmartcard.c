@@ -479,18 +479,18 @@ static int CmdSmartRaw(const char *Cmd) {
                   "smart raw --t0 -t -d 00a4040007a0000000041010                 -> Mastercard\n"
                   "smart raw --t0 -t -d 00a4040007a0000000031010                 -> Visa\n"
                   "smart raw --t1 -s -d 00a404000e325041592e5359532e444446303100 -> PPSE over T=1\n"
-                  "                                                                      (T=1 carries the whole APDU, so case 4 needs its Le)"
+                  "                                                                      ( T=1 carries the whole APDU, so case 4 needs its Le )"
                  );
 
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("r", NULL, "do not read response"),
-        arg_lit0("a", NULL, "active smartcard without select (reset sc module)"),
-        arg_lit0("s", NULL, "active smartcard with select (get ATR)"),
+        arg_lit0("a", NULL, "active smartcard without select ( reset sc module )"),
+        arg_lit0("s", NULL, "active smartcard with select ( get ATR )"),
         arg_lit0("t", "tlv", "executes TLV decoder if it possible"),
         arg_lit0(NULL, "t0", "use protocol T=0"),
-        arg_lit0(NULL, "t1", "use protocol T=1 (needs SIM module fw v4.51+)"),
-        arg_int0(NULL, "timeout", "<ms>", "Timeout in MS waiting for SIM to respond. (def 337ms)"),
+        arg_lit0(NULL, "t1", "use protocol T=1 ( needs SIM module fw v4.51+ )"),
+        arg_int0(NULL, "timeout", "<ms>", "Timeout in MS waiting for SIM to respond. ( def 337ms )"),
         arg_str1("d", "data", "<hex>", "bytes to send"),
         arg_param_end
     };
@@ -903,7 +903,7 @@ static int CmdSmartPPS(const char *Cmd) {
         arg_param_begin,
         arg_lit0(NULL, "t0", "select protocol T=0"),
         arg_lit0(NULL, "t1", "select protocol T=1"),
-        arg_str0(NULL, "ta1", "<hex>", "also negotiate this TA1 (FI << 4 | DI)"),
+        arg_str0(NULL, "ta1", "<hex>", "also negotiate this TA1 ( FI << 4 | DI )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1410,7 +1410,7 @@ static int CmdSmartCCID(const char *Cmd) {
                   "as a new device instead of showing a name the OS cached.\n"
                   "\n"
                   "Windows binds any CCID device. On Linux and macOS the CCID driver\n"
-                  "(libccid) only binds VID:PIDs listed in its Info.plist, so add this\n"
+                  "( libccid ) only binds VID:PIDs listed in its Info.plist, so add this\n"
                   "reader's VID:PID there and restart pcscd.\n"
                   "\n"
                   "By default the card is treated as a HID SAM: T=1 profile and a warm-up\n"
@@ -1424,10 +1424,10 @@ static int CmdSmartCCID(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("m", "manuf", "<str>", "manufacturer string (def: Proxmark3)"),
-        arg_str0("p", "product", "<str>", "product string (def: SAM Reader)"),
-        arg_str0(NULL, "vid", "<hex>", "USB vendor id, 2 bytes (def: 9AC4)"),
-        arg_str0(NULL, "pid", "<hex>", "USB product id, 2 bytes (def: derived from the names)"),
+        arg_str0("m", "manuf", "<str>", "manufacturer string ( def: Proxmark3 )"),
+        arg_str0("p", "product", "<str>", "product string ( def: SAM Reader )"),
+        arg_str0(NULL, "vid", "<hex>", "USB vendor id, 2 bytes ( def: 9AC4 )"),
+        arg_str0(NULL, "pid", "<hex>", "USB product id, 2 bytes ( def: derived from the names )"),
         arg_lit0(NULL, "generic", "plain contact card, no SAM handling"),
         arg_param_end
     };
@@ -1586,8 +1586,8 @@ static int CmdPCSC(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "host", "<str>", "vpcd socket host (default: localhost)"),
-        arg_str0("p", "port", "<int>", "vpcd socket port (default: 35963)"),
+        arg_str0(NULL, "host", "<str>", "vpcd socket host ( default: localhost )"),
+        arg_str0("p", "port", "<int>", "vpcd socket port ( default: 35963 )"),
         arg_lit0("v", "verbose", "display APDU transactions between OS and card"),
         arg_lit0("a", NULL, "use ISO 14443A contactless interface"),
         arg_lit0("b", NULL, "use ISO 14443B contactless interface"),

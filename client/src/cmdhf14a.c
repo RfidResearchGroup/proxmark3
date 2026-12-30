@@ -469,10 +469,10 @@ static int hf_14a_config_example(void) {
 static int CmdHf14AConfig(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14a config",
-                  "Configure 14a settings (use with caution)\n"
+                  "Configure 14a settings ( use with caution )\n"
                   "   `-v` also prints examples for reviving Gen2 cards & configuring polling loop annotations",
                   "hf 14a config                                                -> Print current configuration\n"
-                  "hf 14a config --std                                          -> Reset default configuration (follow standard)\n"
+                  "hf 14a config --std                                          -> Reset default configuration ( follow standard )\n"
                   "hf 14a config --atqa std                                     -> Follow standard\n"
                   "hf 14a config --atqa force                                   -> Force execution of anticollision\n"
                   "hf 14a config --atqa skip                                    -> Skip anticollision\n"
@@ -490,11 +490,11 @@ static int CmdHf14AConfig(const char *Cmd) {
                   "hf 14a config --rats skip                                    -> Skip RATS\n"
                   "hf 14a config --mag on                                       -> Enable Apple magsafe polling\n"
                   "hf 14a config --mag off                                      -> Disable Apple magsafe polling\n"
-                  "hf 14a config --pla <hex>                                    -> Set polling loop annotation (max 22 bytes)\n"
+                  "hf 14a config --pla <hex>                                    -> Set polling loop annotation ( max 22 bytes )\n"
                   "hf 14a config --pla off                                      -> Disable polling loop annotation\n"
-                  "hf 14a config --pla ecp.access.[tci]                         -> ECP Access (default TCI: ffff)\n"
-                  "hf 14a config --pla ecp.transit.[tci/name]                   -> ECP Transit (emv/tfl/navigo or hex TCI)\n"
-                  "hf 14a config --pla ecp.(vasorpay/vasandpay/vasonly/payonly) -> ECP VAS\n"
+                  "hf 14a config --pla ecp.access.[tci]                         -> ECP Access ( default TCI: ffff )\n"
+                  "hf 14a config --pla ecp.transit.[tci/name]                   -> ECP Transit ( emv/tfl/navigo or hex TCI )\n"
+                  "hf 14a config --pla ecp.( vasorpay/vasandpay/vasonly/payonly ) -> ECP VAS\n"
                   "hf 14a config --pla ecp.gymkit                               -> ECP GymKit\n");
     void *argtable[] = {
         arg_param_begin,
@@ -945,7 +945,7 @@ static int hf14a_lock_uid(iso14a_enum_card_t *card) {
 static int CmdHF14AEnum(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14a enum",
-                  "Enumerate every ISO14443-A tag in the field at once (multi-tag anticollision).\n"
+                  "Enumerate every ISO14443-A tag in the field at once ( multi-tag anticollision ).\n"
                   "Place two or more tags on the antenna and each UID is listed.",
                   "hf 14a enum\n"
                   "hf 14a enum -v    -> also print each pass and tag found");
@@ -993,9 +993,9 @@ static int CmdHF14AReader(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("k", "keep", "keep the field active after command executed"),
-        arg_lit0("s", "silent", "silent (no messages)"),
+        arg_lit0("s", "silent", "silent ( no messages )"),
         arg_lit0(NULL, "drop", "just drop the signal field"),
-        arg_lit0(NULL, "skip", "ISO14443-3 select only (skip RATS)"),
+        arg_lit0(NULL, "skip", "ISO14443-3 select only ( skip RATS )"),
         arg_int0("n", "num", "<dec>", "number of times to poll"),
         arg_lit0("@", NULL, "continuous reader mode"),
         arg_lit0("w", "wait", "wait for card"),
@@ -1313,7 +1313,7 @@ int CmdHF14ASim(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14a sim",
                   "Simulate ISO/IEC 14443 type A tag with 4,7 or 10 byte UID\n"
-                  "Use type 7 for Mifare Ultralight EV1, Amiibo (NTAG215 pack 0x8080)",
+                  "Use type 7 for Mifare Ultralight EV1, Amiibo ( NTAG215 pack 0x8080 )",
                   "hf 14a sim -t 1 --uid 11223344  -> MIFARE Classic 1k\n"
                   "hf 14a sim -t 2                 -> MIFARE Ultralight\n"
                   "hf 14a sim -t 3                 -> MIFARE Desfire\n"
@@ -1324,7 +1324,7 @@ int CmdHF14ASim(const char *Cmd) {
                   "hf 14a sim -t 8                 -> MIFARE Classic 4k\n"
                   "hf 14a sim -t 9                 -> FM11RF005SH Shanghai Metro\n"
                   "hf 14a sim -t 10                -> ST25TA IKEA Rothult\n"
-                  "hf 14a sim -t 11                -> Javacard (JCOP)\n"
+                  "hf 14a sim -t 11                -> Javacard ( JCOP )\n"
                   "hf 14a sim -t 12                -> 4K Seos card\n"
                   "hf 14a sim -t 13                -> MIFARE Ultralight C\n"
                   "hf 14a sim -t 14                -> MIFARE Ultralight AES\n"
@@ -1493,7 +1493,7 @@ int CmdHF14ASniff(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("c", "card", "triggered by first data from card"),
-        arg_lit0("r", "reader", "triggered by first 7-bit request from reader (REQ, WUP)"),
+        arg_lit0("r", "reader", "triggered by first 7-bit request from reader ( REQ, WUP )"),
         arg_lit0("i", "interactive", "Console will not be returned until sniff finishes or is aborted"),
         arg_param_end
     };
@@ -1976,7 +1976,7 @@ int ExchangeAPDU14a(const uint8_t *datain, int datainlen, bool activateField, bo
 static int CmdHF14AAPDU(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14a apdu",
-                  "Sends an ISO 7816-4 APDU via ISO 14443-4 block transmission protocol (T=CL).\n"
+                  "Sends an ISO 7816-4 APDU via ISO 14443-4 block transmission protocol ( T=CL ).\n"
                   "Works with all APDU types from ISO 7816-4:2013\n"
                   "\n"
                   "note:\n"
@@ -2120,7 +2120,7 @@ static int CmdHF14ACmdRaw(const char *Cmd) {
         arg_lit0("a",  NULL,              "Active signal field ON without select"),
         arg_lit0("c",  NULL,              "Calculate and append CRC"),
         arg_lit0("k",  NULL,              "Keep signal field ON after receive"),
-        arg_lit0("3",  NULL,              "ISO14443-3 select only (skip RATS)"),
+        arg_lit0("3",  NULL,              "ISO14443-3 select only ( skip RATS )"),
         arg_lit0("r",  NULL,              "Do not read response"),
         arg_lit0("s",  NULL,              "Active signal field ON with select"),
         arg_int0("t",  "timeout", "<ms>", "Timeout in milliseconds"),
@@ -2130,7 +2130,7 @@ static int CmdHF14ACmdRaw(const char *Cmd) {
         arg_lit0(NULL, "topaz",           "Use Topaz protocol to send command"),
         arg_lit0(NULL, "crypto1",         "Use crypto1 session"),
         arg_lit0(NULL, "schann", "use secure channel. Must have key"),
-        arg_lit0(NULL, "ts",              "Use Type A timeslot (CRC-B, no parity)"),
+        arg_lit0(NULL, "ts",              "Use Type A timeslot ( CRC-B, no parity )"),
         arg_strx1(NULL, NULL,     "<hex>", "Raw bytes to send"),
         arg_param_end
     };
@@ -4324,7 +4324,7 @@ static int CmdHf14AFindapdu(const char *Cmd) {
     CLIParserInit(&ctx, "hf 14a apdufind",
                   "Enumerate APDU's of ISO7816 protocol to find valid CLS/INS/P1/P2 commands.\n"
                   "It loops all 256 possible values for each byte.\n"
-                  "The loop oder is INS -> P1/P2 (alternating) -> CLA.\n"
+                  "The loop oder is INS -> P1/P2 ( alternating ) -> CLA.\n"
                   "Tag must be on antenna before running.",
                   "hf 14a apdufind\n"
                   "hf 14a apdufind --cla 80\n"
@@ -4333,14 +4333,14 @@ static int CmdHf14AFindapdu(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("c",  "cla",           "<hex>",    "Start value of CLASS (1 hex byte)"),
-        arg_str0("i",  "ins",           "<hex>",    "Start value of INSTRUCTION (1 hex byte)"),
-        arg_str0(NULL, "p1",            "<hex>",    "Start value of P1 (1 hex byte)"),
-        arg_str0(NULL, "p2",            "<hex>",    "Start value of P2 (1 hex byte)"),
-        arg_u64_0("r", "reset",         "<number>", "Minimum secondes before resetting the tag (to prevent timeout issues). Default is 5 minutes"),
+        arg_str0("c",  "cla",           "<hex>",    "Start value of CLASS ( 1 hex byte )"),
+        arg_str0("i",  "ins",           "<hex>",    "Start value of INSTRUCTION ( 1 hex byte )"),
+        arg_str0(NULL, "p1",            "<hex>",    "Start value of P1 ( 1 hex byte )"),
+        arg_str0(NULL, "p2",            "<hex>",    "Start value of P2 ( 1 hex byte )"),
+        arg_u64_0("r", "reset",         "<number>", "Minimum secondes before resetting the tag ( to prevent timeout issues ). Default is 5 minutes"),
         arg_u64_0("e", "error-limit",   "<number>", "Maximum times an status word other than 0x9000 or 0x6D00 is shown. Default is 512."),
-        arg_strx0("s", "skip-ins",      "<hex>",    "Do not test an instruction (can be specified multiple times)"),
-        arg_lit0("l",  "with-le",                   "Search  for APDUs with Le=0 (case 2S) as well"),
+        arg_strx0("s", "skip-ins",      "<hex>",    "Do not test an instruction ( can be specified multiple times )"),
+        arg_lit0("l",  "with-le",                   "Search  for APDUs with Le=0 ( case 2S ) as well"),
         arg_lit0("v",  "verbose",                   "Verbose output"),
         arg_param_end
     };
@@ -4512,7 +4512,7 @@ out:
 int CmdHF14ANdefRead(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14a ndefread",
-                  "Read NFC Data Exchange Format (NDEF) file on Type 4 NDEF tag",
+                  "Read NFC Data Exchange Format ( NDEF ) file on Type 4 NDEF tag",
                   "hf 14a ndefread\n"
                   "hf 14a ndefread -f myfilename -> save raw NDEF to file"
                  );
@@ -4603,7 +4603,7 @@ int CmdHF14ANdefRead(const char *Cmd) {
 int CmdHF14ANdefFormat(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf 14a ndefformat",
-                  "Format ISO14443-a Tag as a NFC tag with Data Exchange Format (NDEF)",
+                  "Format ISO14443-a Tag as a NFC tag with Data Exchange Format ( NDEF )",
                   "hf 14a ndefformat\n"
                  );
 
@@ -5026,7 +5026,7 @@ int CmdHF14AAIDSim(const char *Cmd) {
                   "These AID Values can be responded to and include extra APDU commands on GetData after response\n",
                   "hf 14a simaid -t 3                                                                                 -> MIFARE Desfire\n"
                   "hf 14a simaid -t 4                                                                                 -> ISO/IEC 14443-4\n"
-                  "hf 14a simaid -t 11                                                                                -> Javacard (JCOP)\n"
+                  "hf 14a simaid -t 11                                                                                -> Javacard ( JCOP )\n"
                   "hf 14a simaid -t 3 --aid a000000000000000000000 --selectaid_response 9000 --getdata_response 9000  -> Custom AID and responses\n"
                   "hf 14a simaid -t 3 --ats 0578817222 --selectaid_response 01009000 --getdata_response 86009000      -> Custom ATS and responses\n"
                   "hf 14a simaid -t 3 --ats 0578817222 -x                                                             -> Enumerate AID Values\n"
@@ -5037,9 +5037,9 @@ int CmdHF14AAIDSim(const char *Cmd) {
         arg_int1("t", "type", "<1-12> ", "Simulation type to use"),
         arg_str0("u", "uid", "<hex>", "<4|7|10> hex bytes UID"),
         arg_str0("r", "ats", "<hex>", "<0-20> hex bytes ATS"),
-        arg_str0("a", "aid", "<hex>", "<0-30> hex bytes for AID to respond to (Default: A000000000000000000000)"),
-        arg_str0("e", "selectaid_response", "<hex>", "<0-256> hex bytes for APDU Response to AID Select (Default: 9000)"),
-        arg_str0("p", "getdata_response", "<hex>", "<0-100> hex bytes for APDU Response to Get Data request after AID (Default: 9000)"),
+        arg_str0("a", "aid", "<hex>", "<0-30> hex bytes for AID to respond to ( Default: A000000000000000000000 )"),
+        arg_str0("e", "selectaid_response", "<hex>", "<0-256> hex bytes for APDU Response to AID Select ( Default: 9000 )"),
+        arg_str0("p", "getdata_response", "<hex>", "<0-100> hex bytes for APDU Response to Get Data request after AID ( Default: 9000 )"),
         arg_lit0("x", "enumerate", "Enumerate all AID values via returning Not Found and print them to console "),
         arg_param_end
     };
@@ -5191,7 +5191,7 @@ static command_t CommandTable[] = {
     {"list",        CmdHF14AList,         AlwaysAvailable, "List ISO 14443-a history"},
     {"-----------", CmdHelp,              IfPm3Iso14443a,  "---------------------- " _CYAN_("Operations") " ---------------------"},
     {"antifuzz",    CmdHF14AAntiFuzz,     IfPm3Iso14443a,  "Fuzzing the anticollision phase.  Warning! Readers may react strange"},
-    {"config",      CmdHf14AConfig,       IfPm3Iso14443a,  "Configure 14a settings (use with caution)"},
+    {"config",      CmdHf14AConfig,       IfPm3Iso14443a,  "Configure 14a settings ( use with caution )"},
     {"cuids",       CmdHF14ACUIDs,        IfPm3Iso14443a,  "Collect n>0 ISO14443-a UIDs in one go"},
     {"enum",        CmdHF14AEnum,         IfPm3Iso14443a,  "Enumerate all ISO14443-a tags in the field"},
     {"info",        CmdHF14AInfo,         IfPm3Iso14443a,  "Tag information"},

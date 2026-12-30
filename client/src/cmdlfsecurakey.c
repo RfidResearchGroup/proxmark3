@@ -160,7 +160,7 @@ static int CmdSecurakeyDemod(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("r", "raw", "<hex>", "raw hex data. 8 bytes (short) or 12 bytes (standard)"),
+        arg_str0("r", "raw", "<hex>", "raw hex data. 8 bytes ( short ) or 12 bytes ( standard )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -245,8 +245,8 @@ static int CmdSecurakeyClone(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("r", "raw", "<hex>", "raw hex data. 8 bytes (short) or 12 bytes (standard)"),
-        arg_int0(NULL, "cn", "<dec>", "24-bit card number (Securakey Short)"),
+        arg_str0("r", "raw", "<hex>", "raw hex data. 8 bytes ( short ) or 12 bytes ( standard )"),
+        arg_int0(NULL, "cn", "<dec>", "24-bit card number ( Securakey Short )"),
         arg_lit0(NULL, "q5", "optional - specify writing to Q5/T5555 tag"),
         arg_lit0(NULL, "em", "optional - specify writing to EM4305/4469 tag"),
         arg_param_end
@@ -343,8 +343,8 @@ static int CmdSecurakeySim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("r", "raw", "<hex>", "raw hex data. 8 bytes (short) or 12 bytes (standard)"),
-        arg_int0(NULL, "cn", "<dec>", "24-bit card number (Securakey Short)"),
+        arg_str0("r", "raw", "<hex>", "raw hex data. 8 bytes ( short ) or 12 bytes ( standard )"),
+        arg_int0(NULL, "cn", "<dec>", "24-bit card number ( Securakey Short )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);

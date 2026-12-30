@@ -635,7 +635,7 @@ static int CmdHFGPAids(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf gp aids",
                   "Find applet AIDs without keys.\n"
-                  "Selects by partial AID over all registered RIDs (A0 00 00 0x xx) and the prefixes\n"
+                  "Selects by partial AID over all registered RIDs ( A0 00 00 0x xx ) and the prefixes\n"
                   "in aidlist.json, then extends every hit one byte at a time to the full AID.\n"
                   "Proprietary AIDs outside these prefixes are only found with --prefix.",
                   "hf gp aids\n"
@@ -647,7 +647,7 @@ static int CmdHFGPAids(const char *Cmd) {
         arg_param_begin,
         arg_str0(NULL, "prefix", "<hex>", "AID prefix to enumerate"),
         arg_lit0(NULL, "quick", "Skip the registered RID sweep"),
-        arg_lit0("w", "wired", "Send data via contact (iso7816) interface. (def: Contactless)"),
+        arg_lit0("w", "wired", "Send data via contact ( iso7816 ) interface. ( def: Contactless )"),
         arg_lit0("a", "apdu", "Show APDU requests and responses"),
         arg_lit0("v", "verbose", "Verbose output"),
         arg_param_end
@@ -1761,7 +1761,7 @@ static int CmdHFGPInfo(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("w", "wired", "Send data via contact (iso7816) interface. (def: Contactless)"),
+        arg_lit0("w", "wired", "Send data via contact ( iso7816 ) interface. ( def: Contactless )"),
         arg_lit0("a", "apdu", "Show APDU requests and responses"),
         arg_lit0("v", "verbose", "Verbose output"),
         arg_param_end
@@ -1787,15 +1787,15 @@ static int CmdHFGPCrs(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf gp crs",
                   "List contactless applets registered in the GlobalPlatform CRS\n"
-                  "(Contactless Registry Service). GET STATUS on the CRS needs no keys.",
+                  "( Contactless Registry Service ). GET STATUS on the CRS needs no keys.",
                   "hf gp crs\n"
                   "hf gp crs --aid A000000809     -> only CCC digital key applets\n"
                   "hf gp crs -w                   -> use contact interface");
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "aid", "<hex>", "AID or partial AID to search for (def: all)"),
-        arg_lit0("w", "wired", "Send data via contact (iso7816) interface. (def: Contactless)"),
+        arg_str0(NULL, "aid", "<hex>", "AID or partial AID to search for ( def: all )"),
+        arg_lit0("w", "wired", "Send data via contact ( iso7816 ) interface. ( def: Contactless )"),
         arg_lit0("a", "apdu", "Show APDU requests and responses"),
         arg_lit0("v", "verbose", "Verbose output"),
         arg_param_end
@@ -2756,7 +2756,7 @@ static int CmdHFGPAuth(const char *Cmd) {
                   "Open a GlobalPlatform secure channel, SCP02 or SCP03 with AES-128 keys.\n"
                   "The card cryptogram is checked before EXTERNAL AUTHENTICATE is sent, so a wrong key\n"
                   "or diversification stops there. Some cards count INITIALIZE UPDATE too.\n"
-                  "Security level: 00 none, 01 C-MAC, 03 C-DEC C-MAC, 11 / 13 with R-MAC, 33 R-ENC (SCP03)",
+                  "Security level: 00 none, 01 C-MAC, 03 C-DEC C-MAC, 11 / 13 with R-MAC, 33 R-ENC ( SCP03 )",
                   "hf gp auth                                     -> GP test key 404142..4F\n"
                   "hf gp auth -k 404142434445464748494A4B4C4D4E4F --sl 13\n"
                   "hf gp auth --enc <hex> --mac <hex> --dek <hex> --kdf emv\n"
@@ -2764,17 +2764,17 @@ static int CmdHFGPAuth(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "aid", "<hex>", "Security domain AID (def: A000000151000000)"),
+        arg_str0(NULL, "aid", "<hex>", "Security domain AID ( def: A000000151000000 )"),
         arg_str0("k", "key", "<hex>", "Key for ENC, MAC and DEK, 16 bytes"),
         arg_str0(NULL, "enc", "<hex>", "ENC key, 16 bytes"),
         arg_str0(NULL, "mac", "<hex>", "MAC key, 16 bytes"),
         arg_str0(NULL, "dek", "<hex>", "DEK key, 16 bytes"),
-        arg_int0(NULL, "kvn", "<dec>", "Key version number (def: 0, any)"),
-        arg_str0(NULL, "sl", "<hex>", "Security level (def: 03)"),
-        arg_str0("i", NULL, "<hex>", "SCP02 i parameter (def: from Card Recognition Data, else 55)"),
-        arg_str0(NULL, "kdf", "<str>", "Key diversification: none, emv, visa2, visa, kdf3 (def: try all)"),
+        arg_int0(NULL, "kvn", "<dec>", "Key version number ( def: 0, any )"),
+        arg_str0(NULL, "sl", "<hex>", "Security level ( def: 03 )"),
+        arg_str0("i", NULL, "<hex>", "SCP02 i parameter ( def: from Card Recognition Data, else 55 )"),
+        arg_str0(NULL, "kdf", "<str>", "Key diversification: none, emv, visa2, visa, kdf3 ( def: try all )"),
         arg_lit0(NULL, "s16", "SCP03 with 16 byte challenges and MACs"),
-        arg_lit0("w", "wired", "Send data via contact (iso7816) interface. (def: Contactless)"),
+        arg_lit0("w", "wired", "Send data via contact ( iso7816 ) interface. ( def: Contactless )"),
         arg_lit0("a", "apdu", "Show APDU requests and responses"),
         arg_lit0("v", "verbose", "Verbose output"),
         arg_param_end

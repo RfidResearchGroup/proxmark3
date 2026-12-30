@@ -738,8 +738,8 @@ int CmdWs(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "host", "<ip>", "address to listen on (def 127.0.0.1)"),
-        arg_int0(NULL, "port", "<dec>", "port to listen on (def 8080)"),
+        arg_str0(NULL, "host", "<ip>", "address to listen on ( def 127.0.0.1 )"),
+        arg_int0(NULL, "port", "<dec>", "port to listen on ( def 8080 )"),
         arg_lit0(NULL, "echo", "also print command output in this console"),
         arg_param_end
     };

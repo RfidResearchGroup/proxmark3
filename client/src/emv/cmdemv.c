@@ -675,8 +675,8 @@ static int emv_cvm_evaluate(const struct tlvdb *db, emv_cvm_result_t *out) {
 static int CmdEMVCVM(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "emv cvm", "Evaluate Book 3 CVM rules offline; no PIN or biometric commands are sent.\n"
-                  "Supply CVM List (8E), Terminal Capabilities (9F33), and transaction context.\n"
-                  "Captured CVM Results (9F34) can supply the outcome of PIN verification.\n",
+                  "Supply CVM List ( 8E ), Terminal Capabilities ( 9F33 ), and transaction context.\n"
+                  "Captured CVM Results ( 9F34 ) can supply the outcome of PIN verification.\n",
                   "emv cvm 8e0a00000000000000001f009f3303000800\n");
     void *argtable[] = {arg_param_begin, arg_strx1(NULL, NULL, "<hex>", "EMV context in BER-TLV format"), arg_param_end};
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1294,8 +1294,8 @@ static int CmdEMVAnalyze(const char *Cmd) {
         arg_lit0("v", "verbose", "Print the complete decoded TLV tree before analysis"),
         arg_lit0("a", "apdu", "Show APDU requests and responses during automatic card collection"),
         arg_lit0("w", "wired", "Use the contact interface, or contact processing rules for offline data"),
-        arg_lit0(NULL, "gpo", "Validate one GPO response (template 80 or 77)"),
-        arg_lit0(NULL, "ac", "Validate one GENERATE AC response (template 80 or 77)"),
+        arg_lit0(NULL, "gpo", "Validate one GPO response ( template 80 or 77 )"),
+        arg_lit0(NULL, "ac", "Validate one GENERATE AC response ( template 80 or 77 )"),
         arg_strx0(NULL, NULL, "<hex>", "Optional BER-TLV encoded EMV data"),
         arg_param_end
     };
@@ -1371,13 +1371,13 @@ static int CmdEMVAction(const char *Cmd) {
                   "emv action --tvr 8000000000 --unavailable --iac-default 0000000000\n");
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "tvr", "<hex>", "Terminal Verification Results (5 bytes)"),
-        arg_str0(NULL, "iac-denial", "<hex>", "Issuer Action Code - Denial (5 bytes)"),
-        arg_str0(NULL, "iac-online", "<hex>", "Issuer Action Code - Online (5 bytes)"),
-        arg_str0(NULL, "iac-default", "<hex>", "Issuer Action Code - Default (5 bytes)"),
-        arg_str0(NULL, "tac-denial", "<hex>", "Terminal Action Code - Denial (5 bytes)"),
-        arg_str0(NULL, "tac-online", "<hex>", "Terminal Action Code - Online (5 bytes)"),
-        arg_str0(NULL, "tac-default", "<hex>", "Terminal Action Code - Default (5 bytes)"),
+        arg_str1(NULL, "tvr", "<hex>", "Terminal Verification Results ( 5 bytes )"),
+        arg_str0(NULL, "iac-denial", "<hex>", "Issuer Action Code - Denial ( 5 bytes )"),
+        arg_str0(NULL, "iac-online", "<hex>", "Issuer Action Code - Online ( 5 bytes )"),
+        arg_str0(NULL, "iac-default", "<hex>", "Issuer Action Code - Default ( 5 bytes )"),
+        arg_str0(NULL, "tac-denial", "<hex>", "Terminal Action Code - Denial ( 5 bytes )"),
+        arg_str0(NULL, "tac-online", "<hex>", "Terminal Action Code - Online ( 5 bytes )"),
+        arg_str0(NULL, "tac-default", "<hex>", "Terminal Action Code - Default ( 5 bytes )"),
         arg_lit0(NULL, "unavailable", "Online-capable terminal could not obtain an online response"),
         arg_lit0(NULL, "offline-only", "Offline-only terminal; evaluate Default after Denial"),
         arg_param_end
@@ -1571,7 +1571,7 @@ static int CmdEMVGetData(const char *Cmd) {
 static int CmdEMVExternalAuthenticate(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "emv extauth",
-                  "Execute EXTERNAL AUTHENTICATE with issuer authentication data (tag 91 value).\n"
+                  "Execute EXTERNAL AUTHENTICATE with issuer authentication data ( tag 91 value ).\n"
                   "The application must already be selected and processing initiated.\n",
                   "emv extauth -ka 1122334455667788\n");
     void *argtable[] = {
@@ -2023,9 +2023,9 @@ static int CmdEMVSelect(const char *Cmd) {
         arg_lit0("k",  "keep",    "Keep field for next command"),
         arg_lit0("a",  "apdu",    "Show APDU requests and responses"),
         arg_lit0("t",  "tlv",     "TLV decode results"),
-        arg_lit0("w",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_lit0("w",  "wired",   "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
         arg_str1(NULL, NULL, "<hex>", "Applet AID"),
-        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface (default)"),
+        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface ( default )"),
         arg_lit0(NULL, "t1", "use protocol T=1 on the contact interface"),
         arg_param_end
     };
@@ -2091,11 +2091,11 @@ static int CmdEMVSmartToNFC(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "emv smart2nfc",
                   "Executes ISO14443a payment, TX using ISO7816 interface for authentication",
-                  "emv smart2nfc -t     -> test that the attached card is working (must be VISA)\n");
+                  "emv smart2nfc -t     -> test that the attached card is working ( must be VISA )\n");
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("t",  "test",    "test that the attached card is working (must be VISA)"),
+        arg_lit0("t",  "test",    "test that the attached card is working ( must be VISA )"),
         arg_str0("u", "uid", "<hex>", "optional 7 hex bytes UID"),
         arg_param_end
     };
@@ -2196,8 +2196,8 @@ static int CmdEMVSearch(const char *Cmd) {
         arg_lit0("k",  "keep",    "Keep field ON for next command"),
         arg_lit0("a",  "apdu",    "Show APDU requests and responses"),
         arg_lit0("t",  "tlv",     "TLV decode results of selected applets"),
-        arg_lit0("w",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
-        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface (default)"),
+        arg_lit0("w",  "wired",   "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
+        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface ( default )"),
         arg_lit0(NULL, "t1", "use protocol T=1 on the contact interface"),
         arg_param_end
     };
@@ -2274,12 +2274,12 @@ static int CmdEMVPPSE(const char *Cmd) {
         arg_param_begin,
         arg_lit0("s",  "select",  "Activate field and select card"),
         arg_lit0("k",  "keep",    "Keep field ON for next command"),
-        arg_lit0("1",  "pse",     "PSE (1PAY.SYS.DDF01) mode"),
-        arg_lit0("2",  "ppse",    "PPSE (2PAY.SYS.DDF01) mode (def)"),
+        arg_lit0("1",  "pse",     "PSE ( 1PAY.SYS.DDF01 ) mode"),
+        arg_lit0("2",  "ppse",    "PPSE ( 2PAY.SYS.DDF01 ) mode ( def )"),
         arg_lit0("a",  "apdu",    "Show APDU requests and responses"),
         arg_lit0("t",  "tlv",     "TLV decode results of selected applets"),
-        arg_lit0("w",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
-        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface (default)"),
+        arg_lit0("w",  "wired",   "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
+        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface ( default )"),
         arg_lit0(NULL, "t1", "use protocol T=1 on the contact interface"),
         arg_param_end
     };
@@ -2353,8 +2353,8 @@ static int CmdEMVGPO(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "emv gpo",
-                  "Executes Get Processing Options command. It returns data in TLV format (0x77 - format2)\n"
-                  "or plain format (0x80 - format1). Needs a EMV applet to be selected.",
+                  "Executes Get Processing Options command. It returns data in TLV format ( 0x77 - format2 )\n"
+                  "or plain format ( 0x80 - format1 ). Needs a EMV applet to be selected.",
                   "emv gpo -k              -> execute GPO\n"
                   "emv gpo -t 01020304     -> execute GPO with 4-byte PDOL data, show result in TLV\n"
                   "emv gpo -pmt 9F 37 04   -> load params from file, make PDOL data from PDOL, execute GPO with PDOL, show result in TLV\n");
@@ -2363,12 +2363,12 @@ static int CmdEMVGPO(const char *Cmd) {
         arg_param_begin,
         arg_lit0("k",  "keep",    "Keep field ON for next command"),
         arg_lit0("p",  "params",  "Load parameters from `emv_defparams.json` file for PDOLdata making from PDOL and parameters"),
-        arg_lit0("m",  "make",    "Make PDOLdata from PDOL (tag 9F38) and parameters (def: uses default parameters)"),
+        arg_lit0("m",  "make",    "Make PDOLdata from PDOL ( tag 9F38 ) and parameters ( def: uses default parameters )"),
         arg_lit0("a",  "apdu",    "Show APDU requests and responses"),
         arg_lit0("t",  "tlv",     "TLV decode results of selected applets"),
-        arg_lit0("w",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_lit0("w",  "wired",   "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
         arg_strx0(NULL,  NULL,    "<hex>", "PDOLdata/PDOL"),
-        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface (default)"),
+        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface ( default )"),
         arg_lit0(NULL, "t1", "use protocol T=1 on the contact interface"),
         arg_param_end
     };
@@ -2495,9 +2495,9 @@ static int CmdEMVReadRecord(const char *Cmd) {
         arg_lit0("k",  "keep",    "Keep field ON for next command"),
         arg_lit0("a",  "apdu",    "Show APDU requests and responses"),
         arg_lit0("t",  "tlv",     "TLV decode results of selected applets"),
-        arg_lit0("w",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_lit0("w",  "wired",   "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
         arg_strx1(NULL, NULL,     "<hex>", "<SFI 1 byte><SFIrecord 1 byte"),
-        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface (default)"),
+        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface ( default )"),
         arg_lit0(NULL, "t1", "use protocol T=1 on the contact interface"),
         arg_param_end
     };
@@ -2571,12 +2571,12 @@ static int CmdEMVAC(const char *Cmd) {
         arg_lit0("c",  "cda",      "Executes CDA transaction. Needs to get SDAD in results."),
         arg_str0("d",  "decision", "<aac|tc|arqc>", "Terminal decision. aac - declined, tc - approved, arqc - online authorisation requested"),
         arg_lit0("p",  "params",   "Load parameters from `emv_defparams.json` file for CDOLdata making from CDOL and parameters"),
-        arg_lit0("m",  "make",     "Make CDOLdata from CDOL (tag 8C and 8D) and parameters (def: use default parameters)"),
+        arg_lit0("m",  "make",     "Make CDOLdata from CDOL ( tag 8C and 8D ) and parameters ( def: use default parameters )"),
         arg_lit0("a",  "apdu",     "Show APDU requests and responses"),
         arg_lit0("t",  "tlv",      "TLV decode results of selected applets"),
-        arg_lit0("w",  "wired",    "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_lit0("w",  "wired",    "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
         arg_strx1(NULL, NULL,      "<hex>", "CDOLdata/CDOL"),
-        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface (default)"),
+        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface ( default )"),
         arg_lit0(NULL, "t1", "use protocol T=1 on the contact interface"),
         arg_param_end
     };
@@ -2755,8 +2755,8 @@ static int CmdEMVGenerateChallenge(const char *Cmd) {
         arg_param_begin,
         arg_lit0("k",  "keep",    "Keep field ON for next command"),
         arg_lit0("a",  "apdu",    "Show APDU requests and responses"),
-        arg_lit0("w",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
-        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface (default)"),
+        arg_lit0("w",  "wired",   "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
+        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface ( default )"),
         arg_lit0(NULL, "t1", "use protocol T=1 on the contact interface"),
         arg_lit0("s", "select", "Select an EMV application and run GPO first"),
         arg_param_end
@@ -2836,12 +2836,12 @@ static int CmdEMVInternalAuthenticate(const char *Cmd) {
         arg_param_begin,
         arg_lit0("k",  "keep",    "Keep field ON for next command"),
         arg_lit0("p",  "params",  "Load parameters from `emv_defparams.json` file for DDOLdata making from DDOL and parameters"),
-        arg_lit0("m",  "make",    "Make DDOLdata from DDOL (tag 9F49) and parameters (def: use default parameters)"),
+        arg_lit0("m",  "make",    "Make DDOLdata from DDOL ( tag 9F49 ) and parameters ( def: use default parameters )"),
         arg_lit0("a",  "apdu",    "Show APDU requests and responses"),
         arg_lit0("t",  "tlv",     "TLV decode results of selected applets"),
-        arg_lit0("w",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_lit0("w",  "wired",   "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
         arg_strx1(NULL, NULL,     "<hex>", "DDOLdata/DDOL"),
-        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface (default)"),
+        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface ( default )"),
         arg_lit0(NULL, "t1", "use protocol T=1 on the contact interface"),
         arg_param_end
     };
@@ -3304,11 +3304,11 @@ static int CmdEMVExec(const char *Cmd) {
         arg_lit0(NULL, "force",    "Force search AID. Search AID instead of execute PPSE"),
         arg_rem("By default:",     "Transaction type - MSD"),
         arg_lit0(NULL, "qvsdc",    "Transaction type - qVSDC or M/Chip"),
-        arg_lit0("c",  "qvsdccda", "Transaction type - qVSDC or M/Chip plus CDA (SDAD generation)"),
+        arg_lit0("c",  "qvsdccda", "Transaction type - qVSDC or M/Chip plus CDA ( SDAD generation )"),
         arg_lit0("x",  "vsdc",     "Transaction type - VSDC. For test only. Not a standard behavior"),
         arg_lit0("g",  "acgpo",    "VISA. generate AC from GPO"),
-        arg_lit0("w",  "wired",    "Send data via contact (iso7816) interface. (def: Contactless interface)"),
-        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface (default)"),
+        arg_lit0("w",  "wired",    "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
+        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface ( default )"),
         arg_lit0(NULL, "t1", "use protocol T=1 on the contact interface"),
         arg_lit0(NULL, "online", "Contact only: request ARQC and retain state for emv complete"),
         arg_param_end
@@ -4177,13 +4177,13 @@ static int CmdEMVScan(const char *Cmd) {
         arg_lit0("j",  "jload",    "Load transaction parameters from `emv_defparams.json` file"),
         arg_rem("By default:",     "Transaction type - MSD"),
         arg_lit0(NULL,  "qvsdc",   "Transaction type - qVSDC or M/Chip"),
-        arg_lit0("c",  "qvsdccda", "Transaction type - qVSDC or M/Chip plus CDA (SDAD generation)"),
+        arg_lit0("c",  "qvsdccda", "Transaction type - qVSDC or M/Chip plus CDA ( SDAD generation )"),
         arg_lit0("x",  "vsdc",     "Transaction type - VSDC. For test only. Not a standard behavior"),
         arg_lit0("g",  "acgpo",    "VISA. generate AC from GPO"),
-        arg_lit0("m",  "merge",    "Merge output file with card's data. (warning: the file may be corrupted!)"),
-        arg_lit0("w",  "wired",    "Send data via contact (iso7816) interface. (def: Contactless interface)"),
-        arg_str0(NULL,  NULL,      "<fn>", "JSON output file name (optional; default: emv-scan.json)"),
-        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface (default)"),
+        arg_lit0("m",  "merge",    "Merge output file with card's data. ( warning: the file may be corrupted! )"),
+        arg_lit0("w",  "wired",    "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
+        arg_str0(NULL,  NULL,      "<fn>", "JSON output file name ( optional; default: emv-scan.json )"),
+        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface ( default )"),
         arg_lit0(NULL, "t1", "use protocol T=1 on the contact interface"),
         arg_param_end
     };
@@ -5349,7 +5349,7 @@ static int CmdEMVKeyCheck(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_strx1("m", "modulus", "<hex>", "RSA public modulus, up to 4096 bits"),
-        arg_strx0("e", "exponent", "<hex>", "RSA public exponent (normally 03 or 010001)"),
+        arg_strx0("e", "exponent", "<hex>", "RSA public exponent ( normally 03 or 010001 )"),
         arg_strx0("p", "peer", "<hex>", "second RSA modulus for a shared-factor check"),
         arg_param_end
     };
@@ -5396,8 +5396,8 @@ static int CmdEMVRoca(const char *Cmd) {
         arg_param_begin,
         arg_lit0(NULL, "test",   "Perform self tests"),
         arg_lit0("a",  "apdu",     "Show APDU requests and responses"),
-        arg_lit0("w",  "wired",    "Send data via contact (iso7816) interface. (def: Contactless interface)"),
-        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface (default)"),
+        arg_lit0("w",  "wired",    "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
+        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface ( default )"),
         arg_lit0(NULL, "t1", "use protocol T=1 on the contact interface"),
         arg_param_end
     };
@@ -5793,12 +5793,12 @@ static int CmdEMVReader(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("w", "wired", "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_lit0("w", "wired", "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
         arg_lit0("v", "verbose", "Verbose output"),
         arg_lit0("a", "apdu", "Show APDU requests and responses"),
         arg_lit0("@",  NULL,   "continuous reader mode"),
         arg_lit0(NULL, "analyze", "Run complete EMV validation on the collected card profile"),
-        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface (default)"),
+        arg_lit0(NULL, "t0", "use protocol T=0 on the contact interface ( default )"),
         arg_lit0(NULL, "t1", "use protocol T=1 on the contact interface"),
         arg_param_end
     };
@@ -6083,9 +6083,9 @@ static command_t CommandTable[] =  {
     {"challenge",   CmdEMVGenerateChallenge,        IfPm3Iso14443,   "Generate challenge"},
     {"complete",    CmdEMVComplete,                 IfPm3Smartcard,  "Complete a pending contact transaction using issuer response data"},
     {"exec",        CmdEMVExec,                     IfPm3Iso14443,   "Executes EMV contactless transaction"},
-    {"extauth",     CmdEMVExternalAuthenticate,     IfPm3Iso14443,   "Verify issuer authentication data (selected application required)"},
+    {"extauth",     CmdEMVExternalAuthenticate,     IfPm3Iso14443,   "Verify issuer authentication data ( selected application required )"},
     {"genac",       CmdEMVAC,                       IfPm3Iso14443,   "Generate ApplicationCryptogram"},
-    {"getdata",     CmdEMVGetData,                  IfPm3Iso14443,   "Read an application data object (selected application required)"},
+    {"getdata",     CmdEMVGetData,                  IfPm3Iso14443,   "Read an application data object ( selected application required )"},
     {"gpo",         CmdEMVGPO,                      IfPm3Iso14443,   "Execute GetProcessingOptions"},
     {"intauth",     CmdEMVInternalAuthenticate,     IfPm3Iso14443,   "Internal authentication"},
     {"pse",         CmdEMVPPSE,                     IfPm3Iso14443,   "Execute PPSE. It selects 2PAY.SYS.DDF01 or 1PAY.SYS.DDF01 directory"},

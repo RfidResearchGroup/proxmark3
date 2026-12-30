@@ -198,7 +198,7 @@ static int CmdIOProxDemod(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("r", "raw", "<hex>", "raw hex bytes (8 bytes)"),
+        arg_str0("r", "raw", "<hex>", "raw hex bytes ( 8 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -275,8 +275,8 @@ static int CmdIOProxSim(const char *Cmd) {
         arg_u64_0(NULL, "vn", "<dec>", "8bit version"),
         arg_u64_0(NULL, "fc", "<dec>", "8bit facility code"),
         arg_u64_0(NULL, "cn", "<dec>", "16bit card number"),
-        arg_str0(NULL, "ssf", "<hex>", "Kantech SSF 2-byte prefix (version+fc hex)"),
-        arg_str0("r", "raw", "<hex>", "raw hex bytes (8 bytes)"),
+        arg_str0(NULL, "ssf", "<hex>", "Kantech SSF 2-byte prefix ( version+fc hex )"),
+        arg_str0("r", "raw", "<hex>", "raw hex bytes ( 8 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -383,8 +383,8 @@ static int CmdIOProxClone(const char *Cmd) {
         arg_u64_0(NULL, "vn", "<dec>", "8bit version"),
         arg_u64_0(NULL, "fc", "<dec>", "8bit facility code"),
         arg_u64_0(NULL, "cn", "<dec>", "16bit card number"),
-        arg_str0(NULL, "ssf", "<hex>", "Kantech SSF 2-byte prefix (version+fc hex)"),
-        arg_str0("r", "raw", "<hex>", "raw hex bytes (8 bytes)"),
+        arg_str0(NULL, "ssf", "<hex>", "Kantech SSF 2-byte prefix ( version+fc hex )"),
+        arg_str0("r", "raw", "<hex>", "raw hex bytes ( 8 bytes )"),
         arg_lit0(NULL, "q5", "optional - specify writing to Q5/T5555 tag"),
         arg_lit0(NULL, "em", "optional - specify writing to EM4305/4469 tag"),
         arg_param_end

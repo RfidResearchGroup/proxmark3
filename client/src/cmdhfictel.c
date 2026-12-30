@@ -212,7 +212,7 @@ static int CmdHFIctelRdBl(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int1("b", "blk", "<dec>", "block number (0-15)"),
+        arg_int1("b", "blk", "<dec>", "block number ( 0-15 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -254,7 +254,7 @@ static int CmdHFIctelRdBl(const char *Cmd) {
 static int CmdHFIctelDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf ictel dump",
-                  "Dump all blocks of a NTT IC telephone card to file (bin/json)\n"
+                  "Dump all blocks of a NTT IC telephone card to file ( bin/json )\n"
                   "Refused or unanswered blocks are saved as 00, the json holds each block's status.\n"
                   "If no <name> given, UID will be used as filename",
                   "hf ictel dump\n"

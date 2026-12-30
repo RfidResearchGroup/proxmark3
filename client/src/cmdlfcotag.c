@@ -435,8 +435,8 @@ static int CmdCOTAGDemod(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("v", "verbose", "verbose output"),
-        arg_int0("c", "clk", "<dec>", "set clock manually (def " STR(LF_COTAG_CLOCK) ")"),
-        arg_int0("t", "threshold", "<dec>", "set high value threshold manually (def: auto-detected)"),
+        arg_int0("c", "clk", "<dec>", "set clock manually ( def " STR(LF_COTAG_CLOCK) ")"),
+        arg_int0("t", "threshold", "<dec>", "set high value threshold manually ( def: auto-detected )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -452,7 +452,7 @@ static int CmdCOTAGReader(const char *Cmd) {
     CLIParserInit(&ctx, "lf cotag reader",
                   "Read a COTAG tag.\n"
                   " - use " _YELLOW_("`lf config`") _CYAN_(" to set parameters except divisor "
-                                                           "(which is assumed " STR(LF_COTAG_DIVISOR) " for cotag. Use --divisor to override).\n")
+                                                           "( which is assumed " STR(LF_COTAG_DIVISOR) " for cotag. Use --divisor to override ).\n")
                   _CYAN_(" - use ") _YELLOW_("`data plot`") _CYAN_(" to look at it.\n")
                   _CYAN_(" - use ") _YELLOW_("`lf cotag demod`") _CYAN_(" to try to demodulate it.\n")
                   _CYAN_("If the number of samples is more than the device memory limit, ")
@@ -466,7 +466,7 @@ static int CmdCOTAGReader(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0("s", "samples", "<dec>", "number of samples to collect (def " STR(LF_COTAG_DEF_SAMPLES_READ) ")"),
+        arg_u64_0("s", "samples", "<dec>", "number of samples to collect ( def " STR(LF_COTAG_DEF_SAMPLES_READ) ")"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_lit0("@", NULL, "continuous reading mode"),
         arg_int0(NULL, "divisor", "<19-255>", "Manually set freq divisor"),
@@ -558,11 +558,11 @@ static int CmdCOTAGSim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("r", "raw", "<hex>", "raw data to answer with, " STR(LF_COTAG_SIM_MIN_BYTES) " to " STR(LF_COTAG_SIM_DATA_LEN) " bytes (64-128 bits)"),
-        arg_int0("n", "repeat", "<1-" STR(LF_COTAG_SIM_MAX_REPEATS) ">", "repeat data frame this many times per answer (def 1)"),
-        arg_lit0(NULL, "active", "simulate tag with active tx instead (may give better range but may not work with all readers)"),
-        arg_int0(NULL, "hb_delay_us", "<2900-2918>", "custom half bit delay [us] for active mode (should be around 2909)"),
-        arg_int0(NULL, "floor", "<16-65535>", "minimum rise threshold for activation detection (def " STR(LF_COTAG_SIM_FLOOR) ")"),
+        arg_str0("r", "raw", "<hex>", "raw data to answer with, " STR(LF_COTAG_SIM_MIN_BYTES) " to " STR(LF_COTAG_SIM_DATA_LEN) " bytes ( 64-128 bits )"),
+        arg_int0("n", "repeat", "<1-" STR(LF_COTAG_SIM_MAX_REPEATS) ">", "repeat data frame this many times per answer ( def 1 )"),
+        arg_lit0(NULL, "active", "simulate tag with active tx instead ( may give better range but may not work with all readers )"),
+        arg_int0(NULL, "hb_delay_us", "<2900-2918>", "custom half bit delay [us] for active mode ( should be around 2909 )"),
+        arg_int0(NULL, "floor", "<16-65535>", "minimum rise threshold for activation detection ( def " STR(LF_COTAG_SIM_FLOOR) ")"),
         arg_lit0("v", "verbose", "report detected reader activation while answering"),
         arg_param_end
     };

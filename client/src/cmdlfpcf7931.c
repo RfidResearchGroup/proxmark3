@@ -445,9 +445,9 @@ static int CmdLFPCF7931Config(const char *Cmd) {
         arg_param_begin,
         arg_lit0("r", "reset", "Reset configuration to default values"),
         arg_str0("p", "pwd", "<hex>", "Password, 7bytes, LSB-order"),
-        arg_u64_0("d", "delay", "<dec>", "Tag initialization delay (in us)"),
-        arg_int0(NULL, "lw", "<dec>", "offset, low pulses width (in us), optional!"),
-        arg_int0(NULL, "lp", "<dec>", "offset, low pulses position (in us), optional!"),
+        arg_u64_0("d", "delay", "<dec>", "Tag initialization delay ( in us )"),
+        arg_int0(NULL, "lw", "<dec>", "offset, low pulses width ( in us ), optional!"),
+        arg_int0(NULL, "lp", "<dec>", "offset, low pulses position ( in us ), optional!"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -584,7 +584,7 @@ static command_t CommandTable[] = {
     {"help",   CmdHelp,            AlwaysAvailable, "This help"},
     {"reader", CmdLFPCF7931Reader, IfPm3Lf,         "Read content of a PCF7931 transponder"},
     {"write",  CmdLFPCF7931Write,  IfPm3Lf,         "Write data on a PCF7931 transponder."},
-    {"config", CmdLFPCF7931Config, AlwaysAvailable, "Configure the password, the tags initialization delay and time offsets (optional)"},
+    {"config", CmdLFPCF7931Config, AlwaysAvailable, "Configure the password, the tags initialization delay and time offsets ( optional )"},
     {NULL, NULL, NULL, NULL}
 };
 

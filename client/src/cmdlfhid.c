@@ -400,12 +400,12 @@ static int CmdHIDClone(const char *Cmd) {
     CLIParserInit(&ctx, "lf hid clone",
                   "clone a HID Prox tag to a T55x7, Q5/T5555 or EM4305/4469 tag.\n"
                   "Tag must be on the antenna when issuing this command.",
-                  "lf hid clone -r 2006ec0c86                      -> write raw value for T55x7 tag (HID 10301 26 bit)\n"
+                  "lf hid clone -r 2006ec0c86                      -> write raw value for T55x7 tag ( HID 10301 26 bit )\n"
                   "lf hid clone --bin 10001111100000001010100011  -> write binary HID payload for T55x7 tag\n"
                   "lf hid clone --new 068F80A8C0                  -> write PACS-encoded HID payload for T55x7 tag\n"
-                  "lf hid clone -r 2e0ec00c87                      -> write raw value for T55x7 tag (HID Corporate 35 bit)\n"
-                  "lf hid clone -r 09e00000000001f0760643c3        -> write raw value for T55x7 tag (HID P10001 40 bit)\n"
-                  "lf hid clone -r 09e000000001400076000c86        -> write raw value for T55x7 tag (HID Corporate 48 bit)\n"
+                  "lf hid clone -r 2e0ec00c87                      -> write raw value for T55x7 tag ( HID Corporate 35 bit )\n"
+                  "lf hid clone -r 09e00000000001f0760643c3        -> write raw value for T55x7 tag ( HID P10001 40 bit )\n"
+                  "lf hid clone -r 09e000000001400076000c86        -> write raw value for T55x7 tag ( HID Corporate 48 bit )\n"
                   "lf hid clone -w H10301 --fc 118 --cn 1603       -> HID 10301 26 bit, encode for T55x7 tag\n"
                   "lf hid clone -w H10301 --fc 118 --cn 1603 --q5  -> HID 10301 26 bit, encode for Q5/T5555 tag\n"
                   "lf hid clone -w H10301 --fc 118 --cn 1603 --em  -> HID 10301 26 bit, encode for EM4305/4469"
@@ -553,9 +553,9 @@ static int CmdHIDBrute(const char *Cmd) {
         arg_u64_0(NULL, "cn",     "<dec>",   "card number"),
         arg_u64_0("i",  "issue",  "<dec>",   "issue level"),
         arg_u64_0("o", "oem",     "<dec>",   "OEM code"),
-        arg_u64_0("d", "delay",   "<dec>",   "delay betweens attempts in ms. (def is 1000)"),
-        arg_lit0(NULL, "up",                 "direction to increment field value. (def is both directions)"),
-        arg_lit0(NULL, "down",               "direction to decrement field value. (def is both directions)"),
+        arg_u64_0("d", "delay",   "<dec>",   "delay betweens attempts in ms. ( def is 1000 )"),
+        arg_lit0(NULL, "up",                 "direction to increment field value. ( def is both directions )"),
+        arg_lit0(NULL, "down",               "direction to decrement field value. ( def is both directions )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);

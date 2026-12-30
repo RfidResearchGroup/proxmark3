@@ -2466,7 +2466,7 @@ static int CmdPIVInfo(const char *Cmd) {
         arg_param_begin,
         arg_lit0("kK",  "keep",    "Keep field for next command"),
         arg_lit0("aA",  "apdu",    "Show APDU requests and responses"),
-        arg_lit0("wW",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_lit0("wW",  "wired",   "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
         arg_str0(NULL,  "aid", "<hex>", "Applet ID to select. By default A0000003080000100 will be used"),
         arg_str0(NULL,  "pin",     "<dec>", "PIN, 6 to 8 digits"),
         arg_lit0("i",   "images",  "Show the photo and fingerprint minutiae, needs the PIN"),
@@ -2581,7 +2581,7 @@ static int CmdPIVSelect(const char *Cmd) {
         arg_lit0("kK",  "keep",    "Keep field for next command"),
         arg_lit0("aA",  "apdu",    "Show APDU requests and responses"),
         arg_lit0("tT",  "tlv",     "TLV decode results"),
-        arg_lit0("wW",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_lit0("wW",  "wired",   "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
         arg_str0(NULL,  "aid", "<hex>", "Applet ID to select. By default A0000003080000100 will be used"),
         arg_param_end
     };
@@ -2626,7 +2626,7 @@ static int CmdPIVGetData(const char *Cmd) {
         arg_lit0("kK",  "keep",    "Keep field for next command"),
         arg_lit0("aA",  "apdu",    "Show APDU requests and responses"),
         arg_lit0("tT",  "tlv",     "TLV decode results"),
-        arg_lit0("wW",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_lit0("wW",  "wired",   "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
         arg_str0(NULL,  "aid", "<hex>", "Applet ID to select. By default A0000003080000100 will be used"),
         arg_str1(NULL, NULL, "<hex>", "Tag ID to read, between 1 and 3 bytes."),
         arg_param_end
@@ -2696,11 +2696,11 @@ static int CmdPIVAuthenticateSign(const char *Cmd) {
         arg_lit0("kK",  "keep",    "Keep field for next command"),
         arg_lit0("aA",  "apdu",    "Show APDU requests and responses"),
         arg_lit0("tT",  "tlv",     "TLV decode results"),
-        arg_lit0("wW",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_lit0("wW",  "wired",   "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
         arg_str0(NULL,  "aid", "<hex>", "Applet ID to select. By default A0000003080000100 will be used"),
-        arg_str0(NULL,  "nonce", "<hex>", "Nonce to sign, max 256 bytes (def: random)"),
-        arg_int0(NULL,  "slot", "<dec|0xhex>", "Key slot, 0x9A, 0x9C, 0x9D, 0x9E (def: 0x9E, card auth)"),
-        arg_int0(NULL,  "alg", "<dec|0xhex>", "Algorithm, 0x06=RSA-1024, 0x07=RSA-2048, 0x11=ECC-P256, 0x14=ECC-P384 (def: from certificate)"),
+        arg_str0(NULL,  "nonce", "<hex>", "Nonce to sign, max 256 bytes ( def: random )"),
+        arg_int0(NULL,  "slot", "<dec|0xhex>", "Key slot, 0x9A, 0x9C, 0x9D, 0x9E ( def: 0x9E, card auth )"),
+        arg_int0(NULL,  "alg", "<dec|0xhex>", "Algorithm, 0x06=RSA-1024, 0x07=RSA-2048, 0x11=ECC-P256, 0x14=ECC-P384 ( def: from certificate )"),
         arg_str0(NULL,  "pin", "<dec>", "PIN, 6 to 8 digits"),
         arg_param_end
     };
@@ -2790,7 +2790,7 @@ static int CmdPIVScan(const char *Cmd) {
         arg_lit0("kK",  "keep",    "Keep field for next command"),
         arg_lit0("aA",  "apdu",    "Show APDU requests and responses"),
         arg_lit0("tT",  "tlv",     "TLV decode results"),
-        arg_lit0("wW",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_lit0("wW",  "wired",   "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
         arg_str0(NULL,  "aid", "<hex>", "Applet ID to select. By default A0000003080000100 will be used"),
         arg_param_end
     };
@@ -2972,7 +2972,7 @@ static int CmdPIVVerify(const char *Cmd) {
         arg_str0(NULL,  "pin",     "<dec>", "PIN, 6 to 8 digits"),
         arg_lit0("kK",  "keep",    "Keep field for next command"),
         arg_lit0("aA",  "apdu",    "Show APDU requests and responses"),
-        arg_lit0("wW",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_lit0("wW",  "wired",   "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
         arg_str0(NULL,  "aid", "<hex>", "Applet ID to select. By default A0000003080000100 will be used"),
         arg_param_end
     };
@@ -3180,11 +3180,11 @@ static int CmdPIVDump(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("f",   "file",    "<fn>",  "Specify a filename for dump file (def: from the card GUID)"),
+        arg_str0("f",   "file",    "<fn>",  "Specify a filename for dump file ( def: from the card GUID )"),
         arg_lit0(NULL,  "ns",      "no save to file"),
         arg_lit0("kK",  "keep",    "Keep field for next command"),
         arg_lit0("aA",  "apdu",    "Show APDU requests and responses"),
-        arg_lit0("wW",  "wired",   "Send data via contact (iso7816) interface. (def: Contactless interface)"),
+        arg_lit0("wW",  "wired",   "Send data via contact ( iso7816 ) interface. ( def: Contactless interface )"),
         arg_str0(NULL,  "aid", "<hex>", "Applet ID to select. By default A0000003080000100 will be used"),
         arg_str0(NULL,  "pin",     "<dec>", "PIN, 6 to 8 digits"),
         arg_param_end

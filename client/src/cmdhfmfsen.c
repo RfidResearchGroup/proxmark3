@@ -3658,11 +3658,11 @@ int CmdHF14AMfSEN(const char *Cmd) {
         arg_lit0(NULL, "no-oob", "do not include FM11RF08S out-of-bounds sector 32 in key file"),
         arg_lit0(NULL, "reader", "pre-pass: emulate this UID to a reader and digest recovered reader keys"),
         arg_lit0(NULL, "offline-only", "stop after offline filtering, do not verify online"),
-        arg_lit0(NULL, "online-confirm", "only do online confirmation (skip generation if nonces loaded)"),
+        arg_lit0(NULL, "online-confirm", "only do online confirmation ( skip generation if nonces loaded )"),
         arg_int0(NULL, "max-online-candidates", "<n>", "abort online phase if total candidates exceed this limit"),
-        arg_str0(NULL, "parity-mask", "<hex>", "parity filter mask 1..F (default 1 = vetted staticnested_1nt behavior)"),
+        arg_str0(NULL, "parity-mask", "<hex>", "parity filter mask 1..F ( default 1 = vetted staticnested_1nt behavior )"),
         arg_str0(NULL, "suffix", "<txt>", "Add this suffix to generated files"),
-        arg_lit0(NULL, "ns", "no save to file (--keep-nonces still writes its evidence file)"),
+        arg_lit0(NULL, "ns", "no save to file ( --keep-nonces still writes its evidence file )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);

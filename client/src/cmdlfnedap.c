@@ -333,10 +333,10 @@ static int CmdLFNedapClone(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "st", "<dec>", "optional - sub type (0-15, default 5)"),
-        arg_u64_1(NULL, "cc", "<dec>", "customer code (0-255 for subtypes 8-11, otherwise 0-4095)"),
-        arg_u64_1(NULL, "id", "<dec>", "ID (0-999999 for subtypes 8-11, otherwise 0-99999)"),
-        arg_lit0("l", "long", "optional - long (128), default to short (64)"),
+        arg_u64_0(NULL, "st", "<dec>", "optional - sub type ( 0-15, default 5 )"),
+        arg_u64_1(NULL, "cc", "<dec>", "customer code ( 0-255 for subtypes 8-11, otherwise 0-4095 )"),
+        arg_u64_1(NULL, "id", "<dec>", "ID ( 0-999999 for subtypes 8-11, otherwise 0-99999 )"),
+        arg_lit0("l", "long", "optional - long ( 128 ), default to short ( 64 )"),
         arg_lit0(NULL, "q5", "optional - specify writing to Q5/T5555 tag"),
         arg_lit0(NULL, "em", "optional - specify writing to EM4305/4469 tag"),
         arg_param_end
@@ -501,11 +501,11 @@ static int NedapParseProfile(const char *Cmd, bool create, uint8_t data[sizeof((
 
     void *argtable[11] = {
         arg_param_begin,
-        arg_u64_0(NULL, "st", "<dec>", "optional - sub type (0-15, default 5)"),
-        arg_u64_0(NULL, "cc", "<dec>", "customer code (0-255 for subtypes 8-11, otherwise 0-4095)"),
-        arg_u64_0(NULL, "id", "<dec>", "ID (0-999999 for subtypes 8-11, otherwise 0-99999)"),
-        arg_lit0("l", "long", "optional - long (128), default to short (64)"),
-        arg_str0(NULL, "key,km", "<hex>", "master key (8 or 16 bytes); excludes --kchall/--kresp"),
+        arg_u64_0(NULL, "st", "<dec>", "optional - sub type ( 0-15, default 5 )"),
+        arg_u64_0(NULL, "cc", "<dec>", "customer code ( 0-255 for subtypes 8-11, otherwise 0-4095 )"),
+        arg_u64_0(NULL, "id", "<dec>", "ID ( 0-999999 for subtypes 8-11, otherwise 0-99999 )"),
+        arg_lit0("l", "long", "optional - long ( 128 ), default to short ( 64 )"),
+        arg_str0(NULL, "key,km", "<hex>", "master key ( 8 or 16 bytes ); excludes --kchall/--kresp"),
         arg_str0(NULL, "kchall", "<hex>", "8-byte card challenge key; requires --kresp, excludes --km/--key"),
         arg_str0(NULL, "kresp", "<hex>", "8-byte card response key; requires --kchall"),
         arg_str0("f", "file", "<file>", create ? "output profile file; excludes --no-flash" : "input profile file; excludes identity and key arguments")
@@ -518,7 +518,7 @@ static int NedapParseProfile(const char *Cmd, bool create, uint8_t data[sizeof((
 
     CLIParserInit(&ctx, create ? "lf nedap create" : "lf nedap sim",
                   create ?
-                  "Create a Nedap profile for simulation or standalone use (offline).\n"
+                  "Create a Nedap profile for simulation or standalone use ( offline ).\n"
                   "Choose --file for a binary profile or --no-flash for a C initializer.\n"
                   "Use --km to derive card keys, or provide both --kchall and --kresp.\n"
                   "Only card keys are stored in the profile." :
@@ -885,7 +885,7 @@ static int CmdLFNedapAuth(const char *Cmd) {
                   "Without keys, --chall is required; receive the response without verification.\n"
                   "Use --delay to adjust the start of 9A after the selected identity boundary.\n"
                   "The default delay is 3780 carrier cycles for both identity lengths.\n"
-                  "Use --ctrl for a logical control nibble (0..15, default 0).\n"
+                  "Use --ctrl for a logical control nibble ( 0..15, default 0 ).\n"
                   "Use -v for keys and RF framing, -vv for binary streams, --capture for ADC samples.",
                   "lf nedap auth --chall 0123456789ABCDEF --ctrl 0 -vv\n"
                   "lf nedap auth --km 0123456789ABCDEF -vv\n"
@@ -897,14 +897,14 @@ static int CmdLFNedapAuth(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key,km", "<hex>", "Km: 8 bytes (Km1=Km2) or 16 bytes (Km1||Km2)"),
+        arg_str0("k", "key,km", "<hex>", "Km: 8 bytes ( Km1=Km2 ) or 16 bytes ( Km1||Km2 )"),
         arg_str0(NULL, "kchall", "<hex>", "8-byte card challenge key; requires --kresp, excludes --km/--key"),
         arg_str0(NULL, "kresp", "<hex>", "8-byte card response key; requires --kchall"),
         arg_str0(NULL, "rnd", "<hex>", "8-byte RandR; requires a key; otherwise random with a key"),
         arg_str0(NULL, "chall", "<hex>", "8-byte challenge to send directly, with or without keys; excludes --rnd"),
         arg_lit0(NULL, "capture", "download the response ADC samples into GraphBuffer"),
         arg_litn("v", "verbose", 0, 2, "-v: keys, intermediate values and RF framing; -vv: also binary RF streams"),
-        arg_int0(NULL, "delay", "<cycles>", "TX delay after selected ID, default 3780 (0..32768)"),
+        arg_int0(NULL, "delay", "<cycles>", "TX delay after selected ID, default 3780 ( 0..32768 )"),
         arg_lit0(NULL, "id64", "receive only the first 64 identity bits"),
         arg_int0(NULL, "ctrl", "<0..15>", "logical control nibble, default 0; RF prefix = ctrl << 2"),
         arg_param_end
@@ -1602,7 +1602,7 @@ static int CmdLFNedapSniff(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("1", NULL, "decode the current GraphBuffer without capturing"),
-        arg_u64_0("s", "samples", "<dec>", "sample limit (default: 500000; incompatible with -1 and -@)"),
+        arg_u64_0("s", "samples", "<dec>", "sample limit ( default: 500000; incompatible with -1 and -@ )"),
         arg_lit0("v", "verbose", "show sample positions and RF encodings"),
         arg_lit0("@", NULL, "capture continuously until Enter or the device button"),
         arg_param_end

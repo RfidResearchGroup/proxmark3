@@ -187,7 +187,7 @@ static int CmdHFGeldkarteInfo(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("w", "wired", "Send data via contact (iso7816) interface. (def: Contactless)"),
+        arg_lit0("w", "wired", "Send data via contact ( iso7816 ) interface. ( def: Contactless )"),
         arg_lit0("a", "apdu", "Show APDU requests and responses"),
         arg_param_end
     };
@@ -212,7 +212,7 @@ static int CmdHFGeldkarteDump(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
-        arg_lit0("w", "wired", "Send data via contact (iso7816) interface. (def: Contactless)"),
+        arg_lit0("w", "wired", "Send data via contact ( iso7816 ) interface. ( def: Contactless )"),
         arg_lit0("a", "apdu", "Show APDU requests and responses"),
         arg_param_end
     };

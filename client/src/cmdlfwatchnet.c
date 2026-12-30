@@ -283,8 +283,8 @@ static int CmdWatchnetClone(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "fc", "<dec>", "facility code (0..2097151)"),
-        arg_u64_0(NULL, "cn", "<dec>", "card number (32-bit)"),
+        arg_u64_0(NULL, "fc", "<dec>", "facility code ( 0..2097151 )"),
+        arg_u64_0(NULL, "cn", "<dec>", "card number ( 32-bit )"),
         arg_str0("r", "raw", "<hex>", "raw hex data. 12 bytes"),
         arg_lit0(NULL, "q5", "optional - specify writing to Q5/T5555 tag"),
         arg_lit0(NULL, "em", "optional - specify writing to EM4305/4469 tag"),
@@ -390,8 +390,8 @@ static int CmdWatchnetSim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "fc", "<dec>", "facility code (0..2097151)"),
-        arg_u64_0(NULL, "cn", "<dec>", "card number (32-bit)"),
+        arg_u64_0(NULL, "fc", "<dec>", "facility code ( 0..2097151 )"),
+        arg_u64_0(NULL, "cn", "<dec>", "card number ( 32-bit )"),
         arg_str0("r", "raw", "<hex>", "raw hex data. 12 bytes"),
         arg_param_end
     };

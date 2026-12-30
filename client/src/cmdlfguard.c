@@ -269,7 +269,7 @@ static int CmdGuardClone(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_1(NULL, "xor", "<dec>", "8-bit xor value (installation dependant)"),
+        arg_u64_1(NULL, "xor", "<dec>", "8-bit xor value ( installation dependant )"),
         arg_u64_1(NULL, "fmt", "<dec>", "format length 26|36|40"),
         arg_u64_1(NULL, "fc", "<dec>", "8|14-bit value facility code"),
         arg_u64_1(NULL, "cn", "<dec>", "16|20|30-bit value card number"),
@@ -381,7 +381,7 @@ static int CmdGuardSim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_1(NULL, "xor", "<dec>", "8-bit xor value (installation dependant)"),
+        arg_u64_1(NULL, "xor", "<dec>", "8-bit xor value ( installation dependant )"),
         arg_u64_1(NULL, "fmt", "<dec>", "format length 26|36|40"),
         arg_u64_1(NULL, "fc", "<dec>", "8|14-bit value facility code"),
         arg_u64_1(NULL, "cn", "<dec>", "16|20|30-bit value card number"),

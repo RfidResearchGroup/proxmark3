@@ -1365,8 +1365,8 @@ static int CmdGallagherReader(const char *cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "aid",        "<hex>", "Application ID to read (3 bytes). If specified, the CAD is not used"),
-        arg_str0(NULL, "sitekey",    "<hex>", "Site key to compute diversified keys (16 bytes)"),
+        arg_str0(NULL, "aid",        "<hex>", "Application ID to read ( 3 bytes ). If specified, the CAD is not used"),
+        arg_str0(NULL, "sitekey",    "<hex>", "Site key to compute diversified keys ( 16 bytes )"),
         arg_lit0("@",  "continuous",          "Continuous reader mode"),
         arg_lit0(NULL, "apdu",                "Show APDU requests and responses"),
         arg_lit0("v",  "verbose",             "Verbose output"),
@@ -1454,11 +1454,11 @@ static int CmdGallagherClone(const char *cmd) {
         arg_u64_1(NULL, "fc",      "<dec>",    "Facility code. 2 bytes max"),
         arg_u64_1(NULL, "cn",      "<dec>",    "Card number. 3 bytes max"),
         arg_u64_1(NULL, "il",      "<dec>",    "Issue level. 4 bits max"),
-        arg_str0(NULL,  "aid",     "<hex>",    "DESFire: Application ID to write (3 bytes) [default auto]"),
-        arg_str0(NULL,  "sitekey", "<hex>",    "Site key to compute diversified keys (16 bytes)"),
-        arg_str0(NULL,  "cadkey",  "<hex>",    "DESFire: Custom AES key 0 for CAD (16 bytes)"),
-        arg_lit0(NULL,  "nocadupdate",         "DESFire: Don't modify the CAD (only creates the app)"),
-        arg_lit0(NULL,  "noappcreate",         "DESFire: Don't create the app (only modifies the CAD)"),
+        arg_str0(NULL,  "aid",     "<hex>",    "DESFire: Application ID to write ( 3 bytes ) [default auto]"),
+        arg_str0(NULL,  "sitekey", "<hex>",    "Site key to compute diversified keys ( 16 bytes )"),
+        arg_str0(NULL,  "cadkey",  "<hex>",    "DESFire: Custom AES key 0 for CAD ( 16 bytes )"),
+        arg_lit0(NULL,  "nocadupdate",         "DESFire: Don't modify the CAD ( only creates the app )"),
+        arg_lit0(NULL,  "noappcreate",         "DESFire: Don't create the app ( only modifies the CAD )"),
         arg_lit0(NULL,  "apdu",                "Show APDU requests and responses"),
         arg_lit0("v",   "verbose",             "Verbose output"),
         arg_int0(NULL,  "sector",  "<dec>",    "Classic: Sector number [default = 15]"),
@@ -1654,11 +1654,11 @@ static int CmdGallagherDelete(const char *cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "aid",     "<hex>", "Application ID to delete (3 bytes)"),
-        arg_str0(NULL, "sitekey", "<hex>", "Site key to compute diversified keys (16 bytes)"),
-        arg_str0(NULL, "cadkey",  "<hex>", "Custom AES key 0 to modify the Card Application Directory (16 bytes)"),
-        arg_lit0(NULL, "nocadupdate",      "Don't modify the Card Application Directory (only deletes the app)"),
-        arg_lit0(NULL, "noappdelete",      "Don't delete the application (only modifies the CAD)"),
+        arg_str1(NULL, "aid",     "<hex>", "Application ID to delete ( 3 bytes )"),
+        arg_str0(NULL, "sitekey", "<hex>", "Site key to compute diversified keys ( 16 bytes )"),
+        arg_str0(NULL, "cadkey",  "<hex>", "Custom AES key 0 to modify the Card Application Directory ( 16 bytes )"),
+        arg_lit0(NULL, "nocadupdate",      "Don't modify the Card Application Directory ( only deletes the app )"),
+        arg_lit0(NULL, "noappdelete",      "Don't delete the application ( only modifies the CAD )"),
         arg_lit0(NULL, "apdu",             "Show APDU requests and responses"),
         arg_lit0("v",  "verbose",          "Verbose output"),
         arg_param_end
@@ -1735,10 +1735,10 @@ static int CmdGallagherDiversify(const char *cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "aid",     "<hex>", "Application ID for diversification (3 bytes)"),
+        arg_str1(NULL, "aid",     "<hex>", "Application ID for diversification ( 3 bytes )"),
         arg_int0(NULL, "keynum",  "<dec>", "Key number [default = 0]"),
-        arg_str0(NULL, "uid",     "<hex>", "Card UID to delete (4 or 7 bytes)"),
-        arg_str0(NULL, "sitekey", "<hex>", "Site key to compute diversified keys (16 bytes)"),
+        arg_str0(NULL, "uid",     "<hex>", "Card UID to delete ( 4 or 7 bytes )"),
+        arg_str0(NULL, "sitekey", "<hex>", "Site key to compute diversified keys ( 16 bytes )"),
         arg_lit0(NULL, "apdu",             "Show APDU requests and responses"),
         arg_param_end
     };
@@ -1815,7 +1815,7 @@ static int CmdGallagherDecode(const char *cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1(NULL, "data", "<hex>", "Credential block (8 or 16 bytes)"),
+        arg_str1(NULL, "data", "<hex>", "Credential block ( 8 or 16 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, cmd, argtable, false);

@@ -926,8 +926,8 @@ static int CmdHFTopazSim(const char *Cmd) {
     CLIParserInit(&ctx, "hf topaz sim",
                   "Simulate a Topaz 96 or Topaz 512 tag from a dump file.\n"
                   "A json, and the bin of an older client, carry the header ROM; another bin or an\n"
-                  "eml is the memory alone and the header ROM is then 11 48 for 120 bytes (Topaz 96)\n"
-                  "or 12 4C for 512 (Topaz 512), unless `--hr` gives it. Writes from the reader go\n"
+                  "eml is the memory alone and the header ROM is then 11 48 for 120 bytes ( Topaz 96 )\n"
+                  "or 12 4C for 512 ( Topaz 512 ), unless `--hr` gives it. Writes from the reader go\n"
                   "to the emulator memory",
                   "hf topaz sim -f hf-topaz-11223344556677-dump.json\n"
                   "hf topaz sim -f hf-topaz-11223344556677-dump.bin --hr 124C");
@@ -935,7 +935,7 @@ static int CmdHFTopazSim(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "Specify a filename for dump file"),
-        arg_str0(NULL, "hr", "<hex>", "Header ROM, HR0 HR1 (2 hex bytes)"),
+        arg_str0(NULL, "hr", "<hex>", "Header ROM, HR0 HR1 ( 2 hex bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -1111,7 +1111,7 @@ static int CmdHFTopazDump(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf topaz dump",
-                  "Dump TOPAZ tag to file (bin/json)\n"
+                  "Dump TOPAZ tag to file ( bin/json )\n"
                   "If no <name> given, UID will be used as filename",
                   "hf topaz dump\n");
 
@@ -1207,7 +1207,7 @@ static int CmdHFTopazDump(const char *Cmd) {
 static int CmdHFTopazView(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf topaz view",
-                  "Print a Topaz tag dump file (bin/eml/json)",
+                  "Print a Topaz tag dump file ( bin/eml/json )",
                   "hf topaz view -f hf-topaz-04010203-dump.bin");
 
     void *argtable[] = {
@@ -1319,7 +1319,7 @@ static int CmdHFTopazWrBl(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int1(NULL, "blk", "<dec>", "Block number"),
-        arg_str1("d", "data", "<hex>", "Block data (8 hex bytes)"),
+        arg_str1("d", "data", "<hex>", "Block data ( 8 hex bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);

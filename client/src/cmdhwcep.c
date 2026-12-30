@@ -31,11 +31,11 @@
 static int CmdCepLogicStart(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "pm5 cep logic start",
-                  "Start recording CEP bus traffic (PM5 built with PLATFORM_EXTRAS=CEPLOGIC): every SPI1 MOSI/MISO byte\n"
+                  "Start recording CEP bus traffic ( PM5 built with PLATFORM_EXTRAS=CEPLOGIC ): every SPI1 MOSI/MISO byte\n"
                   "and USART1 handshake byte, each with a capture timestamp. Does not\n"
                   "clear a previous capture - use 'pm5 cep logic clear' first for a fresh one.",
                   "pm5 cep logic start\n"
-                  "pm5 cep logic start -i   --> skip FAP-style idle MOSI polls (0xFF/0x00), so the\n"
+                  "pm5 cep logic start -i   --> skip FAP-style idle MOSI polls ( 0xFF/0x00 ), so the\n"
                   "                          4096-entry ring lasts for real traffic, not filler");
     void *argtable[] = {
         arg_param_begin,
@@ -56,7 +56,7 @@ static int CmdCepLogicStart(const char *Cmd) {
 
 static int CmdCepLogicStop(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "pm5 cep logic stop", "Stop recording CEP bus traffic (PM5 built with PLATFORM_EXTRAS=CEPLOGIC).",
+    CLIParserInit(&ctx, "pm5 cep logic stop", "Stop recording CEP bus traffic ( PM5 built with PLATFORM_EXTRAS=CEPLOGIC ).",
                   "pm5 cep logic stop");
     void *argtable[] = {arg_param_begin, arg_param_end};
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -72,7 +72,7 @@ static int CmdCepLogicStop(const char *Cmd) {
 
 static int CmdCepLogicClear(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "pm5 cep logic clear", "Stop recording and discard the captured trace (PM5 built with PLATFORM_EXTRAS=CEPLOGIC).",
+    CLIParserInit(&ctx, "pm5 cep logic clear", "Stop recording and discard the captured trace ( PM5 built with PLATFORM_EXTRAS=CEPLOGIC ).",
                   "pm5 cep logic clear");
     void *argtable[] = {arg_param_begin, arg_param_end};
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -88,7 +88,7 @@ static int CmdCepLogicClear(const char *Cmd) {
 
 static int CmdCepLogicStatus(const char *Cmd) {
     CLIParserContext *ctx;
-    CLIParserInit(&ctx, "pm5 cep logic status", "Show the CEP bus logger's state (PM5 built with PLATFORM_EXTRAS=CEPLOGIC).",
+    CLIParserInit(&ctx, "pm5 cep logic status", "Show the CEP bus logger's state ( PM5 built with PLATFORM_EXTRAS=CEPLOGIC ).",
                   "pm5 cep logic status");
     void *argtable[] = {arg_param_begin, arg_param_end};
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -105,13 +105,13 @@ static int CmdCepLogicStatus(const char *Cmd) {
 static int CmdCepLogicFetch(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "pm5 cep logic fetch",
-                  "Pull the recorded CEP bus trace (PM5 built with PLATFORM_EXTRAS=CEPLOGIC). Byte/timestamp resolution -\n"
+                  "Pull the recorded CEP bus trace ( PM5 built with PLATFORM_EXTRAS=CEPLOGIC ). Byte/timestamp resolution -\n"
                   "every SPI1 MOSI/MISO byte and USART1 handshake byte PM5 itself moved,\n"
                   "with a capture timestamp - not an electrical edge-level capture.\n"
                   "Plain run just prints the count; add -a for the decoded data table,\n"
                   "-f to save a VCD file for PulseView/GTKWave, and/or -g to load the\n"
-                  "trace into this client's own graph window (zoom/pan, decoded\n"
-                  "commands/responses/handshakes as markers).",
+                  "trace into this client's own graph window ( zoom/pan, decoded\n"
+                  "commands/responses/handshakes as markers ).",
                   "pm5 cep logic fetch             --> just show how many entries\n"
                   "pm5 cep logic fetch -a          --> print the decoded data table\n"
                   "pm5 cep logic fetch -f trace     --> save for PulseView/GTKWave\n"
@@ -168,7 +168,7 @@ static command_t CepLogicCommandTable[] = {
     {"clear",  CmdCepLogicClear, IfCep, "Stop and discard the captured trace"},
     {"fetch",  CmdCepLogicFetch, IfCep, "Pull the trace, as a VCD file and/or a plot"},
     {"start",  CmdCepLogicStart, IfCep, "Start recording CEP bus traffic"},
-    {"status", CmdCepLogicStatus, IfCep, "Show recorder state (running/entries/overflow)"},
+    {"status", CmdCepLogicStatus, IfCep, "Show recorder state ( running/entries/overflow )"},
     {"stop",   CmdCepLogicStop,  IfCep, "Stop recording"},
     {NULL, NULL, NULL, NULL}
 };
@@ -188,7 +188,7 @@ static int CmdHelpCep(const char *Cmd);
 
 static command_t CepCommandTable[] = {
     {"help",  CmdHelpCep, AlwaysAvailable, "This help"},
-    {"logic", CmdCepLogic, IfCep, "{ CEP bus logic logger: start/stop/status/fetch (PLATFORM_EXTRAS=CEPLOGIC) }"},
+    {"logic", CmdCepLogic, IfCep, "{ CEP bus logic logger: start/stop/status/fetch ( PLATFORM_EXTRAS=CEPLOGIC ) }"},
     {NULL, NULL, NULL, NULL}
 };
 

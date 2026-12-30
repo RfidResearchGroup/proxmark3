@@ -741,7 +741,7 @@ int CmdHFST25TANdefRead(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf st25ta ndefread",
-                  "Read NFC Data Exchange Format (NDEF) file on ST25TA",
+                  "Read NFC Data Exchange Format ( NDEF ) file on ST25TA",
                   "hf st25ta ndefread -p 82E80053D4CA5C0B656D852CC696C8A1\n"
                   "hf st25ta ndefread -f myfilename -> save raw NDEF to file"
                  );
@@ -874,16 +874,16 @@ static int CmdHFST25TAProtect(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf st25ta protect",
-                  "Change read or write protection for NFC Data Exchange Format (NDEF) file on ST25TA",
+                  "Change read or write protection for NFC Data Exchange Format ( NDEF ) file on ST25TA",
                   "hf st25ta protect -p 82E80053D4CA5C0B656D852CC696C8A1 -r -e -> enable read protection\n"
                   "hf st25ta protect -p 82E80053D4CA5C0B656D852CC696C8A1 -w -d -> disable write protection\n");
 
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("e",  "enable",            "enable protection"),
-        arg_lit0("d",  "disable",           "disable protection (default)"),
+        arg_lit0("d",  "disable",           "disable protection ( default )"),
         arg_lit0("r",  "read",              "change read protection"),
-        arg_lit0("w",  "write",             "change write protection (default)"),
+        arg_lit0("w",  "write",             "change write protection ( default )"),
         arg_str1("p",  "password", "<hex>", "16 byte write password"),
         arg_param_end
     };
@@ -1028,13 +1028,13 @@ static int CmdHFST25TAPwd(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf st25ta pwd",
-                  "Change read or write password for NFC Data Exchange Format (NDEF) file on ST25TA",
+                  "Change read or write password for NFC Data Exchange Format ( NDEF ) file on ST25TA",
                   "hf st25ta pwd -p 82E80053D4CA5C0B656D852CC696C8A1 -r -n 00000000000000000000000000000000 -> change read password\n"
                   "hf st25ta pwd -p 82E80053D4CA5C0B656D852CC696C8A1 -w -n 00000000000000000000000000000000 -> change write password\n");
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("r", "read",              "change the read password (default)"),
+        arg_lit0("r", "read",              "change the read password ( default )"),
         arg_lit0("w", "write",             "change the write password"),
         arg_str1("p", "password", "<hex>", "current 16 byte write password"),
         arg_str1("n", "new",      "<hex>", "new 16 byte password"),

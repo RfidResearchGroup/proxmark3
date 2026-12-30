@@ -1264,7 +1264,7 @@ static int saflok_read_sector(int sector, uint8_t *secdata) {
 static int CmdHFSaflokRead(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf saflok read",
-                  "Read Saflok card (MIFARE Classic only)",
+                  "Read Saflok card ( MIFARE Classic only )",
                   "hf saflok read");
 
     void *argtable[] = {

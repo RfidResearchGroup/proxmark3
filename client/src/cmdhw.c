@@ -694,7 +694,7 @@ static int CmdReadmem(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_u64_0("a", "adr", "<dec>", "flash address to start reading from"),
-        arg_u64_0("l", "len", "<dec>", "length (default 32 or 512KB)"),
+        arg_u64_0("l", "len", "<dec>", "length ( default 32 or 512KB )"),
         arg_str0("f", "file", "<fn>", "save to file"),
         arg_u64_0("c", "cols", "<dec>", "column breaks"),
         arg_lit0("r", "raw", "use raw address mode: read from anywhere, not just flash"),
@@ -772,13 +772,13 @@ static int CmdSetDivisor(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hw setlfdivisor",
-                  "Drive LF antenna at 12 MHz / (divisor + 1).",
+                  "Drive LF antenna at 12 MHz / ( divisor + 1 ).",
                   "hw setlfdivisor -d 88"
                  );
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_1("d", "div", "<dec>", "19 - 255 divisor value (def 95)"),
+        arg_u64_1("d", "div", "<dec>", "19 - 255 divisor value ( def 95 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -828,16 +828,16 @@ static int CmdSetHFThreshold(const char *Cmd) {
                   "Set thresholds in HF/14a and LEGIC mode.\n"
                   "On PM5, omit all options to read the thresholds. Omitted values are preserved on writes.\n"
                   "On PM3 and older PM5 firmware, omitted values default to 7, 20 and 8.",
-                  "hw sethfthresh                   -> show current thresholds (PM5)\n"
+                  "hw sethfthresh                   -> show current thresholds ( PM5 )\n"
                   "hw sethfthresh -t 16             -> change the reader threshold\n"
                   "hw sethfthresh -t 7 -i 20 -l 8   -> restore defaults"
                  );
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("t", "thresh", "<dec>", "14a reader threshold (1-63)"),
-        arg_int0("i", "high", "<dec>", "14a sniff threshold (1-63)"),
-        arg_int0("l", "legic", "<dec>", "LEGIC threshold (0-255)"),
+        arg_int0("t", "thresh", "<dec>", "14a reader threshold ( 1-63 )"),
+        arg_int0("i", "high", "<dec>", "14a sniff threshold ( 1-63 )"),
+        arg_int0("l", "legic", "<dec>", "LEGIC threshold ( 0-255 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -985,15 +985,15 @@ static int CmdDecay(const char *Cmd) {
                   "Measure HF antenna decay after field-off.\n"
                   "Captures how quickly the peak-detect capacitor voltage drops\n"
                   "after the 13.56 MHz field is turned off. Different antenna loading\n"
-                  "(unloaded, booster board, damaged) produces different decay profiles.",
+                  "( unloaded, booster board, damaged ) produces different decay profiles.",
                   "hw decay\n"
                   "hw decay --ms 100  --> stabilize for 100ms before measurement\n"
                   "hw decay --us 5000 --> measure 5ms decay window\n");
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0(NULL, "ms", "<dec>", "Field stabilization time in ms (default: 50)"),
-        arg_int0(NULL, "us", "<dec>", "Measurement window in us (default: 2000)"),
+        arg_int0(NULL, "ms", "<dec>", "Field stabilization time in ms ( default: 50 )"),
+        arg_int0(NULL, "us", "<dec>", "Measurement window in us ( default: 2000 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -1476,9 +1476,9 @@ static int CmdTearoff(const char *Cmd) {
     CLIParserInit(&ctx, "hw tearoff",
                   "Configure a tear-off hook for the next write command supporting tear-off\n"
                   "After having been triggered by a write command, the tear-off hook is deactivated\n"
-                  "Delay (in us) must be between 1 and 65535 (65ms). Precision is about 1/3us.",
+                  "Delay ( in us ) must be between 1 and 65535 ( 65ms ). Precision is about 1/3us.",
                   "hw tearoff --delay 1200 --> define delay of 1200us\n"
-                  "hw tearoff --on --> (re)activate a previously defined delay\n"
+                  "hw tearoff --on --> ( re )activate a previously defined delay\n"
                   "hw tearoff --off --> deactivate a previously activated but not yet triggered hook\n"
                   "hw tearoff --list --> list commands implementing tear-off hooks\n");
 
@@ -1833,7 +1833,7 @@ static command_t CommandTable[] = {
     {"ping", CmdPing, IfPm3Present, "Test if the Proxmark3 is responsive"},
     {"readmem", CmdReadmem, IfPm3Present, "Read from MCU flash"},
     {"reset", CmdReset, IfPm3Present, "Reset the device"},
-    {"setlfdivisor", CmdSetDivisor, IfPm3Lf, "Drive LF antenna at 12MHz / (divisor + 1)"},
+    {"setlfdivisor", CmdSetDivisor, IfPm3Lf, "Drive LF antenna at 12MHz / ( divisor + 1 )"},
     {"sethfthresh", CmdSetHFThreshold, IfPm3Iso14443a, "Set HF thresholds or read them on PM5"},
     {"setmux", CmdSetMux, IfPm3Present, "Set the ADC mux to a specific value"},
     {"standalone", CmdStandalone, IfPm3Present, "Start installed standalone mode on device"},

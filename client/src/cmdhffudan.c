@@ -240,7 +240,7 @@ static int CmdHFFudanReader(const char *Cmd) {
 static int CmdHFFudanDump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fudan dump",
-                  "Dump FUDAN tag to file (bin/json)\n"
+                  "Dump FUDAN tag to file ( bin/json )\n"
                   "If no <name> given, UID will be used as filename",
                   "hf fudan dump -f mydump        --> dump using filename\n"
                  );
@@ -521,7 +521,7 @@ static int CmdHFFudanView(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf fudan view",
-                  "Print a FUDAN dump file (bin/eml/json)",
+                  "Print a FUDAN dump file ( bin/eml/json )",
                   "hf fudan view -f hf-fudan-01020304-dump.bin"
                  );
     void *argtable[] = {

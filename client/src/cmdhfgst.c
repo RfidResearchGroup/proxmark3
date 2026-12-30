@@ -2198,7 +2198,7 @@ static int CmdHFGSTInfo(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "select-smarttap2", "<auto|yes|no>", "Whether to perform Smart Tap applet select (default: auto)"),
+        arg_str0(NULL, "select-smarttap2", "<auto|yes|no>", "Whether to perform Smart Tap applet select ( default: auto )"),
         arg_lit0("a", "apdu", "Show APDU requests and responses"),
         arg_param_end
     };
@@ -2240,14 +2240,14 @@ static int CmdHFGSTRead(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1("c", "collector-id,collectorid,cid", "<hex|dec>", "Collector identifier (32-bit value)"),
+        arg_str1("c", "collector-id,collectorid,cid", "<hex|dec>", "Collector identifier ( 32-bit value )"),
         arg_str1("p", "reader-private-key,readerprivkey,rpk", "<pem|der-b64|der-hex|scalar-b64|scalar-hex|path>", "Reader private key: PEM, DER hex, scalar hex/base64, or file path"),
-        arg_str0(NULL, "key-version,keyversion,kv", "<hex|dec>", "Long-term key version (default: 1)"),
-        arg_str0(NULL, "session-id,sid", "<hex>", "Session id (8 bytes, random if omitted)"),
-        arg_str0(NULL, "reader-nonce,nonce", "<hex>", "Reader nonce (32 bytes, random if omitted)"),
-        arg_str0(NULL, "reader-ephemeral-private-key,ephemeral-privkey,epk", "<hex>", "Reader ephemeral private key (32 bytes, random if omitted)"),
-        arg_str0(NULL, "mode", "<pass-only|payment-only|pass-and-payment|pass-over-payment>", "Reader mode (default: pass-over-payment)"),
-        arg_str0(NULL, "select-smarttap2", "<auto|yes|no>", "Whether to perform Smart Tap applet select (default: auto)"),
+        arg_str0(NULL, "key-version,keyversion,kv", "<hex|dec>", "Long-term key version ( default: 1 )"),
+        arg_str0(NULL, "session-id,sid", "<hex>", "Session id ( 8 bytes, random if omitted )"),
+        arg_str0(NULL, "reader-nonce,nonce", "<hex>", "Reader nonce ( 32 bytes, random if omitted )"),
+        arg_str0(NULL, "reader-ephemeral-private-key,ephemeral-privkey,epk", "<hex>", "Reader ephemeral private key ( 32 bytes, random if omitted )"),
+        arg_str0(NULL, "mode", "<pass-only|payment-only|pass-and-payment|pass-over-payment>", "Reader mode ( default: pass-over-payment )"),
+        arg_str0(NULL, "select-smarttap2", "<auto|yes|no>", "Whether to perform Smart Tap applet select ( default: auto )"),
         arg_lit0(NULL, "no-live-auth", "Use zeroed handset nonce for reader signature"),
         arg_lit0("@", NULL, "continuous mode"),
         arg_lit0("a", "apdu", "Show APDU requests and responses"),

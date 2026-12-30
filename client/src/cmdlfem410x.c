@@ -310,7 +310,7 @@ int AskEm410xDemod(int clk, int invert, int maxErr, size_t maxLen, bool amplify,
 static int CmdEM410xWatch(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf em 410x watch",
-                  "Enables Electro Marine (EM) compatible reader mode printing details of scanned tags.\n"
+                  "Enables Electro Marine ( EM ) compatible reader mode printing details of scanned tags.\n"
                   "Run until the button is pressed or another USB command is issued.",
                   "lf em 410x watch"
                  );
@@ -352,8 +352,8 @@ static int CmdEM410xDemod(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "clk", "<dec>", "clock (default autodetect)"),
-        arg_u64_0(NULL, "err", "<dec>", "maximum allowed errors (default 100)"),
+        arg_u64_0(NULL, "clk", "<dec>", "clock ( default autodetect )"),
+        arg_u64_0(NULL, "err", "<dec>", "maximum allowed errors ( default 100 )"),
         arg_u64_0(NULL, "len", "<dec>", "maximum length"),
         arg_lit0("i", "invert", "invert output"),
         arg_lit0("a", "amp", "amplify signal"),
@@ -417,8 +417,8 @@ static int CmdEM410xReader(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "clk", "<dec>", "clock (default autodetect)"),
-        arg_u64_0(NULL, "err", "<dec>", "maximum allowed errors (default 100)"),
+        arg_u64_0(NULL, "clk", "<dec>", "clock ( default autodetect )"),
+        arg_u64_0(NULL, "err", "<dec>", "maximum allowed errors ( default 100 )"),
         arg_u64_0(NULL, "len", "<dec>", "maximum length"),
         arg_lit0("i", "invert", "invert output"),
         arg_lit0("a", "amp", "amplify signal"),
@@ -473,7 +473,7 @@ static int CmdEM410xSim(const char *Cmd) {
     CLIParserInit(&ctx, "lf em 410x sim",
                   "Enables simulation of EM 410x card.\n"
                   "Simulation runs until the button is pressed or another USB command is issued.\n"
-                  "Most common readers expects the code to be sent in loop without a break (i.e. --gap 0).\n"
+                  "Most common readers expects the code to be sent in loop without a break ( i.e. --gap 0 ).\n"
                   "For other, more advanced readers there might be a need to set a non-zero gap value.",
                   "lf em 410x sim --id 0F0368568B\n"
                   "lf em 410x sim --id 0F0368568B --clk 32\n"
@@ -482,9 +482,9 @@ static int CmdEM410xSim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "clk", "<dec>", "<32|64> clock (default 64)"),
-        arg_str1(NULL, "id", "<hex>", "EM Tag ID number (5 hex bytes)"),
-        arg_u64_0(NULL, "gap", "<dec>", "gap (0's) between ID repeats (default 0)"),
+        arg_u64_0(NULL, "clk", "<dec>", "<32|64> clock ( default 64 )"),
+        arg_str1(NULL, "id", "<hex>", "EM Tag ID number ( 5 hex bytes )"),
+        arg_u64_0(NULL, "gap", "<dec>", "gap ( 0's ) between ID repeats ( default 0 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -520,10 +520,10 @@ static int CmdEM410xBrute(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "clk", "<dec>", "<32|64> clock (default 64)"),
-        arg_u64_0(NULL, "delay", "<dec>", "pause delay in milliseconds between UIDs simulation (default 1000ms)"),
+        arg_u64_0(NULL, "clk", "<dec>", "<32|64> clock ( default 64 )"),
+        arg_u64_0(NULL, "delay", "<dec>", "pause delay in milliseconds between UIDs simulation ( default 1000ms )"),
         arg_str1("f", "file", "<hex>", "file with EM Tag IDs, one id per line"),
-        arg_u64_0(NULL, "gap", "<dec>", "gap (0's) between ID repeats (default 20)"),
+        arg_u64_0(NULL, "gap", "<dec>", "gap ( 0's ) between ID repeats ( default 20 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -659,8 +659,8 @@ static int CmdEM410xClone(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "clk", "<dec>", "<16|32|40|64> clock (default 64)"),
-        arg_str1(NULL, "id", "<hex>", "EM Tag ID number (5 hex bytes)"),
+        arg_u64_0(NULL, "clk", "<dec>", "<16|32|40|64> clock ( default 64 )"),
+        arg_str1(NULL, "id", "<hex>", "EM Tag ID number ( 5 hex bytes )"),
         arg_lit0(NULL, "q5", "optional - specify writing to Q5/T5555 tag"),
         arg_lit0(NULL, "em", "optional - specify writing to EM4305/4469 tag"),
         arg_lit0(NULL, "hts", "optional - specify writing to Hitag S/8211/8268/8310 tag"),

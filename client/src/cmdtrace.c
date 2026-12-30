@@ -1701,7 +1701,7 @@ int CmdTraceListAlias(const char *Cmd, const char *alias, const char *protocol) 
     char desc[500] = {0};
     snprintf(desc, sizeof(desc) - 1,
              "Alias of `trace list -t %s` with selected protocol data to annotate trace buffer\n"
-             "You can load a trace from file (see `trace load -h`) or it be downloaded from device by default\n"
+             "You can load a trace from file ( see `trace load -h` ) or it be downloaded from device by default\n"
              "It accepts all other arguments of `trace list`. Note that some might not be relevant for this specific protocol",
              protocol);
     char example[200] = {0};
@@ -1745,7 +1745,7 @@ int CmdTraceList(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "trace list",
                   "Annotate trace buffer with selected protocol data\n"
-                  "You can load a trace from file (see `trace load -h`) or it be downloaded from device by default\n",
+                  "You can load a trace from file ( see `trace load -h` ) or it be downloaded from device by default\n",
                   "trace list -t raw      -> just show raw data without annotations\n"
                   "\n"
                   "trace list -t 14a      -> interpret as " _YELLOW_("ISO14443-A") "\n"

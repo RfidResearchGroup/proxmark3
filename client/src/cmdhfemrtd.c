@@ -3077,7 +3077,7 @@ static int CmdHFeMRTDInfo(const char *Cmd) {
         arg_str0("n", "doc", "<alphanum>", "document number, up to 9 chars"),
         arg_str0("d", "date", "<YYMMDD>", "date of birth in YYMMDD format"),
         arg_str0("e", "expiry", "<YYMMDD>", "expiry in YYMMDD format"),
-        arg_str0("m", "mrz", "<[0-9A-Z<]>", "2nd line of MRZ, 44 chars (passports only)"),
+        arg_str0("m", "mrz", "<[0-9A-Z<]>", "2nd line of MRZ, 44 chars ( passports only )"),
         arg_str0(NULL, "can", "<digits>", "Card Access Number, PACE password instead of the MRZ"),
         arg_lit0(NULL, "pace", "force PACE, fail instead of falling back to BAC"),
         arg_lit0(NULL, "bac", "force BAC, skip PACE"),

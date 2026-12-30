@@ -624,7 +624,7 @@ static int CmdHF14AJookiClone(const char *Cmd) {
         arg_param_begin,
         arg_str0("b", "b64",  "<base64>", "base64 url parameter"),
         arg_str0("d", "data", "<hex>",    "raw NDEF bytes"),
-        arg_str0("p", "pwd",  "<hex>",    "password for authentication (EV1/NTAG 4 bytes)"),
+        arg_str0("p", "pwd",  "<hex>",    "password for authentication ( EV1/NTAG 4 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);

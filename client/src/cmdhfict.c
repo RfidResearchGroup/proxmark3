@@ -385,7 +385,7 @@ int infoICT(bool verbose) {
 static int CmdHfIctInfo(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf ict info",
-                  "Get info from ICT encoded credential tags (MIFARE Classic / DESfire)",
+                  "Get info from ICT encoded credential tags ( MIFARE Classic / DESfire )",
                   "hf ict info");
 
     void *argtable[] = {

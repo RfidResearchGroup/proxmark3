@@ -887,10 +887,10 @@ static int CmdLFHitagRd(const char *Cmd) {
     CLIParserInit(&ctx, "lf hitag read",
                   "Read Hitag memory. It support Hitag 2\n\n"
                   "  Password mode:\n"
-                  "    - default key 4D494B52 (MIKR)\n\n"
+                  "    - default key 4D494B52 ( MIKR )\n\n"
                   "  Crypto mode: \n"
                   "    - key format ISK high + ISK low\n"
-                  "    - default key 4F4E4D494B52 (ONMIKR)\n"
+                  "    - default key 4F4E4D494B52 ( ONMIKR )\n"
                   ,
                   "  lf hitag read --ht2 --pwd                   -> Hitag 2, pwd mode, def key\n"
                   "  lf hitag read --ht2 -k 4D494B52             -> Hitag 2, pwd mode\n"
@@ -1095,7 +1095,7 @@ static int CmdLFHitagSCheckChallenges(const char *Cmd) {
 static int CmdLFHitag2CheckChallenges(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag ta",
-                  "Test recorded authentications (replay?)",
+                  "Test recorded authentications ( replay? )",
                   "lf hitag ta"
                  );
     void *argtable[] = {
@@ -1130,10 +1130,10 @@ static int CmdLFHitagWriter(const char *Cmd) {
     CLIParserInit(&ctx, "lf hitag wrbl",
                   "Write a page in Hitag memory. It support Hitag 2\n"
                   "  Password mode:\n"
-                  "    - default key 4D494B52 (MIKR)\n\n"
+                  "    - default key 4D494B52 ( MIKR )\n\n"
                   "  Crypto mode: \n"
                   "    - key format ISK high + ISK low\n"
-                  "    - default key 4F4E4D494B52 (ONMIKR)\n"
+                  "    - default key 4F4E4D494B52 ( ONMIKR )\n"
                   ,
                   "  lf hitag wrbl --ht2 -p 6 -d 01020304 --pwd                   -> Hitag 2, pwd mode, def key\n"
                   "  lf hitag wrbl --ht2 -p 6 -d 01020304 -k 4D494B52             -> Hitag 2, pwd mode\n"
@@ -1508,8 +1508,8 @@ static int CmdLFHitag2Dump(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag dump",
                   "Read all Hitag 2 card memory and save to file\n"
-                  "Crypto mode key format: ISK high + ISK low,  4F4E4D494B52 (ONMIKR)\n"
-                  "Password mode, default key 4D494B52 (MIKR)\n",
+                  "Crypto mode key format: ISK high + ISK low,  4F4E4D494B52 ( ONMIKR )\n"
+                  "Password mode, default key 4D494B52 ( MIKR )\n",
                   "lf hitag dump --pwd                -> use def pwd\n"
                   "lf hitag dump -k 4D494B52          -> pwd mode\n"
                   "lf hitag dump --crypto             -> use def crypto\n"
@@ -1776,7 +1776,7 @@ static int CmdLFHitagView(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf hitag view",
-                  "Print a HITAG dump file (bin/eml/json)",
+                  "Print a HITAG dump file ( bin/eml/json )",
                   "lf hitag view -f lf-hitag-01020304-dump.bin"
                  );
     void *argtable[] = {
@@ -1954,7 +1954,7 @@ static int CmdLFHitagEview(const char *Cmd) {
         arg_param_begin,
         arg_lit0("v", "verbose", "Verbose output"),
         arg_lit0("1", "ht1", "Card type Hitag 1"),
-        arg_lit0("2", "ht2", "Card type Hitag 2 (default)"),
+        arg_lit0("2", "ht2", "Card type Hitag 2 ( default )"),
         arg_lit0("s", "hts", "Card type Hitag S"),
         arg_lit0("m", "htm", "Card type Hitag µ"),
         arg_param_end
@@ -2024,14 +2024,14 @@ static int CmdLFHitagSim(const char *Cmd) {
         arg_param_begin,
         arg_lit0("1", "ht1", "simulate Hitag 1"),
         arg_lit0("2", "ht2", "simulate Hitag 2"),
-        arg_int0("t", "threshold", "<dec>", "edge detect threshold, 0 = auto (def: 0)"),
+        arg_int0("t", "threshold", "<dec>", "edge detect threshold, 0 = auto ( def: 0 )"),
         arg_int0(NULL, "twait", "<dec>", "tag response delay in T0, 0 = default 227"),
         arg_lit0(NULL, "invert", "invert load modulation polarity"),
         arg_lit0(NULL, "noalt", "answer every START_AUTH, not every second"),
         arg_lit0(NULL, "hold", "diagnostic: hold coil load on"),
-        arg_int0(NULL, "diag", "<dec>", "diagnostic flag bits, ORed into flags (32 = slope, now default)"),
-        arg_int0(NULL, "sof", "<dec>", "SOF bits in the tag answer (def: 6)"),
-        arg_int0(NULL, "duty", "<dec>", "carrier periods loaded per half bit, 1..16 (def: 16)"),
+        arg_int0(NULL, "diag", "<dec>", "diagnostic flag bits, ORed into flags ( 32 = slope, now default )"),
+        arg_int0(NULL, "sof", "<dec>", "SOF bits in the tag answer ( def: 6 )"),
+        arg_int0(NULL, "duty", "<dec>", "carrier periods loaded per half bit, 1..16 ( def: 16 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -2768,8 +2768,8 @@ static command_t CommandTable[] = {
     {"list",        CmdLFHitagList,             AlwaysAvailable, "List Hitag trace history"},
     {"hts",         CmdLFHitagS,                AlwaysAvailable, "{ Hitag S/8211 operations }"},
     {"htu",         CmdLFHitagU,                AlwaysAvailable, "{ Hitag µ/8265 operations }"},
-    {"aes",         CmdLFHitagAes,              AlwaysAvailable, "{ HITAG AES (ID51) operations }"},
-    {"ht3",         CmdLFHitag3,                AlwaysAvailable, "{ HITAG3 (ID52) operations }"},
+    {"aes",         CmdLFHitagAes,              AlwaysAvailable, "{ HITAG AES ( ID51 ) operations }"},
+    {"ht3",         CmdLFHitag3,                AlwaysAvailable, "{ HITAG3 ( ID52 ) operations }"},
     {"pro",         CmdLFHitagPro,              AlwaysAvailable, "{ Hitag PRO operations }"},
     {"-----------", CmdHelp,                    IfPm3Hitag,      "------------------------ " _CYAN_("General") " ------------------------"},
     {"info",        CmdLFHitagInfo,             IfPm3Hitag,      "Tag information"},
@@ -2781,7 +2781,7 @@ static command_t CommandTable[] = {
     {"read",        CmdLFHitagRd,               IfPm3Hitag,      "Read Hitag memory"},
     {"sniff",       CmdLFHitagSniff,            IfPm3Hitag,      "Eavesdrop Hitag communication"},
     {"view",        CmdLFHitagView,             AlwaysAvailable, "Display content from tag dump file"},
-    {"wrbl",        CmdLFHitagWriter,           IfPm3Hitag,      "Write a block (page) in Hitag memory"},
+    {"wrbl",        CmdLFHitagWriter,           IfPm3Hitag,      "Write a block ( page ) in Hitag memory"},
     {"restore",     CmdLFHitag2Restore,         IfPm3Hitag,      "Restore a dump file to a Hitag 2 tag"},
     {"-----------", CmdHelp,                    IfPm3Hitag,      "----------------------- " _CYAN_("Simulation") " -----------------------"},
     {"eload",       CmdLFHitagEload,            IfPm3Hitag,      "Upload file into emulator memory"},

@@ -113,8 +113,8 @@ static int CmdHFKSX6924Info(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf ksx6924 info",
                   "Get info about a KS X 6924 transit card.\n"
-                  "This application is used by T-Money (South Korea) and\n"
-                  "Snapper+ (Wellington, New Zealand).",
+                  "This application is used by T-Money ( South Korea ) and\n"
+                  "Snapper+ ( Wellington, New Zealand ).",
                   "hf ksx6924 info\n"
                   "hf ksx6924 info --selftest");
 
@@ -282,7 +282,7 @@ static int CmdHFKSX6924Select(const char *Cmd) {
 static int CmdHFKSX6924Initialize(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf ksx6924 init",
-                  "Perform transaction initialization with Mpda (Money of Purchase Transaction)",
+                  "Perform transaction initialization with Mpda ( Money of Purchase Transaction )",
                   "hf ksx6924 init 000003e8 -> Mpda\n");
 
     void *argtable[] = {
@@ -396,7 +396,7 @@ static command_t CommandTable[] = {
     {"info",       CmdHFKSX6924Info,       AlwaysAvailable, "Tag information"},
     {"balance",    CmdHFKSX6924Balance,    IfPm3Iso14443a,  "Get current purse balance"},
     {"init",       CmdHFKSX6924Initialize, IfPm3Iso14443a,  "Perform transaction initialization with Mpda"},
-    {"prec",       CmdHFKSX6924PRec,       IfPm3Iso14443a,  "Send proprietary get record command (CLA=90, INS=4C)"},
+    {"prec",       CmdHFKSX6924PRec,       IfPm3Iso14443a,  "Send proprietary get record command ( CLA=90, INS=4C )"},
     {NULL, NULL, NULL, NULL}
 };
 

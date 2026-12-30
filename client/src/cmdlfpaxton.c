@@ -561,9 +561,9 @@ static int paxton_get_pages(uint64_t id, const uint8_t *raw, int rawlen, bool ca
 static int CmdPaxtonDecode(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf paxton decode",
-                  "Decode the card number from Paxton Hitag 2 pages 4-5 (Net2) or 4-7 (Net2 / Switch2),\n"
-                  "or a Paxton reader clock and data frame (55 bit keypad, 75 bit Net2, 100 bit Net2 UID,\n"
-                  "105 bit Net2 long range, 220 bit Switch2)",
+                  "Decode the card number from Paxton Hitag 2 pages 4-5 ( Net2 ) or 4-7 ( Net2 / Switch2 ),\n"
+                  "or a Paxton reader clock and data frame ( 55 bit keypad, 75 bit Net2, 100 bit Net2 UID,\n"
+                  "105 bit Net2 long range, 220 bit Switch2 )",
                   "lf paxton decode -d 3904211CAC3F0006\n"
                   "lf paxton decode -b 000000000011010100110001010011001001001110000000100001011111000010000000000"
                  );
@@ -612,7 +612,7 @@ static int CmdPaxtonDecode(const char *Cmd) {
 static int CmdPaxtonView(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf paxton view",
-                  "Decode the card number from a Paxton Hitag 2 dump file (bin/eml/json)",
+                  "Decode the card number from a Paxton Hitag 2 dump file ( bin/eml/json )",
                   "lf paxton view -f lf-hitag-01020304-dump.bin"
                  );
 
@@ -666,7 +666,7 @@ static int CmdPaxtonReader(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "pwd", "<hex>", "Hitag 2 password, 4 hex bytes (def BDF5E846)"),
+        arg_str0("k", "pwd", "<hex>", "Hitag 2 password, 4 hex bytes ( def BDF5E846 )"),
         arg_lit0("@", NULL, "optional - continuous reader mode"),
         arg_param_end
     };
@@ -711,9 +711,9 @@ static int CmdPaxtonClone(const char *Cmd) {
         arg_param_begin,
         arg_u64_0(NULL, "id", "<dec>", "Net2 card number, 8 digits"),
         arg_str0("d", "data", "<hex>", "raw pages 4-7, 16 hex bytes"),
-        arg_lit0(NULL, "card", "form factor iso card (def fob)"),
-        arg_lit0(NULL, "mag", "form factor iso magstripe (def fob)"),
-        arg_str0("k", "pwd", "<hex>", "Hitag 2 password, 4 hex bytes (def BDF5E846)"),
+        arg_lit0(NULL, "card", "form factor iso card ( def fob )"),
+        arg_lit0(NULL, "mag", "form factor iso magstripe ( def fob )"),
+        arg_str0("k", "pwd", "<hex>", "Hitag 2 password, 4 hex bytes ( def BDF5E846 )"),
         arg_lit0(NULL, "t55", "optional - write EM4102 downgrade to T55x7 tag"),
         arg_lit0(NULL, "q5", "optional - write EM4102 downgrade to Q5/T5555 tag"),
         arg_lit0(NULL, "em", "optional - write EM4102 downgrade to EM4305/4469 tag"),
@@ -827,9 +827,9 @@ static int CmdPaxtonSim(const char *Cmd) {
         arg_param_begin,
         arg_u64_0(NULL, "id", "<dec>", "Net2 card number, 8 digits"),
         arg_str0("d", "data", "<hex>", "raw pages 4-7, 16 hex bytes"),
-        arg_lit0(NULL, "card", "form factor iso card (def fob)"),
-        arg_lit0(NULL, "mag", "form factor iso magstripe (def fob)"),
-        arg_str0(NULL, "uid", "<hex>", "UID, 4 hex bytes (def 11223344)"),
+        arg_lit0(NULL, "card", "form factor iso card ( def fob )"),
+        arg_lit0(NULL, "mag", "form factor iso magstripe ( def fob )"),
+        arg_str0(NULL, "uid", "<hex>", "UID, 4 hex bytes ( def 11223344 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);

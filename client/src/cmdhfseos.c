@@ -1868,7 +1868,7 @@ static int CmdHfSeosInfo(const char *Cmd) {
                   "and which aidlist.json AIDs it has, then\n"
                   "requests the unauthenticated information from the default ADF of a SEOS card\n"
                   "- If the card is a SEOS card\n"
-                  "- Are static RND.ICC keys used (can detect SEOS default keyset)\n"
+                  "- Are static RND.ICC keys used ( can detect SEOS default keyset )\n"
                   "- What encryption and hashing algorithm is use\n\n"
                   "By default:\n"
                   "  - Privacy Key: 0\n"
@@ -1925,7 +1925,7 @@ static int CmdHfSeosInfo(const char *Cmd) {
 static int CmdHfSeosGDF(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf seos gdf",
-                  "Get Global Data File (GDF) from SEOS card\n\n"
+                  "Get Global Data File ( GDF ) from SEOS card\n\n"
                   "By default:\n"
                   "  - Privacy Key: 3\n",
                   "hf seos gdf\n"
@@ -1977,7 +1977,7 @@ static int CmdHfSeosPACS(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("o", "oid", "<hex>", "<0-32> hex bytes for OID (Default: 2B0601040181E438010102011801010202)"),
+        arg_str0("o", "oid", "<hex>", "<0-32> hex bytes for OID ( Default: 2B0601040181E438010102011801010202 )"),
         arg_str0(NULL, "privacy-key", "<idx>", "Privacy key slot index. The selected slot provides both privacy encryption and MAC subkeys and is sent as the privacy slot identifier"),
         arg_str0(NULL, "auth-key", "<idx>", "Auth key slot index. The selected slot provides the auth key and is sent as the auth slot identifier"),
         arg_str0(NULL, "aid", "<hex>", "Use a custom SEOS AID"),
@@ -2054,12 +2054,12 @@ static int CmdHfSeosWrite(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("t", "tag", "<hex>", "<0-16> hex bytes for tag to write (Default: FF00)"),
-        arg_str0("o", "oid", "<hex>", "<0-32> hex bytes for OID (Default: 2B0601040181E438010102011801010202)"),
+        arg_str0("t", "tag", "<hex>", "<0-16> hex bytes for tag to write ( Default: FF00 )"),
+        arg_str0("o", "oid", "<hex>", "<0-32> hex bytes for OID ( Default: 2B0601040181E438010102011801010202 )"),
         arg_str0(NULL, "privacy-key", "<idx>", "Privacy key slot index. The selected slot provides both privacy encryption and MAC subkeys and is sent as the privacy slot identifier"),
         arg_str0(NULL, "auth-key", "<idx>", "Auth key slot index. The selected slot provides the auth key and is sent as the auth slot identifier"),
         arg_str0(NULL, "aid", "<hex>", "Use a custom SEOS AID"),
-        arg_str0("d", "data", "<hex>", "hex bytes for data, up to 235 with the default tag (Must be valid BER-TLV)"),
+        arg_str0("d", "data", "<hex>", "hex bytes for data, up to 235 with the default tag ( Must be valid BER-TLV )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -2142,7 +2142,7 @@ static int CmdHfSeosWrite(const char *Cmd) {
 static int CmdHfSeosADF(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf seos adf",
-                  "Make a GET DATA request to an Application Data File (ADF) of a SEOS Tag\n"
+                  "Make a GET DATA request to an Application Data File ( ADF ) of a SEOS Tag\n"
                   "The ADF is meant to be read by an application\n"
                   "You still need the valid authentication keys to read a card\n\n"
                   "By default:\n"
@@ -2160,8 +2160,8 @@ static int CmdHfSeosADF(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("t", "tag", "<hex>", "<0-16> hex bytes for tag to read (Default: FF00)"),
-        arg_str0("o", "oid", "<hex>", "<0-32> hex bytes for OID (Default: 2B0601040181E438010102011801010202)"),
+        arg_str0("t", "tag", "<hex>", "<0-16> hex bytes for tag to read ( Default: FF00 )"),
+        arg_str0("o", "oid", "<hex>", "<0-32> hex bytes for OID ( Default: 2B0601040181E438010102011801010202 )"),
         arg_str0(NULL, "privacy-key", "<idx>", "Privacy key slot index. The selected slot provides both privacy encryption and MAC subkeys and is sent as the privacy slot identifier"),
         arg_str0(NULL, "auth-key", "<idx>", "Auth key slot index. The selected slot provides the auth key and is sent as the auth slot identifier"),
         arg_str0(NULL, "aid", "<hex>", "Use a custom SEOS AID"),
@@ -2247,14 +2247,14 @@ static int CmdHfSeosSim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("t", "tag", "<hex>", "<0-8> hex bytes for tag to simulate (Default: FF00)"),
-        arg_str0("o", "oid", "<hex>", "<0-32> hex bytes for OID (Default: 2B0601040181E438010102011801010202)"),
+        arg_str0("t", "tag", "<hex>", "<0-8> hex bytes for tag to simulate ( Default: FF00 )"),
+        arg_str0("o", "oid", "<hex>", "<0-32> hex bytes for OID ( Default: 2B0601040181E438010102011801010202 )"),
         arg_str0(NULL, "privacy-key", "<idx>", "Privacy key slot index. The selected slot provides both privacy encryption and MAC subkeys"),
         arg_str0(NULL, "auth-key", "<idx>", "Auth key slot index. The selected slot provides the auth key"),
-        arg_str0(NULL, "div", "<hex>", "<0-16> hex bytes for diversifier (Equivalent of UID)"),
-        arg_str0("d", "data", "<hex>", "<0-128> hex bytes for data (Must be valid BER-TLV)"),
-        arg_str0("u", "uid", "<hex>", "<0-10> hex bytes for UID (Must be a RID i.e. [0]=0x08)"),
-        arg_lit0("l", "legacy", "Use legacy algorithms (3DES/SHA1)"),
+        arg_str0(NULL, "div", "<hex>", "<0-16> hex bytes for diversifier ( Equivalent of UID )"),
+        arg_str0("d", "data", "<hex>", "<0-128> hex bytes for data ( Must be valid BER-TLV )"),
+        arg_str0("u", "uid", "<hex>", "<0-10> hex bytes for UID ( Must be a RID i.e. [0]=0x08 )"),
+        arg_lit0("l", "legacy", "Use legacy algorithms ( 3DES/SHA1 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -2390,7 +2390,7 @@ static int CmdHfSeosManageKeys(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int0(NULL, "ki", "<dec>", "Specify key index to set key in memory"),
-        arg_str0(NULL, "privacy", "<hex>", "Privacy key as 32 hex bytes (enc || mac)"),
+        arg_str0(NULL, "privacy", "<hex>", "Privacy key as 32 hex bytes ( enc || mac )"),
         arg_str0(NULL, "auth", "<hex>", "Auth key as 16 hex bytes"),
 
         arg_str0("f", "file", "<fn>", "Specify a filename for load / save operations"),
@@ -2398,7 +2398,7 @@ static int CmdHfSeosManageKeys(const char *Cmd) {
         arg_lit0(NULL, "load", "Load keys to memory from file specified by filename"),
 
         arg_lit0("p", "print", "Print keys loaded into memory"),
-        arg_lit0("v", "verbose", "verbose (print all key info)"),
+        arg_lit0("v", "verbose", "verbose ( print all key info )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);

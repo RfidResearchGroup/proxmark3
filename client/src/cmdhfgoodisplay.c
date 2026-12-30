@@ -365,7 +365,7 @@ static int CmdHFGoodisplayLoad(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf goodisplay load",
-                  "Load image file to Goodisplay NFC ePaper (NFC-D1 tags).\n"
+                  "Load image file to Goodisplay NFC ePaper ( NFC-D1 tags ).\n"
                   "Image is cropped to the panel's native portrait size, black/white only.",
                   desc
                  );

@@ -416,7 +416,7 @@ static int CmdUsartBtPin(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str1("p", "pin", "<dec>", "Desired PIN number (4 digits)"),
+        arg_str1("p", "pin", "<dec>", "Desired PIN number ( 4 digits )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -547,10 +547,10 @@ static int CmdUsartTXRX(const char *Cmd) {
     CLIParserInit(&ctx, "usart txrx",
                   "Send string over USART and wait for response.\n"
                   "WARNING: if used in USART HOST mode, you can only send AT commands\n"
-                  "to add-on when BT connection is not established (LED needs to be blinking)\n"
+                  "to add-on when BT connection is not established ( LED needs to be blinking )\n"
                   _RED_("Any other usage in USART HOST mode will have side-effects!"),
 
-                  "usart txrx -d \"AT+VERSION\"               -> Talking to BT add-on (when no connection)\n"
+                  "usart txrx -d \"AT+VERSION\"               -> Talking to BT add-on ( when no connection )\n"
                   "usart txrx -t 2000 -d \"AT+SOMESTUFF\\r\\n\" -> Talking to a target requiring longer time and end-of-line chars"
                  );
 

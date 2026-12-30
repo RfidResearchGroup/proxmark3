@@ -438,7 +438,7 @@ static int CmdFlashMemSpiFFSCopy(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "mem spiffs copy",
-                  "Copy a file to another (destructively) in SPIFFS file system",
+                  "Copy a file to another ( destructively ) in SPIFFS file system",
                   "mem spiffs copy -s aaa.bin -d aaa_cpy.bin"
                  );
 
@@ -700,7 +700,7 @@ static int CmdFlashMemSpiFFSView(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "SPIFFS file to view"),
-        arg_int0("c", "cols", "<dec>", "column breaks (def 16)"),
+        arg_int0("c", "cols", "<dec>", "column breaks ( def 16 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -731,7 +731,7 @@ static command_t CommandTable[] = {
     {"help",        CmdHelp,                  AlwaysAvailable, "This help"},
     {"test",        CmdFlashMemSpiFFSTest,    IfPm3Flash,      "Perform SPIFFS Operations tests"},
     {"-----------", CmdHelp,                  IfPm3Flash, "------------------- " _CYAN_("Operations") " -------------------"},
-    {"copy",        CmdFlashMemSpiFFSCopy,    IfPm3Flash, "Copy a file to another (destructively) in SPIFFS file system"},
+    {"copy",        CmdFlashMemSpiFFSCopy,    IfPm3Flash, "Copy a file to another ( destructively ) in SPIFFS file system"},
     {"check",       CmdFlashMemSpiFFSCheck,   IfPm3Flash, "Check/try to defrag faulty/fragmented file system"},
     {"dump",        CmdFlashMemSpiFFSDump,    IfPm3Flash, "Dump a file from SPIFFS file system"},
     {"format",      CmdFlashMemSpiFFSFormat,  IfPm3Flash, "Erase and recreate SPIFFS file system   * " _RED_("dangerous") " *" },

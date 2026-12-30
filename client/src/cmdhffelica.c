@@ -2876,9 +2876,9 @@ static int CmdHFFelicaReader(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("s", "silent", "silent (no messages)"),
+        arg_lit0("s", "silent", "silent ( no messages )"),
         arg_lit0("@", NULL, "optional - continuous reader mode"),
-        arg_str0(NULL, "sys", "<hex>", "poll a specific 2-byte system code (4 attempts, or continuous with -@)"),
+        arg_str0(NULL, "sys", "<hex>", "poll a specific 2-byte system code ( 4 attempts, or continuous with -@ )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -3358,7 +3358,7 @@ static int CmdHFFelicaInfo(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_lit0("v", "verbose", "verbose output (authentication trace)"),
+        arg_lit0("v", "verbose", "verbose output ( authentication trace )"),
         arg_lit0(NULL, "no-ic-optimizations", "attempt all commands even if the IC is known not to support them"),
         arg_param_end
     };
@@ -3440,8 +3440,8 @@ static int CmdHFFelicaSeacAuth1(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("s", "selector", "<hex>", "selector, 1 byte (default 01)"),
-        arg_str0("c", "challenge", "<hex>", "Challenge1a, 8 bytes (default all zero)"),
+        arg_str0("s", "selector", "<hex>", "selector, 1 byte ( default 01 )"),
+        arg_str0("c", "challenge", "<hex>", "Challenge1a, 8 bytes ( default all zero )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -3477,8 +3477,8 @@ static int CmdHFFelicaSeacAuth2(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("s", "selector", "<hex>", "selector, 1 byte (default 01)"),
-        arg_str0("c", "challenge", "<hex>", "Challenge1a, 8 bytes (default all zero)"),
+        arg_str0("s", "selector", "<hex>", "selector, 1 byte ( default 01 )"),
+        arg_str0("c", "challenge", "<hex>", "Challenge1a, 8 bytes ( default all zero )"),
         arg_str1(NULL, "challenge2", "<hex>", "Challenge2b, 8 bytes"),
         arg_param_end
     };
@@ -3522,7 +3522,7 @@ static int CmdHFFelicaSeacRaw(const char *Cmd) {
     CLIParserInit(&ctx, "hf felica seacraw",
                   "Send SEAC frames in one field, e.g. to replay a captured transaction.\n"
                   "Each -d is CMD | payload; LEN and CRC are added. A SEAC card echoes CMD.\n"
-                  "Read (04) and write (03) carry up to 64 payload bytes, longer bodies and\n"
+                  "Read ( 04 ) and write ( 03 ) carry up to 64 payload bytes, longer bodies and\n"
                   "formats go out as FF. Frames 03 and FF can change the card and need --force.",
                   "hf felica seacraw -d 0001010101                                 -> poll, selector 01\n"
                   "hf felica seacraw -p -d 0101010101020304050607080000000000000000 -> presence probe, IDm 0102030405060708");
@@ -3530,9 +3530,9 @@ static int CmdHFFelicaSeacRaw(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_lit0("p", "poll", "poll first and print IDm / CTX"),
-        arg_str0("s", "selector", "<hex>", "polling selector, 1 byte (default 01)"),
+        arg_str0("s", "selector", "<hex>", "polling selector, 1 byte ( default 01 )"),
         arg_strn("d", "data", "<hex>", 1, FELICA_SEAC_RAW_MAX_FRAMES, "frame: CMD | payload, repeatable, sent in order"),
-        arg_lit0(NULL, "force", "allow frames 03 (write) and FF (extended read/write/format)"),
+        arg_lit0(NULL, "force", "allow frames 03 ( write ) and FF ( extended read/write/format )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -7005,10 +7005,10 @@ static int CmdHFFelicaAuthentication1(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "an",  "<hex>", "number of areas, 1 byte (def: --acl count)"),
-        arg_str0(NULL, "acl", "<hex>", "area code list, 2 bytes each (def 0000)"),
+        arg_str0(NULL, "an",  "<hex>", "number of areas, 1 byte ( def: --acl count )"),
+        arg_str0(NULL, "acl", "<hex>", "area code list, 2 bytes each ( def 0000 )"),
         arg_str0(NULL, "idm", "<hex>", "set custom IDm"),
-        arg_str0(NULL, "sn",  "<hex>", "number of service, 1 byte (def: --scl count)"),
+        arg_str0(NULL, "sn",  "<hex>", "number of service, 1 byte ( def: --scl count )"),
         arg_str0(NULL, "scl", "<hex>", "service code list, 2 bytes each"),
         arg_str0(NULL, "gsk", "<hex>", "group service key, 8 bytes"),
         arg_str0(NULL, "usk", "<hex>", "user service key, 8 bytes"),
@@ -7535,7 +7535,7 @@ static bool felica_v2_session_ready(bool need_auth2) {
 static int CmdHFFelicaRequestServiceV2(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf felica rqservicev2",
-                  "Use this command to verify the existence of Area or Service, and to acquire Key Version (v2).\n"
+                  "Use this command to verify the existence of Area or Service, and to acquire Key Version ( v2 ).\n"
                   "The card returns the encryption identifier and AES key versions, followed by DES key versions\n"
                   "when it holds both. Node codes are given in little endian, FFFF is the System.",
                   "hf felica rqservicev2 -c FFFF\n"
@@ -7544,7 +7544,7 @@ static int CmdHFFelicaRequestServiceV2(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_str1("c", "code", "<hex>", "Node Code List (little endian), 1..32 codes"),
+        arg_str1("c", "code", "<hex>", "Node Code List ( little endian ), 1..32 codes"),
         arg_str0(NULL, "idm", "<hex>", "use custom IDm"),
         arg_param_end
     };
@@ -7612,9 +7612,9 @@ static int CmdHFFelicaAuthentication1V2(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_str1("c", "code", "<hex>", "Node Code List (little endian), 1..32 codes"),
+        arg_str1("c", "code", "<hex>", "Node Code List ( little endian ), 1..32 codes"),
         arg_str0(NULL, "idm", "<hex>", "use custom IDm"),
-        arg_str0(NULL, "op", "<hex>", "operation parameter, 1 byte (def 00)"),
+        arg_str0(NULL, "op", "<hex>", "operation parameter, 1 byte ( def 00 )"),
         arg_str0(NULL, "c1a", "<hex>", "raw C1A challenge, 16 bytes"),
         arg_str0(NULL, "kgroup", "<hex>", "AES group key, 16 bytes"),
         arg_str0(NULL, "kind", "<hex>", "AES individualisation code K_ind, 16 bytes"),
@@ -7883,7 +7883,7 @@ static int felica_v2_secure_exchange(uint8_t code, const uint8_t *plain, size_t 
 static int CmdHFFelicaReadV2(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf felica readv2",
-                  "Read blocks from authentication-required Services in an AES session (Read v2).\n"
+                  "Read blocks from authentication-required Services in an AES session ( Read v2 ).\n"
                   "Block list elements refer to the node list order of auth1v2.\n"
                   "Needs `hf felica auth2v2 -k` right before.\n"
                   _RED_("INCOMPLETE / EXPERIMENTAL COMMAND!!!"),
@@ -7948,7 +7948,7 @@ static int CmdHFFelicaReadV2(const char *Cmd) {
 static int CmdHFFelicaWriteV2(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf felica writev2",
-                  "Write blocks to authentication-required Services in an AES session (Write v2).\n"
+                  "Write blocks to authentication-required Services in an AES session ( Write v2 ).\n"
                   "Block list elements refer to the node list order of auth1v2.\n"
                   "Needs `hf felica auth2v2 -k` right before.\n"
                   _RED_("INCOMPLETE / EXPERIMENTAL COMMAND!!!"),
@@ -8011,7 +8011,7 @@ static int CmdHFFelicaWriteV2(const char *Cmd) {
 static int CmdHFFelicaGetSystemStatus(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf felica getsysstatus",
-                  "Use this command to acquire the setup information in System (Get System Status).\n"
+                  "Use this command to acquire the setup information in System ( Get System Status ).\n"
                   "The meaning of the returned flag and data is unknown, they are printed raw.",
                   "hf felica getsysstatus\n"
                   "hf felica getsysstatus --idm 11100910C11BC407"
@@ -8095,7 +8095,7 @@ static int CmdHFFelicaWritePlain(const char *Cmd) {
         arg_str0(NULL, "sn",  "<hex>", "number of service"),
         arg_str0(NULL, "scl", "<hex>", "service code list"),
         arg_str0(NULL, "bn",  "<hex>", "number of block"),
-        arg_str0(NULL, "ble", "<hex>", "block list element (def 2|3 bytes)"),
+        arg_str0(NULL, "ble", "<hex>", "block list element ( def 2|3 bytes )"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };
@@ -8233,7 +8233,7 @@ static int CmdHFFelicaWritePlain(const char *Cmd) {
 static int CmdHFFelicaRead(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf felica read",
-                  "Read blocks from authentication-required Services in a DES session (Read 0x14).\n"
+                  "Read blocks from authentication-required Services in a DES session ( Read 0x14 ).\n"
                   "Block list elements refer to the service list order of auth1.\n"
                   "Needs `hf felica auth2 -k` right before.\n"
                   _RED_("INCOMPLETE / EXPERIMENTAL COMMAND!!!"),
@@ -8319,7 +8319,7 @@ static int CmdHFFelicaReadPlain(const char *Cmd) {
         arg_str0(NULL, "sn",  "<hex>", "number of service"),
         arg_str0(NULL, "scl", "<hex>", "service code list"),
         arg_str0(NULL, "bn",  "<hex>", "number of block"),
-        arg_str0(NULL, "ble", "<hex>", "block list element (def 2|3 bytes)"),
+        arg_str0(NULL, "ble", "<hex>", "block list element ( def 2|3 bytes )"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };
@@ -8520,7 +8520,7 @@ static int CmdHFFelicaRequestSpecificationVersion(const char *Cmd) {
                   " - Format version: Fixed value 00h. Provided only if Status Flag1 = 00h\n"
                   " - Basic version: Each value of version is expressed in BCD notation. Provided only if Status Flag1 = 00h\n"
                   " - Number of Option: number of entries in Option Version List.\n"
-                  " - Option version list: BCD notation (major.minor.patch), little-endian, provided only if Status Flag1 = 00h",
+                  " - Option version list: BCD notation ( major.minor.patch ), little-endian, provided only if Status Flag1 = 00h",
 
                   "hf felica rqspecver\n"
                   "hf felica rqspecver -r 0001\n"
@@ -8960,7 +8960,7 @@ static int CmdHFFelicaRequestService(const char *Cmd) {
         arg_param_begin,
         arg_lit0("a", "all", "auto node number mode, iterates through all nodes 1 < n < 32"),
         arg_str0("n", "node", "<hex>", "Number of Node"),
-        arg_str0("c", "code", "<hex>", "Node Code List (little endian)"),
+        arg_str0("c", "code", "<hex>", "Node Code List ( little endian )"),
         arg_str0(NULL, "idm", "<hex>", "use custom IDm"),
         arg_param_end
     };
@@ -9205,7 +9205,7 @@ static int CmdHFFelicaSniff(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0("s", "samples", "<dec>", "stop after this many frames (def 0 = no limit)"),
+        arg_u64_0("s", "samples", "<dec>", "stop after this many frames ( def 0 = no limit )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -10229,7 +10229,7 @@ static int CmdHFFelicaSim(const char *Cmd) {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "JSON dump file"),
         arg_str0(NULL, "read-without-encryption-error-location-indication",
-                 "<mask|index|flag>", "Read Without Encryption error location indication (default: mask)"),
+                 "<mask|index|flag>", "Read Without Encryption error location indication ( default: mask )"),
         arg_lit0("v", "verbose", "verbose output"),
         arg_param_end
     };
@@ -11346,7 +11346,7 @@ static int CmdHFFelicaCmdRaw(const char *Cmd) {
         arg_lit0("c",  NULL, "calculate and append CRC"),
         arg_lit0("k",  NULL, "keep signal field ON after receive"),
         arg_u64_0("n", NULL, "<dec>", "number of bits"),
-        arg_lit0("p",  "probe", "report antenna envelope instead of decoding (needs `hw dbg -4`)"),
+        arg_lit0("p",  "probe", "report antenna envelope instead of decoding ( needs `hw dbg -4` )"),
         arg_lit0("r",  NULL, "do not read response"),
         arg_lit0("s",  NULL, "active signal field ON with select"),
         arg_str1(NULL, NULL, "<hex>", "raw bytes to send"),
@@ -11464,7 +11464,7 @@ static int felica_read_ndef_block(uint8_t flags, const uint8_t *idm, uint16_t bl
 int CmdHFFelicaNdefRead(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf felica ndefread",
-                  "Print NFC Data Exchange Format (NDEF) from an NFC Forum Type 3 tag",
+                  "Print NFC Data Exchange Format ( NDEF ) from an NFC Forum Type 3 tag",
                   "hf felica ndefread\n"
                   "hf felica ndefread -v                -> show the attribute block too\n"
                   "hf felica ndefread -f myfilename     -> save raw NDEF to file"
@@ -11596,16 +11596,16 @@ static command_t CommandTable[] = {
     {"rqsyscode",       CmdHFFelicaRequestSystemCode,     IfPm3Felica,     "acquire System Code registered to the card."},
     {"auth1",           CmdHFFelicaAuthentication1,       IfPm3Felica,     "authenticate a card. Start mutual authentication with Auth1"},
     {"auth2",           CmdHFFelicaAuthentication2,       IfPm3Felica,     "allow a card to authenticate a Reader/Writer. Complete mutual authentication"},
-    {"read",            CmdHFFelicaRead,                  IfPm3Felica,     "read Block Data from authentication-required Service (DES)."},
+    {"read",            CmdHFFelicaRead,                  IfPm3Felica,     "read Block Data from authentication-required Service ( DES )."},
     //{"write",         CmdHFFelicaNotImplementedYet,     IfPm3Felica,     "write Block Data to an authentication-required Service."},
     {"rqservicev2",     CmdHFFelicaRequestServiceV2,      IfPm3Felica,     "verify the existence of Area or Service, and to acquire Key Version."},
     {"getsysstatus",    CmdHFFelicaGetSystemStatus,       IfPm3Felica,     "acquire the setup information in System."},
     {"rqspecver",       CmdHFFelicaRequestSpecificationVersion, IfPm3Felica,  "acquire the version of card OS."},
     {"resetmode",       CmdHFFelicaResetMode,             IfPm3Felica,     "reset Mode to Mode 0."},
-    {"auth1v2",         CmdHFFelicaAuthentication1V2,     IfPm3Felica,     "authenticate a card (AES)."},
-    {"auth2v2",         CmdHFFelicaAuthentication2V2,     IfPm3Felica,     "allow a card to authenticate a Reader/Writer (AES)."},
-    {"readv2",          CmdHFFelicaReadV2,                IfPm3Felica,     "read Block Data from authentication-required Service (AES)."},
-    {"writev2",         CmdHFFelicaWriteV2,               IfPm3Felica,     "write Block Data to authentication-required Service (AES)."},
+    {"auth1v2",         CmdHFFelicaAuthentication1V2,     IfPm3Felica,     "authenticate a card ( AES )."},
+    {"auth2v2",         CmdHFFelicaAuthentication2V2,     IfPm3Felica,     "allow a card to authenticate a Reader/Writer ( AES )."},
+    {"readv2",          CmdHFFelicaReadV2,                IfPm3Felica,     "read Block Data from authentication-required Service ( AES )."},
+    {"writev2",         CmdHFFelicaWriteV2,               IfPm3Felica,     "write Block Data to authentication-required Service ( AES )."},
     //{"uprandomid",    CmdHFFelicaNotImplementedYet,     IfPm3Felica,     "update Random ID (IDr)."},
     {"-----------",     CmdHelp,                          AlwaysAvailable, "----------------------- " _CYAN_("FeliCa Light") " -----------------------"},
     {"litesim",         CmdHFFelicaSimLite,               IfPm3Felica,     "Emulate empty NDEF FeliCa Lite-S tag"},

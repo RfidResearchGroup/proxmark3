@@ -3021,7 +3021,7 @@ static int CmdHF14AMfUInfo(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key", "<hex>", "Authentication key (UL-C 16 bytes, EV1/NTAG 4 bytes)"),
+        arg_str0("k", "key", "<hex>", "Authentication key ( UL-C 16 bytes, EV1/NTAG 4 bytes )"),
         arg_lit0("l", NULL, "Swap entered key's endianness"),
         arg_lit0(NULL, "force", "override `hw dbg` settings"),
         arg_lit0(NULL, "schann", "use secure channel. Must have key"),
@@ -3517,10 +3517,10 @@ static int CmdHF14AMfUWrBl(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key", "<hex>", "Authentication key (UL-C/UL-AES 16 bytes, EV1/NTAG 4 bytes)"),
+        arg_str0("k", "key", "<hex>", "Authentication key ( UL-C/UL-AES 16 bytes, EV1/NTAG 4 bytes )"),
         arg_lit0("l", NULL, "Swap entered key's endianness"),
         arg_int1("b", "block", "<dec>", "Block number to write"),
-        arg_str1("d", "data", "<hex>", "Block data (4 or 16 hex bytes, 16 hex bytes will do a compatibility write)"),
+        arg_str1("d", "data", "<hex>", "Block data ( 4 or 16 hex bytes, 16 hex bytes will do a compatibility write )"),
         arg_lit0(NULL, "force", "Force operation even if address is out of range"),
         arg_lit0(NULL, "schann", "use secure channel. Must have key"),
         arg_param_end
@@ -3701,7 +3701,7 @@ static int CmdHF14AMfURdBl(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key", "<hex>", "Authentication key (UL-C/UL-AES 16 bytes, EV1/NTAG 4 bytes)"),
+        arg_str0("k", "key", "<hex>", "Authentication key ( UL-C/UL-AES 16 bytes, EV1/NTAG 4 bytes )"),
         arg_lit0("l", NULL, "Swap entered key's endianness"),
         arg_int1("b", "block", "<dec>", "Block number to read"),
         arg_lit0(NULL, "force", "Force operation even if address is out of range"),
@@ -4053,7 +4053,7 @@ static int CmdHF14AMfUDump(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfu dump",
-                  "Dump MIFARE Ultralight/NTAG tag to files (bin/json)\n"
+                  "Dump MIFARE Ultralight/NTAG tag to files ( bin/json )\n"
                   "It autodetects card type."
                   "Supports:\n"
                   "Ultralight, Ultralight C, Ultralight AES, Ultralight EV1\n"
@@ -4070,7 +4070,7 @@ static int CmdHF14AMfUDump(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str0("f", "file", "<fn>", "Specify a filename for dump file"),
-        arg_str0("k", "key", "<hex>", "Key for authentication (UL-C/UL-AES 16 bytes, EV1/NTAG 4 bytes)"),
+        arg_str0("k", "key", "<hex>", "Key for authentication ( UL-C/UL-AES 16 bytes, EV1/NTAG 4 bytes )"),
         arg_lit0("l", NULL, "Swap entered key's endianness"),
         arg_int0("p", "page", "<dec>", "Manually set start page number to start from"),
         arg_int0("q", "qty", "<dec>", "Manually set number of pages to dump"),
@@ -4446,8 +4446,8 @@ int CmdHF14MfUTamper(const char *Cmd) {
         arg_param_begin,
         arg_lit0("e", "enable", "Enable the tamper feature"),
         arg_lit0("d", "disable", "Disable the tamper feature"),
-        arg_str0("m", "message", "<hex>", "Set the tamper message (4 bytes)"),
-        arg_lit0(NULL, "lockmessage", "Permanently lock the tamper message and mask it from memory (does not lock tamper feature itself)"),
+        arg_str0("m", "message", "<hex>", "Set the tamper message ( 4 bytes )"),
+        arg_lit0(NULL, "lockmessage", "Permanently lock the tamper message and mask it from memory ( does not lock tamper feature itself )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -4580,7 +4580,7 @@ int CmdHF14MfUTamper(const char *Cmd) {
 static int CmdHF14AMfURestore(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfu restore",
-                  "Restore MIFARE Ultralight/NTAG dump file (bin/eml/json) to tag.\n",
+                  "Restore MIFARE Ultralight/NTAG dump file ( bin/eml/json ) to tag.\n",
                   "hf mfu restore -f myfile -s                 -> special write\n"
                   "hf mfu restore -f myfile -k AABBCCDD -s     -> special write, use key\n"
                   "hf mfu restore -f myfile -k AABBCCDD -ser   -> special write, use key, write dump pwd, ...\n"
@@ -4592,7 +4592,7 @@ static int CmdHF14AMfURestore(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str1("f", "file", "<fn>", "Specify a filename for dump file"),
-        arg_str0("k", "key", "<hex>", "key for authentication (UL-C/UL-AES 16 bytes, EV1/NTAG 4 bytes)"),
+        arg_str0("k", "key", "<hex>", "key for authentication ( UL-C/UL-AES 16 bytes, EV1/NTAG 4 bytes )"),
         arg_lit0("l", NULL, "swap entered key's endianness"),
         arg_lit0("s", NULL, "enable special write UID -MAGIC TAG ONLY-"),
         arg_lit0("e", NULL, "enable special write version/signature -MAGIC NTAG 21* ONLY-"),
@@ -5071,7 +5071,7 @@ static int CmdHF14AMfUeLoad(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfu eload",
-                  "Load emulator memory with data from (bin/eml/json) dump file\n",
+                  "Load emulator memory with data from ( bin/eml/json ) dump file\n",
                   "hf mfu eload -f hf-mfu-04010203040506.bin\n"
                   "hf mfu eload -f hf-mfu-04010203040506.bin -q 57   -> load 57 blocks from myfile"
                  );
@@ -5341,16 +5341,16 @@ static int CmdHF14AMfUCAuth(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "key", "<hex>", "Authentication key (16 bytes in hex)"),
+        arg_str0(NULL, "key", "<hex>", "Authentication key ( 16 bytes in hex )"),
         arg_lit0("l", NULL, "Swap entered key's endianness"),
-        arg_lit0("k", NULL, "Keep field on at the end (only if a key is provided)"),
-        arg_int0("r", "retries", "<n>", "Number of retries with provided key (def: 0)"),
-        arg_lit0("n", "nocheck", "Skip checking tag answer correctness (only if a key is provided)"),
-        arg_lit0("0", "read0", "Use fast READ0 (skip anticol)"),
-        arg_lit0(NULL, "noauth", "Skip authentication (when collecting nonces)"),
+        arg_lit0("k", NULL, "Keep field on at the end ( only if a key is provided )"),
+        arg_int0("r", "retries", "<n>", "Number of retries with provided key ( def: 0 )"),
+        arg_lit0("n", "nocheck", "Skip checking tag answer correctness ( only if a key is provided )"),
+        arg_lit0("0", "read0", "Use fast READ0 ( skip anticol )"),
+        arg_lit0(NULL, "noauth", "Skip authentication ( when collecting nonces )"),
         arg_lit0(NULL, "reset", "Reset field between each attempt"),
         arg_lit0(NULL, "collect", "Collect nonces and show top 10"),
-        arg_strx0(NULL, "pair", "<ERndB:ERndARndBp>", "Nonce pair (option can be provided up to 10 times)"),
+        arg_strx0(NULL, "pair", "<ERndB:ERndARndBp>", "Nonce pair ( option can be provided up to 10 times )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -5565,11 +5565,11 @@ static int CmdHF14AMfUAuthChk(const char *Cmd) {
                   "Checks MIFARE Ultralight C / Ultralight AES tag keys against a dictionary file.\n"
                   "The tag type is read off the card and picks the key slot to attack.\n"
                   "  UL-C ..... single 3DES key, --idx does not apply\n"
-                  "  UL-AES ... key index 0 DataProtKey (default)\n"
+                  "  UL-AES ... key index 0 DataProtKey ( default )\n"
                   "             key index 1 UIDRetrKey\n"
                   "             key index 2 OriginalityKey\n"
                   "Without -f, " _YELLOW_(MFU_DEFAULT_KEY_DIC) " is used for both tag types.\n"
-                  "A segment check (-s) holds 4 byte keys, so it needs its own dictionary via -f.",
+                  "A segment check ( -s ) holds 4 byte keys, so it needs its own dictionary via -f.",
                   "hf mfu chk\n"
                   "hf mfu chk -f mfulc_default_keys.dic\n"
                   "hf mfu chk -f mfulaes_hw1.dic --idx 1\n"
@@ -5578,13 +5578,13 @@ static int CmdHF14AMfUAuthChk(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_str0("f", "file", "<fn>", "filename of dictionary"),
-        arg_int0("i", "idx", "<0..2>", "Key index, Ultralight AES only (def: 0)"),
-        arg_int0("s", "segment", "<0..3>", "Segment index (full key if not specified)"),
-        arg_int0("r", "retries", "<0..255>", "Number of retries (def: 0)"),
-        arg_str0("k", "key", "<hex>", "Starting key, 16 hex bytes (def: zero key), for segment check"),
-        arg_lit0("x", "xor", "XOR starting key with segment candidates (def: override)"),
+        arg_int0("i", "idx", "<0..2>", "Key index, Ultralight AES only ( def: 0 )"),
+        arg_int0("s", "segment", "<0..3>", "Segment index ( full key if not specified )"),
+        arg_int0("r", "retries", "<0..255>", "Number of retries ( def: 0 )"),
+        arg_str0("k", "key", "<hex>", "Starting key, 16 hex bytes ( def: zero key ), for segment check"),
+        arg_lit0("x", "xor", "XOR starting key with segment candidates ( def: override )"),
         arg_lit0("n", "nocheck", "Skip checking tag answer correctness"),
-        arg_lit0("0", "read0", "Use fast READ0 (skip anticol)"),
+        arg_lit0("0", "read0", "Use fast READ0 ( skip anticol )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -5665,7 +5665,7 @@ static int CmdHF14AMfUAESAuth(const char *Cmd) {
     CLIParserInit(&ctx, "hf mfu aesauth",
                   "Tests AES key on Mifare Ultralight AES tags.\n"
                   "If no key is specified, null key will be tried.\n"
-                  "  Key index 0... DataProtKey (default)\n"
+                  "  Key index 0... DataProtKey ( default )\n"
                   "  Key index 1... UIDRetrKey\n"
                   "  Key index 2... OriginalityKey\n",
                   "hf mfu aesauth\n"
@@ -5675,14 +5675,14 @@ static int CmdHF14AMfUAESAuth(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "key", "<hex>",   "AES key (16 hex bytes)"),
-        arg_int0("i", "idx", "<0..2>", "Key index (def: 0)"),
+        arg_str0(NULL, "key", "<hex>",   "AES key ( 16 hex bytes )"),
+        arg_int0("i", "idx", "<0..2>", "Key index ( def: 0 )"),
         arg_lit0("l", NULL, "Swap entered key's endianness"),
-        arg_lit0("k", NULL, "Keep field on (only if a key is provided)"),
+        arg_lit0("k", NULL, "Keep field on ( only if a key is provided )"),
         arg_lit0(NULL, "schann", "use secure channel. Must have key"),
-        arg_int0("r", "retries", "<n>", "Number of retries (def: 0)"),
+        arg_int0("r", "retries", "<n>", "Number of retries ( def: 0 )"),
         arg_lit0("n", "nocheck", "Skip checking tag answer correctness"),
-        arg_lit0("0", "read0", "Use fast READ0 (skip anticol)"),
+        arg_lit0("0", "read0", "Use fast READ0 ( skip anticol )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -5750,7 +5750,7 @@ static int CmdHF14AMfUAESGetUID(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfu aesgetuid",
                   "Retreives real UID on Mifare Ultralight AES tags when random ID is enabled.\n"
-                  "Uses key index 1 (UIDRetrKey).\n"
+                  "Uses key index 1 ( UIDRetrKey ).\n"
                   "If no key is specified, null key will be tried.\n",
                   "hf mfu aesgetuid\n"
                   "hf mfu aesgetuid --key <16 hex bytes>\n"
@@ -5759,12 +5759,12 @@ static int CmdHF14AMfUAESGetUID(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0(NULL, "key", "<hex>",   "AES key (16 hex bytes)"),
+        arg_str0(NULL, "key", "<hex>",   "AES key ( 16 hex bytes )"),
         arg_lit0("l", NULL, "Swap entered key's endianness"),
         arg_lit0(NULL, "schann", "use secure channel. Must have key"),
-        arg_int0("r", "retries", "<n>", "Number of retries (def: 0)"),
+        arg_int0("r", "retries", "<n>", "Number of retries ( def: 0 )"),
         arg_lit0("n", "nocheck", "Skip checking tag answer correctness"),
-        arg_lit0("0", "read0", "Use fast READ0 (skip anticol)"),
+        arg_lit0("0", "read0", "Use fast READ0 ( skip anticol )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -6251,7 +6251,7 @@ static int CmdHF14AMfUCDesBrute(const char *Cmd) {
         arg_str0(NULL, "cryptogram", "<hex>", "Reader mode ERndA|ERndB', 16 hex bytes"),
         arg_str1("k", "key", "<hex>", "Base 3DES key, 16 hex bytes"),
         arg_int1("s", "segment", "<1..4>", "4-byte key segment to brute force"),
-        arg_int0("t", "threads", "<n>", "Worker threads (default: all logical CPUs)"),
+        arg_int0("t", "threads", "<n>", "Worker threads ( default: all logical CPUs )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -6568,7 +6568,7 @@ static int CmdHF14AMfUSetKey(const char *Cmd) {
                   "Set the 3DES key on MIFARE Ultralight C tag and the AES keys on Ultralight AES. \n"
                   "Note: AUTH0 must allow unauthenticated writes to the key blocks\n"
                   "UL-AES:\n"
-                  "  New Key index 0... DataProtKey (default)\n"
+                  "  New Key index 0... DataProtKey ( default )\n"
                   "  New Key index 1... UIDRetrKey\n",
                   "hf mfu setkey --key 49454D4B41455242214E4143554F5946\n"
                   "hf mfu setkey --key <16 hex bytes> --idx <0..1>"
@@ -6576,10 +6576,10 @@ static int CmdHF14AMfUSetKey(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key", "<hex>", "New key (16 hex bytes)"),
-        arg_int0("i", "idx", "<0..1>", "New key index (def: 0), only for UL-AES"),
+        arg_str0("k", "key", "<hex>", "New key ( 16 hex bytes )"),
+        arg_int0("i", "idx", "<0..1>", "New key index ( def: 0 ), only for UL-AES"),
         arg_lit0("l", NULL, "Swap entered keys' endianness"),
-        arg_str0(NULL, "usekey", "<hex>", "Current UL-C 3DES or UL-AES DataProt key (16 hex bytes)"),
+        arg_str0(NULL, "usekey", "<hex>", "Current UL-C 3DES or UL-AES DataProt key ( 16 hex bytes )"),
         arg_lit0(NULL, "schann", "use secure channel. Must have usekey"),
         arg_param_end
     };
@@ -6701,7 +6701,7 @@ static int CmdHF14AMfUCSetUid(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("u", "uid", "<hex>", "New UID (7 hex bytes)"),
+        arg_str0("u", "uid", "<hex>", "New UID ( 7 hex bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -6963,8 +6963,8 @@ static int CmdHF14AMfUPwdGen(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("u", "uid", "<hex>", "UID (7 hex bytes), offline"),
-        arg_str0(NULL, "mfg", "<hex>", "Philips toothbrush MFG string, pages 21-23 bytes 2..11 (10 hex bytes)"),
+        arg_str0("u", "uid", "<hex>", "UID ( 7 hex bytes ), offline"),
+        arg_str0(NULL, "mfg", "<hex>", "Philips toothbrush MFG string, pages 21-23 bytes 2..11 ( 10 hex bytes )"),
         arg_lit0(NULL, "test", "self test"),
         arg_param_end
     };
@@ -7083,13 +7083,13 @@ static int CmdHF14AMfuOtpTearoff(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0("b", "blk", "<dec>", "target block (def 8)"),
-        arg_u64_0("i", "inc", "<dec>", "increase time steps (def 500 us)"),
-        arg_u64_0("e", "end", "<dec>", "end time (def 3000 us)"),
-        arg_u64_0("s", "start", "<dec>", "start time (def 0 us)"),
-        arg_str0("d", "data", "<hex>", "initialise data before run (4 bytes)"),
-        arg_str0("t", "test", "<hex>", "test write data (4 bytes, 00000000 by default)"),
-        arg_str0("m", "match", "<hex>", "exit criteria, if block matches this value (4 bytes)"),
+        arg_u64_0("b", "blk", "<dec>", "target block ( def 8 )"),
+        arg_u64_0("i", "inc", "<dec>", "increase time steps ( def 500 us )"),
+        arg_u64_0("e", "end", "<dec>", "end time ( def 3000 us )"),
+        arg_u64_0("s", "start", "<dec>", "start time ( def 0 us )"),
+        arg_str0("d", "data", "<hex>", "initialise data before run ( 4 bytes )"),
+        arg_str0("t", "test", "<hex>", "test write data ( 4 bytes, 00000000 by default )"),
+        arg_str0("m", "match", "<hex>", "exit criteria, if block matches this value ( 4 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -7936,10 +7936,10 @@ static int CmdHF14AMfuEv1CounterTearoff(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int0("c", "cnt", "<0-2>", "Target this EV1 counter (0,1,2)"),
+        arg_int0("c", "cnt", "<0-2>", "Target this EV1 counter ( 0,1,2 )"),
         arg_lit0("f", "force", "Skip pre-flight checks"),
-        arg_int0(NULL, "DelayBD", "<dec>", "Manual BD delay (us, disables auto-calibration)"),
-        arg_int0(NULL, "Delay00", "<dec>", "Manual 00 delay (us)"),
+        arg_int0(NULL, "DelayBD", "<dec>", "Manual BD delay ( us, disables auto-calibration )"),
+        arg_int0(NULL, "Delay00", "<dec>", "Manual 00 delay ( us )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -8041,7 +8041,7 @@ int CmdHF14MfuNDEFRead(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfu ndefread",
-                  "Prints NFC Data Exchange Format (NDEF)",
+                  "Prints NFC Data Exchange Format ( NDEF )",
                   "hf mfu ndefread -> shows NDEF data\n"
                   "hf mfu ndefread -k ffffffff -> shows NDEF data with key\n"
                   "hf mfu ndefread -f myfilename -> save raw NDEF to file"
@@ -8259,7 +8259,7 @@ int CmdHF14MfuNDEFWrite(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfu ndefwrite",
-                  "Write NFC Data Exchange Format (NDEF) records to a MIFARE Ultralight / NTAG tag.\n"
+                  "Write NFC Data Exchange Format ( NDEF ) records to a MIFARE Ultralight / NTAG tag.\n"
                   "The tag must already be NDEF formatted, ie carry a Capability Container in block 3.\n"
                   "\n"
                   "Combine several of --uri, --text and --aar to build a multi record message,\n"
@@ -8281,11 +8281,11 @@ int CmdHF14MfuNDEFWrite(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key", "<hex>", "Authentication key (UL-C/UL-AES 16 bytes, EV1/NTAG 4 bytes)"),
+        arg_str0("k", "key", "<hex>", "Authentication key ( UL-C/UL-AES 16 bytes, EV1/NTAG 4 bytes )"),
         arg_lit0("l", NULL, "Swap entered key endianness"),
         arg_str0(NULL, "uri",  "<str>", "URI record. URL, tel:, mailto:, ..."),
         arg_str0(NULL, "text", "<str>", "Text record"),
-        arg_str0(NULL, "lang", "<str>", "language code for the text record (default: en)"),
+        arg_str0(NULL, "lang", "<str>", "language code for the text record ( default: en )"),
         arg_str0(NULL, "aar",  "<str>", "Android Application Record, ie an app package name"),
         arg_str0("d", "data", "<hex>", "Raw NDEF bytes to write"),
         arg_str0("f", "file", "<fn>", "Raw NDEF file to write"),
@@ -8669,7 +8669,7 @@ int CmdHF14MfuNDEFFormat(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key", "<hex>", "Authentication key (UL-C/UL-AES 16 bytes, EV1/NTAG 4 bytes)"),
+        arg_str0("k", "key", "<hex>", "Authentication key ( UL-C/UL-AES 16 bytes, EV1/NTAG 4 bytes )"),
         arg_lit0("l", NULL, "Swap entered key endianness"),
         arg_str0("d", "data", "<hex>", "Capability Container to write, 4 bytes. Overrides the detected type"),
         arg_lit0(NULL, "erase", "Also zero the rest of the NDEF data area"),
@@ -9056,7 +9056,7 @@ static int CmdHF14AMfuEView(const char *Cmd) {
 static int CmdHF14AMfuESave(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfu esave",
-                  "Saves emulator memory to a MIFARE Ultralight/NTAG dump file (bin/json)\n"
+                  "Saves emulator memory to a MIFARE Ultralight/NTAG dump file ( bin/json )\n"
                   "By default number of pages saved depends on defined tag type.\n"
                   "You can override this with option --end.",
                   "hf mfu esave\n"
@@ -9197,7 +9197,7 @@ static int CmdHF14AMfuView(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfu view",
-                  "Print a MIFARE Ultralight/NTAG dump file (bin/eml/json)",
+                  "Print a MIFARE Ultralight/NTAG dump file ( bin/eml/json )",
                   "hf mfu view -f hf-mfu-01020304-dump.bin\n"
                   "hf mfu view --selftest"
                  );
@@ -9420,7 +9420,7 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key", "<hex>", "Key for authentication (UL-C 16 bytes, EV1/NTAG 4 bytes)"),
+        arg_str0("k", "key", "<hex>", "Key for authentication ( UL-C 16 bytes, EV1/NTAG 4 bytes )"),
         arg_lit0("l", NULL, "Swap entered key's endianness"),
         arg_lit0(NULL, "schann", "use secure channel. Must have key"),
         arg_param_end
@@ -9768,8 +9768,8 @@ static int CmdHF14AMfUIncr(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int1("c", "cnt", "<dec>", "Counter index from 0"),
-        arg_int1("v", "val", "<dec>", "Value to increment by (0-16777215)"),
-        arg_str0("k", "key", "<hex>", "Authentication key (UL-AES 16 bytes, EV1/NTAG 4 bytes)"),
+        arg_int1("v", "val", "<dec>", "Value to increment by ( 0-16777215 )"),
+        arg_str0("k", "key", "<hex>", "Authentication key ( UL-AES 16 bytes, EV1/NTAG 4 bytes )"),
         arg_lit0("l", NULL, "Swap entered key's endianness"),
         arg_lit0(NULL, "schann", "use secure channel. Must have key"),
         arg_param_end
@@ -9913,7 +9913,7 @@ static int CmdHF14AMfUeSetBlk(const char *Cmd) {
     void *argtable[] = {
         arg_param_begin,
         arg_int1("b", "blk", "<dec>", "page number to start at"),
-        arg_str0("d", "data", "<hex>", "bytes to write, whole pages (multiple of 4 bytes)"),
+        arg_str0("d", "data", "<hex>", "bytes to write, whole pages ( multiple of 4 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -9971,16 +9971,16 @@ static int CmdHF14AMfUFmAuth(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfu fmauth",
                   "Tests a PRINTcipher-48 key on a Fudan FM11NT082C tag, both directions.\n"
-                  "Tag auth (ACT_AUTH) - tag proves it holds the key\n"
-                  "Reader auth (AUTH)  - reader proves it holds the key\n"
-                  "Key is sk1 (6 bytes) || sk2 (4 bytes), factory key is all zero",
+                  "Tag auth ( ACT_AUTH ) - tag proves it holds the key\n"
+                  "Reader auth ( AUTH ) - reader proves it holds the key\n"
+                  "Key is sk1 ( 6 bytes ) || sk2 ( 4 bytes ), factory key is all zero",
                   "hf mfu fmauth\n"
                   "hf mfu fmauth -k 00000000000000000000"
                  );
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("k", "key", "<hex>", "Authentication key (10 bytes, def: all zero)"),
+        arg_str0("k", "key", "<hex>", "Authentication key ( 10 bytes, def: all zero )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);

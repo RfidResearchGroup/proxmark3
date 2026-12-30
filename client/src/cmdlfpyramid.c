@@ -239,7 +239,7 @@ static int CmdPyramidDemod(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_str0("r", "raw", "<hex>", "raw hex bytes (16 bytes)"),
+        arg_str0("r", "raw", "<hex>", "raw hex bytes ( 16 bytes )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, true);
@@ -302,7 +302,7 @@ static int CmdPyramidClone(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "lf pyramid clone",
                   "clone a Farpointe/Pyramid tag to a T55x7, Q5/T5555 or EM4305/4469 tag.\n"
-                  "Supports 26-bit (8-bit FC, 16-bit CN) and 35-bit (17-bit FC, 16-bit CN) formats.",
+                  "Supports 26-bit ( 8-bit FC, 16-bit CN ) and 35-bit ( 17-bit FC, 16-bit CN ) formats.",
                   "lf pyramid clone --fc 123 --cn 11223         -> encode 26-bit for T55x7 tag\n"
                   "lf pyramid clone --raw 00010101010101010101016eb35e5da4 -> idem, raw mode\n"
                   "lf pyramid clone --fmt 35 --fc 1000 --cn 123 -> encode 35-bit for T55x7 tag\n"
@@ -312,12 +312,12 @@ static int CmdPyramidClone(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "fc", "<dec>", "8-bit (26b) or 17-bit (35b) facility code"),
+        arg_u64_0(NULL, "fc", "<dec>", "8-bit ( 26b ) or 17-bit ( 35b ) facility code"),
         arg_u64_0(NULL, "cn", "<dec>", "16-bit card number"),
         arg_lit0(NULL, "q5", "optional - specify writing to Q5/T5555 tag"),
         arg_lit0(NULL, "em", "optional - specify writing to EM4305/4469 tag"),
         arg_str0("r", "raw", "<hex>", "raw hex data. 16 bytes"),
-        arg_u64_0(NULL, "fmt", "<dec>", "format length 26|35 (default 26)"),
+        arg_u64_0(NULL, "fmt", "<dec>", "format length 26|35 ( default 26 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
@@ -447,7 +447,7 @@ static int CmdPyramidSim(const char *Cmd) {
     CLIParserInit(&ctx, "lf pyramid sim",
                   "Enables simulation of Farpointe/Pyramid card with specified card number.\n"
                   "Simulation runs until the button is pressed or another USB command is issued.\n"
-                  "Supports 26-bit (8-bit FC, 16-bit CN) and 35-bit (17-bit FC, 16-bit CN) formats.",
+                  "Supports 26-bit ( 8-bit FC, 16-bit CN ) and 35-bit ( 17-bit FC, 16-bit CN ) formats.",
                   "lf pyramid sim --fc 123 --cn 1337\n"
                   "lf pyramid sim --fmt 35 --fc 1000 --cn 1337\n"
                   "lf pyramid sim --raw 0001010101010101010440013223921c"
@@ -455,10 +455,10 @@ static int CmdPyramidSim(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_u64_0(NULL, "fc", "<dec>", "8-bit (26b) or 17-bit (35b) facility code"),
+        arg_u64_0(NULL, "fc", "<dec>", "8-bit ( 26b ) or 17-bit ( 35b ) facility code"),
         arg_u64_0(NULL, "cn", "<dec>", "16-bit card number"),
         arg_str0("r", "raw", "<hex>", "raw hex data. 16 bytes"),
-        arg_u64_0(NULL, "fmt", "<dec>", "format length 26|35 (default 26)"),
+        arg_u64_0(NULL, "fmt", "<dec>", "format length 26|35 ( default 26 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);

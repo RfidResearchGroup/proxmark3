@@ -923,7 +923,7 @@ static int CmdHFXeroxView(const char *Cmd) {
 
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf xerox view",
-                  "Print a Fuji/Xerox dump file (bin/eml/json)\n"
+                  "Print a Fuji/Xerox dump file ( bin/eml/json )\n"
                   "note:\n"
                   "  - command expects the filename to contain a UID\n"
                   "    which is needed to determine card memory type",
@@ -997,7 +997,7 @@ static int CmdHFXeroxRdBl(const char *Cmd) {
                  );
     void *argtable[] = {
         arg_param_begin,
-        arg_int1("b", "blk", "<dec>", "page number (0-255)"),
+        arg_int1("b", "blk", "<dec>", "page number ( 0-255 )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
