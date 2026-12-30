@@ -945,9 +945,12 @@ int rdv40_spiffs_read_stream(const char *filename, uint32_t offset, uint32_t siz
 ///////// MISC HIGH LEVEL FUNCTIONS ////////////////////////////////////////////
 #define SPIFFS_BANNER  DbpString(_CYAN_("Flash Memory FileSystem tree (SPIFFS)"));
 
-void rdv40_spiffs_safe_print_fsinfo(void) {
+int rdv40_spiffs_safe_print_fsinfo(void) {
     rdv40_spiffs_fsinfo fsinfo;
-    rdv40_spiffs_getfsinfo(&fsinfo, RDV40_SPIFFS_SAFETY_SAFE);
+    int rc = rdv40_spiffs_getfsinfo(&fsinfo, RDV40_SPIFFS_SAFETY_SAFE);
+    if (rc < 0) {
+        return PM3_EFLASH;
+    }
 
     Dbprintf("  Logical block size... " _YELLOW_("%d")" bytes", fsinfo.blockSize);
     Dbprintf("  Logical page size.... " _YELLOW_("%d")" bytes", fsinfo.pageSize);
@@ -963,6 +966,7 @@ void rdv40_spiffs_safe_print_fsinfo(void) {
              , fsinfo.usedPercent
             );
     DbpString("");
+    return PM3_SUCCESS;
 }
 
 // this function is safe and WILL rollback since it is only a PRINTING function,
@@ -972,7 +976,7 @@ void rdv40_spiffs_safe_print_fsinfo(void) {
 // maintaining prefix list sorting, unique_checking, THEN outputting precomputed
 // tree Other solution would be to add directory support to SPIFFS, but that we
 // don't want, as prefix are way easier and lighter in every aspect.
-void rdv40_spiffs_safe_print_tree(void) {
+int rdv40_spiffs_safe_print_tree(void) {
     int changed = rdv40_spiffs_lazy_mount();
     spiffs_DIR d;
     struct spiffs_dirent e;
@@ -986,7 +990,7 @@ void rdv40_spiffs_safe_print_tree(void) {
         DbpString("Failed to allocate memory");
         rdv40_spiffs_lazy_mount_rollback(changed);
         BigBuf_free();
-        return;
+        return PM3_EMALLOC;
     }
 
     bool printed = false;
@@ -1016,6 +1020,7 @@ void rdv40_spiffs_safe_print_tree(void) {
     SPIFFS_closedir(&d);
     rdv40_spiffs_lazy_mount_rollback(changed);
     BigBuf_free();
+    return PM3_SUCCESS;
 }
 
 void rdv40_spiffs_safe_wipe(void) {
@@ -1053,7 +1058,7 @@ void rdv40_spiffs_safe_wipe(void) {
 }
 
 // Selftest function
-void test_spiffs(void) {
+int test_spiffs(void) {
     Dbprintf("----------------------------------------------");
     Dbprintf("Testing SPIFFS operations");
     Dbprintf("----------------------------------------------");
@@ -1069,13 +1074,15 @@ void test_spiffs(void) {
 
     // Since We lazy_mounted manually before hand, the write safety level will
     // just imply noops
-    rdv40_spiffs_write((char *)"testspiffs.txt", (uint8_t *)"I love Proxmark3 RDV4", 21, RDV40_SPIFFS_SAFETY_SAFE);
+    int rc = rdv40_spiffs_write((char *)"testspiffs.txt", (uint8_t *)"I love Proxmark3 RDV4", 21, RDV40_SPIFFS_SAFETY_SAFE);
 
     Dbprintf("  Printing tree again.......");
     rdv40_spiffs_safe_print_tree();
 
     Dbprintf("  Making a symlink to testspiffs.txt");
-    rdv40_spiffs_make_symlink((char *)"testspiffs.txt", (char *)"linktotestspiffs.txt", RDV40_SPIFFS_SAFETY_SAFE);
+    if (rc >= 0) {
+        rc = rdv40_spiffs_make_symlink((char *)"testspiffs.txt", (char *)"linktotestspiffs.txt", RDV40_SPIFFS_SAFETY_SAFE);
+    }
 
     Dbprintf("  Printing tree again.......");
     rdv40_spiffs_safe_print_tree();
@@ -1084,8 +1091,13 @@ void test_spiffs(void) {
     Dbprintf("  Rollbacking The mount status IF things have changed");
     rdv40_spiffs_lazy_mount_rollback(changed);
 
+    if (rc < 0) {
+        Dbprintf(_RED_("Test failed"));
+        return PM3_EFLASH;
+    }
+
     Dbprintf(_GREEN_("All done"));
-    return;
+    return PM3_SUCCESS;
 }
 
 ///////////////////////////////////////////////////////////////////////////////

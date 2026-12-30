@@ -70,11 +70,16 @@ static int32_t spiffs_resp_err(const PacketResponseNG *resp) {
     return (resp->length >= sizeof(int32_t)) ? (int32_t)resp->data.asDwords[0] : 0;
 }
 
-// the device prints the text itself, its reply comes after the last line
+// the device prints the text itself, its reply carries the result
 static int spiffs_wait_done(uint16_t cmd) {
-    if (WaitForResponseTimeout(cmd, NULL, 2000) == false) {
+    PacketResponseNG resp;
+    if (WaitForResponseTimeout(cmd, &resp, 2000) == false) {
         PrintAndLogEx(WARNING, "timeout while waiting for reply");
         return PM3_ETIMEOUT;
+    }
+    if (resp.status != PM3_SUCCESS) {
+        PrintAndLogEx(FAILED, "operation failed on device");
+        return resp.status;
     }
     return PM3_SUCCESS;
 }

@@ -4035,8 +4035,8 @@ static void PacketReceived(PacketCommandNG *packet) {
         }
 #ifdef WITH_FLASH
         case CMD_SPIFFS_TEST: {
-            test_spiffs();
-            reply_ng(CMD_SPIFFS_TEST, PM3_SUCCESS, NULL, 0);
+            int res = test_spiffs();
+            reply_ng(CMD_SPIFFS_TEST, res, NULL, 0);
             break;
         }
         case CMD_SPIFFS_CHECK: {
@@ -4052,13 +4052,13 @@ static void PacketReceived(PacketCommandNG *packet) {
             break;
         }
         case CMD_SPIFFS_PRINT_TREE: {
-            rdv40_spiffs_safe_print_tree();
-            reply_ng(CMD_SPIFFS_PRINT_TREE, PM3_SUCCESS, NULL, 0);
+            int res = rdv40_spiffs_safe_print_tree();
+            reply_ng(CMD_SPIFFS_PRINT_TREE, res, NULL, 0);
             break;
         }
         case CMD_SPIFFS_PRINT_FSINFO: {
-            rdv40_spiffs_safe_print_fsinfo();
-            reply_ng(CMD_SPIFFS_PRINT_FSINFO, PM3_SUCCESS, NULL, 0);
+            int res = rdv40_spiffs_safe_print_fsinfo();
+            reply_ng(CMD_SPIFFS_PRINT_FSINFO, res, NULL, 0);
             break;
         }
         case CMD_SPIFFS_DOWNLOAD: {
