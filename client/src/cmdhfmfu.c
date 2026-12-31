@@ -1770,6 +1770,8 @@ static uint8_t mfu_get_user_end(const uint8_t *version, uint16_t pages) {
                 return 0x28;
             case MAX_ST25TN01K + 1:
                 return 0x2C;
+            case MAX_MY_D_MOVE + 1:
+                return 0x24;
             default:
                 return 0;
         }
