@@ -1313,11 +1313,17 @@ static bool shrink_key_space(float *brute_forces) {
     }
     *brute_forces = MIN(brute_forces1, brute_forces2);
     float reduction_rate = update_reduction_rate(*brute_forces, false);
+    float brute_force_per_sample = brute_force_per_second * (float)sample_period / 1000.0;
+
+    // brute forcing now is cheaper than acquiring 4 more samples
+    if ((hardnested_stage & CHECK_2ND_BYTES) && (*brute_forces < 4 * brute_force_per_sample)) {
+        return true;
+    }
 
 //iceman 2018
     return ((hardnested_stage & CHECK_2ND_BYTES) &&
             reduction_rate >= 0.0 &&
-            (reduction_rate < brute_force_per_second * (float)sample_period / 1000.0  || *brute_forces < 0xF00000));
+            (reduction_rate < brute_force_per_sample  || *brute_forces < 0xF00000));
 
 }
 

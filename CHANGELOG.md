@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf mf hardnested` - stops collecting nonces once brute forcing is cheaper than more samples (@iceman1001)
 - Changed `hf mf hardnested` - a large candidate list is split across all brute force threads (@iceman1001)
 - Changed help texts to `( text )` (@iceman1001)
 - Changed printed text to `( text )` and `45%` - scripts that parse client output may need an update (@iceman1001)
