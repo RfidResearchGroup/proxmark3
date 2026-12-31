@@ -692,6 +692,107 @@ static int read_xerox_block(iso14b_card_select_t *card, uint8_t blockno, uint8_t
     return res;
 }
 
+static int write_xerox_block(iso14b_card_select_t *card, uint8_t blockno, uint8_t *data) {
+    if (card == NULL || data == NULL) {
+        return PM3_EINVARG;
+    }
+
+    uint8_t approx_len = (2 + card->uidlen + 1 + 4);
+    iso14b_raw_cmd_t *packet = (iso14b_raw_cmd_t *)calloc(1, sizeof(iso14b_raw_cmd_t) + approx_len);
+
+    if (packet == NULL) {
+        PrintAndLogEx(WARNING, "Failed to allocate memory");
+        return PM3_EMALLOC;
+    }
+
+    packet->flags = (ISO14B_APPEND_CRC | ISO14B_RAW);
+    packet->raw[packet->rawlen++] = 0x02;
+    packet->raw[packet->rawlen++] = ISO14443B_XEROX_WRITE_BLK;
+
+    memcpy(packet->raw + packet->rawlen, card->uid, card->uidlen);
+    packet->rawlen += card->uidlen;
+
+    packet->raw[packet->rawlen++] = blockno;
+
+    memcpy(packet->raw + packet->rawlen, data, 4);
+    packet->rawlen += 4;
+
+    int res = PM3_ESOFT;
+
+    for (int retry = 0; retry < 3; retry++) {
+
+        clearCommandBuffer();
+        SendCommandNG(CMD_HF_ISO14443B_COMMAND, (uint8_t *)packet, sizeof(iso14b_raw_cmd_t) + packet->rawlen);
+
+        PacketResponseNG resp;
+        if (WaitForResponseTimeout(CMD_HF_ISO14443B_COMMAND, &resp, 2000) == false) {
+            PrintAndLogEx(WARNING, "Write block 0x%02X timeout (attempt %d)", blockno, retry + 1);
+            res = PM3_ETIMEOUT;
+            continue;
+        }
+
+        if (resp.status != PM3_SUCCESS) {
+            PrintAndLogEx(WARNING, "Write block 0x%02X transport error (attempt %d), re-selecting",
+                          blockno, retry + 1);
+            res = resp.status;
+            if (xerox_select_card(card, false) != PM3_SUCCESS) {
+                PrintAndLogEx(WARNING, "Re-select failed (attempt %d)", retry + 1);
+            }
+            continue;
+        }
+
+        if (resp.length < 3) {
+            PrintAndLogEx(WARNING, "Write block 0x%02X short response (attempt %d), len=%u",
+                          blockno, retry + 1, resp.length);
+            res = PM3_ESOFT;
+            continue;
+        }
+
+        uint8_t *d = resp.data.asBytes;
+
+        if (check_crc(CRC_14443_B, d, resp.length) == false) {
+            PrintAndLogEx(WARNING, "Write block 0x%02X response CRC fail (attempt %d), len=%u raw=%s",
+                          blockno, retry + 1, resp.length,
+                          sprint_hex(d, resp.length));
+            res = PM3_ECRC;
+            continue;
+        }
+
+        if (d[0] != 0x02 || d[1] != 0x00) {
+            PrintAndLogEx(WARNING, "Write block 0x%02X NACKed: %02X %02X (attempt %d)",
+                          blockno, d[0], d[1], retry + 1);
+            res = PM3_ERFTRANS;
+            continue;
+        }
+
+        // Read back and verify
+        uint8_t readback[XEROX_BLOCK_SIZE] = {0};
+        int rres = read_xerox_block(card, blockno, readback);
+        if (rres != PM3_SUCCESS) {
+            PrintAndLogEx(WARNING, "Write block 0x%02X readback failed (attempt %d)",
+                          blockno, retry + 1);
+            res = rres;
+            continue;
+        }
+
+        if (memcmp(readback, data, XEROX_BLOCK_SIZE) != 0) {
+            // Print each on its own line to avoid sprint_hex static-buffer aliasing
+            PrintAndLogEx(WARNING, "Write block 0x%02X verify mismatch (attempt %d)", blockno, retry + 1);
+            PrintAndLogEx(WARNING, "  wrote: %s", sprint_hex(data, XEROX_BLOCK_SIZE));
+            PrintAndLogEx(WARNING, "  read : %s", sprint_hex(readback, XEROX_BLOCK_SIZE));
+            res = PM3_ESOFT;
+            continue;
+        }
+
+        free(packet);
+        return PM3_SUCCESS;
+    }
+
+    PrintAndLogEx(FAILED, "Write block 0x%02X failed after retries", blockno);
+    free(packet);
+    return res;
+}
+
 static int CmdHFXeroxReader(const char *Cmd) {
 
     CLIParserContext *ctx;
@@ -1023,6 +1124,59 @@ static int CmdHFXeroxRdBl(const char *Cmd) {
     return status;
 }
 
+static int CmdHFXeroxWrBl(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "hf xerox wrbl",
+                  "Write a Fuji/Xerox tag block\n",
+                  "hf xerox wrbl -b 131 -d DB3ADB3A");
+ 
+    void *argtable[] = {
+        arg_param_begin,
+        arg_int1("b", "blk",  "<dec>", "block number (0-255)"),
+        arg_str1("d", "data", "<hex>", "block data (4 bytes as hex, e.g. DB3ADB3A)"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, false);
+ 
+    int blockno  = arg_get_int_def(ctx, 1, -1);
+    int dlen     = 0;
+    uint8_t block[4] = {0};
+    int status   = CLIParamHexToBuf(arg_get_str(ctx, 2), block, sizeof(block), &dlen);
+    CLIParserFree(ctx);
+ 
+    if (status != 0) {
+        return PM3_EINVARG;
+    }
+ 
+    if (blockno < 0 || blockno > 255) {
+        PrintAndLogEx(FAILED, "block number must be 0-255, got %d", blockno);
+        return PM3_EINVARG;
+    }
+ 
+    if (dlen != 4) {
+        PrintAndLogEx(FAILED, "data must be 4 bytes, got %d", dlen);
+        return PM3_EINVARG;
+    }
+ 
+    iso14b_card_select_t card;
+    status = xerox_select_card(&card, false);
+    if (status != PM3_SUCCESS) {
+        switch_off_field();
+        return status;
+    }
+ 
+    status = write_xerox_block(&card, (uint8_t)blockno, block);
+    switch_off_field();
+ 
+    if (status == PM3_SUCCESS) {
+        PrintAndLogEx(SUCCESS, "Wrote block %d: %s", blockno, sprint_hex(block, sizeof(block)));
+    } else {
+        PrintAndLogEx(FAILED, "Fuji/Xerox tag write failed");
+    }
+ 
+    return status;
+}
+
 static command_t CommandTable[] = {
     {"help",      CmdHelp,           AlwaysAvailable, "This help"},
     {"list",      CmdHFXeroxList,    AlwaysAvailable, "List ISO-14443B history"},
@@ -1032,7 +1186,7 @@ static command_t CommandTable[] = {
     {"reader",    CmdHFXeroxReader,  IfPm3Iso14443b,  "Act like a Fuji/Xerox reader"},
     {"view",      CmdHFXeroxView,    AlwaysAvailable, "Display content from tag dump file"},
     {"rdbl",      CmdHFXeroxRdBl,    IfPm3Iso14443b,  "Read Fuji/Xerox block"},
-//    {"wrbl",    CmdHFXeroxWrBl,  IfPm3Iso14443b,  "Write Fuji/Xerox block"},
+    {"wrbl",    CmdHFXeroxWrBl,  IfPm3Iso14443b,  "Write Fuji/Xerox block"},
     {NULL, NULL, NULL, NULL}
 };
 
