@@ -1712,9 +1712,27 @@ static int simulate_acquire_nonces(void) {
     return PM3_SUCCESS;
 }
 
-static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBlockNo, uint8_t trgKeyType, bool nonce_file_write, bool slow, char *filename) {
+static void send_acquire_request(uint8_t blockNo, uint8_t keyType, const uint8_t *key, uint8_t trgBlockNo, uint8_t trgKeyType, uint32_t flags) {
+    mf_acquire_nonces_t payload = {
+        .blockno = blockNo,
+        .keytype = keyType,
+        .trg_blockno = trgBlockNo,
+        .trg_keytype = trgKeyType,
+        .flags = flags,
+    };
+    memcpy(payload.key, key, sizeof(payload.key));
 
-    last_sample_clock = msclock();
+    clearCommandBuffer();
+    SendCommandNG(CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES, (uint8_t *)&payload, sizeof(payload));
+}
+
+// init_sent: the first request went out before the client setup, its reply may already be waiting
+static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBlockNo, uint8_t trgKeyType, bool nonce_file_write, bool slow, char *filename, bool init_sent) {
+
+    // with init_sent, last_sample_clock holds the time that request was sent
+    if (init_sent == false) {
+        last_sample_clock = msclock();
+    }
     hardnested_stage = CHECK_1ST_BYTES;
     num_acquired_nonces = 0;
 
@@ -1748,21 +1766,13 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
             break;
         }
 
-        uint32_t flags = 0;
-        flags |= initialize ? MF_ACQ_INIT : 0;
-        flags |= slow ? MF_ACQ_SLOW : 0;
-        flags |= field_off ? MF_ACQ_FIELD_OFF : 0;
-        mf_acquire_nonces_t payload = {
-            .blockno = blockNo,
-            .keytype = keyType,
-            .trg_blockno = trgBlockNo,
-            .trg_keytype = trgKeyType,
-            .flags = flags,
-        };
-        memcpy(payload.key, key, sizeof(payload.key));
-
-        clearCommandBuffer();
-        SendCommandNG(CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES, (uint8_t *)&payload, sizeof(payload));
+        if ((initialize == false) || (init_sent == false)) {
+            uint32_t flags = 0;
+            flags |= initialize ? MF_ACQ_INIT : 0;
+            flags |= slow ? MF_ACQ_SLOW : 0;
+            flags |= field_off ? MF_ACQ_FIELD_OFF : 0;
+            send_acquire_request(blockNo, keyType, key, trgBlockNo, trgKeyType, flags);
+        }
 
         if (initialize) {
 
@@ -1906,6 +1916,8 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
 
         if (acquisition_completed) {
             field_off = true; // switch off field with the next command and then finish
+            // the request in flight collects nonces no longer needed, end it now
+            SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
         }
 
         if (initialize == false) {
@@ -1916,8 +1928,8 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
                 goto out;
             }
 
-            // error during nested_hard
-            if (resp.status != PM3_SUCCESS) {
+            // error during nested_hard, an abort we asked for is fine
+            if ((resp.status != PM3_SUCCESS) && ((field_off == false) || (resp.status != PM3_EOPABORTED))) {
                 DropField();
                 res = resp.status;
                 goto out;
@@ -2654,6 +2666,14 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
     memset(part_sum_count, 0, sizeof(part_sum_count));
     init_it_all();
 
+    // live attack: the device collects the first nonces while the client sets up
+    bool init_sent = false;
+    if ((tests == 0) && (nonce_file_read == false)) {
+        send_acquire_request(blockNo, keyType, key, trgBlockNo, trgKeyType, MF_ACQ_INIT | (slow ? MF_ACQ_SLOW : 0));
+        last_sample_clock = msclock();
+        init_sent = true;
+    }
+
     srand((unsigned) time(NULL));
     brute_force_per_second = brute_force_benchmark();
     write_stats = false;
@@ -2822,7 +2842,7 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
 
         } else { // acquire nonces.
 
-            res = acquire_nonces(blockNo, keyType, key, trgBlockNo, trgKeyType, nonce_file_write, slow, filename);
+            res = acquire_nonces(blockNo, keyType, key, trgBlockNo, trgKeyType, nonce_file_write, slow, filename, init_sent);
 
             if (res != PM3_SUCCESS) {
                 free_bitflip_bitarrays();
