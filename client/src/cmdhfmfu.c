@@ -1481,6 +1481,28 @@ static int ulaes_print_configuration(uint8_t *data, uint8_t start_page) {
     return PM3_SUCCESS;
 }
 
+// bit 0 is the UID, bit 1 the NFC counter and bit 2 the tamper message. 8 and 9 are for NTAG 22x DNA, 0 is off
+static uint8_t ntag_get_ascii_mirror(uint64_t tagtype, const uint8_t *cfg) {
+
+    if (tagtype & MFU_TT_NTAG_213_TT) {
+        return cfg[0] >> 5;
+    }
+
+    // only the UID, the page switches it on
+    if (tagtype & (MFU_TT_NTAG_210 | MFU_TT_NTAG_212)) {
+        return (cfg[2] > 3) ? 1 : 0;
+    }
+
+    // all or nothing, only the SD types have a tamper status
+    if (tagtype & (MFU_NTAG_223 | MFU_NTAG_224)) {
+        if ((cfg[0] & 0x80) == 0) {
+            return 0;
+        }
+        return (tagtype & (MFU_TT_NTAG_223_DNA_SD | MFU_TT_NTAG_224_DNA_SD)) ? 9 : 8;
+    }
+    return cfg[0] >> 6;
+}
+
 // UID, NFC counter and so on as text in the user memory, with an "x" between them
 static void ntag_print_ascii_mirror(uint64_t tagtype, const uint8_t *cfg, uint8_t cfg_page) {
 
@@ -1488,7 +1510,6 @@ static void ntag_print_ascii_mirror(uint64_t tagtype, const uint8_t *cfg, uint8_
         return;
     }
 
-    // bit 0 is the UID, bit 1 the NFC counter and bit 2 the tamper message. The last two are for NTAG 22x DNA
     static const struct {
         const char *desc;
         uint8_t len;
@@ -1505,23 +1526,13 @@ static void ntag_print_ascii_mirror(uint64_t tagtype, const uint8_t *cfg, uint8_
         {"UID, NFC counter, tag tamper, and SUNCMAC ASCII mirror", 49},
     };
 
-    uint8_t mirror_conf = (cfg[0] >> 6);
+    uint8_t mirror_conf = ntag_get_ascii_mirror(tagtype, cfg);
     uint8_t mirror_byte = (cfg[0] >> 4) & 0x03;
     uint8_t mirror_page = cfg[2];
 
     if (tagtype & MFU_TT_NTAG_213_TT) {
         //NTAG213TT has different ASCII mirroring options and config bytes interpretation from other ulev1 class tags
-        mirror_conf = (cfg[0] >> 5);
         mirror_byte = (cfg[0] >> 3) & 0x03;
-    } else if (tagtype & (MFU_TT_NTAG_210 | MFU_TT_NTAG_212)) {
-        // only the UID, the page switches it on
-        mirror_conf = (mirror_page > 3) ? 1 : 0;
-    } else if (tagtype & (MFU_NTAG_223 | MFU_NTAG_224)) {
-        // all or nothing, only the SD types have a tamper status
-        mirror_conf = (cfg[0] & 0x80) ? 8 : 0;
-        if (mirror_conf && (tagtype & (MFU_TT_NTAG_223_DNA_SD | MFU_TT_NTAG_224_DNA_SD))) {
-            mirror_conf = 9;
-        }
     }
 
     PrintAndLogEx(INFO, "                    - %s", mirrors[mirror_conf].desc);
@@ -4413,6 +4424,15 @@ static int CmdHF14AMfUDump(const char *Cmd) {
     memcpy(dump_file_data.data, data, pages * MFU_BLOCK_SIZE);
 
     mfu_print_dump(&dump_file_data, pages, start_page, dense_output);
+
+    // the tag sends the mirror instead of the memory
+    uint8_t cfg_page = (tagtype & MFU_NTAG_ASCII_MIRROR) ? mfu_get_config_page(tagtype, version) : 0;
+    if (cfg_page && (start_page == 0) && (cfg_page < pages)) {
+        const uint8_t *cfg = data + (cfg_page * MFU_BLOCK_SIZE);
+        if (ntag_get_ascii_mirror(tagtype, cfg)) {
+            PrintAndLogEx(WARNING, "ASCII mirror is on, from page 0x%02X the dump has the mirror and not the memory", cfg[2]);
+        }
+    }
 
     if (ndef_detect_message(dump_file_data.data, pages * MFU_BLOCK_SIZE)) {
         PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf mfu ndefread")"`");
