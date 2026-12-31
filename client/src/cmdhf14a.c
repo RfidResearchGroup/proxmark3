@@ -2775,7 +2775,19 @@ static int detect_nxp_card_print(uint8_t sak, uint16_t atqa, uint64_t select_sta
                         major_product_version_str = "2xx";
                         break;
                     case 0x02:
-                        major_product_version_str = "210µ";
+                        if (version_hw->product_subtype == 0x05) {
+                            major_product_version_str = (version_hw->minor_product_version == 0x02) ? "I2C plus" : "I2C";
+
+                            if (version_hw->storage_size == 0x12) {
+                                storage_size_str = "512B";
+                            } else if (version_hw->storage_size == 0x13) {
+                                storage_size_str = "1K";
+                            } else if (version_hw->storage_size == 0x15) {
+                                storage_size_str = "2K";
+                            }
+                        } else {
+                            major_product_version_str = "210µ";
+                        }
                         break;
                     case 0x03:
                         major_product_version_str = "213 TT";
