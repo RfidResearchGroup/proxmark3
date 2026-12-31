@@ -1177,6 +1177,38 @@ static void gp_jcop_identify(Iso7816CommandChannel channel, bool is_jcop, bool v
     }
 }
 
+// Extended Card Resources Information, see ETSI TS 102 226 8.2.1.7.2
+static void gp_print_resources(const uint8_t *p, size_t len) {
+
+    static const struct {
+        tlv_tag_t tag;
+        const char *label;
+        const char *unit;
+    } items[] = {
+        {0x81, "  Installed apps........", ""},
+        {0x82, "  Free NVM..............", " bytes"},
+        {0x83, "  Free RAM..............", " bytes"},
+    };
+
+    size_t r_len = 0;
+    const uint8_t *r = gp_unwrap(p, len, 0xFF21, &r_len);
+
+    bool found = false;
+    for (size_t i = 0; i < ARRAYLEN(items); i++) {
+        const uint8_t *v = NULL;
+        size_t vlen = 0;
+        if (gp_tlv_find(r, r_len, items[i].tag, &v, &vlen) == false || vlen == 0 || vlen > 8) {
+            continue;
+        }
+        if (found == false) {
+            PrintAndLogEx(NORMAL, "");
+            PrintAndLogEx(INFO, "--- " _CYAN_("Card Resources") " -----------------------");
+            found = true;
+        }
+        PrintAndLogEx(SUCCESS, "%s " _YELLOW_("%" PRIu64) "%s", items[i].label, bytes_to_num(v, vlen), items[i].unit);
+    }
+}
+
 // prints the CPLC, it also tells if asking for JCOP makes sense
 static void gp_info_cplc(const uint8_t *resp, size_t resp_len, bool verbose, bool *maybe_jcop, bool *is_jcop) {
     size_t vlen = 0;
@@ -1319,6 +1351,11 @@ int gp_info(Iso7816CommandChannel channel, bool verbose) {
         PrintAndLogEx(SUCCESS, "  SCP sequence counter.. %s", sprint_hex_inrow(v, vlen));
     } else {
         gp_print_unavailable("  SCP sequence counter", sw);
+    }
+
+    // SIM cards have it, most other cards don't
+    if (gp_get_data(channel, 0xFF21, resp, sizeof(resp), &resp_len, &sw) == PM3_SUCCESS) {
+        gp_print_resources(resp, resp_len);
     }
 
     // last one, it can leave the security domain
@@ -1754,6 +1791,7 @@ static int CmdHFGPInfo(const char *Cmd) {
                   "Read GlobalPlatform card information without authentication.\n"
                   "Selects the Issuer Security Domain and reads Card Recognition Data, CPLC,\n"
                   "Key Information Template, IIN, CIN and the SCP sequence counter.\n"
+                  "Also the free memory, if the card gives it.\n"
                   "On NXP chips also the JCOP identification.\n"
                   "Sends no INITIALIZE UPDATE / EXTERNAL AUTHENTICATE, so no retry counter is used.",
                   "hf gp info\n"

@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf gp info` - shows the free memory, if the card gives it (@linuxgemini)
 - Changed `hf mf hardnested` - device collects nonces during client setup, last unneeded batch is cancelled (@iceman1001)
 - Changed `hf mf hardnested` - stops collecting nonces once brute forcing is cheaper than more samples (@iceman1001)
 - Changed `hf mf hardnested` - a large candidate list is split across all brute force threads (@iceman1001)
