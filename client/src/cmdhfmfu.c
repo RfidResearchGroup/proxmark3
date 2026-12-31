@@ -9492,6 +9492,10 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
     } else if (tagtype & (MFU_TT_NTAG | MFU_TT_ST25TN512 | MFU_TT_ST25TN01K | MFU_TT_MY_D_MOVE)) {
         // unlisted NTAG or clone, zeros in its AUTH0 would protect it. Page 0x30 can kill an ST25TN
         stop_page = mfu_get_user_end(version, card_mem_size);
+        if (stop_page == 0) {
+            // unknown size, but every NTAG has 48 bytes
+            stop_page = 0x10;
+        }
     } else if (tagtype & MFU_TT_FM11NT082C) {
         // AUTH0, config and key follow
         stop_page = MFU_FM11NT082C_USER_LAST + 1;
@@ -9537,6 +9541,29 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
 
     if (keytype && (mfu_test_key(tagtype, auth_key_ptr, use_schann) == false)) {
         return PM3_ESOFT;
+    }
+
+    // a clone can have less memory than it reports, zeros in its AUTH0 would protect it
+    uint8_t test_page = (tagtype & MFU_TT_NTAG) ? 0 : mfu_get_config_page(tagtype, version);
+    if (test_page == 0 && stop_page) {
+        // the first NTAG I2C has no page after its lock bytes
+        test_page = (version[3] == 0x05) ? stop_page - 1 : stop_page + 1;
+    }
+
+    if (version[2] && test_page && ((tagtype & MFU_TT_UL_AES) == 0)) {
+
+        iso14a_card_select_t card;
+        uint8_t pack[4] = {0};
+        uint8_t data[16] = {0};
+        bool ok = (ul_auth_select(&card, tagtype, keytype != 0, auth_key_ptr, pack, sizeof(pack), false) == PM3_SUCCESS) &&
+                  (ul_read(test_page, data, sizeof(data), false) == sizeof(data));
+        DropField();
+
+        if (ok == false) {
+            PrintAndLogEx(WARNING, "Can't read block %u, nothing written", test_page);
+            PrintAndLogEx(HINT, "Hint: The tag needs a password, or has less memory than it reports");
+            return PM3_ESOFT;
+        }
     }
 
     PrintAndLogEx(INFO, "Start wiping...");
