@@ -9413,7 +9413,7 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfu wipe",
                   "Wipe card to zeros. It will ignore block0,1,2,3\n"
-                  "you will need to call it with password in order to wipe the config and sett default pwd/pack\n"
+                  "Also sets default config and pwd/pack. A protected card needs the password or key\n"
                   "Abort by pressing a key\n"
                   "New password.... FFFFFFFF\n"
                   "New 3-DES key... 49454D4B41455242214E4143554F5946\n"
@@ -9489,9 +9489,12 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
     uint8_t stop_page = mfu_get_lock_page(version);
     if (stop_page) {
         stop_page += (tagtype & (MFU_NTAG_I2C_PLUS | MFU_NTAG_223)) ? 5 : 1;
-    } else if (tagtype & (MFU_TT_NTAG | MFU_TT_ST25TN512 | MFU_TT_ST25TN01K)) {
+    } else if (tagtype & (MFU_TT_NTAG | MFU_TT_ST25TN512 | MFU_TT_ST25TN01K | MFU_TT_MY_D_MOVE)) {
         // unlisted NTAG or clone, zeros in its AUTH0 would protect it. Page 0x30 can kill an ST25TN
         stop_page = mfu_get_user_end(version, card_mem_size);
+    } else if (tagtype & MFU_TT_FM11NT082C) {
+        // AUTH0, config and key follow
+        stop_page = MFU_FM11NT082C_USER_LAST + 1;
     } else if ((tagtype & MFU_TT_UL_EV1) && (version[6] == 0x0E)) {
         // unlisted EV1 variant or clone with 128 bytes
         card_mem_size = MAX_ULEV1b_BLOCKS + 1;
@@ -9503,17 +9506,20 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
 
     ul_print_type(tagtype, 0);
 
-    // GDM / GEN1A / GEN4 / NTAG21x read the key
-    if (ak_len == 0) {
+    if (card_mem_size == 0) {
+        PrintAndLogEx(WARNING, "Unknown memory layout, nothing written");
+        return PM3_ESOFT;
+    }
+
+    // magic UL-C, GDM / GEN1A / GEN4 / NTAG21x, read the key
+    if (ak_len == 0 && (tagtype & MFU_TT_UL_C) == MFU_TT_UL_C) {
 
         DropField();
 
-        int res = get_ulc_3des_key_magic(tagtype, auth_key_ptr);
-        if (res != PM3_SUCCESS) {
-            return res;
+        if (get_ulc_3des_key_magic(tagtype, auth_key_ptr) == PM3_SUCCESS) {
+            PrintAndLogEx(SUCCESS, "Using 3DES key... %s", sprint_hex_inrow(auth_key_ptr, 16));
+            has_auth_key = true;
         }
-        PrintAndLogEx(SUCCESS, "Using 3DES key... %s", sprint_hex_inrow(auth_key_ptr, 16));
-        has_auth_key = true;
     }
 
     DropField();
@@ -9595,8 +9601,8 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
         }
 
         // UL / NTAG with PWD/PACK
-        if ((tagtype & (MFU_TT_UL_EV1_48 | MFU_TT_UL_EV1_128 | MFU_TT_UL_EV1 | MFU_TT_UL_NANO_40 |
-                        MFU_TT_NTAG_210u | MFU_TT_NTAG_213 | MFU_TT_NTAG_213_F | MFU_TT_NTAG_213_C |
+        if ((tagtype & (MFU_TT_UL_EV1_48 | MFU_TT_UL_EV1_128 | MFU_TT_UL_EV1 |
+                        MFU_TT_NTAG_213 | MFU_TT_NTAG_213_F | MFU_TT_NTAG_213_C |
                         MFU_TT_NTAG_213_TT | MFU_TT_NTAG_215 | MFU_TT_NTAG_216 | MFU_TT_NTAG_216_F |
                         MFU_TT_NTAG_210 | MFU_TT_NTAG_212 | MFU_NTAG_223 | MFU_NTAG_I2C_PLUS
                        ))) {

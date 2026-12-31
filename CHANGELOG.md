@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mfu wipe` - did nothing on normal tags without a key (@linuxgemini)
 - Fixed `hf mfu restore` - all user blocks of my-d move, and never its lock bytes (@linuxgemini)
 - Fixed `hf mfu` - number of pages of Ultralight Nano and NTAG 210u (@linuxgemini)
 - Changed `hf mf hardnested` - device collects nonces during client setup, last unneeded batch is cancelled (@iceman1001)
