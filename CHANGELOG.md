@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Added `hf xerox wrbl` command to write ISO14443B Xerox blocks (@JeroenSteen)
 - Added CUDA version of tools/mfulc_des_brute (@C2Pwn)
 - Added `hf mfu desbrute` command: native client support for ULC key recovery (@C2Pwn)
 - Added `hf mf sen` command: native client support for FM11RF08S SEN recovery (@C2Pwn)

@@ -1129,7 +1129,7 @@ static int CmdHFXeroxWrBl(const char *Cmd) {
     CLIParserInit(&ctx, "hf xerox wrbl",
                   "Write a Fuji/Xerox tag block\n",
                   "hf xerox wrbl -b 131 -d DB3ADB3A");
- 
+
     void *argtable[] = {
         arg_param_begin,
         arg_int1("b", "blk",  "<dec>", "block number (0-255)"),
@@ -1137,43 +1137,43 @@ static int CmdHFXeroxWrBl(const char *Cmd) {
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
- 
+
     int blockno  = arg_get_int_def(ctx, 1, -1);
     int dlen     = 0;
     uint8_t block[4] = {0};
     int status   = CLIParamHexToBuf(arg_get_str(ctx, 2), block, sizeof(block), &dlen);
     CLIParserFree(ctx);
- 
+
     if (status != 0) {
         return PM3_EINVARG;
     }
- 
+
     if (blockno < 0 || blockno > 255) {
         PrintAndLogEx(FAILED, "block number must be 0-255, got %d", blockno);
         return PM3_EINVARG;
     }
- 
+
     if (dlen != 4) {
         PrintAndLogEx(FAILED, "data must be 4 bytes, got %d", dlen);
         return PM3_EINVARG;
     }
- 
+
     iso14b_card_select_t card;
     status = xerox_select_card(&card, false);
     if (status != PM3_SUCCESS) {
         switch_off_field();
         return status;
     }
- 
+
     status = write_xerox_block(&card, (uint8_t)blockno, block);
     switch_off_field();
- 
+
     if (status == PM3_SUCCESS) {
         PrintAndLogEx(SUCCESS, "Wrote block %d: %s", blockno, sprint_hex(block, sizeof(block)));
     } else {
         PrintAndLogEx(FAILED, "Fuji/Xerox tag write failed");
     }
- 
+
     return status;
 }
 
