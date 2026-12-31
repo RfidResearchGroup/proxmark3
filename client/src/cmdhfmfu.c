@@ -1792,6 +1792,42 @@ static uint8_t mfu_get_user_end(const uint8_t *version, uint16_t pages) {
     }
 }
 
+// number of pages of an unlisted tag or clone, 0 if unknown
+static uint8_t mfu_get_unlisted_pages(const uint8_t *version) {
+
+    switch (mfu_get_lock_page(version)) {
+        case MFU_NTAG_I2C_PLUS_CFG_PAGE - 1:
+            return MAX_NTAG_I2C_1K + 1;
+        case MFU_NTAG_223_CFG_PAGE - 1:
+            return MAX_NTAG_223_DNA + 1;
+        case MFU_NTAG_224_CFG_PAGE - 1:
+            return MAX_NTAG_224_DNA + 1;
+        default:
+            break;
+    }
+
+    // same storage size as a NTAG 213
+    if (version[2] == 0x03 && version[4] == 0x04) {
+        return MAX_UL_AES + 1;
+    }
+
+    // storage size
+    switch (version[6]) {
+        case 0x0B:
+            return MAX_ULEV1a_BLOCKS + 1;
+        case 0x0E:
+            return MAX_ULEV1b_BLOCKS + 1;
+        case 0x0F:
+            return MAX_NTAG_213 + 1;
+        case 0x11:
+            return MAX_NTAG_215 + 1;
+        case 0x13:
+            return MAX_NTAG_216 + 1;
+        default:
+            return 0;
+    }
+}
+
 // Testing known passwords is only safe without a limit, past it the memory stays locked for good.
 // A clone can report one chip and have the layout of another, so check every place a limit can be in
 static bool mfu_pwd_test_ok(uint64_t tagtype, const uint8_t *conf) {
@@ -4126,7 +4162,8 @@ static int CmdHF14AMfUDump(const char *Cmd) {
 
     uint8_t card_mem_size = 0;
 
-    uint64_t tagtype = GetHF14AMfU_Type();
+    uint8_t version[8] = {0};
+    uint64_t tagtype = mfu_get_type(version, 1);
     if (tagtype == MFU_TT_UL_ERROR) {
         return PM3_ESOFT;
     }
@@ -4152,6 +4189,10 @@ static int CmdHF14AMfUDump(const char *Cmd) {
                 card_mem_size = pages = UL_MEMORY_ARRAY[idx] + 1;
                 break;
             }
+        }
+
+        if ((tagtype & (MFU_TT_NTAG | MFU_TT_UL_EV1)) && mfu_get_unlisted_pages(version)) {
+            card_mem_size = pages = mfu_get_unlisted_pages(version);
         }
     }
 
@@ -4258,7 +4299,8 @@ static int CmdHF14AMfUDump(const char *Cmd) {
         DropField();
 
         // only add pack if not partial read,  and complete pages read.
-        if (!is_partial && pages == card_mem_size) {
+        // without a password there is none, and the last page can be memory
+        if (has_pwd && !is_partial && pages == card_mem_size) {
 
             // add pack to block read
             memcpy(data + (pages * 4) - 4, get_pack, sizeof(get_pack));
