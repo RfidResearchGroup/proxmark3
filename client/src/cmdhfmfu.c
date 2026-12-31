@@ -5016,7 +5016,9 @@ static int CmdHF14AMfURestore(const char *Cmd) {
             if (b < ARRAYLEN(failed)) {
                 failed[b] = (ok == false);
             }
-            PrintAndLogEx(INFO, "special block written " _YELLOW_("%u") " - %s", b, sprint_hex(packetw.data, 4));
+            if (ok) {
+                PrintAndLogEx(INFO, "special block written " _YELLOW_("%u") " - %s", b, sprint_hex(packetw.data, 4));
+            }
         }
 
         // restore BCC config
