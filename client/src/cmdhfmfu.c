@@ -52,6 +52,7 @@
 #define MAX_ULEV1b_BLOCKS   0x28
 #define MAX_NTAG_203        0x29
 #define MAX_NTAG_210        0x13
+#define MAX_NTAG_210u       0x0F
 #define MAX_NTAG_212        0x28
 #define MAX_NTAG_213        0x2C
 #define MAX_NTAG_215        0x86
@@ -63,7 +64,7 @@
 #define MAX_MY_D_NFC        0xFF
 #define MAX_MY_D_MOVE       0x25
 #define MAX_MY_D_MOVE_LEAN  0x0F
-#define MAX_UL_NANO_40      0x0A
+#define MAX_UL_NANO_40      0x0D
 #define MAX_UL_AES          0x37
 #define MAX_ST25TN512       0x3F
 #define MAX_ST25TN01K       0x3F
@@ -181,7 +182,7 @@ static uint8_t UL_MEMORY_ARRAY[ARRAYLEN(UL_TYPES_ARRAY)] = {
 //  MAGIC_1A,           MAGIC_1B,           MAGIC_NTAG,
     MAX_UL_BLOCKS,      MAX_UL_BLOCKS,      MAX_NTAG_216,
 //  NTAG_210u,          UL_MAGIC,           UL_C_MAGIC
-    MAX_NTAG_210,       MAX_UL_BLOCKS,      MAX_ULC_BLOCKS,      MAX_UL_AES,
+    MAX_NTAG_210u,      MAX_UL_BLOCKS,      MAX_ULC_BLOCKS,      MAX_UL_AES,
 //  ST25TN512,          ST25TN01K,          FM11NT082C,
     MAX_ST25TN512,      MAX_ST25TN01K,      MAX_FM11NT082C,
 };
@@ -2885,6 +2886,7 @@ static uint64_t mfu_get_type(uint8_t *tag_version, uint8_t retries) {
 
                 if (memcmp(version, "\x00\x04\x03\x01\x01\x00\x0B", 7) == 0)      { tagtype = MFU_TT_UL_EV1_48; break; }
                 else if (memcmp(version, "\x00\x04\x03\x01\x02\x00\x0B", 7) == 0) { tagtype = MFU_TT_UL_NANO_40; break; }
+                else if (memcmp(version, "\x00\x04\x03\x02\x02\x00\x0B", 7) == 0) { tagtype = MFU_TT_UL_NANO_40; break; }
                 else if (memcmp(version, "\x00\x04\x03\x02\x01\x00\x0B", 7) == 0) { tagtype = MFU_TT_UL_EV1_48; break; }
                 else if (memcmp(version, "\x00\x04\x03\x01\x01\x00\x0E", 7) == 0) { tagtype = MFU_TT_UL_EV1_128; break; }
                 else if (memcmp(version, "\x00\x04\x03\x02\x01\x00\x0E", 7) == 0) { tagtype = MFU_TT_UL_EV1_128; break; }
