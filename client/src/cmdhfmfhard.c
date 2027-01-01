@@ -748,7 +748,8 @@ static noncelist_t nonces[256];
 static uint8_t best_first_bytes[256];
 static uint64_t maximum_states = 0;
 static uint8_t best_first_byte_smallest_bitarray = 0;
-static uint16_t first_byte_Sum = 0;
+static uint16_t first_byte_Sum = 0;     // sums[] index of Sum(a0), valid with CHECK_2ND_BYTES
+static uint16_t first_byte_par_sum = 0; // Sum(a0) over the first bytes seen so far
 static uint16_t first_byte_num = 0;
 static bool write_stats = false;
 // one test's line for hardnested_stats.txt
@@ -801,7 +802,7 @@ static int add_nonce(uint32_t nonce_enc, uint8_t par_enc) {
             }
             // first nonce with this 1st byte
             first_byte_num++;
-            first_byte_Sum += evenparity32((nonce_enc & 0xff000000) | (par_enc & 0x08));
+            first_byte_par_sum += evenparity32((nonce_enc & 0xff000000) | (par_enc & 0x08));
         } else {                                                                 // add new entry at end of existing list.
             p2 = p2->next = calloc(1, sizeof(noncelistentry_t));
             if (p2 == NULL) {
@@ -876,6 +877,7 @@ static void init_nonce_memory(void) {
     }
     first_byte_num = 0;
     first_byte_Sum = 0;
+    first_byte_par_sum = 0;
 }
 
 static void free_nonce_list(noncelistentry_t *p) {
@@ -1313,16 +1315,34 @@ static bool shrink_key_space(float *brute_forces) {
     }
     *brute_forces = MIN(brute_forces1, brute_forces2);
     float reduction_rate = update_reduction_rate(*brute_forces, false);
+    float brute_force_per_sample = brute_force_per_second * (float)sample_period / 1000.0;
+
+    // brute forcing now is cheaper than acquiring 4 more samples
+    if ((hardnested_stage & CHECK_2ND_BYTES) && (*brute_forces < 4 * brute_force_per_sample)) {
+        return true;
+    }
 
 //iceman 2018
     return ((hardnested_stage & CHECK_2ND_BYTES) &&
             reduction_rate >= 0.0 &&
-            (reduction_rate < brute_force_per_second * (float)sample_period / 1000.0  || *brute_forces < 0xF00000));
+            (reduction_rate < brute_force_per_sample  || *brute_forces < 0xF00000));
 
 }
 
+// number of sums[] values Sum(a0) can still be, given the first bytes not seen yet. *idx = the last one
+static uint8_t sum_a0_candidates(uint16_t *idx) {
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < NUM_SUMS; i++) {
+        if (sums[i] >= first_byte_par_sum && sums[i] <= first_byte_par_sum + 256 - first_byte_num) {
+            *idx = i;
+            n++;
+        }
+    }
+    return n;
+}
+
 static void estimate_sum_a8(void) {
-    if (first_byte_num == 256) {
+    if (hardnested_stage & CHECK_2ND_BYTES) {
         for (uint16_t i = 0; i < 256; i++) {
             if (nonces[i].sum_a8_guess_dirty) {
                 for (uint8_t j = 0; j < NUM_SUMS; j++) {
@@ -1393,22 +1413,15 @@ static int read_nonce_file(char *filename) {
     snprintf(progress_string, sizeof(progress_string), "Target Block=%d, Keytype=%c", trgBlockNo, trgKeyType == 0 ? 'A' : 'B');
     hardnested_print_progress(num_acquired_nonces, progress_string, (float)(1LL << 47), 0);
 
-    // Sum(a0) needs every first byte, as in acquire_nonces
-    if (first_byte_num < 256) {
-        PrintAndLogEx(FAILED, "Not enough nonces in file, " _YELLOW_("%u") " of 256 first bytes", first_byte_num);
+    // Sum(a0) must be known, as in acquire_nonces
+    uint8_t num_sum_a0 = sum_a0_candidates(&first_byte_Sum);
+    if (num_sum_a0 == 0) {
+        PrintAndLogEx(FAILED, "No match for the First_Byte_Sum ( %u ), is the card a genuine MFC Ev1? ", first_byte_par_sum);
         return PM3_ESOFT;
     }
 
-    bool got_match = false;
-    for (uint8_t i = 0; i < NUM_SUMS; i++) {
-        if (first_byte_Sum == sums[i]) {
-            first_byte_Sum = i;
-            got_match = true;
-            break;
-        }
-    }
-    if (got_match == false) {
-        PrintAndLogEx(FAILED, "No match for the First_Byte_Sum ( %u ), is the card a genuine MFC Ev1? ", first_byte_Sum);
+    if (num_sum_a0 > 1) {
+        PrintAndLogEx(FAILED, "Not enough nonces in file, " _YELLOW_("%u") " of 256 first bytes", first_byte_num);
         return PM3_ESOFT;
     }
     return PM3_SUCCESS;
@@ -1658,26 +1671,20 @@ static int simulate_acquire_nonces(void) {
 
         last_sample_clock = msclock();
 
-        if (first_byte_num == 256) {
-            if (hardnested_stage == CHECK_1ST_BYTES) {
+        if (hardnested_stage == CHECK_1ST_BYTES) {
+            uint8_t num_sum_a0 = sum_a0_candidates(&first_byte_Sum);
+            if (num_sum_a0 == 0) {
+                PrintAndLogEx(FAILED, "No match for the First_Byte_Sum ( %u ), is the card a genuine MFC Ev1? ", first_byte_par_sum);
+                return PM3_ESOFT;
+            }
 
-                bool got_match = false;
-                for (uint8_t i = 0; i < NUM_SUMS; i++) {
-                    if (first_byte_Sum == sums[i]) {
-                        first_byte_Sum = i;
-                        got_match = true;
-                        break;
-                    }
-                }
-
-                if (got_match == false) {
-                    PrintAndLogEx(FAILED, "No match for the First_Byte_Sum ( %u ), is the card a genuine MFC Ev1? ", first_byte_Sum);
-                    return PM3_ESOFT;
-                }
-
+            if (num_sum_a0 == 1) {
                 hardnested_stage |= CHECK_2ND_BYTES;
                 apply_sum_a0();
             }
+        }
+
+        if (hardnested_stage & CHECK_2ND_BYTES) {
             update_nonce_data(true);
             acquisition_completed = shrink_key_space(&brute_force_depth);
             if (!reported_suma8) {
@@ -1706,9 +1713,27 @@ static int simulate_acquire_nonces(void) {
     return PM3_SUCCESS;
 }
 
-static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBlockNo, uint8_t trgKeyType, bool nonce_file_write, bool slow, char *filename) {
+static void send_acquire_request(uint8_t blockNo, uint8_t keyType, const uint8_t *key, uint8_t trgBlockNo, uint8_t trgKeyType, uint32_t flags) {
+    mf_acquire_nonces_t payload = {
+        .blockno = blockNo,
+        .keytype = keyType,
+        .trg_blockno = trgBlockNo,
+        .trg_keytype = trgKeyType,
+        .flags = flags,
+    };
+    memcpy(payload.key, key, sizeof(payload.key));
 
-    last_sample_clock = msclock();
+    clearCommandBuffer();
+    SendCommandNG(CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES, (uint8_t *)&payload, sizeof(payload));
+}
+
+// init_sent: the first request went out before the client setup, its reply may already be waiting
+static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBlockNo, uint8_t trgKeyType, bool nonce_file_write, bool slow, char *filename, bool init_sent) {
+
+    // with init_sent, last_sample_clock holds the time that request was sent
+    if (init_sent == false) {
+        last_sample_clock = msclock();
+    }
     hardnested_stage = CHECK_1ST_BYTES;
     num_acquired_nonces = 0;
 
@@ -1742,21 +1767,13 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
             break;
         }
 
-        uint32_t flags = 0;
-        flags |= initialize ? MF_ACQ_INIT : 0;
-        flags |= slow ? MF_ACQ_SLOW : 0;
-        flags |= field_off ? MF_ACQ_FIELD_OFF : 0;
-        mf_acquire_nonces_t payload = {
-            .blockno = blockNo,
-            .keytype = keyType,
-            .trg_blockno = trgBlockNo,
-            .trg_keytype = trgKeyType,
-            .flags = flags,
-        };
-        memcpy(payload.key, key, sizeof(payload.key));
-
-        clearCommandBuffer();
-        SendCommandNG(CMD_HF_MIFARE_ACQ_ENCRYPTED_NONCES, (uint8_t *)&payload, sizeof(payload));
+        if ((initialize == false) || (init_sent == false)) {
+            uint32_t flags = 0;
+            flags |= initialize ? MF_ACQ_INIT : 0;
+            flags |= slow ? MF_ACQ_SLOW : 0;
+            flags |= field_off ? MF_ACQ_FIELD_OFF : 0;
+            send_acquire_request(blockNo, keyType, key, trgBlockNo, trgKeyType, flags);
+        }
 
         if (initialize) {
 
@@ -1861,26 +1878,21 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
                 fbuf_save = (saveFileOverwrite(filename, ".bin", fbuf, fbuf_len, false) == PM3_SUCCESS);
             }
 
-            if (first_byte_num == 256) {
-                if (hardnested_stage == CHECK_1ST_BYTES) {
-                    bool got_match = false;
-                    for (uint8_t i = 0; i < NUM_SUMS; i++) {
-                        if (first_byte_Sum == sums[i]) {
-                            first_byte_Sum = i;
-                            got_match = true;
-                            break;
-                        }
-                    }
+            if (hardnested_stage == CHECK_1ST_BYTES) {
+                uint8_t num_sum_a0 = sum_a0_candidates(&first_byte_Sum);
+                if (num_sum_a0 == 0) {
+                    PrintAndLogEx(FAILED, "No match for the First_Byte_Sum ( %u ), is the card a genuine MFC Ev1? ", first_byte_par_sum);
+                    res = PM3_EWRONGANSWER;
+                    goto out;
+                }
 
-                    if (got_match == false) {
-                        PrintAndLogEx(FAILED, "No match for the First_Byte_Sum ( %u ), is the card a genuine MFC Ev1? ", first_byte_Sum);
-                        res = PM3_EWRONGANSWER;
-                        goto out;
-                    }
-
+                if (num_sum_a0 == 1) {
                     hardnested_stage |= CHECK_2ND_BYTES;
                     apply_sum_a0();
                 }
+            }
+
+            if (hardnested_stage & CHECK_2ND_BYTES) {
                 update_nonce_data(true);
                 acquisition_completed = shrink_key_space(&brute_force_depth);
                 if (!reported_suma8) {
@@ -1900,6 +1912,8 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
 
         if (acquisition_completed) {
             field_off = true; // switch off field with the next command and then finish
+            // the request in flight collects nonces no longer needed, end it now
+            SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
         }
 
         if (initialize == false) {
@@ -1910,8 +1924,8 @@ static int acquire_nonces(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_
                 goto out;
             }
 
-            // error during nested_hard
-            if (resp.status != PM3_SUCCESS) {
+            // error during nested_hard, an abort we asked for is fine
+            if ((resp.status != PM3_SUCCESS) && ((field_off == false) || (resp.status != PM3_EOPABORTED))) {
                 DropField();
                 res = resp.status;
                 goto out;
@@ -2568,6 +2582,7 @@ static void init_it_all(void) {
     maximum_states = 0;
     best_first_byte_smallest_bitarray = 0;
     first_byte_Sum = 0;
+    first_byte_par_sum = 0;
     first_byte_num = 0;
     write_stats = false;
     all_bitflips_bitarray[0] = NULL;
@@ -2647,6 +2662,14 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
     // initialize static arrays
     memset(part_sum_count, 0, sizeof(part_sum_count));
     init_it_all();
+
+    // live attack: the device collects the first nonces while the client sets up
+    bool init_sent = false;
+    if ((tests == 0) && (nonce_file_read == false)) {
+        send_acquire_request(blockNo, keyType, key, trgBlockNo, trgKeyType, MF_ACQ_INIT | (slow ? MF_ACQ_SLOW : 0));
+        last_sample_clock = msclock();
+        init_sent = true;
+    }
 
     srand((unsigned) time(NULL));
     brute_force_per_second = brute_force_benchmark();
@@ -2816,7 +2839,7 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
 
         } else { // acquire nonces.
 
-            res = acquire_nonces(blockNo, keyType, key, trgBlockNo, trgKeyType, nonce_file_write, slow, filename);
+            res = acquire_nonces(blockNo, keyType, key, trgBlockNo, trgKeyType, nonce_file_write, slow, filename, init_sent);
 
             if (res != PM3_SUCCESS) {
                 free_bitflip_bitarrays();

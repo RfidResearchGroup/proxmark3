@@ -317,6 +317,16 @@ static bool ensure_buckets_alloc(size_t need_buckets) {
     return true;
 }
 
+// number of buckets a candidate list is cut into, one per thread share of work
+static uint32_t bucket_slices(const statelist_t *p, uint64_t thread_share) {
+    uint64_t work = (uint64_t)p->len[ODD_STATE] * p->len[EVEN_STATE];
+    if (thread_share == 0 || work <= thread_share) {
+        return 1;
+    }
+
+    uint64_t n = (work + thread_share - 1) / thread_share;
+    return (n > p->len[ODD_STATE]) ? p->len[ODD_STATE] : (uint32_t)n;
+}
 
 bool brute_force_bs(float *bf_rate, statelist_t *candidates, uint32_t cuid, uint32_t num_acquired_nonces, uint64_t maximum_states, noncelist_t *nonces, uint8_t *best_first_bytes, uint64_t *found_key) {
 #if defined (WRITE_BENCH_FILE)
@@ -333,24 +343,55 @@ bool brute_force_bs(float *bf_rate, statelist_t *candidates, uint32_t cuid, uint
     bitslice_test_nonces(nonces_to_bruteforce, bf_test_nonce, bf_test_nonce_par);
 
     // count number of states to go
+    uint64_t total_work = 0;
+    for (statelist_t *p = candidates; p != NULL; p = p->next) {
+        if (p->states[ODD_STATE] != NULL && p->states[EVEN_STATE] != NULL) {
+            total_work += (uint64_t)p->len[ODD_STATE] * p->len[EVEN_STATE];
+        }
+    }
+
+    // a list bigger than one thread's share is cut into slices of its odd states,
+    // else a single big list keeps one thread busy and the others idle
+    const uint64_t thread_share = total_work / num_brute_force_threads;
+    uint32_t num_slices = 0;
+    for (statelist_t *p = candidates; p != NULL; p = p->next) {
+        if (p->states[ODD_STATE] != NULL && p->states[EVEN_STATE] != NULL) {
+            num_slices += bucket_slices(p, thread_share);
+        }
+    }
+
+    statelist_t *slices = calloc(num_slices + 1, sizeof(statelist_t));
+    if ((slices == NULL) || (ensure_buckets_alloc(num_slices + 1) == false)) {
+        PrintAndLogEx(ERR, "Can't allocate buckets, abort!");
+        free(slices);
+        return false;
+    }
+
     bucket_count = 0;
     for (statelist_t *p = candidates; p != NULL; p = p->next) {
         if (p->states[ODD_STATE] != NULL && p->states[EVEN_STATE] != NULL) {
-            if (ensure_buckets_alloc(bucket_count + 1) == false) {
-                PrintAndLogEx(ERR, "Can't allocate buckets, abort!");
-                return false;
+            uint32_t n = bucket_slices(p, thread_share);
+            for (uint32_t i = 0; i < n; i++) {
+                uint32_t start = (uint64_t)p->len[ODD_STATE] * i / n;
+                uint32_t end = (uint64_t)p->len[ODD_STATE] * (i + 1) / n;
+                statelist_t *s = &slices[bucket_count];
+                s->states[EVEN_STATE] = p->states[EVEN_STATE];
+                s->len[EVEN_STATE] = p->len[EVEN_STATE];
+                s->states[ODD_STATE] = p->states[ODD_STATE] + start;
+                s->len[ODD_STATE] = end - start;
+                buckets[bucket_count] = s;
+                bucket_count++;
             }
-
-            buckets[bucket_count] = p;
-            bucket_count++;
         }
     }
 
     uint64_t start_time = msclock();
 
 #if defined(__linux__) ||  defined(__APPLE__)
-    if (NUM_BRUTE_FORCE_THREADS < 0)
+    if (NUM_BRUTE_FORCE_THREADS < 0) {
+        free(slices);
         return false;
+    }
 #endif
 
     pthread_t threads[num_brute_force_threads];
@@ -382,6 +423,7 @@ bool brute_force_bs(float *bf_rate, statelist_t *candidates, uint32_t cuid, uint
     free(buckets);
     buckets = NULL;
     buckets_allocated = 0;
+    free(slices);
 
     uint64_t elapsed_time = msclock() - start_time;
 

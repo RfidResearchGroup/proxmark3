@@ -4,6 +4,12 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `nfc decode` - a record with a payload length of 0x80000000 and up looped forever or crashed the client (@founder4)
+- Changed `hf gp info` - shows the free memory, if the card gives it (@linuxgemini)
+- Fixed `hf 14a info` - NTAG I2C and NTAG I2C plus were shown as NTAG 210u (@linuxgemini)
+- Changed `hf mf hardnested` - applies Sum(a0) as soon as it is known instead of waiting for all 256 first bytes (@iceman1001)
+- Changed `hf mf hardnested` - device collects nonces during client setup, last unneeded batch is cancelled (@iceman1001)
+- Changed `hf mf hardnested` - stops collecting nonces once brute forcing is cheaper than more samples (@iceman1001)
+- Changed `hf mf hardnested` - a large candidate list is split across all brute force threads (@iceman1001)
 - Changed help texts to `( text )` (@iceman1001)
 - Changed printed text to `( text )` and `45%` - scripts that parse client output may need an update (@iceman1001)
 - Changed PM5 bundled BWM firmware to V11 - WiFi rejoins when the access point drops it, 3 BLE bonds, default port 18888 (@iceman1001, @0xMattijs)
