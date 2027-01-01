@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `nfc decode` - a record with a payload length of 0x80000000 and up looped forever or crashed the client (@founder4)
 - Changed `hf gp info` - shows the free memory, if the card gives it (@linuxgemini)
 - Fixed `hf 14a info` - NTAG I2C and NTAG I2C plus were shown as NTAG 210u (@linuxgemini)
 - Changed `hf mf hardnested` - applies Sum(a0) as soon as it is known instead of waiting for all 256 first bytes (@iceman1001)
