@@ -177,7 +177,11 @@ static int ndefDecodeHeader(uint8_t *data, size_t datalen, NDEFHeader_t *header)
     header->TypeLen = data[1];
     header->Type = data + header->len;
 
-    header->PayloadLen = (header->ShortRecordBit ? (data[2]) : ((data[2] << 24) + (data[3] << 16) + (data[4] << 8) + data[5]));
+    header->PayloadLen = (header->ShortRecordBit ? (data[2]) : MemBeToUint4byte(data + 2));
+    // checked alone first, the sum below could wrap
+    if (header->PayloadLen > datalen) {
+        return PM3_ESOFT;
+    }
 
     if (header->IDLenPresent) {
         header->IDLen = (header->ShortRecordBit ? (data[3]) : (data[6]));
