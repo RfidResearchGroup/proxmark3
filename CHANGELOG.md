@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Changed `hf mfu dump` - warns if the ASCII mirror hides a part of the memory (@linuxgemini)
+- Fixed `hf mfu dump` - all pages of unlisted NTAG and EV1 tags, two bytes of the last page were overwritten with zeros (@linuxgemini)
 - Fixed `hf mfu restore` - no "special block written" if the write failed (@linuxgemini)
 - Changed `hf mfu wipe` - doesn't write if the tag has less memory than it reports (@linuxgemini)
 - Fixed `hf mfu wipe` - did nothing on normal tags without a key (@linuxgemini)
