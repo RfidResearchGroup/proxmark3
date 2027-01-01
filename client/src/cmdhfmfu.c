@@ -52,6 +52,7 @@
 #define MAX_ULEV1b_BLOCKS   0x28
 #define MAX_NTAG_203        0x29
 #define MAX_NTAG_210        0x13
+#define MAX_NTAG_210u       0x0F
 #define MAX_NTAG_212        0x28
 #define MAX_NTAG_213        0x2C
 #define MAX_NTAG_215        0x86
@@ -63,7 +64,7 @@
 #define MAX_MY_D_NFC        0xFF
 #define MAX_MY_D_MOVE       0x25
 #define MAX_MY_D_MOVE_LEAN  0x0F
-#define MAX_UL_NANO_40      0x0A
+#define MAX_UL_NANO_40      0x0D
 #define MAX_UL_AES          0x37
 #define MAX_ST25TN512       0x3F
 #define MAX_ST25TN01K       0x3F
@@ -181,7 +182,7 @@ static uint8_t UL_MEMORY_ARRAY[ARRAYLEN(UL_TYPES_ARRAY)] = {
 //  MAGIC_1A,           MAGIC_1B,           MAGIC_NTAG,
     MAX_UL_BLOCKS,      MAX_UL_BLOCKS,      MAX_NTAG_216,
 //  NTAG_210u,          UL_MAGIC,           UL_C_MAGIC
-    MAX_NTAG_210,       MAX_UL_BLOCKS,      MAX_ULC_BLOCKS,      MAX_UL_AES,
+    MAX_NTAG_210u,      MAX_UL_BLOCKS,      MAX_ULC_BLOCKS,      MAX_UL_AES,
 //  ST25TN512,          ST25TN01K,          FM11NT082C,
     MAX_ST25TN512,      MAX_ST25TN01K,      MAX_FM11NT082C,
 };
@@ -1780,6 +1781,8 @@ static uint8_t mfu_get_user_end(const uint8_t *version, uint16_t pages) {
                 return 0x28;
             case MAX_ST25TN01K + 1:
                 return 0x2C;
+            case MAX_MY_D_MOVE + 1:
+                return 0x24;
             default:
                 return 0;
         }
@@ -2932,6 +2935,7 @@ static uint64_t mfu_get_type(uint8_t *tag_version, uint8_t retries) {
 
                 if (memcmp(version, "\x00\x04\x03\x01\x01\x00\x0B", 7) == 0)      { tagtype = MFU_TT_UL_EV1_48; break; }
                 else if (memcmp(version, "\x00\x04\x03\x01\x02\x00\x0B", 7) == 0) { tagtype = MFU_TT_UL_NANO_40; break; }
+                else if (memcmp(version, "\x00\x04\x03\x02\x02\x00\x0B", 7) == 0) { tagtype = MFU_TT_UL_NANO_40; break; }
                 else if (memcmp(version, "\x00\x04\x03\x02\x01\x00\x0B", 7) == 0) { tagtype = MFU_TT_UL_EV1_48; break; }
                 else if (memcmp(version, "\x00\x04\x03\x01\x01\x00\x0E", 7) == 0) { tagtype = MFU_TT_UL_EV1_128; break; }
                 else if (memcmp(version, "\x00\x04\x03\x02\x01\x00\x0E", 7) == 0) { tagtype = MFU_TT_UL_EV1_128; break; }
@@ -5074,7 +5078,9 @@ static int CmdHF14AMfURestore(const char *Cmd) {
             if (b < ARRAYLEN(failed)) {
                 failed[b] = (ok == false);
             }
-            PrintAndLogEx(INFO, "special block written " _YELLOW_("%u") " - %s", b, sprint_hex(packetw.data, 4));
+            if (ok) {
+                PrintAndLogEx(INFO, "special block written " _YELLOW_("%u") " - %s", b, sprint_hex(packetw.data, 4));
+            }
         }
 
         // restore BCC config
@@ -9471,7 +9477,7 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
     CLIParserContext *ctx;
     CLIParserInit(&ctx, "hf mfu wipe",
                   "Wipe card to zeros. It will ignore block0,1,2,3\n"
-                  "you will need to call it with password in order to wipe the config and sett default pwd/pack\n"
+                  "Also sets default config and pwd/pack. A protected card needs the password or key\n"
                   "Abort by pressing a key\n"
                   "New password.... FFFFFFFF\n"
                   "New 3-DES key... 49454D4B41455242214E4143554F5946\n"
@@ -9547,9 +9553,16 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
     uint8_t stop_page = mfu_get_lock_page(version);
     if (stop_page) {
         stop_page += (tagtype & (MFU_NTAG_I2C_PLUS | MFU_NTAG_223)) ? 5 : 1;
-    } else if (tagtype & (MFU_TT_NTAG | MFU_TT_ST25TN512 | MFU_TT_ST25TN01K)) {
+    } else if (tagtype & (MFU_TT_NTAG | MFU_TT_ST25TN512 | MFU_TT_ST25TN01K | MFU_TT_MY_D_MOVE)) {
         // unlisted NTAG or clone, zeros in its AUTH0 would protect it. Page 0x30 can kill an ST25TN
         stop_page = mfu_get_user_end(version, card_mem_size);
+        if (stop_page == 0) {
+            // unknown size, but every NTAG has 48 bytes
+            stop_page = 0x10;
+        }
+    } else if (tagtype & MFU_TT_FM11NT082C) {
+        // AUTH0, config and key follow
+        stop_page = MFU_FM11NT082C_USER_LAST + 1;
     } else if ((tagtype & MFU_TT_UL_EV1) && (version[6] == 0x0E)) {
         // unlisted EV1 variant or clone with 128 bytes
         card_mem_size = MAX_ULEV1b_BLOCKS + 1;
@@ -9561,17 +9574,20 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
 
     ul_print_type(tagtype, 0);
 
-    // GDM / GEN1A / GEN4 / NTAG21x read the key
-    if (ak_len == 0) {
+    if (card_mem_size == 0) {
+        PrintAndLogEx(WARNING, "Unknown memory layout, nothing written");
+        return PM3_ESOFT;
+    }
+
+    // magic UL-C, GDM / GEN1A / GEN4 / NTAG21x, read the key
+    if (ak_len == 0 && (tagtype & MFU_TT_UL_C) == MFU_TT_UL_C) {
 
         DropField();
 
-        int res = get_ulc_3des_key_magic(tagtype, auth_key_ptr);
-        if (res != PM3_SUCCESS) {
-            return res;
+        if (get_ulc_3des_key_magic(tagtype, auth_key_ptr) == PM3_SUCCESS) {
+            PrintAndLogEx(SUCCESS, "Using 3DES key... %s", sprint_hex_inrow(auth_key_ptr, 16));
+            has_auth_key = true;
         }
-        PrintAndLogEx(SUCCESS, "Using 3DES key... %s", sprint_hex_inrow(auth_key_ptr, 16));
-        has_auth_key = true;
     }
 
     DropField();
@@ -9589,6 +9605,29 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
 
     if (keytype && (mfu_test_key(tagtype, auth_key_ptr, use_schann) == false)) {
         return PM3_ESOFT;
+    }
+
+    // a clone can have less memory than it reports, zeros in its AUTH0 would protect it
+    uint8_t test_page = (tagtype & MFU_TT_NTAG) ? 0 : mfu_get_config_page(tagtype, version);
+    if (test_page == 0 && stop_page) {
+        // the first NTAG I2C has no page after its lock bytes
+        test_page = (version[3] == 0x05) ? stop_page - 1 : stop_page + 1;
+    }
+
+    if (version[2] && test_page && ((tagtype & MFU_TT_UL_AES) == 0)) {
+
+        iso14a_card_select_t card;
+        uint8_t pack[4] = {0};
+        uint8_t data[16] = {0};
+        bool ok = (ul_auth_select(&card, tagtype, keytype != 0, auth_key_ptr, pack, sizeof(pack), false) == PM3_SUCCESS) &&
+                  (ul_read(test_page, data, sizeof(data), false) == sizeof(data));
+        DropField();
+
+        if (ok == false) {
+            PrintAndLogEx(WARNING, "Can't read block %u, nothing written", test_page);
+            PrintAndLogEx(HINT, "Hint: The tag needs a password, or has less memory than it reports");
+            return PM3_ESOFT;
+        }
     }
 
     PrintAndLogEx(INFO, "Start wiping...");
@@ -9653,8 +9692,8 @@ static int CmdHF14AMfuWipe(const char *Cmd) {
         }
 
         // UL / NTAG with PWD/PACK
-        if ((tagtype & (MFU_TT_UL_EV1_48 | MFU_TT_UL_EV1_128 | MFU_TT_UL_EV1 | MFU_TT_UL_NANO_40 |
-                        MFU_TT_NTAG_210u | MFU_TT_NTAG_213 | MFU_TT_NTAG_213_F | MFU_TT_NTAG_213_C |
+        if ((tagtype & (MFU_TT_UL_EV1_48 | MFU_TT_UL_EV1_128 | MFU_TT_UL_EV1 |
+                        MFU_TT_NTAG_213 | MFU_TT_NTAG_213_F | MFU_TT_NTAG_213_C |
                         MFU_TT_NTAG_213_TT | MFU_TT_NTAG_215 | MFU_TT_NTAG_216 | MFU_TT_NTAG_216_F |
                         MFU_TT_NTAG_210 | MFU_TT_NTAG_212 | MFU_NTAG_223 | MFU_NTAG_I2C_PLUS
                        ))) {
