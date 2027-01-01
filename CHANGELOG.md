@@ -4,6 +4,7 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Changed `hf gp info` - shows the free memory, if the card gives it (@linuxgemini)
+- Fixed `hf 14a info` - NTAG I2C and NTAG I2C plus were shown as NTAG 210u (@linuxgemini)
 - Changed `hf mf hardnested` - device collects nonces during client setup, last unneeded batch is cancelled (@iceman1001)
 - Changed `hf mf hardnested` - stops collecting nonces once brute forcing is cheaper than more samples (@iceman1001)
 - Changed `hf mf hardnested` - a large candidate list is split across all brute force threads (@iceman1001)
