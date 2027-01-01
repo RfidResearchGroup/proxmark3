@@ -4435,9 +4435,17 @@ static int CmdHF14AMfUDump(const char *Cmd) {
 
     // the tag sends the mirror instead of the memory
     uint8_t cfg_page = (tagtype & MFU_NTAG_ASCII_MIRROR) ? mfu_get_config_page(tagtype, version) : 0;
-    if (cfg_page && (start_page == 0) && (cfg_page < pages)) {
+    if (cfg_page && (start_page == 0) && (cfg_page + 1 < pages)) {
         const uint8_t *cfg = data + (cfg_page * MFU_BLOCK_SIZE);
-        if (ntag_get_ascii_mirror(tagtype, cfg)) {
+        uint8_t mirror = ntag_get_ascii_mirror(tagtype, cfg);
+
+        // the tag leaves out the NFC counter if it is disabled
+        if ((mirror < 8) && ((cfg[4] & 0x10) == 0)) {
+            mirror &= ~0x02;
+        }
+
+        // no mirror below page 4
+        if (mirror && (cfg[2] > 3)) {
             PrintAndLogEx(WARNING, "ASCII mirror is on, from page 0x%02X the dump has the mirror and not the memory", cfg[2]);
         }
     }
