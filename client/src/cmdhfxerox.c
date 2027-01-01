@@ -1132,8 +1132,8 @@ static int CmdHFXeroxWrBl(const char *Cmd) {
 
     void *argtable[] = {
         arg_param_begin,
-        arg_int1("b", "blk",  "<dec>", "block number (0-255)"),
-        arg_str1("d", "data", "<hex>", "block data (4 bytes as hex, e.g. DB3ADB3A)"),
+        arg_int1("b", "blk",  "<dec>", "block number ( 0-255 )"),
+        arg_str1("d", "data", "<hex>", "block data ( 4 bytes as hex )"),
         arg_param_end
     };
     CLIExecWithReturn(ctx, Cmd, argtable, false);
