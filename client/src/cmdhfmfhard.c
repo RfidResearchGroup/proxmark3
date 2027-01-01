@@ -1134,6 +1134,15 @@ static int compare_sum_a8_guess(const void *b1, const void *b2) {
 
 }
 
+// Smith's rule: highest probability per state first, an empty list costs nothing
+static int compare_sum_a8_guess_per_state(const void *b1, const void *b2) {
+    const guess_sum_a8_t *g1 = (const guess_sum_a8_t *)b1;
+    const guess_sum_a8_t *g2 = (const guess_sum_a8_t *)b2;
+    float score1 = (g1->num_states) ? g1->prob / (float)g1->num_states : INFINITY;
+    float score2 = (g2->num_states) ? g2->prob / (float)g2->num_states : INFINITY;
+    return (score1 < score2) - (score1 > score2);
+}
+
 static float check_smallest_bitflip_bitarrays(void) {
     uint64_t smallest = 1LL << 48;
     // initialize best_first_bytes, do a rough estimation on remaining states
@@ -2750,6 +2759,8 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
                 pre_XOR_nonces();
                 prepare_bf_test_nonces(nonces, best_first_bytes[0]);
 
+                qsort(nonces[best_first_bytes[0]].sum_a8_guess, NUM_SUMS, sizeof(guess_sum_a8_t), compare_sum_a8_guess_per_state);
+
                 for (uint8_t j = 0; j < NUM_SUMS && !key_found; j++) {
                     float expected_brute_force = nonces[best_first_bytes[0]].expected_num_brute_force;
                     snprintf(progress_text, sizeof(progress_text), "(%d. guess: Sum(a8) = %" PRIu16 ")", j + 1, sums[nonces[best_first_bytes[0]].sum_a8_guess[j].sum_a8_idx]);
@@ -2893,6 +2904,8 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
 
             pre_XOR_nonces();
             prepare_bf_test_nonces(nonces, best_first_bytes[0]);
+
+            qsort(nonces[best_first_bytes[0]].sum_a8_guess, NUM_SUMS, sizeof(guess_sum_a8_t), compare_sum_a8_guess_per_state);
 
             for (uint8_t j = 0; j < NUM_SUMS && !key_found; j++) {
                 float expected_brute_force = nonces[best_first_bytes[0]].expected_num_brute_force;
