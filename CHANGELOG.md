@@ -3,6 +3,11 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mfu restore` - no "special block written" if the write failed (@linuxgemini)
+- Changed `hf mfu wipe` - doesn't write if the tag has less memory than it reports (@linuxgemini)
+- Fixed `hf mfu wipe` - did nothing on normal tags without a key (@linuxgemini)
+- Fixed `hf mfu restore` - all user blocks of my-d move, and never its lock bytes (@linuxgemini)
+- Fixed `hf mfu` - number of pages of Ultralight Nano and NTAG 210u (@linuxgemini)
 - Fixed `nfc decode` - a record with a payload length of 0x80000000 and up looped forever or crashed the client (@founder4)
 - Changed `hf gp info` - shows the free memory, if the card gives it (@linuxgemini)
 - Fixed `hf 14a info` - NTAG I2C and NTAG I2C plus were shown as NTAG 210u (@linuxgemini)
