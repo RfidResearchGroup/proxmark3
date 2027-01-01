@@ -4280,6 +4280,10 @@ static int CmdHF14AMfUDump(const char *Cmd) {
 
     pages = buffer_size / MFU_BLOCK_SIZE;
 
+    // PWD and PACK are the last two pages. NTAG I2C plus and NTAG 22x DNA have more pages after them
+    const uint8_t lock_page = mfu_get_lock_page(version);
+    const int pwd_page = lock_page ? lock_page + 3 : pages - 2;
+
     if (is_partial) {
 
         if (((tagtype & MFU_TT_UL_C) == MFU_TT_UL_C) || ((tagtype & MFU_TT_UL_AES) == MFU_TT_UL_AES)) {
@@ -4318,7 +4322,7 @@ static int CmdHF14AMfUDump(const char *Cmd) {
         if (has_pwd && !is_partial && pages == card_mem_size) {
 
             // add pack to block read
-            memcpy(data + (pages * 4) - 4, get_pack, sizeof(get_pack));
+            memcpy(data + ((pwd_page + 1) * MFU_BLOCK_SIZE), get_pack, sizeof(get_pack));
         }
 
         if (has_auth_key) {
@@ -4416,7 +4420,7 @@ static int CmdHF14AMfUDump(const char *Cmd) {
             auth_key_ptr = authenticationkey;
         }
 
-        memcpy(data + (pages * MFU_BLOCK_SIZE) - 8, authenticationkey, ak_len);
+        memcpy(data + (pwd_page * MFU_BLOCK_SIZE), authenticationkey, ak_len);
     }
 
     //add *special* blocks to dump
