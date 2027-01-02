@@ -829,7 +829,7 @@ static void desfire_json_save_keys(json_t *root, const char *prefix, uint8_t alg
 // The PICC level is application 000000 and takes the same path through here
 static void desfire_json_save_app(json_t *root, char *path, size_t pathlen, const desfire_dump_app_t *app) {
 
-    char apath[PATH_MAX_LENGTH] = {0};
+    char apath[32] = {0};  // $.Applications.XXXXXXXX
     snprintf(apath, sizeof(apath), "$.Applications.%06X", app->aid);
 
     if (app->isofid != 0) {
@@ -866,7 +866,7 @@ static void desfire_json_save_app(json_t *root, char *path, size_t pathlen, cons
     for (uint8_t n = 0; n < filecount; n++) {
 
         const desfire_dump_file_t *f = &app->files[n];
-        char fpath[PATH_MAX_LENGTH] = {0};
+        char fpath[48] = {0};  // <apath>.Files.XX
         snprintf(fpath, sizeof(fpath), "%s.Files.%02X", apath, f->num);
 
         if (f->settings_ok) {

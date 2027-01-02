@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed client build with GCC 9 - format-truncation errors in DESFire json and HID SAM file names (@iceman1001)
 - Changed firmware build - stops with a clear error on arm-none-eabi-gcc older than 6, or older than 10 for the PM5 BWM bootrom (@iceman1001)
 - Fixed `hf mfu dump` - with a password, PWD and PACK of NTAG I2C plus and NTAG 223 DNA were saved in the wrong pages (@iceman1001)
 - Changed `hf mfu dump` - warns if the ASCII mirror hides a part of the memory (@linuxgemini)

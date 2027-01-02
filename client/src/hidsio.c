@@ -527,7 +527,7 @@ int hid_sam_output(const hid_sam_cred_t *cred, hid_dg_t dg, bool save) {
         return PM3_EINVARG;
     }
 
-    char base[FILE_PATH_SIZE] = {0};
+    char base[32] = {0};  // hf-<tag>-<uid hex>
     if (cred->uid_len) {
         snprintf(base, sizeof(base), "hf-%s-%s", hid_sam_file_tag(cred), sprint_hex_inrow(cred->uid, cred->uid_len));
     } else {
