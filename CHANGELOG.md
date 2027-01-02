@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mf sim --4k` - block 128 follows the access bits of its own sector (@muelli)
 - Fixed `hf mf sim` - a block that the key may not read is refused, not sent as zeros (@muelli)
 - Fixed `hf 14b raw` - with `-r` the next 14b command got the unread reply as its own answer (@RockyBukake)
 - Fixed PM5 over BLE / WiFi - replies were lost after more than 2 s of silence (@muelli)
