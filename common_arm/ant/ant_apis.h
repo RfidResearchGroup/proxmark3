@@ -44,6 +44,7 @@
 void ant_init(void);                    // probe controller and cache REG_MAP, needs ticks
 void ant_lf_divisor(uint8_t divisor);   // switch band to match an LF divisor
 void ant_map_sync(uint8_t map);         // REG_MAP was read or written elsewhere
+void ant_set_rf_leds(bool lf_on, bool hf_on); // set LF/HF indicator LEDs in REG_MAP
 void ant_io_written(void);              // REG_IO was written elsewhere
 void ant_lf_hold(bool hold);            // true: keep the current band whatever the divisor
 

@@ -336,6 +336,16 @@ void FpgaSendCommand(uint16_t cmd, uint16_t v) {
     // Re-enable SPI_SSC after sending the command
     ssc_enable();
 
+    if (cmd == FPGA_CMD_SET_CONFREG) {
+        if ((v & FPGA_MAJOR_MODE_MASK) == FPGA_MAJOR_MODE_OFF) {
+            ant_set_rf_leds(false, false);
+        } else if (FpgaGetCurrent() == FPGA_BITSTREAM_LF) {
+            ant_set_rf_leds(true, false);
+        } else {
+            ant_set_rf_leds(false, true);
+        }
+    }
+
     // TRACE_ENABLE shares this code, v < 19 or HF is never a divisor
     if ((cmd == FPGA_CMD_SET_DIVISOR) && (FpgaGetCurrent() == FPGA_BITSTREAM_LF)) {
         ant_lf_divisor(v & 0xFF);

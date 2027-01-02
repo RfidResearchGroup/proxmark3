@@ -105,6 +105,32 @@ void ant_lf_divisor(uint8_t divisor) {
     s_state = (s_fails >= ANT_MAX_FAILS) ? ANT_ABSENT : ANT_DIRTY;
 }
 
+void ant_set_rf_leds(bool lf_on, bool hf_on) {
+    if ((s_state == ANT_UNKNOWN) || (s_state == ANT_ABSENT)) {
+        return;
+    }
+
+    uint8_t map = s_map & ~(PM5_ANT_MAP_LF_LED | PM5_ANT_MAP_HF_LED);
+    if (lf_on) {
+        map |= PM5_ANT_MAP_LF_LED;
+    }
+    if (hf_on) {
+        map |= PM5_ANT_MAP_HF_LED;
+    }
+
+    if ((map == s_map) && (s_state == ANT_OK)) {
+        return;
+    }
+
+    if (I2C_BufferWrite(&map, 1, PM5_ANT_REG_MAP, ANT_I2C_ADDR8)) {
+        ant_map_sync(map);
+        return;
+    }
+
+    s_fails++;
+    s_state = (s_fails >= ANT_MAX_FAILS) ? ANT_ABSENT : ANT_DIRTY;
+}
+
 void ant_map_sync(uint8_t map) {
     s_map = map;
     s_state = ANT_OK;
