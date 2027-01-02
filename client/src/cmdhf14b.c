@@ -1333,7 +1333,18 @@ static int CmdHF14BRaw(const char *Cmd) {
     free(packet);
 
     if (read_reply == false) {
-        clearCommandBuffer();
+        // the device replies anyway: read it, or the next command takes it as its own
+        // a selected card's FWT can be longer than the user timeout
+        const uint32_t max_wait = MAX_14B_TIMEOUT_MS + TIMEOUT;
+        bool is_select = (select_std || select_sr || select_cts || select_xrx || select_pico);
+
+        // a failed select is the only reply
+        if (is_select && wait_cmd_14b(verbose, true, max_wait) == false) {
+            return PM3_SUCCESS;
+        }
+        if (datalen > 0) {
+            wait_cmd_14b(false, false, max_wait);
+        }
         return PM3_SUCCESS;
     }
 
