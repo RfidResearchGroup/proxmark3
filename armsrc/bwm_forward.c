@@ -14,7 +14,7 @@
 #include "bwm_forward.h"
 
 #include "bwm_uart_at32.h"
-#include "bwm_wifi.h"   // bwm_esp_set_forward_tagged()
+#include "bwm_wifi.h"   // bwm_esp_set_forward_tagged(), bwm_esp_wake()
 #include "pm3_cmd.h"    // PM3_CMD_DATA_SIZE, PM3_* return codes
 #include "ticks_apis.h" // SpinDelay
 #include "string.h"
@@ -212,6 +212,11 @@ int bwm_fwd_writebuffer_sync(const uint8_t *data, size_t len) {
                 break;
             }
         }
+    }
+
+    // A slow wake would eat the whole reply. Without an answer send it anyway.
+    if (bwm_uart_idle()) {
+        (void)bwm_esp_wake();
     }
 
     size_t n;
