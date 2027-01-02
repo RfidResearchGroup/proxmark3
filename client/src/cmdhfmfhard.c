@@ -2138,38 +2138,164 @@ static bool all_bitflips_match(uint8_t byte, uint32_t state, odd_even_t odd_even
     return true;
 }
 
-static void bitarray_to_list(uint8_t byte, uint32_t *bitarray, uint32_t *state_list, uint32_t *len, odd_even_t odd_even) {
-    uint32_t *p = state_list;
-    for (uint32_t state = next_state(bitarray, -1L); state < (1 << 24); state = next_state(bitarray, state)) {
-        if (all_bitflips_match(byte, state, odd_even)) {
-            *p++ = state;
-        }
-    }
-    // add End Of List marker
-    *p = 0xffffffff;
-    *len = p - state_list;
-}
-
 static void add_cached_states(statelist_t *cands, uint16_t part_sum_a0, uint16_t part_sum_a8, odd_even_t odd_even) {
     cands->states[odd_even] = sl_cache[part_sum_a0 / 2][part_sum_a8 / 2][odd_even].sl;
     cands->len[odd_even] = sl_cache[part_sum_a0 / 2][part_sum_a8 / 2][odd_even].len;
 }
 
 
-static void add_matching_states(statelist_t *cands, uint8_t part_sum_a0, uint8_t part_sum_a8, odd_even_t odd_even) {
+// one slice of the state space for the parallel list build
+#define STATELIST_CHUNK_BITS 16
+#define STATELIST_CHUNKS     (1 << (24 - STATELIST_CHUNK_BITS))
 
-    const uint32_t worstcase_size = 1 << 20;
+typedef struct {
+    uint32_t *states;
+    uint32_t len;
+    uint32_t cap;
+} statelist_chunk_t;
 
-    cands->states[odd_even] = (uint32_t *)calloc(sizeof(uint32_t) * worstcase_size, sizeof(uint8_t));
-    if (cands->states[odd_even] == NULL) {
-        PrintAndLogEx(ERR, "Out of memory error in add_matching_states() - statelist.\n");
+typedef struct {
+    uint32_t *bitarray;
+    statelist_chunk_t *chunk;
+    uint8_t byte;
+    odd_even_t odd_even;
+    uint32_t next_chunk;
+    pthread_mutex_t mutex;
+} statelist_job_t;
+
+// filter one chunk's states through all_bitflips_match(), ascending
+static void statelist_chunk_work(statelist_job_t *job, uint32_t c) {
+    statelist_chunk_t *ch = &job->chunk[c];
+    if (ch->cap == 0) {
+        return;
+    }
+
+    const uint32_t lo = c << STATELIST_CHUNK_BITS;
+    const uint32_t hi = lo + (1 << STATELIST_CHUNK_BITS);
+    uint32_t *p = ch->states;
+
+    for (uint32_t state = next_state(job->bitarray, lo ? lo - 1 : 0xffffffff);
+            state < hi; state = next_state(job->bitarray, state)) {
+        if (all_bitflips_match(job->byte, state, job->odd_even)) {
+            *p++ = state;
+        }
+    }
+    ch->len = p - ch->states;
+}
+
+static void *statelist_worker_thread(void *args) {
+    statelist_job_t *job = (statelist_job_t *)args;
+    for (;;) {
+        pthread_mutex_lock(&job->mutex);
+        uint32_t c = job->next_chunk++;
+        pthread_mutex_unlock(&job->mutex);
+        if (c >= STATELIST_CHUNKS) {
+            return NULL;
+        }
+        statelist_chunk_work(job, c);
+    }
+}
+
+// same states, same order as a serial bitarray_to_list() over the whole space
+static void bitarray_to_list_parallel(uint8_t byte, uint32_t *bitarray, uint32_t **state_list,
+                                      uint32_t *len, odd_even_t odd_even) {
+    statelist_chunk_t *chunk = (statelist_chunk_t *)calloc(STATELIST_CHUNKS, sizeof(statelist_chunk_t));
+    if (chunk == NULL) {
+        PrintAndLogEx(ERR, "Out of memory error in bitarray_to_list_parallel() - chunks.\n");
         exit(4);
     }
 
-    uint32_t *cands_bitarray = (uint32_t *)malloc_bitarray(sizeof(uint32_t) * worstcase_size);
+    // an upper bound per chunk: the states actually set before all_bitflips_match() filters them
+    uint32_t total_cap = 0;
+    for (uint32_t c = 0; c < STATELIST_CHUNKS; c++) {
+        uint32_t cap = 0;
+        const uint32_t w0 = (c << STATELIST_CHUNK_BITS) >> 5;
+        for (uint32_t w = w0; w < w0 + (1 << (STATELIST_CHUNK_BITS - 5)); w++) {
+            cap += __builtin_popcount(bitarray[w]);
+        }
+        chunk[c].cap = cap;
+        total_cap += cap;
+        if (cap) {
+            chunk[c].states = (uint32_t *)calloc(cap, sizeof(uint32_t));
+            if (chunk[c].states == NULL) {
+                PrintAndLogEx(ERR, "Out of memory error in bitarray_to_list_parallel() - chunk states.\n");
+                exit(4);
+            }
+        }
+    }
+
+    if (total_cap) {
+        statelist_job_t job = {
+            .bitarray = bitarray, .chunk = chunk, .byte = byte,
+            .odd_even = odd_even, .next_chunk = 0,
+        };
+        pthread_mutex_init(&job.mutex, NULL);
+
+        size_t num_threads = num_CPUs();
+        if (num_threads > STATELIST_CHUNKS) {
+            num_threads = STATELIST_CHUNKS;
+        }
+
+        pthread_t *tid = (pthread_t *)calloc(num_threads, sizeof(pthread_t));
+        size_t started = 0;
+        if (tid != NULL) {
+            for (size_t i = 0; i < num_threads; i++) {
+                if (pthread_create(tid + i, NULL, statelist_worker_thread, &job) == 0) {
+                    started++;
+                }
+            }
+        }
+
+        if (started == 0) {                                 // fall back to this thread alone
+            for (uint32_t c = 0; c < STATELIST_CHUNKS; c++) {
+                statelist_chunk_work(&job, c);
+            }
+        } else {
+            for (size_t i = 0; i < started; i++) {
+                pthread_join(tid[i], NULL);
+            }
+        }
+
+        free(tid);
+        pthread_mutex_destroy(&job.mutex);
+    }
+
+    uint32_t n = 0;
+    for (uint32_t c = 0; c < STATELIST_CHUNKS; c++) {
+        n += chunk[c].len;
+    }
+
+    uint32_t *out = NULL;
+    if (n) {
+        out = (uint32_t *)calloc(n + 1, sizeof(uint32_t));   // + End Of List marker
+        if (out == NULL) {
+            PrintAndLogEx(ERR, "Out of memory error in bitarray_to_list_parallel() - statelist.\n");
+            exit(4);
+        }
+        uint32_t *p = out;
+        for (uint32_t c = 0; c < STATELIST_CHUNKS; c++) {
+            if (chunk[c].len) {
+                memcpy(p, chunk[c].states, chunk[c].len * sizeof(uint32_t));
+                p += chunk[c].len;
+            }
+        }
+        *p = 0xffffffff;
+    }
+
+    for (uint32_t c = 0; c < STATELIST_CHUNKS; c++) {
+        free(chunk[c].states);
+    }
+    free(chunk);
+
+    *state_list = out;
+    *len = n;
+}
+
+static void add_matching_states(statelist_t *cands, uint8_t part_sum_a0, uint8_t part_sum_a8, odd_even_t odd_even) {
+
+    uint32_t *cands_bitarray = (uint32_t *)malloc_bitarray(sizeof(uint32_t) * (1 << 19));
     if (cands_bitarray == NULL) {
         PrintAndLogEx(ERR, "Out of memory error in add_matching_states() - bitarray.\n");
-        free(cands->states[odd_even]);
         exit(4);
     }
 
@@ -2179,14 +2305,9 @@ static void add_matching_states(statelist_t *cands, uint8_t part_sum_a0, uint8_t
 
     bitarray_AND4(cands_bitarray, bitarray_a0, bitarray_a8, bitarray_bitflips);
 
-    bitarray_to_list(best_first_bytes[0], cands_bitarray, cands->states[odd_even], &(cands->len[odd_even]), odd_even);
+    bitarray_to_list_parallel(best_first_bytes[0], cands_bitarray,
+                              &(cands->states[odd_even]), &(cands->len[odd_even]), odd_even);
 
-    if (cands->len[odd_even] == 0) {
-        free(cands->states[odd_even]);
-        cands->states[odd_even] = NULL;
-    } else if (cands->len[odd_even] + 1 < worstcase_size) {
-        cands->states[odd_even] = realloc(cands->states[odd_even], sizeof(uint32_t) * (cands->len[odd_even] + 1));
-    }
     free_bitarray(cands_bitarray);
 
     pthread_mutex_lock(&statelist_cache_mutex);
@@ -2225,19 +2346,8 @@ static void add_bitflip_candidates(uint8_t byte) {
     statelist_t *candidates1 = add_more_candidates();
 
     for (odd_even_t odd_even = EVEN_STATE; odd_even <= ODD_STATE; odd_even++) {
-        uint32_t worstcase_size = nonces[byte].num_states_bitarray[odd_even] + 1;
-        candidates1->states[odd_even] = (uint32_t *)calloc(worstcase_size, sizeof(uint32_t));
-        if (candidates1->states[odd_even] == NULL) {
-            PrintAndLogEx(ERR, "Out of memory error in add_bitflip_candidates()");
-            exit(4);
-        }
-
-        bitarray_to_list(byte, nonces[byte].states_bitarray[odd_even], candidates1->states[odd_even], &(candidates1->len[odd_even]), odd_even);
-
-        // slim down the allocated memory.
-        if (candidates1->len[odd_even] + 1 < worstcase_size) {
-            candidates1->states[odd_even] = realloc(candidates1->states[odd_even], sizeof(uint32_t) * (candidates1->len[odd_even] + 1));
-        }
+        bitarray_to_list_parallel(byte, nonces[byte].states_bitarray[odd_even],
+                                  &(candidates1->states[odd_even]), &(candidates1->len[odd_even]), odd_even);
     }
     return;
 }
@@ -2456,22 +2566,10 @@ static void generate_candidates(uint8_t sum_a0_idx, uint8_t sum_a8_idx) {
     init_statelist_cache();
     init_book_of_work();
 
-    // create and run worker threads
-    const size_t num_reduction_working_threads = NUM_REDUCTION_WORKING_THREADS;
-    pthread_t thread_id[num_reduction_working_threads];
-
-    uint16_t sums1[num_reduction_working_threads][3];
-    for (uint32_t i = 0; i < num_reduction_working_threads; i++) {
-        sums1[i][0] = sum_a0_idx;
-        sums1[i][1] = sum_a8_idx;
-        sums1[i][2] = i + 1;
-        pthread_create(thread_id + i, NULL, generate_candidates_worker_thread, sums1[i]);
-    }
-
-    // wait for threads to terminate:
-    for (uint32_t i = 0; i < num_reduction_working_threads; i++) {
-        pthread_join(thread_id[i], NULL);
-    }
+    // walk the work in one thread - each statelist build below uses every core - so no
+    // thread here can ever wait on a statelist another one is still filling
+    uint16_t sums1[3] = { sum_a0_idx, sum_a8_idx, 1 };
+    generate_candidates_worker_thread(sums1);
 
     maximum_states = 0;
     for (statelist_t *sl = candidates; sl != NULL; sl = sl->next) {
