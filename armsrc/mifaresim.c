@@ -118,7 +118,7 @@ static bool IsDataAccessAllowed(uint8_t blockNo, uint8_t keytype, uint8_t action
     emlGetMem_xt(sector_trailer, SectorTrailer(blockNo), 1, MIFARE_BLOCK_SIZE);
 
     uint8_t sector_block;
-    if (blockNo <= MIFARE_2K_MAXBLOCK) {
+    if (blockNo < MIFARE_2K_MAXBLOCK) {
         sector_block = blockNo & 0x03;
     } else {
         sector_block = (blockNo & 0x0f) / 5;

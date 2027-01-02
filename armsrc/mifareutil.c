@@ -1020,7 +1020,7 @@ int emlClearMem(void) {
 }
 
 uint8_t SectorTrailer(uint8_t blockNo) {
-    if (blockNo <= MIFARE_2K_MAXBLOCK) {
+    if (blockNo < MIFARE_2K_MAXBLOCK) {
         if (g_dbglevel >= DBG_EXTENDED) {
             Dbprintf("Sector Trailer for block %d : %d", blockNo, (blockNo | 0x03));
         }
