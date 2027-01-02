@@ -110,10 +110,10 @@ You've completed your first full flashing!  Now go do amazing things!
 
 ## BWM Button Operations
 
-* Power on: Briefly pressing the button will wake the Proxmark5.
+* Power on: Double-click the button to wake the Proxmark5 on battery.
   * The RGB will turn green.
-* Power off: Press and hold the button.
-  * The LEDs will start running.
+* Power off: Double-click the button.
+  * The LEDs will run while the second press is held.
   * Releasing the button will power off the Proxmark5.
 
 ## DFU Install

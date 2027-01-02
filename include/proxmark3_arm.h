@@ -109,9 +109,23 @@
 #define LED_D_INV()       Gpio_LED_D_Inv()
 
 #if BTN_PIN_DIR // Is the button pressed by the PIN is high?
-#define BUTTON_PRESS()    Gpio_Button_Read()
+#define BUTTON_RAW()      Gpio_Button_Read()
 #else
-#define BUTTON_PRESS()    (!Gpio_Button_Read())
+#define BUTTON_RAW()      (!Gpio_Button_Read())
+#endif
+#if defined(PM5) && !defined(AS_BOOTROM)
+// A press still held from power-on is hidden until the button was released once
+extern bool g_pm5_button_ignore;
+static inline bool pm5_button_press(void) {
+    if (BUTTON_RAW() == false) {
+        g_pm5_button_ignore = false;
+        return false;
+    }
+    return g_pm5_button_ignore == false;
+}
+#define BUTTON_PRESS()    pm5_button_press()
+#else
+#define BUTTON_PRESS()    BUTTON_RAW()
 #endif
 #if defined(PM5) && !defined(AS_BOOTROM)
 void button_wait_released(void);
