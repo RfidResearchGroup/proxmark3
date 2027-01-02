@@ -1047,7 +1047,8 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
                     // Data block:
                     // - Data access
 
-                    // If permission is not allowed, data is cleared (00) in emulator memory.
+                    // If permission is not allowed, a data block is refused with a NACK,
+                    // and the keys of a sector trailer are cleared (00) in the answer.
                     // ex: a0a1a2a3a4a561e789c1b0b1b2b3b4b5 => 00000000000061e789c1b0b1b2b3b4b5
 
 
@@ -1068,8 +1069,10 @@ void Mifare1ksim(uint16_t flags, uint8_t exitAfterNReads, uint8_t *uid, uint16_t
                         }
                     } else {
                         if (IsAccessAllowed(blockNo, cardAUTHKEY, AC_DATA_READ) == false) {
-                            memset(response, 0x00, MIFARE_BLOCK_SIZE); // datablock cannot be read
-                            if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL_WORK - IsAccessAllowed] Data block %d ( 0x%02x ) cannot be read", blockNo, blockNo);
+                            EmSend4bit(mf_crypto1_encrypt4bit(pcs, CARD_NACK_NA));
+                            FpgaDisableTracing();
+                            if (g_dbglevel >= DBG_EXTENDED) Dbprintf("[MFEMUL_WORK - IsAccessAllowed] Data block %d ( 0x%02x ) cannot be read, nacking", blockNo, blockNo);
+                            break;
                         }
                     }
                     AddCrc14A(response, MIFARE_BLOCK_SIZE);

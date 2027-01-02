@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed `hf mf sim` - a block that the key may not read is refused, not sent as zeros (@muelli)
 - Changed `hf mf hardnested` - reuses the candidate state lists across Sum(a8) guesses instead of rebuilding them (@iceman1001)
 - Changed `hf mf hardnested` - builds the candidate state lists on all cores, faster key recovery (@iceman1001)
 - Fixed client build with GCC 9 - format-truncation errors in DESFire json and HID SAM file names (@iceman1001)
