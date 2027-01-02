@@ -4,6 +4,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 
 ## [unreleased][unreleased]
 - Fixed `hf mf sim` - a block that the key may not read is refused, not sent as zeros (@muelli)
+- Fixed `hf 14b raw` - with `-r` the next 14b command got the unread reply as its own answer (@RockyBukake)
+- Fixed PM5 over BLE / WiFi - replies were lost after more than 2 s of silence (@muelli)
 - Changed `hf mf hardnested` - reuses the candidate state lists across Sum(a8) guesses instead of rebuilding them (@iceman1001)
 - Changed `hf mf hardnested` - builds the candidate state lists on all cores, faster key recovery (@iceman1001)
 - Fixed client build with GCC 9 - format-truncation errors in DESFire json and HID SAM file names (@iceman1001)
