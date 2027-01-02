@@ -102,9 +102,17 @@ endif
 include ../common_arm/Makefile.common
 
 # GCC 15+ turns bitwise CRC loops into 512 B lookup tables; the bootrom is short on space
-CROSS_CC_MAJOR := $(shell $(CROSS_CC) -dumpversion 2>/dev/null | sed 's/\..*//')
 ifeq ($(shell expr $(or $(CROSS_CC_MAJOR),0) \>= 15), 1)
     CROSS_CFLAGS += -fno-optimize-crc
+endif
+
+# PM5 + BWM bootphase2 has ~130 B left with GCC 10.3; GCC 8 and 9 overflow it
+ifneq (,$(findstring WITH_BWM_FORWARD,$(PLATFORM_DEFS)))
+    ifeq ($(filter clean,$(MAKECMDGOALS)),)
+        ifeq ($(shell expr $(or $(CROSS_CC_MAJOR),10) \< 10), 1)
+            $(error PM5 BWM bootrom needs arm-none-eabi-gcc 10 or newer, found $(CROSS_CC) $(shell $(CROSS_CC) -dumpversion 2>/dev/null))
+        endif
+    endif
 endif
 
 ifneq (,$(findstring WITH_BWM_FORWARD,$(PLATFORM_DEFS)))

@@ -73,6 +73,11 @@ if (CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_GREA
     set(APP_CFLAGS ${APP_CFLAGS} -fno-optimize-crc)
 endif ()
 
+# PM5 + BWM bootphase2 has ~130 B left with GCC 10.3; GCC 8 and 9 overflow it
+if ("${PLATFORM_DEFS}" MATCHES "WITH_BWM_FORWARD" AND CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_LESS 10)
+    message(FATAL_ERROR "PM5 BWM bootrom needs arm-none-eabi-gcc 10 or newer, found ${CMAKE_C_COMPILER_VERSION}")
+endif ()
+
 if ("${PLATFORM_DEFS}" MATCHES "WITH_FLASH")
     set(INC_DIRS ${INC_DIRS} ${CMAKE_CURRENT_LIST_DIR}/../common_arm/flash_data)
     if (PM5)

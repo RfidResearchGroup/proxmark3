@@ -39,6 +39,14 @@ CROSS_CC = $(CROSS)gcc
 CROSS_LD = $(CROSS)gcc
 CROSS_OBJCOPY = $(CROSS)objcopy
 
+# GCC 6 is the oldest that accepts RAMFUNC's target("arm"); skipped if no compiler is found
+CROSS_CC_MAJOR := $(shell $(CROSS_CC) -dumpversion 2>/dev/null | sed 's/\..*//')
+ifeq ($(filter clean,$(MAKECMDGOALS)),)
+    ifeq ($(shell expr $(or $(CROSS_CC_MAJOR),6) \< 6), 1)
+        $(error arm-none-eabi-gcc 6 or newer required, found $(CROSS_CC) $(shell $(CROSS_CC) -dumpversion 2>/dev/null). On macOS: brew uninstall arm-none-eabi-gcc; brew install RfidResearchGroup/proxmark3/arm-none-eabi-gcc)
+    endif
+endif
+
 OBJDIR = obj
 
 INCLUDE = -I../include -I../common_arm -I../common_fpga -I../common -I.

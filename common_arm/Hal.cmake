@@ -32,6 +32,11 @@ set_property(CACHE PLATFORM PROPERTY STRINGS "PM3RDV4" "PM3GENERIC" "PM3ICOPYX" 
 set(PLATFORM_EXTRAS "" CACHE STRING "Default PLATFORM_EXTRAS is unset")
 set_property(CACHE PLATFORM_EXTRAS PROPERTY STRINGS "BTADDON" "BWM" "ICSD" "NO_LOWBATT_BEEP" "NO_LOWBATT_SHUTDOWN" "")
 
+# GCC 6 is the oldest that accepts RAMFUNC's target("arm")
+if (CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_LESS 6)
+    message(FATAL_ERROR "arm-none-eabi-gcc 6 or newer required, found ${CMAKE_C_COMPILER_VERSION}. On macOS: brew uninstall arm-none-eabi-gcc; brew install RfidResearchGroup/proxmark3/arm-none-eabi-gcc")
+endif ()
+
 # Skip fpga bit stream files pack to arm's fw?
 # Some platform is no download in arm side required.
 set(SKIP_FPGA_EMBED FALSE CACHE STRING "It is enabled by default. Package the fpga image to the arm firmware.")
