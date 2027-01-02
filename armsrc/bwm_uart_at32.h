@@ -51,6 +51,9 @@ void bwm_uart_clock_update(void);
 #define BWM_UART_IDLE_WAKE_MS 1000
 #define BWM_UART_WAKE_SETTLE_MS 10
 
+// True if the next write leads with the wake preamble: the ESP may be asleep.
+bool bwm_uart_idle(void);
+
 // Blocking write of one whole frame, preceded by a wake preamble after idle.
 int bwm_uart_write(const uint8_t *data, size_t len);
 

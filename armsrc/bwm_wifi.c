@@ -124,6 +124,10 @@ static bool bwm_wait_ready(uint32_t start, uint32_t timeout_ms) {
     return false;
 }
 
+bool bwm_esp_wake(void) {
+    return bwm_wait_ready(GetTickCount(), 2 * BWM_READY_MAX_MS);
+}
+
 static int bwm_command(uint16_t cmd, const uint8_t *req, uint16_t req_len,
                        uint8_t *resp, uint16_t *resp_len, uint32_t timeout_ms, bool *sent) {
     if (sent) {
