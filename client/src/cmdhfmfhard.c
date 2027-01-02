@@ -2563,7 +2563,6 @@ static void generate_candidates(uint8_t sum_a0_idx, uint8_t sum_a8_idx) {
     pthread_mutex_init(&statelist_cache_mutex, NULL);
     pthread_mutex_init(&book_of_work_mutex, NULL);
 
-    init_statelist_cache();
     init_book_of_work();
 
     // walk the work in one thread - each statelist build below uses every core - so no
@@ -2859,6 +2858,10 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
 
                 qsort(nonces[best_first_bytes[0]].sum_a8_guess, NUM_SUMS, sizeof(guess_sum_a8_t), compare_sum_a8_guess_per_state);
 
+                // the cache is keyed on the partial sums, and Sum(a0), the first byte and the nonces
+                // do not change any more here, so every guess can reuse the lists built before it
+                init_statelist_cache();
+
                 for (uint8_t j = 0; j < NUM_SUMS && !key_found; j++) {
                     float expected_brute_force = nonces[best_first_bytes[0]].expected_num_brute_force;
                     snprintf(progress_text, sizeof(progress_text), "(%d. guess: Sum(a8) = %" PRIu16 ")", j + 1, sums[nonces[best_first_bytes[0]].sum_a8_guess[j].sum_a8_idx]);
@@ -2870,7 +2873,6 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
                     generate_candidates(first_byte_Sum, nonces[best_first_bytes[0]].sum_a8_guess[j].sum_a8_idx);
 
                     key_found = brute_force(foundkey);
-                    free_statelist_cache();
                     free_candidates_memory(candidates);
                     candidates = NULL;
                     if (key_found == false) {
@@ -2881,6 +2883,8 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
                         update_expected_brute_force(best_first_bytes[0]);
                     }
                 }
+
+                free_statelist_cache();
             }
 #ifdef DEBUG_KEY_ELIMINATION
             stats_add("%1.1f;%1.0f;%c;%s\n",
@@ -3005,6 +3009,10 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
 
             qsort(nonces[best_first_bytes[0]].sum_a8_guess, NUM_SUMS, sizeof(guess_sum_a8_t), compare_sum_a8_guess_per_state);
 
+            // the cache is keyed on the partial sums, and Sum(a0), the first byte and the nonces
+            // do not change any more here, so every guess can reuse the lists built before it
+            init_statelist_cache();
+
             for (uint8_t j = 0; j < NUM_SUMS && !key_found; j++) {
                 float expected_brute_force = nonces[best_first_bytes[0]].expected_num_brute_force;
                 snprintf(progress_text, sizeof(progress_text), "(%d. guess: Sum(a8) = %" PRIu16 ")", j + 1, sums[nonces[best_first_bytes[0]].sum_a8_guess[j].sum_a8_idx]);
@@ -3017,7 +3025,6 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
 
                 generate_candidates(first_byte_Sum, nonces[best_first_bytes[0]].sum_a8_guess[j].sum_a8_idx);
                 key_found = brute_force(foundkey);
-                free_statelist_cache();
                 free_candidates_memory(candidates);
                 candidates = NULL;
                 if (key_found == false) {
@@ -3028,6 +3035,8 @@ int mfnestedhard(uint8_t blockNo, uint8_t keyType, uint8_t *key, uint8_t trgBloc
                     update_expected_brute_force(best_first_bytes[0]);
                 }
             }
+
+            free_statelist_cache();
         }
 
         free_nonces_memory();
