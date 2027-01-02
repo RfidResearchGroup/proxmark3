@@ -52,6 +52,9 @@
 int bwm_cmd(uint16_t cmd, const uint8_t *req, uint16_t req_len,
             uint8_t *resp, uint16_t *resp_len, uint32_t timeout_ms);
 
+// Wakes the ESP and waits for its answer, at most 300 ms. False without one.
+bool bwm_esp_wake(void);
+
 // High-level: full STA-join + TCP- or UDP-server bring-up. On success writes the
 // BWM's IPv4 (host byte order, a in low byte) to *ip_out.
 // PM3_ENODATA: no IP yet but not refused (may still come up), PM3_EFAILED: join refused.

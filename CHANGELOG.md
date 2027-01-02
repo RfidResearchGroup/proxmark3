@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project uses the changelog in accordance with [keepchangelog](http://keepachangelog.com/). Please use this to write notable changes, which is not the same as git commit log...
 
 ## [unreleased][unreleased]
+- Fixed PM5 over BLE / WiFi - replies were lost after more than 2 s of silence (@muelli)
 - Changed `hf mf hardnested` - reuses the candidate state lists across Sum(a8) guesses instead of rebuilding them (@iceman1001)
 - Changed `hf mf hardnested` - builds the candidate state lists on all cores, faster key recovery (@iceman1001)
 - Fixed client build with GCC 9 - format-truncation errors in DESFire json and HID SAM file names (@iceman1001)
